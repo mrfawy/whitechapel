@@ -137,9 +137,7 @@ def loadGraph(graphPath="./board/board.graphml.gz",alleyPath="./board/alley.json
     import json
     with open(alleyPath) as f:
         alleys=json.load(f)['alleys']
-        #g.graph['alleys']=[alleyNumToIds(g,alley) for alley in alleys]
-||||||| d0374d4
-        g.graph['alleys']=[labelstoIds(label_id,alley) for alley in alleys]
+        #g.graph['alleys']=[labelstoIds(label_id,alley) for alley in alleys]
 
 
     return g

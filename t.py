@@ -2,15 +2,16 @@ import matplotlib.pyplot as plt
 import matplotlib
 import networkx as nx
 from collections import deque
-def getLabels(g,nodes=None):
-    if not nodes:
-        nodes=g.nodes
+import os
+def getLabels(g,nodes):
     return [g.nodes[v]['label'] for v in nodes]
 
 def plot(g):
     labels={}
     for v in g.nodes():
-        labels[v]=g.nodes[v]['label']
+        labels[v]=g.nodes[v]['label'].strip()
+        if not labels[v]:
+            labels[v]=v
 
     node_shape=["o" if g.nodes[x]['shape_type']=='ellipse' else "d" for x in g.nodes()]
 
@@ -28,14 +29,27 @@ def nodeToColor(g,nodeIdx):
     if 'jack' in v:
         return "#FF78b4" 
     elif v['type']=="crossing":
-        return "#000000"
+        return "#808080"
     else:
         return "#1f78b4"
 
 def nodeLabeltoIdx(g,label):
     return [x for x in g.nodes() if g.nodes[x]['label']==label][0]
+def nodeIdxtoLabel(g,nodeIdx):
+    return g.nodes[nodeIdx]['label']
+
 def isCrossing(g,nodeIdx):
     return g.nodes[nodeIdx]['type']=='crossing'
+
+# alleys are list of mapped labels to nodeIds
+def jackNextFromAlley(g,nodeIdx):
+    res=[]
+    for alley in g.graph['alleys']:
+        if nodeIdx in alley:
+            res.extend(alley)
+    res=list(set(res))
+    res=[ r for r in res if r!=nodeIdx ]
+    return res
 
 def jackNextFrom(g,nodeIdx):
     q=deque()
@@ -55,29 +69,37 @@ def jackNextFrom(g,nodeIdx):
             res.append(x)
     return res
 
-def updateCandidatePaths(g,paths):
+def updateCandidatePaths(g,paths,isAlley=False,maxAllowedLoopLength=1):
     res=[]
     for p in paths:
-        for v in jackNextFrom(g,p[-1]):
-            res.append(p[:] + [v])
+        nextNodes=jackNextFromAlley(g,p[-1]) if isAlley else jackNextFrom(g,p[-1])
+        for v in nextNodes:
+            candidatePath=p[:] + [v]
+            if len(candidatePath)-len(set(candidatePath))<=maxAllowedLoopLength:
+                res.append(candidatePath)
     return res
 
 
 
 #count top spots that could have been visited in candidate paths
-def calcCriticalSpots(paths,limit=1):
+def calcCriticalSpots(paths,clues,limit=1):
     res={}
     for p in paths:
-        for v in p:
+        for v in set(p):
             if v in res:
                 res[v]=res[v]+1
             else:
                 res[v]=1
+    res={v:res[v] for v in res if v not in clues}
+    res=dict(sorted(res.items(), key=lambda x:x[1],reverse=True))
     return res
 
 
 def getCandidateLastSpots(paths):
-    return list(set([p[-1] for p in paths ]))
+    if paths:
+        return list(set([p[-1] for p in paths ]))
+    else:
+        return []
 
 def searchSpot(nodeIdx,candidatePaths,hasClue=False):
     if hasClue:
@@ -86,31 +108,119 @@ def searchSpot(nodeIdx,candidatePaths,hasClue=False):
     else:
         return [ p for p in candidatePaths if nodeIdx not in p]
 
+#todo: use critical spots to sort search/arrest orders by priority
+def findCandidateSearchSpotFromCrossing(g,crossingIdx,criticalSpots=None):
+    return [n for n in list(nx.neighbors(g,crossingIdx)) if not isCrossing(g,n)]
+
+def labelstoIds(mapping,labels):
+    return [ mapping[str(l)] for l in labels ]
+
+def loadGraph(graphPath="./board/board.graphml.gz",alleyPath="./board/alley.json"):
+    g=nx.read_graphml(graphPath)
+    for v in g.nodes():
+        g.nodes[v]['type']='crossing' if g.nodes[v]['shape_type']=='diamond' else 'spot'
+
+    label_id={}
+    for v in g.nodes():
+        if g.nodes[v]['label'].strip():
+            label_id[g.nodes[v]['label']]=v
+    
+    print(label_id)
+
+    import json
+    with open(alleyPath) as f:
+        alleys=json.load(f)['alleys']
+        g.graph['alleys']=[labelstoIds(label_id,alley) for alley in alleys]
 
 
-g=nx.read_graphml("./board/board.graphml.gz")
-for v in g.nodes():
-    g.nodes[v]['type']='crossing' if g.nodes[v]['shape_type']=='diamond' else 'spot'
+    return g
+
+
+
+#reachable=jackNextFrom(g,nodeLabeltoIdx(g,'113'))
+#for v in reachable:
+#    g.nodes[v]['jack']=True
+#print(getLabels(g,reachable))
+
+#one=nodeLabeltoIdx(g,'1')
+#paths=updateCandidatePaths(g,[[one]])
+#for i in range(3):
+#    paths=updateCandidatePaths(g,paths)
+#print(paths)
+#print("========================")
+#print(getLabels(g,getCandidateLastSpots(paths)))
+#print(calcCriticalSpots(paths))
+
+#for v in getCandidateLastSpots(paths):
+#    g.nodes[v]['jack']=True
+#plot(g)
+
+def showInfo(g,paths,clues):
+    os.system("clear")
+    print("paths:")
+    print([ getLabels(g,p)for p in paths ])
+
+    print(f"# paths:{len(paths)}")
+    print("last spots")
+    print(getLabels(g,getCandidateLastSpots(paths)))
+    print("-"*20)
+    print(f"clues:{getLabels(g,clues)}")
+    print(f"# criticalToSearch:{[(nodeIdxtoLabel(g,k),v) for k,v in calcCriticalSpots(paths,clues).items()]}")
+    print("-"*20)
+
+g=loadGraph()
 
 for v in g.nodes():
     print({v:g.nodes[v]})
+#plot(g)
+start=None
+paths=[]
+clues=[]
 
+POWER=True
+while POWER:
+    showInfo(g,paths,clues)
+    print("[1] set start")
+    print("[n] move one step")
+    print("[a] move one alley step")
+    print("[s] search spot")
+    print("[S] smart crossing search")
+    print("[q] quit")
+    ch=input("Select choice?: ")
+    if ch=='1':
+        c=input("spot #: ")
+        if int(c):
+            start=nodeLabeltoIdx(g,c)
+            paths.extend(updateCandidatePaths(g,[[start]]))
+            if start not in clues:
+                clues.append(start)
+    elif ch=='n':
+        paths=updateCandidatePaths(g,paths)
+    elif ch=='a':
+        paths=updateCandidatePaths(g,paths,isAlley=True)
+    elif ch=='s':
+        spNum=input("spot #: ")
+        if int(spNum):
+            spot=nodeLabeltoIdx(g,spNum)
+            c=input("press[c] for clue found , enter nothing otherwise: ")
+            if c=='c':
+                if nodeLabeltoIdx(g,spNum) not in clues:
+                   clues.append(nodeLabeltoIdx(g,spNum))
+                paths=searchSpot(spot,paths,hasClue=True)
+            else:
+                paths=searchSpot(spot,paths,hasClue=False)
 
-reachable=jackNextFrom(g,nodeLabeltoIdx(g,'113'))
-#for v in reachable:
-#    g.nodes[v]['jack']=True
-print(getLabels(g,reachable))
-
-one=nodeLabeltoIdx(g,'1')
-paths=updateCandidatePaths(g,[[one]])
-for i in range(3):
-    paths=updateCandidatePaths(g,paths)
-print(paths)
-print("========================")
-print(getLabels(g,getCandidateLastSpots(paths)))
-print(calcCriticalSpots(paths))
-
-for v in getCandidateLastSpots(paths):
-    g.nodes[v]['jack']=True
-plot(g)
+    elif ch=='S':
+        c=input("crossing #: ")
+        if c in g.nodes():
+            spots=findCandidateSearchSpotFromCrossing(g,c)
+            for s in spots:
+                spot=nodeIdxtoLabel(g,s)
+                c=input(f"[c]clue found, [NA] in spot#{spot}?:")
+                if c=='c':
+                   paths=searchSpot(spot,paths,hasClue=True)
+                else:
+                    paths=searchSpot(spot,paths,hasClue=False)
+    elif ch=='q':
+        POWER=False
 

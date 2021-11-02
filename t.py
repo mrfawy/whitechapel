@@ -4,7 +4,7 @@ import networkx as nx
 from collections import deque
 import os
 def getLabels(g,nodes):
-    return [g.nodes[v]['label'] for v in nodes]
+    return [g.graph['id_label'][v] for v in nodes]
 
 def plot(g):
     labels={}
@@ -112,8 +112,8 @@ def searchSpot(nodeIdx,candidatePaths,hasClue=False):
 def findCandidateSearchSpotFromCrossing(g,crossingIdx,criticalSpots=None):
     return [n for n in list(nx.neighbors(g,crossingIdx)) if not isCrossing(g,n)]
 
-def labelstoIds(mapping,labels):
-    return [ mapping[str(l)] for l in labels ]
+def alleyNumToIds(g,alley):
+    return [g.graph["label_id"][str(l)] for l in alley]
 
 def loadGraph(graphPath="./board/board.graphml.gz",alleyPath="./board/alley.json"):
     g=nx.read_graphml(graphPath)
@@ -121,16 +121,19 @@ def loadGraph(graphPath="./board/board.graphml.gz",alleyPath="./board/alley.json
         g.nodes[v]['type']='crossing' if g.nodes[v]['shape_type']=='diamond' else 'spot'
 
     label_id={}
+    id_label={}
     for v in g.nodes():
         if g.nodes[v]['label'].strip():
             label_id[g.nodes[v]['label']]=v
-    
-    print(label_id)
+            id_label[v]=g.nodes[v]['label']
+
+    g.graph['label_id'] =label_id
+    g.graph['id_label'] = id_label
 
     import json
     with open(alleyPath) as f:
         alleys=json.load(f)['alleys']
-        g.graph['alleys']=[labelstoIds(label_id,alley) for alley in alleys]
+        g.graph['alleys']=[alleyNumToIds(g,alley) for alley in alleys]
 
 
     return g
@@ -182,7 +185,8 @@ while POWER:
     showInfo(g,paths,clues)
     print("[1] set start")
     print("[n] move one step")
-    print("[a] move one alley step")
+    print("[a] move an alley step")
+    print("[c] move a coach step")
     print("[s] search spot")
     print("[S] smart crossing search")
     print("[q] quit")
@@ -198,6 +202,10 @@ while POWER:
         paths=updateCandidatePaths(g,paths)
     elif ch=='a':
         paths=updateCandidatePaths(g,paths,isAlley=True)
+    elif ch=='c':
+        # 1 coach == 2 steps
+        paths=updateCandidatePaths(g,paths)
+        paths=updateCandidatePaths(g,paths)
     elif ch=='s':
         spNum=input("spot #: ")
         if int(spNum):

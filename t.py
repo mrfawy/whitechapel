@@ -20,8 +20,11 @@ def plot(g):
 
     pos={}
     for v in g.nodes():
-        pos[v]=[float(g.nodes[v]['x']),float(g.nodes[v]['y'])*-1]
+        pos[v]=[float(g.nodes[v]['x'])*1.3,float(g.nodes[v]['y'])*-1.4]
 
+    width=80
+    height=50
+    plt.figure(figsize=(width,height))
     nx.draw_networkx(g,pos=pos,labels=labels,node_color=node_color)
     plt.show()
 def nodeToColor(g,nodeIdx):
@@ -117,6 +120,7 @@ def alleyNumToIds(g,alley):
 
 def loadGraph(graphPath="./board/board.graphml.gz",alleyPath="./board/alley.json"):
     g=nx.read_graphml(graphPath)
+    g=g.to_undirected()
     for v in g.nodes():
         g.nodes[v]['type']='crossing' if g.nodes[v]['shape_type']=='diamond' else 'spot'
 
@@ -133,30 +137,12 @@ def loadGraph(graphPath="./board/board.graphml.gz",alleyPath="./board/alley.json
     import json
     with open(alleyPath) as f:
         alleys=json.load(f)['alleys']
-        g.graph['alleys']=[alleyNumToIds(g,alley) for alley in alleys]
+        #g.graph['alleys']=[alleyNumToIds(g,alley) for alley in alleys]
 
 
     return g
 
 
-
-#reachable=jackNextFrom(g,nodeLabeltoIdx(g,'113'))
-#for v in reachable:
-#    g.nodes[v]['jack']=True
-#print(getLabels(g,reachable))
-
-#one=nodeLabeltoIdx(g,'1')
-#paths=updateCandidatePaths(g,[[one]])
-#for i in range(3):
-#    paths=updateCandidatePaths(g,paths)
-#print(paths)
-#print("========================")
-#print(getLabels(g,getCandidateLastSpots(paths)))
-#print(calcCriticalSpots(paths))
-
-#for v in getCandidateLastSpots(paths):
-#    g.nodes[v]['jack']=True
-#plot(g)
 
 def showInfo(g,paths,clues):
     os.system("clear")
@@ -175,7 +161,7 @@ g=loadGraph()
 
 for v in g.nodes():
     print({v:g.nodes[v]})
-#plot(g)
+plot(g)
 start=None
 paths=[]
 clues=[]

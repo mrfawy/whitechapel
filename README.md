@@ -20,3 +20,9 @@ Draft:
 notes:
 https://www.reddit.com/r/boardgames/comments/3e8sjo/what_are_your_tips_for_the_police_in_letters_from/
 
+use graph editor : https://www.yworks.com/products/yed
+
+check:
+https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.simple_paths.shortest_simple_paths.html#networkx.algorithms.simple_paths.shortest_simple_paths
+
+https://stackoverflow.com/questions/7034/graph-visualization-library-in-javascript

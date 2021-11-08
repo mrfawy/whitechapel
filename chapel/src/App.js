@@ -28,7 +28,16 @@ function App() {
         />
       </div>
       <div>
-        <p>controls here</p>
+        <p>controls here </p>
+        <div>
+          <p>next </p>
+        </div>
+        <div>
+          <p>shortest bobbie path</p>
+        </div>
+        <div>
+          <p>move bobbie</p>
+        </div>
       </div>
     </div>
   );

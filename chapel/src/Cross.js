@@ -1,9 +1,9 @@
 import React from "react";
 
-function Cross({ x, y, width, disabled }) {
+function Cross({ id, x, y, width, disabled }) {
   const center = width / 2;
   return (
-    <g transform={`translate(${x},${y})`}>
+    <g key={id} transform={`translate(${x},${y})`}>
       <rect
         width={width}
         height={width}

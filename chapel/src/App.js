@@ -30,7 +30,16 @@ function App() {
       <div>
         <p>controls here </p>
         <div>
-          <p>next </p>
+          {" "}
+          <p>next </p>{" "}
+        </div>
+        <div>
+          {" "}
+          <p>next Alley</p>{" "}
+        </div>
+        <div>
+          {" "}
+          <p>next Coach</p>{" "}
         </div>
         <div>
           <p>shortest bobbie path</p>

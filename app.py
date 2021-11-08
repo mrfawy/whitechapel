@@ -1,4 +1,6 @@
 from flask import Flask, jsonify
+import GraphLoader as gl
+from Game import Game
 import t
 
 app = Flask(__name__)
@@ -11,8 +13,10 @@ def index():
 
 @app.route("/board")
 def board():
-    g = t.loadGraph()
-    response = jsonify(t.graphJson(g))
+
+    g = gl.loadGraph()
+    game = Game("123", g)
+    response = jsonify(game.getGraphAsJson(game.getBoardGraph()))
     response.headers.add('Access-Control-Allow-Origin', '*')
     return response
 

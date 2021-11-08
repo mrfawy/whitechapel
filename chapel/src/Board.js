@@ -37,13 +37,8 @@ function Board({ width, height }) {
       onChangeTool={setTool}
       value={value}
       onChangeValue={setValue}
-      onZoom={(e) => console.log("zoom")}
-      onPan={(e) => console.log("pan")}
-      onClick={(event) =>
-        console.log("click", event.x, event.y, event.originalEvent)
-      }
     >
-      <svg width={width * 2} height={height * 2}>
+      <svg width={width * 2} height={height * 4}>
         <Graph disabled={false} />
       </svg>
     </ReactSVGPanZoom>

@@ -1,46 +1,53 @@
-import React,{useReducer} from 'react'
-import Spot from './Spot'
-import Edge from './Edge'
-const clickBobbie=(ev)=> 
-   console.log(ev)
+import React, { useReducer, useRef, useState, useEffect } from "react";
+import {
+  INITIAL_VALUE,
+  ReactSVGPanZoom,
+  TOOL_NONE,
+  fitSelection,
+  zoomOnViewerCenter,
+  fitToViewer,
+} from "react-svg-pan-zoom";
+import Graph from "./Graph";
+const clickBobbie = (ev) => console.log(ev);
 
-const spotWidth=50
-const crossWidth=20
-const nodes=[
-    {id:'n1', label:'195', x:100 ,y:100 , type:'spot'},
-    {id:'n2', label:'20', x:200 ,y:300, type:'spot'},
-    {id:'n3', label:'84', x:300 ,y:400, type:'spot'},
-]
-const links=[
-    {source:nodes[0] ,target:nodes[1] },
-    {source:nodes[1] ,target:nodes[2] }
+function Board({ width, height }) {
+  const Viewer = useRef(null);
+  const [tool, setTool] = useState(TOOL_NONE);
+  const [value, setValue] = useState(INITIAL_VALUE);
 
-]
-function Board({width,height}) {
+  useEffect(() => {
+    Viewer.current.fitToViewer();
+  }, []);
 
-    
-    return (
+  /* Read all the available methods in the documentation */
+  const _zoomOnViewerCenter1 = () => Viewer.current.zoomOnViewerCenter(1.1);
+  const _fitSelection1 = () => Viewer.current.fitSelection(40, 40, 200, 200);
+  const _fitToViewer1 = () => Viewer.current.fitToViewer();
 
-        <svg width={width} height={height}>
-
-    {
-     nodes.map((n)=>{
-           return  <Spot id={n.id}  label={n.label} x={n.x}  y={n.y} width={spotWidth}/>
-            })
-    }
-
-    {
-     links.map((e)=>{
-           return  <Edge source={e.source} target={e.target} spotWidth={spotWidth} crossWidth={crossWidth} />
-            })
-    }
-
-<g transform="translate(150,150)"> <rect width={20} height={20} transform="rotate(45,10,10)"/> </g>
-<g transform="translate(450,450)"> <rect width={20} height={20} transform="rotate(45,10,10)" filter="drop-shadow( 0px 0px 10px #ffff00"/> </g>
-
-
-        </svg>
-    )
+  /* keep attention! handling the state in the following way doesn't fire onZoom and onPam hooks */
+  const _zoomOnViewerCenter2 = () => setValue(zoomOnViewerCenter(value, 1.1));
+  const _fitSelection2 = () => setValue(fitSelection(value, 40, 40, 200, 200));
+  const _fitToViewer2 = () => setValue(fitToViewer(value));
+  return (
+    <ReactSVGPanZoom
+      ref={Viewer}
+      width={width}
+      height={width}
+      tool={tool}
+      onChangeTool={setTool}
+      value={value}
+      onChangeValue={setValue}
+      onZoom={(e) => console.log("zoom")}
+      onPan={(e) => console.log("pan")}
+      onClick={(event) =>
+        console.log("click", event.x, event.y, event.originalEvent)
+      }
+    >
+      <svg width={width * 3} height={height * 3}>
+        <Graph disabled={false} />
+      </svg>
+    </ReactSVGPanZoom>
+  );
 }
 
-export default Board
+export default Board;

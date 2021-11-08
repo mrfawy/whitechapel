@@ -1,27 +1,37 @@
-import React,{useState,useEffect} from 'react'
-import Board from './Board'
+import React, { useState, useEffect } from "react";
+import Board from "./Board";
 
 function App() {
-const [screenSize, getDimension] = useState({
+  const [screenSize, getDimension] = useState({
     dynamicWidth: window.innerWidth,
-    dynamicHeight: window.innerHeight
+    dynamicHeight: window.innerHeight,
   });
   const setDimension = () => {
     getDimension({
       dynamicWidth: window.innerWidth,
-      dynamicHeight: window.innerHeight
-    })
-  }
+      dynamicHeight: window.innerHeight,
+    });
+  };
   useEffect(() => {
-    window.addEventListener('resize', setDimension);
-    
-    return(() => {
-        window.removeEventListener('resize', setDimension);
-    })
-  }, [screenSize])
-    return (
-        <Board width={screenSize.dynamicWidth} height={screenSize.dynamicHeight}/>
-    )
+    window.addEventListener("resize", setDimension);
+
+    return () => {
+      window.removeEventListener("resize", setDimension);
+    };
+  }, [screenSize]);
+  return (
+    <div className="app" style={{ display: "flex" }}>
+      <div>
+        <Board
+          width={screenSize.dynamicWidth * 0.8}
+          height={screenSize.dynamicHeight}
+        />
+      </div>
+      <div>
+        <p>controls here</p>
+      </div>
+    </div>
+  );
 }
 
-export default App
+export default App;

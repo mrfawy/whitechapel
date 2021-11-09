@@ -4,7 +4,7 @@ import Game from "./Game";
 
 function Board({ width, height, actionState, setActionState }) {
   return (
-    <div width={width} height={height}>
+    <div>
       <TransformWrapper
         initialScale={0.5}
         minScale={0.25}
@@ -12,11 +12,8 @@ function Board({ width, height, actionState, setActionState }) {
         centerZoomedOut={true}
         doubleClick={{ mode: "reset" }}
       >
-        <TransformComponent
-          wrapperStyle={{ width: width, height: height }}
-          wdth={width}
-          height={height}
-        >
+        <TransformComponent wrapperStyle={{ width: width, height: height }}>
+          {" "}
           <svg width={width * 4} height={height * 4}>
             <Game />
           </svg>

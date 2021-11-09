@@ -26,15 +26,16 @@ function App() {
   }, [screenSize]);
 
   return (
-    <div className="app" style={{ display: "flex" }}>
-      <div>
-        <Board
-          width={screenSize.dynamicWidth * 0.8}
-          height={screenSize.dynamicHeight - nightBarHeight}
-        />
-        <Night width={screenSize.dynamicWidth * 0.8} height={nightBarHeight} />
-      </div>
+    <div
+      className="app"
+      style={{ display: "flex", flexFlow: "row", flexWrap: "wrap" }}
+    >
+      <Board
+        width={screenSize.dynamicWidth * 0.8}
+        height={screenSize.dynamicHeight - nightBarHeight}
+      />
       <ControlPanel />
+      <Night width={screenSize.dynamicWidth * 0.8} height={nightBarHeight} />
     </div>
   );
 }

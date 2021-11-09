@@ -23,6 +23,7 @@ function Edge({ edge, spotWidth, crossWidth, disabled }) {
       className={[
         "edge",
         highlighted ? "highlighted" : "",
+        edge.path ? "path" : "",
         edge.disaled || disabled ? "disabled" : "",
       ].join(" ")}
       onClick={onClick}

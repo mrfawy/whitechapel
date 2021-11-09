@@ -2,9 +2,11 @@ import React from "react";
 import DropdownButton from "react-bootstrap/DropdownButton";
 import Dropdown from "react-bootstrap/Dropdown";
 import PlaceKill from "./PlaceKill";
+import NightLegend from "../components/nightLegend/NightLegend";
 function ControlPanel() {
   return (
     <div
+      className="night"
       style={{
         display: "flex",
         flexDirection: "column",
@@ -21,15 +23,10 @@ function ControlPanel() {
         <Dropdown.Item href="#/action-2">Alley</Dropdown.Item>
         <Dropdown.Item href="#/action-3">Coach</Dropdown.Item>
       </DropdownButton>
-      <div>
-        <p>next Coach</p>
-      </div>
-      <div>
-        <p>shortest bobbie path</p>
-      </div>
-      <div>
-        <p>move bobbie</p>
-      </div>
+      <NightLegend />
+      <div>shortest bobbie path</div>
+      <div>move bobbie</div>
+      <div>show alleys from spot</div>
     </div>
   );
 }

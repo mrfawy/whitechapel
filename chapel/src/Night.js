@@ -6,6 +6,11 @@ import normalNight from "./images/normal-night.png";
 import emptyNight from "./images/empty.jpg";
 
 const nights = [
+  { id: "V", visited: false, hasJack: false, wasCoach: true, wasAlley: true },
+  { id: "IV", visited: false, hasJack: false, wasCoach: true, wasAlley: true },
+  { id: "III", visited: false, hasJack: false, wasCoach: true, wasAlley: true },
+  { id: "II", visited: false, hasJack: false, wasCoach: true, wasAlley: true },
+  { id: "I", visited: false, hasJack: false, wasCoach: true, wasAlley: true },
   { id: 1, visited: true, hasJack: false, wasCoach: true, wasAlley: false },
   { id: 2, visited: true, hasJack: false, wasCoach: false, wasAlley: true },
   { id: 3, visited: true, hasJack: false, wasCoach: false, wasAlley: false },
@@ -23,15 +28,6 @@ const nights = [
   { id: 13, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
   { id: 14, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
   { id: 15, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
-  { id: 16, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
-  { id: 17, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
-  { id: 18, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
-  { id: 19, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
-  { id: 21, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
-  { id: 22, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
-  { id: 23, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
-  { id: 24, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
-  { id: 25, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
 ];
 const nightWidth = 50;
 const margin = { top: 2, bottom: 2 };
@@ -49,19 +45,12 @@ const getImage = (night) => {
     return normalNight;
   }
 };
-function Night({ width, height }) {
+function Night() {
   return (
-    <div
-      width={width}
-      height={height}
-      style={{
-        display: "flex",
-        justifyContent: "center",
-      }}
-    >
+    <div className="night">
       {nights.map((n, i) => {
         return (
-          <svg key={i}>
+          <svg key={i} width={nightWidth}>
             <g>
               <circle
                 cx={nightWidth / 2}
@@ -82,6 +71,10 @@ function Night({ width, height }) {
               >
                 <title>{n.id}</title>
               </image>
+              <text x={nightWidth / 2} y={nightWidth / 2}>
+                {" "}
+                {n.id}
+              </text>
             </g>
           </svg>
         );

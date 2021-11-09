@@ -10,7 +10,14 @@ function Graph({ disabled }) {
   useEffect(() => {
     const fetchData = async () => {
       const response = await fetch("http://10.8.3.3:5000/board");
-      const newData = await response.json();
+      let newData = await response.json();
+      newData.path = [
+        { source: "n0", target: "n6" },
+        { source: "n6", target: "n1" },
+        { source: "n1", target: "n4" },
+        { source: "n4", target: "n18" },
+        { source: "n18", target: "n53" },
+      ];
       setBoard(newData);
     };
     fetchData();
@@ -28,6 +35,21 @@ function Graph({ disabled }) {
                 source: board.nodes.find((n) => n.id === e.source),
                 target: board.nodes.find((n) => n.id === e.target),
                 disabled: false,
+              }}
+              spotWidth={spotWidth}
+              crossWidth={crossWidth}
+              disabled={disabled}
+            />
+          );
+        })}
+        {board.path.map((e, i) => {
+          return (
+            <Edge
+              key={`path-${i}`}
+              edge={{
+                source: board.nodes.find((n) => n.id === e.source),
+                target: board.nodes.find((n) => n.id === e.target),
+                path: true,
               }}
               spotWidth={spotWidth}
               crossWidth={crossWidth}

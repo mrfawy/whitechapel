@@ -24,6 +24,7 @@ function Graph({ disabled }) {
         {board.links.map((e, i) => {
           return (
             <Edge
+              key={i}
               id={i}
               source={board.nodes.find((n) => n.id === e.source)}
               target={board.nodes.find((n) => n.id === e.target)}
@@ -36,6 +37,7 @@ function Graph({ disabled }) {
           if (n.type === "spot") {
             return (
               <Spot
+                key={n.id}
                 id={n.id}
                 label={n.label}
                 x={n.x}
@@ -47,6 +49,7 @@ function Graph({ disabled }) {
           } else {
             return (
               <Cross
+                key={n.id}
                 id={n.id}
                 x={n.x}
                 y={n.y}

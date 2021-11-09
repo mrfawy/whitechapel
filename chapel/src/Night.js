@@ -25,10 +25,16 @@ const nights = [
   { id: 15, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
   { id: 16, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
   { id: 17, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
+  { id: 18, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
+  { id: 19, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
+  { id: 21, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
+  { id: 22, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
+  { id: 23, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
+  { id: 24, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
+  { id: 25, visited: false, hasJack: false, wasCoach: true, wasAlley: true },
 ];
-const nightOffset = 50;
 const nightWidth = 50;
-const margin = { top: 2, bottom: 2, left: 40, right: 20 };
+const margin = { top: 2, bottom: 2 };
 const getImage = (night) => {
   if (!night.visited) {
     return emptyNight;
@@ -45,37 +51,42 @@ const getImage = (night) => {
 };
 function Night({ width, height }) {
   return (
-    <svg width={width} height={height}>
+    <div
+      width={width}
+      height={height}
+      style={{
+        display: "flex",
+        justifyContent: "center",
+      }}
+    >
       {nights.map((n, i) => {
         return (
-          <g
-            transform={`translate(${
-              i * nightOffset + nightWidth + margin.left
-            },0)`}
-          >
-            <circle
-              cx={nightWidth / 2}
-              cy={nightWidth / 2}
-              fill="none"
-              stroke="black"
-              strokeWidth="2"
-              r={nightWidth / 2 - margin.top}
-            />
-            <image
-              key={i}
-              href={getImage(n)}
-              width={nightWidth}
-              height={nightWidth}
-              stroke="black"
-              strokeWidth="2"
-              clipPath="circle(40%)"
-            >
-              <title>{n.id}</title>
-            </image>
-          </g>
+          <svg key={i}>
+            <g>
+              <circle
+                cx={nightWidth / 2}
+                cy={nightWidth / 2}
+                fill="none"
+                stroke="black"
+                strokeWidth="2"
+                r={nightWidth / 2 - margin.top}
+              />
+              <image
+                key={i}
+                href={getImage(n)}
+                width={nightWidth}
+                height={nightWidth}
+                stroke="black"
+                strokeWidth="2"
+                clipPath="circle(40%)"
+              >
+                <title>{n.id}</title>
+              </image>
+            </g>
+          </svg>
         );
       })}
-    </svg>
+    </div>
   );
 }
 

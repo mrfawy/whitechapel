@@ -1,17 +1,6 @@
-import React, { useReducer, useRef, useState, useEffect } from "react";
-import {
-  INITIAL_VALUE,
-  ReactSVGPanZoom,
-  TOOL_NONE,
-  fitSelection,
-  zoomOnViewerCenter,
-  fitToViewer,
-} from "react-svg-pan-zoom";
-
+import React from "react";
 import { TransformWrapper, TransformComponent } from "react-zoom-pan-pinch";
 import Game from "./Game";
-import Graph from "./Graph";
-const clickBobbie = (ev) => console.log(ev);
 
 function Board({ width, height, actionState, setActionState }) {
   return (

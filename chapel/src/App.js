@@ -3,8 +3,10 @@ import DropdownButton from "react-bootstrap/DropdownButton";
 import Button from "react-bootstrap/Button";
 import Dropdown from "react-bootstrap/Dropdown";
 import Board from "./Board";
+import Night from "./Night";
 import PlaceKill from "./actions/PlaceKill";
 
+const nightBarHeight = 50;
 function App() {
   const [screenSize, updateDimension] = useState({
     dynamicWidth: window.innerWidth,
@@ -32,9 +34,10 @@ function App() {
   return (
     <div className="app" style={{ display: "flex" }}>
       <div>
+        <Night width={screenSize.dynamicWidth * 0.8} height={nightBarHeight} />
         <Board
           width={screenSize.dynamicWidth * 0.8}
-          height={screenSize.dynamicHeight}
+          height={screenSize.dynamicHeight - nightBarHeight}
         />
       </div>
       <div>

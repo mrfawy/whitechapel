@@ -10,7 +10,7 @@ function Graph({ disabled }) {
   const [board, setBoard] = useState(null);
   useEffect(() => {
     const fetchData = async () => {
-      const response = await fetch("http://10.8.2.4:5000/board");
+      const response = await fetch("http://10.8.1.2:5000/board");
       const newData = await response.json();
       setBoard(newData);
     };

@@ -34,11 +34,11 @@ function App() {
   return (
     <div className="app" style={{ display: "flex" }}>
       <div>
-        <Night width={screenSize.dynamicWidth * 0.8} height={nightBarHeight} />
         <Board
           width={screenSize.dynamicWidth * 0.8}
           height={screenSize.dynamicHeight - nightBarHeight}
         />
+        <Night width={screenSize.dynamicWidth * 0.8} height={nightBarHeight} />
       </div>
       <div>
         <p>controls here </p>

@@ -28,6 +28,7 @@ const nights = [
 ];
 const nightOffset = 50;
 const nightWidth = 50;
+const margin = { top: 2, bottom: 2, left: 40, right: 20 };
 const getImage = (night) => {
   if (!night.visited) {
     return emptyNight;
@@ -47,14 +48,18 @@ function Night({ width, height }) {
     <svg width={width} height={height}>
       {nights.map((n, i) => {
         return (
-          <g transform={`translate(${i * nightOffset + nightWidth},0)`}>
+          <g
+            transform={`translate(${
+              i * nightOffset + nightWidth + margin.left
+            },0)`}
+          >
             <circle
               cx={nightWidth / 2}
               cy={nightWidth / 2}
               fill="none"
               stroke="black"
               strokeWidth="2"
-              r={nightWidth / 2}
+              r={nightWidth / 2 - margin.top}
             />
             <image
               key={i}

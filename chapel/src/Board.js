@@ -7,10 +7,11 @@ import {
   zoomOnViewerCenter,
   fitToViewer,
 } from "react-svg-pan-zoom";
+import Game from "./Game";
 import Graph from "./Graph";
 const clickBobbie = (ev) => console.log(ev);
 
-function Board({ width, height }) {
+function Board({ width, height, actionState, setActionState }) {
   const Viewer = useRef(null);
   const [tool, setTool] = useState(TOOL_NONE);
   const [value, setValue] = useState(INITIAL_VALUE);
@@ -39,7 +40,7 @@ function Board({ width, height }) {
       onChangeValue={setValue}
     >
       <svg width={width * 2} height={height * 4}>
-        <Graph disabled={false} />
+        <Game />
       </svg>
     </ReactSVGPanZoom>
   );

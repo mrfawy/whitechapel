@@ -1,13 +1,17 @@
 import React, { useState, useEffect } from "react";
+import DropdownButton from "react-bootstrap/DropdownButton";
+import Button from "react-bootstrap/Button";
+import Dropdown from "react-bootstrap/Dropdown";
 import Board from "./Board";
+import PlaceKill from "./actions/PlaceKill";
 
 function App() {
-  const [screenSize, getDimension] = useState({
+  const [screenSize, updateDimension] = useState({
     dynamicWidth: window.innerWidth,
     dynamicHeight: window.innerHeight,
   });
   const setDimension = () => {
-    getDimension({
+    updateDimension({
       dynamicWidth: window.innerWidth,
       dynamicHeight: window.innerHeight,
     });
@@ -19,6 +23,12 @@ function App() {
       window.removeEventListener("resize", setDimension);
     };
   }, [screenSize]);
+
+  const [actionState, setActionState] = useState({
+    action: null,
+    highlightedNode: null,
+  });
+
   return (
     <div className="app" style={{ display: "flex" }}>
       <div>
@@ -29,14 +39,13 @@ function App() {
       </div>
       <div>
         <p>controls here </p>
-        <div>
-          {" "}
-          <p>next </p>{" "}
-        </div>
-        <div>
-          {" "}
-          <p>next Alley</p>{" "}
-        </div>
+        <PlaceKill />
+
+        <DropdownButton id="dropdown-basic-button" title="Next">
+          <Dropdown.Item href="#/action-1">Step</Dropdown.Item>
+          <Dropdown.Item href="#/action-2">Alley</Dropdown.Item>
+          <Dropdown.Item href="#/action-3">Coach</Dropdown.Item>
+        </DropdownButton>
         <div>
           {" "}
           <p>next Coach</p>{" "}

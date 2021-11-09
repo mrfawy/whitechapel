@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { scaleSequential } from "d3-scale";
 import {
   interpolateViridis,
@@ -8,34 +8,42 @@ import {
 import { scaleOrdinal } from "d3-scale";
 const shadowOffset = 10;
 
-const hover = (ev) => console.log("hovered over:" + ev);
 //const candidatePathColor = scaleSequential() .domain([1, 195]) .interpolator(interpolatePuRd);
 
 const candidatePathColor = scaleSequential()
   .domain([1, 100])
   .range(["#BD2D28", "#712422"]);
-function Spot({
-  id,
-  label,
-  x,
-  y,
-  width,
-  disabled,
-  highlighted,
-  highlightColor = "#00ff00",
-}) {
+const highlightColor = "#00ff00";
+function Spot({ id, label, x, y, width, disabled = false }) {
+  const [fill, setFill] = useState(candidatePathColor(+label));
+  const [highlighted, setHighlighted] = useState(false);
+
+  const onMouseEnter = (ev) => {
+    setFill("blue");
+    setHighlighted(true);
+  };
+  const onMouseLeave = (ev) => {
+    setFill(candidatePathColor(+label));
+    setHighlighted(false);
+  };
+  const onClick = (ev) => {
+    if (!disabled) {
+      alert("hi");
+    }
+  };
   return (
     <g
       key={id}
       transform={`translate(${x},${y})`}
-      onClick={!disabled ? (ev) => alert("hi") : ""}
-      onMouseEnter={hover}
+      onClick={onClick}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
     >
       <circle
         cx={width / 2}
         cy={width / 2}
         r={width / 2}
-        fill={candidatePathColor(+label)}
+        fill={fill}
         filter={
           highlighted
             ? `drop-shadow(0px 0px ${shadowOffset}px ${highlightColor})`

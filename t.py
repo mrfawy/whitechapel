@@ -243,7 +243,7 @@ def CLI():
 
 def graphJson(g: nx.Graph):
     nodes = [{"id": n, "type": g.nodes[n]['type'], "label":g.nodes[n]
-              ['label'], "x":g.nodes[n]['x'], "y":g.nodes[n]['y']} for n in g.nodes]
+              ['label'], "x":float(g.nodes[n]['x']), "y":float(g.nodes[n]['y'])} for n in g.nodes]
     edges = [{"source": u, "target": v} for (u, v) in g.edges]
     return {
         "nodes": nodes,

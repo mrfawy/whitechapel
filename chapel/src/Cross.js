@@ -1,15 +1,36 @@
-import React from "react";
+import React, { useState } from "react";
 
-function Cross({ id, x, y, width, disabled }) {
+function Cross({ node, width, disabled }) {
   const center = width / 2;
+  const [highlighted, setHighlighted] = useState(false);
+  const onMouseEnter = (ev) => {
+    setHighlighted(true);
+  };
+  const onMouseLeave = (ev) => {
+    setHighlighted(false);
+  };
+  const onClick = (ev) => {
+    if (!disabled) {
+      alert(JSON.stringify(node));
+    }
+  };
   return (
-    <g key={id} transform={`translate(${x},${y})`}>
+    <g
+      className={[
+        "cross",
+        highlighted ? "highlighted" : "",
+        node.disaled || disabled ? "disabled" : "",
+      ].join(" ")}
+      transform={`translate(${node.x},${node.y})`}
+      onClick={onClick}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+    >
       <rect
         width={width}
         height={width}
         transform={`rotate(45,${center},${center})`}
-        filter="drop-shadow( 0px 0px 10px #ffff00"
-      />{" "}
+      />
     </g>
   );
 }

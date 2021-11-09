@@ -1,0 +1,50 @@
+body {
+  overflow: hidden;
+}
+.spot {
+}
+
+.spot.highlighted circle {
+  /* #filter: drop-shadow (0px 0px 10px #00ff00); */
+  filter: drop-shadow(0 0 0.75rem crimson);
+  fill: #059dc0;
+}
+.spot.disabled circle {
+  fill: grey;
+}
+/* Cross */
+.cross {
+}
+
+.cross.highlighted rect {
+  /* #filter: drop-shadow (0px 0px 10px #00ff00); */
+  filter: drop-shadow(0 0 0.75rem crimson);
+  fill: orange;
+}
+.cross.disabled rect {
+  fill: grey;
+}
+
+/* edge */
+.edge {
+}
+.edge line {
+  stroke: #ada7a7;
+  stroke-dasharray: 5 5;
+  stroke-width: 2;
+}
+
+.edge line.background {
+  stroke: #d3d3cb;
+  stroke-width: 20;
+  stroke-dasharray: none;
+}
+.edge.highlighted line {
+  /* #filter: drop-shadow (0px 0px 10px #00ff00); */
+  filter: drop-shadow(0 0 0.75rem crimson);
+  stroke: purple;
+  stroke-width: 4;
+}
+.edge.disabled line {
+  stroke: grey;
+}

@@ -13,7 +13,6 @@ function Board({ width, height, actionState, setActionState }) {
         doubleClick={{ mode: "reset" }}
       >
         <TransformComponent wrapperStyle={{ width: width, height: height }}>
-          {" "}
           <svg width={width * 4} height={height * 4}>
             <Game />
           </svg>

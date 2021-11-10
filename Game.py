@@ -20,8 +20,16 @@ class Game:
         nodes = [{"id": n, "type": g.nodes[n]['type'], "label":g.nodes[n]
                   ['label'], "x":float(g.nodes[n]['x']), "y":float(g.nodes[n]['y'])} for n in g.nodes]
         edges = [{"source": u, "target": v} for (u, v) in g.edges]
+        path = [
+            {"source": "n0", "target": "n6"},
+            {"source": "n6", "target": "n1"},
+            {"source": "n1", "target": "n4"},
+            {"source": "n4", "target": "n18"},
+            {"source": "n18", "target": "n53"}
+        ]
         return {
             "nodes": nodes,
-            "links": edges
+            "links": edges,
+            "path": path
 
         }

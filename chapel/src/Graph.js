@@ -1,27 +1,18 @@
 import React, { useEffect, useState } from "react";
+import { useSelector, useDispatch } from "react-redux";
 import Spot from "./Spot";
 import Edge from "./Edge";
 import Cross from "./Cross";
+import { getGraph } from "./features/boardSlice";
 
 const spotWidth = 50;
 const crossWidth = 20;
 function Graph({ disabled }) {
-  const [board, setBoard] = useState(null);
+  const dispatch = useDispatch();
+  const board = useSelector((state) => state.board.graph);
   useEffect(() => {
-    const fetchData = async () => {
-      const response = await fetch("http://10.8.3.3:5000/board");
-      let newData = await response.json();
-      newData.path = [
-        { source: "n0", target: "n6" },
-        { source: "n6", target: "n1" },
-        { source: "n1", target: "n4" },
-        { source: "n4", target: "n18" },
-        { source: "n18", target: "n53" },
-      ];
-      setBoard(newData);
-    };
-    fetchData();
-  }, []);
+    dispatch(getGraph());
+  }, [dispatch]);
 
   if (!board) return "loading";
   else

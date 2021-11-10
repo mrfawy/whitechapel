@@ -5,9 +5,11 @@ import "bootstrap/dist/css/bootstrap.min.css";
 import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
 import nightReducer from "./features/night";
+import boardReducer from "./features/boardSlice";
 const store = configureStore({
   reducer: {
     night: nightReducer,
+    board: boardReducer,
   },
 });
 reactDom.render(

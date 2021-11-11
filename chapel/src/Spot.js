@@ -1,17 +1,28 @@
 import React, { useState } from "react";
 import { scaleSequential } from "d3-scale";
-import { interpolateViridis, interpolateReds } from "d3-scale-chromatic";
+import { useSelector, useDispatch } from "react-redux";
+import { interpolateViridis, interpolateYlOrRd } from "d3-scale-chromatic";
 
-//const candidatePathColor = scaleSequential() .domain([1, 195]) .interpolator(interpolatePuRd);
-
-const candidatePathColor = scaleSequential()
-  .domain([1, 200])
-  .range(["#ffffff", "#ff0000"])
-  .interpolator(interpolateReds);
-
+const calcCandidateFill = (nodeId, candidate, currentFill) => {
+  if (candidate && candidate.critical && candidate.critical.length > 0) {
+    const max = candidate.critical[0].score;
+    const min = candidate.critical[candidate.critical.length - 1].score;
+    const candidatePathColor = scaleSequential()
+      .domain([min, max])
+      .interpolator(interpolateYlOrRd);
+    const spotScore = candidate.critical.find((cr) => cr.node == nodeId);
+    if (spotScore) {
+      return candidatePathColor(+spotScore.score);
+    } else {
+      return currentFill;
+    }
+  }
+};
 function Spot({ node, width, disabled = false }) {
-  const [fill, setFill] = useState(candidatePathColor(+node.label));
   const [highlighted, setHighlighted] = useState(false);
+
+  const candidate = useSelector((state) => state.candidate.data);
+  const fill = calcCandidateFill(node.id, candidate, "#808080");
 
   const onMouseEnter = (ev) => {
     setHighlighted(true);

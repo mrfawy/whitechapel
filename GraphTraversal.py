@@ -1,0 +1,55 @@
+import networkx as nx
+from collections import deque
+
+
+def isCrossing(g: nx.Graph, nodeIdx):
+    return g.nodes[nodeIdx]['type'] == 'crossing'
+
+
+def findAlleyAdjacentSpots(g: nx.Graph, nodeIdx):
+    res = []
+    for alley in g.graph['alleys']:
+        if nodeIdx in alley:
+            res.extend(alley)
+    res = list(set(res))
+    res = [r for r in res if r != nodeIdx]
+    return res
+
+
+def findAdjacentSpots(g: nx.Graph, nodeIdx):
+    q = deque()
+    q.extend(list(nx.neighbors(g, nodeIdx)))
+    visited = [nodeIdx]
+    res = []
+    while q:
+        x = q.popleft()
+        visited.append(x)
+        if isCrossing(g, x):
+            adj = list(nx.neighbors(g, x))
+            for v in adj:
+                if v not in visited:
+                    q.append(v)
+        else:
+            res.append(x)
+    return res
+
+
+def allShortestPaths(g: nx.Graph, gJack: nx.Graph, gPolice: nx.Graph, source, target):
+    # moving jack
+    if not isCrossing(g, source) and not isCrossing(g, target):
+        return nx.algorithms.all_shortest_paths(gJack, source, target)
+
+    # moving police
+    if isCrossing(source):
+        if isCrossing(g, target):
+            return nx.algorithms.all_shortest_paths(gPolice, source, target)
+        # target is a spot -> change target to  nearest crossings
+        else:
+
+
+def allSimplePaths(g: nx.Graph, source, target, cutoff):
+    return nx.algorithms.all_simple_paths(g, source, target, cutoff)
+
+
+def shortestPath(g: nx.Graph, source, target):
+    return nx.algorithms.shortest_path(g, source, target)

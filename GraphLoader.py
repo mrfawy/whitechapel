@@ -1,4 +1,5 @@
 import networkx as nx
+import GraphTraversal as gt
 import os
 
 
@@ -24,3 +25,51 @@ def loadGraph(graphPath="./board/board.graphml.gz", alleyPath="./board/alley.jso
         #g.graph['alleys']=[labelstoIds(label_id,alley) for alley in alleys]
 
     return g
+
+
+def calcPoliceGraph(g: nx.Graph):
+    # equavlent graph from police, no spots
+    # for each spot(S) edge(u_i,s) connect u_i, u_j with an edge , remove spot(S) and all its edges
+    pg = g.copy()
+    spots = []
+    for n in pg.nodes:
+        if(pg.nodes[n]['type'] == 'spot'):
+            neighbors = list(nx.neighbors(pg, n))
+            for i in range(0, len(neighbors)-1):
+                for j in range(i+1, len(neighbors)):
+                    pg.add_edge(neighbors[i], neighbors[j], weight=0)
+            spots.append(n)
+    pg.remove_nodes_from(spots)
+    return pg
+
+
+def calcJackGraph(g: nx.Graph):
+    # find adjacent spot nodes and connect them directly, remove all crossing
+    pg = g.copy()
+    crossings = []
+    for n in pg.nodes:
+        if(pg.nodes[n]['type'] != 'spot'):
+            crossings.append(n)
+        else:
+            for adj in gt.findAdjacentSpots(pg, n):
+                pg.add_edge(n, adj)
+
+    pg.remove_nodes_from(crossings)
+    return pg
+
+
+def getGraphAsJson(g: nx.Graph):
+    nodes = [{"id": n, "type": g.nodes[n]['type'], "label":g.nodes[n]
+              ['label'], "x":float(g.nodes[n]['x']), "y":float(g.nodes[n]['y'])} for n in g.nodes]
+    edges = [{"source": u, "target": v} for (u, v) in g.edges]
+    path = []
+    return {
+        "nodes": nodes,
+        "links": edges,
+        "path": path
+
+    }
+
+
+def getPathAsJson(path):
+    return [{"source": u, "target": v} for u, v in nx.utils.pairwise(path)]

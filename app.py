@@ -1,22 +1,147 @@
-from flask import Flask, jsonify
+from flask import Flask, jsonify, current_app
+from werkzeug.wrappers import response
 import GraphLoader as gl
+import GraphTraversal as gt
 from Game import Game
 import t
 
+
 app = Flask(__name__)
+
+game = Game("123", gl.loadGraph())
 
 
 @app.route("/")
 def index():
-    return jsonify({"name": "hello world!"})
+    return jsonify({"name": "Letters from white chapel server!"})
+
+
+@app.route("/reset")
+def reset():
+    global game
+    game = Game("123", gl.loadGraph())
+    return jsonify({"status": "ok"})
 
 
 @app.route("/board")
 def board():
+    response = jsonify(gl.getGraphAsJson(game.getBoardGraph()))
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
 
-    g = gl.loadGraph()
-    game = Game("123", g)
-    response = jsonify(game.getGraphAsJson(game.getBoardGraph()))
+
+@app.route("/board/police")
+def boardPolice():
+    g = gl.calcPoliceGraph(game.getBoardGraph())
+    response = jsonify(gl.getGraphAsJson(g))
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/board/jack")
+def boardJack():
+    g = gl.calcJackGraph(game.getBoardGraph())
+    response = jsonify(gl.getGraphAsJson(g))
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/start/<spotId>", methods=['GET'])
+def addStart(spotId):
+    global game
+    game.addStartingSpot(spotId)
+    response = jsonify({"status": "ok"})
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/search/empty/<spotId>", methods=['GET'])
+def searchEmpty(spotId):
+    global game
+    game.searchSpot(spotId)
+    response = jsonify({"status": "ok"})
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/search/clue/<spotId>", methods=['GET'])
+def searchClue(spotId):
+    global game
+    game.searchSpot(spotId, hasClue=True)
+    response = jsonify({"status": "ok"})
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/candidate")
+def candidatePaths():
+    global game
+    result = {
+        "candidate": {
+            "pathCount": len(game.paths),
+            "lastSpots": game.cache['lastSpots']
+        },
+        "critical": game.cache['critical'],
+        "clues": game.clues
+    }
+
+    response = jsonify(result)
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/next/normal")
+def nextNormal():
+    global game
+    game.moveStep()
+    response = jsonify({"status": "ok"})
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/next/alley")
+def nextAlley():
+    global game
+    game.moveStep(isAlley=True)
+    response = jsonify({"status": "ok"})
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/next/coach")
+def nextCoach():
+    global game
+    game.moveStep(isCoach=True)
+    response = jsonify({"status": "ok"})
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/shortest/<source>/<target>")
+def shortestPaths(source, target):
+    global game
+    paths = [gl.getPathAsJson(p) for p in gt.allShortestPaths(
+        game.gJack, source, target)]
+    response = jsonify(paths)
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/simple/<source>/<target>/<cutoff>")
+def simplePaths(source, target, cutoff):
+    global game
+    paths = [gl.getPathAsJson(p) for p in gt.allSimplePaths(
+        game.gJack, source, target, int(cutoff))]
+    response = jsonify(paths)
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/degree/jack")
+def degreeJack():
+
+    response = jsonify([{"node": n, "degree": d}
+                       for n, d in game.gJack.degree()])
     response.headers.add('Access-Control-Allow-Origin', '*')
     return response
 

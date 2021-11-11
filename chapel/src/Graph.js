@@ -3,17 +3,15 @@ import { useSelector, useDispatch } from "react-redux";
 import Spot from "./Spot";
 import Edge from "./Edge";
 import Cross from "./Cross";
-import { getGraph } from "./features/boardSlice";
-
+import { getGraph, getGraphPolice, getGraphJack } from "./features/boardSlice";
 const spotWidth = 50;
 const crossWidth = 20;
 function Graph({ disabled }) {
   const dispatch = useDispatch();
   const board = useSelector((state) => state.board.graph);
-  useEffect(() => {
-    dispatch(getGraph());
-  }, [dispatch]);
-
+  const paths = useSelector((state) => state.path.paths);
+  const currentPathIdx = useSelector((state) => state.path.currentPathIdx);
+  const candidate = useSelector((state) => state.candidate.data);
   if (!board) return "loading";
   else
     return (
@@ -33,21 +31,22 @@ function Graph({ disabled }) {
             />
           );
         })}
-        {board.path.map((e, i) => {
-          return (
-            <Edge
-              key={`path-${i}`}
-              edge={{
-                source: board.nodes.find((n) => n.id === e.source),
-                target: board.nodes.find((n) => n.id === e.target),
-                path: true,
-              }}
-              spotWidth={spotWidth}
-              crossWidth={crossWidth}
-              disabled={disabled}
-            />
-          );
-        })}
+        {paths &&
+          paths[currentPathIdx].map((e, i) => {
+            return (
+              <Edge
+                key={`path-${i}`}
+                edge={{
+                  source: board.nodes.find((n) => n.id === e.source),
+                  target: board.nodes.find((n) => n.id === e.target),
+                  path: true,
+                }}
+                spotWidth={spotWidth}
+                crossWidth={crossWidth}
+                disabled={disabled}
+              />
+            );
+          })}
         {board.nodes.map((n) => {
           if (n.type === "spot") {
             return (

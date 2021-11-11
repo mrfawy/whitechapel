@@ -12,7 +12,7 @@ function ShortestPath() {
   const paths = useSelector((state) => state.path.paths);
   const dispatch = useDispatch();
   const fetchShortestPaths = () =>
-    dispatch(getJackShortestPaths({ source: "n0", target: "n83" }));
+    dispatch(getJackShortestPaths({ source: "n89", target: "n36" }));
   const fetchSimplePaths = () =>
     dispatch(getJackSimplePaths({ source: "n0", target: "n83", cutoff: 8 }));
 

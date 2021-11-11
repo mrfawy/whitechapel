@@ -40,6 +40,16 @@ def calcPoliceGraph(g: nx.Graph):
                     pg.add_edge(neighbors[i], neighbors[j], weight=0)
             spots.append(n)
     pg.remove_nodes_from(spots)
+
+    # now all crossings 2 steps away should be connected as well as it still count as one police move
+    twoStepEdges = []
+    for n in pg.nodes:
+        for u in list(nx.neighbors(pg, n)):
+            for v in list(nx.neighbors(pg, u)):
+                twoStepEdges.append((n, v))
+
+    for u, v in twoStepEdges:
+        pg.add_edge(u, v)
     return pg
 
 

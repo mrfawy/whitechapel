@@ -121,7 +121,7 @@ def nextCoach():
 def shortestPaths(source, target):
     global game
     paths = [gl.getPathAsJson(p) for p in gt.allShortestPaths(
-        game.gJack, source, target)]
+        game.g, game.gJack, game.gPolice, source, target)]
     response = jsonify(paths)
     response.headers.add('Access-Control-Allow-Origin', '*')
     return response

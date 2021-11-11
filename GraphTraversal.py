@@ -40,11 +40,18 @@ def allShortestPaths(g: nx.Graph, gJack: nx.Graph, gPolice: nx.Graph, source, ta
         return nx.algorithms.all_shortest_paths(gJack, source, target)
 
     # moving police
-    if isCrossing(source):
+    if isCrossing(g, source):
         if isCrossing(g, target):
             return nx.algorithms.all_shortest_paths(gPolice, source, target)
         # target is a spot -> change target to  nearest crossings
         else:
+            adjCrossings = [v for v in list(
+                nx.neighbors(g, target)) if isCrossing(g, v)]
+            res = []
+            for adjCrossing in adjCrossings:
+                res.extend(nx.algorithms.all_shortest_paths(
+                    gPolice, source, adjCrossing))
+            return res
 
 
 def allSimplePaths(g: nx.Graph, source, target, cutoff):

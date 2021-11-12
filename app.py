@@ -139,11 +139,12 @@ def simplePaths(source, target, cutoff):
     return response
 
 
-@app.route("/degree/jack")
+@app.route("/degree")
 def degreeJack():
-
+    sortedDegrees = sorted(game.gJack.degree(),
+                           key=lambda x: x[1], reverse=True)
     response = jsonify([{"node": n, "degree": d}
-                       for n, d in game.gJack.degree()])
+                        for n, d in sortedDegrees])
     response.headers.add('Access-Control-Allow-Origin', '*')
     return response
 

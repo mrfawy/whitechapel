@@ -6,6 +6,7 @@ import Cross from "./Cross";
 import PathViewer from "./PathViewer";
 import ClueViewer from "./ClueViewer";
 import CandidateViewer from "./CandidateViewer";
+import DegreeViewer from "./DegreeViewer";
 const spotWidth = 50;
 const crossWidth = 20;
 function Graph({ disabled }) {
@@ -53,6 +54,7 @@ function Graph({ disabled }) {
         })}
         <CandidateViewer spotWidth={spotWidth} disabled={disabled} />
         <ClueViewer spotWidth={spotWidth} disabled={disabled} />
+        <DegreeViewer spotWidth={spotWidth} disabled={disabled} />
       </g>
     );
 }

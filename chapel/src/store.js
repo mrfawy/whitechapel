@@ -6,6 +6,7 @@ import degreeReducer from "./features/degreeSlice";
 import gameReducer from "./features/gameSlice";
 import pathReducer from "./features/pathSlice";
 import overlayReducer from "./features/overlaySlice";
+import alleyReducer from "./features/alleySlice";
 import FSMReducer from "./fsm/FSMSlice";
 const store = configureStore({
   reducer: {
@@ -15,6 +16,7 @@ const store = configureStore({
     night: nightReducer,
     candidate: candidateReducer,
     degree: degreeReducer,
+    alley: alleyReducer,
     overlay: overlayReducer,
     FSM: FSMReducer,
   },

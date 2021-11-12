@@ -3,6 +3,10 @@ import GraphTraversal as gt
 import os
 
 
+def nodeLabeltoIdx(g, label):
+    return [x for x in g.nodes() if g.nodes[x]['label'] == label][0]
+
+
 def loadGraph(graphPath="./board/board.graphml.gz", alleyPath="./board/alley.json"):
     g = nx.read_graphml(graphPath)
     g = g.to_undirected()
@@ -22,8 +26,10 @@ def loadGraph(graphPath="./board/board.graphml.gz", alleyPath="./board/alley.jso
     import json
     with open(alleyPath) as f:
         alleys = json.load(f)['alleys']
-        #g.graph['alleys']=[labelstoIds(label_id,alley) for alley in alleys]
+        g.graph['alleys'] = [[g.graph['label_id'][str(n)] if str(n) in g.graph['label_id'] else 'NA'
+                              for n in alley] for alley in alleys]
 
+        print(g.graph['alleys'])
     return g
 
 
@@ -69,8 +75,8 @@ def calcJackGraph(g: nx.Graph):
 
 
 def getGraphAsJson(g: nx.Graph):
-    nodes = [{"id": n, "type": g.nodes[n]['type'], "label":g.nodes[n]
-              ['label'], "x":float(g.nodes[n]['x']), "y":float(g.nodes[n]['y'])} for n in g.nodes]
+    nodes = [{"id": n, "type": g.nodes[n]['type'], "label": g.nodes[n]
+             ['label'], "x": float(g.nodes[n]['x']), "y": float(g.nodes[n]['y'])} for n in g.nodes]
     edges = [{"source": u, "target": v} for (u, v) in g.edges]
     path = []
     return {

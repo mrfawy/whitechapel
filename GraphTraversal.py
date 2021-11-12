@@ -12,7 +12,9 @@ def findAlleyAdjacentSpots(g: nx.Graph, nodeIdx):
         if nodeIdx in alley:
             res.extend(alley)
     res = list(set(res))
-    res = [r for r in res if r != nodeIdx]
+    if 'NA' in res:
+        print("found NA values in Alleys, possible problems with graph definition!!")
+    res = [r for r in res if r != nodeIdx and r != 'NA']
     return res
 
 

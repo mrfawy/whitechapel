@@ -92,6 +92,16 @@ def candidatePaths():
     return response
 
 
+@app.route("/alley/<spotId>")
+def findAlleyAdjacentSpots(spotId):
+    global game
+    result = {"source": [spotId],
+              "alley": gt.findAlleyAdjacentSpots(game.gJack, spotId)}
+    response = jsonify(result)
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
 @app.route("/next/normal")
 def nextNormal():
     global game
@@ -145,6 +155,14 @@ def degreeJack():
                            key=lambda x: x[1], reverse=True)
     response = jsonify([{"node": n, "degree": d}
                         for n, d in sortedDegrees])
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/alley/<spotId>")
+def alleyJack(spotId):
+    global game
+    response = jsonify(gt.findAlleyAdjacentSpots(game.g, spotId))
     response.headers.add('Access-Control-Allow-Origin', '*')
     return response
 

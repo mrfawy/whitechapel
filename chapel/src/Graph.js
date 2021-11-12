@@ -7,6 +7,7 @@ import PathViewer from "./PathViewer";
 import ClueViewer from "./ClueViewer";
 import CandidateViewer from "./CandidateViewer";
 import DegreeViewer from "./DegreeViewer";
+import AlleyViewer from "./AlleyViewer";
 const spotWidth = 50;
 const crossWidth = 20;
 function Graph({ disabled }) {
@@ -54,7 +55,8 @@ function Graph({ disabled }) {
         })}
         <CandidateViewer spotWidth={spotWidth} disabled={disabled} />
         <ClueViewer spotWidth={spotWidth} disabled={disabled} />
-        <DegreeViewer spotWidth={spotWidth} disabled={disabled} />
+        <AlleyViewer spotWidth={spotWidth} />
+        <DegreeViewer spotWidth={spotWidth} />
       </g>
     );
 }

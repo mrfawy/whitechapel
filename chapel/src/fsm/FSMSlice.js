@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import shortestPathState from "./shortestPathState";
+import ShortestPathState from "./ShortestPathState";
 const stateMachines = {
   INITIAL: "INITIAL",
   SHORTEST_PATH: "SHORTEST_PATH",
@@ -7,32 +7,32 @@ const stateMachines = {
   DEGREE: "",
 };
 
-const shortest = shortestPathState();
-const getState = (st) => {
-  switch (st) {
-    case stateMachines.SHORTEST_PATH: {
-      return shortest;
-    }
+export const onSpotClick = createAsyncThunk(
+  "next/normal",
+  async (input, { dispatch, getState }) => {
+    const state = getState().FSM.currentState;
+    state.onSpotClick(input, { dispatch, getState });
   }
-};
+);
+export const onEdgeClick = createAsyncThunk(
+  "next/normal",
+  async (input, { dispatch, getState }) => {
+    console.log("inside dispatch thunk");
+    console.log(input);
+  }
+);
 
+const SHORTEST_PATH_STATE = new ShortestPathState();
 //finite state machine (FSM)
 export const FSMSlice = createSlice({
   name: "FSM",
   initialState: {
-    currentState: stateMachines.SHORTEST_PATH,
+    currentStateId: stateMachines.SHORTEST_PATH,
+    currentState: SHORTEST_PATH_STATE,
   },
-  reducers: {
-    onSpotClick(state, { type, payload }) {
-      console.log("reducer here");
-      getState(state.currentState).onSpotClick(payload);
-    },
-    onEdgeClick(state, { type, payload }) {
-      getState(state.currentState).onEdgeClick(payload);
-    },
-  },
+  reducers: {},
   extraReducers: {},
 });
 
-export const { onSpotClick, onEdgeClick } = FSMSlice.actions;
+// export const { onSpotClick, onEdgeClick } = FSMSlice.actions;
 export default FSMSlice.reducer;

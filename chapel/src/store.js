@@ -18,6 +18,10 @@ const store = configureStore({
     overlay: overlayReducer,
     FSM: FSMReducer,
   },
+  middleware: (getDefaultMiddleware) =>
+    getDefaultMiddleware({
+      serializableCheck: false,
+    }),
 });
 
 export default store;

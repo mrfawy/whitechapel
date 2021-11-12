@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import Spot from "./Spot";
 
@@ -9,7 +9,7 @@ function ClueViewer({ spotWidth, disabled }) {
   const idToNode = (id) => graph.nodes.find((n) => n.id === id);
 
   return (
-    <g opacity={disabled ? ".5" : "1"}>
+    <g opacity={disabled ? "0" : "1"}>
       {gameState &&
         gameState.night.clues.map((n) => {
           return (

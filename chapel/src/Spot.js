@@ -24,11 +24,9 @@ function Spot({
   isClue = false,
   isKill = false,
   disabled = false,
+  fill = "#0d6efd",
 }) {
   const [highlighted, setHighlighted] = useState(false);
-
-  const candidate = useSelector((state) => state.candidate.data);
-  const fill = calcCandidateFill(node.id, candidate, "#808080");
 
   const onMouseEnter = (ev) => {
     setHighlighted(true);

@@ -26,6 +26,7 @@ function ControlPanel() {
       <PlaceKill />
       <Candidate />
       <ShortestPath />
+
       <MoveNext />
       <DropdownButton id="dropdown-basic-button" title="search">
         <Dropdown.Item href="#/action-1">Empty</Dropdown.Item>

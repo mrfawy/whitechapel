@@ -1,23 +1,4 @@
 import React, { useState } from "react";
-import { scaleSequential } from "d3-scale";
-import { useSelector, useDispatch } from "react-redux";
-import { interpolateViridis, interpolateYlOrRd } from "d3-scale-chromatic";
-
-const calcCandidateFill = (nodeId, candidate, currentFill) => {
-  if (candidate && candidate.critical && candidate.critical.length > 0) {
-    const max = candidate.critical[0].score;
-    const min = candidate.critical[candidate.critical.length - 1].score;
-    const candidatePathColor = scaleSequential()
-      .domain([min, max])
-      .interpolator(interpolateYlOrRd);
-    const spotScore = candidate.critical.find((cr) => cr.node == nodeId);
-    if (spotScore) {
-      return candidatePathColor(+spotScore.score);
-    } else {
-      return currentFill;
-    }
-  }
-};
 function Spot({
   node,
   width,

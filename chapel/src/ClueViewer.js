@@ -2,7 +2,9 @@ import React, { useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import Spot from "./Spot";
 
-function ClueViewer({ spotWidth, disabled }) {
+const clueScale = 1.3;
+function ClueViewer({ spotWidth }) {
+  const disabled = !useSelector((state) => state.overlay.clueEnabled);
   const gameState = useSelector((state) => state.game.gameState);
   const graph = useSelector((state) => state.board.graph);
 
@@ -17,7 +19,7 @@ function ClueViewer({ spotWidth, disabled }) {
               key={`clue-${n}`}
               node={idToNode(n)}
               isClue={true}
-              width={spotWidth}
+              width={spotWidth * clueScale}
               disabled={disabled}
             />
           );

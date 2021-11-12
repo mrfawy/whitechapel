@@ -10,6 +10,7 @@ import candidateReducer from "./features/candidateSlice";
 import degreeReducer from "./features/degreeSlice";
 import gameReducer from "./features/gameSlice";
 import pathReducer from "./features/pathSlice";
+import overlayReducer from "./features/overlaySlice";
 const store = configureStore({
   reducer: {
     game: gameReducer,
@@ -18,6 +19,7 @@ const store = configureStore({
     night: nightReducer,
     candidate: candidateReducer,
     degree: degreeReducer,
+    overlay: overlayReducer,
   },
 });
 reactDom.render(

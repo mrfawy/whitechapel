@@ -13,7 +13,8 @@ const calcColorRange = (degree) => {
   }
 };
 
-function DegreeViewer({ spotWidth, disabled }) {
+function DegreeViewer({ spotWidth }) {
+  const disabled = !useSelector((state) => state.overlay.degreeEnabled);
   const graph = useSelector((state) => state.board.graph);
   const degree = useSelector((state) => state.degree.data);
   const dispatch = useDispatch();

@@ -13,7 +13,8 @@ const calcColorRange = (candidate) => {
   }
 };
 
-function CandidateViewer({ spotWidth, disabled }) {
+function CandidateViewer({ spotWidth }) {
+  const disabled = !useSelector((state) => state.overlay.candidateEnabled);
   const graph = useSelector((state) => state.board.graph);
   const gameState = useSelector((state) => state.game.gameState);
   const candidate = useSelector((state) => state.candidate.data);

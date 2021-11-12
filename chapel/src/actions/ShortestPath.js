@@ -10,6 +10,7 @@ import {
 
 function ShortestPath() {
   const paths = useSelector((state) => state.path.paths);
+  const currentPathIdx = useSelector((state) => state.path.currentPathIdx);
   const dispatch = useDispatch();
   const fetchShortestPaths = () =>
     dispatch(getJackShortestPaths({ source: "n89", target: "n36" }));
@@ -34,7 +35,7 @@ function ShortestPath() {
       <div>
         <div>
           {" "}
-          #Paths found({paths ? paths.length : 0})
+          #Paths found({currentPathIdx + 1}/{paths ? paths.length : 0})
           <Button variant="secondary" onClick={onPrev}>
             P
           </Button>

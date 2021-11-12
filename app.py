@@ -20,7 +20,9 @@ def index():
 def reset():
     global game
     game = Game("123", gl.loadGraph())
-    return jsonify({"status": "ok"})
+    response = jsonify(game.getGameSate())
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
 
 
 @app.route("/board")
@@ -46,11 +48,11 @@ def boardJack():
     return response
 
 
-@app.route("/start/<spotId>", methods=['GET'])
-def addStart(spotId):
+@app.route("/kill/<spotId>", methods=['GET'])
+def addKill(spotId):
     global game
-    game.addStartingSpot(spotId)
-    response = jsonify({"status": "ok"})
+    game.addKill(spotId)
+    response = jsonify(game.getGameSate())
     response.headers.add('Access-Control-Allow-Origin', '*')
     return response
 
@@ -59,7 +61,7 @@ def addStart(spotId):
 def searchEmpty(spotId):
     global game
     game.searchSpot(spotId)
-    response = jsonify({"status": "ok"})
+    response = jsonify(game.getGameSate())
     response.headers.add('Access-Control-Allow-Origin', '*')
     return response
 
@@ -68,7 +70,7 @@ def searchEmpty(spotId):
 def searchClue(spotId):
     global game
     game.searchSpot(spotId, hasClue=True)
-    response = jsonify({"status": "ok"})
+    response = jsonify(game.getGameSate())
     response.headers.add('Access-Control-Allow-Origin', '*')
     return response
 
@@ -94,7 +96,7 @@ def candidatePaths():
 def nextNormal():
     global game
     game.moveStep()
-    response = jsonify({"status": "ok"})
+    response = jsonify(game.getGameSate())
     response.headers.add('Access-Control-Allow-Origin', '*')
     return response
 
@@ -103,7 +105,7 @@ def nextNormal():
 def nextAlley():
     global game
     game.moveStep(isAlley=True)
-    response = jsonify({"status": "ok"})
+    response = jsonify(game.getGameSate())
     response.headers.add('Access-Control-Allow-Origin', '*')
     return response
 
@@ -112,7 +114,7 @@ def nextAlley():
 def nextCoach():
     global game
     game.moveStep(isCoach=True)
-    response = jsonify({"status": "ok"})
+    response = jsonify(game.getGameSate())
     response.headers.add('Access-Control-Allow-Origin', '*')
     return response
 

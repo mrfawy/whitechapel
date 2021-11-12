@@ -24,13 +24,23 @@ export const boardSlice = createSlice({
   name: "board",
   initialState: {
     graph: null,
+    graphPolice: null,
+    graphJack: null,
+    selectedGraph: null,
     status: null,
   },
-  reducers: {},
-  extraReducers: {
-    [getGraph.pending]: (state, action) => {
-      state.status = "pending";
+  reducers: {
+    showBoth(state) {
+      state.selectedGraph = state.graph;
     },
+    showJack(state) {
+      state.selectedGraph = state.graphJack;
+    },
+    showPolice(state) {
+      state.selectedGraph = state.graphPolice;
+    },
+  },
+  extraReducers: {
     [getGraph.fulfilled]: (state, { type, payload }) => {
       state.graph = payload;
       state.status = "success";
@@ -41,15 +51,16 @@ export const boardSlice = createSlice({
 
     //police
     [getGraphPolice.fulfilled]: (state, { type, payload }) => {
-      state.graph = payload;
+      state.graphPolice = payload;
       state.status = "success";
     },
     //jack
     [getGraphJack.fulfilled]: (state, { type, payload }) => {
-      state.graph = payload;
+      state.graphJack = payload;
       state.status = "success";
     },
   },
 });
 
+export const { showBoth, showJack, showPolice } = boardSlice.actions;
 export default boardSlice.reducer;

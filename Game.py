@@ -3,6 +3,7 @@ from collections import deque
 import GraphTraversal as gt
 import GraphLoader as gl
 from t import calcCriticalSpots
+import GameState
 
 # notes:
 # coach count as 2 moves
@@ -24,24 +25,6 @@ class Game:
     def getBoardGraph(self):
         return self.g
 
-    def jackNextFrom(self, nodeIdx):
-        q = deque()
-        q.extend(list(nx.neighbors(self.g, nodeIdx)))
-
-        visited = [nodeIdx]
-        res = []
-        while q:
-            x = q.popleft()
-            visited.append(x)
-            if self.isCrossing(x):
-                adj = list(nx.neighbors(self.g, x))
-                for v in adj:
-                    if v not in visited:
-                        q.append(v)
-            else:
-                res.append(x)
-        return res
-
     def calcCandidatePaths(self, paths, isAlley=False, maxAllowedLoopLength=1):
         res = []
         for p in paths:
@@ -54,7 +37,7 @@ class Game:
                     res.append(candidatePath)
         return res
 
-    def addStartingSpot(self, startIdx):
+    def addKill(self, startIdx):
         self.paths.extend(self.calcCandidatePaths([[startIdx]]))
         if startIdx not in self.clues:
             self.clues.append(startIdx)
@@ -104,3 +87,6 @@ class Game:
             self.paths = [p for p in self.paths if nodeIdx not in p]
 
         self.cacheCandidates()
+
+    def getGameSate(self):
+        return GameState.getDummyGameState()

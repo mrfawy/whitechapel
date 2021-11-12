@@ -4,13 +4,13 @@ import Spot from "./Spot";
 import Edge from "./Edge";
 import Cross from "./Cross";
 import { getGraph, getGraphPolice, getGraphJack } from "./features/boardSlice";
+import PathViewer from "./PathViewer";
+import ClueViewer from "./ClueViewer";
 const spotWidth = 50;
 const crossWidth = 20;
 function Graph({ disabled }) {
   const dispatch = useDispatch();
-  const board = useSelector((state) => state.board.graph);
-  const paths = useSelector((state) => state.path.paths);
-  const currentPathIdx = useSelector((state) => state.path.currentPathIdx);
+  const board = useSelector((state) => state.board.selectedGraph);
   const candidate = useSelector((state) => state.candidate.data);
   if (!board) return "loading";
   else
@@ -31,22 +31,11 @@ function Graph({ disabled }) {
             />
           );
         })}
-        {paths &&
-          paths[currentPathIdx].map((e, i) => {
-            return (
-              <Edge
-                key={`path-${i}`}
-                edge={{
-                  source: board.nodes.find((n) => n.id === e.source),
-                  target: board.nodes.find((n) => n.id === e.target),
-                  path: true,
-                }}
-                spotWidth={spotWidth}
-                crossWidth={crossWidth}
-                disabled={disabled}
-              />
-            );
-          })}
+        <PathViewer
+          spotWidth={spotWidth}
+          crossWidth={crossWidth}
+          disabled={disabled}
+        />
         {board.nodes.map((n) => {
           if (n.type === "spot") {
             return (
@@ -63,6 +52,7 @@ function Graph({ disabled }) {
             );
           }
         })}
+        <ClueViewer spotWidth={spotWidth} disabled={disabled} />
       </g>
     );
 }

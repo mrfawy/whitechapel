@@ -18,7 +18,13 @@ const calcCandidateFill = (nodeId, candidate, currentFill) => {
     }
   }
 };
-function Spot({ node, width, disabled = false }) {
+function Spot({
+  node,
+  width,
+  isClue = false,
+  isKill = false,
+  disabled = false,
+}) {
   const [highlighted, setHighlighted] = useState(false);
 
   const candidate = useSelector((state) => state.candidate.data);
@@ -40,6 +46,8 @@ function Spot({ node, width, disabled = false }) {
       className={[
         "spot",
         highlighted ? "highlighted" : "",
+        isClue ? "clue" : "",
+        isKill ? "kill" : "",
         node.disaled || disabled ? "disabled" : "",
       ].join(" ")}
       transform={`translate(${node.x},${node.y})`}

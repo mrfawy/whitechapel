@@ -4,8 +4,8 @@ def getDummyGameState(game):
         "possibleHideout": ['n15', 'n17'],
         "night": {
             'current': 2,
-            "kills": game.kills,
-            "clues": game.clues,
+            "kills": list(set(game.kills)),
+            "clues": list(set(game.clues)),
             "police": {
                 "head": 'red',
                 "positions":

@@ -31,7 +31,7 @@ function ClueViewer({ spotWidth }) {
               key={`kill-${n}`}
               node={idToNode(n)}
               isKill={true}
-              width={spotWidth}
+              width={spotWidth * clueScale}
               disabled={disabled}
             />
           );

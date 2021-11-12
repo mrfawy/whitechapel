@@ -1,5 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
 import PlaceKillState from "./PlaceKillState";
+import PlaceClueState from "./PlaceClueState";
 import ShortestPathState from "./ShortestPathState";
 import "./OnSpotThunks";
 import "./OnEdgeThunks";
@@ -12,13 +13,14 @@ const stateMachines = {
 
 const SHORTEST_PATH_STATE = new ShortestPathState();
 const PLACE_KILL_STATE = new PlaceKillState();
+const PLACE_Clue_STATE = new PlaceClueState();
 
 //finite state machine (FSM)
 export const FSMSlice = createSlice({
   name: "FSM",
   initialState: {
     currentStateId: stateMachines.SHORTEST_PATH,
-    currentState: PLACE_KILL_STATE,
+    currentState: PLACE_Clue_STATE,
   },
   reducers: {},
   extraReducers: {},

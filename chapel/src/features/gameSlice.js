@@ -32,6 +32,19 @@ export const addKill = createAsyncThunk(
     return fetch(serverUrl + "/kill/" + spot).then((res) => res.json());
   }
 );
+export const searchEmptySpot = createAsyncThunk(
+  "search/empty",
+  async ({ spot }, { dispatch, getState }) => {
+    return fetch(serverUrl + "/search/empty/" + spot).then((res) => res.json());
+  }
+);
+
+export const searchClueSpot = createAsyncThunk(
+  "search/clue",
+  async ({ spot }, { dispatch, getState }) => {
+    return fetch(serverUrl + "/search/clue/" + spot).then((res) => res.json());
+  }
+);
 // todo: advance night , search empty/clue
 export const gameSlice = createSlice({
   name: "game",
@@ -57,6 +70,14 @@ export const gameSlice = createSlice({
       state.status = "success";
     },
     [addKill.fulfilled]: (state, { type, payload }) => {
+      state.gameState = payload;
+      state.status = "success";
+    },
+    [searchEmptySpot.fulfilled]: (state, { type, payload }) => {
+      state.gameState = payload;
+      state.status = "success";
+    },
+    [searchClueSpot.fulfilled]: (state, { type, payload }) => {
       state.gameState = payload;
       state.status = "success";
     },

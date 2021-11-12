@@ -5,7 +5,7 @@ import { createSlice } from "@reduxjs/toolkit";
 export const overlaySlice = createSlice({
   name: "overlay",
   initialState: {
-    candidateEnabled: false,
+    candidateEnabled: true,
     pathEnabled: false,
     clueEnabled: true,
     degreeEnabled: false,

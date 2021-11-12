@@ -5,7 +5,7 @@ def getDummyGameState(game):
         "night": {
             'current': 2,
             "kills": game.kills,
-            "clues": ['n88', 'n92', 'n94'],
+            "clues": game.clues,
             "police": {
                 "head": 'red',
                 "positions":

@@ -35,7 +35,8 @@ function ShortestPath() {
       <div>
         <div>
           {" "}
-          #Paths found({currentPathIdx + 1}/{paths ? paths.length : 0})
+          #Paths({currentPathIdx + 1}/{paths ? paths.length : 0}):
+          {paths && paths[currentPathIdx].length}
           <Button variant="secondary" onClick={onPrev}>
             P
           </Button>

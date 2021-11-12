@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { onEdgeClick } from "./fsm/FSMSlice";
+import { onEdgeClick } from "./fsm/OnEdgeThunks";
 function Edge({ edge, spotWidth, crossWidth, disabled }) {
   const [highlighted, setHighlighted] = useState(false);
   const dispatch = useDispatch();

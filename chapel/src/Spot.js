@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { onSpotClick } from "./fsm/FSMSlice";
+import { onSpotClick } from "./fsm/OnSpotThunks";
 function Spot({
   node,
   width,

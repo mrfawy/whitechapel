@@ -7,15 +7,15 @@ import { Provider } from "react-redux";
 import nightReducer from "./features/night";
 import boardReducer from "./features/boardSlice";
 import candidateReducer from "./features/candidateSlice";
-import moveNextReducer from "./features/moveNextSlice";
+import gameReducer from "./features/gameSlice";
 import pathReducer from "./features/pathSlice";
 const store = configureStore({
   reducer: {
-    night: nightReducer,
+    game: gameReducer,
     board: boardReducer,
-    candidate: candidateReducer,
-    moveNext: moveNextReducer,
     path: pathReducer,
+    night: nightReducer,
+    candidate: candidateReducer,
   },
 });
 reactDom.render(

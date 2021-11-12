@@ -7,25 +7,60 @@ export const reset = createAsyncThunk(
   }
 );
 
-export const candidateSlice = createSlice({
-  name: "candidate",
+export const moveNormal = createAsyncThunk(
+  "next/normal",
+  async (input, { dispatch, getState }) => {
+    return fetch(serverUrl + "/next/normal").then((res) => res.json());
+  }
+);
+
+export const moveAlley = createAsyncThunk(
+  "next/alley",
+  async (input, { dispatch, getState }) => {
+    return fetch(serverUrl + "/next/alley").then((res) => res.json());
+  }
+);
+export const moveCoach = createAsyncThunk(
+  "next/coach",
+  async (input, { dispatch, getState }) => {
+    return fetch(serverUrl + "/next/coach").then((res) => res.json());
+  }
+);
+export const addKill = createAsyncThunk(
+  "kill/add",
+  async ({ spot }, { dispatch, getState }) => {
+    return fetch(serverUrl + "/kill/" + spot).then((res) => res.json());
+  }
+);
+// todo: advance night , search empty/clue
+export const gameSlice = createSlice({
+  name: "game",
   initialState: {
-    data: null,
+    gameState: null,
     status: null,
   },
   reducers: {},
   extraReducers: {
-    [getCandidate.pending]: (state, action) => {
-      state.status = "pending";
-    },
-    [getCandidate.fulfilled]: (state, { type, payload }) => {
-      state.data = payload;
+    [reset.fulfilled]: (state, { type, payload }) => {
       state.status = "success";
     },
-    [getCandidate.rejected]: (state, payload) => {
-      state.status = "failed";
+    [moveNormal.fulfilled]: (state, { type, payload }) => {
+      state.gameState = payload;
+      state.status = "success";
+    },
+    [moveAlley.fulfilled]: (state, { type, payload }) => {
+      state.gameState = payload;
+      state.status = "success";
+    },
+    [moveCoach.fulfilled]: (state, { type, payload }) => {
+      state.gameState = payload;
+      state.status = "success";
+    },
+    [addKill.fulfilled]: (state, { type, payload }) => {
+      state.gameState = payload;
+      state.status = "success";
     },
   },
 });
 
-export default candidateSlice.reducer;
+export default gameSlice.reducer;

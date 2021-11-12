@@ -2,3 +2,6 @@
 .idea/inspectionProfiles/profiles_settings.xml
 board/board.webp-autosave.kra
 .idea/**
+__pycache__
+
+chapel/package-lock.json

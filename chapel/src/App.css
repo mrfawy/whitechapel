@@ -1,6 +1,16 @@
+@import url("https://fonts.googleapis.com/css2?family=Raleway:wght@100;200;300;400;500;600;700;800&display=swap");
+
+/* base styles */
 body {
   overflow: hidden;
+  font-family: Raleway, sans-serif;
+  margin: 0;
+  font-size: 1.5em;
+  text-align: center;
+  background: #1b1523;
+  color: #fff;
 }
+
 .spot {
 }
 
@@ -11,6 +21,16 @@ body {
 }
 .spot.disabled circle {
   fill: grey;
+}
+.spot.clue circle {
+  /* #filter: drop-shadow (0px 0px 10px #00ff00); */
+  filter: drop-shadow(0 0 0.75rem maroon);
+  fill: yellow;
+}
+.spot.kill circle {
+  /* #filter: drop-shadow (0px 0px 10px #00ff00); */
+  filter: drop-shadow(0 0 0.75rem crimson);
+  fill: maroon;
 }
 /* Cross */
 .cross {
@@ -36,6 +56,7 @@ body {
 
 .edge.path line.background {
   stroke: red;
+  stroke-linecap: round;
 }
 .edge line.background {
   stroke: #d3d3cb;

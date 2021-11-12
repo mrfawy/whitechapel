@@ -1,8 +1,9 @@
 import React, { useState } from "react";
-
+import { useSelector, useDispatch } from "react-redux";
+import { onEdgeClick } from "./fsm/FSMSlice";
 function Edge({ edge, spotWidth, crossWidth, disabled }) {
   const [highlighted, setHighlighted] = useState(false);
-
+  const dispatch = useDispatch();
   const sourceCenter =
     edge.source.type === "spot" ? spotWidth / 2 : crossWidth / 2;
   const targetCenter =
@@ -14,9 +15,7 @@ function Edge({ edge, spotWidth, crossWidth, disabled }) {
     setHighlighted(false);
   };
   const onClick = (ev) => {
-    if (!disabled) {
-      alert(JSON.stringify(edge));
-    }
+    dispatch(onEdgeClick(edge));
   };
   return (
     <g

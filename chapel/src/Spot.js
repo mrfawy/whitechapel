@@ -1,14 +1,16 @@
 import React, { useState } from "react";
+import { useSelector, useDispatch } from "react-redux";
+import { onSpotClick } from "./fsm/FSMSlice";
 function Spot({
   node,
   width,
   isClue = false,
   isKill = false,
   disabled = false,
-  fill = "#0d6efd",
+  fill = "#404040",
 }) {
   const [highlighted, setHighlighted] = useState(false);
-
+  const dispatch = useDispatch();
   const onMouseEnter = (ev) => {
     setHighlighted(true);
   };
@@ -16,8 +18,8 @@ function Spot({
     setHighlighted(false);
   };
   const onClick = (ev) => {
+    dispatch(onSpotClick(node));
     if (!disabled) {
-      alert(JSON.stringify(node));
     }
   };
   return (

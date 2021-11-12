@@ -18,6 +18,7 @@ class Game:
         self.gJack = gl.calcJackGraph(self.g)
         self.start = []
         self.paths = []
+        self.kills = []
         self.clues = []
 
         self.cache = {}
@@ -40,7 +41,7 @@ class Game:
     def addKill(self, startIdx):
         self.paths.extend(self.calcCandidatePaths([[startIdx]]))
         if startIdx not in self.clues:
-            self.clues.append(startIdx)
+            self.kills.append(startIdx)
         self.cacheCandidates()
 
     def moveStep(self, isCoach=False, isAlley=False):
@@ -69,7 +70,8 @@ class Game:
                     res[v] = res[v]+1
                 else:
                     res[v] = 1
-        res = {v: res[v] for v in res if v not in self.clues}
+        res = {v: res[v]
+               for v in res if v not in self.clues and v not in self.kills}
         res = [{"node": i[0], "score":i[1]}
                for i in sorted(res.items(), key=lambda x: x[1], reverse=True)]
         return res
@@ -89,4 +91,4 @@ class Game:
         self.cacheCandidates()
 
     def getGameSate(self):
-        return GameState.getDummyGameState()
+        return GameState.getDummyGameState(self)

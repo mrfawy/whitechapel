@@ -1,10 +1,10 @@
-def getDummyGameState():
+def getDummyGameState(game):
     gameState = {
         "id": "123",
         "possibleHideout": ['n15', 'n17'],
         "night": {
             'current': 2,
-            "kills": ['n74', 'n78'],
+            "kills": game.kills,
             "clues": ['n88', 'n92', 'n94'],
             "police": {
                 "head": 'red',

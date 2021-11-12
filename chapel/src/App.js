@@ -2,7 +2,6 @@ import "./App.css";
 import React, { useState, useEffect } from "react";
 import Board from "./Board";
 import Night from "./Night";
-import PlaceKill from "./actions/PlaceKill";
 import ControlPanel from "./actions/ControlPanel";
 
 const nightBarHeight = 50;

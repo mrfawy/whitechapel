@@ -1,9 +1,4 @@
-import {
-  getJackShortestPaths,
-  getJackSimplePaths,
-  prevPath,
-  nextPath,
-} from "../features/pathSlice";
+import { getJackShortestPaths } from "../features/pathSlice";
 
 const ShortestPathState = function () {
   this.sourceNode = null;

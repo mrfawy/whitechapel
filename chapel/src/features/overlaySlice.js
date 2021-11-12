@@ -7,7 +7,7 @@ export const overlaySlice = createSlice({
   initialState: {
     candidateEnabled: false,
     pathEnabled: false,
-    clueEnabled: false,
+    clueEnabled: true,
     degreeEnabled: false,
   },
   reducers: {

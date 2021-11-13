@@ -14,12 +14,79 @@ class Game:
     def __init__(self, id, graph: nx.Graph) -> None:
         self.id = id
         self.g = graph
+        self.gameOver = False
         self.gPolice = gl.calcPoliceGraph(self.g)
         self.gJack = gl.calcJackGraph(self.g)
         self.start = []
         self.paths = []
         self.kills = []
         self.clues = []
+
+        allmoves = ["V", "IV", "III", "II", "I"]
+        allmoves.extend([str(i) for i in range(1, 16)])
+        self.moves = [{"id": m, "type": "normal"
+                       # , "searches": {
+                       #     [
+                       #               {'police': 'red',
+                       #                'findings': [
+                       #                    {
+                       #                        'node': 'n15',
+                       #                        'foundClue': True
+                       #                    }
+                       #                ]
+                       #                },
+                       #               {'police': 'blue',
+                       #                'findings': [
+                       #                    {
+                       #                          'node': 'n15',
+                       #                    }
+                       #                ]
+                       #                }
+                       #               ]
+                       # }
+
+                       } for m in allmoves]
+
+        self.moves[3]['type'] = 'start'
+        self.moves[5]['type'] = 'coach'
+        self.moves[6]['type'] = 'coach'
+        self.moves[8]['type'] = 'alley'
+        self.moves[9]['type'] = 'jack'
+
+        self.currentNight = {
+            "id": 1,
+            "coachLeft": 3,
+            "alleyLeft": 3,
+            "killsLeft": 1,
+            "moves": self.moves
+        }
+        self.nightSpecs = [
+            {
+                "id": 1,
+                "maxKills": 1,
+                "maxCoach": 3,
+                "maxAlley": 2,
+            },
+            {
+                "id": 2,
+                "maxKills": 1,
+                "maxCoach": 2,
+                "maxAlley": 2,
+            },
+            {
+                "id": 3,
+                "maxKills": 2,
+                "maxCoach": 2,
+                "maxAlley": 1,
+            },
+            {
+                "id": 4,
+                "maxKills": 2,
+                "maxCoach": 1,
+                "maxAlley": 1,
+            }
+
+        ]
 
         self.cache = {}
 
@@ -54,6 +121,21 @@ class Game:
             self.paths = self.calcCandidatePaths(self.paths)
 
         self.cacheCandidates()
+
+    def advanceNight(self):
+        if self.currentNight['id'] == len(self.nightSpecs):
+            self.gameOver = True
+        else:
+            nextNight = next(
+                (n for n in self.nightSpecs if n['id'] == self.currentNight['id']+1), None)
+
+            if nextNight:
+                self.clues = []
+                self.kills = []
+                self.currentNight["id"] = nextNight["id"]
+                self.currentNight["coachLeft"] = nextNight["maxCoach"]
+                self.currentNight["alleyLeft"] = nextNight["maxAlley"]
+                self.currentNight["killsLeft"] = nextNight["maxKills"]
 
     def calcCandidateLastSpots(self):
         if self.paths:

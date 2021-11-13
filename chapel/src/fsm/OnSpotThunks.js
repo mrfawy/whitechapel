@@ -4,7 +4,7 @@ const defaultSpotImpl = (method) => {
   console.log("Spot State method not implemented:" + method);
 };
 export const onSpotClick = createAsyncThunk(
-  "next/normal",
+  "spot/click",
   async (input, { dispatch, getState }) => {
     console.log(input);
     const state = getState().FSM.currentState;
@@ -17,7 +17,7 @@ export const onSpotClick = createAsyncThunk(
 );
 
 export const onSpotMouseEnter = createAsyncThunk(
-  "next/normal",
+  "spot/enter",
   async (input, { dispatch, getState }) => {
     const state = getState().FSM.currentState;
     if (!"onSpotMouseEnter" in state) {
@@ -29,7 +29,7 @@ export const onSpotMouseEnter = createAsyncThunk(
 );
 
 export const onSpotMouseLeave = createAsyncThunk(
-  "next/normal",
+  "spot/leave",
   async (input, { dispatch, getState }) => {
     const state = getState().FSM.currentState;
     if (!"onSpotMouseLeave" in state) {

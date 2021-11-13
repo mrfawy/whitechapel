@@ -7,21 +7,27 @@ export const reset = createAsyncThunk(
   }
 );
 
+export const advanceNight = createAsyncThunk(
+  "night/advance",
+  async (input, { dispatch, getState }) => {
+    return fetch(serverUrl + "/night/advance").then((res) => res.json());
+  }
+);
 export const moveNormal = createAsyncThunk(
-  "next/normal",
+  "move/normal",
   async (input, { dispatch, getState }) => {
     return fetch(serverUrl + "/next/normal").then((res) => res.json());
   }
 );
 
 export const moveAlley = createAsyncThunk(
-  "next/alley",
+  "move/alley",
   async (input, { dispatch, getState }) => {
     return fetch(serverUrl + "/next/alley").then((res) => res.json());
   }
 );
 export const moveCoach = createAsyncThunk(
-  "next/coach",
+  "move/coach",
   async (input, { dispatch, getState }) => {
     return fetch(serverUrl + "/next/coach").then((res) => res.json());
   }
@@ -45,6 +51,7 @@ export const searchClueSpot = createAsyncThunk(
     return fetch(serverUrl + "/search/clue/" + spot).then((res) => res.json());
   }
 );
+
 // todo: advance night , search empty/clue
 export const gameSlice = createSlice({
   name: "game",
@@ -55,6 +62,7 @@ export const gameSlice = createSlice({
   reducers: {},
   extraReducers: {
     [reset.fulfilled]: (state, { type, payload }) => {
+      state.gameState = payload;
       state.status = "success";
     },
     [moveNormal.fulfilled]: (state, { type, payload }) => {
@@ -78,6 +86,11 @@ export const gameSlice = createSlice({
       state.status = "success";
     },
     [searchClueSpot.fulfilled]: (state, { type, payload }) => {
+      state.gameState = payload;
+      state.status = "success";
+    },
+
+    [advanceNight.fulfilled]: (state, { type, payload }) => {
       state.gameState = payload;
       state.status = "success";
     },

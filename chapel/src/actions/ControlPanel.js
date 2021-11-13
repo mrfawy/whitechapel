@@ -2,7 +2,7 @@ import React from "react";
 import DropdownButton from "react-bootstrap/DropdownButton";
 import Dropdown from "react-bootstrap/Dropdown";
 import PlaceKill from "./PlaceKill";
-import NightLegend from "../components/nightLegend/NightLegend";
+import NightLegend from "../NightLegend";
 import { useSelector, useDispatch } from "react-redux";
 import ResetGame from "./ResetGame";
 import MoveNext from "./MoveNext";

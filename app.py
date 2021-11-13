@@ -129,6 +129,15 @@ def nextCoach():
     return response
 
 
+@app.route("/night/advance")
+def advanceNight():
+    global game
+    game.advanceNight()
+    response = jsonify(game.getGameSate())
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
 @app.route("/shortest/<source>/<target>")
 def shortestPaths(source, target):
     global game

@@ -1,0 +1,34 @@
+import React from "react";
+import "./images/move-alley.jpg";
+import moveAlley from "./images/move-alley.jpg";
+import moveCoach from "./images/move-coach.jpg";
+import moveJack from "./images/move-jack.png";
+import moveNormal from "./images/move-normal.jpg";
+import moveStart from "./images/move-start.png";
+const width = 50;
+const margin = 5;
+
+const imageMap = {
+  alley: moveAlley,
+  coach: moveCoach,
+  start: moveStart,
+  jack: moveJack,
+  normal: moveNormal,
+};
+function Move({ move, disabled = false }) {
+  return (
+    <div className={["move", disabled ? "disabled" : ""].join(" ")}>
+      <svg width={width + margin} height={width + margin}>
+        <g>
+          <circle cx={width / 2} cy={width / 2} r={width / 2} />
+          <image width={width} height={width} href={imageMap[move.type]} />
+          <text x={width / 2} y={width / 2}>
+            {move.id}
+          </text>
+        </g>
+      </svg>
+    </div>
+  );
+}
+
+export default Move;

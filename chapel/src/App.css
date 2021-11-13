@@ -74,8 +74,8 @@ body {
   stroke: grey;
 }
 
-/* night */
-.night {
+/* move */
+.moveLegend {
   position: relative;
   width: fit-content;
   height: fit-content;
@@ -86,7 +86,43 @@ body {
   display: flex;
   flex-direction: row;
 }
-.night text {
+.move {
+}
+.move circle {
+  fill: none;
+  stroke: black;
+  stroke-width: 1;
+}
+.move text {
+  text-anchor: middle;
+  text-shadow: -1px -1px white;
+  fill: maroon;
+  dominant-baseline: middle;
+  stroke-width: 10;
+  font-size: 24px;
+  user-select: none;
+}
+
+.move image {
+  stroke: black;
+  stroke-width: 2;
+  clip-path: circle(40%);
+}
+/* night legend */
+.nightLegend {
+}
+.nightLegend circle {
+  fill: none;
+  stroke: black;
+  stroke-width: 1;
+}
+
+.nightLegend image {
+  stroke: black;
+  stroke-width: 2;
+  clip-path: circle(40%);
+}
+.nightLegend text {
   text-anchor: middle;
   text-shadow: -1px -1px white;
   fill: maroon;

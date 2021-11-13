@@ -4,7 +4,7 @@ const defaultEdgeImpl = (method) => {
   console.log("Edge state method not implemented:" + method);
 };
 export const onEdgeClick = createAsyncThunk(
-  "next/normal",
+  "edge/click",
   async (input, { dispatch, getState }) => {
     const state = getState().FSM.currentState;
     if (!"onEdgeClick" in state) {
@@ -16,7 +16,7 @@ export const onEdgeClick = createAsyncThunk(
 );
 
 export const onEdgeMouseEnter = createAsyncThunk(
-  "next/normal",
+  "edge/enter",
   async (input, { dispatch, getState }) => {
     const state = getState().FSM.currentState;
     if (!"onEdgeMouseEnter" in state) {
@@ -28,7 +28,7 @@ export const onEdgeMouseEnter = createAsyncThunk(
 );
 
 export const onEdgeMouseLeave = createAsyncThunk(
-  "next/normal",
+  "edge/leave",
   async (input, { dispatch, getState }) => {
     const state = getState().FSM.currentState;
     if (!"onEdgeMouseLeave" in state) {

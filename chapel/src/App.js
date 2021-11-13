@@ -1,8 +1,8 @@
 import "./App.css";
 import React, { useState, useEffect } from "react";
 import Board from "./Board";
-import Night from "./Night";
 import ControlPanel from "./actions/ControlPanel";
+import MoveLegend from "./MoveLegend";
 
 const nightBarHeight = 50;
 function App() {
@@ -34,7 +34,7 @@ function App() {
         height={screenSize.dynamicHeight - nightBarHeight}
       />
       <ControlPanel />
-      <Night width={screenSize.dynamicWidth * 0.8} height={nightBarHeight} />
+      <MoveLegend />
     </div>
   );
 }

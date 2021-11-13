@@ -15,17 +15,12 @@ export const alleySlice = createSlice({
   },
   reducers: {},
   extraReducers: {
-    [getAlley.pending]: (state, action) => {
-      state.status = "pending";
-    },
     [getAlley.fulfilled]: (state, { type, payload }) => {
       state.data = payload;
       state.status = "success";
-    },
-    [getAlley.rejected]: (state, payload) => {
-      state.status = "failed";
     },
   },
 });
 
 export default alleySlice.reducer;
+

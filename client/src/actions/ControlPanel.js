@@ -23,10 +23,6 @@ function ControlPanel() {
       <BoardView />
       <Candidate />
       <ShortestPath />
-      <DropdownButton id="dropdown-basic-button" title="search">
-        <Dropdown.Item href="#/action-1">Empty</Dropdown.Item>
-        <Dropdown.Item href="#/action-2">Clue</Dropdown.Item>
-      </DropdownButton>
       <NightLegend />
       <div>{currentState.name}</div>
       <div>move bobbie</div>

@@ -28,6 +28,7 @@ export const overlaySlice = createSlice({
   },
 });
 
-export const actions = overlaySlice.actions;
+export const { toggleCandidate, togglePath, toggleClue, toggleDegree } =
+  overlaySlice.actions;
 
 export default overlaySlice.reducer;

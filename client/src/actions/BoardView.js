@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
-import ButtonGroup from "react-bootstrap/ButtonGroup";
-import Button from "react-bootstrap/Button";
 import { useSelector, useDispatch } from "react-redux";
+import boardViewImg from "../images/board-view.jpg";
+import Button from "../Button";
 import {
   showBoth,
   showJack,
@@ -13,37 +13,43 @@ import {
 
 function BoardView() {
   const dispatch = useDispatch();
-  const [selectedView, setselectedView] = useState(null);
-  const onBoth = () => {
-    dispatch(showBoth());
-    setselectedView("Both");
-  };
-  const onJack = () => {
-    dispatch(showJack());
-    setselectedView("Jack");
-  };
-  const onPolice = () => {
-    dispatch(showPolice());
-    setselectedView("Police");
+  const [selectedView, setselectedView] = useState(0);
+  const gameState = useSelector((state) => state.game.gameState);
+  //3 views
+  const onChangeBoardView = () => {
+    if (selectedView < 2) {
+      setselectedView(selectedView + 1);
+    } else {
+      setselectedView(0);
+    }
   };
   useEffect(() => {
     dispatch(getGraph());
     dispatch(getGraphJack());
     dispatch(getGraphPolice());
-    onBoth();
   }, []);
+  useEffect(() => {
+    switch (selectedView) {
+      case 0:
+        dispatch(showBoth());
+        break;
+      case 1:
+        dispatch(showJack());
+        break;
+      case 2:
+        dispatch(showPolice());
+        break;
+    }
+  }, [selectedView, gameState]);
   return (
-    <ButtonGroup aria-label="Basic example">
-      <Button variant="secondary" onClick={onBoth}>
-        Both
-      </Button>
-      <Button variant="secondary" onClick={onJack}>
-        Jack
-      </Button>
-      <Button variant="secondary" onClick={onPolice}>
-        Police
-      </Button>
-    </ButtonGroup>
+    <div className="">
+      <Button
+        id="btn-board-view"
+        imgUrl={boardViewImg}
+        onClick={onChangeBoardView}
+        width={40}
+      />
+    </div>
   );
 }
 

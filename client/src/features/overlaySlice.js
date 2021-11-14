@@ -16,6 +16,9 @@ export const overlaySlice = createSlice({
     toggleCandidate: (state, action) => {
       state.candidateEnabled = !state.candidateEnabled;
     },
+    toggleAlley: (state, action) => {
+      state.alleyEnabled = !state.alleyEnabled;
+    },
     togglePath: (state, action) => {
       state.pathEnabled = !state.pathEnabled;
     },
@@ -28,7 +31,12 @@ export const overlaySlice = createSlice({
   },
 });
 
-export const { toggleCandidate, togglePath, toggleClue, toggleDegree } =
-  overlaySlice.actions;
+export const {
+  toggleCandidate,
+  toggleAlley,
+  togglePath,
+  toggleClue,
+  toggleDegree,
+} = overlaySlice.actions;
 
 export default overlaySlice.reducer;

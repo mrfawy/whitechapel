@@ -12,8 +12,6 @@ function PoliceViewer({ spotWidth }) {
 
   const idToNode = (id) => graph.nodes.find((n) => n.id === id);
 
-  console.log(policePositions);
-
   return (
     <g opacity={disabled ? "0" : "1"}>
       {policePositions &&

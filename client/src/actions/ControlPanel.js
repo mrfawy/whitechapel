@@ -6,6 +6,8 @@ import { useSelector, useDispatch } from "react-redux";
 import ResetGame from "./ResetGame";
 import BoardView from "./BoardView";
 import Candidate from "./Candidate";
+import Alley from "./Alley";
+import Degree from "./Degree";
 import ShortestPath from "./ShortestPath";
 function ControlPanel() {
   const dispatch = useDispatch();
@@ -22,6 +24,8 @@ function ControlPanel() {
       <ResetGame />
       <BoardView />
       <Candidate />
+      <Alley />
+      <Degree />
       <ShortestPath />
       <NightLegend />
       <div>{currentState.name}</div>

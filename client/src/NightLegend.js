@@ -1,32 +1,38 @@
 import React, { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import { advanceNight } from "./features/gameSlice";
-import night from "./images/night.jpg";
+import { moveNormal, moveAlley, moveCoach } from "./features/gameSlice";
+import Move from "./Move";
+import Night from "./Night";
 const width = 50;
 const margin = { top: 2 };
 
 function NightLegend() {
   const dispatch = useDispatch();
   const gameState = useSelector((state) => state.game.gameState);
-  const onClick = () => {
-    console.log("incrementing");
-    dispatch(advanceNight());
+  const onNormal = () => {
+    dispatch(moveNormal());
   };
-
+  const onAlley = () => {
+    dispatch(moveAlley());
+  };
+  const onCoach = () => {
+    dispatch(moveCoach());
+  };
   return (
     <div className="nightLegend">
       {gameState && gameState.night.current ? (
-        <svg width={width}>
-          <g onClick={onClick}>
-            <circle cx={width / 2} cy={width / 2} r={width / 2 - margin.top} />
-            <image width={width} height={width} href={night}>
-              <title>#Kills: {gameState.night.current.killsLeft}</title>
-            </image>
-            <text x={width / 2} y={width / 2}>
-              {gameState.night.current.id}
-            </text>
-          </g>
-        </svg>
+        <>
+          <Night />
+          <Move
+            move={{ type: "coach", id: gameState.night.current.coachLeft }}
+            onClick={onCoach}
+          />
+          <Move
+            move={{ type: "alley", id: gameState.night.current.alleyLeft }}
+            onClick={onAlley}
+          />
+          <Move move={{ type: "normal", id: "" }} onClick={onNormal} />
+        </>
       ) : (
         ""
       )}

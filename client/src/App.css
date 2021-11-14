@@ -110,6 +110,7 @@ body {
 }
 /* night legend */
 .nightLegend {
+  display: flex; /* or inline-flex */
 }
 .nightLegend circle {
   fill: none;

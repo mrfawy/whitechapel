@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { serverUrl } from "../config";
+import { changeCurrentState, PLACE_KILL_STATE } from "../fsm/FSMSlice";
 export const reset = createAsyncThunk(
   "game/reset",
   async (input, { dispatch, getState }) => {
@@ -7,6 +8,29 @@ export const reset = createAsyncThunk(
   }
 );
 
+export const startMove = createAsyncThunk(
+  "start/move",
+  async (moveId, { dispatch, getState }) => {
+    const res = await fetch(serverUrl + "/start/" + moveId).then((res) =>
+      res.json()
+    );
+    dispatch(changeCurrentState(PLACE_KILL_STATE));
+    return res;
+  }
+);
+
+export const placePolice = createAsyncThunk(
+  "police/place",
+  async ({ policeId, spotId }, { dispatch, getState }) => {
+    console.log("place police thunk");
+    console.log(policeId);
+    console.log(spotId);
+    const res = await fetch(
+      serverUrl + "/police/place/" + policeId + "/" + spotId
+    ).then((res) => res.json());
+    return res;
+  }
+);
 export const advanceNight = createAsyncThunk(
   "night/advance",
   async (input, { dispatch, getState }) => {
@@ -52,7 +76,6 @@ export const searchClueSpot = createAsyncThunk(
   }
 );
 
-// todo: advance night , search empty/clue
 export const gameSlice = createSlice({
   name: "game",
   initialState: {
@@ -62,6 +85,14 @@ export const gameSlice = createSlice({
   reducers: {},
   extraReducers: {
     [reset.fulfilled]: (state, { type, payload }) => {
+      state.gameState = payload;
+      state.status = "success";
+    },
+    [startMove.fulfilled]: (state, { type, payload }) => {
+      state.gameState = payload;
+      state.status = "success";
+    },
+    [placePolice.fulfilled]: (state, { type, payload }) => {
       state.gameState = payload;
       state.status = "success";
     },

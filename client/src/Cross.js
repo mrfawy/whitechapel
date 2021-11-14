@@ -1,18 +1,25 @@
 import React, { useState } from "react";
 
+import { useSelector, useDispatch } from "react-redux";
+import {
+  onCrossClick,
+  onCrossMouseEnter,
+  onCrossMouseLeave,
+} from "./fsm/OnCrossThunks";
 function Cross({ node, width, disabled }) {
   const center = width / 2;
   const [highlighted, setHighlighted] = useState(false);
+  const dispatch = useDispatch();
   const onMouseEnter = (ev) => {
     setHighlighted(true);
+    dispatch(onCrossMouseEnter(node));
   };
   const onMouseLeave = (ev) => {
     setHighlighted(false);
+    dispatch(onCrossMouseLeave(node));
   };
   const onClick = (ev) => {
-    if (!disabled) {
-      alert(JSON.stringify(node));
-    }
+    dispatch(onCrossClick(node));
   };
   return (
     <g

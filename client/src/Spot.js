@@ -11,6 +11,7 @@ function Spot({
   isClue = false,
   isKill = false,
   disabled = false,
+  imgUrl = null,
   fill = "#404040",
 }) {
   const [highlighted, setHighlighted] = useState(false);
@@ -43,6 +44,11 @@ function Spot({
       onMouseLeave={onMouseLeave}
     >
       <circle cx={width / 2} cy={width / 2} r={width / 2} fill={fill} />
+      {imgUrl != null ? (
+        <image width={width} height={width} href={imgUrl} />
+      ) : (
+        <></>
+      )}
       <text
         x={width / 2}
         y={width / 2}

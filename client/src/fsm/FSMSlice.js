@@ -4,6 +4,8 @@ import PlaceClueState from "./PlaceClueState";
 import SearchEmptySpotState from "./SearchEmptySpotState";
 import ShortestPathState from "./ShortestPathState";
 import AlleyViewState from "./AlleyViewState";
+import StateMoveState from "./StartMoveState";
+import PlacePoliceState from "./PlacePoliceState";
 import "./OnSpotThunks";
 import "./OnEdgeThunks";
 const stateMachines = {
@@ -13,22 +15,36 @@ const stateMachines = {
   DEGREE: "",
 };
 
-const SHORTEST_PATH_STATE = new ShortestPathState();
-const PLACE_KILL_STATE = new PlaceKillState();
-const PLACE_Clue_STATE = new PlaceClueState();
-const SEARCH_EMPTY_SPOT_STATE = new SearchEmptySpotState();
-const ALLEY_VIEW_STATE = new AlleyViewState();
+export const SHORTEST_PATH_STATE = new ShortestPathState();
+export const PLACE_POLICE = new PlacePoliceState();
+export const PLACE_KILL_STATE = new PlaceKillState();
+export const PLACE_Clue_STATE = new PlaceClueState();
+export const SEARCH_EMPTY_SPOT_STATE = new SearchEmptySpotState();
+export const ALLEY_VIEW_STATE = new AlleyViewState();
+
+const START_MOVE_STATE = new StateMoveState();
 
 //finite state machine (FSM)
 export const FSMSlice = createSlice({
   name: "FSM",
   initialState: {
-    currentStateId: stateMachines.SHORTEST_PATH,
-    currentState: ALLEY_VIEW_STATE,
+    currentState: START_MOVE_STATE,
   },
-  reducers: {},
+  reducers: {
+    changeCurrentState: (state, { type, payload }) => {
+      if ("onStateExit" in state) {
+        state.currentState.onStateExit();
+      }
+      state.currentState = payload;
+      console.log("switiching state");
+      console.log(payload);
+      if ("onStateEnter" in state) {
+        state.currentState.onStateEnter();
+      }
+    },
+  },
   extraReducers: {},
 });
 
-// export const { onSpotClick, onEdgeClick } = FSMSlice.actions;
+export const { changeCurrentState } = FSMSlice.actions;
 export default FSMSlice.reducer;

@@ -3,7 +3,6 @@ from werkzeug.wrappers import response
 import GraphLoader as gl
 import GraphTraversal as gt
 from Game import Game
-import t
 
 
 app = Flask(__name__)
@@ -20,6 +19,32 @@ def index():
 def reset():
     global game
     game = Game("123", gl.loadGraph())
+    response = jsonify(game.getGameSate())
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/state")
+def state():
+    global game
+    response = jsonify(game.getGameSate())
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/start/<moveId>")
+def startMove(moveId):
+    global game
+    game.startMove(moveId)
+    response = jsonify(game.getGameSate())
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@app.route("/police/place/<policeId>/<spotId>")
+def placePolice(policeId, spotId):
+    global game
+    game.placePolice(policeId, spotId)
     response = jsonify(game.getGameSate())
     response.headers.add('Access-Control-Allow-Origin', '*')
     return response
@@ -80,11 +105,9 @@ def candidatePaths():
     global game
     result = {
         "candidate": {
-            "pathCount": len(game.paths),
-            "lastSpots": game.cache['lastSpots']
+            "pathCount": None
         },
-        "critical": game.cache['critical'],
-        "clues": game.clues
+        "critical": game.cache['critical']if 'critical' in game.cache else []
     }
 
     response = jsonify(result)

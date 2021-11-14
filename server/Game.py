@@ -2,8 +2,9 @@ import networkx as nx
 from collections import deque
 import GraphTraversal as gt
 import GraphLoader as gl
-from t import calcCriticalSpots
+import NavTree as nt
 import GameState
+import GameUtils
 
 # notes:
 # coach count as 2 moves
@@ -18,72 +19,42 @@ class Game:
         self.gPolice = gl.calcPoliceGraph(self.g)
         self.gJack = gl.calcJackGraph(self.g)
         self.start = []
-        self.paths = []
+        self.navTree = nt.create()
         self.kills = []
         self.clues = []
-
-        allmoves = ["V", "IV", "III", "II", "I"]
-        allmoves.extend([str(i) for i in range(1, 16)])
-        self.moves = [{"id": m, "type": "normal"
-                       # , "searches": {
-                       #     [
-                       #               {'police': 'red',
-                       #                'findings': [
-                       #                    {
-                       #                        'node': 'n15',
-                       #                        'foundClue': True
-                       #                    }
-                       #                ]
-                       #                },
-                       #               {'police': 'blue',
-                       #                'findings': [
-                       #                    {
-                       #                          'node': 'n15',
-                       #                    }
-                       #                ]
-                       #                }
-                       #               ]
-                       # }
-
-                       } for m in allmoves]
-
-        self.moves[3]['type'] = 'start'
-        self.moves[5]['type'] = 'coach'
-        self.moves[6]['type'] = 'coach'
-        self.moves[8]['type'] = 'alley'
-        self.moves[9]['type'] = 'jack'
 
         self.currentNight = {
             "id": 1,
             "coachLeft": 3,
             "alleyLeft": 3,
             "killsLeft": 1,
-            "moves": self.moves
+            "moves": GameUtils.getDefaultMoves(),
+            "police": GameUtils.getDefaultPolice()
         }
-        self.nightSpecs = [
+        self.nightspecs = [
             {
                 "id": 1,
-                "maxKills": 1,
-                "maxCoach": 3,
-                "maxAlley": 2,
+                "maxkills": 1,
+                "maxcoach": 3,
+                "maxalley": 2,
             },
             {
                 "id": 2,
-                "maxKills": 1,
-                "maxCoach": 2,
-                "maxAlley": 2,
+                "maxkills": 1,
+                "maxcoach": 2,
+                "maxalley": 2,
             },
             {
                 "id": 3,
-                "maxKills": 2,
-                "maxCoach": 2,
-                "maxAlley": 1,
+                "maxkills": 2,
+                "maxcoach": 2,
+                "maxalley": 1,
             },
             {
                 "id": 4,
-                "maxKills": 2,
-                "maxCoach": 1,
-                "maxAlley": 1,
+                "maxkills": 2,
+                "maxcoach": 1,
+                "maxalley": 1,
             }
 
         ]
@@ -93,32 +64,50 @@ class Game:
     def getBoardGraph(self):
         return self.g
 
-    def calcCandidatePaths(self, paths, isAlley=False, maxAllowedLoopLength=1):
-        res = []
-        for p in paths:
-            start = p[-1]
-            nextNodes = gt.findAlleyAdjacentSpots(
-                self.gJack, start) if isAlley else gt.findAdjacentSpots(self.gJack, start)
-            for v in nextNodes:
-                candidatePath = p[:] + [v]
-                if len(candidatePath)-len(set(candidatePath)) <= maxAllowedLoopLength:
-                    res.append(candidatePath)
-        return res
+    def startMove(self, moveId):
+        for i in range(0, len(self.currentNight['moves'])):
+            if self.currentNight['moves'][i]['id'] == moveId:
+                self.currentNight['moves'][i]['type'] = 'start'
+                self.currentNight['moves'][i]['hasJack'] = True
+
+    def placePolice(self, policeId, node):
+        for p in self.currentNight["police"]["positions"]:
+            if p['id'] == policeId:
+                p['node'] = node
+
+    def advanceJack(self):
+        for i in range(0, len(self.currentNight['moves'])):
+            if self.currentNight['moves'][i]['hasJack']:
+                if i < len(self.currentNight['moves'])-1:
+                    self.currentNight['moves'][i]['hasJack'] = False
+                    self.currentNight['moves'][i+1]['hasJack'] = True
+                    return
+                else:
+                    self.gameOver = True
+                    return
 
     def addKill(self, startIdx):
-        self.paths.extend(self.calcCandidatePaths([[startIdx]]))
+        nt.appendToRoot(self.navTree, startIdx)
+        nt.moveNormalStep(self.navTree, self.gJack)
         if startIdx not in self.clues:
             self.kills.append(startIdx)
         self.cacheCandidates()
 
     def moveStep(self, isCoach=False, isAlley=False):
         if (isCoach):
-            self.paths = self.calcCandidatePaths(self.paths)
-            self.paths = self.calcCandidatePaths(self.paths)
+            if (self.currentNight['coachLeft'] > 0):
+                self.advanceJack()
+                self.advanceJack()
+                nt.moveCoachStep(self.navTree, self.gJack)
+                self.currentNight['coachLeft'] = self.currentNight['coachLeft']-1
         elif(isAlley):
-            self.paths = self.calcCandidatePath(self.paths, isAlley=True)
+            if (self.currentNight['alleyLeft'] > 0):
+                self.advanceJack()
+                nt.moveAlleyStep(self.navTree, self.gJack)
+                self.currentNight['alleyLeft'] = self.currentNight['alleyLeft']-1
         else:
-            self.paths = self.calcCandidatePaths(self.paths)
+            self.advanceJack()
+            nt.moveNormalStep(self.navTree, self.gJack)
 
         self.cacheCandidates()
 
@@ -130,6 +119,8 @@ class Game:
                 (n for n in self.nightSpecs if n['id'] == self.currentNight['id']+1), None)
 
             if nextNight:
+                self.navTree = nt.create()
+                self.cacheCandidates()
                 self.clues = []
                 self.kills = []
                 self.currentNight["id"] = nextNight["id"]
@@ -137,38 +128,16 @@ class Game:
                 self.currentNight["alleyLeft"] = nextNight["maxAlley"]
                 self.currentNight["killsLeft"] = nextNight["maxKills"]
 
-    def calcCandidateLastSpots(self):
-        if self.paths:
-            return list(set([p[-1] for p in self.paths]))
-        else:
-            return []
-
-    # count top spots that could have been visited in candidate paths
-    def calcCriticalSpots(self, limit=1):
-        res = {}
-        for p in self.paths:
-            for v in set(p):
-                if v in res:
-                    res[v] = res[v]+1
-                else:
-                    res[v] = 1
-        res = {v: res[v]
-               for v in res if v not in self.clues and v not in self.kills}
-        res = [{"node": i[0], "score":i[1]}
-               for i in sorted(res.items(), key=lambda x: x[1], reverse=True)]
-        return res
-
     def cacheCandidates(self):
-        self.cache['lastSpots'] = self.calcCandidateLastSpots()
-        self.cache['critical'] = self.calcCriticalSpots()
+        self.cache['lastSpots'] = None
+        self.cache['critical'] = nt.calcCandidateScores(
+            self.navTree, self.gJack)
 
     def searchSpot(self, nodeIdx, hasClue=False):
         if hasClue:
-            self.paths = [p for p in self.paths if nodeIdx in p]
-            self.clues.append(nodeIdx)
-        # rempve all paths that has nodeIdx
+            nt.searchSpotClue(self.navTree, nodeIdx)
         else:
-            self.paths = [p for p in self.paths if nodeIdx not in p]
+            nt.searchSpotEmpty(self.navTree, nodeIdx)
 
         self.cacheCandidates()
 

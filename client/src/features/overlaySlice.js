@@ -7,9 +7,10 @@ export const overlaySlice = createSlice({
   initialState: {
     candidateEnabled: true,
     alleyEnabled: true,
-    pathEnabled: false,
+    pathEnabled: true,
     clueEnabled: true,
     degreeEnabled: false,
+    policeEnabled: true,
   },
   reducers: {
     toggleCandidate: (state, action) => {

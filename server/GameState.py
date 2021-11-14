@@ -7,22 +7,6 @@ def getDummyGameState(game):
             'current': game.currentNight,
             "kills": list(set(game.kills)),
             "clues": list(set(game.clues)),
-            "police": {
-                "head": 'red',
-                "positions":
-                [
-                    {
-                        "id": 'red',
-                        "node": "n41"
-                    },
-
-                    {
-                        "id": 'blue',
-                        "node": "n43"
-                    }
-                ]
-            },
-            "moves": game.moves
         }
 
     }

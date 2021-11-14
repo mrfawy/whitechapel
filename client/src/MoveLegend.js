@@ -4,7 +4,7 @@ import Move from "./Move";
 
 function MoveLegend() {
   const gameState = useSelector((state) => state.game.gameState);
-  const moves = gameState ? gameState.night.moves : null;
+  const moves = gameState ? gameState.night.current.moves : null;
   return (
     <div className="moveLegend">
       {moves &&

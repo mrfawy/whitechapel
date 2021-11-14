@@ -5,7 +5,6 @@ import PlaceKill from "./PlaceKill";
 import NightLegend from "../NightLegend";
 import { useSelector, useDispatch } from "react-redux";
 import ResetGame from "./ResetGame";
-import MoveNext from "./MoveNext";
 import BoardView from "./BoardView";
 import Candidate from "./Candidate";
 import ShortestPath from "./ShortestPath";
@@ -26,8 +25,6 @@ function ControlPanel() {
       <PlaceKill />
       <Candidate />
       <ShortestPath />
-
-      <MoveNext />
       <DropdownButton id="dropdown-basic-button" title="search">
         <Dropdown.Item href="#/action-1">Empty</Dropdown.Item>
         <Dropdown.Item href="#/action-2">Clue</Dropdown.Item>

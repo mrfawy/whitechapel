@@ -29,7 +29,6 @@ def loadGraph(graphPath="./board/board.graphml.gz", alleyPath="./board/alley.jso
         g.graph['alleys'] = [[g.graph['label_id'][str(n)] if str(n) in g.graph['label_id'] else 'NA'
                               for n in alley] for alley in alleys]
 
-        print(g.graph['alleys'])
     return g
 
 

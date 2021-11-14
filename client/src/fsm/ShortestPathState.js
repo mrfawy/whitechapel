@@ -1,6 +1,7 @@
 import { getJackShortestPaths } from "../features/pathSlice";
 
 const ShortestPathState = function () {
+  this.name = "ShortestPathState";
   this.sourceNode = null;
   this.destNode = null;
   this.onSpotClick = (node, { dispatch, getState }) => {

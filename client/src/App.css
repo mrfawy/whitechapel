@@ -111,6 +111,7 @@ body {
 /* night legend */
 .nightLegend {
   display: flex; /* or inline-flex */
+  flex-direction: column;
 }
 .nightLegend circle {
   fill: none;
@@ -131,4 +132,8 @@ body {
   stroke-width: 10;
   font-size: 24px;
   user-select: none;
+}
+.nightLegendMoves {
+  display: flex; /* or inline-flex */
+  flex-direction: row;
 }

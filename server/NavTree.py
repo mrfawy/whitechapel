@@ -22,21 +22,27 @@ def appendToRoot(tree, node):
     tree.create_node(tag=node, parent=tree.root)
 
 
-def moveNormalStep(tree: Tree, g):
+def moveNormalStep(tree: Tree, g, grandParentCheck=False):
     leaves = tree.leaves()
     for n in leaves:
-        nextMoves = gt.findAdjacentSpots(g, n.tag)
+        nextMoves = list(nx.neighbors(g, n.tag))
         for m in nextMoves:
-            # check if it's not in the path , only store simplePaths
-            # possibleLoop = list(tree.rsearch(
-            # n.identifier, lambda node: node.tag == m))
-            # if not possibleLoop:
-            tree.create_node(tag=m, parent=n.identifier)
+            if grandParentCheck:
+                grandParent = tree.parent(n.identifier)
+                if grandParent.tag != m:
+                    tree.create_node(tag=m, parent=n.identifier)
+            else:
+                # check if it's not in the path , only store simplePaths
+                # possibleLoop = list(tree.rsearch(
+                # n.identifier, lambda node: node.tag == m))
+                # if not possibleLoop:
+                tree.create_node(tag=m, parent=n.identifier)
 
 
 def moveCoachStep(tree: Tree, g):
+    #  coach doesn't make loops
     moveNormalStep(tree, g)
-    moveNormalStep(tree, g)
+    moveNormalStep(tree, g, grandParentCheck=True)
 
 
 def moveAlleyStep(tree, g):
@@ -69,14 +75,13 @@ def calcCandidateScores(tree, graph):
 
 def searchSpotEmpty(tree, node):
     # remove all subtrees starting with that node
-    print(f"{node}==>{byTag(tree,node)}")
     for nid in byTag(tree, node):
         if tree.get_node(nid):
             tree.remove_node(nid)
 
 
 def searchSpotClue(tree: Tree, node):
-    # remove all paths from root to leaves which don't inclue node
+    # remove all paths from root to leaves which don't include node
     foundNodes = byTag(tree, node)
     allTreeNodes = list(tree.expand_tree(mode=Tree.WIDTH))
     for treeNode in allTreeNodes:

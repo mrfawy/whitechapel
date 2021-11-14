@@ -1,7 +1,6 @@
 import React from "react";
 import DropdownButton from "react-bootstrap/DropdownButton";
 import Dropdown from "react-bootstrap/Dropdown";
-import PlaceKill from "./PlaceKill";
 import NightLegend from "../NightLegend";
 import { useSelector, useDispatch } from "react-redux";
 import ResetGame from "./ResetGame";
@@ -10,7 +9,7 @@ import Candidate from "./Candidate";
 import ShortestPath from "./ShortestPath";
 function ControlPanel() {
   const dispatch = useDispatch();
-
+  const currentState = useSelector((state) => state.FSM.currentState);
   return (
     <div
       className="night"
@@ -22,7 +21,6 @@ function ControlPanel() {
     >
       <ResetGame />
       <BoardView />
-      <PlaceKill />
       <Candidate />
       <ShortestPath />
       <DropdownButton id="dropdown-basic-button" title="search">
@@ -30,8 +28,8 @@ function ControlPanel() {
         <Dropdown.Item href="#/action-2">Clue</Dropdown.Item>
       </DropdownButton>
       <NightLegend />
+      <div>{currentState.name}</div>
       <div>move bobbie</div>
-      <div>show alleys from spot</div>
     </div>
   );
 }

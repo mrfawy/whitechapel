@@ -8,6 +8,8 @@ const margin = { top: 2 };
 function Night() {
   const dispatch = useDispatch();
   const gameState = useSelector((state) => state.game.gameState);
+  const policeHead =
+    gameState != null ? gameState.night.current.police.head : null;
   const onClick = () => {
     console.log("incrementing");
     dispatch(advanceNight());

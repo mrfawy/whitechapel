@@ -7,7 +7,7 @@ def nodeLabeltoIdx(g, label):
     return [x for x in g.nodes() if g.nodes[x]['label'] == label][0]
 
 
-def loadGraph(graphPath="./board/board.graphml.gz", alleyPath="./board/alley.json"):
+def loadGraph(graphPath="/home/prof/whitechapel/server/board/board.graphml.gz", alleyPath="/home/prof/whitechapel/server/board/alley.json"):
     g = nx.read_graphml(graphPath)
     g = g.to_undirected()
     for v in g.nodes():

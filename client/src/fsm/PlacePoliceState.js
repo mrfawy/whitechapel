@@ -3,6 +3,7 @@ import { placePolice } from "../features/gameSlice";
 import { changeCurrentState, SEARCH_EMPTY_SPOT_STATE } from "./FSMSlice";
 //todo map police for ids and then keep filling untill done
 const PlacePoliceState = function () {
+  this.name = "PlacePoliceState";
   this.policeIds = [];
   this.placed = [];
   this.onStateEnter = () => console.log("entering place police state");

@@ -1,7 +1,10 @@
 import React, { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
+import Button from "./Button";
 import { moveNormal, moveAlley, moveCoach } from "./features/gameSlice";
-import Move from "./Move";
+import moveAlleyImg from "./images/move-alley.jpg";
+import moveCoachImg from "./images/move-coach.jpg";
+import moveNormalImg from "./images/move-normal.jpg";
 import Night from "./Night";
 import Police from "./Police";
 const width = 50;
@@ -30,15 +33,26 @@ function NightLegend() {
             {policeHead != null ? <Police police={policeHead} /> : <></>}
           </div>
           <div className="nightLegendMoves">
-            <Move
-              move={{ type: "coach", id: gameState.night.current.coachLeft }}
+            <Button
+              id="btn-coach"
+              payload={{ type: "coach", id: gameState.night.current.coachLeft }}
+              label={gameState.night.current.coachLeft}
+              imgUrl={moveCoachImg}
               onClick={onCoach}
             />
-            <Move
-              move={{ type: "alley", id: gameState.night.current.alleyLeft }}
+            <Button
+              id="btn-alley"
+              payload={{ type: "alley", id: gameState.night.current.alleyLeft }}
+              label={gameState.night.current.alleyLeft}
+              imgUrl={moveAlleyImg}
               onClick={onAlley}
             />
-            <Move move={{ type: "normal", id: "" }} onClick={onNormal} />
+            <Button
+              id="btn-normal"
+              payload={{ type: "normal", id: "" }}
+              imgUrl={moveNormalImg}
+              onClick={onNormal}
+            />
           </div>
         </>
       ) : (

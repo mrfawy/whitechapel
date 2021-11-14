@@ -86,14 +86,14 @@ body {
   display: flex;
   flex-direction: row;
 }
-.move {
+.button {
 }
-.move circle {
+.button circle {
   fill: none;
   stroke: black;
   stroke-width: 1;
 }
-.move text {
+.button text {
   text-anchor: middle;
   text-shadow: -1px -1px white;
   fill: maroon;
@@ -103,7 +103,7 @@ body {
   user-select: none;
 }
 
-.move image {
+.button image {
   stroke: black;
   stroke-width: 2;
   clip-path: circle(40%);

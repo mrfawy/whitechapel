@@ -5,8 +5,8 @@ import { moveNormal, moveAlley, moveCoach } from "./features/gameSlice";
 import moveAlleyImg from "./images/move-alley.jpg";
 import moveCoachImg from "./images/move-coach.jpg";
 import moveNormalImg from "./images/move-normal.jpg";
-import Night from "./Night";
-import Police from "./Police";
+import nightImg from "./images/night.png";
+import policeImg from "./images/police-helmet.png";
 const width = 50;
 const margin = { top: 2 };
 
@@ -15,22 +15,24 @@ function NightLegend() {
   const gameState = useSelector((state) => state.game.gameState);
   const policeHead =
     gameState != null ? gameState.night.current.police.head : null;
-  const onNormal = () => {
-    dispatch(moveNormal());
-  };
-  const onAlley = () => {
-    dispatch(moveAlley());
-  };
-  const onCoach = () => {
-    dispatch(moveCoach());
-  };
   return (
     <div className="nightLegend">
       {gameState && gameState.night.current ? (
         <>
           <div className="nightLegendMoves">
-            <Night />
-            {policeHead != null ? <Police police={policeHead} /> : <></>}
+            <Button
+              id="btn-night"
+              payload={gameState.night.current}
+              label={gameState.night.current.id}
+              imgUrl={nightImg}
+            />
+            <Button
+              id="btn-police"
+              payload={policeHead}
+              label=""
+              fill={policeHead}
+              imgUrl={policeImg}
+            />
           </div>
           <div className="nightLegendMoves">
             <Button
@@ -38,20 +40,17 @@ function NightLegend() {
               payload={{ type: "coach", id: gameState.night.current.coachLeft }}
               label={gameState.night.current.coachLeft}
               imgUrl={moveCoachImg}
-              onClick={onCoach}
             />
             <Button
               id="btn-alley"
               payload={{ type: "alley", id: gameState.night.current.alleyLeft }}
               label={gameState.night.current.alleyLeft}
               imgUrl={moveAlleyImg}
-              onClick={onAlley}
             />
             <Button
               id="btn-normal"
               payload={{ type: "normal", id: "" }}
               imgUrl={moveNormalImg}
-              onClick={onNormal}
             />
           </div>
         </>

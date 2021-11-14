@@ -6,7 +6,8 @@ const PlacePoliceState = function () {
   this.name = "PlacePoliceState";
   this.policeIds = [];
   this.placed = [];
-  this.onStateEnter = () => console.log("entering place police state");
+
+  this.onStateEnter = () => (this.placed = []);
   this.onStateExit = () => console.log("leaving place police state");
 
   //Place all police pawns

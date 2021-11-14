@@ -23,8 +23,8 @@ function MoveLegend() {
         moves.map((move, i) => {
           return (
             <Button
-              key={`move-${i}`}
-              id={`move-${i}`}
+              key={`btn-move-${i}`}
+              id={`btn-move-${i}`}
               label={move.id}
               payload={move}
               imgUrl={getImg(move.type, move.hasJack)}

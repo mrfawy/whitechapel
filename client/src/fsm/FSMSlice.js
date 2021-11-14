@@ -8,6 +8,7 @@ import StartMoveState from "./StartMoveState";
 import PlacePoliceState from "./PlacePoliceState";
 import "./OnSpotThunks";
 import "./OnEdgeThunks";
+import JackTurnState from "./JackTurnState";
 const stateMachines = {
   INITIAL: "INITIAL",
   SHORTEST_PATH: "SHORTEST_PATH",
@@ -16,14 +17,14 @@ const stateMachines = {
 };
 
 export const SHORTEST_PATH_STATE = new ShortestPathState();
-export const PLACE_POLICE = new PlacePoliceState();
-export const PLACE_KILL_STATE = new PlaceKillState();
 export const PLACE_Clue_STATE = new PlaceClueState();
 export const SEARCH_EMPTY_SPOT_STATE = new SearchEmptySpotState();
 export const ALLEY_VIEW_STATE = new AlleyViewState();
+export const START_MOVE_STATE = new StartMoveState();
+export const PLACE_KILL_STATE = new PlaceKillState();
+export const PLACE_POLICE = new PlacePoliceState();
 
-const START_MOVE_STATE = new StartMoveState();
-
+export const JACK_TURN_STATE = new JackTurnState();
 //finite state machine (FSM)
 export const FSMSlice = createSlice({
   name: "FSM",

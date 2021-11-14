@@ -3,27 +3,27 @@ def getNightSpecs():
     res = [
         {
             "id": 1,
-            "maxkills": 1,
-            "maxcoach": 3,
-            "maxalley": 2,
+            "maxKills": 1,
+            "maxCoach": 3,
+            "maxAlley": 2,
         },
         {
             "id": 2,
-            "maxkills": 1,
-            "maxcoach": 2,
-            "maxalley": 2,
+            "maxKills": 1,
+            "maxCoach": 2,
+            "maxAlley": 2,
         },
         {
             "id": 3,
-            "maxkills": 2,
-            "maxcoach": 2,
-            "maxalley": 1,
+            "maxKills": 2,
+            "maxCoach": 2,
+            "maxAlley": 1,
         },
         {
             "id": 4,
-            "maxkills": 2,
-            "maxcoach": 1,
-            "maxalley": 1,
+            "maxKills": 1,
+            "maxCoach": 1,
+            "maxAlley": 1,
         }
 
     ]

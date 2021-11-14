@@ -3,7 +3,7 @@ import { changeCurrentState, PLACE_POLICE } from "./FSMSlice";
 const PlaceKillState = function () {
   this.name = "PlaceKillState";
   this.kills = [];
-  this.onStateEnter = () => console.log("entering place kill state");
+  this.onStateEnter = () => (this.kills = []);
   this.onStateExit = () => console.log("leaving place kill state");
   //Place maximum kills as defined by current night
   this.onSpotClick = (node, { dispatch, getState }) => {

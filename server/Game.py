@@ -16,6 +16,7 @@ class Game:
         self.id = id
         self.g = graph
         self.gameOver = False
+        self.cache = {}
         self.gPolice = gl.calcPoliceGraph(self.g)
         self.gJack = gl.calcJackGraph(self.g)
         self.start = []
@@ -24,42 +25,11 @@ class Game:
         self.clues = []
 
         self.currentNight = {
-            "id": 1,
-            "coachLeft": 3,
-            "alleyLeft": 3,
-            "killsLeft": 1,
+            "id": 0,
             "moves": GameUtils.getDefaultMoves(),
             "police": GameUtils.getDefaultPolice()
         }
-        self.nightspecs = [
-            {
-                "id": 1,
-                "maxkills": 1,
-                "maxcoach": 3,
-                "maxalley": 2,
-            },
-            {
-                "id": 2,
-                "maxkills": 1,
-                "maxcoach": 2,
-                "maxalley": 2,
-            },
-            {
-                "id": 3,
-                "maxkills": 2,
-                "maxcoach": 2,
-                "maxalley": 1,
-            },
-            {
-                "id": 4,
-                "maxkills": 2,
-                "maxcoach": 1,
-                "maxalley": 1,
-            }
-
-        ]
-
-        self.cache = {}
+        self.advanceNight()
 
     def getBoardGraph(self):
         return self.g
@@ -117,11 +87,11 @@ class Game:
         self.cacheCandidates()
 
     def advanceNight(self):
-        if self.currentNight['id'] == len(self.nightSpecs):
+        if self.currentNight['id'] == len(GameUtils.getNightSpecs()):
             self.gameOver = True
         else:
             nextNight = next(
-                (n for n in self.nightSpecs if n['id'] == self.currentNight['id']+1), None)
+                (n for n in GameUtils.getNightSpecs() if n['id'] == self.currentNight['id']+1), None)
 
             if nextNight:
                 self.navTree = nt.create()
@@ -132,6 +102,7 @@ class Game:
                 self.currentNight["coachLeft"] = nextNight["maxCoach"]
                 self.currentNight["alleyLeft"] = nextNight["maxAlley"]
                 self.currentNight["killsLeft"] = nextNight["maxKills"]
+                self.currentNight["moves"] = GameUtils.getDefaultMoves()
 
     def cacheCandidates(self):
         self.cache['lastSpots'] = None
@@ -141,6 +112,7 @@ class Game:
     def searchSpot(self, nodeIdx, hasClue=False):
         if hasClue:
             nt.searchSpotClue(self.navTree, nodeIdx)
+            self.clues.append(nodeIdx)
         else:
             nt.searchSpotEmpty(self.navTree, nodeIdx)
 

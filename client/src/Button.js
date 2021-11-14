@@ -11,6 +11,7 @@ function Button({
   imgUrl,
   payload = null,
   className = "",
+  fill = "",
   onClick = null,
   width = 50,
   disabled = false,
@@ -27,7 +28,12 @@ function Button({
     >
       <svg width={width + margin} height={width + margin}>
         <g>
-          <circle cx={width / 2} cy={width / 2} r={width / 2} />
+          <circle
+            cx={width / 2}
+            cy={width / 2}
+            r={width / 2}
+            style={{ fill: fill }}
+          />
           <image width={width} height={width} href={imgUrl ? imgUrl : ""} />
           <text x={width / 2} y={width / 2}>
             {label}

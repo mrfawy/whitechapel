@@ -6,8 +6,8 @@ export const overlaySlice = createSlice({
   name: "overlay",
   initialState: {
     candidateEnabled: true,
-    alleyEnabled: true,
-    pathEnabled: true,
+    alleyEnabled: false,
+    pathEnabled: false,
     clueEnabled: true,
     degreeEnabled: false,
     policeEnabled: true,

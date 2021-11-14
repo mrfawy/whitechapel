@@ -30,14 +30,29 @@ export const FSMSlice = createSlice({
   name: "FSM",
   initialState: {
     currentState: START_MOVE_STATE,
+    stack: [],
   },
   reducers: {
+    enterSubState: (state, { type, payload }) => {
+      state.stack.push(state.currentState);
+      state.currentState = payload;
+      console.log("Entering substate");
+      if ("onStateEnter" in state.currentState) {
+        state.currentState.onStateEnter();
+      }
+    },
+    exitSubState: (state, { type, payload }) => {
+      if ("onStateExit" in state.currentState) {
+        state.currentState.onStateExit();
+      }
+      state.currentState = state.stack.pop();
+    },
     changeCurrentState: (state, { type, payload }) => {
       if ("onStateExit" in state.currentState) {
         state.currentState.onStateExit();
       }
       state.currentState = payload;
-      console.log("switiching state");
+      console.log("switching state");
       if ("onStateEnter" in state.currentState) {
         state.currentState.onStateEnter();
       }
@@ -46,5 +61,6 @@ export const FSMSlice = createSlice({
   extraReducers: {},
 });
 
-export const { changeCurrentState } = FSMSlice.actions;
+export const { changeCurrentState, enterSubState, exitSubState } =
+  FSMSlice.actions;
 export default FSMSlice.reducer;

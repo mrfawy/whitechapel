@@ -26,7 +26,7 @@ function Move({ move, onClick = null, disabled = false }) {
   return (
     <div
       className={["move", disabled ? "disabled" : ""].join(" ")}
-      onClick={(onClick = onMove)}
+      onClick={onClick != null ? onClick : onMove}
     >
       <svg width={width + margin} height={width + margin}>
         <g>

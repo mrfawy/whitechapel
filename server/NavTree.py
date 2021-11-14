@@ -7,7 +7,9 @@ g = gl.calcJackGraph(gl.loadGraph())
 
 
 def byTag(tree, tag):
-    return [nid for nid, node in tree.nodes.items() if node.tag == tag]
+    matches = list(tree.filter_nodes(lambda node: node.tag == tag))
+    return list(map(lambda node: node.identifier, matches))
+    # return [nid for nid, node in tree.nodes.items() if node.tag == tag]
 
 
 def create():
@@ -26,10 +28,10 @@ def moveNormalStep(tree: Tree, g):
         nextMoves = gt.findAdjacentSpots(g, n.tag)
         for m in nextMoves:
             # check if it's not in the path , only store simplePaths
-            possibleLoop = list(tree.rsearch(
-                n.identifier, lambda node: node.tag == m))
-            if not possibleLoop:
-                tree.create_node(tag=m, parent=n.identifier)
+            # possibleLoop = list(tree.rsearch(
+            # n.identifier, lambda node: node.tag == m))
+            # if not possibleLoop:
+            tree.create_node(tag=m, parent=n.identifier)
 
 
 def moveCoachStep(tree: Tree, g):
@@ -67,8 +69,10 @@ def calcCandidateScores(tree, graph):
 
 def searchSpotEmpty(tree, node):
     # remove all subtrees starting with that node
+    print(f"{node}==>{byTag(tree,node)}")
     for nid in byTag(tree, node):
-        tree.remove_node(nid)
+        if tree.get_node(nid):
+            tree.remove_node(nid)
 
 
 def searchSpotClue(tree: Tree, node):

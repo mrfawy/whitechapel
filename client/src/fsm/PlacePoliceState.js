@@ -5,6 +5,9 @@ import { changeCurrentState, SEARCH_EMPTY_SPOT_STATE } from "./FSMSlice";
 const PlacePoliceState = function () {
   this.policeIds = [];
   this.placed = [];
+  this.onStateEnter = () => console.log("entering place police state");
+  this.onStateExit = () => console.log("leaving place police state");
+
   //Place all police pawns
   this.onCrossClick = (node, { dispatch, getState }) => {
     const policePositions =
@@ -21,9 +24,10 @@ const PlacePoliceState = function () {
         this.placed.push(node.id);
         dispatch(placePolice({ policeId: toPlace, spotId: node.id }));
       }
-    } else {
-      //placed all police now go next state
-      dispatch(changeCurrentState(SEARCH_EMPTY_SPOT_STATE));
+      if (this.placed.length == this.policeIds.length) {
+        //placed all police now go next state
+        dispatch(changeCurrentState(SEARCH_EMPTY_SPOT_STATE));
+      }
     }
   };
 };

@@ -75,12 +75,17 @@ class Game:
             if p['id'] == policeId:
                 p['node'] = node
 
-    def advanceJack(self):
+    def advanceJack(self, isCoach=False, isAlley=False):
         for i in range(0, len(self.currentNight['moves'])):
             if self.currentNight['moves'][i]['hasJack']:
                 if i < len(self.currentNight['moves'])-1:
                     self.currentNight['moves'][i]['hasJack'] = False
                     self.currentNight['moves'][i+1]['hasJack'] = True
+
+                    if isAlley:
+                        self.currentNight['moves'][i]['type'] = 'alley'
+                    elif isCoach:
+                        self.currentNight['moves'][i]['type'] = 'coach'
                     return
                 else:
                     self.gameOver = True
@@ -96,13 +101,13 @@ class Game:
     def moveStep(self, isCoach=False, isAlley=False):
         if (isCoach):
             if (self.currentNight['coachLeft'] > 0):
-                self.advanceJack()
-                self.advanceJack()
+                self.advanceJack(isCoach=True)
+                self.advanceJack(isCoach=True)
                 nt.moveCoachStep(self.navTree, self.gJack)
                 self.currentNight['coachLeft'] = self.currentNight['coachLeft']-1
         elif(isAlley):
             if (self.currentNight['alleyLeft'] > 0):
-                self.advanceJack()
+                self.advanceJack(isAlley=True)
                 nt.moveAlleyStep(self.navTree, self.gJack)
                 self.currentNight['alleyLeft'] = self.currentNight['alleyLeft']-1
         else:

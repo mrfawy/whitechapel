@@ -4,7 +4,7 @@ import PlaceClueState from "./PlaceClueState";
 import SearchEmptySpotState from "./SearchEmptySpotState";
 import ShortestPathState from "./ShortestPathState";
 import AlleyViewState from "./AlleyViewState";
-import StateMoveState from "./StartMoveState";
+import StartMoveState from "./StartMoveState";
 import PlacePoliceState from "./PlacePoliceState";
 import "./OnSpotThunks";
 import "./OnEdgeThunks";
@@ -22,7 +22,7 @@ export const PLACE_Clue_STATE = new PlaceClueState();
 export const SEARCH_EMPTY_SPOT_STATE = new SearchEmptySpotState();
 export const ALLEY_VIEW_STATE = new AlleyViewState();
 
-const START_MOVE_STATE = new StateMoveState();
+const START_MOVE_STATE = new StartMoveState();
 
 //finite state machine (FSM)
 export const FSMSlice = createSlice({
@@ -32,13 +32,12 @@ export const FSMSlice = createSlice({
   },
   reducers: {
     changeCurrentState: (state, { type, payload }) => {
-      if ("onStateExit" in state) {
+      if ("onStateExit" in state.currentState) {
         state.currentState.onStateExit();
       }
       state.currentState = payload;
       console.log("switiching state");
-      console.log(payload);
-      if ("onStateEnter" in state) {
+      if ("onStateEnter" in state.currentState) {
         state.currentState.onStateEnter();
       }
     },

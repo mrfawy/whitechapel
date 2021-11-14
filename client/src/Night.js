@@ -1,7 +1,7 @@
 import React from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { advanceNight } from "./features/gameSlice";
-import night from "./images/night.jpg";
+import night from "./images/night.png";
 const width = 50;
 const margin = { top: 2 };
 

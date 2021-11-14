@@ -6,7 +6,6 @@ const defaultSpotImpl = (method) => {
 export const onSpotClick = createAsyncThunk(
   "spot/click",
   async (input, { dispatch, getState }) => {
-    console.log(input);
     const state = getState().FSM.currentState;
     if (!"onSpotClick" in state) {
       defaultSpotImpl("onSpotClick");

@@ -22,9 +22,6 @@ export const startMove = createAsyncThunk(
 export const placePolice = createAsyncThunk(
   "police/place",
   async ({ policeId, spotId }, { dispatch, getState }) => {
-    console.log("place police thunk");
-    console.log(policeId);
-    console.log(spotId);
     const res = await fetch(
       serverUrl + "/police/place/" + policeId + "/" + spotId
     ).then((res) => res.json());

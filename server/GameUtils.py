@@ -54,7 +54,7 @@ def getDefaultPolice():
                 "node": ""
             },
             {
-                "id": 'brown',
+                "id": 'maroon',
                 "node": ""
             }
         ]

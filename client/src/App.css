@@ -87,6 +87,7 @@ body {
   flex-direction: row;
 }
 .button {
+  width: fit-content;
 }
 .button circle {
   fill: none;
@@ -136,4 +137,15 @@ body {
 .nightLegendMoves {
   display: flex; /* or inline-flex */
   flex-direction: row;
+}
+
+.control-panel .message-board {
+  background-color: #0d0208;
+  color: #00ff41;
+}
+
+.control-panel .overlay {
+  display: flex; /* or inline-flex */
+  flex-direction: row;
+  flex-wrap: wrap;
 }

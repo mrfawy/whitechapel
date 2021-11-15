@@ -1,4 +1,5 @@
 import networkx as nx
+from networkx.algorithms.flow import shortest_augmenting_path
 from collections import deque
 
 
@@ -62,3 +63,9 @@ def allSimplePaths(g: nx.Graph, source, target, cutoff):
 
 def shortestPath(g: nx.Graph, source, target):
     return nx.algorithms.shortest_path(g, source, target)
+
+
+def minCuts(g: nx.Graph, source, target):
+    nodes = list(nx.minimum_node_cut(
+        g, source, target, flow_func=shortest_augmenting_path))
+    return nodes

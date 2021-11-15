@@ -9,12 +9,13 @@ import Candidate from "./Candidate";
 import Alley from "./Alley";
 import Degree from "./Degree";
 import ShortestPath from "./ShortestPath";
+import Mincut from "./Mincut";
 function ControlPanel() {
   const dispatch = useDispatch();
   const currentState = useSelector((state) => state.FSM.currentState);
   return (
     <div
-      className="night"
+      className="control-panel"
       style={{
         display: "flex",
         flexDirection: "column",
@@ -22,14 +23,16 @@ function ControlPanel() {
       }}
     >
       <ResetGame />
-      <BoardView />
-      <Candidate />
-      <Alley />
-      <Degree />
-      <ShortestPath />
+      <div>
+        <BoardView />
+        <Candidate />
+        <Alley />
+        <Degree />
+        <Mincut />
+        <ShortestPath />
+      </div>
       <NightLegend />
-      <div>{currentState.name}</div>
-      <div>move bobbie</div>
+      <div class="message-board">{currentState.name}</div>
     </div>
   );
 }

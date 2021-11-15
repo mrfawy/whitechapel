@@ -9,6 +9,7 @@ import CandidateViewer from "./CandidateViewer";
 import DegreeViewer from "./DegreeViewer";
 import AlleyViewer from "./AlleyViewer";
 import PoliceViewer from "./PoliceViewer";
+import MincutViewer from "./MincutViewer";
 const spotWidth = 50;
 const crossWidth = 20;
 function Graph({ disabled }) {
@@ -54,9 +55,10 @@ function Graph({ disabled }) {
             );
           }
         })}
-        <CandidateViewer spotWidth={spotWidth} disabled={disabled} />
+        <CandidateViewer spotWidth={spotWidth} />
+        <MincutViewer spotWidth={spotWidth} />
         <PoliceViewer spotWidth={spotWidth} />
-        <ClueViewer spotWidth={spotWidth} disabled={disabled} />
+        <ClueViewer spotWidth={spotWidth} />
         <AlleyViewer spotWidth={spotWidth} />
         <DegreeViewer spotWidth={spotWidth} />
       </g>

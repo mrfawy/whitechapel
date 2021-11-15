@@ -4,6 +4,7 @@ import candidateReducer from "./features/candidateSlice";
 import degreeReducer from "./features/degreeSlice";
 import gameReducer from "./features/gameSlice";
 import pathReducer from "./features/pathSlice";
+import mincutReducer from "./features/mincutSlice";
 import overlayReducer from "./features/overlaySlice";
 import alleyReducer from "./features/alleySlice";
 import FSMReducer from "./fsm/FSMSlice";
@@ -12,6 +13,7 @@ const store = configureStore({
     game: gameReducer,
     board: boardReducer,
     path: pathReducer,
+    mincut: mincutReducer,
     candidate: candidateReducer,
     degree: degreeReducer,
     alley: alleyReducer,

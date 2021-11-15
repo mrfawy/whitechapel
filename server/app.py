@@ -161,7 +161,18 @@ def advanceNight():
     return response
 
 
-@app.route("/shortest/<source>/<target>")
+@app.route("/mincut/<source>/<target>")
+def getMincut(source, target):
+    global game
+    res = {"source": source,
+           "target": target,
+           "nodes": gt.minCuts(game.gJack, source, target)}
+    response = jsonify(res)
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
+@ app.route("/shortest/<source>/<target>")
 def shortestPaths(source, target):
     global game
     paths = [gl.getPathAsJson(p) for p in gt.allShortestPaths(
@@ -171,7 +182,7 @@ def shortestPaths(source, target):
     return response
 
 
-@app.route("/simple/<source>/<target>/<cutoff>")
+@ app.route("/simple/<source>/<target>/<cutoff>")
 def simplePaths(source, target, cutoff):
     global game
     paths = [gl.getPathAsJson(p) for p in gt.allSimplePaths(
@@ -181,7 +192,7 @@ def simplePaths(source, target, cutoff):
     return response
 
 
-@app.route("/degree")
+@ app.route("/degree")
 def degreeJack():
     sortedDegrees = sorted(game.gJack.degree(),
                            key=lambda x: x[1], reverse=True)
@@ -191,7 +202,7 @@ def degreeJack():
     return response
 
 
-@app.route("/alley/<spotId>")
+@ app.route("/alley/<spotId>")
 def alleyJack(spotId):
     global game
     response = jsonify(gt.findAlleyAdjacentSpots(game.g, spotId))

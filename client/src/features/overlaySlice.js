@@ -8,6 +8,7 @@ export const overlaySlice = createSlice({
     candidateEnabled: true,
     alleyEnabled: false,
     pathEnabled: false,
+    mincutEnabled: false,
     clueEnabled: true,
     degreeEnabled: false,
     policeEnabled: true,
@@ -22,6 +23,9 @@ export const overlaySlice = createSlice({
     togglePath: (state, action) => {
       state.pathEnabled = !state.pathEnabled;
     },
+    toggleMincut: (state, action) => {
+      state.mincutEnabled = !state.mincutEnabled;
+    },
     toggleClue: (state, action) => {
       state.clueEnabled = !state.clueEnabled;
     },
@@ -35,6 +39,7 @@ export const {
   toggleCandidate,
   toggleAlley,
   togglePath,
+  toggleMincut,
   toggleClue,
   toggleDegree,
 } = overlaySlice.actions;

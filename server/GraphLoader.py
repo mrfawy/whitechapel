@@ -7,12 +7,13 @@ def nodeLabeltoIdx(g, label):
     return [x for x in g.nodes() if g.nodes[x]['label'] == label][0]
 
 
-def loadGraph(graphPath="/home/prof/whitechapel/server/board/board.graphml.gz", alleyPath="/home/prof/whitechapel/server/board/alley.json"):
+def loadGraph(graphPath="./board/board.graphml.gz", alleyPath="./board/alley.json"):
     g = nx.read_graphml(graphPath)
     g = g.to_undirected()
     for v in g.nodes():
         g.nodes[v]['type'] = 'crossing' if g.nodes[v]['shape_type'] == 'diamond' else 'spot'
-
+    for u, v in g.edges:
+        g[u][v]['capacity'] = 1
     label_id = {}
     id_label = {}
     for v in g.nodes():
@@ -36,6 +37,8 @@ def calcPoliceGraph(g: nx.Graph):
     # equavlent graph from police, no spots
     # for each spot(S) edge(u_i,s) connect u_i, u_j with an edge , remove spot(S) and all its edges
     pg = g.copy()
+    for u, v in pg.edges:
+        pg[u][v]['capacity'] = 1
     spots = []
     for n in pg.nodes:
         if(pg.nodes[n]['type'] == 'spot'):
@@ -61,6 +64,9 @@ def calcPoliceGraph(g: nx.Graph):
 def calcJackGraph(g: nx.Graph):
     # find adjacent spot nodes and connect them directly, remove all crossing
     pg = g.copy()
+    for u, v in pg.edges:
+        pg[u][v]['capacity'] = 1
+
     crossings = []
     for n in pg.nodes:
         if(pg.nodes[n]['type'] != 'spot'):

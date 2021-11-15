@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { serverUrl } from "../config";
 
-export const getJackShortestPaths = createAsyncThunk(
+export const getShortestPaths = createAsyncThunk(
   "paths/shortest",
   async ({ source, target }, { dispatch, getState }) => {
     return fetch(serverUrl + "/shortest/" + source + "/" + target).then((res) =>
@@ -41,7 +41,7 @@ export const pathSlice = createSlice({
     },
   },
   extraReducers: {
-    [getJackShortestPaths.fulfilled]: (state, { type, payload }) => {
+    [getShortestPaths.fulfilled]: (state, { type, payload }) => {
       state.paths = payload;
       if (payload) {
         state.currentPathIdx = 0;

@@ -1,51 +1,50 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import Button from "react-bootstrap/Button";
+import { togglePath } from "../features/overlaySlice";
+import shortestToggleImg from "../images/shortest-path.png";
+import { prevPath, nextPath } from "../features/pathSlice";
 import {
-  getJackShortestPaths,
-  getJackSimplePaths,
-  prevPath,
-  nextPath,
-} from "../features/pathSlice";
-
+  enterSubState,
+  exitSubState,
+  SHORTEST_PATH_STATE,
+} from "../fsm/FSMSlice";
+import Button from "../Button";
 function ShortestPath() {
+  const dispatch = useDispatch();
+  const [toggleSwitch, settoggleSwitch] = useState(false);
   const paths = useSelector((state) => state.path.paths);
   const currentPathIdx = useSelector((state) => state.path.currentPathIdx);
-  const dispatch = useDispatch();
-  const fetchShortestPaths = () =>
-    dispatch(getJackShortestPaths({ source: "n89", target: "n36" }));
-  const fetchSimplePaths = () =>
-    dispatch(getJackSimplePaths({ source: "n0", target: "n83", cutoff: 8 }));
-
-  const onNext = () => {
-    dispatch(nextPath());
+  const onToggleShortest = () => {
+    if (!toggleSwitch) {
+      dispatch(togglePath());
+      dispatch(enterSubState(SHORTEST_PATH_STATE));
+    } else {
+      dispatch(togglePath());
+      dispatch(exitSubState());
+    }
+    settoggleSwitch(!toggleSwitch);
   };
-  const onPrev = () => {
-    dispatch(prevPath());
+  const onNext = () => {};
+  const onPrev = () => {};
+  const onWheel = (ev) => {
+    const minDelta = 50;
+    if (ev.deltaY < 0 && Math.abs(ev.deltaY) > minDelta) {
+      dispatch(prevPath());
+    } else if (ev.deltaY > minDelta) {
+      dispatch(nextPath());
+    }
   };
-
   return (
-    <>
-      <Button variant="secondary" onClick={fetchShortestPaths}>
-        Shortest Paths
-      </Button>
-      <Button variant="secondary" onClick={fetchSimplePaths}>
-        Simple Paths
-      </Button>
-      <div>
-        <div>
-          {" "}
-          #Paths({currentPathIdx + 1}/{paths ? paths.length : 0}):
-          {paths && paths[currentPathIdx].length}
-          <Button variant="secondary" onClick={onPrev}>
-            P
-          </Button>
-          <Button variant="secondary" onClick={onNext}>
-            N
-          </Button>
-        </div>
-      </div>
-    </>
+    <div className="" onWheel={onWheel}>
+      <Button
+        id="btn-shortestpath-toggle"
+        imgUrl={shortestToggleImg}
+        onClick={onToggleShortest}
+        width={40}
+      />
+      #Paths({currentPathIdx + 1}/{paths ? paths.length : 0}):
+      {paths && paths[currentPathIdx].length}
+    </div>
   );
 }
 

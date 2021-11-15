@@ -6,7 +6,6 @@ const defaultCrossImpl = (method) => {
 export const onCrossClick = createAsyncThunk(
   "spot/click",
   async (input, { dispatch, getState }) => {
-    console.log(input);
     const state = getState().FSM.currentState;
     if (!"onCrossClick" in state) {
       defaultCrossImpl("onCrossClick");

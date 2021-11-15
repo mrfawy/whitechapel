@@ -5,9 +5,7 @@ const MincutState = function () {
   this.sourceNode = null;
   this.destNode = null;
   this.selectEndPoint = (node, dispatch) => {
-    if (!this.sourceNode) {
-      this.sourceNode = node;
-    } else if (this.sourceNode && !this.destNode) {
+    if (this.sourceNode) {
       this.destNode = node;
       dispatch(
         getMincut({
@@ -15,11 +13,12 @@ const MincutState = function () {
           target: this.destNode.id,
         })
       );
-      this.sourceNode = null;
-      this.destNode = null;
     }
   };
   this.onSpotClick = (node, { dispatch, getState }) => {
+    this.sourceNode = node;
+  };
+  this.onSpotMouseEnter = (node, { dispatch, getState }) => {
     this.selectEndPoint(node, dispatch);
   };
 };

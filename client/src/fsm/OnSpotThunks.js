@@ -15,6 +15,17 @@ export const onSpotClick = createAsyncThunk(
   }
 );
 
+export const onSpotClick_ctrl = createAsyncThunk(
+  "spot/click_ctrl",
+  async (input, { dispatch, getState }) => {
+    const state = getState().FSM.currentState;
+    if (!"onSpotClick_ctrl" in state) {
+      defaultSpotImpl("onSpotClick_ctrl");
+    } else {
+      state.onSpotClick_ctrl(input, { dispatch, getState });
+    }
+  }
+);
 export const onSpotMouseEnter = createAsyncThunk(
   "spot/enter",
   async (input, { dispatch, getState }) => {

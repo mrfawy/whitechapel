@@ -1,3 +1,4 @@
+from itertools import islice
 import networkx as nx
 from networkx.algorithms.flow import shortest_augmenting_path
 from collections import deque
@@ -58,7 +59,8 @@ def allShortestPaths(g: nx.Graph, gJack: nx.Graph, gPolice: nx.Graph, source, ta
 
 
 def allSimplePaths(g: nx.Graph, source, target, cutoff):
-    return nx.algorithms.all_simple_paths(g, source, target, cutoff)
+
+    return islice(nx.algorithms.shortest_simple_paths(g, source, target), cutoff)
 
 
 def shortestPath(g: nx.Graph, source, target):

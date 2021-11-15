@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import {
   onSpotClick,
+  onSpotClick_ctrl,
   onSpotMouseEnter,
   onSpotMouseLeave,
 } from "./fsm/OnSpotThunks";
@@ -25,7 +26,7 @@ function Spot({
     setHighlighted(false);
   };
   const onClick = (ev) => {
-    dispatch(onSpotClick(node));
+    ev.ctrlKey ? dispatch(onSpotClick_ctrl(node)) : dispatch(onSpotClick(node));
     if (!disabled) {
     }
   };

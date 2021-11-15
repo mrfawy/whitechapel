@@ -11,7 +11,7 @@ export const getShortestPaths = createAsyncThunk(
 );
 
 export const getJackSimplePaths = createAsyncThunk(
-  "paths/shortest",
+  "paths/simple",
   async ({ source, target, cutoff }, { dispatch, getState }) => {
     return fetch(
       serverUrl + "/simple/" + source + "/" + target + "/" + cutoff

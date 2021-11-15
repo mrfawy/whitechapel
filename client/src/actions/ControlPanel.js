@@ -44,8 +44,8 @@ function ControlPanel() {
           }}
         >
           <Alley />
-          <Degree />
           <Mincut />
+          <Degree />
         </div>
         <ShortestPath />
       </div>

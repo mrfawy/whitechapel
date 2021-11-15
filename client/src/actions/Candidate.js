@@ -13,14 +13,12 @@ function Candidate() {
   }, []);
 
   return (
-    <div className="">
-      <Button
-        id="btn-candidate"
-        imgUrl={candidateToggleImg}
-        onClick={() => dispatch(toggleCandidate())}
-        width={40}
-      />
-    </div>
+    <Button
+      id="btn-candidate"
+      imgUrl={candidateToggleImg}
+      onClick={() => dispatch(toggleCandidate())}
+      width={40}
+    />
   );
 }
 

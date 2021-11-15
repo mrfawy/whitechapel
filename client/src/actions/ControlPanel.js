@@ -10,6 +10,7 @@ import Alley from "./Alley";
 import Degree from "./Degree";
 import ShortestPath from "./ShortestPath";
 import Mincut from "./Mincut";
+import Future from "./Future";
 function ControlPanel() {
   const dispatch = useDispatch();
   const currentState = useSelector((state) => state.FSM.currentState);
@@ -25,10 +26,27 @@ function ControlPanel() {
       <ResetGame />
       <div>
         <BoardView />
-        <Candidate />
-        <Alley />
-        <Degree />
-        <Mincut />
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            flexWrap: "wrap",
+          }}
+        >
+          <Candidate />
+          <Future />
+        </div>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "row",
+            flexWrap: "wrap",
+          }}
+        >
+          <Alley />
+          <Degree />
+          <Mincut />
+        </div>
         <ShortestPath />
       </div>
       <NightLegend />

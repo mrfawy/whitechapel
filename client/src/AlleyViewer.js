@@ -19,7 +19,6 @@ function AlleyViewer({ spotWidth }) {
               key={`alley-${n}`}
               node={idToNode(n)}
               width={spotWidth}
-              disabled={disabled}
               fill="#0000ff"
             />
           );
@@ -31,7 +30,6 @@ function AlleyViewer({ spotWidth }) {
               key={`alley-${n}`}
               node={idToNode(n)}
               width={spotWidth}
-              disabled={disabled}
               fill="#ff00ff"
             />
           );

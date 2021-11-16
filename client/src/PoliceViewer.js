@@ -23,7 +23,6 @@ function PoliceViewer({ spotWidth }) {
               width={spotWidth}
               imgUrl={policeHelmet}
               fill={policePos.id}
-              disabled={disabled}
             />
           ) : (
             <></>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect } from "react";
 import { scaleSequential } from "d3-scale";
 import { useSelector, useDispatch } from "react-redux";
 import { interpolateGreens } from "d3-scale-chromatic";
@@ -27,14 +27,14 @@ function DegreeViewer({ spotWidth }) {
 
   return (
     <g opacity={disabled ? "0" : "1"}>
-      {degree &&
+      {!disabled &&
+        degree &&
         degree.map((n) => {
           return (
             <Spot
               key={`degree-${n.node}`}
               node={idToNode(n.node)}
               width={spotWidth}
-              disabled={disabled}
               fill={colorRange(+n.degree)}
             />
           );

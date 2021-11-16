@@ -37,7 +37,6 @@ function CandidateViewer({ spotWidth }) {
               key={`critical-${n.node}`}
               node={idToNode(n.node)}
               width={spotWidth}
-              disabled={disabled}
               fill={colorRange(+n.score)}
             />
           );

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
+import { setHighlightedSpots } from "./features/gameSlice";
 import {
   onSpotClick,
   onSpotClick_ctrl,
@@ -15,29 +16,31 @@ function Spot({
   imgUrl = null,
   fill = "#404040",
 }) {
-  const [highlighted, setHighlighted] = useState(false);
+  const [hover, sethover] = useState(false);
+  const highlightedSpots = useSelector((state) => state.game.highlightedSpots);
+  const highlighted = highlightedSpots != null && node.id in highlightedSpots;
   const dispatch = useDispatch();
   const onMouseEnter = (ev) => {
+    console.log(node);
+    console.log(disabled);
+    sethover(true);
     dispatch(onSpotMouseEnter(node));
-    setHighlighted(true);
   };
   const onMouseLeave = (ev) => {
+    sethover(false);
     dispatch(onSpotMouseLeave(node));
-    setHighlighted(false);
   };
   const onClick = (ev) => {
     ev.ctrlKey ? dispatch(onSpotClick_ctrl(node)) : dispatch(onSpotClick(node));
-    if (!disabled) {
-    }
   };
   return (
     <g
       className={[
         "spot",
-        highlighted ? "highlighted" : "",
+        highlighted || hover ? "highlighted" : "",
         isClue ? "clue" : "",
         isKill ? "kill" : "",
-        node.disabled || disabled ? "disabled" : "",
+        disabled ? "disabled" : "",
       ].join(" ")}
       transform={`translate(${node.x},${node.y})`}
       onClick={onClick}

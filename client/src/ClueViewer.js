@@ -20,7 +20,6 @@ function ClueViewer({ spotWidth }) {
               node={idToNode(n)}
               isClue={true}
               width={spotWidth * clueScale}
-              disabled={disabled}
             />
           );
         })}
@@ -32,7 +31,6 @@ function ClueViewer({ spotWidth }) {
               node={idToNode(n)}
               isKill={true}
               width={spotWidth * clueScale}
-              disabled={disabled}
             />
           );
         })}

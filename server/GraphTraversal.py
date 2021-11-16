@@ -8,6 +8,10 @@ def isCrossing(g: nx.Graph, nodeIdx):
     return g.nodes[nodeIdx]['type'] == 'crossing'
 
 
+def isSpot(g: nx.Graph, nodeIdx):
+    return g.nodes[nodeIdx]['type'] == 'spot'
+
+
 def findAlleyAdjacentSpots(g: nx.Graph, nodeIdx):
     res = []
     for alley in g.graph['alleys']:
@@ -36,6 +40,15 @@ def findAdjacentSpots(g: nx.Graph, nodeIdx):
         else:
             res.append(x)
     return res
+
+
+def getAdjacentSpotsFromCrossing(g: nx.Graph, crossId):
+    # graph is both graph, used when police perform search/arrest
+    if isCrossing(g, crossId):
+        return [n for n in nx.neighbors(g, crossId) if isSpot(g, n)]
+
+    else:
+        return[]
 
 
 def allShortestPaths(g: nx.Graph, gJack: nx.Graph, gPolice: nx.Graph, source, target):

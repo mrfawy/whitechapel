@@ -210,5 +210,14 @@ def alleyJack(spotId):
     return response
 
 
+@ app.route("/adjacent/spot/<crossId>")
+def getAdjacentSpotsFromCrossing(crossId):
+    global game
+    res = gt.getAdjacentSpotsFromCrossing(game.g, crossId)
+    response = jsonify(res)
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
 if __name__ == '__main__':
     app.run(host="0.0.0.0", debug=True)

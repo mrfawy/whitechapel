@@ -2,17 +2,27 @@ import React, { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { onEdgeClick } from "./fsm/OnEdgeThunks";
 function Edge({ edge, spotWidth, crossWidth, disabled }) {
-  const [highlighted, setHighlighted] = useState(false);
+  const [hover, sethover] = useState(false);
+
+  const isMatchingEnd = (end) => {
+    return end === edge.source.id || end === edge.target.id;
+  };
+  const isMatchingEdge = (e) => {
+    return isMatchingEnd(e[0]) && isMatchingEnd(e[1]);
+  };
+  const highlightedEdges = useSelector((state) => state.game.highlightedEdges);
+  const highlighted =
+    highlightedEdges != null && highlightedEdges.some(isMatchingEdge);
   const dispatch = useDispatch();
   const sourceCenter =
     edge.source.type === "spot" ? spotWidth / 2 : crossWidth / 2;
   const targetCenter =
     edge.target.type === "spot" ? spotWidth / 2 : crossWidth / 2;
   const onMouseEnter = (ev) => {
-    setHighlighted(true);
+    sethover(true);
   };
   const onMouseLeave = (ev) => {
-    setHighlighted(false);
+    sethover(false);
   };
   const onClick = (ev) => {
     dispatch(onEdgeClick(edge));
@@ -21,7 +31,7 @@ function Edge({ edge, spotWidth, crossWidth, disabled }) {
     <g
       className={[
         "edge",
-        highlighted ? "highlighted" : "",
+        highlighted || hover ? "highlighted" : "",
         edge.path ? "path" : "",
         edge.disaled || disabled ? "disabled" : "",
       ].join(" ")}

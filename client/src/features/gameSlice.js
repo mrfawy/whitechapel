@@ -59,6 +59,7 @@ export const addKill = createAsyncThunk(
     return fetch(serverUrl + "/kill/" + spot).then((res) => res.json());
   }
 );
+
 export const searchEmptySpot = createAsyncThunk(
   "search/empty",
   async ({ spot }, { dispatch, getState }) => {
@@ -78,11 +79,23 @@ export const gameSlice = createSlice({
   initialState: {
     gameState: null,
     currentPoliceIdx: null,
+    highlightedSpots: null,
+    highlightedCrossings: null,
+    highlightedEdges: null, // list of list [["s","t"],..]
     status: null,
   },
   reducers: {
     setCurrentPoliceIdx: (state, { type, payload }) => {
       state.currentPoliceIdx = payload;
+    },
+    setHighlightedSpots: (state, { type, payload }) => {
+      state.highlightedSpots = payload;
+    },
+    setHighlightedCrossings: (state, { type, payload }) => {
+      state.highlightedCrossings = payload;
+    },
+    setHighlightedEdges: (state, { type, payload }) => {
+      state.highlightedEdges = payload;
     },
   },
   extraReducers: {
@@ -130,5 +143,10 @@ export const gameSlice = createSlice({
   },
 });
 
-export const { setCurrentPoliceIdx } = gameSlice.actions;
+export const {
+  setCurrentPoliceIdx,
+  setHighlightedCrossings,
+  setHighlightedSpots,
+  setHighlightedEdges,
+} = gameSlice.actions;
 export default gameSlice.reducer;

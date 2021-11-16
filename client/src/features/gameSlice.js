@@ -77,9 +77,14 @@ export const gameSlice = createSlice({
   name: "game",
   initialState: {
     gameState: null,
+    currentPolice: null,
     status: null,
   },
-  reducers: {},
+  reducers: {
+    setCurrentPolice: (state, { type, payload }) => {
+      state.currentPolice = payload;
+    },
+  },
   extraReducers: {
     [reset.fulfilled]: (state, { type, payload }) => {
       state.gameState = payload;

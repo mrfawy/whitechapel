@@ -1,3 +1,6 @@
+import random
+
+
 def getNightSpecs():
 
     res = [
@@ -30,36 +33,17 @@ def getNightSpecs():
     return res
 
 
+def getPoliceMembers():
+    return ["red", "blue", "green", "maroon"]
+
+
+def getRandomPoliceHead():
+    return random.choice(getPoliceMembers())
+
+
 def getDefaultPolice():
-
-    res = {
-        "head": 'red',
-        "positions":
-        [
-            {
-                "id": 'red',
-                "node": ""
-            },
-
-            {
-                "id": 'blue',
-                "node": ""
-            },
-            {
-                "id": 'green',
-                "node": ""
-            },
-            {
-                "id": 'yellow',
-                "node": ""
-            },
-            {
-                "id": 'maroon',
-                "node": ""
-            }
-        ]
-    }
-    return res
+    x = [{"id": p, "node": ""} for p in getPoliceMembers()]
+    return random.sample(x, len(x))
 
 
 def getDefaultMoves():

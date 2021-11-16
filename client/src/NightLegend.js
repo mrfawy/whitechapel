@@ -14,7 +14,8 @@ function NightLegend() {
   const dispatch = useDispatch();
   const gameState = useSelector((state) => state.game.gameState);
   const policeHead =
-    gameState != null ? gameState.night.current.police.head : null;
+    gameState != null ? gameState.night.current.police[0].id : null;
+  const currentPolice = "blue";
   return (
     <div className="nightLegend">
       {gameState && gameState.night.current ? (
@@ -29,7 +30,7 @@ function NightLegend() {
             <Button
               id="btn-police"
               payload={policeHead}
-              label=""
+              label={currentPolice===policeHead?"*":""}
               fill={policeHead}
               imgUrl={policeImg}
             />

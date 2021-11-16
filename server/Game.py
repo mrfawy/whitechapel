@@ -1,3 +1,4 @@
+import random
 import networkx as nx
 from collections import deque
 import GraphTraversal as gt
@@ -103,6 +104,7 @@ class Game:
                 self.currentNight["alleyLeft"] = nextNight["maxAlley"]
                 self.currentNight["killsLeft"] = nextNight["maxKills"]
                 self.currentNight["moves"] = GameUtils.getDefaultMoves()
+                random.shuffle(self.currentNight['police'])
 
     def cacheCandidates(self):
         self.cache['lastSpots'] = None

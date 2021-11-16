@@ -22,7 +22,7 @@ export const SHORTEST_PATH_STATE = new ShortestPathState();
 export const SEARCH_SPOT_STATE = new SearchSpotState();
 export const ALLEY_VIEW_STATE = new AlleyViewState();
 export const PLACE_KILL_STATE = new PlaceKillState();
-export const PLACE_POLICE = new PlacePoliceState();
+export const PLACE_POLICE_STATE = new PlacePoliceState();
 export const JACK_TURN_STATE = new JackTurnState();
 
 export const changeCurrentState = createAsyncThunk(
@@ -33,7 +33,7 @@ export const changeCurrentState = createAsyncThunk(
       state.currentState.onStateExit({ dispatch, getState });
     }
     dispatch(setCurrentState(payload));
-    if ("onStateEnter" in state.currentState) {
+    if ("onStateEnter" in payload) {
       payload.onStateEnter({ dispatch, getState });
     }
   }

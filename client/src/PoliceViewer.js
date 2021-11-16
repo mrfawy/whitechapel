@@ -15,10 +15,10 @@ function PoliceViewer({ spotWidth }) {
   return (
     <g opacity={disabled ? "0" : "1"}>
       {policePositions &&
-        policePositions.map((policePos) => {
+        policePositions.map((policePos, i) => {
           return policePos.node != "" ? (
             <Spot
-              key={`police-${policePos.id}`}
+              key={`police-${i}`}
               node={idToNode(policePos.node)}
               width={spotWidth}
               imgUrl={policeHelmet}

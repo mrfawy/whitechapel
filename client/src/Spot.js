@@ -18,11 +18,10 @@ function Spot({
 }) {
   const [hover, sethover] = useState(false);
   const highlightedSpots = useSelector((state) => state.game.highlightedSpots);
-  const highlighted = highlightedSpots != null && node.id in highlightedSpots;
+  const highlighted =
+    highlightedSpots != null && highlightedSpots.includes(node.id);
   const dispatch = useDispatch();
   const onMouseEnter = (ev) => {
-    console.log(node);
-    console.log(disabled);
     sethover(true);
     dispatch(onSpotMouseEnter(node));
   };

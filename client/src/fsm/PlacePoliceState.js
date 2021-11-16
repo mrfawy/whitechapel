@@ -1,5 +1,4 @@
-import { placePolice } from "../features/gameSlice";
-import { setCurrentPoliceIdx } from "../features/gameSlice";
+import { placePolice, setCurrentPoliceIdx } from "../features/gameSlice";
 import { changeCurrentState, SEARCH_SPOT_STATE } from "./FSMSlice";
 //todo map police for ids and then keep filling untill done
 const PlacePoliceState = function () {
@@ -10,6 +9,8 @@ const PlacePoliceState = function () {
   this.onStateEnter = ({ dispatch, getState }) => {
     this.placed = [];
     dispatch(setCurrentPoliceIdx(this.placed.length));
+    const policePositions = getState().game.gameState.night.current.police;
+    this.policeIds = policePositions.map((pos) => pos.id);
   };
 
   this.onStateExit = ({ dispatch, getState }) => {
@@ -20,11 +21,8 @@ const PlacePoliceState = function () {
 
   //Place all police pawns
   this.onCrossClick = (node, { dispatch, getState }) => {
-    const policePositions = getState().game.gameState.night.current.police;
-    this.policeIds = policePositions.map((pos) => pos.id);
     if (this.placed.length < this.policeIds.length) {
       const toPlace = this.policeIds[this.placed.length];
-      console.log("inside state:" + toPlace);
       //add police
       if (!this.placed.includes(node.id)) {
         this.placed.push(node.id);

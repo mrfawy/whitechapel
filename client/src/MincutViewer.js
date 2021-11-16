@@ -12,7 +12,6 @@ function MincutViewer({ spotWidth }) {
   const graph = useSelector((state) => state.board.graph);
   const idToNode = (id) => graph.nodes.find((n) => n.id === id);
   const data = useSelector((state) => state.mincut.data);
-  console.log(data);
   return (
     <g opacity={disabled ? "0" : "1"}>
       {data &&

@@ -1,10 +1,10 @@
 import { addKill } from "../features/gameSlice";
-import { changeCurrentState, PLACE_POLICE } from "./FSMSlice";
+import { changeCurrentState, PLACE_POLICE_STATE } from "./FSMSlice";
 const PlaceKillState = function () {
   this.name = "PlaceKillState";
   this.kills = [];
   this.onStateEnter = () => (this.kills = []);
-  this.onStateExit = () => console.log("leaving place kill state");
+  this.onStateExit = () => {};
   //Place maximum kills as defined by current night
   this.onSpotClick = (node, { dispatch, getState }) => {
     const maxKillsToPlace = getState().game.gameState.night.current.killsLeft; // todo: read it from game state
@@ -16,7 +16,7 @@ const PlaceKillState = function () {
         dispatch(addKill({ spot: node.id }));
       }
       if (this.kills.length == maxKillsToPlace) {
-        dispatch(changeCurrentState(PLACE_POLICE));
+        dispatch(changeCurrentState(PLACE_POLICE_STATE));
       }
     }
   };

@@ -66,6 +66,8 @@ const SearchSpotState = function () {
       if (this.clueMode) {
         dispatch(searchClueSpot({ spot: node.id }));
         this.clueMode = false;
+        //end the current police turn
+        this.searchableSpots = [];
       } else {
         dispatch(searchEmptySpot({ spot: node.id }));
       }

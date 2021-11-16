@@ -83,26 +83,13 @@ def searchSpotEmpty(tree, node):
 def searchSpotClue(tree: Tree, node):
     # remove all paths from root to leaves which don't include node
     foundNodes = byTag(tree, node)
-    allTreeNodes = list(tree.expand_tree(mode=Tree.WIDTH))
-    for treeNode in allTreeNodes:
-        if tree.contains(treeNode):
-            subTree = Tree.subtree(tree, treeNode)
-            found = False
-            for nid in foundNodes:
-                found = found or subTree.contains(nid)
-            if not found:
-                tree.remove_node(treeNode)
-
-
-# tree = create(['n0'])
-# moveNormalStep(tree, g)
-# moveNormalStep(tree, g)
-# moveNormalStep(tree, g)
-# # moveNormalStep(tree, g)
-# # AlleyStep(tree,g)
-
-# searchSpotClue(tree, "n101")
-# searchSpotEmpty(tree, "n3")
-# tree.show()
-
-# print(calcCandidateScores(tree, g))
+    if foundNodes:
+        allTreeNodes = tree.expand_tree(mode=Tree.WIDTH)
+        for treeNode in allTreeNodes:
+            if tree.contains(treeNode):
+                subTree = Tree.subtree(tree, treeNode)
+                found = False
+                for nid in foundNodes:
+                    found = found or subTree.contains(nid)
+                if not found:
+                    tree.remove_node(treeNode)

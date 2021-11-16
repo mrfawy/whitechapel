@@ -7,15 +7,20 @@ import moveCoachImg from "./images/move-coach.jpg";
 import moveNormalImg from "./images/move-normal.jpg";
 import nightImg from "./images/night.png";
 import policeImg from "./images/police-helmet.png";
+import jackImg from "./images/jack-ripper.jpg";
 const width = 50;
 const margin = { top: 2 };
 
 function NightLegend() {
   const dispatch = useDispatch();
   const gameState = useSelector((state) => state.game.gameState);
+  const currentPoliceIdx = useSelector((state) => state.game.currentPoliceIdx);
   const policeHead =
     gameState != null ? gameState.night.current.police[0].id : null;
-  const currentPolice = "blue";
+  const currentPolice =
+    gameState != null && currentPoliceIdx != null
+      ? gameState.night.current.police[currentPoliceIdx].id
+      : null;
   return (
     <div className="nightLegend">
       {gameState && gameState.night.current ? (
@@ -29,9 +34,9 @@ function NightLegend() {
             />
             <Button
               id="btn-police"
-              payload={policeHead}
-              label={currentPolice===policeHead?"*":""}
-              fill={policeHead}
+              payload={currentPolice}
+              label={currentPolice === policeHead ? "*" : ""}
+              fill={currentPolice}
               imgUrl={policeImg}
             />
           </div>

@@ -6,7 +6,7 @@ import {
 } from "../features/gameSlice";
 import {
   changeCurrentState,
-  SEARCH_EMPTY_SPOT_STATE,
+  SEARCH_SPOT_STATE,
   START_MOVE_STATE,
 } from "./FSMSlice";
 const JackTurnState = function () {
@@ -21,17 +21,17 @@ const JackTurnState = function () {
       }
       case "btn-coach": {
         dispatch(moveCoach());
-        dispatch(changeCurrentState(SEARCH_EMPTY_SPOT_STATE));
+        dispatch(changeCurrentState(SEARCH_SPOT_STATE));
         break;
       }
       case "btn-alley": {
         dispatch(moveAlley());
-        dispatch(changeCurrentState(SEARCH_EMPTY_SPOT_STATE));
+        dispatch(changeCurrentState(SEARCH_SPOT_STATE));
         break;
       }
       case "btn-normal": {
         dispatch(moveNormal());
-        dispatch(changeCurrentState(SEARCH_EMPTY_SPOT_STATE));
+        dispatch(changeCurrentState(SEARCH_SPOT_STATE));
         break;
       }
     }

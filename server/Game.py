@@ -42,7 +42,7 @@ class Game:
                 self.currentNight['moves'][i]['hasJack'] = True
 
     def placePolice(self, policeId, node):
-        for p in self.currentNight["police"]["positions"]:
+        for p in self.currentNight["police"]:
             if p['id'] == policeId:
                 p['node'] = node
 

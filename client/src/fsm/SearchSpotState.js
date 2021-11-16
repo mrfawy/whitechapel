@@ -1,7 +1,7 @@
 import { searchEmptySpot, searchClueSpot } from "../features/gameSlice";
 import { advanceNight } from "../features/gameSlice";
 import { changeCurrentState, JACK_TURN_STATE } from "./FSMSlice";
-const SearchEmptySpotState = function () {
+const SearchSpotState = function () {
   this.name = "SearchEmptySpotState";
   this.clueMode = false;
 
@@ -30,4 +30,4 @@ const SearchEmptySpotState = function () {
     }
   };
 };
-export default SearchEmptySpotState;
+export default SearchSpotState;

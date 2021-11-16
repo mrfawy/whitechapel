@@ -1,7 +1,6 @@
-import { createSlice } from "@reduxjs/toolkit";
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import PlaceKillState from "./PlaceKillState";
-import PlaceClueState from "./PlaceClueState";
-import SearchEmptySpotState from "./SearchEmptySpotState";
+import SearchSpotState from "./SearchSpotState";
 import ShortestPathState from "./ShortestPathState";
 import MincutState from "./MincutState";
 import AlleyViewState from "./AlleyViewState";
@@ -20,12 +19,25 @@ const stateMachines = {
 export const START_MOVE_STATE = new StartMoveState();
 export const MINCUT_STATE = new MincutState();
 export const SHORTEST_PATH_STATE = new ShortestPathState();
-export const PLACE_Clue_STATE = new PlaceClueState();
-export const SEARCH_EMPTY_SPOT_STATE = new SearchEmptySpotState();
+export const SEARCH_SPOT_STATE = new SearchSpotState();
 export const ALLEY_VIEW_STATE = new AlleyViewState();
 export const PLACE_KILL_STATE = new PlaceKillState();
 export const PLACE_POLICE = new PlacePoliceState();
 export const JACK_TURN_STATE = new JackTurnState();
+
+export const changeCurrentState = createAsyncThunk(
+  "search/clue",
+  async (payload, { dispatch, getState }) => {
+    const state = getState().FSM;
+    if ("onStateExit" in state.currentState) {
+      state.currentState.onStateExit({ dispatch, getState });
+    }
+    dispatch(setCurrentState(payload));
+    if ("onStateEnter" in state.currentState) {
+      payload.onStateEnter({ dispatch, getState });
+    }
+  }
+);
 //finite state machine (FSM)
 export const FSMSlice = createSlice({
   name: "FSM",
@@ -48,20 +60,13 @@ export const FSMSlice = createSlice({
       }
       state.currentState = state.stack.pop();
     },
-    changeCurrentState: (state, { type, payload }) => {
-      if ("onStateExit" in state.currentState) {
-        state.currentState.onStateExit();
-      }
+    setCurrentState: (state, { type, payload }) => {
       state.currentState = payload;
-      console.log("switching state");
-      if ("onStateEnter" in state.currentState) {
-        state.currentState.onStateEnter();
-      }
     },
   },
   extraReducers: {},
 });
 
-export const { changeCurrentState, enterSubState, exitSubState } =
+export const { setCurrentState, enterSubState, exitSubState } =
   FSMSlice.actions;
 export default FSMSlice.reducer;

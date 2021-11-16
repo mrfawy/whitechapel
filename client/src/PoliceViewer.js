@@ -8,7 +8,7 @@ function PoliceViewer({ spotWidth }) {
 
   const graph = useSelector((state) => state.board.graph);
   const game = useSelector((state) => state.game.gameState);
-  const policePositions = game ? game.night.current.police.positions : null;
+  const policePositions = game ? game.night.current.police : null;
 
   const idToNode = (id) => graph.nodes.find((n) => n.id === id);
 

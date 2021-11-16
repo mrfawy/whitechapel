@@ -6,7 +6,7 @@ export const onButtonClick = createAsyncThunk(
   "button/click",
   async ({ id, payload }, { dispatch, getState }) => {
     const state = getState().FSM.currentState;
-    if (!"onButtonClick" in state) {
+    if (!("onButtonClick" in state)) {
       defaultButtonImpl("onButtonClick");
     } else {
       state.onButtonClick({ id, payload }, { dispatch, getState });

@@ -10,7 +10,7 @@ function Candidate() {
   const showCandidate = () => dispatch(getCandidate());
   useEffect(() => {
     showCandidate();
-  }, []);
+  }, [gameState]);
 
   return (
     <Button

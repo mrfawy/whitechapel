@@ -1,5 +1,5 @@
-import React, { useEffect } from "react";
-import { useSelector, useDispatch } from "react-redux";
+import React from "react";
+import { useDispatch } from "react-redux";
 import { toggleDegree } from "../features/overlaySlice";
 import degreeToggleImg from "../images/degree-toggle.jpg";
 import Button from "../Button";

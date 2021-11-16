@@ -1,5 +1,5 @@
 import React from "react";
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector } from "react-redux";
 import moveAlley from "./images/move-alley.jpg";
 import moveCoach from "./images/move-coach.jpg";
 import moveJack from "./images/move-jack.png";

@@ -1,5 +1,5 @@
 import React from "react";
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector } from "react-redux";
 import Spot from "./Spot";
 import Edge from "./Edge";
 import Cross from "./Cross";
@@ -13,7 +13,6 @@ import MincutViewer from "./MincutViewer";
 const spotWidth = 50;
 const crossWidth = 20;
 function Graph({ disabled }) {
-  const dispatch = useDispatch();
   const board = useSelector((state) => state.board.selectedGraph);
   if (!board) return "loading";
   else

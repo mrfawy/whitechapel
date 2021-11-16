@@ -9,12 +9,6 @@ import PlacePoliceState from "./PlacePoliceState";
 import "./OnSpotThunks";
 import "./OnEdgeThunks";
 import JackTurnState from "./JackTurnState";
-const stateMachines = {
-  INITIAL: "INITIAL",
-  SHORTEST_PATH: "SHORTEST_PATH",
-  CANDIDATE: "",
-  DEGREE: "",
-};
 
 export const START_MOVE_STATE = new StartMoveState();
 export const MINCUT_STATE = new MincutState();

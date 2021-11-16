@@ -1,13 +1,11 @@
-import React, { useEffect } from "react";
-import { useSelector, useDispatch } from "react-redux";
+import React from "react";
+import { useSelector } from "react-redux";
 import Spot from "./Spot";
 
 function AlleyViewer({ spotWidth }) {
   const disabled = !useSelector((state) => state.overlay.alleyEnabled);
   const graph = useSelector((state) => state.board.graph);
-  const gameState = useSelector((state) => state.game.gameState);
   const alley = useSelector((state) => state.alley.data);
-  const dispatch = useDispatch();
   const idToNode = (id) => graph.nodes.find((n) => n.id === id);
 
   return (

@@ -18,7 +18,7 @@ function Graph({ disabled }) {
   if (!board) return "loading";
   else
     return (
-      <g opacity={disabled ? ".5" : "1"}>
+      <g opacity={disabled ? "0" : "1"}>
         {board.links.map((e, i) => {
           return (
             <Edge
@@ -30,29 +30,15 @@ function Graph({ disabled }) {
               }}
               spotWidth={spotWidth}
               crossWidth={crossWidth}
-              disabled={disabled}
             />
           );
         })}
-        <PathViewer
-          spotWidth={spotWidth}
-          crossWidth={crossWidth}
-          disabled={disabled}
-        />
+        <PathViewer spotWidth={spotWidth} crossWidth={crossWidth} />
         {board.nodes.map((n) => {
           if (n.type === "spot") {
-            return (
-              <Spot key={n.id} node={n} width={spotWidth} disabled={disabled} />
-            );
+            return <Spot key={n.id} node={n} width={spotWidth} />;
           } else {
-            return (
-              <Cross
-                key={n.id}
-                node={n}
-                width={crossWidth}
-                disabled={disabled}
-              />
-            );
+            return <Cross key={n.id} node={n} width={crossWidth} />;
           }
         })}
         <CandidateViewer spotWidth={spotWidth} />

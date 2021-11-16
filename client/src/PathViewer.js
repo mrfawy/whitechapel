@@ -21,7 +21,6 @@ function PathViewer({ spotWidth, crossWidth }) {
               }}
               spotWidth={spotWidth}
               crossWidth={crossWidth}
-              disabled={disabled}
             />
           );
         })}

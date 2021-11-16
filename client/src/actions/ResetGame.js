@@ -1,5 +1,5 @@
 import React from "react";
-import { useSelector, useDispatch } from "react-redux";
+import { useDispatch } from "react-redux";
 import { reset } from "../features/gameSlice";
 import Button from "../Button";
 import resetGameImg from "../images/reset-game.jpg";

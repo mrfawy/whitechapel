@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect } from "react";
 import { scaleSequential } from "d3-scale";
 import { useSelector, useDispatch } from "react-redux";
-import { interpolateViridis, interpolateYlOrRd } from "d3-scale-chromatic";
+import { interpolateYlOrRd } from "d3-scale-chromatic";
 import Spot from "./Spot";
 import { getCandidate } from "./features/candidateSlice";
 
@@ -20,9 +20,8 @@ function CandidateViewer({ spotWidth }) {
   const candidate = useSelector((state) => state.candidate.data);
 
   const dispatch = useDispatch();
-  const showCandidate = () => dispatch(getCandidate());
   useEffect(() => {
-    showCandidate();
+    dispatch(getCandidate());
   }, [gameState]);
 
   const colorRange = calcColorRange(candidate);

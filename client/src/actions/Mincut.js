@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { useSelector, useDispatch } from "react-redux";
+import React, { useState } from "react";
+import { useDispatch } from "react-redux";
 import { toggleMincut } from "../features/overlaySlice";
 import mincutImg from "../images/mincut.png";
 import { enterSubState, exitSubState, MINCUT_STATE } from "../fsm/FSMSlice";
@@ -7,8 +7,6 @@ import Button from "../Button";
 function MinCut() {
   const dispatch = useDispatch();
   const [toggleSwitch, settoggleSwitch] = useState(false);
-  const paths = useSelector((state) => state.path.paths);
-  const currentPathIdx = useSelector((state) => state.path.currentPathIdx);
   const onToggleMincut = () => {
     if (!toggleSwitch) {
       dispatch(toggleMincut());

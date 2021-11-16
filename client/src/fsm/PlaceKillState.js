@@ -15,7 +15,7 @@ const PlaceKillState = function () {
         this.kills.push(node.id);
         dispatch(addKill({ spot: node.id }));
       }
-      if (this.kills.length == maxKillsToPlace) {
+      if (this.kills.length === maxKillsToPlace) {
         dispatch(changeCurrentState(PLACE_POLICE_STATE));
       }
     }

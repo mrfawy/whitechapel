@@ -13,10 +13,9 @@ const SearchSpotState = function () {
   this.searched = [];
   this.searchableSpots = [];
 
-  this.dispatch = null;
-  this.clueMode = false;
-  this.arrestMode = false;
+  this.seenSpots = [];
 
+  this.dispatch = null;
   this.startSearchPolice = () => {
     this.policePositions = this.getPolicePositions();
     const crossing = this.policePositions[this.searched.length].node;
@@ -24,8 +23,19 @@ const SearchSpotState = function () {
     fetch(serverUrl + "/adjacent/spot/" + crossing)
       .then((res) => res.json())
       .then((adjSpots) => {
-        this.searchableSpots = adjSpots;
+        this.searchableSpots = adjSpots
+          .filter(
+            (n) => !this.getState().game.gameState.night.kills.includes(n)
+          )
+          .filter(
+            (n) => !this.getState().game.gameState.night.clues.includes(n)
+          )
+          .filter((n) => !this.seenSpots.includes(n));
         this.updateHighlighting();
+        //this poor police with nothing worth searching just skip
+        if (this.searchableSpots.length == 0) {
+          this.prepNextSearch();
+        }
       });
   };
 
@@ -56,22 +66,30 @@ const SearchSpotState = function () {
     console.log("exiting search");
     this.searchableSpots = [];
     this.searched = [];
+    // this.seenSpots = getState().game.
     this.updateHighlighting();
   };
   this.onSpotClick = (node, { dispatch, getState }) => {
+    this.onSearch(node, false);
+  };
+
+  this.onSpotClick_ctrl = (node, { dispatch, getState }) => {
+    this.onSearch(node, true);
+  };
+  this.onSearch = (node, isClue) => {
     if (
       this.searched.length < this.policePositions.length &&
       this.searchableSpots.includes(node.id)
     ) {
-      if (this.clueMode) {
-        dispatch(searchClueSpot({ spot: node.id }));
-        this.clueMode = false;
+      if (isClue) {
+        this.dispatch(searchClueSpot({ spot: node.id }));
         //end the current police turn
         this.searchableSpots = [];
       } else {
-        dispatch(searchEmptySpot({ spot: node.id }));
+        this.dispatch(searchEmptySpot({ spot: node.id }));
       }
       this.searchableSpots = this.searchableSpots.filter((n) => n !== node.id);
+      this.seenSpots.push(node.id);
       this.prepNextSearch();
     }
   };

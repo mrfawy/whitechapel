@@ -1,8 +1,6 @@
 import React from "react";
-import DropdownButton from "react-bootstrap/DropdownButton";
-import Dropdown from "react-bootstrap/Dropdown";
 import NightLegend from "../NightLegend";
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector } from "react-redux";
 import ResetGame from "./ResetGame";
 import BoardView from "./BoardView";
 import Candidate from "./Candidate";
@@ -12,7 +10,6 @@ import ShortestPath from "./ShortestPath";
 import Mincut from "./Mincut";
 import Future from "./Future";
 function ControlPanel() {
-  const dispatch = useDispatch();
   const currentState = useSelector((state) => state.FSM.currentState);
   return (
     <div
@@ -50,7 +47,7 @@ function ControlPanel() {
         <ShortestPath />
       </div>
       <NightLegend />
-      <div class="message-board">{currentState.name}</div>
+      <div className="message-board">{currentState.name}</div>
     </div>
   );
 }

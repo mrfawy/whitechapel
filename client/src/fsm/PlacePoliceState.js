@@ -17,7 +17,6 @@ const PlacePoliceState = function () {
     this.placed = [];
     dispatch(setCurrentPoliceIdx(this.placed.length));
   };
-  console.log("leaving place police state");
 
   //Place all police pawns
   this.onCrossClick = (node, { dispatch, getState }) => {
@@ -29,7 +28,7 @@ const PlacePoliceState = function () {
         dispatch(setCurrentPoliceIdx(this.placed.length));
         dispatch(placePolice({ policeId: toPlace, spotId: node.id }));
       }
-      if (this.placed.length == this.policeIds.length) {
+      if (this.placed.length === this.policeIds.length) {
         //placed all police now go next state
         dispatch(changeCurrentState(SEARCH_SPOT_STATE));
       }

@@ -1,13 +1,11 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 
-const defaultEdgeImpl = (method) => {
-  console.log("Edge state method not implemented:" + method);
-};
+const defaultEdgeImpl = (method) => {};
 export const onEdgeClick = createAsyncThunk(
   "edge/click",
   async (input, { dispatch, getState }) => {
     const state = getState().FSM.currentState;
-    if (!"onEdgeClick" in state) {
+    if (!("onEdgeClick" in state)) {
       defaultEdgeImpl("onEdgeClick");
     } else {
       state.onEdgeClick(input, { dispatch, getState });
@@ -19,7 +17,7 @@ export const onEdgeMouseEnter = createAsyncThunk(
   "edge/enter",
   async (input, { dispatch, getState }) => {
     const state = getState().FSM.currentState;
-    if (!"onEdgeMouseEnter" in state) {
+    if (!("onEdgeMouseEnter" in state)) {
       defaultEdgeImpl("onEdgeMouseEnter");
     } else {
       state.onEdgeMouseEnter(input, { dispatch, getState });
@@ -31,7 +29,7 @@ export const onEdgeMouseLeave = createAsyncThunk(
   "edge/leave",
   async (input, { dispatch, getState }) => {
     const state = getState().FSM.currentState;
-    if (!"onEdgeMouseLeave" in state) {
+    if (!("onEdgeMouseLeave" in state)) {
       defaultEdgeImpl("onEdgeMouseLeave");
     } else {
       state.onEdgeMouseLeave(input, { dispatch, getState });

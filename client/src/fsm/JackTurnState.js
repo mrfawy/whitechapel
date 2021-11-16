@@ -34,6 +34,8 @@ const JackTurnState = function () {
         dispatch(changeCurrentState(PLACE_POLICE_STATE));
         break;
       }
+      default:
+        break;
     }
   };
 };

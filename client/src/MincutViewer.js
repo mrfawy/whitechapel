@@ -1,11 +1,6 @@
-import React, { useState, useEffect } from "react";
-import { scaleSequential } from "d3-scale";
-import { useSelector, useDispatch } from "react-redux";
-import { interpolateViridis, interpolateYlOrRd } from "d3-scale-chromatic";
+import React from "react";
+import { useSelector } from "react-redux";
 import Spot from "./Spot";
-import Cross from "./Cross";
-import Edge from "./Edge";
-import { getCandidate } from "./features/candidateSlice";
 
 function MincutViewer({ spotWidth }) {
   const disabled = !useSelector((state) => state.overlay.mincutEnabled);

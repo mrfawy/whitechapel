@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { useSelector, useDispatch } from "react-redux";
+import React from "react";
+import { useSelector } from "react-redux";
 import Spot from "./Spot";
 import policeHelmet from "./images/police-helmet.png";
 
@@ -16,7 +16,7 @@ function PoliceViewer({ spotWidth }) {
     <g opacity={disabled ? "0" : "1"}>
       {policePositions &&
         policePositions.map((policePos, i) => {
-          return policePos.node != "" ? (
+          return policePos.node !== "" ? (
             <Spot
               key={`police-${i}`}
               node={idToNode(policePos.node)}

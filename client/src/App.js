@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import Board from "./Board";
 import ControlPanel from "./actions/ControlPanel";
 import MoveLegend from "./MoveLegend";
+import MessageBoard from "./actions/MessageBoard";
 
 const nightBarHeight = 50;
 function App() {
@@ -31,6 +32,7 @@ function App() {
         height={screenSize.dynamicHeight}
       />
       <ControlPanel />
+      <MessageBoard />
     </div>
   );
 }

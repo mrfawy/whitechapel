@@ -31,11 +31,10 @@ function App() {
       onWheel={(ev) => console.log(ev)}
     >
       <Board
-        width={screenSize.dynamicWidth * 0.8}
-        height={screenSize.dynamicHeight - nightBarHeight}
+        width={screenSize.dynamicWidth}
+        height={screenSize.dynamicHeight}
       />
       <ControlPanel />
-      <MoveLegend />
     </div>
   );
 }

@@ -10,8 +10,8 @@ import DegreeViewer from "./DegreeViewer";
 import AlleyViewer from "./AlleyViewer";
 import PoliceViewer from "./PoliceViewer";
 import MincutViewer from "./MincutViewer";
-const spotWidth = 50;
-const crossWidth = 20;
+const spotWidth = 30;
+const crossWidth = 10;
 function Graph({ disabled }) {
   const board = useSelector((state) => state.board.selectedGraph);
   if (!board) return "loading";

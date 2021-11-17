@@ -82,6 +82,7 @@ export const gameSlice = createSlice({
     highlightedSpots: null,
     highlightedCrossings: null,
     highlightedEdges: null, // list of list [["s","t"],..]
+    isJackTurn: true,
     status: null,
   },
   reducers: {
@@ -96,6 +97,9 @@ export const gameSlice = createSlice({
     },
     setHighlightedEdges: (state, { type, payload }) => {
       state.highlightedEdges = payload;
+    },
+    setIsJackTurn: (state, { type, payload }) => {
+      state.isJackTurn = payload;
     },
   },
   extraReducers: {
@@ -148,5 +152,6 @@ export const {
   setHighlightedCrossings,
   setHighlightedSpots,
   setHighlightedEdges,
+  setIsJackTurn,
 } = gameSlice.actions;
 export default gameSlice.reducer;

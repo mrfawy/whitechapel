@@ -23,6 +23,7 @@ function NightLegend() {
         gameState.night.current.moves.findIndex((e) => e.hasJack) -
         1
       : "";
+  const isJackTurn = useSelector((state) => state.game.isJackTurn);
   return (
     <div className="nightLegend">
       {gameState && gameState.night.current ? (
@@ -34,13 +35,17 @@ function NightLegend() {
               label={gameState.night.current.id}
               imgUrl={nightImg}
             />
-            <Button
-              id="btn-police"
-              payload={currentPolice}
-              label={currentPolice === policeHead ? "*" : ""}
-              fill={currentPolice}
-              imgUrl={policeImg}
-            />
+            {isJackTurn ? (
+              <Button id="btn-jack" payload="" label="" imgUrl={jackImg} />
+            ) : (
+              <Button
+                id="btn-police"
+                payload={currentPolice}
+                label={currentPolice === policeHead ? "*" : ""}
+                fill={currentPolice}
+                imgUrl={policeImg}
+              />
+            )}
           </div>
           <div className="nightLegendMoves">
             <Button

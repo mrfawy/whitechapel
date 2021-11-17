@@ -88,6 +88,10 @@ body {
 }
 .button {
   width: fit-content;
+  transition: transform 0.3s ease-in 0.2s;
+}
+.button:hover {
+  transform: rotateY(360deg);
 }
 .button circle {
   fill: none;

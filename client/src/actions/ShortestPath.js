@@ -40,7 +40,6 @@ function ShortestPath() {
         id="btn-shortestpath-toggle"
         imgUrl={shortestToggleImg}
         onClick={onToggleShortest}
-        width={40}
         label={currentPathIdx}
       />
     </div>

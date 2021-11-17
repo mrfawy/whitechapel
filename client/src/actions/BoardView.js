@@ -47,7 +47,6 @@ function BoardView() {
         id="btn-board-view"
         imgUrl={boardViewImg}
         onClick={onChangeBoardView}
-        width={40}
       />
     </div>
   );

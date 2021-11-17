@@ -25,11 +25,7 @@ function App() {
   }, [screenSize]);
 
   return (
-    <div
-      className="app"
-      style={{ display: "flex", flexFlow: "row", flexWrap: "wrap" }}
-      onWheel={(ev) => console.log(ev)}
-    >
+    <div className="app">
       <Board
         width={screenSize.dynamicWidth}
         height={screenSize.dynamicHeight}

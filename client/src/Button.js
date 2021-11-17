@@ -3,8 +3,6 @@ import React from "react";
 import { useDispatch } from "react-redux";
 import { onButtonClick } from "./fsm/OnButtonThunks";
 
-const margin = 5;
-
 function Button({
   id,
   label,
@@ -13,7 +11,7 @@ function Button({
   className = "",
   fill = "",
   onClick = null,
-  width = 50,
+  width = 35,
   disabled = false,
 }) {
   const dispatch = useDispatch();
@@ -26,7 +24,7 @@ function Button({
           : (ev) => dispatch(onButtonClick({ id, payload }))
       }
     >
-      <svg width={width + margin} height={width + margin}>
+      <svg width={width} height={width}>
         <g>
           <circle
             cx={width / 2}

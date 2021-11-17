@@ -25,7 +25,6 @@ function Future() {
       id="btn-future-toggle"
       imgUrl={futureImg}
       onClick={onToggleMincut}
-      width={40}
     />
   );
 }

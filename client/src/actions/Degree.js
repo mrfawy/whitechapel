@@ -12,7 +12,6 @@ function Degree() {
         id="btn-degree"
         imgUrl={degreeToggleImg}
         onClick={onDegree}
-        width={40}
       />
     </div>
   );

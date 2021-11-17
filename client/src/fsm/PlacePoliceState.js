@@ -1,4 +1,8 @@
-import { placePolice, setCurrentPoliceIdx } from "../features/gameSlice";
+import {
+  placePolice,
+  setCurrentPoliceIdx,
+  setIsJackTurn,
+} from "../features/gameSlice";
 import { changeCurrentState, SEARCH_SPOT_STATE } from "./FSMSlice";
 //todo map police for ids and then keep filling untill done
 const PlacePoliceState = function () {
@@ -9,6 +13,7 @@ const PlacePoliceState = function () {
   this.onStateEnter = ({ dispatch, getState }) => {
     this.placed = [];
     dispatch(setCurrentPoliceIdx(this.placed.length));
+    dispatch(setIsJackTurn(false));
     const policePositions = getState().game.gameState.night.current.police;
     this.policeIds = policePositions.map((pos) => pos.id);
   };

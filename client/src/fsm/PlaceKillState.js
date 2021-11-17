@@ -1,9 +1,12 @@
-import { addKill } from "../features/gameSlice";
+import { addKill, setIsJackTurn } from "../features/gameSlice";
 import { changeCurrentState, PLACE_POLICE_STATE } from "./FSMSlice";
 const PlaceKillState = function () {
   this.name = "PlaceKillState";
   this.kills = [];
-  this.onStateEnter = () => (this.kills = []);
+  this.onStateEnter = ({ dispatch, getState }) => {
+    this.kills = [];
+    dispatch(setIsJackTurn(true));
+  };
   this.onStateExit = () => {};
   //Place maximum kills as defined by current night
   this.onSpotClick = (node, { dispatch, getState }) => {

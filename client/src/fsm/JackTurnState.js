@@ -3,6 +3,7 @@ import {
   moveAlley,
   moveCoach,
   advanceNight,
+  setIsJackTurn,
 } from "../features/gameSlice";
 import {
   changeCurrentState,
@@ -11,6 +12,7 @@ import {
 } from "./FSMSlice";
 const JackTurnState = function () {
   this.name = "JackTurnState";
+  this.onStateEnter = ({ dispatch, getState }) => dispatch(setIsJackTurn(true));
   this.onSpotClick = (node, { dispatch, getState }) => {};
   this.onButtonClick = ({ id, payload }, { dispatch, getState }) => {
     switch (id) {

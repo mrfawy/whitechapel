@@ -23,7 +23,6 @@ function MinCut() {
         id="btn-mincut-toggle"
         imgUrl={mincutImg}
         onClick={onToggleMincut}
-        width={40}
       />
     </div>
   );

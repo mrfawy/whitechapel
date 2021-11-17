@@ -5,7 +5,9 @@ import moveCoach from "./images/move-coach.jpg";
 import moveJack from "./images/move-jack.png";
 import moveNormal from "./images/move-normal.jpg";
 import moveStart from "./images/move-start.png";
-import Button from "./Button";
+import { useDispatch } from "react-redux";
+import { onButtonClick } from "./fsm/OnButtonThunks";
+
 const imageMap = {
   alley: moveAlley,
   coach: moveCoach,
@@ -15,6 +17,11 @@ const imageMap = {
 const getImg = (moveType, hasJack) => (hasJack ? moveJack : imageMap[moveType]);
 
 function MoveLegend() {
+  const dispatch = useDispatch();
+  const onMoveClick = (id, payload) => {
+    console.log("move click here");
+    dispatch(onButtonClick({ id, payload }));
+  };
   const gameState = useSelector((state) => state.game.gameState);
   const moves = gameState ? gameState.night.current.moves : null;
   const offset = 71;
@@ -25,7 +32,11 @@ function MoveLegend() {
     <g transform={`translate(${legendX},${legnedY})`}>
       {moves &&
         moves.map((move, i) => (
-          <g transform={`translate(${i * offset})`}>
+          <g
+            className="button"
+            transform={`translate(${i * offset})`}
+            onClick={() => onMoveClick("btn-move", move)}
+          >
             <circle cx={width / 2} cy={width / 2} r={width / 2} />
             <image
               width={width}
@@ -33,8 +44,7 @@ function MoveLegend() {
               href={getImg(move.type, move.hasJack)}
             />
             <text x={width / 2} y={width / 2}>
-              {" "}
-              {move.id}{" "}
+              {move.id}
             </text>
           </g>
         ))}

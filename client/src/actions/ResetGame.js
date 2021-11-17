@@ -8,14 +8,7 @@ function ResetGame() {
   const onReset = () => {
     dispatch(reset());
   };
-  return (
-    <Button
-      id="btn-reset-game"
-      imgUrl={resetGameImg}
-      onClick={onReset}
-      width={40}
-    />
-  );
+  return <Button id="btn-reset-game" imgUrl={resetGameImg} onClick={onReset} />;
 }
 
 export default ResetGame;

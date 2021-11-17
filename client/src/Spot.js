@@ -13,7 +13,7 @@ function Spot({
   isKill = false,
   disabled = false,
   imgUrl = null,
-  fill = "#404040",
+  fill = "#ffffff",
 }) {
   const [hover, sethover] = useState(false);
   const highlightedSpots = useSelector((state) => state.game.highlightedSpots);

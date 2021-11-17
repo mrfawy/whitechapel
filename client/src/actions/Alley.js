@@ -23,7 +23,6 @@ function Alley() {
         id="btn-alley-toggle"
         imgUrl={alleyToggleImg}
         onClick={onToggleAlley}
-        width={40}
       />
     </div>
   );

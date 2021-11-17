@@ -66,7 +66,7 @@ const SearchSpotState = function () {
     console.log("exiting search");
     this.searchableSpots = [];
     this.searched = [];
-    // this.seenSpots = getState().game.
+    this.seenSpots = [];
     this.updateHighlighting();
   };
   this.onSpotClick = (node, { dispatch, getState }) => {
@@ -103,11 +103,6 @@ const SearchSpotState = function () {
       } else {
         this.startSearchPolice();
       }
-    }
-  };
-  this.onButtonClick = ({ id, payload }, { dispatch, getState }) => {
-    if (id.startsWith("btn-police")) {
-      this.clueMode = true;
     }
   };
 };

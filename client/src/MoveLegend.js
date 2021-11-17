@@ -17,22 +17,28 @@ const getImg = (moveType, hasJack) => (hasJack ? moveJack : imageMap[moveType]);
 function MoveLegend() {
   const gameState = useSelector((state) => state.game.gameState);
   const moves = gameState ? gameState.night.current.moves : null;
+  const offset = 71;
+  const width = 40;
+  const legendX = 350;
+  const legnedY = 1340;
   return (
-    <div className="moveLegend">
+    <g transform={`translate(${legendX},${legnedY})`}>
       {moves &&
-        moves.map((move, i) => {
-          return (
-            <Button
-              key={`btn-move-${i}`}
-              id={`btn-move-${i}`}
-              label={move.id}
-              payload={move}
-              imgUrl={getImg(move.type, move.hasJack)}
+        moves.map((move, i) => (
+          <g transform={`translate(${i * offset})`}>
+            <circle cx={width / 2} cy={width / 2} r={width / 2} />
+            <image
+              width={width}
+              height={width}
+              href={getImg(move.type, move.hasJack)}
             />
-          );
-        })}
-    </div>
+            <text x={width / 2} y={width / 2}>
+              {" "}
+              {move.id}{" "}
+            </text>
+          </g>
+        ))}
+    </g>
   );
 }
-
 export default MoveLegend;

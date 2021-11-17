@@ -15,6 +15,7 @@ function ControlPanel() {
     <div
       className="control-panel"
       style={{
+        position: "absolute",
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-evenly",

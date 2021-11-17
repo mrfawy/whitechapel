@@ -41,9 +41,8 @@ function ShortestPath() {
         imgUrl={shortestToggleImg}
         onClick={onToggleShortest}
         width={40}
+        label={currentPathIdx}
       />
-      #Paths({currentPathIdx + 1}/{paths ? paths.length : 0}):
-      {paths && paths[currentPathIdx].length}
     </div>
   );
 }

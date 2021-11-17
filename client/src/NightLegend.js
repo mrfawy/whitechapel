@@ -17,6 +17,12 @@ function NightLegend() {
     gameState != null && currentPoliceIdx != null
       ? gameState.night.current.police[currentPoliceIdx].id
       : null;
+  const normalMovesLeft =
+    gameState != null && gameState.night.current.moves.some((e) => e.hasJack)
+      ? gameState.night.current.moves.length -
+        gameState.night.current.moves.findIndex((e) => e.hasJack) -
+        1
+      : "";
   return (
     <div className="nightLegend">
       {gameState && gameState.night.current ? (
@@ -53,6 +59,7 @@ function NightLegend() {
               id="btn-normal"
               payload={{ type: "normal", id: "" }}
               imgUrl={moveNormalImg}
+              label={normalMovesLeft}
             />
           </div>
         </>

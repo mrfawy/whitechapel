@@ -18,6 +18,7 @@ body {
 .spot circle {
   stroke-width: 2px;
   stroke: black;
+  fill: white;
 }
 .spot:hover circle,
 .spot.highlighted circle {
@@ -38,6 +39,36 @@ body {
   /* #filter: drop-shadow (0px 0px 10px #00ff00); */
   filter: drop-shadow(0 0 0.75rem crimson);
   fill: maroon;
+}
+.spot.alley-source circle {
+  filter: drop-shadow(0 0 0.75rem crimson);
+  stroke-width: 3px;
+  stroke: maroon;
+  fill: #ffecb3;
+}
+.spot.alley-target circle {
+  filter: drop-shadow(0 0 0.75rem #0277bd);
+  stroke-width: 1px;
+  stroke: blue;
+  fill: #c6ff00;
+}
+.spot.cut-source circle {
+  filter: drop-shadow(0 0 0.75rem #0277bd);
+  stroke-width: 1px;
+  stroke: yellow;
+  fill: #283593;
+}
+.spot.cut-target circle {
+  filter: drop-shadow(0 0 0.75rem #0277bd);
+  stroke-width: 1px;
+  stroke: yellow;
+  fill: #c6ff00;
+}
+.spot.cut-bridge circle {
+  filter: drop-shadow(0 0 0.75rem #ef6c00);
+  stroke-width: 1px;
+  stroke: #c62828;
+  fill: #c62828;
 }
 /* Cross */
 .cross {

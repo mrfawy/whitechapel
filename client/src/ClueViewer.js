@@ -2,7 +2,7 @@ import React from "react";
 import { useSelector } from "react-redux";
 import Spot from "./Spot";
 
-const clueScale = 1.5;
+const clueScale = 1.2;
 function ClueViewer({ spotWidth }) {
   const disabled = !useSelector((state) => state.overlay.clueEnabled);
   const gameState = useSelector((state) => state.game.gameState);
@@ -11,15 +11,15 @@ function ClueViewer({ spotWidth }) {
   const idToNode = (id) => graph.nodes.find((n) => n.id === id);
 
   return (
-    <g opacity={disabled ? "0" : ".8"}>
+    <g opacity={disabled ? "0" : "1"}>
       {gameState &&
         gameState.night.clues.map((n) => {
           return (
             <Spot
               key={`clue-${n}`}
               node={idToNode(n)}
-              isClue={true}
               width={spotWidth * clueScale}
+              className="clue"
             />
           );
         })}
@@ -29,8 +29,8 @@ function ClueViewer({ spotWidth }) {
             <Spot
               key={`kill-${n}`}
               node={idToNode(n)}
-              isKill={true}
               width={spotWidth * clueScale}
+              className="kill"
             />
           );
         })}

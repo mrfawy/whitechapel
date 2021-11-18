@@ -35,6 +35,7 @@ function DegreeViewer({ spotWidth }) {
               key={`degree-${n.node}`}
               node={idToNode(n.node)}
               width={spotWidth}
+              className="degree"
               fill={colorRange(+n.degree)}
             />
           );

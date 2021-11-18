@@ -19,10 +19,12 @@ body {
   stroke-width: 2px;
   stroke: black;
 }
+.spot:hover circle,
 .spot.highlighted circle {
-  /* #filter: drop-shadow (0px 0px 10px #00ff00); */
   filter: drop-shadow(0 0 0.75rem crimson);
-  fill: #059dc0;
+  stroke-width: 3px;
+  stroke: maroon;
+  fill: #ffecb3;
 }
 .spot.disabled circle {
   fill: grey;
@@ -40,11 +42,13 @@ body {
 /* Cross */
 .cross {
 }
-
-.cross.highlighted rect {
+.cross:hover rect,
+.cross.highlitghted rect {
   /* #filter: drop-shadow (0px 0px 10px #00ff00); */
   filter: drop-shadow(0 0 0.75rem crimson);
-  fill: orange;
+  stroke-width: 3px;
+  stroke: maroon;
+  fill: #ffecb3;
 }
 .cross.disabled rect {
   fill: grey;
@@ -53,26 +57,38 @@ body {
 /* edge */
 .edge {
 }
+
+.edge.path line.background {
+  stroke: red;
+  stroke-linecap: round;
+}
 .edge line {
   stroke: #ada7a7;
   stroke-dasharray: 5 5;
   stroke-width: 2;
-}
-
-.edge.path line.background {
-  stroke: red;
   stroke-linecap: round;
 }
 .edge line.background {
   stroke: #d3d3cb;
   stroke-width: 20;
   stroke-dasharray: none;
+  stroke-linecap: round;
 }
+.edge:hover line,
+.edge.path line,
 .edge.highlighted line {
-  /* #filter: drop-shadow (0px 0px 10px #00ff00); */
-  filter: drop-shadow(0 0 0.75rem crimson);
-  stroke: purple;
-  stroke-width: 4;
+  stroke-width: 2;
+  stroke: maroon;
+  stroke-dasharray: 5 5;
+  stroke-linecap: round;
+}
+.edge.highlighted line.background,
+.edge.path line.background,
+.edge:hover line.background {
+  stroke: #ffecb3;
+  stroke-width: 20;
+  stroke-dasharray: none;
+  stroke-linecap: round;
 }
 .edge.disabled line {
   stroke: grey;

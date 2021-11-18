@@ -8,7 +8,6 @@ import {
 } from "./fsm/OnCrossThunks";
 function Cross({ node, width, disabled }) {
   const center = width / 2;
-  const [hover, sethover] = useState(false);
   const highlightedCrossings = useSelector(
     (state) => state.game.highlightedCrossings
   );
@@ -16,11 +15,9 @@ function Cross({ node, width, disabled }) {
     highlightedCrossings != null && highlightedCrossings.includes(node.id);
   const dispatch = useDispatch();
   const onMouseEnter = (ev) => {
-    sethover(true);
     dispatch(onCrossMouseEnter(node));
   };
   const onMouseLeave = (ev) => {
-    sethover(false);
     dispatch(onCrossMouseLeave(node));
   };
   const onClick = (ev) => {
@@ -30,7 +27,7 @@ function Cross({ node, width, disabled }) {
     <g
       className={[
         "cross",
-        highlighted || hover ? "highlighted" : "",
+        highlighted ? "highlighted" : "",
         node.disaled || disabled ? "disabled" : "",
       ].join(" ")}
       transform={`translate(${node.x},${node.y})`}

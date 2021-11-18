@@ -25,11 +25,8 @@ def calcNumPathsAtKSteps(g: nx.DiGraph, u, k):
               for i in range(V)]
              for j in range(V)]
 
-    # Loop for number of edges from 0 to k
     for e in range(0, k + 1):
-        # For Source
         for i in range(V):
-            # For Desitination
             for j in range(V):
                 # From base cases
                 if (e == 0 and i == j):
@@ -37,8 +34,7 @@ def calcNumPathsAtKSteps(g: nx.DiGraph, u, k):
                 if (e == 1 and g.has_edge(idx_v[i], idx_v[j])):
                     count[i][j][e] = 1
 
-                # Go to adjacent only when number
-                # of edges is more than 1
+                # Go to adjacent only when number of edges is more than 1
                 if (e > 1):
                     for a in nx.neighbors(g, idx_v[i]):
                         count[i][j][e] += count[v_idx[a]][j][e - 1]

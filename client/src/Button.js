@@ -11,7 +11,7 @@ function Button({
   className = "",
   fill = "",
   onClick = null,
-  width = 35,
+  width = 40,
   disabled = false,
 }) {
   const dispatch = useDispatch();

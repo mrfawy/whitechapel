@@ -1,9 +1,8 @@
 import React from "react";
 import { useSelector } from "react-redux";
-import moveAlley from "./images/move-alley.jpg";
-import moveCoach from "./images/move-coach.jpg";
+import moveAlley from "./images/move-alley.png";
+import moveCoach from "./images/move-coach.png";
 import moveJack from "./images/move-jack.png";
-import moveNormal from "./images/move-normal.jpg";
 import moveStart from "./images/move-start.png";
 import { useDispatch } from "react-redux";
 import { onButtonClick } from "./fsm/OnButtonThunks";
@@ -12,7 +11,7 @@ const imageMap = {
   alley: moveAlley,
   coach: moveCoach,
   start: moveStart,
-  normal: moveNormal,
+  normal: "",
 };
 const getImg = (moveType, hasJack) => (hasJack ? moveJack : imageMap[moveType]);
 
@@ -33,7 +32,7 @@ function MoveLegend() {
       {moves &&
         moves.map((move, i) => (
           <g
-            className="button"
+            className="move"
             transform={`translate(${i * offset})`}
             onClick={() => onMoveClick("btn-move", move)}
           >

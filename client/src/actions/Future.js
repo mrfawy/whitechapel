@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { toggleMincut } from "../features/overlaySlice";
 // import futureImg from "../images/future.png";
-import futureImg from "../images/anim.gif";
+import futureImg from "../images/anim.png";
 import { enterSubState, exitSubState, MINCUT_STATE } from "../fsm/FSMSlice";
 import Button from "../Button";
 function Future() {

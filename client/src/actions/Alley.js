@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useDispatch } from "react-redux";
 import { toggleAlley } from "../features/overlaySlice";
-import alleyToggleImg from "../images/alley-view.jpg";
+import alleyToggleImg from "../images/alley-view.png";
 import { enterSubState, exitSubState, ALLEY_VIEW_STATE } from "../fsm/FSMSlice";
 import Button from "../Button";
 function Alley() {

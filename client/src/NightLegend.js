@@ -1,12 +1,12 @@
 import React from "react";
 import { useSelector } from "react-redux";
 import Button from "./Button";
-import moveAlleyImg from "./images/move-alley.jpg";
-import moveCoachImg from "./images/move-coach.jpg";
-import moveNormalImg from "./images/move-normal.jpg";
+import moveAlleyImg from "./images/move-alley.png";
+import moveCoachImg from "./images/move-coach.png";
+import moveNormalImg from "./images/move-normal.png";
 import nightImg from "./images/night.png";
 import policeImg from "./images/police-helmet.png";
-import jackImg from "./images/jack-ripper.jpg";
+import jackImg from "./images/jack-ripper.png";
 
 function NightLegend() {
   const gameState = useSelector((state) => state.game.gameState);

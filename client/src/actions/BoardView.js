@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
-import boardViewImg from "../images/board-view.jpg";
+import boardViewImg from "../images/board-view.png";
 import Button from "../Button";
 import {
   showBoth,

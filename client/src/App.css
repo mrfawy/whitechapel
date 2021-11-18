@@ -97,11 +97,11 @@ body {
 }
 .button text {
   text-anchor: middle;
-  text-shadow: -1px -1px white;
-  fill: maroon;
+  /* text-shadow: -1px -1px white; */
+  fill: white;
   dominant-baseline: middle;
   stroke-width: 10;
-  font-size: 24px;
+  font-size: 0.9em;
   user-select: none;
 }
 
@@ -142,4 +142,35 @@ body {
   display: flex; /* or inline-flex */
   flex-direction: row;
   flex-wrap: wrap;
+}
+
+.move {
+  width: fit-content;
+  transition: transform 0.3s ease-in 0.2s;
+}
+.move:hover {
+  filter: drop-shadow(0 0 0.75rem yellow);
+}
+.move:hover circle {
+  stroke: maroon;
+  stroke-width: 3;
+}
+.move circle {
+  fill: whitesmoke;
+  stroke-width: 3;
+  stroke: black;
+}
+.move text {
+  text-anchor: middle;
+  text-shadow: -1px -1px wheat;
+  fill: maroon;
+  dominant-baseline: middle;
+  font-size: 1.3em;
+  user-select: none;
+}
+
+.button image {
+  stroke: black;
+  stroke-width: 2;
+  clip-path: circle(40%);
 }

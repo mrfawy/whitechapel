@@ -20,7 +20,7 @@ export const PLACE_POLICE_STATE = new PlacePoliceState();
 export const JACK_TURN_STATE = new JackTurnState();
 
 export const changeCurrentState = createAsyncThunk(
-  "search/clue",
+  "FSM/change",
   async (payload, { dispatch, getState }) => {
     const state = getState().FSM;
     if ("onStateExit" in state.currentState) {
@@ -36,7 +36,7 @@ export const changeCurrentState = createAsyncThunk(
 export const FSMSlice = createSlice({
   name: "FSM",
   initialState: {
-    currentState: START_MOVE_STATE,
+    currentState: null,
     stack: [],
   },
   reducers: {

@@ -1,10 +1,16 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { serverUrl } from "../config";
-import { changeCurrentState, PLACE_KILL_STATE } from "../fsm/FSMSlice";
+import {
+  setCurrentState,
+  START_MOVE_STATE,
+  PLACE_KILL_STATE,
+} from "../fsm/FSMSlice";
 export const reset = createAsyncThunk(
   "game/reset",
   async (input, { dispatch, getState }) => {
-    return fetch(serverUrl + "/reset").then((res) => res.json());
+    const res = await fetch(serverUrl + "/reset").then((res) => res.json());
+    dispatch(setCurrentState(START_MOVE_STATE));
+    return res;
   }
 );
 
@@ -14,7 +20,7 @@ export const startMove = createAsyncThunk(
     const res = await fetch(serverUrl + "/start/" + moveId).then((res) =>
       res.json()
     );
-    dispatch(changeCurrentState(PLACE_KILL_STATE));
+    dispatch(setCurrentState(PLACE_KILL_STATE));
     return res;
   }
 );
@@ -70,7 +76,11 @@ export const searchEmptySpot = createAsyncThunk(
 export const searchClueSpot = createAsyncThunk(
   "search/clue",
   async ({ spot }, { dispatch, getState }) => {
-    return fetch(serverUrl + "/search/clue/" + spot).then((res) => res.json());
+    const res = await fetch(serverUrl + "/search/clue/" + spot).then((res) =>
+      res.json()
+    );
+
+    return res;
   }
 );
 
@@ -82,7 +92,7 @@ export const gameSlice = createSlice({
     highlightedSpots: null,
     highlightedCrossings: null,
     highlightedEdges: null, // list of list [["s","t"],..]
-    isJackTurn: true,
+    isJackTurn: false,
     status: null,
   },
   reducers: {

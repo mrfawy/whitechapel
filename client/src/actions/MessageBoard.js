@@ -4,7 +4,7 @@ import Draggable from "react-draggable";
 
 import backgroundImg from "../images/background.jpg";
 function MessageBoard() {
-  const msg = useSelector((state) => state.FSM.currentState.name);
+  const currentState = useSelector((state) => state.FSM.currentState);
   return (
     <Draggable>
       <div
@@ -22,7 +22,7 @@ function MessageBoard() {
           color: "whitesmoke",
         }}
       >
-        {msg}
+        {currentState != null ? currentState.name : ""}
       </div>
     </Draggable>
   );

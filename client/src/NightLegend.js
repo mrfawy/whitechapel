@@ -27,7 +27,7 @@ function NightLegend() {
       : "";
   return (
     <>
-      {console.log(gameState) && gameState !== null ? (
+      {gameState != null ? (
         <>
           <Button
             id="btn-night"

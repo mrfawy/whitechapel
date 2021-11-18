@@ -2,8 +2,6 @@ import React, { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { onEdgeClick } from "./fsm/OnEdgeThunks";
 function Edge({ edge, spotWidth, crossWidth, disabled }) {
-  const [hover, sethover] = useState(false);
-
   const isMatchingEnd = (end) => {
     return end === edge.source.id || end === edge.target.id;
   };
@@ -18,12 +16,8 @@ function Edge({ edge, spotWidth, crossWidth, disabled }) {
     edge.source.type === "spot" ? spotWidth / 2 : crossWidth / 2;
   const targetCenter =
     edge.target.type === "spot" ? spotWidth / 2 : crossWidth / 2;
-  const onMouseEnter = (ev) => {
-    sethover(true);
-  };
-  const onMouseLeave = (ev) => {
-    sethover(false);
-  };
+  const onMouseEnter = (ev) => {};
+  const onMouseLeave = (ev) => {};
   const onClick = (ev) => {
     dispatch(onEdgeClick(edge));
   };
@@ -31,7 +25,7 @@ function Edge({ edge, spotWidth, crossWidth, disabled }) {
     <g
       className={[
         "edge",
-        highlighted || hover ? "highlighted" : "",
+        highlighted ? "highlighted" : "",
         edge.path ? "path" : "",
         edge.disaled || disabled ? "disabled" : "",
       ].join(" ")}

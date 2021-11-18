@@ -11,21 +11,17 @@ function Spot({
   width,
   isClue = false,
   isKill = false,
-  disabled = false,
   imgUrl = null,
   fill = "#ffffff",
 }) {
-  const [hover, sethover] = useState(false);
   const highlightedSpots = useSelector((state) => state.game.highlightedSpots);
   const highlighted =
     highlightedSpots != null && highlightedSpots.includes(node.id);
   const dispatch = useDispatch();
   const onMouseEnter = (ev) => {
-    sethover(true);
     dispatch(onSpotMouseEnter(node));
   };
   const onMouseLeave = (ev) => {
-    sethover(false);
     dispatch(onSpotMouseLeave(node));
   };
   const onClick = (ev) => {
@@ -35,10 +31,9 @@ function Spot({
     <g
       className={[
         "spot",
-        highlighted || hover ? "highlighted" : "",
+        highlighted ? "highlighted" : "",
         isClue ? "clue" : "",
         isKill ? "kill" : "",
-        disabled ? "disabled" : "",
       ].join(" ")}
       transform={`translate(${node.x},${node.y})`}
       onClick={onClick}

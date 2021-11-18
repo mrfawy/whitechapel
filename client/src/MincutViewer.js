@@ -16,7 +16,7 @@ function MincutViewer({ spotWidth }) {
               key={`nodes-spot-${n}`}
               node={idToNode(n)}
               width={spotWidth}
-              fill="purple"
+              className="cut-bridge"
             />
           );
         })}
@@ -26,13 +26,13 @@ function MincutViewer({ spotWidth }) {
             key="mincut-source"
             node={idToNode(data.source)}
             width={spotWidth}
-            fill="green"
+            className="cut-source"
           />
           <Spot
             key="mincut-target"
             node={idToNode(data.target)}
             width={spotWidth}
-            fill="orange"
+            className="cut-target"
           />
         </>
       ) : (

@@ -6,14 +6,7 @@ import {
   onSpotMouseEnter,
   onSpotMouseLeave,
 } from "./fsm/OnSpotThunks";
-function Spot({
-  node,
-  width,
-  isClue = false,
-  isKill = false,
-  imgUrl = null,
-  fill = "#ffffff",
-}) {
+function Spot({ node, width, imgUrl = null, className = "", fill = null }) {
   const highlightedSpots = useSelector((state) => state.game.highlightedSpots);
   const highlighted =
     highlightedSpots != null && highlightedSpots.includes(node.id);
@@ -29,18 +22,24 @@ function Spot({
   };
   return (
     <g
-      className={[
-        "spot",
-        highlighted ? "highlighted" : "",
-        isClue ? "clue" : "",
-        isKill ? "kill" : "",
-      ].join(" ")}
+      className={["spot", className, highlighted ? "highlighted" : ""].join(
+        " "
+      )}
       transform={`translate(${node.x},${node.y})`}
       onClick={onClick}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      <circle cx={width / 2} cy={width / 2} r={width / 2} fill={fill} />
+      {fill != null ? (
+        <circle
+          cx={width / 2}
+          cy={width / 2}
+          r={width / 2}
+          style={{ fill: fill }}
+        />
+      ) : (
+        <circle cx={width / 2} cy={width / 2} r={width / 2} />
+      )}
       {imgUrl != null ? (
         <image width={width} height={width} href={imgUrl} />
       ) : (

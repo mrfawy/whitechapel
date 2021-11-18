@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import NightLegend from "../NightLegend";
-import { useSelector } from "react-redux";
 import ResetGame from "./ResetGame";
 import BoardView from "./BoardView";
 import Candidate from "./Candidate";
@@ -12,7 +11,6 @@ import Future from "./Future";
 import backgroundImg from "../images/background.jpg";
 import Draggable from "react-draggable";
 function ControlPanel() {
-  const currentState = useSelector((state) => state.FSM.currentState);
   const [orientation, setorientation] = useState("column");
   return (
     <Draggable axis="x">

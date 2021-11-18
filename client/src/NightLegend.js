@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useSelector } from "react-redux";
 import Button from "./Button";
 import moveAlleyImg from "./images/move-alley.png";
@@ -10,6 +10,8 @@ import jackImg from "./images/jack-ripper.png";
 
 function NightLegend() {
   const gameState = useSelector((state) => state.game.gameState);
+  const isJackTurn = useSelector((state) => state.game.isJackTurn);
+  useEffect(() => {}, [gameState, isJackTurn]);
   const currentPoliceIdx = useSelector((state) => state.game.currentPoliceIdx);
   const policeHead =
     gameState != null ? gameState.night.current.police[0].id : null;
@@ -23,10 +25,9 @@ function NightLegend() {
         gameState.night.current.moves.findIndex((e) => e.hasJack) -
         1
       : "";
-  const isJackTurn = useSelector((state) => state.game.isJackTurn);
   return (
     <>
-      {gameState != null ? (
+      {console.log(gameState) && gameState !== null ? (
         <>
           <Button
             id="btn-night"

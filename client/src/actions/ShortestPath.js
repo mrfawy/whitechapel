@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { togglePath } from "../features/overlaySlice";
 import shortestToggleImg from "../images/shortest-path.png";
@@ -12,7 +12,6 @@ import Button from "../Button";
 function ShortestPath() {
   const dispatch = useDispatch();
   const [toggleSwitch, settoggleSwitch] = useState(false);
-  const paths = useSelector((state) => state.path.paths);
   const currentPathIdx = useSelector((state) => state.path.currentPathIdx);
   const onToggleShortest = () => {
     if (!toggleSwitch) {
@@ -24,8 +23,6 @@ function ShortestPath() {
     }
     settoggleSwitch(!toggleSwitch);
   };
-  const onNext = () => {};
-  const onPrev = () => {};
   const onWheel = (ev) => {
     const minDelta = 50;
     if (ev.deltaY < 0 && Math.abs(ev.deltaY) > minDelta) {

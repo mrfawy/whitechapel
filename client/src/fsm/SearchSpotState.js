@@ -4,6 +4,7 @@ import {
   setCurrentPoliceIdx,
   setHighlightedSpots,
   setHighlightedEdges,
+  setIsJackTurn,
 } from "../features/gameSlice";
 import { serverUrl } from "../config";
 import { changeCurrentState, JACK_TURN_STATE } from "./FSMSlice";
@@ -23,8 +24,9 @@ const SearchSpotState = function () {
     fetch(serverUrl + "/adjacent/spot/" + crossing)
       .then((res) => res.json())
       .then((adjSpots) => {
+        console.log("night");
+        console.log(this.getState().game.gameState.night);
         const night = this.getState().game.gameState.night;
-        console.log("night" + night);
         this.searchableSpots = adjSpots
           .filter((n) => !night.kills.includes(n))
           .filter((n) => !night.clues.includes(n))
@@ -97,6 +99,7 @@ const SearchSpotState = function () {
     if (this.searchableSpots.length === 0) {
       this.searched.push(this.policePositions[this.searched.length].id);
       if (this.searched.length === this.policePositions.length) {
+        this.dispatch(setIsJackTurn(true));
         this.dispatch(changeCurrentState(JACK_TURN_STATE));
       } else {
         this.startSearchPolice();

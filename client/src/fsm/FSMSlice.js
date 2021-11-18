@@ -26,10 +26,10 @@ export const changeCurrentState = createAsyncThunk(
     if ("onStateExit" in state.currentState) {
       state.currentState.onStateExit({ dispatch, getState });
     }
-    dispatch(setCurrentState(payload));
     if ("onStateEnter" in payload) {
       payload.onStateEnter({ dispatch, getState });
     }
+    dispatch(setCurrentState(payload));
   }
 );
 //finite state machine (FSM)

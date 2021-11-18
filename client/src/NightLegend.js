@@ -26,7 +26,7 @@ function NightLegend() {
   const isJackTurn = useSelector((state) => state.game.isJackTurn);
   return (
     <>
-      {gameState && gameState.night.current ? (
+      {gameState != null ? (
         <>
           <Button
             id="btn-night"

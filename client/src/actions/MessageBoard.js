@@ -1,8 +1,10 @@
 import React from "react";
+import { useSelector } from "react-redux";
 import Draggable from "react-draggable";
 
 import backgroundImg from "../images/background.jpg";
 function MessageBoard() {
+  const msg = useSelector((state) => state.FSM.currentState.name);
   return (
     <Draggable>
       <div
@@ -20,7 +22,7 @@ function MessageBoard() {
           color: "whitesmoke",
         }}
       >
-        Messages will go here....
+        {msg}
       </div>
     </Draggable>
   );

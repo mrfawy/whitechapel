@@ -1,95 +1,112 @@
 import networkx as nx
+from networkx.classes.digraph import DiGraph
 import GraphLoader as gl
 import GraphTraversal as gt
 from treelib import Node, Tree
 
-g = gl.calcJackGraph(gl.loadGraph())
-
-
-def byTag(tree, tag):
-    matches = list(tree.filter_nodes(lambda node: node.tag == tag))
-    return list(map(lambda node: node.identifier, matches))
-    # return [nid for nid, node in tree.nodes.items() if node.tag == tag]
-
 
 def create():
-    tree = Tree()
-    root = tree.create_node("root", "root").identifier
-    return tree
+    return nx.DiGraph()
 
 
-def appendToRoot(tree, node):
-    tree.create_node(tag=node, parent=tree.root)
+def calcNumPathsAtKSteps(g: nx.DiGraph, u, k):
+    # A Dynamic programming based function to count walks from u to v with k edges
+    # REF:https://www.geeksforgeeks.org/count-possible-paths-source-destination-exactly-k-edges/
+
+    # v is node name in g , idx is just the iterator for the DP loop
+    idx_v = list(g.nodes)
+    v_idx = {}
+    for i in range(len(idx_v)):
+        v_idx[idx_v[i]] = i
+    V = len(idx_v)
+
+    # Table to be filled up using DP.  The value count[i][j][e] will store count of possible walks # from i to j with exactly k edges
+    count = [[[0 for k in range(k + 1)]
+              for i in range(V)]
+             for j in range(V)]
+
+    # Loop for number of edges from 0 to k
+    for e in range(0, k + 1):
+        # For Source
+        for i in range(V):
+            # For Desitination
+            for j in range(V):
+                # From base cases
+                if (e == 0 and i == j):
+                    count[i][j][e] = 1
+                if (e == 1 and g.has_edge(idx_v[i], idx_v[j])):
+                    count[i][j][e] = 1
+
+                # Go to adjacent only when number
+                # of edges is more than 1
+                if (e > 1):
+                    for a in nx.neighbors(g, idx_v[i]):
+                        count[i][j][e] += count[v_idx[a]][j][e - 1]
+
+    # return number of paths to each node v startting from u using k edges
+    res = {}
+    for n in g.nodes:
+        res[n] = count[v_idx[u]][v_idx[n]][k]
+    return res
 
 
-def moveNormalStep(tree: Tree, g, grandParentCheck=False):
-    leaves = tree.leaves()
-    for n in leaves:
-        nextMoves = list(nx.neighbors(g, n.tag))
-        for m in nextMoves:
-            if grandParentCheck:
-                grandParent = tree.parent(n.identifier)
-                if grandParent.tag != m:
-                    tree.create_node(tag=m, parent=n.identifier)
-            else:
-                # check if it's not in the path , only store simplePaths
-                # possibleLoop = list(tree.rsearch(
-                # n.identifier, lambda node: node.tag == m))
-                # if not possibleLoop:
-                tree.create_node(tag=m, parent=n.identifier)
+def moveNormalStep(navGraph: nx.DiGraph, gJack: nx.Graph):
+    for n in list(navGraph.nodes):
+        for m in list(nx.neighbors(gJack, n)):
+            navGraph.add_edge(n, m)
+            navGraph.add_edge(m, n)
 
 
-def moveCoachStep(tree: Tree, g):
+def moveCoachStep(navGraph: nx.DiGraph, gJack: nx.Graph):
     #  coach doesn't make loops
-    moveNormalStep(tree, g)
-    moveNormalStep(tree, g, grandParentCheck=True)
+    targetSet = []
+    for n in list(navGraph.nodes):
+        for next in list(nx.neighbors(gJack, n)):
+            for target in list(nx.neighbors(gJack, next)):
+                if target != n and target != next:
+                    targetSet.append(target)
+
+    for target in set(targetSet):
+        navGraph.add_edge(n, target)
+        navGraph.add_edge(target, n)
 
 
-def moveAlleyStep(tree, g):
-    leaves = tree.leaves()
-    for n in leaves:
-        nextMoves = gt.findAlleyAdjacentSpots(g, n.tag)
+def moveAlleyStep(navGraph: nx.DiGraph, gJack: nx.Graph):
+    for n in list(navGraph.nodes):
+        nextMoves = gt.findAlleyAdjacentSpots(gJack, n)
         for m in nextMoves:
-            # check if it's not in the path , only store simplePaths
-            possibleLoop = list(tree.rsearch(
-                n.identifier, lambda node: node.tag == m))
-            if not possibleLoop:
-                tree.create_node(tag=m, parent=n.identifier)
+            navGraph.add_edge(n, m)
+            navGraph.add_edge(m, n)
 
 
-def calcNodeScore(tree, nodeId):
-    nodes = byTag(tree, nodeId)
-    total = 0
-    for n in nodes:
-        total += tree.subtree(n).size()
-    return total
+def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom=[]):
+    # starting from could be a list of 2 kills for  night 3, typically it's just one kill
+    # accumlate all paths starting from any kill
+    perStartScores = {}
+    for u in startingfrom:
+        for k, v in calcNumPathsAtKSteps(navGraph, u, k).items():
+            if k not in perStartScores:
+                perStartScores[k] = v
+            else:
+                perStartScores[k] = perStartScores[k]+v
 
-
-def calcCandidateScores(tree, graph):
-    scores = [{"node": n, "score": calcNodeScore(
-        tree, n)} for n in graph.nodes]
+    scores = [{"node": n, "score": s} for n, s in perStartScores.items()]
     scores = [x for x in scores if x["score"] > 0]
-
     return sorted(scores, key=lambda x: x['score'], reverse=True)
 
 
-def searchSpotEmpty(tree, node):
-    # remove all subtrees starting with that node
-    for nid in byTag(tree, node):
-        if tree.get_node(nid):
-            tree.remove_node(nid)
+def searchSpotEmpty(navGraph: nx.DiGraph, node):
+    if navGraph.has_node(node):
+        navGraph.remove_node(node)
 
 
-def searchSpotClue(tree: Tree, node):
-    # remove all paths from root to leaves which don't include node
-    foundNodes = byTag(tree, node)
-    if foundNodes:
-        allTreeNodes = tree.expand_tree(mode=Tree.WIDTH)
-        for treeNode in allTreeNodes:
-            if tree.contains(treeNode):
-                subTree = Tree.subtree(tree, treeNode)
-                found = False
-                for nid in foundNodes:
-                    found = found or subTree.contains(nid)
-                if not found:
-                    tree.remove_node(treeNode)
+def searchSpotClue(navGraph: nx.DiGraph, node):
+    # todo: right now no idea how to take advantage of this info
+    # possiply check other nodes scores at step K and remove those who were not predecessors?!
+    pass
+
+
+def printGraph(g, name):
+    import matplotlib.pyplot as plt
+    nx.draw(g, with_labels=True)  # networkx draw()
+    plt.savefig(name+".png")

@@ -23,17 +23,15 @@ const SearchSpotState = function () {
     fetch(serverUrl + "/adjacent/spot/" + crossing)
       .then((res) => res.json())
       .then((adjSpots) => {
+        const night = this.getState().game.gameState.night;
+        console.log("night" + night);
         this.searchableSpots = adjSpots
-          .filter(
-            (n) => !this.getState().game.gameState.night.kills.includes(n)
-          )
-          .filter(
-            (n) => !this.getState().game.gameState.night.clues.includes(n)
-          )
+          .filter((n) => !night.kills.includes(n))
+          .filter((n) => !night.clues.includes(n))
           .filter((n) => !this.seenSpots.includes(n));
         this.updateHighlighting();
         //this poor police with nothing worth searching just skip
-        if (this.searchableSpots.length == 0) {
+        if (this.searchableSpots.length === 0) {
           this.prepNextSearch();
         }
       });

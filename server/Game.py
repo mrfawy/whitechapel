@@ -21,9 +21,10 @@ class Game:
         self.gPolice = gl.calcPoliceGraph(self.g)
         self.gJack = gl.calcJackGraph(self.g)
         self.start = []
-        self.navTree = nt.create()
+        self.navGraph = nt.create()
         self.kills = []
         self.clues = []
+        self.kSteps = 0
 
         self.currentNight = {
             "id": 0,
@@ -63,8 +64,7 @@ class Game:
                     return
 
     def addKill(self, startIdx):
-        nt.appendToRoot(self.navTree, startIdx)
-        nt.moveNormalStep(self.navTree, self.gJack)
+        self.navGraph.add_node(startIdx)
         if startIdx not in self.clues:
             self.kills.append(startIdx)
         self.cacheCandidates()
@@ -74,17 +74,18 @@ class Game:
             if (self.currentNight['coachLeft'] > 0):
                 self.advanceJack(isCoach=True)
                 self.advanceJack(isCoach=True)
-                nt.moveCoachStep(self.navTree, self.gJack)
+                nt.moveCoachStep(self.navGraph, self.gJack)
                 self.currentNight['coachLeft'] = self.currentNight['coachLeft']-1
         elif(isAlley):
             if (self.currentNight['alleyLeft'] > 0):
                 self.advanceJack(isAlley=True)
-                nt.moveAlleyStep(self.navTree, self.gJack)
+                nt.moveAlleyStep(self.navGraph, self.gJack)
                 self.currentNight['alleyLeft'] = self.currentNight['alleyLeft']-1
         else:
             self.advanceJack()
-            nt.moveNormalStep(self.navTree, self.gJack)
+            nt.moveNormalStep(self.navGraph, self.gJack)
 
+        self.kSteps = self.kSteps+1
         self.cacheCandidates()
 
     def advanceNight(self):
@@ -109,14 +110,14 @@ class Game:
     def cacheCandidates(self):
         self.cache['lastSpots'] = None
         self.cache['critical'] = nt.calcCandidateScores(
-            self.navTree, self.gJack)
+            self.navGraph, self.kSteps, self.kills)
 
     def searchSpot(self, nodeIdx, hasClue=False):
         if hasClue:
-            nt.searchSpotClue(self.navTree, nodeIdx)
+            nt.searchSpotClue(self.navGraph, nodeIdx)
             self.clues.append(nodeIdx)
         else:
-            nt.searchSpotEmpty(self.navTree, nodeIdx)
+            nt.searchSpotEmpty(self.navGraph, nodeIdx)
 
         self.cacheCandidates()
 

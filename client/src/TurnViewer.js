@@ -4,6 +4,7 @@ import Button from "./Button";
 import policeImg from "./images/police-turn.png";
 import jackImg from "./images/jack-ripper.png";
 
+const width = 50;
 function TurnViewer() {
   const gameState = useSelector((state) => state.game.gameState);
   const isJackTurn = useSelector((state) => state.game.isJackTurn);
@@ -18,7 +19,13 @@ function TurnViewer() {
   return (
     <div className="turn-viewer">
       {isJackTurn ? (
-        <Button id="btn-jack" payload="" label="" imgUrl={jackImg} />
+        <Button
+          id="btn-jack"
+          payload=""
+          label=""
+          imgUrl={jackImg}
+          width={width}
+        />
       ) : (
         <Button
           id="btn-police"
@@ -26,6 +33,7 @@ function TurnViewer() {
           label={currentPolice === policeHead ? "*" : ""}
           fill={currentPolice}
           imgUrl={policeImg}
+          width={width}
         />
       )}
     </div>

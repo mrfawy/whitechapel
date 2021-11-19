@@ -7,10 +7,12 @@ const PlaceKillState = function () {
     this.kills = [];
     dispatch(setIsJackTurn(true));
   };
-  this.onStateExit = () => {};
+  this.onStateExit = () => {
+    this.kills = [];
+  };
   //Place maximum kills as defined by current night
   this.onSpotClick = (node, { dispatch, getState }) => {
-    const maxKillsToPlace = getState().game.gameState.night.current.killsLeft; // todo: read it from game state
+    const maxKillsToPlace = getState().game.gameState.night.current.killsLeft;
     console.log(maxKillsToPlace);
     if (this.kills.length < maxKillsToPlace) {
       //add the kill

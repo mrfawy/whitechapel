@@ -9,12 +9,15 @@ import PlacePoliceState from "./PlacePoliceState";
 import "./OnSpotThunks";
 import "./OnEdgeThunks";
 import JackTurnState from "./JackTurnState";
+import FutureState from "./FutureState";
 
-export const START_MOVE_STATE = new StartMoveState();
 export const MINCUT_STATE = new MincutState();
 export const SHORTEST_PATH_STATE = new ShortestPathState();
-export const SEARCH_SPOT_STATE = new SearchSpotState();
 export const ALLEY_VIEW_STATE = new AlleyViewState();
+export const FUTURE_STATE = new FutureState();
+
+export const START_MOVE_STATE = new StartMoveState();
+export const SEARCH_SPOT_STATE = new SearchSpotState();
 export const PLACE_KILL_STATE = new PlaceKillState();
 export const PLACE_POLICE_STATE = new PlacePoliceState();
 export const JACK_TURN_STATE = new JackTurnState();

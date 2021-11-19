@@ -35,17 +35,6 @@ function NightLegend() {
             label={gameState.night.current.id}
             imgUrl={nightImg}
           />
-          {isJackTurn ? (
-            <Button id="btn-jack" payload="" label="" imgUrl={jackImg} />
-          ) : (
-            <Button
-              id="btn-police"
-              payload={currentPolice}
-              label={currentPolice === policeHead ? "*" : ""}
-              fill={currentPolice}
-              imgUrl={policeImg}
-            />
-          )}
           <Button
             id="btn-coach"
             payload={{ type: "coach", id: gameState.night.current.coachLeft }}

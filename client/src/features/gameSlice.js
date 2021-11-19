@@ -92,7 +92,7 @@ export const gameSlice = createSlice({
     highlightedSpots: null,
     highlightedCrossings: null,
     highlightedEdges: null, // list of list [["s","t"],..]
-    isJackTurn: false,
+    isJackTurn: true,
     status: null,
   },
   reducers: {

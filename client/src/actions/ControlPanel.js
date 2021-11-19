@@ -10,6 +10,7 @@ import Mincut from "./Mincut";
 import Future from "./Future";
 import backgroundImg from "../images/background.jpg";
 import Draggable from "react-draggable";
+import TurnViewer from "../TurnViewer";
 function ControlPanel() {
   const [orientation, setorientation] = useState("column");
   return (
@@ -37,7 +38,6 @@ function ControlPanel() {
         <Alley />
         <Mincut />
         <Degree />
-
         <ShortestPath />
         <NightLegend />
       </div>

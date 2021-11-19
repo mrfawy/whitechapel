@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import Board from "./Board";
 import ControlPanel from "./actions/ControlPanel";
 import MessageBoard from "./actions/MessageBoard";
+import TurnViewer from "./TurnViewer";
 
 function App() {
   const [screenSize, updateDimension] = useState({
@@ -31,6 +32,7 @@ function App() {
       />
       <ControlPanel />
       <MessageBoard />
+      <TurnViewer />
     </div>
   );
 }

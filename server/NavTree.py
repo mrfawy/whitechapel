@@ -96,10 +96,29 @@ def searchSpotEmpty(navGraph: nx.DiGraph, node):
         navGraph.remove_node(node)
 
 
-def searchSpotClue(navGraph: nx.DiGraph, node):
+def searchSpotClue(navGraph: nx.DiGraph, node, kStep, kills, clues):
     # todo: right now no idea how to take advantage of this info
     # possiply check other nodes scores at step K and remove those who were not predecessors?!
-    pass
+
+    # for now a slower brute force is to check all simple paths and remove nodes that's not covered
+    toBeKept = []
+    toBeKept.extend(kills)
+    toBeKept.extend(clues)
+    toBeKept.extend(node)
+    toBeKept = set(toBeKept)
+    # if a node has no paths from source that goes through input node, schedule it for removal
+    for source in kills:
+        for t in navGraph.nodes:
+            for path in nx.all_simple_paths(navGraph, source, t, cutoff=kStep):
+                if node in path:
+                    toBeKept = toBeKept.union(set(path))
+
+    tobeRemoved = set(navGraph.nodes).difference(toBeKept)
+    print("===============")
+    print(f"node:{node}")
+    print(f"keeping: {toBeKept}")
+    print(f"removing: {tobeRemoved}")
+    navGraph.remove_nodes_from(tobeRemoved)
 
 
 def printGraph(g, name):

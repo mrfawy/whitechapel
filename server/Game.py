@@ -114,8 +114,9 @@ class Game:
 
     def searchSpot(self, nodeIdx, hasClue=False):
         if hasClue:
-            nt.searchSpotClue(self.navGraph, nodeIdx)
             self.clues.append(nodeIdx)
+            nt.searchSpotClue(self.navGraph, nodeIdx,
+                              self.kSteps, self.kills, self.clues)
         else:
             nt.searchSpotEmpty(self.navGraph, nodeIdx)
 

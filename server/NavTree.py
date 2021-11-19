@@ -1,4 +1,5 @@
 import networkx as nx
+from networkx.algorithms.shortest_paths.generic import shortest_path_length
 from networkx.classes.digraph import DiGraph
 import GraphLoader as gl
 import GraphTraversal as gt
@@ -48,9 +49,11 @@ def calcNumPathsAtKSteps(g: nx.DiGraph, u, k):
 
 def moveNormalStep(navGraph: nx.DiGraph, gJack: nx.Graph):
     for n in list(navGraph.nodes):
-        for m in list(nx.neighbors(gJack, n)):
-            navGraph.add_edge(n, m)
-            navGraph.add_edge(m, n)
+        # extend only from leaves
+        if navGraph.out_degree(n) == 0:
+            for m in list(nx.neighbors(gJack, n)):
+                navGraph.add_edge(n, m)
+                # navGraph.add_edge(m, n)
 
 
 def moveCoachStep(navGraph: nx.DiGraph, gJack: nx.Graph):
@@ -75,7 +78,7 @@ def moveAlleyStep(navGraph: nx.DiGraph, gJack: nx.Graph):
             navGraph.add_edge(m, n)
 
 
-def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom=[]):
+def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom):
     # starting from could be a list of 2 kills for  night 3, typically it's just one kill
     # accumlate all paths starting from any kill
     perStartScores = {}
@@ -91,34 +94,55 @@ def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom=[]):
     return sorted(scores, key=lambda x: x['score'], reverse=True)
 
 
+def calcFutureCandidateScores(navGrap: nx.DiGraph, gJack: nx.Graph, currentK,  startingfrom, futureDeltaK=5):
+    copy = navGrap.copy()
+    res = []
+    for i in range(1, futureDeltaK):
+        moveNormalStep(copy, gJack)
+        res.append(calcCandidateScores(copy, currentK+i, startingfrom))
+    return res
+
+
 def searchSpotEmpty(navGraph: nx.DiGraph, node):
     if navGraph.has_node(node):
         navGraph.remove_node(node)
 
 
 def searchSpotClue(navGraph: nx.DiGraph, node, kStep, kills, clues):
-    # todo: right now no idea how to take advantage of this info
+    # todo: right now no idea how to effieciently take advantage of this info
     # possiply check other nodes scores at step K and remove those who were not predecessors?!
 
-    # for now a slower brute force is to check all simple paths and remove nodes that's not covered
     toBeKept = []
     toBeKept.extend(kills)
     toBeKept.extend(clues)
     toBeKept.extend(node)
     toBeKept = set(toBeKept)
-    # if a node has no paths from source that goes through input node, schedule it for removal
+    # for now a smaller brute force : if a node has no paths from source that goes through input clue node
+    # this path length must be between the shortest kill->clue and kill->x , if not schedule it for removal
+
+    shortestPathtoClue = 100  # in reality max moves is 20
+    for source in kills:
+        l = nx.shortest_path_length(navGraph, source, node)
+        if(l < shortestPathtoClue):
+            shortestPathtoClue = l
+
     for source in kills:
         for t in navGraph.nodes:
             for path in nx.all_simple_paths(navGraph, source, t, cutoff=kStep):
-                if node in path:
+                if len(path) >= shortestPathtoClue and node in path:
                     toBeKept = toBeKept.union(set(path))
 
     tobeRemoved = set(navGraph.nodes).difference(toBeKept)
-    print("===============")
-    print(f"node:{node}")
-    print(f"keeping: {toBeKept}")
-    print(f"removing: {tobeRemoved}")
     navGraph.remove_nodes_from(tobeRemoved)
+
+
+def getPossibleHideouts(navGraph: nx.DiGraph):
+    #  hideout is simply a leaf
+    res = []
+    for n in list(navGraph.nodes):
+        if navGraph.out_degree(n) == 0:
+            res.append(n)
+    return res
 
 
 def printGraph(g, name):

@@ -115,6 +115,14 @@ def candidatePaths():
     return response
 
 
+@app.route("/future/<k>")
+def futureCandidatePaths(k):
+    global game
+    response = jsonify(game.futureCandidates(int(k)))
+    response.headers.add('Access-Control-Allow-Origin', '*')
+    return response
+
+
 @app.route("/alley/<spotId>")
 def findAlleyAdjacentSpots(spotId):
     global game

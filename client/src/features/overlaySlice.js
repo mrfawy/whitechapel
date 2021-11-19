@@ -6,6 +6,7 @@ export const overlaySlice = createSlice({
   name: "overlay",
   initialState: {
     candidateEnabled: true,
+    futureEnabled: false,
     alleyEnabled: false,
     pathEnabled: false,
     mincutEnabled: false,
@@ -16,6 +17,9 @@ export const overlaySlice = createSlice({
   reducers: {
     toggleCandidate: (state, action) => {
       state.candidateEnabled = !state.candidateEnabled;
+    },
+    toggleFuture: (state, action) => {
+      state.futureEnabled = !state.futureEnabled;
     },
     toggleAlley: (state, action) => {
       state.alleyEnabled = !state.alleyEnabled;
@@ -37,6 +41,7 @@ export const overlaySlice = createSlice({
 
 export const {
   toggleCandidate,
+  toggleFuture,
   toggleAlley,
   togglePath,
   toggleMincut,

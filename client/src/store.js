@@ -1,6 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import boardReducer from "./features/boardSlice";
 import candidateReducer from "./features/candidateSlice";
+import futureReducer from "./features/futureSlice";
 import degreeReducer from "./features/degreeSlice";
 import gameReducer from "./features/gameSlice";
 import pathReducer from "./features/pathSlice";
@@ -15,6 +16,7 @@ const store = configureStore({
     path: pathReducer,
     mincut: mincutReducer,
     candidate: candidateReducer,
+    future: futureReducer,
     degree: degreeReducer,
     alley: alleyReducer,
     overlay: overlayReducer,

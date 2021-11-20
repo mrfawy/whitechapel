@@ -7,7 +7,6 @@ body {
   margin: 0;
   font-size: 1.1em;
   text-align: center;
-  /* background-image: url(./images/background.jpg); */
   background-repeat: no-repeat;
   background-size: 100% 100%;
 }
@@ -21,7 +20,7 @@ body {
   fill: white;
 }
 .spot.marked circle {
-  fill: #dc2f2f;
+  fill: #e50000;
 }
 .spot:hover circle,
 .spot.highlighted circle {

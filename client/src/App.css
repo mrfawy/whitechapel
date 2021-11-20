@@ -20,6 +20,9 @@ body {
   stroke: black;
   fill: white;
 }
+.spot.marked circle {
+  fill: #dc2f2f;
+}
 .spot:hover circle,
 .spot.highlighted circle {
   filter: drop-shadow(0 0 0.75rem crimson);
@@ -72,6 +75,10 @@ body {
 }
 /* Cross */
 .cross {
+}
+.cross.marked rect {
+  stroke-width: 3px;
+  stroke: yellow;
 }
 .cross:hover rect,
 .cross.highlitghted rect {

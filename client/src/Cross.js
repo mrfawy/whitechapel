@@ -6,6 +6,8 @@ import {
   onCrossMouseEnter,
   onCrossMouseLeave,
 } from "./fsm/OnCrossThunks";
+
+const markedFactor = 2;
 function Cross({ node, width, disabled }) {
   const center = width / 2;
   const highlightedCrossings = useSelector(
@@ -29,6 +31,7 @@ function Cross({ node, width, disabled }) {
         "cross",
         highlighted ? "highlighted" : "",
         node.disaled || disabled ? "disabled" : "",
+        node.marked ? "marked" : "",
       ].join(" ")}
       transform={`translate(${node.x},${node.y})`}
       onClick={onClick}
@@ -36,9 +39,9 @@ function Cross({ node, width, disabled }) {
       onMouseLeave={onMouseLeave}
     >
       <rect
-        width={width}
-        height={width}
-        transform={`rotate(45,${center},${center})`}
+        width={node.marked ? width * markedFactor : width}
+        height={node.marked ? width * markedFactor : width}
+        transform={node.marked ? "" : `rotate(45,${center},${center})`}
       />
     </g>
   );

@@ -12,6 +12,12 @@ def loadGraph(graphPath="./board/board.graphml.gz", alleyPath="./board/alley.jso
     g = g.to_undirected()
     for v in g.nodes():
         g.nodes[v]['type'] = 'crossing' if g.nodes[v]['shape_type'] == 'diamond' else 'spot'
+        if g.nodes[v]['label'].startswith("x") or g.nodes[v]['label'].startswith("y"):
+            g.nodes[v]['label'] = g.nodes[v]['label'][1:]
+            g.nodes[v]['marked'] = True
+        else:
+            g.nodes[v]['marked'] = False
+
     for u, v in g.edges:
         g[u][v]['capacity'] = 1
     label_id = {}
@@ -81,7 +87,8 @@ def calcJackGraph(g: nx.Graph):
 
 def getGraphAsJson(g: nx.Graph):
     nodes = [{"id": n, "type": g.nodes[n]['type'], "label": g.nodes[n]
-             ['label'], "x": float(g.nodes[n]['x']), "y": float(g.nodes[n]['y'])} for n in g.nodes]
+             ['label'], "x": float(g.nodes[n]['x']), "y": float(g.nodes[n]['y']),
+             "marked":g.nodes[n]['marked']} for n in g.nodes]
     edges = [{"source": u, "target": v} for (u, v) in g.edges]
     path = []
     return {

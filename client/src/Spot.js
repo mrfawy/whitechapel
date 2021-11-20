@@ -22,9 +22,12 @@ function Spot({ node, width, imgUrl = null, className = "", fill = null }) {
   };
   return (
     <g
-      className={["spot", className, highlighted ? "highlighted" : ""].join(
-        " "
-      )}
+      className={[
+        "spot",
+        className,
+        highlighted ? "highlighted" : "",
+        node.marked ? "marked" : "",
+      ].join(" ")}
       transform={`translate(${node.x},${node.y})`}
       onClick={onClick}
       onMouseEnter={onMouseEnter}

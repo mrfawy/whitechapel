@@ -2,3 +2,5 @@ networkx
 flask
 flask-socketio
 treelib
+redis
+hiredis

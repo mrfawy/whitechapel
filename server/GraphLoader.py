@@ -18,8 +18,10 @@ def loadGraph(graphPath="./board/board.graphml.gz", alleyPath="./board/alley.jso
         else:
             g.nodes[v]['marked'] = False
 
+    edgePaths = readEdgePaths(graphPath)
     for u, v in g.edges:
         g[u][v]['capacity'] = 1
+        g[u][v]['points'] = edgePaths[g[u][v]['id']]['points']
     label_id = {}
     id_label = {}
     for v in g.nodes():
@@ -43,8 +45,6 @@ def calcPoliceGraph(g: nx.Graph):
     # equavlent graph from police, no spots
     # for each spot(S) edge(u_i,s) connect u_i, u_j with an edge , remove spot(S) and all its edges
     pg = g.copy()
-    for u, v in pg.edges:
-        pg[u][v]['capacity'] = 1
     spots = []
     for n in pg.nodes:
         if(pg.nodes[n]['type'] == 'spot'):
@@ -64,14 +64,16 @@ def calcPoliceGraph(g: nx.Graph):
 
     for u, v in twoStepEdges:
         pg.add_edge(u, v)
+
+    for u, v in pg.edges:
+        pg[u][v]['capacity'] = 1
+        pg.edges[u, v]['points'] = []
     return pg
 
 
 def calcJackGraph(g: nx.Graph):
     # find adjacent spot nodes and connect them directly, remove all crossing
     pg = g.copy()
-    for u, v in pg.edges:
-        pg[u][v]['capacity'] = 1
 
     crossings = []
     for n in pg.nodes:
@@ -82,14 +84,19 @@ def calcJackGraph(g: nx.Graph):
                 pg.add_edge(n, adj)
 
     pg.remove_nodes_from(crossings)
+
+    for u, v in pg.edges:
+        pg[u][v]['capacity'] = 1
+        pg.edges[u, v]['points'] = []
     return pg
 
 
-def getGraphAsJson(g: nx.Graph):
+def getGraphAsJson(g: nx.Graph, ignorePoints=True):
     nodes = [{"id": n, "type": g.nodes[n]['type'], "label": g.nodes[n]
              ['label'], "x": float(g.nodes[n]['x']), "y": float(g.nodes[n]['y']),
              "marked":g.nodes[n]['marked']} for n in g.nodes]
-    edges = [{"source": u, "target": v} for (u, v) in g.edges]
+    edges = [{"source": u, "target": v, "points": [] if ignorePoints else g.edges[u, v]['points']}
+             for (u, v) in g.edges]
     path = []
     return {
         "nodes": nodes,
@@ -101,3 +108,31 @@ def getGraphAsJson(g: nx.Graph):
 
 def getPathAsJson(path):
     return [{"source": u, "target": v} for u, v in nx.utils.pairwise(path)]
+
+
+def readEdgePaths(gzxmlFilePath):
+    import xml.etree.ElementTree as ET
+    import gzip
+
+    ns = {'y': "http://www.yworks.com/xml/graphml",
+          'ns': "http://graphml.graphdrawing.org/xmlns"}
+
+    with gzip.open(gzxmlFilePath) as f:
+        tree = ET.parse(f)
+        root = tree.getroot()
+        graph = root.findall('ns:graph', ns)[0]
+        edges = {}
+        for edge in graph.findall('ns:edge', ns):
+            id = edge.get('id')
+            e = {}
+            e['source'] = edge.get('source')
+            e['target'] = edge.get('target')
+            e['points'] = []
+            path = edge.find('.//y:Path', ns)
+
+            for point in path.findall('.//y:Point', ns):
+                e['points'].append({'x': point.get('x'), 'y': point.get('y')})
+
+            edges[id] = e
+
+    return edges

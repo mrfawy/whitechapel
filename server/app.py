@@ -52,7 +52,8 @@ def placePolice(policeId, spotId):
 
 @app.route("/board")
 def board():
-    response = jsonify(gl.getGraphAsJson(game.getBoardGraph()))
+    response = jsonify(gl.getGraphAsJson(
+        game.getBoardGraph(), ignorePoints=False))
     response.headers.add('Access-Control-Allow-Origin', '*')
     return response
 

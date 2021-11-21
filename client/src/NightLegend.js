@@ -5,20 +5,11 @@ import moveAlleyImg from "./images/move-alley.png";
 import moveCoachImg from "./images/move-coach.png";
 import moveNormalImg from "./images/move-normal.png";
 import nightImg from "./images/night.png";
-import policeImg from "./images/police-helmet.png";
-import jackImg from "./images/jack-ripper.png";
 
 function NightLegend() {
   const gameState = useSelector((state) => state.game.gameState);
   const isJackTurn = useSelector((state) => state.game.isJackTurn);
   useEffect(() => {}, [gameState, isJackTurn]);
-  const currentPoliceIdx = useSelector((state) => state.game.currentPoliceIdx);
-  const policeHead =
-    gameState != null ? gameState.night.current.police[0].id : null;
-  const currentPolice =
-    gameState != null && currentPoliceIdx != null
-      ? gameState.night.current.police[currentPoliceIdx].id
-      : null;
   const normalMovesLeft =
     gameState != null && gameState.night.current.moves.some((e) => e.hasJack)
       ? gameState.night.current.moves.length -

@@ -7,3 +7,7 @@ server/venv
 
 chapel/package-lock.json
 server/venv
+
+server/sockioclient/node_modules
+server/sockioclient/package-lock.json
+client/package-lock.json

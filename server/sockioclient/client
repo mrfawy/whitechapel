@@ -1,0 +1,22 @@
+#!/usr/bin/env node
+//ref: https://stackoverflow.com/questions/42101839/how-do-i-send-a-message-to-my-socket-io-websocket-from-the-command-line-in-linux
+const socket = require("socket.io-client")('ws://localhost:5000');
+const someDelay = 10000;
+socket.on('my_event',(data)=>{
+    console.log(data);
+    socket.emit("my_event",'dummy from client')
+})
+socket.on('connect', function () {
+    console.log('connected...');
+    console.log(socket.id);
+    if (process.argv[2] && process.argv[3]) {
+        console.log('sending ' + process.argv[2] + ': ' + process.argv[3]);
+        socket.emit(process.argv[2], process.argv[3]);
+        setTimeout(() => {
+            process.exit(0);  
+        }, someDelay);
+    } else {
+        console.log('usage: ./client.js <event> <data>');
+        process.exit(1);
+    }
+});

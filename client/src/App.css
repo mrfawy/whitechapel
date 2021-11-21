@@ -107,7 +107,7 @@ body {
 }
 .edge line.background {
   stroke: #d3d3cb;
-  stroke-width: 20;
+  stroke-width: 15;
   stroke-dasharray: none;
   stroke-linecap: round;
 }
@@ -118,6 +118,9 @@ body {
   stroke: maroon;
   stroke-dasharray: 5 5;
   stroke-linecap: round;
+}
+.edge:hover.path line {
+  stroke-width: 4;
 }
 .edge.highlighted line.background,
 .edge.path line.background,

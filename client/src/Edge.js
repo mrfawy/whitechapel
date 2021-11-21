@@ -4,15 +4,7 @@ import { onEdgeClick } from "./fsm/OnEdgeThunks";
 
 const calcLines = (edge, sourceCenter, targetCenter) => {
   const lines = [];
-  if (edge.points.length === 0) {
-    lines.push({
-      x1: edge.source.x + sourceCenter,
-      y1: edge.source.y + sourceCenter,
-      x2: edge.target.x + targetCenter,
-      y2: edge.target.y + targetCenter,
-    });
-    //intermediate path points exists
-  } else {
+  if (edge.points && edge.points.length > 0) {
     //first leg
     lines.push({
       x1: edge.source.x + sourceCenter,
@@ -36,6 +28,14 @@ const calcLines = (edge, sourceCenter, targetCenter) => {
       x2: edge.target.x + targetCenter,
       y2: edge.target.y + targetCenter,
     });
+  } else {
+    lines.push({
+      x1: edge.source.x + sourceCenter,
+      y1: edge.source.y + sourceCenter,
+      x2: edge.target.x + targetCenter,
+      y2: edge.target.y + targetCenter,
+    });
+    //intermediate path points exists
   }
   return lines;
 };

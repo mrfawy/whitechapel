@@ -1,6 +1,6 @@
 def getDummyGameState(game):
     gameState = {
-        "id": "123",
+        "id": game.id,
         "gameOver": game.gameOver,
         "hideouts": game.hideouts,
         "night": {

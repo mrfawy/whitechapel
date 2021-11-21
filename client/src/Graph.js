@@ -26,6 +26,7 @@ function Graph({ disabled }) {
               edge={{
                 source: board.nodes.find((n) => n.id === e.source),
                 target: board.nodes.find((n) => n.id === e.target),
+                points: e.points,
                 disabled: false,
               }}
               spotWidth={spotWidth}

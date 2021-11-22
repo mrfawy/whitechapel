@@ -65,7 +65,7 @@ class Game:
                     return
 
     def addKill(self, startIdx):
-        self.navGraph.add_node(startIdx)
+        nt.addKill(self.navGraph, startIdx)
         if startIdx not in self.clues:
             self.kills.append(startIdx)
         self.cacheCandidates()
@@ -75,16 +75,18 @@ class Game:
             if (self.currentNight['coachLeft'] > 0):
                 self.advanceJack(isCoach=True)
                 self.advanceJack(isCoach=True)
-                nt.moveCoachStep(self.navGraph, self.gJack)
+                nt.moveCoachStep(self.navGraph, self.gJack,
+                                 self.kSteps, self.kills)
                 self.currentNight['coachLeft'] = self.currentNight['coachLeft']-1
         elif(isAlley):
             if (self.currentNight['alleyLeft'] > 0):
                 self.advanceJack(isAlley=True)
-                nt.moveAlleyStep(self.navGraph, self.gJack)
+                nt.moveAlleyStep(self.navGraph, self.gJack,self.kSteps,self.kills)
                 self.currentNight['alleyLeft'] = self.currentNight['alleyLeft']-1
         else:
             self.advanceJack()
-            nt.moveNormalStep(self.navGraph, self.gJack)
+            nt.moveNormalStep(self.navGraph, self.gJack,
+                              self.kSteps, self.kills)
 
         self.kSteps = self.kSteps+1
         self.cacheCandidates()
@@ -95,10 +97,11 @@ class Game:
         else:
             # update hideouts
             if len(self.hideouts) == 0:
-                self.hideouts = nt.getPossibleHideouts(self.navGraph)
+                self.hideouts = nt.getPossibleHideouts(
+                    self.navGraph, self.kSteps, self.kills)
             else:
                 self.hideouts = list(set(self.hideouts).intersection(
-                    set(nt.getPossibleHideouts(self.navGraph))))
+                    set(nt.getPossibleHideouts(self.navGraph, self.kSteps, self.kills))))
 
             nextNight = next(
                 (n for n in GameUtils.getNightSpecs() if n['id'] == self.currentNight['id']+1), None)
@@ -116,7 +119,6 @@ class Game:
                 random.shuffle(self.currentNight['police'])
 
     def cacheCandidates(self):
-        self.cache['lastSpots'] = nt.getPossibleHideouts(self.navGraph)
         self.cache['critical'] = nt.calcCandidateScores(
             self.navGraph, self.kSteps, self.kills)
 

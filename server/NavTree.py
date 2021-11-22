@@ -7,10 +7,17 @@ from treelib import Node, Tree
 
 
 def create():
-    return nx.DiGraph()
+    g = nx.DiGraph()
+    g.graph['skipList'] = []
+    return g
 
 
-def calcNumPathsAtKSteps(g: nx.DiGraph, u, k):
+def addKill(navGraph: nx.DiGraph, node):
+    if node not in navGraph.nodes:
+        navGraph.add_node(node)
+
+
+def calcNumPathsAtKStepsArr(g: nx.DiGraph, u, k):
     # A Dynamic programming based function to count walks from u to v with k edges
     # REF:https://www.geeksforgeeks.org/count-possible-paths-source-destination-exactly-k-edges/
 
@@ -39,7 +46,11 @@ def calcNumPathsAtKSteps(g: nx.DiGraph, u, k):
                 if (e > 1):
                     for a in nx.neighbors(g, idx_v[i]):
                         count[i][j][e] += count[v_idx[a]][j][e - 1]
+    return count, v_idx
 
+
+def calcNumPathsAtKSteps(g: nx.DiGraph, u, k):
+    count, v_idx = calcNumPathsAtKStepsArr(g, u, k)
     # return number of paths to each node v startting from u using k edges
     res = {}
     for n in g.nodes:
@@ -47,35 +58,38 @@ def calcNumPathsAtKSteps(g: nx.DiGraph, u, k):
     return res
 
 
-def moveNormalStep(navGraph: nx.DiGraph, gJack: nx.Graph):
-    for n in list(navGraph.nodes):
-        # extend only from leaves
-        if navGraph.out_degree(n) == 0:
+def moveNormalStep(navGraph: nx.DiGraph, gJack: nx.Graph, k, startingFrom):
+    for s in startingFrom:
+        dp = calcNumPathsAtKSteps(navGraph, s, k)
+        extendFrom = [n for n, v in dp.items() if v >= 1]
+        for n in extendFrom:
             for m in list(nx.neighbors(gJack, n)):
-                navGraph.add_edge(n, m)
-                # navGraph.add_edge(m, n)
+                if m not in startingFrom:
+                    navGraph.add_edge(n, m)
 
 
-def moveCoachStep(navGraph: nx.DiGraph, gJack: nx.Graph):
+def moveCoachStep(navGraph: nx.DiGraph, gJack: nx.Graph, kStep, kills):
     #  coach doesn't make loops
     targetSet = []
-    for n in list(navGraph.nodes):
-        for next in list(nx.neighbors(gJack, n)):
-            for target in list(nx.neighbors(gJack, next)):
-                if target != n and target != next:
-                    targetSet.append(target)
+    frontier = []
+    for kill in kills:
+        dp = calcNumPathsAtKSteps(navGraph, kill, kStep)
+        extendFrom = [n for n, v in dp.items() if v >= 1]
+        for n in extendFrom:
+            for next in list(nx.neighbors(gJack, n)):
+                for target in list(nx.neighbors(gJack, next)):
+                    if target != n and target != next and target not in kills:
+                        navGraph.add_edge(n, target)
 
-    for target in set(targetSet):
-        navGraph.add_edge(n, target)
-        navGraph.add_edge(target, n)
 
-
-def moveAlleyStep(navGraph: nx.DiGraph, gJack: nx.Graph):
-    for n in list(navGraph.nodes):
-        nextMoves = gt.findAlleyAdjacentSpots(gJack, n)
-        for m in nextMoves:
-            navGraph.add_edge(n, m)
-            navGraph.add_edge(m, n)
+def moveAlleyStep(navGraph: nx.DiGraph, gJack: nx.Graph, kStep, kills):
+    for kill in kills:
+        dp = calcNumPathsAtKSteps(navGraph, kill, kStep)
+        extendFrom = [n for n, v in dp.items() if v >= 1]
+        for n in extendFrom:
+            nextMoves = gt.findAlleyAdjacentSpots(gJack, n)
+            for m in nextMoves:
+                navGraph.add_edge(n, m)
 
 
 def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom):
@@ -98,7 +112,7 @@ def calcFutureCandidateScores(navGrap: nx.DiGraph, gJack: nx.Graph, currentK,  s
     copy = navGrap.copy()
     res = []
     for i in range(1, futureDeltaK):
-        moveNormalStep(copy, gJack)
+        moveNormalStep(copy, gJack, currentK+i, startingfrom)
         res.append(calcCandidateScores(copy, currentK+i, startingfrom))
     return res
 
@@ -108,41 +122,36 @@ def searchSpotEmpty(navGraph: nx.DiGraph, node):
         navGraph.remove_node(node)
 
 
-def searchSpotClue(navGraph: nx.DiGraph, node, kStep, kills, clues):
-    # todo: right now no idea how to effieciently take advantage of this info
-    # possiply check other nodes scores at step K and remove those who were not predecessors?!
+def searchSpotClue(navGraph: nx.DiGraph, clueNode, kStep, kills, clues):
 
-    toBeKept = []
-    toBeKept.extend(kills)
-    toBeKept.extend(clues)
-    toBeKept.extend(node)
-    toBeKept = set(toBeKept)
-    # for now a smaller brute force : if a node has no paths from source that goes through input clue node
-    # this path length must be between the shortest kill->clue and kill->x , if not schedule it for removal
+    tobeRemoved = {}
 
-    shortestPathtoClue = 100  # in reality max moves is 20
-    for source in kills:
-        l = nx.shortest_path_length(navGraph, source, node)
-        if(l < shortestPathtoClue):
-            shortestPathtoClue = l
+    for kill in kills:
+        dp = calcNumPathsAtKSteps(navGraph, kill, kStep)
+        count, v_idx = calcNumPathsAtKStepsArr(navGraph, kill, kStep)
+        for v in navGraph.nodes:
+            if v not in kills and v != clueNode:
+                pathExist = False
+                for i in range(1, kStep+1):
+                    # case kill -> clue -> anynode
+                    if count[v_idx[kill]][v_idx[clueNode]][i] >= 1 and count[v_idx[clueNode]][v_idx[v]][kStep-i] >= 1:
+                        pathExist = True
+                    # case kill -> anynode -> clue
+                    if count[v_idx[kill]][v_idx[v]][i] >= 1 and count[v_idx[v]][v_idx[clueNode]][kStep-i] >= 1:
+                        pathExist = True
+                if not pathExist:
+                    if v in tobeRemoved:
+                        tobeRemoved[v] = tobeRemoved[v]+1
+                    else:
+                        tobeRemoved[v] = 1
 
-    for source in kills:
-        for t in navGraph.nodes:
-            for path in nx.all_simple_paths(navGraph, source, t, cutoff=kStep):
-                if len(path) >= shortestPathtoClue and node in path:
-                    toBeKept = toBeKept.union(set(path))
-
-    tobeRemoved = set(navGraph.nodes).difference(toBeKept)
-    navGraph.remove_nodes_from(tobeRemoved)
+    removeList = [v for v, n in tobeRemoved.items() if n == len(kills)]
+    navGraph.remove_nodes_from(removeList)
 
 
-def getPossibleHideouts(navGraph: nx.DiGraph):
-    #  hideout is simply a leaf
-    res = []
-    for n in list(navGraph.nodes):
-        if navGraph.out_degree(n) == 0:
-            res.append(n)
-    return res
+def getPossibleHideouts(navGraph: nx.DiGraph, kStep, kills):
+    dp = calcCandidateScores(navGraph, kStep, kills)
+    return [v for v, i in dp if i >= 1]
 
 
 def printGraph(g, name):

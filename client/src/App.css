@@ -19,6 +19,9 @@ body {
   stroke: black;
   fill: white;
 }
+.spot.candidate circle {
+  stroke-width: 5px;
+}
 .spot.marked circle {
   fill: #e50000;
 }

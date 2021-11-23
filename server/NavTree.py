@@ -151,7 +151,8 @@ def searchSpotClue(navGraph: nx.DiGraph, clueNode, kStep, kills, clues):
 
 def getPossibleHideouts(navGraph: nx.DiGraph, kStep, kills):
     dp = calcCandidateScores(navGraph, kStep, kills)
-    return [v for v, i in dp if i >= 1]
+    print(dp)
+    return [x['node'] for x in dp]
 
 
 def printGraph(g, name):

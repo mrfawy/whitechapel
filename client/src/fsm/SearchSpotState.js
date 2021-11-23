@@ -1,6 +1,4 @@
 import {
-  searchEmptySpot,
-  searchClueSpot,
   setCurrentPoliceIdx,
   setHighlightedSpots,
   setHighlightedEdges,
@@ -21,22 +19,21 @@ const SearchSpotState = function () {
     this.policePositions = this.getPolicePositions();
     const crossing = this.policePositions[this.searched.length].node;
     this.dispatch(setCurrentPoliceIdx(this.searched.length));
-    fetch(serverUrl + "/adjacent/spot/" + crossing)
-      .then((res) => res.json())
-      .then((adjSpots) => {
-        console.log("night");
-        console.log(this.getState().game.gameState.night);
-        const night = this.getState().game.gameState.night;
-        this.searchableSpots = adjSpots
-          .filter((n) => !night.kills.includes(n))
-          .filter((n) => !night.clues.includes(n))
-          .filter((n) => !this.seenSpots.includes(n));
-        this.updateHighlighting();
-        //this poor police with nothing worth searching just skip
-        if (this.searchableSpots.length === 0) {
-          this.prepNextSearch();
-        }
-      });
+    this.getState().game.socket.on("adjacent/spot", (adjSpots) => {
+      console.log("night");
+      console.log(this.getState().game.gameState.night);
+      const night = this.getState().game.gameState.night;
+      this.searchableSpots = adjSpots
+        .filter((n) => !night.kills.includes(n))
+        .filter((n) => !night.clues.includes(n))
+        .filter((n) => !this.seenSpots.includes(n));
+      this.updateHighlighting();
+      //this poor police with nothing worth searching just skip
+      if (this.searchableSpots.length === 0) {
+        this.prepNextSearch();
+      }
+    });
+    this.getState().game.socket.emit("adjacent/spot", crossing);
   };
 
   // fetch every time, state switch is too fast to catch the last polic position!
@@ -82,11 +79,11 @@ const SearchSpotState = function () {
       this.searchableSpots.includes(node.id)
     ) {
       if (isClue) {
-        this.dispatch(searchClueSpot({ spot: node.id }));
+        this.getState().game.socket.emit("search/clue", node.id);
         //end the current police turn
         this.searchableSpots = [];
       } else {
-        this.dispatch(searchEmptySpot({ spot: node.id }));
+        this.getState().game.socket.emit("search/empty", node.id);
       }
       this.searchableSpots = this.searchableSpots.filter((n) => n !== node.id);
       this.seenSpots.push(node.id);

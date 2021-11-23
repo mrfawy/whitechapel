@@ -21,103 +21,10 @@ game = Game(defaultRoom, gl.loadGraph())
 #     return jsonify({"name": "Letters from white chapel server!"})
 
 
-# @app.route("/reset")
-# def reset():
-#     global game
-#     game = Game("123", gl.loadGraph())
-#     response = jsonify(game.getGameSate())
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
 # @app.route("/state")
 # def state():
 #     global game
 #     response = jsonify(game.getGameSate())
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/start/<moveId>")
-# def startMove(moveId):
-#     global game
-#     game.startMove(moveId)
-#     response = jsonify(game.getGameSate())
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/police/place/<policeId>/<spotId>")
-# def placePolice(policeId, spotId):
-#     global game
-#     game.placePolice(policeId, spotId)
-#     response = jsonify(game.getGameSate())
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/board")
-# def board():
-#     response = jsonify(gl.getGraphAsJson(
-#         game.getBoardGraph(), ignorePoints=False))
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/board/police")
-# def boardPolice():
-#     g = gl.calcPoliceGraph(game.getBoardGraph())
-#     response = jsonify(gl.getGraphAsJson(g))
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/board/jack")
-# def boardJack():
-#     g = gl.calcJackGraph(game.getBoardGraph())
-#     response = jsonify(gl.getGraphAsJson(g))
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/kill/<spotId>", methods=['GET'])
-# def addKill(spotId):
-#     global game
-#     game.addKill(spotId)
-#     response = jsonify(game.getGameSate())
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/search/empty/<spotId>", methods=['GET'])
-# def searchEmpty(spotId):
-#     global game
-#     game.searchSpot(spotId)
-#     response = jsonify(game.getGameSate())
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/search/clue/<spotId>", methods=['GET'])
-# def searchClue(spotId):
-#     global game
-#     game.searchSpot(spotId, hasClue=True)
-#     response = jsonify(game.getGameSate())
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/candidate")
-# def candidatePaths():
-#     global game
-#     result = {
-#         "candidate": {
-#             "pathCount": None
-#         },
-#         "critical": game.cache['critical']if 'critical' in game.cache else []
-#     }
-
-#     response = jsonify(result)
 #     response.headers.add('Access-Control-Allow-Origin', '*')
 #     return response
 
@@ -136,42 +43,6 @@ game = Game(defaultRoom, gl.loadGraph())
 #     result = {"source": [spotId],
 #               "alley": gt.findAlleyAdjacentSpots(game.gJack, spotId)}
 #     response = jsonify(result)
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/next/normal")
-# def nextNormal():
-#     global game
-#     game.moveStep()
-#     response = jsonify(game.getGameSate())
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/next/alley")
-# def nextAlley():
-#     global game
-#     game.moveStep(isAlley=True)
-#     response = jsonify(game.getGameSate())
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/next/coach")
-# def nextCoach():
-#     global game
-#     game.moveStep(isCoach=True)
-#     response = jsonify(game.getGameSate())
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/night/advance")
-# def advanceNight():
-#     global game
-#     game.advanceNight()
-#     response = jsonify(game.getGameSate())
 #     response.headers.add('Access-Control-Allow-Origin', '*')
 #     return response
 
@@ -207,16 +78,6 @@ game = Game(defaultRoom, gl.loadGraph())
 #     return response
 
 
-# @ app.route("/degree")
-# def degreeJack():
-#     sortedDegrees = sorted(game.gJack.degree(),
-#                            key=lambda x: x[1], reverse=True)
-#     response = jsonify([{"node": n, "degree": d}
-#                         for n, d in sortedDegrees])
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
 # @ app.route("/alley/<spotId>")
 # def alleyJack(spotId):
 #     global game
@@ -225,19 +86,9 @@ game = Game(defaultRoom, gl.loadGraph())
 #     return response
 
 
-# @ app.route("/adjacent/spot/<crossId>")
-# def getAdjacentSpotsFromCrossing(crossId):
-#     global game
-#     res = gt.getAdjacentSpotsFromCrossing(game.g, crossId)
-#     response = jsonify(res)
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
 @socketio.on('connect')
 def test_connect():
     print("connected!!")
-    emit('my_event', {'data': 'dummy values'})
 
 
 @socketio.on('disconnect')
@@ -249,6 +100,133 @@ def test_disconnect():
 def handle_message():
     gameID = defaultRoom
     emit('my response', json)
+
+
+@socketio.on('reset')
+def reset():
+    global game
+    game = Game("123", gl.loadGraph())
+    response = game.getGameSate()
+    emit('reset', response)
+
+
+@socketio.on("candidate")
+def candidatePaths():
+    global game
+    result = {
+        "candidate": {
+            "pathCount": None
+        },
+        "critical": game.cache['critical']if 'critical' in game.cache else []
+    }
+
+    response = result
+    emit('candidate', result)
+
+
+@socketio.on("board")
+def board():
+    response = gl.getGraphAsJson(
+        game.getBoardGraph(), ignorePoints=False)
+    emit("board", response)
+
+
+@socketio.on("board/police")
+def boardPolice():
+    g = gl.calcPoliceGraph(game.getBoardGraph())
+    response = gl.getGraphAsJson(g)
+    emit("board/police", response)
+
+
+@socketio.on("board/jack")
+def boardJack():
+    g = gl.calcJackGraph(game.getBoardGraph())
+    response = gl.getGraphAsJson(g)
+    emit("board/jack", response)
+
+
+@socketio.on("degree")
+def degreeJack():
+    sortedDegrees = sorted(game.gJack.degree(),
+                           key=lambda x: x[1], reverse=True)
+    response = [{"node": n, "degree": d} for n, d in sortedDegrees]
+    emit('degree', response)
+
+
+@socketio.on("start/move")
+def startMove(moveId):
+    global game
+    game.startMove(moveId)
+    emit("gameState", game.getGameSate())
+    emit("start/move")
+
+
+@socketio.on("kill")
+def addKill(spotId):
+    global game
+    game.addKill(spotId)
+    emit("gameState", game.getGameSate())
+
+
+@socketio.on("place/police")
+def placePolice(policeId, spotId):
+    global game
+    game.placePolice(policeId, spotId)
+    emit("gameState", game.getGameSate())
+
+
+@socketio.on("adjacent/spot")
+def getAdjacentSpotsFromCrossing(crossId):
+    global game
+    res = gt.getAdjacentSpotsFromCrossing(game.g, crossId)
+    emit('adjacent/spot', res)
+
+
+@socketio.on("search/empty")
+def searchEmpty(spotId):
+    global game
+    game.searchSpot(spotId)
+    response = jsonify(game.getGameSate())
+    emit("gameState", game.getGameSate())
+
+
+@socketio.on("search/clue")
+def searchClue(spotId):
+    global game
+    game.searchSpot(spotId, hasClue=True)
+    emit("gameState", game.getGameSate())
+
+
+@socketio.on("night/advance")
+def advanceNight():
+    global game
+    game.advanceNight()
+    emit("gameState", game.getGameSate())
+    emit("night/advance")
+
+
+@socketio.on("next/normal")
+def nextNormal():
+    global game
+    game.moveStep()
+    emit("gameState", game.getGameSate())
+    emit("next/normal")
+
+
+@socketio.on("next/alley")
+def nextAlley():
+    global game
+    game.moveStep(isAlley=True)
+    emit("gameState", game.getGameSate())
+    emit("next/alley")
+
+
+@socketio.on("next/coach")
+def nextCoach():
+    global game
+    game.moveStep(isCoach=True)
+    emit("gameState", game.getGameSate())
+    emit("next/coach")
 
 
 if __name__ == '__main__':

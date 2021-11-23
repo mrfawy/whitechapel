@@ -3,7 +3,7 @@ import { scaleSequential } from "d3-scale";
 import { useSelector, useDispatch } from "react-redux";
 import { interpolateGreens } from "d3-scale-chromatic";
 import Spot from "./Spot";
-import { getDegree } from "./features/degreeSlice";
+import { setDegree } from "./features/degreeSlice";
 
 const calcColorRange = (degree) => {
   if (degree && degree.length > 0) {
@@ -17,10 +17,18 @@ function DegreeViewer({ spotWidth }) {
   const disabled = !useSelector((state) => state.overlay.degreeEnabled);
   const graph = useSelector((state) => state.board.graph);
   const degree = useSelector((state) => state.degree.data);
+  const socket = useSelector((state) => state.game.socket);
   const dispatch = useDispatch();
+  if (socket != null) {
+    socket.on("degree", (res) => {
+      dispatch(setDegree(res));
+    });
+  }
   useEffect(() => {
-    dispatch(getDegree());
-  }, []);
+    if (socket != null) {
+      socket.emit("degree");
+    }
+  }, [socket]);
 
   const colorRange = calcColorRange(degree);
   const idToNode = (id) => graph.nodes.find((n) => n.id === id);

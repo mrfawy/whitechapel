@@ -1,10 +1,15 @@
-import { getShortestPaths, getJackSimplePaths } from "../features/pathSlice";
+import {
+  getShortestPaths,
+  getJackSimplePaths,
+  setSimplePaths,
+  setShortestPaths,
+} from "../features/pathSlice";
 
 const ShortestPathState = function () {
   this.name = "ShortestPathState";
   this.sourceNode = null;
   this.destNode = null;
-  this.selectEndPoint = (node, dispatch, isSimplePath) => {
+  this.selectEndPoint = (node, dispatch, getState, isSimplePath) => {
     if (!this.sourceNode) {
       this.sourceNode = node;
     } else if (this.sourceNode && !this.destNode) {
@@ -17,23 +22,17 @@ const ShortestPathState = function () {
         this.destNode = a;
       }
 
-      console.log("before fetch");
-      console.log(isSimplePath);
+      const socket = getState().game.socket;
+      socket.on("path/simple", (paths) => {
+        dispatch(setSimplePaths(paths));
+      });
+      socket.on("path/shortest", (paths) => {
+        dispatch(setShortestPaths(paths));
+      });
       if (isSimplePath) {
-        dispatch(
-          getJackSimplePaths({
-            source: this.sourceNode.id,
-            target: this.destNode.id,
-            cutoff: 500,
-          })
-        );
+        socket.emit("path/simple", this.sourceNode.id, this.destNode.id, 500);
       } else {
-        dispatch(
-          getShortestPaths({
-            source: this.sourceNode.id,
-            target: this.destNode.id,
-          })
-        );
+        socket.emit("path/shortest", this.sourceNode.id, this.destNode.id);
       }
       this.sourceNode = null;
       this.destNode = null;
@@ -41,15 +40,15 @@ const ShortestPathState = function () {
   };
   this.onSpotClick = (node, { dispatch, getState }) => {
     console.log("state onSpotClick");
-    this.selectEndPoint(node, dispatch, false);
+    this.selectEndPoint(node, dispatch, getState, false);
   };
   this.onSpotClick_ctrl = (node, { dispatch, getState }) => {
     console.log("state onSpotClick_ctrl");
 
-    this.selectEndPoint(node, dispatch, true);
+    this.selectEndPoint(node, dispatch, getState, true);
   };
   this.onCrossClick = (node, { dispatch, getState }) => {
-    this.selectEndPoint(node, dispatch, false);
+    this.selectEndPoint(node, dispatch, getState, false);
   };
 };
 export default ShortestPathState;

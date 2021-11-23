@@ -4,7 +4,7 @@ import { toggleFuture } from "../features/overlaySlice";
 // import futureImg from "../images/future.png";
 import futureImg from "../images/future.png";
 import { enterSubState, exitSubState, FUTURE_STATE } from "../fsm/FSMSlice";
-import { getFuture, nextFuture, prevFuture } from "../features/futureSlice";
+import { setFuture, nextFuture, prevFuture } from "../features/futureSlice";
 import Button from "../Button";
 
 const k = 5; //steps in future to load
@@ -12,12 +12,22 @@ function Future() {
   const dispatch = useDispatch();
   const [toggleSwitch, settoggleSwitch] = useState(false);
   const futureList = useSelector((state) => state.future.data);
+  const socket = useSelector((state) => state.game.socket);
   const currentFutureIdx = useSelector(
     (state) => state.future.currentFutureIdx
   );
+  useEffect(() => {
+    if (socket != null) {
+      socket.on("future", (res) => {
+        dispatch(setFuture(res));
+        dispatch(toggleFuture());
+        dispatch(enterSubState(FUTURE_STATE));
+      });
+    }
+  }, [socket]);
   const onToggleFuture = () => {
     if (!toggleSwitch) {
-      dispatch(getFuture({ k: k }));
+      socket.emit("future", k);
     } else {
       dispatch(toggleFuture());
       dispatch(exitSubState());

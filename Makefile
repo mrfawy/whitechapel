@@ -1,5 +1,8 @@
 run-server: 
-	cd server && python app.py 
+	cd server && source venv/bin/activate && gunicorn --worker-class eventlet -w 1 app:app
+	#cd server && python app.py 
+
+
 run-client: 
 	cd client && npm run start
 test-server:

@@ -31,7 +31,7 @@ const PlacePoliceState = function () {
       if (!this.placed.includes(node.id)) {
         this.placed.push(node.id);
         dispatch(setCurrentPoliceIdx(this.placed.length));
-        dispatch(placePolice({ policeId: toPlace, spotId: node.id }));
+        getState().game.socket.emit("place/police", toPlace, node.id);
       }
       if (this.placed.length === this.policeIds.length) {
         //placed all police now go next state

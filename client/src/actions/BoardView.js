@@ -6,15 +6,28 @@ import {
   showBoth,
   showJack,
   showPolice,
-  getGraph,
-  getGraphJack,
-  getGraphPolice,
+  setGraph,
+  setGraphJack,
+  setGraphPolice,
 } from "../features/boardSlice";
 
 function BoardView() {
   const dispatch = useDispatch();
   const [selectedView, setselectedView] = useState(0);
   const gameState = useSelector((state) => state.game.gameState);
+  const socket = useSelector((state) => state.game.socket);
+
+  if (socket != null) {
+    socket.on("board", (res) => {
+      dispatch(setGraph(res));
+    });
+    socket.on("board/jack", (res) => {
+      dispatch(setGraphJack(res));
+    });
+    socket.on("board/police", (res) => {
+      dispatch(setGraphPolice(res));
+    });
+  }
   //3 views
   const onChangeBoardView = () => {
     if (selectedView < 2) {
@@ -24,10 +37,12 @@ function BoardView() {
     }
   };
   useEffect(() => {
-    dispatch(getGraph());
-    dispatch(getGraphJack());
-    dispatch(getGraphPolice());
-  }, []);
+    if (socket != null) {
+      socket.emit("board");
+      socket.emit("board/jack");
+      socket.emit("board/police");
+    }
+  }, [socket, gameState]);
   useEffect(() => {
     switch (selectedView) {
       case 0:

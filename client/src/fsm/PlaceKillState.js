@@ -18,7 +18,7 @@ const PlaceKillState = function () {
       //add the kill
       if (!this.kills.includes(node.id)) {
         this.kills.push(node.id);
-        dispatch(addKill({ spot: node.id }));
+        getState().game.socket.emit("kill", node.id);
       }
       if (this.kills.length === maxKillsToPlace) {
         dispatch(changeCurrentState(PLACE_POLICE_STATE));

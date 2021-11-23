@@ -1,10 +1,4 @@
 import {
-  moveNormal,
-  moveAlley,
-  moveCoach,
-  advanceNight,
-} from "../features/gameSlice";
-import {
   changeCurrentState,
   PLACE_POLICE_STATE,
   START_MOVE_STATE,
@@ -23,23 +17,31 @@ const JackTurnState = function () {
   this.onButtonClick = ({ id, payload }, { dispatch, getState }) => {
     switch (id) {
       case "btn-night": {
-        dispatch(advanceNight());
-        dispatch(changeCurrentState(START_MOVE_STATE));
+        getState().game.socket.on("night/advance", () => {
+          dispatch(changeCurrentState(START_MOVE_STATE));
+        });
+        getState().game.socket.emit("night/advance");
         break;
       }
       case "btn-coach": {
-        dispatch(moveCoach());
-        dispatch(changeCurrentState(PLACE_POLICE_STATE));
+        getState().game.socket.on("next/coach", () => {
+          dispatch(changeCurrentState(PLACE_POLICE_STATE));
+        });
+        getState().game.socket.emit("next/coach");
         break;
       }
       case "btn-alley": {
-        dispatch(moveAlley());
-        dispatch(changeCurrentState(PLACE_POLICE_STATE));
+        getState().game.socket.on("next/alley", () => {
+          dispatch(changeCurrentState(PLACE_POLICE_STATE));
+        });
+        getState().game.socket.emit("next/alley");
         break;
       }
       case "btn-normal": {
-        dispatch(moveNormal());
-        dispatch(changeCurrentState(PLACE_POLICE_STATE));
+        getState().game.socket.on("next/normal", () => {
+          dispatch(changeCurrentState(PLACE_POLICE_STATE));
+        });
+        getState().game.socket.emit("next/normal");
         break;
       }
       default:

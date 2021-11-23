@@ -3,7 +3,7 @@ import { scaleSequential } from "d3-scale";
 import { useSelector, useDispatch } from "react-redux";
 import { interpolateYlOrRd } from "d3-scale-chromatic";
 import Spot from "./Spot";
-import { getCandidate } from "./features/candidateSlice";
+import { getCandidate, setCandidate } from "./features/candidateSlice";
 
 const calcColorRange = (candidate) => {
   if (candidate && candidate.critical && candidate.critical.length > 0) {
@@ -20,9 +20,15 @@ function CandidateViewer({ spotWidth }) {
   const candidate = useSelector((state) => state.candidate.data);
 
   const dispatch = useDispatch();
+
+  const socket = useSelector((state) => state.game.socket);
   useEffect(() => {
-    dispatch(getCandidate());
-  }, [gameState]);
+    socket.on("candidate", (gameState) => {
+      dispatch(setCandidate(gameState));
+    });
+
+    socket.emit("candidate");
+  }, [socket, gameState]);
 
   const colorRange = calcColorRange(candidate);
   const idToNode = (id) => graph.nodes.find((n) => n.id === id);

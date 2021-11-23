@@ -1,11 +1,5 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { serverUrl } from "../config";
-export const getAlley = createAsyncThunk(
-  "alley/get",
-  async ({ spot }, { dispatch, getState }) => {
-    return fetch(serverUrl + "/alley/" + spot).then((res) => res.json());
-  }
-);
 
 export const alleySlice = createSlice({
   name: "alley",
@@ -13,14 +7,13 @@ export const alleySlice = createSlice({
     data: null,
     status: null,
   },
-  reducers: {},
-  extraReducers: {
-    [getAlley.fulfilled]: (state, { type, payload }) => {
+  reducers: {
+    setAlley: (state, { type, payload }) => {
       state.data = payload;
-      state.status = "success";
     },
   },
+  extraReducers: {},
 });
 
+export const { setAlley } = alleySlice.actions;
 export default alleySlice.reducer;
-

@@ -16,72 +16,11 @@ defaultRoom = "123"
 
 game = Game(defaultRoom, gl.loadGraph())
 
-# @app.route("/")
-# def index():
-#     return jsonify({"name": "Letters from white chapel server!"})
-
 
 # @app.route("/state")
 # def state():
 #     global game
 #     response = jsonify(game.getGameSate())
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/future/<k>")
-# def futureCandidatePaths(k):
-#     global game
-#     response = jsonify(game.futureCandidates(int(k)))
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/alley/<spotId>")
-# def findAlleyAdjacentSpots(spotId):
-#     global game
-#     result = {"source": [spotId],
-#               "alley": gt.findAlleyAdjacentSpots(game.gJack, spotId)}
-#     response = jsonify(result)
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @app.route("/mincut/<source>/<target>")
-# def getMincut(source, target):
-#     global game
-#     res = {"source": source,
-#            "target": target,
-#            "nodes": gt.minCuts(game.gJack, source, target)}
-#     response = jsonify(res)
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @ app.route("/shortest/<source>/<target>")
-# def shortestPaths(source, target):
-#     global game
-#     paths = [gl.getPathAsJson(p) for p in gt.allShortestPaths(
-#         game.g, game.gJack, game.gPolice, source, target)]
-#     response = jsonify(paths)
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @ app.route("/simple/<source>/<target>/<cutoff>")
-# def simplePaths(source, target, cutoff):
-#     global game
-#     paths = [gl.getPathAsJson(p) for p in gt.allSimplePaths(
-#         game.gJack, source, target, int(cutoff))]
-#     response = jsonify(paths)
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
-
-
-# @ app.route("/alley/<spotId>")
-# def alleyJack(spotId):
-#     global game
-#     response = jsonify(gt.findAlleyAdjacentSpots(game.g, spotId))
 #     response.headers.add('Access-Control-Allow-Origin', '*')
 #     return response
 
@@ -227,6 +166,48 @@ def nextCoach():
     game.moveStep(isCoach=True)
     emit("gameState", game.getGameSate())
     emit("next/coach")
+
+
+@socketio.on("path/shortest")
+def shortestPaths(source, target):
+    global game
+    paths = [gl.getPathAsJson(p) for p in gt.allShortestPaths(
+        game.g, game.gJack, game.gPolice, source, target)]
+
+    emit("path/shortest", paths)
+
+
+@socketio.on("path/simple")
+def simplePaths(source, target, cutoff):
+    global game
+    paths = [gl.getPathAsJson(p) for p in gt.allSimplePaths(
+        game.gJack, source, target, int(cutoff))]
+    emit("path/simple", paths)
+
+
+@socketio.on("mincut")
+def getMincut(source, target):
+    global game
+    res = {"source": source,
+           "target": target,
+           "nodes": gt.minCuts(game.gJack, source, target)}
+
+    emit("mincut", res)
+
+
+@socketio.on("alley")
+def findAlleyAdjacentSpots(spotId):
+    global game
+    response = {"source": [spotId],
+                "alley": gt.findAlleyAdjacentSpots(game.gJack, spotId)}
+    emit("alley", response)
+
+
+@socketio.on("future")
+def futureCandidatePaths(k):
+    global game
+    response = game.futureCandidates(int(k))
+    emit("future", response)
 
 
 if __name__ == '__main__':

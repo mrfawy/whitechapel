@@ -112,7 +112,7 @@ def calcFutureCandidateScores(navGrap: nx.DiGraph, gJack: nx.Graph, currentK,  s
     copy = navGrap.copy()
     res = []
     for i in range(1, futureDeltaK):
-        moveNormalStep(copy, gJack, currentK+i, startingfrom)
+        moveNormalStep(copy, gJack, currentK+i-1, startingfrom)
         res.append(calcCandidateScores(copy, currentK+i, startingfrom))
     return res
 
@@ -151,7 +151,6 @@ def searchSpotClue(navGraph: nx.DiGraph, clueNode, kStep, kills, clues):
 
 def getPossibleHideouts(navGraph: nx.DiGraph, kStep, kills):
     dp = calcCandidateScores(navGraph, kStep, kills)
-    print(dp)
     return [x['node'] for x in dp]
 
 

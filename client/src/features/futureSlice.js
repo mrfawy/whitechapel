@@ -2,17 +2,6 @@ import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { serverUrl } from "../config";
 import { toggleFuture } from "../features/overlaySlice";
 import { enterSubState, exitSubState, FUTURE_STATE } from "../fsm/FSMSlice";
-export const getFuture = createAsyncThunk(
-  "future/load",
-  async ({ k }, { dispatch, getState }) => {
-    const res = await fetch(serverUrl + "/future/" + k).then((res) =>
-      res.json()
-    );
-    dispatch(toggleFuture());
-    dispatch(enterSubState(FUTURE_STATE));
-    return res;
-  }
-);
 
 export const futureSlice = createSlice({
   name: "future",
@@ -22,6 +11,12 @@ export const futureSlice = createSlice({
     currentFutureIdx: null,
   },
   reducers: {
+    setFuture: (state, { type, payload }) => {
+      state.futureList = payload;
+      if (payload) {
+        state.currentFutureIdx = 0;
+      }
+    },
     nextFuture(state) {
       console.log(state.futureList.length);
       state.currentFutureIdx =
@@ -36,16 +31,8 @@ export const futureSlice = createSlice({
           : state.currentFutureIdx - 1;
     },
   },
-  extraReducers: {
-    [getFuture.fulfilled]: (state, { type, payload }) => {
-      state.futureList = payload;
-      if (payload) {
-        state.currentFutureIdx = 0;
-      }
-      state.status = "success";
-    },
-  },
+  extraReducers: {},
 });
 
-export const { nextFuture, prevFuture } = futureSlice.actions;
+export const { setFuture, nextFuture, prevFuture } = futureSlice.actions;
 export default futureSlice.reducer;

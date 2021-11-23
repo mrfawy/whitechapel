@@ -17,6 +17,10 @@ defaultRoom = "123"
 game = Game(defaultRoom, gl.loadGraph())
 
 
+@app.route("/")
+def index():
+    return "hello"
+
 # @app.route("/state")
 # def state():
 #     global game

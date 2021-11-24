@@ -7,7 +7,7 @@ import {
   onCrossMouseLeave,
 } from "./fsm/OnCrossThunks";
 
-const markedFactor = 2;
+const markedFactor = 2.5;
 function Cross({ node, width, disabled }) {
   const center = width / 2;
   const highlightedCrossings = useSelector(

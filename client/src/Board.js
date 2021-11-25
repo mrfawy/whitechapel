@@ -5,16 +5,18 @@ import bkground from "./images/large_orig.jpg";
 import MoveLegend from "./MoveLegend";
 
 function Board({ width, height, actionState, setActionState }) {
+  const imgWidth = 2090;
+  const imgHeight = 1410;
   return (
     <TransformWrapper
-      initialScale={0.65}
-      minScale={0.45}
+      initialScale={1}
+      minScale={0.5}
       maxScale={2}
       centerZoomedOut={true}
       doubleClick={{ mode: "reset" }}
     >
       <TransformComponent wrapperStyle={{ width: width, height: height }}>
-        <svg width={width * 4} height={height * 4} className="board-svg">
+        <svg width={imgWidth} height={imgHeight} className="board-svg">
           <image href={bkground} preserveAspectRatio="none" opacity={1} />
           <Game />
           <MoveLegend />

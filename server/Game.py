@@ -30,7 +30,9 @@ class Game:
         self.currentNight = {
             "id": 0,
             "moves": GameUtils.getDefaultMoves(),
-            "police": GameUtils.getDefaultPolice()
+            "police": GameUtils.getDefaultPolice(),
+            "searches": {}
+
         }
         self.advanceNight()
 
@@ -81,7 +83,8 @@ class Game:
         elif(isAlley):
             if (self.currentNight['alleyLeft'] > 0):
                 self.advanceJack(isAlley=True)
-                nt.moveAlleyStep(self.navGraph, self.gJack,self.kSteps,self.kills)
+                nt.moveAlleyStep(self.navGraph, self.gJack,
+                                 self.kSteps, self.kills)
                 self.currentNight['alleyLeft'] = self.currentNight['alleyLeft']-1
         else:
             self.advanceJack()
@@ -116,6 +119,7 @@ class Game:
                 self.currentNight["alleyLeft"] = nextNight["maxAlley"]
                 self.currentNight["killsLeft"] = nextNight["maxKills"]
                 self.currentNight["moves"] = GameUtils.getDefaultMoves()
+                self.currentNight["searches"] = {}
                 random.shuffle(self.currentNight['police'])
 
     def cacheCandidates(self):
@@ -132,6 +136,10 @@ class Game:
                               self.kSteps, self.kills, self.clues)
         else:
             nt.searchSpotEmpty(self.navGraph, nodeIdx)
+            if nodeIdx in self.currentNight['searches']:
+                self.currentNight['searches'][nodeIdx].append(self.kSteps)
+            else:
+                self.currentNight['searches'][nodeIdx] = [self.kSteps]
 
         self.cacheCandidates()
 

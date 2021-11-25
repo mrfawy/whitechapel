@@ -6,10 +6,17 @@ import {
   onSpotMouseEnter,
   onSpotMouseLeave,
 } from "./fsm/OnSpotThunks";
+
+const getSearches = (id, gameState) => {
+  if (gameState != null && id in gameState.night.current.searches) {
+    return gameState.night.current.searches[id].join(", ");
+  } else return "";
+};
 function Spot({ node, width, imgUrl = null, className = "", fill = null }) {
   const highlightedSpots = useSelector((state) => state.game.highlightedSpots);
   const highlighted =
     highlightedSpots != null && highlightedSpots.includes(node.id);
+  const gameState = useSelector((state) => state.game.gameState);
   const dispatch = useDispatch();
   const onMouseEnter = (ev) => {
     dispatch(onSpotMouseEnter(node));
@@ -56,6 +63,7 @@ function Spot({ node, width, imgUrl = null, className = "", fill = null }) {
       >
         {node.label}
       </text>
+      <title>{getSearches(node.id, gameState)}</title>
     </g>
   );
 }

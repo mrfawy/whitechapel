@@ -13,8 +13,21 @@ import Draggable from "react-draggable";
 import TurnViewer from "../TurnViewer";
 function ControlPanel() {
   const [orientation, setorientation] = useState("column");
+
+  const onDrag = (ev) => {
+    // flip layout direction if dragged to certain ratio of screen
+    const ratio = 0.1;
+    if (
+      ev.y < window.innerHeight * ratio ||
+      ev.y > window.innerHeight * (1 - ratio)
+    ) {
+      setorientation("row");
+    } else {
+      setorientation("column");
+    }
+  };
   return (
-    <Draggable axis="x">
+    <Draggable onDrag={onDrag}>
       <div
         className="control-panel"
         style={{

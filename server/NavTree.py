@@ -93,15 +93,23 @@ def moveAlleyStep(navGraph: nx.DiGraph, gJack: nx.Graph, kStep, kills):
 
 
 def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom):
-    # starting from could be a list of 2 kills for  night 3, typically it's just one kill
-    # accumlate all paths starting from any kill
     perStartScores = {}
     for u in startingfrom:
-        for k, v in calcNumPathsAtKSteps(navGraph, u, k).items():
-            if k not in perStartScores:
-                perStartScores[k] = v
+        count, v_idx = calcNumPathsAtKStepsArr(navGraph, u, k)
+
+        for n in navGraph:
+            numPaths = count[v_idx[u]][v_idx[n]][k]
+            for v in navGraph:
+                if n != u and v != u and k >= 2:
+                    for i in range(1, k+1):
+                        p1 = count[v_idx[u]][v_idx[n]][i]
+                        p2 = count[v_idx[n]][v_idx[v]][k-i]
+                        if p1 > 0 and p2 > 0:
+                            numPaths = numPaths + p1+p2
+            if n not in perStartScores:
+                perStartScores[n] = numPaths
             else:
-                perStartScores[k] = perStartScores[k]+v
+                perStartScores[n] = perStartScores[n]+numPaths
 
     scores = [{"node": n, "score": s} for n, s in perStartScores.items()]
     scores = [x for x in scores if x["score"] > 0]

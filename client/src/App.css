@@ -17,6 +17,9 @@ body {
 
 .spot {
 }
+.spot text {
+  font-size: 0.9rem;
+}
 
 .spot circle {
   stroke-width: 2px;
@@ -107,13 +110,14 @@ body {
   stroke-linecap: round;
 }
 .edge line {
-  stroke: #ada7a7;
+  stroke: #544736;
   stroke-dasharray: 5 5;
   stroke-width: 2;
   stroke-linecap: round;
 }
 .edge line.background {
-  stroke: #d3d3cb;
+  /* stroke: #d3d3cb; */
+  stroke: #f2dcad;
   stroke-width: 15;
   stroke-dasharray: none;
   stroke-linecap: round;

@@ -9,7 +9,7 @@ function Board({ width, height, actionState, setActionState }) {
   const imgHeight = 1410;
   return (
     <TransformWrapper
-      initialScale={1}
+      initialScale={0.5}
       minScale={0.5}
       maxScale={2}
       centerZoomedOut={true}

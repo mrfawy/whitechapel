@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import PlaceKillState from "./PlaceKillState";
+import PlaceKillState from "./CorpseOnSideWalkState";
 import SearchSpotState from "./SearchSpotState";
 import ShortestPathState from "./ShortestPathState";
 import MincutState from "./MincutState";
@@ -10,6 +10,7 @@ import "./OnSpotThunks";
 import "./OnEdgeThunks";
 import JackTurnState from "./JackTurnState";
 import FutureState from "./FutureState";
+import CorpseOnSideWalkState from "./CorpseOnSideWalkState";
 
 export const MINCUT_STATE = new MincutState();
 export const SHORTEST_PATH_STATE = new ShortestPathState();
@@ -18,21 +19,38 @@ export const FUTURE_STATE = new FutureState();
 
 export const START_MOVE_STATE = new StartMoveState();
 export const SEARCH_SPOT_STATE = new SearchSpotState();
-export const PLACE_KILL_STATE = new PlaceKillState();
+export const CORPSE_ON_SIDEWALK_STATE = new CorpseOnSideWalkState();
 export const PLACE_POLICE_STATE = new PlacePoliceState();
 export const JACK_TURN_STATE = new JackTurnState();
 
 export const changeCurrentState = createAsyncThunk(
   "FSM/change",
   async (payload, { dispatch, getState }) => {
-    const state = getState().FSM;
-    if ("onStateExit" in state.currentState) {
-      state.currentState.onStateExit({ dispatch, getState });
+    //client side knows which state to change to
+    if (payload != null) {
+      const state = getState().FSM;
+      if ("onStateExit" in state.currentState) {
+        state.currentState.onStateExit({ dispatch, getState });
+      }
+      if ("onStateEnter" in payload) {
+        payload.onStateEnter({ dispatch, getState });
+      }
+      dispatch(setCurrentState(payload));
+    } else {
+      //Fetch corresponding state from game on server
+      const serverGameState = getState().game.gameState.state;
+      switch (serverGameState) {
+        case 1:
+          dispatch(setCurrentState(START_MOVE_STATE));
+          break;
+        case 2:
+          dispatch(setCurrentState(CORPSE_ON_SIDEWALK_STATE));
+          break;
+        case 3:
+          dispatch(setCurrentState(PLACE_POLICE_STATE));
+          break;
+      }
     }
-    if ("onStateEnter" in payload) {
-      payload.onStateEnter({ dispatch, getState });
-    }
-    dispatch(setCurrentState(payload));
   }
 );
 //finite state machine (FSM)

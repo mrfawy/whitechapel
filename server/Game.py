@@ -4,16 +4,16 @@ from collections import deque
 import GraphTraversal as gt
 import GraphLoader as gl
 import NavTree as nt
-import GameState
 import GameUtils
-
+import GameState
 # notes:
 # coach count as 2 moves
 # 3rd night : 1st move is consumed to move to second murder
 
 
 class Game:
-    def __init__(self, id, graph: nx.Graph) -> None:
+    def __init__(self, id, graph: nx.Graph):
+        self.currentState = None
         self.id = id
         self.g = graph
         self.gameOver = False
@@ -26,7 +26,6 @@ class Game:
         self.clues = []
         self.kSteps = 0
         self.hideouts = []
-
         self.currentNight = {
             "id": 0,
             "moves": GameUtils.getDefaultMoves(),
@@ -36,6 +35,12 @@ class Game:
         }
         self.advanceNight()
 
+    def changeState(self, gameState: GameState.GameState):
+        self.currentState = gameState
+
+    def getPoliceList(self):
+        return self.currentNight['police']
+
     def getBoardGraph(self):
         return self.g
 
@@ -44,11 +49,6 @@ class Game:
             if self.currentNight['moves'][i]['id'] == moveId:
                 self.currentNight['moves'][i]['type'] = 'start'
                 self.currentNight['moves'][i]['hasJack'] = True
-
-    def placePolice(self, policeId, node):
-        for p in self.currentNight["police"]:
-            if p['id'] == policeId:
-                p['node'] = node
 
     def advanceJack(self, isCoach=False, isAlley=False):
         for i in range(0, len(self.currentNight['moves'])):
@@ -144,4 +144,16 @@ class Game:
         self.cacheCandidates()
 
     def getGameSate(self):
-        return GameState.getDummyGameState(self)
+        gameState = {
+            "id": self.id,
+            "state": self.currentState.type,
+            "selfOver": self.gameOver,
+            "hideouts": self.hideouts,
+            "night": {
+                'current': self.currentNight,
+                "kills": list(set(self.kills)),
+                "clues": list(set(self.clues)),
+            }
+
+        }
+        return gameState

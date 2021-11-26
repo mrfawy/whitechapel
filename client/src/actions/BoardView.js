@@ -42,7 +42,7 @@ function BoardView() {
       socket.emit("board/jack");
       socket.emit("board/police");
     }
-  }, [socket, gameState]);
+  }, [gameState]);
   useEffect(() => {
     switch (selectedView) {
       case 0:

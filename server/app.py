@@ -1,32 +1,27 @@
 from logging import debug
 from flask import Flask, jsonify, current_app
-from flask_socketio import SocketIO, send, emit
+from flask_socketio import SocketIO, join_room, send, emit
 from werkzeug.wrappers import response
 import GraphLoader as gl
 import GraphTraversal as gt
 from Game import Game
+from PlacePoliceState import PlacePoliceState
+from EscapeInTheNightState import EscapeInTheNightState
+from GameStateType import GameStateType
+from StartMoveState import StartMoveState
+from CorpseOnSideWalkState import CorpseOnSideWalkState
 
 
 app = Flask(__name__)
 socketio = SocketIO(app, cors_allowed_origins="*", debug=True)
 
 
-defaultRoom = "123"
-
-
-game = Game(defaultRoom, gl.loadGraph())
+game: Game = None
 
 
 @app.route("/")
 def index():
     return "hello"
-
-# @app.route("/state")
-# def state():
-#     global game
-#     response = jsonify(game.getGameSate())
-#     response.headers.add('Access-Control-Allow-Origin', '*')
-#     return response
 
 
 @socketio.on('connect')
@@ -40,17 +35,19 @@ def test_disconnect():
 
 
 @socketio.on('newGame')
-def handle_message():
-    gameID = defaultRoom
-    emit('my response', json)
-
-
-@socketio.on('reset')
-def reset():
+def newGame(roomId):
     global game
-    game = Game("123", gl.loadGraph())
-    response = game.getGameSate()
-    emit('reset', response)
+    game = Game(roomId, gl.loadGraph())
+    game.changeState(StartMoveState(game))
+    join_room(roomId)
+    emit('state/changed')
+
+
+@socketio.on("gameState")
+def state(roomId):
+    # todo:fetch game from roomId
+    global game
+    emit("gameState", game.getGameSate())
 
 
 @socketio.on("candidate")
@@ -99,23 +96,36 @@ def degreeJack():
 @socketio.on("start/move")
 def startMove(moveId):
     global game
-    game.startMove(moveId)
-    emit("gameState", game.getGameSate())
-    emit("start/move")
+    if game.currentState.matches(GameStateType.START_MOVE_STATE):
+        state: StartMoveState = game.currentState
+        state.startMove(moveId)
+        if state.isDone():
+            game.changeState(state.getNextState())
+            emit('state/changed')
 
 
-@socketio.on("kill")
-def addKill(spotId):
+@socketio.on("place/kill")
+def placeKill(spotId):
     global game
-    game.addKill(spotId)
-    emit("gameState", game.getGameSate())
+    if game.currentState.matches(GameStateType.CORPSE_ON_SIDE_WALK):
+        state: CorpseOnSideWalkState = game.currentState
+        state.placeKill(spotId)
+        if state.isDone():
+            game.changeState(state.getNextState())
+        emit('state/changed')
 
 
 @socketio.on("place/police")
-def placePolice(policeId, spotId):
+def placePolice(spotId):
     global game
-    game.placePolice(policeId, spotId)
-    emit("gameState", game.getGameSate())
+
+    if game.currentState.matches(GameStateType.PLACE_POLICE):
+        state: PlacePoliceState = game.currentState
+        p = state.placePolice(spotId)
+
+        if state.isDone():
+            game.changeState(state.getNextState())
+        emit('state/changed')
 
 
 @socketio.on("adjacent/spot")
@@ -143,33 +153,45 @@ def searchClue(spotId):
 @socketio.on("night/advance")
 def advanceNight():
     global game
-    game.advanceNight()
-    emit("gameState", game.getGameSate())
-    emit("night/advance")
+    if game.currentState.matches(GameStateType.ESCAPE_IN_THE_NIGHT):
+        state: EscapeInTheNightState = game.currentState
+        state.advanceNight()
+        if state.isDone():
+            game.changeState(state.getNextState())
+            emit('state/changed')
 
 
 @socketio.on("next/normal")
 def nextNormal():
     global game
-    game.moveStep()
-    emit("gameState", game.getGameSate())
-    emit("next/normal")
+    if game.currentState.matches(GameStateType.ESCAPE_IN_THE_NIGHT):
+        state: EscapeInTheNightState = game.currentState
+        state.nextNormal()
+        if state.isDone():
+            game.changeState(state.getNextState())
+            emit('state/changed')
 
 
 @socketio.on("next/alley")
 def nextAlley():
     global game
-    game.moveStep(isAlley=True)
-    emit("gameState", game.getGameSate())
-    emit("next/alley")
+    if game.currentState.matches(GameStateType.ESCAPE_IN_THE_NIGHT):
+        state: EscapeInTheNightState = game.currentState
+        state.nextAlley()
+        if state.isDone():
+            game.changeState(state.getNextState())
+            emit('state/changed')
 
 
 @socketio.on("next/coach")
 def nextCoach():
     global game
-    game.moveStep(isCoach=True)
-    emit("gameState", game.getGameSate())
-    emit("next/coach")
+    if game.currentState.matches(GameStateType.ESCAPE_IN_THE_NIGHT):
+        state: EscapeInTheNightState = game.currentState
+        state.nextCoach()
+        if state.isDone():
+            game.changeState(state.getNextState())
+            emit('state/changed')
 
 
 @socketio.on("path/shortest")

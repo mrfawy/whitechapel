@@ -15,6 +15,7 @@ export const startMove = createAsyncThunk(
 export const gameSlice = createSlice({
   name: "game",
   initialState: {
+    roomId: "123",
     gameState: null,
     currentPoliceIdx: null,
     highlightedSpots: null,

@@ -9,9 +9,6 @@ const StartMoveState = function () {
   };
   this.onButtonClick = ({ id, payload }, { dispatch, getState }) => {
     if (id.startsWith("btn-move")) {
-      getState().game.socket.on("start/move", () => {
-        dispatch(setCurrentState(PLACE_KILL_STATE));
-      });
       getState().game.socket.emit("start/move", payload.id);
     }
   };

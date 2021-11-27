@@ -8,7 +8,7 @@ from treelib import Node, Tree
 
 def create():
     g = nx.DiGraph()
-    g.graph['skipList'] = []
+    g.graph['hideouts'] = []
     return g
 
 

@@ -11,6 +11,7 @@ import AlleyViewer from "./AlleyViewer";
 import PoliceViewer from "./PoliceViewer";
 import MincutViewer from "./MincutViewer";
 import FutureViewer from "./FutureViewer";
+import HideoutViewer from "./HideoutViewer";
 const spotWidth = 30;
 const crossWidth = 10;
 function Graph({ disabled }) {
@@ -49,6 +50,7 @@ function Graph({ disabled }) {
         <ClueViewer spotWidth={spotWidth} />
         <AlleyViewer spotWidth={spotWidth} />
         <DegreeViewer spotWidth={spotWidth} />
+        <HideoutViewer spotWidth={spotWidth} />
       </g>
     );
 }

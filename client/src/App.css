@@ -84,6 +84,12 @@ body {
   stroke: #c62828;
   fill: #c62828;
 }
+
+.spot.hideout circle {
+  /* #filter: drop-shadow (0px 0px 10px #00ff00); */
+  filter: drop-shadow(0 0 0.75rem maroon);
+  fill: green;
+}
 /* Cross */
 .cross {
 }

@@ -12,6 +12,7 @@ export const overlaySlice = createSlice({
     mincutEnabled: false,
     clueEnabled: true,
     degreeEnabled: false,
+    hideoutEnabled: false,
     policeEnabled: true,
   },
   reducers: {
@@ -36,6 +37,9 @@ export const overlaySlice = createSlice({
     toggleDegree: (state, action) => {
       state.degreeEnabled = !state.degreeEnabled;
     },
+    toggleHideout: (state, action) => {
+      state.hideoutEnabled = !state.hideoutEnabled;
+    },
   },
 });
 
@@ -47,6 +51,7 @@ export const {
   toggleMincut,
   toggleClue,
   toggleDegree,
+  toggleHideout,
 } = overlaySlice.actions;
 
 export default overlaySlice.reducer;

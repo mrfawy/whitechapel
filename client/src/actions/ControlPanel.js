@@ -10,6 +10,7 @@ import Mincut from "./Mincut";
 import Future from "./Future";
 import backgroundImg from "../images/background.jpg";
 import Draggable from "react-draggable";
+import Hideout from "./Hideout";
 function ControlPanel() {
   const [orientation, setorientation] = useState("column");
 
@@ -50,6 +51,7 @@ function ControlPanel() {
         <Alley />
         <Mincut />
         <Degree />
+        <Hideout />
         <ShortestPath />
         <NightLegend />
       </div>

@@ -25,24 +25,28 @@ function NightLegend() {
             payload={gameState.night.current}
             label={gameState.night.current.id}
             imgUrl={nightImg}
+            tooltip="Declare reached hideout and advance night"
           />
           <Button
             id="btn-coach"
             payload={{ type: "coach", id: gameState.night.current.coachLeft }}
             label={gameState.night.current.coachLeft}
             imgUrl={moveCoachImg}
+            tooltip="Special move Coach"
           />
           <Button
             id="btn-alley"
             payload={{ type: "alley", id: gameState.night.current.alleyLeft }}
             label={gameState.night.current.alleyLeft}
             imgUrl={moveAlleyImg}
+            tooltip="Special move Alley"
           />
           <Button
             id="btn-normal"
             payload={{ type: "normal", id: "" }}
             imgUrl={moveNormalImg}
             label={normalMovesLeft}
+            tooltip="Normal move"
           />
         </>
       ) : (

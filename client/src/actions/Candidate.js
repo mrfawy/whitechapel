@@ -11,6 +11,7 @@ function Candidate() {
       id="btn-candidate"
       imgUrl={candidateToggleImg}
       onClick={() => dispatch(toggleCandidate())}
+      tooltip="Show/hide candidates"
     />
   );
 }

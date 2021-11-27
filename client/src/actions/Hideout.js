@@ -8,7 +8,12 @@ function Hideout() {
   const onHideout = () => dispatch(toggleHideout());
   return (
     <div className="">
-      <Button id="btn-hideout" imgUrl={hideoutImg} onClick={onHideout} />
+      <Button
+        id="btn-hideout"
+        imgUrl={hideoutImg}
+        onClick={onHideout}
+        tooltip="Show/hide Hideouts (over nights)"
+      />
     </div>
   );
 }

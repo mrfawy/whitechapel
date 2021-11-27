@@ -10,7 +10,14 @@ function ResetGame() {
       socket.emit("newGame", roomId);
     }
   };
-  return <Button id="btn-reset-game" imgUrl={resetGameImg} onClick={onReset} />;
+  return (
+    <Button
+      id="btn-reset-game"
+      imgUrl={resetGameImg}
+      onClick={onReset}
+      tooltip="Start a new game"
+    />
+  );
 }
 
 export default ResetGame;

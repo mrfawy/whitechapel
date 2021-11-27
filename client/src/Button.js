@@ -7,6 +7,7 @@ function Button({
   id,
   label,
   imgUrl,
+  tooltip = "",
   payload = null,
   className = "",
   fill = "",
@@ -36,6 +37,7 @@ function Button({
           <text x={width / 2} y={width / 2}>
             {label}
           </text>
+          <title>{tooltip}</title>
         </g>
       </svg>
     </div>

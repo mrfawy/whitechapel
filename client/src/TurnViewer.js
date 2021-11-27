@@ -20,6 +20,7 @@ function TurnViewer() {
           label=""
           imgUrl={jackImg}
           width={width}
+          tooltip="Jack turn "
         />
       ) : (
         <Button
@@ -29,6 +30,7 @@ function TurnViewer() {
           fill={currentPolice}
           imgUrl={policeImg}
           width={width}
+          tooltip="Police turn "
         />
       )}
     </div>

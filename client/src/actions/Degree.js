@@ -8,7 +8,12 @@ function Degree() {
   const onDegree = () => dispatch(toggleDegree());
   return (
     <div className="">
-      <Button id="btn-degree" imgUrl={degreeToggleImg} onClick={onDegree} />
+      <Button
+        id="btn-degree"
+        imgUrl={degreeToggleImg}
+        onClick={onDegree}
+        tooltip="Show/hide Degree (number of spot connections)"
+      />
     </div>
   );
 }

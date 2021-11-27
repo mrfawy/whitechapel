@@ -51,6 +51,15 @@ def getAdjacentSpotsFromCrossing(g: nx.Graph, crossId):
         return[]
 
 
+def getAdjacentCrossingsFromCrossing(g: nx.Graph, crossId):
+    # graph is police graph, used when police perform move
+    if isCrossing(g, crossId):
+        return [n for n in nx.neighbors(g, crossId) if isCrossing(g, n)]
+
+    else:
+        return[]
+
+
 def allShortestPaths(g: nx.Graph, gJack: nx.Graph, gPolice: nx.Graph, source, target):
     # moving jack
     if not isCrossing(g, source) and not isCrossing(g, target):

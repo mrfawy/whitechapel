@@ -13,7 +13,9 @@ const getSearches = (id, gameState) => {
   } else return "";
 };
 function Spot({ node, width, imgUrl = null, className = "", fill = null }) {
-  const highlightedSpots = useSelector((state) => state.game.highlightedSpots);
+  const highlightedSpots = useSelector(
+    (state) => state.game.gameState.highlightedSpots
+  );
   const highlighted =
     highlightedSpots != null && highlightedSpots.includes(node.id);
   const gameState = useSelector((state) => state.game.gameState);

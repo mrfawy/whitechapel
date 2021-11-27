@@ -1,12 +1,13 @@
 from GameState import GameState
 from GameStateType import GameStateType
 from Game import Game
-from PlacePoliceState import PlacePoliceState
+from AlarmWhistlesState import AlarmWhistlesState
 
 
 class CorpseOnSideWalkState(GameState):
     def __init__(self, game: Game):
         GameState.__init__(self, game, GameStateType.CORPSE_ON_SIDE_WALK)
+        self.game.turn = "jack"
         self.kills = []
         self.maxKills = self.game.currentNight['killsLeft']
 
@@ -16,4 +17,4 @@ class CorpseOnSideWalkState(GameState):
             self.kills.append(spotId)
             if len(self.kills) == self.maxKills:
                 self.done()
-                self.setNextState(PlacePoliceState(self.game))
+                self.setNextState(AlarmWhistlesState(self.game))

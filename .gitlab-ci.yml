@@ -3,26 +3,24 @@ stages:
   - deploy
 
 build:
-  image: node:latest    # Run the job in a `node` docker image
+  image: node:latest # Run the job in a `node` docker image
   stage: build
   script:
     - cd client
-    - yarn install      # Run `yarn install` and `yarn build`
-    - yarn build
+    - npm run build
   artifacts:
     paths:
-      - build/          # Save the build result as an artfacts
+      - build/ # Save the build result as an artfacts
 
 pages:
   image: alpine:latest
   stage: deploy
   variables:
-    GIT_STRATEGY: none        # Do not clone git repo
+    GIT_STRATEGY: none # Do not clone git repo
   script:
     # Rename the CRA `build` folder to `public`
     - cd client
-    - mv build public         
+    - mv build public
   artifacts:
     paths:
       - public
-

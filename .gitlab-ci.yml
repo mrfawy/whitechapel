@@ -5,8 +5,6 @@ stages:
 build:
   image: node:16.11.1 # Run the job in a `node` docker image
   stage: build
-  variables:
-    CI: "false"
   script:
     - cd client
     - pwd

@@ -7,15 +7,10 @@ import jackImg from "./images/jack-ripper.png";
 const width = 50;
 function TurnViewer() {
   const gameState = useSelector((state) => state.game.gameState);
-  const isJackTurn = useSelector((state) => state.game.isJackTurn);
-  useEffect(() => {}, [gameState, isJackTurn]);
-  const currentPoliceIdx = useSelector((state) => state.game.currentPoliceIdx);
+  const currentPolice = gameState != null ? gameState.turn : "";
+  const isJackTurn = gameState != null ? gameState.turn === "jack" : false;
   const policeHead =
     gameState != null ? gameState.night.current.police[0].id : null;
-  const currentPolice =
-    gameState != null && currentPoliceIdx != null
-      ? gameState.night.current.police[currentPoliceIdx].id
-      : null;
   return (
     <div className="turn-viewer">
       {isJackTurn ? (

@@ -11,10 +11,11 @@ const markedFactor = 2.5;
 function Cross({ node, width, disabled }) {
   const center = width / 2;
   const highlightedCrossings = useSelector(
-    (state) => state.game.highlightedCrossings
+    (state) => state.game.gameState.highlightedCrossings
   );
   const highlighted =
     highlightedCrossings != null && highlightedCrossings.includes(node.id);
+
   const dispatch = useDispatch();
   const onMouseEnter = (ev) => {
     dispatch(onCrossMouseEnter(node));

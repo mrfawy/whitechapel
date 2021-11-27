@@ -5,13 +5,13 @@ from werkzeug.wrappers import response
 import GraphLoader as gl
 import GraphTraversal as gt
 from Game import Game
-from PlacePoliceState import PlacePoliceState
+from AlarmWhistlesState import AlarmWhistlesState
 from EscapeInTheNightState import EscapeInTheNightState
 from GameStateType import GameStateType
 from StartMoveState import StartMoveState
 from CorpseOnSideWalkState import CorpseOnSideWalkState
-
-
+from HuntingTheMonsterState import HuntingTheMonsterState
+from CluesAndSuspicionState import CluesAndSuspicionState
 app = Flask(__name__)
 socketio = SocketIO(app, cors_allowed_origins="*", debug=True)
 
@@ -119,35 +119,34 @@ def placeKill(spotId):
 def placePolice(spotId):
     global game
 
-    if game.currentState.matches(GameStateType.PLACE_POLICE):
-        state: PlacePoliceState = game.currentState
+    if game.currentState.matches(GameStateType.ALARM_WHISTLES):
+        state: AlarmWhistlesState = game.currentState
         p = state.placePolice(spotId)
-
         if state.isDone():
             game.changeState(state.getNextState())
         emit('state/changed')
 
 
-@socketio.on("adjacent/spot")
-def getAdjacentSpotsFromCrossing(crossId):
-    global game
-    res = gt.getAdjacentSpotsFromCrossing(game.g, crossId)
-    emit('adjacent/spot', res)
-
-
 @socketio.on("search/empty")
 def searchEmpty(spotId):
     global game
-    game.searchSpot(spotId)
-    response = jsonify(game.getGameSate())
-    emit("gameState", game.getGameSate())
+    if game.currentState.matches(GameStateType.CLUES_AND_SUSPICION):
+        state: CluesAndSuspicionState = game.currentState
+        p = state.searchEmpty(spotId)
+        if state.isDone():
+            game.changeState(state.getNextState())
+        emit('state/changed')
 
 
 @socketio.on("search/clue")
 def searchClue(spotId):
     global game
-    game.searchSpot(spotId, hasClue=True)
-    emit("gameState", game.getGameSate())
+    if game.currentState.matches(GameStateType.CLUES_AND_SUSPICION):
+        state: CluesAndSuspicionState = game.currentState
+        p = state.searchClue(spotId)
+        if state.isDone():
+            game.changeState(state.getNextState())
+        emit('state/changed')
 
 
 @socketio.on("night/advance")
@@ -192,6 +191,18 @@ def nextCoach():
         if state.isDone():
             game.changeState(state.getNextState())
             emit('state/changed')
+
+
+@socketio.on("move/police")
+def movePolice(spotId):
+    global game
+
+    if game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
+        state: HuntingTheMonsterState = game.currentState
+        p = state.movePolice(spotId)
+        if state.isDone():
+            game.changeState(state.getNextState())
+        emit('state/changed')
 
 
 @socketio.on("path/shortest")

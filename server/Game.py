@@ -13,8 +13,9 @@ import GameState
 
 class Game:
     def __init__(self, id, graph: nx.Graph):
-        self.currentState = None
         self.id = id
+        self.currentState = None
+        self.turn = None
         self.g = graph
         self.gameOver = False
         self.cache = {}
@@ -33,6 +34,9 @@ class Game:
             "searches": {}
 
         }
+        self.highlightedCrossings = []
+        self.highlightedSpots = []
+        self.highlightedEdges = []
         self.advanceNight()
 
     def changeState(self, gameState: GameState.GameState):
@@ -147,13 +151,17 @@ class Game:
         gameState = {
             "id": self.id,
             "state": self.currentState.type,
+            "turn": self.turn,
             "selfOver": self.gameOver,
             "hideouts": self.hideouts,
             "night": {
                 'current': self.currentNight,
                 "kills": list(set(self.kills)),
                 "clues": list(set(self.clues)),
-            }
+            },
+            "highlightedCrossings": self.highlightedCrossings,
+            "highlightedSpots": self.highlightedSpots,
+            "highlightedEdges": self.highlightedEdges
 
         }
         return gameState

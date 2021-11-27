@@ -1,16 +1,18 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import PlaceKillState from "./CorpseOnSideWalkState";
-import SearchSpotState from "./SearchSpotState";
+import SearchSpotState from "./CluesAndSuspicionState";
 import ShortestPathState from "./ShortestPathState";
 import MincutState from "./MincutState";
 import AlleyViewState from "./AlleyViewState";
 import StartMoveState from "./StartMoveState";
-import PlacePoliceState from "./PlacePoliceState";
+import PlacePoliceState from "./AlarmWhistlesState";
 import "./OnSpotThunks";
 import "./OnEdgeThunks";
-import JackTurnState from "./JackTurnState";
+import EscapeInTheNightState from "./EscapeInTheNightState";
 import FutureState from "./FutureState";
 import CorpseOnSideWalkState from "./CorpseOnSideWalkState";
+import AlarmWhistlesState from "./AlarmWhistlesState";
+import HuntingTheMonsterState from "./HuntingTheMonsterState";
 
 export const MINCUT_STATE = new MincutState();
 export const SHORTEST_PATH_STATE = new ShortestPathState();
@@ -20,8 +22,9 @@ export const FUTURE_STATE = new FutureState();
 export const START_MOVE_STATE = new StartMoveState();
 export const SEARCH_SPOT_STATE = new SearchSpotState();
 export const CORPSE_ON_SIDEWALK_STATE = new CorpseOnSideWalkState();
-export const PLACE_POLICE_STATE = new PlacePoliceState();
-export const JACK_TURN_STATE = new JackTurnState();
+export const ALARM_WHISTLES_STATE = new AlarmWhistlesState();
+export const ESCAPE_IN_THE_NIGHTSTATE = new EscapeInTheNightState();
+export const HUNTING_THE_MONSTER_STATE = new HuntingTheMonsterState();
 
 export const changeCurrentState = createAsyncThunk(
   "FSM/change",
@@ -47,7 +50,16 @@ export const changeCurrentState = createAsyncThunk(
           dispatch(setCurrentState(CORPSE_ON_SIDEWALK_STATE));
           break;
         case 3:
-          dispatch(setCurrentState(PLACE_POLICE_STATE));
+          dispatch(setCurrentState(ALARM_WHISTLES_STATE));
+          break;
+        case 4:
+          dispatch(setCurrentState(ESCAPE_IN_THE_NIGHTSTATE));
+          break;
+        case 5:
+          dispatch(setCurrentState(HUNTING_THE_MONSTER_STATE));
+          break;
+        case 6:
+          dispatch(setCurrentState(SEARCH_SPOT_STATE));
           break;
       }
     }

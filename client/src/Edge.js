@@ -46,7 +46,9 @@ function Edge({ edge, spotWidth, crossWidth, disabled }) {
   const isMatchingEdge = (e) => {
     return isMatchingEnd(e[0]) && isMatchingEnd(e[1]);
   };
-  const highlightedEdges = useSelector((state) => state.game.highlightedEdges);
+  const highlightedEdges = useSelector(
+    (state) => state.game.gameState.highlightedEdges
+  );
   const highlighted =
     highlightedEdges != null && highlightedEdges.some(isMatchingEdge);
   const dispatch = useDispatch();

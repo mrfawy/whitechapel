@@ -7,6 +7,7 @@ from HuntingTheMonsterState import HuntingTheMonsterState
 class EscapeInTheNightState(GameState):
     def __init__(self, game: Game):
         GameState.__init__(self, game, GameStateType.ESCAPE_IN_THE_NIGHT)
+        self.game.turn = "jack"
 
     def advanceNight(self):
         # take last step and declare night is over

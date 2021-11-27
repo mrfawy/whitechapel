@@ -38,6 +38,7 @@ function ShortestPath() {
         imgUrl={shortestToggleImg}
         onClick={onToggleShortest}
         label={currentPathIdx}
+        tooltip="Show/hide Shortest paths(ctrl for simple paths, wheel to switch)"
       />
     </div>
   );

@@ -23,6 +23,7 @@ function MinCut() {
         id="btn-mincut-toggle"
         imgUrl={mincutImg}
         onClick={onToggleMincut}
+        tooltip="Show/hide Mincuts from a spot (click to select from, hover for target)"
       />
     </div>
   );

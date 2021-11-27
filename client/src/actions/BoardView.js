@@ -64,6 +64,7 @@ function BoardView() {
         id="btn-board-view"
         imgUrl={boardViewImg}
         onClick={onChangeBoardView}
+        tooltip="Switch Board view (both|jack|police)"
       />
     </div>
   );

@@ -48,6 +48,7 @@ function Future() {
         imgUrl={futureImg}
         onClick={onToggleFuture}
         label={toggleSwitch ? currentFutureIdx + 1 : ""}
+        tooltip="Show/hide K future steps (wheel)"
       />
     </div>
   );

@@ -23,6 +23,7 @@ function Alley() {
         id="btn-alley-toggle"
         imgUrl={alleyToggleImg}
         onClick={onToggleAlley}
+        tooltip="Show/hide Alleys from a spot (hover)"
       />
     </div>
   );

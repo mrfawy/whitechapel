@@ -3,7 +3,7 @@ import { scaleSequential } from "d3-scale";
 import { useSelector, useDispatch } from "react-redux";
 import { interpolateYlOrRd } from "d3-scale-chromatic";
 import Spot from "./Spot";
-import { getCandidate, setCandidate } from "./features/candidateSlice";
+import { setCandidate } from "./features/candidateSlice";
 
 const calcColorRange = (candidate) => {
   if (candidate && candidate.critical && candidate.critical.length > 0) {

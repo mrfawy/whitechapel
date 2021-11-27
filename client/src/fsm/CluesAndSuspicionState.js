@@ -1,11 +1,3 @@
-import {
-  setCurrentPoliceIdx,
-  setHighlightedSpots,
-  setHighlightedEdges,
-  setIsJackTurn,
-} from "../features/gameSlice";
-import { serverUrl } from "../config";
-import { changeCurrentState, ESCAPE_IN_THE_NIGHTSTATE } from "./FSMSlice";
 const CluesAndSuspicionState = function () {
   this.name = "Clues and Suspicion";
 

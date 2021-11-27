@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { toggleFuture } from "../features/overlaySlice";
 // import futureImg from "../images/future.png";
@@ -11,7 +11,6 @@ const k = 5; //steps in future to load
 function Future() {
   const dispatch = useDispatch();
   const [toggleSwitch, settoggleSwitch] = useState(false);
-  const futureList = useSelector((state) => state.future.data);
   const socket = useSelector((state) => state.game.socket);
   const currentFutureIdx = useSelector(
     (state) => state.future.currentFutureIdx

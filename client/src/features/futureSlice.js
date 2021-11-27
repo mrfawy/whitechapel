@@ -1,7 +1,4 @@
-import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import { serverUrl } from "../config";
-import { toggleFuture } from "../features/overlaySlice";
-import { enterSubState, exitSubState, FUTURE_STATE } from "../fsm/FSMSlice";
+import { createSlice } from "@reduxjs/toolkit";
 
 export const futureSlice = createSlice({
   name: "future",

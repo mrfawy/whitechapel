@@ -17,7 +17,7 @@ class CorpseOnSideWalkState(GameState):
             self.kills.append(spotId)
 
             # jack consumes one move if kills >1 in third night
-            if self.maxKills > 1 and len(self.kills) <= self.maxKills-1:
+            if self.maxKills > 1 and len(self.kills) <=self.maxKills-1:
                 self.game.advanceJack()
 
             if len(self.kills) == self.maxKills:

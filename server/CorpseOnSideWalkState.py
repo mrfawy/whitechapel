@@ -1,7 +1,7 @@
 from GameState import GameState
 from GameStateType import GameStateType
 from Game import Game
-from AlarmWhistlesState import AlarmWhistlesState
+import AlarmWhistlesState as aw
 
 
 class CorpseOnSideWalkState(GameState):
@@ -15,6 +15,11 @@ class CorpseOnSideWalkState(GameState):
         if spotId not in self.kills and len(self.kills) < self.maxKills:
             self.game.addKill(spotId)
             self.kills.append(spotId)
+
+            # jack consumes one move if kills >1 in third night
+            if self.maxKills > 1 and len(self.kills) <= self.maxKills-1:
+                self.game.advanceJack()
+
             if len(self.kills) == self.maxKills:
                 self.done()
-                self.setNextState(AlarmWhistlesState(self.game))
+                self.setNextState(aw.AlarmWhistlesState(self.game))

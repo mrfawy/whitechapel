@@ -1,7 +1,8 @@
 from GameState import GameState
 from GameStateType import GameStateType
 from Game import Game
-from HuntingTheMonsterState import HuntingTheMonsterState
+import HuntingTheMonsterState as hm
+import StartMoveState as sm
 
 
 class EscapeInTheNightState(GameState):
@@ -13,20 +14,20 @@ class EscapeInTheNightState(GameState):
         # take last step and declare night is over
         self.game.moveStep()
         self.game.advanceNight()
-        self.isDone = True
-        self.next = -1  # startmove
+        self.done()
+        self.setNextState(sm.StartMoveState(self.game))
 
     def nextNormal(self):
         self.game.moveStep()
         self.done()
-        self.setNextState(HuntingTheMonsterState(self.game))
+        self.setNextState(hm.HuntingTheMonsterState(self.game))
 
     def nextAlley(self):
         self.game.moveStep(isAlley=True)
         self.done()
-        self.setNextState(HuntingTheMonsterState(self.game))
+        self.setNextState(hm.HuntingTheMonsterState(self.game))
 
     def nextCoach(self):
         self.game.moveStep(isCoach=True)
         self.done()
-        self.setNextState(HuntingTheMonsterState(self.game))
+        self.setNextState(hm.HuntingTheMonsterState(self.game))

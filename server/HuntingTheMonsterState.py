@@ -1,6 +1,6 @@
 from GameState import GameState
 from GameStateType import GameStateType
-from CluesAndSuspicionState import CluesAndSuspicionState
+import CluesAndSuspicionState as cs
 from Game import Game
 import GraphTraversal as gt
 
@@ -34,7 +34,7 @@ class HuntingTheMonsterState(GameState):
         else:
             self.game.highlightedCrossings = None
             self.done()
-            self.setNextState(CluesAndSuspicionState(self.game))
+            self.setNextState(cs.CluesAndSuspicionState(self.game))
 
     def nextUnmovedPolice(self):
         if len(self.moved) >= len(self.game.getPoliceList()):

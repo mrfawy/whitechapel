@@ -8,6 +8,7 @@ build:
   script:
     - cd client
     - pwd
+    - npm install
     - npm run build
   artifacts:
     paths:

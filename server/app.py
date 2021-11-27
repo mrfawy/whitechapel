@@ -40,7 +40,7 @@ def newGame(roomId):
     game = Game(roomId, gl.loadGraph())
     game.changeState(StartMoveState(game))
     join_room(roomId)
-    emit('state/changed')
+    emit('state/changed', to=game.id)
 
 
 @socketio.on("gameState")
@@ -66,23 +66,21 @@ def candidatePaths():
 
 @socketio.on("board")
 def board():
-    response = gl.getGraphAsJson(
-        game.getBoardGraph(), ignorePoints=False)
-    emit("board", response)
+    global game
+    emit("board", gl.getGraphAsJson(
+        game.getBoardGraph(), ignorePoints=False))
 
 
 @socketio.on("board/police")
 def boardPolice():
-    g = gl.calcPoliceGraph(game.getBoardGraph())
-    response = gl.getGraphAsJson(g)
-    emit("board/police", response)
+    global game
+    emit("board/police", gl.getGraphAsJson(game.gPolice))
 
 
 @socketio.on("board/jack")
 def boardJack():
-    g = gl.calcJackGraph(game.getBoardGraph())
-    response = gl.getGraphAsJson(g)
-    emit("board/jack", response)
+    global game
+    emit("board/jack", gl.getGraphAsJson(game.gJack))
 
 
 @socketio.on("degree")
@@ -101,7 +99,7 @@ def startMove(moveId):
         state.startMove(moveId)
         if state.isDone():
             game.changeState(state.getNextState())
-            emit('state/changed')
+            emit('state/changed', to=game.id)
 
 
 @socketio.on("place/kill")
@@ -112,7 +110,7 @@ def placeKill(spotId):
         state.placeKill(spotId)
         if state.isDone():
             game.changeState(state.getNextState())
-        emit('state/changed')
+        emit('state/changed', to=game.id)
 
 
 @socketio.on("place/police")
@@ -124,7 +122,7 @@ def placePolice(spotId):
         p = state.placePolice(spotId)
         if state.isDone():
             game.changeState(state.getNextState())
-        emit('state/changed')
+        emit('state/changed', to=game.id)
 
 
 @socketio.on("search/empty")
@@ -135,7 +133,7 @@ def searchEmpty(spotId):
         p = state.searchEmpty(spotId)
         if state.isDone():
             game.changeState(state.getNextState())
-        emit('state/changed')
+        emit('state/changed', to=game.id)
 
 
 @socketio.on("search/clue")
@@ -146,7 +144,7 @@ def searchClue(spotId):
         p = state.searchClue(spotId)
         if state.isDone():
             game.changeState(state.getNextState())
-        emit('state/changed')
+        emit('state/changed', to=game.id)
 
 
 @socketio.on("night/advance")
@@ -157,7 +155,7 @@ def advanceNight():
         state.advanceNight()
         if state.isDone():
             game.changeState(state.getNextState())
-            emit('state/changed')
+            emit('state/changed', to=game.id)
 
 
 @socketio.on("next/normal")
@@ -168,7 +166,7 @@ def nextNormal():
         state.nextNormal()
         if state.isDone():
             game.changeState(state.getNextState())
-            emit('state/changed')
+            emit('state/changed', to=game.id)
 
 
 @socketio.on("next/alley")
@@ -179,7 +177,7 @@ def nextAlley():
         state.nextAlley()
         if state.isDone():
             game.changeState(state.getNextState())
-            emit('state/changed')
+            emit('state/changed', to=game.id)
 
 
 @socketio.on("next/coach")
@@ -190,7 +188,7 @@ def nextCoach():
         state.nextCoach()
         if state.isDone():
             game.changeState(state.getNextState())
-            emit('state/changed')
+            emit('state/changed', to=game.id)
 
 
 @socketio.on("move/police")
@@ -202,7 +200,7 @@ def movePolice(spotId):
         p = state.movePolice(spotId)
         if state.isDone():
             game.changeState(state.getNextState())
-        emit('state/changed')
+        emit('state/changed', to=game.id)
 
 
 @socketio.on("path/shortest")

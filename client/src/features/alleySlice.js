@@ -1,5 +1,4 @@
-import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import { serverUrl } from "../config";
+import { createSlice } from "@reduxjs/toolkit";
 
 export const alleySlice = createSlice({
   name: "alley",

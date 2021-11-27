@@ -3,7 +3,6 @@ import { useSelector } from "react-redux";
 import Draggable from "react-draggable";
 
 import backgroundImg from "../images/background.jpg";
-import TurnViewer from "../TurnViewer";
 function MessageBoard() {
   const currentState = useSelector((state) => state.FSM.currentState);
   return (

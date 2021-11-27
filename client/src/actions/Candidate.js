@@ -1,12 +1,10 @@
-import React, { useEffect } from "react";
-import { useSelector, useDispatch } from "react-redux";
-import { getCandidate, setCandidate } from "../features/candidateSlice";
+import React from "react";
+import { useDispatch } from "react-redux";
 import { toggleCandidate } from "../features/overlaySlice";
 import candidateToggleImg from "../images/candidate-toggle.png";
 import Button from "../Button";
 function Candidate() {
   const dispatch = useDispatch();
-  const gameState = useSelector((state) => state.game.gameState);
 
   return (
     <Button

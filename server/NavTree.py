@@ -62,10 +62,16 @@ def moveNormalStep(navGraph: nx.DiGraph, gJack: nx.Graph, k, startingFrom):
     for s in startingFrom:
         dp = calcNumPathsAtKSteps(navGraph, s, k)
         extendFrom = [n for n, v in dp.items() if v >= 1]
+
+        # hideouts are the last new nodes to be added after a normal move,since jack can't end with a special move
+        hideouts = []
         for n in extendFrom:
             for m in list(nx.neighbors(gJack, n)):
                 if m not in startingFrom:
+                    if m not in navGraph.nodes:
+                        hideouts.append(m)
                     navGraph.add_edge(n, m)
+        navGraph.graph['hideouts'] = hideouts
 
 
 def moveCoachStep(navGraph: nx.DiGraph, gJack: nx.Graph, kStep, kills):
@@ -158,8 +164,7 @@ def searchSpotClue(navGraph: nx.DiGraph, clueNode, kStep, kills, clues):
 
 
 def getPossibleHideouts(navGraph: nx.DiGraph, kStep, kills):
-    dp = calcCandidateScores(navGraph, kStep, kills)
-    return [x['node'] for x in dp]
+    return navGraph.graph['hideouts']
 
 
 def printGraph(g, name):

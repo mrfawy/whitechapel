@@ -1,19 +1,5 @@
-import {
-  changeCurrentState,
-  PLACE_POLICE_STATE,
-  START_MOVE_STATE,
-} from "./FSMSlice";
 const EscapeInTheNightState = function () {
   this.name = "Escape in the Night";
-  this.onStateEnter = ({ dispatch, getState }) => {
-    console.log("entering jackTurnState");
-    console.log(getState());
-  };
-  this.onStateExit = ({ dispatch, getState }) => {
-    console.log("exiting jackTurnState");
-    console.log(getState());
-  };
-  this.onSpotClick = (node, { dispatch, getState }) => {};
   this.onButtonClick = ({ id, payload }, { dispatch, getState }) => {
     switch (id) {
       case "btn-night": {

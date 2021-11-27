@@ -1,6 +1,6 @@
 import React from "react";
 import { scaleSequential } from "d3-scale";
-import { useSelector, useDispatch } from "react-redux";
+import { useSelector} from "react-redux";
 import { interpolatePlasma } from "d3-scale-chromatic";
 import Spot from "./Spot";
 
@@ -25,8 +25,6 @@ function FutureViewer({ spotWidth }) {
   const currentFutureIdx = useSelector(
     (state) => state.future.currentFutureIdx
   );
-
-  const dispatch = useDispatch();
 
   const colorRange = calcColorRange(futureList, currentFutureIdx);
   const idToNode = (id) => graph.nodes.find((n) => n.id === id);

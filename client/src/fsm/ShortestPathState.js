@@ -1,9 +1,4 @@
-import {
-  getShortestPaths,
-  getJackSimplePaths,
-  setSimplePaths,
-  setShortestPaths,
-} from "../features/pathSlice";
+import { setShortestPaths, setSimplePaths } from "../features/pathSlice";
 
 const ShortestPathState = function () {
   this.name = "ShortestPathState";

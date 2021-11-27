@@ -54,6 +54,8 @@ function BoardView() {
       case 2:
         dispatch(showPolice());
         break;
+      default:
+        dispatch(showBoth());
     }
   }, [selectedView, gameState]);
   return (

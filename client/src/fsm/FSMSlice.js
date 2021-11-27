@@ -1,18 +1,16 @@
-import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
-import PlaceKillState from "./CorpseOnSideWalkState";
-import SearchSpotState from "./CluesAndSuspicionState";
-import ShortestPathState from "./ShortestPathState";
-import MincutState from "./MincutState";
+import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import AlarmWhistlesState from "./AlarmWhistlesState";
 import AlleyViewState from "./AlleyViewState";
-import StartMoveState from "./StartMoveState";
-import PlacePoliceState from "./AlarmWhistlesState";
-import "./OnSpotThunks";
-import "./OnEdgeThunks";
+import SearchSpotState from "./CluesAndSuspicionState";
+import CorpseOnSideWalkState from "./CorpseOnSideWalkState";
 import EscapeInTheNightState from "./EscapeInTheNightState";
 import FutureState from "./FutureState";
-import CorpseOnSideWalkState from "./CorpseOnSideWalkState";
-import AlarmWhistlesState from "./AlarmWhistlesState";
 import HuntingTheMonsterState from "./HuntingTheMonsterState";
+import MincutState from "./MincutState";
+import "./OnEdgeThunks";
+import "./OnSpotThunks";
+import ShortestPathState from "./ShortestPathState";
+import StartMoveState from "./StartMoveState";
 
 export const MINCUT_STATE = new MincutState();
 export const SHORTEST_PATH_STATE = new ShortestPathState();
@@ -60,6 +58,8 @@ export const changeCurrentState = createAsyncThunk(
           break;
         case 6:
           dispatch(setCurrentState(SEARCH_SPOT_STATE));
+          break;
+        default:
           break;
       }
     }

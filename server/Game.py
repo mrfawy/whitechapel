@@ -7,7 +7,6 @@ import NavTree as nt
 import GameUtils
 import GameState
 # notes:
-# coach count as 2 moves
 # 3rd night : 1st move is consumed to move to second murder
 
 
@@ -21,7 +20,6 @@ class Game:
         self.cache = {}
         self.gPolice = gl.calcPoliceGraph(self.g)
         self.gJack = gl.calcJackGraph(self.g)
-        self.start = []
         self.navGraph = nt.create()
         self.kills = []
         self.clues = []
@@ -49,10 +47,13 @@ class Game:
         return self.g
 
     def startMove(self, moveId):
-        for i in range(0, len(self.currentNight['moves'])):
-            if self.currentNight['moves'][i]['id'] == moveId:
-                self.currentNight['moves'][i]['type'] = 'start'
-                self.currentNight['moves'][i]['hasJack'] = True
+        move = next(filter(lambda m: m['id'] ==
+                    moveId, self.currentNight['moves']))
+        move['type'] = 'start'
+        move['hasJack'] = True
+
+    def getCurrentMove(self):
+        return next(filter(lambda m: m['hasJack'], self.currentNight['moves']))
 
     def advanceJack(self, isCoach=False, isAlley=False):
         for i in range(0, len(self.currentNight['moves'])):
@@ -74,6 +75,7 @@ class Game:
         nt.addKill(self.navGraph, startIdx)
         if startIdx not in self.clues:
             self.kills.append(startIdx)
+        self.startMove(self.getCurrentMove()['id'])
         self.cacheCandidates()
 
     def moveStep(self, isCoach=False, isAlley=False):
@@ -114,10 +116,13 @@ class Game:
                 (n for n in GameUtils.getNightSpecs() if n['id'] == self.currentNight['id']+1), None)
 
             if nextNight:
-                self.navTree = nt.create()
-                self.clues = []
+                self.turn = None
+                self.gameOver = False
+                self.cache = {}
+                self.navGraph = nt.create()
                 self.kills = []
-                self.cacheCandidates()
+                self.clues = []
+                self.kSteps = 0
                 self.currentNight["id"] = nextNight["id"]
                 self.currentNight["coachLeft"] = nextNight["maxCoach"]
                 self.currentNight["alleyLeft"] = nextNight["maxAlley"]
@@ -125,6 +130,8 @@ class Game:
                 self.currentNight["moves"] = GameUtils.getDefaultMoves()
                 self.currentNight["searches"] = {}
                 random.shuffle(self.currentNight['police'])
+
+                self.cacheCandidates()
 
     def cacheCandidates(self):
         self.cache['critical'] = nt.calcCandidateScores(

@@ -7,10 +7,11 @@ build:
   stage: build
   script:
     - cd client
+    - pwd
     - npm run build
   artifacts:
     paths:
-      - build/ # Save the build result as an artfacts
+      - client/build/ # Save the build result as an artfacts
 
 pages:
   image: alpine:latest

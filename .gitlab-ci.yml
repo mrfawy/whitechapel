@@ -22,7 +22,7 @@ pages:
   script:
     # Rename the CRA `build` folder to `public`
     - cd client
-    - mv build public
+    - mv client/build public
   artifacts:
     paths:
       - public

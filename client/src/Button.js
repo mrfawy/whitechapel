@@ -16,14 +16,14 @@ function Button({
   disabled = false,
 }) {
   const dispatch = useDispatch();
+  const handle = () => {
+    onClick != null ? onClick() : dispatch(onButtonClick({ id, payload }));
+  };
   return (
     <div
       className={["button", className, disabled ? "disabled" : ""].join(" ")}
-      onClick={
-        onClick != null
-          ? onClick
-          : (ev) => dispatch(onButtonClick({ id, payload }))
-      }
+      onClick={handle}
+      onTouchStart={handle}
     >
       <svg width={width} height={width}>
         <g>

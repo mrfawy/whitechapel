@@ -17,7 +17,13 @@ function Board({ width, height, actionState, setActionState }) {
     >
       <TransformComponent wrapperStyle={{ width: width, height: height }}>
         <svg width={imgWidth} height={imgHeight} className="board-svg">
-          <image href={bkground} preserveAspectRatio="none" opacity={1} />
+          <image
+            href={bkground}
+            preserveAspectRatio="none"
+            opacity={1}
+            width={imgWidth}
+            height={imgHeight}
+          />
           <Game />
           <MoveLegend />
         </svg>

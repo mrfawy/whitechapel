@@ -1,0 +1,45 @@
+import React from "react";
+import NightLegend from "../NightLegend";
+import ResetGame from "./ResetGame";
+import BoardView from "./BoardView";
+import Candidate from "./Candidate";
+import Alley from "./Alley";
+import Degree from "./Degree";
+import ShortestPath from "./ShortestPath";
+import Mincut from "./Mincut";
+import Future from "./Future";
+import backgroundImg from "../images/background.jpg";
+import Hideout from "./Hideout";
+function ControlPanelContents({ orientation }) {
+  return (
+    <div
+      className="control-panel"
+      style={{
+        position: "absolute",
+        top: 20,
+        left: 10,
+        padding: 3,
+        background: `linear-gradient(rgba(215, 130, 130,.5), rgba(76,11,11,.5)),url(${backgroundImg})`,
+        borderRadius: 20,
+        display: "flex",
+        flexDirection: orientation,
+        alignContent: "center",
+      }}
+    >
+      <ResetGame />
+      <BoardView />
+
+      <Candidate />
+      <Future />
+
+      <Alley />
+      <Mincut />
+      <Degree />
+      <Hideout />
+      <ShortestPath />
+      <NightLegend />
+    </div>
+  );
+}
+
+export default ControlPanelContents;

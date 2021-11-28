@@ -156,6 +156,8 @@ body {
 .button {
   width: fit-content;
   transition: transform 0.3s ease-in 0.2s;
+  user-select: none;
+  cursor: pointer;
 }
 .button:hover {
   filter: drop-shadow(0 0 0.75rem yellow);
@@ -211,12 +213,6 @@ body {
 .nightLegendMoves {
   display: flex; /* or inline-flex */
   flex-direction: row;
-}
-
-.control-panel .overlay {
-  display: flex; /* or inline-flex */
-  flex-direction: row;
-  flex-wrap: wrap;
 }
 
 .move {

@@ -12,9 +12,11 @@ class HuntingTheMonsterState(GameState):
         self.game.turn = self.nextUnmovedPolice()["id"]
         self.game.highlightedCrossings = self.adjacentCrossings()
 
-    def adjacentCrossings(self):
+    def adjacentCrossings(self, fromCross=None):
+        if not fromCross:
+            fromCross = self.nextUnmovedPolice()["node"]
         adj = gt.getAdjacentCrossingsFromCrossing(self.game.gPolice,
-                                                  self.nextUnmovedPolice()["node"])
+                                                  fromCross)
         # don't place on occupied police spot
         policePositions = [p["node"] for p in self.game.getPoliceList()]
         adj = list(filter(lambda x: x not in policePositions, adj))

@@ -31,27 +31,44 @@ from HuntingTheMonsterState import HuntingTheMonsterState
 
 
 def movePoliceAI(state: HuntingTheMonsterState):
-    game = state.game
+    game: Game = state.game
     rewards = game.cache['critical']
     police = state.nextUnmovedPolice()
-    if police:
-        a = applyGreedyPolicy(police["node"], state, rewards)
-        state.movePolice(a)
+    s = [p["node"] for p in game.getPoliceList()]
+    a = applyGreedyPolicy(s, state, rewards)
+    print(f"a*:{a}")
+    for ai in a:
+        state.movePolice(ai)
 
 
 def V(s, game: Game, rewards):
     crossReward = 0
-    for spot in gt.getAdjacentSpotsFromCrossing(game.g, s):
-        reward = next(filter(lambda r: r["node"] == spot, rewards), None)
-        if reward:
-            crossReward += reward["score"]
+    for si in s:
+        for spot in gt.getAdjacentSpotsFromCrossing(game.g, si):
+            reward = next(
+                filter(lambda r: r["node"] == spot, rewards), None)
+            if reward:
+                crossReward += reward["score"]
+
     return crossReward
 
 
+def builldStateVector(s, l, state: HuntingTheMonsterState, res):
+    if not s:
+        res.append(l)
+        return
+
+    for ai in state.adjacentCrossings(s[0]):
+        if ai not in l:
+            builldStateVector(s[1:], l+[ai], state, res)
+    return res
+
+
 def applyGreedyPolicy(s, state: HuntingTheMonsterState, rewards):
-    A = state.adjacentCrossings()
     max = 0
     policyAction = None
+    A = builldStateVector(s, [], state, [])
+    print(f"|S|:{len(A)}")
     for a in A:
         if V(a, state.game, rewards) > max:
             max = V(a, state.game, rewards)

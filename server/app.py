@@ -203,6 +203,19 @@ def movePolice(spotId):
         emit('state/changed', to=game.id)
 
 
+@socketio.on("move/police/ai")
+def movePoliceAI():
+    global game
+
+    if game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
+        state: HuntingTheMonsterState = game.currentState
+        import PoliceAI as ai
+        ai.movePoliceAI(state)
+        if state.isDone():
+            game.changeState(state.getNextState())
+        emit('state/changed', to=game.id)
+
+
 @socketio.on("path/shortest")
 def shortestPaths(source, target):
     global game

@@ -89,6 +89,10 @@ def shortestPath(g: nx.Graph, source, target):
     return nx.algorithms.shortest_path(g, source, target)
 
 
+def shortestPathLen(g, source, target):
+    return nx.algorithms.shortest_path_length(g, source, target)
+
+
 def minCuts(g: nx.Graph, source, target):
     nodes = list(nx.minimum_node_cut(
         g, source, target, flow_func=shortest_augmenting_path))

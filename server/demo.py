@@ -6,13 +6,9 @@ from Game import Game
 r = redis.Redis()
 
 
-id = f"game:{uuid.uuid4()}"
-game = Game(id, gl.loadGraph())
-game.addKill("n0")
-game.moveStep()
-game.advanceNight()
-
-r.set(id, pickle.dumps(game))
-
-gg: Game = pickle.loads(r.get(id))
-print(gg.getGameSate())
+v = len(gl.calcPoliceGraph(gl.loadGraph()).nodes)
+print(v)
+print(5**v)
+"""
+(n1,n2,n3,n4,n5) -> ()
+"""

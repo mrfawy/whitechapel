@@ -98,26 +98,51 @@ def moveAlleyStep(navGraph: nx.DiGraph, gJack: nx.Graph, kStep, kills):
                 navGraph.add_edge(n, m)
 
 
-def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom):
+def calcNumPathsThroughRatio(navGraph: nx.DiGraph, k, startingfrom):
     perStartScores = {}
     for u in startingfrom:
+
         count, v_idx = calcNumPathsAtKStepsArr(navGraph, u, k)
+        totalPathsofLengthK = 0
+        for v in navGraph:
+            if v != u:
+                totalPathsofLengthK += count[v_idx[u]][v_idx[v]][k]
 
         for n in navGraph:
-            numPaths = count[v_idx[u]][v_idx[n]][k]
-            for v in navGraph:
-                if n != u and v != u and k >= 2:
-                    for i in range(1, k+1):
-                        p1 = count[v_idx[u]][v_idx[n]][i]
-                        p2 = count[v_idx[n]][v_idx[v]][k-i]
-                        if p1 > 0 and p2 > 0:
-                            numPaths = numPaths + p1+p2
-            if n not in perStartScores:
-                perStartScores[n] = numPaths
-            else:
-                perStartScores[n] = perStartScores[n]+numPaths
+            if n != u and k >= 1 and nx.has_path(navGraph, u, n):
+                l = gt.shortestPathLen(navGraph, u, n)
+                incomingPaths = count[v_idx[u]][v_idx[n]][k]
+                # no outgoing paths just count incoming paths
+                outgoingPaths = 1
+                if k-l >= 1:
+                    outgoingPaths = 0
+                    for v in navGraph:
+                        if v != u:
+                            outgoingPaths += count[v_idx[n]][v_idx[v]][k-l]
+                nodeThroughPathRatio = (
+                    incomingPaths*outgoingPaths) / (totalPathsofLengthK)
+                if n not in perStartScores:
+                    perStartScores[n] = nodeThroughPathRatio
+                else:
+                    perStartScores[n] = perStartScores[n]+nodeThroughPathRatio
+    return perStartScores
 
-    scores = [{"node": n, "score": s} for n, s in perStartScores.items()]
+
+def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom):
+
+    if len(navGraph.nodes) == 0 or k < 1:
+        return[]
+
+    probClue = k/(len(navGraph.nodes)-len(startingfrom))
+    pathsThroughRatio = calcNumPathsThroughRatio(navGraph, k, startingfrom)
+
+    score = {}
+    for v in navGraph:
+        if v not in startingfrom and v in pathsThroughRatio:
+            score[v] = probClue*(1-pathsThroughRatio[v]) + \
+                (1-probClue)*pathsThroughRatio[v]
+
+    scores = [{"node": n, "score": s} for n, s in score.items()]
     scores = [x for x in scores if x["score"] > 0]
     return sorted(scores, key=lambda x: x['score'], reverse=True)
 

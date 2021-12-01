@@ -209,7 +209,7 @@ def movePoliceAI():
 
     if game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
         state: HuntingTheMonsterState = game.currentState
-        import PoliceAI as ai
+        import PoliceAI_single as ai
         ai.movePoliceAI(state)
         if state.isDone():
             game.changeState(state.getNextState())

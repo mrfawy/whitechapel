@@ -10,7 +10,7 @@ from HuntingTheMonsterState import HuntingTheMonsterState
 def valueIteration(state: HuntingTheMonsterState):
     game: Game = state.game
     # Hyperparameters
-    SMALL_ENOUGH = 0.005
+    SMALL_ENOUGH = 0.001
     GAMMA = 0.9
 
     # Define all states
@@ -18,7 +18,7 @@ def valueIteration(state: HuntingTheMonsterState):
     # Define rewards for all states
     rewards = {}
     for s in all_states:
-        rewards[s] = R(s, game)*10  # scale factor
+        rewards[s] = R(s, state)  # scale factor
 
     # Dictionnary of possible actions
     actions = {s: state.adjacentCrossings(s) for s in all_states}
@@ -30,7 +30,7 @@ def valueIteration(state: HuntingTheMonsterState):
     # Define initial value function
     V = {}
     for s in all_states:
-        V[s] = rewards[s]
+        V[s] = 0
     iteration = 0
     while True:
         biggest_change = 0
@@ -56,7 +56,7 @@ def valueIteration(state: HuntingTheMonsterState):
             break
         iteration += 1
 
-        print(f"iter#:{iteration}")
+    print(f"iter#:{iteration}")
     return policy
 
 
@@ -70,14 +70,22 @@ def movePoliceAI(state: HuntingTheMonsterState):
     state.movePolice(a)
 
 
-def R(s, game: Game, originalState=None):
-    rewards = game.cache['critical']
+def R(s, state: HuntingTheMonsterState, originalState=None):
+    game = state.game
+    # change shape of rewards
+    rewards = {i["node"]: i["score"] for i in game.cache['critical']}
+
+    # if placed police already, reduce the reward as it'll be already optained by the other police, find next best crossing
+    prevPoliceIndex = game.getPoliceList().index(state.nextUnmovedPolice())
+    if prevPoliceIndex > 0:
+        for p in range(prevPoliceIndex):
+            for v in gt.getAdjacentSpotsFromCrossing(
+                    game.g, game.getPoliceList()[p]["node"]):
+                rewards[v] = 0
+
     crossReward = 0
     for spot in gt.getAdjacentSpotsFromCrossing(game.g, s):
-        print(spot)
-        reward = next(
-            filter(lambda r: r["node"] == spot, rewards), None)
-        if reward:
-            crossReward += reward["score"]
+        if spot in rewards:
+            crossReward += rewards[spot]
 
     return crossReward

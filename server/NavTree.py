@@ -76,8 +76,7 @@ def moveNormalStep(navGraph: nx.DiGraph, gJack: nx.Graph, k, startingFrom):
 
 def moveCoachStep(navGraph: nx.DiGraph, gJack: nx.Graph, kStep, kills):
     #  coach doesn't make loops
-    targetSet = []
-    frontier = []
+    hideouts = []
     for kill in kills:
         dp = calcNumPathsAtKSteps(navGraph, kill, kStep)
         extendFrom = [n for n, v in dp.items() if v >= 1]
@@ -85,17 +84,26 @@ def moveCoachStep(navGraph: nx.DiGraph, gJack: nx.Graph, kStep, kills):
             for next in list(nx.neighbors(gJack, n)):
                 for target in list(nx.neighbors(gJack, next)):
                     if target != n and target != next and target not in kills:
+                        if target not in navGraph.nodes:
+                            hideouts.append(target)
                         navGraph.add_edge(n, target)
+
+    navGraph.graph['hideouts'] = hideouts
 
 
 def moveAlleyStep(navGraph: nx.DiGraph, gJack: nx.Graph, kStep, kills):
+    hideouts = []
     for kill in kills:
         dp = calcNumPathsAtKSteps(navGraph, kill, kStep)
         extendFrom = [n for n, v in dp.items() if v >= 1]
         for n in extendFrom:
             nextMoves = gt.findAlleyAdjacentSpots(gJack, n)
             for m in nextMoves:
+                if m not in navGraph.nodes:
+                    hideouts.append(m)
                 navGraph.add_edge(n, m)
+
+    navGraph.graph['hideouts'] = hideouts
 
 
 def calcNumPathsThroughRatio(navGraph: nx.DiGraph, k, startingfrom):
@@ -141,6 +149,10 @@ def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom):
         if v not in startingfrom and v in pathsThroughRatio:
             score[v] = probClue*(1-pathsThroughRatio[v]) + \
                 (1-probClue)*pathsThroughRatio[v]
+            # frontiers should weight more
+            if v in getPossibleHideouts(navGraph):
+                l = gt.shortestPathLen(navGraph, startingfrom[0], v)
+                score[v] += l**3
 
     scores = [{"node": n, "score": s} for n, s in score.items()]
     scores = [x for x in scores if x["score"] > 0]
@@ -188,7 +200,7 @@ def searchSpotClue(navGraph: nx.DiGraph, clueNode, kStep, kills, clues):
     navGraph.remove_nodes_from(removeList)
 
 
-def getPossibleHideouts(navGraph: nx.DiGraph, kStep, kills):
+def getPossibleHideouts(navGraph: nx.DiGraph):
     return navGraph.graph['hideouts']
 
 

@@ -107,10 +107,10 @@ class Game:
             # update hideouts
             if len(self.hideouts) == 0:
                 self.hideouts = nt.getPossibleHideouts(
-                    self.navGraph, self.kSteps, self.kills)
+                    self.navGraph)
             else:
                 self.hideouts = list(set(self.hideouts).intersection(
-                    set(nt.getPossibleHideouts(self.navGraph, self.kSteps, self.kills))))
+                    set(nt.getPossibleHideouts(self.navGraph))))
 
             nextNight = next(
                 (n for n in GameUtils.getNightSpecs() if n['id'] == self.currentNight['id']+1), None)

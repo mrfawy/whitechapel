@@ -135,7 +135,7 @@ class Game:
 
     def cacheCandidates(self):
         self.cache['critical'] = nt.calcCandidateScores(
-            self.navGraph, self.kSteps, self.kills)
+            self.navGraph, self.kSteps, self.kills, self.clues)
 
     def futureCandidates(self, k):
         return nt.calcFutureCandidateScores(self.navGraph, self.gJack, self.kSteps, self.kills, futureDeltaK=k)

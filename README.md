@@ -1,36 +1,59 @@
-# whitechapel
+# Whitechapel
 
-a util to help playing board game Letters from Whitechapel
+### Why?
+>It’s not a sense of justice. Figuring out difficult cases is my hobby. If you measured good and evil deeds by current laws, I would be responsible for many crimes. The same way you all like to solve mysteries and riddles, or clear video games more quickly. For me too, its simply prolonging something I enjoy doing. It’s not justice at all. And if it means being able to clear a case, I don’t play fair, I’m a dishonest, cheating human being who hates losing .. L Lawliet 
 
-Draft:
+So, this is started as little(ahem cheaty) utility to help me play that game. Or at least how it started, now it's MARL (Multi-Agent reinforcement learning) with DP(Dynamic programming) graph problem.
 
-- load board graph as adjacency list
-  - for alleys , store a map of alley # and a list of node IDs of that alleys
-- Mark starting node (the red )
-- At each step generate a list of candidate paths (brute force for now)
-  - for each candidate path add adjacent node
-  - if jack plays an alley generate all paths for that alley
-  - if jack plays go through : NA ? prob rescore candidate paths
-- search :
+- The goal is to give a human player few tools to help him/her plan a strategy without the need for memorization of possible spots Jack might be located an any given time.According to this [thread](https://www.reddit.com/r/boardgames/comments/3e8sjo/what_are_your_tips_for_the_police_in_letters_from/), it seems human players do think that memorizing/guessing is the spirit of the game, and they scolded one player for reducing the need of memory by marking spots on several copies of the map!. 
+- Tools for planning shortest paths, looking into the future, keeping track of the last possible hideouts given the last night(s), graph min-cuts to see the minimum number of spots to search to cut a set of nodes from source.
 
-  - if a search result in yellow : check the index of this node in the path, remove all paths that doesn't include this node at this index
-  - if empty : remove all paths that his this node
+- Some tools were made by human player feedback, like showing at which move(s) a spot was searched.
 
-- At the end of round get the tail of all candidate paths , it must contain the hideout
+- The idea is to give the players all the tools they need, watch how they integrate them to drive a plan , and then make the machine learn/derive similar or more efficient plan, given game constraints.
 
-strategies:
+- For those human players who may call it cheating, well check the quote above.
 
-- when moving police find a list of shortest paths:
-  score each path as weighted by how many spots on it's way it can search and how important each spot is.
+### Standing on the shoulders of the Giants
 
-      - candidate spot importance: the goal is to eliminate as many candidate paths as possible. perfect nodes are no clues with high # and clue with low #. find mid point of # of candidate paths passing through this point and the further the node from that median the more important it is
+The work of Richard Ernest Bellman, and Edsger W. Dijkstra stands out as foundation for some algorithms used in this tool. A modification to Bellman Equation is used to estimate Q values in RL.DP is used to estimate reward per spot
 
-notes:
-https://www.reddit.com/r/boardgames/comments/3e8sjo/what_are_your_tips_for_the_police_in_letters_from/
+### Technologies
+- Server: Python/SocketIO/Flask
+- Client: ReactJS
+- Graph editor : https://www.yworks.com/products/yed
 
-use graph editor : https://www.yworks.com/products/yed
 
-check:
-https://networkx.org/documentation/stable/reference/algorithms/generated/networkx.algorithms.simple_paths.shortest_simple_paths.html#networkx.algorithms.simple_paths.shortest_simple_paths
 
-https://stackoverflow.com/questions/7034/graph-visualization-library-in-javascript
+### AI notes:
+- We define $G_g$ as the original graph, then we derive $G_p$ as a graph for police movement and $G_j$ as graph for Jack movements
+- At each time step $t$ we generate $G_{nav}$ as the corresponding Navigation tree from Kill(s) to any possible spot Jack might be at any time $t$
+
+- Problem can be modeled as Markov decision process(MDP) as follows:
+    - $S_t$: Set of states, for a single police $|S|=234$
+    - $A_t$: Set of possible actions from a crossing as defined in $Gp$
+    - $P_{ss'}=P[S_{t+1}=s'|S_t=s]$:transition model. In our case we can reduce the noise and stochastic factor to 1, as all transitions are defined by $Gp$ 
+    - $R_t$:
+        - On Average a node degree in $G_j$ $\approx10$, and jack has $\approx 20$ moves for a night, that leaves complexity of number of possible paths Jack can make around $10^{20}$. Definitely not a trivial search space by brute force. To put it in prespective: $\approx 2.3\times$ the number of arrangements of a Rubik's cube. Let's call that number $P_{all}$
+        - Define $P_k(u,v)$: number of paths starting from $u$ and ending with $v$ that contain exactly $k$ edges
+            - This can be solved by DP as the following recurrence:
+                - $P_k(u,v)= \sum_{\forall adj:i->v}P_{k-1}(u,i) , P_k(u,u)=0$
+        - $R_{v}$: A metric of the utility of a spot if searched, it tries to capture how many paths we could elemeniate from the search space if we know if it was a clue or empty
+            - $P_{through}(v)=P_l(u,v)_{incoming}* \sum_{\forall x \in G_p}P_{k-l}(v,x)_{outgoing}$
+            - $R_t(v)= p_{clue}\times \frac{P_{all}-P{through}(v)}{P_{all}} + (1-p_{clue}) \times \frac{P{through}(v)}{P_{all}}$
+                - $p_{clue}^k:$ Probability a node lies on a clue path that Jack has left given k movements. Generally $p_{clue}^k=\frac{k}{|G_{nav}^k|}$ 
+           - We also take into account that when an agent reaches a node with distance $k$ steps in the future the reward should adjust for that time spent, so $R_t(v)$ is time sensitive. All future steps defaults to normal Jack move. This is the modification to the Bellman equation used in training the AI  
+
+    - Now we can define the problem to be solved by AI as follows
+        - $G_t=r_{t+1}+\gamma r_{t+2}+\gamma^2 r_{t+2}\dots = r_{t+1}+\gamma(G_{t+1})$
+        - A value $V$ function estimates how good it is for the Agent to be in a given state. In our case the state for a single agent at a crossing is the sum of it's adjacent searchable rewards $\sum_{\forall adj_v:G_g}:R_t(v)$
+        - We can focus on $Q(s,a)$ to learn a policy $\pi$, that hopefully maximizes the agent rewards. 
+            - $Q_{\pi}(s,a)=E[r_0+\gamma r_1+\gamma^2 r_2 \dots |s_0=s,a+0=a]$
+        - For a single agent , value iteration is possible with $|S|=|G_p|=234$. Algorithm converges in about 200 iterations.
+        - We select next action based on $argmax_a$ to move the police agent according to the optimal policy learned $\pi^*$
+        - Currently I opted to play each agent separately, and adjust for successor agents in turn to make the expected reward for position searched by previous moved agent as 0, since little is to be expected from a spot searched twice (unless it's a clue-arrest scenario) 
+        - The case can be generalized to treat $S_t$ as a vector of size $|police|=5$, each can land on $|G_p|$ states but that exponentially makes the state space $234^5$!. To put this in prespective, it's $2.3\times$ the number of stars in our galaxy, and $6.5\times$ number of people who ever lived! [wolfram alpha](https://www.wolframalpha.com/input/?i=234%5E5). Again definitely not tractable by value iteration or any tabular method per se. 
+
+### Final remarks
+Current work is investigating using functional approximation techniques and/or involving deep neural network. Which makes me wander, if there's such an optimal policy to place all the 5 agents at the same time during all the steps of the game, why it's not so trivial for the machine while some humans can have intuition about this function shape. From what I noticed, the human player use some guessing and some logical deductions. Can we capture the semantic of the problem with some metric that put this intuition into a formula easy enough for the machines. Or better, apply Temporal difference based learning $TD(\lambda)$ so the machine can just learn by playing and figure the rules/plan by itself. I'd like to call it the common-sense formula. But alas, common sense is not so common after all.  
+

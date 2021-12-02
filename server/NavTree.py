@@ -115,6 +115,8 @@ def calcNumPathsThroughRatio(navGraph: nx.DiGraph, k, startingfrom):
         for v in navGraph:
             if v != u:
                 totalPathsofLengthK += count[v_idx[u]][v_idx[v]][k]
+        if totalPathsofLengthK == 0:
+            break
 
         for n in navGraph:
             if n != u and k >= 1 and nx.has_path(navGraph, u, n):
@@ -136,23 +138,25 @@ def calcNumPathsThroughRatio(navGraph: nx.DiGraph, k, startingfrom):
     return perStartScores
 
 
-def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom):
+def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
 
     if len(navGraph.nodes) == 0 or k < 1:
         return[]
 
     probClue = k/(len(navGraph.nodes)-len(startingfrom))
     pathsThroughRatio = calcNumPathsThroughRatio(navGraph, k, startingfrom)
+    scalingFactor = 10
 
     score = {}
     for v in navGraph:
-        if v not in startingfrom and v in pathsThroughRatio:
+        if v not in startingfrom and v not in clues and v in pathsThroughRatio:
             score[v] = probClue*(1-pathsThroughRatio[v]) + \
                 (1-probClue)*pathsThroughRatio[v]
+            score[v] *= scalingFactor
             # frontiers should weight more
-            if v in getPossibleHideouts(navGraph):
-                l = gt.shortestPathLen(navGraph, startingfrom[0], v)
-                score[v] += l**3
+            # if v in getPossibleHideouts(navGraph):
+            # l = gt.shortestPathLen(navGraph, startingfrom[0], v)
+            # score[v] += 10
 
     scores = [{"node": n, "score": s} for n, s in score.items()]
     scores = [x for x in scores if x["score"] > 0]
@@ -170,7 +174,9 @@ def calcFutureCandidateScores(navGrap: nx.DiGraph, gJack: nx.Graph, currentK,  s
 
 def searchSpotEmpty(navGraph: nx.DiGraph, node):
     if navGraph.has_node(node):
+        # effectivly just removing edges around these nodes
         navGraph.remove_node(node)
+        navGraph.add_node(node)
 
 
 def searchSpotClue(navGraph: nx.DiGraph, clueNode, kStep, kills, clues):
@@ -197,7 +203,9 @@ def searchSpotClue(navGraph: nx.DiGraph, clueNode, kStep, kills, clues):
                         tobeRemoved[v] = 1
 
     removeList = [v for v, n in tobeRemoved.items() if n == len(kills)]
+    # effectivly just removing edges around these nodes
     navGraph.remove_nodes_from(removeList)
+    navGraph.add_nodes_from(removeList)
 
 
 def getPossibleHideouts(navGraph: nx.DiGraph):

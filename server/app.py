@@ -12,6 +12,7 @@ from StartMoveState import StartMoveState
 from CorpseOnSideWalkState import CorpseOnSideWalkState
 from HuntingTheMonsterState import HuntingTheMonsterState
 from CluesAndSuspicionState import CluesAndSuspicionState
+import PoliceAI as ai
 app = Flask(__name__)
 socketio = SocketIO(app, cors_allowed_origins="*", debug=True)
 
@@ -209,7 +210,6 @@ def movePoliceAI():
 
     if game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
         state: HuntingTheMonsterState = game.currentState
-        import PoliceAI_single as ai
         ai.movePoliceAI(state)
         if state.isDone():
             game.changeState(state.getNextState())

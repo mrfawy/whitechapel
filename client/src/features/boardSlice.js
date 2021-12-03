@@ -6,6 +6,7 @@ export const boardSlice = createSlice({
     graph: null,
     graphPolice: null,
     graphJack: null,
+    graphNav: null,
     selectedGraph: null,
     status: null,
   },
@@ -19,6 +20,9 @@ export const boardSlice = createSlice({
     showPolice(state) {
       state.selectedGraph = state.graphPolice;
     },
+    showNav(state) {
+      state.selectedGraph = state.graphNav;
+    },
     setGraph: (state, { type, payload }) => {
       state.graph = payload;
     },
@@ -28,6 +32,9 @@ export const boardSlice = createSlice({
     setGraphPolice: (state, { type, payload }) => {
       state.graphPolice = payload;
     },
+    setGraphNav: (state, { type, payload }) => {
+      state.graphNav = payload;
+    },
   },
   extraReducers: {},
 });
@@ -36,8 +43,10 @@ export const {
   showBoth,
   showJack,
   showPolice,
+  showNav,
   setGraph,
   setGraphJack,
   setGraphPolice,
+  setGraphNav,
 } = boardSlice.actions;
 export default boardSlice.reducer;

@@ -72,7 +72,7 @@ class Game:
                     return
 
     def addKill(self, startIdx):
-        nt.addKill(self.navGraph, startIdx)
+        nt.addNewNode(self.navGraph, startIdx, self.g)
         if startIdx not in self.clues:
             self.kills.append(startIdx)
         self.startMove(self.getCurrentMove()['id'])
@@ -164,8 +164,9 @@ class Game:
             "id": self.id,
             "state": self.currentState.type,
             "turn": self.turn,
-            "selfOver": self.gameOver,
+            "gameOver": self.gameOver,
             "hideouts": self.hideouts,
+            "navGraph": gl.getGraphAsJson(self.navGraph),
             "night": {
                 'current': self.currentNight,
                 "kills": list(set(self.kills)),

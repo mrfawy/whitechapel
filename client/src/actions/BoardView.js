@@ -1,21 +1,28 @@
-import React, { useState, useEffect } from "react";
-import { useSelector, useDispatch } from "react-redux";
-import boardViewImg from "../images/board-view.png";
+import React, { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import Button from "../Button";
 import {
-  showBoth,
-  showJack,
-  showPolice,
   setGraph,
   setGraphJack,
   setGraphPolice,
+  setGraphNav,
+  showBoth,
+  showJack,
+  showPolice,
+  showNav,
 } from "../features/boardSlice";
+import boardViewImg from "../images/board-view.png";
 
 function BoardView() {
   const dispatch = useDispatch();
   const [selectedView, setselectedView] = useState(0);
   const gameState = useSelector((state) => state.game.gameState);
   const socket = useSelector((state) => state.game.socket);
+
+  const navGraph = gameState != null ? gameState.navGraph : null;
+  useEffect(() => {
+    dispatch(setGraphNav(navGraph));
+  }, [navGraph]);
 
   if (socket != null) {
     socket.on("board", (res) => {
@@ -30,7 +37,7 @@ function BoardView() {
   }
   //3 views
   const onChangeBoardView = () => {
-    if (selectedView < 2) {
+    if (selectedView < 3) {
       setselectedView(selectedView + 1);
     } else {
       setselectedView(0);
@@ -42,7 +49,7 @@ function BoardView() {
       socket.emit("board/jack");
       socket.emit("board/police");
     }
-  }, [gameState]);
+  }, [socket, gameState]);
   useEffect(() => {
     switch (selectedView) {
       case 0:
@@ -53,6 +60,9 @@ function BoardView() {
         break;
       case 2:
         dispatch(showPolice());
+        break;
+      case 3:
+        dispatch(showNav());
         break;
       default:
         dispatch(showBoth());

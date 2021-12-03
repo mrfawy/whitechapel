@@ -60,9 +60,9 @@ def calcNumPathsAtKSteps(g: nx.DiGraph, u, k):
     return res
 
 
-def moveNormalStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, startingFrom, clues, k, policeList):
+def moveNormalStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills, clues, k, policeList):
     policeLocations = set([p["node"] for p in policeList])
-    for s in startingFrom:
+    for s in kills:
         dp = calcNumPathsAtKSteps(navGraph, s, k)
         extendFrom = [n for n, v in dp.items() if v >= 1]
 
@@ -71,7 +71,7 @@ def moveNormalStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, star
         validMoveExists = False
         for n in extendFrom:
             for m in list(nx.neighbors(gJack, n)):
-                if m not in startingFrom:
+                if m not in kills:
                     if not cfg.JACK_LOOP_TO_CLUE and m in clues:
                         continue
 
@@ -93,33 +93,37 @@ def moveNormalStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, star
         return validMoveExists
 
 
-def moveCoachStep(navGraph: nx.DiGraph, gJack: nx.Graph, kStep, kills):
+def moveCoachStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills, clues, k):
     #  coach doesn't make loops
     hideouts = []
     for kill in kills:
-        dp = calcNumPathsAtKSteps(navGraph, kill, kStep)
+        dp = calcNumPathsAtKSteps(navGraph, kill, k)
         extendFrom = [n for n, v in dp.items() if v >= 1]
         for n in extendFrom:
             for next in list(nx.neighbors(gJack, n)):
                 for target in list(nx.neighbors(gJack, next)):
                     if target != n and target != next and target not in kills:
+                        if not cfg.JACK_LOOP_TO_CLUE and target in clues:
+                            continue
                         if target not in navGraph.nodes:
                             hideouts.append(target)
+                            addNewNode(navGraph, target, gBoard)
                         navGraph.add_edge(n, target)
 
     navGraph.graph['hideouts'] = hideouts
 
 
-def moveAlleyStep(navGraph: nx.DiGraph, gJack: nx.Graph, kStep, kills):
+def moveAlleyStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills, clues, k):
     hideouts = []
     for kill in kills:
-        dp = calcNumPathsAtKSteps(navGraph, kill, kStep)
+        dp = calcNumPathsAtKSteps(navGraph, kill, k)
         extendFrom = [n for n, v in dp.items() if v >= 1]
         for n in extendFrom:
             nextMoves = gt.findAlleyAdjacentSpots(gJack, n)
             for m in nextMoves:
                 if m not in navGraph.nodes:
                     hideouts.append(m)
+                    addNewNode(navGraph, m, gBoard)
                 navGraph.add_edge(n, m)
 
     navGraph.graph['hideouts'] = hideouts
@@ -196,7 +200,7 @@ def removeNodesEdges(navGraph: nx.DiGraph, nodes):
     navGraph.remove_edges_from(edges)
 
 
-def searchSpotClue(navGraph: nx.DiGraph, clueNode, kStep, kills, clues):
+def searchSpotClue(navGraph: nx.DiGraph, clueNode, kStep, kills):
 
     tobeRemoved = {}
 
@@ -226,9 +230,3 @@ def searchSpotClue(navGraph: nx.DiGraph, clueNode, kStep, kills, clues):
 
 def getPossibleHideouts(navGraph: nx.DiGraph):
     return navGraph.graph['hideouts']
-
-
-def printGraph(g, name):
-    import matplotlib.pyplot as plt
-    nx.draw(g, with_labels=True)  # networkx draw()
-    plt.savefig(name+".png")

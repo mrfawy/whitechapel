@@ -84,14 +84,14 @@ class Game:
             if (self.currentNight['coachLeft'] > 0):
                 self.advanceJack(isCoach=True)
                 self.advanceJack(isCoach=True)
-                validMoveExists = nt.moveCoachStep(self.navGraph, self.gJack,
-                                                   self.kSteps, self.kills)
+                validMoveExists = nt.moveCoachStep(self.navGraph, self.g, self.gJack,
+                                                   self.kills, self.clues, self.kSteps)
                 self.currentNight['coachLeft'] = self.currentNight['coachLeft']-1
         elif(isAlley):
             if (self.currentNight['alleyLeft'] > 0):
                 self.advanceJack(isAlley=True)
-                validMoveExists = nt.moveAlleyStep(self.navGraph, self.gJack,
-                                                   self.kSteps, self.kills)
+                validMoveExists = nt.moveAlleyStep(self.navGraph, self.g, self.gJack,
+                                                   self.kills, self.clues, self.kSteps)
                 self.currentNight['alleyLeft'] = self.currentNight['alleyLeft']-1
         else:
             self.advanceJack()
@@ -149,7 +149,7 @@ class Game:
         if hasClue:
             self.clues.append(nodeIdx)
             nt.searchSpotClue(self.navGraph, nodeIdx,
-                              self.kSteps, self.kills, self.clues)
+                              self.kSteps, self.kills)
         else:
             nt.searchSpotEmpty(self.navGraph, nodeIdx)
             if nodeIdx in self.currentNight['searches']:

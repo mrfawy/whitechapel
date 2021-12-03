@@ -4,6 +4,8 @@ from networkx.classes.digraph import DiGraph
 import GraphLoader as gl
 import GraphTraversal as gt
 from treelib import Node, Tree
+import Game as gg
+import GameConfig as cfg
 
 
 def create():
@@ -58,20 +60,36 @@ def calcNumPathsAtKSteps(g: nx.DiGraph, u, k):
     return res
 
 
-def moveNormalStep(navGraph: nx.DiGraph, gJack: nx.Graph, k, startingFrom):
+def moveNormalStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, startingFrom, clues, k, policeList):
+    policeLocations = set([p["node"] for p in policeList])
     for s in startingFrom:
         dp = calcNumPathsAtKSteps(navGraph, s, k)
         extendFrom = [n for n, v in dp.items() if v >= 1]
 
         # hideouts are the last new nodes to be added after a normal move,since jack can't end with a special move
         hideouts = []
+        validMoveExists = False
         for n in extendFrom:
             for m in list(nx.neighbors(gJack, n)):
                 if m not in startingFrom:
-                    if m not in navGraph.nodes:
-                        hideouts.append(m)
-                    navGraph.add_edge(n, m)
+                    if not cfg.JACK_LOOP_TO_CLUE and m in clues:
+                        continue
+
+                        # jack can't cross police
+                    subsetBoard = gt.subGraphSpotView(gBoard, [n, m])
+                    for p in gt.allPaths(subsetBoard, n, m):
+                        intermediateCrossings = set([
+                            v for v in p if gt.isCrossing(gBoard, v)])
+
+                        if not intermediateCrossings.intersection(policeLocations):
+                            validMoveExists = True
+                            navGraph.add_edge(n, m)
+                            if m not in navGraph.nodes:
+                                hideouts.append(m)
+                            break
+
         navGraph.graph['hideouts'] = hideouts
+        return validMoveExists
 
 
 def moveCoachStep(navGraph: nx.DiGraph, gJack: nx.Graph, kStep, kills):
@@ -129,8 +147,9 @@ def calcNumPathsThroughRatio(navGraph: nx.DiGraph, k, startingfrom):
                     for v in navGraph:
                         if v != u:
                             outgoingPaths += count[v_idx[n]][v_idx[v]][k-l]
+                # nodeThroughPathRatio = ( incomingPaths*outgoingPaths) / (totalPathsofLengthK)
                 nodeThroughPathRatio = (
-                    incomingPaths*outgoingPaths) / (totalPathsofLengthK)
+                    outgoingPaths) / (totalPathsofLengthK)
                 if n not in perStartScores:
                     perStartScores[n] = nodeThroughPathRatio
                 else:
@@ -143,20 +162,11 @@ def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
     if len(navGraph.nodes) == 0 or k < 1:
         return[]
 
-    probClue = k/(len(navGraph.nodes)-len(startingfrom))
-    pathsThroughRatio = calcNumPathsThroughRatio(navGraph, k, startingfrom)
-    scalingFactor = 10
-
+    ratio = calcNumPathsThroughRatio(navGraph, k, startingfrom)
     score = {}
     for v in navGraph:
-        if v not in startingfrom and v not in clues and v in pathsThroughRatio:
-            score[v] = probClue*(1-pathsThroughRatio[v]) + \
-                (1-probClue)*pathsThroughRatio[v]
-            score[v] *= scalingFactor
-            # frontiers should weight more
-            # if v in getPossibleHideouts(navGraph):
-            # l = gt.shortestPathLen(navGraph, startingfrom[0], v)
-            # score[v] += 10
+        if v not in startingfrom and v in ratio:
+            score[v] = ratio[v]
 
     scores = [{"node": n, "score": s} for n, s in score.items()]
     scores = [x for x in scores if x["score"] > 0]
@@ -167,7 +177,7 @@ def calcFutureCandidateScores(navGrap: nx.DiGraph, gJack: nx.Graph, currentK,  s
     copy = navGrap.copy()
     res = []
     for i in range(1, futureDeltaK):
-        moveNormalStep(copy, gJack, currentK+i-1, startingfrom)
+        moveormalStep(copy, gJack, currentK+i-1, startingfrom)
         res.append(calcCandidateScores(copy, currentK+i, startingfrom))
     return res
 

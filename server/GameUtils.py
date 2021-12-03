@@ -34,8 +34,7 @@ def getNightSpecs():
 
 
 def getPoliceMembers():
-    # return ["red", "blue", "yellow", "green", "maroon"]
-    return ["red", "blue"]
+    return ["red", "blue", "yellow", "green", "maroon"]
 
 
 def getRandomPoliceHead():

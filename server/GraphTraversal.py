@@ -85,12 +85,20 @@ def allSimplePaths(g: nx.Graph, source, target, cutoff):
     return islice(nx.algorithms.shortest_simple_paths(g, source, target), cutoff)
 
 
+def allPaths(g: nx.Graph, source, target, cutoff=None):
+    return nx.algorithms.all_simple_paths(g, source, target, cutoff)
+
+
 def shortestPath(g: nx.Graph, source, target):
     return nx.algorithms.shortest_path(g, source, target)
 
 
 def shortestPathLen(g, source, target):
     return nx.algorithms.shortest_path_length(g, source, target)
+
+
+def subGraphSpotView(gBoard: nx.Graph, spotList):
+    return nx.subgraph_view(gBoard, filter_node=lambda v: isCrossing(gBoard, v) or v in spotList)
 
 
 def minCuts(g: nx.Graph, source, target):

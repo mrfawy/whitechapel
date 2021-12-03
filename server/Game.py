@@ -79,25 +79,30 @@ class Game:
         self.cacheCandidates()
 
     def moveStep(self, isCoach=False, isAlley=False):
+        validMoveExists = False
         if (isCoach):
             if (self.currentNight['coachLeft'] > 0):
                 self.advanceJack(isCoach=True)
                 self.advanceJack(isCoach=True)
-                nt.moveCoachStep(self.navGraph, self.gJack,
-                                 self.kSteps, self.kills)
+                validMoveExists = nt.moveCoachStep(self.navGraph, self.gJack,
+                                                   self.kSteps, self.kills)
                 self.currentNight['coachLeft'] = self.currentNight['coachLeft']-1
         elif(isAlley):
             if (self.currentNight['alleyLeft'] > 0):
                 self.advanceJack(isAlley=True)
-                nt.moveAlleyStep(self.navGraph, self.gJack,
-                                 self.kSteps, self.kills)
+                validMoveExists = nt.moveAlleyStep(self.navGraph, self.gJack,
+                                                   self.kSteps, self.kills)
                 self.currentNight['alleyLeft'] = self.currentNight['alleyLeft']-1
         else:
             self.advanceJack()
-            nt.moveNormalStep(self.navGraph, self.gJack,
-                              self.kSteps, self.kills)
+            validMoveExists = nt.moveNormalStep(self.navGraph, self.g, self.gJack,
+                                                self.kills, self.clues, self.kSteps, self.getPoliceList())
 
-        self.kSteps = self.kSteps+1
+        if validMoveExists:
+            self.kSteps = self.kSteps+1
+        else:
+            self.gameOver = True
+
         self.cacheCandidates()
 
     def advanceNight(self):

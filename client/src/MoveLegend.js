@@ -23,10 +23,10 @@ function MoveLegend() {
   };
   const gameState = useSelector((state) => state.game.gameState);
   const moves = gameState ? gameState.night.current.moves : null;
-  const offset = 71;
-  const width = 40;
-  const legendX = 350;
-  const legnedY = 1340;
+  const offset = 72;
+  const width = 33;
+  const legendX = 347;
+  const legnedY = 1354;
   return (
     <g transform={`translate(${legendX},${legnedY})`}>
       {moves &&

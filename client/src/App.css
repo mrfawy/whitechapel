@@ -219,18 +219,22 @@ body {
   width: fit-content;
   transition: transform 0.3s ease-in 0.2s;
   font-size: 0.9rem;
+  font-family: "Domine", serif;
+}
+.move.roman circle {
+  fill: #e1eb68;
 }
 .move:hover {
   filter: drop-shadow(0 0 0.75rem yellow);
 }
 .move:hover circle {
   stroke: maroon;
-  stroke-width: 3;
+  stroke-width: 2;
 }
 .move circle {
   fill: whitesmoke;
   stroke-width: 3;
-  stroke: black;
+  stroke: #644a29;
 }
 .move text {
   text-anchor: middle;

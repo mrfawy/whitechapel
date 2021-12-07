@@ -11,7 +11,6 @@ class HuntingTheMonsterState(GameState):
         self.moved = []
         self.game.turn = self.nextUnmovedPolice()["id"]
         self.game.highlightedCrossings = self.adjacentCrossings()
-        self.future = game.futureCandidates(3)
 
     def adjacentCrossings(self, fromCross=None):
         if not fromCross:

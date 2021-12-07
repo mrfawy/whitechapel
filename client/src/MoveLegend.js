@@ -32,7 +32,7 @@ function MoveLegend() {
       {moves &&
         moves.map((move, i) => (
           <g
-            className="move"
+            className={["move", i <= 4 ? "roman" : ""].join(" ")}
             transform={`translate(${i * offset})`}
             onClick={() => onMoveClick("btn-move", move)}
           >

@@ -98,11 +98,10 @@ class Game:
             validMoveExists = nt.moveNormalStep(self.navGraph, self.g, self.gJack,
                                                 self.kills, self.clues, self.kSteps, self.getPoliceList())
 
-        if validMoveExists:
-            self.kSteps = self.kSteps+1
-        else:
+        if not validMoveExists:
             self.gameOver = True
 
+        self.kSteps = self.kSteps+1
         self.cacheCandidates()
 
     def advanceNight(self):
@@ -143,7 +142,7 @@ class Game:
             self.navGraph, self.kSteps, self.kills, self.clues)
 
     def futureCandidates(self, k):
-        return nt.calcFutureCandidateScores(self.navGraph, self.gJack, self.kSteps, self.kills, futureDeltaK=k)
+        return nt.calcFutureCandidateScores(self.navGraph,self.g, self.gJack,self.kills,self.clues, self.kSteps,  futureDeltaK=k)
 
     def searchSpot(self, nodeIdx, hasClue=False):
         if hasClue:

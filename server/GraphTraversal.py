@@ -105,3 +105,7 @@ def minCuts(g: nx.Graph, source, target):
     nodes = list(nx.minimum_node_cut(
         g, source, target, flow_func=shortest_augmenting_path))
     return nodes
+
+
+def nextClue(g: nx.DiGraph, source):
+    return [v for v in nx.bfs_tree(g, source, depth_limit=1) if v != source]

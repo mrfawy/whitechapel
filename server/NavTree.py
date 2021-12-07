@@ -11,6 +11,7 @@ import GameConfig as cfg
 def create():
     g = nx.DiGraph()
     g.graph['hideouts'] = []
+    g.graph['lastPivots'] = []
     return g
 
 
@@ -82,10 +83,10 @@ def moveNormalStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kill
                             v for v in p if gt.isCrossing(gBoard, v)])
 
                         if not intermediateCrossings.intersection(policeLocations):
-                            validMoveExists = True
                             if m not in navGraph.nodes:
                                 addNewNode(navGraph, m, gBoard)
                                 hideouts.append(m)
+                            validMoveExists = True
                             navGraph.add_edge(n, m)
                             break
 
@@ -99,6 +100,7 @@ def moveCoachStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills
     for kill in kills:
         dp = calcNumPathsAtKSteps(navGraph, kill, k)
         extendFrom = [n for n, v in dp.items() if v >= 1]
+        validMoveExists = False
         for n in extendFrom:
             for next in list(nx.neighbors(gJack, n)):
                 for target in list(nx.neighbors(gJack, next)):
@@ -108,9 +110,11 @@ def moveCoachStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills
                         if target not in navGraph.nodes:
                             hideouts.append(target)
                             addNewNode(navGraph, target, gBoard)
+                        validMoveExists = True
                         navGraph.add_edge(n, target)
 
     navGraph.graph['hideouts'] = hideouts
+    return validMoveExists
 
 
 def moveAlleyStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills, clues, k):
@@ -118,15 +122,18 @@ def moveAlleyStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills
     for kill in kills:
         dp = calcNumPathsAtKSteps(navGraph, kill, k)
         extendFrom = [n for n, v in dp.items() if v >= 1]
+        validMoveExists = False
         for n in extendFrom:
             nextMoves = gt.findAlleyAdjacentSpots(gJack, n)
             for m in nextMoves:
                 if m not in navGraph.nodes:
                     hideouts.append(m)
                     addNewNode(navGraph, m, gBoard)
+                validMoveExists = True
                 navGraph.add_edge(n, m)
 
     navGraph.graph['hideouts'] = hideouts
+    return validMoveExists
 
 
 def calcNumPathsThroughRatio(navGraph: nx.DiGraph, k, startingfrom):
@@ -153,8 +160,10 @@ def calcNumPathsThroughRatio(navGraph: nx.DiGraph, k, startingfrom):
                         if v != u:
                             outgoingPaths += count[v_idx[n]][v_idx[v]][k-l]
                 # nodeThroughPathRatio = ( incomingPaths*outgoingPaths) / (totalPathsofLengthK)
+                # nodeThroughPathRatio = ( outgoingPaths) / (totalPathsofLengthK)
+                #  nodeThroughPathRatio = (incoming) / (totalPathsofLengthK)
                 nodeThroughPathRatio = (
-                    outgoingPaths) / (totalPathsofLengthK)
+                    outgoingPaths*navGraph.degree(n)) / (totalPathsofLengthK)
                 if n not in perStartScores:
                     perStartScores[n] = nodeThroughPathRatio
                 else:
@@ -167,28 +176,33 @@ def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
     if len(navGraph.nodes) == 0 or k < 1:
         return[]
 
-    ratio = calcNumPathsThroughRatio(navGraph, k, startingfrom)
+    if not navGraph.graph['lastPivots']:
+        for u in startingfrom:
+            navGraph.graph['lastPivots'].extend(gt.nextClue(navGraph, u))
+
     score = {}
-    for v in navGraph:
-        if v not in startingfrom and v not in clues and v in ratio:
-            score[v] = ratio[v]
+    for v in navGraph.graph['lastPivots']:
+        score[v] = 10
 
     scores = [{"node": n, "score": s} for n, s in score.items()]
     scores = [x for x in scores if x["score"] > 0]
     return sorted(scores, key=lambda x: x['score'], reverse=True)
 
 
-def calcFutureCandidateScores(navGrap: nx.DiGraph, gJack: nx.Graph, currentK,  startingfrom, futureDeltaK=5):
+def calcFutureCandidateScores(navGrap: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills, clues, k, futureDeltaK=5):
     copy = navGrap.copy()
     res = []
     for i in range(1, futureDeltaK):
-        moveNormalStep(copy, gJack, currentK+i-1, startingfrom)
-        res.append(calcCandidateScores(copy, currentK+i, startingfrom))
+        moveNormalStep(copy, gBoard, gJack,
+                       kills, clues, k+i-1, [])
+        res.append(calcCandidateScores(copy, k+i, kills, clues))
     return res
 
 
 def searchSpotEmpty(navGraph: nx.DiGraph, node):
     removeNodesEdges(navGraph, [node])
+    navGraph.graph['lastPivots'] = [
+        v for v in navGraph.graph['lastPivots'] if v != node]
 
 
 def removeNodesEdges(navGraph: nx.DiGraph, nodes):
@@ -226,6 +240,7 @@ def searchSpotClue(navGraph: nx.DiGraph, clueNode, kStep, kills):
     removeList = [v for v, n in tobeRemoved.items() if n == len(kills)]
     # effectivly just removing edges around these nodes
     removeNodesEdges(navGraph, removeList)
+    navGraph.graph['lastPivots'] = gt.nextClue(navGraph, clueNode)
 
 
 def getPossibleHideouts(navGraph: nx.DiGraph):

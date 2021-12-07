@@ -13,16 +13,20 @@ class CluesAndSuspicionState(GameState):
         self.seen = []
 
         self.game.turn = self.nextUnSearchedPolice()["id"]
+        self.skipTurnIfnothingSearchable()
         self.game.highlightedSpots = self.getAdjacentSpots()
         self.game.highlightedEdges = self.getAdjacentEdges()
+
+    def skipTurnIfnothingSearchable(self):
+        while self.nextUnSearchedPolice() and not self.getAdjacentSpots():
+            self.searchedPolice.append(self.nextUnSearchedPolice()['id'])
 
     def searchEmpty(self, spotId):
         if spotId in self.getAdjacentSpots():
             self.game.searchSpot(spotId)
             self.seen.append(spotId)
-        # no more spots to search swith to next police
-        if not self.getAdjacentSpots():
-            self.searchedPolice.append(self.nextUnSearchedPolice()['id'])
+
+        self.skipTurnIfnothingSearchable()
 
         if self.nextUnSearchedPolice():
             self.game.turn = self.nextUnSearchedPolice()["id"]
@@ -58,7 +62,7 @@ class CluesAndSuspicionState(GameState):
             self.game.g, self.nextUnSearchedPolice()["node"])
 
         adj = list(filter(lambda x: x not in self.game.kills and x not in self.game.clues
-                          and x not in self.seen, adj))
+                          and x not in self.seen and x in self.game.navGraph, adj))
         return adj
 
     def getAdjacentEdges(self):

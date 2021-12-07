@@ -7,18 +7,18 @@ from HuntingTheMonsterState import HuntingTheMonsterState
 # REF: https://towardsdatascience.com/how-to-code-the-value-iteration-algorithm-for-reinforcement-learning-8fb806e117d1
 
 
-def valueIteration(state: HuntingTheMonsterState):
+def valueIteration(state: HuntingTheMonsterState, origianlPosition, future):
     game: Game = state.game
     # Hyperparameters
     SMALL_ENOUGH = 0.0001
-    GAMMA = 0.95
+    GAMMA = 0.99
 
     # Define all states
     all_states = game.gPolice.nodes
     # Define rewards for all states
     rewards = {}
     for s in all_states:
-        rewards[s] = R(s, state)
+        rewards[s] = R(s, state, origianlPosition, future)
 
     # Dictionnary of possible actions
     actions = {s: state.adjacentCrossings(s) for s in all_states}
@@ -65,15 +65,20 @@ def movePoliceAI(state: HuntingTheMonsterState):
     rewards = game.cache['critical']
     police = state.nextUnmovedPolice()
     s = police["node"]
-    policy = valueIteration(state)
+    policy = valueIteration(state, s, state.future)
     a = policy[police["node"]]
     state.movePolice(a)
 
 
-def R(s, state: HuntingTheMonsterState, originalState=None):
+def R(s, state: HuntingTheMonsterState, originalState, future):
     game = state.game
-    # change shape of rewards
-    rewards = {i["node"]: i["score"] for i in game.cache['critical']}
+    # state distance l adjust the rewards into future l steps
+    l = gt.shortestPathLen(game.gPolice, originalState, s)
+    if l > 1 and l <= len(future):
+        rewards = {i["node"]: i["score"] for i in future[l-1]}
+    else:
+        # change shape of rewards
+        rewards = {i["node"]: i["score"] for i in game.cache['critical']}
 
     # if placed police already, reduce the reward as it'll be already optained by the other police, find next best crossing
     prevPoliceIndex = game.getPoliceList().index(state.nextUnmovedPolice())

@@ -1,0 +1,29 @@
+DQN,DDQN, DQRN (RNN)
+
+discreet: DQN,PPO,A2C
+
+
+TD3 improves DDPG
+TRPO,PPO uses trust region
+
+Actor-critic
+Monte Carlo Tree Search.
+
+State:
+maybe??: hideoutlocations:[1..195]
+startLocation(s) [1..195]
+move[1..4]x20:notactive,normal,coach,alley
+1st police pos [1...234]
+2st police pos [1...234]
+3st police pos [1...234]
+4st police pos [1...234]
+5st police pos [1...234]
+activePiece[1..5]
+activeActionPhase[0..1] just move or search/arrest
+searchableSpots:[1..195 ]
+moveableToCrossings:[1..234]
+
+Action:
+moveto:[1..234]
+search:[1..195]
+arrest:[1..195]

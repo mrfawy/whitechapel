@@ -211,11 +211,17 @@ def movePoliceAI():
     global game
 
     if game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
+        socketio.server.start_background_task(handlePoliceAI, game, socketio)
+        emit('loading/start', to=game.id)
+
+
+def handlePoliceAI(game, socketio):
+    if game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
         state: HuntingTheMonsterState = game.currentState
         ai.movePoliceAI(state)
         if state.isDone():
             game.changeState(state.getNextState())
-        emit('state/changed', to=game.id)
+        socketio.emit('state/changed', to=game.id)
 
 
 @socketio.on("path/shortest")

@@ -4,3 +4,4 @@ flask-socketio
 treelib
 gunicorn
 eventlet==0.30.2
+imparaai-montecarlo

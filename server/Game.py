@@ -141,8 +141,11 @@ class Game:
         self.cache['critical'] = nt.calcCandidateScores(
             self.navGraph, self.kSteps, self.kills, self.clues)
 
+    def getCandidates(self):
+        return self.cache['critical']
+
     def futureCandidates(self, k):
-        return nt.calcFutureCandidateScores(self.navGraph,self.g, self.gJack,self.kills,self.clues, self.kSteps,  futureDeltaK=k)
+        return nt.calcFutureCandidateScores(self.navGraph, self.g, self.gJack, self.kills, self.clues, self.kSteps,  futureDeltaK=k)
 
     def searchSpot(self, nodeIdx, hasClue=False):
         if hasClue:

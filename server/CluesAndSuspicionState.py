@@ -17,6 +17,12 @@ class CluesAndSuspicionState(GameState):
         self.game.highlightedSpots = self.getAdjacentSpots()
         self.game.highlightedEdges = self.getAdjacentEdges()
 
+    def markAllSearchableSpotsAsEmpty(self):
+        self.skipTurnIfnothingSearchable()
+        while self.nextUnSearchedPolice():
+            for s in self.game.highlightedSpots:
+                self.searchEmpty(s)
+
     def skipTurnIfnothingSearchable(self):
         while self.nextUnSearchedPolice() and not self.getAdjacentSpots():
             self.searchedPolice.append(self.nextUnSearchedPolice()['id'])

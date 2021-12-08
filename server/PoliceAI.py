@@ -1,90 +1,75 @@
 
-import numpy as np
+from copy import deepcopy
+import GameConfig
+from montecarlo.montecarlo import MonteCarlo
+from montecarlo.node import Node
 import GraphTraversal as gt
-from Game import Game
 from HuntingTheMonsterState import HuntingTheMonsterState
-################################################
-# REF: https://towardsdatascience.com/how-to-code-the-value-iteration-algorithm-for-reinforcement-learning-8fb806e117d1
-
-
-def valueIteration(state: HuntingTheMonsterState):
-    game: Game = state.game
-    # Hyperparameters
-    SMALL_ENOUGH = 0.0001
-    GAMMA = 0.99
-
-    # Define all states
-    all_states = game.gPolice.nodes
-    # Define rewards for all states
-    rewards = {}
-    for s in all_states:
-        rewards[s] = R(s, state)
-
-    # Dictionnary of possible actions
-    actions = {s: state.adjacentCrossings(s) for s in all_states}
-    # Define an initial policy
-    policy = {}
-    for s in actions.keys():
-        policy[s] = np.random.choice(actions[s])
-
-    # Define initial value function
-    V = {}
-    for s in all_states:
-        V[s] = 0
-    iteration = 0
-    while True:
-        biggest_change = 0
-        for s in all_states:
-            if s in policy:
-
-                old_v = V[s]
-                new_v = 0
-
-                for a in actions[s]:
-                    nxt = a
-                    v = rewards[s] + (GAMMA * V[nxt])
-                    if v > new_v:  # Is this the best action so far? If so, keep it
-                        new_v = v
-                        policy[s] = a
-
-        # Save the best of all actions for the state
-                V[s] = new_v
-                biggest_change = max(biggest_change, np.abs(old_v - V[s]))
-
-    # See if the loop should stop now
-        if biggest_change < SMALL_ENOUGH:
-            break
-        iteration += 1
-
-    print(f"iter#:{iteration}")
-    return policy
+from CluesAndSuspicionState import CluesAndSuspicionState
 
 
 def movePoliceAI(state: HuntingTheMonsterState):
-    game: Game = state.game
-    rewards = game.cache['critical']
-    police = state.nextUnmovedPolice()
-    s = police["node"]
-    policy = valueIteration(state)
-    a = policy[police["node"]]
-    state.movePolice(a)
+    applyMoveVector(state, montCarloSearch(state))
 
 
-def R(s, state: HuntingTheMonsterState):
-    game = state.game
-    rewards = {i["node"]: i["score"] for i in game.cache['critical']}
+# REF: https://pypi.org/project/imparaai-montecarlo/
+def montCarloSearch(state):
+    state.behindStep = 0
+    montecarlo = MonteCarlo(Node(state))
+    montecarlo.child_finder = child_finder
+    montecarlo.node_evaluator = node_evaluator
+    bestMoveVector = montecarlo.simulate(GameConfig.MONT_CARLO_ITERATIONS)
+    print(f"bestMoveVector:{bestMoveVector}")
+    return bestMoveVector
 
-    # if placed police already, reduce the reward as it'll be already optained by the other police, find next best crossing
-    prevPoliceIndex = game.getPoliceList().index(state.nextUnmovedPolice())
-    if prevPoliceIndex > 0:
-        for p in range(prevPoliceIndex):
-            for v in gt.getAdjacentSpotsFromCrossing(
-                    game.g, game.getPoliceList()[p]["node"]):
-                rewards[v] = 0
 
-    crossReward = 0
-    for spot in gt.getAdjacentSpotsFromCrossing(game.g, s):
-        if spot in rewards:
-            crossReward += rewards[spot]
+def child_finder(node, mntc):
+    # don't expand after max moves behind
+    if node.state.behindStep >= GameConfig.MAX_BEHIND_JACK_TO_LOSE:
+        return
+    s = [p["node"] for p in node.state.game.getPoliceList()]
+    possibleMoves = buildStateVector(s, [], deepcopy(node.state), [])
+    for move in possibleMoves:
+        # or however you want to construct the child's state
+        child = Node(deepcopy(node.state))
+        applyMoveVector(child.state, move)
+        if not child.state.isDone():
+            print(f"not done after move!!!:{move}")
+        else:
+            child.state.game.changeState(child.state.getNextState())
+            searchClueState: CluesAndSuspicionState = child.state.game.currentState
+            searchClueState.markAllSearchableSpotsAsEmpty()
+            child.state.behindStep = child.state.behindStep+1
+            node.add_child(child)
 
-    return crossReward
+
+def node_evaluator(node, mntc):
+    # if node.state.behindStep >= GameConfig.MAX_BEHIND_JACK_TO_LOSE:
+    #     return -1
+
+    print(f"node_eval:{node.state.behindStep}")
+
+    if not node.state.game.getCandidates():
+        return 1
+    else:
+        return -1
+
+
+def buildStateVector(s, l, state, res):
+    if not s:
+        res.append(l)
+        return
+
+    adj = state.adjacentCrossings(s[0])
+    state.movePolice(s[0])
+    import random
+    # fix later, not all moves for now
+    for ai in random.sample(adj, 5):
+        if ai not in l:
+            buildStateVector(s[1:], l+[ai], deepcopy(state), res)
+    return res
+
+
+def applyMoveVector(state, moves):
+    for m in moves:
+        state.movePolice(m)

@@ -68,20 +68,22 @@ def candidatePaths():
 @socketio.on("board")
 def board():
     global game
-    emit("board", gl.getGraphAsJson(
-        game.getBoardGraph(), ignorePoints=False))
+    if game:
+        emit("board", gl.getGraphAsJson(game.getBoardGraph(), ignorePoints=False))
 
 
 @socketio.on("board/police")
 def boardPolice():
     global game
-    emit("board/police", gl.getGraphAsJson(game.gPolice))
+    if game:
+        emit("board/police", gl.getGraphAsJson(game.gPolice))
 
 
 @socketio.on("board/jack")
 def boardJack():
     global game
-    emit("board/jack", gl.getGraphAsJson(game.gJack))
+    if game:
+        emit("board/jack", gl.getGraphAsJson(game.gJack))
 
 
 @socketio.on("degree")

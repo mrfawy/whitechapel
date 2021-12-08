@@ -4,6 +4,10 @@ const HuntingTheMonsterState = function () {
   this.onCrossClick = (node, { dispatch, getState }) => {
     getState().game.socket.emit("move/police", node.id);
   };
+  //if police resides in a spot, we can click it too
+  this.onSpotClick = (node, { dispatch, getState }) => {
+    getState().game.socket.emit("move/police", node.id);
+  };
   this.onButtonClick = ({ id, payload }, { dispatch, getState }) => {
     switch (id) {
       case "btn-police": {

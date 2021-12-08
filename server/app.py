@@ -42,6 +42,7 @@ def newGame(roomId):
     game.changeState(StartMoveState(game))
     join_room(roomId)
     emit('state/changed', to=game.id)
+    emit('notify/toast', "Starting new game!", to=game.id)
 
 
 @socketio.on("gameState")
@@ -211,8 +212,8 @@ def movePoliceAI():
     global game
 
     if game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
+        emit('notify/toast', "checking the most blah, please wait....", to=game.id)
         socketio.server.start_background_task(handlePoliceAI, game, socketio)
-        emit('loading/start', to=game.id)
 
 
 def handlePoliceAI(game, socketio):

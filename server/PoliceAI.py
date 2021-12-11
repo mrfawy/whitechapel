@@ -1,103 +1,95 @@
-
 from copy import deepcopy
-import GameConfig
-from montecarlo.montecarlo import MonteCarlo
-from montecarlo.node import Node
-import GraphTraversal as gt
-from HuntingTheMonsterState import HuntingTheMonsterState
 from CluesAndSuspicionState import CluesAndSuspicionState
+from montecarlo.node import Node
+from montecarlo.montecarlo import MonteCarlo
+import GameConfig
+import numpy as np
+import GraphTraversal as gt
 from Game import Game
+from HuntingTheMonsterState import HuntingTheMonsterState
+################################################
+# REF: https://towardsdatascience.com/how-to-code-the-value-iteration-algorithm-for-reinforcement-learning-8fb806e117d1
 
 
-class PoliceMove():
-    def __init__(self, targetSpots, policePositions, step):
-        self.step = step
-        self.targetSpots = targetSpots
-        self.policePositions = policePositions
+def valueIteration(state: HuntingTheMonsterState):
+    game: Game = state.game
+    # Hyperparameters
+    SMALL_ENOUGH = 0.0001
+    GAMMA = 0.99
+
+    # Define all states
+    all_states = game.gPolice.nodes
+    # Define rewards for all states
+    rewards = {}
+    for s in all_states:
+        rewards[s] = R(s, state)
+
+    # Dictionnary of possible actions
+    actions = {s: state.adjacentCrossings(s) for s in all_states}
+    # Define an initial policy
+    policy = {}
+    for s in actions.keys():
+        policy[s] = np.random.choice(actions[s])
+
+    # Define initial value function
+    V = {}
+    for s in all_states:
+        V[s] = 0
+    iteration = 0
+    while True:
+        biggest_change = 0
+        for s in all_states:
+            if s in policy:
+
+                old_v = V[s]
+                new_v = 0
+
+                for a in actions[s]:
+                    nxt = a
+                    v = rewards[s] + (GAMMA * V[nxt])
+                    if v > new_v:  # Is this the best action so far? If so, keep it
+                        new_v = v
+                        policy[s] = a
+
+        # Save the best of all actions for the state
+                V[s] = new_v
+                biggest_change = max(biggest_change, np.abs(old_v - V[s]))
+
+    # See if the loop should stop now
+        if biggest_change < SMALL_ENOUGH:
+            break
+        iteration += 1
+
+    print(f"iter#:{iteration}")
+    return policy
 
 
 def movePoliceAI(state: HuntingTheMonsterState):
-    applyMoveVector(state, montCarloSearch(state))
-
-
-# REF: https://pypi.org/project/imparaai-montecarlo/
-def montCarloSearch(state):
     game: Game = state.game
-    targetSpots = [s["node"] for s in game.cache['critical']]
-    startPolicePos = [p["node"] for p in game.getPoliceList()]
-    root: PoliceMove = PoliceMove(targetSpots, startPolicePos, 0)
-    montecarlo = MonteCarlo(Node(root))
-    montecarlo.gBoard = game.g
-    montecarlo.gJAck = game.gJack
-    montecarlo.gPolice = game.gPolice
-    montecarlo.child_finder = child_finder
-    # montecarlo.node_evaluator = node_evaluator
-    montecarlo.simulate(GameConfig.MONT_CARLO_ITERATIONS)
-    bestMove: PoliceMove = montecarlo.make_choice().state
-    print(f"bestMoveVector:{bestMove.policePositions}")
-    return bestMove.policePositions
+    rewards = game.cache['critical']
+    police = state.nextUnmovedPolice()
+    s = police["node"]
+    policy = valueIteration(state)
+    a = policy[police["node"]]
+    state.movePolice(a)
 
 
-def child_finder(node, mntc: MonteCarlo):
-    state: PoliceMove = node.state
-    # simulate rollout, simply the expected score
-    node.update_win_value(node_evaluator(node, mntc))
+def R(s, state: HuntingTheMonsterState):
+    game = state.game
+    rewards = {i["node"]: i["score"] for i in game.cache['critical']}
 
-    # don't expand after max moves behind
-    if state.step == GameConfig.MAX_BEHIND_JACK_TO_LOSE:
-        # print("terminal")
-        return
+    # if placed police already, reduce the reward as it'll be already optained by the other police, find next best crossing
+    prevPoliceIndex = game.getPoliceList().index(state.nextUnmovedPolice())
+    if prevPoliceIndex > 0:
+        for p in range(prevPoliceIndex):
+            for v in gt.getAdjacentSpotsFromCrossing(
+                    game.g, game.getPoliceList()[p]["node"]):
+                rewards[v] = 0
 
-    # print(f"expanding:{state.step}:{state.policePositions}")
-    possibleMoves = buildStateVector(
-        state.policePositions, [], mntc.gPolice, [])
-    import random
-    for move in random.sample(possibleMoves, int(len(possibleMoves)/2)):
-        child = Node(deepcopy(state))
-        child.state.step = state.step+1
-        child.state.policePositions = move
+    # start with reward -1 + anyother values if any to nudge into min num of steps
+    crossReward = -1
+    for spot in gt.getAdjacentSpotsFromCrossing(game.g, s):
+        if spot in rewards:
+            crossReward += rewards[spot]
 
-        # select next move to explore uniformly
-        child.policy_value = 1/len(possibleMoves)
-        node.add_child(child)
-
-
-def node_evaluator(node, mntc):
-
-    state: PoliceMove = node.state
-    if state.step >= GameConfig.MAX_BEHIND_JACK_TO_LOSE:
-        score = -10
-    else:
-        # check which target would be covered by the current position
-        spotsCovered = []
-        for pos in state.policePositions:
-            spotsCovered.extend(
-                gt.getAdjacentSpotsFromCrossing(mntc.gBoard, pos))
-
-        score = len(state.targetSpots) - \
-            len([t for t in state.targetSpots if t not in spotsCovered])
-
-        # gamma = .9
-        # import math
-        # score = math.pow(gamma, state.step)*score
-
-    # print(f"node_eval:{state.step}:{state.policePositions} ={score}")
-
-    return score
-
-
-def buildStateVector(s, l, gPolice, res):
-    if not s:
-        res.append(l)
-        return
-
-    adj = gt.getAdjacentCrossingsFromCrossing(gPolice, s[0])
-    for ai in adj:
-        if ai not in s[1:] and ai not in l:
-            buildStateVector(s[1:], l+[ai], gPolice, res)
-    return res
-
-
-def applyMoveVector(state, moves):
-    for m in moves:
-        state.movePolice(m)
+    return crossReward

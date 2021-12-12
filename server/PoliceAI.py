@@ -78,12 +78,10 @@ def R(s, state: HuntingTheMonsterState):
     game = state.game
     rewards = {i["node"]: i["score"] for i in game.cache['critical']}
 
-    # if placed police already, reduce the reward as it'll be already optained by the other police, find next best crossing
-    prevPoliceIndex = game.getPoliceList().index(state.nextUnmovedPolice())
-    if prevPoliceIndex > 0:
-        for p in range(prevPoliceIndex):
-            for v in gt.getAdjacentSpotsFromCrossing(
-                    game.g, game.getPoliceList()[p]["node"]):
+    # zero reward for all other police adj spots
+    for p in game.getPoliceList():
+        if s != state.nextUnmovedPolice()["node"]:
+            for v in gt.getAdjacentSpotsFromCrossing(game.g, p["node"]):
                 rewards[v] = 0
 
     # start with reward -1 + anyother values if any to nudge into min num of steps

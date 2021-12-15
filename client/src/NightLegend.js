@@ -5,7 +5,12 @@ import moveAlleyImg from "./images/move-alley.png";
 import moveCoachImg from "./images/move-coach.png";
 import moveNormalImg from "./images/move-normal.png";
 import nightImg from "./images/night.png";
-
+function romanize(num) {
+  if (isNaN(num) || num > 4) return NaN;
+  if (num == 4) {
+    return "IV";
+  } else return "I".repeat(num);
+}
 function NightLegend() {
   const gameState = useSelector((state) => state.game.gameState);
   const isJackTurn = useSelector((state) => state.game.isJackTurn);
@@ -23,7 +28,7 @@ function NightLegend() {
           <Button
             id="btn-night"
             payload={gameState.night.current}
-            label={gameState.night.current.id}
+            label={romanize(gameState.night.current.id)}
             imgUrl={nightImg}
             tooltip="Declare reached hideout and advance night"
           />

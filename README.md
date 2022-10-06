@@ -57,6 +57,14 @@ The work of Richard Ernest Bellman, and Edsger W. Dijkstra stands out as foundat
 ### Final remarks
 Current work is investigating using functional approximation techniques and/or involving deep neural network. Which makes me wander, if there's such an optimal policy to place all the 5 agents at the same time during all the steps of the game, why it's not so trivial for the machine while some humans can have intuition about this function shape. From what I noticed, the human player use some guessing and some logical deductions. Can we capture the semantic of the problem with some metric that put this intuition into a formula easy enough for the machines. Or better, apply Temporal difference based learning $TD(\lambda)$ so the machine can just learn by playing and figure the rules/plan by itself. I'd like to call it the common-sense formula. But alas, common sense is not so common after all.  
 
+# Next step
+apply PPO (chulman et al. 2017). The premise of cliping with better sample efficency might prove useful for theis problem.
+Reformulation:
+Insteald of MARL we treat a single agent who has K states the MDP becomes
+
+$S_,r=env(action sampled with PPO log prop)$ , apply critic to evaluate new state
+in tandum use curriculum training to start with simple adversary then train another model for Jack ( it's not partially observable in this case from this client prespective,
+
 [Deep Reinforcement Learning Doesn't Work Yet](https://www.alexirpan.com/2018/02/14/rl-hard.html)
 
 https://www.ri.cmu.edu/pub_files/2009/7/HollingerRSS09.pdf

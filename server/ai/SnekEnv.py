@@ -6,6 +6,7 @@ import cv2
 import random
 import time
 from collections import deque
+import copy
 
 SNAKE_LEN_GOAL = 30
 
@@ -28,6 +29,7 @@ def collision_with_self(snake_position):
         return 0
 
 
+
 class SnekEnv(gym.Env):
 
     def __init__(self,delay=0.0):
@@ -36,14 +38,50 @@ class SnekEnv(gym.Env):
         # They must be gym.spaces objects
         # Example when using discrete actions:
         self.action_space = spaces.Discrete(4)
-        self.observation_space = spaces.Box(low=-500, high=500,
-                                            shape=(5+SNAKE_LEN_GOAL,), dtype=np.float32)
+        self.observation_space = spaces.MultiBinary(6)
         self.stepNumber=0
         self.delay=delay
         self.lastAction=None
+        self.euclidean_dist_to_apple = None
        
+    def getDistanceToApple(self):
+        return np.linalg.norm(np.array(self.snake_head) - np.array(self.apple_position))
+
+    def getObservation(self):
+        appleAbove=self.apple_position[1]<self.snake_head[1]
+        appleLeft=self.apple_position[0]<self.snake_head[0]
+        #can turn left
+        x=copy.copy(self.snake_head)
+
+        x[0]=self.snake_head[0]-10
+        obstacleLeft=x in self.snake_position or x[0]<=0 
+
+
+        x[0]=self.snake_head[0]+10
+        obstacleRight=x in self.snake_position or x[0]>=500
+
+        x=copy.copy(self.snake_head)
+        x[1]=self.snake_head[1]+10
+        obstacleDown=x in self.snake_position or x[1]>=500
+
+        x[1]=self.snake_head[1]-10
+        obstacleUp=x in self.snake_position or x[1]<=0
+
+        
+        observation = [appleAbove,appleLeft,obstacleLeft,obstacleRight,obstacleUp,obstacleDown]
+        observation = np.array(observation)
+        return observation
 
     def step(self, action):
+
+        #check if invalid action
+        if self.lastAction:
+            if (action==1 and self.lastAction==0) or (action==0 and self.lastAction==1) or (action==2 and self.lastAction==3) or (action==3 and self.lastAction==2):
+                action=self.lastAction
+
+        self.lastAction=action
+
+        self.prev_actions.append(action) # to create history
         
         # Takes step after fixed time
         t_end = time.time() + self.delay
@@ -57,35 +95,23 @@ class SnekEnv(gym.Env):
 
         button_direction = action
 
+
         # Change the head position based on the button direction
         if button_direction == 1:
-            if self.lastAction!=0:
-                self.prev_actions.append(action)
-                self.lastAction=action
-                self.snake_head[0] += 10
+            self.snake_head[0] += 10
         elif button_direction == 0:
-            if self.lastAction!=1:
-                self.prev_actions.append(action)
-                self.lastAction=action
-                self.snake_head[0] -= 10
+            self.snake_head[0] -= 10
         elif button_direction == 2:
-            if self.lastAction!=3:
-                self.prev_actions.append(action)
-                self.lastAction=action
-                self.snake_head[1] += 10
+            self.snake_head[1] += 10
         elif button_direction == 3:
-            if self.lastAction!=2:
-                self.prev_actions.append(action)
-                self.lastAction=action
-                self.snake_head[1] -= 10
+            self.snake_head[1] -= 10
 
 
-        apple_reward = 0
         # Increase Snake length on eating apple
         if self.snake_head == self.apple_position:
             self.apple_position, self.score = collision_with_apple(self.apple_position, self.score)
             self.snake_position.insert(0,list(self.snake_head))
-            apple_reward = 10000
+            self.reward= 10
 
         else:
             self.snake_position.insert(0,list(self.snake_head))
@@ -93,22 +119,17 @@ class SnekEnv(gym.Env):
         
         # On collision kill the snake and print the score
         if collision_with_boundaries(self.snake_head) == 1 or collision_with_self(self.snake_position) == 1:
+            self.reward=-100
             self.done = True
         
 
 
-        euclidean_dist_to_apple = np.linalg.norm(np.array(self.snake_head) - np.array(self.apple_position))
-        stepPenalty=-10
-        self.total_reward = -stepPenalty+((250 - euclidean_dist_to_apple) + apple_reward)/100
+        euclidean_dist_to_apple = self.getDistanceToApple()
+        if self.euclidean_dist_to_apple-euclidean_dist_to_apple>=0:
+            self.reward=1
+        else:
+            self.reward=-1
 
-       
-
-
-        self.reward = self.total_reward - self.prev_reward
-        self.prev_reward = self.total_reward
-
-        if self.done:
-            self.reward = -10
         info = {}
 
 
@@ -120,11 +141,18 @@ class SnekEnv(gym.Env):
         apple_delta_y = self.apple_position[1] - head_y
 
         # create observation:
+        #ref: https://towardsdatascience.com/snake-played-by-a-deep-reinforcement-learning-agent-53f2c4331d36
+        #opencv start (0,0) top left: right+x , down +y
 
-        observation = [head_x, head_y, apple_delta_x, apple_delta_y, snake_length] + list(self.prev_actions)
-        observation = np.array(observation,dtype=np.float32)
+        #can turn right
 
-        return observation, self.total_reward, self.done, info
+
+        # observation = [appleAbove,appleLeft,bodyLeft,bodyRight,bodyUp,bodyDown] + list(self.prev_actions)
+        observation=self.getObservation()
+
+        return observation, self.reward, self.done, info
+
+        return res
     
     def render(self, mode='human'):
         self.delay=.05
@@ -159,8 +187,12 @@ class SnekEnv(gym.Env):
 
         self.done = False
 
+        self.euclidean_dist_to_apple=self.getDistanceToApple()
+
         head_x = self.snake_head[0]
         head_y = self.snake_head[1]
+
+        
 
         snake_length = len(self.snake_position)
         apple_delta_x = self.apple_position[0] - head_x
@@ -171,7 +203,8 @@ class SnekEnv(gym.Env):
             self.prev_actions.append(-1) # to create history
 
         # create observation:
-        observation = [head_x, head_y, apple_delta_x, apple_delta_y, snake_length] + list(self.prev_actions)
-        observation = np.array(observation,dtype=np.float32)
+        # observation = [head_x, head_y, apple_delta_x, apple_delta_y, snake_length] + list(self.prev_actions)
+        # observation = np.array(observation,dtype=np.float32)
 
-        return observation
+
+        return self.getObservation()

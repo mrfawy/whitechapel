@@ -38,7 +38,7 @@ class SnekEnv(gym.Env):
         # They must be gym.spaces objects
         # Example when using discrete actions:
         self.action_space = spaces.Discrete(4)
-        self.observation_space = spaces.MultiBinary(8)
+        self.observation_space = spaces.MultiBinary(12)
         self.stepNumber=0
         self.delay=delay
         self.lastAction=None
@@ -69,8 +69,13 @@ class SnekEnv(gym.Env):
         x[1]=self.snake_head[1]-10
         obstacleUp=x in self.snake_position or x[1]<=0
 
+        directionUp=self.lastAction==3
+        directionDown=self.lastAction==2
+        directionLeft=self.lastAction==0
+        directionRight=self.lastAction==1
+
         
-        observation = [appleAbove,appleBelow,appleLeft,appleRight,obstacleLeft,obstacleRight,obstacleUp,obstacleDown]
+        observation = [appleAbove,appleBelow,appleLeft,appleRight,obstacleLeft,obstacleRight,obstacleUp,obstacleDown,directionUp,directionDown,directionLeft,directionRight]
         observation = np.array(observation)
         return observation
 
@@ -110,31 +115,33 @@ class SnekEnv(gym.Env):
 
 
         # Increase Snake length on eating apple
+        appleReward=0
         if self.snake_head == self.apple_position:
             self.apple_position, self.score = collision_with_apple(self.apple_position, self.score)
             self.snake_position.insert(0,list(self.snake_head))
-            self.reward= 10
+            appleReward= 10
 
         else:
             self.snake_position.insert(0,list(self.snake_head))
             self.snake_position.pop()
         
+        collisionReward=0
         # On collision kill the snake and print the score
         if collision_with_boundaries(self.snake_head) == 1 or collision_with_self(self.snake_position) == 1:
-            self.reward=-100
+            collisionReward=-10
             self.done = True
         
 
 
+        distanceReward=0
         euclidean_dist_to_apple = self.getDistanceToApple()
-        if self.euclidean_dist_to_apple-euclidean_dist_to_apple>50:
-            self.reward=1
+        if self.euclidean_dist_to_apple-euclidean_dist_to_apple>10:
+            distanceReward=1
         else:
-            self.reward=-1
+            distanceReward=-1
 
 
-        #penalty for raoming around
-        # self.reward-=.2
+        self.reward=appleReward+collisionReward+distanceReward
 
         info = {}
 

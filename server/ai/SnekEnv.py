@@ -127,10 +127,10 @@ class SnekEnv(gym.Env):
 
 
         euclidean_dist_to_apple = self.getDistanceToApple()
-        if self.euclidean_dist_to_apple-euclidean_dist_to_apple>=0:
+        if self.euclidean_dist_to_apple-euclidean_dist_to_apple>50:
             self.reward=1
         else:
-            self.reward=-2
+            self.reward=-1
 
 
         #penalty for raoming around

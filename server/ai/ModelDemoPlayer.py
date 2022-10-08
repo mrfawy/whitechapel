@@ -1,10 +1,12 @@
 from stable_baselines3 import PPO
+from stable_baselines3 import DQN
 import EnvLoader
 
 def loadModel(models_dir,env):
-    #modelPath=f"{models_dir}/PPO/rl_model_10000_steps"
-    modelPath=f"{models_dir}/best/best_model"
-    model= PPO.load(modelPath, env=env)
+    modelPath=f"{models_dir}/rl_model_300000_steps"
+    # modelPath=f"{models_dir}/best/best_model"
+    # model= PPO.load(modelPath, env=env)
+    model=DQN.load(modelPath, env=env)
     return model
 
 def getPolicyAction(env,obs,modelBased,model):

@@ -38,7 +38,7 @@ class SnekEnv(gym.Env):
         # They must be gym.spaces objects
         # Example when using discrete actions:
         self.action_space = spaces.Discrete(4)
-        self.observation_space = spaces.MultiBinary(6)
+        self.observation_space = spaces.MultiBinary(8)
         self.stepNumber=0
         self.delay=delay
         self.lastAction=None
@@ -49,7 +49,9 @@ class SnekEnv(gym.Env):
 
     def getObservation(self):
         appleAbove=self.apple_position[1]<self.snake_head[1]
+        appleBelow=self.apple_position[1]>self.snake_head[1]
         appleLeft=self.apple_position[0]<self.snake_head[0]
+        appleRight=self.apple_position[0]>self.snake_head[0]
         #can turn left
         x=copy.copy(self.snake_head)
 
@@ -68,7 +70,7 @@ class SnekEnv(gym.Env):
         obstacleUp=x in self.snake_position or x[1]<=0
 
         
-        observation = [appleAbove,appleLeft,obstacleLeft,obstacleRight,obstacleUp,obstacleDown]
+        observation = [appleAbove,appleBelow,appleLeft,appleRight,obstacleLeft,obstacleRight,obstacleUp,obstacleDown]
         observation = np.array(observation)
         return observation
 
@@ -128,7 +130,11 @@ class SnekEnv(gym.Env):
         if self.euclidean_dist_to_apple-euclidean_dist_to_apple>=0:
             self.reward=1
         else:
-            self.reward=-1
+            self.reward=-2
+
+
+        #penalty for raoming around
+        # self.reward-=.2
 
         info = {}
 

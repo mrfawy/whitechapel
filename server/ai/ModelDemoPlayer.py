@@ -3,7 +3,7 @@ from stable_baselines3 import DQN
 import EnvLoader
 
 def loadModel(models_dir,env):
-    # modelPath=f"{models_dir}/rl_model_300000_steps"
+    # modelPath=f"{models_dir}/rl_model_1600000_steps"
     # modelPath=f"{models_dir}/best/best_model"
     modelPath="./snake-ppo-model-v1"
     model= PPO.load(modelPath, env=env)

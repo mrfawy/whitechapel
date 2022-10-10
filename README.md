@@ -65,6 +65,23 @@ Insteald of MARL we treat a single agent who has K states the MDP becomes
 $S_,r=env(action sampled with PPO log prop)$ , apply critic to evaluate new state
 in tandum use curriculum training to start with simple adversary then train another model for Jack ( it's not partially observable in this case from this client prespective,
 
+## designing ENV for PPO
+
+Action {L,R,U,D,LL,RR,UU,DD,NA} :9 (discreet)
+State:
+	- |200| mutibinary flag for police current location
+	- |5| selected police (active turn)
+	- nights left ?? , movements left ??
+	- Possible jack destinations form last night ? |245|
+	- Graph representation of possible jack movements:
+		-   
+-reward shaping:
+	- (-ve) for each move, pressure to move and not waste a move
+	- (+ve) for each shrink in jack possible graph size 
+	- (large +ve) if jack is arrested (WIN)
+	- (large -ve) if night is over jack has escaped(WIN)
+
+
 [Deep Reinforcement Learning Doesn't Work Yet](https://www.alexirpan.com/2018/02/14/rl-hard.html)
 
 https://www.ri.cmu.edu/pub_files/2009/7/HollingerRSS09.pdf

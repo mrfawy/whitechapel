@@ -173,18 +173,24 @@ def calcNumPathsThroughRatio(navGraph: nx.DiGraph, k, startingfrom):
 
 def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
 
+
     if len(navGraph.nodes) == 0 or k < 1:
         return[]
 
-    if not navGraph.graph['lastPivots']:
-        for u in startingfrom:
-            navGraph.graph['lastPivots'].extend(gt.nextClue(navGraph, u))
+    score={}
+    for u in startingfrom:
+        pathCount=calcNumPathsAtKSteps(navGraph,u,k)
+        for v in navGraph.nodes:
+            if v!=u:
+                if v not in score:
+                   score[v]=pathCount[v]
+                else:
+                    score[v]=score[v]+pathCount[v]
 
-    score = {}
-    for v in navGraph.graph['lastPivots']:
-        score[v] = 10
+    #convert into propablity as belief state
 
-    scores = [{"node": n, "score": s} for n, s in score.items()]
+    totalPathCount=sum([s for n,s in score.items()])
+    scores = [{"node": n, "score": s/totalPathCount} for n, s in score.items()]
     scores = [x for x in scores if x["score"] > 0]
     return sorted(scores, key=lambda x: x['score'], reverse=True)
 

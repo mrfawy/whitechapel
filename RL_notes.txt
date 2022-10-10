@@ -27,3 +27,37 @@ Action:
 moveto:[1..234]
 search:[1..195]
 arrest:[1..195]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#REF:
+@article{berner2019dota,
+  title={Dota 2 with large scale deep reinforcement learning},
+  author={Berner, Christopher and Brockman, Greg and Chan, Brooke and Cheung, Vicki and D{\k{e}}biak, Przemys{\l}aw and Dennison, Christy and Farhi, David and Fischer, Quirin and Hashme, Shariq and Hesse, Chris and others},
+  journal={arXiv preprint arXiv:1912.06680},
+  year={2019}
+}
+
+@article{tang2020implementing,
+  title={Implementing action mask in proximal policy optimization (ppo) algorithm},
+  author={Tang, Cheng-Yen and Liu, Chien-Hung and Chen, Woei-Kae and You, Shingchern D},
+  journal={ICT Express},
+  volume={6},
+  number={3},
+  pages={200--203},
+  year={2020},
+  publisher={Elsevier}
+}
+

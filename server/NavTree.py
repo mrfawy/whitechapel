@@ -171,6 +171,28 @@ def calcNumPathsThroughRatio(navGraph: nx.DiGraph, k, startingfrom):
     return perStartScores
 
 
+#convert into propablity as belief state
+import numpy as np
+def softmax(vec):
+    exponential = np.exp(vec)
+    probabilities = exponential / np.sum(exponential)
+    return probabilities
+
+def reweight(score):
+    key=list()
+    val=list()
+    for v in score:
+        key.append(v)
+        val.append(score[v])
+    prob=softmax(np.asarray(val))
+
+    for i in range(len(key)):
+        score[key[i]]=prob[i]
+    return score
+
+  
+
+
 def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
 
 
@@ -183,14 +205,30 @@ def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
         for v in navGraph.nodes:
             if v!=u:
                 if v not in score:
-                   score[v]=pathCount[v]
+                   score[v]=min(1,pathCount[v])
                 else:
-                    score[v]=score[v]+pathCount[v]
+                    score[v]=min(1,score[v]+pathCount[v])
+            
 
-    #convert into propablity as belief state
+    reweight(score)
 
-    totalPathCount=sum([s for n,s in score.items()])
-    scores = [{"node": n, "score": s/totalPathCount} for n, s in score.items()]
+    #rewiegh by distance from nearest source
+    distance={}
+    for v in navGraph.nodes:
+        for u in startingfrom:
+            d=gt.shortestPathLen(navGraph,u,v)
+            if v in distance:
+                distance[v]=min(distance[v],d)
+            else:
+                distance[v]=d
+
+    frontLineFactor=10
+    for v in score:
+        if distance[v]==k:
+            score[v]=score[v]*frontLineFactor
+    reweight(score)
+
+    scores = [{"node": n, "score": s} for n, s in score.items()]
     scores = [x for x in scores if x["score"] > 0]
     return sorted(scores, key=lambda x: x['score'], reverse=True)
 

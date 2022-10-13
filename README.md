@@ -65,6 +65,38 @@ Insteald of MARL we treat a single agent who has K states the MDP becomes
 $S_,r=env(action sampled with PPO log prop)$ , apply critic to evaluate new state
 in tandum use curriculum training to start with simple adversary then train another model for Jack ( it's not partially observable in this case from this client prespective,
 
+#minimax games persuite evasion:
+train both jack and police as adversarial 
+
+zero sum game:
+-	timelimit is currency award +1 to jack and -1 for police for each step spent without capture
+- award +100 for capture to police , -100 to jack
+- award -100 for timeout to police , +100 to jack
+
+# levels of AI
+- Evader(jack) base line policy:
+	- pick dest <=moves away 
+	- follow shortest path from source to dest
+	- no evading , risk getting arrested
+
+- Single agent pursuer (Police) in fully observable MDP
+
+- Single agent POMDP  against base line evader
+- single agent POMDP adverserial training against Evader 
+	- learn advanced policies for both
+	- define new base for Evade/pursue
+- MA DEC-POMDP
+	- BaseLine: Multiagent with dummy factorization (no coordination), just argmax for each agent
+	- learn a good joint policy! QTRAN  paper
+	
+Finite-horizon problems can be solved by adding the number
+of steps left to the state.
+
+# Possible solutions to DEC-POMDP
+- MAPPO (muti agent PPO) 
+- MADDPG 
+- function factorization like QMIX 
+
 ## designing ENV for PPO
 
 Action {L,R,U,D,LL,RR,UU,DD,NA} :9 (discreet)

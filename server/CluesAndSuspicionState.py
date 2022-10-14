@@ -65,14 +65,18 @@ class CluesAndSuspicionState(GameState):
         self.game.highlightedSpots = self.getAdjacentSpots()
         self.game.highlightedEdges = self.getAdjacentEdges()
 
-    def getAdjacentSpots(self):
+    def getAdjacentSpots(self,onlyFromNavTree=False):
         if not self.nextUnSearchedPolice():
             return []
         adj = gt.getAdjacentSpotsFromCrossing(
             self.game.g, self.nextUnSearchedPolice()["node"])
 
-        adj = list(filter(lambda x: x not in self.game.kills and x not in self.game.clues
+        if onlyFromNavTree:
+            adj = list(filter(lambda x: x not in self.game.kills and x not in self.game.clues
                           and x not in self.seen and x in self.game.navGraph, adj))
+        else:
+            adj = list(filter(lambda x: x not in self.game.kills and x not in self.game.clues
+                          and x not in self.seen, adj))
         return adj
 
     def getAdjacentEdges(self):

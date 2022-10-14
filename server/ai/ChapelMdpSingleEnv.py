@@ -88,8 +88,8 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
                 fixedPolicStart="n162" # later place police randomly
                 state: AlarmWhistlesState = self.game.currentState
                 state.placePolice(fixedPolicStart)
-                if state.isDone():
-                    self.game.changeState(state.getNextState())
+                assert(state.isDone())
+                self.game.changeState(state.getNextState())
                 self.reward=0
 
 
@@ -99,8 +99,8 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
                 moveToSpot=gl.idxtoNode(self.game.gPolice,action)
                 # print(f"action:{action}, moveToSpot:{moveToSpot}")
                 state.movePolice(moveToSpot) #from move action
-                if state.isDone():
-                    self.game.changeState(state.getNextState())
+                assert(state.isDone())
+                self.game.changeState(state.getNextState())
 
                 if self.game.currentState.matches(GameStateType.CLUES_AND_SUSPICION):
                     state: CluesAndSuspicionState = self.game.currentState
@@ -108,17 +108,17 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
                     # print(f"searchableSpots:{searchableSpots}")
                     for spot in searchableSpots:
                         if (self.jack.searchForJack(spot)): # jack was there at some time
-                            print("Clue Found")
+                            # print("Clue Found")
                             state.searchClue(spot)
                             self.reward=10
                             if self.jack.arrestJack(spot):
-                                print("Arrest Found")
+                                # print("Arrest Found")
                                 self.reward=1000
                                 self.done
                         else:
                             state.searchEmpty(spot)
-                    if state.isDone():
-                        self.game.changeState(state.getNextState())
+                    assert(state.isDone())
+                    self.game.changeState(state.getNextState())
 
         self.reward=-1
         observation=self.getObservation()

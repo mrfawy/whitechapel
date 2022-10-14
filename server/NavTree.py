@@ -247,9 +247,10 @@ def calcFutureCandidateScores(navGrap: nx.DiGraph, gBoard: nx.Graph, gJack: nx.G
 
 
 def searchSpotEmpty(navGraph: nx.DiGraph, node):
-    removeNodesEdges(navGraph, [node])
-    navGraph.graph['lastPivots'] = [
-        v for v in navGraph.graph['lastPivots'] if v != node]
+    pass
+    # removeNodesEdges(navGraph, [node])
+    # navGraph.graph['lastPivots'] = [
+    
 
 
 def removeNodesEdges(navGraph: nx.DiGraph, nodes):
@@ -262,32 +263,34 @@ def removeNodesEdges(navGraph: nx.DiGraph, nodes):
 
 
 def searchSpotClue(navGraph: nx.DiGraph, clueNode, kStep, kills):
+    
+    pass
 
-    tobeRemoved = {}
-
-    for kill in kills:
-        dp = calcNumPathsAtKSteps(navGraph, kill, kStep)
-        count, v_idx = calcNumPathsAtKStepsArr(navGraph, kill, kStep)
-        for v in navGraph.nodes:
-            if v not in kills and v != clueNode:
-                pathExist = False
-                for i in range(1, kStep+1):
-                    # case kill -> clue -> anynode
-                    if count[v_idx[kill]][v_idx[clueNode]][i] >= 1 and count[v_idx[clueNode]][v_idx[v]][kStep-i] >= 1:
-                        pathExist = True
-                    # case kill -> anynode -> clue
-                    if count[v_idx[kill]][v_idx[v]][i] >= 1 and count[v_idx[v]][v_idx[clueNode]][kStep-i] >= 1:
-                        pathExist = True
-                if not pathExist:
-                    if v in tobeRemoved:
-                        tobeRemoved[v] = tobeRemoved[v]+1
-                    else:
-                        tobeRemoved[v] = 1
-
-    removeList = [v for v, n in tobeRemoved.items() if n == len(kills)]
-    # effectivly just removing edges around these nodes
-    removeNodesEdges(navGraph, removeList)
-    navGraph.graph['lastPivots'] = gt.nextClue(navGraph, clueNode)
+    # tobeRemoved = {}
+    #
+    # for kill in kills:
+    #     dp = calcNumPathsAtKSteps(navGraph, kill, kStep)
+    #     count, v_idx = calcNumPathsAtKStepsArr(navGraph, kill, kStep)
+    #     for v in navGraph.nodes:
+    #         if v not in kills and v != clueNode:
+    #             pathExist = False
+    #             for i in range(1, kStep+1):
+    #                 # case kill -> clue -> anynode
+    #                 if count[v_idx[kill]][v_idx[clueNode]][i] >= 1 and count[v_idx[clueNode]][v_idx[v]][kStep-i] >= 1:
+    #                     pathExist = True
+    #                 # case kill -> anynode -> clue
+    #                 if count[v_idx[kill]][v_idx[v]][i] >= 1 and count[v_idx[v]][v_idx[clueNode]][kStep-i] >= 1:
+    #                     pathExist = True
+    #             if not pathExist:
+    #                 if v in tobeRemoved:
+    #                     tobeRemoved[v] = tobeRemoved[v]+1
+    #                 else:
+    #                     tobeRemoved[v] = 1
+    #
+    # removeList = [v for v, n in tobeRemoved.items() if n == len(kills)]
+    # # effectivly just removing edges around these nodes
+    # removeNodesEdges(navGraph, removeList)
+    
 
 
 def getPossibleHideouts(navGraph: nx.DiGraph):

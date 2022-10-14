@@ -4,7 +4,6 @@ import os
 
 
 def mapNodeToidx(g):
-   
     v_id={}
     id_v={}
     i=0
@@ -13,6 +12,7 @@ def mapNodeToidx(g):
         id_v[i]=v
         i=i+1
     return v_id,id_v
+
 def nodetoIdx(g, label):
     v_id,_=mapNodeToidx(g)
     return v_id[label]

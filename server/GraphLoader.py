@@ -3,9 +3,26 @@ import GraphTraversal as gt
 import os
 
 
-def nodeLabeltoIdx(g, label):
-    return [x for x in g.nodes() if g.nodes[x]['label'] == label][0]
+def mapNodeToidx(g):
+   
+    v_id={}
+    id_v={}
+    i=0
+    for v in g.nodes:
+        v_id[v]=i
+        id_v[i]=v
+        i=i+1
+    return v_id,id_v
+def nodetoIdx(g, label):
+    v_id,_=mapNodeToidx(g)
+    return v_id[label]
 
+def idxtoNode(g,idx):
+    _,id_v=mapNodeToidx(g)
+    return id_v[idx]
+
+def idxtoNodeLabel(g,idx):
+    return g.nodes[idxtoNode(g,idx)]["label"]
 
 def loadGraph(graphPath="./board/board.graphml.gz", alleyPath="./board/alley.json"):
     g = nx.read_graphml(graphPath)

@@ -11,7 +11,7 @@ import GameState
 
 
 class Game:
-    def __init__(self, id, graph: nx.Graph):
+    def __init__(self, id, graph: nx.Graph,policeCount=5):
         self.id = id
         self.currentState = None
         self.turn = None
@@ -28,7 +28,7 @@ class Game:
         self.currentNight = {
             "id": 0,
             "moves": GameUtils.getDefaultMoves(),
-            "police": GameUtils.getDefaultPolice(),
+            "police": GameUtils.getDefaultPolice(policeCount),
             "searches": {}
 
         }
@@ -36,6 +36,9 @@ class Game:
         self.highlightedSpots = []
         self.highlightedEdges = []
         self.advanceNight()
+
+    def getMovesLeft(self):
+        return len(self.currentNight["moves"])-self.kSteps
 
     def changeState(self, gameState: GameState.GameState):
         self.currentState = gameState
@@ -58,7 +61,7 @@ class Game:
     def advanceJack(self, isCoach=False, isAlley=False):
         for i in range(0, len(self.currentNight['moves'])):
             if self.currentNight['moves'][i]['hasJack']:
-                if i < len(self.currentNight['moves'])-1:
+                if i in range(len(self.currentNight['moves'])):
                     self.currentNight['moves'][i]['hasJack'] = False
                     self.currentNight['moves'][i+1]['hasJack'] = True
 

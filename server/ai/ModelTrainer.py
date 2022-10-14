@@ -2,7 +2,8 @@
 import EnvLoader
 import gym
 from stable_baselines3.common.callbacks import CallbackList, CheckpointCallback, EveryNTimesteps ,EvalCallback
-from stable_baselines3 import PPO
+from sb3_contrib import MaskablePPO
+from sb3_contrib.common.maskable.policies import MaskableActorCriticPolicy
 from stable_baselines3 import DQN
 import os
 
@@ -13,11 +14,12 @@ def trainModel(env,env_eval,steps,models_dir,logdir):
         if not os.path.exists(d):
             os.makedirs(d)
 
+    print("Training model")
+
     env.reset()
     
-   
 
-    model = PPO('MlpPolicy', env, verbose=1, tensorboard_log=logdir)
+    model = MaskablePPO('MlpPolicy', env, verbose=1, tensorboard_log=logdir)
     # model = DQN('MlpPolicy', env, verbose=1, tensorboard_log=logdir)
     
     checkpoint_callback = CheckpointCallback(save_freq=50000, save_path=models_dir)
@@ -30,6 +32,7 @@ def trainModel(env,env_eval,steps,models_dir,logdir):
     return model.learn(steps, callback=callback)
     
 def doTrain(models_dir,logdir):
+    EnvLoader.checkenv()
     env =EnvLoader.getEnv()
     env_eval =EnvLoader.getEnv()
     trainModel(env,env_eval,2e6,models_dir,logdir)

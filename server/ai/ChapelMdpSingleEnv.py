@@ -1,0 +1,113 @@
+import gym
+from gym import spaces
+from gym.spaces import MultiDiscrete,Discrete
+import numpy as np
+from sb3_contrib.common.envs import InvalidActionEnvDiscrete
+import time
+import GraphLoader as gl
+from Game import Game
+from StartMoveState import StartMoveState
+import NavTree as nt
+from Jack import Jack
+from GameStateType import GameStateType
+from AlarmWhistlesState import AlarmWhistlesState
+from HuntingTheMonsterState import HuntingTheMonsterState
+from CluesAndSuspicionState import CluesAndSuspicionState
+#Belief state: (movesleft,jackStart,jackGoal,jackLocation,policeLoc) |S|=20*8*195*195*234=7.3M states 
+
+class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
+
+    def __init__(self,delay=0.5):
+        super(ChapelMdpSingleEnv, self).__init__()
+
+        self.delay=delay
+
+        self.jack=Jack()
+        self.game = Game("id", gl.loadGraph(),policeCount=1)
+
+        # move to
+        self.action_space =Discrete(len(self.game.gPolice.nodes)) 
+
+        self.observation_space = spaces.MultiDiscrete([21, #Moves left
+                                                            len(self.game.gJack.nodes),   #jack start location
+                                                          len(self.game.gJack.nodes),   #jack location
+                                                          len(self.game.gPolice.nodes), #police location
+                                                    ])
+        # print(self.observation_space)
+    def getObservation(self):
+        obs=[self.game.getMovesLeft(), #moves left
+            gl.nodetoIdx(self.game.gJack,self.jack.trace[0]), #jack start 
+            gl.nodetoIdx(self.game.gJack,self.jack.trace[-1]), #jack location
+            gl.nodetoIdx(self.game.gPolice,self.game.currentNight["police"][0]["node"]) #police location
+        ]
+        obs= np.array(obs)
+
+        print(f"movesLeft:{obs[0]},jackStart:{gl.idxtoNodeLabel(self.game.gJack,obs[1])},jackLoc:{gl.idxtoNodeLabel(self.game.gJack,obs[2])},policeLoc:{gl.idxtoNode(self.game.gPolice,obs[3])}, state:{self.game.currentState}")
+        return obs
+
+        
+    def action_masks(self):
+
+        print("masks!!")
+
+        if self.game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
+            state: HuntingTheMonsterState = self.game.currentState
+
+    def step(self, action):
+        print("step")
+
+
+        # Takes step after fixed time
+        t_end = time.time() + self.delay
+        k = -1
+        while time.time() < t_end:
+            if k == -1:
+                pass #wait
+            else:
+                continue
+        info={}
+        self.reward=0
+        self.done=False
+
+        if self.game.turn=="jack":
+            self.jack.step(self.game)
+
+        else:
+
+            if self.game.currentState.matches(GameStateType.ALARM_WHISTLES):
+                fixedPolicStart="n162" # later place police randomly
+                state: AlarmWhistlesState = self.game.currentState
+                state.placePolice(fixedPolicStart)
+                if state.isDone():
+                    self.game.changeState(state.getNextState())
+
+
+            elif self.game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
+                state: HuntingTheMonsterState = self.game.currentState
+                #action is an index in gPolice 
+                state.movePolice(gl.idxtoNode(self.game.gPolice,action)) #from move action
+                if state.isDone():
+                    self.game.changeState(state.getNextState())
+                    pass
+
+        observation=self.getObservation()
+        return observation, self.reward, self.done, info
+
+
+    def reset(self):
+        print("restting")
+        self.jack=Jack()
+        self.game = Game("id", gl.loadGraph(),policeCount=1)
+        self.game.changeState(StartMoveState(self.game))
+        self.jack.step(self.game) #start move
+        self.jack.step(self.game) #corpse on the side
+
+        if self.game.currentState.matches(GameStateType.ALARM_WHISTLES):
+            fixedPolicStart="n162" # later place police randomly
+            state: AlarmWhistlesState = self.game.currentState
+            state.placePolice(fixedPolicStart)
+            if state.isDone():
+                self.game.changeState(state.getNextState())
+        
+        return self.getObservation()
+

@@ -41,9 +41,9 @@ def getRandomPoliceHead():
     return random.choice(getPoliceMembers())
 
 
-def getDefaultPolice():
+def getDefaultPolice(policeCount):
     x = [{"id": p, "node": ""} for p in getPoliceMembers()]
-    return random.sample(x, len(x))
+    return random.sample(x,policeCount)
 
 
 def getDefaultMoves():

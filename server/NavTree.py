@@ -19,12 +19,6 @@ def addNewNode(navGraph: nx.DiGraph, node, gBoard: nx.Graph):
     if node not in navGraph.nodes:
         navGraph.add_node(node, **gBoard.nodes[node])
 
-def nodetoIdx(g:nx.DiGraph,node):
-    idx_v = list(g.nodes)
-    v_idx = {}
-    for i in range(len(idx_v)):
-        v_idx[idx_v[i]] = i
-    return v_idx[node]
 
 def calcNumPathsAtKStepsArr(g: nx.DiGraph, u, k):
     # A Dynamic programming based function to count walks from u to v with k edges
@@ -222,11 +216,14 @@ def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
     distance={}
     for v in navGraph.nodes:
         for u in startingfrom:
-            d=gt.shortestPathLen(navGraph,u,v)
-            if v in distance:
-                distance[v]=min(distance[v],d)
-            else:
-                distance[v]=d
+            try:
+                d=gt.shortestPathLen(navGraph,u,v)
+                if v in distance:
+                    distance[v]=min(distance[v],d)
+                else:
+                    distance[v]=d
+            except:
+                distance[v]=0
 
     frontLineFactor=10
     for v in score:

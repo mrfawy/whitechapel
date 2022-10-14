@@ -27,6 +27,10 @@ class CluesAndSuspicionState(GameState):
         while self.nextUnSearchedPolice() and not self.getAdjacentSpots():
             self.searchedPolice.append(self.nextUnSearchedPolice()['id'])
 
+        if not self.nextUnSearchedPolice():
+            self.done()
+            self.setNextState(es.EscapeInTheNightState(self.game))
+
     def searchEmpty(self, spotId):
         if spotId in self.getAdjacentSpots():
             self.game.searchSpot(spotId)

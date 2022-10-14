@@ -14,8 +14,9 @@ class Jack:
         self.trace=list()
         self.firstMove="V"
         self.kill="n40"
+        self.goal="n419"
         self.path= ["n71","n63","n297","n384","n406","n408","n410","n419"]
-        pass
+        self.done=False
 
     def getPossibleStartLocations(self):
         return ["n40","n62","n298","n328","n356","n380","n381","n404"]
@@ -27,9 +28,11 @@ class Jack:
 
     #return true if jack is there
     def arrestJack(self,spotId):
-        return spotId==self.trace[-1]
+        self.done=spotId==self.trace[-1]
+        return self.done
 
     def step(self,game):
+        # print("jack step..")
         if game.currentState.matches(GameStateType.START_MOVE_STATE):
             state: StartMoveState= game.currentState
             state.startMove(self.firstMove)
@@ -45,27 +48,15 @@ class Jack:
             state: EscapeInTheNightState = game.currentState
             state.nextNormal()
             self.trace.append(self.path[len(self.trace)-1]) #move down the path
+            if self.goal in self.trace:
+                self.done=True #yay!
             if state.isDone():
                 game.changeState(state.getNextState())
 
 
 
 
-        pass
-
-    def addKill(self,game):
-        pass
-
-    def performNextMove(self,game):
-        pass
-
-    def onSearchSpot(self,game): 
-        pass
-    def onArretSpot(self,game):
-        pass
-    def isDone(self,game):
-        pass
-
+        
 
 
 

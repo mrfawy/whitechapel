@@ -17,7 +17,7 @@ from CluesAndSuspicionState import CluesAndSuspicionState
 
 class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
 
-    def __init__(self,delay=0.5):
+    def __init__(self,delay=0.0):
         super(ChapelMdpSingleEnv, self).__init__()
 
         self.delay=delay
@@ -42,21 +42,24 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         ]
         obs= np.array(obs)
 
-        print(f"movesLeft:{obs[0]},jackStart:{gl.idxtoNodeLabel(self.game.gJack,obs[1])},jackLoc:{gl.idxtoNodeLabel(self.game.gJack,obs[2])},policeLoc:{gl.idxtoNode(self.game.gPolice,obs[3])}, state:{self.game.currentState}")
+        # print(f"movesLeft:{obs[0]},jackStart:{gl.idxtoNodeLabel(self.game.gJack,obs[1])},jackLoc:{gl.idxtoNodeLabel(self.game.gJack,obs[2])},policeLoc:{gl.idxtoNode(self.game.gPolice,obs[3])}, state:{self.game.currentState}")
         return obs
 
         
     def action_masks(self):
 
-        print("masks!!")
-
+        mask=np.zeros(len(self.game.gPolice.nodes))
         if self.game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
             state: HuntingTheMonsterState = self.game.currentState
+            mask=np.zeros(len(self.game.gPolice.nodes))
+           
+            for i in [gl.nodetoIdx(self.game.gPolice,adj) for adj in state.adjacentCrossings()]:
+                mask[i]=1
+
+        return mask
+            
 
     def step(self, action):
-        print("step")
-
-
         # Takes step after fixed time
         t_end = time.time() + self.delay
         k = -1
@@ -66,36 +69,64 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
             else:
                 continue
         info={}
-        self.reward=0
+        self.reward=-1
         self.done=False
 
         if self.game.turn=="jack":
-            self.jack.step(self.game)
+            if self.game.getMovesLeft():
+                self.jack.step(self.game)
+                if self.jack.done: #jack won :(
+                    self.reward=-1000
+                    self.done=True
+            else: #jack ran out of moves
+                self.reward=1000
+                self.done=True
 
         else:
-
+            # print("agent step..")
             if self.game.currentState.matches(GameStateType.ALARM_WHISTLES):
                 fixedPolicStart="n162" # later place police randomly
                 state: AlarmWhistlesState = self.game.currentState
                 state.placePolice(fixedPolicStart)
                 if state.isDone():
                     self.game.changeState(state.getNextState())
+                self.reward=0
 
 
             elif self.game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
                 state: HuntingTheMonsterState = self.game.currentState
                 #action is an index in gPolice 
-                state.movePolice(gl.idxtoNode(self.game.gPolice,action)) #from move action
+                moveToSpot=gl.idxtoNode(self.game.gPolice,action)
+                # print(f"action:{action}, moveToSpot:{moveToSpot}")
+                state.movePolice(moveToSpot) #from move action
                 if state.isDone():
                     self.game.changeState(state.getNextState())
-                    pass
 
+                if self.game.currentState.matches(GameStateType.CLUES_AND_SUSPICION):
+                    state: CluesAndSuspicionState = self.game.currentState
+                    searchableSpots=state.getAdjacentSpots()
+                    # print(f"searchableSpots:{searchableSpots}")
+                    for spot in searchableSpots:
+                        if (self.jack.searchForJack(spot)): # jack was there at some time
+                            print("Clue Found")
+                            state.searchClue(spot)
+                            self.reward=10
+                            if self.jack.arrestJack(spot):
+                                print("Arrest Found")
+                                self.reward=1000
+                                self.done
+                        else:
+                            state.searchEmpty(spot)
+                    if state.isDone():
+                        self.game.changeState(state.getNextState())
+
+        self.reward=-1
         observation=self.getObservation()
         return observation, self.reward, self.done, info
 
 
     def reset(self):
-        print("restting")
+        # print("restting")
         self.jack=Jack()
         self.game = Game("id", gl.loadGraph(),policeCount=1)
         self.game.changeState(StartMoveState(self.game))

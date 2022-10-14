@@ -76,10 +76,10 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
             if self.game.getMovesLeft():
                 self.jack.step(self.game)
                 if self.jack.done: #jack won :(
-                    self.reward=-1000
+                    self.reward=-100
                     self.done=True
             else: #jack ran out of moves
-                self.reward=1000
+                self.reward=100
                 self.done=True
 
         else:
@@ -103,6 +103,7 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
                 self.game.changeState(state.getNextState())
 
                 if self.game.currentState.matches(GameStateType.CLUES_AND_SUSPICION):
+                    self.reward=-1
                     state: CluesAndSuspicionState = self.game.currentState
                     searchableSpots=state.getAdjacentSpots()
                     # print(f"searchableSpots:{searchableSpots}")
@@ -110,17 +111,16 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
                         if (self.jack.searchForJack(spot)): # jack was there at some time
                             # print("Clue Found")
                             state.searchClue(spot)
-                            self.reward=10
+                            self.reward=0
                             if self.jack.arrestJack(spot):
                                 # print("Arrest Found")
-                                self.reward=1000
+                                self.reward=100
                                 self.done
                         else:
                             state.searchEmpty(spot)
                     assert(state.isDone())
                     self.game.changeState(state.getNextState())
 
-        self.reward=-1
         observation=self.getObservation()
         return observation, self.reward, self.done, info
 

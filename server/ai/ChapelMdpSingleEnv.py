@@ -13,14 +13,18 @@ from GameStateType import GameStateType
 from AlarmWhistlesState import AlarmWhistlesState
 from HuntingTheMonsterState import HuntingTheMonsterState
 from CluesAndSuspicionState import CluesAndSuspicionState
+import cv2
+import math
+
 #Belief state: (movesleft,jackStart,jackGoal,jackLocation,policeLoc) |S|=20*8*195*195*234=7.3M states 
 
 class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
 
-    def __init__(self,delay=0.0):
+    def __init__(self):
         super(ChapelMdpSingleEnv, self).__init__()
 
-        self.delay=delay
+        self.delay=0.0
+        self.img = np.zeros((500,500,3),dtype='uint8')
 
         self.jack=Jack()
         self.game = Game("id", gl.loadGraph(),policeCount=1)
@@ -49,8 +53,6 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         jackNode=self.game.gJack.nodes[self.jack.trace[-1]]
         policeNode=self.game.gPolice.nodes[self.game.currentNight["police"][0]["node"]]
 
-        isLeft=float(jackNode["x"])-float(policeNode["x"])<0
-        isDown=float(jackNode["y"])-float(policeNode["y"])>0
 
         obs=[self.game.getMovesLeft() #moves left
             # isLeft,isDown,
@@ -84,7 +86,7 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         k = -1
         while time.time() < t_end:
             if k == -1:
-                pass #wait
+                k = cv2.waitKey(125)
             else:
                 continue
         info={}
@@ -115,7 +117,8 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
             elif self.game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
                 state: HuntingTheMonsterState = self.game.currentState
                 #action is an index in gPolice 
-                moveToSpot=gl.idxtoNode(self.game.gPolice,action)
+                moveToSpot=gl.idxtoNode(self.game.gPolice,int(action))
+
                 # print(f"action:{action}, moveToSpot:{moveToSpot}")
                 state.movePolice(moveToSpot) #from move action
                 assert(state.isDone())
@@ -143,6 +146,7 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
 
         observation=self.getObservation()
         # print(f"reward:{self.reward}")
+        # self.render()
         return observation, self.reward, self.done, info
 
 
@@ -163,3 +167,25 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         
         return self.getObservation()
 
+
+    def renderLoc(self,loc,color):
+        cv2.circle(self.img,(int(math.floor(float(loc["x"]))/5) ,int(math.floor(float(loc["y"]))/5)) ,5,color,-1)
+
+
+    def render(self, mode='human'):
+        obs=self.getObservation()
+        jackLoc=self.game.g.nodes[gl.idxtoNode(self.game.gJack,obs[1])]
+        jackGoal=self.game.g.nodes[gl.idxtoNode(self.game.gJack,obs[2])]
+        policeLoc=self.game.g.nodes[gl.idxtoNode(self.game.gPolice,obs[3])]
+        self.delay=.05
+
+        cv2.imshow('a',self.img)
+        self.img = np.zeros((500,500,3),dtype='uint8')
+
+        self.renderLoc(jackLoc,(0,0,255))
+        self.renderLoc(jackGoal,(0,255,0))
+        self.renderLoc(policeLoc,(255,0,0))
+
+            
+    def close(Self):
+        cv2.destroyAllWindows()

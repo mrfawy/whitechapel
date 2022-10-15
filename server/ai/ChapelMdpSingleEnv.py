@@ -34,9 +34,10 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         #                                                   len(self.game.gPolice.nodes), #police location
         
 
-        self.observation_space = spaces.MultiDiscrete([21, #Moves left
-                                                        2,2 #relative dir
-                                                       ,len(self.game.gPolice.nodes), #police location
+        self.observation_space = spaces.MultiDiscrete([21 #Moves left
+                                                       ,len(self.game.gJack.nodes)   #jack location
+                                                       ,len(self.game.gJack.nodes)   #jack goal
+                                                       ,len(self.game.gPolice.nodes) #police location
                                                     ])
         # print(self.observation_space)
     def getObservation(self):
@@ -51,9 +52,11 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         isLeft=float(jackNode["x"])-float(policeNode["x"])<0
         isDown=float(jackNode["y"])-float(policeNode["y"])>0
 
-        obs=[self.game.getMovesLeft(), #moves left
-            isLeft,isDown,
-           gl.nodetoIdx(self.game.gPolice,self.game.currentNight["police"][0]["node"]) #police location
+        obs=[self.game.getMovesLeft() #moves left
+            # isLeft,isDown,
+            ,gl.nodetoIdx(self.game.gJack,self.jack.trace[-1]) #jack location
+            ,gl.nodetoIdx(self.game.gJack,self.jack.goal) #jack goal
+           ,gl.nodetoIdx(self.game.gPolice,self.game.currentNight["police"][0]["node"]) #police location
         ]
 
         obs= np.array(obs)
@@ -127,12 +130,12 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
                         if (self.jack.searchForJack(spot)): # jack was there at some time
                             # print("Clue Found")
                             state.searchClue(spot)
-                            self.reward=0
+                            self.reward=1
                             if self.jack.arrestJack(spot):
                                 # print("Arrest Found")
                                 self.reward=100
                                 self.done=True
-                                break
+                            break #no more search 
                         else:
                             state.searchEmpty(spot)
                     assert(state.isDone())

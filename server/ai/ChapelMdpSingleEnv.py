@@ -28,20 +28,35 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         # move to
         self.action_space =Discrete(len(self.game.gPolice.nodes)) 
 
+        # self.observation_space = spaces.MultiDiscrete([21, #Moves left
+        #                                                     len(self.game.gJack.nodes),   #jack start location
+        #                                                   len(self.game.gJack.nodes),   #jack location
+        #                                                   len(self.game.gPolice.nodes), #police location
+        
+
         self.observation_space = spaces.MultiDiscrete([21, #Moves left
-                                                            len(self.game.gJack.nodes),   #jack start location
-                                                          len(self.game.gJack.nodes),   #jack location
-                                                          len(self.game.gPolice.nodes), #police location
+                                                        2,2 #relative dir
+                                                       ,len(self.game.gPolice.nodes), #police location
                                                     ])
         # print(self.observation_space)
     def getObservation(self):
-        obs=[self.game.getMovesLeft(), #moves left
-            gl.nodetoIdx(self.game.gJack,self.jack.trace[0]), #jack start 
-            gl.nodetoIdx(self.game.gJack,self.jack.trace[-1]), #jack location
-            gl.nodetoIdx(self.game.gPolice,self.game.currentNight["police"][0]["node"]) #police location
-        ]
-        obs= np.array(obs)
+        # obs=[self.game.getMovesLeft(), #moves left
+        #     gl.nodetoIdx(self.game.gJack,self.jack.trace[0]), #jack start 
+        #     gl.nodetoIdx(self.game.gJack,self.jack.trace[-1]), #jack location
+        #     gl.nodetoIdx(self.game.gPolice,self.game.currentNight["police"][0]["node"]) #police location
+        
+        jackNode=self.game.gJack.nodes[self.jack.trace[-1]]
+        policeNode=self.game.gPolice.nodes[self.game.currentNight["police"][0]["node"]]
 
+        isLeft=float(jackNode["x"])-float(policeNode["x"])<0
+        isDown=float(jackNode["y"])-float(policeNode["y"])>0
+
+        obs=[self.game.getMovesLeft(), #moves left
+            isLeft,isDown,
+           gl.nodetoIdx(self.game.gPolice,self.game.currentNight["police"][0]["node"]) #police location
+        ]
+
+        obs= np.array(obs)
         # print(f"movesLeft:{obs[0]},jackStart:{gl.idxtoNodeLabel(self.game.gJack,obs[1])},jackLoc:{gl.idxtoNodeLabel(self.game.gJack,obs[2])},policeLoc:{gl.idxtoNode(self.game.gPolice,obs[3])}, state:{self.game.currentState}")
         return obs
 
@@ -60,6 +75,7 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
             
 
     def step(self, action):
+        # print("step")
         # Takes step after fixed time
         t_end = time.time() + self.delay
         k = -1
@@ -73,7 +89,7 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         self.done=False
 
         if self.game.turn=="jack":
-            if self.game.getMovesLeft():
+            if self.game.getMovesLeft()>0:
                 self.jack.step(self.game)
                 if self.jack.done: #jack won :(
                     self.reward=-100
@@ -115,13 +131,15 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
                             if self.jack.arrestJack(spot):
                                 # print("Arrest Found")
                                 self.reward=100
-                                self.done
+                                self.done=True
+                                break
                         else:
                             state.searchEmpty(spot)
                     assert(state.isDone())
                     self.game.changeState(state.getNextState())
 
         observation=self.getObservation()
+        # print(f"reward:{self.reward}")
         return observation, self.reward, self.done, info
 
 

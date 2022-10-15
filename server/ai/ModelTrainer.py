@@ -19,7 +19,7 @@ def trainModel(env,env_eval,steps,models_dir,logdir):
     env.reset()
     
 
-    model = MaskablePPO('MlpPolicy', env, verbose=1,learning_rate=.0001 ,tensorboard_log=logdir)
+    model = MaskablePPO('MlpPolicy', env, verbose=1)
     # model = DQN('MlpPolicy', env, verbose=1, tensorboard_log=logdir)
     
     checkpoint_callback = CheckpointCallback(save_freq=50000, save_path=models_dir)

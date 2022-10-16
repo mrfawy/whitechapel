@@ -35,5 +35,5 @@ def doTrain(models_dir,logdir):
     # EnvLoader.checknv() #UNCOMMENT THIS TO VERIFY ENV!!
     env =EnvLoader.getEnv()
     env_eval =EnvLoader.getEnv()
-    trainModel(env,env_eval,1e5,models_dir,logdir)
+    trainModel(env,env_eval,1e6,models_dir,logdir)
 

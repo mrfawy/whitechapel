@@ -6,7 +6,7 @@ def loadModel(models_dir,env):
     # modelPath=f"{models_dir}/rl_model_1600000_steps"
     # modelPath=f"{models_dir}/best/best_model"
     # modelPath="./snake-ppo-model-v1"
-    modelPath=f"{models_dir}/rl_model_100000_steps"
+    modelPath=f"{models_dir}/rl_model_1000000_steps"
     model=MaskablePPO.load(modelPath, env=env)
     # model=DQN.load(modelPath, env=env)
     return model

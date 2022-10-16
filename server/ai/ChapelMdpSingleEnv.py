@@ -26,8 +26,8 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         self.delay=0.0
         self.img = np.zeros((500,500,3),dtype='uint8')
 
-        self.jack=Jack()
         self.game = Game("id", gl.loadGraph(),policeCount=1)
+        self.jack=None
 
         # move to
         self.action_space =Discrete(len(self.game.gPolice.nodes)) 
@@ -57,7 +57,7 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         obs=[self.game.getMovesLeft() #moves left
             # isLeft,isDown,
             ,gl.nodetoIdx(self.game.gJack,self.jack.trace[-1]) #jack location
-            ,gl.nodetoIdx(self.game.gJack,self.jack.goal) #jack goal
+            ,gl.nodetoIdx(self.game.gJack,self.jack.path[-1]) #jack goal
            ,gl.nodetoIdx(self.game.gPolice,self.game.currentNight["police"][0]["node"]) #police location
         ]
 
@@ -152,8 +152,8 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
 
     def reset(self):
         # print("restting")
-        self.jack=Jack()
         self.game = Game("id", gl.loadGraph(),policeCount=1)
+        self.jack=Jack(self.game)
         self.game.changeState(StartMoveState(self.game))
         self.jack.step(self.game) #start move
         self.jack.step(self.game) #corpse on the side

@@ -1,6 +1,6 @@
 import gym
 from gym import spaces
-from gym.spaces import MultiDiscrete,Discrete
+from gym.spaces import MultiDiscrete,Discrete,Box
 import numpy as np
 from sb3_contrib.common.envs import InvalidActionEnvDiscrete
 import time
@@ -38,28 +38,30 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         #                                                   len(self.game.gPolice.nodes), #police location
         
 
-        self.observation_space = spaces.MultiDiscrete([21 #Moves left
-                                                       ,len(self.game.gJack.nodes)   #jack location
-                                                       ,len(self.game.gJack.nodes)   #jack goal
-                                                       ,len(self.game.gPolice.nodes) #police location
-                                                    ])
-        # print(self.observation_space)
+        self.observation_space =gym.spaces.Box(low=0,high=1,shape=(
+                                                       len(self.game.gJack.nodes)+   #jack start
+                                                       len(self.game.gJack.nodes)+  #jack belief location
+                                                       len(self.game.gJack.nodes)+   #jack belief goal
+                                                       len(self.game.gPolice.nodes), #police location
+                                                    ),dtype=np.float32)
+        # print(self.observation_space.shape)
+
     def getObservation(self):
-        # obs=[self.game.getMovesLeft(), #moves left
-        #     gl.nodetoIdx(self.game.gJack,self.jack.trace[0]), #jack start 
-        #     gl.nodetoIdx(self.game.gJack,self.jack.trace[-1]), #jack location
-        #     gl.nodetoIdx(self.game.gPolice,self.game.currentNight["police"][0]["node"]) #police location
-        
-        jackNode=self.game.gJack.nodes[self.jack.trace[-1]]
-        policeNode=self.game.gPolice.nodes[self.game.currentNight["police"][0]["node"]]
+
+        # print(self.game.getCandidates())
+
+        jackStart=np.zeros(len(self.game.gJack.nodes))   #jack start
+        jackStart[gl.nodetoIdx(self.game.gJack,self.jack.trace[0])]=1 #jack start
+
+        jackbeliefLoc=np.zeros(len(self.game.gJack.nodes))
+        jackbeliefTarget=np.zeros(len(self.game.gJack.nodes))
 
 
-        obs=[self.game.getMovesLeft() #moves left
-            # isLeft,isDown,
-            ,gl.nodetoIdx(self.game.gJack,self.jack.trace[-1]) #jack location
-            ,gl.nodetoIdx(self.game.gJack,self.jack.path[-1]) #jack goal
-           ,gl.nodetoIdx(self.game.gPolice,self.game.currentNight["police"][0]["node"]) #police location
-        ]
+        policeLoc=np.zeros(len(self.game.gPolice.nodes))
+        policeLoc[gl.nodetoIdx(self.game.gPolice,self.game.currentNight["police"][0]["node"])]=1 #police location
+
+
+        obs=np.concatenate((jackStart,jackbeliefLoc,jackbeliefTarget,policeLoc))
 
         obs= np.array(obs)
         # print(f"movesLeft:{obs[0]},jackStart:{gl.idxtoNodeLabel(self.game.gJack,obs[1])},jackLoc:{gl.idxtoNodeLabel(self.game.gJack,obs[2])},policeLoc:{gl.idxtoNode(self.game.gPolice,obs[3])}, state:{self.game.currentState}")

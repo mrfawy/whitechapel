@@ -40,8 +40,8 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
 
         self.observation_space =gym.spaces.Box(low=0,high=1,shape=(
                                                        len(self.game.gJack.nodes)+   #jack start
-                                                       len(self.game.gJack.nodes)+  #jack belief location
-                                                       len(self.game.gJack.nodes)+   #jack belief goal
+                                                       # len(self.game.gJack.nodes)+  #jack belief location
+                                                       # len(self.game.gJack.nodes)+   #jack belief goal
                                                        len(self.game.gPolice.nodes), #police location
                                                     ),dtype=np.float32)
         # print(self.observation_space.shape)
@@ -62,6 +62,7 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
 
 
         obs=np.concatenate((jackStart,jackbeliefLoc,jackbeliefTarget,policeLoc))
+        obs=np.concatenate((jackStart,policeLoc))
 
         obs= np.array(obs)
         # print(f"movesLeft:{obs[0]},jackStart:{gl.idxtoNodeLabel(self.game.gJack,obs[1])},jackLoc:{gl.idxtoNodeLabel(self.game.gJack,obs[2])},policeLoc:{gl.idxtoNode(self.game.gPolice,obs[3])}, state:{self.game.currentState}")
@@ -135,7 +136,7 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
                         if (self.jack.searchForJack(spot)): # jack was there at some time
                             # print("Clue Found")
                             state.searchClue(spot)
-                            self.reward=1
+                            self.reward=5
                             if self.jack.arrestJack(spot):
                                 # print("Arrest Found")
                                 self.reward=100
@@ -187,6 +188,9 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         self.renderLoc(jackLoc,(0,0,255))
         self.renderLoc(jackGoal,(0,255,0))
         self.renderLoc(policeLoc,(255,0,0))
+
+        for clue in self.game.clues:
+          self.renderLoc(self.game.g.nodes[clue],(255,252,201))
 
             
     def close(Self):

@@ -32,12 +32,9 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         # move to
         self.action_space =Discrete(len(self.game.gPolice.nodes)) 
 
-        # self.observation_space = spaces.MultiDiscrete([21, #Moves left
-        #                                                     len(self.game.gJack.nodes),   #jack start location
-        #                                                   len(self.game.gJack.nodes),   #jack location
-        #                                                   len(self.game.gPolice.nodes), #police location
         
         self.jackStartLen=len(self.game.gJack.nodes)   #jack start
+
 
         self.observation_space =gym.spaces.Box(low=0,high=1,shape=(
                                                       self.jackStartLen+
@@ -45,13 +42,13 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
                                                        # len(self.game.gJack.nodes)+   #jack belief goal
                                                        len(self.game.gPolice.nodes), #police location
                                                     ),dtype=np.float32)
-        # print(self.observation_space.shape)
+
 
     def getObservation(self):
 
         # print(self.game.getCandidates())
 
-        jackStart=np.zeros(len(self.game.gJack.nodes))   #jack start
+        jackStart=np.zeros(self.jackStartLen)   #jack start
         jackStart[gl.nodetoIdx(self.game.gJack,self.jack.trace[0])]=1 #jack start
 
         jackbeliefLoc=np.zeros(len(self.game.gJack.nodes))
@@ -69,7 +66,7 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         # obs=np.concatenate((jackStart,jackbeliefLoc,jackbeliefTarget,policeLoc))
         obs=np.concatenate((jackStart,jackbeliefLoc,policeLoc))
 
-        obs= np.array(obs)
+        obs= np.array(obs,np.float32)
         # print(obs)
         # print(f"movesLeft:{obs[0]},jackStart:{gl.idxtoNodeLabel(self.game.gJack,obs[1])},jackLoc:{gl.idxtoNodeLabel(self.game.gJack,obs[2])},policeLoc:{gl.idxtoNode(self.game.gPolice,obs[3])}, state:{self.game.currentState}")
         return obs
@@ -174,7 +171,10 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
             if state.isDone():
                 self.game.changeState(state.getNextState())
         
-        return self.getObservation()
+        try:
+            return self.getObservation()
+        except: 
+            return 0
 
 
     def renderLoc(self,loc,color):

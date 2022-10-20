@@ -99,8 +99,8 @@ class Game:
         else:
             self.advanceJack()
             #UNCOMMENT to calc scores
-            # validMoveExists = nt.moveNormalStep(self.navGraph, self.g, self.gJack,
-                                                # self.kills, self.clues, self.kSteps, self.getPoliceList())
+            validMoveExists = nt.moveNormalStep(self.navGraph, self.g, self.gJack,
+                                                self.kills, self.clues, self.kSteps, self.getPoliceList())
 
         if not validMoveExists:
             self.gameOver = True
@@ -154,16 +154,16 @@ class Game:
     def searchSpot(self, nodeIdx, hasClue=False):
         if hasClue:
             self.clues.append(nodeIdx)
-        #     nt.searchSpotClue(self.navGraph, nodeIdx,
-        #                       self.kSteps, self.kills)
-        # else:
-        #     nt.searchSpotEmpty(self.navGraph, nodeIdx)
-        #     if nodeIdx in self.currentNight['searches']:
-        #         self.currentNight['searches'][nodeIdx].append(self.kSteps)
-        #     else:
-        #         self.currentNight['searches'][nodeIdx] = [self.kSteps]
-        #
-        # self.cacheCandidates()
+            nt.searchSpotClue(self.navGraph, nodeIdx,
+                              self.kSteps, self.kills)
+        else:
+            nt.searchSpotEmpty(self.navGraph, nodeIdx)
+            if nodeIdx in self.currentNight['searches']:
+                self.currentNight['searches'][nodeIdx].append(self.kSteps)
+            else:
+                self.currentNight['searches'][nodeIdx] = [self.kSteps]
+
+        self.cacheCandidates()
 
     def getGameSate(self):
         gameState = {

@@ -40,7 +40,7 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
 
         self.observation_space =gym.spaces.Box(low=0,high=1,shape=(
                                                        len(self.game.gJack.nodes)+   #jack start
-                                                       # len(self.game.gJack.nodes)+  #jack belief location
+                                                       len(self.game.gJack.nodes)+  #jack belief location
                                                        # len(self.game.gJack.nodes)+   #jack belief goal
                                                        len(self.game.gPolice.nodes), #police location
                                                     ),dtype=np.float32)
@@ -54,6 +54,10 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         jackStart[gl.nodetoIdx(self.game.gJack,self.jack.trace[0])]=1 #jack start
 
         jackbeliefLoc=np.zeros(len(self.game.gJack.nodes))
+        for c in self.game.getCandidates():
+            jackbeliefLoc[gl.nodetoIdx(self.game.gJack,c["node"])] = c["score"]
+
+
         jackbeliefTarget=np.zeros(len(self.game.gJack.nodes))
 
 
@@ -61,10 +65,11 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         policeLoc[gl.nodetoIdx(self.game.gPolice,self.game.currentNight["police"][0]["node"])]=1 #police location
 
 
-        obs=np.concatenate((jackStart,jackbeliefLoc,jackbeliefTarget,policeLoc))
-        obs=np.concatenate((jackStart,policeLoc))
+        # obs=np.concatenate((jackStart,jackbeliefLoc,jackbeliefTarget,policeLoc))
+        obs=np.concatenate((jackStart,jackbeliefLoc,policeLoc))
 
         obs= np.array(obs)
+        # print(obs)
         # print(f"movesLeft:{obs[0]},jackStart:{gl.idxtoNodeLabel(self.game.gJack,obs[1])},jackLoc:{gl.idxtoNodeLabel(self.game.gJack,obs[2])},policeLoc:{gl.idxtoNode(self.game.gPolice,obs[3])}, state:{self.game.currentState}")
         return obs
 
@@ -191,6 +196,12 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
 
         for clue in self.game.clues:
           self.renderLoc(self.game.g.nodes[clue],(255,252,201))
+
+        candidates=self.game.getCandidates()
+        maxScore=max([c["score"] for c in candidates])
+        for c in candidates:
+            clr=c["score"]/maxScore  *255
+            self.renderLoc(self.game.gJack.nodes[c["node"]],(clr,clr,clr))
 
             
     def close(Self):

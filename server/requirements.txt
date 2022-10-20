@@ -6,3 +6,6 @@ gunicorn
 eventlet==0.30.2
 imparaai-montecarlo
 numpy==1.21.4
+stable_baselines3
+stable-baselines3[extra]
+sb3-contrib

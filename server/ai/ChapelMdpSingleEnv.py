@@ -37,9 +37,10 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         #                                                   len(self.game.gJack.nodes),   #jack location
         #                                                   len(self.game.gPolice.nodes), #police location
         
+        self.jackStartLen=len(self.game.gJack.nodes)   #jack start
 
         self.observation_space =gym.spaces.Box(low=0,high=1,shape=(
-                                                       len(self.game.gJack.nodes)+   #jack start
+                                                      self.jackStartLen+
                                                        len(self.game.gJack.nodes)+  #jack belief location
                                                        # len(self.game.gJack.nodes)+   #jack belief goal
                                                        len(self.game.gPolice.nodes), #police location
@@ -182,17 +183,20 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
 
     def render(self, mode='human'):
         obs=self.getObservation()
-        jackLoc=self.game.g.nodes[gl.idxtoNode(self.game.gJack,obs[1])]
+
+
+        jackStart=self.game.g.nodes[gl.idxtoNode(self.game.gJack,np.argmax(obs[0:self.jackStartLen]))]
+
+        policeLoc=self.game.g.nodes[gl.idxtoNode(self.game.gPolice,np.argmax(obs[self.jackStartLen-1:]))]
+
         jackGoal=self.game.g.nodes[gl.idxtoNode(self.game.gJack,obs[2])]
-        policeLoc=self.game.g.nodes[gl.idxtoNode(self.game.gPolice,obs[3])]
         self.delay=.05
 
         cv2.imshow('a',self.img)
         self.img = np.zeros((500,500,3),dtype='uint8')
 
-        self.renderLoc(jackLoc,(0,0,255))
-        self.renderLoc(jackGoal,(0,255,0))
-        self.renderLoc(policeLoc,(255,0,0))
+        self.renderLoc(jackStart,(255,0,0))
+        self.renderLoc(policeLoc,(0,0,255))
 
         for clue in self.game.clues:
           self.renderLoc(self.game.g.nodes[clue],(255,252,201))

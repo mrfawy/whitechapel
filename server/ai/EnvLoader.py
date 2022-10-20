@@ -4,10 +4,13 @@ from ChapelMdpSingleEnv import ChapelMdpSingleEnv
 from sb3_contrib.common.wrappers import ActionMasker
 import gym
 import numpy as np
+from stable_baselines3.common.vec_env import SubprocVecEnv
 
 def getEnv(delay=0.0):
     # env = SnekEnv(delay)
-    env=ChapelMdpSingleEnv()
+    num_process=8
+    env = SubprocVecEnv([ChapelMdpSingleEnv for i in range(num_process)])
+    # env=ChapelMdpSingleEnv()
     return env
 
 def checkenv():

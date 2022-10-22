@@ -10,6 +10,7 @@ from CorpseOnSideWalkState import CorpseOnSideWalkState
 from StartMoveState import StartMoveState
 from Game import Game
 import GraphTraversal as gt
+import networkx as nx
 import random
 class Jack:
     def __init__(self,game:Game):
@@ -27,15 +28,22 @@ class Jack:
         return ["n40","n71","n63","n297","n384","n406","n408","n410","n419"]
 
 
-    def assembleRandomPath(self,distanceMin=7,distanceMax=9):
+    def assembleRandomPath(self,distanceMin=8,distanceMax=14):
         kill=random.choice(self.getPossibleStartLocations())
         pathMaxLength=random.choice(range(distanceMin,distanceMax))
         path=[kill]
+        i=0
         while True:
-            p=gt.shortestPath(self.game.gJack,path[0],random.choice(list(self.game.gJack.nodes)))
-            if len(p)>=pathMaxLength:
-                path=p
+            n=random.choice(list(nx.neighbors(self.game.gJack, path[-1])))
+            if n not in path:
+                path.append(n)
+            if len(path)>=pathMaxLength:
                 break;
+            i+=1
+            #restart if stuck
+            if i>20:
+                i=0
+                path=[kill]
 
         return path
             

@@ -39,7 +39,6 @@ def test_disconnect():
 def newGame(roomId):
     global game
     game = Game(roomId, gl.loadGraph())
-    game.changeState(StartMoveState(game))
     join_room(roomId)
     emit('state/changed', to=game.id)
     emit('notify/toast', "Starting new game!", to=game.id)

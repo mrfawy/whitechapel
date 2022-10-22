@@ -37,6 +37,11 @@ class Game:
         self.highlightedEdges = []
         self.advanceNight()
 
+
+    def getPossibleStartLocations(self):
+        base=["n40","n62","n298","n328","n356","n380","n381","n404"]
+        return base
+
     def getMovesLeft(self):
         return len(self.currentNight["moves"])-self.kSteps
 
@@ -109,6 +114,7 @@ class Game:
         self.cacheCandidates()
 
     def advanceNight(self):
+        # print("advance night --------------")
         if self.currentNight['id'] == len(GameUtils.getNightSpecs()):
             self.gameOver = True
         else:
@@ -124,7 +130,7 @@ class Game:
                 (n for n in GameUtils.getNightSpecs() if n['id'] == self.currentNight['id']+1), None)
 
             if nextNight:
-                self.turn = None
+                self.turn = ""
                 self.gameOver = False
                 self.cache = {}
                 self.navGraph = nt.create()
@@ -140,6 +146,8 @@ class Game:
                 # random.shuffle(self.currentNight['police']) #UNCOMMENT keep order or agents not to confuse RL
 
                 self.cacheCandidates()
+
+            self.changeState(StartMoveState(self))
 
     def cacheCandidates(self):
         self.cache['critical'] = nt.calcCandidateScores(
@@ -185,3 +193,5 @@ class Game:
 
         }
         return gameState
+
+from StartMoveState import StartMoveState

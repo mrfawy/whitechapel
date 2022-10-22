@@ -18,7 +18,7 @@ def getNightSpecs():
         },
         {
             "id": 3,
-            "maxKills": 2,
+            "maxKills": 1, #UNCOMMENT TO MAKE IT 2 for 3rd night!
             "maxCoach": 2,
             "maxAlley": 1,
         },

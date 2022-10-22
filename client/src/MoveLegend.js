@@ -11,7 +11,7 @@ const imageMap = {
   alley: moveAlley,
   coach: moveCoach,
   start: moveStart,
-  normal: "",
+  normal: null
 };
 const getImg = (moveType, hasJack) => (hasJack ? moveJack : imageMap[moveType]);
 
@@ -37,11 +37,14 @@ function MoveLegend() {
             onClick={() => onMoveClick("btn-move", move)}
           >
             <circle cx={width / 2} cy={width / 2} r={width / 2} />
-            <image
-              width={width}
-              height={width}
-              href={getImg(move.type, move.hasJack)}
-            />
+			{getImg(move.type, move.hasJack)!=null ?
+			(
+				<image
+				  width={width}
+				  height={width}
+				  href={getImg(move.type, move.hasJack)}
+				/>) :<></>
+			}
             <text x={width / 2} y={width / 2}>
               {move.id}
             </text>

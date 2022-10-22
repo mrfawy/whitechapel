@@ -58,10 +58,11 @@ class CluesAndSuspicionState(GameState):
         if self.nextUnSearchedPolice():
             self.game.turn = self.nextUnSearchedPolice()["id"]
 
-
-        if not self.nextUnSearchedPolice():
+        else:
             self.done()
             self.setNextState(es.EscapeInTheNightState(self.game))
+
+        self.skipTurnIfnothingSearchable()
 
         self.game.highlightedSpots = self.getAdjacentSpots()
         self.game.highlightedEdges = self.getAdjacentEdges()

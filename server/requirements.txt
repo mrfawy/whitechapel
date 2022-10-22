@@ -9,4 +9,5 @@ numpy==1.21.4
 stable-baselines3[extra]
 sb3-contrib==1.6.2
 opencv-python==4.6.0.66
+pytest
 

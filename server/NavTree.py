@@ -96,8 +96,7 @@ def moveCoachStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills
     #  coach doesn't make loops
     hideouts = []
     for kill in kills:
-        dp = calcNumPathsAtKSteps(navGraph, kill, k)
-        extendFrom = [n for n, v in dp.items() if v >= 1]
+        extendFrom = [n for n in navGraph.nodes]
         validMoveExists = False
         for n in extendFrom:
             for next in list(nx.neighbors(gJack, n)):
@@ -206,12 +205,6 @@ def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
             else:
                 score[v]=min(score[v],shortestPaths[v])
 
-    #remove unreachable Nodes
-    unreachables=list()
-    for v in navGraph:
-        if v not in score and v not in startingfrom:
-            unreachables.append(v)
-    navGraph.remove_nodes_from(unreachables)
             
     scores = [{"node": n, "score": s/k} for n, s in score.items()]
     scores = [x for x in scores if x["score"] > 0]
@@ -228,10 +221,17 @@ def calcFutureCandidateScores(navGrap: nx.DiGraph, gBoard: nx.Graph, gJack: nx.G
     return res
 
 
-def searchSpotEmpty(navGraph: nx.DiGraph, node):
+def searchSpotEmpty(navGraph: nx.DiGraph, node,clues,kills):
     if navGraph.has_node(node):
         navGraph.remove_node(node)
     
+    #remove unreachable Nodes
+    unreachables=list()
+    for k in kills:
+        for v in navGraph.nodes:
+            if v not in kills and v not in clues and not nx.has_path(navGraph,k,v):
+                unreachables.append(v)
+    navGraph.remove_nodes_from(unreachables)
 
 
 def removeNodesEdges(navGraph: nx.DiGraph, nodes):
@@ -245,16 +245,46 @@ def removeNodesEdges(navGraph: nx.DiGraph, nodes):
 
 def searchSpotClue(navGraph: nx.DiGraph, clueNode,clues, kStep, kills):
     
+    if not navGraph.has_node(clueNode):
+        #propably an old clue 
+        return
+
+
     tobeRemoved = list()
-    for v in navGraph:
-        if v not in clues:
+    for v in navGraph.nodes:
+        if v not in clues and v not in kills:
             # case kill -> clue -> anynode
-            # case kill -> anynode -> clue
             # print(f"clueNode:{clueNode}")
-            if not nx.has_path(navGraph,clueNode,v) and not nx.has_path(navGraph,v,clueNode):
+            if not nx.has_path(navGraph,clueNode,v):
+                tobeRemoved.append(v)
+            #if it takes longer to reach kill-clue+ clue-node than to reach node directly from kill 
+            elif nx.shortest_path_length(navGraph,kills[0],clueNode)+nx.shortest_path_length(navGraph,clueNode,v)>kStep:
                 tobeRemoved.append(v)
 
-    navGraph.remove_edges_from(tobeRemoved)
+    navGraph.remove_nodes_from(tobeRemoved)
+
+    #remove  all indegree edges to clue node
+    for v in navGraph.neighbors(clueNode):
+        if navGraph.has_edge(v,clueNode):
+            navGraph.remove_edge(v,clueNode)
+
+    # case kill -> anynode -> clue
+    #short cut the to kill-direct->clue->any node
+
+    for k in kills:
+        #remove all outgoing edges from kill
+        edges=list()
+        for v in navGraph.neighbors(k):
+            if navGraph.has_edge(k,v):
+                edges.append((k,v))
+
+        for (k,v) in edges:
+            navGraph.remove_edge(k,v)
+
+        #connect kill to clue directly
+        navGraph.add_edge(k,clueNode)
+
+
     
 
 

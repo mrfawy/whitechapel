@@ -158,7 +158,7 @@ class Game:
             nt.searchSpotClue(self.navGraph, nodeIdx,self.clues,
                               self.kSteps, self.kills)
         else:
-            nt.searchSpotEmpty(self.navGraph, nodeIdx)
+            nt.searchSpotEmpty(self.navGraph, nodeIdx,self.clues,self.kills)
             if nodeIdx in self.currentNight['searches']:
                 self.currentNight['searches'][nodeIdx].append(self.kSteps)
             else:

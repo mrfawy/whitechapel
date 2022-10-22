@@ -67,8 +67,9 @@ class Jack:
 
         elif game.currentState.matches(GameStateType.ESCAPE_IN_THE_NIGHT):
             state: EscapeInTheNightState = game.currentState
+            self.trace.append(self.path[len(self.trace)]) #move down the path
             state.nextNormal()
-            self.trace.append(self.path[len(self.trace)-1]) #move down the path
+            # print(f"path:{self.path} , trace:{self.trace}")
             if self.path[-1] in self.trace:
                 self.done=True #yay!
             if state.isDone():

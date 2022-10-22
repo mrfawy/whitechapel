@@ -26,21 +26,29 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         self.delay=0.0
         self.img = np.zeros((500,500,3),dtype='uint8')
 
-        self.game = Game("id", gl.loadGraph(),policeCount=1)
+        self.policeCount=5
+        self.game = Game("id", gl.loadGraph(),policeCount=self.policeCount)
         self.jack=None
 
         # move to
-        self.action_space =Discrete(len(self.game.gPolice.nodes)) 
+        self.action_space =MultiDiscrete([len(self.game.gPolice.nodes),
+                                             len(self.game.gPolice.nodes),
+                                             len(self.game.gPolice.nodes),
+                                             len(self.game.gPolice.nodes),
+                                             len(self.game.gPolice.nodes)])
 
         
-        self.jackStartLen=len(self.game.gJack.nodes)   #jack start
+        self.jackGraphLen=len(self.game.gJack.nodes) 
+        self.policeGraphLen=len(self.game.gPolice.nodes)  
+
+
 
 
         self.observation_space =gym.spaces.Box(low=0,high=1,shape=(
-                                                      self.jackStartLen+
-                                                       len(self.game.gJack.nodes)+  #jack belief location
+                                                      self.jackGraphLen+ #jack start
+                                                       self.jackGraphLen +  #jack belief location
                                                        # len(self.game.gJack.nodes)+   #jack belief goal
-                                                       len(self.game.gPolice.nodes), #police location
+                                                      self.policeGraphLen, #police location
                                                     ),dtype=np.float32)
 
 
@@ -48,7 +56,7 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
 
         # print(self.game.getCandidates())
 
-        jackStart=np.zeros(self.jackStartLen)   #jack start
+        jackStart=np.zeros(len(self.game.gJack.nodes))   #jack start
         jackStart[gl.nodetoIdx(self.game.gJack,self.jack.trace[0])]=1 #jack start
 
         jackbeliefLoc=np.zeros(len(self.game.gJack.nodes))
@@ -60,7 +68,8 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
 
 
         policeLoc=np.zeros(len(self.game.gPolice.nodes))
-        policeLoc[gl.nodetoIdx(self.game.gPolice,self.game.currentNight["police"][0]["node"])]=1 #police location
+        for p in self.game.getPoliceList():
+            policeLoc[gl.nodetoIdx(self.game.gPolice,p["node"])]=1 #police location
 
 
         # obs=np.concatenate((jackStart,jackbeliefLoc,jackbeliefTarget,policeLoc))
@@ -74,13 +83,20 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         
     def action_masks(self):
 
-        mask=np.zeros(len(self.game.gPolice.nodes))
+        mask=np.zeros((len(self.game.getPoliceList()),len(self.game.gPolice.nodes)))
         if self.game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
             state: HuntingTheMonsterState = self.game.currentState
-            mask=np.zeros(len(self.game.gPolice.nodes))
+            
+            
+            mask=list()
+            for police in self.game.getPoliceList():
+                action=np.zeros(len(self.game.gPolice.nodes))
            
-            for i in [gl.nodetoIdx(self.game.gPolice,adj) for adj in state.adjacentCrossings()]:
-                mask[i]=1
+                for i in [gl.nodetoIdx(self.game.gPolice,adj) for adj in state.adjacentCrossings(police["node"])]:
+                    action[i]=1
+                mask.append(action)
+
+            np.array(mask)
 
         return mask
             
@@ -112,9 +128,10 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         else:
             # print("agent step..")
             if self.game.currentState.matches(GameStateType.ALARM_WHISTLES):
-                fixedPolicStart="n162" # later place police randomly
+                fixedPolicStart=["n162","n151","n103","n15","n200"] # later place police randomly
                 state: AlarmWhistlesState = self.game.currentState
-                state.placePolice(fixedPolicStart)
+                for i in range(len(self.game.getPoliceList())):
+                    state.placePolice(fixedPolicStart[i])
                 assert(state.isDone())
                 self.game.changeState(state.getNextState())
                 self.reward=0
@@ -122,43 +139,45 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
 
             elif self.game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
                 state: HuntingTheMonsterState = self.game.currentState
-                #action is an index in gPolice 
-                moveToSpot=gl.idxtoNode(self.game.gPolice,int(action))
-
-                # print(f"action:{action}, moveToSpot:{moveToSpot}")
-                state.movePolice(moveToSpot) #from move action
+                for i in range(len(self.game.getPoliceList())):
+                    #action is an index in gPolice 
+                    moveToSpot=gl.idxtoNode(self.game.gPolice,int(action[i]))
+                    state.movePolice(moveToSpot) #from move action
                 assert(state.isDone())
                 self.game.changeState(state.getNextState())
 
                 if self.game.currentState.matches(GameStateType.CLUES_AND_SUSPICION):
-                    self.reward=-1
                     state: CluesAndSuspicionState = self.game.currentState
-                    searchableSpots=state.getAdjacentSpots()
-                    # print(f"searchableSpots:{searchableSpots}")
-                    for spot in searchableSpots:
-                        if (self.jack.searchForJack(spot)): # jack was there at some time
-                            # print("Clue Found")
-                            state.searchClue(spot)
-                            self.reward=5
-                            if self.jack.arrestJack(spot):
-                                # print("Arrest Found")
-                                self.reward=100
-                                self.done=True
-                            break #no more search 
-                        else:
-                            state.searchEmpty(spot)
-                    assert(state.isDone())
-                    self.game.changeState(state.getNextState())
+                    self.reward=-1
+                    for i in range(self.policeCount):
+                        searchableSpots=state.getAdjacentSpots()
+                        # print(f"searchableSpots:{searchableSpots}")
+                        for spot in searchableSpots:
+                            if (self.jack.searchForJack(spot)): # jack was there at some time
+                                # print("Clue Found")
+                                state.searchClue(spot)
+                                self.reward+=5
+                                if self.jack.arrestJack(spot):
+                                    # print("Arrest Found")
+                                    self.reward+=100
+                                    self.done=True
+                                    state.done()
+                                    break #no more search 
+                            else:
+                                state.searchEmpty(spot)
+                    if not self.done:
+                        assert(state.isDone())
+                        self.game.changeState(state.getNextState())
 
         observation=self.getObservation()
-        # print(f"reward:{self.reward}")
+        # print(f"done:{self.done} , reward:{self.reward}")
         # self.render()
         return observation, self.reward, self.done, info
 
 
     def reset(self):
         # print("restting")
-        self.game = Game("id", gl.loadGraph(),policeCount=1)
+        self.game = Game("id", gl.loadGraph(),policeCount=5)
         self.jack=Jack(self.game)
         self.game.changeState(StartMoveState(self.game))
         self.jack.step(self.game) #start move
@@ -173,40 +192,52 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         
         try:
             return self.getObservation()
-        except: 
-            return 0
+        except Exception as e: 
+            return np.zeros(self.observation_space.shape,dtype=np.float32)
 
 
+    #color in BGR
     def renderLoc(self,loc,color):
         cv2.circle(self.img,(int(math.floor(float(loc["x"]))/5) ,int(math.floor(float(loc["y"]))/5)) ,5,color,-1)
 
 
     def render(self, mode='human'):
+        self.delay=.5
+
+        self.img = np.zeros((500,500,3),dtype='uint8')
         obs=self.getObservation()
 
+        candidates=obs[self.jackGraphLen:self.jackGraphLen*2-1]
+        i=0
+        for c in candidates:
+            if c>0:
+                clr=c/self.game.kSteps *255
+                self.renderLoc(self.game.gJack.nodes[gl.idxtoNode(self.game.gJack,i)],(clr,clr,clr))
+                i+=1
 
-        jackStart=self.game.g.nodes[gl.idxtoNode(self.game.gJack,np.argmax(obs[0:self.jackStartLen]))]
+        jackStart=self.game.g.nodes[gl.idxtoNode(self.game.gJack,np.argmax(obs[:self.jackGraphLen+1]))]
+        self.renderLoc(jackStart,(0,0,255))
 
-        policeLoc=self.game.g.nodes[gl.idxtoNode(self.game.gPolice,np.argmax(obs[self.jackStartLen-1:]))]
 
-        jackGoal=self.game.g.nodes[gl.idxtoNode(self.game.gJack,obs[2])]
-        self.delay=.05
 
-        cv2.imshow('a',self.img)
-        self.img = np.zeros((500,500,3),dtype='uint8')
+        policeLocations=np.asarray(obs[2*self.jackGraphLen-1:]==1).nonzero()[0]
+        # print(policeLocations)
+        for idx in policeLocations:
+            policeLoc=self.game.g.nodes[gl.idxtoNode(self.game.gPolice,idx)]
+            self.renderLoc(policeLoc,(255,0,0))
 
-        self.renderLoc(jackStart,(255,0,0))
-        self.renderLoc(policeLoc,(0,0,255))
+
+
+
+
+
+        jackLoc=self.game.g.nodes[self.jack.trace[-1]]
+        self.renderLoc(jackLoc,(0,255,255))
 
         for clue in self.game.clues:
-          self.renderLoc(self.game.g.nodes[clue],(255,252,201))
+          self.renderLoc(self.game.g.nodes[clue],(212,127,255))
 
-        candidates=self.game.getCandidates()
-        maxScore=max([c["score"] for c in candidates])
-        for c in candidates:
-            clr=c["score"]/maxScore  *255
-            self.renderLoc(self.game.gJack.nodes[c["node"]],(clr,clr,clr))
-
+        cv2.imshow('a',self.img)
             
     def close(Self):
         cv2.destroyAllWindows()

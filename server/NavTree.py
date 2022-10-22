@@ -63,35 +63,33 @@ def calcNumPathsAtKSteps(g: nx.DiGraph, u, k):
 
 def moveNormalStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills, clues, k, policeList):
     policeLocations = set([p["node"] for p in policeList])
-    for s in kills:
-        dp = calcNumPathsAtKSteps(navGraph, s, k)
-        extendFrom = [n for n, v in dp.items() if v >= 1]
+    extendFrom = [n for n in navGraph.nodes]
+    # print(f"extendfrom:{extendFrom}")
 
-        # hideouts are the last new nodes to be added after a normal move,since jack can't end with a special move
-        hideouts = []
-        validMoveExists = False
-        for n in extendFrom:
-            for m in list(nx.neighbors(gJack, n)):
-                if m not in kills:
-                    if not cfg.JACK_LOOP_TO_CLUE and m in clues:
-                        continue
+    # hideouts are the last new nodes to be added after a normal move,since jack can't end with a special move
+    hideouts = []
+    validMoveExists = False
+    for n in extendFrom:
+        for m in list(nx.neighbors(gJack, n)):
+            if m not in kills:
+                    # jack can't cross police
+                # subsetBoard = gt.subGraphSpotView(gBoard, [n, m])
+                # for p in gt.allPaths(subsetBoard, n, m):
+                #     intermediateCrossings = set([ v for v in p if gt.isCrossing(gBoard, v)])
+                #     if not intermediateCrossings.intersection(policeLocations):
+                #         if m not in navGraph.nodes:
+                #             addNewNode(navGraph, m, gBoard)
+                #             hideouts.append(m)
+                #         validMoveExists = True
+                #         navGraph.add_edge(n, m)
 
-                        # jack can't cross police
-                    subsetBoard = gt.subGraphSpotView(gBoard, [n, m])
-                    for p in gt.allPaths(subsetBoard, n, m):
-                        intermediateCrossings = set([
-                            v for v in p if gt.isCrossing(gBoard, v)])
-
-                        if not intermediateCrossings.intersection(policeLocations):
-                            if m not in navGraph.nodes:
-                                addNewNode(navGraph, m, gBoard)
-                                hideouts.append(m)
-                            validMoveExists = True
-                            navGraph.add_edge(n, m)
-                            break
-
-        navGraph.graph['hideouts'] = hideouts
-        return validMoveExists
+                if m not in navGraph.nodes:
+                    addNewNode(navGraph, m, gBoard)
+                    hideouts.append(m)
+                validMoveExists = True
+                navGraph.add_edge(n, m)
+    navGraph.graph['hideouts'] = hideouts
+    return validMoveExists
 
 
 def moveCoachStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills, clues, k):
@@ -201,37 +199,21 @@ def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
 
     score={}
     for u in startingfrom:
-        pathCount=calcNumPathsAtKSteps(navGraph,u,k)
-        for v in navGraph.nodes:
-            if v!=u:
-                if v not in score:
-                   score[v]=min(1,pathCount[v])
-                else:
-                    score[v]=min(1,score[v]+pathCount[v])
+        shortestPaths=nx.shortest_path_length(navGraph,source=u)
+        for v,l in shortestPaths.items():
+            if v not in score:
+               score[v]=shortestPaths[v]
+            else:
+                score[v]=min(score[v],shortestPaths[v])
+
+    #remove unreachable Nodes
+    unreachables=list()
+    for v in navGraph:
+        if v not in score and v not in startingfrom:
+            unreachables.append(v)
+    navGraph.remove_nodes_from(unreachables)
             
-
-    reweight(score)
-
-    #rewiegh by distance from nearest source
-    distance={}
-    for v in navGraph.nodes:
-        for u in startingfrom:
-            try:
-                d=gt.shortestPathLen(navGraph,u,v)
-                if v in distance:
-                    distance[v]=min(distance[v],d)
-                else:
-                    distance[v]=d
-            except:
-                distance[v]=0
-
-    frontLineFactor=10
-    for v in score:
-        if distance[v]==k:
-            score[v]=score[v]*frontLineFactor
-    reweight(score)
-
-    scores = [{"node": n, "score": s} for n, s in score.items()]
+    scores = [{"node": n, "score": s/k} for n, s in score.items()]
     scores = [x for x in scores if x["score"] > 0]
     return sorted(scores, key=lambda x: x['score'], reverse=True)
 
@@ -247,9 +229,8 @@ def calcFutureCandidateScores(navGrap: nx.DiGraph, gBoard: nx.Graph, gJack: nx.G
 
 
 def searchSpotEmpty(navGraph: nx.DiGraph, node):
-    pass
-    # removeNodesEdges(navGraph, [node])
-    # navGraph.graph['lastPivots'] = [
+    if navGraph.has_node(node):
+        navGraph.remove_node(node)
     
 
 
@@ -262,34 +243,18 @@ def removeNodesEdges(navGraph: nx.DiGraph, nodes):
     navGraph.remove_edges_from(edges)
 
 
-def searchSpotClue(navGraph: nx.DiGraph, clueNode, kStep, kills):
+def searchSpotClue(navGraph: nx.DiGraph, clueNode,clues, kStep, kills):
     
-    pass
+    tobeRemoved = list()
+    for v in navGraph:
+        if v not in clues:
+            # case kill -> clue -> anynode
+            # case kill -> anynode -> clue
+            # print(f"clueNode:{clueNode}")
+            if not nx.has_path(navGraph,clueNode,v) and not nx.has_path(navGraph,v,clueNode):
+                tobeRemoved.append(v)
 
-    # tobeRemoved = {}
-    #
-    # for kill in kills:
-    #     dp = calcNumPathsAtKSteps(navGraph, kill, kStep)
-    #     count, v_idx = calcNumPathsAtKStepsArr(navGraph, kill, kStep)
-    #     for v in navGraph.nodes:
-    #         if v not in kills and v != clueNode:
-    #             pathExist = False
-    #             for i in range(1, kStep+1):
-    #                 # case kill -> clue -> anynode
-    #                 if count[v_idx[kill]][v_idx[clueNode]][i] >= 1 and count[v_idx[clueNode]][v_idx[v]][kStep-i] >= 1:
-    #                     pathExist = True
-    #                 # case kill -> anynode -> clue
-    #                 if count[v_idx[kill]][v_idx[v]][i] >= 1 and count[v_idx[v]][v_idx[clueNode]][kStep-i] >= 1:
-    #                     pathExist = True
-    #             if not pathExist:
-    #                 if v in tobeRemoved:
-    #                     tobeRemoved[v] = tobeRemoved[v]+1
-    #                 else:
-    #                     tobeRemoved[v] = 1
-    #
-    # removeList = [v for v, n in tobeRemoved.items() if n == len(kills)]
-    # # effectivly just removing edges around these nodes
-    # removeNodesEdges(navGraph, removeList)
+    navGraph.remove_edges_from(tobeRemoved)
     
 
 

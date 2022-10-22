@@ -16,5 +16,5 @@ test-server:
 
 docker-build:
 	docker-compose build
-docker-run: docker-build
+docker-run: #docker-build
 	docker-compose up

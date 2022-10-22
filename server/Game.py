@@ -137,7 +137,7 @@ class Game:
                 self.currentNight["killsLeft"] = nextNight["maxKills"]
                 self.currentNight["moves"] = GameUtils.getDefaultMoves()
                 self.currentNight["searches"] = {}
-                random.shuffle(self.currentNight['police'])
+                # random.shuffle(self.currentNight['police']) #UNCOMMENT keep order or agents not to confuse RL
 
                 self.cacheCandidates()
 
@@ -154,7 +154,8 @@ class Game:
     def searchSpot(self, nodeIdx, hasClue=False):
         if hasClue:
             self.clues.append(nodeIdx)
-            nt.searchSpotClue(self.navGraph, nodeIdx,
+            # print(f"clues:{self.clues}")
+            nt.searchSpotClue(self.navGraph, nodeIdx,self.clues,
                               self.kSteps, self.kills)
         else:
             nt.searchSpotEmpty(self.navGraph, nodeIdx)

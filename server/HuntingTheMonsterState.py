@@ -16,11 +16,9 @@ class HuntingTheMonsterState(GameState):
         if not fromCross:
             fromCross = self.nextUnmovedPolice()["node"]
         adj = gt.getAdjacentCrossingsFromCrossing(self.game.gPolice, fromCross)
-        # don't place on occupied police spot
-        policePositions = [p["node"] for p in self.game.getPoliceList()]
-        adj = list(filter(lambda x: x not in policePositions, adj))
+
         # allow police to move to same spot where he is
-        adj.append(self.nextUnmovedPolice()["node"])
+        adj.append(fromCross)
         return adj
 
     def movePolice(self, node):
@@ -28,6 +26,11 @@ class HuntingTheMonsterState(GameState):
             p = self.game.getPoliceList()[len(self.moved)]
             p["node"] = node
             self.moved.append(node)
+
+        #don't move to existing police position , just stand still
+        elif node in [p["node"] for p in self.game.getPoliceList()]: #police positions
+            self.moved.append(node)
+
         else:
             print(
                 f"invalid move ignored:{node},{self.adjacentCrossings()},{self.moved}")

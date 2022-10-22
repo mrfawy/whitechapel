@@ -243,6 +243,10 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         for clue in self.game.clues:
           self.renderLoc(self.game.g.nodes[clue],(212,127,255))
 
+        if self.game.currentNight:
+            text=f"{self.game.currentNight['id']}:{self.game.turn}"
+            cv2.putText(self.img,text,(400,20),cv2.FONT_HERSHEY_SIMPLEX,1,(255,255,255))
+
         cv2.imshow('a',self.img)
             
     def close(Self):

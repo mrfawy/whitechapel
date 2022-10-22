@@ -7,7 +7,10 @@ import numpy as np
 from stable_baselines3.common.vec_env import SubprocVecEnv
 from stable_baselines3.common.vec_env import VecMonitor
 
-def getEnv(delay=0.0):
+def getEnv(delay=0.0,single=False):
+    if single:
+        return ChapelMdpSingleEnv()
+
     # env = SnekEnv(delay)
     num_process=8
     env = SubprocVecEnv([ChapelMdpSingleEnv for i in range(num_process)])

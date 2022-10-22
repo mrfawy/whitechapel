@@ -4,9 +4,8 @@ import EnvLoader
 
 def loadModel(models_dir,env):
     # modelPath=f"{models_dir}/rl_model_1600000_steps"
-    # modelPath=f"{models_dir}/best/best_model"
+    modelPath=f"{models_dir}/best/best_model"
     # modelPath="./snake-ppo-model-v1"
-    modelPath=f"{models_dir}/rl_model_10000_steps"
     model=MaskablePPO.load(modelPath, env=env)
     # model=DQN.load(modelPath, env=env)
     return model
@@ -19,7 +18,7 @@ def getPolicyAction(env,obs,modelBased,model):
 
 
 def doPlay(models_dir):
-    env = EnvLoader.getEnv(.05)
+    env = EnvLoader.getEnv(.05,single=True)
     model=loadModel(models_dir,env)
     episodes = 10
     for episode in range(episodes):

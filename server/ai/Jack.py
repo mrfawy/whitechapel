@@ -27,14 +27,15 @@ class Jack:
         return ["n40","n71","n63","n297","n384","n406","n408","n410","n419"]
 
 
-    def assembleRandomPath(self,distanceMin=5,distanceMax=9):
+    def assembleRandomPath(self,distanceMin=7,distanceMax=9):
         kill=random.choice(self.getPossibleStartLocations())
         pathMaxLength=random.choice(range(distanceMin,distanceMax))
-        path=[]
-        path.append(kill)
-        while len(path)<pathMaxLength:
+        path=[kill]
+        while True:
             p=gt.shortestPath(self.game.gJack,path[0],random.choice(list(self.game.gJack.nodes)))
-            path=p
+            if len(p)>=pathMaxLength:
+                path=p
+                break;
 
         return path
             

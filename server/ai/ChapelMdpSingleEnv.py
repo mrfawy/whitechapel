@@ -54,12 +54,12 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
 
     def getObservation(self):
 
-        # print(self.game.getCandidates())
 
-        jackStart=np.zeros(len(self.game.gJack.nodes))   #jack start
-        jackStart[gl.nodetoIdx(self.game.gJack,self.jack.trace[0])]=1 #jack start
+        jackStart=np.zeros(self.jackGraphLen)   #jack start
+        for k in self.game.kills:
+            jackStart[gl.nodetoIdx(self.game.gJack,k)]=1 #jack start
 
-        jackbeliefLoc=np.zeros(len(self.game.gJack.nodes))
+        jackbeliefLoc=np.zeros(self.jackGraphLen)
         for c in self.game.getCandidates():
             jackbeliefLoc[gl.nodetoIdx(self.game.gJack,c["node"])] = c["score"]
 
@@ -207,20 +207,18 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         self.img = np.zeros((500,500,3),dtype='uint8')
         obs=self.getObservation()
 
-        candidates=obs[self.jackGraphLen:self.jackGraphLen*2-1]
-        i=0
-        for c in candidates:
-            if c>0:
-                clr=c/self.game.kSteps *255
-                self.renderLoc(self.game.gJack.nodes[gl.idxtoNode(self.game.gJack,i)],(clr,clr,clr))
-                i+=1
+        candidates=obs[self.jackGraphLen:2*self.jackGraphLen]
+        candidatesIdx=np.asarray(candidates>0).nonzero()[0]
+        for c in candidatesIdx:
+            clr=candidates[c]/self.game.kSteps *255
+            self.renderLoc(self.game.gJack.nodes[gl.idxtoNode(self.game.gJack,c)],(clr,clr,clr))
 
-        jackStart=self.game.g.nodes[gl.idxtoNode(self.game.gJack,np.argmax(obs[:self.jackGraphLen+1]))]
+        jackStart=self.game.g.nodes[gl.idxtoNode(self.game.gJack,np.argmax(obs[:self.jackGraphLen]))]
         self.renderLoc(jackStart,(0,0,255))
 
 
 
-        policeLocations=np.asarray(obs[2*self.jackGraphLen-1:]==1).nonzero()[0]
+        policeLocations=np.asarray(obs[2*self.jackGraphLen:]==1).nonzero()[0]
         # print(policeLocations)
         for idx in policeLocations:
             policeLoc=self.game.g.nodes[gl.idxtoNode(self.game.gPolice,idx)]

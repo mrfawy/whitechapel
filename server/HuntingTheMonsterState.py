@@ -19,7 +19,7 @@ class HuntingTheMonsterState(GameState):
 
 
     def movePolice(self, node):
-        if node in self.adjacentCrossings() and node not in self.moved:
+        if node in self.adjacentCrossings():
             p = self.game.getPoliceList()[len(self.moved)]
             p["node"] = node
             self.moved.append(node)
@@ -30,7 +30,8 @@ class HuntingTheMonsterState(GameState):
 
         else:
             print(
-                f"invalid move ignored:{node},{self.adjacentCrossings()},{self.moved}")
+                f"invalid move ignored,skipping...:{node},{self.adjacentCrossings()},{self.moved}")
+            self.moved.append(node)
 
         if self.nextUnmovedPolice():
             self.game.turn = self.nextUnmovedPolice()["id"]

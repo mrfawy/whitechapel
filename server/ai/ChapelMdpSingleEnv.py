@@ -153,6 +153,7 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
                 if self.game.currentState.matches(GameStateType.CLUES_AND_SUSPICION):
                     state: CluesAndSuspicionState = self.game.currentState
                     self.reward=-1
+                    candidateOld=len(self.game.getCandidates())
                     while not self.done and not state.isDone():
                         searchableSpots=state.getAdjacentSpots()
                         # print(f"searchableSpots:{searchableSpots}")
@@ -169,6 +170,9 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
                                     # break #no more search 
                             else:
                                 state.searchEmpty(spot)
+                    candidateNew=len(self.game.getCandidates())
+                    candidateCoverRatio=candidateNew/candidateOld
+                    self.reward+=candidateCoverRatio
                     if not self.done:
                         assert(state.isDone())
                         self.game.changeState(state.getNextState())

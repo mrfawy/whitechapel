@@ -7,7 +7,7 @@ import moveNormalImg from "./images/move-normal.png";
 import nightImg from "./images/night.png";
 function romanize(num) {
   if (isNaN(num) || num > 4) return NaN;
-  if (num == 4) {
+  if (num === 4) {
     return "IV";
   } else return "I".repeat(num);
 }

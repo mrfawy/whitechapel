@@ -154,8 +154,8 @@ def searchClue(spotId):
 @socketio.on("night/advance")
 def advanceNight():
     global game
-    if game.currentState.matches(GameStateType.ESCAPE_IN_THE_NIGHT):
-        state: EscapeInTheNightState = game.currentState
+    if game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
+        state: HuntingTheMonsterState= game.currentState
         state.advanceNight()
         if state.isDone():
             game.changeState(state.getNextState())

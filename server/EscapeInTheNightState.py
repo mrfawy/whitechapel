@@ -2,7 +2,6 @@ from GameState import GameState
 from GameStateType import GameStateType
 from Game import Game
 import HuntingTheMonsterState as hm
-import StartMoveState as sm
 
 
 class EscapeInTheNightState(GameState):
@@ -10,12 +9,6 @@ class EscapeInTheNightState(GameState):
         GameState.__init__(self, game, GameStateType.ESCAPE_IN_THE_NIGHT)
         self.game.turn = "jack"
 
-    def advanceNight(self):
-        # take last step and declare night is over
-        self.game.moveStep()
-        self.game.advanceNight()
-        self.done()
-        self.setNextState(sm.StartMoveState(self.game))
 
     def nextNormal(self):
         self.game.moveStep()

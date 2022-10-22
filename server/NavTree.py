@@ -61,9 +61,13 @@ def calcNumPathsAtKSteps(g: nx.DiGraph, u, k):
     return res
 
 
+def getExtendFrom(navGraph:nx.DiGraph):
+    extendFrom = [n for n in navGraph.nodes if navGraph.out_degree[n]==0]
+    return extendFrom
+
 def moveNormalStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills, clues, k, policeList):
     policeLocations = set([p["node"] for p in policeList])
-    extendFrom = [n for n in navGraph.nodes]
+    extendFrom=getExtendFrom(navGraph)
     # print(f"extendfrom:{extendFrom}")
 
     # hideouts are the last new nodes to be added after a normal move,since jack can't end with a special move
@@ -96,7 +100,7 @@ def moveCoachStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills
     #  coach doesn't make loops
     hideouts = []
     for kill in kills:
-        extendFrom = [n for n in navGraph.nodes]
+        extendFrom=getExtendFrom(navGraph)
         validMoveExists = False
         for n in extendFrom:
             for next in list(nx.neighbors(gJack, n)):
@@ -117,8 +121,7 @@ def moveCoachStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills
 def moveAlleyStep(navGraph: nx.DiGraph, gBoard: nx.Graph, gJack: nx.Graph, kills, clues, k):
     hideouts = []
     for kill in kills:
-        dp = calcNumPathsAtKSteps(navGraph, kill, k)
-        extendFrom = [n for n, v in dp.items() if v >= 1]
+        extendFrom = [n for n in navGraph.nodes]
         validMoveExists = False
         for n in extendFrom:
             nextMoves = gt.findAlleyAdjacentSpots(gJack, n)

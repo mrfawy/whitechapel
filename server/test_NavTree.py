@@ -21,6 +21,39 @@ def test_moveNormalStep():
     assert nav.has_edge(1, 2)
     assert nav.has_edge(1, 3)
 
+def test_moveNormalStep2():
+    #only extend from unexpanded nodes
+    gJack: nx.Graph = nx.Graph()
+    gJack.add_edge(1, 2)
+    gJack.add_edge(1, 3)
+    gJack.add_edge(2, 4)
+    gJack.add_edge(2, 3)
+    gJack.add_edge(3, 5)
+    gJack.add_edge(4, 7)
+    gJack.add_edge(5, 6)
+
+    nav: nx.DiGraph = nt.create()
+    nav.add_node(1)
+
+    gBoard=gJack
+    nt.moveNormalStep(nav,gBoard, gJack, [1],[],1,[])
+    assert len(nav.nodes) == 3
+    assert len(nav.edges) == 2
+    assert nav.has_edge(1, 2)
+    assert nav.has_edge(1, 3)
+
+    nt.moveNormalStep(nav,gBoard, gJack, [1],[],2,[])
+    assert len(nav.nodes) == 5
+    assert len(nav.edges) == 6
+
+    nt.searchSpotClue(nav, 3,[], 3,[1])
+    assert len(nav.nodes) == 5
+    assert len(nav.edges) == 4
+
+    #only extend from non extended, don't go back
+    nt.moveNormalStep(nav,gBoard, gJack, [1],[3],2,[])
+    assert len(nav.nodes) == 7
+    assert len(nav.edges) == 8
 
 def test_moveCoachStep():
     gJack: nx.Graph = nx.Graph()

@@ -10,6 +10,10 @@ const HuntingTheMonsterState = function () {
   };
   this.onButtonClick = ({ id, payload }, { dispatch, getState }) => {
     switch (id) {
+      case "btn-night": {
+        getState().game.socket.emit("night/advance");
+        break;
+      }
       case "btn-police": {
         getState().game.socket.emit("move/police/ai");
         break;

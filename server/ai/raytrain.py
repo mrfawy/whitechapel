@@ -71,8 +71,9 @@ ModelCatalog.register_custom_model("my_tf_model", ActionMaskModel)
 config = (
     PPOConfig()
     .environment(env=ChapelPoliceEnv)
-    .training(train_batch_size=4000, model={"custom_model": "my_tf_model"})
+    .training(model={"custom_model": "my_tf_model"})
     .rollouts(
+        batch_mode="complete_episodes",
         num_rollout_workers=1,
         num_envs_per_worker=1,
         # recreate_failed_workers=True,

@@ -12,7 +12,10 @@ from ray.rllib.models import ModelCatalog
 from gym.spaces import Box, Dict
 
 from ray.rllib.utils.framework import try_import_tf
+
 tf1, tf, tfv = try_import_tf()
+
+
 class ActionMaskModel(TFModelV2):
     """Model that handles simple discrete action masking.
     This assumes the outputs are logits for a single Categorical action dist.
@@ -73,18 +76,12 @@ config = (
     .environment(env=ChapelPoliceEnv)
     .training(model={"custom_model": "my_tf_model"})
     .rollouts(
-        batch_mode="complete_episodes",
-        num_rollout_workers=1,
-        num_envs_per_worker=1,
-        # recreate_failed_workers=True,
-        # restart_failed_sub_environments=True,
+        batch_mode="complete_episodes", num_rollout_workers=1, num_envs_per_worker=1
     )
 )
 
-# # Build.
-algo = config.build()
-
-# Train.
-episodes = 1
-for i in range(episodes):
-    print(algo.train())
+tune.run("PPO", config=config.to_dict())
+# algo = config.build()
+# episodes = 1
+# for i in range(episodes):
+#     print(algo.train())

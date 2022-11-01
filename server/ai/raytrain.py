@@ -80,7 +80,23 @@ config = (
     )
 )
 
-tune.run("PPO", config=config.to_dict())
+# tuner=tune.Tuner("PPO",config=config.to_dict())
+# results = tuner.fit()
+
+#ref: https://github.com/ray-project/ray/blob/master/python/ray/tune/tune.py
+results = tune.run(
+    "PPO",
+    config=config.to_dict(),
+    mode="max",
+    metric="episode_reward_mean",
+    checkpoint_freq=5, #  How many training iterations between checkpoints.
+    keep_checkpoints_num=10, # needs checkpoint_score_attr
+    checkpoint_score_attr="episode_reward_mean",
+    resume="AUTO",
+    local_dir="~/ray_results",
+)
+
+
 # algo = config.build()
 # episodes = 1
 # for i in range(episodes):

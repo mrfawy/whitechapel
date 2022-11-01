@@ -18,26 +18,20 @@ import math
 
 # Belief state: (movesleft,jackStart,jackGoal,jackLocation,policeLoc) |S|=20*8*195*195*234=7.3M states
 
-
-class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
-    def __init__(self):
-        super(ChapelMdpSingleEnv, self).__init__()
+class JackEnv(InvalidActionEnvDiscrete):
+    def __init__(self,game:Game):
+        super(JackEnv, self).__init__()
 
         self.delay = 0.0
         self.img = np.zeros((500, 500, 3), dtype="uint8")
-
-        self.policeCount = 5
-        self.game = Game("id", gl.loadGraph(), policeCount=self.policeCount)
-        self.jack = None
-
+        self.game = game
         # move to
         self.action_space = MultiDiscrete(
             [
-                len(self.game.gPolice.nodes),
-                len(self.game.gPolice.nodes),
-                len(self.game.gPolice.nodes),
-                len(self.game.gPolice.nodes),
-                len(self.game.gPolice.nodes),
+                3, # kill,select target,move
+                len(self.game.gJack.nodes),# move to
+                len(self.game.gJack.nodes),# start from
+                len(self.game.gJack.nodes),# destination
             ]
         )
 
@@ -48,10 +42,10 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
             low=0,
             high=1,
             shape=(
-                self.jackGraphLen
-                + self.jackGraphLen  # jack start
-                + self.jackGraphLen  # jack belief location
-                + self.policeGraphLen,  # jack belief goal  # police location
+                self.jackGraphLen # jack start
+                self.jackGraphLen # jack location
+                + self.jackGraphLen  # jack destinatin
+                + self.policeGraphLen # police location
             ),
             dtype=np.float32,
         )
@@ -62,19 +56,17 @@ class ChapelMdpSingleEnv(InvalidActionEnvDiscrete):
         for k in self.game.kills:
             jackStart[gl.nodetoIdx(self.game.gJack, k)] = 1  # jack start
 
-        jackbeliefLoc = np.zeros(self.jackGraphLen)
-        for c in self.game.getCandidates():
-            jackbeliefLoc[gl.nodetoIdx(self.game.gJack, c["node"])] = c["score"]
+        jackLoc = np.zeros(self.jackGraphLen)
+        jackLoc[gl.nodetoIdx(self.game.gJack, self.jack.trace[-1])] =1 #jac location
 
-        jackbeliefTarget = np.zeros(len(self.game.gJack.nodes))
-        for h in self.game.hideouts:
-            jackbeliefTarget[gl.nodetoIdx(self.game.gJack, h)] = 1
+        jackTarget = np.zeros(len(self.game.gJack.nodes))
+        jackTarget[gl.nodetoIdx(self.game.gJack, self.jack.path[-1])] = 1
 
         policeLoc = np.zeros(len(self.game.gPolice.nodes))
         for p in [p["node"] for p in self.game.getPoliceList() if p["node"]]:
             policeLoc[gl.nodetoIdx(self.game.gPolice, p)] = 1  # police location
 
-        obs = np.concatenate((jackStart, jackbeliefLoc, jackbeliefTarget, policeLoc))
+        obs = np.concatenate((jackStart,jackLoc,jackTarget, policeLoc))
 
         obs = np.array(obs, np.float32)
         # print(obs)

@@ -200,6 +200,7 @@ def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
         return[]
 
     score={}
+    maxScore=0
     for u in startingfrom:
         shortestPaths=nx.shortest_path_length(navGraph,source=u)
         for v,l in shortestPaths.items():
@@ -208,9 +209,13 @@ def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
             else:
                 score[v]=min(score[v],shortestPaths[v])
 
+            maxScore=max(maxScore,score[v])
+
             
-    scores = [{"node": n, "score": s/k} for n, s in score.items()]
+    scores = [{"node": n, "score": s/maxScore} for n, s in score.items()]
     scores = [x for x in scores if x["score"] > 0]
+
+    assert(len([x for x in scores if x["score"]>1])==0)
     return sorted(scores, key=lambda x: x['score'], reverse=True)
 
 

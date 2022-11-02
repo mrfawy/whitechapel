@@ -37,6 +37,7 @@ class ActionMaskModel(TFModelV2):
         )
         super().__init__(obs_space, action_space, num_outputs, model_config, name)
 
+        print(model_config)
         self.internal_model = FullyConnectedNetwork(
             orig_space["observations"],
             action_space,
@@ -75,8 +76,9 @@ config = (
     PPOConfig()
     .environment(env=ChapelPoliceEnv)
     .training(
-        model={"custom_model": "my_tf_model", "custom_model_config": {"fcnet_hiddens":[64,64],"vf_share_layers":True}},
-        lr=tune.grid_search([0.0003]),
+        model={"custom_model": "my_tf_model","fcnet_hiddens":[64,64],"vf_share_layers":True},
+        # lr=tune.grid_search([0.0003]),
+        lr=0.0003),
         gamma=0.99,
     )
     .rollouts(

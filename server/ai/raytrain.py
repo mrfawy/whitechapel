@@ -16,7 +16,7 @@ from ray.rllib.utils.framework import try_import_tf
 
 tf1, tf, tfv = try_import_tf()
 
-
+# also check from scratch at : https://github.com/ray-project/ray/blob/master/rllib/examples/custom_keras_model.py
 class ActionMaskModel(TFModelV2):
     """Model that handles simple discrete action masking.
     This assumes the outputs are logits for a single Categorical action dist.
@@ -76,11 +76,14 @@ config = (
     PPOConfig()
     .environment(env=ChapelPoliceEnv)
     .training(
-        model={"custom_model": "my_tf_model"}, lr=tune.grid_search([0.0003]), gamma=0.99
+        model={"custom_model": "my_tf_model", "custom_model_config": {"fcnet_hiddens":[64,64]}},
+        lr=tune.grid_search([0.0003]),
+        gamma=0.99,
     )
     .rollouts(
         batch_mode="complete_episodes", num_rollout_workers=1, num_envs_per_worker=1
     )
+    .multi_agent()
 )
 
 # tuner=tune.Tuner("PPO",config=config.to_dict())
@@ -89,6 +92,7 @@ config = (
 # ref: https://github.com/ray-project/ray/blob/master/python/ray/tune/tune.py
 results = tune.run(
     "PPO",
+    name="singlepolice",
     config=config.to_dict(),
     mode="max",
     metric="episode_reward_mean",

@@ -46,19 +46,12 @@ class ActionMaskModel(TFModelV2):
             name + "_internal",
         )
 
-        # disable action masking --> will likely lead to invalid actions
-        self.no_masking = model_config["custom_model_config"].get("no_masking", False)
-
     def forward(self, input_dict, state, seq_lens):
         # Extract the available actions tensor from the observation.
         action_mask = input_dict["obs"]["action_mask"]
 
         # Compute the unmasked logits.
         logits, _ = self.internal_model({"obs": input_dict["obs"]["observations"]})
-
-        # If action masking is disabled, directly return unmasked logits
-        if self.no_masking:
-            return logits, state
 
         # Convert action_mask into a [0.0 || -inf]-type mask.
         inf_mask = tf.maximum(tf.math.log(action_mask), tf.float32.min)
@@ -76,12 +69,12 @@ config = (
     PPOConfig()
     .environment(env=ChapelPoliceEnv)
     .training(
-        model={"custom_model": "my_tf_model","fcnet_hiddens":[64,64],"vf_share_layers":True},
+        model={"custom_model": "my_tf_model","use_lstm":True,"fcnet_hiddens":[64,64],"vf_share_layers":True},
         # lr=tune.grid_search([0.0003]),
         lr=0.0001,
     )
     .rollouts(
-        batch_mode="complete_episodes",num_rollout_workers=6, num_envs_per_worker=8,horizon=200
+        batch_mode="complete_episodes",num_rollout_workers=7 
     )
     .multi_agent()
 )

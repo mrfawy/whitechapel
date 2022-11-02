@@ -73,6 +73,10 @@ zero sum game:
 - award +100 for capture to police , -100 to jack
 - award -100 for timeout to police , +100 to jack
 
+### self play : 
+https://github.com/ray-project/ray/issues/6669
+https://www.deepmind.com/blog/alphastar-grandmaster-level-in-starcraft-ii-using-multi-agent-reinforcement-learning
+
 # levels of AI
 - Evader(jack) base line policy:
 	- pick dest <=moves away 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
 # Configure.
+from math import gamma
 from ray import tune
 from ray.rllib.algorithms.ppo import PPOConfig
 from ChapelPoliceEnv import ChapelPoliceEnv
@@ -74,7 +75,9 @@ ModelCatalog.register_custom_model("my_tf_model", ActionMaskModel)
 config = (
     PPOConfig()
     .environment(env=ChapelPoliceEnv)
-    .training(model={"custom_model": "my_tf_model"})
+    .training(
+        model={"custom_model": "my_tf_model"}, lr=tune.grid_search([0.0003]), gamma=0.99
+    )
     .rollouts(
         batch_mode="complete_episodes", num_rollout_workers=1, num_envs_per_worker=1
     )
@@ -83,14 +86,14 @@ config = (
 # tuner=tune.Tuner("PPO",config=config.to_dict())
 # results = tuner.fit()
 
-#ref: https://github.com/ray-project/ray/blob/master/python/ray/tune/tune.py
+# ref: https://github.com/ray-project/ray/blob/master/python/ray/tune/tune.py
 results = tune.run(
     "PPO",
     config=config.to_dict(),
     mode="max",
     metric="episode_reward_mean",
-    checkpoint_freq=5, #  How many training iterations between checkpoints.
-    keep_checkpoints_num=10, # needs checkpoint_score_attr
+    checkpoint_freq=5,  #  How many training iterations between checkpoints.
+    keep_checkpoints_num=10,  # needs checkpoint_score_attr
     checkpoint_score_attr="episode_reward_mean",
     resume="AUTO",
     local_dir="~/ray_results",
@@ -101,3 +104,7 @@ results = tune.run(
 # episodes = 1
 # for i in range(episodes):
 #     print(algo.train())
+
+from ray.train.rl.rl_predictor import RLPredictor
+
+predictor = RLPredictor.from_checkpoint(checkpoint)

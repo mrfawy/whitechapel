@@ -37,7 +37,7 @@ class ActionMaskModel(TFModelV2):
         )
         super().__init__(obs_space, action_space, num_outputs, model_config, name)
 
-        print(model_config)
+        # print(model_config)
         self.internal_model = FullyConnectedNetwork(
             orig_space["observations"],
             action_space,
@@ -78,8 +78,7 @@ config = (
     .training(
         model={"custom_model": "my_tf_model","fcnet_hiddens":[64,64],"vf_share_layers":True},
         # lr=tune.grid_search([0.0003]),
-        lr=0.0003),
-        gamma=0.99,
+        lr=0.0001,
     )
     .rollouts(
         batch_mode="complete_episodes",num_rollout_workers=6, num_envs_per_worker=8,horizon=200

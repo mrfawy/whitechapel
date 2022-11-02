@@ -69,12 +69,12 @@ config = (
     PPOConfig()
     .environment(env=ChapelPoliceEnv)
     .training(
-        model={"custom_model": "my_tf_model","use_lstm":True,"fcnet_hiddens":[64,64],"vf_share_layers":True},
+        model={"custom_model": "my_tf_model","vf_share_layers":True},
         # lr=tune.grid_search([0.0003]),
         lr=0.0001,
     )
     .rollouts(
-        batch_mode="complete_episodes",num_rollout_workers=7 
+        batch_mode="complete_episodes",num_rollout_workers=10
     )
     .multi_agent()
 )

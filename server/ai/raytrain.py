@@ -34,13 +34,13 @@ class ActionMaskModel(TFModelV2):
         # print(f"obs:{obs.shape}")
         self.inputs = tf.keras.layers.Input(shape=obs.shape, name="observations")
         layer_1 = tf.keras.layers.Dense(
-            128,
+            64,
             name="my_layer1",
             activation=tf.nn.relu,
             kernel_initializer=normc_initializer(1.0),
         )(self.inputs)
         layer_2 = tf.keras.layers.Dense(
-            128,
+            32,
             name="my_layer2",
             activation=tf.nn.relu,
             kernel_initializer=normc_initializer(1.0),

@@ -92,7 +92,7 @@ config = (
 
 # tuner=tune.Tuner("PPO",config=config.to_dict())
 # results = tuner.fit()
-
+from  ray.tune.schedulers import ASHAScheduler
 asha_scheduler = ASHAScheduler(
     time_attr='training_iteration',
     metric='episode_reward_mean',
@@ -106,8 +106,6 @@ results = tune.run(
     "PPO",
     name="singlepolice",
     config=config.to_dict(),
-    mode="max",
-    metric="episode_reward_mean",
     checkpoint_freq=5,  #  How many training iterations between checkpoints.
     keep_checkpoints_num=10,  # needs checkpoint_score_attr
     checkpoint_score_attr="episode_reward_mean",

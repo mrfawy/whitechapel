@@ -78,17 +78,17 @@ class ActionMaskModel(TFModelV2):
         return tf.reshape(self._value_out, [-1])
 
 
+
 ModelCatalog.register_custom_model("my_tf_model", ActionMaskModel)
 config = (
     PPOConfig()
     .environment(env=ChapelPoliceEnv)
     .training(
-        model={"custom_model": "my_tf_model", "vf_share_layers": True},
+        model={"custom_model": "my_tf_model"},
         # lr=tune.grid_search([0.0003]),
         lr=0.0001,
     )
     .rollouts(batch_mode="complete_episodes", num_rollout_workers=1)
-    .multi_agent()
 )
 
 # tuner=tune.Tuner("PPO",config=config.to_dict())

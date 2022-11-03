@@ -29,6 +29,7 @@ class ChapelPoliceEnv(gym.Env):
         self.jack = None
 
         # move to
+         # move to
         self.action_space = MultiDiscrete(
             [
                 len(self.game.gPolice.nodes),
@@ -46,12 +47,11 @@ class ChapelPoliceEnv(gym.Env):
             low=0,
             high=1,
             shape=(
-                self.jackGraphLen
-                + self.jackGraphLen  # jack start
+                self.jackGraphLen  # jack start
                 + self.jackGraphLen  # jack belief location
-                + self.policeGraphLen,  # jack belief goal  # police location
+                + self.jackGraphLen  # jack belief goal
+                + self.policeGraphLen,  # police location
             ),
-
         )
         self.observation_space = Dict(
             {

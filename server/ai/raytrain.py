@@ -93,6 +93,14 @@ config = (
 # tuner=tune.Tuner("PPO",config=config.to_dict())
 # results = tuner.fit()
 
+asha_scheduler = ASHAScheduler(
+    time_attr='training_iteration',
+    metric='episode_reward_mean',
+    mode='max',
+    max_t=100,
+    grace_period=10,
+    reduction_factor=3,
+    brackets=1)
 # ref: https://github.com/ray-project/ray/blob/master/python/ray/tune/tune.py
 results = tune.run(
     "PPO",
@@ -105,6 +113,7 @@ results = tune.run(
     checkpoint_score_attr="episode_reward_mean",
     resume="AUTO",
     local_dir="~/ray_results",
+    scheduler=asha_scheduler
 )
 
 

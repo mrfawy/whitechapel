@@ -34,13 +34,13 @@ class ActionMaskModel(TFModelV2):
         # print(f"obs:{obs.shape}")
         self.inputs = tf.keras.layers.Input(shape=obs.shape, name="observations")
         layer_1 = tf.keras.layers.Dense(
-            64,
+            1024,
             name="my_layer1",
             activation=tf.nn.relu,
             kernel_initializer=normc_initializer(1.0),
         )(self.inputs)
         layer_2 = tf.keras.layers.Dense(
-            32,
+            1024,
             name="my_layer2",
             activation=tf.nn.relu,
             kernel_initializer=normc_initializer(1.0),
@@ -85,9 +85,10 @@ config = (
     .environment(env=ChapelPoliceEnv)
     .training(
         model={"custom_model": "my_tf_model"},
-        lr=tune.grid_search([0.001,.0001,.0003,.005])
+        lr=tune.grid_search([.0003]),
+        sgd_minibatch_size=64
     )
-    .rollouts(batch_mode="complete_episodes", num_rollout_workers=10, num_envs_per_worker=4)
+    .rollouts(batch_mode="complete_episodes", num_rollout_workers=1, num_envs_per_worker=4)
 )
 
 # tuner=tune.Tuner("PPO",config=config.to_dict())

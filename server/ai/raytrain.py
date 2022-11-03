@@ -85,10 +85,9 @@ config = (
     .environment(env=ChapelPoliceEnv)
     .training(
         model={"custom_model": "my_tf_model"},
-        # lr=tune.grid_search([0.0003]),
-        lr=0.0001,
+        lr=tune.grid_search([0.001,.0001,.0003,.005])
     )
-    .rollouts(batch_mode="complete_episodes", num_rollout_workers=1)
+    .rollouts(batch_mode="complete_episodes", num_rollout_workers=10, num_envs_per_worker=4)
 )
 
 # tuner=tune.Tuner("PPO",config=config.to_dict())

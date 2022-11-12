@@ -19,7 +19,7 @@ class Jack:
         self.trace = list()
         self.firstMove = "V"
         self.goal = None
-        self.path= self.assembleFixedPath()
+        self.path = self.assembleFixedPath()
         # self.path = self.assembleRandomPath()
         self.done = False
         self.win = False
@@ -64,7 +64,7 @@ class Jack:
         return self.done
 
     def step(self, game):
-        assert game.turn=="jack"
+        assert game.turn == "jack"
         # print("jack step..")
         if game.currentState.matches(GameStateType.START_MOVE_STATE):
             state: StartMoveState = game.currentState
@@ -75,17 +75,18 @@ class Jack:
         elif game.currentState.matches(GameStateType.CORPSE_ON_SIDE_WALK):
             state: CorpseOnSideWalkState = game.currentState
             state.placeKill(self.path[0])
+            self.trace.append(self.path[len(self.trace)])  # move down the path
             assert state.isDone
             game.changeState(state.getNextState())
-            self.trace.append(self.path[0])
 
         elif game.currentState.matches(GameStateType.ESCAPE_IN_THE_NIGHT):
             state: EscapeInTheNightState = game.currentState
             if self.game.getMovesLeft() > 0:
-                self.trace.append(self.path[len(self.trace)])  # move down the path
                 state.nextNormal()
+                self.trace.append(self.path[len(self.trace)])  # move down the path
+                # assert self.trace[-1] in [c["node"] for c in game.getCandidates()]
                 if self.path[-1] in self.trace:
-                # print(f"path:{self.path} , trace:{self.trace}")
+                    # print(f"path:{self.path} , trace:{self.trace}")
                     self.done = True  # yay!
                     self.win = True
                     self.game.advanceNight()

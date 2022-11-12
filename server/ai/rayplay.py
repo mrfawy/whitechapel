@@ -74,10 +74,6 @@ def policy_mapping_fn(agentId, episode, worker, **kwargs):
         return "jack-policy"
 while not done:
     env.render()
-    # policy = ppoAgent.get_policy()
-    # policy.compute_single_action
-    # print(f"agent:{agent}")
-    # print(f"policy:{policy}")
     batch_obs = {
         "obs": {
             "observations": observation[agent]["observations"],
@@ -93,7 +89,7 @@ while not done:
     for r in reward:
         reward_sums[r] += reward[r]
     done=dones["__all__"]
-
+    env.render()
     i += 1
 
 print("rewards:")

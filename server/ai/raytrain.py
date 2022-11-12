@@ -7,14 +7,11 @@ from ray.rllib.algorithms.ppo import PPOConfig
 from ChapelPoliceEnv import ChapelPoliceEnv
 
 # https://github.com/ray-project/ray/blob/master/rllib/examples/models/action_mask_model.py
-from ray.rllib.models.tf.fcnet import FullyConnectedNetwork
-from ray.rllib.models.tf.misc import normc_initializer
 from ray.rllib.models import ModelCatalog
-from gym.spaces import Box, Dict
-
 from ActionMaskModel import ActionMaskModel
-
 ModelCatalog.register_custom_model("my-model", ActionMaskModel)
+
+from SelfPlayCallback import SelfPlayCallback
 from RandomPolicy import RandomPolicy
 
 
@@ -55,22 +52,10 @@ config = (
         },
         policies_to_train=["police-policy"],
         policy_mapping_fn=policy_mapping_fn,
-    )
+    ).callbacks(SelfPlayCallback)
 )
 
 
-class ChapelCallBacks(DefaultCallbacks):
-    def on_episode_created(
-        self,
-        *,
-        worker: "RolloutWorker",
-        base_env: BaseEnv,
-        policies: Dict[PolicyID, Policy],
-        env_index: int,
-        episode: Union[Episode, EpisodeV2],
-        **kwargs,
-    ) -> None:
-        pass
 
 
 # tuner=tune.Tuner("PPO",config=config.to_dict())
@@ -100,6 +85,5 @@ results = tune.run(
     stop={
         # "training_iteration": 1
         "timesteps_total": 1e6
-    },
-    callbacks=ChapelCallBacks,
+    }
 )

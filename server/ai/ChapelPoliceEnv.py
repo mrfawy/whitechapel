@@ -195,20 +195,19 @@ class ChapelPoliceEnv(MultiAgentEnv):
         else:
             return np.ones(self.policeActionSpace.n)
 
-    def is_all_done(self, done: Dict) -> bool:
-        # we exit all when any agent (police or jack are done)
-        return True in done.values()
-
     def awardPolice(self,rew,totalAmount):
         perPoliceReward=totalAmount/len(self.game.getPoliceList())
         for p in self.game.getPoliceList():
             rew[p["id"]]=perPoliceReward
+        # print(f"awarding:{totalAmount} -> (x5){perPoliceReward})")
         rew["jack"]=-1*totalAmount
 
     def step(self, actionDict):
         # self.render()
         assert self.game.turn in actionDict
         obs, rew, done, info = {}, {}, {}, {}
+
+        done["__all__"] = False
         # print("step")
         # Takes step after fixed time
         t_end = time.time() + self.delay
@@ -224,16 +223,14 @@ class ChapelPoliceEnv(MultiAgentEnv):
             self.jack.step(self.game)
             if self.jack.done:
                 if self.jack.win:  # jack won
-                    self.awardPolice(rew,-1)
-                    rew["jack"] = 10
+                    self.awardPolice(rew,-10)
                 else:  # jack ran out of moves
                     self.awardPolice(rew,100)
-                    done["jack"] = True
+                    done["__all__"] = True
                 self.jack.reset()
             if self.game.gameOver:
                 self.awardPolice(rew,-100)
-                rew["jack"] = 100
-                done["jack"] = True
+                done["__all__"] = True
 
         else:
             # print("agent step..")
@@ -260,6 +257,8 @@ class ChapelPoliceEnv(MultiAgentEnv):
                 state.movePolice(moveToSpot)  # from move action
                 if (state.isDone()):
                     self.game.changeState(state.getNextState())
+                self.awardPolice(rew,0)
+
 
                 if self.game.currentState.matches(GameStateType.CLUES_AND_SUSPICION):
                     state: CluesAndSuspicionState = self.game.currentState
@@ -274,22 +273,20 @@ class ChapelPoliceEnv(MultiAgentEnv):
                                 # print("Clue Found")
                                 state.searchClue(spot)
                                 r+=5
-
-                                self.awardPolice(rew,5)
                                 if self.jack.arrestJack(spot):
                                     # print("Arrest Found")
                                     self.awardPolice(rew,100)
-                                    done["police"] = True
+                                    done["__all__"] = True
                                     # state.done()
                                     # break #no more search
                             else:
                                 state.searchEmpty(spot)
-                    candidateNew = len(self.game.getCandidates())
-                    candidateCoverRatio = candidateNew / candidateOld
-                    self.awardPolice(rew,r + (1-candidateCoverRatio))
-
-                    assert state.isDone()
-                    self.game.changeState(state.getNextState())
+                    if not done["__all__"]:
+                        candidateNew = len(self.game.getCandidates())
+                        candidateCoverRatio = candidateNew / candidateOld
+                        assert state.isDone()
+                        self.game.changeState(state.getNextState())
+                        self.awardPolice(rew,r + (1-candidateCoverRatio))
 
         obs = self.getObservation()
         if "jack" in obs:
@@ -299,7 +296,6 @@ class ChapelPoliceEnv(MultiAgentEnv):
         # print(f"done:{self.done} , reward:{self.reward} , info:{info}")
         # self.render()
 
-        done["__all__"] = self.is_all_done(done)  # say if episode is over
         return obs, rew, done, info
 
     def reset(self):

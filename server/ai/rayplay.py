@@ -2,6 +2,7 @@
 import argparse
 import os
 from pathlib import Path
+import numpy as np
 
 import pickle
 import ray
@@ -61,32 +62,39 @@ for policeId in [p["id"] for p in env.game.getPoliceList()]:
 reward_sums = {a: 0 for a in agents}
 reward_sums["jack"] = 0
 i = 0
-env.reset()
+observation=env.reset()
+assert(len(observation.keys())==1)
+agent=list(observation.keys())[0]
+done=False
 
-for agent in agents:
-    observation, reward, termination, truncation, info = env.getObservation()
-    obs = observation["observation"]
-    reward_sums[agent] += reward
-    if termination or truncation:
-        action = None
+def policy_mapping_fn(agentId, episode, worker, **kwargs):
+    if agentId != "jack":
+        return "police-policy"
     else:
-        policy = ppoAgent.get_policy(agent)
-        print(f"policy:{policy}")
-        batch_obs = {
-            "obs": {
-                "observation": np.expand_dims(observation["observation"], 0),
-                "action_mask": np.expand_dims(observation["action_mask"], 0),
-            }
-        }
-        batched_action, state_out, info = policy.compute_actions_from_input_dict(
-            batch_obs
-        )
-        single_action = batched_action[0]
-        action = single_action
-
-    env.step(action)
-    i += 1
+        return "jack-policy"
+while not done:
     env.render()
+    # policy = ppoAgent.get_policy()
+    # policy.compute_single_action
+    # print(f"agent:{agent}")
+    # print(f"policy:{policy}")
+    batch_obs = {
+        "obs": {
+            "observations": observation[agent]["observations"],
+            "action_mask":  observation[agent]["action_mask"],
+        }
+    }
+    action=ppoAgent.compute_single_action(input_dict=batch_obs,policy_id=policy_mapping_fn(agent,None,None))
+    action={agent:action}
+    print(action)
+    # action , state_out, info = policy.compute_single_action(batch_obs)
+    observation, reward,dones,info=env.step(action)
+    agent=list(observation.keys())[0]
+    for r in reward:
+        reward_sums[r] += reward[r]
+    done=dones["__all__"]
+
+    i += 1
 
 print("rewards:")
 print(reward_sums)

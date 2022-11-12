@@ -218,9 +218,8 @@ class ChapelPoliceEnv(MultiAgentEnv):
                 k = cv2.waitKey(125)
             else:
                 continue
-        rew["police"] = -1
-        rew["jack"] = 1
 
+        self.awardPolice(rew,-1)
         if "jack" in actionDict:
             self.jack.step(self.game)
             if self.jack.done:
@@ -229,7 +228,7 @@ class ChapelPoliceEnv(MultiAgentEnv):
                     rew["jack"] = 10
                 else:  # jack ran out of moves
                     self.awardPolice(rew,100)
-                    self.done["jack"] = True
+                    done["jack"] = True
                 self.jack.reset()
             if self.game.gameOver:
                 self.awardPolice(rew,-100)

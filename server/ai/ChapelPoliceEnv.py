@@ -1,6 +1,7 @@
 import gym
+from ray.rllib.env.multi_agent_env import MultiAgentEnv
 from gym import spaces
-from gym.spaces import MultiDiscrete, Discrete, Box, Dict
+from gym.spaces import MultiDiscrete, Discrete, Box, Dict, MultiBinary
 import numpy as np
 from sb3_contrib.common.envs import InvalidActionEnvDiscrete
 import time
@@ -16,10 +17,12 @@ from CluesAndSuspicionState import CluesAndSuspicionState
 import cv2
 import math
 
+import gym.spaces as spaces
+
 # Belief state: (movesleft,jackStart,jackGoal,jackLocation,policeLoc) |S|=20*8*195*195*234=7.3M states
 
 
-class ChapelPoliceEnv(gym.Env):
+class ChapelPoliceEnv(MultiAgentEnv):
     def __init__(self, conf):
         self.delay = 0.0
         self.img = np.zeros((500, 500, 3), dtype="uint8")
@@ -29,94 +32,183 @@ class ChapelPoliceEnv(gym.Env):
         self.jack = None
 
         # move to
-         # move to
-        self.action_space = MultiDiscrete(
-            [
-                len(self.game.gPolice.nodes),
-                len(self.game.gPolice.nodes),
-                len(self.game.gPolice.nodes),
-                len(self.game.gPolice.nodes),
-                len(self.game.gPolice.nodes),
-            ]
-        )
 
         self.jackGraphLen = len(self.game.gJack.nodes)
         self.policeGraphLen = len(self.game.gPolice.nodes)
 
-        self.real_obs_space = Box(
-            low=0,
-            high=1,
-            shape=(
-                self.jackGraphLen  # jack start
-                + self.jackGraphLen  # jack belief location
-                + self.jackGraphLen  # jack belief goal
-                + self.policeGraphLen,  # police location
-            ),
+        self.jackPositionSpace = Discrete(self.jackGraphLen)
+
+        self.policeLocationsSpace = MultiDiscrete(
+            [
+                self.policeGraphLen,
+                self.policeGraphLen,
+                self.policeGraphLen,
+                self.policeGraphLen,
+                self.policeGraphLen,
+            ]
         )
-        self.observation_space = Dict(
+
+        self.jackObserationSpace = Dict(
             {
-                "action_mask": Box(
-                    0,
-                    1,
-                    shape=(
-                        len(self.game.getPoliceList()) * len(self.game.gPolice.nodes),
-                    ),
-                ),
-                "observations": self.real_obs_space,
+                "jackStart": self.jackPositionSpace,
+                "jackLocation": self.jackPositionSpace,
+                "jackTarget": self.jackPositionSpace,
+                "policeLocations": self.policeLocationsSpace,
+            }
+        )
+        self.jackActionSpace = Discrete(
+            self.jackGraphLen
+        )  # where to move one step, later add special moves
+        self.jackMaskedObservationSpace = Dict(
+            {
+                "action_mask": MultiBinary(self.jackGraphLen),
+                "observations": spaces.flatten_space(self.jackObserationSpace),
             }
         )
 
-    def getObservation(self):
+        self.policeObservationSpace = Dict(
+            {
+                "jackStart": self.jackPositionSpace,
+                "jackBeliefLocation": Box(0, 1, shape=(self.jackGraphLen,)),
+                "jackBeliefGoal": MultiBinary(self.jackGraphLen),
+                "myPoliceLocation": Discrete(self.policeGraphLen),
+                "policeLocations": self.policeLocationsSpace,
+            }
+        )
 
-        jackStart = np.zeros(self.jackGraphLen)  # jack start
+        self.policeActionSpace = Discrete(len(self.game.gPolice.nodes))  # move to
+        self.policeMaskedObservationSpace = Dict(
+            {
+                "action_mask": MultiBinary(len(self.game.gPolice.nodes)),
+                "observations": spaces.flatten_space(self.policeObservationSpace),
+            }
+        )
+        self.reset()
+
+
+    def getJackObservation(self):
+        jackStart = 0
         for k in self.game.kills:
-            jackStart[gl.nodetoIdx(self.game.gJack, k)] = 1  # jack start
+            jackStart = gl.nodetoIdx(self.game.gJack, k)  # jack start
+
+        jackLocation = 0
+        if self.jack.trace:
+            jackLocation= gl.nodetoIdx(self.game.gJack, self.jack.trace[-1])  # jack loc
+
+        jackGoal = 0  # jack goal
+        if self.jack.path:
+            jackGoal = gl.nodetoIdx(self.game.gJack, self.jack.path[-1])  # jack goal
+
+        policeAgentLoc = np.array([0, 0, 0, 0, 0])
+        i = 0
+        for p in [p for p in self.game.getPoliceList() if p["node"]]:
+            idx = gl.nodetoIdx(self.game.gPolice, p["node"])
+            policeAgentLoc[i] = idx  # police location
+            i += 1
+
+
+        obs = {
+            "jackStart": jackStart,
+            "jackLocation": jackLocation,
+            "jackTarget": jackGoal,
+            "policeLocations": policeAgentLoc,
+        }
+        # print(obs)
+
+        obs = spaces.flatten(self.jackObserationSpace, obs)
+        return {
+            "action_mask": self.action_masks("jack"),
+            "observations": obs,
+        }
+
+    def getPoliceObservation(self, agentId):
+        jackStart = 0  # jack start
+        for k in self.game.kills:
+            jackStart = gl.nodetoIdx(self.game.gJack, k)  # jack start TODO: fix when 2 kills exists
 
         jackbeliefLoc = np.zeros(self.jackGraphLen)
         for c in self.game.getCandidates():
             jackbeliefLoc[gl.nodetoIdx(self.game.gJack, c["node"])] = c["score"]
 
-        jackbeliefTarget = np.zeros(len(self.game.gJack.nodes))
+        jackbeliefGoal = np.zeros(self.jackGraphLen)
         for h in self.game.hideouts:
-            jackbeliefTarget[gl.nodetoIdx(self.game.gJack, h)] = 1
+            jackbeliefGoal[gl.nodetoIdx(self.game.gJack, h)] = 1
 
-        policeLoc = np.zeros(len(self.game.gPolice.nodes))
-        for p in [p["node"] for p in self.game.getPoliceList() if p["node"]]:
-            policeLoc[gl.nodetoIdx(self.game.gPolice, p)] = 1  # police location
+        myPoliceLocation = 0
+        policeAgentLoc = np.array([0, 0, 0, 0, 0])
+        i = 0
+        for p in [p for p in self.game.getPoliceList() if p["node"]]:
+            idx = gl.nodetoIdx(self.game.gPolice, p["node"])
+            if p["id"] == agentId:
+                myPoliceLocation = idx
+            policeAgentLoc[i] = idx  # police location
+            i += 1
 
-        obs = np.concatenate((jackStart, jackbeliefLoc, jackbeliefTarget, policeLoc))
-
-        obs = np.array(obs, np.float32)
+        obs = {
+            "jackStart": jackStart,
+            "jackBeliefLocation": jackbeliefLoc,
+            "jackBeliefGoal": jackbeliefGoal,
+            "myPoliceLocation": myPoliceLocation,
+            "policeLocations": policeAgentLoc,
+        }
         # print(obs)
-        # print(f"movesLeft:{obs[0]},jackStart:{gl.idxtoNodeLabel(self.game.gJack,obs[1])},jackLoc:{gl.idxtoNodeLabel(self.game.gJack,obs[2])},policeLoc:{gl.idxtoNode(self.game.gPolice,obs[3])}, state:{self.game.currentState}")
 
+        # flatten as box
+
+        obs = spaces.flatten(self.policeObservationSpace, obs)
         return {
-            "action_mask": self.action_masks(),
+            "action_mask": self.action_masks(agentId),
             "observations": obs,
         }
 
-    def action_masks(self):
+    def getObservation(self):
+        obs = {}
 
-        mask = np.zeros(len(self.game.getPoliceList()) * len(self.game.gPolice.nodes))
-        if self.game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
+        jackObs = self.getJackObservation()
+        policeObs = {}
+        for p in self.game.getPoliceList():
+            policeObs[p["id"]] = self.getPoliceObservation(p["id"])
+
+        if self.game.turn == "jack":
+            obs["jack"] = jackObs
+        else:
+            obs[self.game.turn] = policeObs[self.game.turn]
+
+        return obs
+
+    def action_masks(self, agentId):
+
+        # later todo apply correct mask
+        if agentId == "jack":
+            return np.ones(self.jackActionSpace.n)
+
+        elif self.game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
             state: HuntingTheMonsterState = self.game.currentState
+            policeAgent = list(
+                filter(lambda p: p["id"] == agentId, self.game.getPoliceList())
+            )[0]
+            mask = np.zeros(len(self.game.gPolice.nodes))
+            for adj in state.adjacentCrossings(policeAgent["node"]):
+                mask[gl.nodetoIdx(self.game.gPolice, adj)] = 1
 
-            mask = list()
-            for police in self.game.getPoliceList():
-                action = np.zeros(len(self.game.gPolice.nodes))
+            return mask
+        else:
+            return np.ones(self.policeActionSpace.n)
 
-                for i in [
-                    gl.nodetoIdx(self.game.gPolice, adj)
-                    for adj in state.adjacentCrossings(police["node"])
-                ]:
-                    action[i] = 1
-                mask.append(action)
+    def is_all_done(self, done: Dict) -> bool:
+        # we exit all when any agent (police or jack are done)
+        return True in done.values()
 
-        mask = np.array(mask).flatten()
+    def awardPolice(self,rew,totalAmount):
+        perPoliceReward=totalAmount/len(self.game.getPoliceList())
+        for p in self.game.getPoliceList():
+            rew[p["id"]]=perPoliceReward
+        rew["jack"]=-1*totalAmount
 
-        return mask
-
-    def step(self, action):
+    def step(self, actionDict):
+        # self.render()
+        assert self.game.turn in actionDict
+        obs, rew, done, info = {}, {}, {}, {}
         # print("step")
         # Takes step after fixed time
         t_end = time.time() + self.delay
@@ -126,24 +218,27 @@ class ChapelPoliceEnv(gym.Env):
                 k = cv2.waitKey(125)
             else:
                 continue
-        self.reward = -1
-        self.done = False
+        rew["police"] = -1
+        rew["jack"] = 1
 
-        if self.game.turn == "jack":
+        if "jack" in actionDict:
             self.jack.step(self.game)
             if self.jack.done:
                 if self.jack.win:  # jack won
-                    self.reward = -10
+                    self.awardPolice(rew,-1)
+                    rew["jack"] = 10
                 else:  # jack ran out of moves
-                    self.reward = 100
-                    self.done = True
+                    self.awardPolice(rew,100)
+                    self.done["jack"] = True
                 self.jack.reset()
             if self.game.gameOver:
-                self.reward = -100
-                self.done = True
+                self.awardPolice(rew,-100)
+                rew["jack"] = 100
+                done["jack"] = True
 
         else:
             # print("agent step..")
+            assert self.game.turn != "jack"
             if self.game.currentState.matches(GameStateType.ALARM_WHISTLES):
                 fixedPolicStart = [
                     "n162",
@@ -157,66 +252,63 @@ class ChapelPoliceEnv(gym.Env):
                     state.placePolice(fixedPolicStart[i])
                 assert state.isDone()
                 self.game.changeState(state.getNextState())
-                self.reward = 0
+                self.awardPolice(rew,0)
 
             elif self.game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
                 state: HuntingTheMonsterState = self.game.currentState
-                for i in range(len(self.game.getPoliceList())):
-                    # action is an index in gPolice
-                    moveToSpot = gl.idxtoNode(self.game.gPolice, int(action[i]))
-                    state.movePolice(moveToSpot)  # from move action
-                assert state.isDone()
-                self.game.changeState(state.getNextState())
+                # action is an index in gPolice
+                moveToSpot = gl.idxtoNode(self.game.gPolice, actionDict[self.game.turn])
+                state.movePolice(moveToSpot)  # from move action
+                if (state.isDone()):
+                    self.game.changeState(state.getNextState())
 
                 if self.game.currentState.matches(GameStateType.CLUES_AND_SUSPICION):
                     state: CluesAndSuspicionState = self.game.currentState
-                    self.reward = -1
                     candidateOld = len(self.game.getCandidates())
-                    while not self.done and not state.isDone():
+                    while not state.isDone():
                         searchableSpots = state.getAdjacentSpots()
-                        # print(f"searchableSpots:{searchableSpots}")
+                        r=-1
                         for spot in searchableSpots:
                             if self.jack.searchForJack(
                                 spot
                             ):  # jack was there at some time
                                 # print("Clue Found")
                                 state.searchClue(spot)
-                                self.reward += 5
+                                r+=5
+
+                                self.awardPolice(rew,5)
                                 if self.jack.arrestJack(spot):
                                     # print("Arrest Found")
-                                    self.reward += 100
-                                    self.done = True
+                                    self.awardPolice(rew,100)
+                                    done["police"] = True
                                     # state.done()
                                     # break #no more search
                             else:
                                 state.searchEmpty(spot)
                     candidateNew = len(self.game.getCandidates())
                     candidateCoverRatio = candidateNew / candidateOld
-                    self.reward += candidateCoverRatio
-                    if not self.done:
-                        assert state.isDone()
-                        self.game.changeState(state.getNextState())
+                    self.awardPolice(rew,r + (1-candidateCoverRatio))
 
-        observation = self.getObservation()
-        info = self.game.currentNight
+                    assert state.isDone()
+                    self.game.changeState(state.getNextState())
+
+        obs = self.getObservation()
+        if "jack" in obs:
+            info["jack"] = self.game.currentNight
+        if "poice" in obs:
+            info["police"] = self.game.currentNight
         # print(f"done:{self.done} , reward:{self.reward} , info:{info}")
         # self.render()
-        return observation, self.reward, self.done, info
+
+        done["__all__"] = self.is_all_done(done)  # say if episode is over
+        return obs, rew, done, info
 
     def reset(self):
         # print("restting")
-        self.game = Game("id", gl.loadGraph(), policeCount=5)
+        self.game = Game("id", gl.loadGraph(), policeCount=self.policeCount)
         self.jack = Jack(self.game)
-        # self.jack.step(self.game) #start move
-        # self.jack.step(self.game) #corpse on the side
-
-        if self.game.currentState.matches(GameStateType.ALARM_WHISTLES):
-            fixedPolicStart = "n162"  # later place police randomly
-            state: AlarmWhistlesState = self.game.currentState
-            state.placePolice(fixedPolicStart)
-            if state.isDone():
-                self.game.changeState(state.getNextState())
-
+        self.jack.step(self.game)  # start move
+        self.jack.step(self.game)  # corpse on the side
         return self.getObservation()
 
     # color in BGR
@@ -232,50 +324,110 @@ class ChapelPoliceEnv(gym.Env):
             -1,
         )
 
-    def render(self, mode="human"):
-        self.delay = 0.5
+    def renderPoliceLocations(self,policeLocations):
+        for idx in policeLocations:
+            node=gl.idxtoNode(self.game.gPolice, idx)
+            policeLoc = self.game.g.nodes[node]
+            police=[p for p in self.game.getPoliceList() if p["node"]==node]
+            if police:
+                police=police[0]
+                assert police["id"]in ["red", "blue", "yellow", "green", "maroon"]
+                color=None #BGR
+                if police["id"]=="red":
+                    color=(0,0,255)
+                elif police["id"]=="blue":
+                    color=(255,0,0)
+                elif police["id"]=="yellow":
+                    color=(0,255,255)
+                elif police["id"]=="green":
+                    color=(0,255,0)
+                elif police["id"]=="maroon":
+                    color=(42,42,165)
 
-        self.img = np.zeros((500, 500, 3), dtype="uint8")
-        obs = self.getObservation()
+                self.renderLoc(policeLoc, color)
 
-        candidates = obs[self.jackGraphLen : 2 * self.jackGraphLen]
+    def renderAsJack(self, jackObs):
+
+        jackStart = self.game.g.nodes[
+            gl.idxtoNode(self.game.gJack, jackObs["jackStart"])
+        ]
+        self.renderLoc(jackStart, (0,215,255)) # 	gold 	#FFD700
+
+        jackLoc = self.game.g.nodes[
+            gl.idxtoNode(self.game.gJack,jackObs["jackLocation"])
+        ]
+        self.renderLoc(jackLoc, (180,105,255)) # 	hotpink 	#FF69B4 
+
+        jackGoal = self.game.g.nodes[gl.idxtoNode(self.game.gJack, jackObs["jackTarget"])]
+        self.renderLoc(jackGoal, (0,215,255)) # darkorange 	#FF8C00 	
+
+        # police Locations
+        # self.renderPoliceLocations(jackObs["policeLocations"])
+
+    def renderAsPolice(self, policeObs):
+
+        jackStart = self.game.g.nodes[
+            gl.idxtoNode(self.game.gJack,policeObs["jackStart"])
+        ]
+        self.renderLoc(jackStart, (0,215,255)) # 	gold 	#FFD700
+
+        # belief loc
+
+        candidates = policeObs["jackBeliefLocation"]
         candidatesIdx = np.asarray(candidates > 0).nonzero()[0]
         for c in candidatesIdx:
-            clr = candidates[c] / self.game.kSteps * 255
+            clr = candidates[c]* 255
             self.renderLoc(
                 self.game.gJack.nodes[gl.idxtoNode(self.game.gJack, c)], (clr, clr, clr)
             )
 
-        jackStart = self.game.g.nodes[
-            gl.idxtoNode(self.game.gJack, np.argmax(obs[: self.jackGraphLen]))
-        ]
-        self.renderLoc(jackStart, (0, 0, 255))
-
-        jackbeliefTarget = obs[2 * self.jackGraphLen : 3 * self.jackGraphLen]
+        # beliefGoal
+        jackbeliefTarget = policeObs["jackBeliefGoal"]
         jackbeliefTargetIdx = np.asarray(jackbeliefTarget == 1).nonzero()[0]
         for t in jackbeliefTargetIdx:
             self.renderLoc(
                 self.game.gJack.nodes[gl.idxtoNode(self.game.gJack, t)], (0, 255, 0)
             )
 
-        policeLocations = np.asarray(obs[3 * self.jackGraphLen :] == 1).nonzero()[0]
-        for idx in policeLocations:
-            policeLoc = self.game.g.nodes[gl.idxtoNode(self.game.gPolice, idx)]
-            self.renderLoc(policeLoc, (255, 0, 0))
+        # my police location
+        myLoc= self.game.g.nodes[
+            gl.idxtoNode(self.game.gJack,policeObs["myPoliceLocation"])
+        ]
+        # self.renderLoc(myLoc, (255, 250,0)) #skip this for now
 
-        if self.jack.trace:
-            jackLoc = self.game.g.nodes[self.jack.trace[-1]]
-            self.renderLoc(jackLoc, (0, 255, 255))
+        # police Locations
+        policeLocations = policeObs["policeLocations"]
+        self.renderPoliceLocations(policeLocations)
 
         for clue in self.game.clues:
             self.renderLoc(self.game.g.nodes[clue], (212, 127, 255))
+
+    def render(self, mode="human"):
+        self.delay = 1.5
+
+        self.img = np.zeros((500, 500, 3), dtype="uint8")
+        obs = self.getObservation()
+        if obs:
+            # render from jack view
+            for k in obs.keys():
+                if k == "jack":
+                    self.renderAsJack(
+                        gym.spaces.unflatten(
+                            self.jackObserationSpace, obs[k]["observations"]
+                        )
+                    )
+                else:
+                    self.renderAsPolice(
+                        gym.spaces.unflatten(
+                            self.policeObservationSpace, obs[k]["observations"]
+                        )
+                    )
 
         if self.game.currentNight:
             text = f"{self.game.currentNight['id']}:{self.game.turn}"
             cv2.putText(
                 self.img, text, (400, 20), cv2.FONT_HERSHEY_SIMPLEX, 1, (255, 255, 255)
             )
-
         cv2.imshow("a", self.img)
 
     def close(Self):

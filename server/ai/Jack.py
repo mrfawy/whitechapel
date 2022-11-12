@@ -19,8 +19,8 @@ class Jack:
         self.trace = list()
         self.firstMove = "V"
         self.goal = None
-        # self.path= self.assembleFixedPath()
-        self.path = self.assembleRandomPath()
+        self.path= self.assembleFixedPath()
+        # self.path = self.assembleRandomPath()
         self.done = False
         self.win = False
 
@@ -64,10 +64,12 @@ class Jack:
         return self.done
 
     def step(self, game):
+        assert game.turn=="jack"
         # print("jack step..")
         if game.currentState.matches(GameStateType.START_MOVE_STATE):
             state: StartMoveState = game.currentState
             state.startMove(self.firstMove)
+            assert state.isDone
             game.changeState(state.getNextState())
 
         elif game.currentState.matches(GameStateType.CORPSE_ON_SIDE_WALK):
@@ -82,8 +84,8 @@ class Jack:
             if self.game.getMovesLeft() > 0:
                 self.trace.append(self.path[len(self.trace)])  # move down the path
                 state.nextNormal()
-                # print(f"path:{self.path} , trace:{self.trace}")
                 if self.path[-1] in self.trace:
+                # print(f"path:{self.path} , trace:{self.trace}")
                     self.done = True  # yay!
                     self.win = True
                     self.game.advanceNight()
@@ -91,6 +93,8 @@ class Jack:
                     game.changeState(state.getNextState())
             else:
                 self.done = True  # ran out of moves :(
+        else:
+            raise Exception("Invalid step/ turn for jack!")
 
     def reset(self):
         self.done = False

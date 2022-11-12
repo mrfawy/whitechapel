@@ -113,7 +113,6 @@ class Game:
                 self.currentNight["alleyLeft"] = self.currentNight["alleyLeft"] - 1
         else:
             self.advanceJack()
-            # UNCOMMENT to calc scores
             validMoveExists = nt.moveNormalStep(
                 self.navGraph,
                 self.g,

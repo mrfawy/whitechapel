@@ -1,5 +1,3 @@
-# kill n83
-
 # fixed policy path
 # n43, n80,n63,n297.n384,n406,n408,n410,n419
 
@@ -19,8 +17,8 @@ class Jack:
         self.trace = list()
         self.firstMove = "V"
         self.goal = None
-        self.path = self.assembleFixedPath()
-        # self.path = self.assembleRandomPath()
+        # self.path = self.assembleFixedPath()
+        self.path = self.assembleRandomPath()
         self.done = False
         self.win = False
 

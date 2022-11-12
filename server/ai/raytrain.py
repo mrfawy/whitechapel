@@ -11,7 +11,7 @@ from ray.rllib.models import ModelCatalog
 from ActionMaskModel import ActionMaskModel
 ModelCatalog.register_custom_model("my-model", ActionMaskModel)
 
-from SelfPlayCallback import SelfPlayCallback
+from SelfPlayCallback import SelfPlayCallback,SelfPlayTuneCallback
 from RandomPolicy import RandomPolicy
 
 
@@ -64,7 +64,8 @@ from ray.tune.schedulers import ASHAScheduler
 
 asha_scheduler = ASHAScheduler(
     time_attr="training_iteration",
-    metric="episode_reward_mean",
+    # metric="episode_reward_mean",
+    metric="policy_reward_mean/police-policy",
     mode="max",
     max_t=100,
     grace_period=10,
@@ -85,5 +86,6 @@ results = tune.run(
     stop={
         # "training_iteration": 1
         "timesteps_total": 1e6
-    }
+    },
+    # callbacks=[SelfPlayTuneCallback]
 )

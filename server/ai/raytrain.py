@@ -29,7 +29,7 @@ config = (
     .training(
         model={"custom_model": "my-model"},
         # lr=tune.grid_search([.0003]),
-        lr=0.0003,
+        lr=0.0001,
     )
     .rollouts(
         batch_mode="complete_episodes", num_rollout_workers=6, num_envs_per_worker=1

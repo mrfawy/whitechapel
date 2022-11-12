@@ -9,9 +9,10 @@ from ChapelPoliceEnv import ChapelPoliceEnv
 # https://github.com/ray-project/ray/blob/master/rllib/examples/models/action_mask_model.py
 from ray.rllib.models import ModelCatalog
 from ActionMaskModel import ActionMaskModel
+
 ModelCatalog.register_custom_model("my-model", ActionMaskModel)
 
-from SelfPlayCallback import SelfPlayCallback,SelfPlayTuneCallback
+from SelfPlayCallback import SelfPlayCallback, SelfPlayTuneCallback
 from RandomPolicy import RandomPolicy
 
 
@@ -28,8 +29,13 @@ config = (
     .environment(env=ChapelPoliceEnv)
     .training(
         model={"custom_model": "my-model"},
+        # gamma=tune.choice([0.99]),
+        gamma=.99,
         # lr=tune.grid_search([.0003]),
-        lr=0.0001,
+        # lr=tune.choice([1e-4, 1e-5, 1e-6]),
+        lr=1e-6,
+        # clip_param=tune.choice([0.2, 0.3]),
+        clip_param=0.2,
     )
     .rollouts(
         batch_mode="complete_episodes", num_rollout_workers=6, num_envs_per_worker=1
@@ -50,12 +56,11 @@ config = (
             ),
             # "police-policy": (RandomPolicy,env.policeMaskedObservationSpace,env.policeActionSpace, {}),
         },
-        policies_to_train=["police-policy"],
+        policies_to_train=["police-policy","jack-policy"],
         policy_mapping_fn=policy_mapping_fn,
-    ).callbacks(SelfPlayCallback)
+    )
+    .callbacks(SelfPlayCallback)
 )
-
-
 
 
 # tuner=tune.Tuner("PPO",config=config.to_dict())
@@ -67,10 +72,17 @@ asha_scheduler = ASHAScheduler(
     # metric="episode_reward_mean",
     metric="policy_reward_mean/police-policy",
     mode="max",
-    max_t=100,
-    grace_period=10,
     reduction_factor=3,
     brackets=1,
+)
+reporter = tune.CLIReporter(
+    metric_columns=[
+        "training_iteration",
+        "timesteps_total",
+        "episode_len_mean",
+        "policy_reward_mean/police-policy",
+        "policy_reward_mean/jack-policy",
+    ]
 )
 # ref: https://github.com/ray-project/ray/blob/master/python/ray/tune/tune.py
 results = tune.run(
@@ -79,13 +91,15 @@ results = tune.run(
     config=config.to_dict(),
     checkpoint_freq=5,  #  How many training iterations between checkpoints.
     keep_checkpoints_num=10,  # needs checkpoint_score_attr
-    checkpoint_score_attr="episode_reward_mean",
+    checkpoint_score_attr="policy_reward_mean/police-policy",
     resume="AUTO",
     local_dir="~/ray_results",
+    # num_samples=14, #number of trials to attemps
     # scheduler=asha_scheduler,
+    progress_reporter=reporter,
     stop={
         # "training_iteration": 1
-        "timesteps_total": 1e6
+        "timesteps_total": 2e6
     },
     # callbacks=[SelfPlayTuneCallback]
 )

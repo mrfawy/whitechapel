@@ -85,7 +85,6 @@ class ChapelPoliceEnv(MultiAgentEnv):
         )
         self.reset()
 
-
     def getJackObservation(self):
         jackStart = 0
         for k in self.game.kills:
@@ -93,7 +92,9 @@ class ChapelPoliceEnv(MultiAgentEnv):
 
         jackLocation = 0
         if self.jack.trace:
-            jackLocation= gl.nodetoIdx(self.game.gJack, self.jack.trace[-1])  # jack loc
+            jackLocation = gl.nodetoIdx(
+                self.game.gJack, self.jack.trace[-1]
+            )  # jack loc
 
         jackGoal = 0  # jack goal
         if self.jack.path:
@@ -105,7 +106,6 @@ class ChapelPoliceEnv(MultiAgentEnv):
             idx = gl.nodetoIdx(self.game.gPolice, p["node"])
             policeAgentLoc[i] = idx  # police location
             i += 1
-
 
         obs = {
             "jackStart": jackStart,
@@ -124,7 +124,9 @@ class ChapelPoliceEnv(MultiAgentEnv):
     def getPoliceObservation(self, agentId):
         jackStart = 0  # jack start
         for k in self.game.kills:
-            jackStart = gl.nodetoIdx(self.game.gJack, k)  # jack start TODO: fix when 2 kills exists
+            jackStart = gl.nodetoIdx(
+                self.game.gJack, k
+            )  # jack start TODO: fix when 2 kills exists
 
         jackbeliefLoc = np.zeros(self.jackGraphLen)
         for c in self.game.getCandidates():
@@ -178,9 +180,23 @@ class ChapelPoliceEnv(MultiAgentEnv):
 
     def action_masks(self, agentId):
 
-        # later todo apply correct mask
+        # later TODO apply correct mask for coach and alley
         if agentId == "jack":
-            return np.ones(self.jackActionSpace.n)
+            if self.game.currentState.matches(GameStateType.ESCAPE_IN_THE_NIGHT):
+                mask = np.zeros(len(self.game.gJack.nodes))
+                normalAdj = nt.moveNormalAdj(
+                    self.jack.trace[-1],
+                    self.game.gJack,
+                    self.game.g,
+                    self.game.kills,
+                    self.game.getPoliceList(),
+                )
+                for adj in normalAdj:
+                    mask[gl.nodetoIdx(self.game.gJack, adj)] = 1
+
+                return mask
+            else:
+                return np.ones(len(self.game.gJack.nodes))
 
         elif self.game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
             state: HuntingTheMonsterState = self.game.currentState
@@ -195,12 +211,12 @@ class ChapelPoliceEnv(MultiAgentEnv):
         else:
             return np.ones(self.policeActionSpace.n)
 
-    def awardPolice(self,rew,totalAmount):
-        perPoliceReward=totalAmount/len(self.game.getPoliceList())
+    def awardPolice(self, rew, totalAmount):
+        perPoliceReward = totalAmount / len(self.game.getPoliceList())
         for p in self.game.getPoliceList():
-            rew[p["id"]]=perPoliceReward
+            rew[p["id"]] = perPoliceReward
         # print(f"awarding:{totalAmount} -> (x5){perPoliceReward})")
-        rew["jack"]=-1*totalAmount
+        rew["jack"] = -1 * totalAmount
 
     def step(self, actionDict):
         # self.render()
@@ -218,18 +234,18 @@ class ChapelPoliceEnv(MultiAgentEnv):
             else:
                 continue
 
-        self.awardPolice(rew,-1)
+        self.awardPolice(rew, -1)
         if "jack" in actionDict:
-            self.jack.step(self.game)
+            self.jack.step(actionDict, self.game)
             if self.jack.done:
                 if self.jack.win:  # jack won
-                    self.awardPolice(rew,-10)
+                    self.awardPolice(rew, -10)
                 else:  # jack ran out of moves
-                    self.awardPolice(rew,100)
+                    self.awardPolice(rew, 100)
                     done["__all__"] = True
                 self.jack.reset()
             if self.game.gameOver:
-                self.awardPolice(rew,-100)
+                self.awardPolice(rew, -100)
                 done["__all__"] = True
 
         else:
@@ -248,34 +264,33 @@ class ChapelPoliceEnv(MultiAgentEnv):
                     state.placePolice(fixedPolicStart[i])
                 assert state.isDone()
                 self.game.changeState(state.getNextState())
-                self.awardPolice(rew,0)
+                self.awardPolice(rew, 0)
 
             elif self.game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
                 state: HuntingTheMonsterState = self.game.currentState
                 # action is an index in gPolice
                 moveToSpot = gl.idxtoNode(self.game.gPolice, actionDict[self.game.turn])
                 state.movePolice(moveToSpot)  # from move action
-                if (state.isDone()):
+                if state.isDone():
                     self.game.changeState(state.getNextState())
-                self.awardPolice(rew,0)
-
+                self.awardPolice(rew, 0)
 
                 if self.game.currentState.matches(GameStateType.CLUES_AND_SUSPICION):
                     state: CluesAndSuspicionState = self.game.currentState
                     candidateOld = len(self.game.getCandidates())
                     while not state.isDone():
                         searchableSpots = state.getAdjacentSpots()
-                        r=-1
+                        r = -1
                         for spot in searchableSpots:
                             if self.jack.searchForJack(
                                 spot
                             ):  # jack was there at some time
                                 # print("Clue Found")
                                 state.searchClue(spot)
-                                r+=5
+                                r += 5
                                 if self.jack.arrestJack(spot):
                                     # print("Arrest Found")
-                                    self.awardPolice(rew,100)
+                                    self.awardPolice(rew, 100)
                                     done["__all__"] = True
                                     # state.done()
                                     # break #no more search
@@ -286,7 +301,7 @@ class ChapelPoliceEnv(MultiAgentEnv):
                         candidateCoverRatio = candidateNew / candidateOld
                         assert state.isDone()
                         self.game.changeState(state.getNextState())
-                        self.awardPolice(rew,r + (1-candidateCoverRatio))
+                        self.awardPolice(rew, r + (1 - candidateCoverRatio))
 
         obs = self.getObservation()
         if "jack" in obs:
@@ -301,9 +316,9 @@ class ChapelPoliceEnv(MultiAgentEnv):
     def reset(self):
         # print("restting")
         self.game = Game("id", gl.loadGraph(), policeCount=self.policeCount)
-        self.jack = Jack(self.game)
-        self.jack.step(self.game)  # start move
-        self.jack.step(self.game)  # corpse on the side
+        self.jack = Jack(self.game, fromPolicy=True)  # jack will follow learned policy
+        self.jack.step({self.game.turn: None}, self.game)  # start move
+        self.jack.step({self.game.turn: None}, self.game)  # corpse on the side
         return self.getObservation()
 
     # color in BGR
@@ -319,25 +334,25 @@ class ChapelPoliceEnv(MultiAgentEnv):
             -1,
         )
 
-    def renderPoliceLocations(self,policeLocations):
+    def renderPoliceLocations(self, policeLocations):
         for idx in policeLocations:
-            node=gl.idxtoNode(self.game.gPolice, idx)
+            node = gl.idxtoNode(self.game.gPolice, idx)
             policeLoc = self.game.g.nodes[node]
-            police=[p for p in self.game.getPoliceList() if p["node"]==node]
+            police = [p for p in self.game.getPoliceList() if p["node"] == node]
             if police:
-                police=police[0]
-                assert police["id"]in ["red", "blue", "yellow", "green", "maroon"]
-                color=None #BGR
-                if police["id"]=="red":
-                    color=(0,0,255)
-                elif police["id"]=="blue":
-                    color=(255,0,0)
-                elif police["id"]=="yellow":
-                    color=(0,255,255)
-                elif police["id"]=="green":
-                    color=(0,255,0)
-                elif police["id"]=="maroon":
-                    color=(42,42,165)
+                police = police[0]
+                assert police["id"] in ["red", "blue", "yellow", "green", "maroon"]
+                color = None  # BGR
+                if police["id"] == "red":
+                    color = (0, 0, 255)
+                elif police["id"] == "blue":
+                    color = (255, 0, 0)
+                elif police["id"] == "yellow":
+                    color = (0, 255, 255)
+                elif police["id"] == "green":
+                    color = (0, 255, 0)
+                elif police["id"] == "maroon":
+                    color = (42, 42, 165)
 
                 self.renderLoc(policeLoc, color)
 
@@ -346,15 +361,17 @@ class ChapelPoliceEnv(MultiAgentEnv):
         jackStart = self.game.g.nodes[
             gl.idxtoNode(self.game.gJack, jackObs["jackStart"])
         ]
-        self.renderLoc(jackStart, (0,215,255)) # 	gold 	#FFD700
+        self.renderLoc(jackStart, (0, 215, 255))  # 	gold 	#FFD700
 
         jackLoc = self.game.g.nodes[
-            gl.idxtoNode(self.game.gJack,jackObs["jackLocation"])
+            gl.idxtoNode(self.game.gJack, jackObs["jackLocation"])
         ]
-        self.renderLoc(jackLoc, (180,105,255)) # 	hotpink 	#FF69B4 
+        self.renderLoc(jackLoc, (180, 105, 255))  # 	hotpink 	#FF69B4
 
-        jackGoal = self.game.g.nodes[gl.idxtoNode(self.game.gJack, jackObs["jackTarget"])]
-        self.renderLoc(jackGoal, (0,215,255)) # darkorange 	#FF8C00 	
+        jackGoal = self.game.g.nodes[
+            gl.idxtoNode(self.game.gJack, jackObs["jackTarget"])
+        ]
+        self.renderLoc(jackGoal, (0, 215, 255))  # darkorange 	#FF8C00
 
         # police Locations
         # self.renderPoliceLocations(jackObs["policeLocations"])
@@ -362,16 +379,16 @@ class ChapelPoliceEnv(MultiAgentEnv):
     def renderAsPolice(self, policeObs):
 
         jackStart = self.game.g.nodes[
-            gl.idxtoNode(self.game.gJack,policeObs["jackStart"])
+            gl.idxtoNode(self.game.gJack, policeObs["jackStart"])
         ]
-        self.renderLoc(jackStart, (0,215,255)) # 	gold 	#FFD700
+        self.renderLoc(jackStart, (0, 215, 255))  # 	gold 	#FFD700
 
         # belief loc
 
         candidates = policeObs["jackBeliefLocation"]
         candidatesIdx = np.asarray(candidates > 0).nonzero()[0]
         for c in candidatesIdx:
-            clr = candidates[c]* 255
+            clr = candidates[c] * 255
             self.renderLoc(
                 self.game.gJack.nodes[gl.idxtoNode(self.game.gJack, c)], (clr, clr, clr)
             )
@@ -385,8 +402,8 @@ class ChapelPoliceEnv(MultiAgentEnv):
             )
 
         # my police location
-        myLoc= self.game.g.nodes[
-            gl.idxtoNode(self.game.gJack,policeObs["myPoliceLocation"])
+        myLoc = self.game.g.nodes[
+            gl.idxtoNode(self.game.gJack, policeObs["myPoliceLocation"])
         ]
         # self.renderLoc(myLoc, (255, 250,0)) #skip this for now
 

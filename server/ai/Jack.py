@@ -9,16 +9,17 @@ from Game import Game
 import GraphTraversal as gt
 import networkx as nx
 import random
-
+import GraphLoader as gl
 
 class Jack:
-    def __init__(self, game: Game):
+    def __init__(self, game: Game,fromPolicy):
         self.game = game
         self.trace = list()
         self.firstMove = "V"
         self.goal = None
         # self.path = self.assembleFixedPath()
         self.path = self.assembleRandomPath()
+        self.fromPolicy=fromPolicy
         self.done = False
         self.win = False
 
@@ -61,7 +62,7 @@ class Jack:
         self.done = spotId == self.trace[-1]
         return self.done
 
-    def step(self, game):
+    def step(self,actionDict, game):
         assert game.turn == "jack"
         # print("jack step..")
         if game.currentState.matches(GameStateType.START_MOVE_STATE):
@@ -73,15 +74,20 @@ class Jack:
         elif game.currentState.matches(GameStateType.CORPSE_ON_SIDE_WALK):
             state: CorpseOnSideWalkState = game.currentState
             state.placeKill(self.path[0])
-            self.trace.append(self.path[len(self.trace)])  # move down the path
+            self.trace.append(self.path[0])  # move down the path
             assert state.isDone
             game.changeState(state.getNextState())
 
         elif game.currentState.matches(GameStateType.ESCAPE_IN_THE_NIGHT):
             state: EscapeInTheNightState = game.currentState
             if self.game.getMovesLeft() > 0:
+                if self.fromPolicy:
+                    moveTo = gl.idxtoNode(self.game.gJack, actionDict[self.game.turn])
+                    self.trace.append(moveTo)  # move down the path
+                    # print(f"JACK trace:{self.trace}")
+                else:
+                    self.trace.append(self.path[len(self.trace)])  # move down the path
                 state.nextNormal()
-                self.trace.append(self.path[len(self.trace)])  # move down the path
                 # assert self.trace[-1] in [c["node"] for c in game.getCandidates()]
                 if self.path[-1] in self.trace:
                     # print(f"path:{self.path} , trace:{self.trace}")

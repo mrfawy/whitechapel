@@ -30,10 +30,10 @@ config = (
     .training(
         model={"custom_model": "my-model"},
         # gamma=tune.choice([0.99]),
-        gamma=.99,
+        gamma=.95,
         # lr=tune.grid_search([.0003]),
         # lr=tune.choice([1e-4, 1e-5, 1e-6]),
-        lr=1e-6,
+        lr=3e-6,
         # clip_param=tune.choice([0.2, 0.3]),
         clip_param=0.2,
     )
@@ -87,7 +87,7 @@ reporter = tune.CLIReporter(
 # ref: https://github.com/ray-project/ray/blob/master/python/ray/tune/tune.py
 results = tune.run(
     "PPO",
-    name="singlepolice",
+    # name="singlepolice",
     config=config.to_dict(),
     checkpoint_freq=5,  #  How many training iterations between checkpoints.
     keep_checkpoints_num=10,  # needs checkpoint_score_attr

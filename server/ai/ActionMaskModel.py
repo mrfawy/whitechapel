@@ -24,29 +24,35 @@ class ActionMaskModel(TFModelV2):
 
         self.inputs = tf.keras.layers.Input(shape=obs.shape, name="observations")
         layer_1 = tf.keras.layers.Dense(
-            1024,
+            512,
             name="my_layer1",
             activation=tf.nn.relu,
             kernel_initializer=normc_initializer(1.0),
         )(self.inputs)
         layer_2 = tf.keras.layers.Dense(
-            1024,
+            512,
             name="my_layer2",
             activation=tf.nn.relu,
             kernel_initializer=normc_initializer(1.0),
         )(layer_1)
+        layer_3 = tf.keras.layers.Dense(
+            512,
+            name="my_layer3",
+            activation=tf.nn.relu,
+            kernel_initializer=normc_initializer(1.0),
+        )(layer_2)
         layer_out = tf.keras.layers.Dense(
             num_outputs, 
             name="my_out",
             activation=None,
             kernel_initializer=normc_initializer(0.01),
-        )(layer_2)
+        )(layer_3)
         value_out = tf.keras.layers.Dense(
             1,
             name="value_out",
             activation=None,
             kernel_initializer=normc_initializer(0.01),
-        )(layer_2)
+        )(layer_3)
         self.internal_model = tf.keras.Model(self.inputs, [layer_out, value_out])
 
     def forward(self, input_dict, state, seq_lens):

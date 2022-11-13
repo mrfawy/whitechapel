@@ -69,13 +69,17 @@ def moveNormalAdj(node, gJack: nx.Graph, gBoard: nx.Graph, kills, policeList):
     policeLocations = set([p["node"] for p in policeList])
     for m in list(nx.neighbors(gJack, node)):
         if m not in kills:
-            # jack can't cross police
-            # subsetBoard = gt.subGraphSpotView(gBoard, [node, m])
-            # for p in gt.allPaths(subsetBoard, node, m):
-            #     intermediateCrossings = set([v for v in p if gt.isCrossing(gBoard, v)])
-            #     if not intermediateCrossings.intersection(policeLocations):
-            #         res.append(m)
-            res.append(m)
+            #jack can't cross police
+            subsetBoard = gt.subGraphSpotView(gBoard, [node, m])
+
+            crossingPolice=False
+            for p in gt.allPaths(subsetBoard, node, m):
+                intermediateCrossings = set([v for v in p if gt.isCrossing(gBoard, v)])
+                if intermediateCrossings.intersection(policeLocations):
+                    crossingPolice=True
+
+            if not crossingPolice:
+                res.append(m)
 
     return res
 
@@ -91,24 +95,12 @@ def moveNormalStep(
     hideouts = []
     validMoveExists = False
     for n in extendFrom:
-        for m in list(nx.neighbors(gJack, n)):
-            if m not in kills:
-                # jack can't cross police
-                # subsetBoard = gt.subGraphSpotView(gBoard, [n, m])
-                # for p in gt.allPaths(subsetBoard, n, m):
-                #     intermediateCrossings = set([ v for v in p if gt.isCrossing(gBoard, v)])
-                #     if not intermediateCrossings.intersection(policeLocations):
-                #         if m not in navGraph.nodes:
-                #             addNewNode(navGraph, m, gBoard)
-                #             hideouts.append(m)
-                #         validMoveExists = True
-                #         navGraph.add_edge(n, m)
-
-                if m not in navGraph.nodes:
-                    addNewNode(navGraph, m, gBoard)
-                    hideouts.append(m)
-                validMoveExists = True
-                navGraph.add_edge(n, m)
+        for m in moveNormalAdj(n,gJack,gBoard,kills,policeList):
+            if m not in navGraph.nodes:
+                addNewNode(navGraph, m, gBoard)
+                hideouts.append(m)
+            validMoveExists = True
+            navGraph.add_edge(n, m)
     navGraph.graph["hideouts"] = hideouts
     return validMoveExists
 

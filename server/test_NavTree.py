@@ -1,5 +1,7 @@
 import NavTree as nt
 import networkx as nx
+from Game import Game
+import GraphLoader as gl
 
 
 def test_create():
@@ -14,6 +16,9 @@ def test_moveNormalStep():
 
     nav: nx.DiGraph = nt.create()
     nav.add_node(1)
+    for n in gJack.nodes:
+        gJack.nodes[n]["type"]="spot"
+        
 
     gBoard=gJack
     nt.moveNormalStep(nav,gBoard, gJack, [1],[],1,[])
@@ -31,6 +36,9 @@ def test_moveNormalStep2():
     gJack.add_edge(3, 5)
     gJack.add_edge(4, 7)
     gJack.add_edge(5, 6)
+
+    for n in gJack.nodes:
+        gJack.nodes[n]["type"]="spot"
 
     nav: nx.DiGraph = nt.create()
     nav.add_node(1)
@@ -54,6 +62,35 @@ def test_moveNormalStep2():
     nt.moveNormalStep(nav,gBoard, gJack, [1],[3],2,[])
     assert len(nav.nodes) == 7
     assert len(nav.edges) == 8
+
+def test_moveNormalAdj():
+    #test not passing police 
+    game = Game("id", gl.loadGraph(), policeCount=1)
+    jackLoc="n40" #label 3
+    nextStep=["n71","n68","n37","n38","n34"] #label 2,9,11,4,5
+
+    #no police limitations, get all adjacent
+    res=nt.moveNormalAdj(jackLoc,game.gJack,game.g,jackLoc,[])
+    assert len(res)==len(nextStep)
+    for r in res:
+        assert r in nextStep
+
+    #police at left of 3 should block 2,9
+    game.getPoliceList()[0]["node"]="n70"
+    res=nt.moveNormalAdj(jackLoc,game.gJack,game.g,jackLoc,game.getPoliceList())
+    nextStep=["n38","n34"] #label 1,4,5
+    assert len(res)==len(nextStep)
+    for r in res:
+        assert r in nextStep
+
+
+    #policae is above 9 -> should block only 9,11
+    game.getPoliceList()[0]["node"]="n69"
+    res=nt.moveNormalAdj(jackLoc,game.gJack,game.g,jackLoc,game.getPoliceList())
+    nextStep=["n71","n38","n34"] #label 2,11,4,5
+    assert len(res)==len(nextStep)
+    for r in res:
+        assert r in nextStep
 
 def test_moveCoachStep():
     gJack: nx.Graph = nx.Graph()
@@ -87,6 +124,10 @@ def test_searchEmpty():
 
     nav: nx.DiGraph = nt.create()
     nav.add_node(1)
+
+    for n in gJack.nodes:
+        gJack.nodes[n]["type"]="spot"
+
     gBoard=gJack
     nt.moveNormalStep(nav,gBoard, gJack, [1],[],1,[])
     nt.moveNormalStep(nav,gBoard, gJack, [1],[],1,[])
@@ -110,6 +151,8 @@ def test_clueEnd():
 
     nav: nx.DiGraph = nt.create()
     nav.add_node(1)
+    for n in gJack.nodes:
+        gJack.nodes[n]["type"]="spot"
 
     gBoard=gJack
     nt.moveNormalStep(nav,gBoard, gJack, [1],[],1,[])
@@ -131,6 +174,9 @@ def test_clueMid():
 
     nav: nx.DiGraph = nt.create()
     nav.add_node(1)
+
+    for n in gJack.nodes:
+        gJack.nodes[n]["type"]="spot"
 
     gBoard=gJack
     nt.moveNormalStep(nav,gBoard, gJack, [1],[],1,[])

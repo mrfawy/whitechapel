@@ -80,3 +80,48 @@ def testGetCandidate():
     for m in list(nx.neighbors(game.navGraph, "n40")): #adj to kill
         assert m in candidateNodes
         
+
+def test_getMovesLeft():
+    #starting from delayed move , the first V
+    game = Game("id", gl.loadGraph(), policeCount=5)
+    game.currentState.startMove("V")
+    game.changeState(game.currentState.getNextState())
+
+    assert game.getMovesLeft()==19
+
+
+    game.currentState.placeKill("n40")
+    game.changeState(game.currentState.getNextState())
+
+    policeStart= [ "n162", "n151", "n103", "n15", "n200" ]  
+    for f in policeStart:
+        game.currentState.placePolice(f)
+    game.changeState(game.currentState.getNextState())
+
+    assert game.currentState.matches(GameStateType.ESCAPE_IN_THE_NIGHT)
+    game.currentState.nextNormal()
+
+    assert game.getMovesLeft()==18
+
+def test_getMovesLeft2():
+    #starting without delay, move 1
+    game = Game("id", gl.loadGraph(), policeCount=5)
+
+    game.currentState.startMove("1")
+    game.changeState(game.currentState.getNextState())
+
+    assert game.getMovesLeft()==14
+
+
+    game.currentState.placeKill("n40")
+    game.changeState(game.currentState.getNextState())
+
+    policeStart= [ "n162", "n151", "n103", "n15", "n200" ]  
+    for f in policeStart:
+        game.currentState.placePolice(f)
+    game.changeState(game.currentState.getNextState())
+
+    assert game.currentState.matches(GameStateType.ESCAPE_IN_THE_NIGHT)
+    game.currentState.nextNormal()
+
+    assert game.getMovesLeft()==13

@@ -42,7 +42,9 @@ class Game:
         return base
 
     def getMovesLeft(self):
-        return len(self.currentNight["moves"]) - self.kSteps
+        for i, move in enumerate(self.currentNight["moves"]):
+            if move["type"] == "start":
+                return len(self.currentNight["moves"]) - i - self.kSteps - 1
 
     def changeState(self, gameState: GameState.GameState):
         self.currentState = gameState
@@ -54,6 +56,11 @@ class Game:
         return self.g
 
     def startMove(self, moveId):
+        # assert no start exists
+        assert not [m for m in self.currentNight["moves"] if m["type"] == "start"]
+        # assert moveId is a valid move
+        assert moveId in [m["id"] for m in self.currentNight["moves"]]
+
         move = next(filter(lambda m: m["id"] == moveId, self.currentNight["moves"]))
         move["type"] = "start"
         move["hasJack"] = True
@@ -81,7 +88,7 @@ class Game:
         nt.addNewNode(self.navGraph, startIdx, self.g)
         if startIdx not in self.clues:
             self.kills.append(startIdx)
-        self.startMove(self.getCurrentMove()["id"])
+        # self.startMove(self.getCurrentMove()["id"])
         self.cacheCandidates()
 
     def moveStep(self, isCoach=False, isAlley=False):

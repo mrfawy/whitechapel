@@ -72,11 +72,11 @@ class Jack:
                     self.trace.append(moveTo)  # move down the path
                     # print(f"JACK trace:{self.trace}")
                 else:
-                    self.trace.append(self.path[len(self.trace)])  # move down the path
+                    moveTo=self.path[len(self.trace)]
+                    self.trace.append(moveTo)  # move down the path
+
                 state.nextNormal()
-                # assert self.trace[-1] in [c["node"] for c in game.getCandidates()]
                 if self.path[-1] in self.trace:
-                    # print(f"path:{self.path} , trace:{self.trace}")
                     self.done = True  # yay!
                     self.win = True
                     self.game.advanceNight()

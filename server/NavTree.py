@@ -225,8 +225,9 @@ def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
 
             maxScore = max(maxScore, score[v])
 
-    scores = [{"node": n, "score": s / maxScore} for n, s in score.items()]
-    scores = [x for x in scores if x["score"] > 0]
+    if maxScore:
+        scores = [{"node": n, "score": s / maxScore} for n, s in score.items()]
+        scores = [x for x in scores if x["score"] > 0]
 
     assert len([x for x in scores if x["score"] > 1]) == 0
     return sorted(scores, key=lambda x: x["score"], reverse=True)

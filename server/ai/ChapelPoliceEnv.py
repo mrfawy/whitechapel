@@ -69,6 +69,7 @@ class ChapelPoliceEnv(MultiAgentEnv):
         self.policeObservationSpace = Dict(
             {
                 "jackStart": self.jackPositionSpace,
+                "clues": MultiBinary(self.jackGraphLen),
                 "jackBeliefLocation": Box(0, 1, shape=(self.jackGraphLen,)),
                 "jackBeliefGoal": MultiBinary(self.jackGraphLen),
                 "myPoliceLocation": Discrete(self.policeGraphLen),
@@ -128,6 +129,10 @@ class ChapelPoliceEnv(MultiAgentEnv):
                 self.game.gJack, k
             )  # jack start TODO: fix when 2 kills exists
 
+        clues=np.zeros(self.jackGraphLen)
+        for c in self.game.clues:
+            clues[gl.nodetoIdx(self.game.gJack,c)]=1
+
         jackbeliefLoc = np.zeros(self.jackGraphLen)
         for c in self.game.getCandidates():
             jackbeliefLoc[gl.nodetoIdx(self.game.gJack, c["node"])] = c["score"]
@@ -148,6 +153,7 @@ class ChapelPoliceEnv(MultiAgentEnv):
 
         obs = {
             "jackStart": jackStart,
+            "clues":clues,
             "jackBeliefLocation": jackbeliefLoc,
             "jackBeliefGoal": jackbeliefGoal,
             "myPoliceLocation": myPoliceLocation,
@@ -184,15 +190,16 @@ class ChapelPoliceEnv(MultiAgentEnv):
         if agentId == "jack":
             if self.game.currentState.matches(GameStateType.ESCAPE_IN_THE_NIGHT):
                 mask = np.zeros(len(self.game.gJack.nodes))
-                normalAdj = nt.moveNormalAdj(
-                    self.jack.trace[-1],
-                    self.game.gJack,
-                    self.game.g,
-                    self.game.kills,
-                    self.game.getPoliceList(),
-                )
-                for adj in normalAdj:
-                    mask[gl.nodetoIdx(self.game.gJack, adj)] = 1
+                if self.jack.trace:
+                    normalAdj = nt.moveNormalAdj(
+                        self.jack.trace[-1],
+                        self.game.gJack,
+                        self.game.g,
+                        self.game.kills,
+                        self.game.getPoliceList(),
+                    )
+                    for adj in normalAdj:
+                        mask[gl.nodetoIdx(self.game.gJack, adj)] = 1
 
                 return mask
             else:
@@ -316,7 +323,7 @@ class ChapelPoliceEnv(MultiAgentEnv):
     def reset(self):
         # print("restting")
         self.game = Game("id", gl.loadGraph(), policeCount=self.policeCount)
-        self.jack = Jack(self.game, fromPolicy=True)  # jack will follow learned policy
+        self.jack = Jack(self.game, fromPolicy=False)  # jack will follow learned policy
         self.jack.step({self.game.turn: None}, self.game)  # start move
         self.jack.step({self.game.turn: None}, self.game)  # corpse on the side
         return self.getObservation()
@@ -382,6 +389,14 @@ class ChapelPoliceEnv(MultiAgentEnv):
             gl.idxtoNode(self.game.gJack, policeObs["jackStart"])
         ]
         self.renderLoc(jackStart, (0, 215, 255))  # 	gold 	#FFD700
+
+        #clues
+
+        cluesIdx= np.asarray(policeObs["clues"]== 1).nonzero()[0]
+        for c in cluesIdx:
+            self.renderLoc(
+                self.game.gJack.nodes[gl.idxtoNode(self.game.gJack, c)], (204, 255, 255) #FFCCCC
+            )
 
         # belief loc
 

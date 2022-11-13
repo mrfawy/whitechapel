@@ -26,31 +26,17 @@ class Jack:
     def assembleFixedPath(self):
         return ["n40", "n71", "n63", "n297", "n384", "n406", "n408", "n410", "n419"]
 
-    def assembleRandomPath(self, distanceMin=8, distanceMax=14):
+    def assembleRandomPath(self, distanceMin=7, distanceMax=14):
         kill = random.choice(self.game.getPossibleStartLocations())
         pathMaxLength = random.choice(range(distanceMin, distanceMax))
         path = [kill]
 
-        # resume to old goal at subsequent nights
-        if self.goal:
-            path = nx.shortest_path(self.game.gJack, path[0], self.goal)
+        while not self.goal:
+            target=random.choice([v for v in self.game.gJack.nodes] )
+            path=nx.shortest_path(self.game.gJack, path[0],target)
+            if len(path)>=distanceMin and len(path)<=distanceMax:
+                    self.goal = path[-1]
 
-        # construct new path
-        else:
-            i = 0
-            while True:
-                n = random.choice(list(nx.neighbors(self.game.gJack, path[-1])))
-                if n not in path:
-                    path.append(n)
-                if len(path) >= pathMaxLength:
-                    break
-                i += 1
-                # restart if stuck
-                if i > 20:
-                    i = 0
-                    path = [kill]
-
-            self.goal = path[-1]
         return path
 
     # return true if jack was there

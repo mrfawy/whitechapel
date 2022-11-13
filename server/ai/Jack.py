@@ -11,15 +11,16 @@ import networkx as nx
 import random
 import GraphLoader as gl
 
+
 class Jack:
-    def __init__(self, game: Game,fromPolicy):
+    def __init__(self, game: Game, fromPolicy=True):
         self.game = game
         self.trace = list()
         self.firstMove = "V"
         self.goal = None
         # self.path = self.assembleFixedPath()
         self.path = self.assembleRandomPath()
-        self.fromPolicy=fromPolicy
+        self.fromPolicy = fromPolicy
         self.done = False
         self.win = False
 
@@ -32,10 +33,10 @@ class Jack:
         path = [kill]
 
         while not self.goal:
-            target=random.choice([v for v in self.game.gJack.nodes] )
-            path=nx.shortest_path(self.game.gJack, path[0],target)
-            if len(path)>=distanceMin and len(path)<=distanceMax:
-                    self.goal = path[-1]
+            target = random.choice([v for v in self.game.gJack.nodes])
+            path = nx.shortest_path(self.game.gJack, path[0], target)
+            if len(path) >= distanceMin and len(path) <= distanceMax:
+                self.goal = path[-1]
 
         return path
 
@@ -48,7 +49,7 @@ class Jack:
         self.done = spotId == self.trace[-1]
         return self.done
 
-    def step(self,actionDict, game):
+    def step(self, actionDict, game):
         assert game.turn == "jack"
         # print("jack step..")
         if game.currentState.matches(GameStateType.START_MOVE_STATE):
@@ -72,10 +73,12 @@ class Jack:
                     self.trace.append(moveTo)  # move down the path
                     # print(f"JACK trace:{self.trace}")
                 else:
-                    moveTo=self.path[len(self.trace)]
+                    moveTo = self.path[len(self.trace)]
                     self.trace.append(moveTo)  # move down the path
 
                 state.nextNormal()
+                self.verifyCandidates()
+
                 if self.path[-1] in self.trace:
                     self.done = True  # yay!
                     self.win = True
@@ -86,6 +89,16 @@ class Jack:
                 self.done = True  # ran out of moves :(
         else:
             raise Exception("Invalid step/ turn for jack!")
+
+    def asLabel(self, nodes):
+        return [self.game.g.nodes[node]["label"] for node in nodes]
+
+    def verifyCandidates(self):
+        if self.trace[-1] not in [c["node"] for c in self.game.getCandidates()]:
+            print(
+                f"goal:{self.asLabel([self.goal])} , trace:{self.asLabel(self.trace)}<-->{self.asLabel([c['node']for c in  self.game.getCandidates()])}"
+            )
+            assert False
 
     def reset(self):
         self.done = False

@@ -129,9 +129,9 @@ class ChapelPoliceEnv(MultiAgentEnv):
                 self.game.gJack, k
             )  # jack start TODO: fix when 2 kills exists
 
-        clues=np.zeros(self.jackGraphLen)
+        clues = np.zeros(self.jackGraphLen)
         for c in self.game.clues:
-            clues[gl.nodetoIdx(self.game.gJack,c)]=1
+            clues[gl.nodetoIdx(self.game.gJack, c)] = 1
 
         jackbeliefLoc = np.zeros(self.jackGraphLen)
         for c in self.game.getCandidates():
@@ -153,7 +153,7 @@ class ChapelPoliceEnv(MultiAgentEnv):
 
         obs = {
             "jackStart": jackStart,
-            "clues":clues,
+            "clues": clues,
             "jackBeliefLocation": jackbeliefLoc,
             "jackBeliefGoal": jackbeliefGoal,
             "myPoliceLocation": myPoliceLocation,
@@ -323,7 +323,7 @@ class ChapelPoliceEnv(MultiAgentEnv):
     def reset(self):
         # print("restting")
         self.game = Game("id", gl.loadGraph(), policeCount=self.policeCount)
-        self.jack = Jack(self.game, fromPolicy=False)  # jack will follow learned policy
+        self.jack = Jack(self.game, fromPolicy=True)  # jack will follow learned policy
         self.jack.step({self.game.turn: None}, self.game)  # start move
         self.jack.step({self.game.turn: None}, self.game)  # corpse on the side
         return self.getObservation()
@@ -390,12 +390,13 @@ class ChapelPoliceEnv(MultiAgentEnv):
         ]
         self.renderLoc(jackStart, (0, 215, 255))  # 	gold 	#FFD700
 
-        #clues
+        # clues
 
-        cluesIdx= np.asarray(policeObs["clues"]== 1).nonzero()[0]
+        cluesIdx = np.asarray(policeObs["clues"] == 1).nonzero()[0]
         for c in cluesIdx:
             self.renderLoc(
-                self.game.gJack.nodes[gl.idxtoNode(self.game.gJack, c)], (204, 255, 255) #FFCCCC
+                self.game.gJack.nodes[gl.idxtoNode(self.game.gJack, c)],
+                (204, 255, 255),  # FFCCCC
             )
 
         # belief loc
@@ -403,10 +404,14 @@ class ChapelPoliceEnv(MultiAgentEnv):
         candidates = policeObs["jackBeliefLocation"]
         candidatesIdx = np.asarray(candidates > 0).nonzero()[0]
         for c in candidatesIdx:
-            clr = candidates[c] * 255
-            self.renderLoc(
-                self.game.gJack.nodes[gl.idxtoNode(self.game.gJack, c)], (clr, clr, clr)
-            )
+            node = gl.idxtoNode(self.game.gJack, c)
+            if self.jack.trace[-1] == node:
+                # mark jack locatoin in candidates as pink!
+                self.renderLoc(self.game.gJack.nodes[node], (180, 105, 225))
+            else:
+                #shade based on value of candidate score
+                clr = candidates[c] * 255
+                self.renderLoc(self.game.gJack.nodes[node], (clr, clr, clr))
 
         # beliefGoal
         jackbeliefTarget = policeObs["jackBeliefGoal"]
@@ -418,7 +423,7 @@ class ChapelPoliceEnv(MultiAgentEnv):
 
         # my police location
         myLoc = self.game.g.nodes[
-            gl.idxtoNode(self.game.gJack, policeObs["myPoliceLocation"])
+            gl.idxtoNode(self.game.gPolice, policeObs["myPoliceLocation"])
         ]
         # self.renderLoc(myLoc, (255, 250,0)) #skip this for now
 

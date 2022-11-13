@@ -103,3 +103,7 @@ results = tune.run(
     },
     # callbacks=[SelfPlayTuneCallback]
 )
+def trainJackPolicy():
+    pass
+def trainPolicePolicy():
+    pass

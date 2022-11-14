@@ -68,7 +68,7 @@ def getConfig():
                 ),
                 # "police-policy": (RandomPolicy,env.policeMaskedObservationSpace,env.policeActionSpace, {}),
             },
-            policies_to_train=["police-policy", "jack-policy"],
+            # policies_to_train=["police-policy", "jack-policy"],
             policy_mapping_fn=policy_mapping_fn,
         )
         .callbacks(SelfPlayCallback)
@@ -122,56 +122,10 @@ import os
 from pathlib import Path
 
 
-def trainJackPolicy():
+def trainJackPolicy(ppoAgent,exportPath):
 
-    config=getConfig()
-    env = ChapelPoliceEnv(None)
-    parser = argparse.ArgumentParser(
-        description="Train a model or resume from checkpoint"
-    )
-    parser.add_argument(
-        "checkpoint_path",
-        help="Path to the checkpoint.",
-    )
-
-    args = parser.parse_args()
-    isRestore=False
-    if args.checkpoint_path:
-        if not os.path.exists(args.checkpoint_path):
-            print("checkpoint_path doesn't exist, creating it with default config...")
-            os.makedirs(args.checkpoint_path)
-
-        else:
-            isRestore=True
-
-    # configPath=args.checkpoint_path+"/config"
-    # if isRestore:
-    #     with open(params_path, "rb") as f:
-    #         config = pickle.load(f)
-
-    config.multi_agent(
-        policies={
-            "police-policy": (
-                None,
-                env.policeMaskedObservationSpace,
-                env.policeActionSpace,
-                {},
-            ),
-            "jack-policy": (
-                None,
-                env.jackMaskedObservationSpace,
-                env.jackActionSpace,
-                {},
-            ),
-        },
-        policies_to_train=["jack-policy"],
-        policy_mapping_fn=policy_mapping_fn,
-    )
-
-    agentSavePath=args.checkpoint_path+"/ppoagent"
-    ppoAgent: PPO = PPO(env="whitechapel", config=config)
-    if isRestore:
-        ppoAgent.restore(agentSavePath)
+    assert "multiagent" in ppoAgent.get_config()
+    ppoAgent.get_config()["multiagent"]["policies_to_train"]=["jack-policy"]
 
     v = "1"
     iter=0
@@ -181,15 +135,63 @@ def trainJackPolicy():
         iter=res["training_iteration"]
         #save if improved model found
         if jackPolicyRewardMean!=-1 and res["policy_reward_mean"]["jack-policy"]>jackPolicyRewardMean:
-            ppoAgent.export_policy_model(args.checkpoint_path+"/models/jack/"+iter,policy_id="jack-policy")
-            ppoAgent.save(agentSavePath)
+            ppoAgent.export_policy_model(exportPath+"/models/jack/"+str(iter),policy_id="jack-policy")
+            ppoAgent.save(exportPath+"/ppoagent")
         jackPolicyRewardMean=res["policy_reward_mean"]["jack-policy"]
-        print(f"{iter}:{jackPolicyRewardMean}")
+        print(f"{iter}:jack:{jackPolicyRewardMean}")
 
 
 
-def trainPolicePolicy():
-    pass
+def trainPolicePolicy(ppoAgent,exportPath):
+
+    assert "multiagent" in ppoAgent.get_config()
+    ppoAgent.get_config()["multiagent"]["policies_to_train"]=["police-policy"]
+
+    iter=0
+    policePolicyRewardMean=-1
+    while policePolicyRewardMean<15:
+        res=ppoAgent.train()
+        iter=res["training_iteration"]
+        #save if improved model found
+        if policePolicyRewardMean!=-1 and res["policy_reward_mean"]["police-policy"]>policePolicyRewardMean:
+            ppoAgent.export_policy_model(exportPath+"/models/police/"+str(iter),policy_id="police-policy")
+            ppoAgent.save(exportPath+"/ppoagent")
+        policePolicyRewardMean=res["policy_reward_mean"]["police-policy"]
+        print(f"{iter}:police:{policePolicyRewardMean}")
 
 
-trainJackPolicy()
+def selfPlayLoop():
+    config=getConfig()
+    env = ChapelPoliceEnv(None)
+    parser = argparse.ArgumentParser(
+        description="Train a model or resume from checkpoint"
+    )
+    parser.add_argument(
+        "exportPath" ,
+        help="Export Path.",
+    )
+
+    parser.add_argument(
+        "checkpointPath",
+        help="checkpoint in inside expoerPath/ppoAgent",
+    )
+    args = parser.parse_args()
+    isRestore=False
+    if args.exportPath:
+        if not os.path.exists(args.exportPath):
+            print("export_path doesn't exist, creating it with default config...")
+            os.makedirs(args.checkpoint_path)
+
+        else:
+            isRestore=True
+
+
+    ppoAgent: PPO = PPO(env="whitechapel", config=config)
+    if isRestore:
+        ppoAgent.restore(args.exportPath+"/ppoagent/"+args.checkpointPath)
+
+    while True:
+        trainJackPolicy(ppoAgent,args.exportPath)
+        trainPolicePolicy(ppoAgent,args.exportPath)
+
+selfPlayLoop()

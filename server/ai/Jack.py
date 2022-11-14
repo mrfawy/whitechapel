@@ -19,6 +19,7 @@ class Jack:
         self.firstMove = "V"
         self.goal = None
         # self.path = self.assembleFixedPath()
+        self.kills=list()
         self.path = self.assembleRandomPath()
         self.fromPolicy = fromPolicy
         self.done = False
@@ -28,7 +29,7 @@ class Jack:
         return ["n40", "n71", "n63", "n297", "n384", "n406", "n408", "n410", "n419"]
 
     def assembleRandomPath(self, distanceMin=7, distanceMax=14):
-        kill = random.choice(self.game.getPossibleStartLocations())
+        kill = random.choice([n for n in self.game.getPossibleStartLocations()if n not in self.kills])
         pathMaxLength = random.choice(range(distanceMin, distanceMax))
         path = [kill]
 
@@ -38,6 +39,7 @@ class Jack:
             if len(path) >= distanceMin and len(path) <= distanceMax:
                 self.goal = path[-1]
 
+        self.kills.append(path[0])
         return path
 
     # return true if jack was there
@@ -77,7 +79,7 @@ class Jack:
                     self.trace.append(moveTo)  # move down the path
 
                 state.nextNormal()
-                self.verifyCandidates()
+                # self.verifyCandidates()
 
                 if self.path[-1] in self.trace:
                     self.done = True  # yay!
@@ -104,3 +106,4 @@ class Jack:
         self.done = False
         self.win = False
         self.trace = list()
+        self.path=self.assembleRandomPath()

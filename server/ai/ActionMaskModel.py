@@ -3,6 +3,8 @@ from ray.rllib.utils.framework import try_import_tf
 from ray.rllib.models.tf.tf_modelv2 import TFModelV2
 from ray.rllib.models.tf.fcnet import FullyConnectedNetwork
 from ray.rllib.models.tf.misc import normc_initializer
+import numpy as np
+
 tf1, tf, tfv = try_import_tf()
 
 # also check from scratch at : https://github.com/ray-project/ray/blob/master/rllib/examples/custom_keras_model.py
@@ -35,25 +37,27 @@ class ActionMaskModel(TFModelV2):
             activation=tf.nn.relu,
             kernel_initializer=normc_initializer(1.0),
         )(layer_1)
-        layer_3 = tf.keras.layers.Dense(
-            512,
-            name="my_layer3",
-            activation=tf.nn.relu,
-            kernel_initializer=normc_initializer(1.0),
-        )(layer_2)
-        layer_out = tf.keras.layers.Dense(
-            num_outputs, 
+        # layer_3 = tf.keras.layers.Dense(
+        #     512,
+        #     name="my_layer3",
+        #     activation=tf.nn.relu,
+        #     kernel_initializer=normc_initializer(1.0),
+        # )(layer_2)
+        self.lstm = tf.keras.layers.LSTM(512, name="LSTM", activation=tf.nn.relu)
+        self.layer_out = tf.keras.layers.Dense(
+            num_outputs,
             name="my_out",
             activation=None,
             kernel_initializer=normc_initializer(0.01),
-        )(layer_3)
-        value_out = tf.keras.layers.Dense(
+        )
+        self.value_out = tf.keras.layers.Dense(
             1,
             name="value_out",
             activation=None,
             kernel_initializer=normc_initializer(0.01),
-        )(layer_3)
-        self.internal_model = tf.keras.Model(self.inputs, [layer_out, value_out])
+        )
+        # self.internal_model = tf.keras.Model(self.inputs, [layer_out, value_out])
+        self.prelstm = tf.keras.Model(self.inputs, layer_2)
 
     def forward(self, input_dict, state, seq_lens):
         # Extract the available actions tensor from the observation.
@@ -61,7 +65,12 @@ class ActionMaskModel(TFModelV2):
         obs = input_dict["obs"]["observations"]
         # print(f"obs:{obs}")
         # Compute the unmasked logits.
-        logits, self._value_out = self.internal_model({"observations": obs})
+        input = {"observations": obs}
+        x = self.prelstm(input)
+        # LSTM expects 3D (n_samples, time_steps, features) so we convert from(batch,features)
+        x = tf.expand_dims(x, axis=1)
+        x = self.lstm(x)
+        logits, self._value_out = self.layer_out(x), self.value_out(x)
 
         # Convert action_mask into a [0.0 || -inf]-type mask.
         inf_mask = tf.maximum(tf.math.log(action_mask), tf.float32.min)

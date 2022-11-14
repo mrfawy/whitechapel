@@ -1,9 +1,12 @@
 #!/usr/bin/env python
 
+import pickle
+
 # Configure.
 from math import gamma
 from ray import tune
-from ray.rllib.algorithms.ppo import PPOConfig
+from ray.tune.registry import register_env
+from ray.rllib.algorithms.ppo import PPO, PPOConfig
 from ChapelPoliceEnv import ChapelPoliceEnv
 
 # https://github.com/ray-project/ray/blob/master/rllib/examples/models/action_mask_model.py
@@ -16,51 +19,61 @@ from SelfPlayCallback import SelfPlayCallback, SelfPlayTuneCallback
 from RandomPolicy import RandomPolicy
 
 
+
+
+def env_creator():
+    env = ChapelPoliceEnv(None)
+    return env
+
+register_env("whitechapel", lambda config: env_creator())
+
 def policy_mapping_fn(agentId, episode, worker, **kwargs):
     if agentId != "jack":
         return "police-policy"
     else:
         return "jack-policy"
 
+def getConfig():
 
-env = ChapelPoliceEnv(None)
-config = (
-    PPOConfig()
-    .environment(env=ChapelPoliceEnv)
-    .training(
-        model={"custom_model": "my-model"},
-        # gamma=tune.choice([0.99]),
-        gamma=.95,
-        # lr=tune.grid_search([.0003]),
-        # lr=tune.choice([1e-4, 1e-5, 1e-6]),
-        lr=3e-6,
-        # clip_param=tune.choice([0.2, 0.3]),
-        clip_param=0.2,
+    env = ChapelPoliceEnv(None)
+    config = (
+        PPOConfig()
+        .environment(env=env_creator)
+        .training(
+            model={"custom_model": "my-model"},
+            # gamma=tune.choice([0.99]),
+            gamma=0.95,
+            # lr=tune.grid_search([.0003]),
+            # lr=tune.choice([1e-4, 1e-5, 1e-6]),
+            lr=3e-6,
+            # clip_param=tune.choice([0.2, 0.3]),
+            clip_param=0.2,
+        )
+        .rollouts(
+            batch_mode="complete_episodes", num_rollout_workers=6, num_envs_per_worker=1
+        )
+        .multi_agent(
+            policies={
+                "police-policy": (
+                    None,
+                    env.policeMaskedObservationSpace,
+                    env.policeActionSpace,
+                    {},
+                ),
+                "jack-policy": (
+                    None,
+                    env.jackMaskedObservationSpace,
+                    env.jackActionSpace,
+                    {},
+                ),
+                # "police-policy": (RandomPolicy,env.policeMaskedObservationSpace,env.policeActionSpace, {}),
+            },
+            policies_to_train=["police-policy", "jack-policy"],
+            policy_mapping_fn=policy_mapping_fn,
+        )
+        .callbacks(SelfPlayCallback)
     )
-    .rollouts(
-        batch_mode="complete_episodes", num_rollout_workers=6, num_envs_per_worker=1
-    )
-    .multi_agent(
-        policies={
-            "police-policy": (
-                None,
-                env.policeMaskedObservationSpace,
-                env.policeActionSpace,
-                {},
-            ),
-            "jack-policy": (
-                None,
-                env.jackMaskedObservationSpace,
-                env.jackActionSpace,
-                {},
-            ),
-            # "police-policy": (RandomPolicy,env.policeMaskedObservationSpace,env.policeActionSpace, {}),
-        },
-        policies_to_train=["police-policy","jack-policy"],
-        policy_mapping_fn=policy_mapping_fn,
-    )
-    .callbacks(SelfPlayCallback)
-)
+    return config
 
 
 # tuner=tune.Tuner("PPO",config=config.to_dict())
@@ -85,25 +98,98 @@ reporter = tune.CLIReporter(
     ]
 )
 # ref: https://github.com/ray-project/ray/blob/master/python/ray/tune/tune.py
-results = tune.run(
-    "PPO",
-    # name="singlepolice",
-    config=config.to_dict(),
-    checkpoint_freq=5,  #  How many training iterations between checkpoints.
-    keep_checkpoints_num=10,  # needs checkpoint_score_attr
-    checkpoint_score_attr="policy_reward_mean/police-policy",
-    resume="AUTO",
-    local_dir="~/ray_results",
-    # num_samples=14, #number of trials to attemps
-    # scheduler=asha_scheduler,
-    progress_reporter=reporter,
-    stop={
-        # "training_iteration": 1
-        "timesteps_total": 2e6
-    },
-    # callbacks=[SelfPlayTuneCallback]
-)
+# results = tune.run(
+#     "PPO",
+#     name="lstm2",
+#     config=config.to_dict(),
+#     checkpoint_freq=5,  #  How many training iterations between checkpoints.
+#     keep_checkpoints_num=10,  # needs checkpoint_score_attr
+#     checkpoint_score_attr="policy_reward_mean/police-policy",
+#     resume="AUTO",
+#     local_dir="~/ray_results",
+#     # num_samples=14, #number of trials to attemps
+#     # scheduler=asha_scheduler,
+#     progress_reporter=reporter,
+#     stop={
+#         # "training_iteration": 1
+#         "timesteps_total": 2e6
+#     },
+#     # callbacks=[SelfPlayTuneCallback]
+# )
+
+import argparse
+import os
+from pathlib import Path
+
+
 def trainJackPolicy():
-    pass
+
+    config=getConfig()
+    env = ChapelPoliceEnv(None)
+    parser = argparse.ArgumentParser(
+        description="Train a model or resume from checkpoint"
+    )
+    parser.add_argument(
+        "checkpoint_path",
+        help="Path to the checkpoint.",
+    )
+
+    args = parser.parse_args()
+    isRestore=False
+    if args.checkpoint_path:
+        if not os.path.exists(args.checkpoint_path):
+            print("checkpoint_path doesn't exist, creating it with default config...")
+            os.makedirs(args.checkpoint_path)
+
+        else:
+            isRestore=True
+
+    # configPath=args.checkpoint_path+"/config"
+    # if isRestore:
+    #     with open(params_path, "rb") as f:
+    #         config = pickle.load(f)
+
+    config.multi_agent(
+        policies={
+            "police-policy": (
+                None,
+                env.policeMaskedObservationSpace,
+                env.policeActionSpace,
+                {},
+            ),
+            "jack-policy": (
+                None,
+                env.jackMaskedObservationSpace,
+                env.jackActionSpace,
+                {},
+            ),
+        },
+        policies_to_train=["jack-policy"],
+        policy_mapping_fn=policy_mapping_fn,
+    )
+
+    agentSavePath=args.checkpoint_path+"/ppoagent"
+    ppoAgent: PPO = PPO(env="whitechapel", config=config)
+    if isRestore:
+        ppoAgent.restore(agentSavePath)
+
+    v = "1"
+    iter=0
+    jackPolicyRewardMean=-1
+    while jackPolicyRewardMean<60:
+        res=ppoAgent.train()
+        iter=res["training_iteration"]
+        #save if improved model found
+        if jackPolicyRewardMean!=-1 and res["policy_reward_mean"]["jack-policy"]>jackPolicyRewardMean:
+            ppoAgent.export_policy_model(args.checkpoint_path+"/models/jack/"+iter,policy_id="jack-policy")
+            ppoAgent.save(agentSavePath)
+        jackPolicyRewardMean=res["policy_reward_mean"]["jack-policy"]
+        print(f"{iter}:{jackPolicyRewardMean}")
+
+
+
 def trainPolicePolicy():
     pass
+
+
+trainJackPolicy()

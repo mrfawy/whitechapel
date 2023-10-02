@@ -1,0 +1,59 @@
+import pygame
+
+
+class Jack:
+    """docstring for Jack"""
+
+    def __init__(self, screen: pygame.Surface):
+        super(Jack, self).__init__()
+        self.screen = screen
+
+    def draw(self):
+        self.draw_jack_loc_belief()
+        self.draw_jack_goal_belief()
+        self.draw_jack()
+
+    def draw_jack_goal_belief(self):
+        from scipy.interpolate import interp1d
+
+        f = interp1d([0, 1], [0, 255])
+        b = [0.1, 0.2, 0.5, 0.2]
+        for bi in b:
+            self.draw_circle_alpha(
+                self.screen,
+                (0, 255, 0, int(f(bi))),
+                (300, 300),
+                10,
+            )
+
+    def draw_jack_loc_belief(self):
+        from scipy.interpolate import interp1d
+
+        f = interp1d([0, 1], [0, 255])
+        b = [0.1, 0.2, 0.5, 0.2]
+        for bi in b:
+            self.draw_circle_alpha(
+                self.screen,
+                (255, 0, 0, int(f(bi))),
+                (200, 200),
+                10,
+            )
+
+    def draw_jack(self):
+        w = int(self.screen.get_rect().width * 0.015)
+        jack_sf = pygame.image.load(
+            "../client/src/images/jack-ripper.png"
+        ).convert_alpha()
+        jack_sf = pygame.transform.scale(jack_sf, (w, w))
+
+        x, y = self.screen.get_rect().width // 2, self.screen.get_rect().width // 2
+
+        jack_rc = jack_sf.get_rect(center=(x, y))
+
+        self.screen.blit(jack_sf, jack_rc)
+
+    def draw_circle_alpha(self, surface, color, center, radius):
+        target_rect = pygame.Rect(center, (0, 0)).inflate((radius * 2, radius * 2))
+        shape_surf = pygame.Surface(target_rect.size, pygame.SRCALPHA)
+        pygame.draw.circle(shape_surf, color, (radius, radius), radius)
+        surface.blit(shape_surf, target_rect)

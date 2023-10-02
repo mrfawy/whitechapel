@@ -1,4 +1,7 @@
 import random
+from components.JackTracker import JackTracker
+from components.PoliceTracker import PoliceTracker
+from events.GameEvent import GameEvent
 import networkx as nx
 from collections import deque
 import GraphTraversal as gt
@@ -7,35 +10,65 @@ import NavTree as nt
 import GameUtils
 import GameState
 
+from components.NightTracker import NightTracker
+from components.MoveTracker import MoveTracker
+
+from pymitter import EventEmitter
+
 # notes:
 # 3rd night : 1st move is consumed to move to second murder
+
+import logging
+import sys
+
+from fsm.GameFSM import GameFSM
+
+logging.basicConfig(
+    filename="log.log",
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(module)s:%(funcName)s: %(message)s",
+    datefmt="%H:%M:%S",
+)
+logging.getLogger().addHandler(logging.StreamHandler(sys.stdout))
 
 
 class Game:
     def __init__(self, id, graph: nx.Graph, policeCount=5):
+        self.logger = logging.getLogger(self.__class__.__name__)
+        self.ee = EventEmitter()
+        self.nightTracker = NightTracker(self.ee)
+        self.moveTracker = MoveTracker(self.ee)
+        self.jackTracker = JackTracker(self.ee)
+        self.policeTracker = PoliceTracker(self.ee)
+        self.fsm = GameFSM(self.ee)
+        self.ee.emit(GameEvent.start, {"a": 1, "b": 2})
+        self.fsm.processCmd("blah")
+
+        self.logger.info("=======")
+
         self.id = id
         self.currentState = None
         self.turn = None
         self.g = graph
         self.gameOver = False
         self.cache = {}
-        self.gPolice = gl.calcPoliceGraph(self.g)
-        self.gJack = gl.calcJackGraph(self.g)
-        self.navGraph = nt.create()
-        self.kills = []
-        self.clues = []
-        self.kSteps = 0
-        self.hideouts = []
-        self.currentNight = {
-            "id": 0,
-            "moves": GameUtils.getDefaultMoves(),
-            "police": GameUtils.getDefaultPolice(policeCount),
-            "searches": {},
-        }
-        self.highlightedCrossings = []
-        self.highlightedSpots = []
-        self.highlightedEdges = []
-        self.advanceNight()
+        # self.gPolice = gl.calcPoliceGraph(self.g)
+        # self.gJack = gl.calcJackGraph(self.g)
+        # self.navGraph = nt.create()
+        # self.kills = []
+        # self.clues = []
+        # self.kSteps = 0
+        # self.hideouts = []
+        # self.currentNight = {
+        #     "id": 0,
+        #     "moves": GameUtils.getDefaultMoves(),
+        #     "police": GameUtils.getDefaultPolice(policeCount),
+        #     "searches": {},
+        # }
+        # self.highlightedCrossings = []
+        # self.highlightedSpots = []
+        # self.highlightedEdges = []
+        # self.advanceNight()
 
     def getPossibleStartLocations(self):
         base = ["n40", "n62", "n298", "n328", "n356", "n380", "n381", "n404"]

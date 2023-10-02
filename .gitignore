@@ -16,3 +16,4 @@ server/ai/logs
 server/ai/models/PPO
 server/logs
 server/models/PPO
+server/log.log

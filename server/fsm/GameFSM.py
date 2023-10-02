@@ -1,5 +1,7 @@
 from pymitter import EventEmitter
 import logging
+from commands.Command import Command
+from commands.GameCommands import DummyHell
 from commands.JackCommands import JackLocation
 from commands.PoliceCommands import PoliceActor, PoliceLocation
 from events.GameEvent import GameEvent
@@ -17,7 +19,7 @@ class State:
         self.ee = ee
 
     def processCmd(self, cmd):
-        pass
+        raise ValueError(f"unsuppported cmd:{cmd}")
 
     def onEntry(self):
         pass
@@ -38,7 +40,10 @@ class FSM(State):
         self.currentState = s
         self.currentState.onEntry()
 
-    def processCmd(self, cmd):
+    def processCmd(self, cmd: Command):
+        if not self.currentState:
+            return super().processCmd(cmd)
+
         s = self.currentState.processCmd(cmd)
         if s:
             self.switchToState(s)
@@ -113,17 +118,31 @@ class Hell(FSM):
 
     def onEntry(self):
         logging.info("HELL")
+        self.processCmd(DummyHell())
         # for simplicity we automate few commands to place police and jack
-        self.jack_prepareTheScene()
-        self.jack_targetsAreIdentified()
-        self.police_patrollingTheStreets()
-        self.jack_victimesAreChosen()
-        self.jack_bloodOnTheStreets()
-        self.jack_corpseOnSideWalk()
-        self.police_alarmWhistle()
 
-    def processCmd(self, cmd):
-        return GameEndState(self.ee, jackWon=True)
+    def processCmd(self, cmd: DummyHell):
+        match cmd:
+            case DummyHell():
+                self.jack_prepareTheScene()
+                self.jack_targetsAreIdentified()
+                self.police_patrollingTheStreets()
+                self.jack_victimesAreChosen()
+                self.jack_bloodOnTheStreets()
+                self.jack_corpseOnSideWalk()
+                self.police_alarmWhistle()
+                return EscapeTheNight(self.ee, self.levelConfig)
+            case _:
+                super().processCmd(cmd)
+
+
+class EscapeTheNight(FSM):
+    def __init__(self, ee: EventEmitter, levelConfig: LevelConfig):
+        super(EscapeTheNight, self).__init__(ee)
+        self.levelConfig = levelConfig  # prepare the scene
+
+    def onEntry(self):
+        logging.info("escape the night...")
 
 
 class Level1State(FSM):
@@ -136,6 +155,7 @@ class Level1State(FSM):
     def onEntry(self):
         logging.info("enter level1")
         self.switchToState(Hell(self.ee, self.initialLevelConfig))
+        self.processCmd(DummyHell())
 
 
 class GameFSM(FSM):

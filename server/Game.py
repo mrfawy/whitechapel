@@ -42,7 +42,6 @@ class Game:
         self.policeTracker = PoliceTracker(self.ee)
         self.fsm = GameFSM(self.ee)
         self.ee.emit(GameEvent.start, {"a": 1, "b": 2})
-        self.fsm.processCmd("blah")
 
         self.logger.info("=======")
 

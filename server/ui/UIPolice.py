@@ -1,15 +1,21 @@
 import pygame
 
+from components.PoliceTracker import PoliceTracker
+
+from ui.utils import fx, fy, fa
+
 
 class UIPolice:
-    def __init__(self, screen: pygame.Surface):
+    def __init__(self, screen: pygame.Surface, policeTracker: PoliceTracker):
         super(UIPolice, self).__init__()
         self.screen = screen
+        self.policeTracker = policeTracker
+        self.police_color_map = []
 
     def draw(self):
         actors = [1, 2, 3, 4, 5]
-        for actor in actors:
-            self.draw_police((255, 255, 0, 45), (400, 400))
+        for actor, loc in self.policeTracker.policeLoc.items():
+            self.draw_police((255, 255, 0, 45), (int(fx(loc.x)), int(fx(loc.y))))
 
     def draw_police(self, color, center):
         w = int(self.screen.get_rect().width * 0.015)

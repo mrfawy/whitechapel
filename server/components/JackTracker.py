@@ -25,12 +25,6 @@ class JackTracker:
         self.ee.on(JackPlaced.id, self.onJackPlaced)
         self.ee.on(JackSelectedHideout.id, self.onJackSelectedHideout)
 
-    def getJackExactLoc(self):
-        return self.jackLoc
-
-    def getJackBeliefLoc(self):
-        pass
-
     def onJackPlaced(self, ev: JackPlaced):
         logging.info(f"Jack placed at:{ev.at}")
         self.jackLoc_belief = {}

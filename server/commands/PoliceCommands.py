@@ -1,14 +1,11 @@
 from pydantic import BaseModel
 
 from commands.Command import Command
-
-
-class PoliceLocation(BaseModel):
-    id: int
+from components.PoliceGraph import PoliceLocation
 
 
 class PoliceActor(BaseModel):
-    id: str
+    idx: int
 
 
 class PlacePolice(Command):

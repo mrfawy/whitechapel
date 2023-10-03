@@ -9,8 +9,9 @@ class PoliceTracker:
     def __init__(self, ee: EventEmitter):
         super(PoliceTracker, self).__init__()
         self.ee = ee
-
         self.ee.on(PolicePlaced.id, self.onPolicePlaced)
+        self.policeLoc = {}
 
     def onPolicePlaced(self, ev: PolicePlaced):
         logging.info(f"tracking police :{ev.actor} placed at:@{ev.at}")
+        self.policeLoc[ev.actor.idx] = ev.at

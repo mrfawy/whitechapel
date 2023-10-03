@@ -24,7 +24,7 @@ class UI:
 
         bg = pygame.image.load("../client/src/images/large_orig.jpg").convert_alpha()
         bg = pygame.transform.scale(bg, (WIDTH, HEIGHT))
-        # screen.blit(bg, (0, 0))
+        screen.blit(bg, (0, 0))
 
     def draw_step(self, screen):
         panel = pygame.Surface((100, 50))
@@ -54,7 +54,7 @@ class UI:
         self.draw_window(screen)
         self.draw_step(screen)
         UIJack(screen, self.game.jackTracker).draw()
-        UIPolice(screen).draw()
+        UIPolice(screen, self.game.policeTracker).draw()
         self.draw_nightMarker(screen)
 
     def mainloop(self):

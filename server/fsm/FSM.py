@@ -1,3 +1,4 @@
+from typing import List, Optional
 from pymitter import EventEmitter
 from commands.Command import Command
 from fsm.State import State
@@ -22,3 +23,6 @@ class FSM(State):
         s = self.currentState.processCmd(cmd)
         if s:
             self.switchToState(s)
+
+    def getAvailableCommands(self) -> Optional[List[Command]]:
+        pass

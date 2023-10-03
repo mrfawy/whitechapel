@@ -65,11 +65,24 @@ class Hell(FSM):
 
     def police_alarmWhistle(self):
         # place police, optionally from priors
+        # find squared ones
         # todo: repeat for 5 agents
-        loc: PoliceLocation = None
-        actor: PoliceActor = None
-        ev = PolicePlaced(actor, loc)
-        self.ee.emit(PolicePlaced.id, ev)
+        yellowSpots = self.gPolice.getYellowMarkedSpots()
+        if self.levelConfig.priorPoliceLocations:
+            # select 2 from yellow + 5 old locations
+            possibleSpots = (
+                random.sample(yellowSpots, 2) + self.levelConfig.priorPoliceLocations
+            )
+
+        else:
+            possibleSpots = yellowSpots
+
+        selectedPoliceSpots = random.sample(possibleSpots, 5)
+
+        for i, loc in enumerate(selectedPoliceSpots):
+            actor: PoliceActor = PoliceActor(idx=i)
+            ev = PolicePlaced(actor, loc)
+            self.ee.emit(PolicePlaced.id, ev)
 
     def onEntry(self):
         logging.info("HELL")

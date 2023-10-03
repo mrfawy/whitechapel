@@ -1,11 +1,14 @@
 import logging
 from pymitter import EventEmitter
 from commands.GameCommands import DummyHell
-from components.JackGraph import JackGraph
+from components.JackGraph import JackGraph, JackLocation
 from components.PoliceGraph import PoliceGraph
+from events.JackEvent import JackSelectedHideout
 from fsm.FSM import FSM
 from fsm.Hell import Hell
 from fsm.LevelConfig import LevelConfig
+
+import random
 
 
 class Level1State(FSM):
@@ -19,8 +22,15 @@ class Level1State(FSM):
             availableCoachMoves=3, availableAlleyMoves=2
         )
 
+    def selectHideout(self):
+        hideout: JackLocation = self.gJack.populateJackLoc(
+            random.choice(self.gJack.getPossibleHideouts())
+        )
+        self.ee.emit(JackSelectedHideout.id, JackSelectedHideout(at=hideout))
+
     def onEntry(self):
         logging.info("enter level1")
+        self.selectHideout()
         self.switchToState(
             Hell(self.ee, self.initialLevelConfig, self.gJack, self.gPolice)
         )

@@ -3,7 +3,7 @@ import pygame
 
 from components.JackTracker import JackTracker
 import ui
-from ui.utils import fx, fy
+from ui.utils import fx, fy, fa
 
 
 class UIJack:
@@ -18,15 +18,11 @@ class UIJack:
         self.draw_jack()
 
     def draw_jack_goal_belief(self):
-        from scipy.interpolate import interp1d
-
-        f = interp1d([0, 1], [0, 255])
-        b = [0.1, 0.2, 0.5, 0.2]
-        for bi in b:
+        for loc, prob in self.jackTracker.jackGoal_belief.items():
             self.draw_circle_alpha(
                 self.screen,
-                (0, 255, 0, int(f(bi))),
-                (300, 300),
+                (0, 255, 0, int(fa(prob))),
+                (int(fx(loc.x)), int(fx(loc.y))),
                 10,
             )
 

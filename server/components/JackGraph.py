@@ -11,6 +11,9 @@ class JackLocation(BaseModel):
     y: Optional[float]
     marked: Optional[bool]
 
+    def __hash__(self):
+        return hash(self.id)
+
 
 class JackGraph:
     def __init__(self, gJack: nx.Graph):
@@ -26,6 +29,10 @@ class JackGraph:
             ]
             logging.debug(f"red:{self.redMarkedSpots}")
         return self.redMarkedSpots
+
+    def getPossibleHideouts(self):
+        # any unmarked spot
+        return [n for n in self.gJack.nodes if not bool(self.gJack.nodes[n]["marked"])]
 
     def populateJackLoc(self, id: str):
         if id not in self.gJack.nodes:

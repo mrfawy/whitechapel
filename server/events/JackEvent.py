@@ -20,9 +20,19 @@ class JackMoved(Event):
         self.to = to
 
 
+class JackSelectedHideout(Event):
+    id = "jack.hideout.selected"
+
+    def __init__(self, at: JackLocation):
+        super(JackSelectedHideout, self).__init__(id)
+        self.at = at
+
+
 class JackArrivedHideout(Event):
+    id = "jack.hideout.arrived"
+
     def __init__(self):
-        super(Event).__init__()
+        super(JackArrivedHideout, self).__init__(id)
 
 
 class JackHasNoValidMoves(Event):

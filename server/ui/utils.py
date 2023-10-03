@@ -5,3 +5,5 @@ WIDTH = 1280
 HEIGHT = 864
 fx = interp1d([0, 2090], [0, WIDTH])
 fy = interp1d([0, 1410], [0, HEIGHT])
+
+fa = interp1d([0, 1], [0, 255])  # interpolate prob to alpha transparency

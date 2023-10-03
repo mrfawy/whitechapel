@@ -26,7 +26,6 @@ class UIMove:
 
         moveIdx = self.moveTracker.currentNightIdx
         x += dx * moveIdx
-        print(x, y)
 
         move_rc = move_sf.get_rect(center=(x, y))
 

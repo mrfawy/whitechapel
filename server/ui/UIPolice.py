@@ -15,7 +15,7 @@ class UIPolice:
     def draw(self):
         actors = [1, 2, 3, 4, 5]
         for actor, loc in self.policeTracker.policeLoc.items():
-            self.draw_police((255, 255, 0, 45), (int(fx(loc.x)), int(fx(loc.y))))
+            self.draw_police((255, 255, 0, 200), (int(fx(loc.x)), int(fx(loc.y))))
 
     def draw_police(self, color, center):
         w = int(self.screen.get_rect().width * 0.015)

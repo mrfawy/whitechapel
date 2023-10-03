@@ -15,6 +15,3 @@ class MoveTracker:
     def onMoveTrackSet(self, ev: MoveTrackSet):
         logging.info(f"tracking night:{ev}")
         self.currentNightIdx = ev.idx
-
-    def getSpace(self):
-        return [1, 2, 3, 4]

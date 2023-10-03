@@ -27,8 +27,11 @@ from fsm.GameFSM import GameFSM
 
 
 class Game:
+    def reset(self):
+        self.fsm = GameFSM(self.ee, self.gJack, self.gPolice)
+        self.ee.emit(GameStarted.id, {"a": 1, "b": 2})
+
     def __init__(self, id):
-        self.logger = logging.getLogger(self.__class__.__name__)
         self.ee = EventEmitter()
         self.nightTracker = NightTracker(self.ee)
         self.moveTracker = MoveTracker(self.ee)
@@ -38,10 +41,9 @@ class Game:
         self.gJack = JackGraph(gl.calcJackGraph(self.g))
         self.jackTracker = JackTracker(self.ee, self.gJack)
         self.policeTracker = PoliceTracker(self.ee)
-        self.fsm = GameFSM(self.ee, self.gJack, self.gPolice)
-        self.ee.emit(GameStarted.id, {"a": 1, "b": 2})
 
-        self.logger.info("=======")
+        self.reset()
+        logging.info("=======")
 
         self.id = id
         self.currentState = None

@@ -1,11 +1,11 @@
 import logging
+from typing import Dict
 import pygame
+from components.JackGraph import JackLocation
 
 from components.JackTracker import JackTracker
 import ui
 from ui.utils import fx, fy, fa
-
-import pygame
 
 
 class UIJack:
@@ -15,40 +15,27 @@ class UIJack:
         self.jackTracker = jackTracker
 
     def draw(self):
-        self.draw_jack_loc_belief()
         self.draw_jack_goal_belief()
+        self.draw_jack_loc_belief()
         self.draw_jack()
 
-    def draw_jack_goal_belief(self):
-        for loc, prob in self.jackTracker.jackGoal_belief.items():
+    def draw_belief(self, belief: Dict[JackLocation, float], r, g, b):
+        for loc, prob in belief.items():
             self.draw_circle_alpha(
                 self.screen,
-                (0, 255, 0, 40 * int(fa(prob))),
+                (r, g, b, max(30, int(fa(prob)))),
                 (int(fx(loc.x)), int(fx(loc.y))),
                 10,
             )
 
-        # draw exact goal
-        goal = self.jackTracker.jackGoal
-        self.draw_circle_alpha(
-            self.screen,
-            (0, 255, 0, 255),  # full color
-            (int(fx(goal.x)), int(fx(goal.y))),
-            10,
-        )
+    def draw_jack_goal_belief(self):
+        self.draw_belief(self.jackTracker.jackGoal_belief, 0, 255, 0)
+        goal = {self.jackTracker.jackGoal: 1.0}  # prob is 1
+        self.draw_belief(goal, 0, 255, 0)
 
     def draw_jack_loc_belief(self):
-        from scipy.interpolate import interp1d
-
-        f = interp1d([0, 1], [0, 255])
-        b = [0.1, 0.2, 0.5, 0.2]
-        for bi in b:
-            self.draw_circle_alpha(
-                self.screen,
-                (255, 0, 0, int(f(bi))),
-                (200, 200),
-                10,
-            )
+        if self.jackTracker.jackLoc_belief:
+            self.draw_belief(self.jackTracker.jackLoc_belief, 255, 0, 0)
 
     def draw_jack(self):
         if not self.jackTracker.jackLoc:
@@ -61,7 +48,6 @@ class UIJack:
 
         x, y = self.jackTracker.jackLoc.x, self.jackTracker.jackLoc.y
         x, y = fx(x), fy(y)
-        # logging.info(f"jack drawn at: {x},{y}")
 
         jack_rc = jack_sf.get_rect(center=(x, y))
 

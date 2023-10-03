@@ -1,7 +1,5 @@
 from pymitter import EventEmitter
 
-from events.GameEvent import GameEvent
-from events.JackEvent import JackPlaced
 import logging
 
 from events.PoliceEvent import PolicePlaced

@@ -1,7 +1,8 @@
 import random
+from components.JackGraph import JackGraph
 from components.JackTracker import JackTracker
+from components.PoliceGraph import PoliceGraph
 from components.PoliceTracker import PoliceTracker
-from events.GameEvent import GameEvent
 import networkx as nx
 from collections import deque
 import GraphTraversal as gt
@@ -20,35 +21,31 @@ from pymitter import EventEmitter
 
 import logging
 import sys
+from events.GameEvent import GameStarted
 
 from fsm.GameFSM import GameFSM
 
-logging.basicConfig(
-    filename="log.log",
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(module)s:%(funcName)s: %(message)s",
-    datefmt="%H:%M:%S",
-)
-logging.getLogger().addHandler(logging.StreamHandler(sys.stdout))
-
 
 class Game:
-    def __init__(self, id, graph: nx.Graph, policeCount=5):
+    def __init__(self, id):
         self.logger = logging.getLogger(self.__class__.__name__)
         self.ee = EventEmitter()
         self.nightTracker = NightTracker(self.ee)
         self.moveTracker = MoveTracker(self.ee)
-        self.jackTracker = JackTracker(self.ee)
+
+        self.g: nx.Graph = gl.loadGraph()
+        self.gPolice = PoliceGraph(gl.calcPoliceGraph(self.g))
+        self.gJack = JackGraph(gl.calcJackGraph(self.g))
+        self.jackTracker = JackTracker(self.ee, self.gPolice)
         self.policeTracker = PoliceTracker(self.ee)
-        self.fsm = GameFSM(self.ee)
-        self.ee.emit(GameEvent.start, {"a": 1, "b": 2})
+        self.fsm = GameFSM(self.ee, self.gJack, self.gPolice)
+        self.ee.emit(GameStarted.id, {"a": 1, "b": 2})
 
         self.logger.info("=======")
 
         self.id = id
         self.currentState = None
         self.turn = None
-        self.g = graph
         self.gameOver = False
         self.cache = {}
         # self.gPolice = gl.calcPoliceGraph(self.g)
@@ -268,3 +265,22 @@ class Game:
 
 
 from StartMoveState import StartMoveState
+
+
+def setupLogger():
+    logging.basicConfig(
+        filename="log.log",
+        level=logging.DEBUG,
+        format="%(asctime)s %(levelname)s %(module)s:%(funcName)s: %(message)s",
+        datefmt="%H:%M:%S",
+    )
+    logging.getLogger().addHandler(logging.StreamHandler(sys.stdout))
+
+
+if __name__ == "__main__":
+    from ui.ui import UI
+
+    setupLogger()
+    g = Game("1")
+    gui: UI = UI(g)
+    gui.mainloop()

@@ -1,11 +1,9 @@
 import pygame
 
 
-class Police:
-    """docstring for Jack"""
-
+class UIPolice:
     def __init__(self, screen: pygame.Surface):
-        super(Police, self).__init__()
+        super(UIPolice, self).__init__()
         self.screen = screen
 
     def draw(self):

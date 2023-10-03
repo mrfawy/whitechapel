@@ -1,18 +1,29 @@
 import logging
 from pymitter import EventEmitter
 from commands.GameCommands import DummyHell
-from commands.JackCommands import JackLocation
 from commands.PoliceCommands import PoliceActor, PoliceLocation
+from components.JackGraph import JackGraph, JackLocation
+from components.PoliceGraph import PoliceGraph
 from events.JackEvent import JackPlaced
 from events.LevelEvent import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from events.PoliceEvent import PolicePlaced
 from fsm.EscapeTheNight import EscapeTheNight
-from fsm.GameFSM import FSM, LevelConfig
+from fsm.FSM import FSM
+from fsm.LevelConfig import LevelConfig
+import random
 
 
 class Hell(FSM):
-    def __init__(self, ee: EventEmitter, levelConfig: LevelConfig):
+    def __init__(
+        self,
+        ee: EventEmitter,
+        levelConfig: LevelConfig,
+        gJack: JackGraph,
+        gPolice: PoliceGraph,
+    ):
         super(Hell, self).__init__(ee)
+        self.gJack: JackGraph = gJack
+        self.gPolice: PoliceGraph = gPolice
         self.levelConfig = levelConfig  # prepare the scene
 
     def jack_prepareTheScene(self):
@@ -42,7 +53,15 @@ class Hell(FSM):
 
     def jack_corpseOnSideWalk(self):
         # select red spot which wasn't a priorKill
-        loc: JackLocation = None
+        possibleSpots = self.gJack.getRedMarkedSpots()
+        # except if it has a prior kill
+        if self.levelConfig.priorKillLocations:
+            possibleSpots = [
+                s for s in possibleSpots if s not in self.levelConfig.priorKillLocations
+            ]
+        logging.debug(possibleSpots)
+        loc: JackLocation = self.gJack.populateJackLoc(random.choice(possibleSpots))
+
         self.ee.emit(JackPlaced.id, JackPlaced(loc))
 
     def police_alarmWhistle(self):

@@ -1,12 +1,16 @@
+import logging
 import pygame
 
+from components.JackTracker import JackTracker
+import ui
+from ui.utils import fx, fy
 
-class Jack:
-    """docstring for Jack"""
 
-    def __init__(self, screen: pygame.Surface):
-        super(Jack, self).__init__()
+class UIJack:
+    def __init__(self, screen: pygame.Surface, jackTracker: JackTracker):
+        super(UIJack, self).__init__()
         self.screen = screen
+        self.jackTracker = jackTracker
 
     def draw(self):
         self.draw_jack_loc_belief()
@@ -40,13 +44,17 @@ class Jack:
             )
 
     def draw_jack(self):
-        w = int(self.screen.get_rect().width * 0.015)
+        if not self.jackTracker.jackLoc:
+            return
+        w = int(self.screen.get_rect().width * 0.03)
         jack_sf = pygame.image.load(
             "../client/src/images/jack-ripper.png"
         ).convert_alpha()
         jack_sf = pygame.transform.scale(jack_sf, (w, w))
 
-        x, y = self.screen.get_rect().width // 2, self.screen.get_rect().width // 2
+        x, y = self.jackTracker.jackLoc.x, self.jackTracker.jackLoc.y
+        x, y = fx(x), fy(y)
+        # logging.info(f"jack drawn at: {x},{y}")
 
         jack_rc = jack_sf.get_rect(center=(x, y))
 

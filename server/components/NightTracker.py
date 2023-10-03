@@ -1,6 +1,7 @@
 from pymitter import EventEmitter
-from Game import GameEvent
 import logging
+
+from events.GameEvent import GameStarted
 
 
 class NightTracker:
@@ -9,7 +10,7 @@ class NightTracker:
         self.currentNight = None
         self.maxNights = 4
         self.ee = ee
-        self.ee.on(GameEvent.start, self.onGameStart)
+        self.ee.on(GameStarted.id, self.onGameStart)
 
     def onGameStart(self, args):
         self.currentNight = 1

@@ -1,6 +1,8 @@
 import logging
 from pymitter import EventEmitter
-from fsm.GameFSM import FSM, LevelConfig
+
+from fsm.FSM import FSM
+from fsm.LevelConfig import LevelConfig
 
 
 class EscapeTheNight(FSM):
@@ -10,3 +12,6 @@ class EscapeTheNight(FSM):
 
     def onEntry(self):
         logging.info("escape the night...")
+
+    def processCmd(cmd):
+        pass

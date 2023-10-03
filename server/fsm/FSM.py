@@ -1,0 +1,24 @@
+from pymitter import EventEmitter
+from commands.Command import Command
+from fsm.State import State
+
+
+class FSM(State):
+    def __init__(self, ee: EventEmitter):
+        super(FSM, self).__init__(ee)
+        self.ee = ee
+        self.currentState: State = None
+
+    def switchToState(self, s: State):
+        if self.currentState:
+            self.currentState.onExit()
+        self.currentState = s
+        self.currentState.onEntry()
+
+    def processCmd(self, cmd: Command):
+        if not self.currentState:
+            return super().processCmd(cmd)
+
+        s = self.currentState.processCmd(cmd)
+        if s:
+            self.switchToState(s)

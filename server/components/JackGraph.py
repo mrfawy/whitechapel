@@ -1,5 +1,5 @@
 import logging
-from typing import Optional
+from typing import List, Optional
 import networkx as nx
 from pydantic import BaseModel
 
@@ -22,17 +22,23 @@ class JackGraph:
         logging.debug(self.gJack.nodes["n0"])
         self.redMarkedSpots = None
 
-    def getRedMarkedSpots(self):
+    def getRedMarkedSpots(self) -> List[JackLocation]:
         if not self.redMarkedSpots:
             self.redMarkedSpots = [
-                n for n in self.gJack.nodes if bool(self.gJack.nodes[n]["marked"])
+                self.populateJackLoc(n)
+                for n in self.gJack.nodes
+                if bool(self.gJack.nodes[n]["marked"])
             ]
             logging.debug(f"red:{self.redMarkedSpots}")
         return self.redMarkedSpots
 
-    def getPossibleHideouts(self):
+    def getPossibleHideouts(self) -> List[JackLocation]:
         # any unmarked spot
-        return [n for n in self.gJack.nodes if not bool(self.gJack.nodes[n]["marked"])]
+        return [
+            self.populateJackLoc(n)
+            for n in self.gJack.nodes
+            if not bool(self.gJack.nodes[n]["marked"])
+        ]
 
     def populateJackLoc(self, id: str):
         if id not in self.gJack.nodes:

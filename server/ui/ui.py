@@ -24,7 +24,7 @@ class UI:
 
         bg = pygame.image.load("../client/src/images/large_orig.jpg").convert_alpha()
         bg = pygame.transform.scale(bg, (WIDTH, HEIGHT))
-        screen.blit(bg, (0, 0))
+        # screen.blit(bg, (0, 0))
 
     def draw_step(self, screen):
         panel = pygame.Surface((100, 50))

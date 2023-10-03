@@ -59,8 +59,7 @@ class Hell(FSM):
             possibleSpots = [
                 s for s in possibleSpots if s not in self.levelConfig.priorKillLocations
             ]
-        logging.debug(possibleSpots)
-        loc: JackLocation = self.gJack.populateJackLoc(random.choice(possibleSpots))
+        loc: JackLocation = random.choice(possibleSpots)
 
         self.ee.emit(JackPlaced.id, JackPlaced(loc))
 

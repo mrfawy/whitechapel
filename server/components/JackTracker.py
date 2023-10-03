@@ -1,4 +1,4 @@
-from typing import Dict
+from typing import Dict, List
 from pymitter import EventEmitter
 
 import networkx as nx
@@ -37,9 +37,23 @@ class JackTracker:
         self.jackLoc_belief[ev.at] = 1
         self.jackLoc = ev.at
 
+        # update belief
+        self.excludeFromHideoutBelief([self.jackLoc])
+
+    def excludeFromHideoutBelief(self, exclude: List[JackLocation]):
+        for e in exclude:
+            if e in self.jackGoal_belief:
+                del self.jackGoal_belief[e]
+        # updated n is smaller, higher probs
+        n = len(self.jackGoal_belief)
+        for k in self.jackGoal_belief:
+            self.jackGoal_belief[k] = 1.0 / n
+
     def onJackSelectedHideout(self, ev: JackSelectedHideout):
         logging.info(f"Jack selected hideout at:{ev.at}")
         self.jackGoal = ev.at
-        # todo: prop 1/#num of nodes except kills
+        hideouts = self.gJack.getPossibleHideouts()
+        n = len(hideouts)
         self.jackGoal_belief = {}
-        self.jackGoal_belief[ev.at] = 1
+        for h in hideouts:
+            self.jackGoal_belief[h] = 1.0 / n

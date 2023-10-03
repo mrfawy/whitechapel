@@ -36,7 +36,7 @@ class Game:
         self.g: nx.Graph = gl.loadGraph()
         self.gPolice = PoliceGraph(gl.calcPoliceGraph(self.g))
         self.gJack = JackGraph(gl.calcJackGraph(self.g))
-        self.jackTracker = JackTracker(self.ee, self.gPolice)
+        self.jackTracker = JackTracker(self.ee, self.gJack)
         self.policeTracker = PoliceTracker(self.ee)
         self.fsm = GameFSM(self.ee, self.gJack, self.gPolice)
         self.ee.emit(GameStarted.id, {"a": 1, "b": 2})

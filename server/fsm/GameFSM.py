@@ -43,6 +43,5 @@ class GameFSM(FSM):
         self.gPolice = gPolice
         self.ee.on(GameStarted.id, self.onGameStart)
 
-    def onGameStart(self, args):
-        logging.info(f"hey game")
+    def onGameStart(self, arg):
         self.switchToState(Level1State(self.ee, self.gJack, self.gPolice))

@@ -21,10 +21,19 @@ class UIJack:
         for loc, prob in self.jackTracker.jackGoal_belief.items():
             self.draw_circle_alpha(
                 self.screen,
-                (0, 255, 0, int(fa(prob))),
+                (0, 255, 0, 40 * int(fa(prob))),
                 (int(fx(loc.x)), int(fx(loc.y))),
                 10,
             )
+
+        # draw exact goal
+        goal = self.jackTracker.jackGoal
+        self.draw_circle_alpha(
+            self.screen,
+            (0, 255, 0, 255),  # full color
+            (int(fx(goal.x)), int(fx(goal.y))),
+            10,
+        )
 
     def draw_jack_loc_belief(self):
         from scipy.interpolate import interp1d

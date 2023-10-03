@@ -23,9 +23,7 @@ class Level1State(FSM):
         )
 
     def selectHideout(self):
-        hideout: JackLocation = self.gJack.populateJackLoc(
-            random.choice(self.gJack.getPossibleHideouts())
-        )
+        hideout: JackLocation = random.choice(self.gJack.getPossibleHideouts())
         self.ee.emit(JackSelectedHideout.id, JackSelectedHideout(at=hideout))
 
     def onEntry(self):

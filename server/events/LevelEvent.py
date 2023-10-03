@@ -20,9 +20,9 @@ class AlleyMovesIdentified(Event):
 class MoveTrackSet(Event):
     id = "game.level.move.set"
 
-    def __init__(self, position: int):
+    def __init__(self, idx: int):
         super(MoveTrackSet, self).__init__(id)
-        self.position = position
+        self.idx = idx
 
 
 class MoveTrackAdvance(Event):

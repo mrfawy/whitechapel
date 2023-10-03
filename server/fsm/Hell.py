@@ -37,8 +37,8 @@ class Hell(FSM):
         pass
 
     def jack_victimesAreChosen(self):
-        # time of crime is revealed
-        self.ee.emit(MoveTrackSet.id, 1)
+        # time of crime is revealed 4 is idx of I roman numeral
+        self.ee.emit(MoveTrackSet.id, MoveTrackSet(idx=4))
 
     def jack_bloodOnTheStreets(self):
         # choose between killing and waiting
@@ -65,8 +65,6 @@ class Hell(FSM):
 
     def police_alarmWhistle(self):
         # place police, optionally from priors
-        # find squared ones
-        # todo: repeat for 5 agents
         yellowSpots = self.gPolice.getYellowMarkedSpots()
         if self.levelConfig.priorPoliceLocations:
             # select 2 from yellow + 5 old locations

@@ -5,6 +5,8 @@ from components.JackTracker import JackTracker
 import ui
 from ui.utils import fx, fy, fa
 
+import pygame
+
 
 class UIJack:
     def __init__(self, screen: pygame.Surface, jackTracker: JackTracker):

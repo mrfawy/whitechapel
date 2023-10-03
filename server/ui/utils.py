@@ -1,3 +1,4 @@
+import pygame
 from scipy.interpolate import interp1d
 
 # original dim: 2090x1410

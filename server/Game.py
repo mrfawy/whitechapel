@@ -1,4 +1,5 @@
 import random
+from components.ActiveActorTracker import ActiveActorTracker
 from components.JackGraph import JackGraph
 from components.JackTracker import JackTracker
 from components.PoliceGraph import PoliceGraph
@@ -32,6 +33,7 @@ class Game:
         self.moveTracker = MoveTracker(self.ee)
         self.jackTracker = JackTracker(self.ee, self.gJack)
         self.policeTracker = PoliceTracker(self.ee)
+        self.activeActorTracker = ActiveActorTracker(self.ee)
 
         self.fsm = GameFSM(self.ee, self.gJack, self.gPolice)
         self.ee.emit(GameReset.id, {"a": 1, "b": 2})

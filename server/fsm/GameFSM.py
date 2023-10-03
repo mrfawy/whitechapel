@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from typing import List, Optional
 from components.JackGraph import JackGraph
 from components.PoliceGraph import PoliceGraph
-from events.GameEvent import GameStarted
+from events.GameEvent import GameReset
 
 from events.JackEvent import JackPlaced
 from events.LevelEvent import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
@@ -41,7 +41,7 @@ class GameFSM(FSM):
         super(GameFSM, self).__init__(ee)
         self.gJack = gJack
         self.gPolice = gPolice
-        self.ee.on(GameStarted.id, self.onGameStart)
+        self.ee.on(GameReset.id, self.onGameReset)
 
-    def onGameStart(self, arg):
+    def onGameReset(self, arg):
         self.switchToState(Level1State(self.ee, self.gJack, self.gPolice))

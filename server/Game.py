@@ -21,26 +21,26 @@ from pymitter import EventEmitter
 
 import logging
 import sys
-from events.GameEvent import GameStarted
+from events.GameEvent import GameReset
 
 from fsm.GameFSM import GameFSM
 
 
 class Game:
     def reset(self):
+        self.nightTracker = NightTracker(self.ee)
+        self.moveTracker = MoveTracker(self.ee)
+        self.jackTracker = JackTracker(self.ee, self.gJack)
+        self.policeTracker = PoliceTracker(self.ee)
+
         self.fsm = GameFSM(self.ee, self.gJack, self.gPolice)
-        self.ee.emit(GameStarted.id, {"a": 1, "b": 2})
+        self.ee.emit(GameReset.id, {"a": 1, "b": 2})
 
     def __init__(self, id):
         self.ee = EventEmitter()
-        self.nightTracker = NightTracker(self.ee)
-        self.moveTracker = MoveTracker(self.ee)
-
         self.g: nx.Graph = gl.loadGraph()
         self.gPolice = PoliceGraph(gl.calcPoliceGraph(self.g))
         self.gJack = JackGraph(gl.calcJackGraph(self.g))
-        self.jackTracker = JackTracker(self.ee, self.gJack)
-        self.policeTracker = PoliceTracker(self.ee)
 
         self.reset()
         logging.info("=======")

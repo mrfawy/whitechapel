@@ -18,7 +18,7 @@ class UIPolice:
             self.draw_police((255, 255, 0, 200), (int(fx(loc.x)), int(fx(loc.y))))
 
     def draw_police(self, color, center):
-        w = int(self.screen.get_rect().width * 0.015)
+        w = int(self.screen.get_rect().width * 0.01)
         self.draw_circle_alpha(self.screen, color, center, w)
         police_sf = pygame.image.load(
             "../client/src/images/police-helmet.png"

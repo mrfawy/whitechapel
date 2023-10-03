@@ -7,8 +7,8 @@ class Event:
         self.id = id
 
 
-class GameStarted(Event):
-    id = "game.started"
+class GameReset(Event):
+    id = "game.reset"
 
     def __init__(self):
-        super(GameStarted, self).__init__(id)
+        super(GameReset, self).__init__(id)

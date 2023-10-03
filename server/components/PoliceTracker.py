@@ -9,7 +9,10 @@ class PoliceTracker:
     def __init__(self, ee: EventEmitter):
         super(PoliceTracker, self).__init__()
         self.ee = ee
+        self.reset()
         self.ee.on(PolicePlaced.id, self.onPolicePlaced)
+
+    def reset(self):
         self.policeLoc = {}
 
     def onPolicePlaced(self, ev: PolicePlaced):

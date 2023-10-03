@@ -4,6 +4,7 @@ from pymitter import EventEmitter
 import networkx as nx
 from commands.JackCommands import JackLocation
 from components.JackGraph import JackGraph
+from events.GameEvent import GameReset
 
 from events.JackEvent import JackPlaced, JackSelectedHideout
 import logging
@@ -16,21 +17,24 @@ class JackTracker:
         super(JackTracker, self).__init__()
         self.ee = ee
         self.gJack = gJack
+
+        self.reset()
+
+        self.ee.on(JackPlaced.id, self.onJackPlaced)
+        self.ee.on(JackSelectedHideout.id, self.onJackSelectedHideout)
+
+    def reset(self):
         self.jackLoc: JackLocation = None
         self.jackLoc_belief: Dict[JackLocation, float] = None
 
         self.jackGoal: JackLocation = None
         self.jackGoal_belief: Dict[JackLocation, float] = None
 
-        self.ee.on(JackPlaced.id, self.onJackPlaced)
-        self.ee.on(JackSelectedHideout.id, self.onJackSelectedHideout)
-
     def onJackPlaced(self, ev: JackPlaced):
         logging.info(f"Jack placed at:{ev.at}")
         self.jackLoc_belief = {}
         self.jackLoc_belief[ev.at] = 1
         self.jackLoc = ev.at
-
         # update belief
         self.excludeFromHideoutBelief([self.jackLoc])
 

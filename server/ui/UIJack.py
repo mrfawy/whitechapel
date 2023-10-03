@@ -40,7 +40,7 @@ class UIJack:
     def draw_jack(self):
         if not self.jackTracker.jackLoc:
             return
-        w = int(self.screen.get_rect().width * 0.03)
+        w = int(self.screen.get_rect().width * 0.02)
         jack_sf = pygame.image.load(
             "../client/src/images/jack-ripper.png"
         ).convert_alpha()

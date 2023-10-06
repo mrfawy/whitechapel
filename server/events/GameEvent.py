@@ -15,12 +15,12 @@ class GameReset(Event):
 
 
 class ActorType(str, Enum):
-    jack = "jack"
-    police_1 = "police-1"
-    police_2 = "police-2"
-    police_3 = "police-3"
-    police_4 = "police-4"
-    police_5 = "police-5"
+    jack = "Jack"
+    police_1 = "Police-1"
+    police_2 = "Police-2"
+    police_3 = "Police-3"
+    police_4 = "Police-4"
+    police_5 = "Police-5"
 
 
 class ActorActivated(Event):

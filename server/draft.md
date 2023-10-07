@@ -1,8 +1,11 @@
 ## Frameworks
 
-- https://www.samplefactory.dev/
+- https://pettingzoo.farama.org/
+- https://github.com/thu-ml/tianshou
 - https://docs.ray.io/en/latest/rllib/index.html
+- https://www.samplefactory.dev/
 - https://maze-rl.readthedocs.io/en/latest/index.html#
+- https://github.com/Stanford-ILIAD/PantheonRL/blob/master/examples/pettingzooex.py
 
 ## design
 

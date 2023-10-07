@@ -15,5 +15,6 @@ client/package-lock.json
 server/ai/logs
 server/ai/models/PPO
 server/logs
+server/log
 server/models/PPO
 server/log.log

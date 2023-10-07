@@ -88,15 +88,14 @@ class Hell(FSM):
         # for simplicity we automate few commands to place police and jack
 
     def processCmd(self, cmd: DummyHell):
-        match cmd:
-            case DummyHell():
-                self.jack_prepareTheScene()
-                self.jack_targetsAreIdentified()
-                self.police_patrollingTheStreets()
-                self.jack_victimesAreChosen()
-                self.jack_bloodOnTheStreets()
-                self.jack_corpseOnSideWalk()
-                self.police_alarmWhistle()
-                return EscapeTheNight(self.ee, self.levelConfig)
-            case _:
-                super().processCmd(cmd)
+        if isinstance(cmd, DummyHell):
+            self.jack_prepareTheScene()
+            self.jack_targetsAreIdentified()
+            self.police_patrollingTheStreets()
+            self.jack_victimesAreChosen()
+            self.jack_bloodOnTheStreets()
+            self.jack_corpseOnSideWalk()
+            self.police_alarmWhistle()
+            return EscapeTheNight(self.ee, self.levelConfig)
+        else:
+            super().processCmd(cmd)

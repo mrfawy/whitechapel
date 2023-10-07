@@ -25,6 +25,8 @@ class UI:
 
         pygame.display.set_caption("White Chapel")
 
+        self.clock = pygame.time.Clock()
+
     def draw_window(self):
         self.screen.fill("White")
 
@@ -40,9 +42,12 @@ class UI:
         UIMove(self.screen, self.game.moveTracker).draw()
         UIActiveActor(self.screen, self.game.activeActorTracker).draw()
 
+    def render(self):
+        self.draw()
+        pygame.display.update()
+        self.clock.tick(60)  # FPS
+
     def mainloop(self):
-        # pygame.init()
-        clock = pygame.time.Clock()
         while True:
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
@@ -50,7 +55,4 @@ class UI:
                     exit()
                 if event.type == pygame.MOUSEBUTTONDOWN:
                     print(pygame.mouse.get_pos())
-
-            self.draw()
-            pygame.display.update()
-            clock.tick(60)  # FPS
+            self.render()

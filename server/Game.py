@@ -25,6 +25,7 @@ import sys
 from events.GameEvent import GameReset
 
 from fsm.GameFSM import GameFSM
+import uuid
 
 
 class Game:
@@ -38,7 +39,7 @@ class Game:
         self.fsm = GameFSM(self.ee, self.gJack, self.gPolice)
         self.ee.emit(GameReset.id, {"a": 1, "b": 2})
 
-    def __init__(self, id):
+    def __init__(self, id=None):
         self.ee = EventEmitter()
         self.g: nx.Graph = gl.loadGraph()
         self.gPolice = PoliceGraph(gl.calcPoliceGraph(self.g))
@@ -47,7 +48,7 @@ class Game:
         self.reset()
         logging.info("=======")
 
-        self.id = id
+        self.id = id if id else uuid.uuid4()
         self.currentState = None
         self.turn = None
         self.gameOver = False

@@ -29,7 +29,7 @@ class ActiveActorTracker:
         self.ee.on(ActorActivated.id, self.onActorActivated)
 
     def reset(self):
-        self.activeActor = None
+        self.activeActor: Actor = None
 
     def onActorActivated(self, ev: ActorActivated):
-        self.actor = Actor(actorType=ev.actorType)
+        self.activeActor = Actor(actorType=ev.actorType)

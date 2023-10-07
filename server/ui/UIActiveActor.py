@@ -12,8 +12,8 @@ class UIActiveActor:
         self.font = pygame.font.SysFont("Comic Sans MS", 30)
 
     def draw(self):
-        if self.actorTracker.actor:
+        if self.actorTracker.activeActor:
             text_sf = self.font.render(
-                self.actorTracker.actor.actorType, False, (255, 255, 255)
+                self.actorTracker.activeActor.actorType, False, (255, 255, 255)
             )
             self.screen.blit(text_sf, (0, 0))

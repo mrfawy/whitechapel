@@ -32,9 +32,9 @@ def get_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--gamma", type=float, default=0.9, help="a smaller gamma favors earlier win"
     )
-    parser.add_argument("--epoch", type=int, default=1)
-    parser.add_argument("--step-per-epoch", type=int, default=1)
-    parser.add_argument("--step-per-collect", type=int, default=1)
+    parser.add_argument("--epoch", type=int, default=5)
+    parser.add_argument("--step-per-epoch", type=int, default=1e2)
+    parser.add_argument("--step-per-collect", type=int, default=1e2)
     parser.add_argument("--update-per-step", type=float, default=0.1)
     parser.add_argument("--batch-size", type=int, default=512)
     parser.add_argument("--training-num", type=int, default=10)
@@ -154,7 +154,7 @@ def train_agent(
     test_collector = Collector(policy, test_envs, exploration_noise=True)
 
     # ======== tensorboard logging setup =========
-    log_path = os.path.join(args.logdir, "tic_tac_toe", "ppo")
+    log_path = os.path.join(args.logdir, "whitechapel", "ppo")
     writer = SummaryWriter(log_path)
     writer.add_text("args", str(args))
     logger = TensorboardLogger(writer)
@@ -165,11 +165,13 @@ def train_agent(
             model_save_path = args.model_save_path
         else:
             model_save_path = os.path.join(
-                args.logdir, "tic_tac_toe", "ppo", "policy.pth"
+                args.logdir, "whitechapel", "ppo", "jack.pth"
             )
-        torch.save(
-            policy.policies[agents[args.agent_id - 1]].state_dict(), model_save_path
-        )
+            torch.save(policy.policies["jack"].state_dict(), model_save_path)
+            model_save_path = os.path.join(
+                args.logdir, "whitechapel", "ppo", "police.pth"
+            )
+            torch.save(policy.policies["police"].state_dict(), model_save_path)
 
     def stop_fn(mean_rewards):
         return mean_rewards >= args.win_rate

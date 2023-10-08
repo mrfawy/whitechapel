@@ -19,7 +19,6 @@ class JackCriticNet(Critic):
 
         self.output_dim = 1
         self.layers = nn.Sequential(
-            nn.Linear(getattr(core_net, "output_dim"), 128),
             nn.Linear(self.input_dim, 128),
             nn.ReLU(),
             nn.Linear(128, self.output_dim),

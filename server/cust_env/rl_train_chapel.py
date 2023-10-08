@@ -2,6 +2,7 @@ import argparse
 import os
 from copy import deepcopy
 from typing import Any, Dict, Optional, Tuple
+from tianshou.env.pettingzoo_env import PettingZooEnv
 from tianshou.trainer.onpolicy import OnpolicyTrainer
 import torch.nn as nn
 import torch.nn.functional as F
@@ -12,7 +13,6 @@ from tianshou.utils.net.discrete import Actor, Critic
 import torch
 from tianshou.data import Collector, VectorReplayBuffer
 from tianshou.env import DummyVectorEnv
-from tianshou.env.pettingzoo_env import PettingZooEnv
 from tianshou.policy import BasePolicy, PPOPolicy, MultiAgentPolicyManager, RandomPolicy
 from tianshou.trainer import onpolicy_trainer
 from tianshou.utils import TensorboardLogger
@@ -20,6 +20,8 @@ from tianshou.utils.net.common import Net
 from torch.utils.tensorboard import SummaryWriter
 
 from WhiteChapelEnv import WhiteChapelEnv
+from cust_env.PolicyFactory import PolicyFactory
+from events.GameEvent import ActorType
 
 
 def get_parser() -> argparse.ArgumentParser:
@@ -30,10 +32,10 @@ def get_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--gamma", type=float, default=0.9, help="a smaller gamma favors earlier win"
     )
-    parser.add_argument("--epoch", type=int, default=5)
-    parser.add_argument("--step-per-epoch", type=int, default=1e6)
-    parser.add_argument("--step-per-collect", type=int, default=1e4)
-    parser.add_argument("--upda6e-per-step", type=float, default=0.1)
+    parser.add_argument("--epoch", type=int, default=1)
+    parser.add_argument("--step-per-epoch", type=int, default=1)
+    parser.add_argument("--step-per-collect", type=int, default=1)
+    parser.add_argument("--update-per-step", type=float, default=0.1)
     parser.add_argument("--batch-size", type=int, default=512)
     parser.add_argument("--training-num", type=int, default=10)
     parser.add_argument("--test-num", type=int, default=10)
@@ -65,10 +67,17 @@ def get_parser() -> argparse.ArgumentParser:
         help="the path of agent pth file " "for resuming from a pre-trained agent",
     )
     parser.add_argument(
-        "--opponent-path",
+        "--jack-path",
         type=str,
         default="",
-        help="the path of opponent agent pth file "
+        help="the path of jack agent pth file " "for resuming from a pre-trained agent",
+    )
+
+    parser.add_argument(
+        "--police-path",
+        type=str,
+        default="",
+        help="the path of police agent pth file "
         "for resuming from a pre-trained agent",
     )
     parser.add_argument(
@@ -89,45 +98,37 @@ def get_agents(
     optim: Optional[torch.optim.Optimizer] = None,
 ) -> Tuple[BasePolicy, torch.optim.Optimizer, list]:
     env = get_env()
-    observation_space = (
-        env.observation_space["observation"]
-        if isinstance(env.observation_space, gymnasium.spaces.Dict)
-        else env.observation_space
-    )
-    args.state_shape = observation_space.shape or observation_space.n
-    args.action_shape = env.action_space.shape or env.action_space.n
     if agent_jack is None:
         if args.jack_path:
             agent_jack = deepcopy(agent_jack)
             agent_jack.load_state_dict(torch.load(args.jack_path))
         else:
-            agent_opponent = RandomPolicy()
-        agent_learn = getLearnablePolicy(args, optim)
+            # agent_jack = RandomPolicy()
+            agent_jack = PolicyFactory().getJackPolicy(args.device)
 
-    if agent_opponent is None:
-        if args.opponent_path:
-            agent_opponent = deepcopy(agent_learn)
-            agent_opponent.load_state_dict(torch.load(args.opponent_path))
+    if agent_police is None:
+        if args.police_path:
+            agent_police = deepcopy(agent_police)
+            agent_police.load_state_dict(torch.load(args.police_path))
         else:
-            agent_opponent = RandomPolicy()
-            # agent_opponent = getLearnablePolicy(args, optim)
+            # agent_police = RandomPolicy()
+            agent_police = PolicyFactory().getPolicePolicy(args.device)
 
-    if args.agent_id == 1:
-        agents = [agent_learn, agent_opponent]
-    else:
-        agents = [agent_opponent, agent_learn]
+    agents = [agent_jack, agent_police]
     policy = MultiAgentPolicyManager(agents, env)
     return policy, optim, env.agents
 
 
 def get_env(render_mode=None):
-    return WhiteChapelEnv(render_mode)
+    # return PettingZooEnv(WhiteChapelEnv("human"))
+    raw = WhiteChapelEnv(render_mode)
+    return PettingZooEnv(raw)
 
 
 def train_agent(
     args: argparse.Namespace = get_args(),
-    agent_learn: Optional[BasePolicy] = None,
-    agent_opponent: Optional[BasePolicy] = None,
+    agent_jack: Optional[BasePolicy] = None,
+    agent_police: Optional[BasePolicy] = None,
     optim: Optional[torch.optim.Optimizer] = None,
 ) -> Tuple[dict, BasePolicy]:
     # ======== environment setup =========
@@ -141,7 +142,7 @@ def train_agent(
 
     # ======== agent setup =========
     policy, optim, agents = get_agents(
-        args, agent_learn=agent_learn, agent_opponent=agent_opponent, optim=optim
+        args, agent_jack=agent_jack, agent_police=agent_police, optim=optim
     )
 
     # ======== collector setup =========
@@ -201,14 +202,12 @@ def train_agent(
 # ======== a test function that tests a pre-trained agent ======
 def watch(
     args: argparse.Namespace = get_args(),
-    agent_learn: Optional[BasePolicy] = None,
-    agent_opponent: Optional[BasePolicy] = None,
+    agent_jack: Optional[BasePolicy] = None,
+    agent_police: Optional[BasePolicy] = None,
 ) -> None:
     env = DummyVectorEnv([lambda: get_env(render_mode="human")])
     policy, optim, agents = get_agents(
-        args,
-        agent_learn=agent_learn,
-        agent_opponent=agent_opponent,
+        args, agent_jack=agent_jack, agent_police=agent_police
     )
     policy.eval()
     policy.policies[agents[args.agent_id - 1]]

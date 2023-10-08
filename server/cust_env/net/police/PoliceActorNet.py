@@ -1,11 +1,30 @@
 from typing import Any, Dict, Tuple
 from tianshou.utils.net.discrete import Actor
 import torch
+import torch.nn as nn
+import numpy as np
+
+
+import gymnasium.spaces.utils as su
+from cust_env.SpaceFactory import SpaceFactory
 
 
 class PoliceActorNet(Actor):
-    def __init__(self, core_net, action_shape, device):
-        super(PoliceActorNet, self).__init__(core_net, action_shape, device=device)
+    def __init__(self, core_net, device):
+        super(PoliceActorNet, self).__init__(core_net, [], device=device)
+        self.core_net = core_net
+
+        self.input_dim = getattr(core_net, "output_dim")
+
+        sp = SpaceFactory().getPoliceActionSpace()
+        self.output_dim = len(su.flatten(sp, sp.sample()))
+
+        self.layers = nn.Sequential(
+            nn.Linear(self.input_dim, 128),
+            nn.ReLU(),
+            nn.Linear(128, self.output_dim),
+        )
+        self.device = device
 
     def forward(
         self,
@@ -13,11 +32,11 @@ class PoliceActorNet(Actor):
         state: Any = None,
         info: Dict[str, Any] = {},
     ) -> Tuple[torch.Tensor, Any]:
-        logits, hidden = self.preprocess(batch, state)
-        logits = self.last(logits)
+        logits, hidden = self.core_net(batch, state)
+        logits = self.layers(logits)
 
         # apply mask
-        mask = torch.as_tensor(batch.mask)
+        mask = torch.as_tensor(batch.mask.police)
         logits[~mask] = -np.inf
         probs = logits
         return probs, hidden

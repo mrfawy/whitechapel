@@ -3,7 +3,8 @@ from tianshou.utils.net.discrete import MLP, Actor
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from cust_env.SpacesFactory import SpacesFactory
+
+from cust_env.SpaceFactory import SpaceFactory
 import gymnasium.spaces.utils as su
 import numpy as np
 
@@ -12,10 +13,14 @@ class JackActorNet(Actor):
     def __init__(self, core_net, device):
         super(JackActorNet, self).__init__(core_net, [], device=device)
         self.core_net = core_net
-        sp = SpacesFactory().getJackActionSpace()
+
+        self.input_dim = getattr(core_net, "output_dim")
+
+        sp = SpaceFactory().getJackActionSpace()
         self.output_dim = len(su.flatten(sp, sp.sample()))
+
         self.layers = nn.Sequential(
-            nn.Linear(getattr(core_net, "output_dim"), 128),
+            nn.Linear(self.input_dim, 128),
             nn.ReLU(),
             nn.Linear(128, self.output_dim),
         )
@@ -31,7 +36,7 @@ class JackActorNet(Actor):
         logits = self.layers(logits)
 
         # apply mask
-        mask = torch.as_tensor(batch.mask)
+        mask = torch.as_tensor(batch.mask.jack)
         logits[~mask] = -np.inf
         probs = logits
         return probs, hidden

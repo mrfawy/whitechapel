@@ -4,17 +4,16 @@ import torch.nn.functional as F
 
 from gymnasium import spaces
 
-from cust_env.SpacesFactory import SpacesFactory
 import gymnasium.spaces.utils as su
+
+from cust_env.SpaceFactory import SpaceFactory
 
 
 class JackCoreNet(nn.Module):
     def __init__(self, device):
         super(JackCoreNet, self).__init__()
-        sp = SpacesFactory().getJackObservationSpace()[
-            "observation"
-        ]  # no need for action mask
-        self.input_dim = len(su.flatten(sp, sp.sample()))
+        sp, _ = SpaceFactory().getJackObservationSpace()
+        self.input_dim = len(sp.sample())
         self.output_dim = 512
         self.layers = nn.Sequential(
             nn.Linear(self.input_dim, 128),
@@ -25,7 +24,7 @@ class JackCoreNet(nn.Module):
 
     def forward(self, batch, state):
         # obs is batch with :agent_id,obs,mask
-        obs = torch.as_tensor(batch.obs, device=self.device, dtype=torch.float32)
+        obs = torch.as_tensor(batch.obs.jack, device=self.device, dtype=torch.float32)
         obs = obs.flatten(1)
         out = self.layers(obs)
         return out, state  # state ignored as this is not RNN

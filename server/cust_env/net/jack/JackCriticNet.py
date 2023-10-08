@@ -5,20 +5,21 @@ import torch
 
 import torch
 import torch.nn as nn
-from cust_env.SpacesFactory import SpacesFactory
 import gymnasium.spaces.utils as su
+
+from cust_env.SpaceFactory import SpaceFactory
 
 
 class JackCriticNet(Critic):
     def __init__(self, core_net, device):
         super(JackCriticNet, self).__init__(core_net, [], device=device)
 
-        sp = SpacesFactory().getJackObservationSpace()[
-            "observation"
-        ]  # no need for action mask
-        self.input_dim = len(su.flatten(sp, sp.sample()))
+        self.core_net = core_net
+        self.input_dim = getattr(core_net, "output_dim")
+
         self.output_dim = 1
         self.layers = nn.Sequential(
+            nn.Linear(getattr(core_net, "output_dim"), 128),
             nn.Linear(self.input_dim, 128),
             nn.ReLU(),
             nn.Linear(128, self.output_dim),

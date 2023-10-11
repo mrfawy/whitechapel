@@ -25,4 +25,5 @@ class FSM(State):
             self.switchToState(s)
 
     def getAvailableCommands(self) -> Optional[List[Command]]:
-        pass
+        if self.currentState:
+            return self.currentState.getAvailableCommands()

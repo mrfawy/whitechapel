@@ -10,46 +10,26 @@ class SpaceFactory:
 
     def getJackActionSpace(self):
         jackSpot_num = 195
-        policeSpot_num = 300
-        sp = su.flatten_space(
-            spaces.Dict(
-                {
-                    "noop": spaces.Discrete(1),
-                    "moveTo": spaces.Discrete(jackSpot_num),
-                }
-            )
-        )
+        sp = spaces.Discrete(jackSpot_num + 1)  # noop or move
         return sp
 
     def getPoliceActionSpace(self):
-        jackSpot_num = 195
         policeSpot_num = 300
-        sp = su.flatten_space(
-            spaces.Dict(
-                {
-                    "noop": spaces.Discrete(1),
-                    "search": spaces.Discrete(1),
-                    "arrest": spaces.Discrete(1),
-                    "moveTo": spaces.Discrete(policeSpot_num),
-                }
-            )
-        )
+        sp = spaces.Discrete(policeSpot_num + 3)  # noop,seach,arrest, or move
         return sp
 
     def getJackObservationSpace(self):
         jackSpot_num = 195
         policeSpot_num = 300
-        maskLen = len(self.getJackActionSpace().sample())
-        sp = su.flatten_space(
-            spaces.Dict(
-                {
-                    "night": spaces.Discrete(4),
-                    "move": spaces.Discrete(20),
-                    "jackLoc": spaces.Discrete(jackSpot_num),
-                    "jackGoal": spaces.Discrete(jackSpot_num),
-                    "policeLoc": spaces.MultiDiscrete([policeSpot_num] * 5),
-                }
-            )
+        maskLen = len(su.flatten_space(self.getJackActionSpace()).sample())
+        sp = spaces.Dict(
+            {
+                "night": spaces.Discrete(4),
+                "move": spaces.Discrete(20),
+                "jackLoc": spaces.Discrete(jackSpot_num),
+                "jackGoal": spaces.Discrete(jackSpot_num),
+                "policeLoc": spaces.MultiDiscrete([policeSpot_num] * 5),
+            }
         )
 
         action_mask = spaces.Box(0, 1, (maskLen,), dtype=np.int16)
@@ -60,21 +40,19 @@ class SpaceFactory:
         jackSpot_num = 195
         policeSpot_num = 300
 
-        maskLen = len(self.getPoliceActionSpace().sample())
-        sp = su.flatten_space(
-            spaces.Dict(
-                {
-                    "night": spaces.Discrete(4),
-                    "move": spaces.Discrete(20),
-                    "jackLocBelief": spaces.Box(0, 1, (jackSpot_num,)),
-                    "jackgoalBelief": spaces.Box(0, 1, (jackSpot_num,)),
-                    "activeSpot": spaces.Discrete(
-                        jackSpot_num + 1
-                    ),  # to search/arrest +1, if no spot selected
-                    "activeMember": spaces.Discrete(5),
-                    "policeLoc": spaces.MultiDiscrete([policeSpot_num] * 5),
-                }
-            )
+        maskLen = len(su.flatten_space(self.getPoliceActionSpace()).sample())
+        sp = spaces.Dict(
+            {
+                "night": spaces.Discrete(4),
+                "move": spaces.Discrete(20),
+                "jackLocBelief": spaces.Box(0, 1, (jackSpot_num,)),
+                "jackgoalBelief": spaces.Box(0, 1, (jackSpot_num,)),
+                "activeSpot": spaces.Discrete(
+                    jackSpot_num + 1
+                ),  # to search/arrest +1, if no spot selected
+                "activeMember": spaces.Discrete(1 + 5),  # no active
+                "policeLoc": spaces.MultiDiscrete([policeSpot_num] * 5),
+            }
         )
         action_mask = spaces.Box(0, 1, (maskLen,), dtype=np.int16)
 

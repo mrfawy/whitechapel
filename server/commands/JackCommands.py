@@ -21,3 +21,8 @@ class MoveJack(Command):
     def __init__(self, to: JackLocation):
         super(Command, self).__init__()
         self.to = to
+
+
+class JackNoop(Command):
+    def __init__(self):
+        super(JackNoop, self).__init__()

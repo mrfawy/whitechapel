@@ -3,12 +3,10 @@ from typing import List, Optional
 import networkx as nx
 from pydantic import BaseModel
 
+from components.JackGraph import BoardLocation
 
-class PoliceLocation(BaseModel):
-    id: str
-    label: Optional[str]
-    x: Optional[float]
-    y: Optional[float]
+
+class PoliceLocation(BoardLocation):
     marked: Optional[bool]
 
     def __hash__(self):
@@ -22,6 +20,12 @@ class PoliceGraph:
 
         logging.debug(self.gPolice.nodes)
         self.yellowMarkedSpots = None
+
+        self.id_idx = {}
+        self.idx_id = {}
+        for i, n in enumerate(gPolice.nodes):
+            self.idx_id[i] = n
+            self.id_idx[n] = i
 
     def getYellowMarkedSpots(self) -> List[PoliceLocation]:
         if not self.yellowMarkedSpots:
@@ -39,7 +43,7 @@ class PoliceGraph:
         n = self.gPolice.nodes[id]
         return PoliceLocation(
             id=id,
-            label=n["label"],
+            idx=self.id_idx[id],
             x=float(n["x"]),
             y=float(n["y"]),
             marked=bool(n["marked"]),

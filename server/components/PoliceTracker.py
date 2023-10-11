@@ -17,4 +17,4 @@ class PoliceTracker:
 
     def onPolicePlaced(self, ev: PolicePlaced):
         logging.info(f"tracking police :{ev.actor} placed at:@{ev.at}")
-        self.policeLoc[ev.actor.idx] = ev.at
+        self.policeLoc[ev.actor.actorType] = ev.at

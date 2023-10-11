@@ -1,4 +1,7 @@
+from typing import List, Optional
 from pymitter import EventEmitter
+
+from commands.Command import Command
 
 
 class State:
@@ -13,3 +16,6 @@ class State:
 
     def onExit(self):
         pass
+
+    def getAvailableCommands(self) -> Optional[List[Command]]:
+        return []

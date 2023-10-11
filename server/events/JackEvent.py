@@ -36,8 +36,10 @@ class JackArrivedHideout(Event):
 
 
 class JackHasNoValidMoves(Event):
+    id = "jack.nomoves"
+
     def __init__(self):
-        super(Event).__init__()
+        super(JackHasNoValidMoves, self).__init__(id)
 
 
 class JackArrested(Event):

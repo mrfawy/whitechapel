@@ -2,10 +2,11 @@ from pydantic import BaseModel
 
 from commands.Command import Command
 from components.PoliceGraph import PoliceLocation
+from events.GameEvent import ActorType
 
 
 class PoliceActor(BaseModel):
-    idx: int
+    actorType: ActorType
 
 
 class PlacePolice(Command):

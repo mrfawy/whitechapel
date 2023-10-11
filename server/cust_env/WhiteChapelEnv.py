@@ -1,14 +1,17 @@
 import logging
 import numpy as np
 from gymnasium import spaces
+import gymnasium.spaces.utils as su
 from gymnasium.utils import EzPickle
 
 from pettingzoo import AECEnv
 
 from Game import Game
 from SpaceFactory import SpaceFactory
+from commands.JackCommands import JackNoop, MoveJack
 from events.GameEvent import ActorType
 from ui.ui import UI
+import Adapter as ad
 
 
 class WhiteChapelEnv(AECEnv, EzPickle):
@@ -29,36 +32,103 @@ class WhiteChapelEnv(AECEnv, EzPickle):
         self.cnt = 0
 
     def getAgent(self):
-        if self.game.activeActorTracker.activeActor == ActorType.jack:
-            return "jack"
-        else:
-            return "police"
+        out = (
+            "jack"
+            if self.game.activeActorTracker.activeActor.actorType == ActorType.jack
+            else "police"
+        )
+        return out
 
     def observeJack(self):
-        ob, am = self.sf.getJackObservationSpace()
-        return ob.sample(), am.sample()
+        ob = {
+            "night": self.game.nightTracker.currentNight,
+            "move": self.game.moveTracker.currentMoveIdx,
+            "jackLoc": self.game.jackTracker.jackLoc.idx,
+            "jackGoal": self.game.jackTracker.jackGoal.idx,
+            "policeLoc": [
+                self.game.policeTracker.policeLoc[actor].idx
+                for actor in [
+                    ActorType.police_1,
+                    ActorType.police_2,
+                    ActorType.police_3,
+                    ActorType.police_4,
+                    ActorType.police_5,
+                ]
+            ],
+        }
+
+        ob_sp, am = self.sf.getJackObservationSpace()
+        am = np.zeros_like(am.sample())
+
+        for c in self.game.fsm.currentState.getAvailableCommands():
+            if isinstance(c, JackNoop):
+                am[0] = 1
+            elif isinstance(c, MoveJack):
+                am[c.to.id + 1] = 1
+
+        print(self.game.fsm.currentState.currentState)
+
+        return su.flatten(ob_sp, ob), am
 
     def observePolice(self):
-        ob, am = self.sf.getPoliceObservationSpace()
-        return ob.sample(), am.sample()
+        ob_sp, am = self.sf.getPoliceObservationSpace()
 
-    def step(self, action):
-        self.agent_selection = self.getAgent()
-        self._cumulative_rewards[self.agent_selection] = 0
+        ob = {
+            "night": self.game.nightTracker.currentNight,
+            "move": self.game.moveTracker.currentMoveIdx,
+            "jackLocBelief": ad.processBelief(self.game.jackTracker.jackLoc_belief),
+            "jackgoalBelief": ad.processBelief(self.game.jackTracker.jackGoal_belief),
+            "activeSpot": 100,  # to search/arrest +1, if no spot selected
+            "activeMember": ad.getActivePoliceIdx(self.game.activeActorTracker),
+            "policeLoc": [
+                self.game.policeTracker.policeLoc[actor].idx
+                for actor in [
+                    ActorType.police_1,
+                    ActorType.police_2,
+                    ActorType.police_3,
+                    ActorType.police_4,
+                    ActorType.police_5,
+                ]
+            ],
+        }
+
+        am = np.zeros_like(am.sample())
+        for c in self.game.fsm.currentState.getAvailableCommands():
+            pass
+
+        print(self.game.fsm.currentState.currentState)
+        return su.flatten(ob_sp, ob), am
+
+    def stepPolice(self, action):
+        print("police acting")
         self.rewards[self.agent_selection] = 0
 
-        # todo replace with correct turns
-        import random
+    def stepJack(self, action):
+        # noop
+        if action == 0:  # noop
+            print(f"jack:noop")
+            pass
+        else:
+            moveTo = action - 1  # 1 for no op
+            print(f"jack:moveTo{moveTo}")
 
-        self.agent_selection = random.choice(self.agents)
+        # fl = [0] * 197
+        # fl[action] = 1
+        # print(su.unflatten(self.sf.getJackActionSpace(), fl))
+        self.rewards[self.agent_selection] = 0
 
-        self.cnt += 1
-        if self.cnt >= 20:
-            self.rewards[self.agents[0]] += 1
-            self.rewards[self.agents[1]] -= 1
-            self.terminations = {i: True for i in self.agents}
+    def step(self, action):
+        if self.agent_selection == "police":
+            self.stepPolice(action)
+        else:
+            self.stepJack(action)
+
+        self.agent_selection = self.getAgent()
+
+        self.terminations = {i: False for i in self.agents}
 
         self._accumulate_rewards()
+
         if self.render_mode == "human":
             self.render()
 
@@ -66,7 +136,10 @@ class WhiteChapelEnv(AECEnv, EzPickle):
         jack_ob, jack_am = self.observeJack()
         police_ob, police_am = self.observePolice()
         out = {
-            "observation": {"jack": jack_ob, "police": police_ob},
+            "observation": {
+                "jack": jack_ob,
+                "police": police_ob,
+            },
             "action_mask": {"jack": jack_am, "police": police_am},
         }
         return out
@@ -78,8 +151,8 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             {
                 "observation": spaces.Dict(
                     {
-                        "jack": jack_obs,
-                        "police": police_obs,
+                        "jack": su.flatten_space(jack_obs),
+                        "police": su.flatten_space(police_obs),
                     }
                 ),
                 "action_mask": spaces.Dict(

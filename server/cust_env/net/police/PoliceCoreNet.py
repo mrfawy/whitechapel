@@ -12,7 +12,7 @@ class PoliceCoreNet(nn.Module):
         super(PoliceCoreNet, self).__init__()
 
         sp, _ = SpaceFactory().getPoliceObservationSpace()
-        self.input_dim = len(sp.sample())
+        self.input_dim = len(su.flatten(sp, sp.sample()))
         self.output_dim = 512
         self.layers = nn.Sequential(
             nn.Linear(self.input_dim, 128),

@@ -4,6 +4,7 @@ from commands.GameCommands import DummyHell
 from commands.PoliceCommands import PoliceActor, PoliceLocation
 from components.JackGraph import JackGraph, JackLocation
 from components.PoliceGraph import PoliceGraph
+from events.GameEvent import ActorType
 from events.JackEvent import JackPlaced
 from events.LevelEvent import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from events.PoliceEvent import PolicePlaced
@@ -77,9 +78,37 @@ class Hell(FSM):
 
         selectedPoliceSpots = random.sample(possibleSpots, 5)
 
-        for i, loc in enumerate(selectedPoliceSpots):
-            actor: PoliceActor = PoliceActor(idx=i)
-            ev = PolicePlaced(actor, loc)
+        events = []
+        events.append(
+            PolicePlaced(
+                PoliceActor(actorType=ActorType.police_1), selectedPoliceSpots[0]
+            )
+        )
+
+        events.append(
+            PolicePlaced(
+                PoliceActor(actorType=ActorType.police_2), selectedPoliceSpots[1]
+            )
+        )
+
+        events.append(
+            PolicePlaced(
+                PoliceActor(actorType=ActorType.police_3), selectedPoliceSpots[2]
+            )
+        )
+
+        events.append(
+            PolicePlaced(
+                PoliceActor(actorType=ActorType.police_4), selectedPoliceSpots[3]
+            )
+        )
+
+        events.append(
+            PolicePlaced(
+                PoliceActor(actorType=ActorType.police_5), selectedPoliceSpots[4]
+            )
+        )
+        for ev in events:
             self.ee.emit(PolicePlaced.id, ev)
 
     def onEntry(self):

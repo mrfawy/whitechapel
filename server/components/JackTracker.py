@@ -9,7 +9,8 @@ from events.GameEvent import GameReset
 from events.JackEvent import JackPlaced, JackSelectedHideout
 import logging
 
-import GraphLoader as gl
+
+import NavTree as nt
 
 
 class JackTracker:
@@ -17,6 +18,7 @@ class JackTracker:
         super(JackTracker, self).__init__()
         self.ee = ee
         self.gJack = gJack
+        self.nav = None
 
         self.reset()
 
@@ -29,22 +31,25 @@ class JackTracker:
 
         self.jackGoal: JackLocation = None
         self.jackGoal_belief: Dict[JackLocation, float] = None
+        self.nav = nt.create()
 
     def onJackPlaced(self, ev: JackPlaced):
         logging.info(f"Jack placed at:{ev.at}")
-        self.jackLoc_belief = {}
+        self.jackLoc_belief = {l: 0 for l in self.gJack.getAllLocations()}
         self.jackLoc_belief[ev.at] = 1
         self.jackLoc = ev.at
+        self.nav.add_node(ev.at.id)
         # update belief
         self.excludeFromHideoutBelief([self.jackLoc])
 
     def excludeFromHideoutBelief(self, exclude: List[JackLocation]):
         for e in exclude:
             if e in self.jackGoal_belief:
-                del self.jackGoal_belief[e]
-        # updated n is smaller, higher probs
-        n = len(self.jackGoal_belief)
-        for k in self.jackGoal_belief:
+                self.jackGoal_belief[e] = 0
+        # find # of nodes with some prob >0
+        nonZeroBel = [l for l, v in self.jackGoal_belief.items() if v > 0]
+        n = len(nonZeroBel)
+        for k in nonZeroBel:
             self.jackGoal_belief[k] = 1.0 / n
 
     def onJackSelectedHideout(self, ev: JackSelectedHideout):
@@ -52,6 +57,6 @@ class JackTracker:
         self.jackGoal = ev.at
         hideouts = self.gJack.getPossibleHideouts()
         n = len(hideouts)
-        self.jackGoal_belief = {}
+        self.jackGoal_belief = {l: 0 for l in self.gJack.getAllLocations()}
         for h in hideouts:
             self.jackGoal_belief[h] = 1.0 / n

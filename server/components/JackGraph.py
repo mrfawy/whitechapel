@@ -4,11 +4,15 @@ import networkx as nx
 from pydantic import BaseModel
 
 
-class JackLocation(BaseModel):
+class BoardLocation(BaseModel):
     id: str
-    label: Optional[str]
+    idx: int
     x: Optional[float]
     y: Optional[float]
+
+
+class JackLocation(BoardLocation):
+    label: Optional[str]
     marked: Optional[bool]
 
     def __hash__(self):
@@ -21,6 +25,11 @@ class JackGraph:
         self.gJack = gJack
         logging.debug(self.gJack.nodes["n0"])
         self.redMarkedSpots = None
+        self.id_idx = {}
+        self.idx_id = {}
+        for i, n in enumerate(gJack.nodes):
+            self.idx_id[i] = n
+            self.id_idx[n] = i
 
     def getRedMarkedSpots(self) -> List[JackLocation]:
         if not self.redMarkedSpots:
@@ -40,12 +49,16 @@ class JackGraph:
             if not bool(self.gJack.nodes[n]["marked"])
         ]
 
+    def getAllLocations(self) -> List[JackLocation]:
+        return [self.populateJackLoc(n) for n in self.gJack.nodes]
+
     def populateJackLoc(self, id: str):
         if id not in self.gJack.nodes:
             raise ValueError(f"invalid id:{id}")
         n = self.gJack.nodes[id]
         return JackLocation(
             id=id,
+            idx=self.id_idx[id],
             label=n["label"],
             x=float(n["x"]),
             y=float(n["y"]),

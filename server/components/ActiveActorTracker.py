@@ -31,5 +31,11 @@ class ActiveActorTracker:
     def reset(self):
         self.activeActor: Actor = None
 
+    def getActivePoliceIdx(self):
+        if self.activeActor.actorType.startswith("police"):
+            return int(self.activeActor.actorType.split("_")[1])  # police_*
+        else:
+            return -1
+
     def onActorActivated(self, ev: ActorActivated):
         self.activeActor = Actor(actorType=ev.actorType)

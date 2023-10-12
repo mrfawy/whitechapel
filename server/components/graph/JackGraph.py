@@ -3,20 +3,12 @@ from typing import List, Optional
 import networkx as nx
 from pydantic import BaseModel
 
-
-class BoardLocation(BaseModel):
-    id: str
-    idx: int
-    x: Optional[float]
-    y: Optional[float]
+from components.graph.BoardGraph import BoardLocation
 
 
 class JackLocation(BoardLocation):
     label: Optional[str]
     marked: Optional[bool]
-
-    def __hash__(self):
-        return hash(self.id)
 
 
 class JackGraph:
@@ -64,3 +56,6 @@ class JackGraph:
             y=float(n["y"]),
             marked=bool(n["marked"]),
         )
+
+    def getAdj(self, src: JackLocation) -> List[JackLocation]:
+        return [self.populateJackLoc(n) for n in list(nx.neighbors(self.gJack, src.id))]

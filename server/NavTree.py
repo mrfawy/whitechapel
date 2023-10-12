@@ -4,7 +4,6 @@ from networkx.classes.digraph import DiGraph
 import GraphLoader as gl
 import GraphTraversal as gt
 from treelib import Node, Tree
-import Game as gg
 import GameConfig as cfg
 
 
@@ -69,14 +68,14 @@ def moveNormalAdj(node, gJack: nx.Graph, gBoard: nx.Graph, kills, policeList):
     policeLocations = set([p["node"] for p in policeList])
     for m in list(nx.neighbors(gJack, node)):
         if m not in kills:
-            #jack can't cross police
+            # jack can't cross police
             subsetBoard = gt.subGraphSpotView(gBoard, [node, m])
 
-            crossingPolice=False
+            crossingPolice = False
             for p in gt.allPaths(subsetBoard, node, m):
                 intermediateCrossings = set([v for v in p if gt.isCrossing(gBoard, v)])
                 if intermediateCrossings.intersection(policeLocations):
-                    crossingPolice=True
+                    crossingPolice = True
 
             if not crossingPolice:
                 res.append(m)
@@ -95,7 +94,7 @@ def moveNormalStep(
     hideouts = []
     validMoveExists = False
     for n in extendFrom:
-        for m in moveNormalAdj(n,gJack,gBoard,kills,policeList):
+        for m in moveNormalAdj(n, gJack, gBoard, kills, policeList):
             if m not in navGraph.nodes:
                 addNewNode(navGraph, m, gBoard)
                 hideouts.append(m)
@@ -152,7 +151,6 @@ def moveAlleyStep(
 def calcNumPathsThroughRatio(navGraph: nx.DiGraph, k, startingfrom):
     perStartScores = {}
     for u in startingfrom:
-
         count, v_idx = calcNumPathsAtKStepsArr(navGraph, u, k)
         totalPathsofLengthK = 0
         for v in navGraph:
@@ -209,12 +207,11 @@ def reweight(score):
 
 
 def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
-
     if len(navGraph.nodes) == 0 or k < 1:
         return []
 
     score = {}
-    res=[]
+    res = []
     maxScore = 0
     for u in startingfrom:
         shortestPaths = nx.shortest_path_length(navGraph, source=u)
@@ -231,7 +228,7 @@ def calcCandidateScores(navGraph: nx.DiGraph, k, startingfrom, clues):
         scores = [x for x in scores if x["score"] > 0]
 
         assert len([x for x in scores if x["score"] > 1]) == 0
-        res=sorted(scores, key=lambda x: x["score"], reverse=True)
+        res = sorted(scores, key=lambda x: x["score"], reverse=True)
 
     return res
 
@@ -276,7 +273,6 @@ def removeNodesEdges(navGraph: nx.DiGraph, nodes):
 
 
 def searchSpotClue(navGraph: nx.DiGraph, clueNode, clues, kStep, kills):
-
     if not navGraph.has_node(clueNode):
         # propably an old clue
         return
@@ -313,7 +309,7 @@ def searchSpotClue(navGraph: nx.DiGraph, clueNode, clues, kStep, kills):
             if navGraph.has_edge(k, v):
                 edges.append((k, v))
 
-        for (k, v) in edges:
+        for k, v in edges:
             navGraph.remove_edge(k, v)
 
         # connect kill to clue directly

@@ -3,9 +3,13 @@ from typing import Optional, List
 from pymitter import EventEmitter
 from commands.Command import Command
 from commands.JackCommands import MoveJack
-from components.JackGraph import JackLocation
+from components.PoliceTracker import PoliceTracker
+from components.graph.BoardGraph import BoardGraph
+from components.graph.JackGraph import JackGraph, JackLocation
 from events.GameEvent import ActorActivated, ActorType
 from events.JackEvent import JackMoved
+import GraphTraversal as gt
+import networkx as nx
 
 from fsm.FSM import FSM
 from fsm.LevelConfig import LevelConfig

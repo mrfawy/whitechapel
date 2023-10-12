@@ -1,10 +1,8 @@
 from GameStateType import GameStateType
-import Game
 
 
 class GameState:
-    def __init__(self, game, type: GameStateType):
-        self.game: Game.Game = game
+    def __init__(self, type: GameStateType):
         self.hasDone = False
         self.nextState = None
         self.type = type
@@ -21,7 +19,7 @@ class GameState:
     def done(self):
         self.hasDone = True
 
-    def setNextState(self, s: 'GameState'):
+    def setNextState(self, s: "GameState"):
         self.nextState = s
 
     def isDone(self):

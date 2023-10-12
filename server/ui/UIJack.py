@@ -1,7 +1,7 @@
 import logging
 from typing import Dict
 import pygame
-from components.JackGraph import JackLocation
+from components.graph.JackGraph import JackLocation
 
 from components.JackTracker import JackTracker
 import ui

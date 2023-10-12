@@ -13,7 +13,7 @@ class UIMove:
         self.font = pygame.font.Font(None, 50)
 
     def draw(self):
-        if not self.moveTracker.currentNightIdx:
+        if not self.moveTracker.currentMoveIdx:
             return
         dx = 45
         x, y = 220, 840
@@ -24,7 +24,7 @@ class UIMove:
         ).convert_alpha()
         move_sf = pygame.transform.scale(move_sf, (w, w))
 
-        moveIdx = self.moveTracker.currentNightIdx
+        moveIdx = self.moveTracker.currentMoveIdx
         x += dx * moveIdx
 
         move_rc = move_sf.get_rect(center=(x, y))

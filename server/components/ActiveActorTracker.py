@@ -4,7 +4,7 @@ from pymitter import EventEmitter
 
 import networkx as nx
 from commands.JackCommands import JackLocation
-from components.JackGraph import JackGraph
+from components.graph.JackGraph import JackGraph
 from events.GameEvent import ActorActivated, ActorType
 
 from events.JackEvent import JackPlaced, JackSelectedHideout

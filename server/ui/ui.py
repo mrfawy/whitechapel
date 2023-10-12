@@ -6,6 +6,7 @@ from sys import exit
 from Game import Game
 from components.NightTracker import NightTracker
 from ui.UIActiveActor import UIActiveActor
+from ui.UIGraph import UIGraph
 from ui.UIJack import UIJack
 from ui.UIMove import UIMove
 from ui.UINight import UINight
@@ -41,6 +42,9 @@ class UI:
         UINight(self.screen, self.game.nightTracker).draw()
         UIMove(self.screen, self.game.moveTracker).draw()
         UIActiveActor(self.screen, self.game.activeActorTracker).draw()
+        UIGraph(
+            self.screen, self.game.gBoard, self.game.gJack, self.game.gPolice
+        ).draw()
 
     def render(self):
         self.draw()

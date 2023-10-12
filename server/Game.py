@@ -1,14 +1,14 @@
 import random
 from components.ActiveActorTracker import ActiveActorTracker
-from components.JackGraph import JackGraph
+from components.graph.BoardGraph import BoardGraph
+from components.graph.JackGraph import JackGraph
 from components.JackTracker import JackTracker
-from components.PoliceGraph import PoliceGraph
+from components.graph.PoliceGraph import PoliceGraph
 from components.PoliceTracker import PoliceTracker
 import networkx as nx
 from collections import deque
 import GraphTraversal as gt
 import GraphLoader as gl
-import NavTree as nt
 import GameUtils
 import GameState
 
@@ -41,9 +41,10 @@ class Game:
 
     def __init__(self, id=None):
         self.ee = EventEmitter()
-        self.g: nx.Graph = gl.loadGraph()
-        self.gPolice = PoliceGraph(gl.calcPoliceGraph(self.g))
-        self.gJack = JackGraph(gl.calcJackGraph(self.g))
+        g: nx.Graph = gl.loadGraph()
+        self.gBoard = BoardGraph(g)
+        self.gPolice = PoliceGraph(gl.calcPoliceGraph(g))
+        self.gJack = JackGraph(gl.calcJackGraph(g))
 
         self.reset()
         logging.info("=======")
@@ -267,9 +268,6 @@ class Game:
             "highlightedEdges": self.highlightedEdges,
         }
         return gameState
-
-
-from StartMoveState import StartMoveState
 
 
 def setupLogger():

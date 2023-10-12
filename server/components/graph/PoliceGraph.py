@@ -3,7 +3,7 @@ from typing import List, Optional
 import networkx as nx
 from pydantic import BaseModel
 
-from components.JackGraph import BoardLocation
+from components.graph.BoardGraph import BoardLocation
 
 
 class PoliceLocation(BoardLocation):
@@ -48,3 +48,6 @@ class PoliceGraph:
             y=float(n["y"]),
             marked=bool(n["marked"]),
         )
+
+    def getAllLocations(self) -> List[PoliceLocation]:
+        return [self.populatePoliceLoc(n) for n in self.gPolice.nodes]

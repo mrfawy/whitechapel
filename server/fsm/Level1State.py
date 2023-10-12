@@ -1,8 +1,8 @@
 import logging
 from pymitter import EventEmitter
 from commands.GameCommands import DummyHell
-from components.JackGraph import JackGraph, JackLocation
-from components.PoliceGraph import PoliceGraph
+from components.graph.JackGraph import JackGraph, JackLocation
+from components.graph.PoliceGraph import PoliceGraph
 from events.JackEvent import JackSelectedHideout
 from fsm.FSM import FSM
 from fsm.Hell import Hell

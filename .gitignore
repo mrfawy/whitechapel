@@ -18,3 +18,4 @@ server/logs
 server/log
 server/models/PPO
 server/log.log
+server/.idea

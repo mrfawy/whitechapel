@@ -2,8 +2,8 @@ import logging
 from pymitter import EventEmitter
 from commands.GameCommands import DummyHell
 from commands.PoliceCommands import PoliceActor, PoliceLocation
-from components.JackGraph import JackGraph, JackLocation
-from components.PoliceGraph import PoliceGraph
+from components.graph.JackGraph import JackGraph, JackLocation
+from components.graph.PoliceGraph import PoliceGraph
 from events.GameEvent import ActorType
 from events.JackEvent import JackPlaced
 from events.LevelEvent import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet

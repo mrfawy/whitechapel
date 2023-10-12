@@ -1,5 +1,5 @@
 from typing import Dict, List
-from components.JackGraph import BoardLocation
+from components.graph.JackGraph import BoardLocation
 
 
 def processBelief(bel: Dict[BoardLocation, float]) -> List[float]:

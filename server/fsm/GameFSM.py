@@ -7,8 +7,8 @@ from commands.PoliceCommands import PoliceActor, PoliceLocation
 
 from pydantic import BaseModel
 from typing import List, Optional
-from components.JackGraph import JackGraph
-from components.PoliceGraph import PoliceGraph
+from components.graph.JackGraph import JackGraph
+from components.graph.PoliceGraph import PoliceGraph
 from events.GameEvent import GameReset
 
 from events.JackEvent import JackPlaced

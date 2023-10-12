@@ -3,7 +3,9 @@ from pymitter import EventEmitter
 
 import networkx as nx
 from commands.JackCommands import JackLocation
-from components.JackGraph import JackGraph
+from components.PoliceTracker import PoliceTracker
+from components.graph.BoardGraph import BoardGraph
+from components.graph.JackGraph import JackGraph
 from events.GameEvent import GameReset
 
 from events.JackEvent import JackPlaced, JackSelectedHideout
@@ -11,6 +13,8 @@ import logging
 
 
 import NavTree as nt
+import GraphTraversal as gt
+import networkx as nx
 
 
 class JackTracker:
@@ -60,3 +64,32 @@ class JackTracker:
         self.jackGoal_belief = {l: 0 for l in self.gJack.getAllLocations()}
         for h in hideouts:
             self.jackGoal_belief[h] = 1.0 / n
+
+    def getPossibleNormalMoves(
+        self,
+        jackLoc: JackLocation,
+        boardGraph: BoardGraph,
+        policeTracker: PoliceTracker,
+    ) -> List[JackLocation]:
+        node = jackLoc.id
+        gJack: nx.Graph = self.gJack.gJack
+        gBoard: nx.Graph = boardGraph.gBoard
+        policeLocations = [l.id for _, l in policeTracker.policeLoc.items()]
+        res = list()
+        for m in list(nx.neighbors(gJack, node)):
+            # jack can't cross police
+            subsetBoard = gt.subGraphSpotView(gBoard, [node, m])
+
+            canCross = False
+            for p in gt.allPaths(subsetBoard, node, m):
+                intermediateCrossings = set([v for v in p if gt.isCrossing(gBoard, v)])
+
+                if not intermediateCrossings.intersection(policeLocations):
+                    canCross = True
+
+            if canCross:
+                res.append(m)
+
+        out = [self.gJack.populateJackLoc(n) for n in res]
+
+        return out

@@ -19,6 +19,8 @@ class MoveTracker:
         self.currentMoveIdx = ev.idx
 
     def onJackMoved(self, ev: JackMoved):
+        logging.info(f"incrementing step..")
         self.currentMoveIdx += 1
+
         if self.currentMoveIdx >= self.maxMoves:
             self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())

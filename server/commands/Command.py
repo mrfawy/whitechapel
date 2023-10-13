@@ -12,3 +12,8 @@ class Command:
 
     def getMask(self) -> Optional[Dict[str, CommandMask]]:
         pass
+
+
+class Noop(Command):
+    def __init__(self):
+        super(Noop, self).__init__()

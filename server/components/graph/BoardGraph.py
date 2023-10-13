@@ -1,16 +1,9 @@
 from typing import List, Optional
 from pydantic import BaseModel
 import networkx as nx
-
-
-class BoardLocation(BaseModel):
-    id: str
-    idx: int
-    x: Optional[float]
-    y: Optional[float]
-
-    def __hash__(self):
-        return hash(self.id)
+from components.graph.BoardLocation import BoardLocation
+from components.graph.JackGraph import JackLocation
+from components.graph.PoliceGraph import PoliceLocation
 
 
 class BoardGraph:
@@ -36,3 +29,6 @@ class BoardGraph:
             x=float(n["x"]),
             y=float(n["y"]),
         )
+
+    def getSearchableSpots(self, src: PoliceLocation) -> List[JackLocation]:
+        return None

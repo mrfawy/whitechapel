@@ -2,6 +2,9 @@ import logging
 from pymitter import EventEmitter
 from commands.GameCommands import DummyHell
 from commands.PoliceCommands import PoliceActor, PoliceLocation
+from components.ActiveActorTracker import ActiveActorTracker
+from components.JackTracker import JackTracker
+from components.PoliceTracker import PoliceTracker
 from components.graph.JackGraph import JackGraph, JackLocation
 from components.graph.PoliceGraph import PoliceGraph
 from events.GameEvent import ActorType
@@ -19,12 +22,14 @@ class Hell(FSM):
         self,
         ee: EventEmitter,
         levelConfig: LevelConfig,
-        gJack: JackGraph,
-        gPolice: PoliceGraph,
+        jackTracker: JackTracker,
+        policeTracker: PoliceTracker,
+        activeActorTracker: ActiveActorTracker,
     ):
         super(Hell, self).__init__(ee)
-        self.gJack: JackGraph = gJack
-        self.gPolice: PoliceGraph = gPolice
+        self.jackTracker = jackTracker
+        self.policeTracker = policeTracker
+        self.activeActorTracker = activeActorTracker
         self.levelConfig = levelConfig  # prepare the scene
 
     def jack_prepareTheScene(self):
@@ -54,7 +59,7 @@ class Hell(FSM):
 
     def jack_corpseOnSideWalk(self):
         # select red spot which wasn't a priorKill
-        possibleSpots = self.gJack.getRedMarkedSpots()
+        possibleSpots = self.jackTracker.gJack.getRedMarkedSpots()
         # except if it has a prior kill
         if self.levelConfig.priorKillLocations:
             possibleSpots = [
@@ -66,7 +71,7 @@ class Hell(FSM):
 
     def police_alarmWhistle(self):
         # place police, optionally from priors
-        yellowSpots = self.gPolice.getYellowMarkedSpots()
+        yellowSpots = self.policeTracker.gPolice.getYellowMarkedSpots()
         if self.levelConfig.priorPoliceLocations:
             # select 2 from yellow + 5 old locations
             possibleSpots = (
@@ -125,6 +130,12 @@ class Hell(FSM):
             self.jack_bloodOnTheStreets()
             self.jack_corpseOnSideWalk()
             self.police_alarmWhistle()
-            return EscapeTheNight(self.ee, self.levelConfig)
+            return EscapeTheNight(
+                self.ee,
+                self.levelConfig,
+                self.jackTracker,
+                self.policeTracker,
+                self.activeActorTracker,
+            )
         else:
             super().processCmd(cmd)

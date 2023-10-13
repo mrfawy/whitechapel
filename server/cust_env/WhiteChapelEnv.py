@@ -8,7 +8,7 @@ from pettingzoo import AECEnv
 
 from Game import Game
 from SpaceFactory import SpaceFactory
-from commands.JackCommands import JackNoop, MoveJack
+from commands.JackCommands import JackNoop, MoveJackNormal
 from events.GameEvent import ActorType
 from ui.ui import UI
 import Adapter as ad
@@ -58,15 +58,7 @@ class WhiteChapelEnv(AECEnv, EzPickle):
         }
 
         ob_sp, am = self.sf.getJackObservationSpace()
-        am = np.zeros_like(am.sample())
-
-        for c in self.game.fsm.currentState.getAvailableCommands():
-            if isinstance(c, JackNoop):
-                am[0] = 1
-            elif isinstance(c, MoveJack):
-                am[c.to.id + 1] = 1
-
-        print(self.game.fsm.currentState.currentState)
+        am = ad.commandsToMask_jack(self.game.fsm.currentState.getAvailableCommands())
 
         return su.flatten(ob_sp, ob), am
 
@@ -92,30 +84,29 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             ],
         }
 
-        am = np.zeros_like(am.sample())
-        for c in self.game.fsm.currentState.getAvailableCommands():
-            pass
+        ob_sp, am = self.sf.getPoliceObservationSpace()
+        am = ad.commandsToMask_police(
+            self.game.fsm.currentState.getAvailableCommands(),
+        )
 
-        print(self.game.fsm.currentState.currentState)
         return su.flatten(ob_sp, ob), am
 
     def stepPolice(self, action):
         print("police acting")
+        cmd = ad.actionToCmd_police(
+            action, self.game.policeTracker.gPolice, self.game.activeActorTracker
+        )
+        self.game.fsm.processCmd(cmd)
+
+        self.rewards[self.agent_selection] = -0.1  # neg for passing time
         self.rewards[self.agent_selection] = 0
 
     def stepJack(self, action):
-        # noop
-        if action == 0:  # noop
-            print(f"jack:noop")
-            pass
-        else:
-            moveTo = action - 1  # 1 for no op
-            print(f"jack:moveTo{moveTo}")
+        print(f"jack acting:{action}")
+        cmd = ad.actionToCmd_jack(action, self.game.jackTracker.gJack)
+        self.game.fsm.processCmd(cmd)
 
-        # fl = [0] * 197
-        # fl[action] = 1
-        # print(su.unflatten(self.sf.getJackActionSpace(), fl))
-        self.rewards[self.agent_selection] = 0
+        self.rewards[self.agent_selection] = -0.1  # neg for passing time
 
     def step(self, action):
         if self.agent_selection == "police":
@@ -142,6 +133,9 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             },
             "action_mask": {"jack": jack_am, "police": police_am},
         }
+
+        print(self.game.fsm.currentState.currentState)
+
         return out
 
     def observation_space(self, agent):

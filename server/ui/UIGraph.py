@@ -23,11 +23,11 @@ class UIGraph:
         self.gBoard = gBoard
         self.gJack = gJack
         self.gPolice = gPolice
-        self.font = pygame.font.SysFont(None, 25)
+        self.font = pygame.font.SysFont(None, 30)
 
     def draw(self):
-        self.drawGBoard()
-        self.drawGJack()
+        # self.drawGBoard()
+        # self.drawGJack()
         self.drawGPolice()
 
     def drawLocations(self, locations: List[BoardLocation], color):

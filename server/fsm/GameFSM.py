@@ -7,6 +7,9 @@ from commands.PoliceCommands import PoliceActor, PoliceLocation
 
 from pydantic import BaseModel
 from typing import List, Optional
+from components.ActiveActorTracker import ActiveActorTracker
+from components.JackTracker import JackTracker
+from components.PoliceTracker import PoliceTracker
 from components.graph.JackGraph import JackGraph
 from components.graph.PoliceGraph import PoliceGraph
 from events.GameEvent import GameReset
@@ -37,11 +40,22 @@ class GameEndState(State):
 
 
 class GameFSM(FSM):
-    def __init__(self, ee: EventEmitter, gJack: JackGraph, gPolice: PoliceGraph):
+    def __init__(
+        self,
+        ee: EventEmitter,
+        jackTracker: JackTracker,
+        policeTracker: PoliceTracker,
+        activeActorTracker: ActiveActorTracker,
+    ):
         super(GameFSM, self).__init__(ee)
-        self.gJack = gJack
-        self.gPolice = gPolice
+        self.jackTracker = jackTracker
+        self.policeTracker = policeTracker
+        self.activeActorTracker = activeActorTracker
         self.ee.on(GameReset.id, self.onGameReset)
 
     def onGameReset(self, arg):
-        self.switchToState(Level1State(self.ee, self.gJack, self.gPolice))
+        self.switchToState(
+            Level1State(
+                self.ee, self.jackTracker, self.policeTracker, self.activeActorTracker
+            )
+        )

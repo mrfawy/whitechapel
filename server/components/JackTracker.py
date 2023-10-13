@@ -18,10 +18,11 @@ import networkx as nx
 
 
 class JackTracker:
-    def __init__(self, ee: EventEmitter, gJack: JackGraph):
+    def __init__(self, ee: EventEmitter, gJack: JackGraph, gBoard: BoardGraph):
         super(JackTracker, self).__init__()
         self.ee = ee
         self.gJack = gJack
+        self.gBoard = gBoard
         self.nav = None
 
         self.reset()
@@ -68,12 +69,11 @@ class JackTracker:
     def getPossibleNormalMoves(
         self,
         jackLoc: JackLocation,
-        boardGraph: BoardGraph,
         policeTracker: PoliceTracker,
     ) -> List[JackLocation]:
         node = jackLoc.id
         gJack: nx.Graph = self.gJack.gJack
-        gBoard: nx.Graph = boardGraph.gBoard
+        gBoard: nx.Graph = self.gBoard.gBoard
         policeLocations = [l.id for _, l in policeTracker.policeLoc.items()]
         res = list()
         for m in list(nx.neighbors(gJack, node)):

@@ -3,7 +3,7 @@ from typing import List, Optional
 import networkx as nx
 from pydantic import BaseModel
 
-from components.graph.BoardGraph import BoardLocation
+from components.graph.BoardLocation import BoardLocation
 
 
 class PoliceLocation(BoardLocation):
@@ -51,3 +51,7 @@ class PoliceGraph:
 
     def getAllLocations(self) -> List[PoliceLocation]:
         return [self.populatePoliceLoc(n) for n in self.gPolice.nodes]
+
+    def getAdjCross(self, loc: PoliceLocation) -> List[PoliceLocation]:
+        ids = [n for n in nx.neighbors(self.gPolice, loc.id)]
+        return [self.populatePoliceLoc(id) for id in ids]

@@ -221,6 +221,10 @@ def watch(
 
 if __name__ == "__main__":
     # train the agent and watch its performance in a match!
+
+    import Game
+
+    Game.setupLogger()
     args = get_args()
     result, agent = train_agent(args)
     print("================= trianing done ===========================")

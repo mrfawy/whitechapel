@@ -32,11 +32,13 @@ class Game:
     def reset(self):
         self.nightTracker = NightTracker(self.ee)
         self.moveTracker = MoveTracker(self.ee)
-        self.jackTracker = JackTracker(self.ee, self.gJack)
-        self.policeTracker = PoliceTracker(self.ee)
+        self.policeTracker = PoliceTracker(self.ee, self.gPolice)
+        self.jackTracker = JackTracker(self.ee, self.gJack, self.gBoard)
         self.activeActorTracker = ActiveActorTracker(self.ee)
 
-        self.fsm = GameFSM(self.ee, self.gJack, self.gPolice)
+        self.fsm = GameFSM(
+            self.ee, self.jackTracker, self.policeTracker, self.activeActorTracker
+        )
         self.ee.emit(GameReset.id, {"a": 1, "b": 2})
 
     def __init__(self, id=None):
@@ -273,7 +275,7 @@ class Game:
 def setupLogger():
     logging.basicConfig(
         filename="log.log",
-        level=logging.DEBUG,
+        level=logging.INFO,
         format="%(asctime)s %(levelname)s %(module)s:%(funcName)s: %(message)s",
         datefmt="%H:%M:%S",
     )

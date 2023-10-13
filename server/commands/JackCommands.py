@@ -17,7 +17,7 @@ class MoveJackMask:
         self.to = to
 
 
-class MoveJack(Command):
+class MoveJackNormal(Command):
     def __init__(self, to: JackLocation):
         super(Command, self).__init__()
         self.to = to

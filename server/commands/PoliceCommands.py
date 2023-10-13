@@ -1,6 +1,7 @@
 from pydantic import BaseModel
 
 from commands.Command import Command
+from components.graph.JackGraph import JackLocation
 from components.graph.PoliceGraph import PoliceLocation
 from events.GameEvent import ActorType
 
@@ -14,3 +15,24 @@ class PlacePolice(Command):
         super(Command, self).__init__()
         self.police = police
         self.loc = loc
+
+
+class MovePolice(Command):
+    def __init__(self, police: PoliceActor, to: PoliceLocation):
+        super(Command, self).__init__()
+        self.police = police
+        self.to = to
+
+
+class PoliceSearch(Command):
+    def __init__(self, police: PoliceActor, at: JackLocation):
+        super(Command, self).__init__()
+        self.police = police
+        self.at = at
+
+
+class PoliceArrest(Command):
+    def __init__(self, police: PoliceActor, at: JackLocation):
+        super(Command, self).__init__()
+        self.police = police
+        self.at = at

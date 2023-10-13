@@ -1,9 +1,8 @@
 import logging
 from typing import List, Optional
 import networkx as nx
-from pydantic import BaseModel
 
-from components.graph.BoardGraph import BoardLocation
+from components.graph.BoardLocation import BoardLocation
 
 
 class JackLocation(BoardLocation):

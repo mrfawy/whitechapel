@@ -17,27 +17,32 @@ def test_getPossibleNormalMoves_NonBlocked():
     ee = EventEmitter()
 
     import os
+
     print("pwd=" + os.getcwd())
-    g=gl.loadGraph()
+    g = gl.loadGraph()
     gJack = JackGraph(gl.calcJackGraph(g))
     gBoard = BoardGraph(g)
     gPolice = PoliceGraph(gl.calcPoliceGraph(g))
 
-    jackTracker = JackTracker(ee, gJack)
+    jackTracker = JackTracker(ee, gJack, gBoard)
     jackLoc = gJack.populateJackLoc("n83")
 
-    policeTracker = PoliceTracker(ee)
-    res = jackTracker.getPossibleNormalMoves(jackLoc, gBoard, policeTracker)
+    policeTracker = PoliceTracker(ee, gPolice)
+    res = jackTracker.getPossibleNormalMoves(jackLoc, policeTracker)
     ids = [l.id for l in res]
-    assert len(ids) == 8
-    assert "n71" in ids
-    assert "n68" in ids
-    assert "n0" in ids
-    assert "n63" in ids
-    assert "n80" in ids
-    assert "n82" in ids
-    assert "n41" in ids
-    assert "n43" in ids
+    expected = [
+        "n71",
+        "n68",
+        "n0",
+        "n63",
+        "n80",
+        "n82",
+        "n41",
+        "n43",
+    ]
+    for i in ids:
+        assert i in expected
+    assert len(ids) == len(expected)
 
 
 def test_getPossibleNormalMoves_Blocked():
@@ -46,14 +51,14 @@ def test_getPossibleNormalMoves_Blocked():
     gBoard = BoardGraph(gl.loadGraph())
     gPolice = PoliceGraph(gl.calcPoliceGraph(gl.loadGraph()))
 
-    jackTracker = JackTracker(ee, gJack)
+    jackTracker = JackTracker(ee, gJack, gBoard)
     jackLoc = gJack.populateJackLoc("n83")
 
-    policeTracker = PoliceTracker(ee)
+    policeTracker = PoliceTracker(ee, gPolice)
     policeTracker.policeLoc[ActorType.police_1] = gPolice.populatePoliceLoc("n74")
     policeTracker.policeLoc[ActorType.police_2] = gPolice.populatePoliceLoc("n77")
 
-    res = jackTracker.getPossibleNormalMoves(jackLoc, gBoard, policeTracker)
+    res = jackTracker.getPossibleNormalMoves(jackLoc, policeTracker)
     ids = [l.id for l in res]
     assert len(ids) == 1
     assert "n80" in ids
@@ -65,14 +70,14 @@ def test_getPossibleNormalMoves_BlockedAll():
     gBoard = BoardGraph(gl.loadGraph())
     gPolice = PoliceGraph(gl.calcPoliceGraph(gl.loadGraph()))
 
-    jackTracker = JackTracker(ee, gJack)
+    jackTracker = JackTracker(ee, gJack, gBoard)
     jackLoc = gJack.populateJackLoc("n83")
 
-    policeTracker = PoliceTracker(ee)
+    policeTracker = PoliceTracker(ee, gPolice)
     policeTracker.policeLoc[ActorType.police_1] = gPolice.populatePoliceLoc("n74")
     policeTracker.policeLoc[ActorType.police_2] = gPolice.populatePoliceLoc("n77")
     policeTracker.policeLoc[ActorType.police_3] = gPolice.populatePoliceLoc("n81")
 
-    res = jackTracker.getPossibleNormalMoves(jackLoc, gBoard, policeTracker)
+    res = jackTracker.getPossibleNormalMoves(jackLoc, policeTracker)
     print(f"xx:{res}")
     assert len(res) == 0

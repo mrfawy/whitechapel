@@ -8,7 +8,7 @@ from components.graph.BoardGraph import BoardGraph
 from components.graph.JackGraph import JackGraph
 from events.GameEvent import GameReset
 
-from events.JackEvent import JackPlaced, JackSelectedHideout
+from events.JackEvent import ClueFound, JackMoved, JackPlaced, JackSelectedHideout
 import logging
 
 
@@ -24,11 +24,14 @@ class JackTracker:
         self.gJack = gJack
         self.gBoard = gBoard
         self.nav = None
+        self.jackHistory = []
 
         self.reset()
 
         self.ee.on(JackPlaced.id, self.onJackPlaced)
+        self.ee.on(JackMoved.id, self.onJackMoved)
         self.ee.on(JackSelectedHideout.id, self.onJackSelectedHideout)
+        self.ee.on(ClueFound.id, self.onClueFound)
 
     def reset(self):
         self.jackLoc: JackLocation = None
@@ -40,12 +43,21 @@ class JackTracker:
 
     def onJackPlaced(self, ev: JackPlaced):
         logging.info(f"Jack placed at:{ev.at}")
+        self.jackHistory = [ev.at]
         self.jackLoc_belief = {l: 0 for l in self.gJack.getAllLocations()}
         self.jackLoc_belief[ev.at] = 1
         self.jackLoc = ev.at
         self.nav.add_node(ev.at.id)
         # update belief
         self.excludeFromHideoutBelief([self.jackLoc])
+
+    def onJackMoved(self, ev: JackMoved):
+        self.jackHistory.append(ev.to)
+        self.jackLoc = ev.to
+
+    def onClueFound(self, ev: ClueFound):
+        logging.info(f"Clue Found at:{ev.at}")
+        # todo update beliefs
 
     def excludeFromHideoutBelief(self, exclude: List[JackLocation]):
         for e in exclude:

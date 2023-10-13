@@ -17,6 +17,7 @@ from events.JackEvent import JackHasNoValidMoves, JackMoved
 
 from fsm.FSM import FSM
 from fsm.LevelConfig import LevelConfig
+from collections import deque
 
 
 class HuntingTheMonster(FSM):
@@ -33,22 +34,22 @@ class HuntingTheMonster(FSM):
         self.jackTracker = jackTracker
         self.policeTracker = policeTracker
         self.activeActorTracker = activeActorTracker
-
-        self.policeTurnSeq = [
-            ActorType.police_1,
-            ActorType.police_2,
-            ActorType.police_3,
-            ActorType.police_4,
-            ActorType.police_5,
-        ]
+        self.queue = deque(
+            [
+                ActorType.police_1,
+                ActorType.police_2,
+                ActorType.police_3,
+                ActorType.police_4,
+                ActorType.police_5,
+            ]
+        )
 
         self.ee.on(PoliceMoved.id, self.onPoliceMoved)
 
     def onPoliceMoved(self, ev: PoliceMoved):
         # activate next actor
-        idx = self.policeTurnSeq.index(self.activeActorTracker.activeActor.actorType)
-        if idx < len(self.policeTurnSeq) - 1:
-            self.ee.emit(ActorActivated.id, ActorActivated(self.policeTurnSeq[idx + 1]))
+        if len(self.queue):
+            self.ee.emit(ActorActivated.id, ActorActivated(self.queue.popleft()))
         else:
             # if last police moved, go next state
             self.switchToState(
@@ -63,7 +64,7 @@ class HuntingTheMonster(FSM):
 
     def onEntry(self):
         logging.info("Hunting the monster...")
-        self.ee.emit(ActorActivated.id, ActorActivated(self.policeTurnSeq[0]))
+        self.ee.emit(ActorActivated.id, ActorActivated(self.queue.popleft()))
 
     def getAvailableCommands(self) -> Optional[List[Command]]:
         # current police can move to

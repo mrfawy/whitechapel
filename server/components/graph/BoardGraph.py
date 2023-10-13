@@ -30,5 +30,5 @@ class BoardGraph:
             y=float(n["y"]),
         )
 
-    def getSearchableSpots(self, src: PoliceLocation) -> List[JackLocation]:
-        return None
+    def adjJackLocations(self, cross: PoliceLocation) -> List[JackLocation]:
+        pass

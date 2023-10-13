@@ -27,7 +27,7 @@ def test_getPossibleNormalMoves_NonBlocked():
     jackTracker = JackTracker(ee, gJack, gBoard)
     jackLoc = gJack.populateJackLoc("n83")
 
-    policeTracker = PoliceTracker(ee, gPolice)
+    policeTracker = PoliceTracker(ee, gPolice, gBoard)
     res = jackTracker.getPossibleNormalMoves(jackLoc, policeTracker)
     ids = [l.id for l in res]
     expected = [
@@ -54,7 +54,7 @@ def test_getPossibleNormalMoves_Blocked():
     jackTracker = JackTracker(ee, gJack, gBoard)
     jackLoc = gJack.populateJackLoc("n83")
 
-    policeTracker = PoliceTracker(ee, gPolice)
+    policeTracker = PoliceTracker(ee, gPolice, gBoard)
     policeTracker.policeLoc[ActorType.police_1] = gPolice.populatePoliceLoc("n74")
     policeTracker.policeLoc[ActorType.police_2] = gPolice.populatePoliceLoc("n77")
 
@@ -73,7 +73,7 @@ def test_getPossibleNormalMoves_BlockedAll():
     jackTracker = JackTracker(ee, gJack, gBoard)
     jackLoc = gJack.populateJackLoc("n83")
 
-    policeTracker = PoliceTracker(ee, gPolice)
+    policeTracker = PoliceTracker(ee, gPolice, gBoard)
     policeTracker.policeLoc[ActorType.police_1] = gPolice.populatePoliceLoc("n74")
     policeTracker.policeLoc[ActorType.police_2] = gPolice.populatePoliceLoc("n77")
     policeTracker.policeLoc[ActorType.police_3] = gPolice.populatePoliceLoc("n81")

@@ -1,5 +1,7 @@
 from enum import Enum
 
+from components.graph.JackGraph import JackLocation
+
 
 class Event:
     def __init__(self, id):
@@ -30,3 +32,18 @@ class ActorActivated(Event):
     def __init__(self, actorType: ActorType):
         super(ActorActivated, self).__init__(id)
         self.actorType = actorType
+
+
+class SpotActivated(Event):
+    id = "game.spot.activate"
+
+    def __init__(self, spot: JackLocation):
+        super(SpotActivated, self).__init__(id)
+        self.spot = spot
+
+
+class JackArrested(Event):
+    id = "game.end.arrested"
+
+    def __init__(self):
+        super(JackArrested, self).__init__(id)

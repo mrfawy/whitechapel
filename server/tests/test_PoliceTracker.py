@@ -19,7 +19,8 @@ def test_getPossiblePoliceMove_NonOccubied():
     g = gl.loadGraph()
     gJack = JackGraph(gl.calcJackGraph(g))
     gPolice = PoliceGraph(gl.calcPoliceGraph(g))
-    policeTracker = PoliceTracker(ee, gPolice)
+    gBoard = BoardGraph(g)
+    policeTracker = PoliceTracker(ee, gPolice, gBoard)
 
     agentLoc = gPolice.populatePoliceLoc("n81")
 
@@ -31,7 +32,7 @@ def test_getPossiblePoliceMove_NonOccubied():
         ),
     )
 
-    res = policeTracker.getPossibleMoves(PoliceActor(actorType=ActorType.police_1))
+    res = policeTracker.getPossibleMoves(ActorType.police_1)
     ids = [l.id for l in res]
 
     expected = [
@@ -66,7 +67,8 @@ def test_getPossiblePoliceMove_Occupied():
     g = gl.loadGraph()
     gJack = JackGraph(gl.calcJackGraph(g))
     gPolice = PoliceGraph(gl.calcPoliceGraph(g))
-    policeTracker = PoliceTracker(ee, gPolice)
+    gBoard = BoardGraph(g)
+    policeTracker = PoliceTracker(ee, gPolice, gBoard)
 
     agentLoc = gPolice.populatePoliceLoc("n81")
 
@@ -107,7 +109,7 @@ def test_getPossiblePoliceMove_Occupied():
         ),
     )
 
-    res = policeTracker.getPossibleMoves(PoliceActor(actorType=ActorType.police_1))
+    res = policeTracker.getPossibleMoves(ActorType.police_1)
     ids = [l.id for l in res]
 
     expected = [

@@ -42,6 +42,9 @@ class JackHasNoValidMoves(Event):
         super(JackHasNoValidMoves, self).__init__(id)
 
 
-class JackArrested(Event):
-    def __init__(self):
-        super(Event).__init__()
+class ClueFound(Event):
+    id = "jack.clue"
+
+    def __init__(self, at: JackLocation):
+        super(ClueFound, self).__init__(id)
+        self.at = at

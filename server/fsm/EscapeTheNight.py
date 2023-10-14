@@ -49,13 +49,14 @@ class EscapeTheNight(FSM):
         # todo: can alley to
 
     def processCmd(self, cmd: Command):
-        isValid = False
-        if isinstance(cmd, MoveJackNormal) and cmd.to.id in [
-            l.to.id for l in self.possibleCommands
+        if isinstance(cmd, MoveJackNormal) and cmd.to in [
+            l.to for l in self.possibleCommands
         ]:
             self.ee.emit(JackMoved.id, JackMoved(cmd.to))
-            return HuntingTheMonster(
-                self.ee, self.levelConfig, self.trackingFacade, self.graphFacade
+            self.switchToState(
+                HuntingTheMonster(
+                    self.ee, self.levelConfig, self.trackingFacade, self.graphFacade
+                )
             )
         else:
             logging.error(

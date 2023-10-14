@@ -1,22 +1,9 @@
 from pymitter import EventEmitter
 import logging
-from commands.Command import Command
-from commands.GameCommands import DummyHell
-from commands.JackCommands import JackLocation
-from commands.PoliceCommands import PoliceActor, PoliceLocation
-
-from pydantic import BaseModel
-from typing import List, Optional
-from components.ActiveActorTracker import ActiveActorTracker
-from components.JackTracker import JackTracker
-from components.PoliceTracker import PoliceTracker
-from components.graph.JackGraph import JackGraph
-from components.graph.PoliceGraph import PoliceGraph
+from components.graph.GraphFacade import GraphFacade
+from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import GameReset
 
-from events.JackEvent import JackPlaced
-from events.LevelEvent import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
-from events.PoliceEvent import PolicePlaced
 from fsm.FSM import FSM
 from fsm.Level1State import Level1State
 from fsm.State import State
@@ -41,21 +28,10 @@ class GameEndState(State):
 
 class GameFSM(FSM):
     def __init__(
-        self,
-        ee: EventEmitter,
-        jackTracker: JackTracker,
-        policeTracker: PoliceTracker,
-        activeActorTracker: ActiveActorTracker,
+        self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade
     ):
-        super(GameFSM, self).__init__(ee)
-        self.jackTracker = jackTracker
-        self.policeTracker = policeTracker
-        self.activeActorTracker = activeActorTracker
+        super(GameFSM, self).__init__(ee, trackingFacade, graphFacade)
         self.ee.on(GameReset.id, self.onGameReset)
 
     def onGameReset(self, arg):
-        self.switchToState(
-            Level1State(
-                self.ee, self.jackTracker, self.policeTracker, self.activeActorTracker
-            )
-        )
+        self.switchToState(Level1State(self.ee, self.trackingFacade, self.graphFacade))

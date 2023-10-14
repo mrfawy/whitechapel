@@ -4,7 +4,7 @@ import pygame
 from components.graph.BoardGraph import BoardGraph, BoardLocation
 from components.graph.JackGraph import JackGraph, JackLocation
 
-from components.JackTracker import JackTracker
+from components.track.JackTracker import JackTracker
 from components.graph.PoliceGraph import PoliceGraph
 import ui
 from ui.utils import fx, fy, fa

@@ -3,8 +3,8 @@ from pymitter import EventEmitter
 
 import logging
 from commands.PoliceCommands import PoliceActor
-from components.ActiveActorTracker import Actor
 from components.graph.BoardGraph import BoardGraph
+from components.graph.GraphFacade import GraphFacade
 from components.graph.JackGraph import JackLocation
 from components.graph.PoliceGraph import PoliceGraph, PoliceLocation
 from events.GameEvent import ActorType
@@ -16,32 +16,37 @@ import networkx as nx
 
 
 class PoliceTracker:
-    def __init__(self, ee: EventEmitter, gPolice: PoliceGraph, gBoard: BoardGraph):
+    def __init__(self, ee: EventEmitter, graphFacade: GraphFacade):
         super(PoliceTracker, self).__init__()
         self.ee = ee
-        self.gPolice = gPolice
-        self.gBoard = gBoard
+        self.graphFacade = graphFacade
         self.reset()
         self.ee.on(PolicePlaced.id, self.onPolicePlaced)
 
+    def getPoliceLoc(self, actorType: ActorType) -> PoliceLocation:
+        return self._policeLoc[actorType]
+
+    def getAllPoliceLocations(self) -> List[PoliceLocation]:
+        return [v for _, v in self._policeLoc.items()]
+
     def reset(self):
-        self.policeLoc: Dict[ActorType, PoliceLocation] = {}
+        self._policeLoc: Dict[ActorType, PoliceLocation] = {}
 
     def onPolicePlaced(self, ev: PolicePlaced):
         logging.info(f"tracking police :{ev.actor} placed at:@{ev.at}")
-        self.policeLoc[ev.actor.actorType] = ev.at
+        self._policeLoc[ev.actor.actorType] = ev.at
 
     def getPossibleMoves(self, actorType: ActorType) -> List[PoliceLocation]:
         # get adjacent crossing
-        src = self.policeLoc[actorType]
-        adj = self.gPolice.getAdjCross(src)
+        src = self._policeLoc[actorType]
+        adj = self.graphFacade.getAdjCross(src)
         # drop if occupied by another police
-        occupiedByOthers = [v.id for k, v in self.policeLoc.items() if actorType != k]
+        occupiedByOthers = [v for k, v in self._policeLoc.items() if actorType != k]
 
-        out = [t for t in adj if t.id not in occupiedByOthers]
+        out = [t for t in adj if t not in occupiedByOthers]
 
         return out
 
     def getSearchableSpots(self, actorType: ActorType) -> List[JackLocation]:
         # get adjacent spots
-        return self.gBoard.adjJackLocations(self.policeLoc[actorType])
+        return self.graphFacade.adjSpots(self._policeLoc[actorType])

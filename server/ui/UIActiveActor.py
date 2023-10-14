@@ -1,7 +1,7 @@
 import logging
-from typing import Dict, Tuple
 import pygame
-from components.ActiveActorTracker import ActiveActorTracker
+
+from components.track.ActiveActorTracker import ActiveActorTracker
 
 
 class UIActiveActor:

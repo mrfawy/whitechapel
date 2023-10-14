@@ -1,5 +1,7 @@
 from commands.PoliceCommands import MovePolice, PoliceActor
-from components.ActiveActorTracker import ActiveActorTracker
+from components.graph.GraphFacade import GraphFacade
+from components.track.ActiveActorTracker import Actor
+from components.track.TrackingFacade import TrackingFacade
 from events.PoliceEvent import PoliceMoved
 from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.FSM import FSM
@@ -9,9 +11,6 @@ import logging
 from typing import Optional, List
 from pymitter import EventEmitter
 from commands.Command import Command
-from commands.JackCommands import MoveJackNormal
-from components.JackTracker import JackTracker
-from components.PoliceTracker import PoliceTracker
 from events.GameEvent import ActorActivated, ActorType
 from events.JackEvent import JackHasNoValidMoves, JackMoved
 
@@ -24,16 +23,12 @@ class HuntingTheMonster(FSM):
     def __init__(
         self,
         ee: EventEmitter,
+        trackingFacade: TrackingFacade,
+        graphFacade: GraphFacade,
         levelConfig: LevelConfig,
-        jackTracker: JackTracker,
-        policeTracker: PoliceTracker,
-        activeActorTracker: ActiveActorTracker,
     ):
-        super(HuntingTheMonster, self).__init__(ee)
+        super(HuntingTheMonster, self).__init__(ee, trackingFacade, graphFacade)
         self.levelConfig = levelConfig  # prepare the scene
-        self.jackTracker = jackTracker
-        self.policeTracker = policeTracker
-        self.activeActorTracker = activeActorTracker
         self.queue = deque(
             [
                 ActorType.police_1,
@@ -59,6 +54,7 @@ class HuntingTheMonster(FSM):
                     self.jackTracker,
                     self.policeTracker,
                     self.activeActorTracker,
+                    self.activeActorTracker,
                 )
             )
 
@@ -70,7 +66,7 @@ class HuntingTheMonster(FSM):
         # current police can move to
         self.possibleCommands = []
 
-        currentActorType = self.activeActorTracker.activeActor.actorType
+        activeActor: Actor = self.trackingFacade.getActiveActor()
 
         for m in self.policeTracker.getPossibleMoves(currentActorType):
             self.possibleCommands.append(

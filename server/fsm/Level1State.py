@@ -1,11 +1,8 @@
 import logging
 from pymitter import EventEmitter
-from commands.GameCommands import DummyHell
-from components.ActiveActorTracker import ActiveActorTracker
-from components.JackTracker import JackTracker
-from components.PoliceTracker import PoliceTracker
-from components.graph.JackGraph import JackGraph, JackLocation
-from components.graph.PoliceGraph import PoliceGraph
+from components.graph.GraphFacade import GraphFacade
+from components.graph.JackGraph import JackLocation
+from components.track.TrackingFacade import TrackingFacade
 from events.JackEvent import JackSelectedHideout
 from fsm.FSM import FSM
 from fsm.Hell import Hell
@@ -16,26 +13,16 @@ import random
 
 class Level1State(FSM):
     def __init__(
-        self,
-        ee: EventEmitter,
-        jackTracker: JackTracker,
-        policeTracker: PoliceTracker,
-        activeActorTracker: ActiveActorTracker,
+        self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade
     ):
-        super(Level1State, self).__init__(ee)
-
-        self.jackTracker = jackTracker
-        self.policeTracker = policeTracker
-        self.activeActorTracker = activeActorTracker
+        super(Level1State, self).__init__(ee, trackingFacade, graphFacade)
 
         self.initialLevelConfig = LevelConfig(
             availableCoachMoves=3, availableAlleyMoves=2
         )
 
     def selectHideout(self):
-        hideout: JackLocation = random.choice(
-            self.jackTracker.gJack.getPossibleHideouts()
-        )
+        hideout: JackLocation = random.choice(self.graphFacade.getPossibleHideouts())
         self.ee.emit(JackSelectedHideout.id, JackSelectedHideout(at=hideout))
 
     def onEntry(self):
@@ -44,10 +31,8 @@ class Level1State(FSM):
         self.switchToState(
             Hell(
                 self.ee,
+                self.trackingFacade,
+                self.graphFacade,
                 self.initialLevelConfig,
-                self.jackTracker,
-                self.policeTracker,
-                self.activeActorTracker,
             )
         )
-        self.processCmd(DummyHell())

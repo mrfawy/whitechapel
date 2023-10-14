@@ -3,7 +3,7 @@ from typing import Dict
 import pygame
 from components.graph.JackGraph import JackLocation
 
-from components.JackTracker import JackTracker
+from components.track.JackTracker import JackTracker
 import ui
 from ui.utils import fx, fy, fa
 

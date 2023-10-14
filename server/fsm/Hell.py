@@ -1,12 +1,11 @@
 import logging
 from pymitter import EventEmitter
-from commands.GameCommands import DummyHell
-from commands.PoliceCommands import PoliceActor, PoliceLocation
-from components.ActiveActorTracker import ActiveActorTracker
-from components.JackTracker import JackTracker
-from components.PoliceTracker import PoliceTracker
-from components.graph.JackGraph import JackGraph, JackLocation
-from components.graph.PoliceGraph import PoliceGraph
+from commands.Command import Command
+from commands.GameCommands import BootstrapHell
+from commands.PoliceCommands import PoliceActor
+from components.graph.GraphFacade import GraphFacade
+from components.graph.JackGraph import JackLocation
+from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType
 from events.JackEvent import JackPlaced
 from events.LevelEvent import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
@@ -21,15 +20,11 @@ class Hell(FSM):
     def __init__(
         self,
         ee: EventEmitter,
+        trackingFacade: TrackingFacade,
+        graphFacade: GraphFacade,
         levelConfig: LevelConfig,
-        jackTracker: JackTracker,
-        policeTracker: PoliceTracker,
-        activeActorTracker: ActiveActorTracker,
     ):
-        super(Hell, self).__init__(ee)
-        self.jackTracker = jackTracker
-        self.policeTracker = policeTracker
-        self.activeActorTracker = activeActorTracker
+        super(Hell, self).__init__(ee, trackingFacade, graphFacade)
         self.levelConfig = levelConfig  # prepare the scene
 
     def jack_prepareTheScene(self):
@@ -59,7 +54,7 @@ class Hell(FSM):
 
     def jack_corpseOnSideWalk(self):
         # select red spot which wasn't a priorKill
-        possibleSpots = self.jackTracker.gJack.getRedMarkedSpots()
+        possibleSpots = self.graphFacade.getMarkedSpots_red()
         # except if it has a prior kill
         if self.levelConfig.priorKillLocations:
             possibleSpots = [
@@ -71,7 +66,7 @@ class Hell(FSM):
 
     def police_alarmWhistle(self):
         # place police, optionally from priors
-        yellowSpots = self.policeTracker.gPolice.getYellowMarkedSpots()
+        yellowSpots = self.graphFacade.getMarkedSpots_yellow()
         if self.levelConfig.priorPoliceLocations:
             # select 2 from yellow + 5 old locations
             possibleSpots = (
@@ -118,11 +113,11 @@ class Hell(FSM):
 
     def onEntry(self):
         logging.info("HELL")
-        self.processCmd(DummyHell())
+        self.processCmd(BootstrapHell())
         # for simplicity we automate few commands to place police and jack
 
-    def processCmd(self, cmd: DummyHell):
-        if isinstance(cmd, DummyHell):
+    def processCmd(self, cmd: Command):
+        if isinstance(cmd, BootstrapHell):
             self.jack_prepareTheScene()
             self.jack_targetsAreIdentified()
             self.police_patrollingTheStreets()
@@ -132,10 +127,9 @@ class Hell(FSM):
             self.police_alarmWhistle()
             return EscapeTheNight(
                 self.ee,
+                self.trackingFacade,
+                self.graphFacade,
                 self.levelConfig,
-                self.jackTracker,
-                self.policeTracker,
-                self.activeActorTracker,
             )
         else:
             super().processCmd(cmd)

@@ -1,7 +1,7 @@
 from typing import Dict, Tuple
 import pygame
 
-from components.NightTracker import NightTracker
+from components.track.NightTracker import NightTracker
 
 
 class UINight:

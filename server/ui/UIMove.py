@@ -1,7 +1,7 @@
 from typing import Dict, Tuple
 import pygame
 
-from components.MoveTracker import MoveTracker
+from components.track.MoveTracker import MoveTracker
 
 
 class UIMove:

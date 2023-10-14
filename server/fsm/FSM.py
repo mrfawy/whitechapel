@@ -1,13 +1,19 @@
 from typing import List, Optional
 from pymitter import EventEmitter
 from commands.Command import Command
+from components.graph.GraphFacade import GraphFacade
+from components.track.TrackingFacade import TrackingFacade
 from fsm.State import State
 
 
 class FSM(State):
-    def __init__(self, ee: EventEmitter):
+    def __init__(
+        self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade
+    ):
         super(FSM, self).__init__(ee)
         self.ee = ee
+        self.trackingFacade = trackingFacade
+        self.graphFacade = graphFacade
         self.currentState: State = None
 
     def switchToState(self, s: State):

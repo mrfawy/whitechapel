@@ -17,8 +17,7 @@ class GameReset(Event):
 
 
 class ActorType(str, Enum):
-    jack = "Jack"
-    police = "Police"
+    jack = "jack"
     police_1 = "Police-1"
     police_2 = "Police-2"
     police_3 = "Police-3"

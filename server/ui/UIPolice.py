@@ -1,6 +1,6 @@
 import pygame
 
-from components.PoliceTracker import PoliceTracker
+from components.track.PoliceTracker import PoliceTracker
 
 from ui.utils import fx, fy, fa
 
@@ -13,8 +13,7 @@ class UIPolice:
         self.police_color_map = []
 
     def draw(self):
-        actors = [1, 2, 3, 4, 5]
-        for actor, loc in self.policeTracker.policeLoc.items():
+        for loc in self.policeTracker.getAllPoliceLocations():
             self.draw_police((255, 255, 0, 200), (int(fx(loc.x)), int(fx(loc.y))))
 
     def draw_police(self, color, center):

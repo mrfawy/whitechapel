@@ -8,7 +8,7 @@ from pettingzoo import AECEnv
 
 from Game import Game
 from SpaceFactory import SpaceFactory
-from commands.JackCommands import JackNoop, MoveJackNormal
+from commands.JackCommands import MoveJackNormal
 from events.GameEvent import ActorType
 from ui.ui import UI
 import Adapter as ad

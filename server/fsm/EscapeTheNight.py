@@ -3,9 +3,9 @@ from typing import Optional, List
 from pymitter import EventEmitter
 from commands.Command import Command
 from commands.JackCommands import MoveJackNormal
-from components.ActiveActorTracker import ActiveActorTracker
-from components.JackTracker import JackTracker
-from components.PoliceTracker import PoliceTracker
+from components.graph.GraphFacade import GraphFacade
+from components.track.TrackingFacade import TrackingFacade
+from components.track.plan.MovementPlanner import MovementPlanner
 from events.GameEvent import ActorActivated, ActorType
 from events.JackEvent import JackHasNoValidMoves, JackMoved
 
@@ -18,16 +18,13 @@ class EscapeTheNight(FSM):
     def __init__(
         self,
         ee: EventEmitter,
+        trackingFacade: TrackingFacade,
+        graphFacade: GraphFacade,
         levelConfig: LevelConfig,
-        jackTracker: JackTracker,
-        policeTracker: PoliceTracker,
-        activeActorTracker: ActiveActorTracker,
     ):
-        super(EscapeTheNight, self).__init__(ee)
+        super(EscapeTheNight, self).__init__(ee, trackingFacade, graphFacade)
         self.levelConfig = levelConfig  # prepare the scene
-        self.jackTracker = jackTracker
-        self.policeTracker = policeTracker
-        self.activeActorTracker = activeActorTracker
+        self.jackPlanner = MovementPlanner(self.trackingFacade, self.graphFacade)
 
     def onEntry(self):
         logging.info("escape the night...")
@@ -38,9 +35,7 @@ class EscapeTheNight(FSM):
         self.possibleCommands = []
 
         # normal moves
-        normalTo = self.jackTracker.getPossibleNormalMoves(
-            self.jackTracker.jackLoc, self.policeTracker
-        )
+        normalTo = self.jackPlanner.getPossibleNormalMoves()
         for l in normalTo:
             self.possibleCommands.append(MoveJackNormal(l))
 
@@ -60,11 +55,7 @@ class EscapeTheNight(FSM):
         ]:
             self.ee.emit(JackMoved.id, JackMoved(cmd.to))
             return HuntingTheMonster(
-                self.ee,
-                self.levelConfig,
-                self.jackTracker,
-                self.policeTracker,
-                self.activeActorTracker,
+                self.ee, self.levelConfig, self.trackingFacade, self.graphFacade
             )
         else:
             logging.error(

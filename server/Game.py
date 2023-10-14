@@ -1,11 +1,5 @@
 import random
-from components.ActiveActorTracker import ActiveActorTracker
-from components.ActiveSpotTracker import ActiveSpotTracker
-from components.graph.BoardGraph import BoardGraph
-from components.graph.JackGraph import JackGraph
-from components.JackTracker import JackTracker
-from components.graph.PoliceGraph import PoliceGraph
-from components.PoliceTracker import PoliceTracker
+from components.graph.GraphFacade import GraphFacade
 import networkx as nx
 from collections import deque
 import GraphTraversal as gt
@@ -13,8 +7,6 @@ import GraphLoader as gl
 import GameUtils
 import GameState
 
-from components.NightTracker import NightTracker
-from components.MoveTracker import MoveTracker
 
 from pymitter import EventEmitter
 
@@ -23,6 +15,7 @@ from pymitter import EventEmitter
 
 import logging
 import sys
+from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import GameReset
 
 from fsm.GameFSM import GameFSM
@@ -31,24 +24,14 @@ import uuid
 
 class Game:
     def reset(self):
-        self.nightTracker = NightTracker(self.ee)
-        self.moveTracker = MoveTracker(self.ee)
-        self.policeTracker = PoliceTracker(self.ee, self.gPolice)
-        self.jackTracker = JackTracker(self.ee, self.gJack, self.gBoard)
-        self.activeActorTracker = ActiveActorTracker(self.ee)
-        self.activeSpotTracker = ActiveSpotTracker(self.ee)
+        self.trackingFacade = TrackingFacade(self.ee, self.graphFacade)
 
-        self.fsm = GameFSM(
-            self.ee, self.jackTracker, self.policeTracker, self.activeActorTracker
-        )
+        self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade)
         self.ee.emit(GameReset.id, {"a": 1, "b": 2})
 
     def __init__(self, id=None):
         self.ee = EventEmitter()
-        g: nx.Graph = gl.loadGraph()
-        self.gBoard = BoardGraph(g)
-        self.gPolice = PoliceGraph(gl.calcPoliceGraph(g))
-        self.gJack = JackGraph(gl.calcJackGraph(g))
+        self.graphFacade = GraphFacade()
 
         self.reset()
         logging.info("=======")

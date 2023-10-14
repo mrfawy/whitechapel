@@ -1,0 +1,42 @@
+from typing import List, Optional
+from pymitter import EventEmitter
+
+from components.graph.BoardGraph import BoardGraph
+from components.graph.GraphFacade import GraphFacade
+from components.graph.JackGraph import JackGraph, JackLocation
+from components.graph.PoliceGraph import PoliceGraph, PoliceLocation
+
+from components.track.NightTracker import NightTracker
+from components.track.MoveTracker import MoveTracker
+from components.track.PoliceTracker import PoliceTracker
+from components.track.JackTracker import JackTracker
+from components.track.ActiveActorTracker import ActiveActorTracker, Actor
+from components.track.ActiveSpotTracker import ActiveSpotTracker
+
+
+class TrackingFacade:
+    def __init__(self, ee: EventEmitter, graphFacade: GraphFacade):
+        super(TrackingFacade, self).__init__()
+        self.ee = ee
+        self.graphFacade = graphFacade
+        self.nightTracker = NightTracker(self.ee)
+        self.moveTracker = MoveTracker(self.ee)
+        self.policeTracker = PoliceTracker(self.ee, self.graphFacade)
+        self.jackTracker = JackTracker(self.ee, self.graphFacade)
+        self.activeActorTracker = ActiveActorTracker(self.ee)
+        self.activeSpotTracker = ActiveSpotTracker(self.ee)
+
+    def getJackLoc(self) -> JackLocation:
+        return self.jackTracker.jackLoc
+
+    def getAllPoliceLocations(self) -> List[PoliceLocation]:
+        return self.policeTracker.getAllPoliceLocations()
+
+    def getActiveActor(self) -> Actor:
+        return self.activeActorTracker.activeActor
+
+    def isClue(self, at: JackLocation) -> bool:
+        return self.jackTracker.isClue(at)
+
+    def getActiveSpot(self) -> Optional[JackLocation]:
+        return self.activeSpotTracker.activeSpot

@@ -1,6 +1,8 @@
 from commands.PoliceCommands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
-from components.ActiveActorTracker import ActiveActorTracker
-from components.ActiveSpotTracker import ActiveSpotTracker
+from components.graph.GraphFacade import GraphFacade
+from components.graph.JackGraph import JackLocation
+from components.track.ActiveActorTracker import Actor
+from components.track.TrackingFacade import TrackingFacade
 from events.PoliceEvent import PoliceMoved
 from fsm.FSM import FSM
 from fsm.JackLost import JackLost
@@ -11,8 +13,6 @@ from typing import Optional, List
 from pymitter import EventEmitter
 from commands.Command import Command
 from commands.JackCommands import MoveJackNormal
-from components.JackTracker import JackTracker
-from components.PoliceTracker import PoliceTracker
 from events.GameEvent import ActorActivated, ActorType, SpotActivated
 from events.JackEvent import ClueFound, JackHasNoValidMoves, JackMoved
 
@@ -25,18 +25,12 @@ class CluesAndSuspicion(FSM):
     def __init__(
         self,
         ee: EventEmitter,
+        trackingFacade: TrackingFacade,
+        graphFacade: GraphFacade,
         levelConfig: LevelConfig,
-        jackTracker: JackTracker,
-        policeTracker: PoliceTracker,
-        activeActorTracker: ActiveActorTracker,
-        activeSpotTracker: ActiveSpotTracker,
     ):
-        super(CluesAndSuspicion, self).__init__(ee)
+        super(CluesAndSuspicion, self).__init__(ee, trackingFacade, graphFacade)
         self.levelConfig = levelConfig  # prepare the scene
-        self.jackTracker = jackTracker
-        self.policeTracker = policeTracker
-        self.activeActorTracker = activeActorTracker
-        self.activeSpotTracker = activeSpotTracker
 
         self.queue = deque(
             [
@@ -63,15 +57,15 @@ class CluesAndSuspicion(FSM):
     def getAvailableCommands(self) -> Optional[List[Command]]:
         # either search/arrest spot x
         self.possibleCommands = []
-        actor = self.activeActorTracker.activeActor.actorType
-        spot = self.activeSpotTracker.activeSpot
-
-        self.possibleCommands.append(
-            PoliceSearch(police=PoliceActor(actorType=actor), at=spot)
-        )
-        self.possibleCommands.append(
-            PoliceArrest(police=PoliceActor(actorType=actor), at=spot)
-        )
+        actor: Actor = self.trackingFacade.getActiveActor()
+        spot: Optional[JackLocation] = self.trackingFacade.getActiveSpot()
+        if spot:
+            self.possibleCommands.append(
+                PoliceSearch(police=PoliceActor(actorType=actor.actorType), at=spot)
+            )
+            self.possibleCommands.append(
+                PoliceArrest(police=PoliceActor(actorType=actor.actorType), at=spot)
+            )
 
         return self.possibleCommands
 
@@ -84,7 +78,7 @@ class CluesAndSuspicion(FSM):
         ):
             if isinstance(cmd, PoliceSearch):
                 # found clue
-                if cmd.at in self.jackTracker.jackHistory:
+                if self.trackingFacade.isClue(cmd.at):
                     self.ee.emit(ClueFound.id, ClueFound(cmd.at))
                 # activate next spot
                 if len(self.spot_queue):
@@ -102,8 +96,8 @@ class CluesAndSuspicion(FSM):
             # if issued arrest, move on to next agent if possible
             if isinstance(cmd, PoliceArrest):
                 # if jack is busted!!
-                if self.jackTracker.jackLoc == cmd.at:
-                    self.switchToState(JackLost())
+                if self.trackingFacade.getJackLoc() == cmd.at:
+                    self.switchToState(JackLost(self.ee))
 
                 if len(self.queue):  # move to next agent
                     self.ee.emit(

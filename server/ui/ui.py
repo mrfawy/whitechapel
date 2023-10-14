@@ -4,7 +4,6 @@ import pygame
 import os
 from sys import exit
 from Game import Game
-from components.NightTracker import NightTracker
 from ui.UIActiveActor import UIActiveActor
 from ui.UIGraph import UIGraph
 from ui.UIJack import UIJack
@@ -37,13 +36,16 @@ class UI:
 
     def draw(self):
         self.draw_window()
-        UIJack(self.screen, self.game.jackTracker).draw()
-        UIPolice(self.screen, self.game.policeTracker).draw()
-        UINight(self.screen, self.game.nightTracker).draw()
-        UIMove(self.screen, self.game.moveTracker).draw()
-        UIActiveActor(self.screen, self.game.activeActorTracker).draw()
+        UIJack(self.screen, self.game.trackingFacade.jackTracker).draw()
+        UIPolice(self.screen, self.game.trackingFacade.policeTracker).draw()
+        UINight(self.screen, self.game.trackingFacade.nightTracker).draw()
+        UIMove(self.screen, self.game.trackingFacade.moveTracker).draw()
+        UIActiveActor(self.screen, self.game.trackingFacade.activeActorTracker).draw()
         UIGraph(
-            self.screen, self.game.gBoard, self.game.gJack, self.game.gPolice
+            self.screen,
+            self.game.graphFacade.gBoard,
+            self.game.graphFacade.gJack,
+            self.game.graphFacade.gPolice,
         ).draw()
 
     def render(self):

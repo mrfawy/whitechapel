@@ -1,8 +1,9 @@
 from pymitter import EventEmitter
 import GraphLoader as gl
 from commands.PoliceCommands import PoliceActor
-from components.ActiveActorTracker import Actor
-from components.PoliceTracker import PoliceTracker
+from components.graph.GraphFacade import GraphFacade
+from components.track.ActiveActorTracker import Actor
+from components.track.PoliceTracker import PoliceTracker
 from components.graph.BoardGraph import BoardGraph
 from components.graph.JackGraph import JackGraph
 from components.graph.PoliceGraph import PoliceGraph
@@ -13,16 +14,9 @@ from events.PoliceEvent import PolicePlaced
 def test_getPossiblePoliceMove_NonOccubied():
     ee = EventEmitter()
 
-    import os
+    policeTracker = PoliceTracker(ee, GraphFacade())
 
-    print("pwd=" + os.getcwd())
-    g = gl.loadGraph()
-    gJack = JackGraph(gl.calcJackGraph(g))
-    gPolice = PoliceGraph(gl.calcPoliceGraph(g))
-    gBoard = BoardGraph(g)
-    policeTracker = PoliceTracker(ee, gPolice, gBoard)
-
-    agentLoc = gPolice.populatePoliceLoc("n81")
+    agentLoc = policeTracker.graphFacade.gPolice.populatePoliceLoc("n81")
 
     ee.emit(
         PolicePlaced.id,
@@ -61,16 +55,8 @@ def test_getPossiblePoliceMove_NonOccubied():
 def test_getPossiblePoliceMove_Occupied():
     ee = EventEmitter()
 
-    import os
-
-    print("pwd=" + os.getcwd())
-    g = gl.loadGraph()
-    gJack = JackGraph(gl.calcJackGraph(g))
-    gPolice = PoliceGraph(gl.calcPoliceGraph(g))
-    gBoard = BoardGraph(g)
-    policeTracker = PoliceTracker(ee, gPolice, gBoard)
-
-    agentLoc = gPolice.populatePoliceLoc("n81")
+    policeTracker = PoliceTracker(ee, GraphFacade())
+    agentLoc = policeTracker.graphFacade.gPolice.populatePoliceLoc("n81")
 
     ee.emit(
         PolicePlaced.id,
@@ -81,7 +67,7 @@ def test_getPossiblePoliceMove_Occupied():
         PolicePlaced.id,
         PolicePlaced(
             actor=PoliceActor(actorType=ActorType.police_2),
-            at=gPolice.populatePoliceLoc("n74"),
+            at=policeTracker.graphFacade.gPolice.populatePoliceLoc("n74"),
         ),
     )
 
@@ -89,7 +75,7 @@ def test_getPossiblePoliceMove_Occupied():
         PolicePlaced.id,
         PolicePlaced(
             actor=PoliceActor(actorType=ActorType.police_3),
-            at=gPolice.populatePoliceLoc("n70"),
+            at=policeTracker.graphFacade.gPolice.populatePoliceLoc("n70"),
         ),
     )
 
@@ -97,7 +83,7 @@ def test_getPossiblePoliceMove_Occupied():
         PolicePlaced.id,
         PolicePlaced(
             actor=PoliceActor(actorType=ActorType.police_4),
-            at=gPolice.populatePoliceLoc("n77"),
+            at=policeTracker.graphFacade.gPolice.populatePoliceLoc("n77"),
         ),
     )
 
@@ -105,7 +91,7 @@ def test_getPossiblePoliceMove_Occupied():
         PolicePlaced.id,
         PolicePlaced(
             actor=PoliceActor(actorType=ActorType.police_5),
-            at=gPolice.populatePoliceLoc("n56"),
+            at=policeTracker.graphFacade.gPolice.populatePoliceLoc("n56"),
         ),
     )
 

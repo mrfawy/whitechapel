@@ -30,5 +30,5 @@ class BoardGraph:
             y=float(n["y"]),
         )
 
-    def adjJackLocations(self, cross: PoliceLocation) -> List[JackLocation]:
-        pass
+    def adjSpots(self, cross: PoliceLocation) -> List[JackLocation]:
+        raise Exception("not implemented")

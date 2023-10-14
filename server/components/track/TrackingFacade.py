@@ -35,6 +35,9 @@ class TrackingFacade:
     def getActiveActor(self) -> Actor:
         return self.activeActorTracker.activeActor
 
+    def getNight(self) -> int:
+        return self.nightTracker.currentNight
+
     def isClue(self, at: JackLocation) -> bool:
         return self.jackTracker.isClue(at)
 

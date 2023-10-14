@@ -25,6 +25,14 @@ class ActorType(str, Enum):
     police_5 = "Police-5"
 
 
+class NightAdvanced(Event):
+    id = "game.night.advanced"
+
+    def __init__(self, night: int):
+        super(NightAdvanced, self).__init__(id)
+        self.night = night
+
+
 class ActorActivated(Event):
     id = "game.actor.activate"
 

@@ -3,6 +3,7 @@ from pymitter import EventEmitter
 from components.graph.GraphFacade import GraphFacade
 from components.graph.JackGraph import JackLocation
 from components.track.TrackingFacade import TrackingFacade
+from events.GameEvent import NightAdvanced
 from events.JackEvent import JackSelectedHideout
 from fsm.FSM import FSM
 from fsm.Hell import Hell
@@ -27,6 +28,7 @@ class Level1State(FSM):
 
     def onEntry(self):
         logging.info("enter level1")
+        self.ee.emit(NightAdvanced.id, NightAdvanced(1))
         self.selectHideout()
         self.switchToState(
             Hell(

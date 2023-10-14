@@ -125,11 +125,13 @@ class Hell(FSM):
             self.jack_bloodOnTheStreets()
             self.jack_corpseOnSideWalk()
             self.police_alarmWhistle()
-            return EscapeTheNight(
-                self.ee,
-                self.trackingFacade,
-                self.graphFacade,
-                self.levelConfig,
+            self.switchToState(
+                EscapeTheNight(
+                    self.ee,
+                    self.trackingFacade,
+                    self.graphFacade,
+                    self.levelConfig,
+                )
             )
         else:
             super().processCmd(cmd)

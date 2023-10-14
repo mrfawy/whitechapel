@@ -1,3 +1,4 @@
+from enum import Enum
 import random
 from components.graph.GraphFacade import GraphFacade
 import networkx as nx
@@ -20,6 +21,12 @@ from events.GameEvent import GameReset
 
 from fsm.GameFSM import GameFSM
 import uuid
+
+
+class GameStatus(Enum):
+    IN_PROGRESS = 0
+    JACK_WON = 1
+    JACK_LOST = 2
 
 
 class Game:

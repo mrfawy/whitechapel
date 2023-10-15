@@ -51,7 +51,11 @@ class CluesAndSuspicion(FSM):
 
     def onActorActivated(self, ev: ActorActivated):
         # populate active spots queue
-        self.spot_queue = deque(self.policeTracker.getSearchableSpots(ev.actorType))
+
+        policeLoc = self.trackingFacade.getPoliceLocation(
+            self.trackingFacade.getActiveActor()
+        )
+        self.spot_queue = deque(self.graphFacade.adjSpots(policeLoc))
         self.ee.emit(SpotActivated.id, SpotActivated(self.spot_queue.popleft()))
 
     def getAvailableCommands(self) -> Optional[List[Command]]:

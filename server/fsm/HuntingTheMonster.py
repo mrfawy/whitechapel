@@ -2,6 +2,7 @@ from commands.PoliceCommands import MovePolice, PoliceActor
 from components.graph.GraphFacade import GraphFacade
 from components.track.ActiveActorTracker import Actor
 from components.track.TrackingFacade import TrackingFacade
+from components.track.plan.MovementPlanner import MovementPlanner
 from events.PoliceEvent import PoliceMoved
 from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.FSM import FSM
@@ -29,6 +30,7 @@ class HuntingTheMonster(FSM):
     ):
         super(HuntingTheMonster, self).__init__(ee, trackingFacade, graphFacade)
         self.levelConfig = levelConfig  # prepare the scene
+        self.movementPlanner = MovementPlanner(self.trackingFacade, self.graphFacade)
         self.queue = deque(
             [
                 ActorType.police_1,
@@ -50,11 +52,9 @@ class HuntingTheMonster(FSM):
             self.switchToState(
                 CluesAndSuspicion(
                     self.ee,
+                    self.trackingFacade,
+                    self.graphFacade,
                     self.levelConfig,
-                    self.jackTracker,
-                    self.policeTracker,
-                    self.activeActorTracker,
-                    self.activeActorTracker,
                 )
             )
 
@@ -66,11 +66,11 @@ class HuntingTheMonster(FSM):
         # current police can move to
         self.possibleCommands = []
 
-        activeActor: Actor = self.trackingFacade.getActiveActor()
+        actor: Actor = self.trackingFacade.getActiveActor()
 
-        for m in self.policeTracker.getPossibleMoves(currentActorType):
+        for m in self.movementPlanner.getPossiblePoliceMoves():
             self.possibleCommands.append(
-                MovePolice(police=PoliceActor(actorType=currentActorType), to=m)
+                MovePolice(police=PoliceActor(actorType=actor.actorType), to=m)
             )
 
         return self.possibleCommands

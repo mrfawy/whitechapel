@@ -1,0 +1,72 @@
+from pymitter import EventEmitter
+from commands.JackCommands import MoveJackNormal
+from commands.PoliceCommands import MovePolice, PoliceActor
+
+from components.graph.GraphFacade import GraphFacade
+from components.track.TrackingFacade import TrackingFacade
+from events.GameEvent import ActorType
+from events.JackEvent import JackPlaced
+from events.PoliceEvent import PolicePlaced
+from fsm.CluesAndSuspicion import CluesAndSuspicion
+from fsm.EscapeTheNight import EscapeTheNight
+from fsm.HuntingTheMonster import HuntingTheMonster
+from fsm.LevelConfig import LevelConfig
+import random
+
+
+def test_default():
+    ee = EventEmitter()
+    gf = GraphFacade()
+    tf = TrackingFacade(ee, gf)
+
+    lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
+    s = HuntingTheMonster(ee, tf, gf, lxConfig)
+    s.onEntry()
+
+    # place police somewhere
+    placePolice(ee)
+    # check police activated in turn
+    for x in [
+        ActorType.police_1,
+        ActorType.police_2,
+        ActorType.police_3,
+        ActorType.police_4,
+    ]:
+        assert tf.getActiveActor().actorType == x
+        cmd = random.choice(s.getAvailableCommands())
+        assert isinstance(cmd, MovePolice)
+        s.processCmd(cmd)
+
+    # check next state
+    assert tf.getActiveActor().actorType == ActorType.police_5
+    cmd = random.choice(s.getAvailableCommands())
+    assert isinstance(cmd, MovePolice)
+    s.processCmd(cmd)
+    assert isinstance(s.currentState, CluesAndSuspicion)
+
+
+def placePolice(ee):
+    selectedPoliceSpots = random.sample(GraphFacade().gPolice.getAllLocations(), 5)
+
+    events = []
+    events.append(
+        PolicePlaced(PoliceActor(actorType=ActorType.police_1), selectedPoliceSpots[0])
+    )
+
+    events.append(
+        PolicePlaced(PoliceActor(actorType=ActorType.police_2), selectedPoliceSpots[1])
+    )
+
+    events.append(
+        PolicePlaced(PoliceActor(actorType=ActorType.police_3), selectedPoliceSpots[2])
+    )
+
+    events.append(
+        PolicePlaced(PoliceActor(actorType=ActorType.police_4), selectedPoliceSpots[3])
+    )
+
+    events.append(
+        PolicePlaced(PoliceActor(actorType=ActorType.police_5), selectedPoliceSpots[4])
+    )
+    for ev in events:
+        ee.emit(PolicePlaced.id, ev)

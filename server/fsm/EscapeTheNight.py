@@ -24,7 +24,7 @@ class EscapeTheNight(FSM):
     ):
         super(EscapeTheNight, self).__init__(ee, trackingFacade, graphFacade)
         self.levelConfig = levelConfig  # prepare the scene
-        self.jackPlanner = MovementPlanner(self.trackingFacade, self.graphFacade)
+        self.movementPlanner = MovementPlanner(self.trackingFacade, self.graphFacade)
 
     def onEntry(self):
         logging.info("escape the night...")
@@ -35,7 +35,7 @@ class EscapeTheNight(FSM):
         self.possibleCommands = []
 
         # normal moves
-        normalTo = self.jackPlanner.getPossibleNormalMoves()
+        normalTo = self.movementPlanner.getPossibleNormalMoves()
         for l in normalTo:
             self.possibleCommands.append(MoveJackNormal(l))
 

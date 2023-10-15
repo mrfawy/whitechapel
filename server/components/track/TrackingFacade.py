@@ -1,5 +1,6 @@
 from typing import List, Optional
 from pymitter import EventEmitter
+from commands.PoliceCommands import PoliceActor
 
 from components.graph.BoardGraph import BoardGraph
 from components.graph.GraphFacade import GraphFacade
@@ -31,6 +32,9 @@ class TrackingFacade:
 
     def getAllPoliceLocations(self) -> List[PoliceLocation]:
         return self.policeTracker.getAllPoliceLocations()
+
+    def getPoliceLocation(self, actor: PoliceActor) -> PoliceLocation:
+        return self.policeTracker.getPoliceLoc(actor.actorType)
 
     def getActiveActor(self) -> Actor:
         return self.activeActorTracker.activeActor

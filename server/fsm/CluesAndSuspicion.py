@@ -134,7 +134,20 @@ class CluesAndSuspicion(FSM):
             self.switchToState(
                 Level2State(self.ee, self.trackingFacade, self.graphFacade)
             )
-            pass
+
+        elif n == 2:
+            # todo switch
+            self.switchToState(
+                Level3State(self.ee, self.trackingFacade, self.graphFacade)
+            )
+
+        elif n == 3:
+            # todo switch
+            self.switchToState(
+                Level4State(self.ee, self.trackingFacade, self.graphFacade)
+            )
 
 
 from fsm.Level2State import Level2State
+from fsm.Level3State import Level3State
+from fsm.Level4State import Level4State

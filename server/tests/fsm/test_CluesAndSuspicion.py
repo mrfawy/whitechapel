@@ -11,10 +11,12 @@ from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.GameEndState import GameEndState
 from fsm.GameFSM import GameFSM
 from fsm.Level2State import Level2State
+from fsm.Level3State import Level3State
+from fsm.Level4State import Level4State
 from fsm.LevelConfig import LevelConfig
 
 
-def test_default_search():
+def cycleAllSearchSpots(night):
     ee = EventEmitter()
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
@@ -23,7 +25,7 @@ def test_default_search():
     placePolice(ee, selectedPoliceSpots)
 
     # set night==1
-    ee.emit(NightAdvanced.id, NightAdvanced(1))
+    ee.emit(NightAdvanced.id, NightAdvanced(night))
     s = CluesAndSuspicion(ee, tf, gf, lxConfig)
     s.onEntry()
     # for all police
@@ -44,39 +46,20 @@ def test_default_search():
             assert isinstance(s.getAvailableCommands()[0], PoliceSearch)
             s.processCmd(s.getAvailableCommands()[0])  # search
 
+    return s
+
+
+def test_search():
+    s = cycleAllSearchSpots(1)
     assert isinstance(s.currentState, Level2State)
 
+    s = cycleAllSearchSpots(2)
+    assert isinstance(s.currentState, Level3State)
 
-def test_search_lastnight():
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
-    lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
-    selectedPoliceSpots = GraphFacade().getMarkedSpots_yellow()[:5]
-    placePolice(ee, selectedPoliceSpots)
+    s = cycleAllSearchSpots(3)
+    assert isinstance(s.currentState, Level4State)
 
-    # set last night
-    ee.emit(NightAdvanced.id, NightAdvanced(4))
-    s = CluesAndSuspicion(ee, tf, gf, lxConfig)
-    s.onEntry()
-    # for all police
-    for i, act in enumerate(
-        [
-            ActorType.police_1,
-            ActorType.police_2,
-            ActorType.police_3,
-            ActorType.police_4,
-            ActorType.police_5,
-        ]
-    ):
-        assert tf.getActiveActor().actorType == act
-        # cycle through all adjacent
-        for spot in gf.adjSpots(selectedPoliceSpots[i]):
-            assert tf.getActiveSpot() == spot
-            assert len(s.getAvailableCommands()) == 2  # search|arrest
-            assert isinstance(s.getAvailableCommands()[0], PoliceSearch)
-            s.processCmd(s.getAvailableCommands()[0])  # search
-
+    s = cycleAllSearchSpots(4)
     assert isinstance(s.currentState, GameEndState)
 
 

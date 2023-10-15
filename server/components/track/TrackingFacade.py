@@ -42,6 +42,12 @@ class TrackingFacade:
     def getNight(self) -> int:
         return self.nightTracker.currentNight
 
+    def isLastNight(self) -> bool:
+        return self.nightTracker.isLastNight()
+
+    def priorKills(self) -> List[JackLocation]:
+        return self.jackTracker.priorKills()
+
     def isClue(self, at: JackLocation) -> bool:
         return self.jackTracker.isClue(at)
 

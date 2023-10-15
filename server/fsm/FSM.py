@@ -17,6 +17,7 @@ class FSM(State):
         self.currentState: State = None
 
     def switchToState(self, s: State):
+        self.onExit()
         if self.currentState:
             self.currentState.onExit()
         self.currentState = s

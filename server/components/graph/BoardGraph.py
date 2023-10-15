@@ -30,5 +30,13 @@ class BoardGraph:
             y=float(n["y"]),
         )
 
-    def adjSpots(self, cross: PoliceLocation) -> List[JackLocation]:
-        raise Exception("not implemented")
+    def isPoliceLocation(self, id):
+        return self.gBoard.nodes[id]["type"] == "crossing"
+
+    def isJackLocation(self, id):
+        return self.gBoard.nodes[id]["type"] == "spot"
+
+    def adjSpotsIds(self, cross: PoliceLocation) -> List[str]:
+        return [
+            n for n in nx.neighbors(self.gBoard, cross.id) if self.isJackLocation(n)
+        ]

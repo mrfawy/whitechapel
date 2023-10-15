@@ -6,7 +6,6 @@ from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import NightAdvanced
 from events.JackEvent import JackSelectedHideout
 from fsm.FSM import FSM
-from fsm.Hell import Hell
 from fsm.LevelConfig import LevelConfig
 
 import random
@@ -38,3 +37,6 @@ class Level1State(FSM):
                 self.initialLevelConfig,
             )
         )
+
+
+from fsm.Hell import Hell

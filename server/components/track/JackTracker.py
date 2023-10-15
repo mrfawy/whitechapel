@@ -26,6 +26,7 @@ class JackTracker:
         self.graphFacade = graphFacade
         self.nav = None
         self.jackHistory = []
+        self.killHistory = []
 
         self.reset()
 
@@ -48,12 +49,16 @@ class JackTracker:
     def onJackPlaced(self, ev: JackPlaced):
         logging.info(f"Jack placed at:{ev.at}")
         self.jackHistory = [ev.at]
+        self.killHistory.append(ev.at)
         self.jackLoc_belief = {l: 0 for l in self.graphFacade.getAllSpots()}
         self.jackLoc_belief[ev.at] = 1
         self.jackLoc = ev.at
         self.nav.add_node(ev.at.id)
         # update belief
         self.excludeFromHideoutBelief([self.jackLoc])
+
+    def priorKills(self) -> List[JackLocation]:
+        return self.killHistory
 
     def onJackMoved(self, ev: JackMoved):
         self.jackHistory.append(ev.to)

@@ -24,7 +24,7 @@ class GraphFacade:
         return self.gPolice.getAdjCross(loc)
 
     def adjSpots(self, cross: PoliceLocation) -> List[JackLocation]:
-        return self.gBoard.adjSpots(cross)
+        return [self.populateSpot(n) for n in self.gBoard.adjSpotsIds(cross)]
 
     def getPossibleHideouts(self) -> List[JackLocation]:
         return self.gJack.getPossibleHideouts()

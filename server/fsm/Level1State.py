@@ -10,6 +10,8 @@ from fsm.LevelConfig import LevelConfig
 
 import random
 
+import fsm.Hell as h
+
 
 class Level1State(FSM):
     def __init__(
@@ -30,13 +32,10 @@ class Level1State(FSM):
         self.ee.emit(NightAdvanced.id, NightAdvanced(1))
         self.selectHideout()
         self.switchToState(
-            Hell(
+            h.Hell(
                 self.ee,
                 self.trackingFacade,
                 self.graphFacade,
                 self.initialLevelConfig,
             )
         )
-
-
-from fsm.Hell import Hell

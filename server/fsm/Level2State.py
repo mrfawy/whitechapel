@@ -3,10 +3,11 @@ from pymitter import EventEmitter
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import NightAdvanced
-from fsm.FSM import FSM
 from fsm.LevelConfig import LevelConfig
 
-from fsm.Hell import Hell
+from fsm.FSM import FSM
+
+import fsm.Hell as h
 
 
 class Level2State(FSM):
@@ -28,7 +29,7 @@ class Level2State(FSM):
         logging.info("enter level2")
         self.ee.emit(NightAdvanced.id, NightAdvanced(2))
         self.switchToState(
-            Hell(
+            h.Hell(
                 self.ee,
                 self.trackingFacade,
                 self.graphFacade,

@@ -17,5 +17,5 @@ class State:
     def onExit(self):
         pass
 
-    def getAvailableCommands(self) -> Optional[List[Command]]:
+    def getAvailableCommands(self) -> List[Command]:
         return []

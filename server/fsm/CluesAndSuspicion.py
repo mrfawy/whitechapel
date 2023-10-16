@@ -23,6 +23,8 @@ import fsm.Level2State as l2
 import fsm.Level3State as l3
 import fsm.Level4State as l4
 
+import fsm.EscapeTheNight as es
+
 
 class CluesAndSuspicion(State):
     def __init__(
@@ -124,15 +126,22 @@ class CluesAndSuspicion(State):
             return self
 
     def proceedNextState(self):
-        if self.trackingFacade.isLastNight():
-            return GameEndState(self.ee, self.trackingFacade, self.graphFacade)
-        # next night
-        n = self.trackingFacade.getNight()
-        if n == 1:
-            return l2.Level2State(self.ee, self.trackingFacade, self.graphFacade)
+        # if moves left
+        if not self.trackingFacade.isLastMove():
+            return es.EscapeTheNight(
+                self.ee, self.trackingFacade, self.graphFacade, self.levelConfig
+            )
 
-        elif n == 2:
-            return l3.Level3State(self.ee, self.trackingFacade, self.graphFacade)
+        else:
+            if self.trackingFacade.isLastNight():
+                return GameEndState(self.ee, self.trackingFacade, self.graphFacade)
+            # next night
+            n = self.trackingFacade.getNight()
+            if n == 1:
+                return l2.Level2State(self.ee, self.trackingFacade, self.graphFacade)
 
-        elif n == 3:
-            return l4.Level4State(self.ee, self.trackingFacade, self.graphFacade)
+            elif n == 2:
+                return l3.Level3State(self.ee, self.trackingFacade, self.graphFacade)
+
+            elif n == 3:
+                return l4.Level4State(self.ee, self.trackingFacade, self.graphFacade)

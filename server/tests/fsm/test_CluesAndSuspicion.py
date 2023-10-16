@@ -5,6 +5,7 @@ from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType, NightAdvanced
 from events.JackEvent import JackPlaced
+from events.LevelEvent import MoveTrackSet
 from events.PoliceEvent import PolicePlaced
 from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.EscapeTheNight import EscapeTheNight
@@ -26,6 +27,7 @@ def cycleAllSearchSpots(night):
 
     # set night==1
     ee.emit(NightAdvanced.id, NightAdvanced(night))
+    ee.emit(MoveTrackSet.id, MoveTrackSet(20))  # last move
     s = FSM(ee, tf, gf)
     s.switchToState(CluesAndSuspicion(ee, tf, gf, lxConfig))
     # for all police

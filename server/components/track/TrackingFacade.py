@@ -43,10 +43,13 @@ class TrackingFacade:
         return self.nightTracker.currentNight
 
     def getMove(self) -> int:
-        return self.moveTracker.currentMoveIdx
+        return self.moveTracker.currentMove
 
     def isLastNight(self) -> bool:
         return self.nightTracker.isLastNight()
+
+    def isLastMove(self) -> bool:
+        return self.moveTracker.isLastMove()
 
     def priorKills(self) -> List[JackLocation]:
         return self.jackTracker.priorKills()

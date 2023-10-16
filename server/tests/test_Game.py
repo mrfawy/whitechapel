@@ -20,25 +20,23 @@ def getPolice():
 
 def test_round():
     game = Game()
-    night = 1
-    while night < 4:
-        # night 1
-        while not game.trackingFacade.isLastMove():
-            assert game.trackingFacade.getNight() == night
+    while (
+        not game.trackingFacade.isLastMove() and not game.trackingFacade.isLastNight()
+    ):
+        assert isinstance(game.fsm.currentState, EscapeTheNight)
+        assert game.trackingFacade.getActiveActor().actorType == ActorType.jack
+        game.fsm.processCmd(random.choice(game.fsm.getAvailableCommands()))
 
-            assert isinstance(game.fsm.currentState, EscapeTheNight)
-            assert game.trackingFacade.getActiveActor().actorType == ActorType.jack
+        assert isinstance(game.fsm.currentState, HuntingTheMonster)
+        for p in getPolice():
+            assert isinstance(game.fsm.currentState, HuntingTheMonster)
+            assert game.trackingFacade.getActiveActor().actorType == p
             game.fsm.processCmd(random.choice(game.fsm.getAvailableCommands()))
 
-            assert isinstance(game.fsm.currentState, HuntingTheMonster)
-            for p in getPolice():
-                assert isinstance(game.fsm.currentState, HuntingTheMonster)
-                assert game.trackingFacade.getActiveActor().actorType == p
-                game.fsm.processCmd(random.choice(game.fsm.getAvailableCommands()))
-
+        assert isinstance(game.fsm.currentState, CluesAndSuspicion)
+        for p in getPolice():
             assert isinstance(game.fsm.currentState, CluesAndSuspicion)
-            for p in getPolice():
-                assert isinstance(game.fsm.currentState, CluesAndSuspicion)
-                assert game.trackingFacade.getActiveActor().actorType == p
-                game.fsm.processCmd(game.fsm.getAvailableCommands()[1])  # arrest
-        night += 1
+            assert game.trackingFacade.getActiveActor().actorType == p
+            while game.trackingFacade.getActiveActor().actorType == p:
+                game.fsm.processCmd(game.fsm.getAvailableCommands()[0])  # search
+    assert game.trackingFacade.getNight() == 4

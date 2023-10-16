@@ -8,7 +8,6 @@ from pettingzoo import AECEnv
 
 from Game import Game
 from SpaceFactory import SpaceFactory
-from commands.JackCommands import MoveJackNormal
 from events.GameEvent import ActorType
 from ui.ui import UI
 import Adapter as ad
@@ -34,26 +33,19 @@ class WhiteChapelEnv(AECEnv, EzPickle):
     def getAgent(self):
         out = (
             "jack"
-            if self.game.activeActorTracker.activeActor.actorType == ActorType.jack
+            if self.game.trackingFacade.getActiveActor().actorType == ActorType.jack
             else "police"
         )
         return out
 
     def observeJack(self):
         ob = {
-            "night": self.game.nightTracker.currentNight,
-            "move": self.game.moveTracker.currentMoveIdx,
-            "jackLoc": self.game.jackTracker.jackLoc.idx,
-            "jackGoal": self.game.jackTracker.jackGoal.idx,
+            "night": self.game.trackingFacade.getNight(),
+            "move": self.game.trackingFacade.getMove(),
+            "jackLoc": self.game.trackingFacade.getJackLoc().idx,
+            "jackGoal": self.game.trackingFacade.jackTracker.jackGoal.idx,
             "policeLoc": [
-                self.game.policeTracker.policeLoc[actor].idx
-                for actor in [
-                    ActorType.police_1,
-                    ActorType.police_2,
-                    ActorType.police_3,
-                    ActorType.police_4,
-                    ActorType.police_5,
-                ]
+                l.idx for l in self.game.trackingFacade.getAllPoliceLocations()
             ],
         }
 
@@ -66,21 +58,22 @@ class WhiteChapelEnv(AECEnv, EzPickle):
         ob_sp, am = self.sf.getPoliceObservationSpace()
 
         ob = {
-            "night": self.game.nightTracker.currentNight,
-            "move": self.game.moveTracker.currentMoveIdx,
-            "jackLocBelief": ad.processBelief(self.game.jackTracker.jackLoc_belief),
-            "jackgoalBelief": ad.processBelief(self.game.jackTracker.jackGoal_belief),
-            "activeSpot": 100,  # to search/arrest +1, if no spot selected
-            "activeMember": ad.getActivePoliceIdx(self.game.activeActorTracker),
+            "night": self.game.trackingFacade.getNight(),
+            "move": self.game.trackingFacade.getMove(),
+            "jackLocBelief": ad.processBelief(
+                self.game.trackingFacade.jackTracker.jackLoc_belief
+            ),
+            "jackgoalBelief": ad.processBelief(
+                self.game.trackingFacade.jackTracker.jackGoal_belief
+            ),
+            "activeSpot": self.game.trackingFacade.getActiveSpot().idx + 1
+            if self.game.trackingFacade.getActiveSpot()
+            else 0,
+            "activeMember": ad.getActivePoliceIdx(
+                self.game.trackingFacade.getActiveActor().actorType
+            ),
             "policeLoc": [
-                self.game.policeTracker.policeLoc[actor].idx
-                for actor in [
-                    ActorType.police_1,
-                    ActorType.police_2,
-                    ActorType.police_3,
-                    ActorType.police_4,
-                    ActorType.police_5,
-                ]
+                l.idx for l in self.game.trackingFacade.getAllPoliceLocations()
             ],
         }
 
@@ -103,7 +96,7 @@ class WhiteChapelEnv(AECEnv, EzPickle):
 
     def stepJack(self, action):
         print(f"jack acting:{action}")
-        cmd = ad.actionToCmd_jack(action, self.game.jackTracker.gJack)
+        cmd = ad.actionToCmd_jack(action, self.game.graphFacade.gJack)
         self.game.fsm.processCmd(cmd)
 
         self.rewards[self.agent_selection] = -0.1  # neg for passing time

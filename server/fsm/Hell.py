@@ -15,8 +15,10 @@ from fsm.FSM import FSM
 from fsm.LevelConfig import LevelConfig
 import random
 
+from fsm.State import State
 
-class Hell(FSM):
+
+class Hell(State):
     def __init__(
         self,
         ee: EventEmitter,
@@ -113,7 +115,7 @@ class Hell(FSM):
 
     def onEntry(self):
         logging.info("HELL")
-        self.processCmd(BootstrapHell())
+        return self.processCmd(BootstrapHell())
         # for simplicity we automate few commands to place police and jack
 
     def processCmd(self, cmd: Command):
@@ -125,13 +127,11 @@ class Hell(FSM):
             self.jack_bloodOnTheStreets()
             self.jack_corpseOnSideWalk()
             self.police_alarmWhistle()
-            self.switchToState(
-                EscapeTheNight(
-                    self.ee,
-                    self.trackingFacade,
-                    self.graphFacade,
-                    self.levelConfig,
-                )
+            return EscapeTheNight(
+                self.ee,
+                self.trackingFacade,
+                self.graphFacade,
+                self.levelConfig,
             )
         else:
             super().processCmd(cmd)

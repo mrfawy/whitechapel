@@ -42,6 +42,9 @@ class TrackingFacade:
     def getNight(self) -> int:
         return self.nightTracker.currentNight
 
+    def getMove(self) -> int:
+        return self.moveTracker.currentMoveIdx
+
     def isLastNight(self) -> bool:
         return self.nightTracker.isLastNight()
 

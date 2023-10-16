@@ -2,6 +2,7 @@ from pymitter import EventEmitter
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
 from fsm.EscapeTheNight import EscapeTheNight
+from fsm.FSM import FSM
 
 from fsm.Hell import Hell
 from fsm.Level1State import Level1State
@@ -16,8 +17,8 @@ def test_HellBootStrap_l1():
     tf = TrackingFacade(ee, gf)
 
     l1Config = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
-    s = Hell(ee, tf, gf, l1Config)
-    s.onEntry()
+    s = FSM(ee, tf, gf)
+    s.switchToState(Hell(ee, tf, gf, l1Config))
     # check police placed
     assert len(tf.getAllPoliceLocations()) == 5
     # place police only on yellow

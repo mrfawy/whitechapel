@@ -12,9 +12,10 @@ from events.JackEvent import JackHasNoValidMoves, JackMoved
 from fsm.FSM import FSM
 from fsm.HuntingTheMonster import HuntingTheMonster
 from fsm.LevelConfig import LevelConfig
+from fsm.State import State
 
 
-class EscapeTheNight(FSM):
+class EscapeTheNight(State):
     def __init__(
         self,
         ee: EventEmitter,
@@ -30,7 +31,7 @@ class EscapeTheNight(FSM):
         logging.info("escape the night...")
         self.ee.emit(ActorActivated.id, ActorActivated(ActorType.jack))
 
-    def getAvailableCommands(self) -> Optional[List[Command]]:
+    def getAvailableCommands(self) -> List[Command]:
         # jack can move to
         self.possibleCommands = []
 
@@ -53,10 +54,8 @@ class EscapeTheNight(FSM):
             l.to for l in self.possibleCommands
         ]:
             self.ee.emit(JackMoved.id, JackMoved(cmd.to))
-            self.switchToState(
-                HuntingTheMonster(
-                    self.ee, self.levelConfig, self.trackingFacade, self.graphFacade
-                )
+            return HuntingTheMonster(
+                self.ee, self.trackingFacade, self.graphFacade, self.levelConfig
             )
         else:
             logging.error(

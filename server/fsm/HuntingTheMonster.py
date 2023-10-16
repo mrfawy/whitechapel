@@ -19,8 +19,10 @@ from fsm.FSM import FSM
 from fsm.LevelConfig import LevelConfig
 from collections import deque
 
+from fsm.State import State
 
-class HuntingTheMonster(FSM):
+
+class HuntingTheMonster(State):
     def __init__(
         self,
         ee: EventEmitter,
@@ -47,16 +49,6 @@ class HuntingTheMonster(FSM):
         # activate next actor
         if len(self.queue):
             self.ee.emit(ActorActivated.id, ActorActivated(self.queue.popleft()))
-        else:
-            # if last police moved, go next state
-            self.switchToState(
-                CluesAndSuspicion(
-                    self.ee,
-                    self.trackingFacade,
-                    self.graphFacade,
-                    self.levelConfig,
-                )
-            )
 
     def onEntry(self):
         logging.info("Hunting the monster...")
@@ -81,6 +73,14 @@ class HuntingTheMonster(FSM):
         ]:
             # now move police
             self.ee.emit(PoliceMoved.id, PoliceMoved(cmd.police, cmd.to))
+            # if last police moved, go next state
+            if cmd.police.actorType == ActorType.police_5:
+                return CluesAndSuspicion(
+                    self.ee,
+                    self.trackingFacade,
+                    self.graphFacade,
+                    self.levelConfig,
+                )
         else:
             logging.error(
                 f"wrong command args {cmd},expecting MovePolice to {self.possibleCommands}, but got{cmd.to}"

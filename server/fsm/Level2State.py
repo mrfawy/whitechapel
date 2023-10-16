@@ -28,11 +28,9 @@ class Level2State(FSM):
     def onEntry(self):
         logging.info("enter level2")
         self.ee.emit(NightAdvanced.id, NightAdvanced(2))
-        self.switchToState(
-            h.Hell(
-                self.ee,
-                self.trackingFacade,
-                self.graphFacade,
-                self.levelConfig,
-            )
+        return h.Hell(
+            self.ee,
+            self.trackingFacade,
+            self.graphFacade,
+            self.levelConfig,
         )

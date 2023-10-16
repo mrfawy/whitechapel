@@ -70,49 +70,6 @@ class Game:
         base = ["n40", "n62", "n298", "n328", "n356", "n380", "n381", "n404"]
         return base
 
-    def getMovesLeft(self):
-        for i, move in enumerate(self.currentNight["moves"]):
-            if move["type"] == "start":
-                return len(self.currentNight["moves"]) - i - self.kSteps - 1
-
-    def changeState(self, gameState: GameState.GameState):
-        self.currentState = gameState
-
-    def getPoliceList(self):
-        return self.currentNight["police"]
-
-    def getBoardGraph(self):
-        return self.g
-
-    def startMove(self, moveId):
-        # assert no start exists
-        assert not [m for m in self.currentNight["moves"] if m["type"] == "start"]
-        # assert moveId is a valid move
-        assert moveId in [m["id"] for m in self.currentNight["moves"]]
-
-        move = next(filter(lambda m: m["id"] == moveId, self.currentNight["moves"]))
-        move["type"] = "start"
-        move["hasJack"] = True
-
-    def getCurrentMove(self):
-        return next(filter(lambda m: m["hasJack"], self.currentNight["moves"]))
-
-    def advanceJack(self, isCoach=False, isAlley=False):
-        for i in range(0, len(self.currentNight["moves"])):
-            if self.currentNight["moves"][i]["hasJack"]:
-                if i in range(len(self.currentNight["moves"])):
-                    self.currentNight["moves"][i]["hasJack"] = False
-                    self.currentNight["moves"][i + 1]["hasJack"] = True
-
-                    if isAlley:
-                        self.currentNight["moves"][i]["type"] = "alley"
-                    elif isCoach:
-                        self.currentNight["moves"][i]["type"] = "coach"
-                    return
-                else:
-                    self.gameOver = True
-                    return
-
     def addKill(self, startIdx):
         nt.addNewNode(self.navGraph, startIdx, self.g)
         if startIdx not in self.clues:

@@ -10,10 +10,8 @@ class FSM(State):
     def __init__(
         self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade
     ):
-        super(FSM, self).__init__(ee)
+        super(FSM, self).__init__(ee, trackingFacade, graphFacade)
         self.ee = ee
-        self.trackingFacade = trackingFacade
-        self.graphFacade = graphFacade
         self.currentState: State = None
 
     def switchToState(self, s: State):
@@ -21,7 +19,10 @@ class FSM(State):
         if self.currentState:
             self.currentState.onExit()
         self.currentState = s
-        self.currentState.onEntry()
+        next = self.currentState.onEntry()
+        # allow  a state automatically switche to another upon entry
+        if next:
+            self.switchToState(next)
 
     def processCmd(self, cmd: Command):
         if not self.currentState:

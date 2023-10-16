@@ -2,12 +2,14 @@ from typing import Dict, List
 from commands.Command import Command, Noop
 from commands.JackCommands import MoveJackNormal
 from commands.PoliceCommands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
-from components.ActiveActorTracker import ActiveActorTracker
 from components.graph.BoardLocation import BoardLocation
 from components.graph.JackGraph import JackGraph
 from components.graph.PoliceGraph import PoliceGraph
+from components.track.ActiveActorTracker import ActiveActorTracker
 from cust_env.SpaceFactory import SpaceFactory
 import numpy as np
+
+from events.GameEvent import ActorType
 
 
 def processBelief(bel: Dict[BoardLocation, float]) -> List[float]:
@@ -17,9 +19,9 @@ def processBelief(bel: Dict[BoardLocation, float]) -> List[float]:
     return out
 
 
-def getActivePoliceIdx(activeActorTracker):
-    if activeActorTracker.activeActor.actorType.startswith("police"):
-        return int(activeActorTracker.activeActor.actorType.split("_")[1])  # police_*
+def getActivePoliceIdx(actorType: ActorType):
+    if actorType.startswith("police"):
+        return int(actorType.split("_")[1])  # police_*
     else:
         return 0  # no police is currently active
 

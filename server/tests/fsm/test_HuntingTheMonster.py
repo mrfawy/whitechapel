@@ -9,6 +9,7 @@ from events.JackEvent import JackPlaced
 from events.PoliceEvent import PolicePlaced
 from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.EscapeTheNight import EscapeTheNight
+from fsm.FSM import FSM
 from fsm.HuntingTheMonster import HuntingTheMonster
 from fsm.LevelConfig import LevelConfig
 import random
@@ -20,8 +21,9 @@ def test_default():
     tf = TrackingFacade(ee, gf)
 
     lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
-    s = HuntingTheMonster(ee, tf, gf, lxConfig)
-    s.onEntry()
+
+    s = FSM(ee, tf, gf)
+    s.switchToState(HuntingTheMonster(ee, tf, gf, lxConfig))
 
     # place police somewhere
     placePolice(ee)

@@ -7,6 +7,7 @@ from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType
 from events.JackEvent import JackPlaced
 from fsm.EscapeTheNight import EscapeTheNight
+from fsm.FSM import FSM
 from fsm.HuntingTheMonster import HuntingTheMonster
 from fsm.LevelConfig import LevelConfig
 import random
@@ -18,8 +19,9 @@ def test_default():
     tf = TrackingFacade(ee, gf)
 
     lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
-    s = EscapeTheNight(ee, tf, gf, lxConfig)
-    s.onEntry()
+
+    s = FSM(ee, tf, gf)
+    s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
     # place jack somewhere
     ee.emit(JackPlaced.id, JackPlaced(random.choice(gf.getAllSpots())))
 

@@ -18,8 +18,13 @@ from fsm.FSM import FSM
 from fsm.LevelConfig import LevelConfig
 from collections import deque
 
+from fsm.State import State
+import fsm.Level2State as l2
+import fsm.Level3State as l3
+import fsm.Level4State as l4
 
-class CluesAndSuspicion(FSM):
+
+class CluesAndSuspicion(State):
     def __init__(
         self,
         ee: EventEmitter,
@@ -95,25 +100,22 @@ class CluesAndSuspicion(FSM):
                         ActorActivated.id, ActorActivated(self.queue.popleft())
                     )
                 else:  # proceed to next state (level++, r jack win)
-                    self.proceedNextState()
-                    return
+                    return self.proceedNextState()
 
             # if issued arrest, move on to next agent if possible
             if isinstance(cmd, PoliceArrest):
                 # if jack is busted!!
                 if self.trackingFacade.getJackLoc() == cmd.at:
                     self.ee.emit(JackArrested.id, JackArrested())
-                    self.switchToState(
-                        GameEndState(self.ee, self.trackingFacade, self.graphFacade)
-                    )
+
+                    return GameEndState(self.ee, self.trackingFacade, self.graphFacade)
 
                 if len(self.queue):  # move to next agent
                     self.ee.emit(
                         ActorActivated.id, ActorActivated(self.queue.popleft())
                     )
                 else:  # proceed to next state (level++, r jack win)
-                    self.proceedNextState()
-                    return
+                    return self.proceedNextState()
 
         else:
             logging.error(
@@ -123,31 +125,14 @@ class CluesAndSuspicion(FSM):
 
     def proceedNextState(self):
         if self.trackingFacade.isLastNight():
-            self.switchToState(
-                GameEndState(self.ee, self.trackingFacade, self.graphFacade)
-            )
-            return
+            return GameEndState(self.ee, self.trackingFacade, self.graphFacade)
         # next night
         n = self.trackingFacade.getNight()
         if n == 1:
-            # todo switch
-            self.switchToState(
-                Level2State(self.ee, self.trackingFacade, self.graphFacade)
-            )
+            return l2.Level2State(self.ee, self.trackingFacade, self.graphFacade)
 
         elif n == 2:
-            # todo switch
-            self.switchToState(
-                Level3State(self.ee, self.trackingFacade, self.graphFacade)
-            )
+            return l3.Level3State(self.ee, self.trackingFacade, self.graphFacade)
 
         elif n == 3:
-            # todo switch
-            self.switchToState(
-                Level4State(self.ee, self.trackingFacade, self.graphFacade)
-            )
-
-
-from fsm.Level2State import Level2State
-from fsm.Level3State import Level3State
-from fsm.Level4State import Level4State
+            return l4.Level4State(self.ee, self.trackingFacade, self.graphFacade)

@@ -18,6 +18,7 @@ import logging
 import sys
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import GameReset
+from fsm.GameEndState import GameEndState, GameStatusReason
 
 from fsm.GameFSM import GameFSM
 import uuid
@@ -35,6 +36,15 @@ class Game:
 
         self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade)
         self.ee.emit(GameReset.id, {"a": 1, "b": 2})
+
+    def getStatus(self):
+        if self.fsm.isEndState(self.fsm.currentState):
+            end: GameEndState = self.fsm.currentState
+            if end.reason == GameStatusReason.JackArrivedHideout:
+                return GameStatus.JACK_WON
+            else:
+                return GameStatus.JACK_LOST
+        return GameStatus.IN_PROGRESS
 
     def __init__(self, id=None):
         self.ee = EventEmitter()

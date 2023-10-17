@@ -6,7 +6,7 @@ from gymnasium.utils import EzPickle
 
 from pettingzoo import AECEnv
 
-from Game import Game
+from Game import Game, GameStatus
 from cust_env.adapter.JackAdapter import JackAdapter
 from cust_env.adapter.PoliceAdapter import PoliceAdapter
 from events.GameEvent import ActorType
@@ -111,7 +111,9 @@ class WhiteChapelEnv(AECEnv, EzPickle):
 
         self.agent_selection = self.getAgent()
 
-        self.terminations = {i: False for i in self.agents}
+        self.terminations = {
+            i: self.game.getStatus() != GameStatus.IN_PROGRESS for i in self.agents
+        }
 
         self._accumulate_rewards()
 

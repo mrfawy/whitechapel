@@ -27,8 +27,9 @@ class UIGraph:
 
     def draw(self):
         # self.drawGBoard()
-        self.drawGJack()
-        self.drawGPolice()
+        # self.drawGJack()
+        # self.drawGPolice()
+        pass
 
     def drawLocations(self, locations: List[BoardLocation], color):
         for l in locations:

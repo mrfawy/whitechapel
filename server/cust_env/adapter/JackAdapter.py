@@ -23,7 +23,7 @@ class JackAdapter(EnvAdapter):
         sp = spaces.Dict(
             {
                 "night": spaces.Discrete(4),
-                "move": spaces.Discrete(21),
+                "move": spaces.Discrete(20),
                 "jackLoc": spaces.Discrete(self.spotNum),
                 "jackGoal": spaces.Discrete(self.spotNum),
                 "policeLoc": spaces.MultiDiscrete([self.crossNum] * 5),

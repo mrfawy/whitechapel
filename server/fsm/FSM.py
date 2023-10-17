@@ -14,14 +14,19 @@ class FSM(State):
         self.ee = ee
         self.currentState: State = None
 
+    def isEndState(self, s) -> bool:
+        raise NotImplementedError
+
     def switchToState(self, s: State):
-        if self.currentState:
-            self.currentState.onExit()
-        self.currentState = s
-        next = self.currentState.onEntry()
-        # allow  a state automatically switche to another upon entry
-        if next:
-            self.switchToState(next)
+        # once we reach an end state, no more transitions
+        if not self.isEndState(self.currentState):
+            if self.currentState:
+                self.currentState.onExit()
+            self.currentState = s
+            next = self.currentState.onEntry()
+            # allow  a state automatically switche to another upon entry
+            if next:
+                self.switchToState(next)
 
     def processCmd(self, cmd: Command):
         if not self.currentState:

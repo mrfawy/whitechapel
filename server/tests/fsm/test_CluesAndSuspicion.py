@@ -1,19 +1,16 @@
 from pymitter import EventEmitter
 from commands.PoliceCommands import PoliceActor, PoliceArrest, PoliceSearch
 
+import fsm.CluesAndSuspicion as cl
+import fsm.EscapeTheNight as es
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType, NightAdvanced
 from events.JackEvent import JackPlaced
 from events.LevelEvent import MoveTrackSet
 from events.PoliceEvent import PolicePlaced
-from fsm.CluesAndSuspicion import CluesAndSuspicion
-from fsm.EscapeTheNight import EscapeTheNight
-from fsm.FSM import FSM
 from fsm.GameEndState import GameEndState
-from fsm.Level2State import Level2State
-from fsm.Level3State import Level3State
-from fsm.Level4State import Level4State
+from fsm.GameFSM import GameFSM
 from fsm.LevelConfig import LevelConfig
 
 
@@ -27,9 +24,9 @@ def cycleAllSearchSpots(night):
 
     # set night==1
     ee.emit(NightAdvanced.id, NightAdvanced(night))
-    ee.emit(MoveTrackSet.id, MoveTrackSet(20))  # last move
-    s = FSM(ee, tf, gf)
-    s.switchToState(CluesAndSuspicion(ee, tf, gf, lxConfig))
+    ee.emit(MoveTrackSet.id, MoveTrackSet(19))  # last move
+    s = GameFSM(ee, tf, gf)
+    s.switchToState(cl.CluesAndSuspicion(ee, tf, gf, lxConfig))
     # for all police
     for i, act in enumerate(
         [
@@ -53,17 +50,7 @@ def cycleAllSearchSpots(night):
 
 def test_search():
     s = cycleAllSearchSpots(1)
-    assert s.trackingFacade.getNight() == 2
-    assert isinstance(s.currentState, EscapeTheNight)  # level2
-
-    s = cycleAllSearchSpots(2)
-    assert isinstance(s.currentState, EscapeTheNight)  # level3
-
-    s = cycleAllSearchSpots(3)
-    assert isinstance(s.currentState, EscapeTheNight)  # level4
-
-    s = cycleAllSearchSpots(4)
-    assert isinstance(s.currentState, GameEndState)
+    assert isinstance(s.currentState, es.EscapeTheNight)
 
 
 def test_arrest_nojack():
@@ -76,8 +63,8 @@ def test_arrest_nojack():
     # set night==1
     ee.emit(NightAdvanced.id, NightAdvanced(1))
 
-    s = FSM(ee, tf, gf)
-    s.switchToState(CluesAndSuspicion(ee, tf, gf, lxConfig))
+    s = GameFSM(ee, tf, gf)
+    s.switchToState(cl.CluesAndSuspicion(ee, tf, gf, lxConfig))
     # place jack
     ee.emit(JackPlaced.id, JackPlaced(at=gf.gJack.populateJackLoc("n406")))
     # for all police
@@ -98,7 +85,7 @@ def test_arrest_nojack():
         assert isinstance(s.getAvailableCommands()[1], PoliceArrest)
         s.processCmd(s.getAvailableCommands()[1])  # arrest
 
-    assert isinstance(s.currentState, EscapeTheNight)  # level2
+    assert isinstance(s.currentState, es.EscapeTheNight)  # level2
 
 
 def test_arrest_jackLost():
@@ -118,8 +105,8 @@ def test_arrest_jackLost():
     )
     ee.emit(NightAdvanced.id, NightAdvanced(1))
 
-    s = FSM(ee, tf, gf)
-    s.switchToState(CluesAndSuspicion(ee, tf, gf, lxConfig))
+    s = GameFSM(ee, tf, gf)
+    s.switchToState(cl.CluesAndSuspicion(ee, tf, gf, lxConfig))
 
     assert tf.getActiveActor().actorType == ActorType.police_1
 

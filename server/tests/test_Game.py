@@ -2,9 +2,8 @@ from Game import Game
 from events.GameEvent import ActorType
 from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.EscapeTheNight import EscapeTheNight
-from fsm.Hell import Hell
+from fsm.GameEndState import GameEndState
 from fsm.HuntingTheMonster import HuntingTheMonster
-from fsm.Level1State import Level1State
 import random
 
 
@@ -18,12 +17,10 @@ def getPolice():
     ]
 
 
-def test_round():
+def test_round_jackLose():
     game = Game()
     game.reset()
-    while (
-        not game.trackingFacade.isLastMove() and not game.trackingFacade.isLastNight()
-    ):
+    while not game.trackingFacade.isLastMove():
         assert isinstance(game.fsm.currentState, EscapeTheNight)
         assert game.trackingFacade.getActiveActor().actorType == ActorType.jack
         game.fsm.processCmd(random.choice(game.fsm.getAvailableCommands()))
@@ -39,5 +36,12 @@ def test_round():
             assert isinstance(game.fsm.currentState, CluesAndSuspicion)
             assert game.trackingFacade.getActiveActor().actorType == p
             while game.trackingFacade.getActiveActor().actorType == p:
-                game.fsm.processCmd(game.fsm.getAvailableCommands()[0])  # search
-    assert game.trackingFacade.getNight() == 4
+                assert isinstance(game.fsm.currentState, CluesAndSuspicion)
+                cmds = game.fsm.getAvailableCommands()
+                game.fsm.processCmd(cmds[0])  # search
+
+    # one last move jack
+    assert isinstance(game.fsm.currentState, EscapeTheNight)
+    assert game.trackingFacade.getActiveActor().actorType == ActorType.jack
+    game.fsm.processCmd(random.choice(game.fsm.getAvailableCommands()))
+    assert isinstance(game.fsm.currentState, GameEndState)

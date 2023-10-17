@@ -9,7 +9,7 @@ class MoveTracker:
     def __init__(self, ee: EventEmitter):
         super(MoveTracker, self).__init__()
         self.currentMove: int = 0
-        self.maxMoves = 20
+        self.maxMoves = 19
         self.ee = ee
         self.ee.on(MoveTrackSet.id, self.onMoveTrackSet)
         self.ee.on(JackMoved.id, self.onJackMoved)
@@ -23,7 +23,9 @@ class MoveTracker:
 
     def onJackMoved(self, ev: JackMoved):
         logging.info(f"incrementing step..")
-        self.currentMove += 1
 
-        if self.currentMove >= self.maxMoves:
+        if self.currentMove == self.maxMoves:
             self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())
+
+        else:
+            self.currentMove += 1

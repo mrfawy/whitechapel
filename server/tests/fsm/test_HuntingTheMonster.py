@@ -1,15 +1,12 @@
 from pymitter import EventEmitter
-from commands.JackCommands import MoveJackNormal
 from commands.PoliceCommands import MovePolice, PoliceActor
 
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType
-from events.JackEvent import JackPlaced
 from events.PoliceEvent import PolicePlaced
 from fsm.CluesAndSuspicion import CluesAndSuspicion
-from fsm.EscapeTheNight import EscapeTheNight
-from fsm.FSM import FSM
+from fsm.GameFSM import GameFSM
 from fsm.HuntingTheMonster import HuntingTheMonster
 from fsm.LevelConfig import LevelConfig
 import random
@@ -22,7 +19,7 @@ def test_default():
 
     lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
 
-    s = FSM(ee, tf, gf)
+    s = GameFSM(ee, tf, gf)
     s.switchToState(HuntingTheMonster(ee, tf, gf, lxConfig))
 
     # place police somewhere

@@ -3,25 +3,19 @@ from components.graph.GraphFacade import GraphFacade
 from components.graph.JackGraph import JackLocation
 from components.track.ActiveActorTracker import Actor
 from components.track.TrackingFacade import TrackingFacade
-from fsm.FSM import FSM
-from fsm.GameEndState import GameEndState
 from fsm.LevelConfig import LevelConfig
 
 import logging
 from typing import Optional, List
 from pymitter import EventEmitter
-from commands.Command import Command
+from commands.Command import Command, Noop
 from events.GameEvent import ActorActivated, ActorType, SpotActivated
 from events.JackEvent import ClueFound, JackArrested
 
-from fsm.FSM import FSM
 from fsm.LevelConfig import LevelConfig
 from collections import deque
 
 from fsm.State import State
-import fsm.Level2State as l2
-import fsm.Level3State as l3
-import fsm.Level4State as l4
 
 import fsm.EscapeTheNight as es
 
@@ -47,23 +41,24 @@ class CluesAndSuspicion(State):
             ]
         )
         self.spot_queue = deque()
+        self.ee.on(ActorActivated.id, self.onActorActivated)
+        self.ee.emit(ActorActivated.id, ActorActivated(self.queue.popleft()))
 
     def onEntry(self):
         logging.info("CluesAndSuspicion...")
-        self.ee.on(ActorActivated.id, self.onActorActivated)
-        self.ee.emit(ActorActivated.id, ActorActivated(self.queue.popleft()))
 
     def onExit(self):
         self.ee.off(ActorActivated.id, self.onActorActivated)
 
     def onActorActivated(self, ev: ActorActivated):
         # populate active spots queue
-
         policeLoc = self.trackingFacade.getPoliceLocation(
             self.trackingFacade.getActiveActor()
         )
         self.spot_queue = deque(self.graphFacade.adjSpots(policeLoc))
-        self.ee.emit(SpotActivated.id, SpotActivated(self.spot_queue.popleft()))
+        # n252 police cross has no spots!
+        if self.spot_queue:
+            self.ee.emit(SpotActivated.id, SpotActivated(self.spot_queue.popleft()))
 
     def getAvailableCommands(self) -> List[Command]:
         # either search/arrest spot x
@@ -77,6 +72,9 @@ class CluesAndSuspicion(State):
             self.possibleCommands.append(
                 PoliceArrest(police=PoliceActor(actorType=actor.actorType), at=spot)
             )
+        # n252 police cross has no spots!
+        else:
+            self.possibleCommands.append(Noop())
 
         return self.possibleCommands
 
@@ -85,9 +83,19 @@ class CluesAndSuspicion(State):
         if (
             isinstance(cmd, PoliceSearch)
             or isinstance(cmd, PoliceArrest)
+            or isinstance(cmd, Noop)
             and cmd.at.id in [l.at.id for l in self.possibleCommands]
         ):
-            if isinstance(cmd, PoliceSearch):
+            # no spots to search/arrest
+            if isinstance(cmd, Noop):
+                if len(self.queue):  # move to next agent
+                    self.ee.emit(
+                        ActorActivated.id, ActorActivated(self.queue.popleft())
+                    )
+                else:  # proceed to next state
+                    return self.proceedNextState()
+
+            elif isinstance(cmd, PoliceSearch):
                 # found clue
                 if self.trackingFacade.isClue(cmd.at):
                     self.ee.emit(ClueFound.id, ClueFound(cmd.at))
@@ -101,7 +109,7 @@ class CluesAndSuspicion(State):
                     self.ee.emit(
                         ActorActivated.id, ActorActivated(self.queue.popleft())
                     )
-                else:  # proceed to next state (level++, r jack win)
+                else:  # proceed to next state
                     return self.proceedNextState()
 
             # if issued arrest, move on to next agent if possible
@@ -109,14 +117,13 @@ class CluesAndSuspicion(State):
                 # if jack is busted!!
                 if self.trackingFacade.getJackLoc() == cmd.at:
                     self.ee.emit(JackArrested.id, JackArrested())
-
-                    return GameEndState(self.ee, self.trackingFacade, self.graphFacade)
+                    return
 
                 if len(self.queue):  # move to next agent
                     self.ee.emit(
                         ActorActivated.id, ActorActivated(self.queue.popleft())
                     )
-                else:  # proceed to next state (level++, r jack win)
+                else:  # proceed to next state
                     return self.proceedNextState()
 
         else:
@@ -126,22 +133,6 @@ class CluesAndSuspicion(State):
             return self
 
     def proceedNextState(self):
-        # if moves left
-        if not self.trackingFacade.isLastMove():
-            return es.EscapeTheNight(
-                self.ee, self.trackingFacade, self.graphFacade, self.levelConfig
-            )
-
-        else:
-            if self.trackingFacade.isLastNight():
-                return GameEndState(self.ee, self.trackingFacade, self.graphFacade)
-            # next night
-            n = self.trackingFacade.getNight()
-            if n == 1:
-                return l2.Level2State(self.ee, self.trackingFacade, self.graphFacade)
-
-            elif n == 2:
-                return l3.Level3State(self.ee, self.trackingFacade, self.graphFacade)
-
-            elif n == 3:
-                return l4.Level4State(self.ee, self.trackingFacade, self.graphFacade)
+        return es.EscapeTheNight(
+            self.ee, self.trackingFacade, self.graphFacade, self.levelConfig
+        )

@@ -4,8 +4,6 @@ from components.track.ActiveActorTracker import Actor
 from components.track.TrackingFacade import TrackingFacade
 from components.track.plan.MovementPlanner import MovementPlanner
 from events.PoliceEvent import PoliceMoved
-from fsm.CluesAndSuspicion import CluesAndSuspicion
-from fsm.FSM import FSM
 from fsm.LevelConfig import LevelConfig
 
 import logging
@@ -13,13 +11,13 @@ from typing import Optional, List
 from pymitter import EventEmitter
 from commands.Command import Command
 from events.GameEvent import ActorActivated, ActorType
-from events.JackEvent import JackHasNoValidMoves, JackMoved
 
-from fsm.FSM import FSM
 from fsm.LevelConfig import LevelConfig
 from collections import deque
 
 from fsm.State import State
+
+import fsm.CluesAndSuspicion as cl
 
 
 class HuntingTheMonster(State):
@@ -75,7 +73,7 @@ class HuntingTheMonster(State):
             self.ee.emit(PoliceMoved.id, PoliceMoved(cmd.police, cmd.to))
             # if last police moved, go next state
             if cmd.police.actorType == ActorType.police_5:
-                return CluesAndSuspicion(
+                return cl.CluesAndSuspicion(
                     self.ee,
                     self.trackingFacade,
                     self.graphFacade,

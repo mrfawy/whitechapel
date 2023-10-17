@@ -9,8 +9,7 @@ from components.track.plan.MovementPlanner import MovementPlanner
 from events.GameEvent import ActorActivated, ActorType
 from events.JackEvent import JackHasNoValidMoves, JackMoved
 
-from fsm.FSM import FSM
-from fsm.HuntingTheMonster import HuntingTheMonster
+import fsm.HuntingTheMonster as hm
 from fsm.LevelConfig import LevelConfig
 from fsm.State import State
 
@@ -54,7 +53,7 @@ class EscapeTheNight(State):
             l.to for l in self.possibleCommands
         ]:
             self.ee.emit(JackMoved.id, JackMoved(cmd.to))
-            return HuntingTheMonster(
+            return hm.HuntingTheMonster(
                 self.ee, self.trackingFacade, self.graphFacade, self.levelConfig
             )
         else:

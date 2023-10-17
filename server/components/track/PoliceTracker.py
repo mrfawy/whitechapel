@@ -9,7 +9,7 @@ from components.graph.JackGraph import JackLocation
 from components.graph.PoliceGraph import PoliceGraph, PoliceLocation
 from events.GameEvent import ActorType
 
-from events.PoliceEvent import PolicePlaced
+from events.PoliceEvent import PoliceMoved, PolicePlaced
 
 import GraphTraversal as gt
 import networkx as nx
@@ -22,6 +22,7 @@ class PoliceTracker:
         self.graphFacade = graphFacade
         self.reset()
         self.ee.on(PolicePlaced.id, self.onPolicePlaced)
+        self.ee.on(PoliceMoved.id, self.onPoliceMoved)
 
     def getPoliceLoc(self, actorType: ActorType) -> PoliceLocation:
         return self._policeLoc[actorType]
@@ -35,6 +36,10 @@ class PoliceTracker:
     def onPolicePlaced(self, ev: PolicePlaced):
         logging.info(f"tracking police :{ev.actor} placed at:@{ev.at}")
         self._policeLoc[ev.actor.actorType] = ev.at
+
+    def onPoliceMoved(self, ev: PoliceMoved):
+        logging.info(f"tracking police :{ev.police} placed at:@{ev.to}")
+        self._policeLoc[ev.police.actorType] = ev.to
 
     def getPossibleMoves(self, actorType: ActorType) -> List[PoliceLocation]:
         # get adjacent crossing

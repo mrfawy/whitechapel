@@ -6,13 +6,13 @@ from gymnasium import spaces
 
 import gymnasium.spaces.utils as su
 
-from cust_env.SpaceFactory import SpaceFactory
+from cust_env.adapter.JackAdapter import JackAdapter
 
 
 class JackCoreNet(nn.Module):
-    def __init__(self, device):
+    def __init__(self, adapter: JackAdapter, device):
         super(JackCoreNet, self).__init__()
-        sp, _ = SpaceFactory().getJackObservationSpace()
+        sp, _ = adapter.getJackObservationSpace()
         self.input_dim = len(su.flatten(sp, sp.sample()))
         self.output_dim = 512
         self.layers = nn.Sequential(

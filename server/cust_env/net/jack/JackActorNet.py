@@ -4,19 +4,20 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from cust_env.SpaceFactory import SpaceFactory
 import gymnasium.spaces.utils as su
 import numpy as np
 
+from cust_env.adapter.JackAdapter import JackAdapter
+
 
 class JackActorNet(Actor):
-    def __init__(self, core_net, device):
+    def __init__(self, core_net, adapter: JackAdapter, device):
         super(JackActorNet, self).__init__(core_net, [], device=device)
         self.core_net = core_net
 
         self.input_dim = getattr(core_net, "output_dim")
 
-        sp = SpaceFactory().getJackActionSpace()
+        sp = adapter.getJackActionSpace()
         self.output_dim = len(su.flatten(sp, sp.sample()))
 
         self.layers = nn.Sequential(

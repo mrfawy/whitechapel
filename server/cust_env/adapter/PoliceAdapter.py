@@ -24,7 +24,7 @@ class PoliceAdapter(EnvAdapter):
         sp = spaces.Dict(
             {
                 "night": spaces.Discrete(4),
-                "move": spaces.Discrete(20),
+                "move": spaces.Discrete(21),
                 "jackLocBelief": spaces.Box(0, 1, (self.spotNum,)),
                 "jackgoalBelief": spaces.Box(0, 1, (self.spotNum,)),
                 "activeSpot": spaces.Discrete(

@@ -1,20 +1,27 @@
 import pygame
 
 from components.track.PoliceTracker import PoliceTracker
+from components.track.TrackingFacade import TrackingFacade
 
 from ui.utils import fx, fy, fa
 
 
 class UIPolice:
-    def __init__(self, screen: pygame.Surface, policeTracker: PoliceTracker):
+    def __init__(self, screen: pygame.Surface, tf: TrackingFacade):
         super(UIPolice, self).__init__()
         self.screen = screen
-        self.policeTracker = policeTracker
+        self.trackingFacade = tf
         self.police_color_map = []
 
     def draw(self):
-        for loc in self.policeTracker.getAllPoliceLocations():
+        for loc in self.trackingFacade.getAllPoliceLocations():
             self.draw_police((255, 255, 0, 200), (int(fx(loc.x)), int(fx(loc.y))))
+        # show spot
+        spot = self.trackingFacade.getActiveSpot()
+        if spot:
+            self.draw_circle_alpha(
+                self.screen, (0, 0, 255, 128), (int(fx(spot.x)), int(fx(spot.y))), 15
+            )
 
     def draw_police(self, color, center):
         w = int(self.screen.get_rect().width * 0.01)

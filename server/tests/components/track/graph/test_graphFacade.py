@@ -42,7 +42,6 @@ def test_getPossibleNormalMoves_BlockedAll():
         gf.populateCrossing("n81"),
     ]
     res = gf.getPossibleNormalMoves(jackLoc, policeLcations)
-    print(f"xx:{res}")
     assert len(res) == 0
 
 

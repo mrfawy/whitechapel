@@ -21,7 +21,10 @@ from torch.utils.tensorboard import SummaryWriter
 
 from WhiteChapelEnv import WhiteChapelEnv
 from cust_env.PolicyFactory import PolicyFactory
+from cust_env.adapter.JackAdapter import JackAdapter
+from cust_env.adapter.PoliceAdapter import PoliceAdapter
 from events.GameEvent import ActorType
+from Game import Game
 
 
 def get_parser() -> argparse.ArgumentParser:
@@ -142,7 +145,10 @@ def train_agent(
 
     # ======== agent setup =========
     policy, optim, agents = get_agents(
-        args, agent_jack=agent_jack, agent_police=agent_police, optim=optim
+        args,
+        agent_jack=agent_jack,
+        agent_police=agent_police,
+        optim=optim,
     )
 
     # ======== collector setup =========
@@ -209,7 +215,9 @@ def watch(
 ) -> None:
     env = DummyVectorEnv([lambda: get_env(render_mode="human")])
     policy, optim, agents = get_agents(
-        args, agent_jack=agent_jack, agent_police=agent_police
+        args,
+        agent_jack=agent_jack,
+        agent_police=agent_police,
     )
     policy.eval()
     policy.policies[agents[args.agent_id - 1]]
@@ -226,6 +234,7 @@ if __name__ == "__main__":
 
     Game.setupLogger()
     args = get_args()
-    result, agent = train_agent(args)
-    print("================= trianing done ===========================")
-    watch(args, agent)
+    # result, agent = train_agent(args)
+    # print("================= trianing done ===========================")
+    # watch(args, agent)
+    watch(args)

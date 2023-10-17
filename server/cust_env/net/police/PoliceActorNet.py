@@ -6,17 +6,17 @@ import numpy as np
 
 
 import gymnasium.spaces.utils as su
-from cust_env.SpaceFactory import SpaceFactory
+from cust_env.adapter.PoliceAdapter import PoliceAdapter
 
 
 class PoliceActorNet(Actor):
-    def __init__(self, core_net, device):
+    def __init__(self, core_net, adapter: PoliceAdapter, device):
         super(PoliceActorNet, self).__init__(core_net, [], device=device)
         self.core_net = core_net
 
         self.input_dim = getattr(core_net, "output_dim")
 
-        sp = SpaceFactory().getPoliceActionSpace()
+        sp = adapter.getPoliceActionSpace()
         self.output_dim = len(su.flatten(sp, sp.sample()))
 
         self.layers = nn.Sequential(

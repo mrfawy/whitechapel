@@ -3,15 +3,16 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-from cust_env.SpaceFactory import SpaceFactory
 import gymnasium.spaces.utils as su
+
+from cust_env.adapter.PoliceAdapter import PoliceAdapter
 
 
 class PoliceCoreNet(nn.Module):
-    def __init__(self, device):
+    def __init__(self, adapter: PoliceAdapter, device):
         super(PoliceCoreNet, self).__init__()
 
-        sp, _ = SpaceFactory().getPoliceObservationSpace()
+        sp, _ = adapter.getPoliceObservationSpace()
         self.input_dim = len(su.flatten(sp, sp.sample()))
         self.output_dim = 512
         self.layers = nn.Sequential(

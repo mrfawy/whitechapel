@@ -5,9 +5,6 @@ import torch
 
 import torch
 import torch.nn as nn
-import gymnasium.spaces.utils as su
-
-from cust_env.SpaceFactory import SpaceFactory
 
 
 class JackCriticNet(Critic):

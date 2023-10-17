@@ -8,9 +8,9 @@ from pettingzoo import AECEnv
 
 from Game import Game
 from SpaceFactory import SpaceFactory
+from cust_env.Adapter import EnvAdapter
 from events.GameEvent import ActorType
 from ui.ui import UI
-import Adapter as ad
 
 
 class WhiteChapelEnv(AECEnv, EzPickle):
@@ -55,22 +55,23 @@ class WhiteChapelEnv(AECEnv, EzPickle):
         return su.flatten(ob_sp, ob), am
 
     def observePolice(self):
+        adapter = EnvAdapter(self.game.trackingFacade, self.game.graphFacade)
         ob_sp, am = self.sf.getPoliceObservationSpace()
 
         ob = {
             "night": self.game.trackingFacade.getNight(),
             "move": self.game.trackingFacade.getMove(),
-            "jackLocBelief": ad.processBelief(
+            "jackLocBelief": adapter.belief2Vec(
                 self.game.trackingFacade.jackTracker.jackLoc_belief
             ),
-            "jackgoalBelief": ad.processBelief(
+            "jackgoalBelief": adapter.belief2Vec(
                 self.game.trackingFacade.jackTracker.jackGoal_belief
             ),
             "activeSpot": self.game.trackingFacade.getActiveSpot().idx + 1
             if self.game.trackingFacade.getActiveSpot()
             else 0,
-            "activeMember": ad.getActivePoliceIdx(
-                self.game.trackingFacade.getActiveActor().actorType
+            "activeMember": adapter.actorToIdx(
+                self.game.trackingFacade.getActiveActor()
             ),
             "policeLoc": [
                 l.idx for l in self.game.trackingFacade.getAllPoliceLocations()
@@ -87,7 +88,7 @@ class WhiteChapelEnv(AECEnv, EzPickle):
     def stepPolice(self, action):
         print("police acting")
         cmd = ad.actionToCmd_police(
-            action, self.game.policeTracker.gPolice, self.game.activeActorTracker
+            action, self.game.trackingFacade, self.game.graphFacade
         )
         self.game.fsm.processCmd(cmd)
 
@@ -127,7 +128,7 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             "action_mask": {"jack": jack_am, "police": police_am},
         }
 
-        print(self.game.fsm.currentState.currentState)
+        print(self.game.fsm.currentState)
 
         return out
 

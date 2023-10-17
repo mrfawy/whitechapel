@@ -20,6 +20,9 @@ class GraphFacade:
     def getAllSpots(self) -> List[JackLocation]:
         return self.gJack.getAllLocations()
 
+    def getAllCrossings(self) -> List[PoliceLocation]:
+        return self.gPolice.getAllLocations()
+
     def getAdjCross(self, loc: PoliceLocation) -> List[PoliceLocation]:
         return self.gPolice.getAdjCross(loc)
 

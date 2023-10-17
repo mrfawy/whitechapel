@@ -8,7 +8,6 @@ from components.graph.JackGraph import JackGraph, JackLocation
 from components.graph.PoliceGraph import PoliceGraph
 from components.track.ActiveActorTracker import ActiveActorTracker, Actor
 from components.track.TrackingFacade import TrackingFacade
-from cust_env.SpaceFactory import SpaceFactory
 import numpy as np
 
 from events.GameEvent import ActorType

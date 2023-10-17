@@ -7,8 +7,8 @@ from gymnasium.utils import EzPickle
 from pettingzoo import AECEnv
 
 from Game import Game
-from SpaceFactory import SpaceFactory
-from cust_env.Adapter import EnvAdapter
+from cust_env.adapter.JackAdapter import JackAdapter
+from cust_env.adapter.PoliceAdapter import PoliceAdapter
 from events.GameEvent import ActorType
 from ui.ui import UI
 
@@ -49,28 +49,29 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             ],
         }
 
-        ob_sp, am = self.sf.getJackObservationSpace()
-        am = ad.commandsToMask_jack(self.game.fsm.currentState.getAvailableCommands())
+        ob_sp, am = self.jackAdapter.getJackObservationSpace()
+        am = self.jackAdapter.commandsToMask(
+            self.game.fsm.currentState.getAvailableCommands()
+        )
 
         return su.flatten(ob_sp, ob), am
 
     def observePolice(self):
-        adapter = EnvAdapter(self.game.trackingFacade, self.game.graphFacade)
-        ob_sp, am = self.sf.getPoliceObservationSpace()
+        ob_sp, am = self.policeAdapter.getPoliceObservationSpace()
 
         ob = {
             "night": self.game.trackingFacade.getNight(),
             "move": self.game.trackingFacade.getMove(),
-            "jackLocBelief": adapter.belief2Vec(
+            "jackLocBelief": self.policeAdapter.belief2Vec(
                 self.game.trackingFacade.jackTracker.jackLoc_belief
             ),
-            "jackgoalBelief": adapter.belief2Vec(
+            "jackgoalBelief": self.policeAdapter.belief2Vec(
                 self.game.trackingFacade.jackTracker.jackGoal_belief
             ),
             "activeSpot": self.game.trackingFacade.getActiveSpot().idx + 1
             if self.game.trackingFacade.getActiveSpot()
             else 0,
-            "activeMember": adapter.actorToIdx(
+            "activeMember": self.policeAdapter.actorToIdx(
                 self.game.trackingFacade.getActiveActor()
             ),
             "policeLoc": [
@@ -78,8 +79,8 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             ],
         }
 
-        ob_sp, am = self.sf.getPoliceObservationSpace()
-        am = ad.commandsToMask_police(
+        ob_sp, am = self.policeAdapter.getPoliceObservationSpace()
+        am = self.policeAdapter.commandsToMask(
             self.game.fsm.currentState.getAvailableCommands(),
         )
 
@@ -87,9 +88,8 @@ class WhiteChapelEnv(AECEnv, EzPickle):
 
     def stepPolice(self, action):
         print("police acting")
-        cmd = ad.actionToCmd_police(
-            action, self.game.trackingFacade, self.game.graphFacade
-        )
+        adapter = PoliceAdapter(self.game.trackingFacade, self.game.graphFacade)
+        cmd = adapter.actionToCmd(action)
         self.game.fsm.processCmd(cmd)
 
         self.rewards[self.agent_selection] = -0.1  # neg for passing time
@@ -97,7 +97,8 @@ class WhiteChapelEnv(AECEnv, EzPickle):
 
     def stepJack(self, action):
         print(f"jack acting:{action}")
-        cmd = ad.actionToCmd_jack(action, self.game.graphFacade.gJack)
+        adapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
+        cmd = adapter.actionToCmd(action)
         self.game.fsm.processCmd(cmd)
 
         self.rewards[self.agent_selection] = -0.1  # neg for passing time
@@ -133,8 +134,8 @@ class WhiteChapelEnv(AECEnv, EzPickle):
         return out
 
     def observation_space(self, agent):
-        jack_obs, jack_am = self.sf.getJackObservationSpace()
-        police_obs, police_am = self.sf.getPoliceObservationSpace()
+        jack_obs, jack_am = self.jackAdapter.getJackObservationSpace()
+        police_obs, police_am = self.policeAdapter.getPoliceObservationSpace()
         out = spaces.Dict(
             {
                 "observation": spaces.Dict(
@@ -145,7 +146,7 @@ class WhiteChapelEnv(AECEnv, EzPickle):
                 ),
                 "action_mask": spaces.Dict(
                     {
-                        "jack": jack_am,  # todo fix 100 to correct size
+                        "jack": jack_am,
                         "police": police_am,
                     }
                 ),
@@ -156,8 +157,8 @@ class WhiteChapelEnv(AECEnv, EzPickle):
     def action_space(self, agent):
         return spaces.Dict(
             {
-                "jack": self.sf.getJackActionSpace(),
-                "police": self.sf.getPoliceActionSpace(),
+                "jack": self.jackAdapter.getJackActionSpace(),
+                "police": self.policeAdapter.getPoliceActionSpace(),
             }
         )
 
@@ -165,12 +166,16 @@ class WhiteChapelEnv(AECEnv, EzPickle):
         self.game = Game()
         self.agents = ["jack", "police"]
         self.possible_agents = self.agents  # agents don't leave
-        self.sf = SpaceFactory()
         self.rewards = {i: 0 for i in self.agents}
         self.terminations = {i: False for i in self.agents}
         self.truncations = {i: False for i in self.agents}
         self.infos = {i: {} for i in self.agents}
         self.agent_selection = self.getAgent()
+
+        self.jackAdapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
+        self.policeAdapter = PoliceAdapter(
+            self.game.trackingFacade, self.game.graphFacade
+        )
 
         if self.render_mode == "human":
             self.ui = UI(self.game)

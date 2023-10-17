@@ -3,15 +3,44 @@ from commands.Command import Command, Noop
 from commands.PoliceCommands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
-from cust_env.SpaceFactory import SpaceFactory
 import numpy as np
 
 from cust_env.adapter.EnvAdapter import EnvAdapter
 
 
+import gymnasium.spaces as spaces
+
+import gymnasium.spaces.utils as su
+
+
 class PoliceAdapter(EnvAdapter):
     def __init__(self, tf: TrackingFacade, gf: GraphFacade):
         super(PoliceAdapter, self).__init__(tf, gf)
+        self.spotNum = len(self.jackLoc_idx_n)
+        self.crossNum = len(self.policeLoc_idx_n)
+
+    def getPoliceObservationSpace(self):
+        maskLen = len(su.flatten_space(self.getPoliceActionSpace()).sample())
+        sp = spaces.Dict(
+            {
+                "night": spaces.Discrete(4),
+                "move": spaces.Discrete(20),
+                "jackLocBelief": spaces.Box(0, 1, (self.spotNum,)),
+                "jackgoalBelief": spaces.Box(0, 1, (self.spotNum,)),
+                "activeSpot": spaces.Discrete(
+                    self.spotNum + 1
+                ),  # to search/arrest +1, if no spot selected
+                "activeMember": spaces.Discrete(1 + 5),  # no active
+                "policeLoc": spaces.MultiDiscrete([self.crossNum] * 5),
+            }
+        )
+        action_mask = spaces.Box(0, 1, (maskLen,), dtype=np.int16)
+
+        return sp, action_mask
+
+    def getPoliceActionSpace(self):
+        sp = spaces.Discrete(self.crossNum + 3)  # noop,seach,arrest, or move
+        return sp
 
     def actionToCmd(self, action) -> Command:
         actor = PoliceActor(actorType=self.trackingFacade.getActiveActor().actorType)
@@ -26,7 +55,7 @@ class PoliceAdapter(EnvAdapter):
             return MovePolice(police=actor, to=to)
 
     def commandsToMask(self, cmds: List[Command]) -> np.ndarray:
-        _, am = SpaceFactory().getPoliceObservationSpace()
+        _, am = self.getPoliceObservationSpace()
         am = np.zeros_like(am.sample())
         # noop,seach,arrest, or move
         for c in cmds:

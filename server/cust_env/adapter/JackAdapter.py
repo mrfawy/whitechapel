@@ -3,15 +3,40 @@ from commands.Command import Command, Noop
 from commands.JackCommands import MoveJackNormal
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
-from cust_env.SpaceFactory import SpaceFactory
 import numpy as np
 
 from cust_env.adapter.EnvAdapter import EnvAdapter
+
+import gymnasium.spaces as spaces
+
+import gymnasium.spaces.utils as su
 
 
 class JackAdapter(EnvAdapter):
     def __init__(self, tf: TrackingFacade, gf: GraphFacade):
         super(JackAdapter, self).__init__(tf, gf)
+        self.spotNum = len(self.jackLoc_idx_n)
+        self.crossNum = len(self.policeLoc_idx_n)
+
+    def getJackObservationSpace(self):
+        maskLen = len(su.flatten_space(self.getJackActionSpace()).sample())
+        sp = spaces.Dict(
+            {
+                "night": spaces.Discrete(4),
+                "move": spaces.Discrete(20),
+                "jackLoc": spaces.Discrete(self.spotNum),
+                "jackGoal": spaces.Discrete(self.spotNum),
+                "policeLoc": spaces.MultiDiscrete([self.crossNum] * 5),
+            }
+        )
+
+        action_mask = spaces.Box(0, 1, (maskLen,), dtype=np.int16)
+
+        return sp, action_mask
+
+    def getJackActionSpace(self):
+        sp = spaces.Discrete(len(self.jackLoc_idx_n) + 1)  # noop or move
+        return sp
 
     def actionToCmd(self, action) -> Command:
         if action == 0:  # noop
@@ -21,7 +46,7 @@ class JackAdapter(EnvAdapter):
             return MoveJackNormal(to)
 
     def commandsToMask(self, cmds: List[Command]) -> np.ndarray:
-        _, am = SpaceFactory().getJackObservationSpace()
+        _, am = self.getJackObservationSpace()
         am = np.zeros_like(am.sample())
 
         for c in cmds:

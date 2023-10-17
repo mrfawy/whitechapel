@@ -2,9 +2,14 @@ from pymitter import EventEmitter
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import GameReset
+from events.JackEvent import JackArrivedHideout
 
 from fsm.FSM import FSM
+from fsm.GameEndState import GameEndState
 from fsm.Level1State import Level1State
+import fsm.Level2State as l2
+import fsm.Level3State as l3
+import fsm.Level4State as l4
 
 
 class GameFSM(FSM):
@@ -13,6 +18,24 @@ class GameFSM(FSM):
     ):
         super(GameFSM, self).__init__(ee, trackingFacade, graphFacade)
         self.ee.on(GameReset.id, self.onGameReset)
+        self.ee.on(JackArrivedHideout.id, self.onJackArrivedHideout)
+
+    def onJackArrivedHideout(self, ev: JackArrivedHideout):
+        if self.trackingFacade.isLastNight():
+            self.switchToState(
+                GameEndState(self.ee, self.trackingFacade, self.graphFacade)
+            )
+        # next night
+        else:
+            n = self.trackingFacade.getNight()
+            if n == 1:
+                return l2.Level2State(self.ee, self.trackingFacade, self.graphFacade)
+
+            elif n == 2:
+                return l3.Level3State(self.ee, self.trackingFacade, self.graphFacade)
+
+            elif n == 3:
+                return l4.Level4State(self.ee, self.trackingFacade, self.graphFacade)
 
     def onGameReset(self, arg):
         self.switchToState(Level1State(self.ee, self.trackingFacade, self.graphFacade))

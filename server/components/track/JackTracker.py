@@ -10,7 +10,13 @@ from components.graph.BoardGraph import BoardGraph
 from components.graph.JackGraph import JackGraph
 from events.GameEvent import GameReset
 
-from events.JackEvent import ClueFound, JackMoved, JackPlaced, JackSelectedHideout
+from events.JackEvent import (
+    ClueFound,
+    JackArrivedHideout,
+    JackMoved,
+    JackPlaced,
+    JackSelectedHideout,
+)
 import logging
 
 
@@ -63,6 +69,9 @@ class JackTracker:
     def onJackMoved(self, ev: JackMoved):
         self.jackHistory.append(ev.to)
         self.jackLoc = ev.to
+        # jack made it to goal
+        if self.jackLoc == self.jackGoal:
+            self.ee.emit(JackArrivedHideout.id, JackArrivedHideout(at=self.jackGoal))
 
     def onClueFound(self, ev: ClueFound):
         logging.info(f"Clue Found at:{ev.at}")

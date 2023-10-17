@@ -5,7 +5,7 @@ from commands.JackCommands import MoveJackNormal
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType
-from events.JackEvent import JackPlaced
+from events.JackEvent import JackPlaced, JackSelectedHideout
 from fsm.EscapeTheNight import EscapeTheNight
 from fsm.FSM import FSM
 from fsm.HuntingTheMonster import HuntingTheMonster
@@ -25,6 +25,11 @@ def test_default():
     # place jack somewhere
     ee.emit(JackPlaced.id, JackPlaced(random.choice(gf.getAllSpots())))
 
+    # set goal somewhere
+    ee.emit(
+        JackSelectedHideout.id,
+        JackSelectedHideout(at=gf.populateSpot("n83")),
+    )
     # check jack activated
     assert tf.getActiveActor().actorType == ActorType.jack
 

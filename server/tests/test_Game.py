@@ -20,6 +20,7 @@ def getPolice():
 
 def test_round():
     game = Game()
+    game.reset()
     while (
         not game.trackingFacade.isLastMove() and not game.trackingFacade.isLastNight()
     ):

@@ -1,4 +1,5 @@
 from copy import deepcopy
+from typing import Optional
 from uuid import uuid4
 from tianshou.policy import BasePolicy
 import torch
@@ -27,13 +28,19 @@ class ModelBank:
         torch.save(pol.state_dict(), path)
         return id
 
-    def loadPolice(self, id: str):
+    def loadPolice(self, id: Optional[str] = None) -> BasePolicy:
         base = PolicyFactory().getPolicePolicy()
-        return self.load(self.policePath, id, base)
+        if id:
+            return self.load(self.policePath, id, base)
+        else:
+            return base
 
-    def loadJack(self, id: str):
+    def loadJack(self, id: Optional[str] = None) -> BasePolicy:
         base = PolicyFactory().getJackPolicy()
-        return self.load(self.jackPath, id, base)
+        if id:
+            return self.load(self.jackPath, id, base)
+        else:
+            return base
 
     def load(self, path: str, id: str, base: BasePolicy) -> BasePolicy:
         m = deepcopy(base)

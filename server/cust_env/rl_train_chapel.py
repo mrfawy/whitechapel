@@ -65,14 +65,13 @@ class Trainer:
         self,
         jack_pol_id: Optional[str] = None,
         police_pol_id: Optional[str] = None,
-        optim: Optional[torch.optim.Optimizer] = None,
-    ) -> Tuple[BasePolicy, torch.optim.Optimizer]:
+    ) -> BasePolicy:
         agent_jack = self.modelBank.loadJack(jack_pol_id)
         agent_police = self.modelBank.loadPolice(police_pol_id)
 
         agents = [agent_jack, agent_police]
         policy = MultiAgentPolicyManager(agents, self.get_env())
-        return policy, optim
+        return policy
 
     def get_env(self, render_mode: str = None):
         raw = WhiteChapelEnv(render_mode)
@@ -101,14 +100,16 @@ class Trainer:
         self,
         jack_pol_id: Optional[str] = None,
         police_pol_id: Optional[str] = None,
-        optim: Optional[torch.optim.Optimizer] = None,
     ) -> Tuple[dict, BasePolicy]:
         # ======== environment setup =========
         train_envs = DummyVectorEnv([self.get_env for _ in range(self.env_train_num)])
         test_envs = DummyVectorEnv([self.get_env for _ in range(self.env_test_num)])
 
         # ======== agent setup =========
-        policy, optim, _ = self.get_agents(
+        (
+            policy,
+            optim,
+        ) = self.get_agents(
             jack_pol_id,
             police_pol_id,
             optim=optim,
@@ -137,7 +138,7 @@ class Trainer:
             reward_metric=self.reward_metric,
         ).run()
 
-        return result, policy.policies[self.agentToTrain]
+        return result, policy
 
     # ======== a test function that tests a pre-trained agent ======
     def watch(
@@ -146,7 +147,7 @@ class Trainer:
         police_pol_id: Optional[str] = None,
     ) -> None:
         env = DummyVectorEnv([lambda: self.get_env(render_mode="human")])
-        policy, _ = self.get_agents(jack_pol_id, police_pol_id)
+        policy = self.get_agents(jack_pol_id, police_pol_id)
         policy.eval()
         collector = Collector(policy, env)
         result = collector.collect(n_episode=5)

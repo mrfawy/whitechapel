@@ -23,9 +23,7 @@ class PolicyFactory:
         self.policeAdapter = PoliceAdapter(g.trackingFacade, g.graphFacade)
 
     def getLearnablePolicy(self, actor: Actor, critic: Critic, lr=1e-4):
-        optim = torch.optim.Adam(
-            ActorCritic(actor, critic).parameters(), lr=lr, eps=1e-4
-        )
+        optim = torch.optim.Adam(ActorCritic(actor, critic).parameters(), lr=lr)
         # define policy
         dist = lambda p: torch.distributions.Categorical(logits=p)
         agent_learn = PPOPolicy(actor, critic, optim, dist)

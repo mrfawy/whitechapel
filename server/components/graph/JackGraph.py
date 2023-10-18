@@ -58,3 +58,6 @@ class JackGraph:
 
     def getAdj(self, src: JackLocation) -> List[JackLocation]:
         return [self.populateJackLoc(n) for n in list(nx.neighbors(self.gJack, src.id))]
+
+    def dist(self, src: JackLocation, dst: JackLocation) -> int:
+        return nx.algorithms.shortest_path_length(self.gJack, src.id, dst.id)

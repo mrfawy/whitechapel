@@ -7,9 +7,11 @@ from gymnasium.utils import EzPickle
 from pettingzoo import AECEnv
 
 from Game import Game, GameStatus
+from cust_env.Potential import Potential
 from cust_env.adapter.JackAdapter import JackAdapter
 from cust_env.adapter.PoliceAdapter import PoliceAdapter
 from events.GameEvent import ActorType
+from fsm.GameEndState import GameEndState, GameStatusReason
 from ui.ui import UI
 
 
@@ -103,11 +105,29 @@ class WhiteChapelEnv(AECEnv, EzPickle):
 
         self.rewards[self.agent_selection] = -0.1  # neg for passing time
 
+    # reward from jack POV
+    def calcRewards(
+        self, p1: Potential, p2: Potential, end: GameEndState = None
+    ) -> float:
+        if end and end.jackWon:
+            return 1.0
+        maxDist = 12  # check graphFacade.getMaxDist()
+        r1 = (p1.distToGoal - p2.distToGoal) / maxDist
+        r2 = (p2.distToAgents - p1.distToAgents) / maxDist
+        r2 = -0.5  # penality for passing time
+        return r1 + r2
+
     def step(self, action):
+        p1 = Potential(self.game.trackingFacade, self.game.graphFacade)
         if self.agent_selection == "police":
             self.stepPolice(action)
         else:
             self.stepJack(action)
+
+        p2 = Potential(self.game.trackingFacade, self.game.graphFacade)
+        r = self.calcRewards(p1, p2)
+        self.rewards["jack"] = r
+        self.rewards["police"] = -1 * r
 
         self.agent_selection = self.getAgent()
 

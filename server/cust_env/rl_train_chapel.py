@@ -234,7 +234,7 @@ if __name__ == "__main__":
 
     Game.setupLogger()
     args = get_args()
-    # result, agent = train_agent(args)
-    # print("================= trianing done ===========================")
-    # watch(args, agent)
+    result, agent = train_agent(args)
+    print("================= trianing done ===========================")
+    watch(args, agent)
     watch(args)

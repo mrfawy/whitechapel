@@ -48,3 +48,38 @@ def test_getPossibleNormalMoves_BlockedAll():
 def test_getallSpots():
     gf = GraphFacade()
     assert len(gf.getAllSpots()) == 195
+
+
+def test_adjSpots():
+    gf = GraphFacade()
+    policeLoc = gf.gPolice.populatePoliceLoc("n151")
+    res = gf.adjSpots(policeLoc)
+    expected = [gf.gJack.populateJackLoc(n) for n in ["n407", "n408", "n393"]]
+    assert len(res) == len(expected)
+    for e in res:
+        assert e in expected
+
+
+def test_dist():
+    gf = GraphFacade()
+    p1 = gf.populateSpot("n83")
+    p2 = gf.populateSpot("n40")
+    assert gf.dist(p1, p2) == 2
+
+
+def test_getMaxDist():
+    gf = GraphFacade()
+    assert gf.getMaxDist() == 12
+
+
+def test_distToAgent():
+    gf = GraphFacade()
+    p1 = gf.populateSpot("n83")
+    p2 = gf.populateCrossing("n73")
+    assert gf.distToAgent(p1, p2) == 1
+
+    p2 = gf.populateCrossing("n81")
+    assert gf.distToAgent(p1, p2) == 0
+
+    p2 = gf.populateCrossing("n39")
+    assert gf.distToAgent(p1, p2) == 2

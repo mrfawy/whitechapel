@@ -70,3 +70,21 @@ class GraphFacade:
         out = [self.gJack.populateJackLoc(n) for n in res]
 
         return out
+
+    def dist(self, src: JackLocation, dst: JackLocation) -> int:
+        return self.gJack.dist(src, dst)
+
+    # get min dist to nearest adj spot
+    def distToAgent(self, src: JackLocation, cross: PoliceLocation) -> int:
+        adj = self.adjSpots(cross)
+        res = 1e3
+        for l in adj:
+            res = min(res, self.dist(src, l))
+        return int(res)
+
+    def getMaxDist(self):
+        d = 0
+        for i in self.getAllSpots():
+            for j in self.getAllSpots():
+                d = max(d, self.dist(i, j))
+        return d

@@ -106,13 +106,9 @@ class Trainer:
         test_envs = DummyVectorEnv([self.get_env for _ in range(self.env_test_num)])
 
         # ======== agent setup =========
-        (
-            policy,
-            optim,
-        ) = self.get_agents(
+        policy = self.get_agents(
             jack_pol_id,
             police_pol_id,
-            optim=optim,
         )
 
         # ======== collector setup =========
@@ -163,6 +159,6 @@ if __name__ == "__main__":
 
     Game.setupLogger()
     trainer = Trainer(TrainableAgent.jack)
-    # result, agent = trainer.train_agent()
-    # print("================= trianing done ===========================")
-    trainer.watch(None, None)
+    result, agent = trainer.train_agent()
+    print("================= trianing done ===========================")
+    # trainer.watch(None, None)

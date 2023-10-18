@@ -20,10 +20,10 @@ from cust_env.adapter.PoliceAdapter import PoliceAdapter
 from events.GameEvent import ActorType
 from Game import Game
 
-from enum import Enum
+from enum import IntEnum
 
 
-class TrainableAgent(Enum):
+class TrainableAgent(IntEnum):
     jack = 0
     police = 1
 
@@ -69,6 +69,7 @@ class Trainer:
         agent_jack = self.modelBank.loadJack(jack_pol_id)
         agent_police = self.modelBank.loadPolice(police_pol_id)
 
+        # follow enum order of TrainableAgent
         agents = [agent_jack, agent_police]
         policy = MultiAgentPolicyManager(agents, self.get_env())
         return policy
@@ -79,15 +80,15 @@ class Trainer:
 
     def save_best_fn(self, policy):
         if self.agentToTrain == TrainableAgent.jack:
-            self.modelBank.storeJack(policy.policies[self.agentToTrain])
+            self.modelBank.storeJack(policy.policies["jack"])
         else:
-            self.modelBank.storePolice(policy.policies[self.agentToTrain])
+            self.modelBank.storePolice(policy.policies["police"])
 
     def stop_fn(self, mean_rewards):
         return mean_rewards >= self.win_rate
 
     def reward_metric(self, rews):
-        return rews[:, self.agentToTrain]
+        return rews[:, int(self.agentToTrain)]
 
     def getLogger(self):
         log_path = os.path.join(self.logdir, "whitechapel", "ppo")
@@ -157,7 +158,7 @@ if __name__ == "__main__":
 
     import Game
 
-    Game.setupLogger()
+    # Game.setupLogger()
     trainer = Trainer(TrainableAgent.jack)
     result, agent = trainer.train_agent()
     print("================= trianing done ===========================")

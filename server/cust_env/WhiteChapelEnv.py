@@ -90,13 +90,11 @@ class WhiteChapelEnv(AECEnv, EzPickle):
         return su.flatten(ob_sp, ob), am
 
     def stepPolice(self, action):
-        print("police acting")
         adapter = PoliceAdapter(self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
         self.game.fsm.processCmd(cmd)
 
     def stepJack(self, action):
-        print(f"jack acting:{action}")
         adapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
         self.game.fsm.processCmd(cmd)
@@ -154,8 +152,6 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             },
             "action_mask": {"jack": jack_am, "police": police_am},
         }
-
-        print(self.game.fsm.currentState)
 
         return out
 

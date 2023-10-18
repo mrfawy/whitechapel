@@ -1,6 +1,8 @@
 import logging
 from enum import Enum
+from typing import List
 from pymitter import EventEmitter
+from commands.Command import Command, Noop
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
 from fsm.State import State
@@ -24,6 +26,9 @@ class GameEndState(State):
         super(GameEndState, self).__init__(ee, tf, gf)
         self.jackWon = jackWon
         self.reason = reason
+
+    def getAvailableCommands(self) -> List[Command]:
+        return [Noop()]
 
     def onEntry(self):
         return logging.info(f"game end, jackwon:{self.jackWon},reason:{self.reason}")

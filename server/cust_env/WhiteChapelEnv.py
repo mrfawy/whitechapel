@@ -110,7 +110,7 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             r = [
                 (p1.distToGoal - p2.distToGoal) / maxDist,
                 (p2.distToAgents - p1.distToAgents) / maxDist,
-                -0.5,  # penality for passing time
+                -1.0,  # penality for passing time
             ]
             return np.sum(r)
 

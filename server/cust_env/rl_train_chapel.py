@@ -38,15 +38,14 @@ class Trainer:
         self.lr = 1e-4
         self.gamma = 0.9
         self.max_epoch = 1
-        self.step_per_epoch = int(1e5)
+        self.step_per_epoch = int(1e3)
         self.repeat_per_collect = 2
 
         self.step_per_collect = int(1e2)
-        self.update_per_step = 0.1
-        self.batch_size = 512
+        self.batch_size = 1024
 
         self.env_train_num = 1
-        self.env_test_num = 1
+        self.env_test_num = 5
 
         self.win_rate = 0.7  # the expected winning rate: Optimal policy can get 0.7
 

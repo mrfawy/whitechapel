@@ -80,10 +80,9 @@ class CluesAndSuspicion(State):
 
     def processCmd(self, cmd: Command):
         isValid = False
-        if (
+        if isinstance(cmd, Noop) or (
             isinstance(cmd, PoliceSearch)
             or isinstance(cmd, PoliceArrest)
-            or isinstance(cmd, Noop)
             and cmd.at.id in [l.at.id for l in self.possibleCommands]
         ):
             # no spots to search/arrest

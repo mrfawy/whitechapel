@@ -8,7 +8,8 @@ import torch.nn as nn
 
 
 class JackCriticNet(Critic):
-    def __init__(self, core_net, device):
+    def __init__(self, core_net):
+        device = "cuda" if torch.cuda.is_available() else "cpu"
         super(JackCriticNet, self).__init__(core_net, [], device=device)
 
         self.core_net = core_net

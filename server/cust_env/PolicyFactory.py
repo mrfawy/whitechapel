@@ -15,8 +15,6 @@ from Game import Game
 
 
 class PolicyFactory:
-    """docstring for PoliciesFactory:"""
-
     def __init__(self):
         super(PolicyFactory, self).__init__()
 
@@ -33,14 +31,14 @@ class PolicyFactory:
         agent_learn = PPOPolicy(actor, critic, optim, dist)
         return agent_learn
 
-    def getJackPolicy(self, device):
-        core = JackCoreNet(self.jackAdapter, device)
-        actor = JackActorNet(core, self.jackAdapter, device)
-        critic = JackCriticNet(core, device)
+    def getJackPolicy(self):
+        core = JackCoreNet(self.jackAdapter)
+        actor = JackActorNet(core, self.jackAdapter)
+        critic = JackCriticNet(core)
         return self.getLearnablePolicy(actor, critic)
 
-    def getPolicePolicy(self, device):
-        core = PoliceCoreNet(self.policeAdapter, device)
-        actor = PoliceActorNet(core, self.policeAdapter, device)
-        critic = PoliceCriticNet(core, device)
+    def getPolicePolicy(self):
+        core = PoliceCoreNet(self.policeAdapter)
+        actor = PoliceActorNet(core, self.policeAdapter)
+        critic = PoliceCriticNet(core)
         return self.getLearnablePolicy(actor, critic)

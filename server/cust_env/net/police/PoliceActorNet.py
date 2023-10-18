@@ -10,7 +10,8 @@ from cust_env.adapter.PoliceAdapter import PoliceAdapter
 
 
 class PoliceActorNet(Actor):
-    def __init__(self, core_net, adapter: PoliceAdapter, device):
+    def __init__(self, core_net, adapter: PoliceAdapter):
+        device = "cuda" if torch.cuda.is_available() else "cpu"
         super(PoliceActorNet, self).__init__(core_net, [], device=device)
         self.core_net = core_net
 

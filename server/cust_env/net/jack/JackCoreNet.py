@@ -10,7 +10,7 @@ from cust_env.adapter.JackAdapter import JackAdapter
 
 
 class JackCoreNet(nn.Module):
-    def __init__(self, adapter: JackAdapter, device):
+    def __init__(self, adapter: JackAdapter):
         super(JackCoreNet, self).__init__()
         sp, _ = adapter.getJackObservationSpace()
         self.input_dim = len(su.flatten(sp, sp.sample()))
@@ -20,7 +20,7 @@ class JackCoreNet(nn.Module):
             nn.ReLU(),
             nn.Linear(128, self.output_dim),
         )
-        self.device = device
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
 
     def forward(self, batch, state):
         # obs is batch with :agent_id,obs,mask

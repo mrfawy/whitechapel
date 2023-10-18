@@ -9,7 +9,7 @@ from cust_env.adapter.PoliceAdapter import PoliceAdapter
 
 
 class PoliceCoreNet(nn.Module):
-    def __init__(self, adapter: PoliceAdapter, device):
+    def __init__(self, adapter: PoliceAdapter):
         super(PoliceCoreNet, self).__init__()
 
         sp, _ = adapter.getPoliceObservationSpace()
@@ -20,7 +20,7 @@ class PoliceCoreNet(nn.Module):
             nn.ReLU(),
             nn.Linear(128, self.output_dim),
         )
-        self.device = device
+        self.device = "cuda" if torch.cuda.is_available() else "cpu"
 
     def forward(self, batch, state):
         # obs is batch with :agent_id,obs,mask

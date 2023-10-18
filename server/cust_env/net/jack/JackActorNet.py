@@ -11,7 +11,8 @@ from cust_env.adapter.JackAdapter import JackAdapter
 
 
 class JackActorNet(Actor):
-    def __init__(self, core_net, adapter: JackAdapter, device):
+    def __init__(self, core_net, adapter: JackAdapter):
+        device = "cuda" if torch.cuda.is_available() else "cpu"
         super(JackActorNet, self).__init__(core_net, [], device=device)
         self.core_net = core_net
 

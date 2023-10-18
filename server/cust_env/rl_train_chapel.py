@@ -1,22 +1,15 @@
-import argparse
+import logging
 import os
-from copy import deepcopy
-from typing import Any, Dict, Optional, Tuple
+from typing import Optional, Tuple
 from tianshou.env.pettingzoo_env import PettingZooEnv
 from tianshou.trainer.onpolicy import OnpolicyTrainer
-import torch.nn as nn
-import torch.nn.functional as F
 
-import gymnasium
-import numpy as np
-from tianshou.utils.net.discrete import Actor, Critic
 import torch
 from tianshou.data import Collector, VectorReplayBuffer
 from tianshou.env import DummyVectorEnv
-from tianshou.policy import BasePolicy, PPOPolicy, MultiAgentPolicyManager, RandomPolicy
+from tianshou.policy import BasePolicy, PPOPolicy, MultiAgentPolicyManager
 from tianshou.trainer import onpolicy_trainer
 from tianshou.utils import TensorboardLogger
-from tianshou.utils.net.common import Net
 from torch.utils.tensorboard import SummaryWriter
 
 from WhiteChapelEnv import WhiteChapelEnv
@@ -27,10 +20,20 @@ from cust_env.adapter.PoliceAdapter import PoliceAdapter
 from events.GameEvent import ActorType
 from Game import Game
 
+from enum import Enum
+
+
+class TrainableAgent(Enum):
+    jack = 0
+    police = 1
+
 
 class Trainer:
-    def __init__(self, watch=False):
+    def __init__(self, agentToTrain: TrainableAgent):
         super(Trainer).__init__()
+
+        self.agentToTrain = agentToTrain
+
         self.buffer_size: int = int(1e5)
         self.lr = 1e-4
         self.gamma = 0.9
@@ -46,9 +49,6 @@ class Trainer:
         self.env_test_num = 1
 
         self.win_rate = 0.7  # the expected winning rate: Optimal policy can get 0.7
-        self.render = None
-
-        self.watch = watch
 
         self.logdir = "log"
 
@@ -66,22 +66,41 @@ class Trainer:
         jack_pol_id: Optional[str] = None,
         police_pol_id: Optional[str] = None,
         optim: Optional[torch.optim.Optimizer] = None,
-    ) -> Tuple[BasePolicy, torch.optim.Optimizer, list]:
+    ) -> Tuple[BasePolicy, torch.optim.Optimizer]:
         agent_jack = self.modelBank.loadJack(jack_pol_id)
         agent_police = self.modelBank.loadPolice(police_pol_id)
 
         agents = [agent_jack, agent_police]
         policy = MultiAgentPolicyManager(agents, self.get_env())
-        return policy, optim, env.agents
+        return policy, optim
 
-    def get_env(self, render_mode=None):
-        raw = WhiteChapelEnv()
+    def get_env(self, render_mode: str = None):
+        raw = WhiteChapelEnv(render_mode)
         return PettingZooEnv(raw)
+
+    def save_best_fn(self, policy):
+        if self.agentToTrain == TrainableAgent.jack:
+            self.modelBank.storeJack(policy.policies[self.agentToTrain])
+        else:
+            self.modelBank.storePolice(policy.policies[self.agentToTrain])
+
+    def stop_fn(self, mean_rewards):
+        return mean_rewards >= self.win_rate
+
+    def reward_metric(self, rews):
+        return rews[:, self.agentToTrain]
+
+    def getLogger(self):
+        log_path = os.path.join(self.logdir, "whitechapel", "ppo")
+        writer = SummaryWriter(log_path)
+        writer.add_text("args", str(self))
+        logger = TensorboardLogger(writer)
+        return logger
 
     def train_agent(
         self,
-        agent_jack: Optional[BasePolicy] = None,
-        agent_police: Optional[BasePolicy] = None,
+        jack_pol_id: Optional[str] = None,
+        police_pol_id: Optional[str] = None,
         optim: Optional[torch.optim.Optimizer] = None,
     ) -> Tuple[dict, BasePolicy]:
         # ======== environment setup =========
@@ -89,9 +108,9 @@ class Trainer:
         test_envs = DummyVectorEnv([self.get_env for _ in range(self.env_test_num)])
 
         # ======== agent setup =========
-        policy, optim, agents = self.get_agents(
-            agent_jack=agent_jack,
-            agent_police=agent_police,
+        policy, optim, _ = self.get_agents(
+            jack_pol_id,
+            police_pol_id,
             optim=optim,
         )
 
@@ -99,35 +118,6 @@ class Trainer:
         buffer = VectorReplayBuffer(self.buffer_size, buffer_num=self.env_train_num)
         train_collector = Collector(policy, train_envs, buffer)
         test_collector = Collector(policy, test_envs)
-
-        # ======== tensorboard logging setup =========
-        log_path = os.path.join(self.logdir, "whitechapel", "ppo")
-        writer = SummaryWriter(log_path)
-        writer.add_text("args", str(self))
-        logger = TensorboardLogger(writer)
-
-        # ======== callback functions used during training =========
-        def save_best_fn(policy):
-            model_save_path = os.path.join(args.logdir, "whitechapel/ppo/jack.pth")
-            torch.save(policy.policies["jack"].state_dict(), model_save_path)
-
-            model_save_path = os.path.join(args.logdir, "whitechapel/ppo/police.pth")
-            torch.save(policy.policies["police"].state_dict(), model_save_path)
-
-        def stop_fn(mean_rewards):
-            return mean_rewards >= self.win_rate
-
-            #
-
-        #
-        #     ``f(rewards: np.ndarray with shape (num_episode, agent_num)) ->
-        #     np.ndarray with shape (num_episode,)``, used in multi-agent rl.
-        #     we need to return a single scalar for each episode's result to monitor
-        #     training in the multi-agent rl setting. this function specifies what is the
-        #     desired metric, e.g., the reward of agent 1 or the average reward over
-        #     all agents.
-        def reward_metric(self, rews):
-            return rews[:, self.agent_id - 1]
 
         # trainer
         result = OnpolicyTrainer(
@@ -140,35 +130,29 @@ class Trainer:
             episode_per_test=self.env_test_num,
             batch_size=self.batch_size,
             step_per_collect=self.step_per_collect,
-            stop_fn=stop_fn,
-            save_best_fn=save_best_fn,
-            logger=logger,
+            stop_fn=self.stop_fn,
+            save_best_fn=self.save_best_fn,
+            logger=self.getLogger(),
             test_in_train=False,
-            reward_metric=reward_metric,
+            reward_metric=self.reward_metric,
         ).run()
 
-        return result, policy.policies[agents[args.agent_id - 1]]
+        return result, policy.policies[self.agentToTrain]
 
     # ======== a test function that tests a pre-trained agent ======
     def watch(
         self,
-        agent_jack: Optional[BasePolicy] = None,
-        agent_police: Optional[BasePolicy] = None,
+        jack_pol_id: Optional[str] = None,
+        police_pol_id: Optional[str] = None,
     ) -> None:
-        env = DummyVectorEnv([lambda: get_env(render_mode="human")])
-        policy, optim, agents = self.get_agents(
-            args,
-            agent_jack=agent_jack,
-            agent_police=agent_police,
-        )
+        env = DummyVectorEnv([lambda: self.get_env(render_mode="human")])
+        policy, _ = self.get_agents(jack_pol_id, police_pol_id)
         policy.eval()
-        policy.policies[agents[args.agent_id - 1]]
-        collector = Collector(policy, env, exploration_noise=True)
-        result = collector.collect(n_episode=5, render=args.render)
+        collector = Collector(policy, env)
+        result = collector.collect(n_episode=5)
         rews, lens = result["rews"], result["lens"]
-        print(
-            f"Final reward: {rews[:, args.agent_id - 1].mean()}, length: {lens.mean()}"
-        )
+        logging.info(f"Final Reward:{rews}")
+        logging.info(f"Length:{lens}")
 
 
 if __name__ == "__main__":
@@ -177,7 +161,7 @@ if __name__ == "__main__":
     import Game
 
     Game.setupLogger()
-    trainer = Trainer()
-    result, agent = trainer.train_agent()
-    print("================= trianing done ===========================")
-    trainer.watch(None, agent)
+    trainer = Trainer(TrainableAgent.jack)
+    # result, agent = trainer.train_agent()
+    # print("================= trianing done ===========================")
+    trainer.watch(None, None)

@@ -1,5 +1,5 @@
 import logging
-from networkx.readwrite.gml import Enum
+from enum import Enum
 from pymitter import EventEmitter
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade

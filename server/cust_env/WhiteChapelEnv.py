@@ -1,4 +1,5 @@
 import logging
+from typing import Optional
 import numpy as np
 from gymnasium import spaces
 import gymnasium.spaces.utils as su
@@ -94,28 +95,26 @@ class WhiteChapelEnv(AECEnv, EzPickle):
         cmd = adapter.actionToCmd(action)
         self.game.fsm.processCmd(cmd)
 
-        self.rewards[self.agent_selection] = -0.1  # neg for passing time
-        self.rewards[self.agent_selection] = 0
-
     def stepJack(self, action):
         print(f"jack acting:{action}")
         adapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
         self.game.fsm.processCmd(cmd)
 
-        self.rewards[self.agent_selection] = -0.1  # neg for passing time
-
     # reward from jack POV
     def calcRewards(
-        self, p1: Potential, p2: Potential, end: GameEndState = None
+        self, p1: Potential, p2: Potential, end: Optional[GameEndState] = None
     ) -> float:
-        if end and end.jackWon:
-            return 1.0
-        maxDist = 12  # check graphFacade.getMaxDist()
-        r1 = (p1.distToGoal - p2.distToGoal) / maxDist
-        r2 = (p2.distToAgents - p1.distToAgents) / maxDist
-        r2 = -0.5  # penality for passing time
-        return r1 + r2
+        if end:
+            return 1 if end.jackWon else -1
+        else:
+            maxDist = 12  # check graphFacade.getMaxDist()
+            r = [
+                (p1.distToGoal - p2.distToGoal) / maxDist,
+                (p2.distToAgents - p1.distToAgents) / maxDist,
+                -0.5,  # penality for passing time
+            ]
+            return np.sum(r)
 
     def step(self, action):
         p1 = Potential(self.game.trackingFacade, self.game.graphFacade)
@@ -125,7 +124,12 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             self.stepJack(action)
 
         p2 = Potential(self.game.trackingFacade, self.game.graphFacade)
-        r = self.calcRewards(p1, p2)
+
+        r = (
+            self.calcRewards(p1, p2)
+            if self.game.getStatus() == GameStatus.IN_PROGRESS
+            else self.calcRewards(p1, p2, self.game.fsm.currentState)
+        )
         self.rewards["jack"] = r
         self.rewards["police"] = -1 * r
 

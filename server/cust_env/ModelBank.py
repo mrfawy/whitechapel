@@ -5,6 +5,7 @@ from tianshou.policy import BasePolicy
 import torch
 import os
 from cust_env.PolicyFactory import PolicyFactory
+from cust_env.league.Player import JackPlayer, Player
 
 
 class ModelBank:
@@ -16,14 +17,19 @@ class ModelBank:
         os.makedirs(self.jackPath, exist_ok=True)
         os.makedirs(self.policePath, exist_ok=True)
 
-    def storeJack(self, pol: BasePolicy):
-        return self.store(pol, self.jackPath)
+    def storePlayer(self, player: Player) -> str:
+        if isinstance(player, JackPlayer):
+            return self.storeJack(player.id, player.policy)
+        else:
+            return self.storePolice(player.id, player.policy)
 
-    def storePolice(self, pol: BasePolicy) -> str:
-        return self.store(pol, self.policePath)
+    def storeJack(self, id: str, pol: BasePolicy):
+        return self.store(id, pol, self.jackPath)
 
-    def store(self, pol: BasePolicy, path: str) -> str:
-        id = str(uuid4())
+    def storePolice(self, id: str, pol: BasePolicy) -> str:
+        return self.store(id, pol, self.policePath)
+
+    def store(self, id: str, pol: BasePolicy, path: str) -> str:
         path = f"{path}/{id}.pth"
         torch.save(pol.state_dict(), path)
         return id
@@ -34,6 +40,12 @@ class ModelBank:
             return self.load(self.policePath, id, base)
         else:
             return base
+
+    def loadPlayer(self, player: Player):
+        if isinstance(player, JackPlayer):
+            return self.loadJack(player.id)
+        else:
+            return self.loadPolice(player.id)
 
     def loadJack(self, id: Optional[str] = None) -> BasePolicy:
         base = PolicyFactory().getJackPolicy()
@@ -47,6 +59,12 @@ class ModelBank:
         path = f"{path}/{id}.pth"
         m.load_state_dict(torch.load(path))
         return m
+
+    def removePlayer(self, player: Player):
+        if isinstance(player, JackPlayer):
+            return self.removeJack(player.id)
+        else:
+            return self.removePolice(player.id)
 
     def removeJack(self, id):
         os.remove(f"{self.jackPath}/{id}.pth")

@@ -28,3 +28,31 @@ def test_policePlayer():
     assert p.policy != None
     # remove it
     p.remove()
+
+
+def test_cloneJack():
+    someId = "123"
+    jack: JackPlayer = JackPlayer(someId, policy=ModelBank().loadJack(None))
+    cloned = jack.clone()
+    cloned.persist()
+
+    # assert it can be loaded
+    p = JackPlayer(cloned.id)
+    assert p != None
+    assert p.rating == 1000
+    assert p.policy != None
+    cloned.remove()
+
+
+def test_clonePolice():
+    someId = "321"
+
+    police: PolicePlayer = PolicePlayer(someId, policy=ModelBank().loadPolice(None))
+    cloned = police.clone()
+    cloned.persist()
+
+    p = PolicePlayer(cloned.id)
+    assert p != None
+    assert p.rating == 1000
+    assert p.policy != None
+    cloned.remove()

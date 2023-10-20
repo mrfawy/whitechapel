@@ -5,7 +5,8 @@ from tianshou.policy import BasePolicy
 import torch
 import os
 from cust_env.PolicyFactory import PolicyFactory
-from cust_env.league.Player import JackPlayer, Player
+from cust_env.league.JackPlayer import JackPlayer
+from cust_env.league.Player import Player
 
 
 class ModelBank:
@@ -71,3 +72,10 @@ class ModelBank:
 
     def removePolice(self, id):
         os.remove(f"{self.policePath}/{id}.pth")
+
+    def listStoredJackIds(self):
+        return [
+            f
+            for f in os.listdir(self.jackPath)
+            if os.path.isfile(os.path.join(self.jackPath, f))
+        ]

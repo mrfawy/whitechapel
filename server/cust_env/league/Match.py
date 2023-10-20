@@ -5,7 +5,8 @@ from tianshou.env import DummyVectorEnv, SubprocVectorEnv
 from tianshou.env.pettingzoo_env import PettingZooEnv
 
 from cust_env.WhiteChapelEnv import WhiteChapelEnv
-from cust_env.league.Player import JackPlayer, PolicePlayer
+from cust_env.league.JackPlayer import JackPlayer
+from cust_env.league.PolicePlayer import PolicePlayer
 from cust_env.league.PolicyLoader import PolicyLoader
 import sys
 
@@ -22,7 +23,7 @@ class Match:
         self.jack = jack
         self.police = police
 
-        self.num_env = 9
+        self.num_env = 5
 
     def get_env(self):
         return PettingZooEnv(WhiteChapelEnv())

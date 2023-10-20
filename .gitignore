@@ -19,3 +19,4 @@ server/log
 server/models/PPO
 server/log.log
 server/.idea
+server/cust_env/league/log.log

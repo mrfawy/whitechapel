@@ -5,13 +5,22 @@ import cust_env.ModelBank as mb
 
 from uuid import uuid4
 
+from cust_env.league.ScoreBoard import ScoreBoard
+
 
 class Player:
-    def __init__(self, id, rating=1000, policy: Optional[BasePolicy] = None):
+    def __init__(
+        self, id, rating: Optional[int] = 1000, policy: Optional[BasePolicy] = None
+    ):
         super(Player, self).__init__()
-        self.id = id
-        self.rating = rating
+        self.id: str = id
         self.modelBank = mb.ModelBank()
+        self.scoreBoard = ScoreBoard()
+        if rating:
+            self.rating: int = rating
+        else:
+            self.rating: int = self.scoreBoard.getScore(self.id)
+
         if policy:
             self.policy = policy
         else:
@@ -19,9 +28,11 @@ class Player:
 
     def persist(self):
         self.modelBank.storePlayer(self)
+        self.scoreBoard.storeScore(self.id, self.rating)
 
     def remove(self):
         self.modelBank.removePlayer(self)
+        self.scoreBoard.removeScore(self.id)
 
 
 class JackPlayer(Player):

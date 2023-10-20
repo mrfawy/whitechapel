@@ -15,9 +15,9 @@ class State:
         self.trackingFacade = trackingFacade
         self.graphFacade = graphFacade
 
-    def processCmd(self, cmd, state):
+    def processCmd(self, cmd):
         if isinstance(cmd, Noop):
-            logging.warning(f"{state} got NOOP, skipping....")
+            logging.warning(f"{self} got NOOP, skipping....")
             raise ValueError(f"unsuppported cmd:{cmd}")
             return
 

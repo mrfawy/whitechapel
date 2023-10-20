@@ -60,4 +60,4 @@ class EscapeTheNight(State):
             logging.error(
                 f"wrong command args {cmd.to.id},expecting MoveJack to {[c.to.id for c in self.possibleCommands]}, but got{cmd.to}"
             )
-            super().processCmd(cmd, self)
+            super().processCmd(cmd)

@@ -129,7 +129,7 @@ class CluesAndSuspicion(State):
             logging.error(
                 f"wrong command args {cmd},expecting MoveJack to {self.possibleCommands}, but got{cmd.at}"
             )
-            super().processCmd(cmd, self)
+            super().processCmd(cmd)
 
     def proceedNextState(self):
         return es.EscapeTheNight(

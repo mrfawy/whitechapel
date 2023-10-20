@@ -134,4 +134,4 @@ class Hell(State):
                 self.levelConfig,
             )
         else:
-            super().processCmd(cmd, self)
+            super().processCmd(cmd)

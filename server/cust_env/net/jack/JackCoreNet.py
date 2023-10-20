@@ -14,12 +14,18 @@ class JackCoreNet(nn.Module):
         super(JackCoreNet, self).__init__()
         sp, _ = adapter.getJackObservationSpace()
         self.input_dim = len(su.flatten(sp, sp.sample()))
-        self.output_dim = 512
-        self.layers = nn.Sequential(
-            nn.Linear(self.input_dim, 128),
-            nn.ReLU(),
-            nn.Linear(128, self.output_dim),
-        )
+        self.output_dim = 256
+        hidden_sizes = [1024, 512]
+        input_dim = self.input_dim
+        layers = []
+        for h in hidden_sizes:
+            layers.append(nn.Linear(input_dim, h))
+            layers.append(nn.ReLU())
+            input_dim = h
+
+        layers.append(nn.Linear(input_dim, self.output_dim))
+
+        self.layers = nn.Sequential(*layers)
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
 
     def forward(self, batch, state):

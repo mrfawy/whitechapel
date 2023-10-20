@@ -48,7 +48,8 @@ class JackAdapter(EnvAdapter):
     def commandsToMask(self, cmds: List[Command]) -> np.ndarray:
         _, am = self.getJackObservationSpace()
         am = np.zeros_like(am.sample())
-
+        if not cmds:
+            cmds = [Noop()]
         for c in cmds:
             if isinstance(c, Noop):
                 am[0] = 1

@@ -6,7 +6,7 @@ from tianshou.trainer.onpolicy import OnpolicyTrainer
 
 import torch
 from tianshou.data import Collector, VectorReplayBuffer
-from tianshou.env import DummyVectorEnv
+from tianshou.env import DummyVectorEnv, SubprocVectorEnv
 from tianshou.policy import BasePolicy, PPOPolicy, MultiAgentPolicyManager
 from tianshou.trainer import onpolicy_trainer
 from tianshou.utils import TensorboardLogger
@@ -22,6 +22,8 @@ from Game import Game
 
 from enum import IntEnum
 
+from uuid import uuid4
+
 
 class TrainableAgent(IntEnum):
     jack = 0
@@ -33,19 +35,19 @@ class Trainer:
         super(Trainer).__init__()
 
         self.agentToTrain = agentToTrain
+        self.trainableAgentID = str(uuid4())
 
-        self.buffer_size: int = int(1e5)
+        self.buffer_size: int = int(4096)
         self.lr = 1e-4
-        self.gamma = 0.9
-        self.max_epoch = 1
-        self.step_per_epoch = int(1e3)
-        self.repeat_per_collect = 2
+        self.max_epoch = 10
+        self.step_per_epoch = int(1e6)
+        self.repeat_per_collect = 10
 
-        self.step_per_collect = int(1e2)
-        self.batch_size = 1024
+        self.step_per_collect = int(2048)
+        self.batch_size = 64
 
-        self.env_train_num = 1
-        self.env_test_num = 5
+        self.env_train_num = 8
+        self.env_test_num = 4
 
         self.win_rate = 0.7  # the expected winning rate: Optimal policy can get 0.7
 
@@ -79,9 +81,9 @@ class Trainer:
 
     def save_best_fn(self, policy):
         if self.agentToTrain == TrainableAgent.jack:
-            self.modelBank.storeJack(policy.policies["jack"])
+            self.modelBank.storeJack(self.trainableAgentID, policy.policies["jack"])
         else:
-            self.modelBank.storePolice(policy.policies["police"])
+            self.modelBank.storePolice(self.trainableAgentID, policy.policies["police"])
 
     def stop_fn(self, mean_rewards):
         return mean_rewards >= self.win_rate
@@ -90,8 +92,9 @@ class Trainer:
         return rews[:, int(self.agentToTrain)]
 
     def getLogger(self):
-        log_path = os.path.join(self.logdir, "whitechapel", "ppo")
-        writer = SummaryWriter(log_path)
+        path = f"{self.logdir}/{self.agentToTrain}/{self.trainableAgentID}"
+        os.makedirs(path, exist_ok=True)
+        writer = SummaryWriter(path)
         writer.add_text("args", str(self))
         logger = TensorboardLogger(writer)
         return logger
@@ -102,7 +105,7 @@ class Trainer:
         police_pol_id: Optional[str] = None,
     ) -> Tuple[dict, BasePolicy]:
         # ======== environment setup =========
-        train_envs = DummyVectorEnv([self.get_env for _ in range(self.env_train_num)])
+        train_envs = SubprocVectorEnv([self.get_env for _ in range(self.env_train_num)])
         test_envs = DummyVectorEnv([self.get_env for _ in range(self.env_test_num)])
 
         # ======== agent setup =========

@@ -103,16 +103,21 @@ class WhiteChapelEnv(AECEnv, EzPickle):
     def calcRewards(
         self, p1: Potential, p2: Potential, end: Optional[GameEndState] = None
     ) -> float:
+        r = 0
+        f = 0
         if end:
-            return 1 if end.jackWon else -1
+            r = 10 if end.jackWon else -10
         else:
             maxDist = 12  # check graphFacade.getMaxDist()
-            r = [
-                (p1.distToGoal - p2.distToGoal) / maxDist,
-                (p2.distToAgents - p1.distToAgents) / maxDist,
-                -1.0,  # penality for passing time
-            ]
-            return np.sum(r)
+            rescale = 10
+            f = np.sum(
+                [
+                    rescale * (p1.distToGoal - p2.distToGoal) / maxDist,
+                    # (p2.distToAgents - p1.distToAgents) / maxDist,
+                    -0.2,  # penality for passing time
+                ]
+            )
+        return r + f
 
     def step(self, action):
         p1 = Potential(self.game.trackingFacade, self.game.graphFacade)
@@ -120,9 +125,7 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             self.stepPolice(action)
         else:
             self.stepJack(action)
-
         p2 = Potential(self.game.trackingFacade, self.game.graphFacade)
-
         r = (
             self.calcRewards(p1, p2)
             if self.game.getStatus() == GameStatus.IN_PROGRESS

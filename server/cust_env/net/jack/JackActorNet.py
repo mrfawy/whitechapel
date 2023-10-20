@@ -21,11 +21,17 @@ class JackActorNet(Actor):
         sp = adapter.getJackActionSpace()
         self.output_dim = len(su.flatten(sp, sp.sample()))
 
-        self.layers = nn.Sequential(
-            nn.Linear(self.input_dim, 128),
-            nn.ReLU(),
-            nn.Linear(128, self.output_dim),
-        )
+        hidden_sizes = [256, 128]
+        input_dim = self.input_dim
+        layers = []
+        for h in hidden_sizes:
+            layers.append(nn.Linear(input_dim, h))
+            layers.append(nn.ReLU())
+            input_dim = h
+
+        layers.append(nn.Linear(input_dim, self.output_dim))
+
+        self.layers = nn.Sequential(*layers)
         self.device = device
 
     def forward(

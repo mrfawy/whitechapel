@@ -1,7 +1,8 @@
+import logging
 from typing import List, Optional
 from pymitter import EventEmitter
 
-from commands.Command import Command
+from commands.Command import Command, Noop
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
 
@@ -14,8 +15,11 @@ class State:
         self.trackingFacade = trackingFacade
         self.graphFacade = graphFacade
 
-    def processCmd(self, cmd):
-        raise ValueError(f"unsuppported cmd:{cmd}")
+    def processCmd(self, cmd, state):
+        if isinstance(cmd, Noop):
+            logging.warning(f"{state} got NOOP, skipping....")
+            raise ValueError(f"unsuppported cmd:{cmd}")
+            return
 
     def onEntry(self):
         pass

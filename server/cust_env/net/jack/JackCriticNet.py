@@ -16,11 +16,18 @@ class JackCriticNet(Critic):
         self.input_dim = getattr(core_net, "output_dim")
 
         self.output_dim = 1
-        self.layers = nn.Sequential(
-            nn.Linear(self.input_dim, 128),
-            nn.ReLU(),
-            nn.Linear(128, self.output_dim),
-        )
+
+        hidden_sizes = [64, 32]
+        input_dim = self.input_dim
+        layers = []
+        for h in hidden_sizes:
+            layers.append(nn.Linear(input_dim, h))
+            layers.append(nn.ReLU())
+            input_dim = h
+
+        layers.append(nn.Linear(input_dim, self.output_dim))
+
+        self.layers = nn.Sequential(*layers)
         self.device = device
 
     def forward(

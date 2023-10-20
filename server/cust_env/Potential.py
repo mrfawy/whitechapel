@@ -18,9 +18,9 @@ class Potential:
             self.trackingFacade.getJackLoc(), self.trackingFacade.jackTracker.jackGoal
         )
 
-    def clacDistToAgents(self) -> int:
+    def clacDistToAgents(self) -> float:
         dist = [
             self.graphFacade.distToAgent(self.trackingFacade.getJackLoc(), p)
             for p in self.trackingFacade.getAllPoliceLocations()
         ]
-        return np.min(dist)
+        return np.mean(dist).mean()

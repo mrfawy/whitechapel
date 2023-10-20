@@ -109,12 +109,12 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             r = 10 if end.jackWon else -10
         else:
             maxDist = 12  # check graphFacade.getMaxDist()
-            rescale = 10
+            rescale = 2
             f = np.sum(
                 [
                     rescale * (p1.distToGoal - p2.distToGoal) / maxDist,
                     # (p2.distToAgents - p1.distToAgents) / maxDist,
-                    -0.2,  # penality for passing time
+                    # -0.2,  # penality for passing time
                 ]
             )
         return r + f

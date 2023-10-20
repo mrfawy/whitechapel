@@ -34,7 +34,7 @@ class Trainer:
     def __init__(self, agentToTrain: TrainableAgent):
         super(Trainer).__init__()
 
-        self.agentToTrain = agentToTrain
+        self.agentToTrain: TrainableAgent = agentToTrain
         self.trainableAgentID = str(uuid4())
 
         self.buffer_size: int = int(4096)
@@ -46,7 +46,7 @@ class Trainer:
         self.step_per_collect = int(2048)
         self.batch_size = 64
 
-        self.env_train_num = 8
+        self.env_train_num = 4
         self.env_test_num = 4
 
         self.win_rate = 0.7  # the expected winning rate: Optimal policy can get 0.7

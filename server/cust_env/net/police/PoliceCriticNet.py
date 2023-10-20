@@ -24,6 +24,9 @@ class PoliceCriticNet(Critic):
         )
         self.device = device
 
+    # todo: We can leverage more features in critic, since it's not used at inference time
+    # We will allow police critic to see jack actual goal and actual loc
+    # ref: AlphaStar: Grandmaster level in StarCraft II (value funtion)
     def forward(
         self,
         batch: Any,

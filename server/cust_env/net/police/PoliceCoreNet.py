@@ -13,7 +13,6 @@ class PoliceCoreNet(nn.Module):
         super(PoliceCoreNet, self).__init__()
 
         self.adapter = adapter
-        sp, _ = adapter.getPoliceObservationSpace()
         self.input_dim = 5 * 11  # check fc_*
 
         self.output_dim = 256
@@ -45,39 +44,39 @@ class PoliceCoreNet(nn.Module):
 
     def forward(self, batch, state):
         # obs is batch with :agent_id,obs,mask
-
+        obs=batch.observation.police
         # feature extraction
 
         activeMember = self.fc_activeMember(
             F.one_hot(
-                torch.as_tensor(batch.obs.police.activeMember, dtype=torch.int64),
+                torch.as_tensor(obs.activeMember, dtype=torch.int64),
                 num_classes=self.adapter.activeMemberNum,
             ).to(torch.float32)
         )
         activeSpot = self.fc_activeSpot(
             F.one_hot(
-                torch.as_tensor(batch.obs.police.activeSpot, dtype=torch.int64),
+                torch.as_tensor(obs.activeSpot, dtype=torch.int64),
                 num_classes=self.adapter.activeSpotNum,
             ).to(torch.float32)
         )
 
         jackLocBelief = self.fc_jackLocBelief(
-            torch.as_tensor(batch.obs.police.jackLocBelief, dtype=torch.float32),
+            torch.as_tensor(obs.jackLocBelief, dtype=torch.float32),
         )
 
         jackGoalBelief = self.fc_jackGoalBelief(
-            torch.as_tensor(batch.obs.police.jackGoalBelief, dtype=torch.float32),
+            torch.as_tensor(obs.jackGoalBelief, dtype=torch.float32),
         )
 
         night = self.fc_night(
             F.one_hot(
-                torch.as_tensor(batch.obs.police.night, dtype=torch.int64) - 1,
+                torch.as_tensor(obs.night, dtype=torch.int64) - 1,
                 num_classes=self.adapter.nightNum,
             ).to(torch.float32)
         )
         move = self.fc_move(
             F.one_hot(
-                torch.as_tensor(batch.obs.police.move, dtype=torch.int64),
+                torch.as_tensor(obs.move, dtype=torch.int64),
                 num_classes=self.adapter.moveNum,
             ).to(torch.float32)
         )
@@ -85,31 +84,31 @@ class PoliceCoreNet(nn.Module):
         # policeLoc[bs,5]
         police1 = self.fc_police1(
             F.one_hot(
-                torch.as_tensor(batch.obs.police.policeLoc[:, 0], dtype=torch.int64),
+                torch.as_tensor(obs.policeLoc[:, 0], dtype=torch.int64),
                 num_classes=self.adapter.crossNum,
             ).to(torch.float32)
         )
         police2 = self.fc_police2(
             F.one_hot(
-                torch.as_tensor(batch.obs.police.policeLoc[:, 1], dtype=torch.int64),
+                torch.as_tensor(obs.policeLoc[:, 1], dtype=torch.int64),
                 num_classes=self.adapter.crossNum,
             ).to(torch.float32)
         )
         police3 = self.fc_police3(
             F.one_hot(
-                torch.as_tensor(batch.obs.police.policeLoc[:, 2], dtype=torch.int64),
+                torch.as_tensor(obs.policeLoc[:, 2], dtype=torch.int64),
                 num_classes=self.adapter.crossNum,
             ).to(torch.float32)
         )
         police4 = self.fc_police4(
             F.one_hot(
-                torch.as_tensor(batch.obs.police.policeLoc[:, 3], dtype=torch.int64),
+                torch.as_tensor(obs.policeLoc[:, 3], dtype=torch.int64),
                 num_classes=self.adapter.crossNum,
             ).to(torch.float32)
         )
         police5 = self.fc_police5(
             F.one_hot(
-                torch.as_tensor(batch.obs.police.policeLoc[:, 4], dtype=torch.int64),
+                torch.as_tensor(obs.policeLoc[:, 4], dtype=torch.int64),
                 num_classes=self.adapter.crossNum,
             ).to(torch.float32)
         )

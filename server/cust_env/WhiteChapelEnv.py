@@ -42,6 +42,9 @@ class WhiteChapelEnv(AECEnv, EzPickle):
         return out
 
     def observeJack(self):
+        am = self.jackAdapter.commandsToMask(
+            self.game.fsm.currentState.getAvailableCommands()
+        )
         ob = {
             "night": self.game.trackingFacade.getNight(),
             "move": self.game.trackingFacade.getMove(),
@@ -50,18 +53,15 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             "policeLoc": [
                 l.idx for l in self.game.trackingFacade.getAllPoliceLocations()
             ],
+            "action_mask": am,
         }
 
-        ob_sp, am = self.jackAdapter.getJackObservationSpace()
-        am = self.jackAdapter.commandsToMask(
-            self.game.fsm.currentState.getAvailableCommands()
-        )
-
-        return ob, am
+        return ob
 
     def observePolice(self):
-        ob_sp, am = self.policeAdapter.getPoliceObservationSpace()
-
+        am = self.policeAdapter.commandsToMask(
+            self.game.fsm.currentState.getAvailableCommands(),
+        )
         ob = {
             "night": self.game.trackingFacade.getNight(),
             "move": self.game.trackingFacade.getMove(),
@@ -80,14 +80,10 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             "policeLoc": [
                 l.idx for l in self.game.trackingFacade.getAllPoliceLocations()
             ],
+            "action_mask": am,
         }
 
-        ob_sp, am = self.policeAdapter.getPoliceObservationSpace()
-        am = self.policeAdapter.commandsToMask(
-            self.game.fsm.currentState.getAvailableCommands(),
-        )
-
-        return ob, am
+        return ob
 
     def stepPolice(self, action):
         adapter = PoliceAdapter(self.game.trackingFacade, self.game.graphFacade)
@@ -146,21 +142,20 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             self.render()
 
     def observe(self, agent):
-        jack_ob, jack_am = self.observeJack()
-        police_ob, police_am = self.observePolice()
+        jack_ob = self.observeJack()
+        police_ob = self.observePolice()
         out = {
             "observation": {
                 "jack": jack_ob,
                 "police": police_ob,
-            },
-            "action_mask": {"jack": jack_am, "police": police_am},
+            }
         }
 
         return out
 
     def observation_space(self, agent):
-        jack_obs, jack_am = self.jackAdapter.getJackObservationSpace()
-        police_obs, police_am = self.policeAdapter.getPoliceObservationSpace()
+        jack_obs = self.jackAdapter.getJackObservationSpace()
+        police_obs = self.policeAdapter.getPoliceObservationSpace()
         out = spaces.Dict(
             {
                 "observation": spaces.Dict(
@@ -168,13 +163,7 @@ class WhiteChapelEnv(AECEnv, EzPickle):
                         "jack": jack_obs,
                         "police": police_obs,
                     }
-                ),
-                "action_mask": spaces.Dict(
-                    {
-                        "jack": jack_am,
-                        "police": police_am,
-                    }
-                ),
+                )
             }
         )
         return out

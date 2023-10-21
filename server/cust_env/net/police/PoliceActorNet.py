@@ -37,7 +37,7 @@ class PoliceActorNet(Actor):
         logits = self.layers(logits)
 
         # apply mask
-        mask = torch.as_tensor(batch.mask.police)
+        mask = torch.as_tensor(batch.observation.police.action_mask, dtype=torch.bool)
         logits[~mask] = -np.inf
         probs = logits
         return probs, hidden

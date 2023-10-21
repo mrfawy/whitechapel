@@ -44,7 +44,7 @@ class JackActorNet(Actor):
         logits = self.layers(logits)
 
         # apply mask
-        mask = torch.as_tensor(batch.mask.jack, dtype=torch.bool)
+        mask = torch.as_tensor(batch.observation.jack.action_mask, dtype=torch.bool)
         logits[~mask] = -np.inf
         probs = logits
 

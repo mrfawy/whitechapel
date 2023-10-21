@@ -22,6 +22,7 @@ class JackAdapter(EnvAdapter):
 
     def getJackObservationSpace(self):
         maskLen = len(su.flatten_space(self.getJackActionSpace()).sample())
+        action_mask = spaces.Box(0, 1, (maskLen,), dtype=np.int16)
         sp = spaces.Dict(
             {
                 "night": spaces.Discrete(self.nightNum),
@@ -29,12 +30,11 @@ class JackAdapter(EnvAdapter):
                 "jackLoc": spaces.Discrete(self.spotNum),
                 "jackGoal": spaces.Discrete(self.spotNum),
                 "policeLoc": spaces.MultiDiscrete([self.crossNum] * 5),
+                "action_mask": action_mask,
             }
         )
 
-        action_mask = spaces.Box(0, 1, (maskLen,), dtype=np.int16)
-
-        return sp, action_mask
+        return sp
 
     def getJackActionSpace(self):
         sp = spaces.Discrete(len(self.jackLoc_idx_n) + 1)  # noop or move
@@ -48,7 +48,8 @@ class JackAdapter(EnvAdapter):
             return MoveJackNormal(to)
 
     def commandsToMask(self, cmds: List[Command]) -> np.ndarray:
-        _, am = self.getJackObservationSpace()
+        ob = self.getJackObservationSpace()
+        am = ob["action_mask"]
         am = np.zeros_like(am.sample())
         if not cmds:
             cmds = [Noop()]

@@ -25,6 +25,7 @@ class PoliceAdapter(EnvAdapter):
 
     def getPoliceObservationSpace(self):
         maskLen = len(su.flatten_space(self.getPoliceActionSpace()).sample())
+        action_mask = spaces.Box(0, 1, (maskLen,), dtype=np.int16)
         sp = spaces.Dict(
             {
                 "night": spaces.Discrete(self.nightNum),
@@ -36,11 +37,11 @@ class PoliceAdapter(EnvAdapter):
                 ),  # to search/arrest +1, if no spot selected
                 "activeMember": spaces.Discrete(self.activeMemberNum),  # no active
                 "policeLoc": spaces.MultiDiscrete([self.crossNum] * 5),
+                "action_mask": action_mask,
             }
         )
-        action_mask = spaces.Box(0, 1, (maskLen,), dtype=np.int16)
 
-        return sp, action_mask
+        return sp
 
     def getPoliceActionSpace(self):
         sp = spaces.Discrete(self.crossNum + 3)  # noop,seach,arrest, or move
@@ -59,7 +60,8 @@ class PoliceAdapter(EnvAdapter):
             return MovePolice(police=actor, to=to)
 
     def commandsToMask(self, cmds: List[Command]) -> np.ndarray:
-        _, am = self.getPoliceObservationSpace()
+        ob = self.getPoliceObservationSpace()
+        am = ob["action_mask"]
         am = np.zeros_like(am.sample())
         # noop,seach,arrest, or move
         for c in cmds:

@@ -9,7 +9,7 @@ from fsm.LevelConfig import LevelConfig
 import logging
 from typing import Optional, List
 from pymitter import EventEmitter
-from commands.Command import Command
+from commands.Command import Command, Noop
 from events.GameEvent import ActorActivated, ActorType
 
 from fsm.LevelConfig import LevelConfig
@@ -52,22 +52,26 @@ class HuntingTheMonster(State):
         logging.info("Hunting the monster...")
         self.ee.emit(ActorActivated.id, ActorActivated(self.queue.popleft()))
 
-    def getAvailableCommands(self) -> Optional[List[Command]]:
+    def getAvailableCommands(self, actor: Actor) -> Optional[List[Command]]:
+        if actor != self.trackingFacade.getActiveActor():
+            return [Noop()]
         # current police can move to
-        self.possibleCommands = []
+        possibleCommands = []
 
         actor: Actor = self.trackingFacade.getActiveActor()
 
         for m in self.movementPlanner.getPossiblePoliceMoves():
-            self.possibleCommands.append(
+            possibleCommands.append(
                 MovePolice(police=PoliceActor(actorType=actor.actorType), to=m)
             )
 
-        return self.possibleCommands
+        return possibleCommands
 
-    def processCmd(self, cmd: Command):
+    def processCmd(self, cmd: Command, actor: Actor):
+        if actor != self.trackingFacade.getActiveActor():
+            return
         if isinstance(cmd, MovePolice) and cmd.to.id in [
-            l.to.id for l in self.possibleCommands
+            l.to.id for l in self.getAvailableCommands(actor)
         ]:
             # now move police
             self.ee.emit(PoliceMoved.id, PoliceMoved(cmd.police, cmd.to))
@@ -83,4 +87,4 @@ class HuntingTheMonster(State):
             logging.error(
                 f"wrong command args {cmd},expecting MovePolice to {self.possibleCommands}, but got{cmd.to}"
             )
-            super().processCmd(cmd)
+            super().processCmd(cmd, actor)

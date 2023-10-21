@@ -3,6 +3,7 @@ from pymitter import EventEmitter
 from commands.JackCommands import MoveJackNormal
 
 from components.graph.GraphFacade import GraphFacade
+from components.track.ActiveActorTracker import Actor
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType
 from events.JackEvent import JackPlaced, JackSelectedHideout
@@ -33,9 +34,10 @@ def test_default():
     # check jack activated
     assert tf.getActiveActor().actorType == ActorType.jack
 
-    cmd = random.choice(s.getAvailableCommands())
+    actor = Actor(actorType=ActorType.jack)
+    cmd = random.choice(s.getAvailableCommands(actor))
     assert isinstance(cmd, MoveJackNormal)
-    s.processCmd(cmd)
+    s.processCmd(cmd, actor)
 
     # check next state
     assert isinstance(s.currentState, HuntingTheMonster)

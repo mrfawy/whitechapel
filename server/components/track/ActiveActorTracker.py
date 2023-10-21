@@ -18,6 +18,12 @@ from enum import Enum
 class Actor(BaseModel):
     actorType: ActorType
 
+    def __hash__(self):
+        return hash(self.actorType)
+
+    def __eq__(self, other):
+        return self.actorType == other.actorType
+
 
 class ActiveActorTracker:
     def __init__(self, ee: EventEmitter):

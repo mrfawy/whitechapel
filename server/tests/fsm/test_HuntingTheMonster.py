@@ -2,6 +2,7 @@ from pymitter import EventEmitter
 from commands.PoliceCommands import MovePolice, PoliceActor
 
 from components.graph.GraphFacade import GraphFacade
+from components.track.ActiveActorTracker import Actor
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType
 from events.PoliceEvent import PolicePlaced
@@ -32,15 +33,17 @@ def test_default():
         ActorType.police_4,
     ]:
         assert tf.getActiveActor().actorType == x
-        cmd = random.choice(s.getAvailableCommands())
+        actor = Actor(actorType=x)
+        cmd = random.choice(s.getAvailableCommands(actor))
         assert isinstance(cmd, MovePolice)
-        s.processCmd(cmd)
+        s.processCmd(cmd, actor)
 
     # check next state
     assert tf.getActiveActor().actorType == ActorType.police_5
-    cmd = random.choice(s.getAvailableCommands())
+    actor = Actor(actorType=ActorType.police_5)
+    cmd = random.choice(s.getAvailableCommands(actor))
     assert isinstance(cmd, MovePolice)
-    s.processCmd(cmd)
+    s.processCmd(cmd, actor)
     assert isinstance(s.currentState, CluesAndSuspicion)
 
 

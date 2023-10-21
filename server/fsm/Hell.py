@@ -5,6 +5,7 @@ from commands.GameCommands import BootstrapHell
 from commands.PoliceCommands import PoliceActor
 from components.graph.GraphFacade import GraphFacade
 from components.graph.JackGraph import JackLocation
+from components.track.ActiveActorTracker import Actor
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType
 from events.JackEvent import JackPlaced
@@ -115,10 +116,10 @@ class Hell(State):
 
     def onEntry(self):
         logging.info("HELL")
-        return self.processCmd(BootstrapHell())
+        return self.processCmd(BootstrapHell(), self.trackingFacade.getActiveActor())
         # for simplicity we automate few commands to place police and jack
 
-    def processCmd(self, cmd: Command):
+    def processCmd(self, cmd: Command, actor: Actor):
         if isinstance(cmd, BootstrapHell):
             self.jack_prepareTheScene()
             self.jack_targetsAreIdentified()
@@ -134,4 +135,4 @@ class Hell(State):
                 self.levelConfig,
             )
         else:
-            super().processCmd(cmd)
+            super().processCmd(cmd, actor)

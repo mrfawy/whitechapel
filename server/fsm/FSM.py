@@ -2,6 +2,7 @@ from typing import List, Optional
 from pymitter import EventEmitter
 from commands.Command import Command
 from components.graph.GraphFacade import GraphFacade
+from components.track.ActiveActorTracker import Actor
 from components.track.TrackingFacade import TrackingFacade
 from fsm.State import State
 
@@ -28,15 +29,15 @@ class FSM(State):
             if next:
                 self.switchToState(next)
 
-    def processCmd(self, cmd: Command):
+    def processCmd(self, cmd: Command, actor: Actor):
         if not self.currentState:
-            return super().processCmd(cmd)
+            return super().processCmd(cmd, actor)
 
-        s = self.currentState.processCmd(cmd)
+        s = self.currentState.processCmd(cmd, actor)
         if s:
             self.switchToState(s)
 
-    def getAvailableCommands(self) -> List[Command]:
+    def getAvailableCommands(self, actor: Actor) -> List[Command]:
         if self.currentState:
-            return self.currentState.getAvailableCommands()
+            return self.currentState.getAvailableCommands(actor)
         return []

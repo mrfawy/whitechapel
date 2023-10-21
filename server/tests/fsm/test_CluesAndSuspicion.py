@@ -1,5 +1,6 @@
 from pymitter import EventEmitter
 from commands.PoliceCommands import PoliceActor, PoliceArrest, PoliceSearch
+from components.track.ActiveActorTracker import Actor
 
 import fsm.CluesAndSuspicion as cl
 import fsm.EscapeTheNight as es
@@ -39,11 +40,12 @@ def cycleAllSearchSpots(night):
     ):
         assert tf.getActiveActor().actorType == act
         # cycle through all adjacent
+        actor = Actor(actorType=act)
         for spot in gf.adjSpots(selectedPoliceSpots[i]):
             assert tf.getActiveSpot() == spot
-            assert len(s.getAvailableCommands()) == 2  # search|arrest
-            assert isinstance(s.getAvailableCommands()[0], PoliceSearch)
-            s.processCmd(s.getAvailableCommands()[0])  # search
+            assert len(s.getAvailableCommands(actor)) == 2  # search|arrest
+            assert isinstance(s.getAvailableCommands(actor)[0], PoliceSearch)
+            s.processCmd(s.getAvailableCommands(actor)[0], actor)  # search
 
     return s
 
@@ -79,11 +81,12 @@ def test_arrest_nojack():
     # cycle through only a single spot, switch afterwards
     for i, act in enumerate(agents):
         assert tf.getActiveActor().actorType == act
+        actor = Actor(actorType=act)
         spot = gf.adjSpots(selectedPoliceSpots[i])[0]
         assert tf.getActiveSpot() == spot
-        assert len(s.getAvailableCommands()) == 2  # search|arrest
-        assert isinstance(s.getAvailableCommands()[1], PoliceArrest)
-        s.processCmd(s.getAvailableCommands()[1])  # arrest
+        assert len(s.getAvailableCommands(actor)) == 2  # search|arrest
+        assert isinstance(s.getAvailableCommands(actor)[1], PoliceArrest)
+        s.processCmd(s.getAvailableCommands(actor)[1], actor)  # arrest
 
     assert isinstance(s.currentState, es.EscapeTheNight)  # level2
 
@@ -110,16 +113,18 @@ def test_arrest_jackLost():
 
     assert tf.getActiveActor().actorType == ActorType.police_1
 
+    actor = Actor(actorType=ActorType.police_1)
     # cycle through spots before target
     while tf.getActiveSpot() != jackSpot:
-        assert len(s.getAvailableCommands()) == 2  # arrest
-        assert isinstance(s.getAvailableCommands()[0], PoliceSearch)
-        s.processCmd(s.getAvailableCommands()[0])  # search
+        assert len(s.getAvailableCommands(actor)) == 2  # arrest
+        assert isinstance(s.getAvailableCommands(actor)[0], PoliceSearch)
+        s.processCmd(s.getAvailableCommands(actor)[0], actor)  # search
 
     # now time to arrest
     assert tf.getActiveActor().actorType == ActorType.police_1
+    actor = Actor(actorType=ActorType.police_1)
     assert tf.getActiveSpot() == jackSpot
-    s.processCmd(s.getAvailableCommands()[1])  # arrest
+    s.processCmd(s.getAvailableCommands(actor)[1], actor)  # arrest
 
     assert isinstance(s.currentState, GameEndState)
 

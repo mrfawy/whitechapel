@@ -60,30 +60,33 @@ class CluesAndSuspicion(State):
         if self.spot_queue:
             self.ee.emit(SpotActivated.id, SpotActivated(self.spot_queue.popleft()))
 
-    def getAvailableCommands(self) -> List[Command]:
+    def getAvailableCommands(self, actor: Actor) -> List[Command]:
+        if actor != self.trackingFacade.getActiveActor():
+            return [Noop()]
         # either search/arrest spot x
-        self.possibleCommands = []
+        possibleCommands = []
         actor: Actor = self.trackingFacade.getActiveActor()
         spot: Optional[JackLocation] = self.trackingFacade.getActiveSpot()
         if spot:
-            self.possibleCommands.append(
+            possibleCommands.append(
                 PoliceSearch(police=PoliceActor(actorType=actor.actorType), at=spot)
             )
-            self.possibleCommands.append(
+            possibleCommands.append(
                 PoliceArrest(police=PoliceActor(actorType=actor.actorType), at=spot)
             )
         # n252 police cross has no spots!
         else:
-            self.possibleCommands.append(Noop())
+            possibleCommands.append(Noop())
 
-        return self.possibleCommands
+        return possibleCommands
 
-    def processCmd(self, cmd: Command):
-        isValid = False
+    def processCmd(self, cmd: Command, actor: Actor):
+        if actor != self.trackingFacade.getActiveActor():
+            return
         if isinstance(cmd, Noop) or (
             isinstance(cmd, PoliceSearch)
             or isinstance(cmd, PoliceArrest)
-            and cmd.at.id in [l.at.id for l in self.possibleCommands]
+            and cmd.at.id in [l.at.id for l in self.getAvailableCommands(actor)]
         ):
             # no spots to search/arrest
             if isinstance(cmd, Noop):
@@ -127,9 +130,9 @@ class CluesAndSuspicion(State):
 
         else:
             logging.error(
-                f"wrong command args {cmd},expecting MoveJack to {self.possibleCommands}, but got{cmd.at}"
+                f"wrong command args {cmd},expecting MoveJack to {self.getAvailableCommands(actor)}, but got{cmd.at}"
             )
-            super().processCmd(cmd)
+            super().processCmd(cmd, actor)
 
     def proceedNextState(self):
         return es.EscapeTheNight(

@@ -4,6 +4,7 @@ from pymitter import EventEmitter
 
 from commands.Command import Command, Noop
 from components.graph.GraphFacade import GraphFacade
+from components.track.ActiveActorTracker import Actor
 from components.track.TrackingFacade import TrackingFacade
 
 
@@ -15,10 +16,9 @@ class State:
         self.trackingFacade = trackingFacade
         self.graphFacade = graphFacade
 
-    def processCmd(self, cmd):
+    def processCmd(self, cmd, actor: Actor):
         if isinstance(cmd, Noop):
             logging.warning(f"{self} got NOOP, skipping....")
-            raise ValueError(f"unsuppported cmd:{cmd}")
             return
 
     def onEntry(self):
@@ -27,5 +27,5 @@ class State:
     def onExit(self):
         pass
 
-    def getAvailableCommands(self) -> List[Command]:
-        return []
+    def getAvailableCommands(self, actor: Actor) -> List[Command]:
+        return [Noop()]

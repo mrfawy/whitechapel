@@ -21,7 +21,7 @@ class JackActorNet(Actor):
         sp = adapter.getJackActionSpace()
         self.output_dim = len(su.flatten(sp, sp.sample()))
 
-        hidden_sizes = [256, 128]
+        hidden_sizes = [128, 64]
         input_dim = self.input_dim
         layers = []
         for h in hidden_sizes:

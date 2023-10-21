@@ -1,5 +1,6 @@
 from cust_env.ModelBank import ModelBank
-from cust_env.league.Player import JackPlayer, PolicePlayer
+from cust_env.league.JackPlayer import JackPlayer
+from cust_env.league.PolicePlayer import PolicePlayer
 
 
 def test_jackPlayer():

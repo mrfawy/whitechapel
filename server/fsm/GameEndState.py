@@ -30,5 +30,9 @@ class GameEndState(State):
     def getAvailableCommands(self) -> List[Command]:
         return [Noop()]
 
+    # do nothing
+    def processCmd(self, cmd):
+        pass
+
     def onEntry(self):
         return logging.info(f"game end, jackwon:{self.jackWon},reason:{self.reason}")

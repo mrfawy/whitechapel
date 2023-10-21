@@ -15,7 +15,7 @@ class JackCoreNet(nn.Module):
         self.adapter = adapter
         self.input_dim = 5 * 9  # check fc_*
         self.output_dim = 256
-        hidden_sizes = [256]
+        hidden_sizes = [512, 256, 128]
         input_dim = self.input_dim
         layers = []
         for h in hidden_sizes:

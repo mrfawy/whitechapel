@@ -41,10 +41,10 @@ class Trainer:
         self.lr = 1e-4
         self.max_epoch = 10
         self.step_per_epoch = int(1e6)
-        self.repeat_per_collect = 10
+        self.repeat_per_collect = 2
 
-        self.step_per_collect = int(2048)
-        self.batch_size = 64
+        self.step_per_collect = int(100)
+        self.batch_size = 32
 
         self.env_train_num = 4
         self.env_test_num = 4

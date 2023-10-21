@@ -21,6 +21,15 @@ def rescore(jackPlayers: List[JackPlayer], policePlayers: List[PolicePlayer]):
             k.rating = kr
 
 
+"""
+ref: https://arxiv.org/pdf/1807.01281.pdf
+5.4.1 Training Game """
+
+
+def SBBM():
+    pass
+
+
 def loadJackPopulation():
     ids = ModelBank().listStoredJackIds()
     players = [JackPlayer(id.split(".")[0]) for id in ids]

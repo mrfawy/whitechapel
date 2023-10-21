@@ -8,6 +8,7 @@ from gymnasium.utils import EzPickle
 from pettingzoo import AECEnv
 
 from Game import Game, GameStatus
+from components.track.ActiveActorTracker import Actor
 from cust_env.Potential import Potential
 from cust_env.adapter.JackAdapter import JackAdapter
 from cust_env.adapter.PoliceAdapter import PoliceAdapter
@@ -43,7 +44,9 @@ class WhiteChapelEnv(AECEnv, EzPickle):
 
     def observeJack(self):
         am = self.jackAdapter.commandsToMask(
-            self.game.fsm.currentState.getAvailableCommands()
+            self.game.fsm.currentState.getAvailableCommands(
+                Actor(actorType=ActorType.jack)
+            )
         )
         ob = {
             "night": self.game.trackingFacade.getNight(),
@@ -60,7 +63,9 @@ class WhiteChapelEnv(AECEnv, EzPickle):
 
     def observePolice(self):
         am = self.policeAdapter.commandsToMask(
-            self.game.fsm.currentState.getAvailableCommands(),
+            self.game.fsm.currentState.getAvailableCommands(
+                self.game.trackingFacade.getActiveActor()
+            ),
         )
         ob = {
             "night": self.game.trackingFacade.getNight(),
@@ -88,12 +93,12 @@ class WhiteChapelEnv(AECEnv, EzPickle):
     def stepPolice(self, action):
         adapter = PoliceAdapter(self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
-        self.game.fsm.processCmd(cmd)
+        self.game.fsm.processCmd(cmd, self.game.trackingFacade.getActiveActor())
 
     def stepJack(self, action):
         adapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
-        self.game.fsm.processCmd(cmd)
+        self.game.fsm.processCmd(cmd, self.game.trackingFacade.getActiveActor())
 
     # reward from jack POV
     def calcRewards(

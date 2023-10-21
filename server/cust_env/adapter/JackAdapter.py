@@ -17,13 +17,15 @@ class JackAdapter(EnvAdapter):
         super(JackAdapter, self).__init__(tf, gf)
         self.spotNum = len(self.jackLoc_idx_n)
         self.crossNum = len(self.policeLoc_idx_n)
+        self.nightNum = 4
+        self.moveNum = 20
 
     def getJackObservationSpace(self):
         maskLen = len(su.flatten_space(self.getJackActionSpace()).sample())
         sp = spaces.Dict(
             {
-                "night": spaces.Discrete(4),
-                "move": spaces.Discrete(20),
+                "night": spaces.Discrete(self.nightNum),
+                "move": spaces.Discrete(self.moveNum),
                 "jackLoc": spaces.Discrete(self.spotNum),
                 "jackGoal": spaces.Discrete(self.spotNum),
                 "policeLoc": spaces.MultiDiscrete([self.crossNum] * 5),

@@ -18,19 +18,23 @@ class PoliceAdapter(EnvAdapter):
         super(PoliceAdapter, self).__init__(tf, gf)
         self.spotNum = len(self.jackLoc_idx_n)
         self.crossNum = len(self.policeLoc_idx_n)
+        self.nightNum = 4
+        self.moveNum = 20
+        self.activeMemberNum = 5 + 1  # +1 for no active
+        self.activeSpotNum = self.spotNum + 1  # +1 for no active
 
     def getPoliceObservationSpace(self):
         maskLen = len(su.flatten_space(self.getPoliceActionSpace()).sample())
         sp = spaces.Dict(
             {
-                "night": spaces.Discrete(4),
-                "move": spaces.Discrete(20),
+                "night": spaces.Discrete(self.nightNum),
+                "move": spaces.Discrete(self.moveNum),
                 "jackLocBelief": spaces.Box(0, 1, (self.spotNum,)),
-                "jackgoalBelief": spaces.Box(0, 1, (self.spotNum,)),
+                "jackGoalBelief": spaces.Box(0, 1, (self.spotNum,)),
                 "activeSpot": spaces.Discrete(
-                    self.spotNum + 1
+                    self.activeSpotNum
                 ),  # to search/arrest +1, if no spot selected
-                "activeMember": spaces.Discrete(1 + 5),  # no active
+                "activeMember": spaces.Discrete(self.activeMemberNum),  # no active
                 "policeLoc": spaces.MultiDiscrete([self.crossNum] * 5),
             }
         )

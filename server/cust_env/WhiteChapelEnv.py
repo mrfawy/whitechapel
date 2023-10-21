@@ -57,7 +57,7 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             self.game.fsm.currentState.getAvailableCommands()
         )
 
-        return su.flatten(ob_sp, ob), am
+        return ob, am
 
     def observePolice(self):
         ob_sp, am = self.policeAdapter.getPoliceObservationSpace()
@@ -68,7 +68,7 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             "jackLocBelief": self.policeAdapter.belief2Vec(
                 self.game.trackingFacade.jackTracker.jackLoc_belief
             ),
-            "jackgoalBelief": self.policeAdapter.belief2Vec(
+            "jackGoalBelief": self.policeAdapter.belief2Vec(
                 self.game.trackingFacade.jackTracker.jackGoal_belief
             ),
             "activeSpot": self.game.trackingFacade.getActiveSpot().idx + 1
@@ -87,7 +87,7 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             self.game.fsm.currentState.getAvailableCommands(),
         )
 
-        return su.flatten(ob_sp, ob), am
+        return ob, am
 
     def stepPolice(self, action):
         adapter = PoliceAdapter(self.game.trackingFacade, self.game.graphFacade)
@@ -165,8 +165,8 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             {
                 "observation": spaces.Dict(
                     {
-                        "jack": su.flatten_space(jack_obs),
-                        "police": su.flatten_space(police_obs),
+                        "jack": jack_obs,
+                        "police": police_obs,
                     }
                 ),
                 "action_mask": spaces.Dict(

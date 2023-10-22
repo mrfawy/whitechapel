@@ -1,11 +1,11 @@
 import logging
-from typing import Optional
+from typing import Any, Dict, List, Optional, Set, Tuple
 import numpy as np
 from gymnasium import spaces
 import gymnasium.spaces.utils as su
 from gymnasium.utils import EzPickle
+from ray.rllib.utils.typing import AgentID
 
-from pettingzoo import AECEnv
 
 from Game import Game, GameStatus
 from components.track.ActiveActorTracker import Actor
@@ -16,23 +16,25 @@ from events.GameEvent import ActorType
 from fsm.GameEndState import GameEndState, GameStatusReason
 from ui.ui import UI
 
+from ray.rllib.env.multi_agent_env import MultiAgentEnv
 
-class WhiteChapelEnv(AECEnv, EzPickle):
-    metadata = {
-        "render_modes": ["human"],
-        "name": "whitechapel",
-        "is_parallelizable": False,
-        "render_fps": 60,
-    }
+from ray.rllib.core.models.catalog import Catalog
 
-    def __init__(self, render_mode: str = None):
+
+class WhiteChapelEnv(MultiAgentEnv):
+    def __init__(self, env_config=None, render_mode=None):
         super().__init__()
-        EzPickle.__init__(self, render_mode)
 
         self.render_mode = render_mode
         self.reset()
 
-        self.cnt = 0
+        self.observation_space = self.getObservationSpace()
+        self.action_space = self.getActionSpace()
+        self._obs_space_in_preferred_format = True
+        self._action_space_in_preferred_format = True
+
+    def get_agent_ids(self) -> Set[AgentID]:
+        return set(self.agents)
 
     def getAgent(self):
         out = (
@@ -120,45 +122,54 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             )
         return r + f
 
-    def step(self, action):
+    def step(
+        self, action_dict: Dict[str, Any]
+    ) -> Tuple[
+        Dict[Any, Any], Dict[Any, Any], Dict[Any, Any], Dict[Any, Any], Dict[Any, Any]
+    ]:
         p1 = Potential(self.game.trackingFacade, self.game.graphFacade)
-        if self.agent_selection == "police":
-            self.stepPolice(action)
-        else:
-            self.stepJack(action)
+        # step all agents,typically just the active actor:
+        for agent in action_dict:
+            if agent == "jack":
+                self.stepJack(action_dict[agent])
+            else:
+                self.stepPolice(action_dict[agent])
+
         p2 = Potential(self.game.trackingFacade, self.game.graphFacade)
         r = (
             self.calcRewards(p1, p2)
             if self.game.getStatus() == GameStatus.IN_PROGRESS
             else self.calcRewards(p1, p2, self.game.fsm.currentState)
         )
-        self.rewards["jack"] = r
-        self.rewards["police"] = -1 * r
-
-        self.agent_selection = self.getAgent()
+        self.rewards = {"jack": r, "police": -1 * r}
 
         self.terminations = {
             i: self.game.getStatus() != GameStatus.IN_PROGRESS for i in self.agents
         }
-
-        self._accumulate_rewards()
+        self.truncations = self.terminations
+        if self.game.getStatus() != GameStatus.IN_PROGRESS:
+            self.terminations["__all__"] = True  # required to terminate episode
 
         if self.render_mode == "human":
             self.render()
 
-    def observe(self, agent):
-        jack_ob = self.observeJack()
-        police_ob = self.observePolice()
-        out = {
-            "observation": {
-                "jack": jack_ob,
-                "police": police_ob,
-            }
-        }
+        return (
+            self.observe(),
+            self.rewards,
+            self.terminations,
+            self.terminations,
+            self.infos,
+        )
+
+    def observe(self) -> Dict[str, Any]:
+        out = {}
+        out[self.getAgent()] = (
+            self.observeJack() if self.getAgent() == "jack" else self.observePolice()
+        )
 
         return out
 
-    def observation_space(self, agent):
+    def getObservationSpace(self):
         jack_obs = self.jackAdapter.getJackObservationSpace()
         police_obs = self.policeAdapter.getPoliceObservationSpace()
         out = spaces.Dict(
@@ -173,7 +184,7 @@ class WhiteChapelEnv(AECEnv, EzPickle):
         )
         return out
 
-    def action_space(self, agent):
+    def getActionSpace(self):
         return spaces.Dict(
             {
                 "jack": self.jackAdapter.getJackActionSpace(),
@@ -181,9 +192,10 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             }
         )
 
-    def reset(self, seed=None, options=None):
+    # New observations for each ready agent.
+    def reset(self, seed=None, options=None) -> Tuple[Dict[Any, Any], Dict[Any, Any]]:
         self.game = Game()
-        self.agents = ["jack", "police"]
+        self.agents: List[str] = ["jack", "police"]
         self.possible_agents = self.agents  # agents don't leave
         self.rewards = {i: 0 for i in self.agents}
         self.terminations = {i: False for i in self.agents}
@@ -200,6 +212,9 @@ class WhiteChapelEnv(AECEnv, EzPickle):
             self.ui = UI(self.game)
 
         self._cumulative_rewards = {i: 0 for i in self.agents}
+
+        self.infos = {}
+        return self.observe(), self.infos
 
     def render(self):
         if self.render_mode is None:

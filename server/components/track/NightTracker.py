@@ -8,8 +8,8 @@ from events.JackEvent import JackHasNoValidMoves
 class NightTracker:
     def __init__(self, ee: EventEmitter):
         super(NightTracker, self).__init__()
-        self.currentNight = None
-        self.maxNights = 4
+        self.currentNight = 0
+        self.maxNights = 3
         self.ee = ee
         self.ee.on(NightAdvanced.id, self.onNightAdvanced)
 

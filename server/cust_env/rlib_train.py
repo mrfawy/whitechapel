@@ -13,21 +13,13 @@ from ray.rllib.policy.policy import PolicySpec
 
 from cust_env.adapter.JackAdapter import JackAdapter
 from cust_env.adapter.PoliceAdapter import PoliceAdapter
+from cust_env.net.jack.JackRLModule import JackRLModule
 
 
 def getPolicies():
-    dummy = Game()
-    jackAdapter = JackAdapter(dummy.trackingFacade, dummy.graphFacade)
-    policeAdapter = PoliceAdapter(dummy.trackingFacade, dummy.graphFacade)
     policies: MultiAgentPolicyConfigDict = {
-        "jack": PolicySpec(
-            observation_space=jackAdapter.getJackObservationSpace(),
-            action_space=jackAdapter.getJackActionSpace(),
-        ),
-        "police": PolicySpec(
-            observation_space=policeAdapter.getPoliceObservationSpace(),
-            action_space=policeAdapter.getPoliceActionSpace(),
-        ),
+        "jack": PolicySpec(),
+        "police": PolicySpec(),
     }
     policy_mapping_fn = lambda agent_id, episode, **kwargs: agent_id
     return policies, policy_mapping_fn
@@ -39,19 +31,20 @@ def getMARLModuleSpec() -> MultiAgentRLModuleSpec:
     from ray.rllib.algorithms.ppo.torch.ppo_torch_rl_module import PPOTorchRLModule
     from ray.rllib.algorithms.ppo.ppo_catalog import PPOCatalog
 
+    dummy = Game()
+    jackAdapter = JackAdapter(dummy.trackingFacade, dummy.graphFacade)
+    policeAdapter = PoliceAdapter(dummy.trackingFacade, dummy.graphFacade)
     spec = MultiAgentRLModuleSpec(
         module_specs={
             "jack": SingleAgentRLModuleSpec(
-                module_class=PPOTorchRLModule,
-                observation_space=gymnasium.spaces.Box(low=-1, high=1, shape=(10,)),
-                action_space=gymnasium.spaces.Discrete(2),
-                model_config_dict={"fcnet_hiddens": [32]},
+                module_class=JackRLModule,
+                observation_space=jackAdapter.getJackObservationSpace(),
+                action_space=jackAdapter.getJackActionSpace(),
             ),
             "police": SingleAgentRLModuleSpec(
                 module_class=PPOTorchRLModule,
-                observation_space=gymnasium.spaces.Box(low=-1, high=1, shape=(5,)),
-                action_space=gymnasium.spaces.Discrete(2),
-                model_config_dict={"fcnet_hiddens": [16]},
+                observation_space=policeAdapter.getPoliceObservationSpace(),
+                action_space=policeAdapter.getPoliceActionSpace(),
             ),
         },
     )
@@ -70,13 +63,17 @@ def train():
             env_config={"render_mode": None},
             render_env=True,
             disable_env_checking=True,
+            action_mask_key="action_mask",
         )
+        .experimental(
+            _disable_preprocessor_api=True
+        )  #  because preprocessing would flatten the observation dict of the environment.
         .framework("torch")
-        .multi_agent(policy_mapping_fn=policies_mapping)
         .rl_module(_enable_rl_module_api=True, rl_module_spec=getMARLModuleSpec())
         .training(_enable_learner_api=True, lr=1e-3)
-        .rollouts(num_rollout_workers=0)
         .resources(num_gpus=0, num_gpus_per_worker=0)
+        .rollouts(num_rollout_workers=0)
+        .multi_agent(policies=policies, policy_mapping_fn=policies_mapping)
     )
 
     algo = conf.build()

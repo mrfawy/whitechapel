@@ -25,11 +25,15 @@ class JackAdapter(EnvAdapter):
         action_mask = spaces.Box(0, 1, (maskLen,), dtype=np.int16)
         sp = spaces.Dict(
             {
-                "night": spaces.Discrete(self.nightNum),
-                "move": spaces.Discrete(self.moveNum),
-                "jackLoc": spaces.Discrete(self.spotNum),
-                "jackGoal": spaces.Discrete(self.spotNum),
-                "policeLoc": spaces.MultiDiscrete([self.crossNum] * 5),
+                "observations": spaces.Dict(
+                    {
+                        "night": spaces.Discrete(self.nightNum),
+                        "move": spaces.Discrete(self.moveNum),
+                        "jackLoc": spaces.Discrete(self.spotNum),
+                        "jackGoal": spaces.Discrete(self.spotNum),
+                        "policeLoc": spaces.MultiDiscrete([self.crossNum] * 5),
+                    }
+                ),
                 "action_mask": action_mask,
             }
         )

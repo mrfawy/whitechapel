@@ -4,6 +4,7 @@ import numpy as np
 from gymnasium import spaces
 import gymnasium.spaces.utils as su
 from gymnasium.utils import EzPickle
+from ray.rllib.env.env_context import EnvContext
 from ray.rllib.utils.typing import AgentID
 
 
@@ -22,10 +23,14 @@ from ray.rllib.core.models.catalog import Catalog
 
 
 class WhiteChapelEnv(MultiAgentEnv):
-    def __init__(self, env_config=None, render_mode=None):
+    def __init__(self, config: EnvContext):
         super().__init__()
 
-        self.render_mode = render_mode
+        if config and "render_mode" in config:
+            self.render_mode = config["render_mode"]
+        else:
+            self.render_mode = None
+
         self.reset()
 
         self.observation_space = self.getObservationSpace()
@@ -174,12 +179,8 @@ class WhiteChapelEnv(MultiAgentEnv):
         police_obs = self.policeAdapter.getPoliceObservationSpace()
         out = spaces.Dict(
             {
-                "observation": spaces.Dict(
-                    {
-                        "jack": jack_obs,
-                        "police": police_obs,
-                    }
-                )
+                "jack": jack_obs,
+                "police": police_obs,
             }
         )
         return out
@@ -193,7 +194,9 @@ class WhiteChapelEnv(MultiAgentEnv):
         )
 
     # New observations for each ready agent.
-    def reset(self, seed=None, options=None) -> Tuple[Dict[Any, Any], Dict[Any, Any]]:
+    def reset(
+        self, *, seed=None, options=None
+    ) -> Tuple[Dict[Any, Any], Dict[Any, Any]]:
         self.game = Game()
         self.agents: List[str] = ["jack", "police"]
         self.possible_agents = self.agents  # agents don't leave
@@ -213,7 +216,7 @@ class WhiteChapelEnv(MultiAgentEnv):
 
         self._cumulative_rewards = {i: 0 for i in self.agents}
 
-        self.infos = {}
+        self.infos = {i: {} for i in self.agents}
         return self.observe(), self.infos
 
     def render(self):

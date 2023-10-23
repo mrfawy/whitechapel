@@ -2,17 +2,11 @@ import ray
 from ray.rllib.core.rl_module.marl_module import MultiAgentRLModuleSpec
 from ray.rllib.core.rl_module.rl_module import SingleAgentRLModuleSpec
 from ray.rllib.utils.typing import MultiAgentPolicyConfigDict
-import torch
-import torch.nn as nn
 from ray.rllib.algorithms.ppo import PPO, PPOConfig
-from Game import Game
 
 from cust_env.WhiteChapelEnv import WhiteChapelEnv
-from ray.tune.registry import register_env
 from ray.rllib.policy.policy import PolicySpec
 
-from cust_env.adapter.JackAdapter import JackAdapter
-from cust_env.adapter.PoliceAdapter import PoliceAdapter
 from cust_env.net.jack.JackRLModule import JackRLModule
 from cust_env.net.police.PoliceRLModule import PoliceRLModule
 
@@ -41,31 +35,36 @@ def getMARLModuleSpec() -> MultiAgentRLModuleSpec:
     return spec
 
 
-def train():
-    ray.init(local_mode=True)  # no cluster
-
+def createConfig():
     policies, policies_mapping = getPolicies()
     conf = (
         PPOConfig()
+        .rl_module(_enable_rl_module_api=True, rl_module_spec=getMARLModuleSpec())
         .environment(
             WhiteChapelEnv,
-            env_config={"render_mode": None},
+            env_config={"render_mode": None},  # human
             render_env=True,
-            disable_env_checking=False,
+            disable_env_checking=True,
             action_mask_key="action_mask",
         )
         .experimental(
-            _disable_preprocessor_api=True
+            _disable_preprocessor_api=True,
+            _disable_initialize_loss_from_dummy_batch=True,
         )  #  because preprocessing would flatten the observation dict of the environment.
         .framework("torch")
-        .rl_module(_enable_rl_module_api=True, rl_module_spec=getMARLModuleSpec())
-        .training(_enable_learner_api=True, lr=1e-3)
         .resources(num_gpus=0, num_gpus_per_worker=0)
-        .rollouts(num_rollout_workers=0)
+        .rollouts(num_rollout_workers=1, num_envs_per_worker=1)
+        .training(_enable_learner_api=True, lr=1e-3)
         .multi_agent(policies=policies, policy_mapping_fn=policies_mapping)
     )
 
-    algo = conf.build()
+    return conf
+
+
+def train():
+    ray.init(local_mode=True)  # no cluster
+
+    algo = createConfig().build()
     algo.train()
 
     ray.shutdown()
@@ -82,13 +81,12 @@ def watch():
     done = False
     while not done:
         agent = env.getAgent()
-        action = algo.get_policy(agent).compute_single_action(
-            obs[agent], explore=False
-        )[0]
+        action = algo.get_policy(agent).compute_single_action(obs[agent], explore=True)[
+            0
+        ]
         next_obs, reward, termenated, truncated, _ = env.step({agent: action})
         # observations contain original observations and the action mask
         # reward is random and irrelevant here and therefore not printed
-        print(f"Obs: {obs}, Action: {action}")
         obs = next_obs
         done = termenated["__all__"]
 
@@ -96,4 +94,8 @@ def watch():
 
 
 if __name__ == "__main__":
-    train()
+    import Game as g
+
+    g.setupLogger()
+    # train()
+    watch()

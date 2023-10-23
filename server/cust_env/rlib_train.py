@@ -27,25 +27,13 @@ def getPolicies():
 
 
 def getMARLModuleSpec() -> MultiAgentRLModuleSpec:
-    import gymnasium
-
-    from ray.rllib.algorithms.ppo.torch.ppo_torch_rl_module import PPOTorchRLModule
-    from ray.rllib.algorithms.ppo.ppo_catalog import PPOCatalog
-
-    dummy = Game()
-    jackAdapter = JackAdapter(dummy.trackingFacade, dummy.graphFacade)
-    policeAdapter = PoliceAdapter(dummy.trackingFacade, dummy.graphFacade)
     spec = MultiAgentRLModuleSpec(
         module_specs={
             "jack": SingleAgentRLModuleSpec(
                 module_class=JackRLModule,
-                observation_space=jackAdapter.getJackObservationSpace(),
-                action_space=jackAdapter.getJackActionSpace(),
             ),
             "police": SingleAgentRLModuleSpec(
                 module_class=PoliceRLModule,
-                observation_space=policeAdapter.getPoliceObservationSpace(),
-                action_space=policeAdapter.getPoliceActionSpace(),
             ),
         },
     )

@@ -21,7 +21,8 @@ class JackEncoderConfig(ModelConfig):
     output_dims = [256]
 
     def build(self, framework):
-        assert framework == "torch", "Unsupported framework `{}`!".format(framework)
+        assert framework == "torch", "Unsupported framework `{}`!".format(
+            framework)
         return JackEncoder(self)
 
 
@@ -56,13 +57,12 @@ class JackEncoder(TorchModel, Encoder):
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
 
     @check_input_specs("input_specs")
-    @check_output_specs("output_specs")
     def forward(self, batch):
         obs = batch[SampleBatch.OBS]
         # feature extraction
         night = self.fc_night(
             F.one_hot(
-                obs["night"],  #  todo:decrement -1 to count 0>3
+                obs["night"],  # todo:decrement -1 to count 0>3
                 num_classes=self.adapter.nightNum,
             ).to(torch.float32)
         )
@@ -138,7 +138,5 @@ class JackEncoder(TorchModel, Encoder):
         out = self.layers(concat)
         return {ENCODER_OUT: out}
 
-    @check_input_specs("input_specs")
-    @check_output_specs("output_specs")
     def _forward(self, input_dict, **kwargs):
         return self.forward(input_dict)

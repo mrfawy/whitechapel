@@ -138,5 +138,7 @@ class JackEncoder(TorchModel, Encoder):
         out = self.layers(concat)
         return {ENCODER_OUT: out}
 
+    @check_input_specs("input_specs")
+    @check_output_specs("output_specs")
     def _forward(self, input_dict, **kwargs):
         return self.forward(input_dict)

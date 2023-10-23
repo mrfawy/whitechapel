@@ -5,14 +5,14 @@ from fsm.GameEndState import GameEndState
 
 
 def test_reset():
-    env = WhiteChapelEnv()
+    env = WhiteChapelEnv(None)
     obs, infos = env.reset(seed=42, options={})
     assert len(obs) == 1
     assert "jack" in obs
 
 
 def test_step():
-    env = WhiteChapelEnv()
+    env = WhiteChapelEnv(None)
     obs, infos = env.reset(seed=42, options={})
     assert len(obs) == 1
     assert "jack" in obs
@@ -21,13 +21,14 @@ def test_step():
     obs, rewards, terminated, truncated, infos = env.step({"jack": validActions[0]})
     assert len(obs) == 1
     assert "police" in obs
-    assert len(terminated) == 2  # agents
+    assert len(terminated) == 3  # agents
     assert terminated["jack"] == False
     assert terminated["police"] == False
+    assert terminated["__all__"] == False
 
 
 def test_Terminated():
-    env = WhiteChapelEnv()
+    env = WhiteChapelEnv(None)
     # force exit
     env.game.fsm.currentState = GameEndState(None, None, None, False, None)
     obs, rewards, terminated, truncated, infos = env.step({"jack": 0})

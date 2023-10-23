@@ -31,7 +31,11 @@ class JackAdapter(EnvAdapter):
                         "move": spaces.Discrete(self.moveNum),
                         "jackLoc": spaces.Discrete(self.spotNum),
                         "jackGoal": spaces.Discrete(self.spotNum),
-                        "policeLoc": spaces.MultiDiscrete([self.crossNum] * 5),
+                        "police_1": spaces.Discrete(self.crossNum),
+                        "police_2": spaces.Discrete(self.crossNum),
+                        "police_3": spaces.Discrete(self.crossNum),
+                        "police_4": spaces.Discrete(self.crossNum),
+                        "police_5": spaces.Discrete(self.crossNum),
                     }
                 ),
                 "action_mask": action_mask,

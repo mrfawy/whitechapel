@@ -14,6 +14,7 @@ from ray.rllib.policy.policy import PolicySpec
 from cust_env.adapter.JackAdapter import JackAdapter
 from cust_env.adapter.PoliceAdapter import PoliceAdapter
 from cust_env.net.jack.JackRLModule import JackRLModule
+from cust_env.net.police.PoliceRLModule import PoliceRLModule
 
 
 def getPolicies():
@@ -42,7 +43,7 @@ def getMARLModuleSpec() -> MultiAgentRLModuleSpec:
                 action_space=jackAdapter.getJackActionSpace(),
             ),
             "police": SingleAgentRLModuleSpec(
-                module_class=PPOTorchRLModule,
+                module_class=PoliceRLModule,
                 observation_space=policeAdapter.getPoliceObservationSpace(),
                 action_space=policeAdapter.getPoliceActionSpace(),
             ),
@@ -62,7 +63,7 @@ def train():
             WhiteChapelEnv,
             env_config={"render_mode": None},
             render_env=True,
-            disable_env_checking=True,
+            disable_env_checking=False,
             action_mask_key="action_mask",
         )
         .experimental(

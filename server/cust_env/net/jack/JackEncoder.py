@@ -88,31 +88,31 @@ class JackEncoder(TorchModel, Encoder):
         # policeLoc[bs,5]
         police1 = self.fc_police1(
             F.one_hot(
-                obs["policeLoc"][:, 0],
+                obs["police_1"],
                 num_classes=self.adapter.crossNum,
             ).to(torch.float32)
         )
         police2 = self.fc_police2(
             F.one_hot(
-                obs["policeLoc"][:, 1],
+                obs["police_2"],
                 num_classes=self.adapter.crossNum,
             ).to(torch.float32)
         )
         police3 = self.fc_police3(
             F.one_hot(
-                obs["policeLoc"][:, 2],
+                obs["police_3"],
                 num_classes=self.adapter.crossNum,
             ).to(torch.float32)
         )
         police4 = self.fc_police4(
             F.one_hot(
-                obs["policeLoc"][:, 3],
+                obs["police_4"],
                 num_classes=self.adapter.crossNum,
             ).to(torch.float32)
         )
         police5 = self.fc_police5(
             F.one_hot(
-                obs["policeLoc"][:, 4],
+                obs["police_5"],
                 num_classes=self.adapter.crossNum,
             ).to(torch.float32)
         )

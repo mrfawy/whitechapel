@@ -28,15 +28,25 @@ class PoliceAdapter(EnvAdapter):
         action_mask = spaces.Box(0, 1, (maskLen,), dtype=np.int16)
         sp = spaces.Dict(
             {
-                "night": spaces.Discrete(self.nightNum),
-                "move": spaces.Discrete(self.moveNum),
-                "jackLocBelief": spaces.Box(0, 1, (self.spotNum,)),
-                "jackGoalBelief": spaces.Box(0, 1, (self.spotNum,)),
-                "activeSpot": spaces.Discrete(
-                    self.activeSpotNum
-                ),  # to search/arrest +1, if no spot selected
-                "activeMember": spaces.Discrete(self.activeMemberNum),  # no active
-                "policeLoc": spaces.MultiDiscrete([self.crossNum] * 5),
+                "observations": spaces.Dict(
+                    {
+                        "night": spaces.Discrete(self.nightNum),
+                        "move": spaces.Discrete(self.moveNum),
+                        "jackLocBelief": spaces.Box(0, 1, (self.spotNum,)),
+                        "jackGoalBelief": spaces.Box(0, 1, (self.spotNum,)),
+                        "activeSpot": spaces.Discrete(
+                            self.activeSpotNum
+                        ),  # to search/arrest +1, if no spot selected
+                        "activeMember": spaces.Discrete(
+                            self.activeMemberNum
+                        ),  # no active
+                        "police_1": spaces.Discrete(self.crossNum),
+                        "police_2": spaces.Discrete(self.crossNum),
+                        "police_3": spaces.Discrete(self.crossNum),
+                        "police_4": spaces.Discrete(self.crossNum),
+                        "police_5": spaces.Discrete(self.crossNum),
+                    }
+                ),
                 "action_mask": action_mask,
             }
         )

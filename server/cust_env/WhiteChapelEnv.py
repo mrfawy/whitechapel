@@ -9,6 +9,7 @@ from ray.rllib.utils.typing import AgentID
 
 
 from Game import Game, GameStatus
+from commands.PoliceCommands import PoliceActor
 from components.track.ActiveActorTracker import Actor
 from cust_env.Potential import Potential
 from cust_env.adapter.JackAdapter import JackAdapter
@@ -56,13 +57,27 @@ class WhiteChapelEnv(MultiAgentEnv):
             )
         )
         ob = {
-            "night": self.game.trackingFacade.getNight(),
-            "move": self.game.trackingFacade.getMove(),
-            "jackLoc": self.game.trackingFacade.getJackLoc().idx,
-            "jackGoal": self.game.trackingFacade.jackTracker.jackGoal.idx,
-            "policeLoc": [
-                l.idx for l in self.game.trackingFacade.getAllPoliceLocations()
-            ],
+            "observations": {
+                "night": self.game.trackingFacade.getNight(),
+                "move": self.game.trackingFacade.getMove(),
+                "jackLoc": self.game.trackingFacade.getJackLoc().idx,
+                "jackGoal": self.game.trackingFacade.jackTracker.jackGoal.idx,
+                "police_1": self.game.trackingFacade.getPoliceLocation(
+                    PoliceActor(actorType=ActorType.police_1)
+                ).idx,
+                "police_2": self.game.trackingFacade.getPoliceLocation(
+                    PoliceActor(actorType=ActorType.police_2)
+                ).idx,
+                "police_3": self.game.trackingFacade.getPoliceLocation(
+                    PoliceActor(actorType=ActorType.police_3)
+                ).idx,
+                "police_4": self.game.trackingFacade.getPoliceLocation(
+                    PoliceActor(actorType=ActorType.police_4)
+                ).idx,
+                "police_5": self.game.trackingFacade.getPoliceLocation(
+                    PoliceActor(actorType=ActorType.police_5)
+                ).idx,
+            },
             "action_mask": am,
         }
 
@@ -75,23 +90,37 @@ class WhiteChapelEnv(MultiAgentEnv):
             ),
         )
         ob = {
-            "night": self.game.trackingFacade.getNight(),
-            "move": self.game.trackingFacade.getMove(),
-            "jackLocBelief": self.policeAdapter.belief2Vec(
-                self.game.trackingFacade.jackTracker.jackLoc_belief
-            ),
-            "jackGoalBelief": self.policeAdapter.belief2Vec(
-                self.game.trackingFacade.jackTracker.jackGoal_belief
-            ),
-            "activeSpot": self.game.trackingFacade.getActiveSpot().idx + 1
-            if self.game.trackingFacade.getActiveSpot()
-            else 0,
-            "activeMember": self.policeAdapter.actorToIdx(
-                self.game.trackingFacade.getActiveActor()
-            ),
-            "policeLoc": [
-                l.idx for l in self.game.trackingFacade.getAllPoliceLocations()
-            ],
+            "observations": {
+                "night": self.game.trackingFacade.getNight(),
+                "move": self.game.trackingFacade.getMove(),
+                "jackLocBelief": self.policeAdapter.belief2Vec(
+                    self.game.trackingFacade.jackTracker.jackLoc_belief
+                ),
+                "jackGoalBelief": self.policeAdapter.belief2Vec(
+                    self.game.trackingFacade.jackTracker.jackGoal_belief
+                ),
+                "activeSpot": self.game.trackingFacade.getActiveSpot().idx + 1
+                if self.game.trackingFacade.getActiveSpot()
+                else 0,
+                "activeMember": self.policeAdapter.actorToIdx(
+                    self.game.trackingFacade.getActiveActor()
+                ),
+                "police_1": self.game.trackingFacade.getPoliceLocation(
+                    PoliceActor(actorType=ActorType.police_1)
+                ).idx,
+                "police_2": self.game.trackingFacade.getPoliceLocation(
+                    PoliceActor(actorType=ActorType.police_2)
+                ).idx,
+                "police_3": self.game.trackingFacade.getPoliceLocation(
+                    PoliceActor(actorType=ActorType.police_3)
+                ).idx,
+                "police_4": self.game.trackingFacade.getPoliceLocation(
+                    PoliceActor(actorType=ActorType.police_4)
+                ).idx,
+                "police_5": self.game.trackingFacade.getPoliceLocation(
+                    PoliceActor(actorType=ActorType.police_5)
+                ).idx,
+            },
             "action_mask": am,
         }
 
@@ -151,10 +180,13 @@ class WhiteChapelEnv(MultiAgentEnv):
         self.terminations = {
             i: self.game.getStatus() != GameStatus.IN_PROGRESS for i in self.agents
         }
+        self.terminations["__all__"] = (
+            self.game.getStatus() != GameStatus.IN_PROGRESS
+        )  # required to terminate episode
         self.truncations = self.terminations
-        if self.game.getStatus() != GameStatus.IN_PROGRESS:
-            self.terminations["__all__"] = True  # required to terminate episode
 
+        self.infos = {}
+        self.infos[self.getAgent()] = {}
         if self.render_mode == "human":
             self.render()
 

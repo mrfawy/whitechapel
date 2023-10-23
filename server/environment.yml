@@ -14,6 +14,5 @@ dependencies:
       - pygame
       - pydantic
       - gymnasium
-      - pettingzoo[classic]
-      - tianshou
+      - torch==2.0.1
       - ray[rllib]

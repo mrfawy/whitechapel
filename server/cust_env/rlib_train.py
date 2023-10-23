@@ -71,7 +71,7 @@ def train():
 
 
 def watch():
-    # ray.init(local_mode=True)  # no cluster
+    ray.init(local_mode=True)  # no cluster
     conf = createConfig()
     algo = conf.build()
 
@@ -90,7 +90,7 @@ def watch():
         obs = next_obs
         done = termenated["__all__"]
 
-    # ray.shutdown()
+    ray.shutdown()
 
 
 if __name__ == "__main__":

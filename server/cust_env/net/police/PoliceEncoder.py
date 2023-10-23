@@ -133,7 +133,7 @@ class PoliceEncoder(TorchModel, Encoder):
         )
 
         # concat embeddings
-         concat = torch.concat(
+        concat = torch.concat(
             [
                 activeMember,
                 activeSpot,

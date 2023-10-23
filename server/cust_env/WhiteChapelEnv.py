@@ -127,39 +127,23 @@ class WhiteChapelEnv(MultiAgentEnv):
         return ob
 
     def stepPolice(self, action):
-        adapter = PoliceAdapter(self.game.trackingFacade, self.game.graphFacade)
+        adapter = PoliceAdapter(
+            self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
-        self.game.fsm.processCmd(cmd, self.game.trackingFacade.getActiveActor())
+        self.game.fsm.processCmd(
+            cmd, self.game.trackingFacade.getActiveActor())
 
     def stepJack(self, action):
         adapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
-        self.game.fsm.processCmd(cmd, self.game.trackingFacade.getActiveActor())
-
-    # reward from jack POV
-    def calcRewards(
-        self, p1: Potential, p2: Potential, end: Optional[GameEndState] = None
-    ) -> float:
-        r = 0
-        f = 0
-        if end:
-            r = 10 if end.jackWon else -10
-        else:
-            maxDist = 12  # check graphFacade.getMaxDist()
-            rescale = 2
-            f = np.sum(
-                [
-                    rescale * (p1.distToGoal - p2.distToGoal) / maxDist,
-                    # (p2.distToAgents - p1.distToAgents) / maxDist,
-                    # -0.2,  # penality for passing time
-                ]
-            )
-        return r + f
+        self.game.fsm.processCmd(
+            cmd, self.game.trackingFacade.getActiveActor())
 
     def step(
         self, action_dict: Dict[str, Any]
     ) -> Tuple[
-        Dict[Any, Any], Dict[Any, Any], Dict[Any, Any], Dict[Any, Any], Dict[Any, Any]
+        Dict[Any, Any], Dict[Any, Any], Dict[Any,
+                                             Any], Dict[Any, Any], Dict[Any, Any]
     ]:
         p1 = Potential(self.game.trackingFacade, self.game.graphFacade)
         # step all agents,typically just the active actor:
@@ -170,43 +154,17 @@ class WhiteChapelEnv(MultiAgentEnv):
                 self.stepPolice(action_dict[agent])
 
         p2 = Potential(self.game.trackingFacade, self.game.graphFacade)
-        r = (
-            self.calcRewards(p1, p2)
-            if self.game.getStatus() == GameStatus.IN_PROGRESS
-            else self.calcRewards(p1, p2, self.game.fsm.currentState)
-        )
-        self.rewards = {"jack": r, "police": -1 * r}
 
-        self.terminations = {
-            i: self.game.getStatus() != GameStatus.IN_PROGRESS for i in self.agents
-        }
-        self.terminations["__all__"] = (
-            self.game.getStatus() != GameStatus.IN_PROGRESS
-        )  # required to terminate episode
-
-        self.infos = {}
-        self.infos[self.getAgent()] = {}
-        # agents never leave during the game
-        self.truncations = {i: False for i in self.agents}
-        self.truncations["__all__"] = False
         if self.render_mode == "human":
             self.render()
 
         return (
-            self.observe(),
-            self.rewards,
-            self.terminations,
-            self.truncations,
-            self.infos,
+            self.obs(),
+            self.rewards(p1, p2),
+            self.terminations(),
+            self.truncations(),
+            self.infos(),
         )
-
-    def observe(self) -> Dict[str, Any]:
-        out = {}
-        out[self.getAgent()] = (
-            self.observeJack() if self.getAgent() == "jack" else self.observePolice()
-        )
-
-        return out
 
     def getObservationSpace(self):
         jack_obs = self.jackAdapter.getJackObservationSpace()
@@ -227,20 +185,69 @@ class WhiteChapelEnv(MultiAgentEnv):
             }
         )
 
+    def obs(self) -> Dict[str, Any]:
+        obs = {}
+        obs[self.getAgent()] = (
+            self.observeJack() if self.getAgent() == "jack" else self.observePolice()
+        )
+        return obs
+
+    # reward from jack POV
+    def rewards(self, p1: Potential, p2: Potential):
+        r = 0
+        f = 0
+        if self.game.getStatus() != GameStatus.IN_PROGRESS:
+            r = 10 if self.game.fsm.currentState.jackWon else -10
+        else:
+            maxDist = 12  # check graphFacade.getMaxDist()
+            rescale = 2
+            f = np.sum(
+                [
+                    rescale * (p1.distToGoal - p2.distToGoal) / maxDist,
+                    # (p2.distToAgents - p1.distToAgents) / maxDist,
+                    # -0.2,  # penality for passing time
+                ]
+            )
+        rew = r + f
+        rewards = {"jack": rew, "police": -1 * rew}
+        return rewards
+
+    def terminations(self):
+        terminations = {
+            i: self.game.getStatus() != GameStatus.IN_PROGRESS for i in self.agents
+        }
+        terminations["__all__"] = (
+            self.game.getStatus() != GameStatus.IN_PROGRESS
+        )  # required to terminate episode
+        return terminations
+
+    def truncations(self):
+        truncations = {
+            i: self.game.getStatus() != GameStatus.IN_PROGRESS for i in self.agents
+        }
+        truncations["__all__"] = (
+            self.game.getStatus() != GameStatus.IN_PROGRESS
+        )  # required to terminate episode
+        return truncations
+
+    def infos(self):
+        infos = {}
+        infos[self.getAgent()] = {}
+        return infos
+
     # New observations for each ready agent.
+
     def reset(
         self, *, seed=None, options=None
     ) -> Tuple[Dict[Any, Any], Dict[Any, Any]]:
         self.game = Game()
         self.agents: List[str] = ["jack", "police"]
         self.possible_agents = self.agents  # agents don't leave
-        self.rewards = {i: 0 for i in self.agents}
-        self.terminations = {i: False for i in self.agents}
-        self.truncations = {i: False for i in self.agents}
-        self.infos = {i: {} for i in self.agents}
+
         self.agent_selection = self.getAgent()
 
-        self.jackAdapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
+        self.jackAdapter = JackAdapter(
+            self.game.trackingFacade, self.game.graphFacade)
         self.policeAdapter = PoliceAdapter(
             self.game.trackingFacade, self.game.graphFacade
         )
@@ -248,10 +255,7 @@ class WhiteChapelEnv(MultiAgentEnv):
         if self.render_mode == "human":
             self.ui = UI(self.game)
 
-        self._cumulative_rewards = {i: 0 for i in self.agents}
-
-        self.infos = {i: {} for i in self.agents}
-        return self.observe(), self.infos
+        return self.obs(), self.infos()
 
     def render(self):
         if self.render_mode is None:

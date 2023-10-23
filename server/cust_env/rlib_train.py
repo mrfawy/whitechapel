@@ -84,7 +84,27 @@ def train():
 
 
 def watch():
-    pass
+    # ray.init(local_mode=True)  # no cluster
+    conf = createConfig()
+    algo = conf.build()
+
+    conf["env_config"]["render_mode"] = "human"
+    env = WhiteChapelEnv(conf["env_config"])
+    obs, info = env.reset()
+    done = False
+    while not done:
+        agent = env.getAgent()
+        action = algo.get_policy(agent).compute_single_action(
+            obs[agent], explore=False
+        )[0]
+        next_obs, reward, termenated, truncated, _ = env.step({agent: action})
+        # observations contain original observations and the action mask
+        # reward is random and irrelevant here and therefore not printed
+        print(f"Obs: {obs}, Action: {action}")
+        obs = next_obs
+        done = termenated["__all__"]
+
+    # ray.shutdown()
 
 
 if __name__ == "__main__":

@@ -183,10 +183,12 @@ class WhiteChapelEnv(MultiAgentEnv):
         self.terminations["__all__"] = (
             self.game.getStatus() != GameStatus.IN_PROGRESS
         )  # required to terminate episode
-        self.truncations = self.terminations
 
         self.infos = {}
         self.infos[self.getAgent()] = {}
+        # agents never leave during the game
+        self.truncations = {i: False for i in self.agents}
+        self.truncations["__all__"] = False
         if self.render_mode == "human":
             self.render()
 
@@ -194,7 +196,7 @@ class WhiteChapelEnv(MultiAgentEnv):
             self.observe(),
             self.rewards,
             self.terminations,
-            self.terminations,
+            self.truncations,
             self.infos,
         )
 

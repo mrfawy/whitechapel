@@ -85,6 +85,6 @@ class HuntingTheMonster(State):
                 )
         else:
             logging.error(
-                f"wrong command args {cmd},expecting MovePolice to {self.possibleCommands}, but got{cmd.to}"
+                f"wrong command args {cmd},expecting MovePolice to {self.getAvailableCommands(actor)}, but got{cmd}"
             )
             super().processCmd(cmd, actor)

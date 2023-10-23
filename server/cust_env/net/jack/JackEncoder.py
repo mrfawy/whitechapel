@@ -78,6 +78,8 @@ class JackEncoder(TorchModel, Encoder):
                 num_classes=self.adapter.spotNum,
             ).to(torch.float32)
         )
+
+        jg = torch.as_tensor(obs["jackGoal"])
         jackGoal = self.fc_jackGoal(
             F.one_hot(
                 obs["jackGoal"],

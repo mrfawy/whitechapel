@@ -32,8 +32,8 @@ class EnvAdapter:
         else:
             return 0  # no police is currently active
 
-    def belief2Vec(self, bel: Dict[JackLocation, float]) -> List[float]:
+    def belief2Vec(self, bel: Dict[JackLocation, float]):
         out = [0.0] * len(self.jackLoc_idx_n.keys())
         for k in bel:
             out[k.idx] = bel[k]
-        return out
+        return np.array(out)

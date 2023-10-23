@@ -80,15 +80,11 @@ class PoliceEncoder(TorchModel, Encoder):
         )
 
         jackLocBelief = self.fc_jackLocBelief(
-            torch.as_tensor(
-                torch.stack(obs["jackLocBelief"], dim=1), dtype=torch.float32
-            )
+            torch.as_tensor(obs["jackLocBelief"], dtype=torch.float32)
         )
 
         jackGoalBelief = self.fc_jackGoalBelief(
-            torch.as_tensor(
-                torch.stack(obs["jackGoalBelief"], dim=1), dtype=torch.float32
-            )
+            torch.as_tensor(obs["jackGoalBelief"], dtype=torch.float32)
         )
 
         night = self.fc_night(

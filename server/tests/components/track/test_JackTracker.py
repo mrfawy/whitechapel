@@ -33,6 +33,11 @@ def test_JackMoved():
         JackSelectedHideout.id,
         JackSelectedHideout(at=gf.populateSpot("n83")),
     )
+
+    ee.emit(
+        JackPlaced.id,
+        JackPlaced(at=gf.populateSpot("n85")),
+    )
     ee.emit(
         JackMoved.id,
         JackMoved(to=l),

@@ -20,7 +20,9 @@ def test_actionToCmd():
     ee.emit(SpotActivated.id, SpotActivated(spot=spot))
     ee.emit(
         PolicePlaced.id,
-        PolicePlaced(PoliceActor(actorType=ActorType.police_1), at=None),
+        PolicePlaced(
+            PoliceActor(actorType=ActorType.police_1), at=adapter.policeLoc_idx_n[5]
+        ),
     )
     assert isinstance(adapter.actionToCmd(0), Noop)
 

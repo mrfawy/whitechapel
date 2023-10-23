@@ -67,6 +67,7 @@ class JackTracker:
         return self.killHistory
 
     def onJackMoved(self, ev: JackMoved):
+        logging.info(f"jack: moved from:{self.jackLoc.label}-> to:{ev.to.label}")
         self.jackHistory.append(ev.to)
         self.jackLoc = ev.to
         # jack made it to goal

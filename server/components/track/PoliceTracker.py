@@ -34,11 +34,13 @@ class PoliceTracker:
         self._policeLoc: Dict[ActorType, PoliceLocation] = {}
 
     def onPolicePlaced(self, ev: PolicePlaced):
-        logging.info(f"tracking police :{ev.actor} placed at:@{ev.at}")
+        logging.info(f"tracking police :{ev.actor} placed @{ev.at.id}")
         self._policeLoc[ev.actor.actorType] = ev.at
 
     def onPoliceMoved(self, ev: PoliceMoved):
-        logging.info(f"tracking police :{ev.police} placed at:@{ev.to}")
+        logging.info(
+            f"{ev.police.actorType}: moved {self._policeLoc[ev.police.actorType].id }->{ev.to.id}"
+        )
         self._policeLoc[ev.police.actorType] = ev.to
 
     def getPossibleMoves(self, actorType: ActorType) -> List[PoliceLocation]:

@@ -63,6 +63,6 @@ class EscapeTheNight(State):
             )
         else:
             logging.error(
-                f"wrong command args {cmd.to},expecting MoveJack to {[c.to for c in self.getAvailableCommands(actor)]}"
+                f"wrong command {cmd},expecting MoveJack to {[c.to for c in self.getAvailableCommands(actor)]}"
             )
             super().processCmd(cmd, actor)

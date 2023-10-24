@@ -1,0 +1,80 @@
+cluster_name: xcluster
+
+provider:
+  type: local
+  head_ip: 142.136.59.62
+  worker_ips:
+    [
+      142.136.59.61,
+      142.136.59.63,
+      142.136.59.64,
+      142.136.59.65,
+      142.136.59.66,
+      142.136.59.67,
+      142.136.59.68,
+    ]
+auth:
+  ssh_user: P3203210
+
+min_workers: 7
+max_workers: 7
+upscaling_speed: 1.0
+idle_timeout_minutes: 5
+
+# Files or directories to copy to the head and worker nodes.
+# dictionary from REMOTE_PATH: LOCAL_PATH
+file_mounts: { "~/ray_environment/": "." }
+
+cluster_synced_files: []
+
+# Whether changes to directories in file_mounts or cluster_synced_files in the head node
+# should sync to the worker node continuously
+file_mounts_sync_continuously: False
+
+# Patterns for files to exclude when running rsync up or rsync down
+rsync_exclude:
+  - "**/.git"
+  - "**/.git/**"
+
+# Pattern files to use for filtering out files when running rsync up or rsync down. The file is searched for
+# in the source directory and recursively through all subdirectories. For example, if .gitignore is provided
+# as a value, the behavior will match git's behavior for finding and using .gitignore files.
+rsync_filter:
+  - ".gitignore"
+
+# List of commands that will be run before `setup_commands`. If docker is
+# enabled, these commands will run outside the container and before docker
+# is setup.
+initialization_commands: [conda activate semi]
+
+# List of shell commands to run to set up each nodes.
+setup_commands:
+  [conda activate semi]
+  # If we have e.g. conda dependencies stored in "/path1/on/local/machine/environment.yaml", we can prepare the
+  # work environment on each worker by:
+  #   1. making sure each worker has access to this file i.e. see the `file_mounts` section
+  #   2. adding a command here that creates a new conda environment on each node or if the environment already exists,
+  #     it updates it:
+  #      conda env create -q -n my_venv -f /path1/on/local/machine/environment.yaml || conda env update -q -n my_venv -f /path1/on/local/machine/environment.yaml
+  #
+
+# Custom commands that will be run on the head node after common setup.
+head_setup_commands: []
+
+# Custom commands that will be run on worker nodes after common setup.
+worker_setup_commands: []
+
+# Command to start ray on the head node. You don't need to change this.
+head_start_ray_commands:
+  # If we have e.g. conda dependencies, we could create on each node a conda environment (see `setup_commands` section).
+  # In that case we'd have to activate that env on each node before running `ray`:
+  - conda activate semi && ray stop
+  #   - conda activate ray && ulimit -c unlimited && ray start --head --port=6379 --autoscaling-config=~/ray_bootstrap_config.yaml
+  - conda activate semi && ray start --head --port=6379
+
+# Command to start ray on worker nodes. You don't need to change this.
+worker_start_ray_commands:
+  # If we have e.g. conda dependencies, we could create on each node a conda environment (see `setup_commands` section).
+  # In that case we'd have to activate that env on each node before running `ray`:
+  - conda activate semi && ray stop
+  - conda activate semi && ray start --address=$RAY_HEAD_IP:6379

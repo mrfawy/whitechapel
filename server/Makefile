@@ -17,6 +17,10 @@ train:
 watch:
 	python cust_env/rlib_train.py --watch
 
+ray_submit: 
+
+	export RAY_ADDRESS="http://127.0.0.1:8265" ; ray job submit --no-wait --runtime-env environment.yml --working-dir ./ray_cluster -- python ray_job.py
+
 test: ## Run unit test cases
 	pytest tests 
 clean: ## remove temp expermient data

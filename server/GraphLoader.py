@@ -2,58 +2,76 @@ import networkx as nx
 import GraphTraversal as gt
 import os
 
+from networkx.utils.decorators import Path
+
 
 def mapNodeToidx(g):
-    v_id={}
-    id_v={}
-    i=0
+    v_id = {}
+    id_v = {}
+    i = 0
     for v in g.nodes:
-        v_id[v]=i
-        id_v[i]=v
-        i=i+1
-    return v_id,id_v
+        v_id[v] = i
+        id_v[i] = v
+        i = i + 1
+    return v_id, id_v
+
 
 def nodetoIdx(g, label):
-    v_id,_=mapNodeToidx(g)
+    v_id, _ = mapNodeToidx(g)
     return v_id[label]
 
-def idxtoNode(g,idx):
-    _,id_v=mapNodeToidx(g)
+
+def idxtoNode(g, idx):
+    _, id_v = mapNodeToidx(g)
     return id_v[idx]
 
-def idxtoNodeLabel(g,idx):
-    return g.nodes[idxtoNode(g,idx)]["label"]
 
-def loadGraph(graphPath="./board/board.graphml.gz", alleyPath="./board/alley.json"):
+def idxtoNodeLabel(g, idx):
+    return g.nodes[idxtoNode(g, idx)]["label"]
+
+
+def loadGraph(
+    graphPath=f"{Path(__file__).parent.resolve()}/board/board.graphml.gz",
+    alleyPath=f"{Path(__file__).parent.resolve()}/board/alley.json",
+):
     g = nx.read_graphml(graphPath)
     g = g.to_undirected()
     for v in g.nodes():
-        g.nodes[v]['type'] = 'crossing' if g.nodes[v]['shape_type'] == 'diamond' else 'spot'
-        if g.nodes[v]['label'].startswith("x") or g.nodes[v]['label'].startswith("y"):
-            g.nodes[v]['label'] = g.nodes[v]['label'][1:]
-            g.nodes[v]['marked'] = True
+        g.nodes[v]["type"] = (
+            "crossing" if g.nodes[v]["shape_type"] == "diamond" else "spot"
+        )
+        if g.nodes[v]["label"].startswith("x") or g.nodes[v]["label"].startswith("y"):
+            g.nodes[v]["label"] = g.nodes[v]["label"][1:]
+            g.nodes[v]["marked"] = True
         else:
-            g.nodes[v]['marked'] = False
+            g.nodes[v]["marked"] = False
 
     edgePaths = readEdgePaths(graphPath)
     for u, v in g.edges:
-        g[u][v]['capacity'] = 1
-        g[u][v]['points'] = edgePaths[g[u][v]['id']]['points']
+        g[u][v]["capacity"] = 1
+        g[u][v]["points"] = edgePaths[g[u][v]["id"]]["points"]
     label_id = {}
     id_label = {}
     for v in g.nodes():
-        if g.nodes[v]['label'].strip():
-            label_id[g.nodes[v]['label']] = v
-            id_label[v] = g.nodes[v]['label']
+        if g.nodes[v]["label"].strip():
+            label_id[g.nodes[v]["label"]] = v
+            id_label[v] = g.nodes[v]["label"]
 
-    g.graph['label_id'] = label_id
-    g.graph['id_label'] = id_label
+    g.graph["label_id"] = label_id
+    g.graph["id_label"] = id_label
 
     import json
+
     with open(alleyPath) as f:
-        alleys = json.load(f)['alleys']
-        g.graph['alleys'] = [[g.graph['label_id'][str(n)] if str(n) in g.graph['label_id'] else 'NA'
-                              for n in alley] for alley in alleys]
+        alleys = json.load(f)["alleys"]
+        g.graph["alleys"] = [
+            [
+                g.graph["label_id"][str(n)] if str(
+                    n) in g.graph["label_id"] else "NA"
+                for n in alley
+            ]
+            for alley in alleys
+        ]
 
     return g
 
@@ -64,10 +82,10 @@ def calcPoliceGraph(g: nx.Graph):
     pg = g.copy()
     spots = []
     for n in pg.nodes:
-        if(pg.nodes[n]['type'] == 'spot'):
+        if pg.nodes[n]["type"] == "spot":
             neighbors = list(nx.neighbors(pg, n))
-            for i in range(0, len(neighbors)-1):
-                for j in range(i+1, len(neighbors)):
+            for i in range(0, len(neighbors) - 1):
+                for j in range(i + 1, len(neighbors)):
                     pg.add_edge(neighbors[i], neighbors[j], weight=0)
             spots.append(n)
     pg.remove_nodes_from(spots)
@@ -83,8 +101,8 @@ def calcPoliceGraph(g: nx.Graph):
         pg.add_edge(u, v)
 
     for u, v in pg.edges:
-        pg[u][v]['capacity'] = 1
-        pg.edges[u, v]['points'] = []
+        pg[u][v]["capacity"] = 1
+        pg.edges[u, v]["points"] = []
     return pg
 
 
@@ -94,7 +112,7 @@ def calcJackGraph(g: nx.Graph):
 
     crossings = []
     for n in pg.nodes:
-        if(pg.nodes[n]['type'] != 'spot'):
+        if pg.nodes[n]["type"] != "spot":
             crossings.append(n)
         else:
             for adj in gt.findAdjacentSpots(pg, n):
@@ -103,24 +121,33 @@ def calcJackGraph(g: nx.Graph):
     pg.remove_nodes_from(crossings)
 
     for u, v in pg.edges:
-        pg[u][v]['capacity'] = 1
-        pg.edges[u, v]['points'] = []
+        pg[u][v]["capacity"] = 1
+        pg.edges[u, v]["points"] = []
     return pg
 
 
 def getGraphAsJson(g: nx.Graph, ignorePoints=True):
-    nodes = [{"id": n, "type": g.nodes[n]['type'], "label": g.nodes[n]
-             ['label'], "x": float(g.nodes[n]['x']), "y": float(g.nodes[n]['y']),
-             "marked":g.nodes[n]['marked']} for n in g.nodes]
-    edges = [{"source": u, "target": v, "points": [] if ignorePoints else g.edges[u, v]['points']}
-             for (u, v) in g.edges]
+    nodes = [
+        {
+            "id": n,
+            "type": g.nodes[n]["type"],
+            "label": g.nodes[n]["label"],
+            "x": float(g.nodes[n]["x"]),
+            "y": float(g.nodes[n]["y"]),
+            "marked": g.nodes[n]["marked"],
+        }
+        for n in g.nodes
+    ]
+    edges = [
+        {
+            "source": u,
+            "target": v,
+            "points": [] if ignorePoints else g.edges[u, v]["points"],
+        }
+        for (u, v) in g.edges
+    ]
     path = []
-    return {
-        "nodes": nodes,
-        "links": edges,
-        "path": path
-
-    }
+    return {"nodes": nodes, "links": edges, "path": path}
 
 
 def getPathAsJson(path):
@@ -131,24 +158,26 @@ def readEdgePaths(gzxmlFilePath):
     import xml.etree.ElementTree as ET
     import gzip
 
-    ns = {'y': "http://www.yworks.com/xml/graphml",
-          'ns': "http://graphml.graphdrawing.org/xmlns"}
+    ns = {
+        "y": "http://www.yworks.com/xml/graphml",
+        "ns": "http://graphml.graphdrawing.org/xmlns",
+    }
 
     with gzip.open(gzxmlFilePath) as f:
         tree = ET.parse(f)
         root = tree.getroot()
-        graph = root.findall('ns:graph', ns)[0]
+        graph = root.findall("ns:graph", ns)[0]
         edges = {}
-        for edge in graph.findall('ns:edge', ns):
-            id = edge.get('id')
+        for edge in graph.findall("ns:edge", ns):
+            id = edge.get("id")
             e = {}
-            e['source'] = edge.get('source')
-            e['target'] = edge.get('target')
-            e['points'] = []
-            path = edge.find('.//y:Path', ns)
+            e["source"] = edge.get("source")
+            e["target"] = edge.get("target")
+            e["points"] = []
+            path = edge.find(".//y:Path", ns)
 
-            for point in path.findall('.//y:Point', ns):
-                e['points'].append({'x': point.get('x'), 'y': point.get('y')})
+            for point in path.findall(".//y:Point", ns):
+                e["points"].append({"x": point.get("x"), "y": point.get("y")})
 
             edges[id] = e
 

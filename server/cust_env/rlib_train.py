@@ -67,7 +67,8 @@ def createConfig():
 
 
 def train():
-    ray.init(local_mode=True)  # no cluster
+    #ignore ray when in cluster
+    #ray.init(local_mode=True)  # no cluster
 
     config = createConfig()
 
@@ -86,7 +87,7 @@ def train():
 
 
 def watch():
-    ray.init(local_mode=True)  # no cluster
+    ray.init(address="auto")  # no cluster
     conf = createConfig()
     algo = conf.build()
 

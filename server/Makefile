@@ -19,7 +19,8 @@ watch:
 
 ray_submit: 
 
-	export RAY_ADDRESS="http://127.0.0.1:8265" ; ray job submit --no-wait --runtime-env environment.yml --working-dir ./ray_cluster -- python ray_job.py
+	# export RAY_ADDRESS="http://127.0.0.1:8265" ; ray job submit --no-wait --runtime-env environment.yml --working-dir . -- python ray_cluster/ray_job.py
+	export RAY_ADDRESS="http://127.0.0.1:8265" ; ray job submit --runtime-env-json '{"conda":"chapel"}' --working-dir .  -- python ray_run.py
 
 test: ## Run unit test cases
 	pytest tests 

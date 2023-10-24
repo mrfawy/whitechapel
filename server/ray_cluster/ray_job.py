@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 
+from Game import Game
 import requests
 from collections import Counter
 import socket
@@ -7,7 +8,7 @@ import time
 
 import ray
 
-ray.init(address="auto")
+ray.init(address="auto", runtime_env={"conda": "../environment.yml"})
 
 print(
     """This cluster consists of
@@ -21,6 +22,7 @@ print(
 
 @ray.remote
 def f():
+    g=Game()
     time.sleep(0.001)
     # Return IP address.
     return socket.gethostbyname(socket.gethostname())

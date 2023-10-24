@@ -1,4 +1,6 @@
 import ray
+from ray import air, tune
+from ray.rllib.algorithms.ppo.ppo_torch_policy import PPOTorchPolicy
 from ray.rllib.core.rl_module.marl_module import MultiAgentRLModuleSpec
 from ray.rllib.core.rl_module.rl_module import SingleAgentRLModuleSpec
 from ray.rllib.utils.typing import MultiAgentPolicyConfigDict
@@ -13,8 +15,8 @@ from cust_env.net.police.PoliceRLModule import PoliceRLModule
 
 def getPolicies():
     policies: MultiAgentPolicyConfigDict = {
-        "jack": PolicySpec(),
-        "police": PolicySpec(),
+        "jack": PolicySpec(policy_class=PPOTorchPolicy),
+        "police": PolicySpec(policy_class=PPOTorchPolicy),
     }
     policy_mapping_fn = lambda agent_id, episode, **kwargs: agent_id
     return policies, policy_mapping_fn
@@ -44,18 +46,21 @@ def createConfig():
             WhiteChapelEnv,
             env_config={"render_mode": None},  # human
             render_env=True,
-            disable_env_checking=True,
+            disable_env_checking=False,
             action_mask_key="action_mask",
         )
         .experimental(
             _disable_preprocessor_api=True,
-            _disable_initialize_loss_from_dummy_batch=True,
-        )  #  because preprocessing would flatten the observation dict of the environment.
+        )  # because preprocessing would flatten the observation dict of the environment.
         .framework("torch")
         .resources(num_gpus=0, num_gpus_per_worker=0)
         .rollouts(num_rollout_workers=1, num_envs_per_worker=1)
         .training(_enable_learner_api=True, lr=1e-3)
-        .multi_agent(policies=policies, policy_mapping_fn=policies_mapping)
+        .multi_agent(
+            policies=policies,
+            policy_mapping_fn=policies_mapping,
+            policies_to_train=["jack"],
+        )
     )
 
     return conf
@@ -64,9 +69,19 @@ def createConfig():
 def train():
     ray.init(local_mode=True)  # no cluster
 
-    algo = createConfig().build()
-    algo.train()
+    config = createConfig()
 
+    stop = {
+        "episode_reward_mean": 10,
+        "timesteps_total": 1e5,
+        "training_iteration": 10,
+    }
+
+    results = tune.Tuner(
+        "PPO",
+        param_space=config.to_dict(),
+        run_config=air.RunConfig(stop=stop, verbose=1),
+    ).fit()
     ray.shutdown()
 
 
@@ -97,5 +112,13 @@ if __name__ == "__main__":
     import Game as g
 
     g.setupLogger()
-    # train()
-    watch()
+
+    import argparse
+
+    parser = argparse.ArgumentParser(description="List fish in aquarium.")
+    parser.add_argument("--watch", default=False, action="store_true")
+    args = parser.parse_args()
+    if args.watch:
+        watch()
+    else:
+        train()

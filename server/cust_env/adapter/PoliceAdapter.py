@@ -32,8 +32,12 @@ class PoliceAdapter(EnvAdapter):
                     {
                         "night": spaces.Discrete(self.nightNum),
                         "move": spaces.Discrete(self.moveNum),
-                        "jackLocBelief": spaces.Box(0, 1, (self.spotNum,)),
-                        "jackGoalBelief": spaces.Box(0, 1, (self.spotNum,)),
+                        "jackLocBelief": spaces.Box(
+                            0, 1, (self.spotNum,), dtype=np.float32
+                        ),
+                        "jackGoalBelief": spaces.Box(
+                            0, 1, (self.spotNum,), dtype=np.float32
+                        ),
                         "activeSpot": spaces.Discrete(
                             self.activeSpotNum
                         ),  # to search/arrest +1, if no spot selected

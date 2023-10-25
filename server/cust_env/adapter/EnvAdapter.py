@@ -36,4 +36,4 @@ class EnvAdapter:
         out = [0.0] * len(self.jackLoc_idx_n.keys())
         for k in bel:
             out[k.idx] = bel[k]
-        return np.array(out)
+        return np.array(out, dtype=np.float32)

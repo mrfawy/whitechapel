@@ -130,7 +130,7 @@ class CluesAndSuspicion(State):
 
         else:
             logging.error(
-                f"wrong command args {cmd},expecting MoveJack to {self.getAvailableCommands(actor)}, but got{cmd.at}"
+                f"wrong command args {cmd},expecting MoveJack to {self.getAvailableCommands(actor)}, but got{cmd}"
             )
             super().processCmd(cmd, actor)
 

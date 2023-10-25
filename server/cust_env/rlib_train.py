@@ -53,8 +53,8 @@ def createConfig():
             _disable_preprocessor_api=True,
         )  # because preprocessing would flatten the observation dict of the environment.
         .framework("torch")
-        .resources(num_gpus=0, num_gpus_per_worker=0)
-        .rollouts(num_rollout_workers=1, num_envs_per_worker=1)
+        .resources(num_gpus=2, num_cpus_per_worker=2)
+        .rollouts(num_rollout_workers=400, num_envs_per_worker=8)
         .training(_enable_learner_api=True, lr=1e-3)
         .multi_agent(
             policies=policies,
@@ -67,15 +67,15 @@ def createConfig():
 
 
 def train():
-    #ignore ray when in cluster
-    #ray.init(local_mode=True)  # no cluster
+    # ignore ray when in cluster
+    # ray.init(local_mode=True)  # no cluster
 
     config = createConfig()
 
     stop = {
-        "episode_reward_mean": 10,
-        "timesteps_total": 1e5,
-        "training_iteration": 10,
+        "episode_reward_mean": 7,
+        # "timesteps_total": 1e5,
+        # "training_iteration": 10,
     }
 
     results = tune.Tuner(

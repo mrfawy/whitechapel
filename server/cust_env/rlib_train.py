@@ -53,9 +53,9 @@ def createConfig():
             _disable_preprocessor_api=True,
         )  # because preprocessing would flatten the observation dict of the environment.
         .framework("torch")
-        .resources(num_gpus=2, num_cpus_per_worker=2)
-        .rollouts(num_rollout_workers=400, num_envs_per_worker=8)
-        .training(_enable_learner_api=True, lr=1e-3)
+        .resources(num_gpus=2, num_cpus_per_worker=8)
+        .rollouts(num_rollout_workers=50, num_envs_per_worker=8)
+        .training(_enable_learner_api=True, lr=1e-5)
         .multi_agent(
             policies=policies,
             policy_mapping_fn=policies_mapping,

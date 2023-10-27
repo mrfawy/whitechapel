@@ -31,9 +31,12 @@ clean: ## remove temp expermient data
 
 
 
-tb: ## Start tensorboard (run it only on master node)
-	tensorboard --logdir=lightning_logs
+tb_remote: 
+	ray exec CLUSTER.YAML 'tensorboard --logdir ~/ray_results/ --port 6006' --port-forward 6006
+
+tb_local: ## Start tensorboard (run it only on master node)
+	tensorboard --logdir=~/ray_results/
 
 tb_tun: ## tunnel  tensorboard to your local mc ( you may need to change the node to reflect master, pv08 by default)
-	ssh pv08 -L 6006:127.0.0.1:6006
+	ssh pv02 -L 6006:127.0.0.1:6006
 

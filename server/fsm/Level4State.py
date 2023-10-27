@@ -27,7 +27,7 @@ class Level4State(FSM):
 
     def onEntry(self):
         logging.info("enter level4")
-        self.ee.emit(NightAdvanced.id, NightAdvanced(4))
+        self.ee.emit(NightAdvanced.id, NightAdvanced(3))
         return h.Hell(
             self.ee,
             self.trackingFacade,

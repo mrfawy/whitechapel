@@ -30,7 +30,7 @@ class Level1State(State):
 
     def onEntry(self):
         logging.info("enter level1")
-        self.ee.emit(NightAdvanced.id, NightAdvanced(1))
+        self.ee.emit(NightAdvanced.id, NightAdvanced(0))
         self.selectHideout()
         return h.Hell(
             self.ee,

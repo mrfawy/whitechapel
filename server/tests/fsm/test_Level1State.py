@@ -12,4 +12,4 @@ def test_level1Start():
 
     lv1 = Level1State(ee, tf, gf)
     lv1.onEntry()
-    assert tf.getNight() == 1
+    assert tf.getNight() == 0

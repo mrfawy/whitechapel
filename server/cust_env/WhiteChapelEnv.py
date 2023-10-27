@@ -127,23 +127,19 @@ class WhiteChapelEnv(MultiAgentEnv):
         return ob
 
     def stepPolice(self, action):
-        adapter = PoliceAdapter(
-            self.game.trackingFacade, self.game.graphFacade)
+        adapter = PoliceAdapter(self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
-        self.game.fsm.processCmd(
-            cmd, self.game.trackingFacade.getActiveActor())
+        self.game.fsm.processCmd(cmd, self.game.trackingFacade.getActiveActor())
 
     def stepJack(self, action):
         adapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
-        self.game.fsm.processCmd(
-            cmd, self.game.trackingFacade.getActiveActor())
+        self.game.fsm.processCmd(cmd, self.game.trackingFacade.getActiveActor())
 
     def step(
         self, action_dict: Dict[str, Any]
     ) -> Tuple[
-        Dict[Any, Any], Dict[Any, Any], Dict[Any,
-                                             Any], Dict[Any, Any], Dict[Any, Any]
+        Dict[Any, Any], Dict[Any, Any], Dict[Any, Any], Dict[Any, Any], Dict[Any, Any]
     ]:
         p1 = Potential(self.game.trackingFacade, self.game.graphFacade)
         # step all agents,typically just the active actor:
@@ -158,13 +154,13 @@ class WhiteChapelEnv(MultiAgentEnv):
         if self.render_mode == "human":
             self.render()
 
-        return (
-            self.obs(),
-            self.rewards(p1, p2),
-            self.terminations(),
-            self.truncations(),
-            self.infos(),
-        )
+        rew = self.rewards(p1, p2)
+        obs = self.obs()
+        ter = self.terminations()
+        trunc = self.truncations()
+        infos = self.infos()
+        out = (obs, rew, ter, trunc, infos)
+        return out
 
     def getObservationSpace(self):
         jack_obs = self.jackAdapter.getJackObservationSpace()
@@ -187,52 +183,58 @@ class WhiteChapelEnv(MultiAgentEnv):
 
     def obs(self) -> Dict[str, Any]:
         obs = {}
-        obs[self.getAgent()] = (
-            self.observeJack() if self.getAgent() == "jack" else self.observePolice()
-        )
+        done = self.game.getStatus() != GameStatus.IN_PROGRESS
+        if not done:
+            obs[self.getAgent()] = (
+                self.observeJack()
+                if self.getAgent() == "jack"
+                else self.observePolice()
+            )
+        else:
+            obs = {"jack": self.observeJack(), "police": self.observePolice()}
+
         return obs
 
     # reward from jack POV
     def rewards(self, p1: Potential, p2: Potential):
         r = 0
-        f = 0
-        if self.game.getStatus() != GameStatus.IN_PROGRESS:
-            r = 10 if self.game.fsm.currentState.jackWon else -10
-        else:
+        if self.game.getStatus() == GameStatus.JACK_WON:
+            r = 5
+            self.done = True
+        elif self.game.getStatus() == GameStatus.JACK_LOST:
+            r = -5
+            self.done = True
+        # # jack made a move
+        elif p1.distToGoal != p2.distToGoal:
             maxDist = 12  # check graphFacade.getMaxDist()
-            rescale = 2
-            f = np.sum(
+            rescale = 1
+            r = np.sum(
                 [
-                    rescale * (p1.distToGoal - p2.distToGoal) / maxDist,
+                    rescale * (-p2.distToGoal) / maxDist,
                     # (p2.distToAgents - p1.distToAgents) / maxDist,
                     # -0.2,  # penality for passing time
                 ]
             )
-        rew = r + f
-        rewards = {"jack": rew, "police": -1 * rew}
-        return rewards
+        return {"jack": r, "police": 0}
 
     def terminations(self):
-        terminations = {
-            i: self.game.getStatus() != GameStatus.IN_PROGRESS for i in self.agents
-        }
-        terminations["__all__"] = (
-            self.game.getStatus() != GameStatus.IN_PROGRESS
-        )  # required to terminate episode
+        done = self.game.getStatus() != GameStatus.IN_PROGRESS
+        terminations = {i: done for i in self.agents}
+        terminations["__all__"] = done
         return terminations
 
     def truncations(self):
-        truncations = {
-            i: self.game.getStatus() != GameStatus.IN_PROGRESS for i in self.agents
-        }
-        truncations["__all__"] = (
-            self.game.getStatus() != GameStatus.IN_PROGRESS
-        )  # required to terminate episode
+        truncations = {i: False for i in self.agents}
+        truncations["__all__"] = False  # required to terminate episode
         return truncations
 
     def infos(self):
         infos = {}
-        infos[self.getAgent()] = {}
+        done = self.game.getStatus() != GameStatus.IN_PROGRESS
+        if not done:
+            infos[self.getAgent()] = {}
+        else:
+            infos = {"jack": {}, "police": {}}
         return infos
 
     # New observations for each ready agent.
@@ -246,8 +248,7 @@ class WhiteChapelEnv(MultiAgentEnv):
 
         self.agent_selection = self.getAgent()
 
-        self.jackAdapter = JackAdapter(
-            self.game.trackingFacade, self.game.graphFacade)
+        self.jackAdapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
         self.policeAdapter = PoliceAdapter(
             self.game.trackingFacade, self.game.graphFacade
         )
@@ -255,6 +256,7 @@ class WhiteChapelEnv(MultiAgentEnv):
         if self.render_mode == "human":
             self.ui = UI(self.game)
 
+        self.done = False
         return self.obs(), self.infos()
 
     def render(self):

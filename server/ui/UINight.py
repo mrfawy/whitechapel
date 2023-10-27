@@ -12,10 +12,10 @@ class UINight:
 
     def draw(self):
         map: Dict[int, Tuple[int, int]] = {
-            1: (1020, 615),
-            2: (984, 670),
-            3: (957, 760),
-            4: (1048, 770),
+            0: (1020, 615),
+            1: (984, 670),
+            2: (957, 760),
+            3: (1048, 770),
         }
 
         w = int(self.screen.get_rect().width * 0.03)

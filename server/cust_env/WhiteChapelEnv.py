@@ -183,8 +183,7 @@ class WhiteChapelEnv(MultiAgentEnv):
 
     def obs(self) -> Dict[str, Any]:
         obs = {}
-        done = self.game.getStatus() != GameStatus.IN_PROGRESS
-        if not done:
+        if not self.done:
             obs[self.getAgent()] = (
                 self.observeJack()
                 if self.getAgent() == "jack"
@@ -204,7 +203,10 @@ class WhiteChapelEnv(MultiAgentEnv):
         elif self.game.getStatus() == GameStatus.JACK_LOST:
             r = -5
             self.done = True
-        # # jack made a move
+            # jack finished a night
+        elif p1.night != p2.night:
+            r = 3
+            # # jack made a move
         elif p1.distToGoal != p2.distToGoal:
             maxDist = 12  # check graphFacade.getMaxDist()
             rescale = 1
@@ -218,9 +220,8 @@ class WhiteChapelEnv(MultiAgentEnv):
         return {"jack": r, "police": 0}
 
     def terminations(self):
-        done = self.game.getStatus() != GameStatus.IN_PROGRESS
-        terminations = {i: done for i in self.agents}
-        terminations["__all__"] = done
+        terminations = {i: self.done for i in self.agents}
+        terminations["__all__"] = self.done
         return terminations
 
     def truncations(self):
@@ -230,8 +231,7 @@ class WhiteChapelEnv(MultiAgentEnv):
 
     def infos(self):
         infos = {}
-        done = self.game.getStatus() != GameStatus.IN_PROGRESS
-        if not done:
+        if not self.done:
             infos[self.getAgent()] = {}
         else:
             infos = {"jack": {}, "police": {}}

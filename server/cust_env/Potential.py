@@ -12,6 +12,7 @@ class Potential:
         self.graphFacade = gf
         self.distToGoal: int = self.calcDistToGoal()
         self.distToAgents: int = self.clacDistToAgents()
+        self.night: int = self.trackingFacade.getNight()
 
     def calcDistToGoal(self) -> int:
         return self.graphFacade.dist(

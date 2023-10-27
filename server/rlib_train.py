@@ -79,7 +79,7 @@ def train(config):
     stop = {
         "episode_reward_mean": 7,
         # "timesteps_total": 1e5,
-        "training_iteration": 2,
+        # "training_iteration": 2,
     }
 
     results = tune.Tuner(
@@ -91,13 +91,13 @@ def train(config):
             verbose=1,
         ),
     ).fit()
-    best_checkpoint = results.get_best_result(
-        metric="episode_reward_mean", mode="max"
-    ).checkpoint
-    algo = Algorithm.from_checkpoint(best_checkpoint)
-    pol = config.policies_to_train[0]
-    algo.get_policy(pol).export_model("abc")
-    print(f"policy:{pol}")
+    # best_checkpoint = results.get_best_result(
+    #     metric="episode_reward_mean", mode="max"
+    # ).checkpoint
+    # algo = Algorithm.from_checkpoint(best_checkpoint)
+    # pol = config.policies_to_train[0]
+    # algo.get_policy(pol).export_model("abc")
+    # print(f"policy:{pol}")
 
 
 def watch(config):

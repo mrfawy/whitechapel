@@ -19,7 +19,8 @@ train_local:
 	python rlib_train.py
 
 train_remote:
-	export RAY_ADDRESS="http://127.0.0.1:8265" && ray job submit --no-wait --runtime-env-json '{"conda":"environment.yml"}' --working-dir .  -- python rlib_train.py
+	# export RAY_ADDRESS="http://127.0.0.1:8265" ; ray job submit --no-wait --runtime-env-json '{"conda":"chapel"}' --working-dir .  -- python rlib_train.py
+	export RAY_ADDRESS="http://127.0.0.1:8265" ; ray job submit  --runtime-env-json '{"conda":"chapel"}' --working-dir .  -- python rlib_train.py --remote
 
 test: ## Run unit test cases
 	pytest tests 

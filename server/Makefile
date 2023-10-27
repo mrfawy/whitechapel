@@ -12,11 +12,11 @@ env_update: ## if env is created already but we changed environment.yml
 	conda env update -f environment.yml --prune
 
 watch:
-	conda activate chapel; python rlib_train.py --watch
+	python rlib_train.py --watch
 
 train_local:
 
-	conda activate chapel; python rlib_train.py
+	python rlib_train.py
 
 train_remote:
 	export RAY_ADDRESS="http://127.0.0.1:8265" ; ray job submit --no-wait --runtime-env-json '{"conda":"environment.yml"}' --working-dir .  -- python rlib_train.py

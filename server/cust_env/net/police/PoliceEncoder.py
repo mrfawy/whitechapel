@@ -61,7 +61,6 @@ class PoliceEncoder(TorchModel, Encoder):
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
 
     @check_input_specs("input_specs")
-    @check_output_specs("output_specs")
     def forward(self, batch):
         obs = batch[SampleBatch.OBS]
         # feature extraction

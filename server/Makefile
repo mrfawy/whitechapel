@@ -19,7 +19,7 @@ train_local:
 	python rlib_train.py
 
 train_remote:
-	export RAY_ADDRESS="http://127.0.0.1:8265" ; ray job submit --no-wait --runtime-env-json '{"conda":"environment.yml"}' --working-dir .  -- python rlib_train.py
+	export RAY_ADDRESS="http://127.0.0.1:8265" && ray job submit --no-wait --runtime-env-json '{"conda":"environment.yml"}' --working-dir .  -- python rlib_train.py
 
 test: ## Run unit test cases
 	pytest tests 
@@ -29,10 +29,6 @@ clean: ## remove temp expermient data
 	rm -rf lightning_logs/*
 	rm -rf logs/*
 
-
-
-tb_remote: 
-	ray exec CLUSTER.YAML 'tensorboard --logdir ~/ray_results/ --port 6006' --port-forward 6006
 
 tb_local: ## Start tensorboard (run it only on master node)
 	tensorboard --logdir=~/ray_results/

@@ -11,16 +11,15 @@ env_remove: ## remove conda env
 env_update: ## if env is created already but we changed environment.yml
 	conda env update -f environment.yml --prune
 
-train:
-	#export PYTHONPATH=$(pwd)
-	python cust_env/rlib_train.py
 watch:
-	python cust_env/rlib_train.py --watch
+	conda activate chapel; python rlib_train.py --watch
 
-ray_submit: 
+train_local:
 
-	# export RAY_ADDRESS="http://127.0.0.1:8265" ; ray job submit --no-wait --runtime-env environment.yml --working-dir . -- python ray_cluster/ray_job.py
-	export RAY_ADDRESS="http://127.0.0.1:8265" ; ray job submit --runtime-env-json '{"conda":"environment.yml"}' --working-dir .  -- python ray_run.py
+	conda activate chapel; python rlib_train.py
+
+train_remote:
+	export RAY_ADDRESS="http://127.0.0.1:8265" ; ray job submit --no-wait --runtime-env-json '{"conda":"environment.yml"}' --working-dir .  -- python rlib_train.py
 
 test: ## Run unit test cases
 	pytest tests 
@@ -38,7 +37,3 @@ tb: ## Start tensorboard (run it only on master node)
 tb_tun: ## tunnel  tensorboard to your local mc ( you may need to change the node to reflect master, pv08 by default)
 	ssh pv08 -L 6006:127.0.0.1:6006
 
-
-#sync: 
-#rsync -avzP dataset  pv04:semi/   
-#rsync -avzP models pv04:semi/ 

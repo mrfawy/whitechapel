@@ -20,3 +20,4 @@ server/models/PPO
 server/log.log
 server/.idea
 server/cust_env/league/log.log
+server/cluster.yaml

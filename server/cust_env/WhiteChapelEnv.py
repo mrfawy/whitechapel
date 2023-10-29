@@ -198,10 +198,10 @@ class WhiteChapelEnv(MultiAgentEnv):
 
         r = 0
         if self.game.getStatus() == GameStatus.JACK_WON:
-            r = 1
+            r = 5
             self.done = True
         elif self.game.getStatus() == GameStatus.JACK_LOST:
-            r = -1
+            r = -5
             self.done = True
             # jack finished a night
         elif p1.night != p2.night:

@@ -149,12 +149,10 @@ class WhiteChapelEnv(MultiAgentEnv):
             else:
                 self.stepPolice(action_dict[agent])
 
-        p2 = Potential(self.game.trackingFacade, self.game.graphFacade)
-
         if self.render_mode == "human":
             self.render()
 
-        rew = self.rewards(p1, p2)
+        rew = self.rewards(p1)
         obs = self.obs()
         ter = self.terminations()
         trunc = self.truncations()
@@ -195,17 +193,19 @@ class WhiteChapelEnv(MultiAgentEnv):
         return obs
 
     # reward from jack POV
-    def rewards(self, p1: Potential, p2: Potential):
+    def rewards(self, p1: Potential):
+        p2 = Potential(self.game.trackingFacade, self.game.graphFacade)
+
         r = 0
         if self.game.getStatus() == GameStatus.JACK_WON:
-            r = 5
+            r = 10
             self.done = True
         elif self.game.getStatus() == GameStatus.JACK_LOST:
-            r = -5
+            r = -10
             self.done = True
             # jack finished a night
         elif p1.night != p2.night:
-            r = 3
+            r = 3 * p2.night  # later nights has higher rewards
             # # jack made a move
         elif p1.distToGoal != p2.distToGoal:
             maxDist = 12  # check graphFacade.getMaxDist()

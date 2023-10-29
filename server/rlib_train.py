@@ -93,6 +93,7 @@ def train(config):
         # "timesteps_total": 1e5,
         # "training_iteration": 2,
     }
+    #algo=config.build().train()
 
     results = tune.Tuner(
         "PPO",

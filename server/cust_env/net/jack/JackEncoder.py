@@ -1,7 +1,13 @@
+from typing import Optional
 from ray.rllib.core.models.base import Encoder, ENCODER_OUT
-from ray.rllib.core.models.configs import ModelConfig
+from ray.rllib.core.models.configs import ModelConfig, RecurrentEncoderConfig
 from ray.rllib.core.models.specs.checker import check_input_specs, check_output_specs
+from ray.rllib.core.models.specs.specs_base import Spec
 from ray.rllib.core.models.torch.base import TorchModel
+from ray.rllib.core.models.torch.encoder import (
+    TorchLSTMEncoder,
+    TorchStatefulActorCriticEncoder,
+)
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -16,32 +22,28 @@ from cust_env.adapter.JackAdapter import JackAdapter
 from Game import Game
 
 
-class JackEncoderConfig(ModelConfig):
-    freeze = True
+class JackEncoderConfig(RecurrentEncoderConfig):
     output_dims = [256]
 
     def build(self, framework):
-        assert framework == "torch", "Unsupported framework `{}`!".format(
-            framework)
+        assert framework == "torch", "Unsupported framework `{}`!".format(framework)
         return JackEncoder(self)
 
 
-class JackEncoder(TorchModel, Encoder):
+class JackEncoder(TorchLSTMEncoder):
     def __init__(self, config: JackEncoderConfig):
-        super().__init__(config)
 
+
+        super().__init__(RecurrentEncoderConfig(
+            recurrent_layer_type="lstm",
+            input_dims=[5*9],  # must be 1D tensor, check fc*
+            hidden_dim=config.output_dims[0],
+            num_layers=1,
+            use_bias=True,
+            batch_major=True
+        ))
         g = Game()
         self.adapter = JackAdapter(g.trackingFacade, g.graphFacade)
-        self.input_dim = 5 * 9  # check fc_*
-        hidden_sizes = [512, 256, 128]
-        input_dim = self.input_dim
-        layers = []
-        for h in hidden_sizes:
-            layers.append(nn.Linear(input_dim, h))
-            layers.append(nn.ReLU())
-            input_dim = h
-
-        layers.append(nn.Linear(input_dim, config.output_dims[0]))
 
         self.fc_night = nn.Linear(self.adapter.nightNum, 5)
         self.fc_move = nn.Linear(self.adapter.moveNum, 5)
@@ -53,8 +55,8 @@ class JackEncoder(TorchModel, Encoder):
         self.fc_police4 = nn.Linear(self.adapter.crossNum, 5)
         self.fc_police5 = nn.Linear(self.adapter.crossNum, 5)
 
-        self.layers = nn.Sequential(*layers)
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
+
 
     @check_input_specs("input_specs")
     def forward(self, batch):
@@ -132,11 +134,12 @@ class JackEncoder(TorchModel, Encoder):
                 police4,
                 police5,
             ],
-            1,
+            2,
         )
-
-        out = self.layers(concat)
-        return {ENCODER_OUT: out}
+        # rewrite obs
+        batch[SampleBatch.OBS] = concat
+        out = super()._forward(batch)
+        return out
 
     def _forward(self, input_dict, **kwargs):
         return self.forward(input_dict)

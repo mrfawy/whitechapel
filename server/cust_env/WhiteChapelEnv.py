@@ -198,14 +198,14 @@ class WhiteChapelEnv(MultiAgentEnv):
 
         r = 0
         if self.game.getStatus() == GameStatus.JACK_WON:
-            r = 5
+            r = 10
             self.done = True
         elif self.game.getStatus() == GameStatus.JACK_LOST:
             r = -5
             self.done = True
             # jack finished a night
         elif p1.night != p2.night:
-            r = 1 * p2.night  # later nights has higher rewards
+            r = 3 * p2.night  # later nights has higher rewards
             # # jack made a move
         elif p1.distToGoal != p2.distToGoal:
             maxDist = 12  # check graphFacade.getMaxDist()

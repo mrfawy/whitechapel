@@ -82,8 +82,9 @@ class SelfPlayCallback(DefaultCallbacks):
         super().__init__()
 
     def on_train_result(self, *, algorithm, result, **kwargs):
-        print(algorithm)
-        print(result)
+        # print(algorithm)
+        # print(result)
+        pass
 
 
 def train(config):

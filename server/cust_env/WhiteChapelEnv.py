@@ -127,27 +127,30 @@ class WhiteChapelEnv(MultiAgentEnv):
         return ob
 
     def stepPolice(self, action):
-        adapter = PoliceAdapter(self.game.trackingFacade, self.game.graphFacade)
+        adapter = PoliceAdapter(
+            self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
-        self.game.fsm.processCmd(cmd, self.game.trackingFacade.getActiveActor())
+        self.game.fsm.processCmd(
+            cmd, self.game.trackingFacade.getActiveActor())
 
     def stepJack(self, action):
         adapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
-        self.game.fsm.processCmd(cmd, self.game.trackingFacade.getActiveActor())
+        self.game.fsm.processCmd(
+            cmd, self.game.trackingFacade.getActiveActor())
 
     def step(
         self, action_dict: Dict[str, Any]
     ) -> Tuple[
-        Dict[Any, Any], Dict[Any, Any], Dict[Any, Any], Dict[Any, Any], Dict[Any, Any]
+        Dict[Any, Any], Dict[Any, Any], Dict[Any,
+                                             Any], Dict[Any, Any], Dict[Any, Any]
     ]:
         p1 = Potential(self.game.trackingFacade, self.game.graphFacade)
         # step all agents,typically just the active actor:
-        for agent in action_dict:
-            if agent == "jack":
-                self.stepJack(action_dict[agent])
-            else:
-                self.stepPolice(action_dict[agent])
+        if self.getAgent() == "jack":
+            self.stepJack(action_dict[self.getAgent()])
+        else:
+            self.stepPolice(action_dict[self.getAgent()])
 
         if self.render_mode == "human":
             self.render()
@@ -180,15 +183,7 @@ class WhiteChapelEnv(MultiAgentEnv):
         )
 
     def obs(self) -> Dict[str, Any]:
-        obs = {}
-        if not self.done:
-            obs[self.getAgent()] = (
-                self.observeJack()
-                if self.getAgent() == "jack"
-                else self.observePolice()
-            )
-        else:
-            obs = {"jack": self.observeJack(), "police": self.observePolice()}
+        obs = {"jack": self.observeJack(), "police": self.observePolice()}
 
         return obs
 
@@ -230,11 +225,7 @@ class WhiteChapelEnv(MultiAgentEnv):
         return truncations
 
     def infos(self):
-        infos = {}
-        if not self.done:
-            infos[self.getAgent()] = {}
-        else:
-            infos = {"jack": {}, "police": {}}
+        infos = {"jack": {}, "police": {}}
         return infos
 
     # New observations for each ready agent.
@@ -248,7 +239,8 @@ class WhiteChapelEnv(MultiAgentEnv):
 
         self.agent_selection = self.getAgent()
 
-        self.jackAdapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
+        self.jackAdapter = JackAdapter(
+            self.game.trackingFacade, self.game.graphFacade)
         self.policeAdapter = PoliceAdapter(
             self.game.trackingFacade, self.game.graphFacade
         )

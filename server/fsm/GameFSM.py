@@ -61,14 +61,20 @@ class GameFSM(FSM):
         # next night
         else:
             n = self.trackingFacade.getNight()
-            if n == 1:
-                return l2.Level2State(self.ee, self.trackingFacade, self.graphFacade)
+            if n == 0:
+                self.switchToState(
+                    l2.Level2State(self.ee, self.trackingFacade, self.graphFacade)
+                )
+
+            elif n == 1:
+                self.switchToState(
+                    l3.Level3State(self.ee, self.trackingFacade, self.graphFacade)
+                )
 
             elif n == 2:
-                return l3.Level3State(self.ee, self.trackingFacade, self.graphFacade)
-
-            elif n == 3:
-                return l4.Level4State(self.ee, self.trackingFacade, self.graphFacade)
+                self.switchToState(
+                    l4.Level4State(self.ee, self.trackingFacade, self.graphFacade)
+                )
 
     def onGameReset(self, arg):
         self.switchToState(Level1State(self.ee, self.trackingFacade, self.graphFacade))

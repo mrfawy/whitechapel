@@ -8,6 +8,7 @@ from ray.rllib.core.rl_module.rl_module import SingleAgentRLModuleSpec
 from ray.rllib.utils.typing import MultiAgentPolicyConfigDict
 from ray.rllib.algorithms.ppo import PPO, PPOConfig
 from ray.rllib.algorithms.algorithm import Algorithm
+from ray.rllib.algorithms.callbacks import DefaultCallbacks
 
 from cust_env.WhiteChapelEnv import WhiteChapelEnv
 from ray.rllib.policy.policy import PolicySpec
@@ -62,6 +63,7 @@ def createConfig(isRemote: bool):
             policy_mapping_fn=policies_mapping,
             policies_to_train=["jack"],
         )
+        .callbacks(SelfPlayCallback)
     )
     if isRemote:
         conf = conf.resources(
@@ -70,9 +72,18 @@ def createConfig(isRemote: bool):
 
     else:  # local mode
         conf = conf.resources(num_gpus=0, num_cpus_per_worker=1).rollouts(
-            num_rollout_workers=8, num_envs_per_worker=2
+            num_rollout_workers=4, num_envs_per_worker=1
         )
     return conf
+
+
+class SelfPlayCallback(DefaultCallbacks):
+    def __init__(self):
+        super().__init__()
+
+    def on_train_result(self, *, algorithm, result, **kwargs):
+        print(algorithm)
+        print(result)
 
 
 def train(config):
@@ -89,6 +100,15 @@ def train(config):
             stop=stop,
             checkpoint_config=tr.CheckpointConfig(checkpoint_at_end=True),
             verbose=1,
+            progress_reporter=tune.CLIReporter(
+                metric_columns={
+                    "training_iteration": "iter",
+                    "time_total_s": "time_total_s",
+                    "timesteps_total": "ts",
+                    "episodes_this_iter": "train_episodes",
+                },
+                sort_by_metric=True,
+            ),
         ),
     ).fit()
     # best_checkpoint = results.get_best_result(

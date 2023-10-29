@@ -30,6 +30,9 @@ class TrackingFacade:
     def getJackLoc(self) -> JackLocation:
         return self.jackTracker.jackLoc
 
+    def getJackGoal(self) -> JackLocation:
+        return self.jackTracker.jackGoal
+
     def getAllPoliceLocations(self) -> List[PoliceLocation]:
         return self.policeTracker.getAllPoliceLocations()
 

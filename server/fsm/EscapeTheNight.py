@@ -58,9 +58,10 @@ class EscapeTheNight(State):
             l.to for l in self.getAvailableCommands(actor)
         ]:
             self.ee.emit(JackMoved.id, JackMoved(cmd.to))
-            return hm.HuntingTheMonster(
-                self.ee, self.trackingFacade, self.graphFacade, self.levelConfig
-            )
+            if cmd.to != self.trackingFacade.getJackGoal():
+                return hm.HuntingTheMonster(
+                    self.ee, self.trackingFacade, self.graphFacade, self.levelConfig
+                )
         else:
             logging.error(
                 f"wrong command {cmd},expecting MoveJack to {[c.to for c in self.getAvailableCommands(actor)]}"

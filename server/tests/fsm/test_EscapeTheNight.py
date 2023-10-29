@@ -51,22 +51,29 @@ def test_nightAdvance():
     lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
 
     s = GameFSM(ee, tf, gf)
-    s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
-    # place jack somewhere
 
-    goal = gf.populateSpot("n83")
-    ee.emit(JackPlaced.id, JackPlaced(gf.populateSpot("n71")))  # adj to goal
     # set goal somewhere
+    goal = gf.populateSpot("n83")
     ee.emit(
         JackSelectedHideout.id,
         JackSelectedHideout(at=goal),
     )
+    # place jack somewhere
+    for i in range(4):
+        s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
+        ee.emit(JackPlaced.id, JackPlaced(gf.populateSpot("n71")))  # adj to goal
 
-    n1 = tf.getNight()
-    assert n1 == 0
-    # simulate jack arrived goal
+        n1 = tf.getNight()
+        assert n1 == i
+        # simulate jack arrived goal
 
-    s.processCmd(MoveJackNormal(to=goal), tf.getActiveActor())
-    n2 = tf.getNight()
+        s.processCmd(MoveJackNormal(to=goal), tf.getActiveActor())
+        n2 = tf.getNight()
 
-    assert n2 - n1 == 1  # assert we're at a new night
+        # we should transition to another level
+        assert not isinstance(s.currentState, HuntingTheMonster)
+
+        if i != 3:  # not last night
+            assert n2 - n1 == 1  # assert we're at a new night
+        else:
+            assert s.isEndState(s.currentState) == True

@@ -32,7 +32,7 @@ class PoliceRLModule(MaskedRLModule):
 
         pi_config = MLPHeadConfig(
             input_dims=encoderConfig.output_dims,
-            hidden_layer_dims=[128, 128],
+            hidden_layer_dims=[256, 128],
             hidden_layer_activation="relu",
             # final output layer with no activation (linear)
             output_layer_dim=int(self.config.action_space.n),
@@ -41,7 +41,7 @@ class PoliceRLModule(MaskedRLModule):
 
         vf_config = MLPHeadConfig(
             input_dims=encoderConfig.output_dims,
-            hidden_layer_dims=[8, 8],
+            hidden_layer_dims=[256, 128, 32],
             hidden_layer_activation="relu",
             # final output layer with no activation (linear)
             output_layer_activation="linear",

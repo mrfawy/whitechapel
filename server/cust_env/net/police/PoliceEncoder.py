@@ -1,7 +1,8 @@
 from ray.rllib.core.models.base import Encoder, ENCODER_OUT
-from ray.rllib.core.models.configs import ModelConfig
+from ray.rllib.core.models.configs import ModelConfig, RecurrentEncoderConfig
 from ray.rllib.core.models.specs.checker import check_input_specs, check_output_specs
 from ray.rllib.core.models.torch.base import TorchModel
+from ray.rllib.core.models.torch.encoder import TorchLSTMEncoder
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -17,34 +18,32 @@ from Game import Game
 from cust_env.adapter.PoliceAdapter import PoliceAdapter
 
 
-class PoliceEncoderConfig(ModelConfig):
-    freeze = True
+class PoliceEncoderConfig(RecurrentEncoderConfig):
     output_dims = [256]
 
     def build(self, framework):
-        assert framework == "torch", "Unsupported framework `{}`!".format(framework)
+        assert framework == "torch", "Unsupported framework `{}`!".format(
+            framework)
         return PoliceEncoder(self)
 
 
-class PoliceEncoder(TorchModel, Encoder):
+class PoliceEncoder(TorchLSTMEncoder):
     def __init__(self, config: PoliceEncoderConfig):
-        super().__init__(config)
+        super().__init__(
+            RecurrentEncoderConfig(
+                recurrent_layer_type="lstm",
+                input_dims=[5 * 11],  # must be 1D tensor, check fc*
+                hidden_dim=config.output_dims[0],
+                num_layers=1,
+                use_bias=True,
+                batch_major=True,
+            )
+        )
         g = Game()
         self.adapter = PoliceAdapter(g.trackingFacade, g.graphFacade)
 
-        self.input_dim = 5 * 11  # check fc_*
-
-        hidden_sizes = [256]
-        input_dim = self.input_dim
-        layers = []
-        for h in hidden_sizes:
-            layers.append(nn.Linear(input_dim, h))
-            layers.append(nn.ReLU())
-            input_dim = h
-
-        layers.append(nn.Linear(input_dim, config.output_dims[0]))
-
-        self.fc_activeMember = nn.Linear(self.adapter.activeMemberNum, 5)  # agents
+        self.fc_activeMember = nn.Linear(
+            self.adapter.activeMemberNum, 5)  # agents
         self.fc_activeSpot = nn.Linear(self.adapter.activeSpotNum, 5)
         self.fc_jackLocBelief = nn.Linear(self.adapter.spotNum, 5)
         self.fc_jackGoalBelief = nn.Linear(self.adapter.spotNum, 5)
@@ -57,7 +56,6 @@ class PoliceEncoder(TorchModel, Encoder):
         self.fc_police4 = nn.Linear(self.adapter.crossNum, 5)
         self.fc_police5 = nn.Linear(self.adapter.crossNum, 5)
 
-        self.layers = nn.Sequential(*layers)
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
 
     @check_input_specs("input_specs")
@@ -146,11 +144,12 @@ class PoliceEncoder(TorchModel, Encoder):
                 police4,
                 police5,
             ],
-            1,
+            2,
         )
-
-        out = self.layers(concat)
-        return {ENCODER_OUT: out}
+        # rewrite obs
+        batch[SampleBatch.OBS] = concat
+        out = super()._forward(batch)
+        return out
 
     def _forward(self, input_dict, **kwargs):
         return self.forward(input_dict)

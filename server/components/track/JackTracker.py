@@ -16,6 +16,7 @@ from events.JackEvent import (
     JackMoved,
     JackPlaced,
     JackSelectedHideout,
+    MoveAdvanced,
 )
 import logging
 
@@ -73,6 +74,8 @@ class JackTracker:
         # jack made it to goal
         if self.jackLoc == self.jackGoal:
             self.ee.emit(JackArrivedHideout.id, JackArrivedHideout(at=self.jackGoal))
+        else:
+            self.ee.emit(MoveAdvanced.id, MoveAdvanced())
 
     def onClueFound(self, ev: ClueFound):
         logging.info(f"Clue Found at:{ev.at}")

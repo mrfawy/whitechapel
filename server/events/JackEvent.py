@@ -57,6 +57,13 @@ class JackWon(Event):
         super(JackWon, self).__init__(id)
 
 
+class MoveAdvanced(Event):
+    id = "game.move.advanced"
+
+    def __init__(self):
+        super(MoveAdvanced, self).__init__(id)
+
+
 class ClueFound(Event):
     id = "jack.clue"
 

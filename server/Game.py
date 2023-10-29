@@ -32,6 +32,9 @@ class GameStatus(Enum):
 
 class Game:
     def reset(self):
+        self.ee = EventEmitter()
+        self.graphFacade = GraphFacade()
+
         self.trackingFacade = TrackingFacade(self.ee, self.graphFacade)
 
         self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade)
@@ -47,8 +50,6 @@ class Game:
         return GameStatus.IN_PROGRESS
 
     def __init__(self, id=None):
-        self.ee = EventEmitter()
-        self.graphFacade = GraphFacade()
 
         self.reset()
         logging.info("=======")

@@ -1,6 +1,6 @@
 import logging
 from pymitter import EventEmitter
-from events.JackEvent import JackHasNoValidMoves, JackMoved
+from events.JackEvent import JackHasNoValidMoves, JackMoved,MoveAdvanced
 
 from events.LevelEvent import MoveTrackSet
 
@@ -12,7 +12,7 @@ class MoveTracker:
         self.maxMoves = 19
         self.ee = ee
         self.ee.on(MoveTrackSet.id, self.onMoveTrackSet)
-        self.ee.on(JackMoved.id, self.onJackMoved)
+        self.ee.on(MoveAdvanced.id, self.onMoveAdvanced)
 
     def isLastMove(self):
         return self.currentMove == self.maxMoves
@@ -21,8 +21,8 @@ class MoveTracker:
         logging.info(f"tracking move:{ev}")
         self.currentMove = ev.idx
 
-    def onJackMoved(self, ev: JackMoved):
-        if self.currentMove == self.maxMoves:
+    def onMoveAdvanced(self, ev: MoveAdvanced):
+        if self.isLastMove():
             self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())
 
         else:

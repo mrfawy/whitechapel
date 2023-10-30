@@ -36,7 +36,7 @@ class JackEncoder(TorchLSTMEncoder):
         super().__init__(
             RecurrentEncoderConfig(
                 recurrent_layer_type="lstm",
-                input_dims=[1584],  # must be 1D tensor, check fc*
+                input_dims=[7 * 16 + 8],  # must be 1D tensor, check fc*
                 hidden_dim=config.output_dims[0],
                 num_layers=1,
                 use_bias=True,
@@ -46,15 +46,15 @@ class JackEncoder(TorchLSTMEncoder):
         g = Game()
         self.adapter = JackAdapter(g.trackingFacade, g.graphFacade)
 
-        self.fc_night = nn.Linear(self.adapter.nightNum, 5)
-        self.fc_move = nn.Linear(self.adapter.moveNum, 5)
-        self.fc_jackLoc = nn.Linear(self.adapter.spotNum, 5)
-        self.fc_jackGoal = nn.Linear(self.adapter.spotNum, 5)
-        self.fc_police1 = nn.Linear(self.adapter.crossNum, 5)
-        self.fc_police2 = nn.Linear(self.adapter.crossNum, 5)
-        self.fc_police3 = nn.Linear(self.adapter.crossNum, 5)
-        self.fc_police4 = nn.Linear(self.adapter.crossNum, 5)
-        self.fc_police5 = nn.Linear(self.adapter.crossNum, 5)
+        self.fc_night = nn.Embedding(self.adapter.nightNum, 4)
+        self.fc_move = nn.Embedding(self.adapter.moveNum, 4)
+        self.fc_jackLoc = nn.Embedding(self.adapter.spotNum, 16)
+        self.fc_jackGoal = nn.Embedding(self.adapter.spotNum, 16)
+        self.fc_police1 = nn.Embedding(self.adapter.crossNum, 16)
+        self.fc_police2 = nn.Embedding(self.adapter.crossNum, 16)
+        self.fc_police3 = nn.Embedding(self.adapter.crossNum, 16)
+        self.fc_police4 = nn.Embedding(self.adapter.crossNum, 16)
+        self.fc_police5 = nn.Embedding(self.adapter.crossNum, 16)
 
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -62,63 +62,17 @@ class JackEncoder(TorchLSTMEncoder):
     def forward(self, batch):
         obs = batch[SampleBatch.OBS]
         # feature extraction
-        # night = self.fc_night(
-        night = F.one_hot(
-            obs["night"],
-            num_classes=self.adapter.nightNum,
-        ).to(torch.float32)
-        # )
-        # move=self.fc_move(
-        move = F.one_hot(
-            obs["move"],
-            num_classes=self.adapter.moveNum,
-        ).to(torch.float32)
-        # )
-        # jackLoc = self.fc_jackLoc(
-        jackLoc = F.one_hot(
-            obs["jackLoc"],
-            num_classes=self.adapter.spotNum,
-        ).to(torch.float32)
-        # )
+        night = self.fc_night(obs["night"])
+        move = self.fc_move(obs["move"])
+        jackLoc = self.fc_jackLoc(obs["jackLoc"])
 
-        # jackGoal = self.fc_jackGoal(
-        jackGoal = F.one_hot(
-            obs["jackGoal"],
-            num_classes=self.adapter.spotNum,
-        ).to(torch.float32)
-        # )
+        jackGoal = self.fc_jackGoal(obs["jackGoal"])
 
-        # policeLoc[bs,5]
-        # police1 = self.fc_police1(
-        police1 = F.one_hot(
-            obs["police_1"],
-            num_classes=self.adapter.crossNum,
-        ).to(torch.float32)
-        # )
-        # police2 = self.fc_police2(
-        police2 = F.one_hot(
-            obs["police_2"],
-            num_classes=self.adapter.crossNum,
-        ).to(torch.float32)
-        # )
-        # police3 = self.fc_police3(
-        police3 = F.one_hot(
-            obs["police_3"],
-            num_classes=self.adapter.crossNum,
-        ).to(torch.float32)
-        # )
-        # police4 = self.fc_police4(
-        police4 = F.one_hot(
-            obs["police_4"],
-            num_classes=self.adapter.crossNum,
-        ).to(torch.float32)
-        # )
-        # police5 = self.fc_police5(
-        police5 = F.one_hot(
-            obs["police_5"],
-            num_classes=self.adapter.crossNum,
-        ).to(torch.float32)
-        # )
+        police1 = self.fc_police1(obs["police_1"])
+        police2 = self.fc_police2(obs["police_2"])
+        police3 = self.fc_police3(obs["police_3"])
+        police4 = self.fc_police4(obs["police_4"])
+        police5 = self.fc_police5(obs["police_5"])
 
         # concat embeddings
         concat = torch.concat(

@@ -19,7 +19,7 @@ from cust_env.adapter.PoliceAdapter import PoliceAdapter
 
 
 class PoliceEncoderConfig(RecurrentEncoderConfig):
-    output_dims = [256]
+    output_dims = [512]
 
     def build(self, framework):
         assert framework == "torch", "Unsupported framework `{}`!".format(

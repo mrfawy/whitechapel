@@ -5,9 +5,9 @@ from tianshou.env import DummyVectorEnv, SubprocVectorEnv
 from tianshou.env.pettingzoo_env import PettingZooEnv
 
 from cust_env.WhiteChapelEnv import WhiteChapelEnv
-from cust_env.league.JackPlayer import JackPlayer
-from cust_env.league.PolicePlayer import PolicePlayer
-from cust_env.league.PolicyLoader import PolicyLoader
+from league.JackPlayer import JackPlayer
+from league.PolicePlayer import PolicePlayer
+from league.PolicyLoader import PolicyLoader
 import sys
 
 logging.basicConfig(

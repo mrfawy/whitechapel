@@ -1,8 +1,7 @@
+from pathlib import Path
 import networkx as nx
 import GraphTraversal as gt
 import os
-
-from networkx.utils.decorators import Path
 
 
 def mapNodeToidx(g):
@@ -66,8 +65,7 @@ def loadGraph(
         alleys = json.load(f)["alleys"]
         g.graph["alleys"] = [
             [
-                g.graph["label_id"][str(n)] if str(
-                    n) in g.graph["label_id"] else "NA"
+                g.graph["label_id"][str(n)] if str(n) in g.graph["label_id"] else "NA"
                 for n in alley
             ]
             for alley in alleys

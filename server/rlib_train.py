@@ -1,3 +1,4 @@
+import logging
 from typing import Dict
 import ray
 from ray import train as tr
@@ -7,14 +8,13 @@ from ray.rllib.core.rl_module.marl_module import MultiAgentRLModuleSpec
 from ray.rllib.core.rl_module.rl_module import SingleAgentRLModuleSpec
 from ray.rllib.utils.typing import MultiAgentPolicyConfigDict
 from ray.rllib.algorithms.ppo import PPO, PPOConfig
-from ray.rllib.algorithms.algorithm import Algorithm
-from ray.rllib.algorithms.callbacks import DefaultCallbacks
 
 from cust_env.WhiteChapelEnv import WhiteChapelEnv
 from ray.rllib.policy.policy import PolicySpec
 
 from cust_env.net.jack.JackRLModule import JackRLModule
 from cust_env.net.police.PoliceRLModule import PoliceRLModule
+from league.SelfPlayCallback import SelfPlayCallback
 
 
 def getPolicies():
@@ -67,33 +67,23 @@ def createConfig(isRemote: bool):
     )
     if isRemote:
         conf = conf.resources(
-            num_gpus=2, num_cpus_per_worker=2, num_gpus_per_learner_worker=1
-        ).rollouts(num_rollout_workers=200, num_envs_per_worker=2)
+            num_gpus=2, num_cpus_per_worker=40, num_gpus_per_learner_worker=2
+        ).rollouts(num_rollout_workers=2, num_envs_per_worker=40)
 
     else:  # local mode
         conf = conf.resources(num_gpus=0, num_cpus_per_worker=1).rollouts(
-            num_rollout_workers=4, num_envs_per_worker=1
+            num_rollout_workers=0, num_envs_per_worker=1
         )
     return conf
 
 
-class SelfPlayCallback(DefaultCallbacks):
-    def __init__(self):
-        super().__init__()
-
-    def on_train_result(self, *, algorithm, result, **kwargs):
-        # print(algorithm)
-        # print(result)
-        pass
-
-
 def train(config):
     stop = {
-        "episode_reward_mean": 7,
+        # "episode_reward_mean": 7,
         # "timesteps_total": 1e5,
-        # "training_iteration": 2,
+        "training_iteration": 2,
     }
-    #algo=config.build().train()
+    algo = config.build().train()
 
     results = tune.Tuner(
         "PPO",
@@ -118,8 +108,10 @@ def train(config):
     # ).checkpoint
     # algo = Algorithm.from_checkpoint(best_checkpoint)
     # pol = config.policies_to_train[0]
-    # algo.get_policy(pol).export_model("abc")
     # print(f"policy:{pol}")
+    # mb = ModelBank()
+    # id = str(uuid4())
+    # algo.get_policy(pol).export_model(f"{mb.jackPath}/{id}")
 
 
 def watch(config):

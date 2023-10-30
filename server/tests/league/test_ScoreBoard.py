@@ -1,4 +1,4 @@
-from cust_env.league.ScoreBoard import ScoreBoard
+from league.ScoreBoard import ScoreBoard
 
 
 def test_flow():

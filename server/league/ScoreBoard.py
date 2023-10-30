@@ -2,14 +2,22 @@ import os
 
 import json
 
+from pathlib import Path
+
 
 class ScoreBoard:
     def __init__(self):
         super(ScoreBoard, self).__init__()
-        scorePath = "./bank/score/"
+        scorePath = f"{Path(__file__).parent.resolve()}/bank/score"
         os.makedirs(scorePath, exist_ok=True)
         self.boardPath = f"{scorePath}/score.json"
         self.board = {}
+
+        # if no score file, create empty one
+        if not Path(self.boardPath).is_file():
+            with open(self.boardPath, "w") as write_file:
+                json.dump(self.board, write_file)
+
         self.refresh()
 
     def refresh(self):

@@ -2,11 +2,11 @@
 
 
 from typing import List
-from cust_env.ModelBank import ModelBank
-from cust_env.league.JackPlayer import JackPlayer
-from cust_env.league.Player import Player
-from cust_env.league.PolicePlayer import PolicePlayer
-from cust_env.league.Match import Match
+from league.ModelBank import ModelBank
+from league.JackPlayer import JackPlayer
+from league.Player import Player
+from league.PolicePlayer import PolicePlayer
+from league.Match import Match
 
 
 class SelfPlay(object):

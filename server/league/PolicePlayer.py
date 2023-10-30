@@ -1,4 +1,4 @@
-from cust_env.league.Player import Player
+from league.Player import Player
 
 from uuid import uuid4
 

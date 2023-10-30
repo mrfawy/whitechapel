@@ -28,9 +28,11 @@ class HuntingTheMonster(State):
         graphFacade: GraphFacade,
         levelConfig: LevelConfig,
     ):
-        super(HuntingTheMonster, self).__init__(ee, trackingFacade, graphFacade)
+        super(HuntingTheMonster, self).__init__(
+            ee, trackingFacade, graphFacade)
         self.levelConfig = levelConfig  # prepare the scene
-        self.movementPlanner = MovementPlanner(self.trackingFacade, self.graphFacade)
+        self.movementPlanner = MovementPlanner(
+            self.trackingFacade, self.graphFacade)
         self.queue = deque(
             [
                 ActorType.police_1,
@@ -46,7 +48,8 @@ class HuntingTheMonster(State):
     def onPoliceMoved(self, ev: PoliceMoved):
         # activate next actor
         if len(self.queue):
-            self.ee.emit(ActorActivated.id, ActorActivated(self.queue.popleft()))
+            self.ee.emit(ActorActivated.id,
+                         ActorActivated(self.queue.popleft()))
 
     def onEntry(self):
         logging.info("Hunting the monster...")
@@ -84,7 +87,7 @@ class HuntingTheMonster(State):
                     self.levelConfig,
                 )
         else:
-            logging.error(
+            logging.warning(
                 f"wrong command args {cmd},expecting {self.getAvailableCommands(actor)}, but got{cmd}"
             )
             super().processCmd(cmd, actor)

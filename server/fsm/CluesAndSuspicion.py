@@ -134,7 +134,7 @@ class CluesAndSuspicion(State):
                     return self.proceedNextState()
 
         else:
-            logging.error(
+            logging.warning(
                 f"wrong command args {cmd},expecting {self.getAvailableCommands(actor)}, but got{cmd}"
             )
             super().processCmd(cmd, actor)

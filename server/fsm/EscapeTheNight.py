@@ -25,7 +25,8 @@ class EscapeTheNight(State):
     ):
         super(EscapeTheNight, self).__init__(ee, trackingFacade, graphFacade)
         self.levelConfig = levelConfig  # prepare the scene
-        self.movementPlanner = MovementPlanner(self.trackingFacade, self.graphFacade)
+        self.movementPlanner = MovementPlanner(
+            self.trackingFacade, self.graphFacade)
 
     def onEntry(self):
         logging.info("escape the night...")
@@ -63,7 +64,7 @@ class EscapeTheNight(State):
                     self.ee, self.trackingFacade, self.graphFacade, self.levelConfig
                 )
         else:
-            logging.error(
+            logging.warning(
                 f"wrong command {cmd},expecting MoveJack to {[c.to for c in self.getAvailableCommands(actor)]}"
             )
             super().processCmd(cmd, actor)

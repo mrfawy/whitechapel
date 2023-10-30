@@ -7,5 +7,5 @@ class PolicePlayer(Player):
     # create a similar model with new ID
     def clone(self):
         cloneId = str(uuid4())
-        clonedPlayer = PolicePlayer(cloneId, self.rating, self.policy)
+        clonedPlayer = PolicePlayer(cloneId, self.rating, self.state_dict)
         return clonedPlayer

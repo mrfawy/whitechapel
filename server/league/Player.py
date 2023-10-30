@@ -19,22 +19,18 @@ class Player:
         if state_dict:
             self.state_dict = state_dict
         else:
-            self.load_weights()
+            import league.ModelBank as mb
 
-    def load_weights(self) -> Any:
-        import league.ModelBank as mb
-
-        w = mb.ModelBank().loadPlayer(self)
-        self.state_dict = w
+            self.state_dict = mb.ModelBank().load(self)
 
     def persist(self):
         import league.ModelBank as mb
 
-        mb.ModelBank().storePlayer(self)
+        mb.ModelBank().store(self)
         ScoreBoard().storeScore(self.id, self.rating)
 
     def remove(self):
         import league.ModelBank as mb
 
-        mb.ModelBank().removePlayer(self)
+        mb.ModelBank().remove(self)
         ScoreBoard().removeScore(self.id)

@@ -11,7 +11,6 @@ from cust_env.WhiteChapelEnv import WhiteChapelEnv
 
 from cust_env.net.jack.JackRLModule import JackRLModule
 from cust_env.net.police.PoliceRLModule import PoliceRLModule
-from events.GameEvent import ActorType
 from league.Player import Player
 from league.PolicyType import PolicyType
 from league.SelfPlayCallback import SelfPlayCallback
@@ -98,7 +97,7 @@ class RLibTrainer:
         stop = {
             # "episode_reward_mean": 7,
             # "timesteps_total": 1e5,
-            "training_iteration": 2,
+            "training_iteration": 1,
         }
         algo = config.build().train()
 
@@ -120,4 +119,15 @@ class RLibTrainer:
                 ),
             ),
         ).fit()
+
+        # best_checkpoint = results.get_best_result(
+        #     metric="episode_reward_mean", mode="max"
+        # ).checkpoint
+        # algo = Algorithm.from_checkpoint(best_checkpoint)
+        # pol = config.policies_to_train[0]
+        # print(f"policy:{pol}")
+        # mb = ModelBank()
+        # id = str(uuid4())
+        # algo.get_policy(pol).export_model(f"{mb.jackPath}/{id}")
+
         return results

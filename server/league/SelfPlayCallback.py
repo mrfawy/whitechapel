@@ -9,7 +9,7 @@ from league.Player import Player
 import league.PolicePlayer as pp
 import random
 
-from league.RLibTrainer import PolicyType
+from league.PolicyType import PolicyType
 
 
 class SelfPlayCallback(DefaultCallbacks):

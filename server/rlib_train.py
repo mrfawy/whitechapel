@@ -1,25 +1,8 @@
-import logging
-from typing import Dict
 import ray
-from ray import train as tr
-from ray import tune
-from ray.rllib.algorithms.algorithm_config import AlgorithmConfig
-from ray.rllib.algorithms.callbacks import DefaultCallbacks
-from ray.rllib.algorithms.ppo.ppo_torch_policy import PPOTorchPolicy
-from ray.rllib.core.rl_module.marl_module import MultiAgentRLModuleSpec
-from ray.rllib.core.rl_module.rl_module import SingleAgentRLModuleSpec
-from ray.rllib.utils.typing import MultiAgentPolicyConfigDict
-from ray.rllib.algorithms.ppo import PPO, PPOConfig
 
 from cust_env.WhiteChapelEnv import WhiteChapelEnv
-from ray.rllib.policy.policy import PolicySpec
-
-from cust_env.net.jack.JackRLModule import JackRLModule
-from cust_env.net.police.PoliceRLModule import PoliceRLModule
-from events.GameEvent import ActorType
 from league.LeagueTrainer import LeagueTrainer
 from league.RLibTrainer import RLibTrainer
-from league.SelfPlayCallback import SelfPlayCallback
 
 
 def train(isRemote: bool):

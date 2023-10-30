@@ -7,6 +7,7 @@ from league.PolicyType import PolicyType
 from league.RLibTrainer import RLibTrainer
 import random
 import math
+import numpy as np
 
 """
 ref: https://www.youtube.com/watch?v=zAtcRbYdvuw
@@ -40,9 +41,9 @@ While True
 class LeagueTrainer:
     def __init__(self, isRemote: bool, trainer: RLibTrainer = RLibTrainer()):
         super(LeagueTrainer, self).__init__()
-        self.max_pool_size = 25
+        self.max_pool_size = 10
         self.polices = [PolicyType.jack, PolicyType.police]
-        self.policies_w = [1, 0]  # how often we pick a policy to train
+        self.policies_w = [0.5, 0.5]  # how often we pick a policy to train
         self.isRemote = isRemote
         self.mb = ModelBank()
         self.trainer = trainer
@@ -54,21 +55,38 @@ class LeagueTrainer:
             logging.info(f"starting training for round{round}")
             policyToTrain = random.choices(self.polices, self.policies_w, k=1)[0]
 
-            # todo: select pretrainedPlayer agent to train based on its Elo score. The higher the more chance to be picked
-            self.trainer.train(self.isRemote, policyToTrain, pretrainedPlayer=None)
+            self.trainer.train(
+                self.isRemote,
+                policyToTrain,
+                pretrainedPlayer=self.samplePreTrained(policyToTrain),
+            )
             self.rescoreLeague()
             self.evolvePopulation(self.mb.listJackPlayers())
             self.evolvePopulation(self.mb.listPolicePlayers())
             logging.info(f"finished training for round{round}")
             round += 1
 
-    def rescoreLeague(self):
+    # if we have some players to sample from, choose by ELo as prob
+    def samplePreTrained(self, pol: PolicyType):
+        players = (
+            self.mb.listJackPlayers()
+            if pol == PolicyType.jack
+            else self.mb.listPolicePlayers()
+        )
+        if players:
+            ratings = [p.rating for p in players]
+            # softmax(ratings)
+            probs = np.exp(ratings) / np.sum(np.exp(ratings))
+            player = random.choices(players, probs, k=1)[0]
+            return player
+
+    def rescoreLeague(self, startMatchProb=0.5):
         jackPlayers = self.mb.listJackPlayers()
         policePlayers = self.mb.listPolicePlayers()
         for j in jackPlayers:
             for k in policePlayers:
                 # flip a coin if this match will be played
-                if random.random() > 0.5:
+                if random.random() >= startMatchProb:
                     m = Match(j, k, self.isRemote, self.trainer)
                     score = m.play()
                     # calc new elo score and update it
@@ -76,6 +94,7 @@ class LeagueTrainer:
                     j.persist()
                     k.persist()
 
+    # REF: https://www.omnicalculator.com/sports/elo
     # d determines whether Player A wins(1) or lose (0)
     def calcEloRating(self, ra, rb, d, k=32):
         prob = lambda ra, rb: 1.0 / (1 + math.pow(10, (rb - ra) / 400))

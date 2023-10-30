@@ -14,7 +14,7 @@ env_update: ## if env is created already but we changed environment.yml
 watch:
 	python rlib_train.py --watch
 
-train_local:
+train_local: #clean
 
 	python rlib_train.py
 
@@ -25,10 +25,8 @@ train_remote:
 test: ## Run unit test cases
 	pytest tests 
 clean: ## remove temp expermient data
-	mkdir -p logs
-	mkdir -p report
-	rm -rf lightning_logs/*
-	rm -rf logs/*
+
+	 rm -rf league/bank
 
 
 tb_local: ## Start tensorboard (run it only on master node)

@@ -26,22 +26,23 @@ class JackEncoderConfig(RecurrentEncoderConfig):
     output_dims = [256]
 
     def build(self, framework):
-        assert framework == "torch", "Unsupported framework `{}`!".format(framework)
+        assert framework == "torch", "Unsupported framework `{}`!".format(
+            framework)
         return JackEncoder(self)
 
 
 class JackEncoder(TorchLSTMEncoder):
     def __init__(self, config: JackEncoderConfig):
-
-
-        super().__init__(RecurrentEncoderConfig(
-            recurrent_layer_type="lstm",
-            input_dims=[5*9],  # must be 1D tensor, check fc*
-            hidden_dim=config.output_dims[0],
-            num_layers=1,
-            use_bias=True,
-            batch_major=True
-        ))
+        super().__init__(
+            RecurrentEncoderConfig(
+                recurrent_layer_type="lstm",
+                input_dims=[1584],  # must be 1D tensor, check fc*
+                hidden_dim=config.output_dims[0],
+                num_layers=1,
+                use_bias=True,
+                batch_major=True,
+            )
+        )
         g = Game()
         self.adapter = JackAdapter(g.trackingFacade, g.graphFacade)
 
@@ -57,69 +58,67 @@ class JackEncoder(TorchLSTMEncoder):
 
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
 
-
     @check_input_specs("input_specs")
     def forward(self, batch):
         obs = batch[SampleBatch.OBS]
         # feature extraction
-        night = self.fc_night(
-            F.one_hot(
-                obs["night"],  # todo:decrement -1 to count 0>3
-                num_classes=self.adapter.nightNum,
-            ).to(torch.float32)
-        )
-        move = self.fc_move(
-            F.one_hot(
-                obs["move"],
-                num_classes=self.adapter.moveNum,
-            ).to(torch.float32)
-        )
-        jackLoc = self.fc_jackLoc(
-            F.one_hot(
-                obs["jackLoc"],
-                num_classes=self.adapter.spotNum,
-            ).to(torch.float32)
-        )
+        # night = self.fc_night(
+        night = F.one_hot(
+            obs["night"],
+            num_classes=self.adapter.nightNum,
+        ).to(torch.float32)
+        # )
+        # move=self.fc_move(
+        move = F.one_hot(
+            obs["move"],
+            num_classes=self.adapter.moveNum,
+        ).to(torch.float32)
+        # )
+        # jackLoc = self.fc_jackLoc(
+        jackLoc = F.one_hot(
+            obs["jackLoc"],
+            num_classes=self.adapter.spotNum,
+        ).to(torch.float32)
+        # )
 
-        jg = torch.as_tensor(obs["jackGoal"])
-        jackGoal = self.fc_jackGoal(
-            F.one_hot(
-                obs["jackGoal"],
-                num_classes=self.adapter.spotNum,
-            ).to(torch.float32)
-        )
+        # jackGoal = self.fc_jackGoal(
+        jackGoal = F.one_hot(
+            obs["jackGoal"],
+            num_classes=self.adapter.spotNum,
+        ).to(torch.float32)
+        # )
 
         # policeLoc[bs,5]
-        police1 = self.fc_police1(
-            F.one_hot(
-                obs["police_1"],
-                num_classes=self.adapter.crossNum,
-            ).to(torch.float32)
-        )
-        police2 = self.fc_police2(
-            F.one_hot(
-                obs["police_2"],
-                num_classes=self.adapter.crossNum,
-            ).to(torch.float32)
-        )
-        police3 = self.fc_police3(
-            F.one_hot(
-                obs["police_3"],
-                num_classes=self.adapter.crossNum,
-            ).to(torch.float32)
-        )
-        police4 = self.fc_police4(
-            F.one_hot(
-                obs["police_4"],
-                num_classes=self.adapter.crossNum,
-            ).to(torch.float32)
-        )
-        police5 = self.fc_police5(
-            F.one_hot(
-                obs["police_5"],
-                num_classes=self.adapter.crossNum,
-            ).to(torch.float32)
-        )
+        # police1 = self.fc_police1(
+        police1 = F.one_hot(
+            obs["police_1"],
+            num_classes=self.adapter.crossNum,
+        ).to(torch.float32)
+        # )
+        # police2 = self.fc_police2(
+        police2 = F.one_hot(
+            obs["police_2"],
+            num_classes=self.adapter.crossNum,
+        ).to(torch.float32)
+        # )
+        # police3 = self.fc_police3(
+        police3 = F.one_hot(
+            obs["police_3"],
+            num_classes=self.adapter.crossNum,
+        ).to(torch.float32)
+        # )
+        # police4 = self.fc_police4(
+        police4 = F.one_hot(
+            obs["police_4"],
+            num_classes=self.adapter.crossNum,
+        ).to(torch.float32)
+        # )
+        # police5 = self.fc_police5(
+        police5 = F.one_hot(
+            obs["police_5"],
+            num_classes=self.adapter.crossNum,
+        ).to(torch.float32)
+        # )
 
         # concat embeddings
         concat = torch.concat(

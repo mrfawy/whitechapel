@@ -23,7 +23,7 @@ from Game import Game
 
 
 class JackEncoderConfig(RecurrentEncoderConfig):
-    output_dims = [256]
+    output_dims = [512]
 
     def build(self, framework):
         assert framework == "torch", "Unsupported framework `{}`!".format(
@@ -35,6 +35,7 @@ class JackEncoder(TorchLSTMEncoder):
     def __init__(self, config: JackEncoderConfig):
         super().__init__(
             RecurrentEncoderConfig(
+                always_check_shapes=True,
                 recurrent_layer_type="lstm",
                 input_dims=[7 * 16 + 8],  # must be 1D tensor, check fc*
                 hidden_dim=config.output_dims[0],

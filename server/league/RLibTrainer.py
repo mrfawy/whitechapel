@@ -1,4 +1,5 @@
 from enum import Enum
+from typing import Optional
 from ray.rllib.algorithms.algorithm_config import AlgorithmConfig
 from ray.rllib.algorithms.ppo import PPOConfig
 from ray.rllib.algorithms.ppo.ppo_torch_policy import PPOTorchPolicy
@@ -11,6 +12,7 @@ from cust_env.WhiteChapelEnv import WhiteChapelEnv
 from cust_env.net.jack.JackRLModule import JackRLModule
 from cust_env.net.police.PoliceRLModule import PoliceRLModule
 from events.GameEvent import ActorType
+from league.Player import Player
 from league.PolicyType import PolicyType
 from league.SelfPlayCallback import SelfPlayCallback
 
@@ -81,9 +83,16 @@ class RLibTrainer:
         return conf
 
     # train certain agent till a stop criteria, will use callback to add better models to bank
-    def train(self, isRemote: bool, trainablePolicy: PolicyType):
+    def train(
+        self,
+        isRemote: bool,
+        trainablePolicy: PolicyType,
+        pretrainedPlayer: Optional[Player] = None,
+    ):
         config = self.createConfig(isRemote)
-        config = config.multi_agent(policies_to_train=trainablePolicy)
+        config = config.multi_agent(policies_to_train=[trainablePolicy])
+        if pretrainedPlayer:
+            config["callback_conf"] = {"player": pretrainedPlayer}
         config = config.callbacks(SelfPlayCallback)
 
         stop = {

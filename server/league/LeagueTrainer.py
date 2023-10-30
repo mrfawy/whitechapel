@@ -30,7 +30,6 @@ While True
             - A is non trainable, at each swap_freq episodes pick a_x from A 
              train till mean reward>=reward_threshold, store  b++ in B
     if population |A| or |B| >= max_pool_size:
-        rescore all players as base_Elo (1000 base Elo score)
         for eval_rounds games: 
             play random a_i vs b_i -> update Elo scores
          Sort A by Elo and eliminate the lowest p%
@@ -54,7 +53,9 @@ class LeagueTrainer:
         while not self.done:
             logging.info(f"starting training for round{round}")
             policyToTrain = random.choices(self.polices, self.policies_w, k=1)[0]
-            self.trainer.train(self.isRemote, policyToTrain)
+
+            # todo: select pretrainedPlayer agent to train based on its Elo score. The higher the more chance to be picked
+            self.trainer.train(self.isRemote, policyToTrain, pretrainedPlayer=None)
             self.rescoreLeague()
             self.evolvePopulation(self.mb.listJackPlayers())
             self.evolvePopulation(self.mb.listPolicePlayers())
@@ -66,16 +67,16 @@ class LeagueTrainer:
         policePlayers = self.mb.listPolicePlayers()
         for j in jackPlayers:
             for k in policePlayers:
-                m = Match(j, k, self.isRemote, self.trainer)
-                score = m.play()
-                # calc new elo score and update it
-                j.rating, k.rating = self.EloRating(j.rating, k.rating, score)
-                j.persist()
-                k.persist()
+                # flip a coin if this match will be played
+                if random.random() > 0.5:
+                    m = Match(j, k, self.isRemote, self.trainer)
+                    score = m.play()
+                    # calc new elo score and update it
+                    j.rating, k.rating = self.calcEloRating(j.rating, k.rating, score)
+                    j.persist()
+                    k.persist()
 
-    # ref: https://www.geeksforgeeks.org/elo-rating-algorithm/
-    # d determines whether
-    # Player A wins or Player B.
+    # d determines whether Player A wins(1) or lose (0)
     def calcEloRating(self, ra, rb, d, k=32):
         prob = lambda ra, rb: 1.0 / (1 + math.pow(10, (rb - ra) / 400))
         # Win prob for Player a
@@ -105,7 +106,3 @@ class LeagueTrainer:
             die = sortedPlayers[:mid]
             for p in die:
                 p.remove()
-
-
-if __name__ == "__main__":
-    pass

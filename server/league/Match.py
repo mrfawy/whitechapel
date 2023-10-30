@@ -1,14 +1,15 @@
 import logging
 import math
-from tianshou.data import Collector
-from tianshou.env import DummyVectorEnv, SubprocVectorEnv
-from tianshou.env.pettingzoo_env import PettingZooEnv
+from ray.rllib.algorithms.algorithm_config import AlgorithmConfig
+
+from ray.rllib.algorithms.callbacks import DefaultCallbacks
 
 from cust_env.WhiteChapelEnv import WhiteChapelEnv
 from league.JackPlayer import JackPlayer
 from league.PolicePlayer import PolicePlayer
-from league.PolicyLoader import PolicyLoader
 import sys
+
+from league.RLibTrainer import PolicyType, RLibTrainer
 
 logging.basicConfig(
     filename="log.log",
@@ -17,25 +18,58 @@ logging.basicConfig(
 logging.getLogger().addHandler(logging.StreamHandler(sys.stdout))
 
 
+class EvaluationCallBack(DefaultCallbacks):
+    """docstring for EvaluationCallBack"""
+
+    def __init__(self):
+        super(EvaluationCallBack, self).__init__()
+
+    def on_evaluate_start(self, *, algorithm, **kwargs) -> None:
+        jackId = algorithm.config["callback_conf"]["jack_id"]
+        policeId = algorithm.config["callback_conf"]["police_id"]
+        print(f"xxxxxxxxxxxxxxxxxxx{jackId} vs{policeId}")
+        return super().on_evaluate_start(algorithm=algorithm, **kwargs)
+
+
+def eval(config: AlgorithmConfig):
+    # config["env_config"]["render_mode"] = "human"
+    config = config.evaluation(
+        evaluation_duration=5, evaluation_num_workers=2
+    ).callbacks(EvaluationCallBack)
+    config["callback_conf"] = {}
+    config["callback_conf"]["jack_id"] = "123"
+    config["callback_conf"]["police_id"] = "321"
+    res = config.build().evaluate()
+    print(res)
+
+
 class Match:
-    def __init__(self, jack: JackPlayer, police: PolicePlayer):
+    def __init__(
+        self,
+        jack: JackPlayer,
+        police: PolicePlayer,
+        isRemote: bool,
+        trainer: RLibTrainer,
+    ):
         super(Match, self).__init__()
         self.jack = jack
         self.police = police
+        self.isRemote = isRemote
+        self.trainer = trainer
 
         self.num_env = 5
 
-    def get_env(self):
-        return PettingZooEnv(WhiteChapelEnv())
+    def play(self):
+        config = self.trainer.createConfig(self.isRemote)
+        # config["env_config"]["render_mode"] = "human"
+        config = config.evaluation(
+            evaluation_duration=self.num_env, evaluation_num_workers=2
+        ).callbacks(EvaluationCallBack)
+        config["callback_conf"] = {}
+        config["callback_conf"][PolicyType.jack] = self.jack
+        config["callback_conf"][PolicyType.police] = self.police
+        res = config.build().evaluate()
 
-    # play return winner?
-    def play(self) -> int:
-        env = SubprocVectorEnv([self.get_env for _ in range(self.num_env)])
-
-        policy = PolicyLoader().get_agents(self.get_env(), self.jack.id, self.police.id)
-        policy.eval()
-        collector = Collector(policy, env)
-        result = collector.collect(n_episode=self.num_env)
         rews, lens = result["rews"], result["lens"]
         logging.info(f"Final Reward:{rews}")
         logging.info(f"Length:{lens}")
@@ -43,30 +77,6 @@ class Match:
         # jack won in k games (treated as a single game)
         score = 1 if jackWonFreq > self.num_env // 2 else 0
         return score
-
-    # ref: https://www.geeksforgeeks.org/elo-rating-algorithm/
-    # d determines whether
-    # Player A wins or Player B.
-    def EloRating(self, ra, rb, d, k=32):
-        prob = lambda ra, rb: 1.0 / (1 + math.pow(10, (rb - ra) / 400))
-        # Win prob for Player a
-        pa = prob(ra, rb)
-        pb = 1 - pa
-
-        # When Player A wins
-        if d == 1:
-            ra += k * (1 - pa)
-            rb += k * (0 - pb)
-
-        # Case -2 When Player B wins
-        else:
-            ra += k * (0 - pa)
-            rb += k * (1 - pb)
-
-        ra = round(ra)
-        rb = round(rb)
-        print(f"Updated Ratings:ra:{ra},rb:{rb}")
-        return ra, rb
 
 
 if __name__ == "__main__":

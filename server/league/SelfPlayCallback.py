@@ -44,7 +44,7 @@ class SelfPlayCallback(DefaultCallbacks):
                 if player:
                     algorithm.get_policy(p).model.load_state_dict(player.state_dict)
                     algorithm.workers.sync_weights()
-                    logging.info(f"sampled from bank:{id}->{p}")
+                    logging.info(f"sampled from bank:{player.id}->{p}")
                 else:
                     logging.warning(
                         f"Nothing in bank, skipping sampling for policy:{p}"
@@ -62,7 +62,7 @@ class SelfPlayCallback(DefaultCallbacks):
             )
             algorithm.get_policy(pol).model.load_state_dict(player.state_dict)
             algorithm.workers.sync_weights()
-            logging.info("Starting training froma pretrained player {player} ->{pol}")
+            logging.info(f"Starting training from a pretrained player {player} ->{pol}")
 
     def samplePlayer(self, pol: PolicyType) -> Optional[Player]:
         l = (

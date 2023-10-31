@@ -63,7 +63,11 @@ class RLibTrainer:
                 _disable_preprocessor_api=True,
             )  # because preprocessing would flatten the observation dict of the environment.
             .framework("torch")
-            .training(_enable_learner_api=True, lr=1e-5)
+            .training(
+                _enable_learner_api=True,
+                lr=1e-5,
+                model={"max_seq_len": 2, "use_lstm": True},
+            )
             .multi_agent(
                 policies=policies,
                 policy_mapping_fn=policies_mapping,

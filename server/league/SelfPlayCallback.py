@@ -20,16 +20,27 @@ class SelfPlayCallback(DefaultCallbacks):
     # store to bank if trained a good policy
     def exportBestTrainedPolicy(self, algorithm, result):
         for pol in algorithm.config.policies_to_train:
-            thresholds = {PolicyType.jack: -100, PolicyType.police: -100}
+            thresholds = {PolicyType.jack: .6, PolicyType.police: .6}
+            opponent_pol=[k for k  in thresholds.keys() if k!=pol][0]
 
-            # trainable policy exceeds threshold, add it to the bank
-            if result["policy_reward_mean"][pol] >= thresholds[pol]:
-                id = str(uuid4())
+            # trainable win rate policy exceeds threshold, add it to the bank
+            pol_rew=result["hist_stats"][f"policy_{pol}_reward"]
+            opponent_rew=result["hist_stats"][f"policy_{opponent_pol}_reward"]
+            assert len(pol_rew) == len(opponent_rew)
+            won = 0
+            for r_pol, r_opponent in zip(pol_rew, opponent_rew):
+                if r_pol > r_opponent:
+                    won += 1
+            win_rate = won / len(pol_rew)
+
+            result[f"win_rate_{pol}"] = win_rate
+            if win_rate > thresholds[pol]:
+                pid = str(uuid4())
                 w = algorithm.get_policy(pol).model.state_dict()
                 if pol == PolicyType.jack:
-                    player = jp.JackPlayer(id, state_dict=w)
+                    player = jp.JackPlayer(pid, state_dict=w)
                 else:
-                    player = pp.PolicePlayer(id, state_dict=w)
+                    player = pp.PolicePlayer(pid, state_dict=w)
                 player.persist()
                 logging.info(
                     f"========================= Added policy to bank {pol} ->{player.id}========================"

@@ -43,7 +43,8 @@ class LeagueTrainer:
         super(LeagueTrainer, self).__init__()
         self.max_pool_size = 10
         self.polices = [PolicyType.jack, PolicyType.police]
-        self.policies_w = [0.5, 0.5]  # how often we pick a policy to train
+        # self.policies_w = [0.5, 0.5]  # how often we pick a policy to train
+        self.policies_w = [1, 0]  # how often we pick a policy to train
         self.isRemote = isRemote
         self.mb = ModelBank()
         self.trainer = trainer
@@ -52,8 +53,8 @@ class LeagueTrainer:
     def train(self):
         round = 0
         while not self.done:
-            logging.info(f"starting training for round{round}")
             policyToTrain = random.choices(self.polices, self.policies_w, k=1)[0]
+            logging.info(f"starting training for round{round}. Training:{policyToTrain}")
 
             self.trainer.train(
                 self.isRemote,
@@ -97,7 +98,9 @@ class LeagueTrainer:
     # REF: https://www.omnicalculator.com/sports/elo
     # d determines whether Player A wins(1) or lose (0)
     def calcEloRating(self, ra, rb, d, k=32):
-        prob = lambda ra, rb: 1.0 / (1 + math.pow(10, (rb - ra) / 400))
+        def prob(ra, rb):
+            return 1.0 / (1 + math.pow(10, (rb - ra) / 400))
+
         # Win prob for Player a
         pa = prob(ra, rb)
         pb = 1 - pa

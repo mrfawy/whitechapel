@@ -23,13 +23,17 @@ class SelfPlayCallback(DefaultCallbacks):
             thresholds = {PolicyType.jack: -100, PolicyType.police: -100}
 
             # trainable policy exceeds threshold, add it to the bank
-            if result["policy_reward_mean"][pol] >= thresholds[pol]:
+            if (
+                pol in result["policy_reward_mean"]
+                and result["policy_reward_mean"][pol] >= thresholds[pol]
+            ):
                 id = str(uuid4())
                 w = algorithm.get_policy(pol).model.state_dict()
-                if pol == PolicyType.jack:
-                    player = jp.JackPlayer(id, state_dict=w)
-                else:
-                    player = pp.PolicePlayer(id, state_dict=w)
+                player = (
+                    jp.JackPlayer(id, state_dict=w)
+                    if pol == PolicyType.jack
+                    else pp.PolicePlayer(id, state_dict=w)
+                )
                 player.persist()
                 logging.info(
                     f"========================= Added policy to bank {pol} ->{player.id}========================"

@@ -127,23 +127,19 @@ class WhiteChapelEnv(MultiAgentEnv):
         return ob
 
     def stepPolice(self, action):
-        adapter = PoliceAdapter(
-            self.game.trackingFacade, self.game.graphFacade)
+        adapter = PoliceAdapter(self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
-        self.game.fsm.processCmd(
-            cmd, self.game.trackingFacade.getActiveActor())
+        self.game.fsm.processCmd(cmd, self.game.trackingFacade.getActiveActor())
 
     def stepJack(self, action):
         adapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
-        self.game.fsm.processCmd(
-            cmd, self.game.trackingFacade.getActiveActor())
+        self.game.fsm.processCmd(cmd, self.game.trackingFacade.getActiveActor())
 
     def step(
         self, action_dict: Dict[str, Any]
     ) -> Tuple[
-        Dict[Any, Any], Dict[Any, Any], Dict[Any,
-                                             Any], Dict[Any, Any], Dict[Any, Any]
+        Dict[Any, Any], Dict[Any, Any], Dict[Any, Any], Dict[Any, Any], Dict[Any, Any]
     ]:
         p1 = Potential(self.game.trackingFacade, self.game.graphFacade)
         # step all agents,typically just the active actor:
@@ -193,14 +189,14 @@ class WhiteChapelEnv(MultiAgentEnv):
 
         r = 0
         if self.game.getStatus() == GameStatus.JACK_WON:
-            r = 10
+            r = 100
             self.done = True
         elif self.game.getStatus() == GameStatus.JACK_LOST:
             r = -5
             self.done = True
             # jack finished a night
-        elif p1.night != p2.night:
-            r = 3 * p2.night  # later nights has higher rewards
+        elif p1.night > p2.night:
+            r = 10 * p2.night  # later nights has higher rewards
             # # jack made a move
         elif p1.distToGoal != p2.distToGoal:
             maxDist = 12  # check graphFacade.getMaxDist()
@@ -208,7 +204,7 @@ class WhiteChapelEnv(MultiAgentEnv):
             r = np.sum(
                 [
                     rescale * (-p2.distToGoal) / maxDist,
-                    # (p2.distToAgents - p1.distToAgents) / maxDist,
+                    rescale * (p2.distToAgents - p1.distToAgents) / maxDist,
                     # -0.2,  # penality for passing time
                 ]
             )
@@ -239,8 +235,7 @@ class WhiteChapelEnv(MultiAgentEnv):
 
         self.agent_selection = self.getAgent()
 
-        self.jackAdapter = JackAdapter(
-            self.game.trackingFacade, self.game.graphFacade)
+        self.jackAdapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
         self.policeAdapter = PoliceAdapter(
             self.game.trackingFacade, self.game.graphFacade
         )

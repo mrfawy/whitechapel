@@ -56,7 +56,7 @@ class RLibTrainer:
                 WhiteChapelEnv,
                 env_config={"render_mode": None},  # human
                 render_env=True,
-                disable_env_checking=False,
+                disable_env_checking=True,
                 action_mask_key="action_mask",
             )
             .experimental(
@@ -76,8 +76,8 @@ class RLibTrainer:
         )
         if isRemote:
             conf = conf.resources(
-                num_gpus=2, num_cpus_per_worker=40, num_gpus_per_learner_worker=2
-            ).rollouts(num_rollout_workers=2, num_envs_per_worker=40)
+                num_gpus=2, num_cpus_per_worker=8, num_gpus_per_learner_worker=2
+            ).rollouts(num_rollout_workers=60, num_envs_per_worker=16)
 
         else:  # local mode
             conf = conf.resources(num_gpus=0, num_cpus_per_worker=1).rollouts(
@@ -99,9 +99,9 @@ class RLibTrainer:
         config = config.callbacks(SelfPlayCallback)
 
         stop = {
-            # "episode_reward_mean": 7,
+            "episode_reward_mean": 7,
             # "timesteps_total": 1e5,
-            "training_iteration": 1,
+            # "training_iteration": 1,
         }
         algo = config.build().train()
 

@@ -195,39 +195,6 @@ def placePolice(spotId):
         emit("state/changed", to=game.id)
 
 
-@socketio.on("search/empty")
-def searchEmpty(spotId):
-    global game
-    if game.currentState.matches(GameStateType.CLUES_AND_SUSPICION):
-        state: CluesAndSuspicionState = game.currentState
-        p = state.searchEmpty(spotId)
-        if state.isDone():
-            game.changeState(state.getNextState())
-        emit("state/changed", to=game.id)
-
-
-@socketio.on("search/clue")
-def searchClue(spotId):
-    global game
-    if game.currentState.matches(GameStateType.CLUES_AND_SUSPICION):
-        state: CluesAndSuspicionState = game.currentState
-        p = state.searchClue(spotId)
-        if state.isDone():
-            game.changeState(state.getNextState())
-        emit("state/changed", to=game.id)
-
-
-@socketio.on("night/advance")
-def advanceNight():
-    global game
-    if game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
-        state: HuntingTheMonsterState = game.currentState
-        state.advanceNight()
-        if state.isDone():
-            game.changeState(state.getNextState())
-            emit("state/changed", to=game.id)
-
-
 @socketio.on("next/normal")
 def nextNormal():
     global game

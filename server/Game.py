@@ -251,6 +251,11 @@ class Game:
             ],
             "highlightedSpots": [s.id for s in self.trackingFacade.getActiveSpots()],
             "highlightedEdges": self.highlightedEdges,
+            "candidate": [
+                {"node": l.id, "score": s}
+                for l, s in self.trackingFacade.getJackLocBelief().items()
+                if s > 0
+            ],
         }
         return gameState
 

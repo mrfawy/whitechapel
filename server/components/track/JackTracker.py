@@ -31,7 +31,6 @@ class JackTracker:
         super(JackTracker, self).__init__()
         self.ee = ee
         self.graphFacade = graphFacade
-        self.nav = None
         self.jackHistory = []
         self.killHistory = []
         self.clueHistory = []
@@ -44,25 +43,17 @@ class JackTracker:
         self.ee.on(ClueFound.id, self.onClueFound)
         self.ee.on(NightAdvanced.id, self.onNightAdvanced)
 
-    def defaultBelief(self) -> Dict[JackLocation, float]:
-        return {l: 0 for l in self.graphFacade.getAllSpots()}
-
     def reset(self):
         self.jackLoc: JackLocation = None
-        self.jackLoc_belief: Dict[JackLocation, float] = self.defaultBelief()
 
         self.jackGoal: JackLocation = None
-        self.jackGoal_belief: Dict[JackLocation, float] = self.defaultBelief()
-        self.nav = nt.create()
+        self.jackGoal_belief: Dict[JackLocation, float] = {}
 
     def onJackPlaced(self, ev: JackPlaced):
         logging.info(f"Jack placed at:{ev.at}")
         self.jackHistory = [ev.at]
         self.killHistory.append(ev.at)
-        self.jackLoc_belief = {l: 0 for l in self.graphFacade.getAllSpots()}
-        self.jackLoc_belief[ev.at] = 1
         self.jackLoc = ev.at
-        self.nav.add_node(ev.at.id)
         # update belief
         self.excludeFromHideoutBelief([self.jackLoc])
 
@@ -73,6 +64,9 @@ class JackTracker:
         logging.info(f"jack: moved from:{self.jackLoc.label}-> to:{ev.to.label}")
         self.jackHistory.append(ev.to)
         self.jackLoc = ev.to
+        # todo: update beliefs
+        # jack moved normal
+
         # jack made it to goal
         if self.jackLoc == self.jackGoal:
             self.ee.emit(JackArrivedHideout.id, JackArrivedHideout(at=self.jackGoal))

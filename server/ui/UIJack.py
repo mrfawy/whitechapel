@@ -4,15 +4,19 @@ import pygame
 from components.graph.JackGraph import JackLocation
 
 from components.track.JackTracker import JackTracker
+from components.track.NavTracker import NavTracker
 import ui
 from ui.utils import fx, fy, fa
 
 
 class UIJack:
-    def __init__(self, screen: pygame.Surface, jackTracker: JackTracker):
+    def __init__(
+        self, screen: pygame.Surface, jackTracker: JackTracker, navTracker: NavTracker
+    ):
         super(UIJack, self).__init__()
         self.screen = screen
         self.jackTracker = jackTracker
+        self.navTracker = navTracker
 
     def draw(self):
         self.draw_jack_goal_belief()
@@ -34,8 +38,7 @@ class UIJack:
         self.draw_belief(goal, 0, 255, 0)
 
     def draw_jack_loc_belief(self):
-        if self.jackTracker.jackLoc_belief:
-            self.draw_belief(self.jackTracker.jackLoc_belief, 255, 0, 0)
+        self.draw_belief(self.navTracker.calcBelief(), 255, 0, 0)
 
     def draw_jack(self):
         if not self.jackTracker.jackLoc:

@@ -94,7 +94,7 @@ class WhiteChapelEnv(MultiAgentEnv):
                 "night": self.game.trackingFacade.getNight(),
                 "move": self.game.trackingFacade.getMove(),
                 "jackLocBelief": self.policeAdapter.belief2Vec(
-                    self.game.trackingFacade.jackTracker.jackLoc_belief
+                    self.game.trackingFacade.navTracker.calcBelief()
                 ),
                 "jackGoalBelief": self.policeAdapter.belief2Vec(
                     self.game.trackingFacade.jackTracker.jackGoal_belief
@@ -127,23 +127,19 @@ class WhiteChapelEnv(MultiAgentEnv):
         return ob
 
     def stepPolice(self, action):
-        adapter = PoliceAdapter(
-            self.game.trackingFacade, self.game.graphFacade)
+        adapter = PoliceAdapter(self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
-        self.game.fsm.processCmd(
-            cmd, self.game.trackingFacade.getActiveActor())
+        self.game.fsm.processCmd(cmd, self.game.trackingFacade.getActiveActor())
 
     def stepJack(self, action):
         adapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
         cmd = adapter.actionToCmd(action)
-        self.game.fsm.processCmd(
-            cmd, self.game.trackingFacade.getActiveActor())
+        self.game.fsm.processCmd(cmd, self.game.trackingFacade.getActiveActor())
 
     def step(
         self, action_dict: Dict[str, Any]
     ) -> Tuple[
-        Dict[Any, Any], Dict[Any, Any], Dict[Any,
-                                             Any], Dict[Any, Any], Dict[Any, Any]
+        Dict[Any, Any], Dict[Any, Any], Dict[Any, Any], Dict[Any, Any], Dict[Any, Any]
     ]:
         p1 = Potential(self.game.trackingFacade, self.game.graphFacade)
         # step all agents,typically just the active actor:
@@ -239,8 +235,7 @@ class WhiteChapelEnv(MultiAgentEnv):
 
         self.agent_selection = self.getAgent()
 
-        self.jackAdapter = JackAdapter(
-            self.game.trackingFacade, self.game.graphFacade)
+        self.jackAdapter = JackAdapter(self.game.trackingFacade, self.game.graphFacade)
         self.policeAdapter = PoliceAdapter(
             self.game.trackingFacade, self.game.graphFacade
         )

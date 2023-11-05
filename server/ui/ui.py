@@ -36,7 +36,11 @@ class UI:
 
     def draw(self):
         self.draw_window()
-        UIJack(self.screen, self.game.trackingFacade.jackTracker).draw()
+        UIJack(
+            self.screen,
+            self.game.trackingFacade.jackTracker,
+            self.game.trackingFacade.navTracker,
+        ).draw()
         UIPolice(self.screen, self.game.trackingFacade).draw()
         UINight(self.screen, self.game.trackingFacade.nightTracker).draw()
         UIMove(self.screen, self.game.trackingFacade.moveTracker).draw()

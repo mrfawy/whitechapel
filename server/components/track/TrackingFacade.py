@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Dict, List, Optional
 from pymitter import EventEmitter
 from commands.PoliceCommands import PoliceActor
 
@@ -7,6 +7,7 @@ from components.graph.GraphFacade import GraphFacade
 from components.graph.JackGraph import JackGraph, JackLocation
 from components.graph.PoliceGraph import PoliceGraph, PoliceLocation
 from components.track.ActiveCrossingTracker import ActiveCrossingTracker
+from components.track.NavTracker import NavTracker
 
 from components.track.NightTracker import NightTracker
 from components.track.MoveTracker import MoveTracker
@@ -28,9 +29,13 @@ class TrackingFacade:
         self.activeActorTracker = ActiveActorTracker(self.ee)
         self.activeSpotTracker = ActiveSpotTracker(self.ee)
         self.activeCrossingTracker = ActiveCrossingTracker(self.ee)
+        self.navTracker = NavTracker(self.ee, self.policeTracker, self.graphFacade)
 
     def getJackLoc(self) -> JackLocation:
         return self.jackTracker.jackLoc
+
+    def getJackLocBelief(self) -> Dict[JackLocation, float]:
+        return self.navTracker.calcBelief()
 
     def getJackGoal(self) -> JackLocation:
         return self.jackTracker.jackGoal

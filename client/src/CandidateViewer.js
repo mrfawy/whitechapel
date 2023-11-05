@@ -6,9 +6,11 @@ import Spot from "./Spot";
 import { setCandidate } from "./features/candidateSlice";
 
 const calcColorRange = (candidate) => {
-  if (candidate && candidate.critical && candidate.critical.length > 0) {
-    const max = candidate.critical[0].score;
-    const min = candidate.critical[candidate.critical.length - 1].score;
+  if (candidate && candidate.length > 0) {
+    const scores = candidate.map((x) => x.score);
+    //expand scores
+    const min = Math.min(...scores);
+    const max = Math.max(...scores);
     return scaleSequential().domain([min, max]).interpolator(interpolateYlOrRd);
   }
 };
@@ -17,7 +19,7 @@ function CandidateViewer({ spotWidth }) {
   const disabled = !useSelector((state) => state.overlay.candidateEnabled);
   const graph = useSelector((state) => state.board.graph);
   const gameState = useSelector((state) => state.game.gameState);
-  const candidate = useSelector((state) => state.candidate.data);
+  const candidate = useSelector((state) => gameState.candidate);
 
   const dispatch = useDispatch();
 
@@ -29,21 +31,20 @@ function CandidateViewer({ spotWidth }) {
 
     socket.emit("candidate");
   }, [socket, gameState]);
-
   const colorRange = calcColorRange(candidate);
   const idToNode = (id) => graph.nodes.find((n) => n.id === id);
 
   return (
     <g opacity={disabled ? "0" : "1"}>
       {candidate &&
-        candidate.critical.map((n) => {
+        candidate.map((n) => {
           return (
             <Spot
               key={`critical-${n.node}`}
               node={idToNode(n.node)}
               width={spotWidth}
               className="candidate"
-              fill={colorRange(+n.score)}
+              fill={colorRange(n.score)}
             />
           );
         })}

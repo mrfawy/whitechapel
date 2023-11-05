@@ -5,7 +5,12 @@ from pymitter import EventEmitter
 import networkx as nx
 from commands.JackCommands import JackLocation
 from components.graph.JackGraph import JackGraph
-from events.GameEvent import ActorActivated, ActorType, SpotActivated
+from events.GameEvent import (
+    ActorActivated,
+    ActorType,
+    MultiSpotActivated,
+    SpotActivated,
+)
 
 from events.JackEvent import JackPlaced, JackSelectedHideout
 import logging
@@ -22,9 +27,13 @@ class ActiveSpotTracker:
         self.reset()
 
         self.ee.on(SpotActivated.id, self.onSpotActivated)
+        self.ee.on(MultiSpotActivated.id, self.onMultiSpotActivated)
 
     def reset(self):
-        self.activeSpot: JackLocation = None
+        self.activeSpots: List[JackLocation] = None
 
     def onSpotActivated(self, ev: SpotActivated):
-        self.activeSpot = ev.spot
+        self.activeSpots = [ev.spot]
+
+    def onMultiSpotActivated(self, ev: MultiSpotActivated):
+        self.activeSpots = ev.spots

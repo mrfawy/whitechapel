@@ -1,5 +1,10 @@
 const EscapeInTheNightState = function () {
   this.name = "Escape in the Night";
+
+  this.onSpotClick = (node, { dispatch, getState }) => {
+    console.log("moving jack");
+    getState().game.socket.emit("move/jack", node.id);
+  };
   this.onButtonClick = ({ id, payload }, { dispatch, getState }) => {
     switch (id) {
       case "btn-coach": {

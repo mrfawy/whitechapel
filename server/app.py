@@ -1,10 +1,13 @@
 from logging import debug
 from flask import Flask, jsonify, current_app
 from flask_socketio import SocketIO, join_room, send, emit
-from werkzeug.wrappers import response
+
 import GraphLoader as gl
 import GraphTraversal as gt
 from Game import Game
+from commands.JackCommands import MoveJackNormal
+from components.graph.JackGraph import JackLocation
+from fsm.EscapeTheNight import EscapeTheNight
 
 app = Flask(__name__)
 socketio = SocketIO(app, cors_allowed_origins="*", debug=True)
@@ -78,6 +81,19 @@ def boardJack():
     global game
     if game:
         emit("board/jack", gl.getGraphAsJson(game.graphFacade.gJack.gJack))
+
+
+@socketio.on("move/jack")
+def moveJack(spotId):
+    global game
+
+    if isinstance(game.fsm.currentState, EscapeTheNight):
+        game.fsm.processCmd(
+            MoveJackNormal(to=game.graphFacade.gJack.populateJackLoc(spotId)),
+            game.trackingFacade.getActiveActor(),
+        )
+
+        emit("gameState", game.getGameSate())
 
 
 @socketio.on("degree")
@@ -278,4 +294,4 @@ def futureCandidatePaths(k):
 
 
 if __name__ == "__main__":
-    socketio.run(app)
+    socketio.run(app,allow_unsafe_werkzeug=True)

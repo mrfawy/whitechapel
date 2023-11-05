@@ -7,7 +7,7 @@ from components.graph.GraphFacade import GraphFacade
 from components.track.ActiveActorTracker import Actor
 from components.track.TrackingFacade import TrackingFacade
 from components.track.plan.MovementPlanner import MovementPlanner
-from events.GameEvent import ActorActivated, ActorType
+from events.GameEvent import ActorActivated, ActorType, MultiSpotActivated
 from events.JackEvent import JackHasNoValidMoves, JackMoved
 
 import fsm.HuntingTheMonster as hm
@@ -24,13 +24,23 @@ class EscapeTheNight(State):
         levelConfig: LevelConfig,
     ):
         super(EscapeTheNight, self).__init__(ee, trackingFacade, graphFacade)
+
+        self.id = "EscapeTheNight"
         self.levelConfig = levelConfig  # prepare the scene
         self.movementPlanner = MovementPlanner(self.trackingFacade, self.graphFacade)
-        self.id = "EscapeTheNight"
 
     def onEntry(self):
         logging.info("escape the night...")
         self.ee.emit(ActorActivated.id, ActorActivated(ActorType.jack))
+        activeSpots = []
+        for c in self.getAvailableCommands(self.trackingFacade.getActiveActor()):
+            if isinstance(c, MoveJackNormal):
+                activeSpots.append(c.to)
+        self.ee.emit(MultiSpotActivated.id, MultiSpotActivated(activeSpots))
+
+    def onExit(self):
+        # deactivate spots
+        self.ee.emit(MultiSpotActivated.id, MultiSpotActivated([]))
 
     def getAvailableCommands(self, actor: Actor) -> List[Command]:
         if actor != self.trackingFacade.getActiveActor():

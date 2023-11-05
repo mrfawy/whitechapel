@@ -1,4 +1,5 @@
 from enum import Enum
+from typing import List
 
 from components.graph.JackGraph import JackLocation
 
@@ -47,3 +48,11 @@ class SpotActivated(Event):
     def __init__(self, spot: JackLocation):
         super(SpotActivated, self).__init__(id)
         self.spot = spot
+
+
+class MultiSpotActivated(Event):
+    id = "game.spot.multi-activate"
+
+    def __init__(self, spots: List[JackLocation]):
+        super(MultiSpotActivated, self).__init__(id)
+        self.spots = spots

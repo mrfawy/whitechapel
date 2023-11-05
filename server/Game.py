@@ -244,7 +244,7 @@ class Game:
                 "clues": self.clues,
             },
             "highlightedCrossings": self.highlightedCrossings,
-            "highlightedSpots": self.highlightedSpots,
+            "highlightedSpots": [s.id for s in self.trackingFacade.getActiveSpots()],
             "highlightedEdges": self.highlightedEdges,
         }
         return gameState

@@ -8,7 +8,8 @@ from events.LevelEvent import MoveTrackSet
 class MoveTracker:
     def __init__(self, ee: EventEmitter):
         super(MoveTracker, self).__init__()
-        self.currentMove: int = 0
+        self.startMove: int = 0
+        self.currentMove: int = self.startMove
         self.maxMoves = 19
         self.ee = ee
         self.ee.on(MoveTrackSet.id, self.onMoveTrackSet)
@@ -19,6 +20,7 @@ class MoveTracker:
 
     def onMoveTrackSet(self, ev: MoveTrackSet):
         logging.info(f"tracking move:{ev}")
+        self.startMove = ev.idx
         self.currentMove = ev.idx
 
     def getMovesLeft(self):

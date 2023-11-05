@@ -29,7 +29,9 @@ class TrackingFacade:
         self.activeActorTracker = ActiveActorTracker(self.ee)
         self.activeSpotTracker = ActiveSpotTracker(self.ee)
         self.activeCrossingTracker = ActiveCrossingTracker(self.ee)
-        self.navTracker = NavTracker(self.ee, self.policeTracker, self.graphFacade)
+        self.navTracker = NavTracker(
+            self.ee, self.policeTracker, self.moveTracker, self.graphFacade
+        )
 
     def getJackLoc(self) -> JackLocation:
         return self.jackTracker.jackLoc

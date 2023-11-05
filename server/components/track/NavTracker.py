@@ -4,6 +4,7 @@ from pymitter import EventEmitter
 
 from components.graph.GraphFacade import GraphFacade
 from components.graph.JackGraph import JackLocation
+from components.track.MoveTracker import MoveTracker
 from components.track.PoliceTracker import PoliceTracker
 from events.JackEvent import ClueFound, EmptyFound, JackKilled, JackMoved
 import numpy as np
@@ -11,10 +12,17 @@ import numpy as np
 
 # calculating possible paths (jackLoc belief)
 class NavTracker:
-    def __init__(self, ee: EventEmitter, policeTracker: PoliceTracker, gf: GraphFacade):
+    def __init__(
+        self,
+        ee: EventEmitter,
+        policeTracker: PoliceTracker,
+        moveTracker: MoveTracker,
+        gf: GraphFacade,
+    ):
         super(NavTracker, self).__init__()
         self.ee = ee
         self.policeTracker = policeTracker
+        self.moveTracker = moveTracker
         self.gf = gf
         self.reset()
         self.ee.on(JackMoved.id, self.onJackMoved)
@@ -40,11 +48,26 @@ class NavTracker:
                 self.extendTo(l, p)
 
     def onClueFound(self, ev: ClueFound):
-        # todo update beliefs
-        pass
+        clue = ev.at
+        kstep = self.moveTracker.currentMove - self.moveTracker.startMove
+        tobeRemoved = list()
+        for v in self.nav.nodes:
+            if self.asJackLoc(v) not in self.getStartFrom():
+                # kill->clue->node ; remove any node not reachable from clue
+                if not nx.has_path(self.nav, clue.id, v):
+                    tobeRemoved.append(v)
+
+                # if it takes longer to reach kill->clue->node than total steps
+                else:
+                    s = self.getStartFrom()[0].id
+                    sc = nx.shortest_path_length(self.nav, s, clue.id)
+                    cv = nx.shortest_path_length(self.nav, clue.id, v)
+                    if sc + cv > kstep:
+                        tobeRemoved.append(v)
+
+        self.nav.remove_nodes_from(list(set(tobeRemoved)))
 
     def onEmptyFound(self, ev: EmptyFound):
-        # todo update beliefs
         if self.nav.has_node(ev.at.id):
             self.nav.remove_node(ev.at.id)
 

@@ -1,4 +1,4 @@
-from typing import Dict, List
+from typing import Dict, List, Optional
 from pymitter import EventEmitter
 
 import logging
@@ -24,8 +24,8 @@ class PoliceTracker:
         self.ee.on(PolicePlaced.id, self.onPolicePlaced)
         self.ee.on(PoliceMoved.id, self.onPoliceMoved)
 
-    def getPoliceLoc(self, actorType: ActorType) -> PoliceLocation:
-        return self._policeLoc[actorType]
+    def getPoliceLoc(self, actorType: ActorType) -> Optional[PoliceLocation]:
+        return self._policeLoc[actorType] if actorType in self._policeLoc else None
 
     def getAllPoliceLocations(self) -> List[PoliceLocation]:
         return [v for _, v in self._policeLoc.items()]

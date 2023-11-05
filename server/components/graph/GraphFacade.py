@@ -47,25 +47,28 @@ class GraphFacade:
     def getPossibleNormalMoves(
         self, jackLoc: JackLocation, policeLocations: List[PoliceLocation]
     ) -> List[JackLocation]:
-        node = jackLoc.id
-        gJack: nx.Graph = self.gJack.gJack
-        gBoard: nx.Graph = self.gBoard.gBoard
         res = list()
-        for m in list(nx.neighbors(gJack, node)):
-            # jack can't cross police
-            subsetBoard = gt.subGraphSpotView(gBoard, [node, m])
+        if jackLoc:
+            node = jackLoc.id
+            gJack: nx.Graph = self.gJack.gJack
+            gBoard: nx.Graph = self.gBoard.gBoard
+            for m in list(nx.neighbors(gJack, node)):
+                # jack can't cross police
+                subsetBoard = gt.subGraphSpotView(gBoard, [node, m])
 
-            canCross = False
-            for p in gt.allPaths(subsetBoard, node, m):
-                intermediateCrossings = set([v for v in p if gt.isCrossing(gBoard, v)])
+                canCross = False
+                for p in gt.allPaths(subsetBoard, node, m):
+                    intermediateCrossings = set(
+                        [v for v in p if gt.isCrossing(gBoard, v)]
+                    )
 
-                if not intermediateCrossings.intersection(
-                    [l.id for l in policeLocations]
-                ):
-                    canCross = True
+                    if not intermediateCrossings.intersection(
+                        [l.id for l in policeLocations]
+                    ):
+                        canCross = True
 
-            if canCross:
-                res.append(m)
+                if canCross:
+                    res.append(m)
 
         out = [self.gJack.populateJackLoc(n) for n in res]
 

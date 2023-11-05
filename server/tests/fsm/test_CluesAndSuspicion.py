@@ -15,17 +15,18 @@ from fsm.GameFSM import GameFSM
 from fsm.LevelConfig import LevelConfig
 
 
-def cycleAllSearchSpots(night):
+def cycleAllSearchSpots(night,move):
     ee = EventEmitter()
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
     lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
     selectedPoliceSpots = GraphFacade().getMarkedSpots_yellow()[:5]
     placePolice(ee, selectedPoliceSpots)
+    ee.emit(JackPlaced.id, JackPlaced(gf.populateSpot("n71")))
 
     # set night==1
     ee.emit(NightAdvanced.id, NightAdvanced(night))
-    ee.emit(MoveTrackSet.id, MoveTrackSet(19))  # last move
+    ee.emit(MoveTrackSet.id, MoveTrackSet(move))  # last move
     s = GameFSM(ee, tf, gf)
     s.switchToState(cl.CluesAndSuspicion(ee, tf, gf, lxConfig))
     # for all police
@@ -51,8 +52,10 @@ def cycleAllSearchSpots(night):
 
 
 def test_search():
-    s = cycleAllSearchSpots(1)
+    s = cycleAllSearchSpots(1,4)
     assert isinstance(s.currentState, es.EscapeTheNight)
+
+
 
 
 def test_arrest_nojack():

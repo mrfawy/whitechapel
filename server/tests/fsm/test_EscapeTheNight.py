@@ -22,15 +22,17 @@ def test_default():
     lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
 
     s = GameFSM(ee, tf, gf)
-    s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
+
     # place jack somewhere
     ee.emit(JackPlaced.id, JackPlaced(random.choice(gf.getAllSpots())))
+
 
     # set goal somewhere
     ee.emit(
         JackSelectedHideout.id,
         JackSelectedHideout(at=gf.populateSpot("n83")),
     )
+    s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
     # check jack activated
     assert tf.getActiveActor().actorType == ActorType.jack
 
@@ -60,8 +62,9 @@ def test_nightAdvance():
     )
     # place jack somewhere
     for i in range(4):
-        s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
+
         ee.emit(JackPlaced.id, JackPlaced(gf.populateSpot("n71")))  # adj to goal
+        s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
 
         n1 = tf.getNight()
         assert n1 == i

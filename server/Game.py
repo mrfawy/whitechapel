@@ -18,7 +18,7 @@ from pymitter import EventEmitter
 import logging
 import sys
 from components.track.TrackingFacade import TrackingFacade
-from events.GameEvent import GameReset
+from events.GameEvent import ActorType, GameReset
 from fsm.GameEndState import GameEndState, GameStatusReason
 
 from fsm.GameFSM import GameFSM
@@ -40,6 +40,13 @@ class Game:
 
         self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade)
         self.ee.emit(GameReset.id, {"a": 1, "b": 2})
+        self.policeColorMap = {
+            ActorType.police_1: "red",
+            ActorType.police_2: "blue",
+            ActorType.police_3: "yellow",
+            ActorType.police_4: "green",
+            ActorType.police_5: "maroon",
+        }
 
     def getStatus(self):
         if self.fsm.isEndState(self.fsm.currentState):
@@ -67,7 +74,7 @@ class Game:
         # self.kSteps = 0
         self.hideouts = []
         self.currentNight = {
-            "id": 0,
+            "id": self.trackingFacade.getNight(),
             "moves": GameUtils.getDefaultMoves(),
             "police": GameUtils.getDefaultPolice(5),
             "searches": {},
@@ -215,14 +222,25 @@ class Game:
     def getGameSate(self):
         gameState = {
             "id": self.id,
-            "state": str(self.fsm.currentState),
-            "turn": self.turn,
+            "state": str(self.fsm.currentState.id),
+            "turn": self.trackingFacade.getActiveActor().actorType,
             "gameOver": self.gameOver,
-            "hideouts": self.hideouts,
+            "hideouts": [self.trackingFacade.getJackGoal().id],
             "navGraph": gl.getGraphAsJson(self.navGraph),
             "night": {
-                "current": self.currentNight,
-                "kills": self.kills,
+                "current": {
+                    "id": self.trackingFacade.getNight(),
+                    "killsLeft": 10,
+                    "jackMove": self.trackingFacade.getMove(),
+                    "normalMovesLeft": self.trackingFacade.moveTracker.getMovesLeft(),
+                    "jackLoc": self.trackingFacade.getJackLoc().id,
+                    "police": [
+                        {"id": self.policeColorMap[k], "node": v.id}
+                        for k, v in self.trackingFacade.policeTracker._policeLoc.items()
+                    ],
+                    "searches": {},
+                },
+                "kills": [n.id for n in self.trackingFacade.jackTracker.killHistory],
                 "clues": self.clues,
             },
             "highlightedCrossings": self.highlightedCrossings,

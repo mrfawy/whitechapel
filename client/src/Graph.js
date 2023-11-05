@@ -9,6 +9,7 @@ import CandidateViewer from "./CandidateViewer";
 import DegreeViewer from "./DegreeViewer";
 import AlleyViewer from "./AlleyViewer";
 import PoliceViewer from "./PoliceViewer";
+import JackViewer from "./JackViewer";
 import MincutViewer from "./MincutViewer";
 import FutureViewer from "./FutureViewer";
 import HideoutViewer from "./HideoutViewer";
@@ -51,6 +52,7 @@ function Graph({ disabled }) {
         <AlleyViewer spotWidth={spotWidth} />
         <DegreeViewer spotWidth={spotWidth} />
         <HideoutViewer spotWidth={spotWidth} />
+        <JackViewer spotWidth={spotWidth} />
       </g>
     );
 }

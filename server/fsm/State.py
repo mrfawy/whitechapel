@@ -15,6 +15,7 @@ class State:
         self.ee = ee
         self.trackingFacade = trackingFacade
         self.graphFacade = graphFacade
+        self.id = -1
 
     def processCmd(self, cmd, actor: Actor):
         if isinstance(cmd, Noop):

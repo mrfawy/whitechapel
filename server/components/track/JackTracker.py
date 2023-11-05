@@ -34,6 +34,7 @@ class JackTracker:
         self.nav = None
         self.jackHistory = []
         self.killHistory = []
+        self.clueHistory = []
 
         self.reset()
 
@@ -79,6 +80,7 @@ class JackTracker:
 
     def onClueFound(self, ev: ClueFound):
         logging.info(f"Clue Found at:{ev.at}")
+        self.clueHistory.append(ev.at)
         # todo update beliefs
 
     def excludeFromHideoutBelief(self, exclude: List[JackLocation]):

@@ -40,6 +40,7 @@ export const changeCurrentState = createAsyncThunk(
     } else {
       //Fetch corresponding state from game on server
       const serverGameState = getState().game.gameState.state;
+      console.log(serverGameState);
       switch (serverGameState) {
         case 1:
           dispatch(setCurrentState(START_MOVE_STATE));
@@ -50,7 +51,7 @@ export const changeCurrentState = createAsyncThunk(
         case 3:
           dispatch(setCurrentState(ALARM_WHISTLES_STATE));
           break;
-        case 4:
+        case "EscapeTheNight":
           dispatch(setCurrentState(ESCAPE_IN_THE_NIGHTSTATE));
           break;
         case 5:

@@ -15,12 +15,9 @@ function NightLegend() {
   const gameState = useSelector((state) => state.game.gameState);
   const isJackTurn = useSelector((state) => state.game.isJackTurn);
   useEffect(() => {}, [gameState, isJackTurn]);
+
   const normalMovesLeft =
-    gameState != null && gameState.night.current.moves.some((e) => e.hasJack)
-      ? gameState.night.current.moves.length -
-        gameState.night.current.moves.findIndex((e) => e.hasJack) -
-        1
-      : "";
+    gameState != null ? gameState.night.current.normalMovesLeft : "";
   return (
     <>
       {gameState != null ? (

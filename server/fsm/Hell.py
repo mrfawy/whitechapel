@@ -8,7 +8,7 @@ from components.graph.JackGraph import JackLocation
 from components.track.ActiveActorTracker import Actor
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType
-from events.JackEvent import JackPlaced
+from events.JackEvent import JackKilled, JackPlaced
 from events.LevelEvent import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from events.PoliceEvent import PolicePlaced
 from fsm.EscapeTheNight import EscapeTheNight
@@ -66,6 +66,7 @@ class Hell(State):
         loc: JackLocation = random.choice(possibleSpots)
 
         self.ee.emit(JackPlaced.id, JackPlaced(loc))
+        self.ee.emit(JackKilled.id, JackKilled(loc))
 
     def police_alarmWhistle(self):
         # place police, optionally from priors

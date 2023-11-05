@@ -25,8 +25,8 @@ class EscapeTheNight(State):
     ):
         super(EscapeTheNight, self).__init__(ee, trackingFacade, graphFacade)
         self.levelConfig = levelConfig  # prepare the scene
-        self.movementPlanner = MovementPlanner(
-            self.trackingFacade, self.graphFacade)
+        self.movementPlanner = MovementPlanner(self.trackingFacade, self.graphFacade)
+        self.id = "EscapeTheNight"
 
     def onEntry(self):
         logging.info("escape the night...")

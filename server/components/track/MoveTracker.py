@@ -1,6 +1,6 @@
 import logging
 from pymitter import EventEmitter
-from events.JackEvent import JackHasNoValidMoves, JackMoved,MoveAdvanced
+from events.JackEvent import JackHasNoValidMoves, JackMoved, MoveAdvanced
 
 from events.LevelEvent import MoveTrackSet
 
@@ -20,6 +20,9 @@ class MoveTracker:
     def onMoveTrackSet(self, ev: MoveTrackSet):
         logging.info(f"tracking move:{ev}")
         self.currentMove = ev.idx
+
+    def getMovesLeft(self):
+        return self.maxMoves - self.currentMove
 
     def onMoveAdvanced(self, ev: MoveAdvanced):
         if self.isLastMove():

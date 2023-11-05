@@ -14,6 +14,7 @@ export const overlaySlice = createSlice({
     degreeEnabled: false,
     hideoutEnabled: false,
     policeEnabled: true,
+    jackEnabled: true,
   },
   reducers: {
     toggleCandidate: (state, action) => {

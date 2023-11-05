@@ -12,6 +12,14 @@ class JackPlaced(Event):
         self.at = at
 
 
+class JackKilled(Event):
+    id = "jack.killed"
+
+    def __init__(self, at: JackLocation):
+        super(JackKilled, self).__init__(id)
+        self.at = at
+
+
 class JackMoved(Event):
     id = "jack.moved"
 

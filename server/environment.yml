@@ -16,3 +16,5 @@ dependencies:
       - gymnasium
       - torch==2.0.1
       - ray[rllib]
+      - flask
+      - flask_socketio

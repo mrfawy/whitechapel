@@ -5,6 +5,7 @@ import networkx as nx
 from collections import deque
 import GraphTraversal as gt
 import GraphLoader as gl
+import NavTree as nt
 import GameUtils
 import GameState
 
@@ -50,7 +51,6 @@ class Game:
         return GameStatus.IN_PROGRESS
 
     def __init__(self, id=None):
-
         self.reset()
         logging.info("=======")
 
@@ -61,20 +61,20 @@ class Game:
         self.cache = {}
         # self.gPolice = gl.calcPoliceGraph(self.g)
         # self.gJack = gl.calcJackGraph(self.g)
-        # self.navGraph = nt.create()
-        # self.kills = []
-        # self.clues = []
+        self.navGraph = nt.create()
+        self.kills = []
+        self.clues = []
         # self.kSteps = 0
-        # self.hideouts = []
-        # self.currentNight = {
-        #     "id": 0,
-        #     "moves": GameUtils.getDefaultMoves(),
-        #     "police": GameUtils.getDefaultPolice(policeCount),
-        #     "searches": {},
-        # }
-        # self.highlightedCrossings = []
-        # self.highlightedSpots = []
-        # self.highlightedEdges = []
+        self.hideouts = []
+        self.currentNight = {
+            "id": 0,
+            "moves": GameUtils.getDefaultMoves(),
+            "police": GameUtils.getDefaultPolice(5),
+            "searches": {},
+        }
+        self.highlightedCrossings = []
+        self.highlightedSpots = []
+        self.highlightedEdges = []
         # self.advanceNight()
 
     def getPossibleStartLocations(self):
@@ -215,15 +215,15 @@ class Game:
     def getGameSate(self):
         gameState = {
             "id": self.id,
-            "state": self.currentState.type,
+            "state": str(self.fsm.currentState),
             "turn": self.turn,
             "gameOver": self.gameOver,
             "hideouts": self.hideouts,
             "navGraph": gl.getGraphAsJson(self.navGraph),
             "night": {
                 "current": self.currentNight,
-                "kills": list(set(self.kills)),
-                "clues": list(set(self.clues)),
+                "kills": self.kills,
+                "clues": self.clues,
             },
             "highlightedCrossings": self.highlightedCrossings,
             "highlightedSpots": self.highlightedSpots,

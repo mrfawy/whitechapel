@@ -5,14 +5,7 @@ from werkzeug.wrappers import response
 import GraphLoader as gl
 import GraphTraversal as gt
 from Game import Game
-from AlarmWhistlesState import AlarmWhistlesState
-from EscapeInTheNightState import EscapeInTheNightState
-from GameStateType import GameStateType
-from StartMoveState import StartMoveState
-from CorpseOnSideWalkState import CorpseOnSideWalkState
-from HuntingTheMonsterState import HuntingTheMonsterState
-from CluesAndSuspicionState import CluesAndSuspicionState
-import PoliceAI as ai
+
 app = Flask(__name__)
 socketio = SocketIO(app, cors_allowed_origins="*", debug=True)
 
@@ -25,23 +18,23 @@ def index():
     return "hello"
 
 
-@socketio.on('connect')
+@socketio.on("connect")
 def test_connect():
     print("connected!!")
 
 
-@socketio.on('disconnect')
+@socketio.on("disconnect")
 def test_disconnect():
-    print('Client disconnected')
+    print("Client disconnected")
 
 
-@socketio.on('newGame')
+@socketio.on("newGame")
 def newGame(roomId):
     global game
-    game = Game(roomId, gl.loadGraph())
+    game = Game(roomId)
     join_room(roomId)
-    emit('state/changed', to=game.id)
-    emit('notify/toast', "Starting new game!", to=game.id)
+    emit("state/changed", to=game.id)
+    emit("notify/toast", "Starting new game!", to=game.id)
 
 
 @socketio.on("gameState")
@@ -55,43 +48,45 @@ def state(roomId):
 def candidatePaths():
     global game
     result = {
-        "candidate": {
-            "pathCount": None
-        },
-        "critical": game.cache['critical']if 'critical' in game.cache else []
+        "candidate": {"pathCount": None},
+        "critical": game.cache["critical"] if "critical" in game.cache else [],
     }
 
     response = result
-    emit('candidate', result)
+    emit("candidate", result)
 
 
 @socketio.on("board")
 def board():
     global game
     if game:
-        emit("board", gl.getGraphAsJson(game.getBoardGraph(), ignorePoints=False))
+        emit(
+            "board",
+            gl.getGraphAsJson(game.graphFacade.gBoard.gBoard, ignorePoints=False),
+        )
 
 
 @socketio.on("board/police")
 def boardPolice():
     global game
     if game:
-        emit("board/police", gl.getGraphAsJson(game.gPolice))
+        emit("board/police", gl.getGraphAsJson(game.graphFacade.gPolice.gPolice))
 
 
 @socketio.on("board/jack")
 def boardJack():
     global game
     if game:
-        emit("board/jack", gl.getGraphAsJson(game.gJack))
+        emit("board/jack", gl.getGraphAsJson(game.graphFacade.gJack.gJack))
 
 
 @socketio.on("degree")
 def degreeJack():
-    sortedDegrees = sorted(game.gJack.degree(),
-                           key=lambda x: x[1], reverse=True)
+    sortedDegrees = sorted(
+        game.graphFacade.gJack.gJack.degree(), key=lambda x: x[1], reverse=True
+    )
     response = [{"node": n, "degree": d} for n, d in sortedDegrees]
-    emit('degree', response)
+    emit("degree", response)
 
 
 @socketio.on("start/move")
@@ -102,7 +97,7 @@ def startMove(moveId):
         state.startMove(moveId)
         if state.isDone():
             game.changeState(state.getNextState())
-            emit('state/changed', to=game.id)
+            emit("state/changed", to=game.id)
 
 
 @socketio.on("place/kill")
@@ -113,7 +108,7 @@ def placeKill(spotId):
         state.placeKill(spotId)
         if state.isDone():
             game.changeState(state.getNextState())
-        emit('state/changed', to=game.id)
+        emit("state/changed", to=game.id)
 
 
 @socketio.on("place/police")
@@ -125,7 +120,7 @@ def placePolice(spotId):
         p = state.placePolice(spotId)
         if state.isDone():
             game.changeState(state.getNextState())
-        emit('state/changed', to=game.id)
+        emit("state/changed", to=game.id)
 
 
 @socketio.on("search/empty")
@@ -136,7 +131,7 @@ def searchEmpty(spotId):
         p = state.searchEmpty(spotId)
         if state.isDone():
             game.changeState(state.getNextState())
-        emit('state/changed', to=game.id)
+        emit("state/changed", to=game.id)
 
 
 @socketio.on("search/clue")
@@ -147,18 +142,18 @@ def searchClue(spotId):
         p = state.searchClue(spotId)
         if state.isDone():
             game.changeState(state.getNextState())
-        emit('state/changed', to=game.id)
+        emit("state/changed", to=game.id)
 
 
 @socketio.on("night/advance")
 def advanceNight():
     global game
     if game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
-        state: HuntingTheMonsterState= game.currentState
+        state: HuntingTheMonsterState = game.currentState
         state.advanceNight()
         if state.isDone():
             game.changeState(state.getNextState())
-            emit('state/changed', to=game.id)
+            emit("state/changed", to=game.id)
 
 
 @socketio.on("next/normal")
@@ -169,7 +164,7 @@ def nextNormal():
         state.nextNormal()
         if state.isDone():
             game.changeState(state.getNextState())
-            emit('state/changed', to=game.id)
+            emit("state/changed", to=game.id)
 
 
 @socketio.on("next/alley")
@@ -180,7 +175,7 @@ def nextAlley():
         state.nextAlley()
         if state.isDone():
             game.changeState(state.getNextState())
-            emit('state/changed', to=game.id)
+            emit("state/changed", to=game.id)
 
 
 @socketio.on("next/coach")
@@ -191,7 +186,7 @@ def nextCoach():
         state.nextCoach()
         if state.isDone():
             game.changeState(state.getNextState())
-            emit('state/changed', to=game.id)
+            emit("state/changed", to=game.id)
 
 
 @socketio.on("move/police")
@@ -203,7 +198,7 @@ def movePolice(spotId):
         p = state.movePolice(spotId)
         if state.isDone():
             game.changeState(state.getNextState())
-        emit('state/changed', to=game.id)
+        emit("state/changed", to=game.id)
 
 
 @socketio.on("move/police/ai")
@@ -211,7 +206,7 @@ def movePoliceAI():
     global game
 
     if game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
-        emit('notify/toast', "checking the most blah, please wait....", to=game.id)
+        emit("notify/toast", "checking the most blah, please wait....", to=game.id)
         socketio.server.start_background_task(handlePoliceAI, game, socketio)
 
 
@@ -221,14 +216,22 @@ def handlePoliceAI(game, socketio):
         ai.movePoliceAI(state)
         if state.isDone():
             game.changeState(state.getNextState())
-        socketio.emit('state/changed', to=game.id)
+        socketio.emit("state/changed", to=game.id)
 
 
 @socketio.on("path/shortest")
 def shortestPaths(source, target):
     global game
-    paths = [gl.getPathAsJson(p) for p in gt.allShortestPaths(
-        game.g, game.gJack, game.gPolice, source, target)]
+    paths = [
+        gl.getPathAsJson(p)
+        for p in gt.allShortestPaths(
+            game.graphFacade.gBoard.gBoard,
+            game.graphFacade.gJack.gJack,
+            game.graphFacade.gPolice.gPolice,
+            source,
+            target,
+        )
+    ]
 
     emit("path/shortest", paths)
 
@@ -236,17 +239,23 @@ def shortestPaths(source, target):
 @socketio.on("path/simple")
 def simplePaths(source, target, cutoff):
     global game
-    paths = [gl.getPathAsJson(p) for p in gt.allSimplePaths(
-        game.gJack, source, target, int(cutoff))]
+    paths = [
+        gl.getPathAsJson(p)
+        for p in gt.allSimplePaths(
+            game.graphFacade.gJack.gJack, source, target, int(cutoff)
+        )
+    ]
     emit("path/simple", paths)
 
 
 @socketio.on("mincut")
 def getMincut(source, target):
     global game
-    res = {"source": source,
-           "target": target,
-           "nodes": gt.minCuts(game.gJack, source, target)}
+    res = {
+        "source": source,
+        "target": target,
+        "nodes": gt.minCuts(game.graphFacade.gJack.gJack, source, target),
+    }
 
     emit("mincut", res)
 
@@ -254,8 +263,10 @@ def getMincut(source, target):
 @socketio.on("alley")
 def findAlleyAdjacentSpots(spotId):
     global game
-    response = {"source": [spotId],
-                "alley": gt.findAlleyAdjacentSpots(game.gJack, spotId)}
+    response = {
+        "source": [spotId],
+        "alley": gt.findAlleyAdjacentSpots(game.graphFacade.gJack.gJack, spotId),
+    }
     emit("alley", response)
 
 
@@ -266,5 +277,5 @@ def futureCandidatePaths(k):
     emit("future", response)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     socketio.run(app)

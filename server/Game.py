@@ -234,8 +234,9 @@ class Game:
                     "jackMove": self.trackingFacade.getMove(),
                     "normalMovesLeft": self.trackingFacade.moveTracker.getMovesLeft(),
                     "jackLoc": self.trackingFacade.getJackLoc().id,
+                    "policeColorMap": self.policeColorMap,
                     "police": [
-                        {"id": self.policeColorMap[k], "node": v.id}
+                        {"id": k, "node": v.id}
                         for k, v in self.trackingFacade.policeTracker._policeLoc.items()
                     ],
                     "kills": [

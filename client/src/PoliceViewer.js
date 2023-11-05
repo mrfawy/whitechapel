@@ -9,7 +9,7 @@ function PoliceViewer({ spotWidth }) {
   const graph = useSelector((state) => state.board.graph);
   const game = useSelector((state) => state.game.gameState);
   const policePositions = game ? game.night.current.police : null;
-
+  const policeColorMap = game != null ? game.night.current.policeColorMap : {};
   const idToNode = (id) => graph.nodes.find((n) => n.id === id);
 
   return (
@@ -22,7 +22,7 @@ function PoliceViewer({ spotWidth }) {
               node={idToNode(policePos.node)}
               width={spotWidth}
               imgUrl={policeHelmet}
-              fill={policePos.id}
+              fill={policeColorMap[policePos.id]}
             />
           ) : (
             <></>

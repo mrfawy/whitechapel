@@ -7,10 +7,10 @@ import jackImg from "./images/jack-ripper.png";
 const width = 50;
 function TurnViewer() {
   const gameState = useSelector((state) => state.game.gameState);
-  const currentPolice = gameState != null ? gameState.turn : "";
+  const turn = gameState != null ? gameState.turn : null;
   const isJackTurn = gameState != null ? gameState.turn === "jack" : false;
-  const policeHead =
-    gameState != null ? gameState.night.current.police[0].id : null;
+  const policeColorMap =
+    gameState != null ? gameState.night.current.policeColorMap : {};
   return (
     <div className="turn-viewer">
       {isJackTurn ? (
@@ -25,9 +25,9 @@ function TurnViewer() {
       ) : (
         <Button
           id="btn-police"
-          payload={currentPolice}
-          label={currentPolice === policeHead ? "*" : ""}
-          fill={currentPolice}
+          payload={turn}
+          label=""
+          fill={policeColorMap[turn]}
           imgUrl={policeImg}
           width={width}
           tooltip="Police turn "

@@ -243,7 +243,9 @@ class Game:
                 "kills": [n.id for n in self.trackingFacade.jackTracker.killHistory],
                 "clues": self.clues,
             },
-            "highlightedCrossings": self.highlightedCrossings,
+            "highlightedCrossings": [
+                c.id for c in self.trackingFacade.getActiveCrossings()
+            ],
             "highlightedSpots": [s.id for s in self.trackingFacade.getActiveSpots()],
             "highlightedEdges": self.highlightedEdges,
         }

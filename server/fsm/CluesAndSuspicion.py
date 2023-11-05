@@ -28,8 +28,9 @@ class CluesAndSuspicion(State):
         graphFacade: GraphFacade,
         levelConfig: LevelConfig,
     ):
-        super(CluesAndSuspicion, self).__init__(
-            ee, trackingFacade, graphFacade)
+        super(CluesAndSuspicion, self).__init__(ee, trackingFacade, graphFacade)
+
+        self.id = "CluesAndSuspicion"
         self.levelConfig = levelConfig  # prepare the scene
 
         self.queue = deque(
@@ -59,8 +60,7 @@ class CluesAndSuspicion(State):
         self.spot_queue = deque(self.graphFacade.adjSpots(policeLoc))
         # n252 police cross has no spots!
         if self.spot_queue:
-            self.ee.emit(SpotActivated.id, SpotActivated(
-                self.spot_queue.popleft()))
+            self.ee.emit(SpotActivated.id, SpotActivated(self.spot_queue.popleft()))
 
     def getAvailableCommands(self, actor: Actor) -> List[Command]:
         if actor != self.trackingFacade.getActiveActor():
@@ -71,12 +71,10 @@ class CluesAndSuspicion(State):
         spot: Optional[JackLocation] = self.trackingFacade.getActiveSpot()
         if spot:
             possibleCommands.append(
-                PoliceSearch(police=PoliceActor(
-                    actorType=actor.actorType), at=spot)
+                PoliceSearch(police=PoliceActor(actorType=actor.actorType), at=spot)
             )
             possibleCommands.append(
-                PoliceArrest(police=PoliceActor(
-                    actorType=actor.actorType), at=spot)
+                PoliceArrest(police=PoliceActor(actorType=actor.actorType), at=spot)
             )
         # n252 police cross has no spots!
         else:
@@ -108,8 +106,7 @@ class CluesAndSuspicion(State):
                 # activate next spot
                 if len(self.spot_queue):
                     self.ee.emit(
-                        SpotActivated.id, SpotActivated(
-                            self.spot_queue.popleft())
+                        SpotActivated.id, SpotActivated(self.spot_queue.popleft())
                     )
 
                 elif len(self.queue):  # all spots used, move to next agent

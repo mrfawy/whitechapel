@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import AlarmWhistlesState from "./AlarmWhistlesState";
 import AlleyViewState from "./AlleyViewState";
-import SearchSpotState from "./CluesAndSuspicionState";
+import CluesAndSuspicionState from "./CluesAndSuspicionState";
 import CorpseOnSideWalkState from "./CorpseOnSideWalkState";
 import EscapeInTheNightState from "./EscapeInTheNightState";
 import FutureState from "./FutureState";
@@ -18,7 +18,7 @@ export const ALLEY_VIEW_STATE = new AlleyViewState();
 export const FUTURE_STATE = new FutureState();
 
 export const START_MOVE_STATE = new StartMoveState();
-export const SEARCH_SPOT_STATE = new SearchSpotState();
+export const CLUES_AND_SUSPICION_STATE = new CluesAndSuspicionState();
 export const CORPSE_ON_SIDEWALK_STATE = new CorpseOnSideWalkState();
 export const ALARM_WHISTLES_STATE = new AlarmWhistlesState();
 export const ESCAPE_IN_THE_NIGHTSTATE = new EscapeInTheNightState();
@@ -54,11 +54,11 @@ export const changeCurrentState = createAsyncThunk(
         case "EscapeTheNight":
           dispatch(setCurrentState(ESCAPE_IN_THE_NIGHTSTATE));
           break;
-        case 5:
+        case "HuntingTheMonster":
           dispatch(setCurrentState(HUNTING_THE_MONSTER_STATE));
           break;
-        case 6:
-          dispatch(setCurrentState(SEARCH_SPOT_STATE));
+        case "CluesAndSuspicion":
+          dispatch(setCurrentState(CLUES_AND_SUSPICION_STATE));
           break;
         default:
           break;

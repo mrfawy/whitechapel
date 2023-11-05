@@ -6,8 +6,11 @@ import GraphLoader as gl
 import GraphTraversal as gt
 from Game import Game
 from commands.JackCommands import MoveJackNormal
+from commands.PoliceCommands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
 from components.graph.JackGraph import JackLocation
+from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.EscapeTheNight import EscapeTheNight
+from fsm.HuntingTheMonster import HuntingTheMonster
 
 app = Flask(__name__)
 socketio = SocketIO(app, cors_allowed_origins="*", debug=True)
@@ -90,6 +93,54 @@ def moveJack(spotId):
     if isinstance(game.fsm.currentState, EscapeTheNight):
         game.fsm.processCmd(
             MoveJackNormal(to=game.graphFacade.gJack.populateJackLoc(spotId)),
+            game.trackingFacade.getActiveActor(),
+        )
+
+        emit("gameState", game.getGameSate())
+
+
+@socketio.on("move/police")
+def movePolice(crossId):
+    global game
+
+    if isinstance(game.fsm.currentState, HuntingTheMonster):
+        game.fsm.processCmd(
+            MovePolice(
+                PoliceActor(actorType=game.trackingFacade.getActiveActor().actorType),
+                to=game.graphFacade.gPolice.populatePoliceLoc(crossId),
+            ),
+            game.trackingFacade.getActiveActor(),
+        )
+
+        emit("gameState", game.getGameSate())
+
+
+@socketio.on("search")
+def search(spotId):
+    global game
+
+    if isinstance(game.fsm.currentState, CluesAndSuspicion):
+        game.fsm.processCmd(
+            PoliceSearch(
+                PoliceActor(actorType=game.trackingFacade.getActiveActor().actorType),
+                at=game.graphFacade.gJack.populateJackLoc(spotId),
+            ),
+            game.trackingFacade.getActiveActor(),
+        )
+
+        emit("gameState", game.getGameSate())
+
+
+@socketio.on("arrest")
+def arrest(spotId):
+    global game
+
+    if isinstance(game.fsm.currentState, CluesAndSuspicion):
+        game.fsm.processCmd(
+            PoliceArrest(
+                PoliceActor(actorType=game.trackingFacade.getActiveActor().actorType),
+                at=game.graphFacade.gJack.populateJackLoc(spotId),
+            ),
             game.trackingFacade.getActiveActor(),
         )
 
@@ -205,18 +256,6 @@ def nextCoach():
             emit("state/changed", to=game.id)
 
 
-@socketio.on("move/police")
-def movePolice(spotId):
-    global game
-
-    if game.currentState.matches(GameStateType.HUNTING_THE_MONSTER):
-        state: HuntingTheMonsterState = game.currentState
-        p = state.movePolice(spotId)
-        if state.isDone():
-            game.changeState(state.getNextState())
-        emit("state/changed", to=game.id)
-
-
 @socketio.on("move/police/ai")
 def movePoliceAI():
     global game
@@ -294,4 +333,4 @@ def futureCandidatePaths(k):
 
 
 if __name__ == "__main__":
-    socketio.run(app,allow_unsafe_werkzeug=True)
+    socketio.run(app, allow_unsafe_werkzeug=True)

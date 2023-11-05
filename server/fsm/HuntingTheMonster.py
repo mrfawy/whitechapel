@@ -10,7 +10,7 @@ import logging
 from typing import Optional, List
 from pymitter import EventEmitter
 from commands.Command import Command, Noop
-from events.GameEvent import ActorActivated, ActorType
+from events.GameEvent import ActorActivated, ActorType, MultiCrossingActivated
 
 from fsm.LevelConfig import LevelConfig
 from collections import deque
@@ -50,9 +50,22 @@ class HuntingTheMonster(State):
         if len(self.queue):
             self.ee.emit(ActorActivated.id, ActorActivated(self.queue.popleft()))
 
+    def refreshActiveCrossings(self):
+        activeCrossings = []
+        for c in self.getAvailableCommands(self.trackingFacade.getActiveActor()):
+            if isinstance(c, MovePolice):
+                activeCrossings.append(c.to)
+
+        self.ee.emit(MultiCrossingActivated.id, MultiCrossingActivated(activeCrossings))
+
     def onEntry(self):
         logging.info("Hunting the monster...")
         self.ee.emit(ActorActivated.id, ActorActivated(self.queue.popleft()))
+        self.refreshActiveCrossings()
+
+    def onExit(self):
+        # deactivate active crossings
+        self.ee.emit(MultiCrossingActivated.id, MultiCrossingActivated([]))
 
     def getAvailableCommands(self, actor: Actor) -> Optional[List[Command]]:
         if actor != self.trackingFacade.getActiveActor():
@@ -77,6 +90,7 @@ class HuntingTheMonster(State):
         ]:
             # now move police
             self.ee.emit(PoliceMoved.id, PoliceMoved(cmd.police, cmd.to))
+            self.refreshActiveCrossings()
             # if last police moved, go next state
             if cmd.police.actorType == ActorType.police_5:
                 return cl.CluesAndSuspicion(

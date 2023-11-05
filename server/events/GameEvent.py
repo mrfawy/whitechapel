@@ -2,6 +2,7 @@ from enum import Enum
 from typing import List
 
 from components.graph.JackGraph import JackLocation
+from components.graph.PoliceGraph import PoliceLocation
 
 
 class Event:
@@ -56,3 +57,11 @@ class MultiSpotActivated(Event):
     def __init__(self, spots: List[JackLocation]):
         super(MultiSpotActivated, self).__init__(id)
         self.spots = spots
+
+
+class MultiCrossingActivated(Event):
+    id = "game.cross.multi-activate"
+
+    def __init__(self, crossings: List[PoliceLocation]):
+        super(MultiCrossingActivated, self).__init__(id)
+        self.crossings = crossings

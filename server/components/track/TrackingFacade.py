@@ -6,6 +6,7 @@ from components.graph.BoardGraph import BoardGraph
 from components.graph.GraphFacade import GraphFacade
 from components.graph.JackGraph import JackGraph, JackLocation
 from components.graph.PoliceGraph import PoliceGraph, PoliceLocation
+from components.track.ActiveCrossingTracker import ActiveCrossingTracker
 
 from components.track.NightTracker import NightTracker
 from components.track.MoveTracker import MoveTracker
@@ -26,6 +27,7 @@ class TrackingFacade:
         self.jackTracker = JackTracker(self.ee, self.graphFacade)
         self.activeActorTracker = ActiveActorTracker(self.ee)
         self.activeSpotTracker = ActiveSpotTracker(self.ee)
+        self.activeCrossingTracker = ActiveCrossingTracker(self.ee)
 
     def getJackLoc(self) -> JackLocation:
         return self.jackTracker.jackLoc
@@ -69,3 +71,6 @@ class TrackingFacade:
 
     def getActiveSpots(self) -> List[JackLocation]:
         return self.activeSpotTracker.activeSpots
+
+    def getActiveCrossings(self) -> List[PoliceLocation]:
+        return self.activeCrossingTracker.activeCrossings

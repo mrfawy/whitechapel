@@ -25,9 +25,9 @@ function NightLegend() {
           <Button
             id="btn-night"
             payload={gameState.night.current}
-            label={romanize(gameState.night.current.id)}
+            label={gameState.night.current.id + 1}
             imgUrl={nightImg}
-            tooltip="Declare reached hideout and advance night"
+            tooltip="Current night"
           />
           <Button
             id="btn-coach"

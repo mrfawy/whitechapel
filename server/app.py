@@ -47,7 +47,7 @@ def newGame(roomId):
 def state(roomId):
     # todo:fetch game from roomId
     global game
-    emit("gameState", game.getGameSate())
+    emit("gameState", game.getGameSate(), to=game.id)
 
 
 @socketio.on("candidate")
@@ -69,6 +69,7 @@ def board():
         emit(
             "board",
             gl.getGraphAsJson(game.graphFacade.gBoard.gBoard, ignorePoints=False),
+            to=game.id,
         )
 
 
@@ -76,14 +77,18 @@ def board():
 def boardPolice():
     global game
     if game:
-        emit("board/police", gl.getGraphAsJson(game.graphFacade.gPolice.gPolice))
+        emit(
+            "board/police",
+            gl.getGraphAsJson(game.graphFacade.gPolice.gPolice),
+            to=game.id,
+        )
 
 
 @socketio.on("board/jack")
 def boardJack():
     global game
     if game:
-        emit("board/jack", gl.getGraphAsJson(game.graphFacade.gJack.gJack))
+        emit("board/jack", gl.getGraphAsJson(game.graphFacade.gJack.gJack), to=game.id)
 
 
 @socketio.on("move/jack")
@@ -96,7 +101,7 @@ def moveJack(spotId):
             game.trackingFacade.getActiveActor(),
         )
 
-        emit("gameState", game.getGameSate())
+        emit("gameState", game.getGameSate(), to=game.id)
 
 
 @socketio.on("move/police")
@@ -112,7 +117,7 @@ def movePolice(crossId):
             game.trackingFacade.getActiveActor(),
         )
 
-        emit("gameState", game.getGameSate())
+        emit("gameState", game.getGameSate(), to=game.id)
 
 
 @socketio.on("search")
@@ -128,7 +133,7 @@ def search(spotId):
             game.trackingFacade.getActiveActor(),
         )
 
-        emit("gameState", game.getGameSate())
+        emit("gameState", game.getGameSate(), to=game.id)
 
 
 @socketio.on("arrest")
@@ -144,7 +149,7 @@ def arrest(spotId):
             game.trackingFacade.getActiveActor(),
         )
 
-        emit("gameState", game.getGameSate())
+        emit("gameState", game.getGameSate(), to=game.id)
 
 
 @socketio.on("degree")

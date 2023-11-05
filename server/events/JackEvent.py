@@ -72,6 +72,14 @@ class MoveAdvanced(Event):
         super(MoveAdvanced, self).__init__(id)
 
 
+class EmptyFound(Event):
+    id = "jack.empty"
+
+    def __init__(self, at: JackLocation):
+        super(EmptyFound, self).__init__(id)
+        self.at = at
+
+
 class ClueFound(Event):
     id = "jack.clue"
 

@@ -226,7 +226,7 @@ class Game:
             "turn": self.trackingFacade.getActiveActor().actorType,
             "gameOver": self.gameOver,
             "hideouts": [self.trackingFacade.getJackGoal().id],
-            "navGraph": gl.getGraphAsJson(self.navGraph),
+            "navGraph": gl.getGraphAsJson(self.trackingFacade.navTracker.nav),
             "night": {
                 "current": {
                     "id": self.trackingFacade.getNight(),

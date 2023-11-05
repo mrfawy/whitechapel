@@ -10,7 +10,7 @@ from typing import Optional, List
 from pymitter import EventEmitter
 from commands.Command import Command, Noop
 from events.GameEvent import ActorActivated, ActorType, SpotActivated
-from events.JackEvent import ClueFound, JackArrested
+from events.JackEvent import ClueFound, EmptyFound, JackArrested
 
 from fsm.LevelConfig import LevelConfig
 from collections import deque
@@ -103,6 +103,9 @@ class CluesAndSuspicion(State):
                 # found clue
                 if self.trackingFacade.isClue(cmd.at):
                     self.ee.emit(ClueFound.id, ClueFound(cmd.at))
+                else:
+                    self.ee.emit(EmptyFound.id, EmptyFound(cmd.at))
+
                 # activate next spot
                 if len(self.spot_queue):
                     self.ee.emit(

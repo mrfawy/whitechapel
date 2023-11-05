@@ -3,7 +3,7 @@ from pymitter import EventEmitter
 from components.graph.GraphFacade import GraphFacade
 from components.track.NavTracker import NavTracker
 from components.track.PoliceTracker import PoliceTracker
-from events.JackEvent import JackKilled, JackMoved
+from events.JackEvent import EmptyFound, JackKilled, JackMoved
 
 
 def test_JackKilled():
@@ -70,3 +70,24 @@ def test_jackMoveNormal():
     assert 1 == round(sum(nt.calcBelief().values()))
     for adj in gf.gJack.getAdj(l1):
         assert nt.calcBelief()[adj] > 0
+
+
+def test_EmptyFound():
+    ee = EventEmitter()
+    gf = GraphFacade()
+    pt = PoliceTracker(ee, gf)
+    nt = NavTracker(ee, pt, gf)
+
+    l1 = gf.populateSpot("n83")
+    ee.emit(JackKilled.id, JackKilled(at=l1))
+
+    # move twice
+    ee.emit(JackMoved.id, JackMoved(to=None))
+    assert len(nt.nav.nodes) == 9
+    ee.emit(JackMoved.id, JackMoved(to=None))
+    assert len(nt.nav.nodes) == 23
+
+    assert "n43" in nt.nav.nodes
+    assert "n52" in nt.nav.nodes
+    ee.emit(EmptyFound.id, EmptyFound(at=gf.populateSpot("n43")))
+    assert not "n52" in nt.nav.nodes

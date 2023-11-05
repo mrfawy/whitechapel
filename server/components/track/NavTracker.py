@@ -5,7 +5,7 @@ from pymitter import EventEmitter
 from components.graph.GraphFacade import GraphFacade
 from components.graph.JackGraph import JackLocation
 from components.track.PoliceTracker import PoliceTracker
-from events.JackEvent import JackKilled, JackMoved
+from events.JackEvent import ClueFound, EmptyFound, JackKilled, JackMoved
 import numpy as np
 
 
@@ -19,6 +19,9 @@ class NavTracker:
         self.reset()
         self.ee.on(JackMoved.id, self.onJackMoved)
         self.ee.on(JackKilled.id, self.onJackKilled)
+
+        self.ee.on(ClueFound.id, self.onClueFound)
+        self.ee.on(EmptyFound.id, self.onEmptyFound)
 
     def reset(self):
         self.nav = nx.DiGraph()
@@ -36,14 +39,31 @@ class NavTracker:
             ):
                 self.extendTo(l, p)
 
+    def onClueFound(self, ev: ClueFound):
+        # todo update beliefs
+        pass
+
+    def onEmptyFound(self, ev: EmptyFound):
+        # todo update beliefs
+        if self.nav.has_node(ev.at.id):
+            self.nav.remove_node(ev.at.id)
+
+        # remove unreachable Nodes
+        unreachables = list()
+        for s in self.getStartFrom():
+            for v in self.nav.nodes:
+                if not nx.has_path(self.nav, s.id, v):
+                    unreachables.append(v)
+
+        self.nav.remove_nodes_from(unreachables)
+
     def addNode(self, l: JackLocation):
         if l.id not in self.nav.nodes:
             self.nav.add_node(l.id, **self.gf.gJack.gJack.nodes[l.id])
 
     def extendTo(self, src: JackLocation, dst: JackLocation):
-        self.addNode(src)
-
-        if dst.id not in self.nav.nodes:
+        if dst not in self.getStartFrom():
+            self.addNode(src)
             self.addNode(dst)
             self.nav.add_edge(src.id, dst.id)
 

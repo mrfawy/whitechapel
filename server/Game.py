@@ -238,10 +238,13 @@ class Game:
                         {"id": self.policeColorMap[k], "node": v.id}
                         for k, v in self.trackingFacade.policeTracker._policeLoc.items()
                     ],
-                    "searches": {},
+                    "kills": [
+                        n.id for n in self.trackingFacade.jackTracker.killHistory
+                    ],
+                    "clues": [
+                        n.id for n in self.trackingFacade.jackTracker.clueHistory
+                    ],
                 },
-                "kills": [n.id for n in self.trackingFacade.jackTracker.killHistory],
-                "clues": self.clues,
             },
             "highlightedCrossings": [
                 c.id for c in self.trackingFacade.getActiveCrossings()

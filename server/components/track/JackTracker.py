@@ -8,7 +8,7 @@ from components.graph.PoliceGraph import PoliceLocation
 from components.track.PoliceTracker import PoliceTracker
 from components.graph.BoardGraph import BoardGraph
 from components.graph.JackGraph import JackGraph
-from events.GameEvent import GameReset
+from events.GameEvent import GameReset, NightAdvanced
 
 from events.JackEvent import (
     ClueFound,
@@ -42,6 +42,7 @@ class JackTracker:
         self.ee.on(JackMoved.id, self.onJackMoved)
         self.ee.on(JackSelectedHideout.id, self.onJackSelectedHideout)
         self.ee.on(ClueFound.id, self.onClueFound)
+        self.ee.on(NightAdvanced.id, self.onNightAdvanced)
 
     def defaultBelief(self) -> Dict[JackLocation, float]:
         return {l: 0 for l in self.graphFacade.getAllSpots()}
@@ -104,3 +105,6 @@ class JackTracker:
 
     def isClue(self, at: JackLocation) -> bool:
         return at in self.jackHistory
+
+    def onNightAdvanced(self, ev: NightAdvanced):
+        self.clueHistory = []

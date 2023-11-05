@@ -7,11 +7,6 @@ import {
   onSpotMouseLeave,
 } from "./fsm/OnSpotThunks";
 
-const getSearches = (id, gameState) => {
-  if (gameState != null && id in gameState.night.current.searches) {
-    return gameState.night.current.searches[id].join(", ");
-  } else return "";
-};
 function Spot({ node, width, imgUrl = null, className = "", fill = null }) {
   const highlightedSpots = useSelector(
     (state) => state.game.gameState.highlightedSpots
@@ -65,7 +60,6 @@ function Spot({ node, width, imgUrl = null, className = "", fill = null }) {
       >
         {node.label}
       </text>
-      <title>{getSearches(node.id, gameState)}</title>
     </g>
   );
 }

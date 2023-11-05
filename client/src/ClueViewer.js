@@ -13,7 +13,7 @@ function ClueViewer({ spotWidth }) {
   return (
     <g opacity={disabled ? "0" : "1"}>
       {gameState &&
-        gameState.night.clues.map((n) => {
+        gameState.night.current.clues.map((n) => {
           return (
             <Spot
               key={`clue-${n}`}
@@ -24,7 +24,7 @@ function ClueViewer({ spotWidth }) {
           );
         })}
       {gameState &&
-        gameState.night.kills.map((n) => {
+        gameState.night.current.kills.map((n) => {
           return (
             <Spot
               key={`kill-${n}`}

@@ -6,6 +6,10 @@ A working document for going through the training problems over several sessions
 - **Code reviewed:** branch `rlib_mlp`, commit `d65e61d` ("fix test case")
 - **Scope:** `server/` game core (FSM, trackers, graph), `server/cust_env/`, `server/league/`, `server/rlib_train.py`. The older `server/ai/` (SB3 / older RLlib attempts) and the React client weren't reviewed in depth.
 
+## Guiding principle
+
+**The original game rules (`doc/Letters_From_whitechapel_rulebook.pdf`) are the reference** (user, 2026-11-27). Fix problems at their root by making the game follow the rules, not with workarounds.
+
 ## How to use this document
 
 Each item has an ID (B = blocking bug, S = secondary issue, G = game-rule fidelity, P = performance, R = recommendation), so it can be referenced from a session or a commit ("fixes B4").
@@ -30,19 +34,20 @@ Each item has an ID (B = blocking bug, S = secondary issue, G = game-rule fideli
 | B6 | LSTM `max_seq_len=2`, 5-dim encoder bottleneck, `lr=1e-5` | Read | agreed (MLP sanity → GNN, at port) |
 | B7 | Hideout belief ignores end-of-night evidence (no cross-night intersection) | Read | fixed, pending review |
 | B8 | Jack's observation lacks public info (clues, empty searches, failed arrests) | Read | agreed |
-| S1 | Game ends inside observation (side effect in `getAvailableCommands`) | Read | open |
-| S2 | Operator-precedence bug in `CluesAndSuspicion.processCmd` | Read | open |
-| S3 | Empty police mask can hang the game; no truncation | Read | open |
-| S4 | Win-rate and Elo bookkeeping are meaningless | Read | open |
-| S5 | Ray unpinned; code uses removed RLlib APIs | Read | open |
-| S6 | Env tests disagree with the env | Read | open |
-| S7 | Jack reward shaping isn't potential-based | Read | open |
-| S8 | `test_round_jackLose` is flaky (unseeded random Jack) | Verified | open |
-| G1 | Police can't stay put (rulebook: 0, 1 or 2 crossings) | Read | open |
-| G2 | Search order is fixed and doesn't stop at the first clue | Read | open |
-| G3 | An officer can search and then arrest in the same turn | Read | open |
-| G4 | Coach/alley moves missing; token counts differ from the rulebook | Read | open |
-| G5 | Jack may get 16 moves per night instead of 15 | Verified | open |
+| S1 | Game ends inside observation (side effect in `getAvailableCommands`) | Read | agreed (env-correctness batch) |
+| S2 | Operator-precedence bug in `CluesAndSuspicion.processCmd` | Read | agreed (env-correctness batch) |
+| S3 | Empty police mask can hang the game; no truncation | Read | agreed (root cause via G1) |
+| S4 | Win-rate and Elo bookkeeping are meaningless | Read | agreed (league rebuilt in port, design kept) |
+| S5 | Ray unpinned; code uses removed RLlib APIs | Read | agreed (uv + lockfile, Py 3.11) |
+| S6 | Env tests disagree with the env | Read | agreed (rewrite for AEC env) |
+| S7 | Jack reward shaping isn't potential-based | Read | resolved by R5 |
+| S8 | `test_round_jackLose` is flaky (unseeded random Jack) | Verified | agreed (env-correctness batch) |
+| G1 | Police can't stay put (rulebook: 0, 1 or 2 crossings) | Read | agreed (env-correctness batch) |
+| G2 | Search order is fixed and doesn't stop at the first clue | Read | agreed (env-correctness batch) |
+| G3 | An officer can search and then arrest in the same turn | Read | agreed (env-correctness batch) |
+| G4 | Coach/alley moves missing; token counts differ from the rulebook | Read | agreed (env-correctness batch) |
+| G5 | Jack may get 16 moves per night instead of 15 | Verified | agreed (fix + random Time of the Crime, mostly I) |
+| G6 | Declaring escape is optional (rulebook); code ends the night automatically | Read | open |
 | P1 | Env runs at ~230 steps/s per core | Verified | open |
 | R1 | Training stack: PettingZoo AEC env + Tianshou (masking critical), masked PPO first | — | agreed |
 | R5 | Rewards: pluggable, potential-based, privileged (log-belief at truth), asymmetric critic | — | agreed |
@@ -202,17 +207,20 @@ Any one of these is enough to explain "the model never learns", whatever the net
 - **Where:** `server/fsm/EscapeTheNight.py:56-58`
 - **What:** `getAvailableCommands` emits `JackHasNoValidMoves` when Jack has no moves. It's called while building observations (`WhiteChapelEnv.observeJack`) and from `onEntry`. The game switches to `GameEndState` during `obs()`, after `rewards()` has already run, so `done` is reported one step late, after an extra dummy step. Querying for legal moves shouldn't change game state.
 - **Suggested fix:** make `getAvailableCommands` side-effect free, and check for "no legal moves" explicitly in the state's `onEntry` / after the transition.
-- **Status:** open · **Notes:**
+- **Status:** agreed (2026-11-27). Implement in the **env-correctness batch** (S1, S2, S3, G1–G5, with tests).
+- **Notes:** the check moves to `EscapeTheNight.onEntry` (start of Jack's turn), so the game ends on the correct step.
 
 ### S2. Operator-precedence bug in `CluesAndSuspicion.processCmd`
 - **Where:** `server/fsm/CluesAndSuspicion.py:88-91`
 - **What:** `isinstance(cmd, Noop) or (isinstance(cmd, PoliceSearch) or isinstance(cmd, PoliceArrest) and cmd.at.id in [...])` parses as `Noop or Search or (Arrest and valid)`, so a `PoliceSearch` on any spot is accepted without validation. The mask currently hides this, but the server/UI path doesn't go through the mask.
-- **Status:** open · **Notes:**
+- **Status:** agreed (2026-11-27). Env-correctness batch; lands with the G2/G3 search/arrest rework, plus a test that a search on a non-adjacent spot is rejected.
+- **Notes:**
 
 ### S3. An empty police mask can hang the game; there's no truncation
 - **Where:** `server/components/track/plan/MovementPlanner.py:19-25`, `server/cust_env/WhiteChapelEnv.py:218-221`
 - **What:** if every adjacent crossing of the active officer is occupied, the legal move list is empty, so the mask is all zeros. Any action is rejected, the same officer stays active, and the game never moves on. `truncations` is always `False`, so nothing would end such an episode. Fixing G1 (allowing a 0-crossing move) removes the root cause. Add a max-step truncation regardless.
-- **Status:** open · **Notes:**
+- **Status:** agreed (2026-11-27). Root cause fixed via **G1** (officers may move 0 crossings, as the rulebook says) in the env-correctness batch.
+- **Notes (user, 2026-11-27):** follow the original rules; fix the root cause. **Decision:** no truncation workaround. With correct rules a game always ends (at most ~1,600 env steps). As a bug detector only, the env raises an error if a game exceeds 3,000 steps, the same policy as illegal actions (fail loudly, never silently).
 
 ### S4. Win-rate and Elo bookkeeping are meaningless
 - **Where:** `server/league/Match.py:52`, `server/league/SelfPlayCallback.py:27-34`, `server/league/LeagueTrainer.py:78-79`
@@ -221,29 +229,35 @@ Any one of these is enough to explain "the model never learns", whatever the net
   - "Win rate" compares episode reward sums between the two policies. With police reward = 0 (B2), Jack "wins" whenever his shaped reward is positive, which has nothing to do with the game result.
   - `samplePreTrained` takes a softmax over raw Elo (~1000): `np.exp(1000)` overflows to `inf`, so the probabilities are NaN.
 - **Suggested fix:** record the real result (`GameStatus`) in `infos` and compute win rate from that. Play real evaluation matches. Sample opponents with a temperature-scaled softmax over Elo.
-- **Status:** open · **Notes:**
+- **Status:** agreed (2026-11-27). The league is rebuilt in the R1 port with these fixes.
+- **Notes (user, 2026-11-27):** this part was weakly implemented, but the core design was the right goal: a pool of past versions, Elo ratings, pruning the weakest. **Keep that design**; fix the bookkeeping (real outcomes in `info`, real evaluation matches, overflow-safe Elo-based sampling).
 
 ### S5. Ray isn't pinned; the code uses removed RLlib APIs
 - **Where:** `server/environment.yml`, `server/cust_env/net/**`, `server/league/RLibTrainer.py`
 - **What:** `ray[rllib]` is unpinned. The code uses Ray 2.7–2.9-era APIs (`_enable_rl_module_api`, `_enable_learner_api`, `SingleAgentRLModuleSpec`, `MultiAgentRLModuleSpec`, `check_input_specs`, `PPOTorchPolicy` alongside RLModules) that have since been removed or renamed, so it won't run on a current install. `server/venv` is empty (Python 3.14, no packages), and `requirements.txt` doesn't list ray, torch, gymnasium or pymitter.
-- **Status:** open · **Notes:** (which Ray version was it last run with?)
+- **Status:** agreed (2026-11-27). Do it first in the env-correctness batch, so all later work and tests run in the pinned env.
+- **Decision (user agreed, "uv is the way to go"):** uv + `server/pyproject.toml` + committed `uv.lock`, **Python 3.11**.
+  - Dependency groups: **core** (networkx, pymitter, pydantic<2, numpy), **server** (flask, flask-socketio, eventlet, gunicorn, redis), **train** (torch, tianshou, pettingzoo, gymnasium), **ui** (pygame), **dev** (pytest).
+  - Remove `environment.yml` and the old `requirements.txt`. Docker (R10) installs from the lockfile.
+  - Pydantic stays < 2 for now; v2 migration is optional later.
+  - Verified working core versions (scratch env): Python 3.11, networkx 3.2.1, pydantic 1.10, numpy 1.x, pymitter 1.1.3, gymnasium 0.28.1.
 
 ### S6. The env tests disagree with the env
 - **Where:** `server/tests/cust_env/test_WhiteChapelEnv.py`
 - **What:** the tests expect one observation per step, police reward ±5, and Jack win reward 5. The env gives two observations, police 0, and Jack win 10. Either the tests or the env drifted. The tests describe the better design.
-- **Status:** open · **Notes:**
+- **Status:** agreed (2026-11-27) · **Notes:** keep the tests' intent and rewrite them for the new AEC env: only the acting agent observes; every observation has a correct action mask; zero-sum ±1 outcome; correct ending step for arrest, out-of-moves and Jack win; illegal actions raise. The old tests are removed with the RLlib env.
 
 ### S7. Jack's reward shaping isn't potential-based
 - **Where:** `server/cust_env/WhiteChapelEnv.py:187-211`
 - **What:** on each move Jack gets `-dist_to_goal / 12` (a per-step cost, not a difference of potentials), plus `+3*night` on finishing a night, +10 for a win and -5 for a loss. Arbitrary shaping can change which strategy is optimal. For example, the +3·night bonus can outweigh the win/loss gap, and the -dist term rewards the shortest path even when evasion is better. The police side has no shaping at all.
 - **Suggested fix:** R5.
-- **Status:** open · **Notes:**
+- **Status:** resolved by R5 (2026-11-27) · **Notes:** the agreed R5 reward design (zero-sum ±1, potential-based shaping, pluggable components) replaces this shaping.
 
 ### S8. `test_round_jackLose` is flaky
 - **Where:** `server/tests/test_Game.py:23`
 - **What:** it plays random, unseeded Jack moves and asserts the state sequence. When the random Jack happens to reach his hideout, the asserts fail. Same failure rate before and after the B4 changes (3/20 vs 2/20 runs).
 - **Suggested fix:** seed it, or pick Jack moves that avoid the hideout.
-- **Status:** open · **Notes:**
+- **Status:** agreed (2026-11-27), env-correctness batch · **Notes:** Jack picks any legal move except his hideout (guaranteed to run out of moves), and the randomness is seeded for reproducible failures.
 
 ---
 
@@ -255,30 +269,52 @@ Checked against `doc/Letters_From_whitechapel_rulebook.pdf`, pp. 15–18. Some o
 - **Rulebook (p. 16):** "a policeman can move up to a distance of two (0, 1, or 2) Crossings". Pawns may pass over other pawns but can't end on one.
 - **Code:** `MovementPlanner.getPossiblePoliceMoves` offers only neighbours in `gPolice`. 1- and 2-step moves exist (`GraphLoader.calcPoliceGraph:91-99`), but staying put (0) doesn't. Occupancy is checked only at the destination, which is correct.
 - **Effect:** police can't hold a blocking position, and S3 can happen.
-- **Status:** open · **Notes:**
+- **Status:** agreed (2026-11-27): implement per the rulebook (0, 1 or 2 crossings) in the env-correctness batch
 
 ### G2. Search order is fixed and doesn't stop at the first clue
 - **Rulebook (p. 17):** the detective *chooses* which adjacent circle to inspect next. "If it does [appear], he places a Clue marker … and that Policeman's action ends."
 - **Code:** `CluesAndSuspicion` queues adjacent spots in a fixed order (`graphFacade.adjSpots`), and after a clue it keeps going to the next spot.
 - **Effect:** police get more information than the rules allow, and the search order isn't a decision.
-- **Status:** open · **Notes:**
+- **Status:** agreed (2026-11-27), env-correctness batch, together with G3 (one action model below)
 
 ### G3. An officer can search and then arrest in the same turn
 - **Rulebook (p. 17):** "Each Policeman pawn can execute only one action … either look for clues or execute an arrest, but not both." An arrest names *one* adjacent circle.
 - **Code:** at each queued spot the policy picks Search or Arrest, so it can search spots 1–2 and then arrest at spot 3. It also can't arrest a spot without first walking the queue to it.
 - **Suggested fix:** model the officer's action as a choice, e.g. `arrest(spot)` for any adjacent spot, or `search` followed by choosing which spot to inspect next until a clue is found or none remain.
-- **Status:** open · **Notes:**
+- **Status:** agreed (2026-11-27), env-correctness batch. **Action model:** (1) first decision `arrest(X)` or `search(X)` for any adjacent spot X; (2) after `arrest(X)` the officer is done; (3) after `search(X)`: clue → done, else the next decision is `search(Y)` among the remaining unsearched adjacent spots (arrest masked); (4) an officer with no adjacent spots is skipped. Officers act in fixed order 1–5 (choosing the order stays an optional R9 extra).
 
 ### G4. Coach/alley moves are missing; token counts differ from the rulebook
 - **Rulebook (p. 14):** coach/alley tokens per night: 3/2, 2/2, 2/1, 1/1.
 - **Code:** only normal moves exist (`EscapeTheNight` has `todo` for coach/alley). The level configs say 3/2, 1/1, 1/1, 1/1. The old `Game.py` / `NavTree.py` path has coach/alley logic that the FSM path doesn't use.
 - **To verify:** the night-3 double murder, how police are re-placed in later nights (`Hell.police_alarmWhistle` picks 5 of "2 new yellow + 5 previous"), and the hideout rules.
-- **Status:** open · **Notes:** (intentional simplification for now?)
+- **Status:** agreed (2026-11-27), env-correctness batch. Implement per the rulebook (pp. 14, 19–21):
+  - **Coach:** two consecutive adjacent circles, may pass police crossings, both distinct from each other and from the start, both recorded as visited, uses two move-track spaces.
+  - **Alley:** any circle on the same block perimeter (`server/board/alley.json`), one move-track space.
+  - **Tokens per night (coach/alley):** 3/2, 2/2, 2/1, 1/1.
+  - **The last move onto the hideout must be normal.**
+  - **Move type is public** (the police see the token).
+  - **Night 3 double event:** two kills; police don't know the order; moving from the first to the second uses Jack's first move; police act first.
+  - **Jack actions:** `normal(X)`, `alley(X)`, coach as two decisions `coach(X)` → `coach(Y)`, all masked by the rules.
+  - **BeliefTracker:** coach (two steps ignoring police blocks, both visited), alley, double event (two possible starts, both visited).
 
 ### G5. Jack may get 16 moves per night instead of 15
 - **Code:** `Hell` sets the move track to index 4 and `MoveTracker.maxMoves = 19`. Jack moves at indices 4…19 (16 moves) before `JackHasNoValidMoves`. In simulation, games lost on time had 16 Jack turns.
 - **Rulebook (p. 18):** Jack loses if he hasn't reached his hideout "by the end of the last possible move on his move track sheet (square '15')".
-- **To verify:** the track indexing (is index 4 move I?) and whether Jack should have 15 moves.
+- **Verified against the rulebook pictures (pp. 6, 13–14):** the board's move track reads **V IV III II I | 1 2 … 15**. The Time of the Crime starts on I and moves *left* toward V each time Jack waits instead of killing, so waiting gives Jack *more* moves: 15 when killing at I, up to 19 at V. Code indices: 0=V … 4=I, 5=square 1 … 19=square 15; `Hell` always puts the kill at I (index 4).
+  - **Off-by-one confirmed:** Jack must stop at square 15 (index 19), but the code lets him move once more from there. A 16th move that reaches the hideout wins the night.
+  - **Waiting isn't modelled:** the kill is always at I (fewest moves for Jack); the kill-or-wait choice belongs to the simplified Hell phase (wretched, patrol tokens).
+- **Status:** agreed (2026-11-27), env-correctness batch
+- **Decision (user, 2026-11-27):**
+  - Fix the off-by-one per the rules: Jack's last move lands on square 15.
+  - **The Time of the Crime is part of the random setup:** sampled per night from I–V (Jack gets 15–19 moves). No kill-or-wait action is modelled, which keeps the setup simple.
+  - The sampling distribution is configurable and weighted **mostly to I** (15 moves) to keep training lean. Suggested default: I 80%, II–V 5% each.
+  - Night 3 double event: the two kills take the Time-of-the-Crime cell and the one to its right (rulebook p. 21).
+  - The belief tracker reads the moves left from `MoveTracker`, so it follows automatically.
+
+### G6. Declaring escape is optional in the rulebook; the code ends the night automatically
+- **Rulebook (p. 16, 18):** "If Jack moves onto his Hideout, he *may* declare that his escape was successful". Also: "Jack cannot declare his escape if he just used a Special Movement to move onto his Hideout. The last move that takes Jack into his Hideout must always be a normal move."
+- **Code:** `JackTracker.onJackMoved` ends the night as soon as Jack stands on his hideout.
+- **To decide:** make "declare escape" a Jack decision (rules-exact; allows bluffing by passing through), or keep it automatic after a normal move. The special-move restriction applies either way (see G4).
 - **Status:** open · **Notes:**
 
 ---
@@ -539,4 +575,4 @@ for k, v in sorted(stats.items()): print(f"  {k}: {v}")
 | 2026-11-26 | Initial review | — |
 | 2026-11-27 | Section 0 walkthrough | Section 0 agreed with clarifications. Added B7 (hideout belief), R8 (per-night training), R9 (police coordination); R6 notes record the alternating-training plan. Way of working: one item at a time. B1 agreed, to be resolved by the R1 port. R1 revised: existing library, no hand-written PPO; proposed PettingZoo AEC + SB3 MaskablePPO (opponent inside the env), Tianshou as fallback. R1 agreed: correct AEC env first; trainer to stay simple and swappable, starting with masked PPO; recurrent and other algorithms only after PPO's limits are reached. Masking declared critical, so primary trainer switched to Tianshou (TorchRL backup). B2 agreed: zero-sum ±1 outcome. R5 agreed: privileged log-belief potential, asymmetric critic, pluggable reward components. B3 agreed (resolved by AEC port). Added B8 (Jack must see public info: clues, empty searches, failed arrests, police beliefs), agreed. |
 | 2026-11-27 | B8 clarified; B4/B5/B7 implemented | B8: police-belief inputs for Jack are optional. Implemented `BeliefTracker` (particle filter + hideout posterior) with tests; NavTracker crash fixes; added S8 (flaky test) and G5 (16 vs 15 moves). |
-| 2026-11-27 | Review of the belief work | B8 corrected: Jack sees only what a player sees, no police beliefs. NavTracker removed; the UI nav graph now comes from `BeliefTracker.navGraph()`. Motion model: the deadline term stays (rules force Jack to be greedy), the goal bias to be fitted in self-play. Work moves to a new branch `rl-review`; `rlib_mlp` stays untouched. Root `Dockerfile`: missing from the backup copy (not deleted in-session), left as is; added R10 (deployment, later). B6 agreed: no LSTM at first, MLP sanity check then GNN; networks as plain PyTorch modules with a thin per-library adapter. |
+| 2026-11-27 | Review of the belief work | B8 corrected: Jack sees only what a player sees, no police beliefs. NavTracker removed; the UI nav graph now comes from `BeliefTracker.navGraph()`. Motion model: the deadline term stays (rules force Jack to be greedy), the goal bias to be fitted in self-play. Work moves to a new branch `rl-review`; `rlib_mlp` stays untouched. Root `Dockerfile`: missing from the backup copy (not deleted in-session), left as is; added R10 (deployment, later). B6 agreed: no LSTM at first, MLP sanity check then GNN; networks as plain PyTorch modules with a thin per-library adapter. S1 agreed; rule fixes to be done together as one env-correctness batch. S2 agreed (same batch, with G2/G3). S3/G1 agreed: rulebook is the reference; officers may stay put; no truncation, the env raises if a game exceeds 3,000 steps (bug detector). S4 agreed: league rebuilt in the port; pool/Elo/pruning design kept. S5 agreed: uv + pyproject + lockfile, Python 3.11, dependency groups. S6 agreed (rewrite env tests for the AEC env); S7 resolved by R5. S8 agreed (Jack avoids hideout, seeded). G2+G3 agreed: rulebook action model (arrest(X) or search(X); search continues on unsearched adjacent spots until a clue; skip officers with no spots). G4 agreed: coach, alley, token counts, normal-move-into-hideout, double event, all per rulebook. Added G6 (escape declaration optional). G5 verified from rulebook pictures (track V…I|1…15); off-by-one fix agreed; Time of the Crime randomised I–V, mostly I. |

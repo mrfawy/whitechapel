@@ -48,6 +48,7 @@ Each item has an ID (B = blocking bug, S = secondary issue, G = game-rule fideli
 | R5 | Rewards: pluggable, potential-based, privileged (log-belief at truth), asymmetric critic | — | agreed |
 | R8 | Train per night vs full game (bootstrap at night end) | — | open |
 | R9 | Police coordination: one shared network acting in sequence, no CTDE needed | — | open |
+| R10 | Deployment: Docker Compose server + client, play against the AI online | — | later |
 
 Section 0 (system understanding): **agreed** 2026-11-27.
 
@@ -392,6 +393,20 @@ Checked against `doc/Letters_From_whitechapel_rulebook.pdf`, pp. 15–18. Some o
 - **Status:** open
 - **Notes:**
 
+### R10. Deployment: play against the AI online (later)
+- **Goal (user, 2026-11-27):** once training is done, run server + client together with Docker Compose, so people can play against the AI online.
+- **Current state:**
+  - `docker-compose.yml` builds `server/` (`server/Dockerfile`, present) and `client/`, plus redis.
+  - The root `Dockerfile` (commit `12bb735`, 2021: Ubuntu 18.04 + Python + Docker-in-Docker) is tracked in git but was missing from the backup copy. It shows as deleted in the working tree, is not used by compose or CI, and is safe in git (`git restore Dockerfile`). The user decided to leave it for now.
+- **To do when we get there:**
+  - Pinned server dependencies (S5).
+  - Inference-only model loading: the trained Jack and police policies, without the training stack.
+  - The AI plays a side via the same FSM/command path the UI uses.
+  - The client lets a human choose Jack or police.
+  - Production web server settings.
+- **Status:** later
+- **Notes:**
+
 ---
 
 ## 6. Proposed order of work
@@ -517,4 +532,4 @@ for k, v in sorted(stats.items()): print(f"  {k}: {v}")
 | 2026-11-26 | Initial review | — |
 | 2026-11-27 | Section 0 walkthrough | Section 0 agreed with clarifications. Added B7 (hideout belief), R8 (per-night training), R9 (police coordination); R6 notes record the alternating-training plan. Way of working: one item at a time. B1 agreed, to be resolved by the R1 port. R1 revised: existing library, no hand-written PPO; proposed PettingZoo AEC + SB3 MaskablePPO (opponent inside the env), Tianshou as fallback. R1 agreed: correct AEC env first; trainer to stay simple and swappable, starting with masked PPO; recurrent and other algorithms only after PPO's limits are reached. Masking declared critical, so primary trainer switched to Tianshou (TorchRL backup). B2 agreed: zero-sum ±1 outcome. R5 agreed: privileged log-belief potential, asymmetric critic, pluggable reward components. B3 agreed (resolved by AEC port). Added B8 (Jack must see public info: clues, empty searches, failed arrests, police beliefs), agreed. |
 | 2026-11-27 | B8 clarified; B4/B5/B7 implemented | B8: police-belief inputs for Jack are optional. Implemented `BeliefTracker` (particle filter + hideout posterior) with tests; NavTracker crash fixes; added S8 (flaky test) and G5 (16 vs 15 moves). |
-| 2026-11-27 | Review of the belief work | B8 corrected: Jack sees only what a player sees, no police beliefs. NavTracker removed; the UI nav graph now comes from `BeliefTracker.navGraph()`. Motion model: the deadline term stays (rules force Jack to be greedy), the goal bias to be fitted in self-play. Work moves to a new branch `rl-review`; `rlib_mlp` stays untouched. |
+| 2026-11-27 | Review of the belief work | B8 corrected: Jack sees only what a player sees, no police beliefs. NavTracker removed; the UI nav graph now comes from `BeliefTracker.navGraph()`. Motion model: the deadline term stays (rules force Jack to be greedy), the goal bias to be fitted in self-play. Work moves to a new branch `rl-review`; `rlib_mlp` stays untouched. Root `Dockerfile`: missing from the backup copy (not deleted in-session), left as is; added R10 (deployment, later). |

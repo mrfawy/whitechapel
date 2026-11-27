@@ -2,8 +2,8 @@
 
 The guideline for training AI players for *Letters from Whitechapel*. It records what was wrong with the original training code, what was decided, what is built, and what comes next. Work through it in order; the next step is always in [Where we are](#where-we-are).
 
-- **Branch:** all work happens on `rl-review` (pushed to `git@github.com:mrfawy/whitechapel.git`). The review started from `rlib_mlp` at `d65e61d`, which stays untouched.
-- **History:** `git log rl-review`. This document describes the current state only.
+- **Branches:** `dev` is the active development branch (created from `rlib_mlp` at `d65e61d`, which stays untouched). Work happens on feature branches that are merged into `dev` by pull request on `git@github.com:mrfawy/whitechapel.git`.
+- **History:** `git log dev`. This document describes the current state only.
 
 ## Guiding principles
 

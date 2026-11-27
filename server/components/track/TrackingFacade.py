@@ -20,7 +20,7 @@ from components.track.ActiveSpotTracker import ActiveSpotTracker
 
 
 class TrackingFacade:
-    def __init__(self, ee: EventEmitter, graphFacade: GraphFacade, seed=None):
+    def __init__(self, ee: EventEmitter, graphFacade: GraphFacade, seed=None, belief: bool = True):
         super(TrackingFacade, self).__init__()
         self.ee = ee
         self.graphFacade = graphFacade
@@ -32,7 +32,8 @@ class TrackingFacade:
         # new police) inside the same JackMoved dispatch. pymitter calls listeners in
         # registration order.
         self.beliefTracker = BeliefTracker(
-            self.ee, self.policeTracker, self.moveTracker, self.graphFacade, seed=seed
+            self.ee, self.policeTracker, self.moveTracker, self.graphFacade, seed=seed,
+            enabled=belief,
         )
         self.jackTracker = JackTracker(self.ee, self.graphFacade)
         self.specialMoveTracker = SpecialMoveTracker(self.ee)

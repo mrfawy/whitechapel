@@ -48,7 +48,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 2. **Then the real stage 0** (random games) with the better weight. If it still crawls, the flat MLP is the limit: it has to learn from one-hot spot inputs which moves lead toward the hideout, a 195 × 195 relation that a fixed game never tests. Options for the user to choose from:
    - (a) Add a per-spot "distance to my hideout" feature to Jack's observation. Jack legitimately knows this, and it makes the relation trivial.
    - (b) Bring the GNN (step 6) forward.
-3. **Profile throughput.** Stage 0 measures ~22 Jack decisions/s per env (each decision includes ~12 police steps and the belief updates). That's slower than the ~670 env steps/s the env reached in its own benchmark, so find out where the time goes before long runs.
+3. **Profile throughput: done** (see P1). The police belief tracker took ~92% of the time. Stage 0 now switches it off against the random police, who never read it: **54 → 658 Jack decisions/s** per process.
 
 **Also pending (own PR, any time):** R11, which removes the legacy game code and brings the client up to the current rules (search/clue/arrest flow, coach/alley, declare).
 
@@ -84,7 +84,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 | G5 | Jack gets 16 moves instead of 15 | fixed |
 | G6 | Declaring escape should be Jack's choice | fixed |
 | G7 | Later-night placement can double-book a crossing | fixed |
-| P1 | Env too slow for RL | improved ~2×; profile again (next actions) |
+| P1 | Env too slow for RL | improved; belief off for Jack vs belief-free bots (12×); speed up the belief tracker before police training |
 | R1 | Training stack: PettingZoo AEC + Tianshou, masked PPO | done |
 | R2 | Observation and action spec | done |
 | R3 | GNN with per-node policy head | step 6 |
@@ -363,7 +363,12 @@ Checked against the rulebook (pp. 6, 10–21) and implemented per the rules. The
   - Location objects are built once per id.
   - The belief tracker uses float32 arrays and makes no copies when a filter drops nothing.
   - Seeded games are reproducible across processes; alley destinations used to come from an unordered set.
-- **Measured:** ~670 env steps/s per core in the env benchmark. Stage-0 training gets ~22 Jack decisions/s per env (each with ~12 police steps). That's lower than the benchmark suggests, so profile before long runs (next actions).
+- **Profiled (the stage-0 env: Jack vs random police, one night):** 54 Jack decisions/s in one process, each with ~10 police steps. **The police belief tracker takes ~92% of it**, mostly its particle move step (`BeliefTracker._move`), which loops in Python over particle positions with small arrays for all ~195 hideout hypotheses.
+- **Decision (user):** the belief is the police's main observation and stays on by default and wherever anything reads it (police learning, the heuristic police bot, watching, the server). The one exception is **Jack learning against belief-free police bots**: Jack never sees the belief (B8) and the random police don't read it, so there it's pure overhead.
+  - `WhitechapelEnv(police_belief=False)` (`Game(belief=False)`, `BeliefTracker(enabled=False)`) skips the tracker: **54 → 658 decisions/s (12×)**.
+  - It fails loudly: a police observation raises, and police reward weights must be 0. The game plays out exactly the same (tested: same seed and moves → same game).
+  - Stage 0 switches it off only for bots listed in `rl/bots.py` `BELIEF_FREE_POLICE` (just `random`).
+- **Later, before police training (stages 2–3):** speed up the tracker itself, by vectorising `_move` across particle positions (an estimated 3–5×), since police runs need the belief on every step.
 
 ---
 

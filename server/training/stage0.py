@@ -36,7 +36,7 @@ from tianshou.utils import TensorboardLogger
 from torch.utils.tensorboard import SummaryWriter
 
 from rl import policies
-from rl.bots import BOTS, bot
+from rl.bots import BELIEF_FREE_POLICE, BOTS, bot
 from rl.common import Side
 from rl.networks import Critic, MaskedActor
 from rl.policies import batch
@@ -49,7 +49,11 @@ HIDDEN = 256
 
 
 def envFactory(police: str, fixedSeed: Optional[int] = None, rewards: Optional[RewardConfig] = None):
-    """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
+    """A picklable env constructor (SubprocVectorEnv sends it to the workers).
+
+    Jack is learning, so nobody needs the police belief unless the police bot reads
+    it: belief tracking is off against belief-free bots (~12x faster).
+    """
     return functools.partial(
         SingleAgentEnv,
         Side.jack,
@@ -57,6 +61,7 @@ def envFactory(police: str, fixedSeed: Optional[int] = None, rewards: Optional[R
         fixedSeed=fixedSeed,
         single_night=True,
         rewards=rewards,
+        police_belief=police not in BELIEF_FREE_POLICE,
     )
 
 
@@ -96,6 +101,8 @@ def main():
                    help="weight of Jack's distance-to-hideout shaping (R5)")
     args = p.parse_args()
     rewards = RewardConfig(jack_distance=args.jack_distance)
+    if args.police in BELIEF_FREE_POLICE:  # no belief to shape police rewards with
+        rewards = RewardConfig(jack_distance=args.jack_distance, police_location=0.0, police_hideout=0.0)
     makeEnv = envFactory(args.police, args.fixed_seed, rewards)
 
     torch.manual_seed(args.seed)

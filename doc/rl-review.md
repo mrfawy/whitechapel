@@ -45,9 +45,12 @@ Each item gives the problem (as found in the original code), the decision, and w
 
 **Next actions, in order** (one change at a time, so each effect is visible):
 1. **Stronger shaping, on the fixed game: done.** With `JACK_DISTANCE=1.0`, the same fixed game went 0% → 6% → **74%** at ~31k decisions (passed), against 0% → 0% → 2% → 60% at ~41k with 0.1. That's about 10k decisions sooner, but there's still nothing for the first ~10k, so weak shaping is only part of the slow start. Keep 1.0 for the next runs. (One run each, so the gap may be partly luck.)
-2. **Then the real stage 0** (random games) with the better weight. If it still crawls, the flat MLP is the limit: it has to learn from one-hot spot inputs which moves lead toward the hideout, a 195 × 195 relation that a fixed game never tests. Options for the user to choose from:
-   - (a) Add a per-spot "distance to my hideout" feature to Jack's observation. Jack legitimately knows this, and it makes the relation trivial.
-   - (b) Bring the GNN (step 6) forward.
+2. **Real stage 0 with the stronger shaping: failed.** Run `stage0-20261127-170356`: random games, random police, `JACK_DISTANCE=1.0`, belief off, 300k decisions in 14 min.
+   - Jack's win rate stayed at 1–6%, against 1% for a random Jack (target 21%).
+   - Mean return was flat at about −0.45, so he didn't even learn to approach the hideout. Episodes stayed at ~14 decisions (mostly out of moves), and entropy barely fell (2.5 → 2.1).
+   - **Conclusion:** the pipeline works (the fixed game is learned), but the flat MLP can't generalise "move toward my hideout" across random setups. From one-hot spot inputs it would have to learn a 195 × 195 relation between positions and hideouts. **Decision for the user:**
+     - (a) Add a per-spot "distance to my hideout" feature to Jack's observation. Jack legitimately knows this, and it makes the relation easy to learn. A cheap, direct test.
+     - (b) Bring the GNN (step 6) forward: it gets the board structure for free.
 3. **Profile throughput: done** (see P1). The police belief tracker took ~92% of the time. Stage 0 now switches it off against the random police, who never read it: **54 → 658 Jack decisions/s** per process.
 
 **Also pending (own PR, any time):** R11, which removes the legacy game code and brings the client up to the current rules (search/clue/arrest flow, coach/alley, declare).

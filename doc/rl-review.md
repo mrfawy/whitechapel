@@ -547,22 +547,20 @@ The bots double as the **R7 baselines** and stay in the self-play pool (R6.3).
 
 ---
 
-## 6. Proposed order of work
+## 6. Order of work (updated 2026-11-27, after the walkthrough)
 
-| Step | Work | Items |
-|------|------|-------|
-| 1 | Fix belief tracking + night reset; add invariant tests | B4, B5 |
-| 2 | Observe only the acting agent; zero-sum rewards; side-effect-free legal moves; truncation | B2, B3, S1, S3, S6 |
-| 3 | Decide on rule fidelity and fix the police action model | G1–G4, S2 |
-| 4 | Speed up the env (cached board, numpy precomputation) | P1 |
-| 5 | Port to PettingZoo AEC + own masked PPO; MLP sanity run, Jack vs scripted police, single night | R1, R2, B6 |
-| 6 | GNN with per-node action head | R3 |
-| 7 | Police vs scripted Jack, then self-play pool with real-match Elo | R5, R6, S4 |
-| 8 | Baselines / IS-MCTS for comparison | R7 |
+All items are decided. Implementation order:
 
-**Notes:**
-
----
+| Step | Work | Items | State |
+|------|------|-------|-------|
+| 1 | Belief tracker (particle filter, hideout narrowing), NavTracker removed | B4, B5, B7 | **done** (`0750c7d`) |
+| 2 | **Env-correctness batch**, starting with uv/pyproject/lockfile; then legal-move queries without side effects, rulebook search/arrest model, officers may stay put, coach/alley/double event, 15-move fix + random Time of the Crime, `declare` action, flaky test, bug-detector step cap; belief tracker extended for special moves / double event / declare; simple speed-ups | S5 first, then S1, S2, S3/G1, G2, G3, G4, G5, G6, S8, P1 | next |
+| 3 | PettingZoo AEC env: acting agent only, R2 observations/actions, R5 pluggable rewards (zero-sum ±1 + potentials, privileged critic inputs), real outcomes in `info`; new env tests | B2, B3, B8, R2, R5, S4 (outcomes), S6 | |
+| 4 | Tianshou port, masked PPO with plain MLP; R6 stage 0 (one-night sanity check) | R1, B1, B6, R6.1 | |
+| 5 | Scripted bots + R6 stages 1–2 (whole-game episodes) | R6.2, R8 | |
+| 6 | GNN with per-node policy head, separate actor/critic | R3 | |
+| 7 | Alternating self-play league (pool, PFSP, Elo from real matches, pruning) + evaluation | R6.3, R6.4, S4, R9 | |
+| later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
 
 ## 7. Open questions
 
@@ -574,6 +572,10 @@ The bots double as the **R7 baselines** and stay in the self-play pool (R6.3).
 6. Is the `server/ai/` directory (SB3 / older RLlib envs) still needed, or can it be archived?
 
 **Answers:**
+- **1:** both sides are trained (two networks, alternating self-play, section 0); the README leans toward a strong police AI.
+- **2:** answered. The rulebook is the reference; G1–G6 get implemented per the rules (only the Hell setup stays randomised, section 0).
+- **4:** moot, since RLlib is being replaced (R1).
+- **3, 5, 6:** still open. 3 matters by step 4; 5 and 6 can wait.
 
 ---
 

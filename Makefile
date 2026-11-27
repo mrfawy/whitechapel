@@ -20,6 +20,8 @@ tensorboard-stop:
 	$(MAKE) -C server tensorboard-stop
 train-stage0:
 	$(MAKE) -C server stage0
+watch:
+	$(MAKE) -C server watch
 
 docker-build:
 	docker-compose build

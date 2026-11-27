@@ -79,3 +79,40 @@ def test_fixed_seed_replays_the_same_game():
     for start, trace, outcome in games[1:]:
         assert all(np.array_equal(start[k], games[0][0][k]) for k in start)
         assert trace == games[0][1] and outcome == games[0][2]
+
+
+def test_checkpoint_round_trip_plays_legal_moves(tmp_path):
+    from rl import policies
+    from rl.env import WhitechapelEnv
+    import random
+
+    env = WhitechapelEnv(single_night=True)
+    actor = MaskedActor(env.observation_space(Side.jack), env.action_space(Side.jack).n, hidden=32)
+    critic = Critic(env.observation_space(Side.jack), hidden=32)
+    path = tmp_path / "run" / "best.pt"
+    policies.save(path, Side.jack, actor, critic, hidden=32, meta={"run": "test", "win_rate": 0.5})
+
+    loaded, side, meta = policies.loadActor(path)
+    assert side == Side.jack and meta["win_rate"] == 0.5
+    jack = policies.trainedPolicy(path, greedy=True)
+    rng = random.Random(0)
+    env.reset(seed=4)
+    while not all(env.terminations.values()):
+        agent = env.agent_selection
+        a = jack(env, agent, rng) if agent == Side.jack else rng.choice(env.legalActions())
+        assert a in env.legalActions()
+        env.step(a)
+
+
+def test_render_draws_the_board(monkeypatch):
+    pytest.importorskip("pygame")  # needs the ui group
+    pytest.importorskip("scipy")
+    monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")  # no window
+    from rl.env import WhitechapelEnv
+
+    env = WhitechapelEnv(single_night=True, render_mode="human")
+    env.reset(seed=1)
+    for _ in range(5):
+        env.step(env.legalActions()[0])
+    assert env.ui is not None and env.ui.game is env.game
+    env.close()

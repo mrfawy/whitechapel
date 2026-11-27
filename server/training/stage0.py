@@ -8,9 +8,11 @@ points) within the budget. If it doesn't, fix the pipeline before anything else.
     cd server && uv run python -m training.stage0 --decisions 300000
     make stage0                                       # same, plus TensorBoard
 
-Progress goes to TensorBoard (training/logs/tb/stage0-<time>): Tianshou's own
-train/test/update curves plus eval/jack_win_rate. The console gets one line per
-epoch.
+Each run has a name (stage0[-fixedN]-<time>) used for both its outputs:
+  training/logs/tb/<run>/        TensorBoard: Tianshou's train/test/update curves
+                                 plus eval/jack_win_rate
+  training/checkpoints/<run>/    best.pt (highest evaluation win rate), last.pt
+The console gets one line per epoch. Watch a checkpoint play: make watch.
 """
 
 import argparse
@@ -33,17 +35,20 @@ from tianshou.trainer import OnPolicyTrainerParams
 from tianshou.utils import TensorboardLogger
 from torch.utils.tensorboard import SummaryWriter
 
+from rl import policies
 from rl.bots import BOTS, bot
 from rl.common import Side
 from rl.networks import Critic, MaskedActor
+from rl.policies import batch
 from rl.rewards import RewardConfig
 from rl.single_agent import SingleAgentEnv
 
 CHECKPOINTS = Path(__file__).parent / "checkpoints"
 TB_LOGS = Path(__file__).parent / "logs" / "tb"
+HIDDEN = 256
 
 
-def envFactory(police: str, fixedSeed: Optional[int] = None):
+def envFactory(police: str, fixedSeed: Optional[int] = None, rewards: Optional[RewardConfig] = None):
     """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
     return functools.partial(
         SingleAgentEnv,
@@ -51,13 +56,8 @@ def envFactory(police: str, fixedSeed: Optional[int] = None):
         opponent=bot(Side.police, police),
         fixedSeed=fixedSeed,
         single_night=True,
+        rewards=rewards,
     )
-
-
-def batch(obs):
-    if isinstance(obs, dict):
-        return {k: batch(v) for k, v in obs.items()}
-    return np.asarray(obs)[None]
 
 
 def winRate(makeEnv, actor, episodes: int, seed: int) -> float:
@@ -92,16 +92,19 @@ def main():
                    help="scripted police from rl/bots.py")
     p.add_argument("--fixed-seed", type=int, default=None,
                    help="pipeline check: replay this one game every episode")
+    p.add_argument("--jack-distance", type=float, default=RewardConfig().jack_distance,
+                   help="weight of Jack's distance-to-hideout shaping (R5)")
     args = p.parse_args()
-    makeEnv = envFactory(args.police, args.fixed_seed)
+    rewards = RewardConfig(jack_distance=args.jack_distance)
+    makeEnv = envFactory(args.police, args.fixed_seed, rewards)
 
     torch.manual_seed(args.seed)
     baseline = winRate(makeEnv, None, args.eval_episodes, seed=10_000)
     print(f"random Jack wins {baseline:.1%} of single nights against {args.police} police")
 
     probe = makeEnv()
-    actor = MaskedActor(probe.observation_space, probe.action_space.n)
-    critic = Critic(probe.observation_space)
+    actor = MaskedActor(probe.observation_space, probe.action_space.n, hidden=HIDDEN)
+    critic = Critic(probe.observation_space, hidden=HIDDEN)
     policy = ProbabilisticActorPolicy(
         actor=actor,
         dist_fn=lambda logits: Categorical(logits=logits),
@@ -114,7 +117,7 @@ def main():
         policy=policy,
         critic=critic,
         optim=AdamOptimizerFactory(lr=3e-4),
-        gamma=RewardConfig().gamma_jack,
+        gamma=rewards.gamma_jack,
         gae_lambda=0.95,
         eps_clip=0.2,
         ent_coef=0.01,
@@ -129,27 +132,36 @@ def main():
     testCollector = Collector(algorithm, testEnvs)
 
     name = "stage0" if args.fixed_seed is None else f"stage0-fixed{args.fixed_seed}"
-    runDir = TB_LOGS / f"{name}-{datetime.now():%Y%m%d-%H%M%S}"
-    writer = SummaryWriter(str(runDir))
+    run = f"{name}-{datetime.now():%Y%m%d-%H%M%S}"
+    checkpoints = CHECKPOINTS / run
+    writer = SummaryWriter(str(TB_LOGS / run))
     writer.add_text("args", str(vars(args)))
     writer.add_scalar("eval/random_jack_win_rate", baseline, 0)
     logger = TensorboardLogger(writer, update_interval=1)  # counted in updates, not steps
-    print(f"logging to {runDir} (view: make tensorboard)", flush=True)
+    print(f"run {run}: TensorBoard (make tensorboard) and {checkpoints}", flush=True)
 
-    start, envStep = time.time(), 0
+    start, envStep, lastRate = time.time(), 0, 0.0
 
     def onTest(epoch, step):
         nonlocal envStep
         envStep = step or 0
+        testEnvs.set_env_attr("finishedEpisodes", 0)
+        testEnvs.set_env_attr("jackWins", 0)
 
     def jackWinRate(stats) -> float:
-        # Jack's episode return is +-1 for the outcome plus shaping that stays well
-        # inside (-1, 1), so a positive return means Jack won.
-        rate = float(np.mean(stats.returns > 0)) if len(stats.returns) else 0.0
-        writer.add_scalar("eval/jack_win_rate", rate, envStep)
+        # from the real outcomes the test envs counted, not from returns (shaping
+        # can push a lost game's return above 0)
+        nonlocal lastRate
+        games = sum(testEnvs.get_env_attr("finishedEpisodes"))
+        lastRate = sum(testEnvs.get_env_attr("jackWins")) / games if games else 0.0
+        writer.add_scalar("eval/jack_win_rate", lastRate, envStep)
         print(f"{envStep:>8} decisions  {time.time() - start:6.0f}s  "
-              f"Jack win rate {rate:.1%} (random {baseline:.1%})", flush=True)
-        return rate
+              f"Jack win rate {lastRate:.1%} (random {baseline:.1%})", flush=True)
+        return lastRate
+
+    def saveCheckpoint(fileName: str, rate: float):
+        meta = {"run": run, "decisions": envStep, "win_rate": rate, "args": vars(args)}
+        policies.save(checkpoints / fileName, Side.jack, actor, critic, HIDDEN, meta)
 
     result = algorithm.run_training(
         OnPolicyTrainerParams(
@@ -158,6 +170,7 @@ def main():
             test_step_num_episodes=args.eval_episodes,
             test_fn=onTest,
             compute_score_fn=jackWinRate,
+            save_best_fn=lambda _: saveCheckpoint("best.pt", lastRate),
             stop_fn=lambda rate: rate >= baseline + args.target,
             max_epochs=max(1, args.decisions // args.epoch),
             epoch_num_steps=args.epoch,
@@ -174,8 +187,8 @@ def main():
     verdict = "PASS" if best >= baseline + args.target else "FAIL"
     print(f"{verdict}: best win rate {best:.1%} vs random {baseline:.1%} (target +{args.target:.0%})")
 
-    CHECKPOINTS.mkdir(exist_ok=True)
-    torch.save({"actor": actor.state_dict(), "critic": critic.state_dict()}, CHECKPOINTS / "stage0_jack.pt")
+    saveCheckpoint("last.pt", lastRate)
+    print(f"saved {checkpoints / 'best.pt'} (win rate {best:.1%}) and last.pt")
     envs.close()
     testEnvs.close()
     writer.close()

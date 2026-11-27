@@ -40,6 +40,10 @@ class SingleAgentEnv(gymnasium.Env):
         self.side = Side(side)
         self.opponent = opponent
         self.fixedSeed = fixedSeed
+        # finished episodes and Jack wins since the last reset of these counters;
+        # evaluation reads them from the worker processes (VectorEnv.get_env_attr)
+        self.finishedEpisodes = 0
+        self.jackWins = 0
         self.env = WhitechapelEnv(**envKwargs)
         self.observation_space = self.env.observation_space(side)
         self.action_space = self.env.action_space(side)
@@ -64,6 +68,8 @@ class SingleAgentEnv(gymnasium.Env):
         if done:
             end = self.env.infos[self.side]
             info = {"jack_won": float(end["winner"] == Side.jack), "outcome": int(end["outcome"])}
+            self.finishedEpisodes += 1
+            self.jackWins += end["winner"] == Side.jack
         return self.env.observe(self.side), reward, done, False, info
 
     def _opponentPlays(self):

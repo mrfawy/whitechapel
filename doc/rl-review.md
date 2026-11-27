@@ -492,8 +492,10 @@ The bots double as the R7 baselines and keep a share of the self-play pool (R6.3
   - `common.py`: the shared enums `Side` (the two agents) and `Outcome` (how an episode ended).
   - `single_agent.py`: one side learns while a frozen opponent plays inside `step()`.
   - `networks.py`: plain PyTorch networks.
+  - `policies.py`: the checkpoint format (`save`, `loadActor`) and `trainedPolicy(path)`, which plays a checkpoint like a bot.
 - **`server/training/`:**
   - Stage runners (`stage0.py`; stages 1–2 next).
+  - `watch.py`: play one game on the pygame board with any mix of bots and checkpoints.
   - The self-play league (R6.3) and evaluation (R6.4) at step 7.
 - **Env options:** `single_night` (R8), `rewards=RewardConfig(...)`, `reset(seed=…)`. The Time-of-the-Crime distribution becomes an option when a stage needs it.
 
@@ -577,11 +579,14 @@ From `server/`, or use the top-level shortcuts in brackets:
 |---|---|
 | `make sync-train` | install the training dependencies (CPU torch, Tianshou, TensorBoard) |
 | `make test` [`make test-server`] | run the tests |
-| `make stage0` [`make train-stage0`] | start TensorBoard in the background (skipped if it's already up), then train stage 0; knobs `DECISIONS EPOCH ENVS EVAL POLICE FIXED_SEED` (the last replays one game every episode, as a pipeline check) |
+| `make stage0` [`make train-stage0`] | start TensorBoard in the background (skipped if it's already up), then train stage 0; knobs `DECISIONS EPOCH ENVS EVAL POLICE FIXED_SEED JACK_DISTANCE` (`FIXED_SEED` replays one game every episode, as a pipeline check; `JACK_DISTANCE` sets Jack's distance-shaping weight) |
 | `make tensorboard` / `make tensorboard-stop` | start / stop TensorBoard at http://localhost:6006 |
+| `make watch` | play one game on the pygame board; knobs `JACK POLICE` (a bot name or a checkpoint `.pt`), `SEED`, `NIGHT=1` (night 1 only), `DELAY` (seconds per Jack decision), `GREEDY=1` (trained policies take their most likely action instead of sampling) |
 | `make help` | list the targets |
 
-- Stage 0 stops on its own once it reaches the target, and saves `training/checkpoints/stage0_jack.pt` at the end.
+- **Runs and checkpoints:** each run has one name (`stage0[-fixedN]-<time>`) used for its TensorBoard folder `training/logs/tb/<run>/` and its checkpoint folder `training/checkpoints/<run>/`. That folder holds `best.pt` (highest evaluation win rate, saved whenever it improves) and `last.pt` (end of the run). A checkpoint stores the actor and critic weights plus the run, the decision count, the win rate and the arguments (`rl/policies.py`).
+- Stage 0 stops on its own once it reaches the target. Its evaluation counts real outcomes (wins reported by the test envs), not positive returns, so stronger shaping can't make a loss look like a win.
+- Watching a run's best Jack on the game it trained on: `make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3`. The window shows the board (Jack's true position, each officer in its own colour and number with a ring on the active one, the police's location belief in red and hideout belief in green, crime scenes, clues, empty searches and failed arrests). Next to it, an info panel shows the night, the phase (e.g. "Jack is on his hideout: declare?", "Clues: searching (no arrest now)"), the active player, Jack's moves and tokens left, tonight's counts, the result, and a running log of every move, search and arrest. The renderer reads the game's own events (`ui/UIEventLog.py`), so it works wherever the env renders (`WhitechapelEnv(render_mode="human")`). The console prints one line per Jack decision and the result.
 - Logs (`training/logs/`) and checkpoints are gitignored.
 
 ---

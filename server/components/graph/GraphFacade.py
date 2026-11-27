@@ -1,4 +1,4 @@
-from typing import List
+from typing import Dict, FrozenSet, List, Tuple
 import networkx as nx
 import GraphLoader as gl
 from components.graph.BoardGraph import BoardGraph
@@ -8,14 +8,26 @@ from components.graph.PoliceGraph import PoliceGraph, PoliceLocation
 import GraphTraversal as gt
 
 
+# The board never changes at runtime, so it's loaded once per process and shared
+# by every GraphFacade (doc/rl-review.md P1).
+_BOARD = None
+# spot id -> [(neighbour spot id, [crossing-id set of each connecting street path])]
+_MOVE_PATHS: Dict[str, List[Tuple[str, List[FrozenSet[str]]]]] = {}
+
+
 class GraphFacade:
-    def __init__(self, graph: nx.Graph = None):
+    def __init__(self):
         super(GraphFacade, self).__init__()
-        if not graph:
-            self.g = gl.loadGraph()
-        self.gBoard = BoardGraph(self.g)
-        self.gPolice = PoliceGraph(gl.calcPoliceGraph(self.g))
-        self.gJack = JackGraph(gl.calcJackGraph(self.g))
+        global _BOARD
+        if _BOARD is None:
+            g = gl.loadGraph()
+            _BOARD = (
+                g,
+                BoardGraph(g),
+                PoliceGraph(gl.calcPoliceGraph(g)),
+                JackGraph(gl.calcJackGraph(g)),
+            )
+        self.g, self.gBoard, self.gPolice, self.gJack = _BOARD
 
     def getAllSpots(self) -> List[JackLocation]:
         return self.gJack.getAllLocations()
@@ -55,32 +67,34 @@ class GraphFacade:
     def getPossibleNormalMoves(
         self, jackLoc: JackLocation, policeLocations: List[PoliceLocation]
     ) -> List[JackLocation]:
-        res = list()
-        if jackLoc:
-            node = jackLoc.id
-            gJack: nx.Graph = self.gJack.gJack
-            gBoard: nx.Graph = self.gBoard.gBoard
-            for m in list(nx.neighbors(gJack, node)):
-                # jack can't cross police
-                subsetBoard = gt.subGraphSpotView(gBoard, [node, m])
+        if not jackLoc:
+            return []
+        police = {l.id for l in policeLocations}
+        return [
+            self.gJack.populateJackLoc(m)
+            for m, paths in self.normalMovePaths(jackLoc.id)
+            # jack can't cross police: legal if some connecting street avoids them
+            if any(not (p & police) for p in paths)
+        ]
 
-                canCross = False
-                for p in gt.allPaths(subsetBoard, node, m):
-                    intermediateCrossings = set(
-                        [v for v in p if gt.isCrossing(gBoard, v)]
-                    )
+    def normalMovePaths(self, spotId: str) -> List[Tuple[str, List[FrozenSet[str]]]]:
+        """Each neighbouring spot, with the crossings on every street path to it.
 
-                    if not intermediateCrossings.intersection(
-                        [l.id for l in policeLocations]
-                    ):
-                        canCross = True
-
-                if canCross:
-                    res.append(m)
-
-        out = [self.gJack.populateJackLoc(n) for n in res]
-
-        return out
+        Computed once per spot and cached; shared by Jack's real moves and the
+        belief tracker.
+        """
+        if spotId not in _MOVE_PATHS:
+            gBoard = self.gBoard.gBoard
+            out = []
+            for m in nx.neighbors(self.gJack.gJack, spotId):
+                sub = gt.subGraphSpotView(gBoard, [spotId, m])
+                paths = [
+                    frozenset(v for v in p if gt.isCrossing(gBoard, v))
+                    for p in gt.allPaths(sub, spotId, m)
+                ]
+                out.append((m, paths))
+            _MOVE_PATHS[spotId] = out
+        return _MOVE_PATHS[spotId]
 
     def dist(self, src: JackLocation, dst: JackLocation) -> int:
         return self.gJack.dist(src, dst)

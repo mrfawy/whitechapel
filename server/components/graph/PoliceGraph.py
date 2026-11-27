@@ -20,6 +20,7 @@ class PoliceGraph:
 
         logging.debug(self.gPolice.nodes)
         self.yellowMarkedSpots = None
+        self._locCache = {}
 
         self.id_idx = {}
         self.idx_id = {}
@@ -38,16 +39,19 @@ class PoliceGraph:
         return self.yellowMarkedSpots
 
     def populatePoliceLoc(self, id: str):
+        if id in self._locCache:
+            return self._locCache[id]
         if id not in self.gPolice.nodes:
             raise ValueError(f"invalid id:{id}")
         n = self.gPolice.nodes[id]
-        return PoliceLocation(
+        self._locCache[id] = PoliceLocation(
             id=id,
             idx=self.id_idx[id],
             x=float(n["x"]),
             y=float(n["y"]),
             marked=bool(n["marked"]),
         )
+        return self._locCache[id]
 
     def getAllLocations(self) -> List[PoliceLocation]:
         return [self.populatePoliceLoc(n) for n in self.gPolice.nodes]

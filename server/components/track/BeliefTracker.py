@@ -45,7 +45,6 @@ import networkx as nx
 import numpy as np
 from pymitter import EventEmitter
 
-import GraphTraversal as gt
 from components.graph.GraphFacade import GraphFacade
 from components.graph.JackGraph import JackLocation
 from components.track.MoveTracker import MoveTracker
@@ -63,8 +62,6 @@ from events.PoliceEvent import ArrestFailed
 
 # The board never changes, so these are computed once per process.
 _DIST: Optional[np.ndarray] = None  # spot-to-spot shortest path lengths, by spot idx
-# spot idx -> [(neighbour spot idx, [crossing-id sets, one per connecting path])]
-_MOVE_PATHS: Dict[int, List[Tuple[int, List[FrozenSet[str]]]]] = {}
 
 
 def _distances(gf: GraphFacade) -> np.ndarray:
@@ -96,23 +93,6 @@ def _alley(gf: GraphFacade, u: int) -> List[int]:
             v.idx for v in gf.getAlleyDestinations(gf.gJack.populateJackLoc(gf.gJack.idx_id[u]))
         ]
     return _ALLEY[u]
-
-
-def _movePaths(gf: GraphFacade, u: int) -> List[Tuple[int, List[FrozenSet[str]]]]:
-    """Same move rule as GraphFacade.getPossibleNormalMoves, cached per spot."""
-    if u not in _MOVE_PATHS:
-        gJack, gBoard = gf.gJack, gf.gBoard.gBoard
-        uid = gJack.idx_id[u]
-        out = []
-        for vid in nx.neighbors(gJack.gJack, uid):
-            sub = gt.subGraphSpotView(gBoard, [uid, vid])
-            paths = [
-                frozenset(x for x in p if gt.isCrossing(gBoard, x))
-                for p in gt.allPaths(sub, uid, vid)
-            ]
-            out.append((gJack.id_idx[vid], paths))
-        _MOVE_PATHS[u] = out
-    return _MOVE_PATHS[u]
 
 
 def _logsumexp(x: np.ndarray, axis: int) -> np.ndarray:
@@ -314,7 +294,7 @@ class BeliefTracker:
         visited[:, self.starts] = True  # double event: both crime scenes are on his sheet
         hyp = self.rng.choice(self.S, size=n, p=self.hideoutBelief)
         return Particles(
-            loc, visited, hyp, np.zeros((n, self.S)), loc[:, None]
+            loc, visited, hyp, np.zeros((n, self.S), dtype=np.float32), loc[:, None]
         )
 
     def _apply(self, op: tuple):
@@ -334,14 +314,17 @@ class BeliefTracker:
         kind = op[0]
         if kind == "move":
             p = self._move(p, op[1], op[2], op[3])
-        elif kind == "empty":
-            p = p.take(~p.visited[:, op[1]])
-        elif kind == "clue":
-            p = p.take(p.visited[:, op[1]])
-        elif kind == "arrest":
-            p = p.take(p.loc != op[1])
         else:
-            raise ValueError(kind)
+            if kind == "empty":
+                keep = ~p.visited[:, op[1]]
+            elif kind == "clue":
+                keep = p.visited[:, op[1]]
+            elif kind == "arrest":
+                keep = p.loc != op[1]
+            else:
+                raise ValueError(kind)
+            if not keep.all():  # copying the arrays only when something is dropped
+                p = p.take(keep)
         if len(p) == 0:
             return None
         if len(p) < refillTo:
@@ -355,7 +338,7 @@ class BeliefTracker:
         ll = p.ll.copy()
         # the second coach leg also depends on where the coach started
         prev = p.path[:, -2] if kind == "coach2" else np.full(len(p), -1)
-        for u, pv in {(int(a), int(b)) for a, b in zip(p.loc, prev)}:
+        for u, pv in np.unique(np.stack([p.loc, prev], axis=1), axis=0).tolist():
             members = np.flatnonzero((p.loc == u) & (prev == pv))
             legal = np.array(self._destinations(u, kind, police, pv), dtype=np.int64)
             u = np.int64(u)
@@ -376,7 +359,6 @@ class BeliefTracker:
         p.loc = newLoc[alive]
         p.path = np.concatenate([p.path, p.loc[:, None]], axis=1)
         rows = np.arange(len(p))
-        p.visited = p.visited.copy()
         p.visited[rows, p.loc] = True
         return p
 
@@ -395,7 +377,9 @@ class BeliefTracker:
     def _legalMoves(self, u: int, police: FrozenSet[str]) -> List[int]:
         # legal if at least one connecting path avoids every police-held crossing
         return [
-            v for v, paths in _movePaths(self.gf, u) if any(not (p & police) for p in paths)
+            self.gf.gJack.id_idx[v]
+            for v, paths in self.gf.normalMovePaths(self.gf.gJack.idx_id[u])
+            if any(not (p & police) for p in paths)
         ]
 
     def _replay(self) -> Optional[Particles]:

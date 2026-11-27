@@ -50,7 +50,7 @@ Each item has an ID (B = blocking bug, S = secondary issue, G = game-rule fideli
 | G5 | Jack may get 16 moves per night instead of 15 | Verified | fixed |
 | G6 | Declaring escape is optional (rulebook); code ends the night automatically | Read | fixed |
 | G7 | Later-night police placement can put two officers on one crossing | Read | fixed |
-| P1 | Env is too slow for RL (~385 env steps/s per core) | Verified | agreed (simple optimizations + parallel envs, no 2nd engine) |
+| P1 | Env is too slow for RL (~385 env steps/s per core) | Verified | fixed (~2× faster; parallel envs at step 4) |
 | R1 | Training stack: PettingZoo AEC env + Tianshou (masking critical), masked PPO first | — | agreed |
 | R2 | Observation and action spec for both sides | — | agreed |
 | R3 | GNN: board graph, per-node policy head, separate actor/critic, plain PyTorch | — | agreed |
@@ -380,6 +380,13 @@ Checked against `doc/Letters_From_whitechapel_rulebook.pdf` (pp. 6, 10–21). Pe
   - BeliefTracker: float32, no copies when nothing is dropped.
   - Scale with parallel envs (Tianshou subprocess vector envs) rather than deeper rewrites.
   - Nothing invasive (event bus, pydantic models stay as they are). Each change is measured and kept readable.
+- **Done (2026-11-27, step 2 commit 5):**
+  - `GraphFacade` loads the board once per process and shares it (the board is never modified at runtime).
+  - `GraphFacade.normalMovePaths()`: one cached legal-move table used by Jack's real moves *and* the belief tracker; BeliefTracker's duplicate copy removed.
+  - Location objects (`JackLocation`/`PoliceLocation`) built once per id.
+  - BeliefTracker: float32 log-likelihoods, no array copies when a filter drops nothing, `np.unique` instead of a Python set.
+  - **Measured:** same 30 seeded games (identical 4,553 steps), paired runs on a loaded machine: **~2× faster** (e.g. 328 → 631 steps/s). The test suite went from ~12 s to ~3–5 s. What remains is mostly the belief tracker's particle update, which is inherent; scale further with parallel envs (step 4).
+  - **Found: games weren't reproducible from a seed.** Alley destinations came from a Python `set` of strings, whose order changes between processes. Now sorted; seeded games are identical across hash seeds. **For step 3:** the env's `seed` must also seed the belief tracker's numpy generator.
 
 ---
 
@@ -592,8 +599,8 @@ All items are decided. Implementation order:
 | Step | Work | Items | State |
 |------|------|-------|-------|
 | 1 | Belief tracker (particle filter, hideout narrowing), NavTracker removed | B4, B5, B7 | **done** (`0750c7d`) |
-| 2 | **Env-correctness batch**, starting with uv/pyproject/lockfile; then legal-move queries without side effects, rulebook search/arrest model, officers may stay put, coach/alley/double event, 15-move fix + random Time of the Crime, `declare` action, flaky test, bug-detector step cap; belief tracker extended for special moves / double event / declare; simple speed-ups | S5 ✔, S1 ✔, S2 ✔, S3/G1 (not needed), G2 ✔, G3 ✔, G5 ✔, G7 ✔, S8 ✔, S9 ✔; G4 ✔, G6 ✔; remaining: P1 | in progress |
-| 3 | PettingZoo AEC env: acting agent only, R2 observations/actions, R5 pluggable rewards (zero-sum ±1 + potentials, privileged critic inputs), real outcomes in `info`; new env tests | B2, B3, B8, R2, R5, S4 (outcomes), S6 | |
+| 2 | **Env-correctness batch**, starting with uv/pyproject/lockfile; then legal-move queries without side effects, rulebook search/arrest model, officers may stay put, coach/alley/double event, 15-move fix + random Time of the Crime, `declare` action, flaky test, bug-detector step cap; belief tracker extended for special moves / double event / declare; simple speed-ups | S5 ✔, S1 ✔, S2 ✔, S3/G1 (not needed), G2 ✔, G3 ✔, G5 ✔, G7 ✔, S8 ✔, S9 ✔; G4 ✔, G6 ✔, P1 ✔ | **done** (`2e8030c`…) |
+| 3 | PettingZoo AEC env: acting agent only, R2 observations/actions, R5 pluggable rewards (zero-sum ±1 + potentials, privileged critic inputs), real outcomes in `info`; bug-detector step cap; `seed` seeds `random` and the belief tracker; new env tests | B2, B3, B8, R2, R5, S4 (outcomes), S6 | |
 | 4 | Tianshou port, masked PPO with plain MLP; R6 stage 0 (one-night sanity check) | R1, B1, B6, R6.1 | |
 | 5 | Scripted bots + R6 stages 1–2 (whole-game episodes) | R6.2, R8 | |
 | 6 | GNN with per-node policy head, separate actor/critic | R3 | |
@@ -779,3 +786,4 @@ Where the ideas in this document come from, in plain terms first, then the sourc
 | 2026-11-27 | Step 2, commit 2 | Rule fixes S1, S2 (via G2/G3), G3, G5 (15 moves, random Time of the Crime), G7, S8; found and fixed S9 (listener leak). **Correction:** G1 was not a bug (crossing self-loops already allow staying put), so S3 can't happen; the step cap moves to step 3. 54 tests pass, stable over 6 runs. |
 | 2026-11-27 | Step 2, commit 3 | G4 done: coach, alley, rulebook token counts, normal-move-only arrival, night-3 double event (police first); belief tracker follows special moves and the double event. 60 tests pass; simulation of 60 games with special moves: 0 errors, truth never at P = 0. |
 | 2026-11-27 | Step 2, commit 4 | G6 done: declaring escape is Jack's immediate decision after a normal move onto the hideout (`DeclareEscape` / `SkipDeclare`); out of moves is decided right after the last move; belief narrows the hideout only on declarations. 66 tests pass. |
+| 2026-11-27 | Step 2, commit 5 (step 2 done) | P1: board loaded once, one shared move-legality cache, cached location objects, leaner belief arrays: ~2× faster. Found and fixed non-reproducible seeded games (alley order from a Python set). 66 tests pass. **Step 2 complete.** |

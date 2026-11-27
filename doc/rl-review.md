@@ -45,6 +45,8 @@ Each item gives the problem (as found in the original code), the decision, and w
 3. **Profile throughput.** Stage 0 measures ~22 Jack decisions/s per env (each decision includes ~12 police steps and the belief updates). That's slower than the ~670 env steps/s the env reached in its own benchmark, so find out where the time goes before long runs.
 4. Rerun stage 0 with `make train-stage0` and watch it in TensorBoard.
 
+**Also pending (own PR, any time):** R11, which removes the legacy game code and brings the client up to the current rules (search/clue/arrest flow, coach/alley, declare).
+
 **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the new belief code (R4). This can wait.
 
 ---
@@ -88,6 +90,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 | R8 | Episode = whole game (one night only for stage 0) | done (env option) |
 | R9 | Police: one shared network acting officer by officer | done (env) |
 | R10 | Deployment: Docker Compose, play against the AI online | later |
+| R11 | Remove the legacy game code; bring the client and its server API up to the current rules | to do (own PR) |
 
 ---
 
@@ -518,8 +521,33 @@ The bots double as the R7 baselines and keep a share of the self-play pool (R6.3
 - **To do:**
   - Inference-only model loading (the trained policies without the training stack).
   - The AI plays a side through the same FSM command path the UI uses.
-  - The client lets a human choose Jack or the police, and exposes coach, alley and declare (G4, G6).
+  - The client lets a human choose Jack or the police. The client must first be up to date with the rules (R11).
   - Production web server settings.
+
+### R11. Legacy game code and an out-of-date client (own PR)
+- **Decision (user):** one separate PR removes the legacy code **and** brings the React client and its server API up to the current rules, together. Nothing below has been changed yet.
+- **Background:** the game used to run on an older implementation: the root-level `*State.py` state classes plus `NavTree.py` for the nav graph and candidates. The state machine in `server/fsm/` replaced it, but the old code was never removed. The web server, the pygame UI and the RL env all run on the new state machine. The old pieces are either unused, or reachable only from client buttons that crash on the server.
+- **Legacy server code (verified unused or broken):**
+  - **Modules:** `AlarmWhistlesState.py`, `CluesAndSuspicionState.py`, `CorpseOnSideWalkState.py`, `GameState.py`, `GameStateType.py` (the old state classes), `NavTree.py` (the old nav graph and candidates), `GameUtils.py` (the old night specs).
+  - **Old tests** that pytest never runs (it only collects `tests/`): root-level `test_Game.py` and `test_NavTree.py`.
+  - **`demo.py`:** a one-off degree-statistics script that needs redis; nothing uses it.
+  - **`Game.py` legacy methods:** `addKill`, `moveStep`, `advanceNight`, `searchSpot`, `cacheCandidates`, `getCandidates`, `futureCandidates`, `getPossibleStartLocations`. They refer to `self.g`, `self.gJack` and `StartMoveState`, which no longer exist, so they crash if called.
+  - **`Game.py` legacy fields:** `currentState`, `turn`, `gameOver`, `cache`, `navGraph`, `kills`, `clues`, `hideouts`, `currentNight`, `highlighted*`. Because of them, `getGameSate()` reports `gameOver` from a field that is always `False` (it should use `getStatus()`), `highlightedEdges` is always empty, and `killsLeft` is hard-coded to 10.
+  - **`app.py` handlers:** `candidate`, `start/move`, `place/kill`, `place/police`, `next/normal`, `next/alley`, `next/coach`, `move/police/ai` (+ `handlePoliceAI`) and `future`. They use names that are never imported (`GameStateType`, `StartMoveState`, `ai`) and fail with a `NameError`. Several imports are unused.
+  - **`JackTracker`:** its own old hideout belief (`jackGoal_belief`, `excludeFromHideoutBelief`), which `BeliefTracker` replaced and nothing reads, plus unused imports (`NavTree`, `GraphTraversal`, graph classes).
+  - **Checked by a trial removal** (reverted, to be redone in that PR): the 98 tests still pass, and the remaining web-server handlers work (Flask-SocketIO test client: `newGame`, `gameState`, `board`, `board/police`, `board/jack`, `degree`). The human-player tools (`path/shortest`, `path/simple`, `mincut`, `alley`, `degree`) are current and stay.
+- **Client out of date (`client/src/`):**
+  - **Unreachable states:** `fsm/StartMoveState.js`, `fsm/CorpseOnSideWalkState.js` and `fsm/AlarmWhistlesState.js`. They are entered on the old numeric state ids 1–3 (`FSMSlice.js`), which the server no longer sends.
+  - **Buttons that call dead handlers:** coach / alley / normal in `EscapeInTheNightState.js` (`next/*`), and the night button in `HuntingTheMonsterState.js` (`night/advance`, which never had a handler).
+  - **Future tool** (`actions/Future.js`, `fsm/FutureState.js`, `features/futureSlice.js`, `FutureViewer.js`): its server side was the legacy `futureCandidates`. Rebuild it on `BeliefTracker` if it's still wanted (ties to the R4 open question).
+  - **`CandidateViewer.js`:** the viewer works, since it draws `gameState.candidate` from the belief. Its extra `candidate` request and `candidateSlice` are dead.
+  - **`NightLegend.js`:** shows `coachLeft` / `alleyLeft`, which the server no longer sends.
+- **To add for the current rules** (server API + client):
+  - **Jack's moves:** alley, coach (two legs), and the **declare escape / stay silent** decision after a normal move onto the hideout (G4, G6). Today `app.py` only sends `MoveJackNormal`.
+  - **The police clue phase per the rulebook (G2/G3):** each officer either **arrests** one adjacent spot or **searches** adjacent spots one at a time until a **clue** is found. Arrest is no longer offered once a search has started.
+  - **Shown on the board:** clues, empty searches, failed arrests, the Time of the Crime / moves left, coach and alley tokens left per night, and the night-3 double event.
+  - **`gameState`** should carry those, plus the legal actions of the side to move (the same commands the FSM offers), so the client highlights only legal choices.
+- **Verify:** the client can't be built in this working copy (`react-scripts` is missing from `node_modules`), so run `npm install` first, then `npm run build`. Play a full game through the UI.
 
 ---
 
@@ -534,6 +562,7 @@ The bots double as the R7 baselines and keep a share of the self-play pool (R6.3
 | 5 | Remaining bots (`evasive` Jack, `heuristic` police + `visitedShare()`); R6 stages 1–2 on whole games | R6.2, R8 | bots started (`random`, `shortest_path`, `wander`) |
 | 6 | GNN with per-node policy head, separate actor/critic | R3 | |
 | 7 | Alternating self-play league (pool, PFSP, Elo from real matches, pruning) + evaluation | R6.3, R6.4, S4, R9 | |
+| any time | Remove the legacy game code; update the client and its server API to the current rules (one PR) | R11 | inventory ready (R11) |
 | later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
 
 ### How to run

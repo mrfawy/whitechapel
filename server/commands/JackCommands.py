@@ -21,3 +21,19 @@ class MoveJackNormal(Command):
     def __init__(self, to: JackLocation):
         super(Command, self).__init__()
         self.to = to
+
+
+class MoveJackAlley(Command):
+    """Special move: cross a block of houses to another circle on its perimeter."""
+
+    def __init__(self, to: JackLocation):
+        super(Command, self).__init__()
+        self.to = to
+
+
+class MoveJackCoach(Command):
+    """Special move, one leg of a coach ride (two legs per coach, one turn)."""
+
+    def __init__(self, to: JackLocation):
+        super(Command, self).__init__()
+        self.to = to

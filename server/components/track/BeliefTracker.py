@@ -7,10 +7,14 @@ Location belief: a particle filter. Each particle is one "imaginary Jack" for th
 current night: his current spot, the spots he has visited tonight, a hideout
 hypothesis drawn from the current hideout belief, and the log-likelihood of his
 path under *every* possible hideout.
-  - Jack moves: every particle takes one legal step (no passing a crossing held by
-    police). Steps toward its hideout hypothesis are preferred (`goalBias`); steps
-    that leave the hideout out of reach in the moves left are unlikely
-    (`infeasibleWeight`) but possible, so an erratic Jack is never ruled out.
+  - Jack moves: every particle makes a move of the same, public kind: a normal step
+    (no passing a crossing held by police), an alley (another circle on a block's
+    perimeter) or a coach leg (an adjacent circle, police ignored; the second leg
+    can't return to where the coach started). Steps toward its hideout hypothesis
+    are preferred (`goalBias`); steps that leave the hideout out of reach in the
+    moves left are unlikely (`infeasibleWeight`) but possible, so an erratic Jack is
+    never ruled out.
+  - Night 3's double event: two crime scenes, Jack at either, both visited.
   - Empty search at X: drop particles that have visited X so far tonight (Jack may
     still go there later).
   - Clue at X: drop particles that have not visited X so far tonight.
@@ -53,6 +57,7 @@ from events.JackEvent import (
     JackArrivedHideout,
     JackKilled,
     JackMoved,
+    MoveKind,
 )
 from events.PoliceEvent import ArrestFailed
 
@@ -73,6 +78,24 @@ def _distances(gf: GraphFacade) -> np.ndarray:
                 d[g.id_idx[src], g.id_idx[dst]] = l
         _DIST = d
     return _DIST
+
+
+_ADJ: Dict[int, List[int]] = {}  # spot idx -> adjacent spot idxs (police ignored)
+_ALLEY: Dict[int, List[int]] = {}  # spot idx -> alley destination idxs
+
+
+def _adjacent(gf: GraphFacade, u: int) -> List[int]:
+    if u not in _ADJ:
+        _ADJ[u] = [v.idx for v in gf.getAdjSpots(gf.gJack.populateJackLoc(gf.gJack.idx_id[u]))]
+    return _ADJ[u]
+
+
+def _alley(gf: GraphFacade, u: int) -> List[int]:
+    if u not in _ALLEY:
+        _ALLEY[u] = [
+            v.idx for v in gf.getAlleyDestinations(gf.gJack.populateJackLoc(gf.gJack.idx_id[u]))
+        ]
+    return _ALLEY[u]
 
 
 def _movePaths(gf: GraphFacade, u: int) -> List[Tuple[int, List[FrozenSet[str]]]]:
@@ -227,6 +250,7 @@ class BeliefTracker:
         self.log: List[tuple] = []  # this night's observations, for replay
         self.p: Optional[Particles] = None
         self.support = np.zeros(self.S, dtype=bool)  # superset of possible spots
+        self.coachLegDone = False  # first coach leg made, second pending
 
     def onNightAdvanced(self, ev: NightAdvanced):
         self.resetNight()
@@ -244,12 +268,15 @@ class BeliefTracker:
         police = frozenset(l.id for l in self.policeTracker.getAllPoliceLocations())
         # MoveTracker advances after this handler (JackTracker emits MoveAdvanced)
         movesLeftAfter = self.moveTracker.maxMoves - self.moveTracker.currentMove - 1
+        kind = ev.kind.value
+        if ev.kind == MoveKind.coach:
+            kind = "coach2" if self.coachLegDone else "coach1"
+            self.coachLegDone = not self.coachLegDone
         support = np.zeros(self.S, dtype=bool)
         for u in np.flatnonzero(self.support):
-            for v in self._legalMoves(int(u), police):
-                support[v] = True
+            support[self._destinations(int(u), kind, police, prev=-1)] = True
         self.support = support
-        self._apply(("move", police, movesLeftAfter))
+        self._apply(("move", kind, police, movesLeftAfter))
 
     def onClueFound(self, ev: ClueFound):
         self._apply(("clue", ev.at.idx))
@@ -287,7 +314,7 @@ class BeliefTracker:
     def _initParticles(self, n: int) -> Particles:
         loc = self.rng.choice(np.array(self.starts, dtype=np.int64), size=n)
         visited = np.zeros((n, self.S), dtype=bool)
-        visited[np.arange(n), loc] = True
+        visited[:, self.starts] = True  # double event: both crime scenes are on his sheet
         hyp = self.rng.choice(self.S, size=n, p=self.hideoutBelief)
         return Particles(
             loc, visited, hyp, np.zeros((n, self.S)), np.zeros(n, dtype=bool), loc[:, None]
@@ -309,7 +336,7 @@ class BeliefTracker:
     def _step(self, p: Particles, op: tuple, refillTo: int) -> Optional[Particles]:
         kind = op[0]
         if kind == "move":
-            p = self._move(p, op[1], op[2])
+            p = self._move(p, op[1], op[2], op[3])
         elif kind == "empty":
             p = p.take(~p.visited[:, op[1]])
         elif kind == "clue":
@@ -324,12 +351,17 @@ class BeliefTracker:
             p = p.take(self.rng.integers(0, len(p), size=refillTo))
         return p
 
-    def _move(self, p: Particles, police: FrozenSet[str], movesLeftAfter: int) -> Particles:
+    def _move(
+        self, p: Particles, kind: str, police: FrozenSet[str], movesLeftAfter: int
+    ) -> Particles:
         newLoc = np.full(len(p), -1, dtype=np.int64)
         ll = p.ll.copy()
-        for u in np.unique(p.loc):
-            members = np.flatnonzero(p.loc == u)
-            legal = np.array(self._legalMoves(int(u), police), dtype=np.int64)
+        # the second coach leg also depends on where the coach started
+        prev = p.path[:, -2] if kind == "coach2" else np.full(len(p), -1)
+        for u, pv in {(int(a), int(b)) for a, b in zip(p.loc, prev)}:
+            members = np.flatnonzero((p.loc == u) & (prev == pv))
+            legal = np.array(self._destinations(u, kind, police, pv), dtype=np.int64)
+            u = np.int64(u)
             if len(legal) == 0:
                 continue  # no legal move: Jack would have lost, particle dies
             # move log-probabilities under every hideout h: (moves, S)
@@ -351,6 +383,18 @@ class BeliefTracker:
         p.visited = p.visited.copy()
         p.visited[rows, p.loc] = True
         return p
+
+    def _destinations(self, u: int, kind: str, police: FrozenSet[str], prev: int) -> List[int]:
+        """Where a Jack on spot u can go with a move of this kind (rulebook pp. 15, 19-20)."""
+        if kind == "normal":
+            return self._legalMoves(u, police)
+        if kind == "alley":
+            return _alley(self.gf, u)
+        if kind == "coach1":  # needs a second leg that doesn't come back to u
+            return [v for v in _adjacent(self.gf, u) if any(w != u for w in _adjacent(self.gf, v))]
+        if kind == "coach2":
+            return [v for v in _adjacent(self.gf, u) if v != prev]
+        raise ValueError(kind)
 
     def _legalMoves(self, u: int, police: FrozenSet[str]) -> List[int]:
         # legal if at least one connecting path avoids every police-held crossing

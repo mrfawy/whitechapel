@@ -24,3 +24,4 @@ server/cluster.yaml
 
 # uv virtualenv
 server/.venv
+.pytest_cache

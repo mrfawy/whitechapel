@@ -14,3 +14,5 @@ class LevelConfig(BaseModel):
     availableAlleyMoves: int
     # weights for the Time of the Crime at I, II, III, IV, V (G5)
     timeOfCrimeWeights: List[float] = cfg.TIME_OF_CRIME_WEIGHTS
+    # night 3: two murders, police act first (rulebook p. 21, G4)
+    doubleEvent: bool = False

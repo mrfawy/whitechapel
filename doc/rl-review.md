@@ -46,8 +46,8 @@ Each item has an ID (B = blocking bug, S = secondary issue, G = game-rule fideli
 | G1 | Police can't stay put (rulebook: 0, 1 or 2 crossings) | ~~Read~~ wrong | not a bug (self-loops already allow it) |
 | G2 | Search order is fixed and doesn't stop at the first clue | Read | fixed |
 | G3 | An officer can search and then arrest in the same turn | Read | fixed |
-| G4 | Coach/alley moves missing; token counts differ from the rulebook | Read | agreed (env-correctness batch) |
-| G5 | Jack may get 16 moves per night instead of 15 | Verified | fixed (double event with G4) |
+| G4 | Coach/alley moves missing; token counts differ from the rulebook | Read | fixed |
+| G5 | Jack may get 16 moves per night instead of 15 | Verified | fixed |
 | G6 | Declaring escape is optional (rulebook); code ends the night automatically | Read | agreed (declare = Jack action) |
 | G7 | Later-night police placement can put two officers on one crossing | Read | fixed |
 | P1 | Env is too slow for RL (~385 env steps/s per core) | Verified | agreed (simple optimizations + parallel envs, no 2nd engine) |
@@ -309,7 +309,7 @@ Checked against `doc/Letters_From_whitechapel_rulebook.pdf` (pp. 6, 10–21). Pe
 - **Rulebook (p. 14):** coach/alley tokens per night: 3/2, 2/2, 2/1, 1/1.
 - **Code:** only normal moves exist (`EscapeTheNight` has `todo` for coach/alley). The level configs say 3/2, 1/1, 1/1, 1/1. The old `Game.py` / `NavTree.py` path has coach/alley logic that the FSM path doesn't use.
 - **Verified (2026-11-27):** the night-3 double murder (see the decision below). Hideout: any spot except red ones; the code matches. Police placement in later nights: see **G7**.
-- **Status:** agreed (2026-11-27), env-correctness batch. Implement per the rulebook (pp. 14, 19–21):
+- **Status:** fixed (2026-11-27, step 2 commit 3). Implemented per the rulebook (pp. 14, 19–21):
   - **Coach:** two consecutive adjacent circles, may pass police crossings, both distinct from each other and from the start, both recorded as visited, uses two move-track spaces.
   - **Alley:** any circle on the same block perimeter (`server/board/alley.json`), one move-track space.
   - **Tokens per night (coach/alley):** 3/2, 2/2, 2/1, 1/1.
@@ -318,6 +318,17 @@ Checked against `doc/Letters_From_whitechapel_rulebook.pdf` (pp. 6, 10–21). Pe
   - **Night 3 double event:** two kills; police don't know the order; moving from the first to the second uses Jack's first move; police act first.
   - **Jack actions:** `normal(X)`, `alley(X)`, coach as two decisions `coach(X)` → `coach(Y)`, all masked by the rules.
   - **BeliefTracker:** coach (two steps ignoring police blocks, both visited), alley, double event (two possible starts, both visited).
+- **Done:**
+  - Commands `MoveJackAlley`, `MoveJackCoach` (one per leg); `JackMoved` carries the public `MoveKind`.
+  - `SpecialMoveTracker` (tokens left, coach in progress); `Hell` now emits real token events; level configs use the rulebook counts.
+  - `EscapeTheNight` offers normal/alley/coach moves. A coach needs a token and ≥ 2 moves left; the second leg can't return to the start; police act only after both legs. Only a normal move onto the hideout ends the night.
+  - Night 3 double event: `LevelConfig.doubleEvent`, two kills on consecutive track cells, Jack escapes from the second (first move used), police act first. `JackTracker` relocates Jack on the second kill; both scenes count as clues.
+  - BeliefTracker moves particles with the same public move kind; double-event particles start at either scene with both visited.
+  - Tests: `tests/fsm/test_SpecialMoves.py` (6); the belief invariant test now exercises special moves.
+  - Simulation (30 random-move Jacks + 30 greedy, random police): 0 errors, true-location P = 0 on 0 of 984 Jack turns, 0 depletions, all move kinds used, games reach night 4.
+- **Follow-ups:**
+  - The React client and `app.py` only send normal moves; exposing coach/alley to human players belongs to R10.
+  - The hideout posterior still drops particles that stood on X *before*; with special moves and G6 (`declare`) that rule changes. Fixed with G6.
 
 ### G5. Jack may get 16 moves per night instead of 15
 - **Code:** `Hell` sets the move track to index 4 and `MoveTracker.maxMoves = 19`. Jack moves at indices 4…19 (16 moves) before `JackHasNoValidMoves`. In simulation, games lost on time had 16 Jack turns.
@@ -330,7 +341,7 @@ Checked against `doc/Letters_From_whitechapel_rulebook.pdf` (pp. 6, 10–21). Pe
   - Fix the off-by-one per the rules: Jack's last move lands on square 15.
   - **The Time of the Crime is part of the random setup:** sampled per night from I–V (Jack gets 15–19 moves). No kill-or-wait action is modelled, which keeps the setup simple.
   - The sampling distribution is configurable and weighted **mostly to I** (15 moves) to keep training lean. Suggested default: I 80%, II–V 5% each.
-  - Night 3 double event: the two kills take the Time-of-the-Crime cell and the one to its right (rulebook p. 21).
+  - Night 3 double event: the two kills take the Time-of-the-Crime cell and the one to its right (rulebook p. 21). Done with G4.
   - The belief tracker reads the moves left from `MoveTracker`, so it follows automatically.
 
 ### G6. Declaring escape is optional in the rulebook; the code ends the night automatically
@@ -578,7 +589,7 @@ All items are decided. Implementation order:
 | Step | Work | Items | State |
 |------|------|-------|-------|
 | 1 | Belief tracker (particle filter, hideout narrowing), NavTracker removed | B4, B5, B7 | **done** (`0750c7d`) |
-| 2 | **Env-correctness batch**, starting with uv/pyproject/lockfile; then legal-move queries without side effects, rulebook search/arrest model, officers may stay put, coach/alley/double event, 15-move fix + random Time of the Crime, `declare` action, flaky test, bug-detector step cap; belief tracker extended for special moves / double event / declare; simple speed-ups | S5 ✔, S1 ✔, S2 ✔, S3/G1 (not needed), G2 ✔, G3 ✔, G5 ✔, G7 ✔, S8 ✔, S9 ✔; remaining: G4, G6, P1 | in progress |
+| 2 | **Env-correctness batch**, starting with uv/pyproject/lockfile; then legal-move queries without side effects, rulebook search/arrest model, officers may stay put, coach/alley/double event, 15-move fix + random Time of the Crime, `declare` action, flaky test, bug-detector step cap; belief tracker extended for special moves / double event / declare; simple speed-ups | S5 ✔, S1 ✔, S2 ✔, S3/G1 (not needed), G2 ✔, G3 ✔, G5 ✔, G7 ✔, S8 ✔, S9 ✔; G4 ✔; remaining: G6, P1 | in progress |
 | 3 | PettingZoo AEC env: acting agent only, R2 observations/actions, R5 pluggable rewards (zero-sum ±1 + potentials, privileged critic inputs), real outcomes in `info`; new env tests | B2, B3, B8, R2, R5, S4 (outcomes), S6 | |
 | 4 | Tianshou port, masked PPO with plain MLP; R6 stage 0 (one-night sanity check) | R1, B1, B6, R6.1 | |
 | 5 | Scripted bots + R6 stages 1–2 (whole-game episodes) | R6.2, R8 | |
@@ -763,3 +774,4 @@ Where the ideas in this document come from, in plain terms first, then the sourc
 | 2026-11-27 | End-to-end doc review | Fixed stale text (R1 now states Tianshou, R4/R8/S3/P1 superseded parts marked, B2's R8 reference, R3 references); B4/B7 marked fixed (the user approved the belief work); R4 added to the status board; G4's "to verify" resolved against the rulebook; added G7 (later-night police placement can double-book a crossing). |
 | 2026-11-27 | Step 2, commit 1 | Old RLlib code deleted (user chose option 1). uv setup done: pyproject + lockfile (Py 3.11), Makefile and server Dockerfile on uv, 38/38 tests pass, Docker image builds. Untracked `league/bank/` checkpoints kept on disk. Note: Tianshou resolved to 2.0. |
 | 2026-11-27 | Step 2, commit 2 | Rule fixes S1, S2 (via G2/G3), G3, G5 (15 moves, random Time of the Crime), G7, S8; found and fixed S9 (listener leak). **Correction:** G1 was not a bug (crossing self-loops already allow staying put), so S3 can't happen; the step cap moves to step 3. 54 tests pass, stable over 6 runs. |
+| 2026-11-27 | Step 2, commit 3 | G4 done: coach, alley, rulebook token counts, normal-move-only arrival, night-3 double event (police first); belief tracker follows special moves and the double event. 60 tests pass; simulation of 60 games with special moves: 0 errors, truth never at P = 0. |

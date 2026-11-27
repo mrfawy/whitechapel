@@ -20,12 +20,21 @@ class JackKilled(Event):
         self.at = at
 
 
+class MoveKind(str, Enum):
+    """How Jack moved. Public: the police see the token on the move track (G4)."""
+
+    normal = "normal"
+    alley = "alley"
+    coach = "coach"  # one leg; a coach ride is two consecutive coach legs
+
+
 class JackMoved(Event):
     id = "jack.moved"
 
-    def __init__(self, to: JackLocation):
+    def __init__(self, to: JackLocation, kind: MoveKind = MoveKind.normal):
         super(JackMoved, self).__init__(id)
         self.to = to
+        self.kind = kind
 
 
 class JackSelectedHideout(Event):

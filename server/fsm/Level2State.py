@@ -17,13 +17,12 @@ class Level2State(FSM):
         super(Level2State, self).__init__(ee, trackingFacade, graphFacade)
 
         self.levelConfig = LevelConfig(
-            availableCoachMoves=1,
-            availableAlleyMoves=1,
+            availableCoachMoves=2,
+            availableAlleyMoves=2,
             priorPoliceLocations=self.trackingFacade.getAllPoliceLocations(),
             priorKillLocations=self.trackingFacade.priorKills(),
         )
 
-        LevelConfig(availableCoachMoves=3, availableAlleyMoves=2)
 
     def onEntry(self):
         logging.info("enter level2")

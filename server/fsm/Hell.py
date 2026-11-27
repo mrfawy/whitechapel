@@ -8,10 +8,11 @@ from components.graph.JackGraph import JackLocation
 from components.track.ActiveActorTracker import Actor
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType
-from events.JackEvent import JackKilled, JackPlaced
+from events.JackEvent import JackKilled, JackPlaced, MoveAdvanced
 from events.LevelEvent import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from events.PoliceEvent import PolicePlaced
 from fsm.EscapeTheNight import EscapeTheNight
+import fsm.HuntingTheMonster as hm
 from fsm.FSM import FSM
 from fsm.LevelConfig import LevelConfig
 import random
@@ -31,8 +32,14 @@ class Hell(State):
         self.levelConfig = levelConfig  # prepare the scene
 
     def jack_prepareTheScene(self):
-        self.ee.emit(CoachMovesIdentified.id, self.levelConfig.availableCoachMoves)
-        self.ee.emit(AlleyMovesIdentified.id, self.levelConfig.availableAlleyMoves)
+        self.ee.emit(
+            CoachMovesIdentified.id,
+            CoachMovesIdentified(self.levelConfig.availableCoachMoves),
+        )
+        self.ee.emit(
+            AlleyMovesIdentified.id,
+            AlleyMovesIdentified(self.levelConfig.availableAlleyMoves),
+        )
 
     def jack_targetsAreIdentified(self):
         pass
@@ -67,10 +74,19 @@ class Hell(State):
             possibleSpots = [
                 s for s in possibleSpots if s not in self.levelConfig.priorKillLocations
             ]
-        loc: JackLocation = random.choice(possibleSpots)
-
-        self.ee.emit(JackPlaced.id, JackPlaced(loc))
-        self.ee.emit(JackKilled.id, JackKilled(loc))
+        if not self.levelConfig.doubleEvent:
+            loc: JackLocation = random.choice(possibleSpots)
+            self.ee.emit(JackPlaced.id, JackPlaced(loc))
+            self.ee.emit(JackKilled.id, JackKilled(loc))
+            return
+        # Night 3, the double event (rulebook p. 21): two murders in consecutive
+        # cells of the move track. Jack escapes from the second; going there uses
+        # up his first move. The police see both crime scenes, not their order.
+        first, second = random.sample(possibleSpots, 2)
+        self.ee.emit(JackPlaced.id, JackPlaced(first))
+        self.ee.emit(JackKilled.id, JackKilled(first))
+        self.ee.emit(JackKilled.id, JackKilled(second))
+        self.ee.emit(MoveAdvanced.id, MoveAdvanced())
 
     def police_alarmWhistle(self):
         # place police, optionally from priors
@@ -134,6 +150,10 @@ class Hell(State):
             self.jack_bloodOnTheStreets()
             self.jack_corpseOnSideWalk()
             self.police_alarmWhistle()
+            if self.levelConfig.doubleEvent:  # the detectives act first tonight
+                return hm.HuntingTheMonster(
+                    self.ee, self.trackingFacade, self.graphFacade, self.levelConfig
+                )
             return EscapeTheNight(
                 self.ee,
                 self.trackingFacade,

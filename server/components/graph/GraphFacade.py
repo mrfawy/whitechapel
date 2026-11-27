@@ -29,6 +29,14 @@ class GraphFacade:
     def adjSpots(self, cross: PoliceLocation) -> List[JackLocation]:
         return [self.populateSpot(n) for n in self.gBoard.adjSpotsIds(cross)]
 
+    def getAdjSpots(self, loc: JackLocation) -> List[JackLocation]:
+        """Spots one dotted-line step away, ignoring police (coach legs)."""
+        return self.gJack.getAdj(loc)
+
+    def getAlleyDestinations(self, loc: JackLocation) -> List[JackLocation]:
+        """Other circles on the perimeter of any block of houses `loc` is on."""
+        return [self.populateSpot(n) for n in gt.findAlleyAdjacentSpots(self.g, loc.id)]
+
     def getPossibleHideouts(self) -> List[JackLocation]:
         return self.gJack.getPossibleHideouts()
 

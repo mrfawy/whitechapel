@@ -10,6 +10,7 @@ from components.track.ActiveCrossingTracker import ActiveCrossingTracker
 from components.track.BeliefTracker import BeliefTracker
 
 from components.track.NightTracker import NightTracker
+from components.track.SpecialMoveTracker import SpecialMoveTracker
 from components.track.MoveTracker import MoveTracker
 from components.track.PoliceTracker import PoliceTracker
 from components.track.JackTracker import JackTracker
@@ -33,6 +34,7 @@ class TrackingFacade:
             self.ee, self.policeTracker, self.moveTracker, self.graphFacade
         )
         self.jackTracker = JackTracker(self.ee, self.graphFacade)
+        self.specialMoveTracker = SpecialMoveTracker(self.ee)
         self.activeActorTracker = ActiveActorTracker(self.ee)
         self.activeSpotTracker = ActiveSpotTracker(self.ee)
         self.activeCrossingTracker = ActiveCrossingTracker(self.ee)

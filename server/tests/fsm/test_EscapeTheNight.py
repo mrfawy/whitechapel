@@ -75,11 +75,11 @@ def test_nightAdvance():
         s.processCmd(MoveJackNormal(to=goal), tf.getActiveActor())
         n2 = tf.getNight()
 
-        # we should transition to another level
-        assert not isinstance(s.currentState, HuntingTheMonster)
-
         if i != 3:  # not last night
             assert n2 - n1 == 1  # assert we're at a new night
+            # night 3 (index 2) starts with the police: the double event (G4)
+            expected = HuntingTheMonster if n2 == 2 else EscapeTheNight
+            assert isinstance(s.currentState, expected)
         else:
             assert s.isEndState(s.currentState) == True
 

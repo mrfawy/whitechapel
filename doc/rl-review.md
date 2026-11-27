@@ -52,6 +52,7 @@ Each item has an ID (B = blocking bug, S = secondary issue, G = game-rule fideli
 | R1 | Training stack: PettingZoo AEC env + Tianshou (masking critical), masked PPO first | — | agreed |
 | R2 | Observation and action spec for both sides | — | agreed |
 | R3 | GNN: board graph, per-node policy head, separate actor/critic, plain PyTorch | — | agreed |
+| R6 | Training sequence: stages 0–3, scripted bots, self-play league, evaluation (implementation spec) | — | agreed |
 | R5 | Rewards: pluggable, potential-based, privileged (log-belief at truth), asymmetric critic | — | agreed |
 | R8 | Train per night vs full game (bootstrap at night end) | — | open |
 | R9 | Police coordination: one shared network acting in sequence, no CTDE needed | — | open |
@@ -432,12 +433,62 @@ Checked against `doc/Letters_From_whitechapel_rulebook.pdf`, pp. 15–18. Some o
 - **Status:** agreed (2026-11-27). The user agreed to all of it: privileged log-belief shaping, an **asymmetric critic** (police critic sees the full state, actor sees only the belief), pluggable reward components, and the suggested default weights as a starting point.
 
 ### R6. Training procedure: curriculum, then self-play
-1. **Single-night env** as a first stage. Shorter episodes give faster feedback.
-2. **Jack vs scripted police** (random, then a greedy heuristic that moves toward high-belief spots and searches the argmax). Expect a clearly rising win rate. If it doesn't rise, the pipeline is still broken.
-3. **Police vs scripted Jack** (shortest path first, then an evasive heuristic that avoids police and uses slack).
-4. **Self-play with an opponent pool:** train against a mixture of frozen past versions (fictitious self-play / PSRO-lite), add a snapshot every N updates, keep Elo from *real* matches.
-5. Track per-side win rate vs fixed baselines, policy entropy, value explained variance, KL, clip fraction, and empty-mask rate (should be 0).
-- **Status:** open
+- **Status:** agreed (2026-11-27). The user asked for it to be documented so later agents can implement it. The spec below is that handoff. Numbers marked *(default)* are starting values to tune, not requirements.
+
+#### R6.1 Stages
+Each stage must pass its check before the next starts. If a check fails, fix the pipeline/env first; don't tune your way past it.
+
+| Stage | Learner | Opponent | Episode | Pass check |
+|---|---|---|---|---|
+| 0. Pipeline check | Jack, plain MLP (B6) | `RandomPolice` | one night (R8 single-night mode) | Jack's win rate rises clearly above `RandomJack`'s measured baseline *(default: +20 points)* within a fixed budget *(default: 2M env steps)* |
+| 1. Jack vs scripts | Jack | `RandomPolice`, then `HeuristicPolice` | one night → full game | Jack beats `HeuristicPolice` more often than `GreedyJack` and `EvasiveJack` do |
+| 2. Police vs scripts | Police | `GreedyJack`, then `EvasiveJack` | one night → full game | Police beat `EvasiveJack` more often than `HeuristicPolice` does |
+| 3. Alternating self-play | Jack, police in turn | frozen pool of the other side (R6.3) | full game (R8) | Elo keeps rising against the fixed scripted bots (R6.4) |
+
+The GNN (R3) replaces the MLP once stage 0 passes. Stages 1–3 can run on either; compare both at stage 1.
+
+#### R6.2 Scripted bots
+All bots implement the same interface as trained policies, `act(observation, action_mask) -> action`, and only use that side's **legal observation** (R2). Police bots read the belief from their observation and never the hidden truth. Every bot only picks actions allowed by the mask.
+
+- **`RandomJack`:** uniform over legal actions.
+- **`GreedyJack`:**
+  - Normal move to the legal spot with the shortest path to his hideout (ties at random).
+  - `declare` as soon as it's allowed.
+  - Uses a coach/alley only when no normal move keeps the hideout reachable in the moves left, or when every normal move is blocked.
+- **`EvasiveJack`:**
+  - Consider only moves that keep the hideout reachable in the moves left (`dist(next, hideout) <= movesLeftAfter`).
+  - Among those, maximise `distance from the nearest officer` minus `w · distance to hideout`, with `w` rising as the slack (moves left − distance) shrinks.
+  - Prefer moves away from revealed clues.
+  - Use a coach/alley when an officer is adjacent and a token is left.
+  - `declare` on arrival unless an officer is adjacent and the slack allows a bluff pass.
+- **`RandomPolice`:** uniform over legal actions in every step (move, then search/arrest).
+- **`HeuristicPolice`:**
+  - **Move:** officers in order; each picks the legal crossing (staying put allowed) maximising the sum of location belief over its adjacent spots, *minus spots already covered* by officers who moved earlier this turn (simple coordination).
+  - **Clues:** if the highest location belief among the officer's adjacent spots ≥ *(default)* 0.3, `arrest` it. Otherwise `search`, inspecting spots in descending order of "probability Jack visited this spot tonight".
+  - Needs a small addition to `BeliefTracker`: `visitedShare()`, the fraction of particles that visited each spot. Cheap to compute from `visited`.
+
+The bots double as the **R7 baselines** and stay in the self-play pool (R6.3).
+
+#### R6.3 Alternating self-play (user's design, S4)
+- **Loop:** train Jack against the frozen police pool, then police against the frozen Jack pool, and repeat. The learner continues from its previous weights (B1).
+- **Phase length:** until the learner's win rate against the pool stops improving *(default: < 1 point gain over 3 consecutive evaluations)*, capped by a budget *(default: 5M env steps)*.
+- **Snapshot:** after each phase, add the learner to its side's pool with Elo initialised from its evaluation results.
+- **Opponent sampling:**
+  - Prioritised fictitious self-play (AlphaStar): pick opponent `o` with weight `(1 − p_o)^2`, where `p_o` is the learner's current win rate against `o`, so harder opponents get picked more.
+  - The scripted bots keep a fixed share of games *(default: 15%)*.
+- **Elo:** from real evaluation matches only (S4); K = 32, start 1000 (as in `LeagueTrainer`).
+- **Pruning:** when a pool reaches `max_pool_size` *(default: 10, as in `LeagueTrainer`)*, remove the lowest-Elo 20% (never the scripted bots).
+
+#### R6.4 Evaluation and metrics
+- **Fixed yardstick:** every checkpoint plays *(default)* 200 games against each scripted bot of the other side, with fixed seeds so results are comparable across checkpoints. Win rates against the changing pool alone can mislead.
+- **Training metrics, logged per update:** policy entropy, value explained variance, approx-KL, clip fraction, each reward component separately (R5), illegal-action count (must be 0; the env raises anyway).
+- **Game outcomes** come from the env's `info` (arrested / out of moves / Jack escaped), never from reward sums (S4).
+
+#### R6.5 Suggested code layout
+- `server/agents/`: the `Policy` interface, the scripted bots, a wrapper for trained networks.
+- `server/training/`: stage runners (stages 0–2), the self-play league (R6.3), evaluation (R6.4).
+- Env options needed: single-night mode (R8), Time-of-the-Crime distribution (G5), seeds.
+
 - **Notes:** The user's plan (section 0, note 6) is to alternate: k games where Jack learns against frozen police, then k where police learn, sampling opponents from earlier generations. This is a sound, standard design (close to fictitious self-play / PSRO), and the worry about chasing a moving target is real; that's why pools exist. Suggested refinements:
   - Train each phase until a criterion is met (win-rate gain vs the frozen opponent), not for a fixed tiny budget (B1).
   - Sample opponents with **prioritised fictitious self-play**: pick the past opponents you currently lose to more often, and keep a small share of fixed scripted baselines in the pool so old lessons aren't forgotten.
@@ -670,4 +721,4 @@ Where the ideas in this document come from, in plain terms first, then the sourc
 | 2026-11-26 | Initial review | — |
 | 2026-11-27 | Section 0 walkthrough | Section 0 agreed with clarifications. Added B7 (hideout belief), R8 (per-night training), R9 (police coordination); R6 notes record the alternating-training plan. Way of working: one item at a time. B1 agreed, to be resolved by the R1 port. R1 revised: existing library, no hand-written PPO; proposed PettingZoo AEC + SB3 MaskablePPO (opponent inside the env), Tianshou as fallback. R1 agreed: correct AEC env first; trainer to stay simple and swappable, starting with masked PPO; recurrent and other algorithms only after PPO's limits are reached. Masking declared critical, so primary trainer switched to Tianshou (TorchRL backup). B2 agreed: zero-sum ±1 outcome. R5 agreed: privileged log-belief potential, asymmetric critic, pluggable reward components. B3 agreed (resolved by AEC port). Added B8 (Jack must see public info: clues, empty searches, failed arrests, police beliefs), agreed. |
 | 2026-11-27 | B8 clarified; B4/B5/B7 implemented | B8: police-belief inputs for Jack are optional. Implemented `BeliefTracker` (particle filter + hideout posterior) with tests; NavTracker crash fixes; added S8 (flaky test) and G5 (16 vs 15 moves). |
-| 2026-11-27 | Review of the belief work | B8 corrected: Jack sees only what a player sees, no police beliefs. NavTracker removed; the UI nav graph now comes from `BeliefTracker.navGraph()`. Motion model: the deadline term stays (rules force Jack to be greedy), the goal bias to be fitted in self-play. Work moves to a new branch `rl-review`; `rlib_mlp` stays untouched. Root `Dockerfile`: missing from the backup copy (not deleted in-session), left as is; added R10 (deployment, later). B6 agreed: no LSTM at first, MLP sanity check then GNN; networks as plain PyTorch modules with a thin per-library adapter. S1 agreed; rule fixes to be done together as one env-correctness batch. S2 agreed (same batch, with G2/G3). S3/G1 agreed: rulebook is the reference; officers may stay put; no truncation, the env raises if a game exceeds 3,000 steps (bug detector). S4 agreed: league rebuilt in the port; pool/Elo/pruning design kept. S5 agreed: uv + pyproject + lockfile, Python 3.11, dependency groups. S6 agreed (rewrite env tests for the AEC env); S7 resolved by R5. S8 agreed (Jack avoids hideout, seeded). G2+G3 agreed: rulebook action model (arrest(X) or search(X); search continues on unsearched adjacent spots until a clue; skip officers with no spots). G4 agreed: coach, alley, token counts, normal-move-into-hideout, double event, all per rulebook. Added G6 (escape declaration optional). G5 verified from rulebook pictures (track V…I|1…15); off-by-one fix agreed; Time of the Crime randomised I–V, mostly I. G6 agreed: declaring escape is a Jack action (rules-exact). P1 agreed: no second engine; only simple, readable optimizations (board loaded once, shared move cache, lean belief arrays) + parallel envs. R2 agreed: consolidated observation/action spec. R3 agreed: GNN design; added Appendix B (concepts + reading guide). |
+| 2026-11-27 | Review of the belief work | B8 corrected: Jack sees only what a player sees, no police beliefs. NavTracker removed; the UI nav graph now comes from `BeliefTracker.navGraph()`. Motion model: the deadline term stays (rules force Jack to be greedy), the goal bias to be fitted in self-play. Work moves to a new branch `rl-review`; `rlib_mlp` stays untouched. Root `Dockerfile`: missing from the backup copy (not deleted in-session), left as is; added R10 (deployment, later). B6 agreed: no LSTM at first, MLP sanity check then GNN; networks as plain PyTorch modules with a thin per-library adapter. S1 agreed; rule fixes to be done together as one env-correctness batch. S2 agreed (same batch, with G2/G3). S3/G1 agreed: rulebook is the reference; officers may stay put; no truncation, the env raises if a game exceeds 3,000 steps (bug detector). S4 agreed: league rebuilt in the port; pool/Elo/pruning design kept. S5 agreed: uv + pyproject + lockfile, Python 3.11, dependency groups. S6 agreed (rewrite env tests for the AEC env); S7 resolved by R5. S8 agreed (Jack avoids hideout, seeded). G2+G3 agreed: rulebook action model (arrest(X) or search(X); search continues on unsearched adjacent spots until a clue; skip officers with no spots). G4 agreed: coach, alley, token counts, normal-move-into-hideout, double event, all per rulebook. Added G6 (escape declaration optional). G5 verified from rulebook pictures (track V…I|1…15); off-by-one fix agreed; Time of the Crime randomised I–V, mostly I. G6 agreed: declaring escape is a Jack action (rules-exact). P1 agreed: no second engine; only simple, readable optimizations (board loaded once, shared move cache, lean belief arrays) + parallel envs. R2 agreed: consolidated observation/action spec. R3 agreed: GNN design; added Appendix B (concepts + reading guide). R6 agreed and written up as an implementation spec (stages, scripted bots, league, evaluation, code layout). |

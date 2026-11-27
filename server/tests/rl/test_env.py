@@ -191,3 +191,17 @@ def test_without_police_belief_nothing_may_read_it():
         env.encoding.policeObservation(env.game)
     with pytest.raises(ValueError, match="police reward shaping"):
         WhitechapelEnv(police_belief=False, rewards=RewardConfig())
+
+
+def test_jack_sees_the_distance_to_his_hideout():
+    from rl.encoding import JACK_SPOT_FEATURES
+
+    env = WhitechapelEnv()
+    env.reset(seed=2)
+    col = JACK_SPOT_FEATURES.index("hideout_distance")
+    d = env.observe(Side.jack)["observation"]["spots"][:, col]
+    tf = env.game.trackingFacade
+    home, here = tf.getJackGoal().idx, tf.getJackLoc().idx
+    assert d[home] == 0 and 0 < d[here] <= 1 and d.min() >= 0 and d.max() <= 1
+    # a neighbour of the hideout is one step away: the smallest non-zero distance
+    assert np.isclose(d[d > 0].min(), d[np.argsort(d)[1]])

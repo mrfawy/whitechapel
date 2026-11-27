@@ -48,10 +48,12 @@ Each item gives the problem (as found in the original code), the decision, and w
 2. **Real stage 0 with the stronger shaping: failed.** Run `stage0-20261127-170356`: random games, random police, `JACK_DISTANCE=1.0`, belief off, 300k decisions in 14 min.
    - Jack's win rate stayed at 1–6%, against 1% for a random Jack (target 21%).
    - Mean return was flat at about −0.45, so he didn't even learn to approach the hideout. Episodes stayed at ~14 decisions (mostly out of moves), and entropy barely fell (2.5 → 2.1).
-   - **Conclusion:** the pipeline works (the fixed game is learned), but the flat MLP can't generalise "move toward my hideout" across random setups. From one-hot spot inputs it would have to learn a 195 × 195 relation between positions and hideouts. **Decision for the user:**
-     - (a) Add a per-spot "distance to my hideout" feature to Jack's observation. Jack legitimately knows this, and it makes the relation easy to learn. A cheap, direct test.
-     - (b) Bring the GNN (step 6) forward: it gets the board structure for free.
-3. **Profile throughput: done** (see P1). The police belief tracker took ~92% of the time. Stage 0 now switches it off against the random police, who never read it: **54 → 658 Jack decisions/s** per process.
+   - **Conclusion:** the pipeline works (the fixed game is learned), but the flat MLP can't generalise "move toward my hideout" across random setups. The user chose to try both fixes, in order.
+3. **Distance-to-hideout input (fix a): not enough.** Jack's observation got a per-spot "distance to my hideout" feature (`hideout_distance`). Rerun `stage0-20261127-172016`, same settings: still 2–7% (target 21%), with flat return (~−0.45), ~14-decision episodes, and entropy 2.5 → 1.9.
+   - **Why:** even with the answer per spot in the input, a flat MLP must learn a separate connection from "spot i's distance" to "move to spot i" for each of 195 spots, through two hidden layers, from a weak reward.
+   - **What fixes it:** a **per-node policy head**, where one small scorer with shared weights turns each spot's features into that spot's logit. That is the core of R3. The feature stays: Jack legitimately knows it, and it's a useful node input for the GNN.
+   - **Next: the GNN (fix b, step 6 brought forward).** A first milestone is the per-node head alone (no message passing), which should pass stage 0 if this diagnosis is right; then add message-passing layers.
+4. **Profile throughput: done** (see P1). The police belief tracker took ~92% of the time. Stage 0 now switches it off against the random police, who never read it: **54 → 658 Jack decisions/s** per process.
 
 **Also pending (own PR, any time):** R11, which removes the legacy game code and brings the client up to the current rules (search/clue/arrest flow, coach/alley, declare).
 
@@ -402,7 +404,7 @@ Checked against the rulebook (pp. 6, 10–21) and implemented per the rules. The
 Defined in `server/rl/encoding.py` (feature names listed there). All values are in [0, 1]. The same layout serves the MLP now and the GNN later (as per-node features).
 
 - **Jack observation** (what a Jack player sees, B8):
-  - **Per spot (8):** Jack here, hideout, crime scene tonight / earlier, clue, searched empty, failed arrest, red marked.
+  - **Per spot (9):** Jack here, hideout, crime scene tonight / earlier, clue, searched empty, failed arrest, red marked, **distance to his hideout** (shortest normal-move path, scaled to [0, 1]). Jack knows his hideout and the board, so the distance is information he has. It is given ready-made because a plain MLP couldn't learn it from one-hot inputs (stage 0).
   - **Per crossing (6):** officer 1–5 here, yellow marked.
   - **Global (9):** night (one-hot, 4), moves left, coach and alley tokens left, coach second leg, declare pending.
 - **Police observation** (public information plus the belief):

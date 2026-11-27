@@ -7,6 +7,7 @@ import pytest
 from pettingzoo.test import api_test
 
 from commands.PoliceCommands import PoliceActor
+from rl.common import Outcome, Side
 from rl.env import WhitechapelEnv
 from rl.rewards import RewardConfig
 
@@ -28,7 +29,7 @@ def play(env, seed, jack="random", police="random", maxSteps=5000):
             env.step(None)
             continue
         legal = np.flatnonzero(obs["action_mask"])
-        policy = jack if agent == "jack" else police
+        policy = jack if agent == Side.jack else police
         a = int(rng.choice(legal)) if policy == "random" else policy(env, legal)
         trace.append((agent, a))
         env.step(a)
@@ -44,7 +45,7 @@ def test_only_the_side_to_move_gets_legal_actions(env):  # B3
     env.reset(seed=0)
     for _ in range(60):
         agent = env.agent_selection
-        other = "police" if agent == "jack" else "jack"
+        other = Side.police if agent == Side.jack else Side.jack
         assert env.observe(agent)["action_mask"].sum() > 0
         assert env.observe(other)["action_mask"].sum() == 0
         env.step(int(np.flatnonzero(env.observe(agent)["action_mask"])[0]))
@@ -59,8 +60,8 @@ def test_illegal_action_raises(env):
 
 def test_jack_sees_no_beliefs_police_critic_gets_the_truth(env):  # B8, R5
     env.reset(seed=0)
-    jack = env.observe("jack")["observation"]
-    police = env.observe("police")["observation"]
+    jack = env.observe(Side.jack)["observation"]
+    police = env.observe(Side.police)["observation"]
     assert set(jack) == {"spots", "crossings", "globals"}
     assert set(police) == {"spots", "crossings", "globals", "privileged"}
     tf = env.game.trackingFacade
@@ -72,16 +73,16 @@ def test_jack_sees_no_beliefs_police_critic_gets_the_truth(env):  # B8, R5
 @pytest.mark.parametrize("seed", range(8))
 def test_random_games_end_zero_sum(env, seed):  # B2
     _, total, info = play(env, seed)
-    assert info["outcome"] in {"jack_escaped", "jack_arrested", "jack_out_of_moves"}
-    assert info["winner"] == ("jack" if info["outcome"] == "jack_escaped" else "police")
+    assert info["outcome"] in {Outcome.JACK_ESCAPED, Outcome.JACK_ARRESTED, Outcome.JACK_OUT_OF_MOVES}
+    assert info["winner"] == (Side.jack if info["outcome"] == Outcome.JACK_ESCAPED else Side.police)
     assert env.agents == []  # both agents terminated and stepped out
 
 
 def test_outcome_reward_is_zero_sum():
     env = WhitechapelEnv(rewards=RewardConfig(jack_distance=0, police_location=0, police_hideout=0))
     _, total, info = play(env, 3)
-    assert total["jack"] == -total["police"] and abs(total["jack"]) == 1
-    assert (total["jack"] > 0) == (info["winner"] == "jack")
+    assert total[Side.jack] == -total[Side.police] and abs(total[Side.jack]) == 1
+    assert (total[Side.jack] > 0) == (info["winner"] == Side.jack)
 
 
 def test_same_seed_same_game(env):
@@ -94,9 +95,9 @@ def test_shaping_telescopes():  # R5: with gamma=1, total shaping = -phi(first d
     cfg = RewardConfig(outcome=0, police_location=0, police_hideout=0, gamma_jack=1.0)
     env = WhitechapelEnv(rewards=cfg)
     env.reset(seed=5)
-    phi0 = env.potentials("jack", env.game)
+    phi0 = env.potentials(Side.jack, env.game)
     _, total, _ = play(env, 5)
-    assert total["jack"] == pytest.approx(-phi0, abs=1e-6)
+    assert total[Side.jack] == pytest.approx(-phi0, abs=1e-6)
 
 
 def headHome(env, legal):
@@ -128,8 +129,8 @@ def arrestJackIfAdjacent(env, legal):  # cheats with the truth: only to force an
 def test_game_ends_right_at_the_arrest(env):
     for seed in range(30):
         trace, _, info = play(env, seed, police=arrestJackIfAdjacent)
-        if info["outcome"] == "jack_arrested":
-            assert trace[-1][0] == "police"  # the arrest was the last action
+        if info["outcome"] == Outcome.JACK_ARRESTED:
+            assert trace[-1][0] == Side.police  # the arrest was the last action
             return
     pytest.fail("no arrest in 30 games")
 
@@ -144,14 +145,14 @@ def test_out_of_moves_ends_the_game(env):
         return int((safe or list(legal))[0])
 
     trace, _, info = play(env, 2, jack=avoidHome, police=standStillAndSearch)
-    assert info["outcome"] == "jack_out_of_moves"
-    assert trace[-1][0] == "jack"  # ended right after Jack's last move
+    assert info["outcome"] == Outcome.JACK_OUT_OF_MOVES
+    assert trace[-1][0] == Side.jack  # ended right after Jack's last move
 
 
 def test_jack_escapes_all_nights(env):
     for seed in range(10):
         _, total, info = play(env, seed, jack=headHome, police=standStillAndSearch)
-        if info["outcome"] == "jack_escaped":
+        if info["outcome"] == Outcome.JACK_ESCAPED:
             assert env.game.trackingFacade.getNight() == 3
             return
     pytest.fail("greedy Jack never escaped in 10 games")
@@ -161,8 +162,8 @@ def test_single_night_mode_ends_after_night_one():
     env = WhitechapelEnv(single_night=True)
     for seed in range(10):
         _, total, info = play(env, seed, jack=headHome, police=standStillAndSearch)
-        if info["outcome"] == "jack_escaped_night":
+        if info["outcome"] == Outcome.JACK_ESCAPED_NIGHT:
             assert env.game.trackingFacade.getNight() == 1
-            assert info["winner"] == "jack"
+            assert info["winner"] == Side.jack
             return
     pytest.fail("no night escape in 10 games")

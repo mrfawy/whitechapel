@@ -1,7 +1,7 @@
 from typing import List, Optional
 from pydantic import BaseModel
 import networkx as nx
-from components.graph.BoardLocation import BoardLocation
+from components.graph.BoardLocation import BoardLocation, NodeType
 from components.graph.JackGraph import JackLocation
 from components.graph.PoliceGraph import PoliceLocation
 
@@ -31,10 +31,10 @@ class BoardGraph:
         )
 
     def isPoliceLocation(self, id):
-        return self.gBoard.nodes[id]["type"] == "crossing"
+        return self.gBoard.nodes[id]["type"] == NodeType.crossing
 
     def isJackLocation(self, id):
-        return self.gBoard.nodes[id]["type"] == "spot"
+        return self.gBoard.nodes[id]["type"] == NodeType.spot
 
     def adjSpotsIds(self, cross: PoliceLocation) -> List[str]:
         return [

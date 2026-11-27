@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from components.track.BeliefTracker import _distances
+from rl.common import Side
 
 
 @dataclass
@@ -29,8 +30,8 @@ class RewardConfig:
     gamma_police: float = 0.997
     eps: float = 1e-3
 
-    def gamma(self, agent: str) -> float:
-        return self.gamma_jack if agent == "jack" else self.gamma_police
+    def gamma(self, agent: Side) -> float:
+        return self.gamma_jack if agent == Side.jack else self.gamma_police
 
 
 class Potentials:
@@ -39,9 +40,9 @@ class Potentials:
         self.dist = _distances(gf)  # spot-to-spot path lengths, cached per process
         self.maxDist = float(self.dist[self.dist < 10_000].max())
 
-    def __call__(self, agent: str, game) -> float:
+    def __call__(self, agent: Side, game) -> float:
         tf, c = game.trackingFacade, self.config
-        if agent == "jack":
+        if agent == Side.jack:
             if not c.jack_distance:
                 return 0.0
             d = self.dist[tf.getJackLoc().idx, tf.getJackGoal().idx]

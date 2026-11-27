@@ -42,7 +42,9 @@ keeps a sampling miss from ruling out the real hideout forever.
 """
 
 import logging
-from typing import Dict, FrozenSet, List, Optional, Tuple
+from dataclasses import dataclass
+from enum import Enum
+from typing import Dict, FrozenSet, List, Optional, Union
 
 import networkx as nx
 import numpy as np
@@ -62,6 +64,40 @@ from events.JackEvent import (
     MoveKind,
 )
 from events.PoliceEvent import ArrestFailed
+
+
+
+class ParticleStep(Enum):
+    """One step of a particle. A coach ride is two steps with different rules."""
+
+    NORMAL = "normal"
+    ALLEY = "alley"
+    COACH_FIRST = "coach_first"  # needs a second leg that doesn't come back
+    COACH_SECOND = "coach_second"  # can't return to where the coach started
+
+
+class EvidenceKind(Enum):
+    CLUE = "clue"  # Jack has visited the spot tonight, so far
+    EMPTY = "empty"  # Jack hasn't visited the spot tonight, so far
+    ARREST_FAILED = "arrest_failed"  # Jack isn't on the spot now
+
+
+@dataclass(frozen=True)
+class MoveObs:
+    """Jack made a step of this kind; the police were on these crossings."""
+
+    step: ParticleStep
+    police: FrozenSet[str]
+    movesLeftAfter: int
+
+
+@dataclass(frozen=True)
+class Evidence:
+    kind: EvidenceKind
+    spot: int
+
+
+Observation = Union[MoveObs, Evidence]
 
 # The board never changes, so these are computed once per process.
 _DIST: Optional[np.ndarray] = None  # spot-to-spot shortest path lengths, by spot idx
@@ -228,7 +264,7 @@ class BeliefTracker:
 
     def resetNight(self):
         self.starts: List[int] = []
-        self.log: List[tuple] = []  # this night's observations, for replay
+        self.log: List[Observation] = []  # this night's observations, for replay
         self.p: Optional[Particles] = None
         self.support = np.zeros(self.S, dtype=bool)  # superset of possible spots
         self.coachLegDone = False  # first coach leg made, second pending
@@ -249,26 +285,27 @@ class BeliefTracker:
         police = frozenset(l.id for l in self.policeTracker.getAllPoliceLocations())
         # MoveTracker advances after this handler (JackTracker emits MoveAdvanced)
         movesLeftAfter = self.moveTracker.maxMoves - self.moveTracker.currentMove - 1
-        kind = ev.kind.value
         if ev.kind == MoveKind.coach:
-            kind = "coach2" if self.coachLegDone else "coach1"
+            step = ParticleStep.COACH_SECOND if self.coachLegDone else ParticleStep.COACH_FIRST
             self.coachLegDone = not self.coachLegDone
+        else:
+            step = ParticleStep.ALLEY if ev.kind == MoveKind.alley else ParticleStep.NORMAL
         support = np.zeros(self.S, dtype=bool)
         for u in np.flatnonzero(self.support):
-            support[self._destinations(int(u), kind, police, prev=-1)] = True
+            support[self._destinations(int(u), step, police, prev=-1)] = True
         self.support = support
-        self._apply(("move", kind, police, movesLeftAfter))
+        self._apply(MoveObs(step, police, movesLeftAfter))
 
     def onClueFound(self, ev: ClueFound):
-        self._apply(("clue", ev.at.idx))
+        self._apply(Evidence(EvidenceKind.CLUE, ev.at.idx))
 
     def onEmptyFound(self, ev: EmptyFound):
         self.support[ev.at.idx] = False  # not visited *so far*; may still go there later
-        self._apply(("empty", ev.at.idx))
+        self._apply(Evidence(EvidenceKind.EMPTY, ev.at.idx))
 
     def onArrestFailed(self, ev: ArrestFailed):
         self.support[ev.at.idx] = False
-        self._apply(("arrest", ev.at.idx))
+        self._apply(Evidence(EvidenceKind.ARREST_FAILED, ev.at.idx))
 
     def onJackArrivedHideout(self, ev: JackArrivedHideout):
         # Public: Jack declared his escape, so he is standing on his hideout now.
@@ -302,32 +339,31 @@ class BeliefTracker:
             loc, visited, hyp, np.zeros((n, self.S), dtype=np.float32), loc[:, None]
         )
 
-    def _apply(self, op: tuple):
+    def _apply(self, obs: Observation):
         if self.p is None:
             return
-        self.log.append(op)
-        res = self._step(self.p, op, self.N)
+        self.log.append(obs)
+        res = self._step(self.p, obs, self.N)
         if res is None:
             res = self._replay()
         if res is None:
             self.depletions += 1
-            logging.warning(f"belief: no particle consistent with {op[0]}, skipping it")
+            logging.warning(f"belief: no particle consistent with {obs}, skipping it")
             return
         self.p = res
 
-    def _step(self, p: Particles, op: tuple, refillTo: int) -> Optional[Particles]:
-        kind = op[0]
-        if kind == "move":
-            p = self._move(p, op[1], op[2], op[3])
+    def _step(self, p: Particles, obs: Observation, refillTo: int) -> Optional[Particles]:
+        if isinstance(obs, MoveObs):
+            p = self._move(p, obs.step, obs.police, obs.movesLeftAfter)
         else:
-            if kind == "empty":
-                keep = ~p.visited[:, op[1]]
-            elif kind == "clue":
-                keep = p.visited[:, op[1]]
-            elif kind == "arrest":
-                keep = p.loc != op[1]
+            if obs.kind == EvidenceKind.EMPTY:
+                keep = ~p.visited[:, obs.spot]
+            elif obs.kind == EvidenceKind.CLUE:
+                keep = p.visited[:, obs.spot]
+            elif obs.kind == EvidenceKind.ARREST_FAILED:
+                keep = p.loc != obs.spot
             else:
-                raise ValueError(kind)
+                raise ValueError(obs.kind)
             if not keep.all():  # copying the arrays only when something is dropped
                 p = p.take(keep)
         if len(p) == 0:
@@ -337,15 +373,15 @@ class BeliefTracker:
         return p
 
     def _move(
-        self, p: Particles, kind: str, police: FrozenSet[str], movesLeftAfter: int
+        self, p: Particles, step: ParticleStep, police: FrozenSet[str], movesLeftAfter: int
     ) -> Particles:
         newLoc = np.full(len(p), -1, dtype=np.int64)
         ll = p.ll.copy()
         # the second coach leg also depends on where the coach started
-        prev = p.path[:, -2] if kind == "coach2" else np.full(len(p), -1)
+        prev = p.path[:, -2] if step == ParticleStep.COACH_SECOND else np.full(len(p), -1)
         for u, pv in np.unique(np.stack([p.loc, prev], axis=1), axis=0).tolist():
             members = np.flatnonzero((p.loc == u) & (prev == pv))
-            legal = np.array(self._destinations(u, kind, police, pv), dtype=np.int64)
+            legal = np.array(self._destinations(u, step, police, pv), dtype=np.int64)
             u = np.int64(u)
             if len(legal) == 0:
                 continue  # no legal move: Jack would have lost, particle dies
@@ -373,17 +409,19 @@ class BeliefTracker:
         p.visited[rows, p.loc] = True
         return p
 
-    def _destinations(self, u: int, kind: str, police: FrozenSet[str], prev: int) -> List[int]:
-        """Where a Jack on spot u can go with a move of this kind (rulebook pp. 15, 19-20)."""
-        if kind == "normal":
+    def _destinations(
+        self, u: int, step: ParticleStep, police: FrozenSet[str], prev: int
+    ) -> List[int]:
+        """Where a Jack on spot u can go with this step (rulebook pp. 15, 19-20)."""
+        if step == ParticleStep.NORMAL:
             return self._legalMoves(u, police)
-        if kind == "alley":
+        if step == ParticleStep.ALLEY:
             return _alley(self.gf, u)
-        if kind == "coach1":  # needs a second leg that doesn't come back to u
+        if step == ParticleStep.COACH_FIRST:  # needs a second leg that doesn't come back to u
             return [v for v in _adjacent(self.gf, u) if any(w != u for w in _adjacent(self.gf, v))]
-        if kind == "coach2":
+        if step == ParticleStep.COACH_SECOND:
             return [v for v in _adjacent(self.gf, u) if v != prev]
-        raise ValueError(kind)
+        raise ValueError(step)
 
     def _legalMoves(self, u: int, police: FrozenSet[str]) -> List[int]:
         # legal if at least one connecting path avoids every police-held crossing
@@ -398,8 +436,8 @@ class BeliefTracker:
         for _ in range(self.replayAttempts):
             n = self.N * self.replayFactor
             p = self._initParticles(n)
-            for op in self.log:
-                p = self._step(p, op, n)
+            for obs in self.log:
+                p = self._step(p, obs, n)
                 if p is None:
                     break
             if p is not None:

@@ -1,6 +1,7 @@
 from pathlib import Path
 import networkx as nx
 import GraphTraversal as gt
+from components.graph.BoardLocation import NodeType
 import os
 
 
@@ -37,7 +38,7 @@ def loadGraph(
     g = g.to_undirected()
     for v in g.nodes():
         g.nodes[v]["type"] = (
-            "crossing" if g.nodes[v]["shape_type"] == "diamond" else "spot"
+            NodeType.crossing if g.nodes[v]["shape_type"] == "diamond" else NodeType.spot
         )
         if g.nodes[v]["label"].startswith("x") or g.nodes[v]["label"].startswith("y"):
             g.nodes[v]["label"] = g.nodes[v]["label"][1:]
@@ -80,7 +81,7 @@ def calcPoliceGraph(g: nx.Graph):
     pg = g.copy()
     spots = []
     for n in pg.nodes:
-        if pg.nodes[n]["type"] == "spot":
+        if pg.nodes[n]["type"] == NodeType.spot:
             neighbors = list(nx.neighbors(pg, n))
             for i in range(0, len(neighbors) - 1):
                 for j in range(i + 1, len(neighbors)):
@@ -110,7 +111,7 @@ def calcJackGraph(g: nx.Graph):
 
     crossings = []
     for n in pg.nodes:
-        if pg.nodes[n]["type"] != "spot":
+        if pg.nodes[n]["type"] != NodeType.spot:
             crossings.append(n)
         else:
             for adj in gt.findAdjacentSpots(pg, n):
@@ -128,7 +129,7 @@ def getGraphAsJson(g: nx.Graph, ignorePoints=True):
     nodes = [
         {
             "id": n,
-            "type": g.nodes[n]["type"],
+            "type": NodeType(g.nodes[n]["type"]).value,
             "label": g.nodes[n]["label"],
             "x": float(g.nodes[n]["x"]),
             "y": float(g.nodes[n]["y"]),

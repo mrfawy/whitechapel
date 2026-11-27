@@ -32,7 +32,8 @@ from tianshou.trainer import OnPolicyTrainerParams
 from tianshou.utils import TensorboardLogger
 from torch.utils.tensorboard import SummaryWriter
 
-from rl.bots import bot
+from rl.bots import BOTS, bot
+from rl.common import Side
 from rl.networks import Critic, MaskedActor
 from rl.rewards import RewardConfig
 from rl.single_agent import SingleAgentEnv
@@ -43,7 +44,7 @@ TB_LOGS = Path(__file__).parent / "logs" / "tb"
 
 def envFactory(police: str):
     """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
-    return functools.partial(SingleAgentEnv, "jack", opponent=bot("police", police), single_night=True)
+    return functools.partial(SingleAgentEnv, Side.jack, opponent=bot(Side.police, police), single_night=True)
 
 
 def batch(obs):
@@ -80,7 +81,8 @@ def main():
     p.add_argument("--eval-episodes", type=int, default=200)
     p.add_argument("--target", type=float, default=0.20, help="required gain over a random Jack")
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--police", default="random", help="scripted police from rl/bots.py")
+    p.add_argument("--police", default="random", choices=sorted(BOTS[Side.police]),
+                   help="scripted police from rl/bots.py")
     args = p.parse_args()
     makeEnv = envFactory(args.police)
 

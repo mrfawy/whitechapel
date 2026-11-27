@@ -5,6 +5,7 @@ import pytest
 
 torch = pytest.importorskip("torch")  # needs the train group: uv sync --group train
 
+from rl.common import Side
 from rl.networks import Critic, MaskedActor, flatten, inputSize
 from rl.single_agent import SingleAgentEnv
 
@@ -16,7 +17,7 @@ def batch(obs):
     return np.asarray(obs)[None]
 
 
-@pytest.mark.parametrize("side", ["jack", "police"])
+@pytest.mark.parametrize("side", [Side.jack, Side.police])
 def test_learner_only_sees_its_own_turns(side):
     env = SingleAgentEnv(side, single_night=True)
     obs, _ = env.reset(seed=1)
@@ -31,7 +32,7 @@ def test_learner_only_sees_its_own_turns(side):
     pytest.fail("episode didn't end")
 
 
-@pytest.mark.parametrize("side", ["jack", "police"])
+@pytest.mark.parametrize("side", [Side.jack, Side.police])
 def test_actor_never_picks_illegal_actions(side):  # R1 safety net
     env = SingleAgentEnv(side)
     actor = MaskedActor(env.observation_space, env.action_space.n)
@@ -48,7 +49,7 @@ def test_actor_never_picks_illegal_actions(side):  # R1 safety net
 
 
 def test_privileged_truth_reaches_the_police_critic_but_not_the_actor():  # R5
-    env = SingleAgentEnv("police")
+    env = SingleAgentEnv(Side.police)
     obs, _ = env.reset(seed=3)
     b = batch(obs)
     assert flatten(b).shape[1] == inputSize(env.observation_space)

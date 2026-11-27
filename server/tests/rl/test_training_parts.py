@@ -90,7 +90,8 @@ def test_checkpoint_round_trip_plays_legal_moves(tmp_path):
     actor = MaskedActor(env.observation_space(Side.jack), env.action_space(Side.jack).n, hidden=32)
     critic = Critic(env.observation_space(Side.jack), hidden=32)
     path = tmp_path / "run" / "best.pt"
-    policies.save(path, Side.jack, actor, critic, hidden=32, meta={"run": "test", "win_rate": 0.5})
+    policies.save(path, Side.jack, actor, critic, net="mlp", hidden=32, layers=0,
+                  meta={"run": "test", "win_rate": 0.5})
 
     loaded, side, meta = policies.loadActor(path)
     assert side == Side.jack and meta["win_rate"] == 0.5

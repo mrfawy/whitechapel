@@ -1,0 +1,86 @@
+"""Graph networks (rl/gnn.py, doc/rl-review.md R3)."""
+
+import random
+
+import numpy as np
+import pytest
+
+torch = pytest.importorskip("torch")  # needs the train group
+
+from rl import policies
+from rl.common import Side
+from rl.env import WhitechapelEnv
+from rl.gnn import GraphActor, GraphCritic, adjacency
+from rl.policies import batch
+
+
+@pytest.fixture(scope="module")
+def env():
+    return WhitechapelEnv()
+
+
+def observeTurn(env, side, seed=3):
+    """An observation of `side` on its own turn (random play until then)."""
+    env.reset(seed=seed)
+    rng = random.Random(seed)
+    while env.agent_selection != side:
+        env.step(rng.choice(env.legalActions()))
+    return env.observe(side)
+
+
+@pytest.mark.parametrize("side", [Side.jack, Side.police])
+@pytest.mark.parametrize("layers", [0, 2])
+def test_logits_cover_the_action_space_and_respect_the_mask(env, side, layers):
+    obs = observeTurn(env, side)
+    actor = GraphActor(env.observation_space(side), side, hidden=16, layers=layers)
+    logits, _ = actor(batch(obs))
+    assert logits.shape == (1, env.action_space(side).n)
+    probs = torch.softmax(logits, dim=1)[0].detach().numpy()
+    assert probs[obs["action_mask"] == 0].sum() < 1e-6
+    for _ in range(200):
+        assert obs["action_mask"][torch.multinomial(torch.from_numpy(probs), 1).item()] == 1
+
+
+def test_per_node_head_scores_each_spot_from_its_own_features(env):
+    # layers=0: changing spot j's features changes only the actions pointing at j
+    obs = observeTurn(env, Side.jack)
+    actor = GraphActor(env.observation_space(Side.jack), Side.jack, hidden=16, layers=0)
+    unmasked = {**obs, "action_mask": np.ones_like(obs["action_mask"])}
+    before, _ = actor(batch(unmasked))
+    j, S = 17, env.encoding.S
+    changed = {**unmasked, "observation": {**obs["observation"], "spots": obs["observation"]["spots"].copy()}}
+    changed["observation"]["spots"][j] += 0.5
+    after, _ = actor(batch(changed))
+    moved = np.flatnonzero(~np.isclose(before[0, : 3 * S].detach(), after[0, : 3 * S].detach()))
+    assert set(moved) <= {j, S + j, 2 * S + j} and len(moved) > 0
+
+
+def test_messages_travel_only_along_links():
+    S, C, A = adjacency()
+    assert A.shape == (3, S + C, S + C)
+    rows = A.sum(dim=2)
+    assert torch.all((rows == 0) | torch.isclose(rows, torch.ones(1)))  # averages
+    assert torch.all(A.diagonal(dim1=1, dim2=2) == 0)  # own state has its own weights
+    assert A[1, :S, S:].sum() == 0 and A[2, :S].sum() == 0  # jack: spots only; police: crossings only
+
+
+def test_police_actor_ignores_the_truth_and_critic_uses_it(env):
+    obs = observeTurn(env, Side.police)
+    space = env.observation_space(Side.police)
+    actor, critic = GraphActor(space, Side.police, hidden=16, layers=1), GraphCritic(space, hidden=16, layers=1)
+    other = {**obs, "observation": {**obs["observation"], "privileged": {
+        k: np.roll(v, 5) for k, v in obs["observation"]["privileged"].items()}}}
+    assert torch.equal(actor(batch(obs))[0], actor(batch(other))[0])
+    assert not torch.equal(critic(batch(obs)), critic(batch(other)))
+
+
+def test_gnn_checkpoint_round_trip(env, tmp_path):
+    from rl.networks import build
+
+    space = env.observation_space(Side.jack)
+    actor, critic = build("gnn", Side.jack, space, env.action_space(Side.jack).n, hidden=16, layers=2)
+    path = tmp_path / "best.pt"
+    policies.save(path, Side.jack, actor, critic, net="gnn", hidden=16, layers=2, meta={"run": "t"})
+    loaded, side, _ = policies.loadActor(path)
+    obs = observeTurn(env, Side.jack)
+    assert side == Side.jack and torch.allclose(actor(batch(obs))[0], loaded(batch(obs))[0])

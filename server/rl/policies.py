@@ -2,7 +2,9 @@
 
 A checkpoint is one `.pt` file holding the actor and critic weights plus what's
 needed to rebuild them:
-    {"side": "jack", "hidden": 256, "actor": ..., "critic": ..., "meta": {...}}
+    {"side": "jack", "net": "gnn", "hidden": 64, "layers": 0,
+     "actor": ..., "critic": ..., "meta": {...}}
+(`net` defaults to "mlp" and `layers` to 0 for checkpoints saved before the GNN.)
 `meta` records the run (name, args, win rate) for later reference.
 
 Training runs save to `training/checkpoints/<run>/` (`best.pt` = highest
@@ -21,7 +23,7 @@ from torch.distributions import Categorical
 from rl.bots import Bot
 from rl.common import Side
 from rl.env import WhitechapelEnv
-from rl.networks import Critic, MaskedActor
+from rl.networks import build
 
 
 def batch(obs):
@@ -31,12 +33,14 @@ def batch(obs):
     return np.asarray(obs)[None]
 
 
-def save(path: Path, side: Side, actor: MaskedActor, critic: Critic, hidden: int, meta: Dict[str, Any]):
+def save(path: Path, side: Side, actor, critic, net: str, hidden: int, layers: int, meta: Dict[str, Any]):
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(
         {
             "side": Side(side).value,
+            "net": net,
             "hidden": hidden,
+            "layers": layers,
             "actor": actor.state_dict(),
             "critic": critic.state_dict(),
             "meta": meta,
@@ -45,12 +49,13 @@ def save(path: Path, side: Side, actor: MaskedActor, critic: Critic, hidden: int
     )
 
 
-def loadActor(path: Path, env: Optional[WhitechapelEnv] = None) -> Tuple[MaskedActor, Side, Dict[str, Any]]:
+def loadActor(path: Path, env: Optional[WhitechapelEnv] = None) -> Tuple[Any, Side, Dict[str, Any]]:
     """The actor of a checkpoint, ready to play (eval mode), its side, and its meta."""
     ck = torch.load(path, map_location="cpu")
     side = Side(ck["side"])
     env = env or WhitechapelEnv()
-    actor = MaskedActor(env.observation_space(side), env.action_space(side).n, hidden=ck["hidden"])
+    actor, _ = build(ck.get("net", "mlp"), side, env.observation_space(side),
+                     env.action_space(side).n, ck["hidden"], ck.get("layers", 0))
     actor.load_state_dict(ck["actor"])
     actor.eval()
     return actor, side, ck.get("meta", {})

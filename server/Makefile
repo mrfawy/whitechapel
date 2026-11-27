@@ -10,6 +10,9 @@ EVAL ?= 100
 POLICE ?= random
 FIXED_SEED ?=  # set to replay one fixed game every episode (pipeline check)
 JACK_DISTANCE ?=  # weight of Jack's distance shaping (default: RewardConfig)
+NET ?=  # mlp or gnn (default: gnn)
+LAYERS ?=  # gnn message-passing layers (default: 0, the per-node head)
+HIDDEN ?=  # network width (default: mlp 256, gnn 64)
 
 # watch knobs: make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
 JACK ?= shortest_path
@@ -58,7 +61,9 @@ stage0: tensorboard ## R6 stage 0: Jack vs scripted police, one night (watch it 
 		--decisions $(DECISIONS) --epoch $(EPOCH) --envs $(ENVS) \
 		--eval-episodes $(EVAL) --police $(POLICE) \
 		$(if $(strip $(FIXED_SEED)),--fixed-seed $(FIXED_SEED)) \
-		$(if $(strip $(JACK_DISTANCE)),--jack-distance $(JACK_DISTANCE)) 2>&1 | tee $(LOGS)/stage0.log
+		$(if $(strip $(JACK_DISTANCE)),--jack-distance $(JACK_DISTANCE)) \
+		$(if $(strip $(NET)),--net $(NET)) $(if $(strip $(LAYERS)),--layers $(LAYERS)) \
+		$(if $(strip $(HIDDEN)),--hidden $(HIDDEN)) 2>&1 | tee $(LOGS)/stage0.log
 
 watch: ## Watch one game on the pygame board (bots or checkpoints); knobs JACK POLICE SEED NIGHT DELAY GREEDY
 	uv run --group train --group ui python -m training.watch --jack $(JACK) --police $(POLICE) \

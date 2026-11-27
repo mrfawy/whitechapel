@@ -30,7 +30,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 
 ## Where we are
 
-**Steps 1–3 are done** (belief tracker, env-correctness batch, PettingZoo env). **Step 4 is in progress:** the Tianshou training plumbing works and learns a fixed game, but **stage 0 (random games) has not passed**. See [section 6](#6-order-of-work) for the full order of work.
+**Steps 1–4 are done** (belief tracker, env-correctness batch, PettingZoo env, Tianshou training). **Stage 0 passed with the GNN's per-node head** (R3, step 6 brought forward); the flat MLP could not pass it. See [section 6](#6-order-of-work) for the full order of work.
 
 **Stage 0 so far** (masked PPO, plain MLP, Jack against random police, one night per game):
 - A random Jack wins 0–1% of single nights. The pass mark is +20 points over that.
@@ -52,8 +52,12 @@ Each item gives the problem (as found in the original code), the decision, and w
 3. **Distance-to-hideout input (fix a): not enough.** Jack's observation got a per-spot "distance to my hideout" feature (`hideout_distance`). Rerun `stage0-20261127-172016`, same settings: still 2–7% (target 21%), with flat return (~−0.45), ~14-decision episodes, and entropy 2.5 → 1.9.
    - **Why:** even with the answer per spot in the input, a flat MLP must learn a separate connection from "spot i's distance" to "move to spot i" for each of 195 spots, through two hidden layers, from a weak reward.
    - **What fixes it:** a **per-node policy head**, where one small scorer with shared weights turns each spot's features into that spot's logit. That is the core of R3. The feature stays: Jack legitimately knows it, and it's a useful node input for the GNN.
-   - **Next: the GNN (fix b, step 6 brought forward).** A first milestone is the per-node head alone (no message passing), which should pass stage 0 if this diagnosis is right; then add message-passing layers.
-4. **Profile throughput: done** (see P1). The police belief tracker took ~92% of the time. Stage 0 now switches it off against the random police, who never read it: **54 → 658 Jack decisions/s** per process.
+   - **Next: the GNN (fix b, step 6 brought forward).**
+4. **GNN per-node head (`NET=gnn LAYERS=0`): stage 0 PASSED.** Run `stage0-gnn0-20261127-174221`, otherwise the same settings as the failed MLP runs (random games, random police, `JACK_DISTANCE=1.0`, distance input, belief off).
+   - Jack's win rate went 1% → 2% → 11% → 11% → 21% → **33%** at ~100k decisions (7 min); target 21%.
+   - Mean return rose from −0.50 to ~+0.1, and episodes shortened from ~14.8 to ~11–12 decisions (Jack gets home). Entropy is still high (~2.3), so there's room to improve.
+   - **The diagnosis holds:** per-spot actions need a per-spot scorer with shared weights. The pipeline, rewards and env were fine.
+5. **Profile throughput: done** (see P1). The police belief tracker took ~92% of the time. Stage 0 now switches it off against the random police, who never read it: **54 → 658 Jack decisions/s** per process.
 
 **Also pending (own PR, any time):** R11, which removes the legacy game code and brings the client up to the current rules (search/clue/arrest flow, coach/alley, declare).
 
@@ -92,10 +96,10 @@ Each item gives the problem (as found in the original code), the decision, and w
 | P1 | Env too slow for RL | improved; belief off for Jack vs belief-free bots (12×); speed up the belief tracker before police training |
 | R1 | Training stack: PettingZoo AEC + Tianshou, masked PPO | done |
 | R2 | Observation and action spec | done |
-| R3 | GNN with per-node policy head | step 6 |
+| R3 | GNN with per-node policy head | built (`rl/gnn.py`); passes stage 0 with `layers=0`; message passing next |
 | R4 | Belief tracking (particle filter) | done |
 | R5 | Rewards: zero-sum, potential-based shaping, asymmetric critic | done |
-| R6 | Training sequence: stages 0–3, bots, league, evaluation | stage 0 in progress |
+| R6 | Training sequence: stages 0–3, bots, league, evaluation | stage 0 passed (GNN); stages 1–2 next |
 | R7 | IS-MCTS police benchmark | later |
 | R8 | Episode = whole game (one night only for stage 0) | done (env option) |
 | R9 | Police: one shared network acting officer by officer | done (env) |
@@ -416,13 +420,20 @@ Defined in `server/rl/encoding.py` (feature names listed there). All values are 
   - **Jack:** `Discrete(3·195 + 2)`: normal / alley / coach to each spot, then `declare`, `don't declare`.
   - **Police:** `Discrete(234 + 2·195)`: move to each crossing (including its own), search each spot, arrest each spot.
 
-### R3. Model architecture: GNN with a per-node policy head (step 6)
-- **Graph:** the real board, ~430 nodes (195 spots + 234 crossings) with the map's connectivity. The R2 features are the node inputs, with the global features appended to every node.
-- Plain PyTorch with a fixed adjacency matrix; no graph library.
-- 4–6 message-passing layers (GraphSAGE/GAT style) with residual connections and layer norm.
-- **Policy head:** one score per node from shared weights, then the mask, then a softmax. A few global logits for Jack's declare decision.
-- **Value head:** pooled node embeddings plus the global features.
-- Separate actor and critic networks (the police critic gets privileged inputs), with the same structure for both sides.
+### R3. Model architecture: GNN with a per-node policy head (`rl/gnn.py`)
+- **Graph:** the real board, 429 nodes (195 spots + 234 crossings; spot idx i → node i, crossing idx j → node 195 + j). The R2 features are the node inputs, with the global features appended to every node.
+- **Links:** the printed board alone connects spots almost only to crossings, so neighbouring spots are several hops apart. Messages therefore travel along three kinds of link, each with its own weights:
+  - **board:** spot–crossing and crossing–crossing (449 + 140 edges)
+  - **jack:** spot to spot, Jack's normal moves (775)
+  - **police:** crossing to crossing, police moves of 1 or 2 crossings
+- Plain PyTorch with dense, row-normalised adjacency matrices (3 × 429 × 429); no graph library.
+- `layers` message-passing layers (GraphSAGE style: own state + the average over each kind of link, residual + layer norm). `layers=0` is the plain per-node head: each node is scored from its own features (and the globals) only.
+- **Policy head:** one shared scorer per node type, then the mask, then a softmax.
+  - Jack: 3 scores per spot (normal / alley / coach), plus declare / stay silent from the pooled nodes.
+  - Police: 1 score per crossing (move) and 2 per spot (search / arrest).
+- **Value head:** pooled node embeddings (mean + max) plus the global features. The police critic also gets the privileged truth (Jack's location and hideout) as two extra spot features; the actor never reads it (tested).
+- Separate actor and critic networks, with the same structure for both sides. `rl/networks.py` `build(net, …)` makes either the MLP or the GNN; checkpoints record which (`net`, `hidden`, `layers`).
+- **Defaults:** hidden 64, layers 0 (milestone 1). Then add layers (planned 2–4).
 - **Why:**
   - The network gets the board structure for free instead of learning adjacency from index embeddings.
   - A lesson learned at one node applies everywhere.
@@ -501,7 +512,8 @@ The bots double as the R7 baselines and keep a share of the self-play pool (R6.3
   - `bots.py`: R6.2.
   - `common.py`: the shared enums `Side` (the two agents) and `Outcome` (how an episode ended).
   - `single_agent.py`: one side learns while a frozen opponent plays inside `step()`.
-  - `networks.py`: plain PyTorch networks.
+  - `networks.py`: the flat MLP and `build(net, …)`, which makes the MLP or the GNN.
+  - `gnn.py`: the graph networks (R3).
   - `policies.py`: the checkpoint format (`save`, `loadActor`) and `trainedPolicy(path)`, which plays a checkpoint like a bot.
 - **`server/training/`:**
   - Stage runners (`stage0.py`; stages 1–2 next).
@@ -575,9 +587,9 @@ The bots double as the R7 baselines and keep a share of the self-play pool (R6.3
 | 1 | Belief tracker (particle filter, hideout narrowing); NavTracker removed | B4, B5, B7 | **done** (`0750c7d`) |
 | 2 | Env-correctness batch: uv/lockfile; pure legal-move queries; rulebook search/arrest; coach/alley/double event; 15 moves + random Time of the Crime; declare; police placement; flaky test; listener leak; simple speed-ups | S1, S2, S5, S8, S9, G2–G7, P1 | **done** (`2e8030c`…`814a3ba`) |
 | 3 | PettingZoo AEC env: acting agent only, R2 observations/actions, R5 pluggable rewards with privileged critic inputs, real outcomes in `info`, single-night mode, seeding, step cap | B2, B3, B8, R2, R5, S4 (outcomes), S6 | **done** (`d6fea4a`) |
-| 4 | Tianshou port, masked PPO with a plain MLP, TensorBoard; R6 stage 0 | R1, B1, B6, R6.1 | **in progress**: plumbing done (`85f7366`…`e99b664`), stage 0 not passed; see [Where we are](#where-we-are) |
+| 4 | Tianshou port, masked PPO, TensorBoard; R6 stage 0 | R1, B1, B6, R6.1 | **done**: stage 0 passed with the GNN per-node head (the flat MLP couldn't) |
 | 5 | Remaining bots (`evasive` Jack, `heuristic` police + `visitedShare()`); R6 stages 1–2 on whole games | R6.2, R8 | bots started (`random`, `shortest_path`, `wander`) |
-| 6 | GNN with per-node policy head, separate actor/critic | R3 | |
+| 6 | GNN with per-node policy head, separate actor/critic | R3 | **built, brought forward**: `layers=0` passes stage 0; message passing (layers 2–4) to compare |
 | 7 | Alternating self-play league (pool, PFSP, Elo from real matches, pruning) + evaluation | R6.3, R6.4, S4, R9 | |
 | any time | Remove the legacy game code; update the client and its server API to the current rules (one PR) | R11 | inventory ready (R11) |
 | later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
@@ -589,7 +601,7 @@ From `server/`, or use the top-level shortcuts in brackets:
 |---|---|
 | `make sync-train` | install the training dependencies (CPU torch, Tianshou, TensorBoard) |
 | `make test` [`make test-server`] | run the tests |
-| `make stage0` [`make train-stage0`] | start TensorBoard in the background (skipped if it's already up), then train stage 0; knobs `DECISIONS EPOCH ENVS EVAL POLICE FIXED_SEED JACK_DISTANCE` (`FIXED_SEED` replays one game every episode, as a pipeline check; `JACK_DISTANCE` sets Jack's distance-shaping weight) |
+| `make stage0` [`make train-stage0`] | start TensorBoard in the background (skipped if it's already up), then train stage 0; knobs `DECISIONS EPOCH ENVS EVAL POLICE FIXED_SEED JACK_DISTANCE` (`FIXED_SEED` replays one game every episode, as a pipeline check; `JACK_DISTANCE` sets Jack's distance-shaping weight; `NET` = `gnn` (default) or `mlp`, `LAYERS` = message-passing layers (default 0), `HIDDEN` = width) |
 | `make tensorboard` / `make tensorboard-stop` | start / stop TensorBoard at http://localhost:6006 |
 | `make watch` | play one game on the pygame board; knobs `JACK POLICE` (a bot name or a checkpoint `.pt`), `SEED`, `NIGHT=1` (night 1 only), `DELAY` (seconds after every action, Jack's and each officer's; default 0.6), `GREEDY=1` (trained policies take their most likely action instead of sampling) |
 | `make help` | list the targets |

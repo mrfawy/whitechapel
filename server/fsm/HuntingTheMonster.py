@@ -66,6 +66,8 @@ class HuntingTheMonster(State):
     def onExit(self):
         # deactivate active crossings
         self.ee.emit(MultiCrossingActivated.id, MultiCrossingActivated([]))
+        # one instance per round: unregister, or listeners pile up (S9)
+        self.ee.off(PoliceMoved.id, self.onPoliceMoved)
 
     def getAvailableCommands(self, actor: Actor) -> Optional[List[Command]]:
         if actor != self.trackingFacade.getActiveActor():

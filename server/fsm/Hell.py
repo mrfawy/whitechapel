@@ -41,8 +41,12 @@ class Hell(State):
         pass
 
     def jack_victimesAreChosen(self):
-        # time of crime is revealed 4 is idx of I roman numeral
-        self.ee.emit(MoveTrackSet.id, MoveTrackSet(idx=4))
+        # Time of the Crime, part of the randomised setup (G5). Move-track indices:
+        # V=0, IV=1, III=2, II=3, I=4, then squares 1..15 = 5..19.
+        idx = random.choices(
+            [4, 3, 2, 1, 0], weights=self.levelConfig.timeOfCrimeWeights
+        )[0]
+        self.ee.emit(MoveTrackSet.id, MoveTrackSet(idx=idx))
 
     def jack_bloodOnTheStreets(self):
         # choose between killing and waiting
@@ -72,10 +76,11 @@ class Hell(State):
         # place police, optionally from priors
         yellowSpots = self.graphFacade.getMarkedSpots_yellow()
         if self.levelConfig.priorPoliceLocations:
-            # select 2 from yellow + 5 old locations
-            possibleSpots = (
-                random.sample(yellowSpots, 2) + self.levelConfig.priorPoliceLocations
-            )
+            # nights 2-4: the 5 positions from the end of the previous night plus 2
+            # yellow crossings NOT occupied then (rulebook p. 11, G7)
+            prior = self.levelConfig.priorPoliceLocations
+            free = [y for y in yellowSpots if y not in prior]
+            possibleSpots = random.sample(free, 2) + list(prior)
 
         else:
             possibleSpots = yellowSpots

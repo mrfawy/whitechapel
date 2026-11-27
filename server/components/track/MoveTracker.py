@@ -10,7 +10,7 @@ class MoveTracker:
         super(MoveTracker, self).__init__()
         self.startMove: int = 0
         self.currentMove: int = self.startMove
-        self.maxMoves = 19
+        self.maxMoves = 19  # index of square 15, the last space on the move track
         self.ee = ee
         self.ee.on(MoveTrackSet.id, self.onMoveTrackSet)
         self.ee.on(MoveAdvanced.id, self.onMoveAdvanced)
@@ -27,10 +27,10 @@ class MoveTracker:
         return self.maxMoves - self.currentMove
 
     def onMoveAdvanced(self, ev: MoveAdvanced):
-        if self.isLastMove():
-            self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())
-
-        else:
-            self.currentMove += 1
-
+        # Jack's pawn moves one space right. The track is V IV III II I | 1 ... 15
+        # (indices 0..19); landing on square 15 without reaching the hideout means
+        # Jack is out of moves and loses (rulebook p. 18, doc/rl-review.md G5).
+        self.currentMove += 1
         logging.info(f"Move:{self.currentMove}")
+        if self.currentMove >= self.maxMoves:
+            self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())

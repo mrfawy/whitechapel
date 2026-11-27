@@ -242,7 +242,8 @@ class BeliefTracker:
         if self.p is None:
             return
         police = frozenset(l.id for l in self.policeTracker.getAllPoliceLocations())
-        movesLeftAfter = self.moveTracker.maxMoves - self.moveTracker.currentMove
+        # MoveTracker advances after this handler (JackTracker emits MoveAdvanced)
+        movesLeftAfter = self.moveTracker.maxMoves - self.moveTracker.currentMove - 1
         support = np.zeros(self.S, dtype=bool)
         for u in np.flatnonzero(self.support):
             for v in self._legalMoves(int(u), police):

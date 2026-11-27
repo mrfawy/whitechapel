@@ -1,116 +1,64 @@
-from Game import Game
-from commands.JackCommands import MoveJackNormal
-from components.track.ActiveActorTracker import Actor
-from events.GameEvent import ActorType
-from fsm.CluesAndSuspicion import CluesAndSuspicion
-from fsm.EscapeTheNight import EscapeTheNight
-from fsm.GameEndState import GameEndState
-from fsm.HuntingTheMonster import HuntingTheMonster
-from events.JackEvent import JackPlaced, JackSelectedHideout
+"""Whole games through the FSM, seeded so they are reproducible (doc/rl-review.md S8)."""
+
 import random
 
-
-def getPolice():
-    return [
-        ActorType.police_1,
-        ActorType.police_2,
-        ActorType.police_3,
-        ActorType.police_4,
-        ActorType.police_5,
-    ]
+from Game import Game, GameStatus
+from commands.PoliceCommands import MovePolice, PoliceSearch
+from events.GameEvent import ActorType
+from fsm.GameEndState import GameStatusReason
+from fsm.HuntingTheMonster import HuntingTheMonster
 
 
-def test_round_jackLose():
-    game = Game()
-    game.reset()
-    while not game.trackingFacade.isLastMove():
-        assert isinstance(game.fsm.currentState, EscapeTheNight)
-        assert game.trackingFacade.getActiveActor().actorType == ActorType.jack
-        actor = Actor(actorType=ActorType.jack)
-        game.fsm.processCmd(random.choice(game.fsm.getAvailableCommands(actor)), actor)
+def play(game: Game, jackPolicy):
+    """Police stay put (always legal, G1) and only search, so Jack is never arrested.
 
-        assert isinstance(game.fsm.currentState, HuntingTheMonster)
-        for p in getPolice():
-            assert isinstance(game.fsm.currentState, HuntingTheMonster)
-            assert game.trackingFacade.getActiveActor().actorType == p
-            actor = Actor(actorType=p)
-            game.fsm.processCmd(
-                random.choice(game.fsm.getAvailableCommands(actor)), actor
-            )
-
-        assert isinstance(game.fsm.currentState, CluesAndSuspicion)
-        for p in getPolice():
-            assert isinstance(game.fsm.currentState, CluesAndSuspicion)
-            assert game.trackingFacade.getActiveActor().actorType == p
-            while game.trackingFacade.getActiveActor().actorType == p:
-                actor = Actor(actorType=p)
-                assert isinstance(game.fsm.currentState, CluesAndSuspicion)
-                cmds = game.fsm.getAvailableCommands(actor)
-                game.fsm.processCmd(cmds[0], actor)  # search
-
-    # one last move jack
-    assert isinstance(game.fsm.currentState, EscapeTheNight)
-    assert game.trackingFacade.getActiveActor().actorType == ActorType.jack
-    actor = Actor(actorType=ActorType.jack)
-    game.fsm.processCmd(random.choice(game.fsm.getAvailableCommands(actor)), actor)
-    assert isinstance(game.fsm.currentState, GameEndState)
-
-
-# jack makes it to hide out in all nights
-def test_round_jackWin():
-    game = Game()
-    game.reset()
-
-    # set goal somewhere
-    goal = game.graphFacade.populateSpot("n83")
-    game.ee.emit(
-        JackSelectedHideout.id,
-        JackSelectedHideout(at=goal),
-    )
-    adj = game.graphFacade.populateSpot("n71")  # adj to goal
-    for night in range(4):
-        while not game.trackingFacade.isLastMove():
-            assert game.trackingFacade.getNight() == night
-            assert isinstance(game.fsm.currentState, EscapeTheNight)
-            actor = game.trackingFacade.getActiveActor()
-            assert actor.actorType == ActorType.jack
-            game.fsm.processCmd(
-                random.choice(game.fsm.getAvailableCommands(actor)), actor
-            )
-
-            assert isinstance(game.fsm.currentState, HuntingTheMonster)
-            for p in getPolice():
-                assert isinstance(game.fsm.currentState, HuntingTheMonster)
-                actor = game.trackingFacade.getActiveActor()
-                assert actor.actorType == p
-                game.fsm.processCmd(
-                    random.choice(game.fsm.getAvailableCommands(actor)), actor
-                )
-
-            assert isinstance(game.fsm.currentState, CluesAndSuspicion)
-            for p in getPolice():
-                assert isinstance(game.fsm.currentState, CluesAndSuspicion)
-                actor = game.trackingFacade.getActiveActor()
-                assert actor.actorType == p
-                while game.trackingFacade.getActiveActor().actorType == p: #for all spots
-                    assert isinstance(game.fsm.currentState, CluesAndSuspicion)
-                    cmds = game.fsm.getAvailableCommands(actor)
-                    game.fsm.processCmd(cmds[0], actor)  # search
-
-
-
-        # one last move jack, sneak to hideout
-        assert isinstance(game.fsm.currentState, EscapeTheNight)
-        actor = game.trackingFacade.getActiveActor()
-        assert actor.actorType == ActorType.jack
-
-        game.ee.emit(JackPlaced.id, JackPlaced(at=adj))
-
-
-        if game.fsm.trackingFacade.getNight()==3:
-            game.fsm.processCmd(MoveJackNormal(to=goal), actor)
-            assert game.fsm.isEndState(game.fsm.currentState) == True
+    Returns the number of moves Jack made in each night.
+    """
+    tf = game.trackingFacade
+    movesPerNight = {}
+    while game.getStatus() == GameStatus.IN_PROGRESS:
+        actor = tf.getActiveActor()
+        cmds = game.fsm.getAvailableCommands(actor)
+        if actor.actorType == ActorType.jack:
+            cmd = jackPolicy(game, cmds)
+            movesPerNight[tf.getNight()] = movesPerNight.get(tf.getNight(), 0) + 1
+        elif isinstance(game.fsm.currentState, HuntingTheMonster):
+            here = tf.getPoliceLocation(actor)
+            cmd = next(c for c in cmds if isinstance(c, MovePolice) and c.to == here)
         else:
-            game.fsm.processCmd(MoveJackNormal(to=goal), actor)
+            cmd = next(c for c in cmds if isinstance(c, PoliceSearch))
+        game.fsm.processCmd(cmd, actor)
+    return movesPerNight
 
 
+def avoidHideout(game, cmds):
+    goal = game.trackingFacade.getJackGoal()
+    return random.choice([c for c in cmds if c.to != goal] or cmds)
+
+
+def headHome(game, cmds):
+    goal = game.trackingFacade.getJackGoal()
+    return min(cmds, key=lambda c: game.graphFacade.dist(c.to, goal))
+
+
+def test_jack_runs_out_of_moves():
+    random.seed(7)
+    game = Game()
+    tf = game.trackingFacade
+    movesAllowed = tf.moveTracker.maxMoves - tf.moveTracker.startMove  # 15 when killing at I
+    moves = play(game, avoidHideout)
+    assert game.getStatus() == GameStatus.JACK_LOST
+    assert game.fsm.currentState.reason == GameStatusReason.JackHasNoValidMoves
+    assert moves == {0: movesAllowed}  # exactly the moves the track allows (G5)
+    assert 15 <= movesAllowed <= 19
+
+
+def test_jack_gets_home_every_night():
+    # Greedy Jack ignores police when measuring distance, so police standing still
+    # can block him; this seed gives a board where he gets home every night.
+    random.seed(3)
+    game = Game()
+    moves = play(game, headHome)
+    assert game.getStatus() == GameStatus.JACK_WON
+    assert sorted(moves) == [0, 1, 2, 3]
+    assert all(1 <= m <= 19 for m in moves.values())

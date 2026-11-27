@@ -32,35 +32,25 @@ class EscapeTheNight(State):
     def onEntry(self):
         logging.info("escape the night...")
         self.ee.emit(ActorActivated.id, ActorActivated(ActorType.jack))
-        activeSpots = []
-        for c in self.getAvailableCommands(self.trackingFacade.getActiveActor()):
-            if isinstance(c, MoveJackNormal):
-                activeSpots.append(c.to)
+        activeSpots = [
+            c.to
+            for c in self.getAvailableCommands(self.trackingFacade.getActiveActor())
+            if isinstance(c, MoveJackNormal)
+        ]
         self.ee.emit(MultiSpotActivated.id, MultiSpotActivated(activeSpots))
+        # Jack's turn starts with no legal move: he loses (rulebook p. 15)
+        if not activeSpots:
+            self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())
 
     def onExit(self):
         # deactivate spots
         self.ee.emit(MultiSpotActivated.id, MultiSpotActivated([]))
 
     def getAvailableCommands(self, actor: Actor) -> List[Command]:
+        """Jack's legal moves. A pure query: never changes the game (S1)."""
         if actor != self.trackingFacade.getActiveActor():
             return [Noop()]
-        # jack can move to
-        possibleCommands = []
-
-        # normal moves
-        normalTo = self.movementPlanner.getPossibleNormalMoves()
-        for l in normalTo:
-            possibleCommands.append(MoveJackNormal(l))
-
-        # if no moves
-        if not possibleCommands:
-            self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())
-
-        return possibleCommands
-
-        # todo: can coach to
-        # todo: can alley to
+        return [MoveJackNormal(l) for l in self.movementPlanner.getPossibleNormalMoves()]
 
     def processCmd(self, cmd: Command, actor: Actor):
         if actor != self.trackingFacade.getActiveActor():

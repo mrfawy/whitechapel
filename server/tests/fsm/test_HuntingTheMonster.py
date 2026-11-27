@@ -72,3 +72,38 @@ def placePolice(ee):
     )
     for ev in events:
         ee.emit(PolicePlaced.id, ev)
+
+
+def test_officers_may_stay_put():  # G1: rulebook p. 16, move 0, 1 or 2 crossings
+    ee = EventEmitter()
+    gf = GraphFacade()
+    tf = TrackingFacade(ee, gf)
+    s = GameFSM(ee, tf, gf)
+    s.switchToState(HuntingTheMonster(ee, tf, gf, LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)))
+    placePolice(ee)
+    for _ in range(5):
+        actor = tf.getActiveActor()
+        here = tf.getPoliceLocation(actor)
+        stay = [c for c in s.getAvailableCommands(actor) if c.to == here]
+        assert stay, f"{actor.actorType} can't stay on {here.id}"
+        s.processCmd(stay[0], actor)
+    assert isinstance(s.currentState, CluesAndSuspicion)
+
+
+def test_no_listener_buildup_across_rounds():  # S9
+    from events.PoliceEvent import PoliceMoved
+
+    ee = EventEmitter()
+    gf = GraphFacade()
+    tf = TrackingFacade(ee, gf)
+    s = GameFSM(ee, tf, gf)
+    lx = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
+    placePolice(ee)
+    counts = []
+    for _ in range(3):
+        s.switchToState(HuntingTheMonster(ee, tf, gf, lx))
+        for _ in range(5):
+            actor = tf.getActiveActor()
+            s.processCmd(random.choice(s.getAvailableCommands(actor)), actor)
+        counts.append(len(ee.listeners(PoliceMoved.id)))
+    assert counts[0] == counts[1] == counts[2]

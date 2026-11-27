@@ -15,7 +15,7 @@ JACK_DISTANCE ?=  # weight of Jack's distance shaping (default: RewardConfig)
 JACK ?= shortest_path
 SEED ?=
 NIGHT ?=  # set to 1 to stop after night 1 (as in stage 0)
-DELAY ?= 0.5
+DELAY ?= 0.6  # seconds after every action (Jack's and each officer's)
 GREEDY ?=  # set to 1: trained policies always take their most likely action
 
 TB_PORT ?= 6006

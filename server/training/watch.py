@@ -57,13 +57,22 @@ def describe(env: WhitechapelEnv, action: int) -> str:
     return f"{kind} move to {to}"
 
 
+def wait(env: WhitechapelEnv, seconds: float):
+    """Pause, redrawing so the window stays responsive."""
+    end = time.time() + seconds
+    while time.time() < end:
+        env.render()
+        time.sleep(0.03)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--jack", default="shortest_path", help="bot name or checkpoint .pt")
     p.add_argument("--police", default="random", help="bot name or checkpoint .pt")
     p.add_argument("--seed", type=int, default=None, help="game seed (default: random)")
     p.add_argument("--single-night", action="store_true", help="stop after night 1 (as in stage 0)")
-    p.add_argument("--delay", type=float, default=0.5, help="seconds to pause after each Jack decision")
+    p.add_argument("--delay", type=float, default=0.6,
+                   help="seconds to pause after every action (Jack's and each officer's)")
     p.add_argument("--hold", type=float, default=5.0, help="seconds to keep the final board on screen")
     p.add_argument("--greedy", action="store_true", help="trained policies take their most likely action")
     p.add_argument("--no-render", action="store_true", help="console only, no window")
@@ -87,16 +96,13 @@ def main():
             night, left = tf.getNight() + 1, tf.moveTracker.getMovesLeft()
             print(f"night {night}, {left:>2} moves left: Jack {describe(env, action)}")
         env.step(action)
-        if agent == Side.jack and not args.no_render:
-            time.sleep(args.delay)
+        if not args.no_render:
+            wait(env, args.delay)
 
     info = env.infos[Side.jack]
     print(f"result: {info['outcome'].name}, {info['winner'].value} wins")
     if not args.no_render:
-        end = time.time() + args.hold
-        while time.time() < end:
-            env.render()
-            time.sleep(0.05)
+        wait(env, args.hold)
     env.close()
 
 

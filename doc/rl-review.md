@@ -581,7 +581,7 @@ From `server/`, or use the top-level shortcuts in brackets:
 | `make test` [`make test-server`] | run the tests |
 | `make stage0` [`make train-stage0`] | start TensorBoard in the background (skipped if it's already up), then train stage 0; knobs `DECISIONS EPOCH ENVS EVAL POLICE FIXED_SEED JACK_DISTANCE` (`FIXED_SEED` replays one game every episode, as a pipeline check; `JACK_DISTANCE` sets Jack's distance-shaping weight) |
 | `make tensorboard` / `make tensorboard-stop` | start / stop TensorBoard at http://localhost:6006 |
-| `make watch` | play one game on the pygame board; knobs `JACK POLICE` (a bot name or a checkpoint `.pt`), `SEED`, `NIGHT=1` (night 1 only), `DELAY` (seconds per Jack decision), `GREEDY=1` (trained policies take their most likely action instead of sampling) |
+| `make watch` | play one game on the pygame board; knobs `JACK POLICE` (a bot name or a checkpoint `.pt`), `SEED`, `NIGHT=1` (night 1 only), `DELAY` (seconds after every action, Jack's and each officer's; default 0.6), `GREEDY=1` (trained policies take their most likely action instead of sampling) |
 | `make help` | list the targets |
 
 - **Runs and checkpoints:** each run has one name (`stage0[-fixedN]-<time>`) used for its TensorBoard folder `training/logs/tb/<run>/` and its checkpoint folder `training/checkpoints/<run>/`. That folder holds `best.pt` (highest evaluation win rate, saved whenever it improves) and `last.pt` (end of the run). A checkpoint stores the actor and critic weights plus the run, the decision count, the win rate and the arguments (`rl/policies.py`).

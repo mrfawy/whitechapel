@@ -44,7 +44,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 - Against random police on single nights, the `shortest_path` bot wins 28 of 30 games, in 2–11 decisions. So the task itself is easy.
 
 **Next actions, in order** (one change at a time, so each effect is visible):
-1. **Stronger shaping, on the fixed game.** Expose the reward weights on `stage0.py` and rerun the fixed game with `jack_distance` ≈ 1.0 instead of 0.1. If learning starts at once instead of after ~30k decisions, weak shaping is confirmed. It stays potential-based, so the best strategy doesn't change.
+1. **Stronger shaping, on the fixed game: done.** With `JACK_DISTANCE=1.0`, the same fixed game went 0% → 6% → **74%** at ~31k decisions (passed), against 0% → 0% → 2% → 60% at ~41k with 0.1. That's about 10k decisions sooner, but there's still nothing for the first ~10k, so weak shaping is only part of the slow start. Keep 1.0 for the next runs. (One run each, so the gap may be partly luck.)
 2. **Then the real stage 0** (random games) with the better weight. If it still crawls, the flat MLP is the limit: it has to learn from one-hot spot inputs which moves lead toward the hideout, a 195 × 195 relation that a fixed game never tests. Options for the user to choose from:
    - (a) Add a per-spot "distance to my hideout" feature to Jack's observation. Jack legitimately knows this, and it makes the relation trivial.
    - (b) Bring the GNN (step 6) forward.

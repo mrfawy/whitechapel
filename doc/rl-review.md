@@ -27,19 +27,19 @@ Each item has an ID (B = blocking bug, S = secondary issue, G = game-rule fideli
 | ID | Title | Confidence | Status |
 |----|-------|------------|--------|
 | B1 | League round trains 1 iteration from fresh weights | Read / Likely | agreed (resolved by R1 port) |
-| B2 | Police reward is always 0 | Read | agreed (zero-sum ±1) |
-| B3 | Both agents observed every step | Verified | agreed (resolved by R1 port) |
+| B2 | Police reward is always 0 | Read | fixed (new env, zero-sum ±1) |
+| B3 | Both agents observed every step | Verified | fixed (AEC env) |
 | B4 | Jack-location belief is wrong (0 at true location ~51% of turns) | Verified | fixed (particle filter, `0750c7d`) |
 | B5 | Env crashes from night 2 onward | Verified | fixed |
 | B6 | LSTM `max_seq_len=2`, 5-dim encoder bottleneck, `lr=1e-5` | Read | agreed (MLP sanity → GNN, at port) |
 | B7 | Hideout belief ignores end-of-night evidence (no cross-night intersection) | Read | fixed (`0750c7d`) |
-| B8 | Jack's observation lacks public info (clues, empty searches, failed arrests) | Read | agreed |
+| B8 | Jack's observation lacks public info (clues, empty searches, failed arrests) | Read | fixed (new env) |
 | S1 | Game ends inside observation (side effect in `getAvailableCommands`) | Read | fixed |
 | S2 | Operator-precedence bug in `CluesAndSuspicion.processCmd` | Read | fixed |
 | S3 | Empty police mask can hang the game; no truncation | Read | not reachable (staying put already legal) |
 | S4 | Win-rate and Elo bookkeeping are meaningless | Read | agreed (league rebuilt in port, design kept) |
 | S5 | Ray unpinned; code uses removed RLlib APIs | Read | fixed (uv + lockfile, Py 3.11) |
-| S6 | Env tests disagree with the env | Read | agreed (rewrite for AEC env) |
+| S6 | Env tests disagree with the env | Read | fixed (`tests/rl/test_env.py`) |
 | S7 | Jack reward shaping isn't potential-based | Read | resolved by R5 |
 | S8 | `test_round_jackLose` is flaky (unseeded random Jack) | Verified | fixed |
 | S9 | `HuntingTheMonster` listener leak (one more listener per round) | Verified | fixed |
@@ -52,10 +52,10 @@ Each item has an ID (B = blocking bug, S = secondary issue, G = game-rule fideli
 | G7 | Later-night police placement can put two officers on one crossing | Read | fixed |
 | P1 | Env is too slow for RL (~385 env steps/s per core) | Verified | fixed (~2× faster; parallel envs at step 4) |
 | R1 | Training stack: PettingZoo AEC env + Tianshou (masking critical), masked PPO first | — | agreed |
-| R2 | Observation and action spec for both sides | — | agreed |
+| R2 | Observation and action spec for both sides | — | done (`rl/encoding.py`) |
 | R3 | GNN: board graph, per-node policy head, separate actor/critic, plain PyTorch | — | agreed |
 | R4 | Belief tracking (particle filter) | — | done (see B4/B7) |
-| R5 | Rewards: pluggable, potential-based, privileged (log-belief at truth), asymmetric critic | — | agreed |
+| R5 | Rewards: pluggable, potential-based, privileged (log-belief at truth), asymmetric critic | — | env side done (`rl/rewards.py`); critic at step 4 |
 | R6 | Training sequence: stages 0–3, scripted bots, self-play league, evaluation (implementation spec) | — | agreed |
 | R7 | Search-based police (IS-MCTS) benchmark; game-theory methods as references | — | later |
 | R8 | Episode = whole game; one night only for the stage-0 sanity check | — | agreed |
@@ -590,6 +590,25 @@ The bots double as the **R7 baselines** and stay in the self-play pool (R6.3).
 - **Status:** later
 - **Notes:**
 
+### Step 3 result: the RL environment (2026-11-27)
+- **Where:** `server/rl/` (`env.py` the PettingZoo AEC env, `encoding.py` actions/observations, `rewards.py` rewards). Install with `uv sync` (the new `env` dependency group, included in `dev` and `train`, so no torch needed for the env and its tests).
+- **Agents:** `jack`, `police`; only the side to move gets a non-empty action mask; police act for officers 1–5 in turn.
+- **Actions:**
+  - Jack: `Discrete(3·195+2)` = normal / alley / coach per spot, then `declare`, `don't declare`.
+  - Police: `Discrete(234+2·195)` = move per crossing, search per spot, arrest per spot.
+  - Illegal actions raise `ValueError`.
+- **Observations:** `{"observation": {"spots", "crossings", "globals"[, "privileged"]}, "action_mask"}`, all values in [0, 1].
+  - Jack: 8 features per spot, 6 per crossing, 9 globals.
+  - Police: 10 / 8 / 18, plus `privileged` (true Jack location, true hideout) **for the critic only**. Feature names are listed in `rl/encoding.py`.
+- **Rewards:** `RewardConfig` (outcome ±1 zero-sum; potentials: Jack distance 0.1, police location belief 0.1, police hideout belief 0.05; γ Jack 0.99, police 0.997). Shaping is applied between each agent's own consecutive decisions and is 0 at the end. Components are reported in `infos` (`shaping`, `outcome_reward`), along with `outcome` (`jack_escaped` / `jack_arrested` / `jack_out_of_moves` / `jack_escaped_night`) and `winner`.
+- **Options:** `single_night=True` ends the episode when night 1 ends (R6 stage 0). `reset(seed=…)` makes a game fully reproducible (seeds `random` and the belief tracker).
+- **Safety:** more than 3,000 steps raises `RuntimeError` (bug detector, S3).
+- **Tests:** `tests/rl/test_env.py` (19). PettingZoo's official `api_test` passes. Also covered: only the side to move acts, illegal actions raise, Jack's observation has no beliefs, the police critic gets the truth, zero-sum outcomes, same seed → same game, shaping telescopes, and the episode ends right at an arrest, right after Jack's last move, after a 4-night escape, and after night 1 in single-night mode. **85 tests in total, stable.**
+- **Speed:** ~670 env steps/s per core including observations and rewards.
+- **Notes for step 4:**
+  - Tianshou's built-in PettingZoo wrapper may assume all agents share one observation/action space (ours differ). Alternating training (R6.3) wraps one side as a single-agent env with the frozen opponent inside, so it shouldn't matter. Check when porting.
+  - The Time-of-the-Crime distribution isn't an env option yet (it uses `GameConfig.TIME_OF_CRIME_WEIGHTS`). Add it when a stage needs it.
+
 ---
 
 ## 6. Order of work (updated 2026-11-27, after the walkthrough)
@@ -600,7 +619,7 @@ All items are decided. Implementation order:
 |------|------|-------|-------|
 | 1 | Belief tracker (particle filter, hideout narrowing), NavTracker removed | B4, B5, B7 | **done** (`0750c7d`) |
 | 2 | **Env-correctness batch**, starting with uv/pyproject/lockfile; then legal-move queries without side effects, rulebook search/arrest model, officers may stay put, coach/alley/double event, 15-move fix + random Time of the Crime, `declare` action, flaky test, bug-detector step cap; belief tracker extended for special moves / double event / declare; simple speed-ups | S5 ✔, S1 ✔, S2 ✔, S3/G1 (not needed), G2 ✔, G3 ✔, G5 ✔, G7 ✔, S8 ✔, S9 ✔; G4 ✔, G6 ✔, P1 ✔ | **done** (`2e8030c`…) |
-| 3 | PettingZoo AEC env: acting agent only, R2 observations/actions, R5 pluggable rewards (zero-sum ±1 + potentials, privileged critic inputs), real outcomes in `info`; bug-detector step cap; `seed` seeds `random` and the belief tracker; new env tests | B2, B3, B8, R2, R5, S4 (outcomes), S6 | |
+| 3 | PettingZoo AEC env: acting agent only, R2 observations/actions, R5 pluggable rewards (zero-sum ±1 + potentials, privileged critic inputs), real outcomes in `info`; bug-detector step cap; `seed` seeds `random` and the belief tracker; new env tests | B2, B3, B8, R2, R5, S4 (outcomes), S6 | **done** |
 | 4 | Tianshou port, masked PPO with plain MLP; R6 stage 0 (one-night sanity check) | R1, B1, B6, R6.1 | |
 | 5 | Scripted bots + R6 stages 1–2 (whole-game episodes) | R6.2, R8 | |
 | 6 | GNN with per-node policy head, separate actor/critic | R3 | |
@@ -787,3 +806,4 @@ Where the ideas in this document come from, in plain terms first, then the sourc
 | 2026-11-27 | Step 2, commit 3 | G4 done: coach, alley, rulebook token counts, normal-move-only arrival, night-3 double event (police first); belief tracker follows special moves and the double event. 60 tests pass; simulation of 60 games with special moves: 0 errors, truth never at P = 0. |
 | 2026-11-27 | Step 2, commit 4 | G6 done: declaring escape is Jack's immediate decision after a normal move onto the hideout (`DeclareEscape` / `SkipDeclare`); out of moves is decided right after the last move; belief narrows the hideout only on declarations. 66 tests pass. |
 | 2026-11-27 | Step 2, commit 5 (step 2 done) | P1: board loaded once, one shared move-legality cache, cached location objects, leaner belief arrays: ~2× faster. Found and fixed non-reproducible seeded games (alley order from a Python set). 66 tests pass. **Step 2 complete.** |
+| 2026-11-27 | Step 3 (done) | PettingZoo AEC env in `server/rl/`: R2 observations/actions, R5 pluggable rewards with privileged critic inputs, outcomes in `info`, single-night mode, seeding, step cap. PettingZoo api_test passes; 85 tests pass; ~670 env steps/s per core. Fixes B2, B3, B8, S6. |

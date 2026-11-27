@@ -16,6 +16,7 @@ class SpecialMoveTracker:
         self.coachLeft = 0
         self.alleyLeft = 0
         self.coachInProgress = False  # first coach leg done, second leg pending
+        self.lastMoveKind = None  # public: the token (or none) on the move track
         ee.on(CoachMovesIdentified.id, self.onCoachMovesIdentified)
         ee.on(AlleyMovesIdentified.id, self.onAlleyMovesIdentified)
         ee.on(NightAdvanced.id, self.onNightAdvanced)
@@ -29,8 +30,10 @@ class SpecialMoveTracker:
 
     def onNightAdvanced(self, ev: NightAdvanced):
         self.coachInProgress = False
+        self.lastMoveKind = None
 
     def onJackMoved(self, ev: JackMoved):
+        self.lastMoveKind = ev.kind
         if ev.kind == MoveKind.alley:
             self.alleyLeft -= 1
         elif ev.kind == MoveKind.coach:

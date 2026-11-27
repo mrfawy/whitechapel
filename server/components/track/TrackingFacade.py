@@ -11,6 +11,7 @@ from components.track.BeliefTracker import BeliefTracker
 
 from components.track.NightTracker import NightTracker
 from components.track.SpecialMoveTracker import SpecialMoveTracker
+from components.track.PublicRecordTracker import PublicRecordTracker
 from components.track.MoveTracker import MoveTracker
 from components.track.PoliceTracker import PoliceTracker
 from components.track.JackTracker import JackTracker
@@ -19,7 +20,7 @@ from components.track.ActiveSpotTracker import ActiveSpotTracker
 
 
 class TrackingFacade:
-    def __init__(self, ee: EventEmitter, graphFacade: GraphFacade):
+    def __init__(self, ee: EventEmitter, graphFacade: GraphFacade, seed=None):
         super(TrackingFacade, self).__init__()
         self.ee = ee
         self.graphFacade = graphFacade
@@ -31,10 +32,11 @@ class TrackingFacade:
         # new police) inside the same JackMoved dispatch. pymitter calls listeners in
         # registration order.
         self.beliefTracker = BeliefTracker(
-            self.ee, self.policeTracker, self.moveTracker, self.graphFacade
+            self.ee, self.policeTracker, self.moveTracker, self.graphFacade, seed=seed
         )
         self.jackTracker = JackTracker(self.ee, self.graphFacade)
         self.specialMoveTracker = SpecialMoveTracker(self.ee)
+        self.publicRecord = PublicRecordTracker(self.ee)
         self.activeActorTracker = ActiveActorTracker(self.ee)
         self.activeSpotTracker = ActiveSpotTracker(self.ee)
         self.activeCrossingTracker = ActiveCrossingTracker(self.ee)

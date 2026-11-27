@@ -21,12 +21,16 @@ server = [
     "gunicorn>=22",
     "redis>=5",
 ]
-# AI training: uv sync --group train
-train = [
-    "torch>=2.2",
-    "tianshou>=1.0",
+# the turn-based RL environment (PettingZoo AEC), without the training stack
+env = [
     "pettingzoo>=1.24",
     "gymnasium>=0.28",
+]
+# AI training: uv sync --group train
+train = [
+    {include-group = "env"},
+    "torch>=2.2",
+    "tianshou>=1.0",
 ]
 # pygame board renderer: uv sync --group ui
 ui = [
@@ -34,6 +38,7 @@ ui = [
     "scipy>=1.11",
 ]
 dev = [
+    {include-group = "env"},
     "pytest>=8",
 ]
 

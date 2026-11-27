@@ -32,11 +32,11 @@ class GameStatus(Enum):
 
 
 class Game:
-    def reset(self):
+    def reset(self, seed=None):
         self.ee = EventEmitter()
         self.graphFacade = GraphFacade()
 
-        self.trackingFacade = TrackingFacade(self.ee, self.graphFacade)
+        self.trackingFacade = TrackingFacade(self.ee, self.graphFacade, seed=seed)
 
         self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade)
         self.ee.emit(GameReset.id, {"a": 1, "b": 2})
@@ -57,8 +57,9 @@ class Game:
                 return GameStatus.JACK_LOST
         return GameStatus.IN_PROGRESS
 
-    def __init__(self, id=None):
-        self.reset()
+    def __init__(self, id=None, seed=None):
+        """seed: seeds the belief tracker; seed Python's `random` yourself for the game."""
+        self.reset(seed)
         logging.info("=======")
 
         self.id = id if id else uuid.uuid4()

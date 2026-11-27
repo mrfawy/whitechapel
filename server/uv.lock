@@ -1227,7 +1227,13 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "gymnasium" },
+    { name = "pettingzoo" },
     { name = "pytest" },
+]
+env = [
+    { name = "gymnasium" },
+    { name = "pettingzoo" },
 ]
 server = [
     { name = "eventlet" },
@@ -1257,7 +1263,15 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=8" }]
+dev = [
+    { name = "gymnasium", specifier = ">=0.28" },
+    { name = "pettingzoo", specifier = ">=1.24" },
+    { name = "pytest", specifier = ">=8" },
+]
+env = [
+    { name = "gymnasium", specifier = ">=0.28" },
+    { name = "pettingzoo", specifier = ">=1.24" },
+]
 server = [
     { name = "eventlet", specifier = ">=0.36" },
     { name = "flask", specifier = ">=3.0" },

@@ -27,7 +27,7 @@ Each item has an ID (B = blocking bug, S = secondary issue, G = game-rule fideli
 | B3 | Both agents observed every step | Verified | agreed (resolved by R1 port) |
 | B4 | Jack-location belief is wrong (0 at true location ~51% of turns) | Verified | fixed, pending review (particle filter) |
 | B5 | Env crashes from night 2 onward | Verified | fixed |
-| B6 | LSTM `max_seq_len=2`, 5-dim encoder bottleneck, `lr=1e-5` | Read | open |
+| B6 | LSTM `max_seq_len=2`, 5-dim encoder bottleneck, `lr=1e-5` | Read | agreed (MLP sanity → GNN, at port) |
 | B7 | Hideout belief ignores end-of-night evidence (no cross-night intersection) | Read | fixed, pending review |
 | B8 | Jack's observation lacks public info (clues, empty searches, failed arrests) | Read | agreed |
 | S1 | Game ends inside observation (side effect in `getAvailableCommands`) | Read | open |
@@ -166,8 +166,15 @@ Any one of these is enough to explain "the model never learns", whatever the net
   - `lr=1e-5` is ~30× below the usual PPO starting point (3e-4).
 - **Confidence:** Read
 - **Suggested fix:** for a first sanity check, an MLP on full-width inputs with lr 3e-4. Then the GNN in R3.
-- **Status:** open
-- **Notes:**
+- **Status:** agreed (2026-11-27); applied during the R1 port
+- **Notes (user, 2026-11-27):** agreed on the direction. The LSTM had some value for learning how a game unfolds, but the GNN is the more modern approach and should be tried soon, once the pipeline and game dynamics are confirmed working.
+- **Decision:**
+  - No LSTM in the first version; learning rate 3e-4.
+  - First model: a plain feed-forward network, as a sanity check that the new pipeline learns.
+  - Then the GNN (R3) soon after.
+  - Both sides' observations are now complete each turn (Jack: full board + public search marks; police: particle belief + the same marks), so memory isn't required.
+- **Framework independence:** networks are plain PyTorch modules (observation in, mask applied inside, logits + value out). Only a thin adapter is library-specific (Tianshou takes arbitrary modules as actor/critic).
+- **Possible return of recurrence later:** noticing an opponent's tendencies within a game (e.g. a Jack who loops back) isn't captured by belief + night/move. A reason to revisit recurrence (R3 option B, recurrent PPO) after PPO's limits are reached.
 
 ### B7. The hideout belief ignores end-of-night evidence
 - **Where:** `server/components/track/JackTracker.py:81-98`, `server/cust_env/WhiteChapelEnv.py:99-101`
@@ -532,4 +539,4 @@ for k, v in sorted(stats.items()): print(f"  {k}: {v}")
 | 2026-11-26 | Initial review | — |
 | 2026-11-27 | Section 0 walkthrough | Section 0 agreed with clarifications. Added B7 (hideout belief), R8 (per-night training), R9 (police coordination); R6 notes record the alternating-training plan. Way of working: one item at a time. B1 agreed, to be resolved by the R1 port. R1 revised: existing library, no hand-written PPO; proposed PettingZoo AEC + SB3 MaskablePPO (opponent inside the env), Tianshou as fallback. R1 agreed: correct AEC env first; trainer to stay simple and swappable, starting with masked PPO; recurrent and other algorithms only after PPO's limits are reached. Masking declared critical, so primary trainer switched to Tianshou (TorchRL backup). B2 agreed: zero-sum ±1 outcome. R5 agreed: privileged log-belief potential, asymmetric critic, pluggable reward components. B3 agreed (resolved by AEC port). Added B8 (Jack must see public info: clues, empty searches, failed arrests, police beliefs), agreed. |
 | 2026-11-27 | B8 clarified; B4/B5/B7 implemented | B8: police-belief inputs for Jack are optional. Implemented `BeliefTracker` (particle filter + hideout posterior) with tests; NavTracker crash fixes; added S8 (flaky test) and G5 (16 vs 15 moves). |
-| 2026-11-27 | Review of the belief work | B8 corrected: Jack sees only what a player sees, no police beliefs. NavTracker removed; the UI nav graph now comes from `BeliefTracker.navGraph()`. Motion model: the deadline term stays (rules force Jack to be greedy), the goal bias to be fitted in self-play. Work moves to a new branch `rl-review`; `rlib_mlp` stays untouched. Root `Dockerfile`: missing from the backup copy (not deleted in-session), left as is; added R10 (deployment, later). |
+| 2026-11-27 | Review of the belief work | B8 corrected: Jack sees only what a player sees, no police beliefs. NavTracker removed; the UI nav graph now comes from `BeliefTracker.navGraph()`. Motion model: the deadline term stays (rules force Jack to be greedy), the goal bias to be fitted in self-play. Work moves to a new branch `rl-review`; `rlib_mlp` stays untouched. Root `Dockerfile`: missing from the backup copy (not deleted in-session), left as is; added R10 (deployment, later). B6 agreed: no LSTM at first, MLP sanity check then GNN; networks as plain PyTorch modules with a thin per-library adapter. |

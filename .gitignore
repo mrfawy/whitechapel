@@ -21,3 +21,6 @@ server/log.log
 server/.idea
 server/cust_env/league/log.log
 server/cluster.yaml
+
+# uv virtualenv
+server/.venv

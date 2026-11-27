@@ -179,15 +179,11 @@ def test_game_state_serialises_nav_graph():
 def play_games(n, seed):
     """Full games through the FSM: greedy Jack (shortest path home), random police."""
     from Game import Game, GameStatus
-    from cust_env.adapter.JackAdapter import JackAdapter
-    from cust_env.adapter.PoliceAdapter import PoliceAdapter
 
     random.seed(seed)
     for _ in range(n):
         g = Game()
         tf = g.trackingFacade
-        ja = JackAdapter(tf, g.graphFacade)
-        pa = PoliceAdapter(tf, g.graphFacade)
         nightEnds = []
         g.ee.on(
             JackArrivedHideout.id,
@@ -198,21 +194,17 @@ def play_games(n, seed):
         turns = []
         while g.getStatus() == GameStatus.IN_PROGRESS:
             actor = tf.getActiveActor()
+            cmds = g.fsm.currentState.getAvailableCommands(actor)
+            if g.getStatus() != GameStatus.IN_PROGRESS:
+                break  # the query itself can end the game today (S1)
             if actor.actorType == ActorType.jack:
                 b = tf.beliefTracker.locBeliefVector()
                 turns.append((b[tf.getJackLoc().idx], b.sum()))
-                mask = ja.commandsToMask(g.fsm.currentState.getAvailableCommands(actor))
-                legal = [a for a in np.flatnonzero(mask) if a != 0] or [0]
                 goal = tf.getJackGoal()
-                a = min(
-                    legal,
-                    key=lambda a: g.graphFacade.dist(ja.jackLoc_idx_n[a - 1], goal) if a else 99,
-                )
-                g.fsm.processCmd(ja.actionToCmd(a), actor)
+                cmd = min(cmds, key=lambda c: g.graphFacade.dist(c.to, goal))
             else:
-                mask = pa.commandsToMask(g.fsm.currentState.getAvailableCommands(actor))
-                legal = np.flatnonzero(mask)
-                g.fsm.processCmd(pa.actionToCmd(random.choice(list(legal))), actor)
+                cmd = random.choice(cmds)
+            g.fsm.processCmd(cmd, actor)
         yield turns, nightEnds
 
 

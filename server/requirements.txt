@@ -1,9 +1,0 @@
-networkx
-treelib
-numpy
-scipy
-stable-baselines3[extra]
-sb3-contrib==1.6.2
-pytest
-pygame
-pydantic

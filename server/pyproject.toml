@@ -1,0 +1,45 @@
+[project]
+name = "whitechapel-server"
+version = "0.1.0"
+description = "Letters from Whitechapel: game server, rules engine and AI training"
+requires-python = ">=3.11,<3.12"
+# core: the game itself (rules FSM, board graph, belief tracker)
+dependencies = [
+    "networkx>=3.2",
+    "numpy>=1.26,<2",
+    "pydantic>=1.10,<2", # the models rely on pydantic v1 behaviour (doc/rl-review.md S5)
+    "pymitter>=1.0",
+    "treelib>=1.6",
+]
+
+[dependency-groups]
+# web server for the React client: uv sync --group server
+server = [
+    "flask>=3.0",
+    "flask-socketio>=5.3",
+    "eventlet>=0.36",
+    "gunicorn>=22",
+    "redis>=5",
+]
+# AI training: uv sync --group train
+train = [
+    "torch>=2.2",
+    "tianshou>=1.0",
+    "pettingzoo>=1.24",
+    "gymnasium>=0.28",
+]
+# pygame board renderer: uv sync --group ui
+ui = [
+    "pygame>=2.5",
+    "scipy>=1.11",
+]
+dev = [
+    "pytest>=8",
+]
+
+[tool.uv]
+package = false # an application, not a library
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

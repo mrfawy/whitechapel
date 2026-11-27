@@ -38,7 +38,7 @@ Each item has an ID (B = blocking bug, S = secondary issue, G = game-rule fideli
 | S2 | Operator-precedence bug in `CluesAndSuspicion.processCmd` | Read | agreed (env-correctness batch) |
 | S3 | Empty police mask can hang the game; no truncation | Read | agreed (root cause via G1) |
 | S4 | Win-rate and Elo bookkeeping are meaningless | Read | agreed (league rebuilt in port, design kept) |
-| S5 | Ray unpinned; code uses removed RLlib APIs | Read | agreed (uv + lockfile, Py 3.11) |
+| S5 | Ray unpinned; code uses removed RLlib APIs | Read | fixed (uv + lockfile, Py 3.11) |
 | S6 | Env tests disagree with the env | Read | agreed (rewrite for AEC env) |
 | S7 | Jack reward shaping isn't potential-based | Read | resolved by R5 |
 | S8 | `test_round_jackLose` is flaky (unseeded random Jack) | Verified | agreed (env-correctness batch) |
@@ -243,7 +243,15 @@ Any one of these is enough to explain "the model never learns", whatever the net
 ### S5. Ray isn't pinned; the code uses removed RLlib APIs
 - **Where:** `server/environment.yml`, `server/cust_env/net/**`, `server/league/RLibTrainer.py`
 - **What:** `ray[rllib]` is unpinned. The code uses Ray 2.7–2.9-era APIs (`_enable_rl_module_api`, `_enable_learner_api`, `SingleAgentRLModuleSpec`, `MultiAgentRLModuleSpec`, `check_input_specs`, `PPOTorchPolicy` alongside RLModules) that have since been removed or renamed, so it won't run on a current install. `server/venv` is empty (Python 3.14, no packages), and `requirements.txt` doesn't list ray, torch, gymnasium or pymitter.
-- **Status:** agreed (2026-11-27). Do it first in the env-correctness batch, so all later work and tests run in the pinned env.
+- **Status:** fixed (2026-11-27, step 2 commit 1)
+- **Done:**
+  - `server/pyproject.toml` + `server/uv.lock` + `server/.python-version` (3.11).
+  - Resolved: networkx 3.6.1, numpy 1.26.4, pydantic 1.10.27, pymitter 1.1.3, flask 3.1.3, flask-socketio 5.7.2, torch 2.15.0, **tianshou 2.0.1** (a new major version: check its API at step 4, not the 1.x docs), pettingzoo 1.27.0, gymnasium 1.4.0.
+  - Usage: `cd server && uv sync` (core + dev), add `--group server|train|ui` as needed; `uv run pytest`.
+  - All 38 tests pass in the pinned env. The server app and the pygame UI import fine.
+  - `server/Dockerfile` now installs from the lockfile with uv (venv in `/opt/venv`, since compose mounts `./server` over `/app`); the image builds and imports the game + server packages.
+  - Makefile targets use uv.
+  - Removed: root and server `requirements.txt`, `server/environment.yml`.
 - **Decision (user agreed, "uv is the way to go"):** uv + `server/pyproject.toml` + committed `uv.lock`, **Python 3.11**.
   - Dependency groups: **core** (networkx, pymitter, pydantic<2, numpy), **server** (flask, flask-socketio, eventlet, gunicorn, redis), **train** (torch, tianshou, pettingzoo, gymnasium), **ui** (pygame), **dev** (pytest).
   - Remove `environment.yml` and the old `requirements.txt`. Docker (R10) installs from the lockfile.
@@ -585,7 +593,8 @@ All items are decided. Implementation order:
 - **1:** both sides are trained (two networks, alternating self-play, section 0); the README leans toward a strong police AI.
 - **2:** answered. The rulebook is the reference; G1–G6 get implemented per the rules (only the Hell setup stays randomised, section 0).
 - **4:** moot, since RLlib is being replaced (R1).
-- **3, 5, 6:** still open. 3 matters by step 4; 5 and 6 can wait.
+- **6:** delete (user, 2026-11-27). Removed in step 2 commit 1: `server/ai/`, `server/cust_env/`, `server/league/`, `server/rlib_train.py` and their tests (all in git history). **Kept on disk:** the untracked old model checkpoints in `server/league/bank/` (18 files, 109 MB, git-ignored). They belong to the old RLlib models and are no use to the new networks; delete them by hand if you don't need them. The old, empty `server/venv/` folder is also obsolete (uv uses `server/.venv`).
+- **3, 5:** still open. 3 matters by step 4; 5 can wait.
 
 ---
 
@@ -746,3 +755,4 @@ Where the ideas in this document come from, in plain terms first, then the sourc
 | 2026-11-27 | B8 clarified; B4/B5/B7 implemented | B8: police-belief inputs for Jack are optional. Implemented `BeliefTracker` (particle filter + hideout posterior) with tests; NavTracker crash fixes; added S8 (flaky test) and G5 (16 vs 15 moves). |
 | 2026-11-27 | Review of the belief work | B8 corrected: Jack sees only what a player sees, no police beliefs. NavTracker removed; the UI nav graph now comes from `BeliefTracker.navGraph()`. Motion model: the deadline term stays (rules force Jack to be greedy), the goal bias to be fitted in self-play. Work moves to a new branch `rl-review`; `rlib_mlp` stays untouched. Root `Dockerfile`: missing from the backup copy (not deleted in-session), left as is; added R10 (deployment, later). B6 agreed: no LSTM at first, MLP sanity check then GNN; networks as plain PyTorch modules with a thin per-library adapter. S1 agreed; rule fixes to be done together as one env-correctness batch. S2 agreed (same batch, with G2/G3). S3/G1 agreed: rulebook is the reference; officers may stay put; no truncation, the env raises if a game exceeds 3,000 steps (bug detector). S4 agreed: league rebuilt in the port; pool/Elo/pruning design kept. S5 agreed: uv + pyproject + lockfile, Python 3.11, dependency groups. S6 agreed (rewrite env tests for the AEC env); S7 resolved by R5. S8 agreed (Jack avoids hideout, seeded). G2+G3 agreed: rulebook action model (arrest(X) or search(X); search continues on unsearched adjacent spots until a clue; skip officers with no spots). G4 agreed: coach, alley, token counts, normal-move-into-hideout, double event, all per rulebook. Added G6 (escape declaration optional). G5 verified from rulebook pictures (track V…I|1…15); off-by-one fix agreed; Time of the Crime randomised I–V, mostly I. G6 agreed: declaring escape is a Jack action (rules-exact). P1 agreed: no second engine; only simple, readable optimizations (board loaded once, shared move cache, lean belief arrays) + parallel envs. R2 agreed: consolidated observation/action spec. R3 agreed: GNN design; added Appendix B (concepts + reading guide). R6 agreed and written up as an implementation spec (stages, scripted bots, league, evaluation, code layout). R7 parked as later (IS-MCTS police benchmark after stage 3). R8 agreed: whole-game episodes for real training (γ per side), one night only for stage 0. R9 agreed (sequential officers avoid action-space explosion: ~13 choices per decision vs ~360k joint). **Walkthrough of all items complete.** |
 | 2026-11-27 | End-to-end doc review | Fixed stale text (R1 now states Tianshou, R4/R8/S3/P1 superseded parts marked, B2's R8 reference, R3 references); B4/B7 marked fixed (the user approved the belief work); R4 added to the status board; G4's "to verify" resolved against the rulebook; added G7 (later-night police placement can double-book a crossing). |
+| 2026-11-27 | Step 2, commit 1 | Old RLlib code deleted (user chose option 1). uv setup done: pyproject + lockfile (Py 3.11), Makefile and server Dockerfile on uv, 38/38 tests pass, Docker image builds. Untracked `league/bank/` checkpoints kept on disk. Note: Tianshou resolved to 2.0. |

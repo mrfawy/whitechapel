@@ -25,3 +25,7 @@ server/cluster.yaml
 # uv virtualenv
 server/.venv
 .pytest_cache
+
+# training outputs
+server/training/checkpoints
+server/training/logs

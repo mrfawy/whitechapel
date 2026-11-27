@@ -109,6 +109,10 @@ class WhitechapelEnv(AECEnv):
             self.agent_selection = nxt
         self._accumulate_rewards()
 
+    def legalActions(self):
+        """Legal actions of the side to move, without building an observation."""
+        return sorted(self._legal())
+
     # ---------- helpers ----------
 
     def _sideToMove(self) -> str:

@@ -13,7 +13,10 @@ path under *every* possible hideout.
     can't return to where the coach started). Steps toward its hideout hypothesis
     are preferred (`goalBias`); steps that leave the hideout out of reach in the
     moves left are unlikely (`infeasibleWeight`) but possible, so an erratic Jack is
-    never ruled out.
+    never ruled out. A share of steps (`wanderMix`) is a uniformly random legal
+    step instead: a Jack who wanders before heading home (to hide his hideout)
+    would otherwise look nearly impossible, and the filter would lose him and
+    reject real evidence as inconsistent.
   - Night 3's double event: two crime scenes, Jack at either, both visited.
   - Empty search at X: drop particles that have visited X so far tonight (Jack may
     still go there later).
@@ -136,6 +139,7 @@ class BeliefTracker:
         numParticles: int = 2000,
         goalBias: float = 2.0,  # how purposefully Jack is assumed to head home
         infeasibleWeight: float = 0.05,
+        wanderMix: float = 0.3,  # share of steps assumed uniformly random
         supportMix: float = 0.02,
         hideoutFloor: float = 0.01,
         replayFactor: int = 10,
@@ -149,6 +153,7 @@ class BeliefTracker:
         self.N = numParticles
         self.goalBias = goalBias
         self.infeasibleWeight = infeasibleWeight
+        self.wanderMix = wanderMix
         self.supportMix = supportMix
         self.hideoutFloor = hideoutFloor
         self.replayFactor = replayFactor
@@ -352,6 +357,12 @@ class BeliefTracker:
             # sample with each particle's own hypothesis (Gumbel-max trick)
             g = self.rng.gumbel(size=(len(legal), len(members)))
             choice = np.argmax(logw[:, p.hyp[members]] + g, axis=0)
+            if self.wanderMix > 0:  # sometimes a uniformly random legal step
+                logp = np.logaddexp(
+                    np.log1p(-self.wanderMix) + logp, np.log(self.wanderMix / len(legal))
+                )
+                wander = self.rng.random(len(members)) < self.wanderMix
+                choice[wander] = self.rng.integers(0, len(legal), size=int(wander.sum()))
             newLoc[members] = legal[choice]
             ll[members] += logp[choice]
         alive = newLoc >= 0

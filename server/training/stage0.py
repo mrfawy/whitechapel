@@ -1,11 +1,12 @@
 """R6 stage 0: can a plain network learn at all? (doc/rl-review.md R6.1)
 
-Jack (plain MLP, masked PPO) against random police, one night per episode.
+Jack (plain MLP, masked PPO) against scripted police (rl/bots.py, `--police`,
+default random), one night per episode.
 Passes when Jack's win rate rises clearly above a random Jack's (default +20
 points) within the budget. If it doesn't, fix the pipeline before anything else.
 
     cd server && uv run python -m training.stage0 --decisions 300000
-    uv run tensorboard --logdir training/logs/tb      # watch it live
+    make stage0                                       # same, plus TensorBoard
 
 Progress goes to TensorBoard (training/logs/tb/stage0-<time>): Tianshou's own
 train/test/update curves plus eval/jack_win_rate. The console gets one line per
@@ -13,6 +14,7 @@ epoch.
 """
 
 import argparse
+import functools
 import random
 import time
 from datetime import datetime
@@ -30,6 +32,7 @@ from tianshou.trainer import OnPolicyTrainerParams
 from tianshou.utils import TensorboardLogger
 from torch.utils.tensorboard import SummaryWriter
 
+from rl.bots import bot
 from rl.networks import Critic, MaskedActor
 from rl.rewards import RewardConfig
 from rl.single_agent import SingleAgentEnv
@@ -38,8 +41,9 @@ CHECKPOINTS = Path(__file__).parent / "checkpoints"
 TB_LOGS = Path(__file__).parent / "logs" / "tb"
 
 
-def makeEnv():
-    return SingleAgentEnv("jack", single_night=True)
+def envFactory(police: str):
+    """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
+    return functools.partial(SingleAgentEnv, "jack", opponent=bot("police", police), single_night=True)
 
 
 def batch(obs):
@@ -48,7 +52,7 @@ def batch(obs):
     return np.asarray(obs)[None]
 
 
-def winRate(actor, episodes: int, seed: int) -> float:
+def winRate(makeEnv, actor, episodes: int, seed: int) -> float:
     """Jack's win rate over fresh episodes; actor=None plays a random Jack."""
     env = makeEnv()
     rng = random.Random(seed)
@@ -76,11 +80,13 @@ def main():
     p.add_argument("--eval-episodes", type=int, default=200)
     p.add_argument("--target", type=float, default=0.20, help="required gain over a random Jack")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--police", default="random", help="scripted police from rl/bots.py")
     args = p.parse_args()
+    makeEnv = envFactory(args.police)
 
     torch.manual_seed(args.seed)
-    baseline = winRate(None, args.eval_episodes, seed=10_000)
-    print(f"random Jack wins {baseline:.1%} of single nights against random police")
+    baseline = winRate(makeEnv, None, args.eval_episodes, seed=10_000)
+    print(f"random Jack wins {baseline:.1%} of single nights against {args.police} police")
 
     probe = makeEnv()
     actor = MaskedActor(probe.observation_space, probe.action_space.n)
@@ -116,7 +122,7 @@ def main():
     writer.add_text("args", str(vars(args)))
     writer.add_scalar("eval/random_jack_win_rate", baseline, 0)
     logger = TensorboardLogger(writer, update_interval=1)  # counted in updates, not steps
-    print(f"TensorBoard: uv run tensorboard --logdir {TB_LOGS}", flush=True)
+    print(f"logging to {runDir} (view: make tensorboard)", flush=True)
 
     start, envStep = time.time(), 0
 

@@ -11,10 +11,12 @@ from typing import Callable, Optional
 import gymnasium
 import numpy as np
 
+from rl.bots import randomBot
 from rl.env import WhitechapelEnv
 
 # opponent(env, agent, rng) -> action. It asks the env for what it needs:
-# env.observe(agent) for a trained network, or just env.legalActions() if random.
+# env.observe(agent) for a trained network, or just env.legalActions() if scripted.
+# Scripted ones live in rl/bots.py.
 Opponent = Callable[[WhitechapelEnv, str, random.Random], int]
 
 # info carries the same numeric keys on every step (training libraries stack infos,
@@ -22,12 +24,8 @@ Opponent = Callable[[WhitechapelEnv, str, random.Random], int]
 OUTCOMES = ["", "jack_escaped", "jack_arrested", "jack_out_of_moves", "jack_escaped_night"]
 
 
-def randomOpponent(env: WhitechapelEnv, agent: str, rng: random.Random) -> int:
-    return rng.choice(env.legalActions())
-
-
 class SingleAgentEnv(gymnasium.Env):
-    def __init__(self, side: str, opponent: Opponent = randomOpponent, **envKwargs):
+    def __init__(self, side: str, opponent: Opponent = randomBot, **envKwargs):
         assert side in ("jack", "police")
         self.side = side
         self.opponent = opponent

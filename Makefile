@@ -13,6 +13,14 @@ run-client:
 test-server:
 	cd server && uv run pytest
 
+# training (details and knobs: make -C server help)
+tensorboard:
+	$(MAKE) -C server tensorboard
+tensorboard-stop:
+	$(MAKE) -C server tensorboard-stop
+train-stage0:
+	$(MAKE) -C server stage0
+
 docker-build:
 	docker-compose build
 docker-run: #docker-build

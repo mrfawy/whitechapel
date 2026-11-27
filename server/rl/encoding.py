@@ -33,6 +33,7 @@ from events.JackEvent import MoveKind
 from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.EscapeTheNight import EscapeTheNight
 from fsm.HuntingTheMonster import HuntingTheMonster
+from components.track.BeliefTracker import _distances
 from rl.common import Side
 
 OFFICERS = [
@@ -48,6 +49,7 @@ MAX_MOVES = 19  # most moves a night can give (Time of the Crime at V)
 JACK_SPOT_FEATURES = [
     "jack_here", "hideout", "crime_scene_tonight", "crime_scene_earlier",
     "clue", "searched_empty", "arrest_failed", "red_marked",
+    "hideout_distance",  # shortest normal-move path to Jack's hideout / longest such path
 ]
 JACK_CROSSING_FEATURES = [f"officer_{i + 1}_here" for i in range(5)] + ["yellow_marked"]
 JACK_GLOBALS = [f"night_{n}" for n in range(NIGHTS)] + [
@@ -82,6 +84,8 @@ class Encoding:
         self.red[[s.idx for s in gf.getMarkedSpots_red()]] = 1
         self.yellow = np.zeros(self.C, np.float32)
         self.yellow[[c.idx for c in gf.getMarkedSpots_yellow()]] = 1
+        d = _distances(gf).astype(np.float32)  # spot-to-spot path lengths, shared cache
+        self.distance = np.minimum(d / d[d < 10_000].max(), 1.0)  # unreachable -> 1
 
     # ---------- actions ----------
 
@@ -176,7 +180,9 @@ class Encoding:
         state = game.fsm.currentState
         officers, night, resources, public = self._common(game)
         spots = np.stack(
-            [self._spots([tf.getJackLoc()]), self._spots([tf.getJackGoal()])] + public + [self.red],
+            [self._spots([tf.getJackLoc()]), self._spots([tf.getJackGoal()])]
+            + public
+            + [self.red, self.distance[:, tf.getJackGoal().idx]],
             axis=1,
         )
         flags = np.array(

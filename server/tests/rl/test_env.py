@@ -167,3 +167,41 @@ def test_single_night_mode_ends_after_night_one():
             assert info["winner"] == Side.jack
             return
     pytest.fail("no night escape in 10 games")
+
+
+def test_without_police_belief_the_game_is_the_same():
+    # police_belief=False only skips the belief tracker; the game itself must not change
+    def play(env):
+        env.reset(seed=8)
+        rng, trace = random.Random(8), []
+        while not all(env.terminations.values()):
+            a = rng.choice(env.legalActions())
+            trace.append((env.agent_selection, a))
+            env.step(a)
+        return trace, env.infos[Side.jack]["outcome"]
+
+    noShaping = RewardConfig(police_location=0.0, police_hideout=0.0)
+    assert play(WhitechapelEnv(rewards=noShaping)) == play(WhitechapelEnv(police_belief=False))
+
+
+def test_without_police_belief_nothing_may_read_it():
+    env = WhitechapelEnv(police_belief=False)
+    env.reset(seed=1)
+    with pytest.raises(RuntimeError, match="belief tracking is off"):
+        env.encoding.policeObservation(env.game)
+    with pytest.raises(ValueError, match="police reward shaping"):
+        WhitechapelEnv(police_belief=False, rewards=RewardConfig())
+
+
+def test_jack_sees_the_distance_to_his_hideout():
+    from rl.encoding import JACK_SPOT_FEATURES
+
+    env = WhitechapelEnv()
+    env.reset(seed=2)
+    col = JACK_SPOT_FEATURES.index("hideout_distance")
+    d = env.observe(Side.jack)["observation"]["spots"][:, col]
+    tf = env.game.trackingFacade
+    home, here = tf.getJackGoal().idx, tf.getJackLoc().idx
+    assert d[home] == 0 and 0 < d[here] <= 1 and d.min() >= 0 and d.max() <= 1
+    # a neighbour of the hideout is one step away: the smallest non-zero distance
+    assert np.isclose(d[d > 0].min(), d[np.argsort(d)[1]])

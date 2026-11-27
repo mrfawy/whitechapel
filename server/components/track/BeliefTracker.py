@@ -181,7 +181,11 @@ class BeliefTracker:
         replayFactor: int = 10,
         replayAttempts: int = 3,
         seed: Optional[int] = None,
+        enabled: bool = True,
     ):
+        """enabled=False: track nothing (no event listeners, no cost). For runs where
+        nobody reads the belief, e.g. Jack training against belief-free bots; any
+        belief query then raises instead of returning a wrong answer."""
         self.ee = ee
         self.policeTracker = policeTracker
         self.moveTracker = moveTracker
@@ -206,8 +210,11 @@ class BeliefTracker:
         self.hideoutBelief /= self.hideoutBelief.sum()
 
         self.depletions = 0  # filters skipped because nothing consistent was left
+        self.enabled = enabled
         self.resetNight()
 
+        if not enabled:
+            return
         ee.on(NightAdvanced.id, self.onNightAdvanced)
         ee.on(JackKilled.id, self.onJackKilled)
         ee.on(JackMoved.id, self.onJackMoved)
@@ -218,7 +225,12 @@ class BeliefTracker:
 
     # ---------- public API ----------
 
+    def _requireEnabled(self):
+        if not self.enabled:
+            raise RuntimeError("belief tracking is off for this game (police_belief=False)")
+
     def locBeliefVector(self) -> np.ndarray:
+        self._requireEnabled()
         if self.p is None:
             return np.zeros(self.S)
         uniform = self.support / self.support.sum()
@@ -229,12 +241,14 @@ class BeliefTracker:
         return {l: float(p) for l, p in zip(self.spots, self.locBeliefVector())}
 
     def hideoutBeliefVector(self) -> np.ndarray:
+        self._requireEnabled()
         return self.hideoutBelief.copy()
 
     def calcHideoutBelief(self) -> Dict[JackLocation, float]:
-        return {l: float(p) for l, p in zip(self.spots, self.hideoutBelief)}
+        return {l: float(p) for l, p in zip(self.spots, self.hideoutBeliefVector())}
 
     def navGraph(self) -> nx.DiGraph:
+        self._requireEnabled()
         """Paths Jack may have taken tonight, for the UI.
 
         Nodes: spots on any surviving particle path, with `prob` = current location

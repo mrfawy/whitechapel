@@ -14,6 +14,10 @@ Options:
                 escaping that night is a Jack win.
   render_mode:  "human" draws the board with the pygame UI (`server/ui/`) after
                 every step; needs the `ui` dependency group.
+  police_belief: False switches the police belief tracker off, which makes the
+                env ~12x faster. Only for runs where nobody reads the belief (Jack
+                learning against belief-free bots): police observations then raise,
+                and the police reward weights must be 0 (the default here).
 """
 
 import random
@@ -47,10 +51,17 @@ class WhitechapelEnv(AECEnv):
         single_night: bool = False,
         rewards: Optional[RewardConfig] = None,
         render_mode: Optional[str] = None,
+        police_belief: bool = True,
     ):
         super().__init__()
         assert render_mode in (None, "human"), render_mode
         self.render_mode = render_mode
+        self.police_belief = police_belief
+        if not police_belief:
+            rewards = rewards or RewardConfig(police_location=0.0, police_hideout=0.0)
+            if rewards.police_location or rewards.police_hideout:
+                raise ValueError("police reward shaping reads the belief: set its weights to 0 "
+                                 "or keep police_belief=True")
         self.ui = None  # the pygame window, opened on the first render
         self.single_night = single_night
         self.rewardConfig = rewards or RewardConfig()
@@ -73,7 +84,7 @@ class WhitechapelEnv(AECEnv):
     def reset(self, seed: Optional[int] = None, options: Optional[dict] = None):
         if seed is not None:
             random.seed(seed)  # the game FSM draws from Python's random
-        self.game = Game(seed=seed)
+        self.game = Game(seed=seed, belief=self.police_belief)
         self.agents = self.possible_agents[:]
         self.rewards = {a: 0.0 for a in self.agents}
         self._cumulative_rewards = {a: 0.0 for a in self.agents}

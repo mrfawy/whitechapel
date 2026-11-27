@@ -17,10 +17,12 @@ class UIJack:
         self.beliefTracker = beliefTracker
 
     def draw(self):
-        self.draw_belief(self.beliefTracker.calcHideoutBelief(), 0, 255, 0)
+        if self.beliefTracker.enabled:  # off in police_belief=False runs
+            self.draw_belief(self.beliefTracker.calcHideoutBelief(), 0, 255, 0)
         if self.jackTracker.jackGoal:
             self.draw_belief({self.jackTracker.jackGoal: 1.0}, 0, 255, 0)  # the real hideout
-        self.draw_belief(self.beliefTracker.calcBelief(), 255, 0, 0)
+        if self.beliefTracker.enabled:
+            self.draw_belief(self.beliefTracker.calcBelief(), 255, 0, 0)
 
     def draw_belief(self, belief: Dict[JackLocation, float], r, g, b):
         for loc, prob in belief.items():

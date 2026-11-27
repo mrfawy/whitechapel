@@ -45,10 +45,15 @@ Each item gives the problem (as found in the original code), the decision, and w
 
 **Next actions, in order** (one change at a time, so each effect is visible):
 1. **Stronger shaping, on the fixed game: done.** With `JACK_DISTANCE=1.0`, the same fixed game went 0% → 6% → **74%** at ~31k decisions (passed), against 0% → 0% → 2% → 60% at ~41k with 0.1. That's about 10k decisions sooner, but there's still nothing for the first ~10k, so weak shaping is only part of the slow start. Keep 1.0 for the next runs. (One run each, so the gap may be partly luck.)
-2. **Then the real stage 0** (random games) with the better weight. If it still crawls, the flat MLP is the limit: it has to learn from one-hot spot inputs which moves lead toward the hideout, a 195 × 195 relation that a fixed game never tests. Options for the user to choose from:
-   - (a) Add a per-spot "distance to my hideout" feature to Jack's observation. Jack legitimately knows this, and it makes the relation trivial.
-   - (b) Bring the GNN (step 6) forward.
-3. **Profile throughput.** Stage 0 measures ~22 Jack decisions/s per env (each decision includes ~12 police steps and the belief updates). That's slower than the ~670 env steps/s the env reached in its own benchmark, so find out where the time goes before long runs.
+2. **Real stage 0 with the stronger shaping: failed.** Run `stage0-20261127-170356`: random games, random police, `JACK_DISTANCE=1.0`, belief off, 300k decisions in 14 min.
+   - Jack's win rate stayed at 1–6%, against 1% for a random Jack (target 21%).
+   - Mean return was flat at about −0.45, so he didn't even learn to approach the hideout. Episodes stayed at ~14 decisions (mostly out of moves), and entropy barely fell (2.5 → 2.1).
+   - **Conclusion:** the pipeline works (the fixed game is learned), but the flat MLP can't generalise "move toward my hideout" across random setups. The user chose to try both fixes, in order.
+3. **Distance-to-hideout input (fix a): not enough.** Jack's observation got a per-spot "distance to my hideout" feature (`hideout_distance`). Rerun `stage0-20261127-172016`, same settings: still 2–7% (target 21%), with flat return (~−0.45), ~14-decision episodes, and entropy 2.5 → 1.9.
+   - **Why:** even with the answer per spot in the input, a flat MLP must learn a separate connection from "spot i's distance" to "move to spot i" for each of 195 spots, through two hidden layers, from a weak reward.
+   - **What fixes it:** a **per-node policy head**, where one small scorer with shared weights turns each spot's features into that spot's logit. That is the core of R3. The feature stays: Jack legitimately knows it, and it's a useful node input for the GNN.
+   - **Next: the GNN (fix b, step 6 brought forward).** A first milestone is the per-node head alone (no message passing), which should pass stage 0 if this diagnosis is right; then add message-passing layers.
+4. **Profile throughput: done** (see P1). The police belief tracker took ~92% of the time. Stage 0 now switches it off against the random police, who never read it: **54 → 658 Jack decisions/s** per process.
 
 **Also pending (own PR, any time):** R11, which removes the legacy game code and brings the client up to the current rules (search/clue/arrest flow, coach/alley, declare).
 
@@ -84,7 +89,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 | G5 | Jack gets 16 moves instead of 15 | fixed |
 | G6 | Declaring escape should be Jack's choice | fixed |
 | G7 | Later-night placement can double-book a crossing | fixed |
-| P1 | Env too slow for RL | improved ~2×; profile again (next actions) |
+| P1 | Env too slow for RL | improved; belief off for Jack vs belief-free bots (12×); speed up the belief tracker before police training |
 | R1 | Training stack: PettingZoo AEC + Tianshou, masked PPO | done |
 | R2 | Observation and action spec | done |
 | R3 | GNN with per-node policy head | step 6 |
@@ -363,7 +368,12 @@ Checked against the rulebook (pp. 6, 10–21) and implemented per the rules. The
   - Location objects are built once per id.
   - The belief tracker uses float32 arrays and makes no copies when a filter drops nothing.
   - Seeded games are reproducible across processes; alley destinations used to come from an unordered set.
-- **Measured:** ~670 env steps/s per core in the env benchmark. Stage-0 training gets ~22 Jack decisions/s per env (each with ~12 police steps). That's lower than the benchmark suggests, so profile before long runs (next actions).
+- **Profiled (the stage-0 env: Jack vs random police, one night):** 54 Jack decisions/s in one process, each with ~10 police steps. **The police belief tracker takes ~92% of it**, mostly its particle move step (`BeliefTracker._move`), which loops in Python over particle positions with small arrays for all ~195 hideout hypotheses.
+- **Decision (user):** the belief is the police's main observation and stays on by default and wherever anything reads it (police learning, the heuristic police bot, watching, the server). The one exception is **Jack learning against belief-free police bots**: Jack never sees the belief (B8) and the random police don't read it, so there it's pure overhead.
+  - `WhitechapelEnv(police_belief=False)` (`Game(belief=False)`, `BeliefTracker(enabled=False)`) skips the tracker: **54 → 658 decisions/s (12×)**.
+  - It fails loudly: a police observation raises, and police reward weights must be 0. The game plays out exactly the same (tested: same seed and moves → same game).
+  - Stage 0 switches it off only for bots listed in `rl/bots.py` `BELIEF_FREE_POLICE` (just `random`).
+- **Later, before police training (stages 2–3):** speed up the tracker itself, by vectorising `_move` across particle positions (an estimated 3–5×), since police runs need the belief on every step.
 
 ---
 
@@ -394,7 +404,7 @@ Checked against the rulebook (pp. 6, 10–21) and implemented per the rules. The
 Defined in `server/rl/encoding.py` (feature names listed there). All values are in [0, 1]. The same layout serves the MLP now and the GNN later (as per-node features).
 
 - **Jack observation** (what a Jack player sees, B8):
-  - **Per spot (8):** Jack here, hideout, crime scene tonight / earlier, clue, searched empty, failed arrest, red marked.
+  - **Per spot (9):** Jack here, hideout, crime scene tonight / earlier, clue, searched empty, failed arrest, red marked, **distance to his hideout** (shortest normal-move path, scaled to [0, 1]). Jack knows his hideout and the board, so the distance is information he has. It is given ready-made because a plain MLP couldn't learn it from one-hot inputs (stage 0).
   - **Per crossing (6):** officer 1–5 here, yellow marked.
   - **Global (9):** night (one-hot, 4), moves left, coach and alley tokens left, coach second leg, declare pending.
 - **Police observation** (public information plus the belief):

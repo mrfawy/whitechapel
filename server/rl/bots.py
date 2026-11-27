@@ -75,6 +75,12 @@ BOTS: Dict[Side, Dict[str, Bot]] = {
 }
 
 
+# police bots that never read the belief: playing Jack against them, the env can
+# switch belief tracking off (police_belief=False, ~12x faster). Add a bot here
+# only if it doesn't touch the belief; the env raises if one does.
+BELIEF_FREE_POLICE = {"random"}
+
+
 def bot(side: Side, name: str) -> Bot:
     bots = BOTS[Side(side)]
     if name not in bots:

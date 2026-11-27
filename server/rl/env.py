@@ -1,0 +1,156 @@
+"""Letters from Whitechapel as a turn-based PettingZoo (AEC) environment.
+
+Two agents, "jack" and "police". Only the side whose turn it is acts; the police
+agent acts for officers 1-5 one after another (R9). The rules come from the game
+FSM (`Game`); this module only translates between the FSM and RL:
+  - observations and action masks: `rl.encoding` (R2)
+  - rewards: `rl.rewards` (R5), reported per component in `infos[agent]`
+  - illegal actions raise ValueError (fail loudly, never silently)
+  - a game longer than MAX_STEPS raises RuntimeError: it can't happen under the
+    rules, so it would be a bug (S3)
+
+Options:
+  single_night: end the episode when the first night ends (R6 stage 0). Jack
+                escaping that night is a Jack win.
+"""
+
+import random
+from typing import Dict, Optional
+
+import numpy as np
+from pettingzoo import AECEnv
+
+from Game import Game, GameStatus
+from components.track.ActiveActorTracker import Actor
+from events.GameEvent import ActorType
+from fsm.GameEndState import GameStatusReason
+from rl.encoding import Encoding
+from rl.rewards import Potentials, RewardConfig
+
+MAX_STEPS = 3000  # a full game needs at most ~1,600 steps
+
+OUTCOMES = {
+    GameStatusReason.JackArrivedHideout: "jack_escaped",
+    GameStatusReason.JackArrested: "jack_arrested",
+    GameStatusReason.JackHasNoValidMoves: "jack_out_of_moves",
+}
+
+
+class WhitechapelEnv(AECEnv):
+    metadata = {"name": "whitechapel_v0", "render_modes": [], "is_parallelizable": False}
+
+    def __init__(self, single_night: bool = False, rewards: Optional[RewardConfig] = None):
+        super().__init__()
+        self.single_night = single_night
+        self.rewardConfig = rewards or RewardConfig()
+        self.possible_agents = ["jack", "police"]
+        self.game: Optional[Game] = None
+        probe = Game()  # only to size the spaces from the board
+        self.encoding = Encoding(probe.graphFacade)
+        self.potentials = Potentials(self.rewardConfig, probe.graphFacade)
+        self._obsSpaces = {a: self.encoding.observationSpace(a) for a in self.possible_agents}
+        self._actSpaces = {a: self.encoding.actionSpace(a) for a in self.possible_agents}
+
+    def observation_space(self, agent):
+        return self._obsSpaces[agent]
+
+    def action_space(self, agent):
+        return self._actSpaces[agent]
+
+    # ---------- AEC API ----------
+
+    def reset(self, seed: Optional[int] = None, options: Optional[dict] = None):
+        if seed is not None:
+            random.seed(seed)  # the game FSM draws from Python's random
+        self.game = Game(seed=seed)
+        self.agents = self.possible_agents[:]
+        self.rewards = {a: 0.0 for a in self.agents}
+        self._cumulative_rewards = {a: 0.0 for a in self.agents}
+        self.terminations = {a: False for a in self.agents}
+        self.truncations = {a: False for a in self.agents}
+        self.infos = {a: {} for a in self.agents}
+        self.steps = 0
+        self.lastPhi: Dict[str, float] = {}  # potential at each agent's last decision
+        self.agent_selection = self._sideToMove()
+
+    def observe(self, agent: str):
+        obs = (
+            self.encoding.jackObservation(self.game)
+            if agent == "jack"
+            else self.encoding.policeObservation(self.game)
+        )
+        legal = self._legal() if agent == self.agent_selection and not self._over() else {}
+        return {"observation": obs, "action_mask": self.encoding.mask(agent, legal)}
+
+    def step(self, action):
+        agent = self.agent_selection
+        if self.terminations[agent] or self.truncations[agent]:
+            self._was_dead_step(action)
+            return
+        self._cumulative_rewards[agent] = 0.0
+        cmd = self._legal().get(int(action))
+        if cmd is None:
+            raise ValueError(f"illegal action {action} for {agent}")
+
+        self.lastPhi[agent] = self.potentials(agent, self.game)
+        tf = self.game.trackingFacade
+        self.game.fsm.processCmd(cmd, Actor(actorType=tf.getActiveActor().actorType))
+        self.steps += 1
+        if self.steps > MAX_STEPS:
+            raise RuntimeError(f"bug: game still running after {MAX_STEPS} steps")
+
+        self._clear_rewards()
+        self.infos = {a: {} for a in self.agents}
+        if self._over():
+            self._finish()
+        else:
+            nxt = self._sideToMove()
+            self._shape(nxt, self.rewardConfig.gamma(nxt) * self.potentials(nxt, self.game))
+            self.agent_selection = nxt
+        self._accumulate_rewards()
+
+    def legalActions(self):
+        """Legal actions of the side to move, without building an observation."""
+        return sorted(self._legal())
+
+    # ---------- helpers ----------
+
+    def _sideToMove(self) -> str:
+        actor = self.game.trackingFacade.getActiveActor()
+        return "jack" if actor.actorType == ActorType.jack else "police"
+
+    def _legal(self):
+        tf = self.game.trackingFacade
+        actor = Actor(actorType=tf.getActiveActor().actorType)
+        cmds = self.game.fsm.currentState.getAvailableCommands(actor)
+        return self.encoding.legalActions(self.agent_selection, cmds)
+
+    def _over(self) -> bool:
+        if self.game.getStatus() != GameStatus.IN_PROGRESS:
+            return True
+        return self.single_night and self.game.trackingFacade.getNight() > 0
+
+    def _shape(self, agent: str, phiNow: float):
+        """Potential-based shaping between this agent's consecutive decisions."""
+        if agent in self.lastPhi:
+            shaping = phiNow - self.lastPhi[agent]
+            self.rewards[agent] += shaping
+            self.infos[agent]["shaping"] = shaping
+
+    def _finish(self):
+        status = self.game.getStatus()
+        if status == GameStatus.IN_PROGRESS:  # single-night mode: Jack got home tonight
+            jackWon, outcome = True, "jack_escaped_night"
+        else:
+            jackWon = status == GameStatus.JACK_WON
+            outcome = OUTCOMES.get(self.game.fsm.currentState.reason, "jack_escaped")
+            if not jackWon and outcome == "jack_escaped":
+                outcome = "unknown"
+        for a in self.agents:
+            win = jackWon if a == "jack" else not jackWon
+            self.rewards[a] = self.rewardConfig.outcome * (1.0 if win else -1.0)
+            self.infos[a]["outcome_reward"] = self.rewards[a]
+            self._shape(a, 0.0)  # potentials are 0 at the end
+            self.infos[a]["outcome"] = outcome
+            self.infos[a]["winner"] = "jack" if jackWon else "police"
+            self.terminations[a] = True

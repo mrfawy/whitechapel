@@ -1,18 +1,25 @@
 server-setup:
-	cd server ; python3 -m venv venv ; source venv/bin/activate ; pip install -r requirements.txt
+	cd server && uv sync --group server
 client-setup:
 	cd client && npm install
 
 setup: server-setup client-setup
 run-server: 
-	cd server && source venv/bin/activate && gunicorn -b 0.0.0.0 --worker-class eventlet -w 1 app:app
-	#cd server && source venv/bin/activate &&  python app.py
+	cd server && uv run gunicorn -b 0.0.0.0 --worker-class eventlet -w 1 app:app
 
 
 run-client: 
 	cd client && npm run start
 test-server:
-	cd server && python -m pytest
+	cd server && uv run pytest
+
+# training (details and knobs: make -C server help)
+tensorboard:
+	$(MAKE) -C server tensorboard
+tensorboard-stop:
+	$(MAKE) -C server tensorboard-stop
+train-stage0:
+	$(MAKE) -C server stage0
 
 docker-build:
 	docker-compose build

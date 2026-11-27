@@ -1,37 +1,50 @@
-.PHONY: help
+# Server-side tasks. Run from server/ (or via the top-level Makefile).
+SHELL := bash
+.SHELLFLAGS := -o pipefail -c
+
+# stage-0 knobs: make stage0 DECISIONS=100000 POLICE=random
+DECISIONS ?= 300000
+EPOCH ?= 20000
+ENVS ?= 7
+EVAL ?= 100
+POLICE ?= random
+
+TB_PORT ?= 6006
+LOGS := training/logs
+TB_LOGDIR := $(LOGS)/tb
+TB_URL := http://localhost:$(TB_PORT)
+
+.PHONY: help sync sync-train test tensorboard tensorboard-stop stage0
+
 help: ## Show this help
-	@egrep -h '\s##\s' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
+	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
-env_create: ## create conda env
-	conda env create -f environment.yml
+sync: ## Install the game server dependencies
+	uv sync --group server
 
-env_remove: ## remove conda env 
-	conda env remove -n chapel
+sync-train: ## Install the training dependencies (CPU torch, Tianshou, TensorBoard)
+	uv sync --group train
 
-env_update: ## if env is created already but we changed environment.yml
-	conda env update -f environment.yml --prune
+test: ## Run the tests
+	uv run pytest
 
-watch:
-	python rlib_train.py --watch
+tensorboard: ## Start TensorBoard in the background (does nothing if it is already up)
+	@mkdir -p $(TB_LOGDIR)
+	@if curl -sf -o /dev/null $(TB_URL); then \
+		echo "TensorBoard already running: $(TB_URL)"; \
+	else \
+		nohup uv run --group train tensorboard --logdir $(TB_LOGDIR) --port $(TB_PORT) \
+			> $(LOGS)/tensorboard.log 2>&1 & echo $$! > $(LOGS)/tensorboard.pid; \
+		for i in $$(seq 60); do curl -sf -o /dev/null $(TB_URL) && break; sleep 1; done; \
+		curl -sf -o /dev/null $(TB_URL) \
+			&& echo "TensorBoard: $(TB_URL)" \
+			|| { echo "TensorBoard did not start, see $(LOGS)/tensorboard.log"; exit 1; }; \
+	fi
 
-train_local: #clean
+tensorboard-stop: ## Stop the background TensorBoard
+	@-pkill -f "tensorboard --logdir $(TB_LOGDIR)"; echo "TensorBoard stopped"
 
-	python rlib_train.py
-
-train_remote:
-	# export RAY_ADDRESS="http://127.0.0.1:8265" ; ray job submit --no-wait --runtime-env-json '{"conda":"chapel"}' --working-dir .  -- python rlib_train.py
-	export RAY_ADDRESS="http://127.0.0.1:8265" ; ray job submit  --runtime-env-json '{"conda":"chapel"}' --working-dir .  -- python rlib_train.py --remote
-
-test: ## Run unit test cases
-	pytest tests 
-clean: ## remove temp expermient data
-
-	 rm -rf league/bank
-
-
-tb_local: ## Start tensorboard (run it only on master node)
-	tensorboard --logdir=~/ray_results/
-
-tb_tun: ## tunnel  tensorboard to your local mc ( you may need to change the node to reflect master, pv08 by default)
-	ssh pv02 -L 6006:127.0.0.1:6006
-
+stage0: tensorboard ## R6 stage 0: Jack vs scripted police, one night (watch it in TensorBoard)
+	PYTHONHASHSEED=0 uv run --group train python -u -m training.stage0 \
+		--decisions $(DECISIONS) --epoch $(EPOCH) --envs $(ENVS) \
+		--eval-episodes $(EVAL) --police $(POLICE) 2>&1 | tee $(LOGS)/stage0.log

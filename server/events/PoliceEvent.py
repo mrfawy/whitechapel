@@ -11,6 +11,17 @@ class PolicePlaced(Event):
         self.at = at
 
 
+class ArrestFailed(Event):
+    """Public: an arrest was attempted at `at` and Jack was not there."""
+
+    id = "police.arrest.failed"
+
+    def __init__(self, police: PoliceActor, at):
+        super(ArrestFailed, self).__init__(id)
+        self.police = police
+        self.at = at
+
+
 class PoliceMoved(Event):
     id = "police.moved"
 

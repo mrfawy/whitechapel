@@ -13,6 +13,8 @@ from events.GameEvent import GameReset, NightAdvanced
 from events.JackEvent import (
     ClueFound,
     JackArrivedHideout,
+    JackKilled,
+    MoveKind,
     JackMoved,
     JackPlaced,
     JackSelectedHideout,
@@ -39,6 +41,7 @@ class JackTracker:
 
         self.ee.on(JackPlaced.id, self.onJackPlaced)
         self.ee.on(JackMoved.id, self.onJackMoved)
+        self.ee.on(JackKilled.id, self.onJackKilled)
         self.ee.on(JackSelectedHideout.id, self.onJackSelectedHideout)
         self.ee.on(ClueFound.id, self.onClueFound)
         self.ee.on(NightAdvanced.id, self.onNightAdvanced)
@@ -57,6 +60,15 @@ class JackTracker:
         # update belief
         self.excludeFromHideoutBelief([self.jackLoc])
 
+    def onJackKilled(self, ev: JackKilled):
+        # Night 3, the double event: the second kill takes the next cell on the
+        # move track and Jack escapes from there (rulebook p. 21). Both crime
+        # scenes are on his sheet tonight, so both count as clues.
+        if self.jackLoc is not None and ev.at != self.jackLoc:
+            self.jackLoc = ev.at
+            self.jackHistory.append(ev.at)
+            self.killHistory.append(ev.at)
+
     def priorKills(self) -> List[JackLocation]:
         return self.killHistory
 
@@ -64,14 +76,9 @@ class JackTracker:
         logging.info(f"jack: moved from:{self.jackLoc.label}-> to:{ev.to.label}")
         self.jackHistory.append(ev.to)
         self.jackLoc = ev.to
-        # todo: update beliefs
-        # jack moved normal
-
-        # jack made it to goal
-        if self.jackLoc == self.jackGoal:
-            self.ee.emit(JackArrivedHideout.id, JackArrivedHideout(at=self.jackGoal))
-        else:
-            self.ee.emit(MoveAdvanced.id, MoveAdvanced())
+        # the pawn moves one space on the move track; ending the night is Jack's
+        # decision (declare escape, G6), handled in EscapeTheNight
+        self.ee.emit(MoveAdvanced.id, MoveAdvanced())
 
     def onClueFound(self, ev: ClueFound):
         logging.info(f"Clue Found at:{ev.at}")

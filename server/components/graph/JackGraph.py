@@ -16,6 +16,7 @@ class JackGraph:
         self.gJack = gJack
         logging.debug(self.gJack.nodes["n0"])
         self.redMarkedSpots = None
+        self._locCache = {}
         self.id_idx = {}
         self.idx_id = {}
         for i, n in enumerate(gJack.nodes):
@@ -44,10 +45,12 @@ class JackGraph:
         return [self.populateJackLoc(n) for n in self.gJack.nodes]
 
     def populateJackLoc(self, id: str):
+        if id in self._locCache:
+            return self._locCache[id]
         if id not in self.gJack.nodes:
             raise ValueError(f"invalid id:{id}")
         n = self.gJack.nodes[id]
-        return JackLocation(
+        self._locCache[id] = JackLocation(
             id=id,
             idx=self.id_idx[id],
             label=n["label"],
@@ -55,6 +58,7 @@ class JackGraph:
             y=float(n["y"]),
             marked=bool(n["marked"]),
         )
+        return self._locCache[id]
 
     def getAdj(self, src: JackLocation) -> List[JackLocation]:
         return [self.populateJackLoc(n) for n in list(nx.neighbors(self.gJack, src.id))]

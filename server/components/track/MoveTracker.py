@@ -10,7 +10,7 @@ class MoveTracker:
         super(MoveTracker, self).__init__()
         self.startMove: int = 0
         self.currentMove: int = self.startMove
-        self.maxMoves = 19
+        self.maxMoves = 19  # index of square 15, the last space on the move track
         self.ee = ee
         self.ee.on(MoveTrackSet.id, self.onMoveTrackSet)
         self.ee.on(MoveAdvanced.id, self.onMoveAdvanced)
@@ -27,10 +27,9 @@ class MoveTracker:
         return self.maxMoves - self.currentMove
 
     def onMoveAdvanced(self, ev: MoveAdvanced):
-        if self.isLastMove():
-            self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())
-
-        else:
-            self.currentMove += 1
-
+        # Jack's pawn moves one space right. The track is V IV III II I | 1 ... 15
+        # (indices 0..19). Once square 15 is used, Jack is out of moves; whether
+        # that loses depends on him declaring escape, so EscapeTheNight decides
+        # (rulebook p. 18, doc/rl-review.md G5, G6).
+        self.currentMove += 1
         logging.info(f"Move:{self.currentMove}")

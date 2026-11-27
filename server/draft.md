@@ -41,41 +41,34 @@
 
 # spaces
 
-- observation:
+Defined in `rl/encoding.py`; full spec in `doc/rl-review.md` (R2).
 
-  - current actor: 6 (jack, 5 police)
-  - Jack loc: 195 circles
-  - Jack Hideout: 195- 8 red circles ( not allowed for wrteched)
-  - night : 4
-  - move track: 20
-  - police loc : 5x~300
-  - target circle: 195 (for arrest/search)
-
-- Action:
-  - Jack:
-    - move type : 3 (coach, alley,normal)
-    - move target : 195
-  - Police:
-    - action type: 3 (move,search,arrest)
-    - move target: ~300
+- observation (per spot / per crossing / global features, all in [0, 1]):
+  - Jack: what a Jack player sees: his location and hideout, crime scenes, clues, empty searches, failed arrests, officers, night, moves and tokens left
+  - Police: the same public board plus the location and hideout beliefs, the active officer and the sub-phase; the critic also gets Jack's true location and hideout
+- Action (one per node, illegal ones masked):
+  - Jack: normal / alley / coach to each of 195 spots, then declare escape / stay silent
+  - Police: move to each of 234 crossings (including staying put), search or arrest each of 195 spots
 
 # states:
 
-- Simplified HELL:
+- Simplified HELL (randomised setup, rulebook otherwise):
 
-  - move tracker: roman numeral I
-  - jack placed on 1 out of reds
+  - Time of the Crime: random cell I–V on the move track (mostly I: 15 moves; V: 19)
+  - jack placed on 1 out of reds; hideout any non-red spot, same all game
   - police placed on 5 out of 7 yellow squares
-  - next nights: police pick +2 empty yellow and place 5 out f 7
+  - next nights: police pick +2 free yellow and place 5 out of 7
+  - coach/alley tokens per night: 3/2, 2/2, 2/1, 1/1
+  - night 3: double event (two kills, police act first)
 
 # Done conditions (police pov)
 
 - win :
   - jack have no valid moves
-  - jack run out of time
+  - jack run out of time (square 15 used without declaring escape)
   - police arrest jack
 - lose:
-  - 4 nights ends with jack reaching to hideout
+  - jack declares his escape on his hideout on all 4 nights
 
 # State Diagrams
 

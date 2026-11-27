@@ -1,3 +1,4 @@
+import pytest
 from pymitter import EventEmitter
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
@@ -73,3 +74,27 @@ def test_police_alarmWhistle():
         if l in priorPolice:
             cnt += 1
     assert cnt > 0
+
+
+def test_later_night_police_never_share_a_crossing():  # G7
+    gf = GraphFacade()
+    yellow = gf.getMarkedSpots_yellow()
+    for i in range(50):
+        ee = EventEmitter()
+        tf = TrackingFacade(ee, gf)
+        prior = random.sample(yellow, 5)  # officers ended last night on 5 yellow crossings
+        lx = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, priorPoliceLocations=prior)
+        Hell(ee, tf, gf, lx).onEntry()
+        locs = [l.id for l in tf.getAllPoliceLocations()]
+        assert len(set(locs)) == 5, f"shared crossing: {locs}"
+        assert set(locs) <= {l.id for l in yellow}
+
+
+@pytest.mark.parametrize("weights,start", [([1, 0, 0, 0, 0], 4), ([0, 0, 0, 0, 1], 0)])
+def test_time_of_the_crime_follows_the_weights(weights, start):  # G5
+    ee = EventEmitter()
+    gf = GraphFacade()
+    tf = TrackingFacade(ee, gf)
+    lx = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, timeOfCrimeWeights=weights)
+    Hell(ee, tf, gf, lx).onEntry()
+    assert tf.moveTracker.startMove == start

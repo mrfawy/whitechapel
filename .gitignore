@@ -21,3 +21,11 @@ server/log.log
 server/.idea
 server/cust_env/league/log.log
 server/cluster.yaml
+
+# uv virtualenv
+server/.venv
+.pytest_cache
+
+# training outputs
+server/training/checkpoints
+server/training/logs

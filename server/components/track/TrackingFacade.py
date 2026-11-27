@@ -7,9 +7,11 @@ from components.graph.GraphFacade import GraphFacade
 from components.graph.JackGraph import JackGraph, JackLocation
 from components.graph.PoliceGraph import PoliceGraph, PoliceLocation
 from components.track.ActiveCrossingTracker import ActiveCrossingTracker
-from components.track.NavTracker import NavTracker
+from components.track.BeliefTracker import BeliefTracker
 
 from components.track.NightTracker import NightTracker
+from components.track.SpecialMoveTracker import SpecialMoveTracker
+from components.track.PublicRecordTracker import PublicRecordTracker
 from components.track.MoveTracker import MoveTracker
 from components.track.PoliceTracker import PoliceTracker
 from components.track.JackTracker import JackTracker
@@ -18,26 +20,35 @@ from components.track.ActiveSpotTracker import ActiveSpotTracker
 
 
 class TrackingFacade:
-    def __init__(self, ee: EventEmitter, graphFacade: GraphFacade):
+    def __init__(self, ee: EventEmitter, graphFacade: GraphFacade, seed=None):
         super(TrackingFacade, self).__init__()
         self.ee = ee
         self.graphFacade = graphFacade
         self.nightTracker = NightTracker(self.ee)
         self.moveTracker = MoveTracker(self.ee)
         self.policeTracker = PoliceTracker(self.ee, self.graphFacade)
+        # The belief tracker must register for JackMoved BEFORE JackTracker: when Jack
+        # reaches his hideout, JackTracker's handler starts the next night (new kill,
+        # new police) inside the same JackMoved dispatch. pymitter calls listeners in
+        # registration order.
+        self.beliefTracker = BeliefTracker(
+            self.ee, self.policeTracker, self.moveTracker, self.graphFacade, seed=seed
+        )
         self.jackTracker = JackTracker(self.ee, self.graphFacade)
+        self.specialMoveTracker = SpecialMoveTracker(self.ee)
+        self.publicRecord = PublicRecordTracker(self.ee)
         self.activeActorTracker = ActiveActorTracker(self.ee)
         self.activeSpotTracker = ActiveSpotTracker(self.ee)
         self.activeCrossingTracker = ActiveCrossingTracker(self.ee)
-        self.navTracker = NavTracker(
-            self.ee, self.policeTracker, self.moveTracker, self.graphFacade
-        )
 
     def getJackLoc(self) -> JackLocation:
         return self.jackTracker.jackLoc
 
     def getJackLocBelief(self) -> Dict[JackLocation, float]:
-        return self.navTracker.calcBelief()
+        return self.beliefTracker.calcBelief()
+
+    def getJackGoalBelief(self) -> Dict[JackLocation, float]:
+        return self.beliefTracker.calcHideoutBelief()
 
     def getJackGoal(self) -> JackLocation:
         return self.jackTracker.jackGoal

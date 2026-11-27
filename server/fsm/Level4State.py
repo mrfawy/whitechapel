@@ -23,7 +23,6 @@ class Level4State(FSM):
             priorKillLocations=self.trackingFacade.priorKills(),
         )
 
-        LevelConfig(availableCoachMoves=3, availableAlleyMoves=2)
 
     def onEntry(self):
         logging.info("enter level4")

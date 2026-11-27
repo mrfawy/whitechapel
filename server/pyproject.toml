@@ -1,0 +1,60 @@
+[project]
+name = "whitechapel-server"
+version = "0.1.0"
+description = "Letters from Whitechapel: game server, rules engine and AI training"
+requires-python = ">=3.11,<3.12"
+# core: the game itself (rules FSM, board graph, belief tracker)
+dependencies = [
+    "networkx>=3.2",
+    "numpy>=1.26,<2",
+    "pydantic>=1.10,<2", # the models rely on pydantic v1 behaviour (doc/rl-review.md S5)
+    "pymitter>=1.0",
+    "treelib>=1.6",
+]
+
+[dependency-groups]
+# web server for the React client: uv sync --group server
+server = [
+    "flask>=3.0",
+    "flask-socketio>=5.3",
+    "eventlet>=0.36",
+    "gunicorn>=22",
+    "redis>=5",
+]
+# the turn-based RL environment (PettingZoo AEC), without the training stack
+env = [
+    "pettingzoo>=1.24",
+    "gymnasium>=0.28",
+]
+# AI training: uv sync --group train
+train = [
+    {include-group = "env"},
+    "torch>=2.2",
+    "tianshou>=1.0",
+]
+# pygame board renderer: uv sync --group ui
+ui = [
+    "pygame>=2.5",
+    "scipy>=1.11",
+]
+dev = [
+    {include-group = "env"},
+    "pytest>=8",
+]
+
+[tool.uv]
+package = false # an application, not a library
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+# CPU-only torch: training currently runs on a machine without a GPU (doc/rl-review.md,
+# open question 3). Remove these two blocks to get the default (CUDA) build.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }

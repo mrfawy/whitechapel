@@ -1,0 +1,629 @@
+# Whitechapel RL: review, decisions and plan
+
+The guideline for training AI players for *Letters from Whitechapel*. It records what was wrong with the original training code, what was decided, what is built, and what comes next. Work through it in order; the next step is always in [Where we are](#where-we-are).
+
+- **Branches:** `dev` is the active development branch (created from `rlib_mlp` at `d65e61d`, which stays untouched). Work happens on feature branches that are merged into `dev` by pull request on `git@github.com:mrfawy/whitechapel.git`.
+- **History:** `git log dev`. This document describes the current state only.
+
+## Guiding principles
+
+1. **The rulebook is the reference** (`doc/Letters_From_whitechapel_rulebook.pdf`). Fix problems at the root by making the game follow the rules, never with workarounds.
+2. **Simple and effective.** Use maintained libraries (no hand-written PPO), keep the game code readable, and add no second engine. Optimise only in simple ways.
+3. **Action masking is critical.** Every policy only ever chooses legal actions, whatever the library.
+4. **Fail loudly.** Illegal actions and impossible game lengths raise errors; they are never silently ignored.
+5. **Watch training in TensorBoard**, not in console dumps.
+6. **One decision at a time.** Discuss items singly, with short pros and cons.
+
+## How to use this document
+
+Items have IDs that commits and discussions can refer to ("fixes B4"):
+
+- **B**: blocking bug in the original code.
+- **S**: secondary issue.
+- **G**: game-rule fidelity.
+- **P**: performance.
+- **R**: recommendation or design decision.
+
+Each item gives the problem (as found in the original code), the decision, and what was done.
+
+---
+
+## Where we are
+
+**Steps 1–3 are done** (belief tracker, env-correctness batch, PettingZoo env). **Step 4 is in progress:** the Tianshou training plumbing works, but **stage 0 has not passed**. See [section 6](#6-order-of-work) for the full order of work.
+
+**Stage 0 so far** (masked PPO, plain MLP, Jack against random police, one night per game):
+- A random Jack wins 0–1% of single nights. The pass mark is +20 points over that.
+- Best run (stopped at 140k of 300k decisions, ~68 min): the win rate wandered between 2% and 8%. The second run was stopped after its first checkpoint (5% at 20k decisions).
+- The `shortest_path` bot wins far more often against the same police (the test asserts > 30 points above random), so a good Jack policy is clearly reachable.
+
+**Next actions, in order:**
+1. **Pipeline check on a fixed game.** Train Jack on one seed only (same setup every episode). A working pipeline should reach near 100% wins quickly. If it doesn't, the bug is in the pipeline (wrapper, rewards, PPO settings), so fix it there (R6.1).
+2. **If the fixed game passes but stage 0 still crawls,** the flat MLP is the likely limit. It has to learn from one-hot spot inputs which spot moves lead toward the hideout, which is a 195 × 195 relation. Two options for the user to choose from:
+   - (a) Add a per-spot "distance to my hideout" feature to Jack's observation. Jack legitimately knows this, and it makes the relation trivial.
+   - (b) Bring the GNN (step 6) forward.
+3. **Profile throughput.** Stage 0 measures ~22 Jack decisions/s per env (each decision includes ~12 police steps and the belief updates). That's slower than the ~670 env steps/s the env reached in its own benchmark, so find out where the time goes before long runs.
+4. Rerun stage 0 with `make train-stage0` and watch it in TensorBoard.
+
+**Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the new belief code (R4). This can wait.
+
+---
+
+## Status board
+
+| ID | Title | Status |
+|----|-------|--------|
+| B1 | League round trains 1 iteration from fresh weights | resolved by the R1 port |
+| B2 | Police reward is always 0 | fixed: zero-sum ±1 |
+| B3 | Both agents observed every step | fixed: AEC env |
+| B4 | Jack-location belief is wrong (0 at the true location on ~51% of turns) | fixed: particle filter |
+| B5 | Env crashes from night 2 onward | fixed |
+| B6 | LSTM `max_seq_len=2`, 5-dim encoder bottleneck, `lr=1e-5` | fixed: MLP now, GNN at step 6 |
+| B7 | Hideout belief ignores end-of-night evidence | fixed |
+| B8 | Jack's observation lacks public info (clues, empty searches, failed arrests) | fixed |
+| S1 | Game ends inside observation code | fixed |
+| S2 | Operator-precedence bug in `CluesAndSuspicion` | fixed |
+| S3 | Empty police mask can hang the game | not reachable (officers can always stay put) |
+| S4 | Win-rate and Elo bookkeeping are meaningless | outcomes fixed; league rebuilt at step 7 |
+| S5 | Ray unpinned; removed RLlib APIs | fixed: uv + lockfile |
+| S6 | Env tests disagree with the env | fixed |
+| S7 | Jack reward shaping isn't potential-based | resolved by R5 |
+| S8 | Flaky `test_round_jackLose` | fixed |
+| S9 | `HuntingTheMonster` listener leak | fixed |
+| G1 | Police can't stay put | not a bug |
+| G2 | Search order fixed, doesn't stop at a clue | fixed |
+| G3 | Officer can search and arrest in one turn | fixed |
+| G4 | Coach/alley moves missing; token counts wrong | fixed |
+| G5 | Jack gets 16 moves instead of 15 | fixed |
+| G6 | Declaring escape should be Jack's choice | fixed |
+| G7 | Later-night placement can double-book a crossing | fixed |
+| P1 | Env too slow for RL | improved ~2×; profile again (next actions) |
+| R1 | Training stack: PettingZoo AEC + Tianshou, masked PPO | done |
+| R2 | Observation and action spec | done |
+| R3 | GNN with per-node policy head | step 6 |
+| R4 | Belief tracking (particle filter) | done |
+| R5 | Rewards: zero-sum, potential-based shaping, asymmetric critic | done |
+| R6 | Training sequence: stages 0–3, bots, league, evaluation | stage 0 in progress |
+| R7 | IS-MCTS police benchmark | later |
+| R8 | Episode = whole game (one night only for stage 0) | done (env option) |
+| R9 | Police: one shared network acting officer by officer | done (env) |
+| R10 | Deployment: Docker Compose, play against the AI online | later |
+
+---
+
+## 0. The system
+
+- **Game:** *Letters from Whitechapel* as a state machine (`server/fsm/`).
+  - Each night: `LevelN` → `Hell` (automated setup: hideout, crime scene, police placement, tokens), then a loop of three phases:
+    - `EscapeTheNight`: Jack's move (normal, alley or coach), plus the declare decision.
+    - `HuntingTheMonster`: officers 1–5 move.
+    - `CluesAndSuspicion`: officers search or arrest.
+  - 4 nights, one hideout for the whole game.
+  - Jack wins by escaping on the last night. He loses on arrest, or when his moves run out.
+- **State** lives in trackers (`server/components/track/`, behind `TrackingFacade`), updated from `pymitter` events.
+  - The board is a graphml file with three views: `gBoard` (full), `gJack` (spot to spot) and `gPolice` (crossing to crossing, including 2-step moves and staying put).
+  - `BeliefTracker` holds the police's belief about Jack's location and hideout, computed from public information only (R4).
+- **RL layer** (`server/rl/`):
+  - The PettingZoo AEC env with two agents, `jack` and `police`. One police network acts for officers 1–5 in turn (R9).
+  - Observations and actions (R2), rewards (R5), scripted bots (R6.2) and the single-agent wrapper used for alternating training.
+- **Training** (`server/training/`): Tianshou 2.0 masked PPO, plain PyTorch networks (`rl/networks.py`), logged to TensorBoard.
+
+**Design intentions (user):**
+1. **Random setup is intentional.** In the real game Jack picks his targets and the police placement follows set rules. Both networks should play well whatever the setup, so `Hell` randomises it.
+2. **The hideout belief must narrow across nights.** When Jack declares his escape, his possible locations at that moment contain the hideout. Intersecting those sets night after night closes in on it (B7).
+3. **Two networks:** Jack (escape to the hideout every night, evade) and police (spread out, search, arrest).
+   - Jack sees what a Jack player sees (B8).
+   - The police see the public state plus the belief the engine computes. The network is given the belief rather than having to infer it from raw history.
+4. **Police are individuals who coordinate.** One network decides for all five, officer by officer, and each decision sees what the earlier officers did (R9).
+5. **Training alternates:** Jack learns against frozen police, then police learn against frozen Jacks. Opponents are sampled from a pool of earlier versions (R6.3).
+6. **Both sides matter;** the README leans toward a strong police AI.
+
+**Constraints:** training runs on this machine (8 CPU cores, 31 GB RAM, no GPU), so torch is installed CPU-only (`server/pyproject.toml`; remove the CPU index block on a GPU machine).
+
+---
+
+## 1. Blocking bugs (original code)
+
+Any one of these explains "the model never learns", whatever the network. The original RLlib code (`server/cust_env/`, `server/league/`, `server/ai/`, `server/rlib_train.py`) has been deleted; it is still in git history. The old RLlib checkpoints in `server/league/bank/` (18 files, 109 MB, untracked) are kept on disk; delete them by hand if they aren't needed. The empty `server/venv/` folder is obsolete (uv uses `server/.venv`).
+
+### B1. Each league round trained for 1 iteration, from fresh weights
+- **Problem:**
+  - `RLibTrainer` stopped each round after `training_iteration: 1` (~20 games), and built and trained a second algorithm whose result was thrown away.
+  - Every round started from random weights, so learning could carry over only through the model bank (win rate > 0.6), which a 1-iteration policy rarely reached.
+  - With RLlib's Learner API, loading weights into the policy model was likely overwritten at the next weight sync.
+- **Decision:** don't patch RLlib; port to Tianshou (R1). The new training loop continues from the previous weights and trains each phase until a criterion is met (R6.3).
+
+### B2. The police reward was always 0
+- **Problem:** the env returned `{"jack": r, "police": 0}`, so the police got no learning signal.
+- **Decision and fix:** zero-sum game outcome, ±1 (`rl/rewards.py`). Per-night results are mid-game signals and belong to the R5 shaping, not the terminal reward (episodes are whole games, R8).
+
+### B3. Both agents got an observation on every step
+- **Problem:**
+  - In RLlib, an agent that gets an observation is expected to act, so Jack's trajectory was padded with forced no-ops during police phases (12.5 env steps per Jack move). With γ = 0.99 per env step, end-of-night rewards barely reached early decisions.
+  - The police mask was all zeros on every Jack turn, so uniform-random noise went into the police training batch.
+- **Fix:** the PettingZoo AEC env asks only the side to move. Rewards accumulate between an agent's own turns.
+
+### B4. The Jack-location belief was wrong
+- **Problem:** the old `NavTracker` gave the true Jack location belief 0 on **51% of Jack turns** in random games.
+  - It merged different time steps in one graph, so a spot reached and extended earlier could never be a current position again.
+  - It never allowed returning through the crime scene.
+  - It used softmax(distance from the kill) as the "probability".
+  - It was never reset between nights.
+- **Fix:** `server/components/track/BeliefTracker.py`, a particle filter over Jack's paths tonight. NavTracker was removed (one component for consistency), and the UI's nav graph now comes from `BeliefTracker.navGraph()` (same JSON format, so no client change).
+  - **Each particle carries:** its current spot, the spots it has visited tonight, a hideout hypothesis, and its path log-likelihood under every possible hideout.
+  - **Moves** are the same public kind Jack made (normal, alley, coach leg), so police block normal moves just as in the game.
+  - **The move model:**
+    - Steps toward the particle's hideout hypothesis are preferred (`goalBias=2`).
+    - Steps that leave the hideout out of reach in the moves left are unlikely (`infeasibleWeight=0.05`), since the rules force Jack home in time.
+    - A share of steps is uniformly random (`wanderMix=0.3`), so a Jack who wanders before heading home isn't treated as nearly impossible.
+  - **Evidence:**
+    - An empty search at X means "not visited X *so far*" (Jack may still go there later).
+    - A clue at X means "visited X so far".
+    - A failed arrest at X means "not on X now" (`ArrestFailed` event).
+  - **Safeguards:**
+    - The belief blends in 2% of uniform weight over an exact superset of Jack's possible spots, so the truth never gets probability 0.
+    - If evidence removes every particle, the night is replayed from its log with 10× the particles. If that also fails, the evidence is skipped and counted in `depletions` (with a warning).
+  - **Event-order trap:** a night ends *inside* the `JackMoved` dispatch, so `BeliefTracker` must register before `JackTracker` (see the comment in `TrackingFacade`).
+- **Results:**
+
+  | Jack (random police) | turns | true location at P = 0 | mean P at true location | uniform over possible spots |
+  |---|---|---|---|---|
+  | random ×30 | 446 | **0%** (NavTracker: 51%) | 0.105 | 0.092 |
+  | shortest path ×40 | 663 | **0%** (NavTracker crashed) | 0.387 | 0.243 |
+
+  `wanderMix` was chosen by the mean log belief at Jack's real spot over 60 games (higher is better):
+
+  | Jack | wanderMix 0 | wanderMix 0.3 |
+  |---|---|---|
+  | wanders, then heads home late | −5.06, 2 depletions | −4.21, 0 depletions |
+  | wanders a little | −4.46, 1 depletion | −4.01, 0 depletions |
+  | always shortest path | −2.71 | −3.36 |
+
+  - Without `wanderMix`, a wandering Jack made the filter reject real evidence as "inconsistent". Checking against Jack's real path showed the evidence was always right and the particles had simply lost him.
+  - A small blur against a direct Jack buys robustness against a deceptive one.
+  - On ~8% of turns no particle is on Jack's spot. That's sampling noise (~2% with 10× the particles), and the 2% blend keeps those turns non-zero.
+- **Tests:**
+  - `tests/components/track/test_BeliefTracker.py`, including a full-game invariant across nights.
+  - `tests/rl/test_bots.py::test_belief_follows_a_wandering_jack`.
+- **Later:** the move model is the main lever. In self-play, drive the particles with the current Jack policy, so the belief follows the opponent's actual strategy. The deadline term stays either way, because the rules force it.
+
+### B5. The env crashed from night 2 onward
+- **Problem:** NavTracker referenced an undefined variable once a second night added a new start node, and queried pruned nodes. With a shortest-path Jack, 16 of 30 games crashed, so training would crash as soon as Jack improved.
+- **Fix:** NavTracker is gone. Games cross all nights without errors.
+
+### B6. Model and hyperparameters
+- **Problem:**
+  - `max_seq_len=2` left the LSTM with no real memory.
+  - The police encoder squeezed the 195-dim belief, the hideout belief and each officer's location to 5 numbers each.
+  - Neither side's network knew the board layout.
+  - `lr=1e-5` was ~30× below the usual PPO starting point.
+- **Decision:**
+  - No LSTM at first. Both observations are complete each turn: Jack's state is Markov, and the police belief summarises the history.
+  - Learning rate 3e-4.
+  - First a plain MLP as a pipeline check, then the GNN (R3).
+  - Networks are plain PyTorch modules, with only a thin library-specific adapter.
+- **Done:** `rl/networks.py`. `MaskedActor` is a 2×256 MLP with the mask applied inside. `Critic` is an MLP that also reads the police's privileged inputs.
+- **Later:** recurrence may return after PPO's limits are reached, e.g. to notice an opponent's tendencies within a game (R3 option B, recurrent PPO).
+
+### B7. The hideout belief ignored end-of-night evidence
+- **Problem:** the hideout belief started uniform, and the only update was zeroing each night's crime scene. Nothing narrowed it to "where Jack could have been when he got home".
+- **Fix:** `BeliefTracker.onJackArrivedHideout`.
+  - When Jack declares, each particle on spot X counts as evidence for "hideout = X", importance-weighted by how likely its path was if X were the hideout.
+  - That evidence is multiplied into the previous belief: a soft intersection across nights.
+  - A 1% floor over the possible spots keeps the true hideout above 0.
+  - Standing on a spot earlier isn't evidence against it, since Jack may have stayed silent (G6).
+- **Result** (shortest-path Jack, 111 declarations): on average the true hideout gets P ≈ 0.2, and ~20 of ~187 candidate spots rank above it.
+
+### B8. Jack's observation lacked the public information
+- **Problem:** Jack saw only the night, the move, his location, his hideout and the police, but not the revealed clues, empty searches or failed arrests that a Jack player sees on the board.
+- **Decision (user):** Jack observes exactly what a Jack player sees: the board, his location and hideout, the police, the searches and their results, failed arrests, the night and the move. He does **not** model what the police think, so he gets no police-belief inputs.
+- **Done:** `rl/encoding.py` (R2).
+
+---
+
+## 2. Secondary issues
+
+### S1. The game ended inside the observation code
+- **Problem:** `EscapeTheNight.getAvailableCommands` emitted `JackHasNoValidMoves`, so building an observation ended the game, and `done` came one step late.
+- **Fix:** `getAvailableCommands` is a pure query. `EscapeTheNight.onEntry` ends the game if Jack starts his turn with no legal move. Tests: `tests/fsm/test_EscapeTheNight.py`.
+
+### S2. Operator-precedence bug in `CluesAndSuspicion`
+- **Problem:** a `PoliceSearch` on any spot was accepted without validation.
+- **Fix:** the G2/G3 rewrite checks every command against the legal list. A test checks that a search on a non-adjacent spot is rejected.
+
+### S3. An empty police mask could hang the game
+- **Problem (as read):** with every neighbouring crossing occupied, an officer would have no legal move.
+- **Finding:** it can't happen. Officers can always stay put (see G1).
+- **Decision (user):** no truncation workaround. With correct rules a game always ends (at most ~1,600 env steps). As a bug detector only, the env raises `RuntimeError` past 3,000 steps.
+
+### S4. Win-rate and Elo bookkeeping were meaningless
+- **Problem:**
+  - `Match.play()` returned a coin flip.
+  - "Win rate" compared reward sums.
+  - Sampling from a softmax over raw Elo (~1000) overflowed to NaN.
+- **Decision (user):** keep the design (a pool of past versions, Elo ratings, pruning the weakest) and fix the bookkeeping:
+  - Real outcomes in `info`. **Done:** the env reports `outcome` and `winner`.
+  - Real evaluation matches and overflow-safe Elo sampling. Step 7.
+
+### S5. Ray was unpinned; the code used removed RLlib APIs
+- **Fix:** uv with `server/pyproject.toml`, `server/uv.lock` and Python 3.11 (`server/.python-version`).
+  - **Dependency groups:**
+    - **core:** networkx, pymitter, pydantic < 2, numpy.
+    - **server:** flask, flask-socketio, eventlet, gunicorn, redis.
+    - **env:** pettingzoo, gymnasium.
+    - **train:** env, plus CPU torch and tianshou 2.0.
+    - **ui:** pygame.
+    - **dev:** env, plus pytest.
+  - `server/Dockerfile` installs from the lockfile (venv in `/opt/venv`, because compose mounts `./server` over `/app`).
+  - The old `requirements.txt` files and `environment.yml` are removed.
+  - Pydantic stays < 2 for now.
+- **Usage:** `cd server && uv sync` (core + dev), adding `--group server|train|ui` as needed. Or use the Makefile (see [section 6](#how-to-run)).
+
+### S6. The env tests disagreed with the env
+- **Fix:** the tests' intent was kept, rewritten for the AEC env (`tests/rl/test_env.py`). They check:
+  - Only the acting agent observes.
+  - Every observation has a correct mask.
+  - Outcomes are zero-sum.
+  - The episode ends on the correct step for an arrest, running out of moves, and an escape.
+  - Illegal actions raise.
+  - PettingZoo's official `api_test` passes.
+
+### S7. Jack's reward shaping wasn't potential-based
+- **Problem:** the old shaping was a per-step distance cost plus a `+3·night` bonus, which could change which strategy is best.
+- **Resolved by R5.**
+
+### S8. `test_round_jackLose` was flaky
+- **Fix:** `tests/test_Game.py` now plays seeded whole games where the police stay put and only search. One test checks that Jack runs out after exactly the moves the track allows; another checks that a Jack heading home wins all 4 nights.
+
+### S9. `HuntingTheMonster` never unregistered its listener
+- **Problem:** each round added a `PoliceMoved` listener that was never removed.
+- **Fix:** `onExit` unregisters it. Test: `test_no_listener_buildup_across_rounds`.
+
+---
+
+## 3. Game-rule fidelity
+
+Checked against the rulebook (pp. 6, 10–21) and implemented per the rules. The only deliberate simplification is the randomised `Hell` setup (section 0).
+
+### G1. Police can't stay put: not a bug
+- **Rulebook (p. 16):** an officer moves 0, 1 or 2 crossings.
+- **Finding:** `calcPoliceGraph`'s 2-step edges (n → u → n) give every crossing a self-loop, so staying put is already a legal move. A test locks this in (`test_officers_may_stay_put`).
+
+### G2 + G3. Search and arrest
+- **Rulebook (p. 17):** each officer takes *one* action: arrest one adjacent circle, *or* search adjacent circles in an order he chooses, stopping at the first clue.
+- **Problem:** the code searched in a fixed order, kept going after a clue, and allowed searching and then arresting in the same turn.
+- **Fix:** `fsm/CluesAndSuspicion.py`.
+  - The first decision is `arrest(X)` or `search(X)` on any adjacent spot.
+  - An arrest ends the officer's action.
+  - A search either finds a clue (done) or comes up empty; after an empty search the next decision is `search(Y)` on a remaining spot, with arrest masked.
+  - Officers without adjacent spots are skipped. Officers act 1 → 5.
+  - Tests: `tests/fsm/test_CluesAndSuspicion.py`.
+
+### G4. Coach and alley moves; token counts
+- **Rulebook (pp. 14, 19–21):**
+  - Coach/alley tokens per night: 3/2, 2/2, 2/1, 1/1.
+  - **Coach:** two consecutive adjacent circles. It may pass police crossings; both circles are distinct from each other and from the start, both are recorded as visited, and it uses two move-track spaces.
+  - **Alley:** any circle on the same block perimeter (`server/board/alley.json`), one move-track space.
+  - The move type is public.
+  - The last move onto the hideout must be a normal move.
+  - **Night 3 double event:** two kills on consecutive track cells. Moving from the first to the second uses Jack's first move, the police don't know the order, and the police act first.
+- **Done:**
+  - Commands `MoveJackAlley` and `MoveJackCoach` (one per leg). `JackMoved` carries the public `MoveKind`.
+  - `SpecialMoveTracker` (tokens left, coach in progress); `Hell` emits the token events; the level configs use the rulebook counts.
+  - `EscapeTheNight` offers the moves: a coach needs a token and ≥ 2 moves left, and the police act only after both legs.
+  - Double event via `LevelConfig.doubleEvent`. `JackTracker` relocates Jack on the second kill, and both scenes count as visited.
+  - `BeliefTracker` follows every move kind and the double event.
+  - Tests: `tests/fsm/test_SpecialMoves.py`.
+- **For R10:** the React client and `app.py` only send normal moves so far.
+
+### G5. 15 moves per night; random Time of the Crime
+- **Rulebook (pp. 6, 13–14, 18):** the move track reads **V IV III II I | 1 … 15** (code indices 0–19). The Time of the Crime is where the night starts: killing at I gives Jack 15 moves, waiting until V gives him 19. Jack loses if he isn't home after square 15.
+- **Problem:** the code always killed at I, then let Jack move once more after square 15 (16 moves).
+- **Fix:**
+  - Jack's last move lands on square 15.
+  - **Decision (user):** the Time of the Crime is part of the random setup, sampled each night from `LevelConfig.timeOfCrimeWeights`. The default `GameConfig.TIME_OF_CRIME_WEIGHTS` is I 80%, II–V 5% each, which keeps training mostly on 15-move nights. No kill-or-wait action is modelled.
+  - The double event takes the Time-of-the-Crime cell and the one to its right.
+  - Tests: `test_MoveTracker.py`, `test_Hell.py`, `test_Game.py`.
+
+### G6. Declaring escape is Jack's decision
+- **Rulebook (pp. 16, 18):** Jack *may* declare his escape when he moves onto his hideout, but not after a special move.
+- **Decision (user):** follow the rules as closely as possible.
+  - Right after a normal move onto his hideout, Jack makes one immediate extra decision: **`DeclareEscape`** (the night ends) or **`SkipDeclare`** (his turn ends, and the police learn nothing).
+  - No declaration is offered after a special move.
+  - **Out of moves:** decided right after Jack's last move. If square 15 is used and he hasn't declared, he loses at once. He may still declare on his last move.
+- **Done:** `EscapeTheNight`, the `DeclareEscape`/`SkipDeclare` commands, and `tests/fsm/test_DeclareEscape.py`. The belief narrows the hideout only on declarations.
+- **For R10:** the client must offer "declare / stay silent".
+
+### G7. Later-night police placement
+- **Rulebook (pp. 10–11):** from night 2 on, the 7 placement crossings are the 5 crossings where officers ended plus 2 yellow crossings left *free* at the end of the previous night.
+- **Problem:** the 2 extra crossings were drawn from all yellow crossings, so two officers could start on one crossing.
+- **Fix:** the 2 extra crossings are drawn only from free yellow crossings. A test over 50 random placements checks that no crossing is ever shared.
+
+---
+
+## 4. Performance
+
+### P1. The env was too slow for RL
+- **Problem:** ~230 env steps/s per core.
+  - Every `Game()` reloaded the board from disk.
+  - Jack's legal-move check enumerated paths with networkx on every call.
+  - The belief tracker copied arrays on every filter.
+- **Decision (user):** no second engine. Only simple optimisations that keep the code readable, then scale with parallel envs.
+- **Done (~2× faster):**
+  - The board is loaded once per process.
+  - One cached legal-move table (`GraphFacade.normalMovePaths()`) serves Jack's real moves and the belief tracker.
+  - Location objects are built once per id.
+  - The belief tracker uses float32 arrays and makes no copies when a filter drops nothing.
+  - Seeded games are reproducible across processes; alley destinations used to come from an unordered set.
+- **Measured:** ~670 env steps/s per core in the env benchmark. Stage-0 training gets ~22 Jack decisions/s per env (each with ~12 police steps). That's lower than the benchmark suggests, so profile before long runs (next actions).
+
+---
+
+## 5. Recommendations and design decisions
+
+### R1. Training stack
+- **Decision (user):**
+  - **PettingZoo AEC env** as the library-agnostic core. It's the standard interface for turn-based multi-agent games.
+  - **Tianshou** (2.0) as the trainer, with **masked PPO** first. TorchRL is the backup.
+  - No hand-written PPO. Prefer the simplest library that reaches state-of-the-art results.
+  - Other algorithms (e.g. recurrent PPO) only once PPO's limits are reached.
+- **Masking safety net** (it doesn't depend on library support):
+  1. The mask is applied inside our own actor network.
+  2. Tests sample many actions and assert none is illegal.
+  3. The env raises on an illegal action.
+  - For value-based methods, also check that the target's max over next actions respects the next state's mask.
+- **Not chosen:**
+  - SB3: masking exists only in `MaskablePPO`, and `RecurrentPPO` has none.
+  - RLlib: its API churn caused S5.
+  - PufferLib: fewer algorithms.
+  - OpenSpiel: needs a rewrite in its API; it's a reference for R7.
+- **Tianshou 2.0 API** (it differs from the 1.x docs):
+  - Algorithm: `PPO(policy=ProbabilisticActorPolicy(actor, dist_fn, ...), critic, optim=AdamOptimizerFactory(...))`.
+  - Training: `algorithm.run_training(OnPolicyTrainerParams(...))`.
+  - It treats a missing info key as a null and aborts, so every step's info carries the same keys.
+
+### R2. Observations and actions
+Defined in `server/rl/encoding.py` (feature names listed there). All values are in [0, 1]. The same layout serves the MLP now and the GNN later (as per-node features).
+
+- **Jack observation** (what a Jack player sees, B8):
+  - **Per spot (8):** Jack here, hideout, crime scene tonight / earlier, clue, searched empty, failed arrest, red marked.
+  - **Per crossing (6):** officer 1–5 here, yellow marked.
+  - **Global (9):** night (one-hot, 4), moves left, coach and alley tokens left, coach second leg, declare pending.
+- **Police observation** (public information plus the belief):
+  - **Per spot (10):** location belief, hideout belief, crime scenes, clue, searched empty, failed arrest, choosable now, searched by the active officer, red marked.
+  - **Per crossing (8):** officer 1–5 here, active officer here, moved this turn, yellow marked.
+  - **Global (18):** night (one-hot, 4), moves left, Jack's coach and alley tokens left, sub-phase (move / choose action / continue search), active officer (one-hot, 5), Jack's last move kind (public).
+  - **Critic only (`privileged`):** Jack's true location and hideout. These never reach the actor (tested).
+- **Actions** (one per node; everything illegal is masked):
+  - **Jack:** `Discrete(3·195 + 2)`: normal / alley / coach to each spot, then `declare`, `don't declare`.
+  - **Police:** `Discrete(234 + 2·195)`: move to each crossing (including its own), search each spot, arrest each spot.
+
+### R3. Model architecture: GNN with a per-node policy head (step 6)
+- **Graph:** the real board, ~430 nodes (195 spots + 234 crossings) with the map's connectivity. The R2 features are the node inputs, with the global features appended to every node.
+- Plain PyTorch with a fixed adjacency matrix; no graph library.
+- 4–6 message-passing layers (GraphSAGE/GAT style) with residual connections and layer norm.
+- **Policy head:** one score per node from shared weights, then the mask, then a softmax. A few global logits for Jack's declare decision.
+- **Value head:** pooled node embeddings plus the global features.
+- Separate actor and critic networks (the police critic gets privileged inputs), with the same structure for both sides.
+- **Why:**
+  - The network gets the board structure for free instead of learning adjacency from index embeddings.
+  - A lesson learned at one node applies everywhere.
+  - The action space lines up with the map.
+  - See Appendix B.1–B.2 for the concepts.
+- **Option B (later):** a transformer over game events that *learns* the belief. It's harder to train, so try it only after the GNN works.
+
+### R4. Belief tracking
+- Particle filter, described in B4 and B7.
+- **Step 5 adds** `visitedShare()`: the share of particles that visited each spot. `HeuristicPolice` needs it.
+- **Open question:** should the human-player tools from the README (belief, min-cuts, shortest paths) share this code?
+
+### R5. Rewards
+Defined in `server/rl/rewards.py` (`RewardConfig`).
+
+- **Outcome:** zero-sum ±1 at game end (B2).
+- **Shaping:** potential-based, `F = γ·Φ(next decision) − Φ(this decision)` between an agent's own consecutive decisions, with Φ = 0 at the end. This speeds up learning without changing which strategy is best.
+  - **Jack:** `Φ = −0.1 · dist(Jack, hideout) / maxDist`.
+  - **Police:** `Φ = 0.1 · log b_loc(true Jack location) + 0.05 · log b_hideout(true hideout)`, with ε = 1e-3. It rises when police actions make the belief more right, so it rewards useful clues and empty searches without making clue count the goal (a per-clue bonus can be farmed).
+  - Using hidden information in a reward is legitimate: the actor never sees it.
+- **Discount:** γ Jack 0.99, γ police 0.997 (police make many more decisions per game).
+- **Asymmetric critic:** the police critic also sees the true state, while the actor sees only its observation.
+- **Pluggable:** each component is reported separately in `info` (`shaping`, `outcome_reward`). Set a weight to 0 to switch a component off. Fade the shaping out once the policies are competent.
+
+### R6. Training procedure (implementation spec)
+Numbers marked *(default)* are starting values to tune, not requirements.
+
+#### R6.1 Stages
+Each stage must pass its check before the next one starts. **If a check fails, fix the pipeline or env first; don't tune past it.**
+
+| Stage | Learner | Opponent | Episode | Pass check |
+|---|---|---|---|---|
+| 0. Pipeline check | Jack, plain MLP | `random` police | one night | Jack's win rate beats a random Jack's by *(default)* +20 points within *(default)* 300k Jack decisions |
+| 1. Jack vs scripts | Jack | `random`, then `heuristic` police | one night → full game | Jack beats `heuristic` police more often than the `shortest_path` and `evasive` bots do |
+| 2. Police vs scripts | Police | `shortest_path`, then `evasive` Jack | one night → full game | Police beat `evasive` Jack more often than `heuristic` police do |
+| 3. Alternating self-play | Jack and police in turn | frozen pool of the other side (R6.3) | full game | Elo keeps rising against the fixed scripted bots (R6.4) |
+
+The GNN (R3) replaces the MLP once stage 0 passes. Compare both at stage 1.
+
+#### R6.2 Scripted bots
+`server/rl/bots.py`, picked by name with `bot(side, name)`. A bot is `bot(env, agent, rng) -> action`, the same shape as any opponent of the single-agent wrapper. Bots use only what their side knows: Jack his own location and hideout; the police the public board and their belief, never the hidden truth. Every bot chooses only legal actions (tested). All new scripted policies go in this file.
+
+| Side | Name | Behaviour | State |
+|---|---|---|---|
+| Jack | `random` | any legal action | done |
+| Jack | `shortest_path` | normal move closest to the hideout (alley/coach only when no normal move gets closer); declares as soon as allowed | done |
+| Jack | `wander` | random normal moves while he has moves to spare, then `shortest_path`; hides where he's going | done |
+| Jack | `evasive` | only moves that keep the hideout reachable; among those, maximise distance from the nearest officer minus `w`·distance to the hideout, with `w` rising as the slack shrinks; avoid revealed clues; coach/alley when an officer is adjacent; declare unless an officer is adjacent and the slack allows a bluff | to do |
+| Police | `random` | any legal action | done |
+| Police | `heuristic` | **move:** officers in order, each to the crossing that maximises the location belief over its adjacent spots, minus spots already covered this turn; **clues:** arrest if the highest belief next to it is ≥ *(default)* 0.3, otherwise search in descending order of `visitedShare()` | to do |
+
+The bots double as the R7 baselines and keep a share of the self-play pool (R6.3).
+
+#### R6.3 Alternating self-play (user's design)
+- **Loop:** train Jack against the frozen police pool, then the police against the frozen Jack pool, and repeat. The learner continues from its previous weights (B1).
+- **Phase length:** until the win rate against the pool stops improving (*(default)* < 1 point gain over 3 evaluations), capped at *(default)* 5M env steps.
+- **Snapshot:** after each phase, add the learner to its side's pool, with an Elo rating from its evaluation results.
+- **Opponent sampling:**
+  - Prioritised fictitious self-play: pick opponent `o` with weight `(1 − p_o)²`, where `p_o` is the learner's win rate against `o`.
+  - The scripted bots keep *(default)* 15% of the games.
+- **Elo:** from real evaluation matches only; K = 32, starting at 1000.
+- **Pruning:** at *(default)* 10 per pool, remove the lowest-Elo 20% (never the scripted bots).
+
+#### R6.4 Evaluation and metrics
+- **Fixed yardstick:** every checkpoint plays *(default)* 200 games against each scripted bot of the other side, with fixed seeds, so results are comparable across checkpoints.
+- **Game outcomes** come from the env's `info`, never from reward sums.
+- **TensorBoard** (`training/logs/tb/<run>`):
+  - **Logged now:** Tianshou's train/test stats (returns, episode lengths), its update stats (actor, critic and entropy losses), and `eval/jack_win_rate` against `eval/random_jack_win_rate`.
+  - **To add:** approx-KL, clip fraction, value explained variance, each reward component separately (R5).
+
+#### R6.5 Code layout
+- **`server/rl/`:**
+  - `env.py`: the PettingZoo env.
+  - `encoding.py`: R2.
+  - `rewards.py`: R5.
+  - `bots.py`: R6.2.
+  - `single_agent.py`: one side learns while a frozen opponent plays inside `step()`.
+  - `networks.py`: plain PyTorch networks.
+- **`server/training/`:**
+  - Stage runners (`stage0.py`; stages 1–2 next).
+  - The self-play league (R6.3) and evaluation (R6.4) at step 7.
+- **Env options:** `single_night` (R8), `rewards=RewardConfig(...)`, `reset(seed=…)`. The Time-of-the-Crime distribution becomes an option when a stage needs it.
+
+### R7. Non-RL baselines and other approaches (later)
+- **Information-set MCTS police:** sample Jack positions from the belief particles and plan by simulation. Often very strong in hidden-movement pursuit games.
+  - **First benchmark** after stage 3 works.
+  - Possibly also a teacher for the police network (imitation).
+- **Heuristic police** built on the README's path-count and min-cut tools.
+- **R-NaD (DeepNash), ReBeL / Student of Games:** references only, relevant if self-play plateaus.
+
+### R8. Episode = the whole game
+- **Decision (user):** an episode is the whole 4-night game, and a night's end is just another step, so the AI learns that tonight's play matters later.
+  - Jack's route on night 1 decides how much the hideout candidates shrink.
+  - The police should value narrowing the hideout.
+- The one-night episode (`single_night=True`, where escaping that night is a Jack win) exists only for the stage-0 check.
+- Mid-game signals come from the R5 shaping. The long police horizon is handled by γ = 0.997.
+- **Only if training is too slow later:** start some games at a later night by fast-forwarding the earlier nights with bots or the current policies.
+
+### R9. Police coordination: one shared network, officer by officer
+- CTDE exists for agents that can't share information while acting. The detectives consult openly and see everything (rulebook p. 16), so the police are one agent with a multi-part action.
+- One network decides officer by officer, in fixed order 1 → 5, with one team reward. Each decision sees what the earlier officers just did (`moved_this_turn`, `searched_by_active`).
+- **Action space:** acting jointly would mean ~13⁵ ≈ 360,000 choices per turn. In sequence it's ~13 per decision (at most 22, including staying put), and search/arrest at most 8. The output is a fixed 234 crossing scores plus the mask. This is the decomposition AlphaStar uses (Appendix B.2).
+- **Optional later:** let the policy choose which officer acts next (the rules allow any order).
+
+### R10. Deployment: play against the AI online (later)
+- **Goal (user):** once training is done, run the server and client with Docker Compose so people can play against the AI online.
+- **Current state:**
+  - `docker-compose.yml` builds `server/` (`server/Dockerfile`, installs from `uv.lock`) and `client/`, plus redis.
+  - The root `Dockerfile` (2021: Ubuntu + Python + Docker-in-Docker) is tracked in git but missing from this working copy. It's unused by compose. Leave it out of commits; `git restore Dockerfile` brings it back.
+- **To do:**
+  - Inference-only model loading (the trained policies without the training stack).
+  - The AI plays a side through the same FSM command path the UI uses.
+  - The client lets a human choose Jack or the police, and exposes coach, alley and declare (G4, G6).
+  - Production web server settings.
+
+---
+
+## 6. Order of work
+
+| Step | Work | Items | State |
+|------|------|-------|-------|
+| 1 | Belief tracker (particle filter, hideout narrowing); NavTracker removed | B4, B5, B7 | **done** (`0750c7d`) |
+| 2 | Env-correctness batch: uv/lockfile; pure legal-move queries; rulebook search/arrest; coach/alley/double event; 15 moves + random Time of the Crime; declare; police placement; flaky test; listener leak; simple speed-ups | S1, S2, S5, S8, S9, G2–G7, P1 | **done** (`2e8030c`…`814a3ba`) |
+| 3 | PettingZoo AEC env: acting agent only, R2 observations/actions, R5 pluggable rewards with privileged critic inputs, real outcomes in `info`, single-night mode, seeding, step cap | B2, B3, B8, R2, R5, S4 (outcomes), S6 | **done** (`d6fea4a`) |
+| 4 | Tianshou port, masked PPO with a plain MLP, TensorBoard; R6 stage 0 | R1, B1, B6, R6.1 | **in progress**: plumbing done (`85f7366`…`e99b664`), stage 0 not passed; see [Where we are](#where-we-are) |
+| 5 | Remaining bots (`evasive` Jack, `heuristic` police + `visitedShare()`); R6 stages 1–2 on whole games | R6.2, R8 | bots started (`random`, `shortest_path`, `wander`) |
+| 6 | GNN with per-node policy head, separate actor/critic | R3 | |
+| 7 | Alternating self-play league (pool, PFSP, Elo from real matches, pruning) + evaluation | R6.3, R6.4, S4, R9 | |
+| later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
+
+### How to run
+From `server/`, or use the top-level shortcuts in brackets:
+
+| Command | What it does |
+|---|---|
+| `make sync-train` | install the training dependencies (CPU torch, Tianshou, TensorBoard) |
+| `make test` [`make test-server`] | run the tests |
+| `make stage0` [`make train-stage0`] | start TensorBoard in the background (skipped if it's already up), then train stage 0; knobs `DECISIONS EPOCH ENVS EVAL POLICE` |
+| `make tensorboard` / `make tensorboard-stop` | start / stop TensorBoard at http://localhost:6006 |
+| `make help` | list the targets |
+
+- Stage 0 stops on its own once it reaches the target, and saves `training/checkpoints/stage0_jack.pt` at the end.
+- Logs (`training/logs/`) and checkpoints are gitignored.
+
+---
+
+## Appendix A. The original review's measurements
+
+The review drove the old FSM and `cust_env` adapters directly, without Ray, using the same per-step logic as the old `WhiteChapelEnv.step()`. It ran on random and shortest-path Jacks against random police (Python 3.11, networkx 3.2, pydantic 1.10). That code no longer exists on `rl-review`; the simulation script is in this file's git history.
+
+| Run | Outcome | Notes |
+|-----|---------|-------|
+| random Jack ×30 | 23 out of moves, 7 arrested, 0 errors | never reached night 2; 188 env steps/game; 12.5 env steps per Jack move; police mask all-zero on 450/450 Jack turns; true-location belief = 0 on 228/450 Jack turns |
+| shortest-path Jack ×30 | 2 Jack wins, 12 arrested, **16 crashes** (15 `NameError` in NavTracker, 1 `NodeNotFound`) | true-location belief = 0 on 87/326 Jack turns |
+| random ×20, timing | 3,640 steps in 16 s | ~230 env steps/s on one core |
+
+---
+
+## Appendix B. Concepts and reading guide
+
+Where the ideas in this document come from: the plain idea first, then the sources. ★ = start here.
+
+### B.1 Graph neural networks (R3)
+**Idea:** a neural network that works directly on a graph.
+- Every node holds a vector of features. In each layer, every node collects its neighbours' vectors (a "message"), combines them with its own, and passes the result through a small network whose weights are **shared by all nodes**.
+- After k layers, each node's vector summarises its k-hop neighbourhood. For us: after 2–3 layers, a crossing's vector "knows" the belief on the spots around it and where the nearest officers are.
+
+**Why it fits:** the network gets the board's structure for free instead of learning from data that crossing #17 is next to spot #83. Shared weights mean a lesson learned in one corner of the map applies everywhere.
+
+- ★ W. L. Hamilton, *Graph Representation Learning* (book, 2020; free PDF on the author's site), chapters 5–7: message passing.
+- Gilmer et al., "Neural Message Passing for Quantum Chemistry", ICML 2017: the general message-passing framework.
+- Kipf & Welling, "Semi-Supervised Classification with Graph Convolutional Networks", ICLR 2017 (GCN): the simplest widely used layer.
+- Hamilton, Ying & Leskovec, "Inductive Representation Learning on Large Graphs", NeurIPS 2017 (GraphSAGE).
+- Veličković et al., "Graph Attention Networks", ICLR 2018 (GAT): neighbours weighted by learned attention.
+- Battaglia et al., "Relational inductive biases, deep learning, and graph networks", 2018: an overview of why structure helps.
+
+### B.2 Per-node policy head (R3)
+**The usual "flat" head:** the network ends in one big layer with an output per action, e.g. 234 outputs for "move to crossing 0…233". Each output has its own weights, so the network must learn about every crossing separately, with no idea which ones are neighbours.
+
+**Per-node head:** the GNN already produces one vector per node. A small scorer, **the same few weights for every node**, turns each node's vector into one number: how good choosing this node is right now. Illegal nodes are masked out, and a softmax over the remaining scores gives the action probabilities.
+- So a rule like "a crossing next to high-belief spots is a good place to move" is learned once and applies to every crossing.
+- It's the graph version of AlphaZero's per-square policy outputs, and of **pointer networks**, which output a choice among their inputs.
+
+Sources:
+- ★ Vinyals, Fortunato & Jaitly, "Pointer Networks", NeurIPS 2015: choosing among input elements.
+- ★ Khalil et al., "Learning Combinatorial Optimization Algorithms over Graphs", NeurIPS 2017: RL with a GNN that scores each node, then picks one. The closest in spirit to our police moves.
+- Kool, van Hoof & Welling, "Attention, Learn to Solve Routing Problems!", ICLR 2019: an RL policy that picks the next node to visit.
+- Silver et al., "A general reinforcement learning algorithm that masters chess, shogi, and Go through self-play", Science 2018 (AlphaZero): per-square policy outputs.
+- Vinyals et al., "Grandmaster level in StarCraft II using multi-agent reinforcement learning", Nature 2019 (AlphaStar): pointer-style selection, multi-part actions decided one after another (like our officers, R9), and a league with a pool of past players (R6).
+
+### B.3 Action masking (R1, R2)
+**Idea:** set the scores of illegal actions to −∞ before the softmax, so they get probability 0 and no gradient.
+- ★ Huang & Ontañón, "A Closer Look at Invalid Action Masking in Policy Gradient Algorithms", FLAIRS 2022.
+
+### B.4 PPO and its practical details (R1, B6)
+- Schulman et al., "Proximal Policy Optimization Algorithms", 2017.
+- ★ Huang et al., "The 37 Implementation Details of Proximal Policy Optimization", ICLR Blog Track 2022: what actually makes PPO work.
+- Yu et al., "The Surprising Effectiveness of PPO in Cooperative Multi-Agent Games", NeurIPS 2022 (MAPPO): PPO with a centralised critic for teams.
+
+### B.5 Asymmetric actor-critic (R5)
+**Idea:** the critic exists only during training, so it may see hidden information (Jack's true location) to estimate values better. The actor, the part that plays, sees only what the player legitimately sees.
+- ★ Pinto et al., "Asymmetric Actor Critic for Image-Based Robot Learning", RSS 2018.
+
+### B.6 Reward shaping (R5)
+**Idea:** extra rewards of the form γΦ(s') − Φ(s) speed up learning without changing which strategy is best.
+- ★ Ng, Harada & Russell, "Policy Invariance Under Reward Transformations: Theory and Application to Reward Shaping", ICML 1999.
+
+### B.7 Particle filters and beliefs (B4, R4)
+**Idea:** represent "where could Jack be" by many sampled hypotheses. Move them with a motion model, and drop or re-weight them as observations come in.
+- ★ Thrun, Burgard & Fox, *Probabilistic Robotics* (2005), ch. 4: particle filters.
+- Silver & Veness, "Monte-Carlo Planning in Large POMDPs", NeurIPS 2010 (POMCP): particle beliefs plus tree search.
+
+### B.8 Self-play, leagues and opponent pools (R6)
+- Heinrich & Silver, "Deep Reinforcement Learning from Self-Play in Imperfect-Information Games", 2016 (NFSP).
+- Lanctot et al., "A Unified Game-Theoretic Approach to Multiagent Reinforcement Learning", NeurIPS 2017 (PSRO).
+- AlphaStar (B.2): league training, prioritised fictitious self-play.
+
+### B.9 Episode boundaries (R8)
+- Pardo et al., "Time Limits in Reinforcement Learning", ICML 2018: why truncation ≠ termination, and bootstrapping.
+
+### B.10 Hidden-movement pursuit games (R7)
+- ★ Nijssen & Winands, "Monte Carlo Tree Search for the Hide-and-Seek Game Scotland Yard", IEEE Trans. Computational Intelligence and AI in Games, 2012. *Scotland Yard* is a close cousin of Whitechapel: hidden movement, a team of pursuers, public clues.

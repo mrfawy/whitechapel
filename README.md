@@ -19,9 +19,25 @@ So, this is started as little(ahem cheaty) utility to help me play that game. Or
 The work of Richard Ernest Bellman, and Edsger W. Dijkstra stands out as foundation for some algorithms used in this tool. A modification to Bellman Equation is used to estimate Q values in RL.DP is used to estimate reward per spot
 
 ### Technologies
-- Server: Python/SocketIO/Flask
+- Server: Python/SocketIO/Flask (game rules as a state machine)
 - Client: ReactJS
+- AI: PettingZoo environment, Tianshou (masked PPO), PyTorch, TensorBoard
 - Graph editor : https://www.yworks.com/products/yed
+
+### Getting started
+Python dependencies are managed with [uv](https://docs.astral.sh/uv/) (`server/pyproject.toml`, `server/uv.lock`, Python 3.11).
+
+```bash
+make server-setup      # game server dependencies
+make test-server       # run the tests
+make run-server        # game server (with make run-client for the React client)
+make -C server sync-train
+make train-stage0      # train (starts TensorBoard at http://localhost:6006 first)
+make -C server help    # all server/training targets
+```
+
+### Current AI work
+The training design, decisions and plan live in [`doc/rl-review.md`](doc/rl-review.md): start at "Where we are".
 
 
 
@@ -57,8 +73,10 @@ The work of Richard Ernest Bellman, and Edsger W. Dijkstra stands out as foundat
 ### Final remarks
 Current work is investigating using functional approximation techniques and/or involving deep neural network. Which makes me wander, if there's such an optimal policy to place all the 5 agents at the same time during all the steps of the game, why it's not so trivial for the machine while some humans can have intuition about this function shape. From what I noticed, the human player use some guessing and some logical deductions. Can we capture the semantic of the problem with some metric that put this intuition into a formula easy enough for the machines. Or better, apply Temporal difference based learning $TD(\lambda)$ so the machine can just learn by playing and figure the rules/plan by itself. I'd like to call it the common-sense formula. But alas, common sense is not so common after all.  
 
-# Next step
-apply PPO (chulman et al. 2017). The premise of cliping with better sample efficency might prove useful for theis problem.
+# Early design notes
+The ideas below came before the current design in [`doc/rl-review.md`](doc/rl-review.md).
+
+apply PPO (Schulman et al. 2017). The premise of cliping with better sample efficency might prove useful for theis problem.
 Reformulation:
 Insteald of MARL we treat a single agent who has K states the MDP becomes
 

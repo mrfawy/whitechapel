@@ -93,11 +93,11 @@ class WhiteChapelEnv(MultiAgentEnv):
             "observations": {
                 "night": self.game.trackingFacade.getNight(),
                 "move": self.game.trackingFacade.getMove(),
-                "jackLocBelief": self.policeAdapter.belief2Vec(
-                    self.game.trackingFacade.navTracker.calcBelief()
+                "jackLocBelief": self.game.trackingFacade.beliefTracker.locBeliefVector().astype(
+                    np.float32
                 ),
-                "jackGoalBelief": self.policeAdapter.belief2Vec(
-                    self.game.trackingFacade.jackTracker.jackGoal_belief
+                "jackGoalBelief": self.game.trackingFacade.beliefTracker.hideoutBeliefVector().astype(
+                    np.float32
                 ),
                 "activeSpot": self.game.trackingFacade.getActiveSpot().idx + 1
                 if self.game.trackingFacade.getActiveSpot()

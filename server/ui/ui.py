@@ -39,7 +39,7 @@ class UI:
         UIJack(
             self.screen,
             self.game.trackingFacade.jackTracker,
-            self.game.trackingFacade.navTracker,
+            self.game.trackingFacade.beliefTracker,
         ).draw()
         UIPolice(self.screen, self.game.trackingFacade).draw()
         UINight(self.screen, self.game.trackingFacade.nightTracker).draw()

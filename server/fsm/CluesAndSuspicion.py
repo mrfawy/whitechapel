@@ -11,6 +11,7 @@ from pymitter import EventEmitter
 from commands.Command import Command, Noop
 from events.GameEvent import ActorActivated, ActorType, SpotActivated
 from events.JackEvent import ClueFound, EmptyFound, JackArrested
+from events.PoliceEvent import ArrestFailed
 
 from fsm.LevelConfig import LevelConfig
 from collections import deque
@@ -125,6 +126,7 @@ class CluesAndSuspicion(State):
                 if self.trackingFacade.getJackLoc() == cmd.at:
                     self.ee.emit(JackArrested.id, JackArrested())
                     return
+                self.ee.emit(ArrestFailed.id, ArrestFailed(cmd.police, cmd.at))
 
                 if len(self.queue):  # move to next agent
                     self.ee.emit(

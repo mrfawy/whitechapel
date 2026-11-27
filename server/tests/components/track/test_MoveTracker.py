@@ -4,7 +4,7 @@ import pytest
 from pymitter import EventEmitter
 
 from components.track.MoveTracker import MoveTracker
-from events.JackEvent import JackHasNoValidMoves, MoveAdvanced
+from events.JackEvent import MoveAdvanced
 from events.LevelEvent import MoveTrackSet
 
 
@@ -12,12 +12,9 @@ from events.LevelEvent import MoveTrackSet
 def test_moves_allowed_after_the_kill(killAt, moves):
     ee = EventEmitter()
     mt = MoveTracker(ee)
-    out = []
-    ee.on(JackHasNoValidMoves.id, lambda ev: out.append(True))
     ee.emit(MoveTrackSet.id, MoveTrackSet(idx=killAt))
     assert mt.getMovesLeft() == moves
     for i in range(moves):
-        assert not out, f"out of moves after only {i} moves"
+        assert mt.getMovesLeft() == moves - i
         ee.emit(MoveAdvanced.id, MoveAdvanced())
-    assert out == [True]  # the last move used square 15 without reaching home
-    assert mt.getMovesLeft() == 0
+    assert mt.getMovesLeft() == 0  # square 15 used (losing is decided in EscapeTheNight)

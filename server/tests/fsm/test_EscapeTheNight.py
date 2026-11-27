@@ -1,6 +1,6 @@
 #
 from pymitter import EventEmitter
-from commands.JackCommands import MoveJackNormal
+from commands.JackCommands import DeclareEscape, MoveJackNormal
 
 from components.graph.GraphFacade import GraphFacade
 from components.track.ActiveActorTracker import Actor
@@ -73,6 +73,8 @@ def test_nightAdvance():
         # simulate jack arrived goal
 
         s.processCmd(MoveJackNormal(to=goal), tf.getActiveActor())
+        assert tf.getNight() == n1  # the night only ends when Jack declares (G6)
+        s.processCmd(DeclareEscape(), tf.getActiveActor())
         n2 = tf.getNight()
 
         if i != 3:  # not last night

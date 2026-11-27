@@ -11,7 +11,7 @@ from components.graph.GraphFacade import GraphFacade
 from components.track.ActiveActorTracker import Actor
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType, NightAdvanced
-from events.JackEvent import JackPlaced, JackSelectedHideout
+from events.JackEvent import JackKilled, JackPlaced, JackSelectedHideout
 from events.LevelEvent import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from fsm.EscapeTheNight import EscapeTheNight
 from fsm.GameFSM import GameFSM
@@ -36,6 +36,7 @@ def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4):
     ee.emit(AlleyMovesIdentified.id, AlleyMovesIdentified(alley))
     ee.emit(MoveTrackSet.id, MoveTrackSet(killAt))
     ee.emit(JackPlaced.id, JackPlaced(gf.populateSpot(start)))
+    ee.emit(JackKilled.id, JackKilled(gf.populateSpot(start)))
     s.switchToState(EscapeTheNight(ee, tf, gf, LevelConfig(availableCoachMoves=coach, availableAlleyMoves=alley)))
     return ee, gf, tf, s
 

@@ -48,7 +48,7 @@ Each item has an ID (B = blocking bug, S = secondary issue, G = game-rule fideli
 | G3 | An officer can search and then arrest in the same turn | Read | fixed |
 | G4 | Coach/alley moves missing; token counts differ from the rulebook | Read | fixed |
 | G5 | Jack may get 16 moves per night instead of 15 | Verified | fixed |
-| G6 | Declaring escape is optional (rulebook); code ends the night automatically | Read | agreed (declare = Jack action) |
+| G6 | Declaring escape is optional (rulebook); code ends the night automatically | Read | fixed |
 | G7 | Later-night police placement can put two officers on one crossing | Read | fixed |
 | P1 | Env is too slow for RL (~385 env steps/s per core) | Verified | agreed (simple optimizations + parallel envs, no 2nd engine) |
 | R1 | Training stack: PettingZoo AEC env + Tianshou (masking critical), masked PPO first | — | agreed |
@@ -348,10 +348,13 @@ Checked against `doc/Letters_From_whitechapel_rulebook.pdf` (pp. 6, 10–21). Pe
 - **Rulebook (p. 16, 18):** "If Jack moves onto his Hideout, he *may* declare that his escape was successful". Also: "Jack cannot declare his escape if he just used a Special Movement to move onto his Hideout. The last move that takes Jack into his Hideout must always be a normal move."
 - **Code:** `JackTracker.onJackMoved` ends the night as soon as Jack stands on his hideout.
 - **To decide:** make "declare escape" a Jack decision (rules-exact; allows bluffing by passing through), or keep it automatic after a normal move. The special-move restriction applies either way (see G4).
-- **Status:** agreed (2026-11-27), env-correctness batch. **Decision (user):** go with what's closest to the reference rules.
-  - After a normal move onto the hideout, Jack's mask adds a `declare` action alongside his moves; declaring ends the night.
-  - After a special move onto the hideout, `declare` is masked out.
-  - BeliefTracker updates the hideout belief only on a declaration; particles may pass their assumed hideout without declaring.
+- **Status:** fixed (2026-11-27, step 2 commit 4). **Decision (user):** go with what's closest to the reference rules.
+  - **Refined while implementing (rules-exact):** the rulebook lets Jack declare *at the moment* he moves onto his hideout, not at a later turn (otherwise the police could arrest him there first). So right after a normal move onto the hideout, Jack gets one immediate extra decision: **`DeclareEscape`** (the night ends) or **`SkipDeclare`** (his turn ends, the police play; they learn nothing). The earlier wording "`declare` alongside his moves" was imprecise.
+  - After a special move onto the hideout, no declaration is offered.
+  - **Out of moves:** decided right after Jack's last move. If square 15 is used and he hasn't declared, he loses at once (no extra police turn). He can still declare on his last move. This check moved from `MoveTracker` to `EscapeTheNight`.
+  - BeliefTracker updates the hideout belief only on a declaration, and no longer treats "stood on X earlier" as evidence against X (he may have stayed silent).
+  - Tests: `tests/fsm/test_DeclareEscape.py` (6). Simulation (60 games): 0 errors, true location never at P = 0; at declarations the true hideout averages P = 0.17 with ~24 of ~187 spots ranked above it (about the same as before).
+  - Follow-up (R10): the React client must offer declare / stay silent.
 
 ### G7. Later-night police placement can put two officers on one crossing
 - **Rulebook (pp. 10–11):** night 1: patrol tokens on yellow-bordered crossings. Nights 2–4: 7 tokens on the 5 crossings where officers ended the previous night **plus 2 yellow-bordered crossings not occupied** at the end of the previous night; 5 of the 7 are real officers.
@@ -418,7 +421,7 @@ Checked against `doc/Letters_From_whitechapel_rulebook.pdf` (pp. 6, 10–21). Pe
     - Global: night, move number, Jack's used special moves (public), current step (moving / choosing search or arrest / continuing a search).
     - **Critic only** (R5): Jack's true location and hideout; never in the actor's inputs.
   - **Actions** (one per node, everything else masked):
-    - Jack: `normal(X)`, `alley(X)`, `coach(X)` → `coach(Y)`, `declare` (G4, G6).
+    - Jack: `normal(X)`, `alley(X)`, `coach(X)` → `coach(Y)`; right after a normal move onto the hideout: `declare` or `don't declare` (G4, G6).
     - Police: `move(C)` including the officer's own crossing (G1); then `arrest(X)` / `search(X)`, search continuing on the remaining spots (G2/G3).
   - The same layout serves the MLP sanity check now and the GNN later (as per-node features).
 - **Notes:**
@@ -589,7 +592,7 @@ All items are decided. Implementation order:
 | Step | Work | Items | State |
 |------|------|-------|-------|
 | 1 | Belief tracker (particle filter, hideout narrowing), NavTracker removed | B4, B5, B7 | **done** (`0750c7d`) |
-| 2 | **Env-correctness batch**, starting with uv/pyproject/lockfile; then legal-move queries without side effects, rulebook search/arrest model, officers may stay put, coach/alley/double event, 15-move fix + random Time of the Crime, `declare` action, flaky test, bug-detector step cap; belief tracker extended for special moves / double event / declare; simple speed-ups | S5 ✔, S1 ✔, S2 ✔, S3/G1 (not needed), G2 ✔, G3 ✔, G5 ✔, G7 ✔, S8 ✔, S9 ✔; G4 ✔; remaining: G6, P1 | in progress |
+| 2 | **Env-correctness batch**, starting with uv/pyproject/lockfile; then legal-move queries without side effects, rulebook search/arrest model, officers may stay put, coach/alley/double event, 15-move fix + random Time of the Crime, `declare` action, flaky test, bug-detector step cap; belief tracker extended for special moves / double event / declare; simple speed-ups | S5 ✔, S1 ✔, S2 ✔, S3/G1 (not needed), G2 ✔, G3 ✔, G5 ✔, G7 ✔, S8 ✔, S9 ✔; G4 ✔, G6 ✔; remaining: P1 | in progress |
 | 3 | PettingZoo AEC env: acting agent only, R2 observations/actions, R5 pluggable rewards (zero-sum ±1 + potentials, privileged critic inputs), real outcomes in `info`; new env tests | B2, B3, B8, R2, R5, S4 (outcomes), S6 | |
 | 4 | Tianshou port, masked PPO with plain MLP; R6 stage 0 (one-night sanity check) | R1, B1, B6, R6.1 | |
 | 5 | Scripted bots + R6 stages 1–2 (whole-game episodes) | R6.2, R8 | |
@@ -775,3 +778,4 @@ Where the ideas in this document come from, in plain terms first, then the sourc
 | 2026-11-27 | Step 2, commit 1 | Old RLlib code deleted (user chose option 1). uv setup done: pyproject + lockfile (Py 3.11), Makefile and server Dockerfile on uv, 38/38 tests pass, Docker image builds. Untracked `league/bank/` checkpoints kept on disk. Note: Tianshou resolved to 2.0. |
 | 2026-11-27 | Step 2, commit 2 | Rule fixes S1, S2 (via G2/G3), G3, G5 (15 moves, random Time of the Crime), G7, S8; found and fixed S9 (listener leak). **Correction:** G1 was not a bug (crossing self-loops already allow staying put), so S3 can't happen; the step cap moves to step 3. 54 tests pass, stable over 6 runs. |
 | 2026-11-27 | Step 2, commit 3 | G4 done: coach, alley, rulebook token counts, normal-move-only arrival, night-3 double event (police first); belief tracker follows special moves and the double event. 60 tests pass; simulation of 60 games with special moves: 0 errors, truth never at P = 0. |
+| 2026-11-27 | Step 2, commit 4 | G6 done: declaring escape is Jack's immediate decision after a normal move onto the hideout (`DeclareEscape` / `SkipDeclare`); out of moves is decided right after the last move; belief narrows the hideout only on declarations. 66 tests pass. |

@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from pymitter import EventEmitter
 
+from commands.JackCommands import DeclareEscape
 from commands.PoliceCommands import PoliceActor
 from components.graph.GraphFacade import GraphFacade
 from components.track.BeliefTracker import BeliefTracker
@@ -201,7 +202,8 @@ def play_games(n, seed):
                 b = tf.beliefTracker.locBeliefVector()
                 turns.append((b[tf.getJackLoc().idx], b.sum()))
                 goal = tf.getJackGoal()
-                cmd = min(cmds, key=lambda c: g.graphFacade.dist(c.to, goal))
+                declare = [c for c in cmds if isinstance(c, DeclareEscape)]
+                cmd = declare[0] if declare else min(cmds, key=lambda c: g.graphFacade.dist(c.to, goal))
             else:
                 cmd = random.choice(cmds)
             g.fsm.processCmd(cmd, actor)

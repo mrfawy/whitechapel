@@ -76,15 +76,9 @@ class JackTracker:
         logging.info(f"jack: moved from:{self.jackLoc.label}-> to:{ev.to.label}")
         self.jackHistory.append(ev.to)
         self.jackLoc = ev.to
-        # todo: update beliefs
-        # jack moved normal
-
-        # jack made it to goal; only a normal move onto the hideout counts
-        # (rulebook p. 19: the last move into the hideout must be normal)
-        if self.jackLoc == self.jackGoal and ev.kind == MoveKind.normal:
-            self.ee.emit(JackArrivedHideout.id, JackArrivedHideout(at=self.jackGoal))
-        else:
-            self.ee.emit(MoveAdvanced.id, MoveAdvanced())
+        # the pawn moves one space on the move track; ending the night is Jack's
+        # decision (declare escape, G6), handled in EscapeTheNight
+        self.ee.emit(MoveAdvanced.id, MoveAdvanced())
 
     def onClueFound(self, ev: ClueFound):
         logging.info(f"Clue Found at:{ev.at}")

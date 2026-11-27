@@ -29,8 +29,8 @@ path under *every* possible hideout.
   0, even when no particle happened to follow Jack's actual path.
 
 Hideout belief: starts uniform over the possible hideouts. The night ends the
-moment Jack steps on his hideout, so at night end every particle standing on spot X
-(and not there before) is evidence for "hideout = X", importance-weighted by how
+moment Jack declares his escape on his hideout (after a normal move), so at night
+end every particle standing on spot X is evidence for "hideout = X", importance-weighted by how
 likely its path was if X were the hideout, relative to how it was sampled. Multiplied
 into the previous belief, this is a soft version of intersecting the possible
 end-of-night locations, night after night. A small floor share (`hideoutFloor`),
@@ -127,14 +127,11 @@ class Particles:
 
     loc: (n,) current spot; visited: (n, S) spots visited tonight; hyp: (n,) hideout
     hypothesis steering the moves; ll: (n, S) log-likelihood of the path so far if
-    the hideout were each spot; revisit: (n,) whether the last move landed on an
-    already visited spot; path: (n, moves+1) spots tonight, in order.
+    the hideout were each spot; path: (n, moves+1) spots tonight, in order.
     """
 
-    def __init__(self, loc, visited, hyp, ll, revisit, path):
-        self.loc, self.visited, self.hyp, self.ll, self.revisit, self.path = (
-            loc, visited, hyp, ll, revisit, path,
-        )
+    def __init__(self, loc, visited, hyp, ll, path):
+        self.loc, self.visited, self.hyp, self.ll, self.path = loc, visited, hyp, ll, path
 
     def __len__(self):
         return len(self.loc)
@@ -145,7 +142,6 @@ class Particles:
             self.visited[idx],
             self.hyp[idx],
             self.ll[idx],
-            self.revisit[idx],
             self.path[idx],
         )
 
@@ -290,7 +286,9 @@ class BeliefTracker:
         self._apply(("arrest", ev.at.idx))
 
     def onJackArrivedHideout(self, ev: JackArrivedHideout):
-        # Public: the night ended, so Jack is standing on his hideout right now.
+        # Public: Jack declared his escape, so he is standing on his hideout now.
+        # Standing on it earlier is no evidence against it: he may have stayed
+        # silent then, or got there by a special move (G6).
         if self.p is None:
             return
         p, prior = self.p, self.hideoutBelief
@@ -299,7 +297,6 @@ class BeliefTracker:
         # log q(path): how likely each path was under the sampling mixture over hyps
         logq = _logsumexp(p.ll + logPrior[None, :], axis=1)
         w = np.exp(p.ll[np.arange(len(p)), p.loc] - logq)
-        w[p.revisit] = 0.0  # standing on X before would have ended the night then
         post = prior * np.bincount(p.loc, weights=w, minlength=self.S)
         floor = prior * self.support
         if post.sum() > 0 and floor.sum() > 0:
@@ -317,7 +314,7 @@ class BeliefTracker:
         visited[:, self.starts] = True  # double event: both crime scenes are on his sheet
         hyp = self.rng.choice(self.S, size=n, p=self.hideoutBelief)
         return Particles(
-            loc, visited, hyp, np.zeros((n, self.S)), np.zeros(n, dtype=bool), loc[:, None]
+            loc, visited, hyp, np.zeros((n, self.S)), loc[:, None]
         )
 
     def _apply(self, op: tuple):
@@ -375,11 +372,10 @@ class BeliefTracker:
             newLoc[members] = legal[choice]
             ll[members] += logp[choice]
         alive = newLoc >= 0
-        p = Particles(p.loc, p.visited, p.hyp, ll, p.revisit, p.path).take(alive)
+        p = Particles(p.loc, p.visited, p.hyp, ll, p.path).take(alive)
         p.loc = newLoc[alive]
         p.path = np.concatenate([p.path, p.loc[:, None]], axis=1)
         rows = np.arange(len(p))
-        p.revisit = p.visited[rows, p.loc]
         p.visited = p.visited.copy()
         p.visited[rows, p.loc] = True
         return p

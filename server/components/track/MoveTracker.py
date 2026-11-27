@@ -28,9 +28,8 @@ class MoveTracker:
 
     def onMoveAdvanced(self, ev: MoveAdvanced):
         # Jack's pawn moves one space right. The track is V IV III II I | 1 ... 15
-        # (indices 0..19); landing on square 15 without reaching the hideout means
-        # Jack is out of moves and loses (rulebook p. 18, doc/rl-review.md G5).
+        # (indices 0..19). Once square 15 is used, Jack is out of moves; whether
+        # that loses depends on him declaring escape, so EscapeTheNight decides
+        # (rulebook p. 18, doc/rl-review.md G5, G6).
         self.currentMove += 1
         logging.info(f"Move:{self.currentMove}")
-        if self.currentMove >= self.maxMoves:
-            self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())

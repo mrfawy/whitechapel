@@ -3,6 +3,7 @@
 import random
 
 from Game import Game, GameStatus
+from commands.JackCommands import DeclareEscape, SkipDeclare
 from commands.PoliceCommands import MovePolice, PoliceSearch
 from events.GameEvent import ActorType
 from fsm.GameEndState import GameStatusReason
@@ -21,7 +22,8 @@ def play(game: Game, jackPolicy):
         cmds = game.fsm.getAvailableCommands(actor)
         if actor.actorType == ActorType.jack:
             cmd = jackPolicy(game, cmds)
-            movesPerNight[tf.getNight()] = movesPerNight.get(tf.getNight(), 0) + 1
+            if hasattr(cmd, "to"):  # a move (not a declare decision)
+                movesPerNight[tf.getNight()] = movesPerNight.get(tf.getNight(), 0) + 1
         elif isinstance(game.fsm.currentState, HuntingTheMonster):
             here = tf.getPoliceLocation(actor)
             cmd = next(c for c in cmds if isinstance(c, MovePolice) and c.to == here)
@@ -32,11 +34,15 @@ def play(game: Game, jackPolicy):
 
 
 def avoidHideout(game, cmds):
+    if any(isinstance(c, SkipDeclare) for c in cmds):
+        return next(c for c in cmds if isinstance(c, SkipDeclare))
     goal = game.trackingFacade.getJackGoal()
     return random.choice([c for c in cmds if c.to != goal] or cmds)
 
 
 def headHome(game, cmds):
+    if any(isinstance(c, DeclareEscape) for c in cmds):
+        return next(c for c in cmds if isinstance(c, DeclareEscape))
     goal = game.trackingFacade.getJackGoal()
     return min(cmds, key=lambda c: game.graphFacade.dist(c.to, goal))
 

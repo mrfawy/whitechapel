@@ -37,3 +37,11 @@ class MoveJackCoach(Command):
     def __init__(self, to: JackLocation):
         super(Command, self).__init__()
         self.to = to
+
+
+class DeclareEscape(Command):
+    """Jack declares his escape: he just made a normal move onto his hideout (G6)."""
+
+
+class SkipDeclare(Command):
+    """Jack stays silent on his hideout; his turn ends. Invisible to the police (G6)."""

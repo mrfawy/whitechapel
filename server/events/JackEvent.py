@@ -46,6 +46,8 @@ class JackSelectedHideout(Event):
 
 
 class JackArrivedHideout(Event):
+    """Jack declared his escape on his hideout; the night ends (G6). Public."""
+
     id = "jack.hideout.arrived"
 
     def __init__(self, at: JackLocation):

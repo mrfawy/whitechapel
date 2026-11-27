@@ -26,15 +26,32 @@ Opponent = Callable[[WhitechapelEnv, Side, random.Random], int]
 
 
 class SingleAgentEnv(gymnasium.Env):
-    def __init__(self, side: Side, opponent: Opponent = randomBot, **envKwargs):
+    """fixedSeed: replay the same game every episode (same setup, and the same
+    opponent play for the same learner actions). A pipeline check: a working
+    learner should master one fixed game quickly (doc/rl-review.md R6.1)."""
+
+    def __init__(
+        self,
+        side: Side,
+        opponent: Opponent = randomBot,
+        fixedSeed: Optional[int] = None,
+        **envKwargs,
+    ):
         self.side = Side(side)
         self.opponent = opponent
+        self.fixedSeed = fixedSeed
+        # finished episodes and Jack wins since the last reset of these counters;
+        # evaluation reads them from the worker processes (VectorEnv.get_env_attr)
+        self.finishedEpisodes = 0
+        self.jackWins = 0
         self.env = WhitechapelEnv(**envKwargs)
         self.observation_space = self.env.observation_space(side)
         self.action_space = self.env.action_space(side)
         self.rng = random.Random()
 
     def reset(self, *, seed: Optional[int] = None, options: Optional[dict] = None):
+        if self.fixedSeed is not None:
+            seed = self.fixedSeed
         super().reset(seed=seed)
         if seed is not None:
             self.rng.seed(seed)
@@ -51,6 +68,8 @@ class SingleAgentEnv(gymnasium.Env):
         if done:
             end = self.env.infos[self.side]
             info = {"jack_won": float(end["winner"] == Side.jack), "outcome": int(end["outcome"])}
+            self.finishedEpisodes += 1
+            self.jackWins += end["winner"] == Side.jack
         return self.env.observe(self.side), reward, done, False, info
 
     def _opponentPlays(self):

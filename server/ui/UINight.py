@@ -1,6 +1,8 @@
 from typing import Dict, Tuple
 import pygame
 
+from ui.utils import image
+
 from components.track.NightTracker import NightTracker
 
 
@@ -19,10 +21,7 @@ class UINight:
         }
 
         w = int(self.screen.get_rect().width * 0.03)
-        night_sf = pygame.image.load(
-            "../client/src/images/move-jack.png"
-        ).convert_alpha()
-        night_sf = pygame.transform.scale(night_sf, (w, w))
+        night_sf = image("move-jack.png", w, w)
 
         night = self.nightTracker.currentNight
 

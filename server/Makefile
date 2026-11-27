@@ -2,19 +2,28 @@
 SHELL := bash
 .SHELLFLAGS := -o pipefail -c
 
-# stage-0 knobs: make stage0 DECISIONS=100000 POLICE=random
+# stage-0 knobs: make stage0 DECISIONS=100000 POLICE=random FIXED_SEED=3
 DECISIONS ?= 300000
 EPOCH ?= 20000
 ENVS ?= 7
 EVAL ?= 100
 POLICE ?= random
+FIXED_SEED ?=  # set to replay one fixed game every episode (pipeline check)
+JACK_DISTANCE ?=  # weight of Jack's distance shaping (default: RewardConfig)
+
+# watch knobs: make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
+JACK ?= shortest_path
+SEED ?=
+NIGHT ?=  # set to 1 to stop after night 1 (as in stage 0)
+DELAY ?= 0.6  # seconds after every action (Jack's and each officer's)
+GREEDY ?=  # set to 1: trained policies always take their most likely action
 
 TB_PORT ?= 6006
 LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
 
-.PHONY: help sync sync-train test tensorboard tensorboard-stop stage0
+.PHONY: help sync sync-train test tensorboard tensorboard-stop stage0 watch
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -47,4 +56,11 @@ tensorboard-stop: ## Stop the background TensorBoard
 stage0: tensorboard ## R6 stage 0: Jack vs scripted police, one night (watch it in TensorBoard)
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.stage0 \
 		--decisions $(DECISIONS) --epoch $(EPOCH) --envs $(ENVS) \
-		--eval-episodes $(EVAL) --police $(POLICE) 2>&1 | tee $(LOGS)/stage0.log
+		--eval-episodes $(EVAL) --police $(POLICE) \
+		$(if $(strip $(FIXED_SEED)),--fixed-seed $(FIXED_SEED)) \
+		$(if $(strip $(JACK_DISTANCE)),--jack-distance $(JACK_DISTANCE)) 2>&1 | tee $(LOGS)/stage0.log
+
+watch: ## Watch one game on the pygame board (bots or checkpoints); knobs JACK POLICE SEED NIGHT DELAY GREEDY
+	uv run --group train --group ui python -m training.watch --jack $(JACK) --police $(POLICE) \
+		--delay $(DELAY) $(if $(strip $(SEED)),--seed $(SEED)) $(if $(strip $(NIGHT)),--single-night) \
+		$(if $(strip $(GREEDY)),--greedy)

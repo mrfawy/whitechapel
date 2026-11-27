@@ -1,6 +1,8 @@
 from typing import Dict, Tuple
 import pygame
 
+from ui.utils import image
+
 from components.track.MoveTracker import MoveTracker
 
 
@@ -19,10 +21,7 @@ class UIMove:
         x, y = 220, 840
 
         w = int(self.screen.get_rect().width * 0.02)
-        move_sf = pygame.image.load(
-            "../client/src/images/move-jack.png"
-        ).convert_alpha()
-        move_sf = pygame.transform.scale(move_sf, (w, w))
+        move_sf = image("move-jack.png", w, w)
 
         moveIdx = self.moveTracker.currentMove
         x += dx * moveIdx

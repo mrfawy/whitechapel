@@ -12,6 +12,8 @@ FSM (`Game`); this module only translates between the FSM and RL:
 Options:
   single_night: end the episode when the first night ends (R6 stage 0). Jack
                 escaping that night is a Jack win.
+  render_mode:  "human" draws the board with the pygame UI (`server/ui/`) after
+                every step; needs the `ui` dependency group.
 """
 
 import random
@@ -38,10 +40,18 @@ OUTCOMES = {
 
 
 class WhitechapelEnv(AECEnv):
-    metadata = {"name": "whitechapel_v0", "render_modes": [], "is_parallelizable": False}
+    metadata = {"name": "whitechapel_v0", "render_modes": ["human"], "is_parallelizable": False}
 
-    def __init__(self, single_night: bool = False, rewards: Optional[RewardConfig] = None):
+    def __init__(
+        self,
+        single_night: bool = False,
+        rewards: Optional[RewardConfig] = None,
+        render_mode: Optional[str] = None,
+    ):
         super().__init__()
+        assert render_mode in (None, "human"), render_mode
+        self.render_mode = render_mode
+        self.ui = None  # the pygame window, opened on the first render
         self.single_night = single_night
         self.rewardConfig = rewards or RewardConfig()
         self.possible_agents = [Side.jack, Side.police]
@@ -73,6 +83,8 @@ class WhitechapelEnv(AECEnv):
         self.steps = 0
         self.lastPhi: Dict[str, float] = {}  # potential at each agent's last decision
         self.agent_selection = self._sideToMove()
+        if self.render_mode == "human":
+            self.render()
 
     def observe(self, agent: str):
         obs = (
@@ -109,6 +121,29 @@ class WhitechapelEnv(AECEnv):
             self._shape(nxt, self.rewardConfig.gamma(nxt) * self.potentials(nxt, self.game))
             self.agent_selection = nxt
         self._accumulate_rewards()
+        if self.render_mode == "human":
+            self.render()
+
+    def render(self):
+        if self.render_mode is None:
+            return
+        if self.ui is None:
+            from ui.ui import UI  # pygame only when rendering
+
+            self.ui = UI(self.game)
+        elif self.ui.game is not self.game:  # a reset makes a new Game
+            self.ui.attach(self.game)
+        if self.agents and all(self.terminations.values()):
+            info = self.infos[self.agents[0]]
+            self.ui.result = f"{info['outcome'].name.replace('_', ' ').lower()}: {info['winner'].value} wins"
+        self.ui.render()
+
+    def close(self):
+        if self.ui is not None:
+            import pygame
+
+            pygame.quit()
+            self.ui = None
 
     def legalActions(self):
         """Legal actions of the side to move, without building an observation."""

@@ -1,10 +1,42 @@
+from functools import lru_cache
+from pathlib import Path
+
 import pygame
 from scipy.interpolate import interp1d
 
+IMAGES = Path(__file__).resolve().parents[2] / "client" / "src" / "images"
+
 # original dim: 2090x1410
-WIDTH = 1280
+WIDTH = 1280  # the board
 HEIGHT = 864
+PANEL = 400  # the info panel to the right of the board
 fx = interp1d([0, 2070], [0, WIDTH])
 fy = interp1d([0, 1410], [0, HEIGHT])
 
 fa = interp1d([0, 1], [0, 255])  # interpolate prob to alpha transparency
+
+
+def xy(loc):
+    """Board coordinates of a spot or crossing, on screen."""
+    return int(fx(loc.x)), int(fy(loc.y))
+
+
+@lru_cache(maxsize=None)
+def image(name: str, w: int, h: int) -> pygame.Surface:
+    """An image from client/src/images, loaded and scaled once."""
+    return pygame.transform.scale(pygame.image.load(str(IMAGES / name)).convert_alpha(), (w, h))
+
+
+@lru_cache(maxsize=None)
+def font(size: int, bold: bool = False) -> pygame.font.Font:
+    f = pygame.font.Font(None, size)
+    f.set_bold(bold)
+    return f
+
+
+def circleAlpha(surface: pygame.Surface, color, center, radius: int, width: int = 0):
+    """A (semi-transparent) circle; width > 0 draws a ring."""
+    rect = pygame.Rect(center, (0, 0)).inflate((radius * 2, radius * 2))
+    shape = pygame.Surface(rect.size, pygame.SRCALPHA)
+    pygame.draw.circle(shape, color, (radius, radius), radius, width)
+    surface.blit(shape, rect)

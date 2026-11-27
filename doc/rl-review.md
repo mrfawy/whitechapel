@@ -30,20 +30,25 @@ Each item gives the problem (as found in the original code), the decision, and w
 
 ## Where we are
 
-**Steps 1–3 are done** (belief tracker, env-correctness batch, PettingZoo env). **Step 4 is in progress:** the Tianshou training plumbing works, but **stage 0 has not passed**. See [section 6](#6-order-of-work) for the full order of work.
+**Steps 1–3 are done** (belief tracker, env-correctness batch, PettingZoo env). **Step 4 is in progress:** the Tianshou training plumbing works and learns a fixed game, but **stage 0 (random games) has not passed**. See [section 6](#6-order-of-work) for the full order of work.
 
 **Stage 0 so far** (masked PPO, plain MLP, Jack against random police, one night per game):
 - A random Jack wins 0–1% of single nights. The pass mark is +20 points over that.
 - Best run (stopped at 140k of 300k decisions, ~68 min): the win rate wandered between 2% and 8%. The second run was stopped after its first checkpoint (5% at 20k decisions).
 - The `shortest_path` bot wins far more often against the same police (the test asserts > 30 points above random), so a good Jack policy is clearly reachable.
 
-**Next actions, in order:**
-1. **Pipeline check on a fixed game.** Train Jack on one seed only (same setup every episode). A working pipeline should reach near 100% wins quickly. If it doesn't, the bug is in the pipeline (wrapper, rewards, PPO settings), so fix it there (R6.1).
-2. **If the fixed game passes but stage 0 still crawls,** the flat MLP is the likely limit. It has to learn from one-hot spot inputs which spot moves lead toward the hideout, which is a 195 × 195 relation. Two options for the user to choose from:
+**Fixed-game check: passed** (`make stage0 FIXED_SEED=3`: the same game every episode; a random Jack wins 0% of it, the `shortest_path` bot wins it in 8 moves):
+- Jack's win rate went 0% → 0% → 0% → 2% → **60%** at ~41k decisions (11 min). The training pipeline works.
+- But for the first ~30k decisions Jack never won while training: mean return stayed at −0.93, and he mostly ran out of moves. Learning started only after a few lucky wins, then took ~10k decisions.
+- **Diagnosis: the "go home" shaping is too weak to guide exploration.** Each step closer is worth 0.1 / maxDist ≈ 0.005, which is lost in the noise. Jack has to stumble onto the hideout *and* declare before he gets any useful signal.
+- Against random police on single nights, the `shortest_path` bot wins 28 of 30 games, in 2–11 decisions. So the task itself is easy.
+
+**Next actions, in order** (one change at a time, so each effect is visible):
+1. **Stronger shaping, on the fixed game: done.** With `JACK_DISTANCE=1.0`, the same fixed game went 0% → 6% → **74%** at ~31k decisions (passed), against 0% → 0% → 2% → 60% at ~41k with 0.1. That's about 10k decisions sooner, but there's still nothing for the first ~10k, so weak shaping is only part of the slow start. Keep 1.0 for the next runs. (One run each, so the gap may be partly luck.)
+2. **Then the real stage 0** (random games) with the better weight. If it still crawls, the flat MLP is the limit: it has to learn from one-hot spot inputs which moves lead toward the hideout, a 195 × 195 relation that a fixed game never tests. Options for the user to choose from:
    - (a) Add a per-spot "distance to my hideout" feature to Jack's observation. Jack legitimately knows this, and it makes the relation trivial.
    - (b) Bring the GNN (step 6) forward.
 3. **Profile throughput.** Stage 0 measures ~22 Jack decisions/s per env (each decision includes ~12 police steps and the belief updates). That's slower than the ~670 env steps/s the env reached in its own benchmark, so find out where the time goes before long runs.
-4. Rerun stage 0 with `make train-stage0` and watch it in TensorBoard.
 
 **Also pending (own PR, any time):** R11, which removes the legacy game code and brings the client up to the current rules (search/clue/arrest flow, coach/alley, declare).
 
@@ -487,8 +492,10 @@ The bots double as the R7 baselines and keep a share of the self-play pool (R6.3
   - `common.py`: the shared enums `Side` (the two agents) and `Outcome` (how an episode ended).
   - `single_agent.py`: one side learns while a frozen opponent plays inside `step()`.
   - `networks.py`: plain PyTorch networks.
+  - `policies.py`: the checkpoint format (`save`, `loadActor`) and `trainedPolicy(path)`, which plays a checkpoint like a bot.
 - **`server/training/`:**
   - Stage runners (`stage0.py`; stages 1–2 next).
+  - `watch.py`: play one game on the pygame board with any mix of bots and checkpoints.
   - The self-play league (R6.3) and evaluation (R6.4) at step 7.
 - **Env options:** `single_night` (R8), `rewards=RewardConfig(...)`, `reset(seed=…)`. The Time-of-the-Crime distribution becomes an option when a stage needs it.
 
@@ -572,11 +579,14 @@ From `server/`, or use the top-level shortcuts in brackets:
 |---|---|
 | `make sync-train` | install the training dependencies (CPU torch, Tianshou, TensorBoard) |
 | `make test` [`make test-server`] | run the tests |
-| `make stage0` [`make train-stage0`] | start TensorBoard in the background (skipped if it's already up), then train stage 0; knobs `DECISIONS EPOCH ENVS EVAL POLICE` |
+| `make stage0` [`make train-stage0`] | start TensorBoard in the background (skipped if it's already up), then train stage 0; knobs `DECISIONS EPOCH ENVS EVAL POLICE FIXED_SEED JACK_DISTANCE` (`FIXED_SEED` replays one game every episode, as a pipeline check; `JACK_DISTANCE` sets Jack's distance-shaping weight) |
 | `make tensorboard` / `make tensorboard-stop` | start / stop TensorBoard at http://localhost:6006 |
+| `make watch` | play one game on the pygame board; knobs `JACK POLICE` (a bot name or a checkpoint `.pt`), `SEED`, `NIGHT=1` (night 1 only), `DELAY` (seconds after every action, Jack's and each officer's; default 0.6), `GREEDY=1` (trained policies take their most likely action instead of sampling) |
 | `make help` | list the targets |
 
-- Stage 0 stops on its own once it reaches the target, and saves `training/checkpoints/stage0_jack.pt` at the end.
+- **Runs and checkpoints:** each run has one name (`stage0[-fixedN]-<time>`) used for its TensorBoard folder `training/logs/tb/<run>/` and its checkpoint folder `training/checkpoints/<run>/`. That folder holds `best.pt` (highest evaluation win rate, saved whenever it improves) and `last.pt` (end of the run). A checkpoint stores the actor and critic weights plus the run, the decision count, the win rate and the arguments (`rl/policies.py`).
+- Stage 0 stops on its own once it reaches the target. Its evaluation counts real outcomes (wins reported by the test envs), not positive returns, so stronger shaping can't make a loss look like a win.
+- Watching a run's best Jack on the game it trained on: `make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3`. The window shows the board (Jack's true position, each officer in its own colour and number with a ring on the active one, the police's location belief in red and hideout belief in green, crime scenes, clues, empty searches and failed arrests). Next to it, an info panel shows the night, the phase (e.g. "Jack is on his hideout: declare?", "Clues: searching (no arrest now)"), the active player, Jack's moves and tokens left, tonight's counts, the result, and a running log of every move, search and arrest. The renderer reads the game's own events (`ui/UIEventLog.py`), so it works wherever the env renders (`WhitechapelEnv(render_mode="human")`). The console prints one line per Jack decision and the result.
 - Logs (`training/logs/`) and checkpoints are gitignored.
 
 ---

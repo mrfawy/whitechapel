@@ -5,11 +5,17 @@ Passes when Jack's win rate rises clearly above a random Jack's (default +20
 points) within the budget. If it doesn't, fix the pipeline before anything else.
 
     cd server && uv run python -m training.stage0 --decisions 300000
+    uv run tensorboard --logdir training/logs/tb      # watch it live
+
+Progress goes to TensorBoard (training/logs/tb/stage0-<time>): Tianshou's own
+train/test/update curves plus eval/jack_win_rate. The console gets one line per
+epoch.
 """
 
 import argparse
 import random
 import time
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -21,12 +27,15 @@ from tianshou.algorithm.optim import AdamOptimizerFactory
 from tianshou.data import Collector, VectorReplayBuffer
 from tianshou.env import SubprocVectorEnv
 from tianshou.trainer import OnPolicyTrainerParams
+from tianshou.utils import TensorboardLogger
+from torch.utils.tensorboard import SummaryWriter
 
 from rl.networks import Critic, MaskedActor
 from rl.rewards import RewardConfig
 from rl.single_agent import SingleAgentEnv
 
 CHECKPOINTS = Path(__file__).parent / "checkpoints"
+TB_LOGS = Path(__file__).parent / "logs" / "tb"
 
 
 def makeEnv():
@@ -97,39 +106,61 @@ def main():
     )
     envs = SubprocVectorEnv([makeEnv for _ in range(args.envs)])
     envs.seed(args.seed)
+    testEnvs = SubprocVectorEnv([makeEnv for _ in range(args.envs)])
+    testEnvs.seed(args.seed + 10_000)
     collector = Collector(algorithm, envs, VectorReplayBuffer(4096, args.envs))
+    testCollector = Collector(algorithm, testEnvs)
 
-    start, decisions = time.time(), 0
-    while decisions < args.decisions:
-        algorithm.run_training(
-            OnPolicyTrainerParams(
-                training_collector=collector,
-                max_epochs=1,
-                epoch_num_steps=args.epoch,
-                collection_step_num_env_steps=2048,
-                update_step_num_repetitions=4,
-                batch_size=256,
-                test_in_training=False,
-                verbose=False,
-                show_progress=False,
-            )
+    runDir = TB_LOGS / f"stage0-{datetime.now():%Y%m%d-%H%M%S}"
+    writer = SummaryWriter(str(runDir))
+    writer.add_text("args", str(vars(args)))
+    writer.add_scalar("eval/random_jack_win_rate", baseline, 0)
+    logger = TensorboardLogger(writer, update_interval=1)  # counted in updates, not steps
+    print(f"TensorBoard: uv run tensorboard --logdir {TB_LOGS}", flush=True)
+
+    start, envStep = time.time(), 0
+
+    def onTest(epoch, step):
+        nonlocal envStep
+        envStep = step or 0
+
+    def jackWinRate(stats) -> float:
+        # Jack's episode return is +-1 for the outcome plus shaping that stays well
+        # inside (-1, 1), so a positive return means Jack won.
+        rate = float(np.mean(stats.returns > 0)) if len(stats.returns) else 0.0
+        writer.add_scalar("eval/jack_win_rate", rate, envStep)
+        print(f"{envStep:>8} decisions  {time.time() - start:6.0f}s  "
+              f"Jack win rate {rate:.1%} (random {baseline:.1%})", flush=True)
+        return rate
+
+    result = algorithm.run_training(
+        OnPolicyTrainerParams(
+            training_collector=collector,
+            test_collector=testCollector,
+            test_step_num_episodes=args.eval_episodes,
+            test_fn=onTest,
+            compute_score_fn=jackWinRate,
+            stop_fn=lambda rate: rate >= baseline + args.target,
+            max_epochs=max(1, args.decisions // args.epoch),
+            epoch_num_steps=args.epoch,
+            collection_step_num_env_steps=2048,
+            update_step_num_repetitions=4,
+            batch_size=256,
+            test_in_training=False,
+            logger=logger,
+            verbose=False,
+            show_progress=False,
         )
-        decisions += args.epoch
-        rate = winRate(actor, args.eval_episodes, seed=20_000)
-        print(
-            f"{decisions:>8} decisions  {time.time() - start:6.0f}s  "
-            f"Jack win rate {rate:.1%} (random {baseline:.1%})",
-            flush=True,
-        )
-        if rate >= baseline + args.target:
-            print(f"PASS: +{rate - baseline:.1%} over a random Jack")
-            break
-    else:
-        print(f"FAIL: no +{args.target:.0%} gain within {args.decisions} decisions")
+    )
+    best = result.best_score
+    verdict = "PASS" if best >= baseline + args.target else "FAIL"
+    print(f"{verdict}: best win rate {best:.1%} vs random {baseline:.1%} (target +{args.target:.0%})")
 
     CHECKPOINTS.mkdir(exist_ok=True)
     torch.save({"actor": actor.state_dict(), "critic": critic.state_dict()}, CHECKPOINTS / "stage0_jack.pt")
     envs.close()
+    testEnvs.close()
+    writer.close()
 
 
 if __name__ == "__main__":

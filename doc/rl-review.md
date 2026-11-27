@@ -609,6 +609,17 @@ The bots double as the **R7 baselines** and stay in the self-play pool (R6.3).
   - Tianshou's built-in PettingZoo wrapper may assume all agents share one observation/action space (ours differ). Alternating training (R6.3) wraps one side as a single-agent env with the frozen opponent inside, so it shouldn't matter. Check when porting.
   - The Time-of-the-Crime distribution isn't an env option yet (it uses `GameConfig.TIME_OF_CRIME_WEIGHTS`). Add it when a stage needs it.
 
+### Step 4 (in progress): Tianshou port and stage 0
+- **Installed:** torch 2.15 (CPU) and Tianshou 2.0.1 via `uv sync --group train`. Tianshou 2.0's API differs from 1.x: `PPO(policy=ProbabilisticActorPolicy(...), critic, optim=AdamOptimizerFactory(...))`, trained with `algorithm.run_training(OnPolicyTrainerParams(training_collector=...))`.
+- **`rl/single_agent.py`:** one side learns; the frozen opponent plays inside `step()` (R6.3). An opponent is `opponent(env, agent, rng) -> action` and asks only for what it needs (`env.legalActions()` for a random one, `env.observe()` for a network). Info has the same numeric keys on every step (`jack_won`, `outcome`): Tianshou treats a missing key as a null and aborts training.
+- **`rl/networks.py`:** plain MLP actor (2×256) with the mask applied inside (illegal logits = −1e9), and an MLP critic that also reads the police's privileged inputs. Tests check the actor never picks an illegal action and ignores the privileged inputs.
+- **`training/stage0.py`:** masked PPO (lr 3e-4, γ 0.99, GAE 0.95, clip 0.2, entropy 0.01), Jack vs random police, one night per episode, 7 parallel envs. It evaluates the win rate on 100 fresh games every 20k Jack decisions and passes at a random Jack's win rate + 20 points.
+- **Throughput:** ~38 Jack decisions/s per env (each Jack decision includes ~12 police steps and the belief updates); ~7 envs in parallel.
+- **Baseline:** a random Jack wins **0–1%** of single nights against random police (100–200 games).
+- **First run (stopped by the user at 140k of 300k decisions, ~68 min):** the Jack win rate went 3% → 4% → 4% → 2% → 6% → 8% → 4% (eval every 20k, 100 games). It is learning a little, far below the +20-point target, and slow: ~470 s per 20k at first, then ~600–800 s. Stage 0 is **not passed yet**. Per R6.1, investigate the pipeline before tuning.
+- **Belief warnings seen during the run:** "no particle consistent with clue/empty, skipping it" (86 + 21 times). The belief tracker ignores that evidence when every particle contradicts it; to look at (it should replay rather than skip).
+- **Logging is in TensorBoard now** (user, 2026-11-27: no progress dumps to the console). `stage0.py` runs as one Tianshou training call with `TensorboardLogger` (`update_interval=1`, since Tianshou counts that interval in updates), so the curves are Tianshou's own train/test/update stats (returns, episode lengths, actor/critic/entropy losses) plus `eval/jack_win_rate`. Runs go to `server/training/logs/tb/stage0-<time>` (gitignored). Watch with `cd server && uv run tensorboard --logdir training/logs/tb`. Evaluation uses a Tianshou test collector (a positive Jack return means a win, since shaping stays inside ±1), and `stop_fn` ends the run once the target is reached. The console prints one line per epoch.
+
 ---
 
 ## 6. Order of work (updated 2026-11-27, after the walkthrough)
@@ -640,7 +651,8 @@ All items are decided. Implementation order:
 - **2:** answered. The rulebook is the reference; G1–G6 get implemented per the rules (only the Hell setup stays randomised, section 0).
 - **4:** moot, since RLlib is being replaced (R1).
 - **6:** delete (user, 2026-11-27). Removed in step 2 commit 1: `server/ai/`, `server/cust_env/`, `server/league/`, `server/rlib_train.py` and their tests (all in git history). **Kept on disk:** the untracked old model checkpoints in `server/league/bank/` (18 files, 109 MB, git-ignored). They belong to the old RLlib models and are no use to the new networks; delete them by hand if you don't need them. The old, empty `server/venv/` folder is also obsolete (uv uses `server/.venv`).
-- **3, 5:** still open. 3 matters by step 4; 5 can wait.
+- **3:** (user, 2026-11-27) no cluster for now; training runs on this machine: 8 CPU cores, 31 GB RAM, **no GPU**. So torch is installed CPU-only from the PyTorch index (`pyproject.toml`; remove that block on a GPU machine).
+- **5:** still open; can wait.
 
 ---
 

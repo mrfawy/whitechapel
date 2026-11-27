@@ -26,15 +26,28 @@ Opponent = Callable[[WhitechapelEnv, Side, random.Random], int]
 
 
 class SingleAgentEnv(gymnasium.Env):
-    def __init__(self, side: Side, opponent: Opponent = randomBot, **envKwargs):
+    """fixedSeed: replay the same game every episode (same setup, and the same
+    opponent play for the same learner actions). A pipeline check: a working
+    learner should master one fixed game quickly (doc/rl-review.md R6.1)."""
+
+    def __init__(
+        self,
+        side: Side,
+        opponent: Opponent = randomBot,
+        fixedSeed: Optional[int] = None,
+        **envKwargs,
+    ):
         self.side = Side(side)
         self.opponent = opponent
+        self.fixedSeed = fixedSeed
         self.env = WhitechapelEnv(**envKwargs)
         self.observation_space = self.env.observation_space(side)
         self.action_space = self.env.action_space(side)
         self.rng = random.Random()
 
     def reset(self, *, seed: Optional[int] = None, options: Optional[dict] = None):
+        if self.fixedSeed is not None:
+            seed = self.fixedSeed
         super().reset(seed=seed)
         if seed is not None:
             self.rng.seed(seed)

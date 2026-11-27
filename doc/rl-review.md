@@ -30,20 +30,25 @@ Each item gives the problem (as found in the original code), the decision, and w
 
 ## Where we are
 
-**Steps 1–3 are done** (belief tracker, env-correctness batch, PettingZoo env). **Step 4 is in progress:** the Tianshou training plumbing works, but **stage 0 has not passed**. See [section 6](#6-order-of-work) for the full order of work.
+**Steps 1–3 are done** (belief tracker, env-correctness batch, PettingZoo env). **Step 4 is in progress:** the Tianshou training plumbing works and learns a fixed game, but **stage 0 (random games) has not passed**. See [section 6](#6-order-of-work) for the full order of work.
 
 **Stage 0 so far** (masked PPO, plain MLP, Jack against random police, one night per game):
 - A random Jack wins 0–1% of single nights. The pass mark is +20 points over that.
 - Best run (stopped at 140k of 300k decisions, ~68 min): the win rate wandered between 2% and 8%. The second run was stopped after its first checkpoint (5% at 20k decisions).
 - The `shortest_path` bot wins far more often against the same police (the test asserts > 30 points above random), so a good Jack policy is clearly reachable.
 
-**Next actions, in order:**
-1. **Pipeline check on a fixed game.** Train Jack on one seed only (same setup every episode). A working pipeline should reach near 100% wins quickly. If it doesn't, the bug is in the pipeline (wrapper, rewards, PPO settings), so fix it there (R6.1).
-2. **If the fixed game passes but stage 0 still crawls,** the flat MLP is the likely limit. It has to learn from one-hot spot inputs which spot moves lead toward the hideout, which is a 195 × 195 relation. Two options for the user to choose from:
+**Fixed-game check: passed** (`make stage0 FIXED_SEED=3`: the same game every episode; a random Jack wins 0% of it, the `shortest_path` bot wins it in 8 moves):
+- Jack's win rate went 0% → 0% → 0% → 2% → **60%** at ~41k decisions (11 min). The training pipeline works.
+- But for the first ~30k decisions Jack never won while training: mean return stayed at −0.93, and he mostly ran out of moves. Learning started only after a few lucky wins, then took ~10k decisions.
+- **Diagnosis: the "go home" shaping is too weak to guide exploration.** Each step closer is worth 0.1 / maxDist ≈ 0.005, which is lost in the noise. Jack has to stumble onto the hideout *and* declare before he gets any useful signal.
+- Against random police on single nights, the `shortest_path` bot wins 28 of 30 games, in 2–11 decisions. So the task itself is easy.
+
+**Next actions, in order** (one change at a time, so each effect is visible):
+1. **Stronger shaping, on the fixed game.** Expose the reward weights on `stage0.py` and rerun the fixed game with `jack_distance` ≈ 1.0 instead of 0.1. If learning starts at once instead of after ~30k decisions, weak shaping is confirmed. It stays potential-based, so the best strategy doesn't change.
+2. **Then the real stage 0** (random games) with the better weight. If it still crawls, the flat MLP is the limit: it has to learn from one-hot spot inputs which moves lead toward the hideout, a 195 × 195 relation that a fixed game never tests. Options for the user to choose from:
    - (a) Add a per-spot "distance to my hideout" feature to Jack's observation. Jack legitimately knows this, and it makes the relation trivial.
    - (b) Bring the GNN (step 6) forward.
 3. **Profile throughput.** Stage 0 measures ~22 Jack decisions/s per env (each decision includes ~12 police steps and the belief updates). That's slower than the ~670 env steps/s the env reached in its own benchmark, so find out where the time goes before long runs.
-4. Rerun stage 0 with `make train-stage0` and watch it in TensorBoard.
 
 **Also pending (own PR, any time):** R11, which removes the legacy game code and brings the client up to the current rules (search/clue/arrest flow, coach/alley, declare).
 
@@ -572,7 +577,7 @@ From `server/`, or use the top-level shortcuts in brackets:
 |---|---|
 | `make sync-train` | install the training dependencies (CPU torch, Tianshou, TensorBoard) |
 | `make test` [`make test-server`] | run the tests |
-| `make stage0` [`make train-stage0`] | start TensorBoard in the background (skipped if it's already up), then train stage 0; knobs `DECISIONS EPOCH ENVS EVAL POLICE` |
+| `make stage0` [`make train-stage0`] | start TensorBoard in the background (skipped if it's already up), then train stage 0; knobs `DECISIONS EPOCH ENVS EVAL POLICE FIXED_SEED` (the last replays one game every episode, as a pipeline check) |
 | `make tensorboard` / `make tensorboard-stop` | start / stop TensorBoard at http://localhost:6006 |
 | `make help` | list the targets |
 

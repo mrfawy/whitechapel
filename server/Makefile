@@ -2,12 +2,13 @@
 SHELL := bash
 .SHELLFLAGS := -o pipefail -c
 
-# stage-0 knobs: make stage0 DECISIONS=100000 POLICE=random
+# stage-0 knobs: make stage0 DECISIONS=100000 POLICE=random FIXED_SEED=3
 DECISIONS ?= 300000
 EPOCH ?= 20000
 ENVS ?= 7
 EVAL ?= 100
 POLICE ?= random
+FIXED_SEED ?=  # set to replay one fixed game every episode (pipeline check)
 
 TB_PORT ?= 6006
 LOGS := training/logs
@@ -47,4 +48,5 @@ tensorboard-stop: ## Stop the background TensorBoard
 stage0: tensorboard ## R6 stage 0: Jack vs scripted police, one night (watch it in TensorBoard)
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.stage0 \
 		--decisions $(DECISIONS) --epoch $(EPOCH) --envs $(ENVS) \
-		--eval-episodes $(EVAL) --police $(POLICE) 2>&1 | tee $(LOGS)/stage0.log
+		--eval-episodes $(EVAL) --police $(POLICE) \
+		$(if $(strip $(FIXED_SEED)),--fixed-seed $(FIXED_SEED)) 2>&1 | tee $(LOGS)/stage0.log

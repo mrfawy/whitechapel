@@ -19,6 +19,7 @@ import random
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 
 import numpy as np
 import torch
@@ -42,9 +43,15 @@ CHECKPOINTS = Path(__file__).parent / "checkpoints"
 TB_LOGS = Path(__file__).parent / "logs" / "tb"
 
 
-def envFactory(police: str):
+def envFactory(police: str, fixedSeed: Optional[int] = None):
     """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
-    return functools.partial(SingleAgentEnv, Side.jack, opponent=bot(Side.police, police), single_night=True)
+    return functools.partial(
+        SingleAgentEnv,
+        Side.jack,
+        opponent=bot(Side.police, police),
+        fixedSeed=fixedSeed,
+        single_night=True,
+    )
 
 
 def batch(obs):
@@ -83,8 +90,10 @@ def main():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--police", default="random", choices=sorted(BOTS[Side.police]),
                    help="scripted police from rl/bots.py")
+    p.add_argument("--fixed-seed", type=int, default=None,
+                   help="pipeline check: replay this one game every episode")
     args = p.parse_args()
-    makeEnv = envFactory(args.police)
+    makeEnv = envFactory(args.police, args.fixed_seed)
 
     torch.manual_seed(args.seed)
     baseline = winRate(makeEnv, None, args.eval_episodes, seed=10_000)
@@ -119,7 +128,8 @@ def main():
     collector = Collector(algorithm, envs, VectorReplayBuffer(4096, args.envs))
     testCollector = Collector(algorithm, testEnvs)
 
-    runDir = TB_LOGS / f"stage0-{datetime.now():%Y%m%d-%H%M%S}"
+    name = "stage0" if args.fixed_seed is None else f"stage0-fixed{args.fixed_seed}"
+    runDir = TB_LOGS / f"{name}-{datetime.now():%Y%m%d-%H%M%S}"
     writer = SummaryWriter(str(runDir))
     writer.add_text("args", str(vars(args)))
     writer.add_scalar("eval/random_jack_win_rate", baseline, 0)

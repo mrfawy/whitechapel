@@ -1,6 +1,6 @@
 """Letters from Whitechapel as a turn-based PettingZoo (AEC) environment.
 
-Two agents, "jack" and "police". Only the side whose turn it is acts; the police
+Two agents, `Side.jack` and `Side.police`. Only the side whose turn it is acts; the police
 agent acts for officers 1-5 one after another (R9). The rules come from the game
 FSM (`Game`); this module only translates between the FSM and RL:
   - observations and action masks: `rl.encoding` (R2)
@@ -24,15 +24,16 @@ from Game import Game, GameStatus
 from components.track.ActiveActorTracker import Actor
 from events.GameEvent import ActorType
 from fsm.GameEndState import GameStatusReason
+from rl.common import Outcome, Side
 from rl.encoding import Encoding
 from rl.rewards import Potentials, RewardConfig
 
 MAX_STEPS = 3000  # a full game needs at most ~1,600 steps
 
 OUTCOMES = {
-    GameStatusReason.JackArrivedHideout: "jack_escaped",
-    GameStatusReason.JackArrested: "jack_arrested",
-    GameStatusReason.JackHasNoValidMoves: "jack_out_of_moves",
+    GameStatusReason.JackArrivedHideout: Outcome.JACK_ESCAPED,
+    GameStatusReason.JackArrested: Outcome.JACK_ARRESTED,
+    GameStatusReason.JackHasNoValidMoves: Outcome.JACK_OUT_OF_MOVES,
 }
 
 
@@ -43,7 +44,7 @@ class WhitechapelEnv(AECEnv):
         super().__init__()
         self.single_night = single_night
         self.rewardConfig = rewards or RewardConfig()
-        self.possible_agents = ["jack", "police"]
+        self.possible_agents = [Side.jack, Side.police]
         self.game: Optional[Game] = None
         probe = Game()  # only to size the spaces from the board
         self.encoding = Encoding(probe.graphFacade)
@@ -76,7 +77,7 @@ class WhitechapelEnv(AECEnv):
     def observe(self, agent: str):
         obs = (
             self.encoding.jackObservation(self.game)
-            if agent == "jack"
+            if agent == Side.jack
             else self.encoding.policeObservation(self.game)
         )
         legal = self._legal() if agent == self.agent_selection and not self._over() else {}
@@ -115,9 +116,9 @@ class WhitechapelEnv(AECEnv):
 
     # ---------- helpers ----------
 
-    def _sideToMove(self) -> str:
+    def _sideToMove(self) -> Side:
         actor = self.game.trackingFacade.getActiveActor()
-        return "jack" if actor.actorType == ActorType.jack else "police"
+        return Side.jack if actor.actorType == ActorType.jack else Side.police
 
     def _legal(self):
         tf = self.game.trackingFacade
@@ -130,7 +131,7 @@ class WhitechapelEnv(AECEnv):
             return True
         return self.single_night and self.game.trackingFacade.getNight() > 0
 
-    def _shape(self, agent: str, phiNow: float):
+    def _shape(self, agent: Side, phiNow: float):
         """Potential-based shaping between this agent's consecutive decisions."""
         if agent in self.lastPhi:
             shaping = phiNow - self.lastPhi[agent]
@@ -138,19 +139,18 @@ class WhitechapelEnv(AECEnv):
             self.infos[agent]["shaping"] = shaping
 
     def _finish(self):
-        status = self.game.getStatus()
-        if status == GameStatus.IN_PROGRESS:  # single-night mode: Jack got home tonight
-            jackWon, outcome = True, "jack_escaped_night"
+        if self.game.getStatus() == GameStatus.IN_PROGRESS:  # single night: Jack got home
+            outcome = Outcome.JACK_ESCAPED_NIGHT
         else:
-            jackWon = status == GameStatus.JACK_WON
-            outcome = OUTCOMES.get(self.game.fsm.currentState.reason, "jack_escaped")
-            if not jackWon and outcome == "jack_escaped":
-                outcome = "unknown"
+            outcome = OUTCOMES[self.game.fsm.currentState.reason]
+        if outcome.jackWon != (self.game.getStatus() != GameStatus.JACK_LOST):
+            raise RuntimeError(f"bug: outcome {outcome.name} contradicts {self.game.getStatus()}")
+        winner = Side.jack if outcome.jackWon else Side.police
         for a in self.agents:
-            win = jackWon if a == "jack" else not jackWon
+            win = a == winner
             self.rewards[a] = self.rewardConfig.outcome * (1.0 if win else -1.0)
             self.infos[a]["outcome_reward"] = self.rewards[a]
             self._shape(a, 0.0)  # potentials are 0 at the end
             self.infos[a]["outcome"] = outcome
-            self.infos[a]["winner"] = "jack" if jackWon else "police"
+            self.infos[a]["winner"] = winner
             self.terminations[a] = True

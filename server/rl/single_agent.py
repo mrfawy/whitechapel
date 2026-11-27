@@ -12,22 +12,22 @@ import gymnasium
 import numpy as np
 
 from rl.bots import randomBot
+from rl.common import Side
 from rl.env import WhitechapelEnv
 
 # opponent(env, agent, rng) -> action. It asks the env for what it needs:
 # env.observe(agent) for a trained network, or just env.legalActions() if scripted.
 # Scripted ones live in rl/bots.py.
-Opponent = Callable[[WhitechapelEnv, str, random.Random], int]
+Opponent = Callable[[WhitechapelEnv, Side, random.Random], int]
 
 # info carries the same numeric keys on every step (training libraries stack infos,
-# and Tianshou treats a missing key as a null value)
-OUTCOMES = ["", "jack_escaped", "jack_arrested", "jack_out_of_moves", "jack_escaped_night"]
+# and Tianshou treats a missing key as a null value): jack_won 0/1, and outcome =
+# an `Outcome` value once the episode is over, 0 before
 
 
 class SingleAgentEnv(gymnasium.Env):
-    def __init__(self, side: str, opponent: Opponent = randomBot, **envKwargs):
-        assert side in ("jack", "police")
-        self.side = side
+    def __init__(self, side: Side, opponent: Opponent = randomBot, **envKwargs):
+        self.side = Side(side)
         self.opponent = opponent
         self.env = WhitechapelEnv(**envKwargs)
         self.observation_space = self.env.observation_space(side)
@@ -50,7 +50,7 @@ class SingleAgentEnv(gymnasium.Env):
         info = {"jack_won": 0.0, "outcome": 0}
         if done:
             end = self.env.infos[self.side]
-            info = {"jack_won": float(end["winner"] == "jack"), "outcome": OUTCOMES.index(end["outcome"])}
+            info = {"jack_won": float(end["winner"] == Side.jack), "outcome": int(end["outcome"])}
         return self.env.observe(self.side), reward, done, False, info
 
     def _opponentPlays(self):

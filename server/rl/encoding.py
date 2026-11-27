@@ -33,6 +33,7 @@ from events.JackEvent import MoveKind
 from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.EscapeTheNight import EscapeTheNight
 from fsm.HuntingTheMonster import HuntingTheMonster
+from rl.common import Side
 
 OFFICERS = [
     ActorType.police_1,
@@ -98,20 +99,20 @@ class Encoding:
         offset = self.C if isinstance(cmd, PoliceSearch) else self.C + self.S
         return offset + cmd.at.idx
 
-    def legalActions(self, agent: str, cmds: List[Command]) -> Dict[int, Command]:
-        encode = self.jackAction if agent == "jack" else self.policeAction
+    def legalActions(self, agent: Side, cmds: List[Command]) -> Dict[int, Command]:
+        encode = self.jackAction if agent == Side.jack else self.policeAction
         return {encode(c): c for c in cmds}
 
-    def mask(self, agent: str, legal: Dict[int, Command]) -> np.ndarray:
-        m = np.zeros(self.nJack if agent == "jack" else self.nPolice, np.int8)
+    def mask(self, agent: Side, legal: Dict[int, Command]) -> np.ndarray:
+        m = np.zeros(self.nJack if agent == Side.jack else self.nPolice, np.int8)
         m[list(legal)] = 1
         return m
 
     # ---------- spaces ----------
 
-    def observationSpace(self, agent: str) -> spaces.Dict:
+    def observationSpace(self, agent: Side) -> spaces.Dict:
         box = lambda *shape: spaces.Box(0, 1, shape, np.float32)
-        if agent == "jack":
+        if agent == Side.jack:
             obs = {
                 "spots": box(self.S, len(JACK_SPOT_FEATURES)),
                 "crossings": box(self.C, len(JACK_CROSSING_FEATURES)),
@@ -133,8 +134,8 @@ class Encoding:
             }
         )
 
-    def actionSpace(self, agent: str) -> spaces.Discrete:
-        return spaces.Discrete(self.nJack if agent == "jack" else self.nPolice)
+    def actionSpace(self, agent: Side) -> spaces.Discrete:
+        return spaces.Discrete(self.nJack if agent == Side.jack else self.nPolice)
 
     # ---------- observations ----------
 

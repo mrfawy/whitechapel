@@ -1,5 +1,13 @@
+from enum import Enum
 from typing import Optional
 from pydantic import BaseModel
+
+
+class NodeType(str, Enum):
+    """Board node kinds: Jack moves between spots (circles), police between crossings."""
+
+    spot = "spot"
+    crossing = "crossing"
 
 
 class BoardLocation(BaseModel):

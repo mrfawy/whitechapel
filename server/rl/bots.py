@@ -5,7 +5,7 @@ single-agent wrapper takes (rl/single_agent.py). Bots only use what their side
 knows: Jack his own location and hideout, the police the public board.
 
     from rl.bots import bot
-    SingleAgentEnv("jack", opponent=bot("police", "random"))
+    SingleAgentEnv(Side.jack, opponent=bot(Side.police, "random"))
 
 or `--police random` / `--jack shortest_path` on the training scripts.
 
@@ -24,12 +24,13 @@ import random
 from typing import Callable, Dict
 
 from components.track.BeliefTracker import _distances
+from rl.common import Side
 from rl.env import WhitechapelEnv
 
-Bot = Callable[[WhitechapelEnv, str, random.Random], int]
+Bot = Callable[[WhitechapelEnv, Side, random.Random], int]
 
 
-def randomBot(env: WhitechapelEnv, agent: str, rng: random.Random) -> int:
+def randomBot(env: WhitechapelEnv, agent: Side, rng: random.Random) -> int:
     return rng.choice(env.legalActions())
 
 
@@ -43,7 +44,7 @@ def _jackHome(env: WhitechapelEnv, rng: random.Random, legal) -> int:
     return min(moves, key=lambda a: (dist[a % S, home], a // S))
 
 
-def shortestPathJack(env: WhitechapelEnv, agent: str, rng: random.Random) -> int:
+def shortestPathJack(env: WhitechapelEnv, agent: Side, rng: random.Random) -> int:
     legal = env.legalActions()
     if env.encoding.DECLARE in legal:
         return env.encoding.DECLARE
@@ -52,7 +53,7 @@ def shortestPathJack(env: WhitechapelEnv, agent: str, rng: random.Random) -> int
     return _jackHome(env, rng, legal)
 
 
-def wanderJack(env: WhitechapelEnv, agent: str, rng: random.Random, slack: int = 0) -> int:
+def wanderJack(env: WhitechapelEnv, agent: Side, rng: random.Random, slack: int = 0) -> int:
     legal = env.legalActions()
     S, tf = env.encoding.S, env.game.trackingFacade
     if env.encoding.DECLARE in legal:
@@ -67,14 +68,15 @@ def wanderJack(env: WhitechapelEnv, agent: str, rng: random.Random, slack: int =
     return _jackHome(env, rng, legal)
 
 
-BOTS: Dict[str, Dict[str, Bot]] = {
-    "jack": {"random": randomBot, "shortest_path": shortestPathJack, "wander": wanderJack},
-    "police": {"random": randomBot},
+# bots by side, then by the name used on the command line
+BOTS: Dict[Side, Dict[str, Bot]] = {
+    Side.jack: {"random": randomBot, "shortest_path": shortestPathJack, "wander": wanderJack},
+    Side.police: {"random": randomBot},
 }
 
 
-def bot(side: str, name: str) -> Bot:
-    try:
-        return BOTS[side][name]
-    except KeyError:
-        raise ValueError(f"no {side} bot {name!r}; choose from {sorted(BOTS.get(side, {}))}")
+def bot(side: Side, name: str) -> Bot:
+    bots = BOTS[Side(side)]
+    if name not in bots:
+        raise ValueError(f"no {Side(side).value} bot {name!r}; choose from {sorted(bots)}")
+    return bots[name]

@@ -242,7 +242,7 @@ Any one of these explains "the model never learns", whatever the network. The or
   - "Win rate" compared reward sums.
   - Sampling from a softmax over raw Elo (~1000) overflowed to NaN.
 - **Decision (user):** keep the design (a pool of past versions, Elo ratings, pruning the weakest) and fix the bookkeeping:
-  - Real outcomes in `info`. **Done:** the env reports `outcome` and `winner`.
+  - Real outcomes in `info`. **Done:** the env reports `outcome` (an `Outcome` enum) and `winner` (a `Side`).
   - Real evaluation matches and overflow-safe Elo sampling. Step 7.
 
 ### S5. Ray was unpinned; the code used removed RLlib APIs
@@ -481,6 +481,7 @@ The bots double as the R7 baselines and keep a share of the self-play pool (R6.3
   - `encoding.py`: R2.
   - `rewards.py`: R5.
   - `bots.py`: R6.2.
+  - `common.py`: the shared enums `Side` (the two agents) and `Outcome` (how an episode ended).
   - `single_agent.py`: one side learns while a frozen opponent plays inside `step()`.
   - `networks.py`: plain PyTorch networks.
 - **`server/training/`:**

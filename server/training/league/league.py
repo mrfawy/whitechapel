@@ -31,7 +31,8 @@ class League:
       3. the candidate plays evaluation matches against every opponent; Elo
          ratings are updated from the real results
       4. it joins the pool if it out-rates its parent by `margin`, or beat the
-         mix at the `hurdle` rate in training; otherwise it is retired
+         mix in training by `hurdleGain` more than a random learner of its side
+         does; otherwise it is retired
       5. the side's pool is pruned to `maxNetworks` (never the bots or the best)
     Every step is recorded in the registry, so the league resumes after a crash.
     """
@@ -113,13 +114,13 @@ class League:
                                             path=str(result.best), parent=parent.id)
         self.registry.setCandidate(gen, candidate.id)  # a crash from here on retires it
         self._matches([(candidate, o) if side == Side.jack else (o, candidate) for o in opponents])
-        accepted = (candidate.rating > parent.rating + self.config.margin
-                    or result.bestRate >= self.config.hurdle)
+        accepted = candidate.rating > parent.rating + self.config.margin or result.passed
         if not accepted:
             self.registry.retire(candidate.id)
-        self.registry.finishGeneration(gen, result.run, result.bestRate, candidate.id, accepted)
+        self.registry.finishGeneration(gen, result.run, result.bestRate, result.randomRate, candidate.id, accepted)
         self.log(f"generation {gen}: {candidate.name} rated {candidate.rating:.0f} (parent {parent.rating:.0f}), "
-                 f"mix win rate {result.bestRate:.0%}: {'ACCEPTED' if accepted else 'rejected'}")
+                 f"mix win rate {result.bestRate:.0%} (random {result.randomRate:.0%}, pass at {result.passAt:.0%}): "
+                 f"{'ACCEPTED' if accepted else 'rejected'}")
         self._prune(side)
         self._record(gen, side, candidate, accepted)
 
@@ -128,7 +129,7 @@ class League:
         return train.parseArgs([
             "--side", side.value, "--opponent", "league-mix", "--episode", "game",
             "--decisions", str(c.budget), "--epoch", str(min(c.epoch, c.budget)), "--envs", str(c.envs),
-            "--eval-episodes", str(c.trainEval), "--pass-at", str(c.hurdle),
+            "--eval-episodes", str(c.trainEval), "--target", str(c.hurdleGain),
             "--init", parent.path, "--seed", str(c.seed + gen),
         ])
 

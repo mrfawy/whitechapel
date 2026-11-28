@@ -563,7 +563,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
 |---|---|
 | `players` | id, side, kind (bot / network), name (unique per side: `random` plays both), checkpoint path, parentId (the player it started from), rating, games played, active (false once pruned), created |
 | `matches` | jackId, policeId, games, jackWins, arrests, seed, created: real results only, so ratings can always be recomputed |
-| `generations` | learner side, parentId (starting point), candidateId, training run (TensorBoard name), trainRate (win rate against the mix), accepted, started, finished (empty: interrupted) |
+| `generations` | learner side, parentId (starting point), candidateId, training run (TensorBoard name), trainRate (win rate against the mix), randomRate (a random learner's win rate against the same mix), accepted, started, finished (empty: interrupted) |
 | `flags` | milestones passed, e.g. `bootstrapped` |
 
 **Bootstrap** (no registry yet): add the scripted bots (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`) and one **`plain`** network per side (a GNN with random weights, saved as a checkpoint so it's a pool member like any other); then play a round-robin between all Jacks and all police to give everyone a starting rating. An interrupted bootstrap completes on the next start (only the missing players and pairs), and is marked done at the very end.
@@ -574,10 +574,11 @@ Over whole games the heuristic police's hideout belief narrows night after night
 3. **Opponents:** a mix over the other side's pool, with a new opponent drawn each episode.
    - Prioritised fictitious self-play (PFSP, AlphaStar): weight `(1 − p)²`, where `p` is the learner's predicted chance of beating that opponent (from the ratings), so harder opponents come up more.
    - A fixed share *(default 20%)* goes uniformly to older players and the scripted bots, so old lessons aren't forgotten.
-4. **Train** with the `train.py` training step (`train.run`) for a fixed budget *(default 50k decisions)*, whole games (R8), starting from the parent (`--init`). The opponent is a `PolicyMix` (`rl/policies/mix.py`): one member drawn per game. Training stops early once the learner beats the mix at the hurdle rate.
+4. **Train** with the `train.py` training step (`train.run`) for a fixed budget *(default 50k decisions)*, whole games (R8), starting from the parent (`--init`). The opponent is a `PolicyMix` (`rl/policies/mix.py`): one member drawn per game. Training stops early once the learner passes the hurdle (below).
 5. **Hurdle:** evaluate the candidate against the pool on fixed seeds.
    - It plays an evaluation match *(default 20 whole games, fixed seeds per pairing)* against every opponent; ratings update from each.
-   - It joins the pool if its rating beats its parent's by `margin` *(default 0)*, or its win rate against the mix in training reached the hurdle *(default 55%)*.
+   - It joins the pool if its rating beats its parent's by `margin` *(default 0)*, or if it passed the **hurdle** in training: its win rate against the mix beat a random learner's (same side, same mix) by `hurdleGain` *(default +10 points)*.
+   - **Why relative:** the first check run had a fixed 55% hurdle, but against a mix holding the random Jack and the untrained `plain-jack`, a *random* police player already wins 60%. A fixed bar can be passed by a network worse than random, or be out of reach against a strong mix.
    - Otherwise it is retired, the generation is logged as rejected, and the side's next generation starts again from its best network.
    - **Kept on purpose:** a rejected candidate's matches still move its opponents' ratings (plain Elo, so ratings can always be recomputed from the matches), and a candidate accepted on the hurdle but rated low can be pruned in the same generation.
 6. **Ratings:** Elo from the evaluation matches only (K = 32, start 1000). The registry keeps every match, so a later switch to OpenSkill (a TrueSkill-like library that also tracks how certain each rating is) can recompute everything.

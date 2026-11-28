@@ -14,7 +14,7 @@ class LeagueConfig:
     envs: int = 7
     trainEval: int = 20  # games per evaluation inside a training run
     evalGames: int = 20  # games per evaluation match
-    hurdle: float = 0.55  # accept: win rate against the mix in training ...
+    hurdleGain: float = 0.10  # accept: beat the mix in training by this much more than a random learner ...
     margin: float = 0.0  # ... or rating above the parent's by this much
     maxNetworks: int = 10  # per side
     oldShare: float = 0.2  # uniform share of the opponent mix

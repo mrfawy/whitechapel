@@ -21,7 +21,7 @@ HELP = {
     "envs": "parallel envs for training",
     "trainEval": "games per evaluation inside a training run",
     "evalGames": "games per evaluation match (ratings)",
-    "hurdle": "accept a candidate that beat the opponent mix at this rate in training",
+    "hurdleGain": "accept a candidate whose win rate against the mix in training beats a random learner's by this much",
     "margin": "... or that out-rates its parent by this much",
     "maxNetworks": "networks kept per side (bots and the best are never pruned)",
     "oldShare": "uniform share of the opponent mix, so no opponent is forgotten",

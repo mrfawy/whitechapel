@@ -274,7 +274,7 @@ def run(args, opponent: Policy, runPrefix: Optional[str] = None) -> TrainResult:
     envs.close()
     testEnvs.close()
     writer.close()
-    return TrainResult(runId, runCheckpoints / "best.pt", runCheckpoints / "last.pt", best, best >= passAt)
+    return TrainResult(runId, runCheckpoints / "best.pt", runCheckpoints / "last.pt", best, baseline, passAt)
 
 
 if __name__ == "__main__":

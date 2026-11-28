@@ -90,7 +90,7 @@ def test_league_bootstraps_alternates_accepts_rejects_and_prunes(tmp_path, monke
         path.parent.mkdir()
         path.write_bytes(open(args.init, "rb").read())
         rate = next(rates)
-        return TrainResult(runPrefix, path, path, rate, rate >= 0.55)
+        return TrainResult(runPrefix, path, path, rate, randomRate=0.0, passAt=0.55)
 
     config = LeagueConfig(name="t", dir=tmp_path / "league", evalGames=2, maxNetworks=1)
     lg = League(config, trainer=fakeTrainer, log=lambda line: None)
@@ -156,8 +156,9 @@ def byStrength(strength: Callable[[str], float]):
 class FakeTrainer:
     """Stands in for train.run: the candidate is a copy of the parent, with a chosen mix win rate."""
 
-    def __init__(self, root: Path, rate=0.0, failAt=()):
+    def __init__(self, root: Path, rate=0.0, failAt=(), randomRate=0.0):
         self.root, self.rate, self.failAt, self.calls = root, rate, set(failAt), []
+        self.randomRate = randomRate  # what a random learner scores against the mix
 
     def __call__(self, args, mix, runPrefix):
         gen = int(runPrefix.rsplit("-g", 1)[1])
@@ -168,7 +169,8 @@ class FakeTrainer:
         path.parent.mkdir(parents=True)
         shutil.copyfile(args.init, path)
         rate = self.rate(gen) if callable(self.rate) else self.rate
-        return TrainResult(runPrefix, path, path, rate, rate >= args.pass_at)
+        passAt = args.pass_at if args.pass_at is not None else self.randomRate + args.target  # as train.run
+        return TrainResult(runPrefix, path, path, rate, self.randomRate, passAt)
 
 
 def snapshot(players):
@@ -177,12 +179,12 @@ def snapshot(players):
 
 
 def newLeague(tmp_path, monkeypatch, score=lambda j, p: 0.5, rate=0.0, name="test-league", failAt=(),
-              playFailAt=None, **config) -> League:
+              playFailAt=None, randomRate=0.0, **config) -> League:
     """A league in tmp_path with scripted matches and training; its log lines in `.lines`."""
     play = FakeMatches(score, playFailAt)
     monkeypatch.setattr(matches, "play", play)
     lines = []
-    trainer = FakeTrainer(tmp_path / "runs", rate, failAt)
+    trainer = FakeTrainer(tmp_path / "runs", rate, failAt, randomRate)
     config.setdefault("evalGames", 10)
     lg = League(LeagueConfig(name=name, dir=tmp_path / "league", **config), trainer=trainer, log=lines.append)
     lg.play, lg.fakeTrainer, lg.lines = play, trainer, lines
@@ -360,7 +362,7 @@ def test_registry_generations_start_finish_and_abandon(tmp_path):
     row = r.generations()[0]
     assert (row.id, row.side, row.parentId, row.finished, row.accepted) == (g1, "jack", j.id, None, None)
     c = r.addPlayer(Side.jack, "network", "c", 1000, path="c.pt", parent=j.id)
-    r.finishGeneration(g1, "run-1", 0.6, c.id, True)
+    r.finishGeneration(g1, "run-1", 0.6, 0.2, c.id, True)
     assert r.lastLearnerSide() == Side.jack
     g2 = r.startGeneration(Side.police, p.id)
     g3 = r.startGeneration(Side.jack, j.id)
@@ -380,7 +382,7 @@ def test_registry_persists_across_reopening(tmp_path):
     r.setRating(j.id, 1050, addGames=10)
     r.retire(p.id)
     r.addMatch(j.id, p.id, 10, 6, 1, 7)
-    r.finishGeneration(r.startGeneration(Side.jack, j.id), "run", 0.3, None, False)
+    r.finishGeneration(r.startGeneration(Side.jack, j.id), "run", 0.3, 0.1, None, False)
     r.startGeneration(Side.police, j.id)
     r.close()
     r = Registry(path)
@@ -508,12 +510,12 @@ def test_opponent_mix_is_the_other_sides_active_pool_weighted_by_pfsp(tmp_path, 
 
 def test_trainer_gets_the_league_training_args(tmp_path, monkeypatch):
     lg = newLeague(tmp_path, monkeypatch, name="test-args", budget=3000, epoch=5000, envs=3, trainEval=4,
-                   hurdle=0.6, seed=40)
+                   hurdleGain=0.6, seed=40)
     lg.run(generations=2)
     for gen, call in enumerate(lg.fakeTrainer.calls, start=1):
         a = call.args
         assert a.side == ("jack" if gen == 1 else "police") and a.episode == "game"
-        assert a.opponent == "league-mix" and a.pass_at == 0.6
+        assert a.opponent == "league-mix" and a.pass_at is None and a.target == 0.6  # relative to a random learner
         assert a.decisions == 3000 and a.epoch == 3000  # min(epoch, budget)
         assert a.envs == 3 and a.eval_episodes == 4 and a.seed == 40 + gen
         assert call.runPrefix == f"league-test-args-g{gen}"
@@ -537,7 +539,7 @@ def candidateWins(won: bool):
 
 
 def test_accepted_by_training_rate_despite_a_lower_rating(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=candidateWins(False), rate=0.55, hurdle=0.55)
+    lg = newLeague(tmp_path, monkeypatch, score=candidateWins(False), rate=0.55, hurdleGain=0.55)
     lg.run(generations=1)
     r, gen = lg.registry, lg.registry.generations()[0]
     cand, parent = r.player(gen.candidateId), r.player(gen.parentId)
@@ -547,7 +549,7 @@ def test_accepted_by_training_rate_despite_a_lower_rating(tmp_path, monkeypatch)
 
 
 def test_accepted_by_rating_despite_a_low_training_rate(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=candidateWins(True), rate=0.1, hurdle=0.55)
+    lg = newLeague(tmp_path, monkeypatch, score=candidateWins(True), rate=0.1, hurdleGain=0.55)
     lg.run(generations=1)
     r, gen = lg.registry, lg.registry.generations()[0]
     cand, parent = r.player(gen.candidateId), r.player(gen.parentId)
@@ -556,14 +558,14 @@ def test_accepted_by_rating_despite_a_low_training_rate(tmp_path, monkeypatch):
 
 
 def test_rejected_candidates_are_retired_and_recorded(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, name="test-reject", score=candidateWins(False), rate=0.3, hurdle=0.55)
+    lg = newLeague(tmp_path, monkeypatch, name="test-reject", score=candidateWins(False), rate=0.3, hurdleGain=0.55)
     lg.bootstrap()
     bestBefore = lg.registry.best(Side.jack)
     lg.run(generations=1)
     r, gen = lg.registry, lg.registry.generations()[0]
     cand = r.player(gen.candidateId)
     assert not cand.active and gen.accepted == 0 and gen.finished
-    assert (gen.run, gen.trainRate, gen.side) == ("league-test-reject-g1", 0.3, "jack")
+    assert (gen.run, gen.trainRate, gen.randomRate, gen.side) == ("league-test-reject-g1", 0.3, 0.0, "jack")
     assert cand.name == gen.run and cand.path == str(tmp_path / "runs" / gen.run / "best.pt")
     assert r.best(Side.jack).id == bestBefore.id
     assert cand.id not in [p.id for p in r.players(Side.jack)]
@@ -586,9 +588,21 @@ def test_an_even_candidate_is_rejected_without_a_margin(tmp_path, monkeypatch):
     assert gen.accepted == 0
 
 
+def test_the_hurdle_is_relative_to_a_random_learner(tmp_path, monkeypatch):
+    """Against a weak mix a random learner already wins a lot: beating a fixed bar
+    proves nothing, so the candidate must beat the random learner's rate by hurdleGain."""
+    lg = newLeague(tmp_path, monkeypatch, score=candidateWins(False), randomRate=0.6, hurdleGain=0.1,
+                   rate=lambda g: [0.65, 0.72][g - 1])
+    lg.run(generations=2)
+    gens = lg.registry.generations()
+    assert [g.accepted for g in gens] == [0, 1]  # 65% < 60% + 10%; 72% >= 70%
+    assert [g.randomRate for g in gens] == [0.6, 0.6]
+    assert any("random 60%, pass at 70%" in line for line in lg.lines)
+
+
 def test_the_hurdle_is_inclusive(tmp_path, monkeypatch):
     lg = newLeague(tmp_path, monkeypatch, score=candidateWins(False), rate=lambda g: [0.5, 0.4999][g - 1],
-                   hurdle=0.5)
+                   hurdleGain=0.5)
     lg.run(generations=2)
     assert [g.accepted for g in lg.registry.generations()] == [1, 0]
 

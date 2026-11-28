@@ -17,6 +17,9 @@ Pass check, on `--metric` (the learner's win rate, or the arrest rate):
               opponent, by `--target` points
   --pass-at   reach an absolute rate instead (e.g. a scripted bot's rate)
 
+A rung usually starts from the previous rung's graduate: `--init <checkpoint>`
+loads its actor and critic (and takes the network shape from it).
+
 Each run has a name, e.g. jack-vs-heuristic-gnn2-night-<time>, used for:
   training/logs/tb/<run>/        TensorBoard: Tianshou's train/test/update curves,
                                  eval/<metric>_rate and eval/random_<metric>_rate
@@ -98,7 +101,23 @@ def runName(args, side: Side, opponent: Policy) -> str:
     name = f"{side.value}-vs-{against}-{net}-{args.episode}"
     if args.fixed_seed is not None:
         name += f"-fixed{args.fixed_seed}"
+    if args.init:
+        name += "-init"
     return f"{name}-{datetime.now():%Y%m%d-%H%M%S}"
+
+
+def initFrom(args, side: Side) -> Optional[dict]:
+    """The checkpoint to start from (--init), checked to be this side's. Its
+    network shape replaces --net/--hidden/--layers."""
+    if not args.init:
+        return None
+    from rl.policies import checkpointPath
+
+    ck = torch.load(checkpointPath(args.init), map_location="cpu")
+    if Side(ck["side"]) != side:
+        raise SystemExit(f"{args.init} is a {ck['side']} checkpoint; this run trains {side.value}")
+    args.net, args.hidden, args.layers = ck.get("net", "mlp"), ck["hidden"], ck.get("layers", 0)
+    return ck
 
 
 def parseArgs(argv=None):
@@ -123,6 +142,8 @@ def parseArgs(argv=None):
     p.add_argument("--net", choices=NETS, default="gnn", help="mlp (flat, B6) or gnn (R3)")
     p.add_argument("--hidden", type=int, default=None, help="width (default: mlp 256, gnn 64)")
     p.add_argument("--layers", type=int, default=2, help="gnn message-passing layers (0: per-node head)")
+    p.add_argument("--init", default=None,
+                   help="start from this checkpoint (the previous rung's graduate); its network shape wins")
     return p.parse_args(argv)
 
 
@@ -133,6 +154,7 @@ def main(argv=None):
         opponent = make(side.opponent, args.opponent)
     except ValueError as e:
         raise SystemExit(str(e))
+    init = initFrom(args, side)
     belief = side == Side.police or opponent.readsBelief
     rewards = RewardConfig(jack_distance=args.jack_distance)
     if not belief:  # no belief to shape police rewards with
@@ -149,6 +171,10 @@ def main(argv=None):
     probe = makeEnv()
     hidden = args.hidden or (256 if args.net == "mlp" else 64)
     actor, critic = build(args.net, side, probe.observation_space, probe.action_space.n, hidden, args.layers)
+    if init is not None:
+        actor.load_state_dict(init["actor"])
+        critic.load_state_dict(init["critic"])
+        print(f"starting from {args.init} ({init.get('meta', {}).get('run', '?')})", flush=True)
     policy = ProbabilisticActorPolicy(
         actor=actor,
         dist_fn=lambda logits: Categorical(logits=logits),
@@ -204,7 +230,7 @@ def main(argv=None):
 
     def saveCheckpoint(fileName: str, value: float):
         meta = {"run": run, "decisions": envStep, "win_rate" if args.metric == "win" else "arrest_rate": value,
-                "metric": args.metric, "opponent": args.opponent, "args": vars(args)}
+                "metric": args.metric, "opponent": args.opponent, "init": args.init, "args": vars(args)}
         checkpoints.save(runCheckpoints / fileName, side, actor, critic, args.net, hidden, args.layers, meta)
 
     result = algorithm.run_training(

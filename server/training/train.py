@@ -74,6 +74,13 @@ def envFactory(side: Side, opponent: Policy, single_night: bool, fixedSeed: Opti
     )
 
 
+def vectorEnv(makeEnv: Callable[[], SingleAgentEnv], n: int) -> SubprocVectorEnv:
+    """`n` envs in worker processes, started with spawn, not fork: a forked worker
+    that runs PyTorch (a network opponent) can deadlock on locks copied from the
+    parent once the parent has used PyTorch itself."""
+    return SubprocVectorEnv([makeEnv for _ in range(n)], context="spawn")
+
+
 def rate(side: Side, metric: str, finished: int, jackWins: int, arrests: int) -> float:
     """The learner's win rate, or the arrest rate, from the envs' counters."""
     if not finished:
@@ -200,9 +207,9 @@ def run(args, opponent: Policy, runPrefix: Optional[str] = None) -> TrainResult:
         vf_coef=0.5,
         max_grad_norm=0.5,
     )
-    envs = SubprocVectorEnv([makeEnv for _ in range(args.envs)])
+    envs = vectorEnv(makeEnv, args.envs)
     envs.seed(args.seed)
-    testEnvs = SubprocVectorEnv([makeEnv for _ in range(args.envs)])
+    testEnvs = vectorEnv(makeEnv, args.envs)
     testEnvs.seed(args.seed + 10_000)
     collector = Collector(algorithm, envs, VectorReplayBuffer(4096, args.envs))
     testCollector = Collector(algorithm, testEnvs)

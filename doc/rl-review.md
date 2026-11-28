@@ -587,6 +587,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
 - Each step is a database transaction, so a crash or reboot resumes where it stopped (`make league` restarts the loop). An interrupted generation is marked rejected, its candidate is retired, and that side gets its turn again.
 - Each generation is an ordinary TensorBoard run. The league adds its own curves (`league-<name>`): the best rating per side, each side's pool size, each candidate's rating and whether it was accepted, and the scripted bots' ratings.
 - `make league-status` lists the players and ratings with checkpoint paths, so `make watch` can play the current best Jack against the current best police at any time.
+- **Worker processes start with spawn, not fork** (`train.vectorEnv`). A forked worker copies the parent's memory, including PyTorch's internal locks; once the parent has run a network (the league does, in its bootstrap), a worker that runs a network opponent can wait forever on a lock that was copied while held. The first league run froze this way; the earlier runs only had scripted opponents in the workers. Spawned workers start fresh, at the cost of a few seconds' start-up. Test: `test_workers_with_a_network_opponent_do_not_hang` (it fails with a timeout if fork comes back).
 
 **Code** (`training/league/`, one class per file):
 

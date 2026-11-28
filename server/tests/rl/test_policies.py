@@ -1,4 +1,4 @@
-"""Scripted policies (rl/bots.py)."""
+"""Policies (rl/policies): the interface, the scripted ones, and making them by name."""
 
 import random
 
@@ -7,7 +7,7 @@ import pytest
 
 from components.track.BeliefTracker import _distances
 from rl.common import Outcome, Side
-from rl.bots import BOTS, bot
+from rl.policies import REGISTRY, Policy, make, names
 from rl.env import WhitechapelEnv
 
 
@@ -19,25 +19,32 @@ def play(jack, police, seed, single_night=True, onJackTurn=None):
         agent = env.agent_selection
         if agent == Side.jack and onJackTurn:
             onJackTurn(env)
-        a = (jack if agent == Side.jack else police)(env, agent, rng)
-        assert a in env.legalActions(), f"{agent} bot chose an illegal action"
+        a = (jack if agent == Side.jack else police).act(env, rng)
+        assert a in env.legalActions(), f"{agent} policy chose an illegal action"
         env.step(a)
     return env
 
 
-@pytest.mark.parametrize("side,name", [(s, n) for s in BOTS for n in BOTS[s]])
-def test_bots_play_legal_whole_games(side, name):
-    other = Side.police if side == Side.jack else Side.jack
+@pytest.mark.parametrize("side,name", [(s, n) for s in REGISTRY for n in names(s)])
+def test_every_policy_implements_the_interface_and_plays_legal_whole_games(side, name):
+    policy = make(side, name)
+    assert isinstance(policy, Policy) and policy.side == side
+    other = side.opponent
     for seed in range(3):
-        mine, theirs = bot(side, name), bot(other, "random")
+        mine, theirs = make(side, name), make(other, "random")
         jack, police = (mine, theirs) if side == Side.jack else (theirs, mine)
         env = play(jack, police, seed, single_night=False)
         assert env.infos[Side.jack]["winner"] in (Side.jack, Side.police)
 
 
-def test_unknown_bot_names_the_choices():
+def test_unknown_policy_names_the_choices():
     with pytest.raises(ValueError, match="shortest_path"):
-        bot(Side.jack, "nope")
+        make(Side.jack, "nope")
+
+
+def test_only_policies_that_read_the_belief_say_so():
+    assert make(Side.police, "heuristic").readsBelief
+    assert not any(make(s, n).readsBelief for s in REGISTRY for n in names(s) if (s, n) != (Side.police, "heuristic"))
 
 
 def test_shortest_path_jack_never_moves_away_from_home():
@@ -49,7 +56,7 @@ def test_shortest_path_jack_never_moves_away_from_home():
 
     for seed in range(5):
         gaps.clear()
-        play(bot(Side.jack, "shortest_path"), bot(Side.police, "random"), seed, onJackTurn=check)
+        play(make(Side.jack, "shortest_path"), make(Side.police, "random"), seed, onJackTurn=check)
         # police may block the way, but with no police in reach he gets closer
         assert gaps[-1] <= gaps[0]
 
@@ -57,7 +64,7 @@ def test_shortest_path_jack_never_moves_away_from_home():
 def test_scripted_jacks_beat_random_jack():
     wins = {}
     for name in ("random", "shortest_path"):
-        envs = [play(bot(Side.jack, name), bot(Side.police, "random"), s) for s in range(20)]
+        envs = [play(make(Side.jack, name), make(Side.police, "random"), s) for s in range(20)]
         wins[name] = np.mean([e.infos[Side.jack]["winner"] == Side.jack for e in envs])
     assert wins["shortest_path"] > wins["random"] + 0.3
 
@@ -74,7 +81,7 @@ def beliefLogScore(wanderMix, games=30):
             scores.append(np.log(bt.locBeliefVector()[tf.getJackLoc().idx]))
 
     for seed in range(games):
-        play(bot(Side.jack, "wander"), bot(Side.police, "random"), seed, onJackTurn=check)
+        play(make(Side.jack, "wander"), make(Side.police, "random"), seed, onJackTurn=check)
     return float(np.mean(scores))
 
 
@@ -105,7 +112,7 @@ def test_evasive_jack_keeps_his_hideout_reachable():
         tf, S = env.game.trackingFacade, env.encoding.S
         dist = dist if dist is not None else _distances(env.game.graphFacade)
         legal = [a for a in env.legalActions() if a < 3 * S]
-        a = bot(Side.jack, "evasive")(env, Side.jack, random.Random(0))
+        a = make(Side.jack, "evasive").act(env, random.Random(0))
         if a >= 3 * S or not legal:
             return
         left = tf.moveTracker.maxMoves - tf.moveTracker.currentMove - 1
@@ -114,12 +121,12 @@ def test_evasive_jack_keeps_his_hideout_reachable():
             assert dist[a % S, home] <= left
 
     for seed in range(5):
-        play(bot(Side.jack, "evasive"), bot(Side.police, "random"), seed, onJackTurn=check)
+        play(make(Side.jack, "evasive"), make(Side.police, "random"), seed, onJackTurn=check)
 
 
 def test_heuristic_police_catch_more_than_random_police():
     def arrests(police):
-        envs = [play(bot(Side.jack, "shortest_path"), bot(Side.police, police), 300 + s, single_night=False)
+        envs = [play(make(Side.jack, "shortest_path"), make(Side.police, police), 300 + s, single_night=False)
                 for s in range(20)]
         return np.mean([e.infos[Side.jack]["outcome"] == Outcome.JACK_ARRESTED for e in envs])
 

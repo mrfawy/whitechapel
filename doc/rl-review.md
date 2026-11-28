@@ -30,7 +30,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 
 ## Where we are
 
-**Steps 1–6 are done** (belief tracker, env-correctness batch, PettingZoo env, Tianshou training, scripted bots and runner, GNN). J0 and J1 (one night) passed with the GNN; the flat MLP couldn't pass J0. **Decided:** the self-play league (R6.3) replaces the manual ladder; next are the belief speed-up and building the league. See [section 6](#6-order-of-work) for the full order of work.
+**Steps 1–6 are done** (belief tracker, env-correctness batch, PettingZoo env, Tianshou training, scripted bots and runner, GNN). J0 and J1 (one night) passed with the GNN; the flat MLP couldn't pass J0. **Decided:** the self-play league (R6.3) replaces the manual ladder; building it is next. See [section 6](#6-order-of-work) for the full order of work.
 
 **Stage 0 findings** (Jack vs random police, one night per game; a random Jack wins 1%, the pass mark is 21%):
 - **The pipeline works:** on one fixed game (`FIXED_SEED=3`) a flat MLP reaches 60–74%.
@@ -45,7 +45,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 3. **J1 (one night): passed.** Run `jack-vs-heuristic-gnn2-night-init-20261127-185629`, starting from the J0 graduate: 36% → 73% → **85%** at ~41k decisions (27 min), above the `evasive` bot's 78%. The training step the league reuses works, and `--init` carries skills up.
    - **Finding: one-night training doesn't carry over to later nights.** Over whole games this Jack wins only 7% against random police and 0% against heuristic police (`evasive`: 77% / 17%). In 40 games against random police he gets past night 1 in 35, then runs out of moves on night 2 in 19. Nights 2–4 look different (night indicator, earlier crime scenes, fewer tokens, police starting where they ended), and he never trained on them.
    - So the league trains **whole games** (R8); one-night rungs are only quick pipeline checks.
-4. **Speed up the belief tracker** (vectorise `BeliefTracker._move`, an estimated 3–5×). Police training needs the belief on every step, at ~54 decisions/s today.
+4. **Belief tracker speed-up: dropped.** Vectorising gave only ~20%, not worth the extra code (P1); police training scales with parallel envs instead.
 5. **Build the league** (R6.3): the sqlite registry, bootstrap, opponent mix with PFSP, hurdle, Elo, pruning and resume. Then a short test run.
 6. **Run the league unattended** on the big machine for days; watch it in TensorBoard and with `make watch`.
 
@@ -83,13 +83,13 @@ Each item gives the problem (as found in the original code), the decision, and w
 | G5 | Jack gets 16 moves instead of 15 | fixed |
 | G6 | Declaring escape should be Jack's choice | fixed |
 | G7 | Later-night placement can double-book a crossing | fixed |
-| P1 | Env too slow for RL | improved; belief off when nobody reads it (12×); speed up the belief tracker before police training |
+| P1 | Env too slow for RL | improved; belief off when nobody reads it (12×); the tracker itself stays as is (vectorising gave only ~20%); scale with cores |
 | R1 | Training stack: PettingZoo AEC + Tianshou, masked PPO | done |
 | R2 | Observation and action spec | done |
 | R3 | GNN with per-node policy head | **done** (`rl/gnn.py`): passes stage 0; 2 layers learn ~5× faster per decision |
 | R4 | Belief tracking (particle filter) | done |
 | R5 | Rewards: zero-sum, potential-based shaping; asymmetric police critic | done |
-| R6 | Training sequence: ladders as reference, then the self-play league | J0 and J1 (one night) passed; league designed (R6.3), built after the belief speed-up |
+| R6 | Training sequence: ladders as reference, then the self-play league | J0 and J1 (one night) passed; league designed (R6.3), being built |
 | R7 | IS-MCTS police benchmark | later |
 | R8 | Episode = whole game (one night for the first rungs) | done (env option) |
 | R9 | Police: one shared network acting officer by officer | done (env) |
@@ -368,7 +368,7 @@ Checked against the rulebook (pp. 6, 10–21) and implemented per the rules. The
   - `WhitechapelEnv(police_belief=False)` (`Game(belief=False)`, `BeliefTracker(enabled=False)`) skips the tracker: **54 → 658 decisions/s (12×)**.
   - It fails loudly: a police observation raises, and police reward weights must be 0. The game plays out exactly the same (tested: same seed and moves → same game).
   - Training (`train.py`) switches it off only when Jack learns against a police policy that doesn't read the belief (`Policy.readsBelief` is False: `random`). The wrapper refuses a belief-reading opponent with tracking off.
-- **Later, before police training (stages 2–3):** speed up the tracker itself, by vectorising `_move` across particle positions (an estimated 3–5×), since police runs need the belief on every step.
+- **Vectorising the tracker: tried, not worth it.** Moving all particle groups at once, with one table of move weights, made `_move` only ~20% faster (10.1 → 8.1 ms per call on identical states), not the hoped-for 3–5×. **Decision (user):** don't complicate the code for that; it stays as it is. Police training scales with parallel envs instead (more cores, a bigger machine). A cheaper lever if needed later: fewer particles (`numParticles`, default 2000), checked against the belief log-score test.
 
 ---
 
@@ -590,7 +590,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
 - Each generation is an ordinary TensorBoard run, and the league adds curves of its own: ratings over time, and the best networks' win rates against each scripted bot.
 - `make watch` can play the current best Jack against the current best police at any time.
 
-**Compute:** police generations run at the belief tracker's speed (~54 decisions/s per process today), so speed it up first (P1). On this 8-core machine a few days give some tens of generations; a bigger machine scales with more parallel envs.
+**Compute:** police generations run at the belief tracker's speed (~54 decisions/s per process); it stays as is (P1), so more cores (parallel envs) is the way to faster police generations. On this 8-core machine a few days give some tens of generations; a bigger machine scales with more parallel envs.
 
 **Later, if the league stalls:** exploiters (AlphaStar), i.e. extra learners trained only against the current best to expose its weaknesses, or PSRO-style meta-strategies (Appendix B.8).
 
@@ -687,7 +687,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
 | 4 | Tianshou port, masked PPO, TensorBoard; R6 stage 0 | R1, B1, B6, R6.1 | **done**: stage 0 passed with the GNN per-node head (the flat MLP couldn't) |
 | 5 | Scripted bots and the policy interface; a general training runner (`--init`); J1 as the last manual rung | R6.1, R6.2, R8 | **done**: J1 passed one night (85%); whole games go to the league |
 | 6 | GNN with per-node policy head, separate actor/critic | R3 | **done, brought forward**: passes stage 0 (2 layers: 55% at ~20k decisions) |
-| 7 | The self-play league (sqlite registry, bootstrap with bots + `plain` networks, PFSP opponent mix, hurdle, Elo, pruning, resume) + evaluation; replaces the manual ladder | R6.3, R6.4, S4, R9 | decided; after the belief speed-up |
+| 7 | The self-play league (sqlite registry, bootstrap with bots + `plain` networks, PFSP opponent mix, hurdle, Elo, pruning, resume) + evaluation; replaces the manual ladder | R6.3, R6.4, S4, R9 | **next** |
 | any time | Remove the legacy game code; update the client and its server API to the current rules (one PR) | R11 | inventory ready (R11) |
 | later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
 

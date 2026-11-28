@@ -41,7 +41,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 
 **Next actions, in order** (the two training ladders of R6.1, then self-play):
 1. **Step 5, the scripted bots: done.** `evasive` Jack and `heuristic` police, with `BeliefTracker.visitedShare()`. All policies implement one `Policy` interface in `rl/policies/` (R6.2), so scripted rules and trained networks are interchangeable. The bot-against-bot table (R6.2) gives the ladder's baselines.
-2. **A general stage runner:** generalise `stage0.py` to either side, with the opponent as a bot name or a checkpoint path, one night or the whole game, and each rung's pass check.
+2. **A general stage runner: done.** `training/train.py` (`make train`) trains either side against any frozen policy (a name or a checkpoint), for one night or the whole game, with each rung's pass check (`--metric win|arrest`, `--target` over a random learner, or `--pass-at` an absolute rate). It replaces `stage0.py`; `make stage0` / `make train-stage0` remain as the J0 shortcut.
 3. **Jack's ladder, J1:** Jack (GNN) against `heuristic` police, one night, then the whole game.
 4. **Speed up the belief tracker** (vectorise `BeliefTracker._move`, an estimated 3–5×). The police rungs need the belief on every step, at ~54 decisions/s today.
 5. **The police's ladder:** P0 random Jack (arrest rate) → P1 `shortest_path` → P2 `wander`/`evasive` → P3 trained Jacks.
@@ -484,7 +484,23 @@ Each side climbs its own **ladder of ever-stronger frozen opponents**: scripted 
 
 **Order:** the ladders interleave. J1 needs the `heuristic` police; P0–P2 need only existing bots (plus `evasive`); P3 needs a trained Jack; J2 needs a trained police network. The police rungs need the belief on every step, so **speed up the belief tracker before P0** (P1).
 
-**What the runner needs** (generalising `training/stage0.py`): the learning side (`--side jack|police`), the opponent as any `Policy`: a scripted one by name **or** a checkpoint path (`rl.policies.make`, as `make watch` and `stage0 --police` already do), one night or the whole game, and the rung's pass check (win rate, or arrest rate for P0). Belief tracking stays off only when Jack learns against a police policy that doesn't read it.
+**The runner** (`training/train.py`, `make train`) trains any rung:
+- `--side jack|police`: the learner.
+- `--opponent`: any `Policy` (`rl.policies.make`): a scripted one by name or a checkpoint path.
+- `--episode night|game`.
+- **Pass check:** `--metric win|arrest` (the learner's win rate, or the arrest rate for P0), passed at a random learner's rate + `--target`, or at an absolute `--pass-at`.
+- **Belief tracking** is on when the police learn or the opponent reads it, and off otherwise.
+
+| Rung | Command |
+|---|---|
+| J0 | `make stage0` (= `make train SIDE=jack OPPONENT=random`) |
+| J1 | `make train SIDE=jack OPPONENT=heuristic PASS_AT=0.78`, then `EPISODE=game PASS_AT=0.17` |
+| P0 | `make train SIDE=police OPPONENT=random METRIC=arrest` |
+| P1 | `make train SIDE=police OPPONENT=shortest_path` |
+| P2 | `make train SIDE=police OPPONENT=evasive EPISODE=game PASS_AT=0.83` |
+| P3 | `make train SIDE=police OPPONENT=training/checkpoints/<jack run>/best.pt EPISODE=game` |
+
+P2's bar: the evasive Jack wins 17% of whole games against the heuristic police, so the police must win more than 83%.
 
 The GNN (R3) is the network for all rungs; the flat MLP couldn't pass J0.
 
@@ -550,7 +566,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
   - `gnn.py`: the graph networks (R3).
   - `checkpoints.py`: the checkpoint format (`save`, `loadActor`).
 - **`server/training/`:**
-  - Stage runners (`stage0.py`; stages 1–2 next).
+  - `train.py`: the runner for every rung of the ladders (R6.1).
   - `watch.py`: play one game on the pygame board with any mix of bots and checkpoints.
   - The self-play league (R6.3) and evaluation (R6.4) at step 7.
 - **Env options:** `single_night` (R8), `rewards=RewardConfig(...)`, `reset(seed=…)`. The Time-of-the-Crime distribution becomes an option when a stage needs it.
@@ -635,13 +651,14 @@ From `server/`, or use the top-level shortcuts in brackets:
 |---|---|
 | `make sync-train` | install the training dependencies (CPU torch, Tianshou, TensorBoard) |
 | `make test` [`make test-server`] | run the tests |
-| `make stage0` [`make train-stage0`] | start TensorBoard in the background (skipped if it's already up), then train stage 0; knobs `DECISIONS EPOCH ENVS EVAL POLICE FIXED_SEED JACK_DISTANCE` (`FIXED_SEED` replays one game every episode, as a pipeline check; `JACK_DISTANCE` sets Jack's distance-shaping weight; `NET` = `gnn` (default) or `mlp`, `LAYERS` = message-passing layers (default 2), `HIDDEN` = width (default 64)) |
+| `make train` | start TensorBoard in the background (skipped if it's already up), then train one rung (R6.1); knobs `SIDE` (jack/police), `OPPONENT` (a policy name or a checkpoint `.pt`), `EPISODE` (night/game), `METRIC` (win/arrest), `TARGET` / `PASS_AT`, `DECISIONS EPOCH ENVS EVAL`, `FIXED_SEED` (replay one game every episode, as a pipeline check), `JACK_DISTANCE` (Jack's distance-shaping weight), `NET` (`gnn` default, or `mlp`), `LAYERS` (default 2), `HIDDEN` (default 64) |
+| `make stage0` [`make train-stage0`] | J0: `make train` with Jack against random police, one night |
 | `make tensorboard` / `make tensorboard-stop` | start / stop TensorBoard at http://localhost:6006 |
 | `make watch` | play one game on the pygame board; knobs `JACK POLICE` (a bot name or a checkpoint `.pt`), `SEED`, `NIGHT=1` (night 1 only), `DELAY` (seconds after every action, Jack's and each officer's; default 0.6), `GREEDY=1` (trained policies take their most likely action instead of sampling) |
 | `make help` | list the targets |
 
-- **Runs and checkpoints:** each run has one name (`stage0-<net>[-fixedN]-<time>`) used for its TensorBoard folder `training/logs/tb/<run>/` and its checkpoint folder `training/checkpoints/<run>/`. That folder holds `best.pt` (highest evaluation win rate, saved whenever it improves) and `last.pt` (end of the run). A checkpoint stores the actor and critic weights plus the run, the decision count, the win rate and the arguments (`rl/checkpoints.py`). `rl.policies.make(side, path)` plays one.
-- Stage 0 stops on its own once it reaches the target. Its evaluation counts real outcomes (wins reported by the test envs), not positive returns, so stronger shaping can't make a loss look like a win.
+- **Runs and checkpoints:** each run has one name (`<side>-vs-<opponent>-<net>-<episode>[-fixedN]-<time>`, e.g. `jack-vs-heuristic-gnn2-night-…`) used for its TensorBoard folder `training/logs/tb/<run>/` and its checkpoint folder `training/checkpoints/<run>/`. That folder holds `best.pt` (best evaluation rate, saved whenever it improves) and `last.pt` (end of the run). A checkpoint stores the actor and critic weights plus the run, the decision count, the win rate and the arguments (`rl/checkpoints.py`). `rl.policies.make(side, path)` plays one.
+- A run stops on its own once it passes. Its evaluation counts real outcomes reported by the test envs (wins, arrests), not positive returns, so stronger shaping can't make a loss look like a win.
 - Watching a run's best Jack on the game it trained on: `make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3`. The window shows the board (Jack's true position, each officer in its own colour and number with a ring on the active one, the police's location belief in red and hideout belief in green, crime scenes, clues, empty searches and failed arrests). Next to it, an info panel shows the night, the phase (e.g. "Jack is on his hideout: declare?", "Clues: searching (no arrest now)"), the active player, Jack's moves and tokens left, tonight's counts, the result, and a running log of every move, search and arrest. The renderer reads the game's own events (`ui/UIEventLog.py`), so it works wherever the env renders (`WhitechapelEnv(render_mode="human")`). The console prints one line per Jack decision and the result.
 - Logs (`training/logs/`) and checkpoints are gitignored.
 

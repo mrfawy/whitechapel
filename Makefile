@@ -18,6 +18,8 @@ tensorboard:
 	$(MAKE) -C server tensorboard
 tensorboard-stop:
 	$(MAKE) -C server tensorboard-stop
+train:
+	$(MAKE) -C server train
 train-stage0:
 	$(MAKE) -C server stage0
 watch:

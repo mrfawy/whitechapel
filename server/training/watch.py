@@ -24,7 +24,10 @@ def player(side: Side, spec: str, greedy: bool) -> Policy:
     except ValueError as e:
         raise SystemExit(str(e))
     meta = getattr(policy, "meta", None)
-    extra = f" (run {meta.get('run')}, win rate {meta.get('win_rate', 0):.0%})" if meta else ""
+    extra = ""
+    if meta:
+        metric = meta.get("metric", "win")
+        extra = f" (run {meta.get('run')}, {metric} rate {meta.get(metric + '_rate', 0):.0%})"
     print(f"{side.value}: {policy.name}{extra}")
     return policy
 

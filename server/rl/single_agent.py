@@ -11,7 +11,7 @@ from typing import Optional
 import gymnasium
 import numpy as np
 
-from rl.common import Side
+from rl.common import Outcome, Side
 from rl.env import WhitechapelEnv
 from rl.policies import Policy, make
 
@@ -40,10 +40,11 @@ class SingleAgentEnv(gymnasium.Env):
         if self.opponent.readsBelief and not envKwargs.get("police_belief", True):
             raise ValueError(f"{self.opponent} reads the police belief: keep police_belief=True")
         self.fixedSeed = fixedSeed
-        # finished episodes and Jack wins since the last reset of these counters;
-        # evaluation reads them from the worker processes (VectorEnv.get_env_attr)
+        # finished episodes, Jack wins and arrests since these counters were last
+        # reset; evaluation reads them from the worker processes (get_env_attr)
         self.finishedEpisodes = 0
         self.jackWins = 0
+        self.arrests = 0
         self.env = WhitechapelEnv(**envKwargs)
         self.observation_space = self.env.observation_space(side)
         self.action_space = self.env.action_space(side)
@@ -70,6 +71,7 @@ class SingleAgentEnv(gymnasium.Env):
             info = {"jack_won": float(end["winner"] == Side.jack), "outcome": int(end["outcome"])}
             self.finishedEpisodes += 1
             self.jackWins += end["winner"] == Side.jack
+            self.arrests += end["outcome"] == Outcome.JACK_ARRESTED
         return self.env.observe(self.side), reward, done, False, info
 
     def _opponentPlays(self):

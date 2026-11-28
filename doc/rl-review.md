@@ -30,34 +30,19 @@ Each item gives the problem (as found in the original code), the decision, and w
 
 ## Where we are
 
-**Steps 1–4 are done** (belief tracker, env-correctness batch, PettingZoo env, Tianshou training). **Stage 0 passed with the GNN's per-node head** (R3, step 6 brought forward); the flat MLP could not pass it. See [section 6](#6-order-of-work) for the full order of work.
+**Steps 1–4 and 6 are done** (belief tracker, env-correctness batch, PettingZoo env, Tianshou training, GNN). **Stage 0 passed with the GNN** (R3, step 6 brought forward); the flat MLP could not pass it. Next is step 5 (scripted bots) and stage 1. See [section 6](#6-order-of-work) for the full order of work.
 
-**Stage 0 so far** (masked PPO, plain MLP, Jack against random police, one night per game):
-- A random Jack wins 0–1% of single nights. The pass mark is +20 points over that.
-- Best run (stopped at 140k of 300k decisions, ~68 min): the win rate wandered between 2% and 8%. The second run was stopped after its first checkpoint (5% at 20k decisions).
-- The `shortest_path` bot wins far more often against the same police (the test asserts > 30 points above random), so a good Jack policy is clearly reachable.
+**Stage 0 findings** (Jack vs random police, one night per game; a random Jack wins 1%, the pass mark is 21%):
+- **The pipeline works:** on one fixed game (`FIXED_SEED=3`) a flat MLP reaches 60–74%.
+- **The weak "go home" shaping slowed exploration** (worth ~0.005 per step at weight 0.1). Weight 1.0 is now the default (`RewardConfig.jack_distance`).
+- **The flat MLP can't generalise across random games:** 2–7% after 300k decisions, even with a per-spot "distance to my hideout" input. Per-spot actions need a per-spot scorer with shared weights.
+- **The GNN passes:** the per-node head alone reaches 33% at ~100k decisions; with 2 message-passing layers, **55% at ~20k decisions** (R3 has the comparison). It is now the default network.
+- **The env is 12× faster** when nobody reads the police belief (P1). The tracker itself still needs speeding up before police training.
 
-**Fixed-game check: passed** (`make stage0 FIXED_SEED=3`: the same game every episode; a random Jack wins 0% of it, the `shortest_path` bot wins it in 8 moves):
-- Jack's win rate went 0% → 0% → 0% → 2% → **60%** at ~41k decisions (11 min). The training pipeline works.
-- But for the first ~30k decisions Jack never won while training: mean return stayed at −0.93, and he mostly ran out of moves. Learning started only after a few lucky wins, then took ~10k decisions.
-- **Diagnosis: the "go home" shaping is too weak to guide exploration.** Each step closer is worth 0.1 / maxDist ≈ 0.005, which is lost in the noise. Jack has to stumble onto the hideout *and* declare before he gets any useful signal.
-- Against random police on single nights, the `shortest_path` bot wins 28 of 30 games, in 2–11 decisions. So the task itself is easy.
-
-**Next actions, in order** (one change at a time, so each effect is visible):
-1. **Stronger shaping, on the fixed game: done.** With `JACK_DISTANCE=1.0`, the same fixed game went 0% → 6% → **74%** at ~31k decisions (passed), against 0% → 0% → 2% → 60% at ~41k with 0.1. That's about 10k decisions sooner, but there's still nothing for the first ~10k, so weak shaping is only part of the slow start. Keep 1.0 for the next runs. (One run each, so the gap may be partly luck.)
-2. **Real stage 0 with the stronger shaping: failed.** Run `stage0-20261127-170356`: random games, random police, `JACK_DISTANCE=1.0`, belief off, 300k decisions in 14 min.
-   - Jack's win rate stayed at 1–6%, against 1% for a random Jack (target 21%).
-   - Mean return was flat at about −0.45, so he didn't even learn to approach the hideout. Episodes stayed at ~14 decisions (mostly out of moves), and entropy barely fell (2.5 → 2.1).
-   - **Conclusion:** the pipeline works (the fixed game is learned), but the flat MLP can't generalise "move toward my hideout" across random setups. The user chose to try both fixes, in order.
-3. **Distance-to-hideout input (fix a): not enough.** Jack's observation got a per-spot "distance to my hideout" feature (`hideout_distance`). Rerun `stage0-20261127-172016`, same settings: still 2–7% (target 21%), with flat return (~−0.45), ~14-decision episodes, and entropy 2.5 → 1.9.
-   - **Why:** even with the answer per spot in the input, a flat MLP must learn a separate connection from "spot i's distance" to "move to spot i" for each of 195 spots, through two hidden layers, from a weak reward.
-   - **What fixes it:** a **per-node policy head**, where one small scorer with shared weights turns each spot's features into that spot's logit. That is the core of R3. The feature stays: Jack legitimately knows it, and it's a useful node input for the GNN.
-   - **Next: the GNN (fix b, step 6 brought forward).**
-4. **GNN per-node head (`NET=gnn LAYERS=0`): stage 0 PASSED.** Run `stage0-gnn0-20261127-174221`, otherwise the same settings as the failed MLP runs (random games, random police, `JACK_DISTANCE=1.0`, distance input, belief off).
-   - Jack's win rate went 1% → 2% → 11% → 11% → 21% → **33%** at ~100k decisions (7 min); target 21%.
-   - Mean return rose from −0.50 to ~+0.1, and episodes shortened from ~14.8 to ~11–12 decisions (Jack gets home). Entropy is still high (~2.3), so there's room to improve.
-   - **The diagnosis holds:** per-spot actions need a per-spot scorer with shared weights. The pipeline, rewards and env were fine.
-5. **Profile throughput: done** (see P1). The police belief tracker took ~92% of the time. Stage 0 now switches it off against the random police, who never read it: **54 → 658 Jack decisions/s** per process.
+**Next actions, in order:**
+1. **Step 5, the scripted bots:** `evasive` Jack and `heuristic` police (with `BeliefTracker.visitedShare()`), in `rl/bots.py` (R6.2).
+2. **R6 stage 1:** Jack (GNN) against `random`, then `heuristic` police, one night, then the whole game. Pass: Jack beats the heuristic police more often than the `shortest_path` and `evasive` bots do.
+3. **Before police training (stage 2):** speed up the belief tracker (vectorise `BeliefTracker._move`, an estimated 3–5×). Police runs need the belief on every step, at ~54 decisions/s today.
 
 **Also pending (own PR, any time):** R11, which removes the legacy game code and brings the client up to the current rules (search/clue/arrest flow, coach/alley, declare).
 
@@ -96,7 +81,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 | P1 | Env too slow for RL | improved; belief off for Jack vs belief-free bots (12×); speed up the belief tracker before police training |
 | R1 | Training stack: PettingZoo AEC + Tianshou, masked PPO | done |
 | R2 | Observation and action spec | done |
-| R3 | GNN with per-node policy head | built (`rl/gnn.py`); passes stage 0 with `layers=0`; message passing next |
+| R3 | GNN with per-node policy head | **done** (`rl/gnn.py`): passes stage 0; 2 layers learn ~5× faster per decision |
 | R4 | Belief tracking (particle filter) | done |
 | R5 | Rewards: zero-sum, potential-based shaping, asymmetric critic | done |
 | R6 | Training sequence: stages 0–3, bots, league, evaluation | stage 0 passed (GNN); stages 1–2 next |
@@ -433,7 +418,18 @@ Defined in `server/rl/encoding.py` (feature names listed there). All values are 
   - Police: 1 score per crossing (move) and 2 per spot (search / arrest).
 - **Value head:** pooled node embeddings (mean + max) plus the global features. The police critic also gets the privileged truth (Jack's location and hideout) as two extra spot features; the actor never reads it (tested).
 - Separate actor and critic networks, with the same structure for both sides. `rl/networks.py` `build(net, …)` makes either the MLP or the GNN; checkpoints record which (`net`, `hidden`, `layers`).
-- **Defaults:** hidden 64, layers 0 (milestone 1). Then add layers (planned 2–4).
+- **Results on stage 0** (Jack vs random police, random games; target 21%, random Jack 1%):
+
+  | Network | Result | Wall time |
+  |---|---|---|
+  | flat MLP | 2–7% after 300k decisions (failed) | 15 min |
+  | per-node head (`layers=0`, width 64) | 33% at ~100k decisions | 7 min |
+  | **2 layers, width 64** | **55% at ~20k decisions** | 10.4 min |
+  | 2 layers, width 32 | 22% at ~20k decisions | ~4 min |
+
+  Message passing makes Jack learn ~5× faster per decision: each spot also sees its neighbourhood (officers nearby, clues). One run each, so treat the gaps as indicative.
+- **Cost:** a training step (batch 256, actor + critic) takes ~50 ms with 0 layers, ~560 ms with 2 layers at width 64, ~250 ms at width 32. The per-node linear maps dominate (4 per layer, on all 429 nodes), not the links. The links are sparse matrices (under 1.4% non-zero); the dense version was ~35% slower.
+- **Defaults:** `gnn`, 2 layers, width 64 (`--hidden 32` for quick runs).
 - **Why:**
   - The network gets the board structure for free instead of learning adjacency from index embeddings.
   - A lesson learned at one node applies everywhere.
@@ -451,7 +447,7 @@ Defined in `server/rl/rewards.py` (`RewardConfig`).
 
 - **Outcome:** zero-sum ±1 at game end (B2).
 - **Shaping:** potential-based, `F = γ·Φ(next decision) − Φ(this decision)` between an agent's own consecutive decisions, with Φ = 0 at the end. This speeds up learning without changing which strategy is best.
-  - **Jack:** `Φ = −0.1 · dist(Jack, hideout) / maxDist`.
+  - **Jack:** `Φ = −1.0 · dist(Jack, hideout) / maxDist` (weight 0.1 was too weak: stage 0).
   - **Police:** `Φ = 0.1 · log b_loc(true Jack location) + 0.05 · log b_hideout(true hideout)`, with ε = 1e-3. It rises when police actions make the belief more right, so it rewards useful clues and empty searches without making clue count the goal (a per-clue bonus can be farmed).
   - Using hidden information in a reward is legitimate: the actor never sees it.
 - **Discount:** γ Jack 0.99, γ police 0.997 (police make many more decisions per game).
@@ -589,7 +585,7 @@ The bots double as the R7 baselines and keep a share of the self-play pool (R6.3
 | 3 | PettingZoo AEC env: acting agent only, R2 observations/actions, R5 pluggable rewards with privileged critic inputs, real outcomes in `info`, single-night mode, seeding, step cap | B2, B3, B8, R2, R5, S4 (outcomes), S6 | **done** (`d6fea4a`) |
 | 4 | Tianshou port, masked PPO, TensorBoard; R6 stage 0 | R1, B1, B6, R6.1 | **done**: stage 0 passed with the GNN per-node head (the flat MLP couldn't) |
 | 5 | Remaining bots (`evasive` Jack, `heuristic` police + `visitedShare()`); R6 stages 1–2 on whole games | R6.2, R8 | bots started (`random`, `shortest_path`, `wander`) |
-| 6 | GNN with per-node policy head, separate actor/critic | R3 | **built, brought forward**: `layers=0` passes stage 0; message passing (layers 2–4) to compare |
+| 6 | GNN with per-node policy head, separate actor/critic | R3 | **done, brought forward**: passes stage 0 (2 layers: 55% at ~20k decisions) |
 | 7 | Alternating self-play league (pool, PFSP, Elo from real matches, pruning) + evaluation | R6.3, R6.4, S4, R9 | |
 | any time | Remove the legacy game code; update the client and its server API to the current rules (one PR) | R11 | inventory ready (R11) |
 | later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
@@ -601,7 +597,7 @@ From `server/`, or use the top-level shortcuts in brackets:
 |---|---|
 | `make sync-train` | install the training dependencies (CPU torch, Tianshou, TensorBoard) |
 | `make test` [`make test-server`] | run the tests |
-| `make stage0` [`make train-stage0`] | start TensorBoard in the background (skipped if it's already up), then train stage 0; knobs `DECISIONS EPOCH ENVS EVAL POLICE FIXED_SEED JACK_DISTANCE` (`FIXED_SEED` replays one game every episode, as a pipeline check; `JACK_DISTANCE` sets Jack's distance-shaping weight; `NET` = `gnn` (default) or `mlp`, `LAYERS` = message-passing layers (default 0), `HIDDEN` = width) |
+| `make stage0` [`make train-stage0`] | start TensorBoard in the background (skipped if it's already up), then train stage 0; knobs `DECISIONS EPOCH ENVS EVAL POLICE FIXED_SEED JACK_DISTANCE` (`FIXED_SEED` replays one game every episode, as a pipeline check; `JACK_DISTANCE` sets Jack's distance-shaping weight; `NET` = `gnn` (default) or `mlp`, `LAYERS` = message-passing layers (default 2), `HIDDEN` = width (default 64)) |
 | `make tensorboard` / `make tensorboard-stop` | start / stop TensorBoard at http://localhost:6006 |
 | `make watch` | play one game on the pygame board; knobs `JACK POLICE` (a bot name or a checkpoint `.pt`), `SEED`, `NIGHT=1` (night 1 only), `DELAY` (seconds after every action, Jack's and each officer's; default 0.6), `GREEDY=1` (trained policies take their most likely action instead of sampling) |
 | `make help` | list the targets |

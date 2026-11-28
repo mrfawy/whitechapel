@@ -100,7 +100,7 @@ def main():
                    help="weight of Jack's distance-to-hideout shaping (R5)")
     p.add_argument("--net", choices=NETS, default="gnn", help="mlp (flat, B6) or gnn (R3)")
     p.add_argument("--hidden", type=int, default=None, help="width (default: mlp 256, gnn 64)")
-    p.add_argument("--layers", type=int, default=0, help="gnn message-passing layers (0: per-node head)")
+    p.add_argument("--layers", type=int, default=2, help="gnn message-passing layers (0: per-node head)")
     args = p.parse_args()
     rewards = RewardConfig(jack_distance=args.jack_distance)
     if args.police in BELIEF_FREE_POLICE:  # no belief to shape police rewards with

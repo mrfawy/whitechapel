@@ -5,7 +5,10 @@ node S + j). Messages travel along three kinds of link, each with its own weight
   board   spot-crossing and crossing-crossing (the printed map)
   jack    spot to spot, Jack's normal moves
   police  crossing to crossing, police moves (1 or 2 crossings)
-Plain PyTorch with dense, row-normalised adjacency matrices (429 x 429).
+`adjacency()` defines the links as row-normalised matrices (429 x 429). Under
+1.4% of the entries are links, so the layers multiply by them as sparse
+matrices: a message step costs O(edges), not O(nodes^2). Plain PyTorch, no
+graph library.
 
 GraphNet: per-node encoder (own features + the global features) followed by
 `layers` message-passing layers (residual + layer norm). layers=0 is the plain
@@ -53,6 +56,14 @@ def adjacency() -> Tuple[int, int, torch.Tensor]:
     return S, C, torch.from_numpy(A)
 
 
+def neighbourMean(A: torch.Tensor, h: torch.Tensor) -> torch.Tensor:
+    """For each node, the average of its neighbours' vectors: A @ h for a sparse
+    (N, N) A and a batch h (B, N, H)."""
+    B, N, H = h.shape
+    x = h.transpose(0, 1).reshape(N, B * H)
+    return torch.sparse.mm(A, x).reshape(N, B, H).transpose(0, 1)
+
+
 class MessageLayer(nn.Module):
     def __init__(self, hidden: int):
         super().__init__()
@@ -60,10 +71,10 @@ class MessageLayer(nn.Module):
         self.links = nn.ModuleList(nn.Linear(hidden, hidden, bias=False) for _ in RELATIONS)
         self.norm = nn.LayerNorm(hidden)
 
-    def forward(self, h: torch.Tensor, A: torch.Tensor) -> torch.Tensor:
+    def forward(self, h: torch.Tensor, links) -> torch.Tensor:
         m = self.own(h)
-        for r, link in enumerate(self.links):
-            m = m + link(torch.einsum("nm,bmh->bnh", A[r], h))
+        for weights, A in zip(self.links, links):
+            m = m + weights(neighbourMean(A, h))
         return h + torch.relu(self.norm(m))
 
 
@@ -73,7 +84,9 @@ class GraphNet(nn.Module):
     def __init__(self, spotFeatures: int, crossingFeatures: int, globalFeatures: int, hidden: int, layers: int):
         super().__init__()
         self.S, self.C, A = adjacency()
-        self.register_buffer("A", A, persistent=False)  # rebuilt from the board, not saved
+        # one sparse matrix per relation, rebuilt from the board, not saved
+        for r in range(len(RELATIONS)):
+            self.register_buffer(f"A{r}", A[r].to_sparse(), persistent=False)
         self.spotIn = nn.Sequential(nn.Linear(spotFeatures + globalFeatures, hidden), nn.ReLU())
         self.crossingIn = nn.Sequential(nn.Linear(crossingFeatures + globalFeatures, hidden), nn.ReLU())
         self.layers = nn.ModuleList(MessageLayer(hidden) for _ in range(layers))
@@ -83,8 +96,9 @@ class GraphNet(nn.Module):
             return torch.cat([x, globals_[:, None, :].expand(-1, x.shape[1], -1)], dim=2)
 
         h = torch.cat([self.spotIn(withGlobals(spots)), self.crossingIn(withGlobals(crossings))], dim=1)
+        links = [getattr(self, f"A{r}") for r in range(len(RELATIONS))]
         for layer in self.layers:
-            h = layer(h, self.A)
+            h = layer(h, links)
         return h
 
 

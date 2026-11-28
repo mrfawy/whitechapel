@@ -11,7 +11,7 @@ POLICE ?= random
 FIXED_SEED ?=  # set to replay one fixed game every episode (pipeline check)
 JACK_DISTANCE ?=  # weight of Jack's distance shaping (default: RewardConfig)
 NET ?=  # mlp or gnn (default: gnn)
-LAYERS ?=  # gnn message-passing layers (default: 0, the per-node head)
+LAYERS ?=  # gnn message-passing layers (default: 2; 0 = the per-node head)
 HIDDEN ?=  # network width (default: mlp 256, gnn 64)
 
 # watch knobs: make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3

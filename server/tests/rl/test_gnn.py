@@ -10,7 +10,7 @@ torch = pytest.importorskip("torch")  # needs the train group
 from rl import policies
 from rl.common import Side
 from rl.env import WhitechapelEnv
-from rl.gnn import GraphActor, GraphCritic, adjacency
+from rl.gnn import GraphActor, GraphCritic, GraphNet, adjacency, neighbourMean
 from rl.policies import batch
 
 
@@ -84,3 +84,12 @@ def test_gnn_checkpoint_round_trip(env, tmp_path):
     loaded, side, _ = policies.loadActor(path)
     obs = observeTurn(env, Side.jack)
     assert side == Side.jack and torch.allclose(actor(batch(obs))[0], loaded(batch(obs))[0])
+
+
+def test_sparse_links_compute_the_same_as_the_dense_matrices():
+    S, C, A = adjacency()
+    net = GraphNet(4, 4, 2, hidden=8, layers=1)
+    h = torch.randn(3, S + C, 8)
+    for r in range(A.shape[0]):
+        sparse = getattr(net, f"A{r}")
+        assert torch.allclose(neighbourMean(sparse, h), torch.einsum("nm,bmh->bnh", A[r], h), atol=1e-5)

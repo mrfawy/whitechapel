@@ -29,6 +29,9 @@ class Policy(ABC):
     def name(self) -> str:
         return type(self).__name__
 
+    def startEpisode(self, rng: random.Random) -> None:
+        """Called before each episode (game) the policy plays; nothing by default."""
+
     @abstractmethod
     def act(self, env: WhitechapelEnv, rng: random.Random) -> int:
         """A legal action for `self.side`, whose turn it is in `env`."""

@@ -24,6 +24,10 @@ train-stage0:
 	$(MAKE) -C server stage0
 watch:
 	$(MAKE) -C server watch
+league:
+	$(MAKE) -C server league
+league-status:
+	$(MAKE) -C server league-status
 
 docker-build:
 	docker-compose build

@@ -29,3 +29,4 @@ server/.venv
 # training outputs
 server/training/checkpoints
 server/training/logs
+server/training/leagues

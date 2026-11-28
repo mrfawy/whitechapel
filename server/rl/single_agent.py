@@ -57,6 +57,7 @@ class SingleAgentEnv(gymnasium.Env):
         if seed is not None:
             self.rng.seed(seed)
         self.env.reset(seed=seed)
+        self.opponent.startEpisode(self.rng)
         self._opponentPlays()
         return self.env.observe(self.side), {"jack_won": 0.0, "outcome": 0}
 

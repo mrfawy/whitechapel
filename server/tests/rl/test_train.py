@@ -54,3 +54,22 @@ def test_init_takes_the_checkpoints_shape_and_side(tmp_path):
     assert "-init-" in runName(args, Side.jack, None)
     with pytest.raises(SystemExit, match="jack checkpoint"):
         initFrom(parseArgs(["--side", "police", "--init", str(path)]), Side.police)
+
+
+def test_workers_with_a_network_opponent_do_not_hang(tmp_path):
+    # Forked workers copy the parent's PyTorch locks; once the parent has used
+    # PyTorch, a worker running a network opponent could wait on one forever.
+    # vectorEnv starts its workers with spawn. The scenario runs as its own
+    # process (scripts/workers_with_a_network_opponent.py), so a hang fails this
+    # test with a timeout instead of freezing the suite.
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    server = Path(__file__).resolve().parents[2]
+    script = Path(__file__).parent / "scripts" / "workers_with_a_network_opponent.py"
+    env = {**os.environ, "PYTHONPATH": str(server)}
+    result = subprocess.run([sys.executable, str(script), str(tmp_path / "police.pt")],
+                            cwd=server, env=env, capture_output=True, text=True, timeout=180)
+    assert result.returncode == 0 and "finished" in result.stdout, result.stderr[-2000:]

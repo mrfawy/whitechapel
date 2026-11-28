@@ -13,6 +13,7 @@ The guideline for training AI players for *Letters from Whitechapel*. It records
 4. **Fail loudly.** Illegal actions and impossible game lengths raise errors; they are never silently ignored.
 5. **Watch training in TensorBoard**, not in console dumps.
 6. **One decision at a time.** Discuss items singly, with short pros and cons.
+7. **Readable, organised code.** One class per file (the original engine's `events/`, `commands/`, `Game.py` and `fsm/GameEndState.py` catalogs may keep theirs), databases only through an ORM (SQLAlchemy, no SQL strings), small packages with clear names.
 
 ## How to use this document
 
@@ -30,24 +31,20 @@ Each item gives the problem (as found in the original code), the decision, and w
 
 ## Where we are
 
-**Steps 1–6 are done** (belief tracker, env-correctness batch, PettingZoo env, Tianshou training, scripted bots and runner, GNN). J0 and J1 (one night) passed with the GNN; the flat MLP couldn't pass J0. **Decided:** the self-play league (R6.3) replaces the manual ladder. It is built (`make league`); next is the long unattended run. See [section 6](#6-order-of-work) for the full order of work.
+**Steps 1–7 are built** (belief tracker, env-correctness batch, PettingZoo env, Tianshou training, scripted bots and the training runner, GNN, self-play league). The GNN passed J0 and J1 (one night); the flat MLP couldn't pass J0. **Decided:** the self-play league (R6.3) replaces running the opponent ladders by hand. See [section 6](#6-order-of-work) for the full order of work.
 
-**Stage 0 findings** (Jack vs random police, one night per game; a random Jack wins 1%, the pass mark is 21%):
-- **The pipeline works:** on one fixed game (`FIXED_SEED=3`) a flat MLP reaches 60–74%.
-- **The weak "go home" shaping slowed exploration** (worth ~0.005 per step at weight 0.1). Weight 1.0 is now the default (`RewardConfig.jack_distance`).
-- **The flat MLP can't generalise across random games:** 2–7% after 300k decisions, even with a per-spot "distance to my hideout" input. Per-spot actions need a per-spot scorer with shared weights.
-- **The GNN passes:** the per-node head alone reaches 33% at ~100k decisions; with 2 message-passing layers, **55% at ~20k decisions** (R3 has the comparison). It is now the default network.
-- **The env is 12× faster** when nobody reads the police belief (P1). The tracker itself still needs speeding up before police training.
+**What training has taught us so far:**
+- **The pipeline works:** on one fixed game (`FIXED_SEED=3`) even a flat MLP reaches 60–74% (R6.1).
+- **The "go home" shaping must be strong enough** to guide exploration: weight 1.0, not 0.1 (R5).
+- **Per-spot actions need a per-spot scorer:** the flat MLP couldn't generalise across random games (2–7% after 300k decisions); the GNN learned (55% at ~20k decisions with 2 message-passing layers, R3).
+- **Skills carry up with `--init`:** starting from the J0 graduate, J1 reached 85% of single nights against the heuristic police (the `evasive` bot: 78%).
+- **One-night training doesn't carry over to later nights:** that same Jack wins 0% of whole games against the heuristic police, so real training uses whole games (R8).
+- **Speed:** the env is 12× faster when nobody reads the police belief; the belief tracker itself stays as it is (vectorising gave only ~20%), so police training scales with more cores (P1).
 
-**Next actions, in order** (decided: the self-play league of R6.3 replaces the manual ladder):
-1. **Step 5, the scripted bots: done.** `evasive` Jack and `heuristic` police, with `BeliefTracker.visitedShare()`. All policies implement one `Policy` interface in `rl/policies/` (R6.2), so scripted rules and trained networks are interchangeable. The bot-against-bot table (R6.2) gives the ladder's baselines.
-2. **A general stage runner: done.** `training/train.py` (`make train`) trains either side against any frozen policy (a name or a checkpoint), for one night or the whole game, with each rung's pass check (`--metric win|arrest`, `--target` over a random learner, or `--pass-at` an absolute rate). It replaces `stage0.py`; `make stage0` / `make train-stage0` remain as the J0 shortcut.
-3. **J1 (one night): passed.** Run `jack-vs-heuristic-gnn2-night-init-20261127-185629`, starting from the J0 graduate: 36% → 73% → **85%** at ~41k decisions (27 min), above the `evasive` bot's 78%. The training step the league reuses works, and `--init` carries skills up.
-   - **Finding: one-night training doesn't carry over to later nights.** Over whole games this Jack wins only 7% against random police and 0% against heuristic police (`evasive`: 77% / 17%). In 40 games against random police he gets past night 1 in 35, then runs out of moves on night 2 in 19. Nights 2–4 look different (night indicator, earlier crime scenes, fewer tokens, police starting where they ended), and he never trained on them.
-   - So the league trains **whole games** (R8); one-night rungs are only quick pipeline checks.
-4. **Belief tracker speed-up: dropped.** Vectorising gave only ~20%, not worth the extra code (P1); police training scales with parallel envs instead.
-5. **The league: built** (R6.3, `make league`, `make league-status`). A short run on this machine checks it end to end.
-6. **Run the league unattended** on the big machine for days (`make league`, which resumes after a crash); watch it in TensorBoard (`league-<name>` plus each generation's run) and with `make watch`.
+**Next actions, in order:**
+1. **League check run on this machine** (in progress): a small league (`smoke`: 2 generations, 2048-decision budget, 2-game matches) to confirm the whole loop on real games.
+2. **Long unattended run** on a bigger machine: `make league` (it resumes after a crash). Watch it in TensorBoard (`league-<name>` and each generation's run), `make league-status`, and `make watch` with the best checkpoints.
+3. **Then, depending on what the league shows:** the fixed-yardstick evaluation (R6.4), more envs or a bigger budget per generation, or exploiters if it stalls (R6.3).
 
 **Also pending (own PR, any time):** R11, which removes the legacy game code and brings the client up to the current rules (search/clue/arrest flow, coach/alley, declare).
 
@@ -70,7 +67,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 | S1 | Game ends inside observation code | fixed |
 | S2 | Operator-precedence bug in `CluesAndSuspicion` | fixed |
 | S3 | Empty police mask can hang the game | not reachable (officers can always stay put) |
-| S4 | Win-rate and Elo bookkeeping are meaningless | outcomes fixed; league rebuilt at step 7 |
+| S4 | Win-rate and Elo bookkeeping are meaningless | fixed: real outcomes, real matches and Elo in the league (R6.3) |
 | S5 | Ray unpinned; removed RLlib APIs | fixed: uv + lockfile |
 | S6 | Env tests disagree with the env | fixed |
 | S7 | Jack reward shaping isn't potential-based | resolved by R5 |
@@ -114,7 +111,7 @@ Each item gives the problem (as found in the original code), the decision, and w
   - The PettingZoo AEC env with two agents, `jack` and `police`. One police network acts for officers 1–5 in turn (R9).
   - Observations and actions (R2), rewards (R5), policies behind one interface, scripted or trained (R6.2), and the single-agent wrapper that trains one side against a frozen opponent.
 - **Networks** (`rl/networks/gnn/`, R3): a graph network on the board. Each side has its own actor and critic (R3, "Networks per side").
-- **Training** (`server/training/`): Tianshou 2.0 masked PPO, one rung of the training ladders at a time (`train.py`, R6.1), logged to TensorBoard; `watch.py` shows a game on the pygame board.
+- **Training** (`server/training/`): Tianshou 2.0 masked PPO. `train.py` trains one side against a frozen opponent (R6.1); the self-play league (`league/`, R6.3) runs it generation after generation, alternating sides; everything logs to TensorBoard; `watch.py` shows a game on the pygame board.
 
 **Design intentions (user):**
 1. **Random setup is intentional.** In the real game Jack picks his targets and the police placement follows set rules. Both networks should play well whatever the setup, so `Hell` randomises it.
@@ -123,10 +120,10 @@ Each item gives the problem (as found in the original code), the decision, and w
    - Jack sees what a Jack player sees (B8).
    - The police see the public state plus the belief the engine computes. The network is given the belief rather than having to infer it from raw history.
 4. **Police are individuals who coordinate.** One network decides for all five, officer by officer, and each decision sees what the earlier officers did (R9).
-5. **Training alternates:** Jack learns against frozen police, then police learn against frozen Jacks. Each side first climbs a ladder of ever-stronger opponents (R6.1); in self-play, opponents are sampled from a pool of earlier versions (R6.3).
+5. **Training alternates:** Jack learns against frozen police, then police learn against frozen Jacks. The self-play league (R6.3) does this automatically, sampling opponents from a pool of scripted bots and earlier networks, weighted toward the hard ones.
 6. **Both sides matter;** the README leans toward a strong police AI.
 
-**Constraints:** training runs on this machine (8 CPU cores, 31 GB RAM, no GPU), so torch is installed CPU-only (`server/pyproject.toml`; remove the CPU index block on a GPU machine).
+**Constraints:** development runs on this machine (8 CPU cores, 31 GB RAM, no GPU), so torch is installed CPU-only (`server/pyproject.toml`; remove the CPU index block on a GPU machine). The long league run is meant for a bigger machine.
 
 ---
 
@@ -251,7 +248,7 @@ Any one of these explains "the model never learns", whatever the network. The or
   - Sampling from a softmax over raw Elo (~1000) overflowed to NaN.
 - **Decision (user):** keep the design (a pool of past versions, Elo ratings, pruning the weakest) and fix the bookkeeping:
   - Real outcomes in `info`. **Done:** the env reports `outcome` (an `Outcome` enum) and `winner` (a `Side`).
-  - Real evaluation matches and overflow-safe Elo sampling. Step 7.
+  - Real evaluation matches and overflow-safe Elo sampling. **Done** in the self-play league (R6.3).
 
 ### S5. Ray was unpinned; the code used removed RLlib APIs
 - **Fix:** uv with `server/pyproject.toml`, `server/uv.lock` and Python 3.11 (`server/.python-version`).
@@ -480,8 +477,8 @@ Defined in `server/rl/reward_config.py` (`RewardConfig`, the weights) and `serve
 ### R6. Training procedure (implementation spec)
 Numbers marked *(default)* are starting values to tune, not requirements.
 
-#### R6.1 Stages: two opponent ladders, then self-play
-**Decided:** the self-play league (R6.3) replaces running the ladders by hand. With the scripted bots in its pool, the league's first generations play out the same ladder automatically. The ladders below stay as the reference: their rungs and the bot-against-bot table (R6.2) are the baselines for judging the league, and J0 (passed) and J1 (running) validate the training step the league reuses.
+#### R6.1 The opponent ladders (reference) and the training runner
+**Decided:** the self-play league (R6.3) replaces running the ladders by hand. With the scripted bots in its pool, the league's first generations play out the same ladder automatically. The ladders below stay as the reference: their rungs and the bot-against-bot table (R6.2) are the baselines for judging the league, and J0 and J1 (both passed) validated the training step the league reuses.
 
 Each side climbs its own **ladder of ever-stronger frozen opponents**: scripted bots first, then the other side's trained networks. **Each rung starts from the previous rung's graduate** (`--init <checkpoint>`, `INIT=`), so skills carry up the ladder; only J0 and P0 start from scratch. The top of both ladders is alternating self-play (R6.3), whose opponent pools start with each ladder's graduates. Each rung must pass its check before the next one starts. **If a check fails, fix the pipeline or env first; don't tune past it.**
 
@@ -504,9 +501,7 @@ Each side climbs its own **ladder of ever-stronger frozen opponents**: scripted 
 
 **Then the self-play league** (R6.3): Jack and police in turn, each against a frozen pool of the other side, seeded with the scripted bots (and any ladder graduates). Pass: ratings keep rising, and the best networks keep beating the fixed scripted bots (R6.4).
 
-**Order:** the ladders interleave. J1 and P0–P2 need only the scripted bots (all done); P3 needs a trained Jack; J2 needs a trained police network. The police rungs need the belief on every step, so **speed up the belief tracker before P0** (P1).
-
-**The runner** (`training/train.py`, `make train`) trains any rung:
+**The runner** (`training/train.py`, `make train`) trains any rung by hand; the league calls the same training step (`train.run`):
 - `--side jack|police`: the learner.
 - `--opponent`: any `Policy` (`rl.policies.make`): a scripted one by name or a checkpoint path.
 - `--episode night|game`.
@@ -568,10 +563,10 @@ Over whole games the heuristic police's hideout belief narrows night after night
 |---|---|
 | `players` | id, side, kind (bot / network), name (unique per side: `random` plays both), checkpoint path, parentId (the player it started from), rating, games played, active (false once pruned), created |
 | `matches` | jackId, policeId, games, jackWins, arrests, seed, created: real results only, so ratings can always be recomputed |
-| `generations` | learner side, parentId (starting point), candidateId, training run (TensorBoard name), trainRate (win rate against the mix), accepted, started, finished (empty: interrupted) |
+| `generations` | learner side, parentId (starting point), candidateId, training run (TensorBoard name), trainRate (win rate against the mix), randomRate (a random learner's win rate against the same mix), accepted, started, finished (empty: interrupted) |
 | `flags` | milestones passed, e.g. `bootstrapped` |
 
-**Bootstrap** (no registry yet): add the scripted bots (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`) and one **`plain`** network per side (a GNN with random weights, saved as a checkpoint so it's a pool member like any other); then play a round-robin between all Jacks and all police to give everyone a starting rating.
+**Bootstrap** (no registry yet): add the scripted bots (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`) and one **`plain`** network per side (a GNN with random weights, saved as a checkpoint so it's a pool member like any other); then play a round-robin between all Jacks and all police to give everyone a starting rating. An interrupted bootstrap completes on the next start (only the missing players and pairs), and is marked done at the very end.
 
 **One generation:**
 1. **Learner side:** alternate Jack and police.
@@ -579,35 +574,39 @@ Over whole games the heuristic police's hideout belief narrows night after night
 3. **Opponents:** a mix over the other side's pool, with a new opponent drawn each episode.
    - Prioritised fictitious self-play (PFSP, AlphaStar): weight `(1 − p)²`, where `p` is the learner's predicted chance of beating that opponent (from the ratings), so harder opponents come up more.
    - A fixed share *(default 20%)* goes uniformly to older players and the scripted bots, so old lessons aren't forgotten.
-4. **Train** with the `train.py` training step (`train.run`) for a fixed budget *(default 50k decisions)*, whole games (R8), starting from the parent (`--init`). The opponent is a `PolicyMix` (`rl/policies/mix.py`): one member drawn per game. Training stops early once the learner beats the mix at the hurdle rate.
+4. **Train** with the `train.py` training step (`train.run`) for a fixed budget *(default 50k decisions)*, whole games (R8), starting from the parent (`--init`). The opponent is a `PolicyMix` (`rl/policies/mix.py`): one member drawn per game. Training stops early once the learner passes the hurdle (below).
 5. **Hurdle:** evaluate the candidate against the pool on fixed seeds.
    - It plays an evaluation match *(default 20 whole games, fixed seeds per pairing)* against every opponent; ratings update from each.
-   - It joins the pool if its rating beats its parent's by `margin` *(default 0)*, or its win rate against the mix in training reached the hurdle *(default 55%)*.
-   - Otherwise the generation is logged as rejected, and the side's next generation starts again from its best network.
+   - It joins the pool if its rating beats its parent's by `margin` *(default 0)*, or if it passed the **hurdle** in training: its win rate against the mix beat a random learner's (same side, same mix) by `hurdleGain` *(default +10 points)*.
+   - **Why relative:** the first check run had a fixed 55% hurdle, but against a mix holding the random Jack and the untrained `plain-jack`, a *random* police player already wins 60%. A fixed bar can be passed by a network worse than random, or be out of reach against a strong mix.
+   - Otherwise it is retired, the generation is logged as rejected, and the side's next generation starts again from its best network.
+   - **Kept on purpose:** a rejected candidate's matches still move its opponents' ratings (plain Elo, so ratings can always be recomputed from the matches), and a candidate accepted on the hurdle but rated low can be pruned in the same generation.
 6. **Ratings:** Elo from the evaluation matches only (K = 32, start 1000). The registry keeps every match, so a later switch to OpenSkill (a TrueSkill-like library that also tracks how certain each rating is) can recompute everything.
-7. **Pruning:** at most *(default 10)* networks per side. Never prune the scripted bots or the side's best, and keep a few old snapshots spread across the history.
-
-**Code style (user):** one class per file, and database access only through the ORM (no SQL strings).
+7. **Pruning:** at most *(default 10)* networks per side; the lowest-rated go first. Never the scripted bots or the side's best. (Keeping a few old snapshots spread across the history is a possible later refinement.)
 
 **Unattended running:**
-- Each step is a database transaction, so a crash or reboot resumes where it stopped (`make league` restarts the loop; an interrupted generation is marked rejected and redone).
-- **Code** (`training/league/`, one class per file):
-  - `models/`: the SQLAlchemy models `Player`, `Match`, `Generation`, `Flag`, the `PlayerKind` enum and the declarative `Base`.
-  - `registry.py`: `Registry`, every query and update through the ORM; each write is one transaction (rolled back on error).
-  - `league_config.py`: `LeagueConfig`. `league.py`: `League` (bootstrap, generations, hurdle, pruning, TensorBoard curves).
-  - `ratings.py`: Elo and PFSP weights (functions). `matches.py`: `play()`, the evaluation games; `match_result.py`: `MatchResult`.
-  - `standings.py`: the text of `make league-status`. `__main__.py`: the command line.
-  - `training/train_result.py`: `TrainResult`, what `train.run()` returns.
-  - **Tests:** `tests/rl/test_league.py` (77, ~10 s) runs everything with stand-ins for games and training: ratings, registry, bootstrap, selection and mix weights, the hurdle, rating updates, pruning, resume, `PolicyMix`.
-- Each generation is an ordinary TensorBoard run, and the league adds curves of its own: ratings over time, and the best networks' win rates against each scripted bot.
-- `make watch` can play the current best Jack against the current best police at any time.
+- Each step is a database transaction, so a crash or reboot resumes where it stopped (`make league` restarts the loop). An interrupted generation is marked rejected, its candidate is retired, and that side gets its turn again.
+- Each generation is an ordinary TensorBoard run. The league adds its own curves (`league-<name>`): the best rating per side, each side's pool size, each candidate's rating and whether it was accepted, and the scripted bots' ratings.
+- `make league-status` lists the players and ratings with checkpoint paths, so `make watch` can play the current best Jack against the current best police at any time.
+- **Worker processes start with spawn, not fork** (`train.vectorEnv`). A forked worker copies the parent's memory, including PyTorch's internal locks; once the parent has run a network (the league does, in its bootstrap), a worker that runs a network opponent can wait forever on a lock that was copied while held. The first league run froze this way; the earlier runs only had scripted opponents in the workers. Spawned workers start fresh, at the cost of a few seconds' start-up. Test: `test_workers_with_a_network_opponent_do_not_hang` (it fails with a timeout if fork comes back).
+
+**Code** (`training/league/`, one class per file):
+
+- `models/`: the SQLAlchemy models `Player`, `Match`, `Generation`, `Flag`, the `PlayerKind` enum and the declarative `Base`.
+- `registry.py`: `Registry`, every query and update through the ORM; each write is one transaction (rolled back on error).
+- `league_config.py`: `LeagueConfig`. `league.py`: `League` (bootstrap, generations, hurdle, pruning, TensorBoard curves).
+- `ratings.py`: Elo and PFSP weights (functions). `matches.py`: `play()`, the evaluation games; `match_result.py`: `MatchResult`.
+- `standings.py`: the text of `make league-status`. `__main__.py`: the command line.
+- `training/train_result.py`: `TrainResult`, what `train.run()` returns.
+- **Tests:** `tests/rl/test_league.py` (77, ~10 s) runs everything with stand-ins for games and training: ratings, registry, bootstrap, selection and mix weights, the hurdle, rating updates, pruning, resume, `PolicyMix`.
 
 **Compute:** police generations run at the belief tracker's speed (~54 decisions/s per process); it stays as is (P1), so more cores (parallel envs) is the way to faster police generations. On this 8-core machine a few days give some tens of generations; a bigger machine scales with more parallel envs.
 
 **Later, if the league stalls:** exploiters (AlphaStar), i.e. extra learners trained only against the current best to expose its weaknesses, or PSRO-style meta-strategies (Appendix B.8).
 
 #### R6.4 Evaluation and metrics
-- **Fixed yardstick:** every checkpoint plays *(default)* 200 games against each scripted bot of the other side, with fixed seeds, so results are comparable across checkpoints.
+- **In the league now:** each candidate plays a match *(default 20 whole games, fixed seeds per pairing)* against every member of the other side's pool, scripted bots included; the Elo ratings come from these.
+- **To add: a fixed yardstick:** periodically, the best network of each side plays *(default)* 200 games against each scripted bot of the other side, with fixed seeds, logged to TensorBoard, so progress is comparable across generations independently of the changing pool.
 - **Game outcomes** come from the env's `info`, never from reward sums.
 - **TensorBoard** (`training/logs/tb/<run>`):
   - **Logged now:** Tianshou's train/test stats (returns, episode lengths), its update stats (actor, critic and entropy losses), and the learner's evaluation rate `eval/<metric>_rate` (win or arrest) against a random learner's `eval/random_<metric>_rate`.
@@ -625,14 +624,14 @@ Over whole games the heuristic police's hideout belief narrows night after night
   - `checkpoints.py`: the checkpoint format (`save`, `loadActor`).
 - **`server/training/`:**
   - `train.py`: the training step (`run()`), for any side and opponent; `make train` runs it by hand (R6.1).
-  - `league/`: the self-play league (R6.3).
+  - `train_result.py`: `TrainResult`, what `run()` returns.
+  - `league/`: the self-play league (R6.3, its code listed there).
   - `watch.py`: play one game on the pygame board with any mix of bots and checkpoints.
-  - The self-play league (R6.3) and evaluation (R6.4) at step 7.
 - **Env options:** `single_night` (R8), `rewards=RewardConfig(...)`, `police_belief` (P1), `render_mode="human"` (the pygame board), `reset(seed=…)`. The Time-of-the-Crime distribution becomes an option when a rung needs it.
 
 ### R7. Non-RL baselines and other approaches (later)
 - **Information-set MCTS police:** sample Jack positions from the belief particles and plan by simulation. Often very strong in hidden-movement pursuit games.
-  - **First benchmark** after stage 3 works.
+  - **First benchmark** once the league produces strong police networks.
   - Possibly also a teacher for the police network (imitation).
 - **Heuristic police** built on the README's path-count and min-cut tools.
 - **R-NaD (DeepNash), ReBeL / Student of Games:** references only, relevant if self-play plateaus.
@@ -673,7 +672,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
   - **`Game.py` legacy fields:** `currentState`, `turn`, `gameOver`, `cache`, `navGraph`, `kills`, `clues`, `hideouts`, `currentNight`, `highlighted*`. Because of them, `getGameSate()` reports `gameOver` from a field that is always `False` (it should use `getStatus()`), `highlightedEdges` is always empty, and `killsLeft` is hard-coded to 10.
   - **`app.py` handlers:** `candidate`, `start/move`, `place/kill`, `place/police`, `next/normal`, `next/alley`, `next/coach`, `move/police/ai` (+ `handlePoliceAI`) and `future`. They use names that are never imported (`GameStateType`, `StartMoveState`, `ai`) and fail with a `NameError`. Several imports are unused.
   - **`JackTracker`:** its own old hideout belief (`jackGoal_belief`, `excludeFromHideoutBelief`), which `BeliefTracker` replaced and nothing reads, plus unused imports (`NavTree`, `GraphTraversal`, graph classes).
-  - **Checked by a trial removal** (reverted, to be redone in that PR): the 98 tests still pass, and the remaining web-server handlers work (Flask-SocketIO test client: `newGame`, `gameState`, `board`, `board/police`, `board/jack`, `degree`). The human-player tools (`path/shortest`, `path/simple`, `mincut`, `alley`, `degree`) are current and stay.
+  - **Checked by a trial removal** (reverted, to be redone in that PR): the tests at the time (98) still passed, and the remaining web-server handlers work (Flask-SocketIO test client: `newGame`, `gameState`, `board`, `board/police`, `board/jack`, `degree`). The human-player tools (`path/shortest`, `path/simple`, `mincut`, `alley`, `degree`) are current and stay.
 - **Client out of date (`client/src/`):**
   - **Unreachable states:** `fsm/StartMoveState.js`, `fsm/CorpseOnSideWalkState.js` and `fsm/AlarmWhistlesState.js`. They are entered on the old numeric state ids 1–3 (`FSMSlice.js`), which the server no longer sends.
   - **Buttons that call dead handlers:** coach / alley / normal in `EscapeInTheNightState.js` (`next/*`), and the night button in `HuntingTheMonsterState.js` (`night/advance`, which never had a handler).
@@ -699,7 +698,8 @@ Over whole games the heuristic police's hideout belief narrows night after night
 | 4 | Tianshou port, masked PPO, TensorBoard; R6 stage 0 | R1, B1, B6, R6.1 | **done**: stage 0 passed with the GNN per-node head (the flat MLP couldn't) |
 | 5 | Scripted bots and the policy interface; a general training runner (`--init`); J1 as the last manual rung | R6.1, R6.2, R8 | **done**: J1 passed one night (85%); whole games go to the league |
 | 6 | GNN with per-node policy head, separate actor/critic | R3 | **done, brought forward**: passes stage 0 (2 layers: 55% at ~20k decisions) |
-| 7 | The self-play league (sqlite registry, bootstrap with bots + `plain` networks, PFSP opponent mix, hurdle, Elo, pruning, resume) + evaluation; replaces the manual ladder | R6.3, R6.4, S4, R9 | **built**; next: the long unattended run |
+| 7 | The self-play league (sqlite registry via SQLAlchemy, bootstrap with bots + `plain` networks, PFSP opponent mix, hurdle, Elo, pruning, resume); replaces the manual ladder | R6.3, S4, R9 | **built** (`331c93e`); check run in progress |
+| 8 | The long unattended league run on a bigger machine; then the fixed-yardstick evaluation | R6.3, R6.4 | next |
 | any time | Remove the legacy game code; update the client and its server API to the current rules (one PR) | R11 | inventory ready (R11) |
 | later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
 
@@ -708,7 +708,7 @@ From `server/`, or use the top-level shortcuts in brackets:
 
 | Command | What it does |
 |---|---|
-| `make sync-train` | install the training dependencies (CPU torch, Tianshou, TensorBoard) |
+| `make sync-train` | install the training dependencies (CPU torch, Tianshou, TensorBoard, SQLAlchemy) |
 | `make test` [`make test-server`] | run the tests |
 | `make train` | start TensorBoard in the background (skipped if it's already up), then train one rung (R6.1); knobs `SIDE` (jack/police), `OPPONENT` (a policy name or a checkpoint `.pt`), `EPISODE` (night/game), `METRIC` (win/arrest), `TARGET` / `PASS_AT`, `DECISIONS EPOCH ENVS EVAL`, `FIXED_SEED` (replay one game every episode, as a pipeline check), `INIT` (start from a checkpoint), `JACK_DISTANCE` (Jack's distance-shaping weight), `NET` (`gnn` default, or `mlp`), `LAYERS` (default 2), `HIDDEN` (default 64) |
 | `make stage0` [`make train-stage0`] | J0: `make train` with Jack against random police, one night |

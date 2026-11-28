@@ -31,8 +31,12 @@ Python dependencies are managed with [uv](https://docs.astral.sh/uv/) (`server/p
 make server-setup      # game server dependencies
 make test-server       # run the tests
 make run-server        # game server (with make run-client for the React client)
-make -C server sync-train
-make train-stage0      # train (starts TensorBoard at http://localhost:6006 first)
+make -C server sync-train   # training dependencies (CPU torch, Tianshou, TensorBoard, SQLAlchemy)
+make league            # the self-play league: trains Jack and police in turn, resumes after a crash
+make league-status     # the league's players and ratings, with checkpoint paths
+make train             # train one side against one opponent by hand (see doc/rl-review.md R6.1)
+make watch             # watch a game on the pygame board (bots or checkpoints)
+make tensorboard       # training curves at http://localhost:6006
 make -C server help    # all server/training targets
 ```
 

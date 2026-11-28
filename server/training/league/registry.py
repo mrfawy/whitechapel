@@ -117,9 +117,10 @@ class Registry:
         self.session.get(Generation, id).candidateId = candidate
         self._commit()
 
-    def finishGeneration(self, id: int, run: str, trainRate: float, candidate: Optional[int], accepted: bool):
+    def finishGeneration(self, id: int, run: str, trainRate: float, randomRate: float,
+                         candidate: Optional[int], accepted: bool):
         generation = self.session.get(Generation, id)
-        generation.run, generation.trainRate = run, trainRate
+        generation.run, generation.trainRate, generation.randomRate = run, trainRate, randomRate
         generation.candidateId, generation.accepted = candidate, accepted
         generation.finished = datetime.now()
         self._commit()

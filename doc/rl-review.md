@@ -30,7 +30,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 
 ## Where we are
 
-**Steps 1–4 and 6 are done** (belief tracker, env-correctness batch, PettingZoo env, Tianshou training, GNN). **Stage 0 (rung J0) passed with the GNN** (R3, step 6 brought forward); the flat MLP could not pass it. Step 5 is under way: the scripted bots, the policy interface and the general training runner are done; the training ladders (R6.1) are next, starting with J1. See [section 6](#6-order-of-work) for the full order of work.
+**Steps 1–6 are done** (belief tracker, env-correctness batch, PettingZoo env, Tianshou training, scripted bots and runner, GNN). J0 and J1 (one night) passed with the GNN; the flat MLP couldn't pass J0. **Decided:** the self-play league (R6.3) replaces the manual ladder; next are the belief speed-up and building the league. See [section 6](#6-order-of-work) for the full order of work.
 
 **Stage 0 findings** (Jack vs random police, one night per game; a random Jack wins 1%, the pass mark is 21%):
 - **The pipeline works:** on one fixed game (`FIXED_SEED=3`) a flat MLP reaches 60–74%.
@@ -42,7 +42,9 @@ Each item gives the problem (as found in the original code), the decision, and w
 **Next actions, in order** (decided: the self-play league of R6.3 replaces the manual ladder):
 1. **Step 5, the scripted bots: done.** `evasive` Jack and `heuristic` police, with `BeliefTracker.visitedShare()`. All policies implement one `Policy` interface in `rl/policies/` (R6.2), so scripted rules and trained networks are interchangeable. The bot-against-bot table (R6.2) gives the ladder's baselines.
 2. **A general stage runner: done.** `training/train.py` (`make train`) trains either side against any frozen policy (a name or a checkpoint), for one night or the whole game, with each rung's pass check (`--metric win|arrest`, `--target` over a random learner, or `--pass-at` an absolute rate). It replaces `stage0.py`; `make stage0` / `make train-stage0` remain as the J0 shortcut.
-3. **J1, running now:** Jack (GNN, from the J0 graduate) against `heuristic` police, one night (`make train SIDE=jack OPPONENT=heuristic PASS_AT=0.78 INIT=…`). It validates the training step the league reuses.
+3. **J1 (one night): passed.** Run `jack-vs-heuristic-gnn2-night-init-20261127-185629`, starting from the J0 graduate: 36% → 73% → **85%** at ~41k decisions (27 min), above the `evasive` bot's 78%. The training step the league reuses works, and `--init` carries skills up.
+   - **Finding: one-night training doesn't carry over to later nights.** Over whole games this Jack wins only 7% against random police and 0% against heuristic police (`evasive`: 77% / 17%). In 40 games against random police he gets past night 1 in 35, then runs out of moves on night 2 in 19. Nights 2–4 look different (night indicator, earlier crime scenes, fewer tokens, police starting where they ended), and he never trained on them.
+   - So the league trains **whole games** (R8); one-night rungs are only quick pipeline checks.
 4. **Speed up the belief tracker** (vectorise `BeliefTracker._move`, an estimated 3–5×). Police training needs the belief on every step, at ~54 decisions/s today.
 5. **Build the league** (R6.3): the sqlite registry, bootstrap, opponent mix with PFSP, hurdle, Elo, pruning and resume. Then a short test run.
 6. **Run the league unattended** on the big machine for days; watch it in TensorBoard and with `make watch`.
@@ -87,7 +89,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 | R3 | GNN with per-node policy head | **done** (`rl/gnn.py`): passes stage 0; 2 layers learn ~5× faster per decision |
 | R4 | Belief tracking (particle filter) | done |
 | R5 | Rewards: zero-sum, potential-based shaping; asymmetric police critic | done |
-| R6 | Training sequence: ladders as reference, then the self-play league | J0 passed (GNN); J1 running; league designed (R6.3), built after the belief speed-up |
+| R6 | Training sequence: ladders as reference, then the self-play league | J0 and J1 (one night) passed; league designed (R6.3), built after the belief speed-up |
 | R7 | IS-MCTS police benchmark | later |
 | R8 | Episode = whole game (one night for the first rungs) | done (env option) |
 | R9 | Police: one shared network acting officer by officer | done (env) |
@@ -488,7 +490,7 @@ Each side climbs its own **ladder of ever-stronger frozen opponents**: scripted 
 | Rung | Opponent | Episode | Pass check | State |
 |---|---|---|---|---|
 | J0 (stage 0) | `random` police | one night | win rate ≥ random Jack's + *(default)* 20 points | **passed** (GNN, 55%) |
-| J1 | `heuristic` police | one night → whole game | Jack beats `heuristic` police more often than the `shortest_path` and `evasive` bots do (one night: > 78%; whole game: > 17%) | **next** |
+| J1 | `heuristic` police | one night → whole game | Jack beats `heuristic` police more often than the `shortest_path` and `evasive` bots do (one night: > 78%; whole game: > 17%) | **one night passed** (85%); whole game left to the league (one-night training doesn't carry over to later nights) |
 | J2 | trained police (frozen checkpoints from the police ladder) | whole game | Jack beats them more often than the best scripted Jack does | after P3 |
 
 **The police's ladder** (Jack opponents):
@@ -627,7 +629,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
 - **Decision (user):** an episode is the whole 4-night game, and a night's end is just another step, so the AI learns that tonight's play matters later.
   - Jack's route on night 1 decides how much the hideout candidates shrink.
   - The police should value narrowing the hideout.
-- The one-night episode (`single_night=True`, where escaping that night is a Jack win) is for the first rungs of the ladders (J0, P0, and J1/P1 before they move to whole games).
+- The one-night episode (`single_night=True`, where escaping that night is a Jack win) is only for quick pipeline checks (J0, the one-night part of J1). **Measured:** a Jack trained on night 1 only (J1, 85% of nights against heuristic police) wins 0% of whole games against them and mostly runs out of moves on night 2, so real training must see all nights.
 - Mid-game signals come from the R5 shaping. The long police horizon is handled by γ = 0.997.
 - **Only if training is too slow later:** start some games at a later night by fast-forwarding the earlier nights with bots or the current policies.
 
@@ -683,7 +685,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
 | 2 | Env-correctness batch: uv/lockfile; pure legal-move queries; rulebook search/arrest; coach/alley/double event; 15 moves + random Time of the Crime; declare; police placement; flaky test; listener leak; simple speed-ups | S1, S2, S5, S8, S9, G2–G7, P1 | **done** (`2e8030c`…`814a3ba`) |
 | 3 | PettingZoo AEC env: acting agent only, R2 observations/actions, R5 pluggable rewards with privileged critic inputs, real outcomes in `info`, single-night mode, seeding, step cap | B2, B3, B8, R2, R5, S4 (outcomes), S6 | **done** (`d6fea4a`) |
 | 4 | Tianshou port, masked PPO, TensorBoard; R6 stage 0 | R1, B1, B6, R6.1 | **done**: stage 0 passed with the GNN per-node head (the flat MLP couldn't) |
-| 5 | Scripted bots and the policy interface; a general training runner (`--init`); J1 as the last manual rung | R6.1, R6.2, R8 | **in progress**: bots, interface and runner done; J1 running |
+| 5 | Scripted bots and the policy interface; a general training runner (`--init`); J1 as the last manual rung | R6.1, R6.2, R8 | **done**: J1 passed one night (85%); whole games go to the league |
 | 6 | GNN with per-node policy head, separate actor/critic | R3 | **done, brought forward**: passes stage 0 (2 layers: 55% at ~20k decisions) |
 | 7 | The self-play league (sqlite registry, bootstrap with bots + `plain` networks, PFSP opponent mix, hurdle, Elo, pruning, resume) + evaluation; replaces the manual ladder | R6.3, R6.4, S4, R9 | decided; after the belief speed-up |
 | any time | Remove the legacy game code; update the client and its server API to the current rules (one PR) | R11 | inventory ready (R11) |

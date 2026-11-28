@@ -13,6 +13,7 @@ from training import train
 from training.league import matches, ratings
 from training.league.league_config import LeagueConfig
 from training.league.models import Match, Player, PlayerKind
+from training.league.paths import portable
 from training.league.registry import Registry
 from training.league.standings import standings
 
@@ -75,7 +76,7 @@ class League:
             plain = f"plain-{side.value}"
             if (side, plain) not in known:
                 path = self._plainNetwork(side)
-                self.registry.addPlayer(side, PlayerKind.network, plain, ratings.START, path=str(path))
+                self.registry.addPlayer(side, PlayerKind.network, plain, ratings.START, path=portable(path))
         self.log("bootstrap: round-robin between every Jack and every police player")
         for jack in self.registry.players(Side.jack):
             for police in self.registry.players(Side.police):
@@ -111,7 +112,7 @@ class League:
         result = self.trainer(self._trainArgs(side, parent, gen), mix, runPrefix=f"league-{self.config.name}-g{gen}")
 
         candidate = self.registry.addPlayer(side, PlayerKind.network, result.run, parent.rating,
-                                            path=str(result.best), parent=parent.id)
+                                            path=portable(result.best), parent=parent.id)
         self.registry.setCandidate(gen, candidate.id)  # a crash from here on retires it
         self._matches([(candidate, o) if side == Side.jack else (o, candidate) for o in opponents])
         accepted = candidate.rating > parent.rating + self.config.margin or result.passed

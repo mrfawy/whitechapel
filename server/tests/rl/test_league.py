@@ -859,3 +859,11 @@ def test_policy_mix_plays_real_games_and_pickles(tmp_path):
     assert copy.readsBelief and copy.side == Side.police
     res = matches.play(make(Side.jack, "shortest_path"), copy, games=2, seed=5)
     assert res.games == 2
+
+
+def test_checkpoint_paths_inside_server_are_recorded_relative(tmp_path):
+    from training.league.paths import SERVER, portable
+
+    inside = SERVER / "training" / "checkpoints" / "run" / "best.pt"
+    assert portable(inside) == "training/checkpoints/run/best.pt"
+    assert portable(tmp_path / "x.pt") == str(tmp_path / "x.pt")  # outside server/: unchanged

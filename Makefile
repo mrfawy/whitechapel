@@ -35,10 +35,40 @@ league-attach:
 league-stop:
 	$(MAKE) -C server league-stop
 
-# the training machine (doc/rl-review.md, "How to run")
+# the training machine (doc/rl-review.md, "How to run"): code goes there with
+# rsync, results come back with rsync; it needs uv, not git
 REMOTE ?= srv
+REMOTE_DIR ?= whitechapel
 TUNNEL_PORT ?= 6007
-tunnel: ## Forward the remote machine's TensorBoard to http://localhost:$(TUNNEL_PORT)
+LEAGUE ?= default
+# code only: what training produces stays on the remote and is never deleted by a push
+PUSH_EXCLUDES := --exclude .git --exclude .pytest_cache --exclude __pycache__ \
+	--exclude server/.venv --exclude server/venv --exclude server/league \
+	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues \
+	--exclude client/node_modules --exclude client/build --exclude Dockerfile
+
+remote-push: ## Copy the project's code to $(REMOTE):~/$(REMOTE_DIR)
+	rsync -az --delete $(PUSH_EXCLUDES) ./ $(REMOTE):$(REMOTE_DIR)/
+
+remote-setup: ## Install the training dependencies on $(REMOTE) (uv, from the lockfile)
+	ssh $(REMOTE) 'cd $(REMOTE_DIR) && make -C server sync-train'
+
+remote-league: ## Start (or resume) league LEAGUE on $(REMOTE) in tmux; TensorBoard on its LAN address, port 6006
+	ssh $(REMOTE) 'cd $(REMOTE_DIR) && make -C server league-tmux LEAGUE=$(LEAGUE) TB_HOST=0.0.0.0 \
+		$(if $(strip $(GENERATIONS)),GENERATIONS=$(GENERATIONS)) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) \
+		$(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) $(if $(strip $(ENVS)),ENVS=$(ENVS))'
+
+remote-status: ## League LEAGUE's standings on $(REMOTE)
+	@ssh $(REMOTE) 'cd $(REMOTE_DIR) && make -s -C server league-status LEAGUE=$(LEAGUE)'
+
+remote-stop: ## Stop league LEAGUE on $(REMOTE) (it resumes with remote-league)
+	ssh $(REMOTE) 'cd $(REMOTE_DIR) && make -C server league-stop LEAGUE=$(LEAGUE)'
+
+remote-pull: ## Copy the training results back from $(REMOTE): league registries, checkpoints, TensorBoard logs
+	rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/leagues $(REMOTE):$(REMOTE_DIR)/server/training/checkpoints \
+		$(REMOTE):$(REMOTE_DIR)/server/training/logs server/training/
+
+tunnel: ## Forward $(REMOTE)'s TensorBoard to http://localhost:$(TUNNEL_PORT)
 	@echo "TensorBoard of $(REMOTE): http://localhost:$(TUNNEL_PORT)  (Ctrl-C to close the tunnel)"
 	ssh -N -L $(TUNNEL_PORT):localhost:6006 $(REMOTE)
 

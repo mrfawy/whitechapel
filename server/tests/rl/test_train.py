@@ -34,3 +34,23 @@ def test_run_names_say_what_is_trained():
     name = runName(args, Side.police, None)
     assert name.startswith("police-vs-jack-run-gnn2-game-")
     assert runName(parseArgs(["--fixed-seed", "3"]), Side.jack, None).startswith("jack-vs-random-gnn2-night-fixed3-")
+
+
+def test_init_takes_the_checkpoints_shape_and_side(tmp_path):
+    from rl import checkpoints
+    from rl.env import WhitechapelEnv
+    from rl.networks import build
+    from training.train import initFrom
+
+    env = WhitechapelEnv()
+    space, n = env.observation_space(Side.jack), env.action_space(Side.jack).n
+    actor, critic = build("gnn", Side.jack, space, n, hidden=16, layers=1)
+    path = tmp_path / "jack.pt"
+    checkpoints.save(path, Side.jack, actor, critic, "gnn", 16, 1, {"run": "j0"})
+
+    args = parseArgs(["--init", str(path), "--layers", "3", "--hidden", "64"])
+    ck = initFrom(args, Side.jack)
+    assert (args.net, args.hidden, args.layers) == ("gnn", 16, 1) and ck["meta"]["run"] == "j0"
+    assert "-init-" in runName(args, Side.jack, None)
+    with pytest.raises(SystemExit, match="jack checkpoint"):
+        initFrom(parseArgs(["--side", "police", "--init", str(path)]), Side.police)

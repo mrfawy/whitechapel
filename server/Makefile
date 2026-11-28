@@ -16,6 +16,7 @@ EPOCH ?= 20000
 ENVS ?= 7
 EVAL ?= 100
 FIXED_SEED ?=  # set to replay one fixed game every episode (pipeline check)
+INIT ?=  # start from this checkpoint (the previous rung's graduate)
 JACK_DISTANCE ?=  # weight of Jack's distance shaping (default: RewardConfig)
 NET ?=  # mlp or gnn (default: gnn)
 LAYERS ?=  # gnn message-passing layers (default: 2; 0 = the per-node head)
@@ -69,7 +70,7 @@ train: tensorboard ## Train one side against a frozen opponent (watch it in Tens
 		--side $(SIDE) --opponent $(OPPONENT) --episode $(EPISODE) --metric $(METRIC) \
 		--decisions $(DECISIONS) --epoch $(EPOCH) --envs $(ENVS) --eval-episodes $(EVAL) \
 		$(if $(strip $(TARGET)),--target $(TARGET)) $(if $(strip $(PASS_AT)),--pass-at $(PASS_AT)) \
-		$(if $(strip $(FIXED_SEED)),--fixed-seed $(FIXED_SEED)) \
+		$(if $(strip $(FIXED_SEED)),--fixed-seed $(FIXED_SEED)) $(if $(strip $(INIT)),--init $(INIT)) \
 		$(if $(strip $(JACK_DISTANCE)),--jack-distance $(JACK_DISTANCE)) \
 		$(if $(strip $(NET)),--net $(NET)) $(if $(strip $(LAYERS)),--layers $(LAYERS)) \
 		$(if $(strip $(HIDDEN)),--hidden $(HIDDEN)) 2>&1 | tee $(LOGS)/train.log

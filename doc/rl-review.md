@@ -479,7 +479,7 @@ Defined in `server/rl/rewards.py` (`RewardConfig`).
 Numbers marked *(default)* are starting values to tune, not requirements.
 
 #### R6.1 Stages: two opponent ladders, then self-play
-Each side climbs its own **ladder of ever-stronger frozen opponents**: scripted bots first, then the other side's trained networks. The top of both ladders is alternating self-play (R6.3), whose opponent pools start with each ladder's graduates. Each rung must pass its check before the next one starts. **If a check fails, fix the pipeline or env first; don't tune past it.**
+Each side climbs its own **ladder of ever-stronger frozen opponents**: scripted bots first, then the other side's trained networks. **Each rung starts from the previous rung's graduate** (`--init <checkpoint>`, `INIT=`), so skills carry up the ladder; only J0 and P0 start from scratch. The top of both ladders is alternating self-play (R6.3), whose opponent pools start with each ladder's graduates. Each rung must pass its check before the next one starts. **If a check fails, fix the pipeline or env first; don't tune past it.**
 
 **Jack's ladder** (police opponents):
 
@@ -508,15 +508,16 @@ Each side climbs its own **ladder of ever-stronger frozen opponents**: scripted 
 - `--episode night|game`.
 - **Pass check:** `--metric win|arrest` (the learner's win rate, or the arrest rate for P0), passed at a random learner's rate + `--target`, or at an absolute `--pass-at`.
 - **Belief tracking** is on when the police learn or the opponent reads it, and off otherwise.
+- `--init <checkpoint>`: start from a graduate's actor and critic. The network shape comes from the checkpoint, and a checkpoint of the other side is refused.
 
 | Rung | Command |
 |---|---|
 | J0 | `make stage0` (= `make train SIDE=jack OPPONENT=random`) |
-| J1 | `make train SIDE=jack OPPONENT=heuristic PASS_AT=0.78`, then `EPISODE=game PASS_AT=0.17` |
+| J1 | `make train SIDE=jack OPPONENT=heuristic PASS_AT=0.78 INIT=<J0 best.pt>`, then `EPISODE=game PASS_AT=0.17 INIT=<that best.pt>` |
 | P0 | `make train SIDE=police OPPONENT=random METRIC=arrest` |
-| P1 | `make train SIDE=police OPPONENT=shortest_path` |
-| P2 | `make train SIDE=police OPPONENT=evasive EPISODE=game PASS_AT=0.83` |
-| P3 | `make train SIDE=police OPPONENT=training/checkpoints/<jack run>/best.pt EPISODE=game` |
+| P1 | `make train SIDE=police OPPONENT=shortest_path INIT=<P0 best.pt>` |
+| P2 | `make train SIDE=police OPPONENT=evasive EPISODE=game PASS_AT=0.83 INIT=<P1 best.pt>` |
+| P3 | `make train SIDE=police OPPONENT=training/checkpoints/<jack run>/best.pt EPISODE=game INIT=<P2 best.pt>` |
 
 P2's bar: the evasive Jack wins 17% of whole games against the heuristic police, so the police must win more than 83%.
 
@@ -669,7 +670,7 @@ From `server/`, or use the top-level shortcuts in brackets:
 |---|---|
 | `make sync-train` | install the training dependencies (CPU torch, Tianshou, TensorBoard) |
 | `make test` [`make test-server`] | run the tests |
-| `make train` | start TensorBoard in the background (skipped if it's already up), then train one rung (R6.1); knobs `SIDE` (jack/police), `OPPONENT` (a policy name or a checkpoint `.pt`), `EPISODE` (night/game), `METRIC` (win/arrest), `TARGET` / `PASS_AT`, `DECISIONS EPOCH ENVS EVAL`, `FIXED_SEED` (replay one game every episode, as a pipeline check), `JACK_DISTANCE` (Jack's distance-shaping weight), `NET` (`gnn` default, or `mlp`), `LAYERS` (default 2), `HIDDEN` (default 64) |
+| `make train` | start TensorBoard in the background (skipped if it's already up), then train one rung (R6.1); knobs `SIDE` (jack/police), `OPPONENT` (a policy name or a checkpoint `.pt`), `EPISODE` (night/game), `METRIC` (win/arrest), `TARGET` / `PASS_AT`, `DECISIONS EPOCH ENVS EVAL`, `FIXED_SEED` (replay one game every episode, as a pipeline check), `INIT` (start from a checkpoint), `JACK_DISTANCE` (Jack's distance-shaping weight), `NET` (`gnn` default, or `mlp`), `LAYERS` (default 2), `HIDDEN` (default 64) |
 | `make stage0` [`make train-stage0`] | J0: `make train` with Jack against random police, one night |
 | `make tensorboard` / `make tensorboard-stop` | start / stop TensorBoard at http://localhost:6006 |
 | `make watch` | play one game on the pygame board; knobs `JACK POLICE` (a bot name or a checkpoint `.pt`), `SEED`, `NIGHT=1` (night 1 only), `DELAY` (seconds after every action, Jack's and each officer's; default 0.6), `GREEDY=1` (trained policies take their most likely action instead of sampling) |

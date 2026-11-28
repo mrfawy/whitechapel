@@ -48,10 +48,10 @@ from tianshou.utils import TensorboardLogger
 from torch.utils.tensorboard import SummaryWriter
 
 from rl import checkpoints
-from rl.common import Side
+from rl.side import Side
 from rl.networks import NETS, build
 from rl.policies import Policy, make, names
-from rl.rewards import RewardConfig
+from rl.reward_config import RewardConfig
 from rl.single_agent import SingleAgentEnv
 from training.train_result import TrainResult
 

@@ -1,0 +1,37 @@
+"""Turning observations into tensors for the networks."""
+
+import numpy as np
+import torch
+
+MASKED = -1e9  # logit for illegal actions: probability ~0, no NaN in the entropy
+
+
+def asTensor(x) -> torch.Tensor:
+    """A float tensor from a numpy array, a tensor or a list."""
+    return torch.as_tensor(np.asarray(x) if not torch.is_tensor(x) else x, dtype=torch.float32)
+
+
+def batch(obs):
+    """Add a batch dimension to a (nested) observation, e.g. one env.observe() result."""
+    if isinstance(obs, dict):
+        return {k: batch(v) for k, v in obs.items()}
+    return np.asarray(obs)[None]
+
+
+def flatten(obs, privileged: bool = False) -> torch.Tensor:
+    """Per-node tables and globals -> one vector per sample."""
+    o = obs["observation"]
+    parts = [asTensor(o["spots"]).flatten(1), asTensor(o["crossings"]).flatten(1), asTensor(o["globals"])]
+    if privileged and "privileged" in o:
+        p = o["privileged"]
+        parts += [asTensor(p["jack_location"]), asTensor(p["hideout"])]
+    return torch.cat(parts, dim=1)
+
+
+def inputSize(observationSpace, privileged: bool = False) -> int:
+    """The length of `flatten`'s vector for an observation space."""
+    o = observationSpace["observation"]
+    n = int(np.prod(o["spots"].shape) + np.prod(o["crossings"].shape) + o["globals"].shape[0])
+    if privileged and "privileged" in o.spaces:
+        n += sum(int(np.prod(s.shape)) for s in o["privileged"].spaces.values())
+    return n

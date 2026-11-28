@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 pytest.importorskip("tianshou")  # needs the train group
 
-from rl.common import Side
+from rl.side import Side
 from rl.policies import Policy, PolicyMix, make, names
 from training import train
 from training.league import matches, ratings

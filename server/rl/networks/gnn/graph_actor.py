@@ -1,0 +1,42 @@
+from typing import Any, Optional
+
+import torch
+from torch import nn
+
+from rl.networks.gnn.graph_net import GraphNet
+from rl.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
+from rl.networks.tensors import MASKED, asTensor
+from rl.side import Side
+
+
+class GraphActor(nn.Module):
+    """obs -> masked logits, in the env's action order. Never reads `privileged`.
+
+    One shared scorer per node type: Jack gets 3 scores per spot (normal, alley,
+    coach) plus declare / stay silent from the pooled nodes; the police get 1 per
+    crossing (move) and 2 per spot (search, arrest)."""
+
+    def __init__(self, observationSpace, side: Side, hidden: int = 64, layers: int = 0):
+        super().__init__()
+        self.side = Side(side)
+        spot, crossing, glob = nodeSizes(observationSpace, privileged=False)
+        self.net = GraphNet(spot, crossing, glob, hidden, layers)
+        if self.side == Side.jack:
+            self.spotHead = nn.Linear(hidden, 3)  # normal, alley, coach to this spot
+            self.globalHead = nn.Sequential(nn.Linear(2 * hidden + glob, hidden), nn.ReLU(), nn.Linear(hidden, 2))
+        else:
+            self.crossingHead = nn.Linear(hidden, 1)  # move to this crossing
+            self.spotHead = nn.Linear(hidden, 2)  # search, arrest this spot
+
+    def forward(self, obs, state: Optional[Any] = None, info: Optional[Any] = None):
+        spots, crossings, globals_ = nodeInputs(obs, privileged=False)
+        h = self.net(spots, crossings, globals_)
+        S = self.net.S
+        hs, hc = h[:, :S], h[:, S:]
+        perSpot = self.spotHead(hs).transpose(1, 2).flatten(1)  # (B, k*S): action kind-major
+        if self.side == Side.jack:
+            logits = torch.cat([perSpot, self.globalHead(torch.cat([pool(h), globals_], dim=1))], dim=1)
+        else:
+            logits = torch.cat([self.crossingHead(hc).squeeze(2), perSpot], dim=1)
+        mask = asTensor(obs["action_mask"]) > 0
+        return logits.masked_fill(~mask, MASKED), state

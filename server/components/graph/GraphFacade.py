@@ -2,8 +2,10 @@ from typing import Dict, FrozenSet, List, Tuple
 import networkx as nx
 import GraphLoader as gl
 from components.graph.BoardGraph import BoardGraph
-from components.graph.JackGraph import JackGraph, JackLocation
-from components.graph.PoliceGraph import PoliceGraph, PoliceLocation
+from components.graph.JackGraph import JackGraph
+from components.graph.JackLocation import JackLocation
+from components.graph.PoliceGraph import PoliceGraph
+from components.graph.PoliceLocation import PoliceLocation
 
 import GraphTraversal as gt
 

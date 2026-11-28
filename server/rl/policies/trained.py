@@ -6,7 +6,7 @@ import numpy as np
 import torch
 
 from rl.checkpoints import loadActor
-from rl.common import Side
+from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.networks import batch
 from rl.policies.base import Policy

@@ -5,7 +5,7 @@ import pytest
 
 torch = pytest.importorskip("torch")  # needs the train group: uv sync --group train
 
-from rl.common import Side
+from rl.side import Side
 from rl.networks import Critic, MaskedActor, flatten, inputSize
 from rl.single_agent import SingleAgentEnv
 

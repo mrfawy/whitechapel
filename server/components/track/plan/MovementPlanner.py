@@ -1,7 +1,7 @@
 from typing import List
 from components.graph.GraphFacade import GraphFacade
-from components.graph.JackGraph import JackLocation
-from components.graph.PoliceGraph import PoliceLocation
+from components.graph.JackLocation import JackLocation
+from components.graph.PoliceLocation import PoliceLocation
 from components.track.TrackingFacade import TrackingFacade
 
 

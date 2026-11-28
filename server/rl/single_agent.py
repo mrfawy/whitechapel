@@ -11,7 +11,8 @@ from typing import Optional
 import gymnasium
 import numpy as np
 
-from rl.common import Outcome, Side
+from rl.outcome import Outcome
+from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.policies import Policy, make
 

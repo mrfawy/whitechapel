@@ -18,7 +18,7 @@ from typing import Any, Dict, Optional, Tuple
 
 import torch
 
-from rl.common import Side
+from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.networks import build
 

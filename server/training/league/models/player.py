@@ -4,7 +4,7 @@ from typing import Optional
 from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from rl.common import Side
+from rl.side import Side
 from training.league.models.base import Base
 from training.league.models.player_kind import PlayerKind
 

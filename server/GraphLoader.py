@@ -1,7 +1,7 @@
 from pathlib import Path
 import networkx as nx
 import GraphTraversal as gt
-from components.graph.BoardLocation import NodeType
+from components.graph.NodeType import NodeType
 import os
 
 

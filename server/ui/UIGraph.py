@@ -2,7 +2,8 @@ import logging
 from typing import Dict, List
 import pygame
 from components.graph.BoardGraph import BoardGraph, BoardLocation
-from components.graph.JackGraph import JackGraph, JackLocation
+from components.graph.JackGraph import JackGraph
+from components.graph.JackLocation import JackLocation
 
 from components.track.JackTracker import JackTracker
 from components.graph.PoliceGraph import PoliceGraph

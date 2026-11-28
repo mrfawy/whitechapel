@@ -33,8 +33,8 @@ from events.JackEvent import MoveKind
 from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.EscapeTheNight import EscapeTheNight
 from fsm.HuntingTheMonster import HuntingTheMonster
-from components.track.BeliefTracker import _distances
-from rl.common import Side
+from components.track.belief.board_cache import distances
+from rl.side import Side
 
 OFFICERS = [
     ActorType.police_1,
@@ -84,7 +84,7 @@ class Encoding:
         self.red[[s.idx for s in gf.getMarkedSpots_red()]] = 1
         self.yellow = np.zeros(self.C, np.float32)
         self.yellow[[c.idx for c in gf.getMarkedSpots_yellow()]] = 1
-        d = _distances(gf).astype(np.float32)  # spot-to-spot path lengths, shared cache
+        d = distances(gf).astype(np.float32)  # spot-to-spot path lengths, shared cache
         self.distance = np.minimum(d / d[d < 10_000].max(), 1.0)  # unreachable -> 1
 
     # ---------- actions ----------

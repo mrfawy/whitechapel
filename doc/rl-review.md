@@ -86,7 +86,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 | P1 | Env too slow for RL | improved; belief off when nobody reads it (12×); the tracker itself stays as is (vectorising gave only ~20%); scale with cores |
 | R1 | Training stack: PettingZoo AEC + Tianshou, masked PPO | done |
 | R2 | Observation and action spec | done |
-| R3 | GNN with per-node policy head | **done** (`rl/gnn.py`): passes stage 0; 2 layers learn ~5× faster per decision |
+| R3 | GNN with per-node policy head | **done** (`rl/networks/gnn/`): passes stage 0; 2 layers learn ~5× faster per decision |
 | R4 | Belief tracking (particle filter) | done |
 | R5 | Rewards: zero-sum, potential-based shaping; asymmetric police critic | done |
 | R6 | Training sequence: ladders as reference, then the self-play league | J0 and J1 (one night) passed; league built (R6.3) |
@@ -113,7 +113,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 - **RL layer** (`server/rl/`):
   - The PettingZoo AEC env with two agents, `jack` and `police`. One police network acts for officers 1–5 in turn (R9).
   - Observations and actions (R2), rewards (R5), policies behind one interface, scripted or trained (R6.2), and the single-agent wrapper that trains one side against a frozen opponent.
-- **Networks** (`rl/gnn.py`, R3): a graph network on the board. Each side has its own actor and critic (R3, "Networks per side").
+- **Networks** (`rl/networks/gnn/`, R3): a graph network on the board. Each side has its own actor and critic (R3, "Networks per side").
 - **Training** (`server/training/`): Tianshou 2.0 masked PPO, one rung of the training ladders at a time (`train.py`, R6.1), logged to TensorBoard; `watch.py` shows a game on the pygame board.
 
 **Design intentions (user):**
@@ -143,7 +143,7 @@ Any one of these explains "the model never learns", whatever the network. The or
 
 ### B2. The police reward was always 0
 - **Problem:** the env returned `{"jack": r, "police": 0}`, so the police got no learning signal.
-- **Decision and fix:** zero-sum game outcome, ±1 (`rl/rewards.py`). Per-night results are mid-game signals and belong to the R5 shaping, not the terminal reward (episodes are whole games, R8).
+- **Decision and fix:** zero-sum game outcome, ±1 (`rl/potentials.py`, `rl/reward_config.py`). Per-night results are mid-game signals and belong to the R5 shaping, not the terminal reward (episodes are whole games, R8).
 
 ### B3. Both agents got an observation on every step
 - **Problem:**
@@ -210,7 +210,7 @@ Any one of these explains "the model never learns", whatever the network. The or
   - Learning rate 3e-4.
   - First a plain MLP as a pipeline check, then the GNN (R3).
   - Networks are plain PyTorch modules, with only a thin library-specific adapter.
-- **Done:** first a flat MLP (`rl/networks.py`: `MaskedActor`, 2×256 with the mask applied inside, and `Critic`). It works as a pipeline check but couldn't pass stage 0, so the default is now the GNN (R3). The MLP stays available (`--net mlp`).
+- **Done:** first a flat MLP (`rl/networks/`: `MaskedActor`, 2×256 with the mask applied inside, and `Critic`). It works as a pipeline check but couldn't pass stage 0, so the default is now the GNN (R3). The MLP stays available (`--net mlp`).
 - **Later:** recurrence may return after PPO's limits are reached, e.g. to notice an opponent's tendencies within a game (R3 option B, recurrent PPO).
 
 ### B7. The hideout belief ignored end-of-night evidence
@@ -411,7 +411,7 @@ Defined in `server/rl/encoding.py` (feature names listed there). All values are 
   - **Jack:** `Discrete(3·195 + 2)`: normal / alley / coach to each spot, then `declare`, `don't declare`.
   - **Police:** `Discrete(234 + 2·195)`: move to each crossing (including its own), search each spot, arrest each spot.
 
-### R3. Model architecture: GNN with a per-node policy head (`rl/gnn.py`)
+### R3. Model architecture: GNN with a per-node policy head (`rl/networks/gnn/`)
 - **Graph:** the real board, 429 nodes (195 spots + 234 crossings; spot idx i → node i, crossing idx j → node 195 + j). The R2 features are the node inputs, with the global features appended to every node.
 - **Links:** the printed board alone connects spots almost only to crossings, so neighbouring spots are several hops apart. Messages therefore travel along three kinds of link, each with its own weights:
   - **board:** spot–crossing and crossing–crossing (449 + 140 edges)
@@ -430,7 +430,7 @@ Defined in `server/rl/encoding.py` (feature names listed there). All values are 
   - See Appendix B.1–B.2 for the concepts.
 
 #### Networks per side: one architecture, four separate networks
-Jack and the police share the network **code** (the architecture above), not the networks. `build(net, side, observation space, action count, …)` (`rl/networks.py`) builds every network for one side, with its own weights, sized to that side's observation and actions:
+Jack and the police share the network **code** (the architecture above), not the networks. `build(net, side, observation space, action count, …)` (`rl/networks/build.py`) builds every network for one side, with its own weights, sized to that side's observation and actions:
 
 | | Jack | Police |
 |---|---|---|
@@ -466,7 +466,7 @@ Jack and the police share the network **code** (the architecture above), not the
 - **Open question:** should the human-player tools from the README (belief, min-cuts, shortest paths) share this code?
 
 ### R5. Rewards
-Defined in `server/rl/rewards.py` (`RewardConfig`).
+Defined in `server/rl/reward_config.py` (`RewardConfig`, the weights) and `server/rl/potentials.py` (`Potentials`, the shaping).
 
 - **Outcome:** zero-sum ±1 at game end (B2).
 - **Shaping:** potential-based, `F = γ·Φ(next decision) − Φ(this decision)` between an agent's own consecutive decisions, with Φ = 0 at the end. This speeds up learning without changing which strategy is best.
@@ -617,12 +617,11 @@ Over whole games the heuristic police's hideout belief narrows night after night
 - **`server/rl/`:**
   - `env.py`: the PettingZoo env.
   - `encoding.py`: R2.
-  - `rewards.py`: R5.
+  - `reward_config.py`, `potentials.py`: R5.
   - `policies/`: the `Policy` interface and every policy, scripted, trained, or a per-game mix (R6.2).
-  - `common.py`: the shared enums `Side` (the two agents) and `Outcome` (how an episode ended).
+  - `side.py`, `outcome.py`: the shared enums `Side` (the two agents) and `Outcome` (how an episode ended).
   - `single_agent.py`: one side learns while a frozen opponent plays inside `step()`.
-  - `networks.py`: the flat MLP and `build(net, …)`, which makes the MLP or the GNN.
-  - `gnn.py`: the graph networks (R3).
+  - `networks/`: the networks, one class per file: `masked_actor.py`, `critic.py` (the flat MLP), `gnn/` (the graph networks: `graph_actor.py`, `graph_critic.py`, `graph_net.py`, `message_layer.py`, `adjacency.py`, R3), and `build.py` (`build(net, …)` makes either).
   - `checkpoints.py`: the checkpoint format (`save`, `loadActor`).
 - **`server/training/`:**
   - `train.py`: the training step (`run()`), for any side and opponent; `make train` runs it by hand (R6.1).

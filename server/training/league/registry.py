@@ -5,7 +5,7 @@ from typing import Dict, Iterable, List, Optional
 from sqlalchemy import create_engine, func, select, update
 from sqlalchemy.orm import Session
 
-from rl.common import Side
+from rl.side import Side
 from training.league.models import Base, Flag, Generation, Match, Player, PlayerKind
 
 

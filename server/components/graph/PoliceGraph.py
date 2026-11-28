@@ -4,13 +4,7 @@ import networkx as nx
 from pydantic import BaseModel
 
 from components.graph.BoardLocation import BoardLocation
-
-
-class PoliceLocation(BoardLocation):
-    marked: Optional[bool]
-
-    def __hash__(self):
-        return hash(self.id)
+from components.graph.PoliceLocation import PoliceLocation
 
 
 class PoliceGraph:

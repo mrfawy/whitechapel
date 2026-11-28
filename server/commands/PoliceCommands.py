@@ -1,8 +1,8 @@
 from pydantic import BaseModel
 
 from commands.Command import Command
-from components.graph.JackGraph import JackLocation
-from components.graph.PoliceGraph import PoliceLocation
+from components.graph.JackLocation import JackLocation
+from components.graph.PoliceLocation import PoliceLocation
 from events.GameEvent import ActorType
 
 

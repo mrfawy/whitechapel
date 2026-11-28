@@ -1,7 +1,7 @@
 import random
 from typing import List
 
-from rl.common import Side
+from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.policies import board
 from rl.policies.base import Policy

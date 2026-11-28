@@ -19,7 +19,7 @@ into a policy; that's what `--police`, `make watch JACK=…` etc. accept.
 from pathlib import Path
 from typing import List
 
-from rl.common import Side
+from rl.side import Side
 from rl.policies.base import Policy
 from rl.policies.mix import PolicyMix
 from rl.policies.jack import JACK_POLICIES

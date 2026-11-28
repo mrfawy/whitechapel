@@ -2,7 +2,7 @@
 
 from functools import partial
 
-from rl.common import Side
+from rl.side import Side
 from rl.policies.jack.evasive import EvasiveJack
 from rl.policies.jack.shortest_path import ShortestPathJack
 from rl.policies.jack.wander import WanderJack

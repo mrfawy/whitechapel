@@ -1,4 +1,4 @@
-from rl.common import Side
+from rl.side import Side
 from training.league.models import PlayerKind
 from training.league.registry import Registry
 

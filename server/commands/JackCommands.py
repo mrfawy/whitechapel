@@ -2,7 +2,7 @@ from typing import List, Optional
 from pydantic import BaseModel
 
 from commands.Command import Command
-from components.graph.JackGraph import JackLocation
+from components.graph.JackLocation import JackLocation
 
 
 class PlaceJack(Command):

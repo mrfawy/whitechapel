@@ -4,9 +4,9 @@ import pytest
 
 pytest.importorskip("tianshou")  # needs the train group
 
-from rl.common import Side
+from rl.side import Side
 from rl.policies import make
-from rl.rewards import RewardConfig
+from rl.reward_config import RewardConfig
 from training.train import envFactory, parseArgs, randomRate, rate, runName
 
 

@@ -2,7 +2,7 @@ from typing import Dict
 
 import pygame
 
-from components.graph.JackGraph import JackLocation
+from components.graph.JackLocation import JackLocation
 from components.track.BeliefTracker import BeliefTracker
 from components.track.JackTracker import JackTracker
 from ui.utils import circleAlpha, fa, image, xy

@@ -2,10 +2,11 @@
 
 import random
 
-from rl.common import Outcome, Side
+from rl.outcome import Outcome
+from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.policies import Policy
-from rl.rewards import RewardConfig
+from rl.reward_config import RewardConfig
 from training.league.match_result import MatchResult
 
 

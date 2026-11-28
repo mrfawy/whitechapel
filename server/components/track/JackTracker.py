@@ -2,9 +2,9 @@ from typing import Dict, List
 from pymitter import EventEmitter
 
 import networkx as nx
-from commands.JackCommands import JackLocation
+from components.graph.JackLocation import JackLocation
 from components.graph.GraphFacade import GraphFacade
-from components.graph.PoliceGraph import PoliceLocation
+from components.graph.PoliceLocation import PoliceLocation
 from components.track.PoliceTracker import PoliceTracker
 from components.graph.BoardGraph import BoardGraph
 from components.graph.JackGraph import JackGraph

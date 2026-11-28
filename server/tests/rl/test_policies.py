@@ -5,8 +5,9 @@ import random
 import numpy as np
 import pytest
 
-from components.track.BeliefTracker import _distances
-from rl.common import Outcome, Side
+from components.track.belief.board_cache import distances
+from rl.outcome import Outcome
+from rl.side import Side
 from rl.policies import REGISTRY, Policy, make, names
 from rl.env import WhitechapelEnv
 
@@ -52,7 +53,7 @@ def test_shortest_path_jack_never_moves_away_from_home():
 
     def check(env):
         tf = env.game.trackingFacade
-        gaps.append(_distances(env.game.graphFacade)[tf.getJackLoc().idx, tf.getJackGoal().idx])
+        gaps.append(distances(env.game.graphFacade)[tf.getJackLoc().idx, tf.getJackGoal().idx])
 
     for seed in range(5):
         gaps.clear()
@@ -110,7 +111,7 @@ def test_evasive_jack_keeps_his_hideout_reachable():
     def check(env):
         nonlocal dist
         tf, S = env.game.trackingFacade, env.encoding.S
-        dist = dist if dist is not None else _distances(env.game.graphFacade)
+        dist = dist if dist is not None else distances(env.game.graphFacade)
         legal = [a for a in env.legalActions() if a < 3 * S]
         a = make(Side.jack, "evasive").act(env, random.Random(0))
         if a >= 3 * S or not legal:

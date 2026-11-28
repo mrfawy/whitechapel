@@ -1,7 +1,7 @@
 from typing import Dict, List
 from pymitter import EventEmitter
 
-from components.graph.PoliceGraph import PoliceLocation
+from components.graph.PoliceLocation import PoliceLocation
 from events.GameEvent import (
     MultiCrossingActivated,
 )

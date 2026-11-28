@@ -1,4 +1,5 @@
-from commands.PoliceCommands import PoliceActor, PoliceLocation
+from commands.PoliceCommands import PoliceActor
+from components.graph.PoliceLocation import PoliceLocation
 from events.GameEvent import Event
 
 

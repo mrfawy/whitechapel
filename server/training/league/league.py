@@ -5,7 +5,7 @@ import torch
 from torch.utils.tensorboard import SummaryWriter
 
 from rl import checkpoints
-from rl.common import Side
+from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.networks import build
 from rl.policies import PolicyMix, make, names

@@ -8,7 +8,7 @@ points) within the budget. If it doesn't, fix the pipeline before anything else.
     cd server && uv run python -m training.stage0 --decisions 300000
     make stage0                                       # same, plus TensorBoard
 
-Each run has a name (stage0[-fixedN]-<time>) used for both its outputs:
+Each run has a name (stage0-<net>[-fixedN]-<time>, e.g. stage0-gnn0-...) used for both its outputs:
   training/logs/tb/<run>/        TensorBoard: Tianshou's train/test/update curves
                                  plus eval/jack_win_rate
   training/checkpoints/<run>/    best.pt (highest evaluation win rate), last.pt
@@ -38,14 +38,13 @@ from torch.utils.tensorboard import SummaryWriter
 from rl import policies
 from rl.bots import BELIEF_FREE_POLICE, BOTS, bot
 from rl.common import Side
-from rl.networks import Critic, MaskedActor
+from rl.networks import NETS, build
 from rl.policies import batch
 from rl.rewards import RewardConfig
 from rl.single_agent import SingleAgentEnv
 
 CHECKPOINTS = Path(__file__).parent / "checkpoints"
 TB_LOGS = Path(__file__).parent / "logs" / "tb"
-HIDDEN = 256
 
 
 def envFactory(police: str, fixedSeed: Optional[int] = None, rewards: Optional[RewardConfig] = None):
@@ -99,6 +98,9 @@ def main():
                    help="pipeline check: replay this one game every episode")
     p.add_argument("--jack-distance", type=float, default=RewardConfig().jack_distance,
                    help="weight of Jack's distance-to-hideout shaping (R5)")
+    p.add_argument("--net", choices=NETS, default="gnn", help="mlp (flat, B6) or gnn (R3)")
+    p.add_argument("--hidden", type=int, default=None, help="width (default: mlp 256, gnn 64)")
+    p.add_argument("--layers", type=int, default=2, help="gnn message-passing layers (0: per-node head)")
     args = p.parse_args()
     rewards = RewardConfig(jack_distance=args.jack_distance)
     if args.police in BELIEF_FREE_POLICE:  # no belief to shape police rewards with
@@ -110,8 +112,9 @@ def main():
     print(f"random Jack wins {baseline:.1%} of single nights against {args.police} police")
 
     probe = makeEnv()
-    actor = MaskedActor(probe.observation_space, probe.action_space.n, hidden=HIDDEN)
-    critic = Critic(probe.observation_space, hidden=HIDDEN)
+    hidden = args.hidden or (256 if args.net == "mlp" else 64)
+    actor, critic = build(args.net, Side.jack, probe.observation_space, probe.action_space.n,
+                          hidden, args.layers)
     policy = ProbabilisticActorPolicy(
         actor=actor,
         dist_fn=lambda logits: Categorical(logits=logits),
@@ -138,7 +141,9 @@ def main():
     collector = Collector(algorithm, envs, VectorReplayBuffer(4096, args.envs))
     testCollector = Collector(algorithm, testEnvs)
 
-    name = "stage0" if args.fixed_seed is None else f"stage0-fixed{args.fixed_seed}"
+    name = f"stage0-{args.net}" + (str(args.layers) if args.net == "gnn" else "")
+    if args.fixed_seed is not None:
+        name += f"-fixed{args.fixed_seed}"
     run = f"{name}-{datetime.now():%Y%m%d-%H%M%S}"
     checkpoints = CHECKPOINTS / run
     writer = SummaryWriter(str(TB_LOGS / run))
@@ -168,7 +173,7 @@ def main():
 
     def saveCheckpoint(fileName: str, rate: float):
         meta = {"run": run, "decisions": envStep, "win_rate": rate, "args": vars(args)}
-        policies.save(checkpoints / fileName, Side.jack, actor, critic, HIDDEN, meta)
+        policies.save(checkpoints / fileName, Side.jack, actor, critic, args.net, hidden, args.layers, meta)
 
     result = algorithm.run_training(
         OnPolicyTrainerParams(

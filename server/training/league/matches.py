@@ -1,23 +1,12 @@
 """Evaluation matches: whole games between a Jack and a police policy, on fixed seeds."""
 
 import random
-from dataclasses import dataclass
 
 from rl.common import Outcome, Side
 from rl.env import WhitechapelEnv
 from rl.policies import Policy
 from rl.rewards import RewardConfig
-
-
-@dataclass
-class MatchResult:
-    games: int
-    jackWins: int
-    arrests: int
-
-    @property
-    def jackScore(self) -> float:
-        return self.jackWins / self.games if self.games else 0.0
+from training.league.match_result import MatchResult
 
 
 def play(jack: Policy, police: Policy, games: int, seed: int) -> MatchResult:

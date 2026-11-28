@@ -31,7 +31,6 @@ import argparse
 import functools
 import random
 import time
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
@@ -54,6 +53,7 @@ from rl.networks import NETS, build
 from rl.policies import Policy, make, names
 from rl.rewards import RewardConfig
 from rl.single_agent import SingleAgentEnv
+from training.train_result import TrainResult
 
 CHECKPOINTS = Path(__file__).parent / "checkpoints"
 TB_LOGS = Path(__file__).parent / "logs" / "tb"
@@ -146,15 +146,6 @@ def parseArgs(argv=None):
     p.add_argument("--init", default=None,
                    help="start from this checkpoint (the previous rung's graduate); its network shape wins")
     return p.parse_args(argv)
-
-
-@dataclass
-class TrainResult:
-    run: str
-    best: Path  # checkpoint with the best evaluation rate
-    last: Path  # checkpoint at the end of the run
-    bestRate: float
-    passed: bool
 
 
 def main(argv=None):

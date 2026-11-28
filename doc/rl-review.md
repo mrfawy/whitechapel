@@ -259,7 +259,7 @@ Any one of these explains "the model never learns", whatever the network. The or
     - **core:** networkx, pymitter, pydantic < 2, numpy.
     - **server:** flask, flask-socketio, eventlet, gunicorn, redis.
     - **env:** pettingzoo, gymnasium.
-    - **train:** env, plus CPU torch and tianshou 2.0.
+    - **train:** env, plus CPU torch, tianshou 2.0 and SQLAlchemy 2 (the league's registry).
     - **ui:** pygame.
     - **dev:** env, plus pytest.
   - `server/Dockerfile` installs from the lockfile (venv in `/opt/venv`, because compose mounts `./server` over `/app`).
@@ -562,13 +562,14 @@ Over whole games the heuristic police's hideout belief narrows night after night
 #### R6.3 The self-play league (user's design; `training/league/`, `make league`)
 **Goal:** start it on a machine, come back days later to strong Jack and police networks, with no manual steps.
 
-**Registry:** one sqlite3 file per league, `training/leagues/<name>/league.sqlite` (Python standard library; gitignored, like the `plain` checkpoints next to it):
+**Registry:** one sqlite file per league, `training/leagues/<name>/league.sqlite` (gitignored, like the `plain` checkpoints next to it), accessed only through SQLAlchemy ORM models (no SQL strings in the code):
 
 | Table | Holds |
 |---|---|
-| `players` | id, side, kind (bot / network), name (unique per side: `random` plays both), checkpoint path, parent (the player it started from), rating, games played, active (0 once pruned), created |
-| `matches` | Jack player, police player, games, Jack wins, arrests, seeds, time: real results only, so ratings can always be recomputed |
-| `generations` | learner side, starting point, opponent mix, training run (TensorBoard name), budget, hurdle result, accepted or not |
+| `players` | id, side, kind (bot / network), name (unique per side: `random` plays both), checkpoint path, parentId (the player it started from), rating, games played, active (false once pruned), created |
+| `matches` | jackId, policeId, games, jackWins, arrests, seed, created: real results only, so ratings can always be recomputed |
+| `generations` | learner side, parentId (starting point), candidateId, training run (TensorBoard name), trainRate (win rate against the mix), accepted, started, finished (empty: interrupted) |
+| `flags` | milestones passed, e.g. `bootstrapped` |
 
 **Bootstrap** (no registry yet): add the scripted bots (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`) and one **`plain`** network per side (a GNN with random weights, saved as a checkpoint so it's a pool member like any other); then play a round-robin between all Jacks and all police to give everyone a starting rating.
 
@@ -586,9 +587,18 @@ Over whole games the heuristic police's hideout belief narrows night after night
 6. **Ratings:** Elo from the evaluation matches only (K = 32, start 1000). The registry keeps every match, so a later switch to OpenSkill (a TrueSkill-like library that also tracks how certain each rating is) can recompute everything.
 7. **Pruning:** at most *(default 10)* networks per side. Never prune the scripted bots or the side's best, and keep a few old snapshots spread across the history.
 
+**Code style (user):** one class per file, and database access only through the ORM (no SQL strings).
+
 **Unattended running:**
 - Each step is a database transaction, so a crash or reboot resumes where it stopped (`make league` restarts the loop; an interrupted generation is marked rejected and redone).
-- **Code** (`training/league/`): `registry.py` (the sqlite tables), `ratings.py` (Elo, PFSP weights), `matches.py` (evaluation games), `league.py` (bootstrap, generations, hurdle, pruning), `__main__.py` (the command line). Tests: `tests/rl/test_league.py`, which runs the loop with stand-ins for training and matches.
+- **Code** (`training/league/`, one class per file):
+  - `models/`: the SQLAlchemy models `Player`, `Match`, `Generation`, `Flag`, the `PlayerKind` enum and the declarative `Base`.
+  - `registry.py`: `Registry`, every query and update through the ORM; each write is one transaction (rolled back on error).
+  - `league_config.py`: `LeagueConfig`. `league.py`: `League` (bootstrap, generations, hurdle, pruning, TensorBoard curves).
+  - `ratings.py`: Elo and PFSP weights (functions). `matches.py`: `play()`, the evaluation games; `match_result.py`: `MatchResult`.
+  - `standings.py`: the text of `make league-status`. `__main__.py`: the command line.
+  - `training/train_result.py`: `TrainResult`, what `train.run()` returns.
+  - **Tests:** `tests/rl/test_league.py` (77, ~10 s) runs everything with stand-ins for games and training: ratings, registry, bootstrap, selection and mix weights, the hurdle, rating updates, pruning, resume, `PolicyMix`.
 - Each generation is an ordinary TensorBoard run, and the league adds curves of its own: ratings over time, and the best networks' win rates against each scripted bot.
 - `make watch` can play the current best Jack against the current best police at any time.
 

@@ -1,206 +1,159 @@
-"""The league's registry: one sqlite file of players, matches and generations.
-
-Every write is a transaction, so a crash leaves the file consistent and the
-league resumes from it (doc/rl-review.md R6.3).
-"""
-
-import sqlite3
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, Iterable, List, Optional
+
+from sqlalchemy import create_engine, func, select, update
+from sqlalchemy.orm import Session
 
 from rl.common import Side
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS players (
-    id       INTEGER PRIMARY KEY,
-    side     TEXT NOT NULL,            -- jack | police
-    kind     TEXT NOT NULL,            -- bot | network
-    name     TEXT NOT NULL,            -- a bot's policy name, or the training run
-    path     TEXT,                     -- checkpoint (networks only)
-    parent   INTEGER REFERENCES players(id),
-    rating   REAL NOT NULL,
-    games    INTEGER NOT NULL DEFAULT 0,
-    active   INTEGER NOT NULL DEFAULT 1,  -- 0 once pruned from the pool
-    created  TEXT NOT NULL,
-    UNIQUE (side, name)                -- "random" plays both sides
-);
-CREATE TABLE IF NOT EXISTS matches (
-    id        INTEGER PRIMARY KEY,
-    jack      INTEGER NOT NULL REFERENCES players(id),
-    police    INTEGER NOT NULL REFERENCES players(id),
-    games     INTEGER NOT NULL,
-    jack_wins INTEGER NOT NULL,
-    arrests   INTEGER NOT NULL,
-    seed      INTEGER NOT NULL,
-    created   TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS generations (
-    id        INTEGER PRIMARY KEY,
-    side      TEXT NOT NULL,                          -- the learner's side
-    parent    INTEGER NOT NULL REFERENCES players(id), -- where training started
-    candidate INTEGER REFERENCES players(id),         -- the trained network, once rated
-    run       TEXT,                                   -- training run (TensorBoard name)
-    train_rate REAL,                                  -- best win rate against the mix
-    accepted  INTEGER,                                -- 1 joined the pool, 0 rejected
-    started   TEXT NOT NULL,
-    finished  TEXT                                    -- NULL: interrupted
-);
-CREATE TABLE IF NOT EXISTS meta (
-    key   TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-);
-"""
-
-
-def now() -> str:
-    return datetime.now().isoformat(timespec="seconds")
-
-
-@dataclass
-class Player:
-    id: int
-    side: Side
-    kind: str
-    name: str
-    path: Optional[str]
-    parent: Optional[int]
-    rating: float
-    games: int
-    active: bool
-
-    @property
-    def spec(self) -> str:
-        """What rl.policies.make takes: a bot name or a checkpoint path."""
-        return self.path if self.kind == "network" else self.name
+from training.league.models import Base, Flag, Generation, Match, Player, PlayerKind
 
 
 class Registry:
+    """The league's records in one sqlite file: players, matches, generations.
+
+    Every write is one transaction (one commit), so a crash leaves the file
+    consistent and the league resumes from it (doc/rl-review.md R6.3).
+    """
+
     def __init__(self, path: Path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(self.path)
-        self.db.row_factory = sqlite3.Row
-        with self.db:
-            self.db.executescript(SCHEMA)
+        self.engine = create_engine(f"sqlite:///{self.path}")
+        Base.metadata.create_all(self.engine)
+        self.session = Session(self.engine, expire_on_commit=False)
 
     def close(self):
-        self.db.close()
+        self.session.close()
+        self.engine.dispose()
 
     # ---------- players ----------
 
-    def _player(self, row) -> Player:
-        return Player(row["id"], Side(row["side"]), row["kind"], row["name"], row["path"],
-                      row["parent"], row["rating"], row["games"], bool(row["active"]))
-
-    def addPlayer(self, side: Side, kind: str, name: str, rating: float,
+    def addPlayer(self, side: Side, kind: PlayerKind, name: str, rating: float,
                   path: Optional[str] = None, parent: Optional[int] = None) -> Player:
-        with self.db:
-            cur = self.db.execute(
-                "INSERT INTO players (side, kind, name, path, parent, rating, created) VALUES (?,?,?,?,?,?,?)",
-                (Side(side).value, kind, name, path, parent, rating, now()),
-            )
-        return self.player(cur.lastrowid)
+        player = Player(side=Side(side), kind=PlayerKind(kind), name=name, rating=rating,
+                        path=path, parentId=parent)
+        self.session.add(player)
+        self._commit()
+        return player
 
     def player(self, id: int) -> Player:
-        return self._player(self.db.execute("SELECT * FROM players WHERE id = ?", (id,)).fetchone())
+        return self.session.get(Player, id)
 
     def players(self, side: Optional[Side] = None, activeOnly: bool = True) -> List[Player]:
-        sql, args = "SELECT * FROM players WHERE 1", []
+        query = select(Player).order_by(Player.id)
         if side is not None:
-            sql += " AND side = ?"
-            args.append(Side(side).value)
+            query = query.where(Player.side == Side(side))
         if activeOnly:
-            sql += " AND active = 1"
-        return [self._player(r) for r in self.db.execute(sql + " ORDER BY id", args)]
+            query = query.where(Player.active)
+        return list(self.session.scalars(query))
 
-    def best(self, side: Side, kind: str = "network") -> Optional[Player]:
-        row = self.db.execute(
-            "SELECT * FROM players WHERE side = ? AND kind = ? AND active = 1 ORDER BY rating DESC, id LIMIT 1",
-            (Side(side).value, kind),
-        ).fetchone()
-        return self._player(row) if row else None
+    def best(self, side: Side, kind: PlayerKind = PlayerKind.network) -> Optional[Player]:
+        """The side's highest-rated active player of that kind; the older one on a tie."""
+        query = (select(Player)
+                 .where(Player.side == Side(side), Player.kind == PlayerKind(kind), Player.active)
+                 .order_by(Player.rating.desc(), Player.id)
+                 .limit(1))
+        return self.session.scalars(query).first()
 
     def setRating(self, id: int, rating: float, addGames: int = 0):
-        with self.db:
-            self.db.execute("UPDATE players SET rating = ?, games = games + ? WHERE id = ?", (rating, addGames, id))
+        player = self.player(id)
+        player.rating = rating
+        player.games += addGames
+        self._commit()
 
     def retire(self, id: int):
-        with self.db:
-            self.db.execute("UPDATE players SET active = 0 WHERE id = ?", (id,))
+        self.player(id).active = False
+        self._commit()
 
     # ---------- matches ----------
 
-    def addMatch(self, jack: int, police: int, games: int, jackWins: int, arrests: int, seed: int):
-        with self.db:
-            self.db.execute(
-                "INSERT INTO matches (jack, police, games, jack_wins, arrests, seed, created) VALUES (?,?,?,?,?,?,?)",
-                (jack, police, games, jackWins, arrests, seed, now()),
-            )
+    def addMatch(self, jack: int, police: int, games: int, jackWins: int, arrests: int, seed: int) -> Match:
+        match = Match(jackId=jack, policeId=police, games=games, jackWins=jackWins, arrests=arrests, seed=seed)
+        self.session.add(match)
+        self._commit()
+        return match
+
+    def recordMatches(self, matches: Iterable[Match], ratings: Dict[int, float]):
+        """Matches and the ratings they lead to, in one transaction: a crash
+        before this changes nothing."""
+        for match in matches:
+            self.session.add(match)
+            for id in (match.jackId, match.policeId):
+                self.player(id).games += match.games
+        for id, rating in ratings.items():
+            self.player(id).rating = rating
+        self._commit()
+
+    def matches(self, after: int = 0) -> List[Match]:
+        return list(self.session.scalars(select(Match).where(Match.id > after).order_by(Match.id)))
 
     def matchCount(self) -> int:
-        return self.db.execute("SELECT COUNT(*) FROM matches").fetchone()[0]
+        return self.session.scalar(select(func.count()).select_from(Match))
 
     def hasMatch(self, jack: int, police: int) -> bool:
-        return self.db.execute("SELECT 1 FROM matches WHERE jack = ? AND police = ? LIMIT 1",
-                               (jack, police)).fetchone() is not None
+        query = select(Match.id).where(Match.jackId == jack, Match.policeId == police).limit(1)
+        return self.session.scalar(query) is not None
 
-    def recordMatches(self, results):
-        """Matches and their rating updates, all in one transaction:
-        results = [(jack, police, games, jackWins, arrests, seed, jackRating, policeRating)]."""
-        with self.db:
-            for jack, police, games, jackWins, arrests, seed, rj, rp in results:
-                self.db.execute(
-                    "INSERT INTO matches (jack, police, games, jack_wins, arrests, seed, created) VALUES (?,?,?,?,?,?,?)",
-                    (jack, police, games, jackWins, arrests, seed, now()),
-                )
-                self.db.execute("UPDATE players SET rating = ?, games = games + ? WHERE id = ?", (rj, games, jack))
-                self.db.execute("UPDATE players SET rating = ?, games = games + ? WHERE id = ?", (rp, games, police))
-
-    # ---------- meta ----------
+    # ---------- flags ----------
 
     def flag(self, key: str) -> bool:
-        return self.db.execute("SELECT 1 FROM meta WHERE key = ?", (key,)).fetchone() is not None
+        return self.session.get(Flag, key) is not None
 
     def setFlag(self, key: str):
-        with self.db:
-            self.db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, '1')", (key,))
+        self.session.merge(Flag(key=key))
+        self._commit()
 
     # ---------- generations ----------
 
     def startGeneration(self, side: Side, parent: int) -> int:
-        with self.db:
-            cur = self.db.execute("INSERT INTO generations (side, parent, started) VALUES (?,?,?)",
-                                  (Side(side).value, parent, now()))
-        return cur.lastrowid
+        generation = Generation(side=Side(side), parentId=parent)
+        self.session.add(generation)
+        self._commit()
+        return generation.id
 
     def setCandidate(self, id: int, candidate: int):
         """Record the candidate as soon as it exists, so a crash can retire it."""
-        with self.db:
-            self.db.execute("UPDATE generations SET candidate = ? WHERE id = ?", (candidate, id))
+        self.session.get(Generation, id).candidateId = candidate
+        self._commit()
 
     def finishGeneration(self, id: int, run: str, trainRate: float, candidate: Optional[int], accepted: bool):
-        with self.db:
-            self.db.execute(
-                "UPDATE generations SET run = ?, train_rate = ?, candidate = ?, accepted = ?, finished = ? WHERE id = ?",
-                (run, trainRate, candidate, int(accepted), now(), id),
-            )
+        generation = self.session.get(Generation, id)
+        generation.run, generation.trainRate = run, trainRate
+        generation.candidateId, generation.accepted = candidate, accepted
+        generation.finished = datetime.now()
+        self._commit()
 
     def abandonUnfinished(self) -> int:
         """Generations a crash interrupted: mark them finished and rejected, and
         retire their candidates (a half-rated network must not stay in the pool)."""
-        with self.db:
-            self.db.execute("UPDATE players SET active = 0 WHERE id IN "
-                            "(SELECT candidate FROM generations WHERE finished IS NULL AND candidate IS NOT NULL)")
-            cur = self.db.execute("UPDATE generations SET accepted = 0, finished = ? WHERE finished IS NULL", (now(),))
-        return cur.rowcount
+        unfinished = list(self.session.scalars(select(Generation).where(Generation.finished.is_(None))))
+        candidates = [g.candidateId for g in unfinished if g.candidateId is not None]
+        if candidates:
+            self.session.execute(update(Player).where(Player.id.in_(candidates)).values(active=False))
+        for generation in unfinished:
+            generation.accepted, generation.finished = False, datetime.now()
+        self._commit()
+        self.session.expire_all()  # the bulk update bypassed the loaded players
+        return len(unfinished)
 
-    def generations(self) -> List[sqlite3.Row]:
-        return list(self.db.execute("SELECT * FROM generations ORDER BY id"))
+    def generations(self) -> List[Generation]:
+        return list(self.session.scalars(select(Generation).order_by(Generation.id)))
 
     def lastLearnerSide(self) -> Optional[Side]:
         """The side of the last completed generation (an interrupted one doesn't
         count, so that side gets its turn again)."""
-        row = self.db.execute("SELECT side FROM generations WHERE run IS NOT NULL ORDER BY id DESC LIMIT 1").fetchone()
-        return Side(row["side"]) if row else None
+        query = (select(Generation.side).where(Generation.run.is_not(None))
+                 .order_by(Generation.id.desc()).limit(1))
+        return self.session.scalar(query)
+
+    # ---------- helpers ----------
+
+    def _commit(self):
+        """Commit, or undo everything since the last commit and re-raise (e.g. a
+        duplicate player name), so the session stays usable."""
+        try:
+            self.session.commit()
+        except Exception:
+            self.session.rollback()
+            raise

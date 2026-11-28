@@ -10,8 +10,10 @@ import argparse
 import dataclasses
 import re
 
-from training.league.league import League, LeagueConfig, status
+from training.league.league import League
+from training.league.league_config import LeagueConfig
 from training.league.registry import Registry
+from training.league.standings import standings
 
 HELP = {
     "budget": "learner decisions per generation",
@@ -46,7 +48,7 @@ def main(argv=None):
     config = LeagueConfig(**{f.name: getattr(args, f.name) for f in dataclasses.fields(LeagueConfig)
                              if f.name != "dir"})
     if args.status:
-        print(status(Registry(config.dir / "league.sqlite")))
+        print(standings(Registry(config.dir / "league.sqlite")))
         return
     League(config, log=lambda line: print(line, flush=True)).run(args.generations)
 

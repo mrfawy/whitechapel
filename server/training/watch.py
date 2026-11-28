@@ -13,7 +13,7 @@ import argparse
 import random
 import time
 
-from rl.common import Side
+from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.policies import Policy, make
 

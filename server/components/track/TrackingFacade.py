@@ -4,8 +4,10 @@ from commands.PoliceCommands import PoliceActor
 
 from components.graph.BoardGraph import BoardGraph
 from components.graph.GraphFacade import GraphFacade
-from components.graph.JackGraph import JackGraph, JackLocation
-from components.graph.PoliceGraph import PoliceGraph, PoliceLocation
+from components.graph.JackGraph import JackGraph
+from components.graph.JackLocation import JackLocation
+from components.graph.PoliceGraph import PoliceGraph
+from components.graph.PoliceLocation import PoliceLocation
 from components.track.ActiveCrossingTracker import ActiveCrossingTracker
 from components.track.BeliefTracker import BeliefTracker
 
@@ -15,7 +17,8 @@ from components.track.PublicRecordTracker import PublicRecordTracker
 from components.track.MoveTracker import MoveTracker
 from components.track.PoliceTracker import PoliceTracker
 from components.track.JackTracker import JackTracker
-from components.track.ActiveActorTracker import ActiveActorTracker, Actor
+from components.track.ActiveActorTracker import ActiveActorTracker
+from components.track.Actor import Actor
 from components.track.ActiveSpotTracker import ActiveSpotTracker
 
 

@@ -1,0 +1,15 @@
+from pydantic import BaseModel
+
+from events.GameEvent import ActorType
+
+
+class Actor(BaseModel):
+    """Who acts: Jack or one of the officers."""
+
+    actorType: ActorType
+
+    def __hash__(self):
+        return hash(self.actorType)
+
+    def __eq__(self, other):
+        return self.actorType == other.actorType

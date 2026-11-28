@@ -8,7 +8,7 @@ stand in for the other: an opponent in training (rl/single_agent.py), a player i
 import random
 from abc import ABC, abstractmethod
 
-from rl.common import Side
+from rl.side import Side
 from rl.env import WhitechapelEnv
 
 
@@ -28,6 +28,9 @@ class Policy(ABC):
     @property
     def name(self) -> str:
         return type(self).__name__
+
+    def startEpisode(self, rng: random.Random) -> None:
+        """Called before each episode (game) the policy plays; nothing by default."""
 
     @abstractmethod
     def act(self, env: WhitechapelEnv, rng: random.Random) -> int:

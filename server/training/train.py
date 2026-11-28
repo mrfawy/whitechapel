@@ -48,11 +48,12 @@ from tianshou.utils import TensorboardLogger
 from torch.utils.tensorboard import SummaryWriter
 
 from rl import checkpoints
-from rl.common import Side
+from rl.side import Side
 from rl.networks import NETS, build
 from rl.policies import Policy, make, names
-from rl.rewards import RewardConfig
+from rl.reward_config import RewardConfig
 from rl.single_agent import SingleAgentEnv
+from training.train_result import TrainResult
 
 CHECKPOINTS = Path(__file__).parent / "checkpoints"
 TB_LOGS = Path(__file__).parent / "logs" / "tb"
@@ -149,11 +150,16 @@ def parseArgs(argv=None):
 
 def main(argv=None):
     args = parseArgs(argv)
-    side = Side(args.side)
     try:
-        opponent = make(side.opponent, args.opponent)
+        opponent = make(Side(args.side).opponent, args.opponent)
     except ValueError as e:
         raise SystemExit(str(e))
+    run(args, opponent)
+
+
+def run(args, opponent: Policy, runPrefix: Optional[str] = None) -> TrainResult:
+    """Train `args.side` against the frozen `opponent` (any Policy, e.g. a mix)."""
+    side = Side(args.side)
     init = initFrom(args, side)
     belief = side == Side.police or opponent.readsBelief
     rewards = RewardConfig(jack_distance=args.jack_distance)
@@ -201,13 +207,13 @@ def main(argv=None):
     collector = Collector(algorithm, envs, VectorReplayBuffer(4096, args.envs))
     testCollector = Collector(algorithm, testEnvs)
 
-    run = runName(args, side, opponent)
-    runCheckpoints = CHECKPOINTS / run
-    writer = SummaryWriter(str(TB_LOGS / run))
+    runId = (runPrefix + "-" if runPrefix else "") + runName(args, side, opponent)
+    runCheckpoints = CHECKPOINTS / runId
+    writer = SummaryWriter(str(TB_LOGS / runId))
     writer.add_text("args", str(vars(args)))
     writer.add_scalar(f"eval/random_{args.metric}_rate", baseline, 0)
     logger = TensorboardLogger(writer, update_interval=1)  # counted in updates, not steps
-    print(f"run {run}: TensorBoard (make tensorboard) and {runCheckpoints}", flush=True)
+    print(f"run {runId}: TensorBoard (make tensorboard) and {runCheckpoints}", flush=True)
 
     start, envStep, lastRate = time.time(), 0, 0.0
 
@@ -229,7 +235,7 @@ def main(argv=None):
         return lastRate
 
     def saveCheckpoint(fileName: str, value: float):
-        meta = {"run": run, "decisions": envStep, "win_rate" if args.metric == "win" else "arrest_rate": value,
+        meta = {"run": runId, "decisions": envStep, "win_rate" if args.metric == "win" else "arrest_rate": value,
                 "metric": args.metric, "opponent": args.opponent, "init": args.init, "args": vars(args)}
         checkpoints.save(runCheckpoints / fileName, side, actor, critic, args.net, hidden, args.layers, meta)
 
@@ -261,6 +267,7 @@ def main(argv=None):
     envs.close()
     testEnvs.close()
     writer.close()
+    return TrainResult(runId, runCheckpoints / "best.pt", runCheckpoints / "last.pt", best, best >= passAt)
 
 
 if __name__ == "__main__":

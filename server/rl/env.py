@@ -4,7 +4,7 @@ Two agents, `Side.jack` and `Side.police`. Only the side whose turn it is acts; 
 agent acts for officers 1-5 one after another (R9). The rules come from the game
 FSM (`Game`); this module only translates between the FSM and RL:
   - observations and action masks: `rl.encoding` (R2)
-  - rewards: `rl.rewards` (R5), reported per component in `infos[agent]`
+  - rewards: `rl/reward_config.py` and `rl/potentials.py` (R5), reported per component in `infos[agent]`
   - illegal actions raise ValueError (fail loudly, never silently)
   - a game longer than MAX_STEPS raises RuntimeError: it can't happen under the
     rules, so it would be a bug (S3)
@@ -27,12 +27,14 @@ import numpy as np
 from pettingzoo import AECEnv
 
 from Game import Game, GameStatus
-from components.track.ActiveActorTracker import Actor
+from components.track.Actor import Actor
 from events.GameEvent import ActorType
 from fsm.GameEndState import GameStatusReason
-from rl.common import Outcome, Side
+from rl.outcome import Outcome
+from rl.side import Side
 from rl.encoding import Encoding
-from rl.rewards import Potentials, RewardConfig
+from rl.potentials import Potentials
+from rl.reward_config import RewardConfig
 
 MAX_STEPS = 3000  # a full game needs at most ~1,600 steps
 

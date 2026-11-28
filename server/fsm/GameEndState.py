@@ -4,7 +4,7 @@ from typing import List
 from pymitter import EventEmitter
 from commands.Command import Command, Noop
 from components.graph.GraphFacade import GraphFacade
-from components.track.ActiveActorTracker import Actor
+from components.track.Actor import Actor
 from components.track.TrackingFacade import TrackingFacade
 from fsm.State import State
 

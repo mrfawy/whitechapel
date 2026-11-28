@@ -22,6 +22,12 @@ NET ?=  # mlp or gnn (default: gnn)
 LAYERS ?=  # gnn message-passing layers (default: 2; 0 = the per-node head)
 HIDDEN ?=  # network width (default: mlp 256, gnn 64)
 
+# league knobs: make league GENERATIONS=2 BUDGET=20000 (doc/rl-review.md R6.3)
+LEAGUE ?= default  # its data is in training/leagues/<name>/
+GENERATIONS ?= 0  # 0: run forever (resumes where it stopped)
+BUDGET ?=  # learner decisions per generation (default 50000)
+EVAL_GAMES ?=  # games per evaluation match (default 20)
+
 # watch knobs: make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
 JACK ?= shortest_path
 POLICE ?= random
@@ -35,7 +41,7 @@ LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
 
-.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 watch
+.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status watch
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -77,6 +83,15 @@ train: tensorboard ## Train one side against a frozen opponent (watch it in Tens
 
 stage0: ## J0: Jack vs random police, one night (the first rung)
 	$(MAKE) train SIDE=jack OPPONENT=random EPISODE=night METRIC=win
+
+league: tensorboard ## Run the self-play league (forever by default; resumes after a crash)
+	PYTHONHASHSEED=0 uv run --group train python -u -m training.league --name $(LEAGUE) \
+		--generations $(GENERATIONS) --envs $(ENVS) \
+		$(if $(strip $(BUDGET)),--budget $(BUDGET)) $(if $(strip $(EVAL_GAMES)),--eval-games $(EVAL_GAMES)) \
+		2>&1 | tee -a $(LOGS)/league-$(LEAGUE).log
+
+league-status: ## The league's players and ratings, best first
+	@uv run --group train python -m training.league --name $(LEAGUE) --status
 
 watch: ## Watch one game on the pygame board (bots or checkpoints); knobs JACK POLICE SEED NIGHT DELAY GREEDY
 	uv run --group train --group ui python -m training.watch --jack $(JACK) --police $(POLICE) \

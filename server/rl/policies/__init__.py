@@ -9,6 +9,7 @@ and `readsBelief`. Scripted rules and trained networks are interchangeable:
       jack/            ShortestPathJack, WanderJack, EvasiveJack
       police/          HeuristicPolice
       trained.py       TrainedPolicy: a checkpointed network
+      mix.py           PolicyMix: one of several policies per episode (the league's opponent mix)
       board.py         board facts the scripted policies share
 
 `make(side, spec)` turns a name ("evasive") or a checkpoint path ("…/best.pt")
@@ -18,8 +19,9 @@ into a policy; that's what `--police`, `make watch JACK=…` etc. accept.
 from pathlib import Path
 from typing import List
 
-from rl.common import Side
+from rl.side import Side
 from rl.policies.base import Policy
+from rl.policies.mix import PolicyMix
 from rl.policies.jack import JACK_POLICIES
 from rl.policies.police import POLICE_POLICIES
 

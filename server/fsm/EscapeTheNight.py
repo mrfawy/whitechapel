@@ -13,8 +13,8 @@ from commands.JackCommands import (
     SkipDeclare,
 )
 from components.graph.GraphFacade import GraphFacade
-from components.graph.JackGraph import JackLocation
-from components.track.ActiveActorTracker import Actor
+from components.graph.JackLocation import JackLocation
+from components.track.Actor import Actor
 from components.track.TrackingFacade import TrackingFacade
 from components.track.plan.MovementPlanner import MovementPlanner
 from events.GameEvent import ActorActivated, ActorType, MultiSpotActivated

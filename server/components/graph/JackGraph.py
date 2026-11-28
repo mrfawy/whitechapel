@@ -3,11 +3,7 @@ from typing import List, Optional
 import networkx as nx
 
 from components.graph.BoardLocation import BoardLocation
-
-
-class JackLocation(BoardLocation):
-    label: Optional[str]
-    marked: Optional[bool]
+from components.graph.JackLocation import JackLocation
 
 
 class JackGraph:

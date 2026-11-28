@@ -42,8 +42,6 @@ keeps a sampling miss from ruling out the real hideout forever.
 """
 
 import logging
-from dataclasses import dataclass
-from enum import Enum
 from typing import Dict, FrozenSet, List, Optional, Union
 
 import networkx as nx
@@ -51,7 +49,14 @@ import numpy as np
 from pymitter import EventEmitter
 
 from components.graph.GraphFacade import GraphFacade
-from components.graph.JackGraph import JackLocation
+from components.graph.JackLocation import JackLocation
+from components.track.belief.Evidence import Evidence
+from components.track.belief.EvidenceKind import EvidenceKind
+from components.track.belief.MoveObs import MoveObs
+from components.track.belief.ParticleStep import ParticleStep
+from components.track.belief.Particles import Particles
+from components.track.belief.board_cache import adjacent, alley, distances
+from components.track.belief.log_math import logsumexp
 from components.track.MoveTracker import MoveTracker
 from components.track.PoliceTracker import PoliceTracker
 from events.GameEvent import NightAdvanced
@@ -67,102 +72,7 @@ from events.PoliceEvent import ArrestFailed
 
 
 
-class ParticleStep(Enum):
-    """One step of a particle. A coach ride is two steps with different rules."""
-
-    NORMAL = "normal"
-    ALLEY = "alley"
-    COACH_FIRST = "coach_first"  # needs a second leg that doesn't come back
-    COACH_SECOND = "coach_second"  # can't return to where the coach started
-
-
-class EvidenceKind(Enum):
-    CLUE = "clue"  # Jack has visited the spot tonight, so far
-    EMPTY = "empty"  # Jack hasn't visited the spot tonight, so far
-    ARREST_FAILED = "arrest_failed"  # Jack isn't on the spot now
-
-
-@dataclass(frozen=True)
-class MoveObs:
-    """Jack made a step of this kind; the police were on these crossings."""
-
-    step: ParticleStep
-    police: FrozenSet[str]
-    movesLeftAfter: int
-
-
-@dataclass(frozen=True)
-class Evidence:
-    kind: EvidenceKind
-    spot: int
-
-
 Observation = Union[MoveObs, Evidence]
-
-# The board never changes, so these are computed once per process.
-_DIST: Optional[np.ndarray] = None  # spot-to-spot shortest path lengths, by spot idx
-
-
-def _distances(gf: GraphFacade) -> np.ndarray:
-    global _DIST
-    if _DIST is None:
-        g = gf.gJack
-        n = len(g.idx_id)
-        d = np.full((n, n), 10_000, dtype=np.int32)
-        for src, lengths in nx.all_pairs_shortest_path_length(g.gJack):
-            for dst, l in lengths.items():
-                d[g.id_idx[src], g.id_idx[dst]] = l
-        _DIST = d
-    return _DIST
-
-
-_ADJ: Dict[int, List[int]] = {}  # spot idx -> adjacent spot idxs (police ignored)
-_ALLEY: Dict[int, List[int]] = {}  # spot idx -> alley destination idxs
-
-
-def _adjacent(gf: GraphFacade, u: int) -> List[int]:
-    if u not in _ADJ:
-        _ADJ[u] = [v.idx for v in gf.getAdjSpots(gf.gJack.populateJackLoc(gf.gJack.idx_id[u]))]
-    return _ADJ[u]
-
-
-def _alley(gf: GraphFacade, u: int) -> List[int]:
-    if u not in _ALLEY:
-        _ALLEY[u] = [
-            v.idx for v in gf.getAlleyDestinations(gf.gJack.populateJackLoc(gf.gJack.idx_id[u]))
-        ]
-    return _ALLEY[u]
-
-
-def _logsumexp(x: np.ndarray, axis: int) -> np.ndarray:
-    m = np.max(x, axis=axis, keepdims=True)
-    m = np.where(np.isfinite(m), m, 0.0)
-    with np.errstate(divide="ignore"):
-        return np.squeeze(m, axis=axis) + np.log(np.sum(np.exp(x - m), axis=axis))
-
-
-class Particles:
-    """Imaginary Jacks.
-
-    loc: (n,) current spot; visited: (n, S) spots visited tonight; hyp: (n,) hideout
-    hypothesis steering the moves; ll: (n, S) log-likelihood of the path so far if
-    the hideout were each spot; path: (n, moves+1) spots tonight, in order.
-    """
-
-    def __init__(self, loc, visited, hyp, ll, path):
-        self.loc, self.visited, self.hyp, self.ll, self.path = loc, visited, hyp, ll, path
-
-    def __len__(self):
-        return len(self.loc)
-
-    def take(self, idx) -> "Particles":
-        return Particles(
-            self.loc[idx],
-            self.visited[idx],
-            self.hyp[idx],
-            self.ll[idx],
-            self.path[idx],
-        )
 
 
 class BeliefTracker:
@@ -202,7 +112,7 @@ class BeliefTracker:
 
         self.spots: List[JackLocation] = gf.getAllSpots()  # index == spot idx
         self.S = len(self.spots)
-        self.dist = _distances(gf)
+        self.dist = distances(gf)
 
         self.hideoutBelief = np.zeros(self.S)
         for h in gf.getPossibleHideouts():
@@ -339,7 +249,7 @@ class BeliefTracker:
         with np.errstate(divide="ignore"):
             logPrior = np.log(prior)
         # log q(path): how likely each path was under the sampling mixture over hyps
-        logq = _logsumexp(p.ll + logPrior[None, :], axis=1)
+        logq = logsumexp(p.ll + logPrior[None, :], axis=1)
         w = np.exp(p.ll[np.arange(len(p)), p.loc] - logq)
         post = prior * np.bincount(p.loc, weights=w, minlength=self.S)
         floor = prior * self.support
@@ -411,7 +321,7 @@ class BeliefTracker:
             d = self.dist[legal]
             logw = self.goalBias * (self.dist[u][None, :] - d)  # +1 closer, -1 further
             logw = logw + np.where(d <= movesLeftAfter, 0.0, np.log(self.infeasibleWeight))
-            logp = logw - _logsumexp(logw, axis=0)[None, :]
+            logp = logw - logsumexp(logw, axis=0)[None, :]
             # sample with each particle's own hypothesis (Gumbel-max trick)
             g = self.rng.gumbel(size=(len(legal), len(members)))
             choice = np.argmax(logw[:, p.hyp[members]] + g, axis=0)
@@ -438,11 +348,11 @@ class BeliefTracker:
         if step == ParticleStep.NORMAL:
             return self._legalMoves(u, police)
         if step == ParticleStep.ALLEY:
-            return _alley(self.gf, u)
+            return alley(self.gf, u)
         if step == ParticleStep.COACH_FIRST:  # needs a second leg that doesn't come back to u
-            return [v for v in _adjacent(self.gf, u) if any(w != u for w in _adjacent(self.gf, v))]
+            return [v for v in adjacent(self.gf, u) if any(w != u for w in adjacent(self.gf, v))]
         if step == ParticleStep.COACH_SECOND:
-            return [v for v in _adjacent(self.gf, u) if v != prev]
+            return [v for v in adjacent(self.gf, u) if v != prev]
         raise ValueError(step)
 
     def _legalMoves(self, u: int, police: FrozenSet[str]) -> List[int]:

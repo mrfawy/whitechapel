@@ -2,9 +2,9 @@ from typing import List, Optional
 from pydantic import BaseModel
 
 import GameConfig as cfg
-from components.graph.JackGraph import JackLocation
+from components.graph.JackLocation import JackLocation
 
-from components.graph.PoliceGraph import PoliceLocation
+from components.graph.PoliceLocation import PoliceLocation
 
 
 class LevelConfig(BaseModel):

@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from pymitter import EventEmitter
 
 import networkx as nx
-from commands.JackCommands import JackLocation
+from components.graph.JackLocation import JackLocation
 from components.graph.JackGraph import JackGraph
 from events.GameEvent import ActorActivated, ActorType
 
@@ -14,15 +14,7 @@ import GraphLoader as gl
 
 from enum import Enum
 
-
-class Actor(BaseModel):
-    actorType: ActorType
-
-    def __hash__(self):
-        return hash(self.actorType)
-
-    def __eq__(self, other):
-        return self.actorType == other.actorType
+from components.track.Actor import Actor
 
 
 class ActiveActorTracker:

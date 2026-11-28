@@ -2,7 +2,7 @@ from typing import List
 
 from pymitter import EventEmitter
 
-from components.graph.JackGraph import JackLocation
+from components.graph.JackLocation import JackLocation
 from events.GameEvent import NightAdvanced
 from events.JackEvent import ClueFound, EmptyFound, JackKilled
 from events.PoliceEvent import ArrestFailed

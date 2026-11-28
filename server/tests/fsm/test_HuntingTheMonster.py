@@ -2,7 +2,7 @@ from pymitter import EventEmitter
 from commands.PoliceCommands import MovePolice, PoliceActor
 
 from components.graph.GraphFacade import GraphFacade
-from components.track.ActiveActorTracker import Actor
+from components.track.Actor import Actor
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType
 from events.PoliceEvent import PolicePlaced

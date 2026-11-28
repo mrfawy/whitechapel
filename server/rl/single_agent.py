@@ -11,7 +11,8 @@ from typing import Optional
 import gymnasium
 import numpy as np
 
-from rl.common import Outcome, Side
+from rl.outcome import Outcome
+from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.policies import Policy, make
 
@@ -57,6 +58,7 @@ class SingleAgentEnv(gymnasium.Env):
         if seed is not None:
             self.rng.seed(seed)
         self.env.reset(seed=seed)
+        self.opponent.startEpisode(self.rng)
         self._opponentPlays()
         return self.env.observe(self.side), {"jack_won": 0.0, "outcome": 0}
 

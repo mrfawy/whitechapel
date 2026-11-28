@@ -5,8 +5,9 @@ import logging
 from commands.PoliceCommands import PoliceActor
 from components.graph.BoardGraph import BoardGraph
 from components.graph.GraphFacade import GraphFacade
-from components.graph.JackGraph import JackLocation
-from components.graph.PoliceGraph import PoliceGraph, PoliceLocation
+from components.graph.JackLocation import JackLocation
+from components.graph.PoliceGraph import PoliceGraph
+from components.graph.PoliceLocation import PoliceLocation
 from events.GameEvent import ActorType
 
 from events.PoliceEvent import PoliceMoved, PolicePlaced

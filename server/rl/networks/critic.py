@@ -1,0 +1,16 @@
+from torch import nn
+
+from rl.networks.mlp import mlp
+from rl.networks.tensors import flatten, inputSize
+
+
+class Critic(nn.Module):
+    """The flat MLP critic: obs -> value. Uses the privileged hidden truth when the
+    side has it (police)."""
+
+    def __init__(self, observationSpace, hidden: int = 256):
+        super().__init__()
+        self.net = mlp(inputSize(observationSpace, privileged=True), 1, hidden)
+
+    def forward(self, obs, **kwargs):
+        return self.net(flatten(obs, privileged=True))

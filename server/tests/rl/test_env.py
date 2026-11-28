@@ -7,9 +7,10 @@ import pytest
 from pettingzoo.test import api_test
 
 from commands.PoliceCommands import PoliceActor
-from rl.common import Outcome, Side
+from rl.outcome import Outcome
+from rl.side import Side
 from rl.env import WhitechapelEnv
-from rl.rewards import RewardConfig
+from rl.reward_config import RewardConfig
 
 
 @pytest.fixture(scope="module")

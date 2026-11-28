@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from pymitter import EventEmitter
 
 import networkx as nx
-from commands.JackCommands import JackLocation
+from components.graph.JackLocation import JackLocation
 from components.graph.JackGraph import JackGraph
 from events.GameEvent import (
     ActorActivated,

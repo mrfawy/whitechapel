@@ -8,9 +8,9 @@ import pytest
 torch = pytest.importorskip("torch")  # needs the train group
 
 from rl import checkpoints
-from rl.common import Side
+from rl.side import Side
 from rl.env import WhitechapelEnv
-from rl.gnn import GraphActor, GraphCritic, GraphNet, adjacency, neighbourMean
+from rl.networks.gnn import GraphActor, GraphCritic, GraphNet, adjacency, neighbourMean
 from rl.networks import batch
 
 

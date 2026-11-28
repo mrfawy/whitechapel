@@ -1,7 +1,7 @@
 """R6 stage 0: can a plain network learn at all? (doc/rl-review.md R6.1)
 
-Jack (plain MLP, masked PPO) against scripted police (rl/bots.py, `--police`,
-default random), one night per episode.
+Jack (masked PPO) against a frozen police policy (rl/policies, `--police`: a
+name or a checkpoint; default random), one night per episode.
 Passes when Jack's win rate rises clearly above a random Jack's (default +20
 points) within the budget. If it doesn't, fix the pipeline before anything else.
 
@@ -35,11 +35,10 @@ from tianshou.trainer import OnPolicyTrainerParams
 from tianshou.utils import TensorboardLogger
 from torch.utils.tensorboard import SummaryWriter
 
-from rl import policies
-from rl.bots import BELIEF_FREE_POLICE, BOTS, bot
+from rl import checkpoints
 from rl.common import Side
-from rl.networks import NETS, build
-from rl.policies import batch
+from rl.networks import NETS, batch, build
+from rl.policies import Policy, make, names
 from rl.rewards import RewardConfig
 from rl.single_agent import SingleAgentEnv
 
@@ -47,20 +46,20 @@ CHECKPOINTS = Path(__file__).parent / "checkpoints"
 TB_LOGS = Path(__file__).parent / "logs" / "tb"
 
 
-def envFactory(police: str, fixedSeed: Optional[int] = None, rewards: Optional[RewardConfig] = None):
+def envFactory(police: Policy, fixedSeed: Optional[int] = None, rewards: Optional[RewardConfig] = None):
     """A picklable env constructor (SubprocVectorEnv sends it to the workers).
 
-    Jack is learning, so nobody needs the police belief unless the police bot reads
-    it: belief tracking is off against belief-free bots (~12x faster).
+    Jack is learning, so nobody needs the police belief unless the police policy
+    reads it: belief tracking is off otherwise (~12x faster).
     """
     return functools.partial(
         SingleAgentEnv,
         Side.jack,
-        opponent=bot(Side.police, police),
+        opponent=police,
         fixedSeed=fixedSeed,
         single_night=True,
         rewards=rewards,
-        police_belief=police not in BELIEF_FREE_POLICE,
+        police_belief=police.readsBelief,
     )
 
 
@@ -92,8 +91,8 @@ def main():
     p.add_argument("--eval-episodes", type=int, default=200)
     p.add_argument("--target", type=float, default=0.20, help="required gain over a random Jack")
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--police", default="random", choices=sorted(BOTS[Side.police]),
-                   help="scripted police from rl/bots.py")
+    p.add_argument("--police", default="random",
+                   help=f"police policy: {', '.join(names(Side.police))}, or a checkpoint .pt")
     p.add_argument("--fixed-seed", type=int, default=None,
                    help="pipeline check: replay this one game every episode")
     p.add_argument("--jack-distance", type=float, default=RewardConfig().jack_distance,
@@ -102,10 +101,11 @@ def main():
     p.add_argument("--hidden", type=int, default=None, help="width (default: mlp 256, gnn 64)")
     p.add_argument("--layers", type=int, default=2, help="gnn message-passing layers (0: per-node head)")
     args = p.parse_args()
+    police = make(Side.police, args.police)
     rewards = RewardConfig(jack_distance=args.jack_distance)
-    if args.police in BELIEF_FREE_POLICE:  # no belief to shape police rewards with
+    if not police.readsBelief:  # no belief to shape police rewards with
         rewards = RewardConfig(jack_distance=args.jack_distance, police_location=0.0, police_hideout=0.0)
-    makeEnv = envFactory(args.police, args.fixed_seed, rewards)
+    makeEnv = envFactory(police, args.fixed_seed, rewards)
 
     torch.manual_seed(args.seed)
     baseline = winRate(makeEnv, None, args.eval_episodes, seed=10_000)
@@ -145,12 +145,12 @@ def main():
     if args.fixed_seed is not None:
         name += f"-fixed{args.fixed_seed}"
     run = f"{name}-{datetime.now():%Y%m%d-%H%M%S}"
-    checkpoints = CHECKPOINTS / run
+    runCheckpoints = CHECKPOINTS / run
     writer = SummaryWriter(str(TB_LOGS / run))
     writer.add_text("args", str(vars(args)))
     writer.add_scalar("eval/random_jack_win_rate", baseline, 0)
     logger = TensorboardLogger(writer, update_interval=1)  # counted in updates, not steps
-    print(f"run {run}: TensorBoard (make tensorboard) and {checkpoints}", flush=True)
+    print(f"run {run}: TensorBoard (make tensorboard) and {runCheckpoints}", flush=True)
 
     start, envStep, lastRate = time.time(), 0, 0.0
 
@@ -173,7 +173,7 @@ def main():
 
     def saveCheckpoint(fileName: str, rate: float):
         meta = {"run": run, "decisions": envStep, "win_rate": rate, "args": vars(args)}
-        policies.save(checkpoints / fileName, Side.jack, actor, critic, args.net, hidden, args.layers, meta)
+        checkpoints.save(runCheckpoints / fileName, Side.jack, actor, critic, args.net, hidden, args.layers, meta)
 
     result = algorithm.run_training(
         OnPolicyTrainerParams(
@@ -200,7 +200,7 @@ def main():
     print(f"{verdict}: best win rate {best:.1%} vs random {baseline:.1%} (target +{args.target:.0%})")
 
     saveCheckpoint("last.pt", lastRate)
-    print(f"saved {checkpoints / 'best.pt'} (win rate {best:.1%}) and last.pt")
+    print(f"saved {runCheckpoints / 'best.pt'} (win rate {best:.1%}) and last.pt")
     envs.close()
     testEnvs.close()
     writer.close()

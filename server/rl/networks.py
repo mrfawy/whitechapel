@@ -21,6 +21,13 @@ def _t(x) -> torch.Tensor:
     return torch.as_tensor(np.asarray(x) if not torch.is_tensor(x) else x, dtype=torch.float32)
 
 
+def batch(obs):
+    """Add a batch dimension to a (nested) observation, e.g. one env.observe() result."""
+    if isinstance(obs, dict):
+        return {k: batch(v) for k, v in obs.items()}
+    return np.asarray(obs)[None]
+
+
 def flatten(obs, privileged: bool = False) -> torch.Tensor:
     """Per-node tables and globals -> one vector per sample."""
     o = obs["observation"]

@@ -7,11 +7,11 @@ import pytest
 
 torch = pytest.importorskip("torch")  # needs the train group
 
-from rl import policies
+from rl import checkpoints
 from rl.common import Side
 from rl.env import WhitechapelEnv
 from rl.gnn import GraphActor, GraphCritic, GraphNet, adjacency, neighbourMean
-from rl.policies import batch
+from rl.networks import batch
 
 
 @pytest.fixture(scope="module")
@@ -80,8 +80,8 @@ def test_gnn_checkpoint_round_trip(env, tmp_path):
     space = env.observation_space(Side.jack)
     actor, critic = build("gnn", Side.jack, space, env.action_space(Side.jack).n, hidden=16, layers=2)
     path = tmp_path / "best.pt"
-    policies.save(path, Side.jack, actor, critic, net="gnn", hidden=16, layers=2, meta={"run": "t"})
-    loaded, side, _ = policies.loadActor(path)
+    checkpoints.save(path, Side.jack, actor, critic, net="gnn", hidden=16, layers=2, meta={"run": "t"})
+    loaded, side, _ = checkpoints.loadActor(path)
     obs = observeTurn(env, Side.jack)
     assert side == Side.jack and torch.allclose(actor(batch(obs))[0], loaded(batch(obs))[0])
 

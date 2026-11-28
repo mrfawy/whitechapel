@@ -82,25 +82,30 @@ def test_fixed_seed_replays_the_same_game():
 
 
 def test_checkpoint_round_trip_plays_legal_moves(tmp_path):
-    from rl import policies
+    from rl import checkpoints
     from rl.env import WhitechapelEnv
+    from rl.policies import make
+    from rl.policies.trained import TrainedPolicy
     import random
 
     env = WhitechapelEnv(single_night=True)
     actor = MaskedActor(env.observation_space(Side.jack), env.action_space(Side.jack).n, hidden=32)
     critic = Critic(env.observation_space(Side.jack), hidden=32)
     path = tmp_path / "run" / "best.pt"
-    policies.save(path, Side.jack, actor, critic, net="mlp", hidden=32, layers=0,
-                  meta={"run": "test", "win_rate": 0.5})
+    checkpoints.save(path, Side.jack, actor, critic, net="mlp", hidden=32, layers=0,
+                     meta={"run": "test", "win_rate": 0.5})
 
-    loaded, side, meta = policies.loadActor(path)
+    loaded, side, meta = checkpoints.loadActor(path)
     assert side == Side.jack and meta["win_rate"] == 0.5
-    jack = policies.trainedPolicy(path, greedy=True)
+    jack = make(Side.jack, str(path), greedy=True)
+    assert isinstance(jack, TrainedPolicy) and not jack.readsBelief
+    with pytest.raises(ValueError, match="plays jack"):
+        make(Side.police, str(path))
     rng = random.Random(0)
     env.reset(seed=4)
     while not all(env.terminations.values()):
         agent = env.agent_selection
-        a = jack(env, agent, rng) if agent == Side.jack else rng.choice(env.legalActions())
+        a = jack.act(env, rng) if agent == Side.jack else rng.choice(env.legalActions())
         assert a in env.legalActions()
         env.step(a)
 
@@ -117,3 +122,23 @@ def test_render_draws_the_board(monkeypatch):
         env.step(env.legalActions()[0])
     assert env.ui is not None and env.ui.game is env.game
     env.close()
+
+
+def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
+    import pickle
+    from rl import checkpoints
+    from rl.policies import make
+
+    with pytest.raises(ValueError, match="reads the police belief"):
+        SingleAgentEnv(Side.jack, opponent=make(Side.police, "heuristic"), police_belief=False)
+    with pytest.raises(ValueError, match="doesn't play police"):
+        SingleAgentEnv(Side.jack, opponent=make(Side.jack, "evasive"))
+
+    env = SingleAgentEnv(Side.police)
+    space = env.env.observation_space(Side.jack)
+    actor = MaskedActor(space, env.env.action_space(Side.jack).n, hidden=8)
+    path = tmp_path / "jack.pt"
+    checkpoints.save(path, Side.jack, actor, Critic(space, hidden=8), "mlp", 8, 0, {})
+    jack = pickle.loads(pickle.dumps(make(Side.jack, str(path))))  # SubprocVectorEnv pickles opponents
+    obs, _ = SingleAgentEnv(Side.police, opponent=jack).reset(seed=2)
+    assert obs["action_mask"].sum() > 0

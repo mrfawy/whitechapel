@@ -6,19 +6,14 @@ ever sees its own turns, with the rewards that accumulated since its last action
 """
 
 import random
-from typing import Callable, Optional
+from typing import Optional
 
 import gymnasium
 import numpy as np
 
-from rl.bots import randomBot
 from rl.common import Side
 from rl.env import WhitechapelEnv
-
-# opponent(env, agent, rng) -> action. It asks the env for what it needs:
-# env.observe(agent) for a trained network, or just env.legalActions() if scripted.
-# Scripted ones live in rl/bots.py.
-Opponent = Callable[[WhitechapelEnv, Side, random.Random], int]
+from rl.policies import Policy, make
 
 # info carries the same numeric keys on every step (training libraries stack infos,
 # and Tianshou treats a missing key as a null value): jack_won 0/1, and outcome =
@@ -33,12 +28,17 @@ class SingleAgentEnv(gymnasium.Env):
     def __init__(
         self,
         side: Side,
-        opponent: Opponent = randomBot,
+        opponent: Optional[Policy] = None,
         fixedSeed: Optional[int] = None,
         **envKwargs,
     ):
+        """opponent: any Policy of the other side (rl/policies); default random."""
         self.side = Side(side)
-        self.opponent = opponent
+        self.opponent = opponent or make(self.side.opponent, "random")
+        if self.opponent.side != self.side.opponent:
+            raise ValueError(f"opponent {self.opponent} doesn't play {self.side.opponent.value}")
+        if self.opponent.readsBelief and not envKwargs.get("police_belief", True):
+            raise ValueError(f"{self.opponent} reads the police belief: keep police_belief=True")
         self.fixedSeed = fixedSeed
         # finished episodes and Jack wins since the last reset of these counters;
         # evaluation reads them from the worker processes (VectorEnv.get_env_attr)
@@ -74,4 +74,4 @@ class SingleAgentEnv(gymnasium.Env):
 
     def _opponentPlays(self):
         while not self.env.terminations[self.side] and self.env.agent_selection != self.side:
-            self.env.step(self.opponent(self.env, self.env.agent_selection, self.rng))
+            self.env.step(self.opponent.act(self.env, self.rng))

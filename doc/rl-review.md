@@ -39,10 +39,13 @@ Each item gives the problem (as found in the original code), the decision, and w
 - **The GNN passes:** the per-node head alone reaches 33% at ~100k decisions; with 2 message-passing layers, **55% at ~20k decisions** (R3 has the comparison). It is now the default network.
 - **The env is 12× faster** when nobody reads the police belief (P1). The tracker itself still needs speeding up before police training.
 
-**Next actions, in order:**
+**Next actions, in order** (the two training ladders of R6.1, then self-play):
 1. **Step 5, the scripted bots:** `evasive` Jack and `heuristic` police (with `BeliefTracker.visitedShare()`), in `rl/bots.py` (R6.2).
-2. **R6 stage 1:** Jack (GNN) against `random`, then `heuristic` police, one night, then the whole game. Pass: Jack beats the heuristic police more often than the `shortest_path` and `evasive` bots do.
-3. **Before police training (stage 2):** speed up the belief tracker (vectorise `BeliefTracker._move`, an estimated 3–5×). Police runs need the belief on every step, at ~54 decisions/s today.
+2. **A general stage runner:** generalise `stage0.py` to either side, with the opponent as a bot name or a checkpoint path, one night or the whole game, and each rung's pass check.
+3. **Jack's ladder, J1:** Jack (GNN) against `heuristic` police, one night, then the whole game.
+4. **Speed up the belief tracker** (vectorise `BeliefTracker._move`, an estimated 3–5×). The police rungs need the belief on every step, at ~54 decisions/s today.
+5. **The police's ladder:** P0 random Jack (arrest rate) → P1 `shortest_path` → P2 `wander`/`evasive` → P3 trained Jacks.
+6. **J2** (Jack against trained police), then **alternating self-play** (stage 3) with pools seeded from both ladders.
 
 **Also pending (own PR, any time):** R11, which removes the legacy game code and brings the client up to the current rules (search/clue/arrest flow, coach/alley, declare).
 
@@ -84,7 +87,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 | R3 | GNN with per-node policy head | **done** (`rl/gnn.py`): passes stage 0; 2 layers learn ~5× faster per decision |
 | R4 | Belief tracking (particle filter) | done |
 | R5 | Rewards: zero-sum, potential-based shaping, asymmetric critic | done |
-| R6 | Training sequence: stages 0–3, bots, league, evaluation | stage 0 passed (GNN); stages 1–2 next |
+| R6 | Training sequence: two opponent ladders (Jack J0–J2, police P0–P3), then self-play | J0 passed (GNN); bots, runner and J1 next |
 | R7 | IS-MCTS police benchmark | later |
 | R8 | Episode = whole game (one night only for stage 0) | done (env option) |
 | R9 | Police: one shared network acting officer by officer | done (env) |
@@ -457,17 +460,33 @@ Defined in `server/rl/rewards.py` (`RewardConfig`).
 ### R6. Training procedure (implementation spec)
 Numbers marked *(default)* are starting values to tune, not requirements.
 
-#### R6.1 Stages
-Each stage must pass its check before the next one starts. **If a check fails, fix the pipeline or env first; don't tune past it.**
+#### R6.1 Stages: two opponent ladders, then self-play
+Each side climbs its own **ladder of ever-stronger frozen opponents**: scripted bots first, then the other side's trained networks. The top of both ladders is alternating self-play (R6.3), whose opponent pools start with each ladder's graduates. Each rung must pass its check before the next one starts. **If a check fails, fix the pipeline or env first; don't tune past it.**
 
-| Stage | Learner | Opponent | Episode | Pass check |
+**Jack's ladder** (police opponents):
+
+| Rung | Opponent | Episode | Pass check | State |
 |---|---|---|---|---|
-| 0. Pipeline check | Jack, plain MLP | `random` police | one night | Jack's win rate beats a random Jack's by *(default)* +20 points within *(default)* 300k Jack decisions |
-| 1. Jack vs scripts | Jack | `random`, then `heuristic` police | one night → full game | Jack beats `heuristic` police more often than the `shortest_path` and `evasive` bots do |
-| 2. Police vs scripts | Police | `shortest_path`, then `evasive` Jack | one night → full game | Police beat `evasive` Jack more often than `heuristic` police do |
-| 3. Alternating self-play | Jack and police in turn | frozen pool of the other side (R6.3) | full game | Elo keeps rising against the fixed scripted bots (R6.4) |
+| J0 (stage 0) | `random` police | one night | win rate ≥ random Jack's + *(default)* 20 points | **passed** (GNN, 55%) |
+| J1 | `heuristic` police | one night → whole game | Jack beats `heuristic` police more often than the `shortest_path` and `evasive` bots do | needs the `heuristic` bot |
+| J2 | trained police (frozen checkpoints from the police ladder) | whole game | Jack beats them more often than the best scripted Jack does | after P3 |
 
-The GNN (R3) replaces the MLP once stage 0 passes. Compare both at stage 1.
+**The police's ladder** (Jack opponents):
+
+| Rung | Opponent | Episode | Pass check | State |
+|---|---|---|---|---|
+| P0 | `random` Jack | one night | **arrest rate** ≥ random police's + *(default)* 20 points. A random Jack loses ~99% anyway, mostly by running out of moves, so the win rate says nothing; arrests show the police learned to search and catch. | |
+| P1 | `shortest_path` Jack | one night → whole game | police win rate ≥ random police's + *(default)* 20 points (random police win only ~7% against it) | |
+| P2 | `wander`, then `evasive` Jack | whole game | police beat them more often than `heuristic` police do | `evasive` to do |
+| P3 | trained Jacks (frozen GNN checkpoints from Jack's ladder, e.g. the stage-0 graduate) | whole game | police beat them more often than `heuristic` police do | |
+
+**Then alternating self-play** (stage 3, R6.3): Jack and police in turn, each against a frozen pool of the other side. The pools are seeded with the scripted bots and the ladder graduates (J0–J2, P0–P3). Pass: Elo keeps rising against the fixed scripted bots (R6.4).
+
+**Order:** the ladders interleave. J1 needs the `heuristic` police; P0–P2 need only existing bots (plus `evasive`); P3 needs a trained Jack; J2 needs a trained police network. The police rungs need the belief on every step, so **speed up the belief tracker before P0** (P1).
+
+**What the runner needs** (generalising `training/stage0.py`): the learning side (`--side jack|police`), the opponent as a bot name **or** a checkpoint path (`rl/policies.trainedPolicy`, as `make watch` already does), one night or the whole game, and the rung's pass check (win rate, or arrest rate for P0). Belief tracking stays off only when Jack learns against belief-free police.
+
+The GNN (R3) is the network for all rungs; the flat MLP couldn't pass J0.
 
 #### R6.2 Scripted bots
 `server/rl/bots.py`, picked by name with `bot(side, name)`. A bot is `bot(env, agent, rng) -> action`, the same shape as any opponent of the single-agent wrapper. Bots use only what their side knows: Jack his own location and hideout; the police the public board and their belief, never the hidden truth. Every bot chooses only legal actions (tested). All new scripted policies go in this file.
@@ -486,6 +505,7 @@ The bots double as the R7 baselines and keep a share of the self-play pool (R6.3
 #### R6.3 Alternating self-play (user's design)
 - **Loop:** train Jack against the frozen police pool, then the police against the frozen Jack pool, and repeat. The learner continues from its previous weights (B1).
 - **Phase length:** until the win rate against the pool stops improving (*(default)* < 1 point gain over 3 evaluations), capped at *(default)* 5M env steps.
+- **Seeding:** each side's pool starts with its scripted bots and its ladder graduates (R6.1), so self-play begins against opponents of known strength.
 - **Snapshot:** after each phase, add the learner to its side's pool, with an Elo rating from its evaluation results.
 - **Opponent sampling:**
   - Prioritised fictitious self-play: pick opponent `o` with weight `(1 − p_o)²`, where `p_o` is the learner's win rate against `o`.
@@ -584,9 +604,9 @@ The bots double as the R7 baselines and keep a share of the self-play pool (R6.3
 | 2 | Env-correctness batch: uv/lockfile; pure legal-move queries; rulebook search/arrest; coach/alley/double event; 15 moves + random Time of the Crime; declare; police placement; flaky test; listener leak; simple speed-ups | S1, S2, S5, S8, S9, G2–G7, P1 | **done** (`2e8030c`…`814a3ba`) |
 | 3 | PettingZoo AEC env: acting agent only, R2 observations/actions, R5 pluggable rewards with privileged critic inputs, real outcomes in `info`, single-night mode, seeding, step cap | B2, B3, B8, R2, R5, S4 (outcomes), S6 | **done** (`d6fea4a`) |
 | 4 | Tianshou port, masked PPO, TensorBoard; R6 stage 0 | R1, B1, B6, R6.1 | **done**: stage 0 passed with the GNN per-node head (the flat MLP couldn't) |
-| 5 | Remaining bots (`evasive` Jack, `heuristic` police + `visitedShare()`); R6 stages 1–2 on whole games | R6.2, R8 | bots started (`random`, `shortest_path`, `wander`) |
+| 5 | Remaining bots (`evasive` Jack, `heuristic` police + `visitedShare()`); a general stage runner; the ladders J1 and P0–P3 (R6.1) on whole games | R6.1, R6.2, R8 | bots started (`random`, `shortest_path`, `wander`) |
 | 6 | GNN with per-node policy head, separate actor/critic | R3 | **done, brought forward**: passes stage 0 (2 layers: 55% at ~20k decisions) |
-| 7 | Alternating self-play league (pool, PFSP, Elo from real matches, pruning) + evaluation | R6.3, R6.4, S4, R9 | |
+| 7 | J2, then alternating self-play league (pools seeded from both ladders, PFSP, Elo from real matches, pruning) + evaluation | R6.1, R6.3, R6.4, S4, R9 | |
 | any time | Remove the legacy game code; update the client and its server API to the current rules (one PR) | R11 | inventory ready (R11) |
 | later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
 

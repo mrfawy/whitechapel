@@ -28,6 +28,19 @@ league:
 	$(MAKE) -C server league
 league-status:
 	$(MAKE) -C server league-status
+league-tmux:
+	$(MAKE) -C server league-tmux
+league-attach:
+	$(MAKE) -C server league-attach
+league-stop:
+	$(MAKE) -C server league-stop
+
+# the training machine (doc/rl-review.md, "How to run")
+REMOTE ?= srv
+TUNNEL_PORT ?= 6007
+tunnel: ## Forward the remote machine's TensorBoard to http://localhost:$(TUNNEL_PORT)
+	@echo "TensorBoard of $(REMOTE): http://localhost:$(TUNNEL_PORT)  (Ctrl-C to close the tunnel)"
+	ssh -N -L $(TUNNEL_PORT):localhost:6006 $(REMOTE)
 
 docker-build:
 	docker-compose build

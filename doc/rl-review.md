@@ -714,6 +714,8 @@ From `server/`, or use the top-level shortcuts in brackets:
 | `make stage0` [`make train-stage0`] | J0: `make train` with Jack against random police, one night |
 | `make league` | run the self-play league (R6.3), forever by default; resumes after a crash; knobs `LEAGUE` (name, default `default`), `GENERATIONS` (0 = forever), `BUDGET` (decisions per generation), `EVAL_GAMES`, `ENVS` |
 | `make league-status` | the league's players and ratings, best first, with checkpoint paths (for `make watch`) |
+| `make league-tmux` / `league-attach` / `league-stop` | run the league in a detached tmux session that survives logout (same knobs as `make league`); attach to it (detach: Ctrl-b d); stop it with Ctrl-C, after which `make league` or `league-tmux` resumes it |
+| `make tunnel` [top level] | forward the training machine's TensorBoard (`REMOTE`, default `srv`) to http://localhost:6007 |
 | `make tensorboard` / `make tensorboard-stop` | start / stop TensorBoard at http://localhost:6006 |
 | `make watch` | play one game on the pygame board; knobs `JACK POLICE` (a bot name or a checkpoint `.pt`), `SEED`, `NIGHT=1` (night 1 only), `DELAY` (seconds after every action, Jack's and each officer's; default 0.6), `GREEDY=1` (trained policies take their most likely action instead of sampling) |
 | `make help` | list the targets |
@@ -722,6 +724,12 @@ From `server/`, or use the top-level shortcuts in brackets:
 - A run stops on its own once it passes. Its evaluation counts real outcomes reported by the test envs (wins, arrests), not positive returns, so stronger shaping can't make a loss look like a win.
 - Watching a run's best policy: `make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1` (or `POLICE=…` for a police checkpoint). The window shows the board (Jack's true position, each officer in its own colour and number with a ring on the active one, the police's location belief in red and hideout belief in green, crime scenes, clues, empty searches and failed arrests). Next to it, an info panel shows the night, the phase (e.g. "Jack is on his hideout: declare?", "Clues: searching (no arrest now)"), the active player, Jack's moves and tokens left, tonight's counts, the result, and a running log of every move, search and arrest. The renderer reads the game's own events (`ui/UIEventLog.py`), so it works wherever the env renders (`WhitechapelEnv(render_mode="human")`). The console prints one line per Jack decision and the result.
 - Logs (`training/logs/`) and checkpoints are gitignored.
+
+**On the training machine** (`srv`, 4 cores / 8 threads, 14 GiB RAM, no GPU; LAN 192.168.10.72):
+1. Clone the repo, check out `dev`, install uv, then `make -C server sync-train`.
+2. `make league-tmux LEAGUE=<name> TB_HOST=0.0.0.0`: the league runs in tmux, and TensorBoard listens on the LAN at http://192.168.10.72:6006.
+3. From another machine: open that LAN address, or `make tunnel`. Check standings with `ssh srv 'cd whitechapel && make league-status LEAGUE=<name>'`.
+4. A reboot or crash: `make league-tmux` again; the league resumes from its registry.
 
 ---
 

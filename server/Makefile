@@ -37,11 +37,12 @@ DELAY ?= 0.6  # seconds after every action (Jack's and each officer's)
 GREEDY ?=  # set to 1: trained policies always take their most likely action
 
 TB_PORT ?= 6006
+TB_HOST ?= localhost  # 0.0.0.0: reachable from other machines on the LAN
 LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
 
-.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status watch
+.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status league-tmux league-attach league-stop watch
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -60,7 +61,7 @@ tensorboard: ## Start TensorBoard in the background (does nothing if it is alrea
 	@if curl -sf -o /dev/null $(TB_URL); then \
 		echo "TensorBoard already running: $(TB_URL)"; \
 	else \
-		nohup uv run --group train tensorboard --logdir $(TB_LOGDIR) --port $(TB_PORT) \
+		nohup uv run --group train tensorboard --logdir $(TB_LOGDIR) --port $(TB_PORT) --host $(TB_HOST) \
 			> $(LOGS)/tensorboard.log 2>&1 & echo $$! > $(LOGS)/tensorboard.pid; \
 		for i in $$(seq 60); do curl -sf -o /dev/null $(TB_URL) && break; sleep 1; done; \
 		curl -sf -o /dev/null $(TB_URL) \
@@ -89,6 +90,30 @@ league: tensorboard ## Run the self-play league (forever by default; resumes aft
 		--generations $(GENERATIONS) --envs $(ENVS) \
 		$(if $(strip $(BUDGET)),--budget $(BUDGET)) $(if $(strip $(EVAL_GAMES)),--eval-games $(EVAL_GAMES)) \
 		2>&1 | tee -a $(LOGS)/league-$(LEAGUE).log
+
+league-tmux: ## Run the league in a detached tmux session (survives logout); same knobs as league
+	@if tmux has-session -t league-$(LEAGUE) 2>/dev/null; then \
+		echo "already running: make league-attach LEAGUE=$(LEAGUE)"; \
+	else \
+		tmux new-session -d -s league-$(LEAGUE) "make -C $(CURDIR) league LEAGUE=$(LEAGUE) GENERATIONS=$(GENERATIONS) \
+			ENVS=$(ENVS) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) $(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) \
+			TB_HOST=$(TB_HOST)"; \
+		echo "league $(LEAGUE) running in tmux session league-$(LEAGUE): make league-attach (detach: Ctrl-b d)"; \
+	fi
+
+league-attach: ## Attach to the league's tmux session (detach again with Ctrl-b d)
+	tmux attach -t league-$(LEAGUE)
+
+# Ctrl-C reaches the whole foreground job (make, uv, the league and its workers);
+# killing the session alone leaves them running. [.] keeps pkill from matching itself.
+league-stop: ## Stop the league in its tmux session (Ctrl-C); make league / league-tmux resumes it later
+	@if tmux has-session -t league-$(LEAGUE) 2>/dev/null; then \
+		tmux send-keys -t league-$(LEAGUE) C-c; \
+		for i in $$(seq 30); do tmux has-session -t league-$(LEAGUE) 2>/dev/null || break; sleep 1; done; \
+		tmux kill-session -t league-$(LEAGUE) 2>/dev/null; \
+	fi; \
+	pkill -f "training[.]league --name $(LEAGUE) " 2>/dev/null; \
+	echo "league $(LEAGUE) stopped"
 
 league-status: ## The league's players and ratings, best first
 	@uv run --group train python -m training.league --name $(LEAGUE) --status

@@ -7,7 +7,7 @@ import GraphTraversal as gt
 from Game import Game
 from commands.JackCommands import MoveJackNormal
 from commands.PoliceCommands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
-from components.graph.JackGraph import JackLocation
+from components.graph.JackLocation import JackLocation
 from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.EscapeTheNight import EscapeTheNight
 from fsm.HuntingTheMonster import HuntingTheMonster

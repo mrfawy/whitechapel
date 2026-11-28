@@ -1,6 +1,6 @@
 from enum import Enum
 
-from commands.JackCommands import JackLocation
+from components.graph.JackLocation import JackLocation
 from events.GameEvent import Event
 
 

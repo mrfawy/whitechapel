@@ -1,7 +1,7 @@
 import logging
 from pymitter import EventEmitter
 from components.graph.GraphFacade import GraphFacade
-from components.graph.JackGraph import JackLocation
+from components.graph.JackLocation import JackLocation
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import NightAdvanced
 from events.JackEvent import JackSelectedHideout

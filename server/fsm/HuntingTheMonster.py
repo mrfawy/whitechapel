@@ -1,6 +1,6 @@
 from commands.PoliceCommands import MovePolice, PoliceActor
 from components.graph.GraphFacade import GraphFacade
-from components.track.ActiveActorTracker import Actor
+from components.track.Actor import Actor
 from components.track.TrackingFacade import TrackingFacade
 from components.track.plan.MovementPlanner import MovementPlanner
 from events.PoliceEvent import PoliceMoved

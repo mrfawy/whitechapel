@@ -1,8 +1,8 @@
 from enum import Enum
 from typing import List
 
-from components.graph.JackGraph import JackLocation
-from components.graph.PoliceGraph import PoliceLocation
+from components.graph.JackLocation import JackLocation
+from components.graph.PoliceLocation import PoliceLocation
 
 
 class Event:

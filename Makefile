@@ -45,7 +45,7 @@ LEAGUE ?= default
 PUSH_EXCLUDES := --exclude .git --exclude .pytest_cache --exclude __pycache__ \
 	--exclude server/.venv --exclude server/venv --exclude server/league \
 	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues \
-	--exclude client/node_modules --exclude client/build --exclude Dockerfile
+	--exclude client/node_modules --exclude client/build --exclude research --exclude Dockerfile
 
 remote-push: ## Copy the project's code to $(REMOTE):~/$(REMOTE_DIR)
 	rsync -az --delete $(PUSH_EXCLUDES) ./ $(REMOTE):$(REMOTE_DIR)/

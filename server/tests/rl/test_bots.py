@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from components.track.BeliefTracker import _distances
-from rl.common import Side
+from rl.common import Outcome, Side
 from rl.bots import BOTS, bot
 from rl.env import WhitechapelEnv
 
@@ -83,3 +83,45 @@ def test_belief_follows_a_wandering_jack():
     # keep real probability on his true spot. A move model that assumes he always
     # heads home (wanderMix=0) scores clearly worse here.
     assert beliefLogScore(0.3) > beliefLogScore(0.0) + 0.15
+
+
+def test_visited_share_is_the_share_of_particles_through_each_spot():
+    env = WhitechapelEnv(single_night=True)
+    env.reset(seed=6)
+    rng = random.Random(6)
+    for _ in range(40):
+        env.step(rng.choice(env.legalActions()))
+    share = env.game.trackingFacade.beliefTracker.visitedShare()
+    assert share.shape == (env.encoding.S,) and share.min() >= 0 and share.max() <= 1
+    for loc in env.game.trackingFacade.publicRecord.crimeScenesTonight:
+        assert share[loc.idx] == 1  # every imaginary Jack started there
+
+
+def test_evasive_jack_keeps_his_hideout_reachable():
+    dist = None
+
+    def check(env):
+        nonlocal dist
+        tf, S = env.game.trackingFacade, env.encoding.S
+        dist = dist if dist is not None else _distances(env.game.graphFacade)
+        legal = [a for a in env.legalActions() if a < 3 * S]
+        a = bot(Side.jack, "evasive")(env, Side.jack, random.Random(0))
+        if a >= 3 * S or not legal:
+            return
+        left = tf.moveTracker.maxMoves - tf.moveTracker.currentMove - 1
+        home = tf.getJackGoal().idx
+        if any(dist[b % S, home] <= left for b in legal):
+            assert dist[a % S, home] <= left
+
+    for seed in range(5):
+        play(bot(Side.jack, "evasive"), bot(Side.police, "random"), seed, onJackTurn=check)
+
+
+def test_heuristic_police_catch_more_than_random_police():
+    def arrests(police):
+        envs = [play(bot(Side.jack, "shortest_path"), bot(Side.police, police), 300 + s, single_night=False)
+                for s in range(20)]
+        return np.mean([e.infos[Side.jack]["outcome"] == Outcome.JACK_ARRESTED for e in envs])
+
+    # whole games: the heuristic police's hideout belief narrows night after night
+    assert arrests("heuristic") > arrests("random") + 0.3

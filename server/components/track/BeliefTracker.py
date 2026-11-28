@@ -244,6 +244,14 @@ class BeliefTracker:
         self._requireEnabled()
         return self.hideoutBelief.copy()
 
+    def visitedShare(self) -> np.ndarray:
+        """Per spot, the share of particles that visited it tonight: how likely
+        Jack has been there (e.g. where a search is most likely to find a clue)."""
+        self._requireEnabled()
+        if self.p is None:
+            return np.zeros(self.S)
+        return self.p.visited.mean(axis=0)
+
     def calcHideoutBelief(self) -> Dict[JackLocation, float]:
         return {l: float(p) for l, p in zip(self.spots, self.hideoutBeliefVector())}
 

@@ -40,7 +40,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 - **The env is 12× faster** when nobody reads the police belief (P1). The tracker itself still needs speeding up before police training.
 
 **Next actions, in order** (the two training ladders of R6.1, then self-play):
-1. **Step 5, the scripted bots:** `evasive` Jack and `heuristic` police (with `BeliefTracker.visitedShare()`), in `rl/bots.py` (R6.2).
+1. **Step 5, the scripted bots: done.** `evasive` Jack and `heuristic` police are in `rl/bots.py`, with `BeliefTracker.visitedShare()`. The bot-against-bot table (R6.2) gives the ladder's baselines.
 2. **A general stage runner:** generalise `stage0.py` to either side, with the opponent as a bot name or a checkpoint path, one night or the whole game, and each rung's pass check.
 3. **Jack's ladder, J1:** Jack (GNN) against `heuristic` police, one night, then the whole game.
 4. **Speed up the belief tracker** (vectorise `BeliefTracker._move`, an estimated 3–5×). The police rungs need the belief on every step, at ~54 decisions/s today.
@@ -468,7 +468,7 @@ Each side climbs its own **ladder of ever-stronger frozen opponents**: scripted 
 | Rung | Opponent | Episode | Pass check | State |
 |---|---|---|---|---|
 | J0 (stage 0) | `random` police | one night | win rate ≥ random Jack's + *(default)* 20 points | **passed** (GNN, 55%) |
-| J1 | `heuristic` police | one night → whole game | Jack beats `heuristic` police more often than the `shortest_path` and `evasive` bots do | needs the `heuristic` bot |
+| J1 | `heuristic` police | one night → whole game | Jack beats `heuristic` police more often than the `shortest_path` and `evasive` bots do (one night: > 78%; whole game: > 17%) | bots done; needs the general runner |
 | J2 | trained police (frozen checkpoints from the police ladder) | whole game | Jack beats them more often than the best scripted Jack does | after P3 |
 
 **The police's ladder** (Jack opponents):
@@ -476,8 +476,8 @@ Each side climbs its own **ladder of ever-stronger frozen opponents**: scripted 
 | Rung | Opponent | Episode | Pass check | State |
 |---|---|---|---|---|
 | P0 | `random` Jack | one night | **arrest rate** ≥ random police's + *(default)* 20 points. A random Jack loses ~99% anyway, mostly by running out of moves, so the win rate says nothing; arrests show the police learned to search and catch. | |
-| P1 | `shortest_path` Jack | one night → whole game | police win rate ≥ random police's + *(default)* 20 points (random police win only ~7% against it) | |
-| P2 | `wander`, then `evasive` Jack | whole game | police beat them more often than `heuristic` police do | `evasive` to do |
+| P1 | `shortest_path` Jack | one night → whole game | police win rate ≥ random police's + *(default)* 20 points (random police win only 8% of nights, 33% of games against it) | |
+| P2 | `wander`, then `evasive` Jack | whole game | police beat them more often than `heuristic` police do (Jack wins < 10% / < 17%) | bots done |
 | P3 | trained Jacks (frozen GNN checkpoints from Jack's ladder, e.g. the stage-0 graduate) | whole game | police beat them more often than `heuristic` police do | |
 
 **Then alternating self-play** (stage 3, R6.3): Jack and police in turn, each against a frozen pool of the other side. The pools are seeded with the scripted bots and the ladder graduates (J0–J2, P0–P3). Pass: Elo keeps rising against the fixed scripted bots (R6.4).
@@ -496,11 +496,24 @@ The GNN (R3) is the network for all rungs; the flat MLP couldn't pass J0.
 | Jack | `random` | any legal action | done |
 | Jack | `shortest_path` | normal move closest to the hideout (alley/coach only when no normal move gets closer); declares as soon as allowed | done |
 | Jack | `wander` | random normal moves while he has moves to spare, then `shortest_path`; hides where he's going | done |
-| Jack | `evasive` | only moves that keep the hideout reachable; among those, maximise distance from the nearest officer minus `w`·distance to the hideout, with `w` rising as the slack shrinks; avoid revealed clues; coach/alley when an officer is adjacent; declare unless an officer is adjacent and the slack allows a bluff | to do |
+| Jack | `evasive` | only moves that keep the hideout reachable in time; among those, maximise distance to the nearest officer (capped at 4 steps) minus `w`·distance to the hideout, with `w = 1 + 4/(1 + spare moves)`; avoid tonight's clues; coach/alley only when an officer is next to him; declares on arrival (first version: no bluffing by staying silent) | done |
 | Police | `random` | any legal action | done |
-| Police | `heuristic` | **move:** officers in order, each to the crossing that maximises the location belief over its adjacent spots, minus spots already covered this turn; **clues:** arrest if the highest belief next to it is ≥ *(default)* 0.3, otherwise search in descending order of `visitedShare()` | to do |
+| Police | `heuristic` | **move:** officers in order, each to the legal crossing with the most location belief on its adjacent spots, not counting spots covered by officers who moved before it this turn; **clues:** arrest the most likely adjacent spot if its belief is ≥ 0.3, otherwise search the spot Jack most likely passed (`BeliefTracker.visitedShare()`, the share of particles that visited it) | done |
 
 The bots double as the R7 baselines and keep a share of the self-play pool (R6.3).
+
+**Bot against bot**, Jack's win rate (arrest rate in brackets). These are the baselines for the ladder's pass checks (R6.1):
+
+| Police ↓ / Jack → | `random` | `shortest_path` | `wander` | `evasive` |
+|---|---|---|---|---|
+| **one night** (50 games) | | | | |
+| `random` | 2% (12%) | 92% (8%) | 66% (20%) | 92% (8%) |
+| `heuristic` | 0% (20%) | 60% (40%) | 58% (32%) | 78% (22%) |
+| **whole game** (30 games) | | | | |
+| `random` | 0% (13%) | 67% (33%) | 33% (47%) | 77% (23%) |
+| `heuristic` | 0% (23%) | 13% (87%) | 10% (67%) | 17% (83%) |
+
+Over whole games the heuristic police's hideout belief narrows night after night, so they wait ever closer to Jack's home; the best scripted Jack (`evasive`) escapes only 17% of the time. That is J1's bar.
 
 #### R6.3 Alternating self-play (user's design)
 - **Loop:** train Jack against the frozen police pool, then the police against the frozen Jack pool, and repeat. The learner continues from its previous weights (B1).

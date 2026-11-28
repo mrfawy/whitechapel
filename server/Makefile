@@ -95,7 +95,7 @@ league-tmux: ## Run the league in a detached tmux session (survives logout); sam
 	@if tmux has-session -t league-$(LEAGUE) 2>/dev/null; then \
 		echo "already running: make league-attach LEAGUE=$(LEAGUE)"; \
 	else \
-		tmux new-session -d -s league-$(LEAGUE) "make -C $(CURDIR) league LEAGUE=$(LEAGUE) GENERATIONS=$(GENERATIONS) \
+		tmux new-session -d -s league-$(LEAGUE) "PATH='$$PATH' make -C $(CURDIR) league LEAGUE=$(LEAGUE) GENERATIONS=$(GENERATIONS) \
 			ENVS=$(ENVS) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) $(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) \
 			TB_HOST=$(TB_HOST)"; \
 		echo "league $(LEAGUE) running in tmux session league-$(LEAGUE): make league-attach (detach: Ctrl-b d)"; \

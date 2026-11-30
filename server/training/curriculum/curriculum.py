@@ -17,7 +17,8 @@ class Curriculum:
     network moves on either way, and the summary says which stages passed.
 
     Its folder, training/curricula/<name>/, holds each finished stage's network
-    (<side>/<stage>.pt), the result (<side>.pt) and a summary (<side>-summary.txt):
+    (<side>/<stage>.pt, its verdict beside it in <stage>.txt), the result
+    (<side>.pt) and a summary (<side>-summary.txt):
     a rerun skips the finished stages.
     """
 
@@ -46,7 +47,8 @@ class Curriculum:
             done = self.stagePath(stage)
             if done.exists():
                 self.log(f"stage {i} {stage.name}: done before, from {done}")
-                summary.append(f"{stage.name}: done before")
+                verdict = done.with_suffix(".txt")
+                summary.append(verdict.read_text().strip() if verdict.exists() else f"{stage.name}: done before")
                 init = done
                 continue
             self.log(f"stage {i} {stage.name}: {self.side.value} vs {stage.opponent}, {stage.episode}"
@@ -59,6 +61,7 @@ class Curriculum:
             shutil.copyfile(source, done)
             verdict = "PASSED" if result.passed else "not passed"
             line = f"{stage.name}: {verdict}, best {result.bestRate:.0%} (pass at {stage.passAt:.0%}, random {result.randomRate:.0%})"
+            done.with_suffix(".txt").write_text(line + "\n")  # kept for the summary of a resumed run
             self.log(f"stage {i} {line}")
             summary.append(line)
             init = done

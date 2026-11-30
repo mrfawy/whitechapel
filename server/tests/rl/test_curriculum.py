@@ -108,3 +108,11 @@ def test_each_sides_stages_have_their_own_folder(tmp_path):
     police.run()
     assert jack.result().name == "jack.pt" and police.result().name == "police.pt"
     assert jack.summaryPath() != police.summaryPath()
+
+
+def test_a_resumed_run_keeps_the_finished_stages_verdicts_in_its_summary(tmp_path):
+    curriculum(tmp_path, {"fixed-night": True}, stages=STAGES[:1]).run()
+    again = curriculum(tmp_path, {}, stages=STAGES[:2])
+    again.run()
+    summary = again.summaryPath().read_text()
+    assert "fixed-night: PASSED" in summary and "nights-random: not passed" in summary

@@ -10,6 +10,9 @@ from commands.JackCommands import (
     MoveJackAlley,
     MoveJackCoach,
     MoveJackNormal,
+    ReportJackEscape,
+    ReportJackMove,
+    ReportJackStuck,
     SkipDeclare,
 )
 from components.graph.GraphFacade import GraphFacade
@@ -38,6 +41,12 @@ class EscapeTheNight(State):
     (the night ends) or stay silent (his turn ends; the police don't learn
     anything). A special move onto the hideout can't be declared (G6). Running out
     of moves without declaring loses, right after the last move (p. 18).
+
+    A reported Jack (`LevelConfig.jackReported`: played outside the engine, his
+    position unknown) instead reports what the police see: a normal, alley or
+    coach move (`ReportJackMove`; a coach is one report for both legs), a normal
+    move with his escape declared (`ReportJackEscape`), or that he can't move
+    (`ReportJackStuck`). The same events follow, without a destination.
     """
 
     def __init__(
@@ -59,8 +68,9 @@ class EscapeTheNight(State):
         self.ee.emit(ActorActivated.id, ActorActivated(ActorType.jack))
         cmds = self.getAvailableCommands(self.trackingFacade.getActiveActor())
         self.highlight(cmds)
-        # Jack's turn starts with no legal move: he loses (rulebook p. 15)
-        if not cmds:
+        # Jack's turn starts with no legal move: he loses (rulebook p. 15); a
+        # reported Jack says so himself (ReportJackStuck)
+        if not cmds and not self.levelConfig.jackReported:
             self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())
 
     def onExit(self):
@@ -74,6 +84,8 @@ class EscapeTheNight(State):
         """Jack's legal moves. A pure query: never changes the game (S1)."""
         if actor != self.trackingFacade.getActiveActor():
             return [Noop()]
+        if self.levelConfig.jackReported:
+            return self.reports()
         tf, gf = self.trackingFacade, self.graphFacade
         tokens = tf.specialMoveTracker
         loc = tf.getJackLoc()
@@ -101,9 +113,39 @@ class EscapeTheNight(State):
             ]
         return cmds
 
+    def reports(self) -> List[Command]:
+        """What a reported Jack can be seen doing this turn."""
+        tf = self.trackingFacade
+        tokens, movesLeft = tf.specialMoveTracker, tf.moveTracker.getMovesLeft()
+        cmds: List[Command] = [ReportJackMove(MoveKind.normal), ReportJackEscape()]
+        if tokens.alleyLeft > 0:
+            cmds.append(ReportJackMove(MoveKind.alley))
+        if tokens.coachLeft > 0 and movesLeft >= 2:
+            cmds.append(ReportJackMove(MoveKind.coach))
+        return cmds + [ReportJackStuck()]
+
+    def processReport(self, cmd: Command) -> Optional[State]:
+        legal = self.reports()
+        if not any(type(c) is type(cmd) and getattr(c, "kind", None) == getattr(cmd, "kind", None) for c in legal):
+            logging.warning(f"illegal report {cmd}, expecting one of {legal}")
+            return None
+        if isinstance(cmd, ReportJackStuck):
+            self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())
+            return None
+        if isinstance(cmd, ReportJackEscape):
+            self.ee.emit(JackMoved.id, JackMoved(None, MoveKind.normal))
+            self.ee.emit(JackArrivedHideout.id, JackArrivedHideout(at=None))
+            return None  # night (or game) over; GameFSM already moved on
+        legs = 2 if cmd.kind == MoveKind.coach else 1
+        for _ in range(legs):
+            self.ee.emit(JackMoved.id, JackMoved(None, cmd.kind))
+        return self.endTurn()
+
     def processCmd(self, cmd: Command, actor: Actor):
         if actor != self.trackingFacade.getActiveActor():
             return
+        if self.levelConfig.jackReported:
+            return self.processReport(cmd)
         legal = self.getAvailableCommands(actor)
         if not any(
             type(c) is type(cmd) and getattr(c, "to", None) == getattr(cmd, "to", None)

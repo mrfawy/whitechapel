@@ -33,10 +33,15 @@ class TrainedPolicy(Policy):
     def name(self) -> str:
         return f"{self.path.parent.name}/{self.path.name}"
 
-    def act(self, env: WhitechapelEnv, rng: random.Random) -> int:
+    def probabilities(self, env: WhitechapelEnv) -> np.ndarray:
+        """The network's probability for every action (illegal ones ~0)."""
         with torch.no_grad():
             logits, _ = self.actor(batch(env.observe(self.side)))
-        if self.greedy:
-            return int(logits.argmax(dim=-1).item())
         probs = torch.softmax(logits[0].double(), dim=0).numpy()
-        return int(self.rng.choice(len(probs), p=probs / probs.sum()))
+        return probs / probs.sum()
+
+    def act(self, env: WhitechapelEnv, rng: random.Random) -> int:
+        probs = self.probabilities(env)
+        if self.greedy:
+            return int(probs.argmax())
+        return int(self.rng.choice(len(probs), p=probs))

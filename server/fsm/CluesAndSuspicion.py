@@ -29,6 +29,10 @@ class CluesAndSuspicion(State):
         inspected (arresting is no longer possible), until a clue is found or none
         are left.
     An officer with no adjacent spots has nothing to decide and is skipped.
+
+    With a reported Jack (`LevelConfig.jackReported`) the engine doesn't know his
+    trail, so each search and arrest carries its result, as told at the board
+    (`PoliceSearch.clue`, `PoliceArrest.arrested`).
     """
 
     def __init__(
@@ -106,15 +110,19 @@ class CluesAndSuspicion(State):
             )
             return
 
+        reported = self.levelConfig.jackReported
+        if reported and getattr(cmd, "clue" if isinstance(cmd, PoliceSearch) else "arrested") is None:
+            logging.warning(f"{cmd} needs its result: Jack is reported, so the engine can't tell")
+            return
         if isinstance(cmd, PoliceArrest):
-            if self.trackingFacade.getJackLoc() == cmd.at:
+            if (cmd.arrested if reported else self.trackingFacade.getJackLoc() == cmd.at):
                 self.ee.emit(JackArrested.id, JackArrested())
                 return
             self.ee.emit(ArrestFailed.id, ArrestFailed(cmd.police, cmd.at))
             return self.nextOfficer()
 
         # PoliceSearch
-        if self.trackingFacade.isClue(cmd.at):
+        if (cmd.clue if reported else self.trackingFacade.isClue(cmd.at)):
             self.ee.emit(ClueFound.id, ClueFound(cmd.at))
             return self.nextOfficer()
         self.ee.emit(EmptyFound.id, EmptyFound(cmd.at))

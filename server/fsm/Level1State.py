@@ -6,6 +6,7 @@ from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import NightAdvanced
 from events.JackEvent import JackSelectedHideout
 from fsm.FSM import FSM
+from fsm.GameOptions import GameOptions
 from fsm.LevelConfig import LevelConfig
 
 import random
@@ -16,11 +17,14 @@ from fsm.State import State
 
 class Level1State(State):
     def __init__(
-        self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade
+        self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade,
+        options: GameOptions = GameOptions(),
     ):
         super(Level1State, self).__init__(ee, trackingFacade, graphFacade)
 
         self.initialLevelConfig = LevelConfig(
+            setupEntered=options.setupEntered,
+            jackReported=options.jackReported,
             availableCoachMoves=3, availableAlleyMoves=2
         )
 
@@ -31,7 +35,8 @@ class Level1State(State):
     def onEntry(self):
         logging.info("enter level1")
         self.ee.emit(NightAdvanced.id, NightAdvanced(0))
-        self.selectHideout()
+        if not self.initialLevelConfig.setupEntered:  # entered: the hideout comes with the night's setup
+            self.selectHideout()
         return h.Hell(
             self.ee,
             self.trackingFacade,

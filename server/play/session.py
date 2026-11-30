@@ -1,0 +1,199 @@
+import random
+from typing import Dict, List, Optional
+
+from Game import Game, GameStatus
+from commands.Command import Command
+from commands.GameCommands import NightSetup
+from commands.PoliceCommands import PoliceArrest, PoliceSearch
+from components.track.Actor import Actor
+from events.GameEvent import ActorType
+from fsm.GameOptions import GameOptions
+from fsm.Hell import Hell
+from play.labels import describe
+from play.policy_view import PolicyView
+from play.seat import Seat
+from play.suggestion import Suggestion
+from rl.encoding import Encoding
+from rl.policies import Policy, make
+from rl.policies.trained import TrainedPolicy
+from rl.side import Side
+
+
+class Session:
+    """A game with a seat per side (doc/rl-review.md R12): the engine every
+    client drives, whatever draws it.
+
+    - A **policy** seat moves by itself (`step`, `advance`).
+    - A **human** seat plays its own moves (`play`) and may ask its policy for
+      suggestions (`suggest`).
+    - A **mirrored** seat is played outside the tool; the person at the tool
+      enters its public moves (`play`). A mirrored Jack's position stays unknown
+      (`GameOptions.jackReported`), and with any mirrored seat each night's setup
+      is entered too (`setup`), as it happens at the physical board.
+
+    The modes are seat pairs: `watch` (policy vs policy), `assistPolice` (human
+    police vs mirrored Jack), `assistJack` (human Jack vs mirrored police).
+    """
+
+    def __init__(self, jack: Seat, police: Seat, jackPolicy: Optional[str] = None,
+                 policePolicy: Optional[str] = None, seed: Optional[int] = None):
+        self.seats: Dict[Side, Seat] = {Side.jack: Seat(jack), Side.police: Seat(police)}
+        specs = {Side.jack: jackPolicy, Side.police: policePolicy}
+        for side, seat in self.seats.items():
+            if seat == Seat.policy and not specs[side]:
+                raise ValueError(f"a policy seat needs a policy ({side.value})")
+            if seat == Seat.mirrored and specs[side]:
+                raise ValueError(f"a mirrored seat is played outside the tool: no policy ({side.value})")
+        mirrored = Seat.mirrored in self.seats.values()
+        options = GameOptions(setupEntered=mirrored, jackReported=self.seats[Side.jack] == Seat.mirrored)
+        if seed is not None:
+            random.seed(seed)  # the engine draws a random setup from Python's random
+        self.game = Game(seed=seed, options=options)
+        self.view = PolicyView(self.game, Encoding(self.game.graphFacade))
+        self.rng = random.Random(seed)
+        self.policies: Dict[Side, Policy] = {side: make(side, spec) for side, spec in specs.items() if spec}
+        for policy in self.policies.values():
+            policy.startEpisode(self.rng)
+
+    # ---------- the modes ----------
+
+    @classmethod
+    def watch(cls, jackPolicy: str, policePolicy: str, seed: Optional[int] = None) -> "Session":
+        """Two policies play each other; the setup is random."""
+        return cls(Seat.policy, Seat.policy, jackPolicy, policePolicy, seed)
+
+    @classmethod
+    def assistPolice(cls, policePolicy: Optional[str] = None, seed: Optional[int] = None) -> "Session":
+        """The person plays the police at a physical board; Jack is mirrored."""
+        return cls(Seat.mirrored, Seat.human, None, policePolicy, seed)
+
+    @classmethod
+    def assistJack(cls, jackPolicy: Optional[str] = None, seed: Optional[int] = None) -> "Session":
+        """The person plays Jack at a physical board; the police are mirrored."""
+        return cls(Seat.human, Seat.mirrored, jackPolicy, None, seed)
+
+    # ---------- where the game is ----------
+
+    @property
+    def over(self) -> bool:
+        return self.game.getStatus() != GameStatus.IN_PROGRESS
+
+    @property
+    def status(self) -> GameStatus:
+        return self.game.getStatus()
+
+    @property
+    def jackKnown(self) -> bool:
+        """Whether the engine knows where Jack is (not when he's mirrored)."""
+        return self.seats[Side.jack] != Seat.mirrored
+
+    @property
+    def inSetup(self) -> bool:
+        """The night waits for its setup (`setupRules`, `setup`)."""
+        return not self.over and isinstance(self.game.fsm.currentState, Hell)
+
+    @property
+    def sideToMove(self) -> Optional[Side]:
+        if self.over or self.inSetup:
+            return None
+        return self.view.agent_selection
+
+    @property
+    def seatToMove(self) -> Optional[Seat]:
+        side = self.sideToMove
+        return self.seats[side] if side else None
+
+    @property
+    def actor(self) -> Optional[ActorType]:
+        """Who acts: Jack, or the police officer whose turn it is (None before the
+        first night's setup)."""
+        active = self.game.trackingFacade.getActiveActor()
+        return active.actorType if active else None
+
+    # ---------- the setup ----------
+
+    def setupRules(self) -> Optional[Hell]:
+        """While the night waits for its setup: what the rules allow (officers'
+        crossings, murder spots and count, whether the hideout is needed)."""
+        return self.game.fsm.currentState if self.inSetup else None
+
+    def setup(self, setup: NightSetup) -> List[str]:
+        """Enter the night's setup; returns why it's illegal (empty: applied)."""
+        rules = self.setupRules()
+        if rules is None:
+            return ["the night isn't waiting for its setup"]
+        errors = rules.setupErrors(setup)
+        if not errors:
+            self._process(setup)
+        return errors
+
+    # ---------- moves ----------
+
+    def options(self) -> List[Command]:
+        """The legal commands of whoever acts now (for a mirrored Jack: what he
+        can be seen doing; searches and arrests still need their result)."""
+        if self.sideToMove is None:
+            return []
+        return [c for c in self.game.fsm.getAvailableCommands(Actor(actorType=self.actor))
+                if type(c).__name__ != "Noop"]
+
+    def play(self, cmd: Command) -> List[str]:
+        """Play a command for the side to move; returns why it's refused (empty: played)."""
+        if self.sideToMove is None:
+            return ["nobody moves now" + (": the game is over" if self.over else ": enter the night's setup")]
+        if not any(self._same(cmd, c) for c in self.options()):
+            return [f"not a legal move now: {describe(cmd)}"]
+        if not self.jackKnown:
+            if isinstance(cmd, PoliceSearch) and cmd.clue is None:
+                return ["say whether the search found a clue"]
+            if isinstance(cmd, PoliceArrest) and cmd.arrested is None:
+                return ["say whether the arrest caught Jack"]
+        self._process(cmd)
+        return []
+
+    def suggest(self, k: int = 3) -> List[Suggestion]:
+        """The policy's top moves for the side to move (a human seat with a policy)."""
+        side = self.sideToMove
+        if side is None or side not in self.policies or self.seats[side] == Seat.mirrored:
+            return []
+        legal = self.view.legalCommands()
+        policy = self.policies[side]
+        if isinstance(policy, TrainedPolicy):
+            probs = policy.probabilities(self.view)
+            best = sorted(legal, key=lambda a: -probs[a])[:k]
+            return [Suggestion(legal[a], float(probs[a]), describe(legal[a])) for a in best]
+        action = policy.act(self.view, random.Random(self.rng.random()))  # a bot picks one
+        return [Suggestion(legal[action], None, describe(legal[action]))]
+
+    def step(self) -> Optional[Command]:
+        """One move by the policy seat to move; None if it isn't a policy's turn."""
+        side = self.sideToMove
+        if side is None or self.seats[side] != Seat.policy:
+            return None
+        legal = self.view.legalCommands()
+        cmd = legal[self.policies[side].act(self.view, self.rng)]
+        self._process(cmd)
+        return cmd
+
+    def advance(self, limit: int = 10_000) -> List[Command]:
+        """Let the policy seats move until someone else must act (or the game ends)."""
+        played = []
+        while len(played) < limit:
+            cmd = self.step()
+            if cmd is None:
+                break
+            played.append(cmd)
+        return played
+
+    # ---------- helpers ----------
+
+    def _process(self, cmd: Command):
+        # a setup has no actor of its own (nobody is active before night 1's)
+        self.game.fsm.processCmd(cmd, Actor(actorType=self.actor or ActorType.jack))
+
+    @staticmethod
+    def _same(cmd: Command, legal: Command) -> bool:
+        """The same move: type, officer, target and kind (not a search's result)."""
+        if type(cmd) is not type(legal):
+            return False
+        return all(getattr(cmd, f, None) == getattr(legal, f, None) for f in ("to", "at", "kind", "police"))

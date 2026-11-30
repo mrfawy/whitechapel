@@ -11,6 +11,7 @@ from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType, GameReset
 from fsm.GameEndState import GameEndState, GameStatusReason
 from fsm.GameFSM import GameFSM
+from fsm.GameOptions import GameOptions
 
 
 class GameStatus(Enum):
@@ -20,13 +21,14 @@ class GameStatus(Enum):
 
 
 class Game:
-    def reset(self, seed=None, belief: bool = True):
+    def reset(self, seed=None, belief: bool = True, options: GameOptions = GameOptions()):
         self.ee = EventEmitter()
         self.graphFacade = GraphFacade()
 
         self.trackingFacade = TrackingFacade(self.ee, self.graphFacade, seed=seed, belief=belief)
 
-        self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade)
+        self.options = options
+        self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade, options)
         self.ee.emit(GameReset.id, {"a": 1, "b": 2})
         self.policeColorMap = {
             ActorType.police_1: "red",
@@ -45,10 +47,14 @@ class Game:
                 return GameStatus.JACK_LOST
         return GameStatus.IN_PROGRESS
 
-    def __init__(self, id=None, seed=None, belief: bool = True):
+    def __init__(self, id=None, seed=None, belief: bool = True, options: GameOptions = GameOptions()):
         """seed: seeds the belief tracker; seed Python's `random` yourself for the game.
-        belief=False: no police belief tracking (faster; see BeliefTracker)."""
-        self.reset(seed, belief)
+        belief=False: no police belief tracking (faster; see BeliefTracker).
+        options: how the game is driven (fsm/GameOptions.py); the default is the
+        training simulation."""
+        if options.jackReported and not options.setupEntered:
+            raise ValueError("a reported Jack needs an entered setup: his hideout and murder spot aren't drawn")
+        self.reset(seed, belief, options)
         logging.info("=======")
         self.id = id if id else uuid.uuid4()
 
@@ -58,7 +64,7 @@ class Game:
             "state": str(self.fsm.currentState.id),
             "turn": self.trackingFacade.getActiveActor().actorType,
             "gameOver": self.getStatus() != GameStatus.IN_PROGRESS,
-            "hideouts": [self.trackingFacade.getJackGoal().id],
+            "hideouts": [g.id for g in [self.trackingFacade.getJackGoal()] if g is not None],
             "navGraph": gl.getGraphAsJson(self.trackingFacade.beliefTracker.navGraph()),
             "night": {
                 "current": {
@@ -66,7 +72,7 @@ class Game:
                     "killsLeft": 10,
                     "jackMove": self.trackingFacade.getMove(),
                     "normalMovesLeft": self.trackingFacade.moveTracker.getMovesLeft(),
-                    "jackLoc": self.trackingFacade.getJackLoc().id,
+                    "jackLoc": getattr(self.trackingFacade.getJackLoc(), "id", None),  # None: reported Jack
                     "policeColorMap": self.policeColorMap,
                     "police": [
                         {"id": k, "node": v.id}

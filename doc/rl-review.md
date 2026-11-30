@@ -728,6 +728,8 @@ In both assist modes the tool keeps the state from what's entered, shows the leg
 **Engines:**
 - **Watch and assist Jack:** the game FSM runs on the true state, because Jack's side knows everything. The mirrored police's moves are entered as commands; the FSM answers searches from Jack's real trail.
 - **Assist the police:** Jack's position is unknown, so the FSM can't run. It needs a **public-information engine**: the officers, the public record and the belief tracker, with Jack's move kinds and each search result entered as input.
+- **The setup is entered too:** for training, `Hell` draws the setup at random (the officers' starting crossings, the murder spot(s), the Time of the Crime). At a physical board these happen there, so the session takes them as input. The removed legacy states (`AlarmWhistlesState`, `CorpseOnSideWalkState`, `StartMoveState`) did that, but couldn't run any more; the session adds it on the state machine.
+- **Highlights:** each phase marks its legal targets (`activeSpots`, `activeCrossings`, sent as `highlightedSpots` and `highlightedCrossings`), and clients draw them as the possible next actions; the suggestion comes on top.
 
 **Work, one PR each, in order:**
 1. **Play sessions** (server, no UI): seats, modes, the public-information engine, policy suggestions, one API for every client; tests.

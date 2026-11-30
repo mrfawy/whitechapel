@@ -58,7 +58,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 2. **At the end:** `make remote-best LEAGUE=mx` pulls the two networks to deploy to `server/training/deploy/mx/`; `make remote-pull` brings everything else back.
 3. **Then, depending on what it shows:** a bigger budget per generation or longer matches; later, Jack choosing where to kill (R6.3, "Missing decisions").
 
-**Clients (R12), while the league runs:** the clients become playing assistants next to a physical board (watch, assist the police, assist Jack). Next PR: the play-session layer on the server; then the pygame client; then the web client.
+**Clients (R12), while the league runs:** the clients become playing assistants next to a physical board (watch, assist the police, assist Jack). The play-session layer on the server is built; next the pygame client, then the web client.
 
 **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the new belief code (R4). This can wait.
 
@@ -104,7 +104,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 | R9 | Police: one shared network acting officer by officer | done (env) |
 | R10 | Deployment: Docker Compose, play against the AI online | later |
 | R11 | Remove the legacy game code | done (server); the client side is part of R12 |
-| R12 | Clients as playing assistants: watch, assist the police, assist Jack; play sessions, then pygame, then web | designed; play sessions next |
+| R12 | Clients as playing assistants: watch, assist the police, assist Jack; play sessions, then pygame, then web | play sessions built; the pygame client next |
 
 ---
 
@@ -732,7 +732,10 @@ In both assist modes the tool keeps the state from what's entered, shows the leg
 - **Highlights:** each phase marks its legal targets (`activeSpots`, `activeCrossings`, sent as `highlightedSpots` and `highlightedCrossings`), and clients draw them as the possible next actions; the suggestion comes on top.
 
 **Work, one PR each, in order:**
-1. **Play sessions** (server, no UI): seats, modes, the public-information engine, policy suggestions, one API for every client; tests.
+1. **Play sessions** (server, no UI): **built**.
+   - **The engine** (`fsm/GameOptions.py`): `setupEntered` makes each night wait for a `NightSetup` command (checked by `Hell.setupErrors`, including G7); `jackReported` keeps a mirrored Jack's position unknown: his turn takes `ReportJackMove` (normal, alley, coach as one report for both legs), `ReportJackEscape` or `ReportJackStuck`, and searches and arrests carry their result (`PoliceSearch.clue`, `PoliceArrest.arrested`). The same events follow, so the belief tracker, move track, tokens and nights are unchanged. The defaults are the training simulation: seeded games replay exactly as before.
+   - **The sessions** (`server/play/`): `Session(jack seat, police seat, policies)` with the modes `Session.watch`, `Session.assistPolice`, `Session.assistJack`. `setupRules()` (allowed crossings, murder spots and count, whether the hideout is needed) and `setup(NightSetup)`; `options()` and `play(cmd)` for whoever acts (refused moves come back with a reason); `suggest(k)` (a network's top moves with probabilities, or a bot's pick); `step()`/`advance()` for policy seats. `PolicyView` lets policies read a session's game as they read the RL env; `play/labels.py` gives each command a readable label.
+   - **Tests:** `tests/fsm/test_mirrored_board.py` (the engine) and `tests/play/test_session.py` (the three modes, suggestions, refusals, whole assisted games).
 2. **The pygame client:** the three modes, buttons to enter the opponent's moves and your own results, the suggestion and "play suggested". Tune it with the user before the web client.
    - **Each night starts by mirroring the board's setup:** click the five officers' crossings in order (only the crossings the rules allow are highlighted: yellow on night 1, then G7); click the murder spot (two on night 3); pick the Time of the Crime (I–V); in assist-Jack, click the hideout once on night 1. "Undo last" until the setup is confirmed. There's no suggestion here: the policies don't make setup choices yet (R6.3, "Missing decisions").
 3. **The web client** on the same sessions, through the socket API. The React client is brought up to the current rules: coach and alley moves; declaring escape; the search/clue/arrest flow (G2/G3); clues, empty searches, failed arrests, moves left and tokens on the board; and the legal actions of the side to move. Its dead parts go: the unreachable states (`StartMoveState.js`, `CorpseOnSideWalkState.js`, `AlarmWhistlesState.js`, entered on old state ids), the buttons calling removed handlers (`next/*`, `night/advance`), the Future tool (or rebuilt on `BeliefTracker`), `candidateSlice`, and `NightLegend.js`'s `coachLeft`/`alleyLeft`. Build check: `npm install`, then `npm run build`, then a full game through the UI.
@@ -755,7 +758,7 @@ In both assist modes the tool keeps the state from what's entered, shows the leg
 | 9 | PSRO league: Nash meta-solver, Nash-averaging ratings, both sides per generation, full budgets, snapshots from the end of each run, imports, yardstick; 3-layer networks; police distance shaping and the critic's distance fields; shapers as classes | R5, R6.3, R6.4 | **done** |
 | 10 | Mains and exploiters per side (AlphaStar roles) on the PSRO meta-game; worst-case deployment pick and `league-best`/`remote-best`; `--start-jack`/`--start-police`; `LEAGUE_ARGS` | R6.3 | **built**; running on `srv` (league `mx`) |
 | 11 | Remove the legacy game code (server) | R11 | **done** |
-| 12 | Clients: play sessions (server), then the pygame client, then the web client | R12 | play sessions next |
+| 12 | Clients: play sessions (server), then the pygame client, then the web client | R12 | play sessions **built**; the pygame client next |
 | later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
 
 ### How to run

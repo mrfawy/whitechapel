@@ -4,7 +4,8 @@ Two agents, `Side.jack` and `Side.police`. Only the side whose turn it is acts; 
 agent acts for officers 1-5 one after another (R9). The rules come from the game
 FSM (`Game`); this module only translates between the FSM and RL:
   - observations and action masks: `rl.encoding` (R2)
-  - rewards: `rl/reward_config.py` and `rl/potentials.py` (R5), reported per component in `infos[agent]`
+  - rewards: the outcome, plus shaping from `rl/potentials.py` and its shapers in `rl/shaping/`
+    (R5), weighted by `rl/reward_config.py`; the outcome and shaping parts are in `infos[agent]`
   - illegal actions raise ValueError (fail loudly, never silently)
   - a game longer than MAX_STEPS raises RuntimeError: it can't happen under the
     rules, so it would be a bug (S3)
@@ -17,11 +18,13 @@ Options:
   police_belief: False switches the police belief tracker off, which makes the
                 env ~12x faster. Only for runs where nobody reads the belief (Jack
                 learning against belief-free bots): police observations then raise,
-                and the police reward weights must be 0 (the default here).
+                and the shapers that read the belief must be off (the default here).
+  shapers:      a list of `Shaper`s replacing the default ones from `rewards`, to
+                try other shaping functions.
 """
 
 import random
-from typing import Dict, Optional
+from typing import Dict, Optional, Sequence
 
 import numpy as np
 from pettingzoo import AECEnv
@@ -35,6 +38,7 @@ from rl.side import Side
 from rl.encoding import Encoding
 from rl.potentials import Potentials
 from rl.reward_config import RewardConfig
+from rl.shaping import Shaper
 
 MAX_STEPS = 3000  # a full game needs at most ~1,600 steps
 
@@ -54,6 +58,7 @@ class WhitechapelEnv(AECEnv):
         rewards: Optional[RewardConfig] = None,
         render_mode: Optional[str] = None,
         police_belief: bool = True,
+        shapers: Optional[Sequence[Shaper]] = None,
     ):
         super().__init__()
         assert render_mode in (None, "human"), render_mode
@@ -61,9 +66,6 @@ class WhitechapelEnv(AECEnv):
         self.police_belief = police_belief
         if not police_belief:
             rewards = rewards or RewardConfig(police_location=0.0, police_hideout=0.0)
-            if rewards.police_location or rewards.police_hideout:
-                raise ValueError("police reward shaping reads the belief: set its weights to 0 "
-                                 "or keep police_belief=True")
         self.ui = None  # the pygame window, opened on the first render
         self.single_night = single_night
         self.rewardConfig = rewards or RewardConfig()
@@ -71,7 +73,11 @@ class WhitechapelEnv(AECEnv):
         self.game: Optional[Game] = None
         probe = Game()  # only to size the spaces from the board
         self.encoding = Encoding(probe.graphFacade)
-        self.potentials = Potentials(self.rewardConfig, probe.graphFacade)
+        self.potentials = (Potentials(shapers) if shapers is not None
+                           else Potentials.fromConfig(self.rewardConfig, probe.graphFacade))
+        if not police_belief and self.potentials.readsBelief:
+            raise ValueError("a reward shaper reads the police belief: set its weight to 0 "
+                             "or keep police_belief=True")
         self._obsSpaces = {a: self.encoding.observationSpace(a) for a in self.possible_agents}
         self._actSpaces = {a: self.encoding.actionSpace(a) for a in self.possible_agents}
 

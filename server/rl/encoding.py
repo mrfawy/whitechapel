@@ -70,6 +70,11 @@ POLICE_GLOBALS = (
     + [f"active_officer_{i + 1}" for i in range(5)]
     + [f"jack_last_move_{k.value}" for k in MoveKind]
 )
+# the police critic's hidden truth, one value per spot (R5): never the actor's input
+PRIVILEGED = [
+    "jack_location", "hideout",
+    "jack_distance", "hideout_distance",  # path length to Jack's spot / his hideout, / longest path
+]
 
 
 class Encoding:
@@ -128,7 +133,7 @@ class Encoding:
                 "spots": box(self.S, len(POLICE_SPOT_FEATURES)),
                 "crossings": box(self.C, len(POLICE_CROSSING_FEATURES)),
                 "globals": box(len(POLICE_GLOBALS)),
-                "privileged": spaces.Dict({"jack_location": box(self.S), "hideout": box(self.S)}),
+                "privileged": spaces.Dict({k: box(self.S) for k in PRIVILEGED}),
             }
             n = self.nPolice
         return spaces.Dict(
@@ -246,5 +251,7 @@ class Encoding:
             "privileged": {
                 "jack_location": self._spots([tf.getJackLoc()]),
                 "hideout": self._spots([tf.getJackGoal()]),
+                "jack_distance": self.distance[:, tf.getJackLoc().idx],
+                "hideout_distance": self.distance[:, tf.getJackGoal().idx],
             },
         }

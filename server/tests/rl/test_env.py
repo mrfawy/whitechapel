@@ -7,6 +7,7 @@ import pytest
 from pettingzoo.test import api_test
 
 from commands.PoliceCommands import PoliceActor
+from components.track.belief.board_cache import distances
 from rl.outcome import Outcome
 from rl.side import Side
 from rl.env import WhitechapelEnv
@@ -80,7 +81,7 @@ def test_random_games_end_zero_sum(env, seed):  # B2
 
 
 def test_outcome_reward_is_zero_sum():
-    env = WhitechapelEnv(rewards=RewardConfig(jack_distance=0, police_location=0, police_hideout=0))
+    env = WhitechapelEnv(rewards=RewardConfig(jack_distance=0, police_distance=0, police_location=0, police_hideout=0))
     _, total, info = play(env, 3)
     assert total[Side.jack] == -total[Side.police] and abs(total[Side.jack]) == 1
     assert (total[Side.jack] > 0) == (info["winner"] == Side.jack)
@@ -106,7 +107,7 @@ def headHome(env, legal):
     if enc.DECLARE in legal:
         return enc.DECLARE
     goal = tf.getJackGoal().idx
-    d = env.potentials.dist
+    d = distances(env.game.graphFacade)
     return int(min(legal, key=lambda a: d[a % enc.S, goal] if a < enc.DECLARE else 99))
 
 
@@ -190,7 +191,7 @@ def test_without_police_belief_nothing_may_read_it():
     env.reset(seed=1)
     with pytest.raises(RuntimeError, match="belief tracking is off"):
         env.encoding.policeObservation(env.game)
-    with pytest.raises(ValueError, match="police reward shaping"):
+    with pytest.raises(ValueError, match="reads the police belief"):
         WhitechapelEnv(police_belief=False, rewards=RewardConfig())
 
 

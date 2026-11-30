@@ -12,6 +12,7 @@ class TrainResult:
     bestRate: float  # the learner's best evaluation rate against the opponent
     randomRate: float  # a random learner's rate against the same opponent
     passAt: float  # the rate the run had to reach
+    lastRate: float  # the learner's rate at the run's last evaluation (the `last` checkpoint)
 
     @property
     def passed(self) -> bool:

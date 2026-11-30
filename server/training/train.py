@@ -138,6 +138,8 @@ def parseArgs(argv=None):
     p.add_argument("--metric", choices=METRICS, default="win", help="learner win rate, or arrest rate (P0)")
     p.add_argument("--target", type=float, default=0.20, help="required gain over a random learner")
     p.add_argument("--pass-at", type=float, default=None, help="absolute rate to reach instead of --target")
+    p.add_argument("--full-budget", action="store_true",
+                   help="train for the whole budget instead of stopping once the run passes (the league)")
     p.add_argument("--decisions", type=int, default=300_000, help="budget in learner decisions")
     p.add_argument("--epoch", type=int, default=20_000, help="decisions between evaluations")
     p.add_argument("--envs", type=int, default=7)
@@ -147,6 +149,8 @@ def parseArgs(argv=None):
                    help="pipeline check: replay this one game every episode")
     p.add_argument("--jack-distance", type=float, default=RewardConfig().jack_distance,
                    help="weight of Jack's distance-to-hideout shaping (R5)")
+    p.add_argument("--police-distance", type=float, default=RewardConfig().police_distance,
+                   help="weight of the police's nearest-officer-to-Jack shaping (R5)")
     p.add_argument("--net", choices=NETS, default="gnn", help="mlp (flat, B6) or gnn (R3)")
     p.add_argument("--hidden", type=int, default=None, help="width (default: mlp 256, gnn 64)")
     p.add_argument("--layers", type=int, default=2, help="gnn message-passing layers (0: per-node head)")
@@ -169,9 +173,10 @@ def run(args, opponent: Policy, runPrefix: Optional[str] = None) -> TrainResult:
     side = Side(args.side)
     init = initFrom(args, side)
     belief = side == Side.police or opponent.readsBelief
-    rewards = RewardConfig(jack_distance=args.jack_distance)
+    rewards = RewardConfig(jack_distance=args.jack_distance, police_distance=args.police_distance)
     if not belief:  # no belief to shape police rewards with
-        rewards = RewardConfig(jack_distance=args.jack_distance, police_location=0.0, police_hideout=0.0)
+        rewards = RewardConfig(jack_distance=args.jack_distance, police_distance=args.police_distance,
+                               police_location=0.0, police_hideout=0.0)
     makeEnv = envFactory(side, opponent, args.episode == "night", args.fixed_seed, rewards, belief)
 
     torch.manual_seed(args.seed)
@@ -254,7 +259,7 @@ def run(args, opponent: Policy, runPrefix: Optional[str] = None) -> TrainResult:
             test_fn=onTest,
             compute_score_fn=evaluate,
             save_best_fn=lambda _: saveCheckpoint("best.pt", lastRate),
-            stop_fn=lambda r: r >= passAt,
+            stop_fn=None if args.full_budget else (lambda r: r >= passAt),
             max_epochs=max(1, args.decisions // args.epoch),
             epoch_num_steps=args.epoch,
             collection_step_num_env_steps=2048,
@@ -274,7 +279,7 @@ def run(args, opponent: Policy, runPrefix: Optional[str] = None) -> TrainResult:
     envs.close()
     testEnvs.close()
     writer.close()
-    return TrainResult(runId, runCheckpoints / "best.pt", runCheckpoints / "last.pt", best, baseline, passAt)
+    return TrainResult(runId, runCheckpoints / "best.pt", runCheckpoints / "last.pt", best, baseline, passAt, lastRate)
 
 
 if __name__ == "__main__":

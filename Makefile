@@ -34,6 +34,8 @@ league-attach:
 	$(MAKE) -C server league-attach
 league-stop:
 	$(MAKE) -C server league-stop
+league-best:
+	$(MAKE) -C server league-best
 
 # the training machine (doc/rl-review.md, "How to run"): code goes there with
 # rsync, results come back with rsync; it needs uv, not git
@@ -44,7 +46,7 @@ LEAGUE ?= default
 # code only: what training produces stays on the remote and is never deleted by a push
 PUSH_EXCLUDES := --exclude .git --exclude .pytest_cache --exclude __pycache__ \
 	--exclude server/.venv --exclude server/venv --exclude server/league \
-	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues \
+	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues --exclude server/training/deploy \
 	--exclude client/node_modules --exclude client/build --exclude research --exclude Dockerfile
 
 remote-push: ## Copy the project's code to $(REMOTE):~/$(REMOTE_DIR)
@@ -56,13 +58,20 @@ remote-setup: ## Install the training dependencies on $(REMOTE) (uv, from the lo
 remote-league: ## Start (or resume) league LEAGUE on $(REMOTE) in tmux; TensorBoard on its LAN address, port 6006
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -C server league-tmux LEAGUE=$(LEAGUE) TB_HOST=0.0.0.0 \
 		$(if $(strip $(GENERATIONS)),GENERATIONS=$(GENERATIONS)) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) \
-		$(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) $(if $(strip $(ENVS)),ENVS=$(ENVS))'
+		$(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) $(if $(strip $(ENVS)),ENVS=$(ENVS)) \
+		$(if $(strip $(IMPORTS)),IMPORTS="$(IMPORTS)") $(if $(strip $(LEAGUE_ARGS)),LEAGUE_ARGS="$(LEAGUE_ARGS)")'
 
 remote-status: ## League LEAGUE's standings on $(REMOTE)
 	@ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-status LEAGUE=$(LEAGUE)'
 
 remote-stop: ## Stop league LEAGUE on $(REMOTE) (it resumes with remote-league)
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -C server league-stop LEAGUE=$(LEAGUE)'
+
+remote-best: ## Pick league LEAGUE's deployment networks on $(REMOTE) and copy them to server/training/deploy/LEAGUE/
+	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-best LEAGUE=$(LEAGUE)'
+	mkdir -p server/training/deploy
+	rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/deploy/$(LEAGUE) server/training/deploy/
+	@cat server/training/deploy/$(LEAGUE)/pick.txt
 
 remote-pull: ## Copy the training results back from $(REMOTE): league registries, checkpoints, TensorBoard logs
 	rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/leagues $(REMOTE):$(REMOTE_DIR)/server/training/checkpoints \

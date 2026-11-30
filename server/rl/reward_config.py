@@ -9,6 +9,7 @@ class RewardConfig:
 
     outcome: float = 1.0
     jack_distance: float = 1.0  # 0.1 was too weak to guide exploration (stage 0)
+    police_distance: float = 1.0  # nearest officer to Jack's true spot, like jack_distance
     police_location: float = 0.1
     police_hideout: float = 0.05
     gamma_jack: float = 0.99

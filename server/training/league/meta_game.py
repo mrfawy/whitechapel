@@ -1,0 +1,65 @@
+from dataclasses import dataclass
+from typing import Dict, List, Tuple
+
+import numpy as np
+
+from rl.side import Side
+from training.league import nash
+from training.league.equilibrium import Equilibrium
+from training.league.models import Match, Player
+
+
+@dataclass
+class MetaGame:
+    """The table of results between the two populations: `wins[j, p]` is the
+    share of games Jack `jacks[j]` won against police `police[p]`, over all
+    their matches (PSRO's empirical meta-game, doc/rl-review.md R6.3)."""
+
+    jacks: List[Player]
+    police: List[Player]
+    wins: np.ndarray
+
+    @classmethod
+    def of(cls, jacks: List[Player], police: List[Player], matches: List[Match]) -> "MetaGame":
+        """The table for these players; every pair must have played."""
+        played: Dict[Tuple[int, int], List[int]] = {}
+        for m in matches:
+            games, won = played.get((m.jackId, m.policeId), [0, 0])
+            played[(m.jackId, m.policeId)] = [games + m.games, won + m.jackWins]
+        wins = np.zeros((len(jacks), len(police)))
+        for j, jack in enumerate(jacks):
+            for p, cop in enumerate(police):
+                games, won = played.get((jack.id, cop.id), [0, 0])
+                if games == 0:
+                    raise ValueError(f"{jack.name} and {cop.name} haven't played")
+                wins[j, p] = won / games
+        return cls(jacks, police, wins)
+
+    def solve(self) -> Equilibrium:
+        jackMix, policeMix, value = nash.solve(self.wins)
+        jackRatings = self.wins @ policeMix  # each Jack's win rate against the police mix
+        policeRatings = 1.0 - jackMix @ self.wins  # each police player's win rate against Jack's mix
+        return Equilibrium(
+            weights={Side.jack: self._byId(self.jacks, jackMix), Side.police: self._byId(self.police, policeMix)},
+            ratings={Side.jack: self._byId(self.jacks, jackRatings), Side.police: self._byId(self.police, policeRatings)},
+            value=value,
+        )
+
+    def winRate(self, player: Player, opponent: Player) -> float:
+        """`player`'s share of the games won against `opponent`, whichever side it plays."""
+        if player.side == Side.jack:
+            return float(self.wins[self._index(self.jacks, player), self._index(self.police, opponent)])
+        return 1.0 - float(self.wins[self._index(self.jacks, opponent), self._index(self.police, player)])
+
+    def worstCase(self, player: Player) -> float:
+        """`player`'s lowest win rate against any member of the other side."""
+        opponents = self.police if player.side == Side.jack else self.jacks
+        return min(self.winRate(player, o) for o in opponents)
+
+    @staticmethod
+    def _index(players: List[Player], player: Player) -> int:
+        return next(i for i, p in enumerate(players) if p.id == player.id)
+
+    @staticmethod
+    def _byId(players: List[Player], values: np.ndarray) -> Dict[int, float]:
+        return {p.id: float(v) for p, v in zip(players, values)}

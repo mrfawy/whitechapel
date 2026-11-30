@@ -1,0 +1,191 @@
+"""Reward shaping (doc/rl-review.md R5): the shapers, their sum, and the env using them."""
+
+import random
+
+import numpy as np
+import pytest
+import torch
+
+from commands.PoliceCommands import PoliceActor
+from components.graph.GraphFacade import GraphFacade
+from components.track.belief.board_cache import crossingDistances, distances
+from rl.encoding import OFFICERS, PRIVILEGED
+from rl.env import WhitechapelEnv
+from rl.networks import batch
+from rl.networks.masked_actor import MaskedActor
+from rl.potentials import Potentials
+from rl.reward_config import RewardConfig
+from rl.shaping import JackHideoutDistance, PoliceHideoutBelief, PoliceJackDistance, PoliceLocationBelief
+from rl.side import Side
+
+
+@pytest.fixture(scope="module")
+def gf():
+    return GraphFacade()
+
+
+def longestPath(gf) -> float:
+    d = distances(gf)
+    return float(d[d < 10_000].max())
+
+
+def playRandomly(env, seed: int, onDecision=None) -> dict:
+    """A whole game with random legal actions; the total reward per side."""
+    env.reset(seed=seed)
+    rng = np.random.default_rng(seed)
+    total = {a: 0.0 for a in env.possible_agents}
+    for agent in env.agent_iter(5000):
+        obs, reward, term, trunc, _ = env.last()
+        total[agent] += reward
+        if term or trunc:
+            env.step(None)
+            continue
+        if onDecision is not None:
+            onDecision(agent)
+        env.step(int(rng.choice(np.flatnonzero(obs["action_mask"]))))
+    return total
+
+
+# ---------- the crossing-to-spot distances ----------
+
+def test_crossing_distances_agree_with_the_graph(gf):
+    d = crossingDistances(gf)
+    rng = random.Random(0)
+    crossings = [c for c in gf.getAllCrossings() if gf.adjSpots(c)]
+    for c in rng.sample(crossings, 40):
+        for s in rng.sample(gf.getAllSpots(), 40):
+            assert d[c.idx, s.idx] == gf.distToAgent(s, c)
+
+
+def test_a_crossing_is_next_to_the_spots_around_it(gf):
+    d = crossingDistances(gf)
+    for c in gf.getAllCrossings()[:50]:
+        for s in gf.adjSpots(c):
+            assert d[c.idx, s.idx] == 0
+
+
+def test_mid_street_crossings_get_finite_distances(gf):
+    d = crossingDistances(gf)
+    midStreet = [c for c in gf.getAllCrossings() if not gf.adjSpots(c)]
+    assert midStreet  # the board has two
+    for c in midStreet:
+        assert d[c.idx].max() <= longestPath(gf)
+
+
+# ---------- each shaper ----------
+
+def test_jack_hideout_distance_is_minus_the_normalised_path_to_his_hideout(gf):
+    env = WhitechapelEnv()
+    env.reset(seed=4)
+    tf = env.game.trackingFacade
+    expected = -distances(gf)[tf.getJackLoc().idx, tf.getJackGoal().idx] / longestPath(gf)
+    assert JackHideoutDistance(1.0, gf).potential(env.game) == pytest.approx(expected)
+
+
+def test_police_jack_distance_is_minus_the_nearest_officers_normalised_path(gf):
+    env = WhitechapelEnv()
+    shaper = PoliceJackDistance(1.0, gf)
+    for seed in range(5):
+        env.reset(seed=seed)
+        tf = env.game.trackingFacade
+        jack = tf.getJackLoc()
+        nearest = min(gf.distToAgent(jack, tf.getPoliceLocation(PoliceActor(actorType=a))) for a in OFFICERS)
+        assert shaper.potential(env.game) == pytest.approx(-nearest / longestPath(gf))
+        assert -1.0 <= shaper.potential(env.game) <= 0.0
+
+
+def test_a_shaper_scales_its_potential_by_its_weight(gf):
+    env = WhitechapelEnv()
+    env.reset(seed=2)
+    shaper = PoliceJackDistance(2.5, gf)
+    assert shaper(env.game) == pytest.approx(2.5 * shaper.potential(env.game))
+
+
+def test_only_the_belief_shapers_read_the_belief(gf):
+    assert PoliceLocationBelief(0.1, 1e-3).readsBelief and PoliceHideoutBelief(0.1, 1e-3).readsBelief
+    assert not JackHideoutDistance(1.0, gf).readsBelief and not PoliceJackDistance(1.0, gf).readsBelief
+
+
+def test_the_belief_shapers_are_logs_of_the_belief_at_the_truth():
+    env = WhitechapelEnv()
+    env.reset(seed=6)
+    tf = env.game.trackingFacade
+    bt = tf.beliefTracker
+    assert PoliceLocationBelief(1.0, 1e-3).potential(env.game) == pytest.approx(
+        np.log(bt.locBeliefVector()[tf.getJackLoc().idx] + 1e-3))
+    assert PoliceHideoutBelief(1.0, 1e-3).potential(env.game) == pytest.approx(
+        np.log(bt.hideoutBeliefVector()[tf.getJackGoal().idx] + 1e-3))
+
+
+# ---------- the sum of shapers ----------
+
+def test_the_default_shapers_follow_the_reward_config(gf):
+    config = RewardConfig(jack_distance=1.0, police_distance=0.7, police_location=0.0, police_hideout=0.05)
+    shapers = Potentials.fromConfig(config, gf).shapers
+    assert [(type(s), s.weight) for s in shapers] == [
+        (JackHideoutDistance, 1.0), (PoliceJackDistance, 0.7), (PoliceHideoutBelief, 0.05)]  # weight 0: left out
+
+
+def test_a_sides_potential_sums_only_its_own_shapers(gf):
+    env = WhitechapelEnv()
+    env.reset(seed=3)
+    jack, police = JackHideoutDistance(1.0, gf), PoliceJackDistance(0.5, gf)
+    belief = PoliceLocationBelief(0.1, 1e-3)
+    potentials = Potentials([jack, police, belief])
+    assert potentials(Side.jack, env.game) == pytest.approx(jack(env.game))
+    assert potentials(Side.police, env.game) == pytest.approx(police(env.game) + belief(env.game))
+    assert potentials.readsBelief and not Potentials([jack, police]).readsBelief
+
+
+def test_the_env_uses_the_shapers_it_is_given(gf):
+    env = WhitechapelEnv(shapers=[PoliceJackDistance(2.0, gf)])
+    env.reset(seed=1)
+    assert env.potentials(Side.jack, env.game) == 0.0
+    assert env.potentials(Side.police, env.game) == pytest.approx(2.0 * PoliceJackDistance(1.0, gf).potential(env.game))
+
+
+def test_without_the_belief_a_belief_shaper_is_refused(gf):
+    with pytest.raises(ValueError, match="reads the police belief"):
+        WhitechapelEnv(police_belief=False, shapers=[PoliceLocationBelief(0.1, 1e-3)])
+    WhitechapelEnv(police_belief=False, shapers=[PoliceJackDistance(1.0, gf)])  # needs no belief
+
+
+def test_police_distance_shaping_telescopes(gf):  # R5: with gamma=1, total shaping = -phi(first decision)
+    config = RewardConfig(outcome=0, gamma_police=1.0)
+    env = WhitechapelEnv(rewards=config, shapers=[PoliceJackDistance(1.0, gf)])
+    first = {}
+
+    def recordFirstPolicePotential(agent):
+        if agent == Side.police and "phi" not in first:
+            first["phi"] = env.potentials(Side.police, env.game)
+
+    total = playRandomly(env, seed=7, onDecision=recordFirstPolicePotential)
+    assert total[Side.police] == pytest.approx(-first["phi"], abs=1e-6)
+    assert total[Side.jack] == 0.0
+
+
+# ---------- the critic's distance fields ----------
+
+def test_the_critic_gets_the_distances_to_jack_and_his_hideout(gf):
+    env = WhitechapelEnv()
+    env.reset(seed=8)
+    tf = env.game.trackingFacade
+    hidden = env.observe(Side.police)["observation"]["privileged"]
+    assert sorted(hidden) == sorted(PRIVILEGED)
+    d = distances(gf)
+    longest = float(d[d < 10_000].max())
+    assert hidden["jack_distance"][tf.getJackLoc().idx] == 0.0
+    assert hidden["hideout_distance"][tf.getJackGoal().idx] == 0.0
+    assert np.allclose(hidden["jack_distance"], np.minimum(d[:, tf.getJackLoc().idx] / longest, 1.0))
+
+
+def test_the_distance_fields_never_reach_the_actor():
+    env = WhitechapelEnv()
+    env.reset(seed=9)
+    obs = batch(env.observe(Side.police))
+    actor = MaskedActor(env.observation_space(Side.police), env.action_space(Side.police).n)
+    before, _ = actor(obs)
+    for field in ("jack_distance", "hideout_distance"):
+        obs["observation"]["privileged"][field][:] = 1 - obs["observation"]["privileged"][field]
+    after, _ = actor(obs)
+    assert torch.equal(before, after)

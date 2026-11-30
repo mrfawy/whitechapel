@@ -468,6 +468,12 @@ Jack and the police share the network **code** (the architecture above), not the
 - **Cost:** a training step (batch 256, actor + critic) takes ~50 ms with 0 layers, ~560 ms with 2 layers at width 64, ~250 ms at width 32. The per-node linear maps dominate (4 per layer, on all 429 nodes), not the links. The links are sparse matrices (under 1.4% non-zero); the dense version was ~35% slower.
 - **Defaults:** `gnn`, 2 layers, width 64, for both sides (`--hidden 32` for quick runs).
 
+#### Attention: GATv2 (`--net gat`, under study)
+- **Question:** does an attention layer learn better than averaging the neighbours? GATv2 (Brody et al., "How Attentive are Graph Attention Networks?", ICLR 2022) lets each node weigh each neighbour by a learned score from both their states (e.g. the crossing with an officer on it), in several heads.
+- **Built:** `AttentionLayer` (`rl/networks/gnn/attention_layer.py`): one PyTorch Geometric `GATv2Conv` per kind of link (4 heads), in the same skeleton as `MessageLayer` (own weights, residual, layer norm); a batch becomes one graph of B boards with offset node numbers. `--net gat` builds it (`gnn` stays the mean layer); checkpoints record it. PyTorch Geometric (pure Python, no compiled extensions) is in the `train` group; the mean layer stays plain PyTorch.
+- **Cost:** ~65% more parameters (200k against 122k, actor + critic, 64 wide, 3 layers) and ~4× the compute per forward pass.
+- **The comparison** (`training/compare.py`, `make compare`): each network learns one warm-up stage (R6.6) from scratch, the same budget and seeds; the table gives the decisions it took to reach the pass mark, the best and final win rates and the speed. Results: to come.
+
 #### Later
 - **Option B:** a transformer over game events that *learns* the belief. It's harder to train, so try it only after the GNN works.
 

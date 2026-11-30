@@ -6,12 +6,14 @@ node S + j). Messages travel along three kinds of link, each with its own weight
   jack    spot to spot, Jack's normal moves
   police  crossing to crossing, police moves (1 or 2 crossings)
 `adjacency()` defines the links as row-normalised matrices (429 x 429). Under
-1.4% of the entries are links, so the layers multiply by them as sparse
-matrices: a message step costs O(edges), not O(nodes^2). Plain PyTorch, no
-graph library.
+1.4% of the entries are links, so the mean layer multiplies by them as sparse
+matrices: a message step costs O(edges), not O(nodes^2), in plain PyTorch.
+`edges()` gives the same links as edge lists for the attention layer, which
+uses PyTorch Geometric's GATv2Conv.
 
 GraphNet: per-node encoder (own features + the global features) followed by
-`layers` message-passing layers (residual + layer norm). layers=0 is the plain
+`layers` message-passing layers (residual + layer norm): MessageLayer (the
+neighbours averaged, `--net gnn`) or AttentionLayer (GATv2, `--net gat`). layers=0 is the plain
 per-node head: each node is scored from its own features only.
 
 GraphActor: one shared scorer per node type turns each node into the scores of
@@ -23,10 +25,12 @@ GraphCritic: pooled nodes + globals -> value. The police critic also gets the
 actor never reads it.
 """
 
-from rl.networks.gnn.adjacency import RELATIONS, adjacency, neighbourMean
+from rl.networks.gnn.adjacency import RELATIONS, adjacency, edges, neighbourMean
+from rl.networks.gnn.attention_layer import AttentionLayer
 from rl.networks.gnn.graph_actor import GraphActor
 from rl.networks.gnn.graph_critic import GraphCritic
 from rl.networks.gnn.graph_net import GraphNet
 from rl.networks.gnn.message_layer import MessageLayer
 
-__all__ = ["RELATIONS", "adjacency", "neighbourMean", "GraphActor", "GraphCritic", "GraphNet", "MessageLayer"]
+__all__ = ["RELATIONS", "adjacency", "edges", "neighbourMean", "AttentionLayer", "GraphActor", "GraphCritic",
+           "GraphNet", "MessageLayer"]

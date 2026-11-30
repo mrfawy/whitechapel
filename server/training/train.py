@@ -105,7 +105,7 @@ def randomRate(makeEnv, side: Side, metric: str, episodes: int, seed: int = 10_0
 
 def runName(args, side: Side, opponent: Policy) -> str:
     against = Path(args.opponent).parent.name if args.opponent.endswith(".pt") else args.opponent
-    net = args.net + (str(args.layers) if args.net == "gnn" else "")
+    net = args.net + (str(args.layers) if args.net in ("gnn", "gat") else "")
     name = f"{side.value}-vs-{against}-{net}-{args.episode}"
     if args.fixed_seed is not None:
         name += f"-fixed{args.fixed_seed}"
@@ -151,7 +151,8 @@ def parseArgs(argv=None):
                    help="weight of Jack's distance-to-hideout shaping (R5)")
     p.add_argument("--police-distance", type=float, default=RewardConfig().police_distance,
                    help="weight of the police's nearest-officer-to-Jack shaping (R5)")
-    p.add_argument("--net", choices=NETS, default="gnn", help="mlp (flat, B6) or gnn (R3)")
+    p.add_argument("--net", choices=NETS, default="gnn",
+                   help="mlp (flat, B6), gnn (R3: neighbours averaged) or gat (R3: GATv2 attention)")
     p.add_argument("--hidden", type=int, default=None, help="width (default: mlp 256, gnn 64)")
     p.add_argument("--layers", type=int, default=2, help="gnn message-passing layers (0: per-node head)")
     p.add_argument("--init", default=None,

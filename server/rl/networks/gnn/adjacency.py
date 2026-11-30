@@ -36,3 +36,11 @@ def neighbourMean(A: torch.Tensor, h: torch.Tensor) -> torch.Tensor:
     B, N, H = h.shape
     x = h.transpose(0, 1).reshape(N, B * H)
     return torch.sparse.mm(A, x).reshape(N, B, H).transpose(0, 1)
+
+
+@lru_cache(maxsize=1)
+def edges() -> Tuple[torch.Tensor, ...]:
+    """Per relation, the links as a (2, E) index tensor (source row 0, target
+    row 1), both directions, no self-loops: what attention layers walk."""
+    _, _, A = adjacency()
+    return tuple(torch.nonzero(A[r].t() > 0).t().contiguous() for r in range(len(RELATIONS)))

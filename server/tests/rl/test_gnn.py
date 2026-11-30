@@ -93,3 +93,57 @@ def test_sparse_links_compute_the_same_as_the_dense_matrices():
     for r in range(A.shape[0]):
         sparse = getattr(net, f"A{r}")
         assert torch.allclose(neighbourMean(sparse, h), torch.einsum("nm,bmh->bnh", A[r], h), atol=1e-5)
+
+
+# ---------- GATv2 attention (R3) ----------
+
+def test_edge_lists_hold_exactly_the_links():
+    from rl.networks.gnn import edges
+
+    _, _, A = adjacency()
+    for r, index in enumerate(edges()):
+        src, dst = index
+        assert index.shape[1] == int((A[r] > 0).sum())
+        assert torch.all(A[r][dst, src] > 0)  # a link from src into dst
+
+
+def test_attention_without_a_preference_is_the_mean_of_the_neighbours():
+    # GATv2 with a zero attention vector weighs every neighbour the same
+    from rl.networks.gnn import AttentionLayer, edges
+
+    S, C, A = adjacency()
+    layer = AttentionLayer(16, heads=4)
+    h = torch.randn(3, S + C, 16)
+    for r, conv in enumerate(layer.links):
+        torch.nn.init.zeros_(conv.att)
+        expected = neighbourMean(A[r].to_sparse(), conv.lin_l(h)) + conv.bias
+        assert torch.allclose(AttentionLayer.attend(conv, h, edges()[r]), expected, atol=1e-5)
+
+
+def test_a_batch_is_attended_board_by_board():
+    from rl.networks.gnn import AttentionLayer, edges
+
+    S, C, _ = adjacency()
+    layer = AttentionLayer(8, heads=2)
+    h = torch.randn(4, S + C, 8)
+    together = AttentionLayer.attend(layer.links[1], h, edges()[1])
+    alone = torch.cat([AttentionLayer.attend(layer.links[1], h[i:i + 1], edges()[1]) for i in range(4)])
+    assert torch.allclose(together, alone, atol=1e-6)
+    layer(h, edges()).sum().backward()
+    assert all(conv.att.grad is not None for conv in layer.links)
+
+
+@pytest.mark.parametrize("side", [Side.jack, Side.police])
+def test_gat_networks_act_legally_and_round_trip_a_checkpoint(env, side, tmp_path):
+    from rl.networks import build
+
+    space = env.observation_space(side)
+    actor, critic = build("gat", side, space, env.action_space(side).n, hidden=16, layers=2)
+    obs = batch(observeTurn(env, side))
+    logits, _ = actor(obs)
+    mask = torch.as_tensor(obs["action_mask"]) > 0
+    assert torch.all(logits[~mask] < -1e8) and critic(obs).shape == (1, 1)
+    path = tmp_path / "gat.pt"
+    checkpoints.save(path, side, actor, critic, net="gat", hidden=16, layers=2, meta={"run": "t"})
+    loaded, loadedSide, _ = checkpoints.loadActor(path)
+    assert loadedSide == side and torch.allclose(logits, loaded(obs)[0])

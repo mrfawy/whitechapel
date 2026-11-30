@@ -4,9 +4,6 @@ from typing import Callable, Dict, List, Optional
 import torch
 from torch.utils.tensorboard import SummaryWriter
 
-from rl import checkpoints
-from rl.env import WhitechapelEnv
-from rl.networks import build
 from rl.policies import PolicyMix, checkpointPath, make, names
 from rl.side import Side
 from training import train
@@ -184,16 +181,13 @@ class League:
         ])
 
     def _plainPath(self, side: Side) -> str:
-        """A GNN with random weights, saved once as a checkpoint: where a main
-        starts without `start…` and where an exploiter starts from scratch."""
+        """A network of the league's spec with random weights, saved once as a
+        checkpoint: where a main starts without `start…` and where an exploiter
+        starts from scratch."""
         path = self.config.dir / f"plain-{side.value}.pt"
         if not path.exists():
             torch.manual_seed(self.config.seed + (0 if side == Side.jack else 1))
-            env = WhitechapelEnv()
-            actor, critic = build("gnn", side, env.observation_space(side), env.action_space(side).n,
-                                  self.config.hidden, self.config.layers)
-            checkpoints.save(path, side, actor, critic, "gnn", self.config.hidden, self.config.layers,
-                             {"run": f"plain-{side.value}", "win_rate": 0.0})
+            self.config.network.saveNew(path, side, {"run": f"plain-{side.value}", "win_rate": 0.0})
         return portable(path)
 
     # ---------- matches, equilibrium, pruning, records ----------

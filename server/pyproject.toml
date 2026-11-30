@@ -33,6 +33,7 @@ train = [
     "tianshou>=1.0",
     "sqlalchemy>=2.0",
     "scipy>=1.11",  # the league's Nash solver
+    "torch-geometric>=2.5",
 ]
 # pygame board renderer: uv sync --group ui
 ui = [

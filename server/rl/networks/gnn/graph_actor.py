@@ -16,11 +16,11 @@ class GraphActor(nn.Module):
     coach) plus declare / stay silent from the pooled nodes; the police get 1 per
     crossing (move) and 2 per spot (search, arrest)."""
 
-    def __init__(self, observationSpace, side: Side, hidden: int = 64, layers: int = 0):
+    def __init__(self, observationSpace, side: Side, hidden: int = 64, layers: int = 0, layer: str = "mean"):
         super().__init__()
         self.side = Side(side)
         spot, crossing, glob = nodeSizes(observationSpace, privileged=False)
-        self.net = GraphNet(spot, crossing, glob, hidden, layers)
+        self.net = GraphNet(spot, crossing, glob, hidden, layers, layer)
         if self.side == Side.jack:
             self.spotHead = nn.Linear(hidden, 3)  # normal, alley, coach to this spot
             self.globalHead = nn.Sequential(nn.Linear(2 * hidden + glob, hidden), nn.ReLU(), nn.Linear(hidden, 2))

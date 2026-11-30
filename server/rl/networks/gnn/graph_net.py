@@ -1,22 +1,32 @@
 import torch
 from torch import nn
 
-from rl.networks.gnn.adjacency import RELATIONS, adjacency
+from rl.networks.gnn.adjacency import RELATIONS, adjacency, edges
+from rl.networks.gnn.attention_layer import AttentionLayer
 from rl.networks.gnn.message_layer import MessageLayer
+
+LAYERS = {"mean": MessageLayer, "attention": AttentionLayer}  # how a node combines its neighbours
 
 
 class GraphNet(nn.Module):
-    """Node features (+ globals) -> node embeddings (B, S + C, hidden)."""
+    """Node features (+ globals) -> node embeddings (B, S + C, hidden).
 
-    def __init__(self, spotFeatures: int, crossingFeatures: int, globalFeatures: int, hidden: int, layers: int):
+    layer: "mean" (MessageLayer, each neighbour counts the same) or "attention"
+    (AttentionLayer, GATv2: learned weights per neighbour)."""
+
+    def __init__(self, spotFeatures: int, crossingFeatures: int, globalFeatures: int, hidden: int, layers: int,
+                 layer: str = "mean"):
         super().__init__()
         self.S, self.C, A = adjacency()
-        # one sparse matrix per relation, rebuilt from the board, not saved
+        self.layer = layer
+        # the links per relation, rebuilt from the board, not saved: sparse
+        # averaging matrices for the mean layer, edge lists for attention
         for r in range(len(RELATIONS)):
-            self.register_buffer(f"A{r}", A[r].to_sparse(), persistent=False)
+            links = A[r].to_sparse() if layer == "mean" else edges()[r]
+            self.register_buffer(f"A{r}", links, persistent=False)
         self.spotIn = nn.Sequential(nn.Linear(spotFeatures + globalFeatures, hidden), nn.ReLU())
         self.crossingIn = nn.Sequential(nn.Linear(crossingFeatures + globalFeatures, hidden), nn.ReLU())
-        self.layers = nn.ModuleList(MessageLayer(hidden) for _ in range(layers))
+        self.layers = nn.ModuleList(LAYERS[layer](hidden) for _ in range(layers))
 
     def forward(self, spots, crossings, globals_) -> torch.Tensor:
         def withGlobals(x):

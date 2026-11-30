@@ -2,6 +2,7 @@ import shutil
 from pathlib import Path
 from typing import Callable, List, Optional
 
+from rl.networks import NetworkSpec
 from rl.policies import make
 from rl.side import Side
 from training import train
@@ -13,7 +14,7 @@ CURRICULA = Path(__file__).resolve().parents[1] / "curricula"
 class Curriculum:
     """Trains a side up its stages (doc/rl-review.md R6.6): each stage starts
     from the previous stage's network (the first from a new network of
-    `hidden` x `layers`) and ends once it passes or its budget is spent; the
+    `network`) and ends once it passes or its budget is spent; the
     network moves on either way, and the summary says which stages passed.
 
     Its folder, training/curricula/<name>/, holds each finished stage's network
@@ -22,11 +23,11 @@ class Curriculum:
     a rerun skips the finished stages.
     """
 
-    def __init__(self, name: str, side: Side, stages: List[Stage], envs: int = 7, hidden: int = 64,
-                 layers: int = 3, seed: int = 0, trainer: Callable = train.run, log: Callable = print,
+    def __init__(self, name: str, side: Side, stages: List[Stage], envs: int = 7,
+                 network: NetworkSpec = NetworkSpec(), seed: int = 0, trainer: Callable = train.run, log: Callable = print,
                  root: Path = CURRICULA):
         self.name, self.side, self.stages = name, Side(side), stages
-        self.envs, self.hidden, self.layers, self.seed = envs, hidden, layers, seed
+        self.envs, self.network, self.seed = envs, network, seed
         self.trainer, self.log = trainer, log  # the trainer is injectable for tests
         self.dir = Path(root) / name
 
@@ -80,5 +81,5 @@ class Curriculum:
         if init is not None:
             argv += ["--init", str(init)]
         else:
-            argv += ["--net", "gnn", "--hidden", str(self.hidden), "--layers", str(self.layers)]
+            argv += self.network.trainArgs()
         return train.parseArgs(argv)

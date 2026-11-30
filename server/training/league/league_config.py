@@ -2,6 +2,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List
 
+from rl.networks import NetworkSpec
+
 LEAGUES = Path(__file__).resolve().parents[1] / "leagues"
 DEPLOY = Path(__file__).resolve().parents[1] / "deploy"  # each league's deployment pick (--best)
 
@@ -17,8 +19,7 @@ class LeagueConfig:
     trainEval: int = 40  # games per evaluation inside a training run
     evalGames: int = 20  # games per evaluation match (the meta-game table)
     maxNetworks: int = 20  # per side; bots, the latest main and the current exploiter are never pruned
-    hidden: int = 64  # the plain networks' shape; a run keeps its parent's
-    layers: int = 3
+    network: NetworkSpec = NetworkSpec()  # the plain networks (a run keeps its parent's)
     seed: int = 0
     imports: List[str] = field(default_factory=list)  # checkpoints that join the population at the start
     startJack: str = ""  # checkpoint Jack's main starts from in generation 1 (default: the plain network)

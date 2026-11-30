@@ -12,6 +12,7 @@ import argparse
 import dataclasses
 import re
 
+from rl.networks import NETS, NetworkSpec
 from training.league.deployment import export
 from training.league.league import League
 from training.league.league_config import DEPLOY, LeagueConfig
@@ -25,8 +26,6 @@ HELP = {
     "trainEval": "games per evaluation inside a training run",
     "evalGames": "games per evaluation match (the meta-game table)",
     "maxNetworks": "networks kept per side (bots, the latest main and the current exploiter are never pruned)",
-    "hidden": "the plain networks' GNN width (a run keeps its parent's shape)",
-    "layers": "the plain networks' GNN message-passing layers",
     "seed": "base seed",
     "imports": "checkpoints that join the population when the league starts (any shape)",
     "startJack": "checkpoint Jack's main starts from in generation 1 (default: a plain network)",
@@ -49,8 +48,13 @@ def main(argv=None):
     p.add_argument("--status", action="store_true", help="print the standings and exit")
     p.add_argument("--best", action="store_true",
                    help="copy each side's deployment pick to training/deploy/<name>/ (jack.pt, police.pt, pick.txt) and exit")
+    # the plain networks (a run keeps its parent's): the league hands the spec on
+    p.add_argument("--net", choices=NETS, default=NetworkSpec.net, help="the plain networks' kind")
+    p.add_argument("--hidden", type=int, default=NetworkSpec.hidden, help="the plain networks' width")
+    p.add_argument("--layers", type=int, default=NetworkSpec.layers,
+                   help="the plain networks' message-passing layers")
     for f in dataclasses.fields(LeagueConfig):
-        if f.name in ("name", "dir"):
+        if f.name in ("name", "dir", "network"):
             continue
         flag = "--" + re.sub(r"([A-Z])", r"-\1", f.name).lower()  # evalGames -> --eval-games
         default = getattr(defaults, f.name)
@@ -63,8 +67,9 @@ def main(argv=None):
             p.add_argument(flag, type=type(default), default=default, dest=f.name, help=HELP.get(f.name))
     args = p.parse_args(argv)
 
-    config = LeagueConfig(**{f.name: getattr(args, f.name) for f in dataclasses.fields(LeagueConfig)
-                             if f.name != "dir"})
+    config = LeagueConfig(network=NetworkSpec(args.net, args.hidden, args.layers),
+                          **{f.name: getattr(args, f.name) for f in dataclasses.fields(LeagueConfig)
+                             if f.name not in ("dir", "network")})
     if args.status:
         print(standings(Registry(config.dir / "league.sqlite")))
         return

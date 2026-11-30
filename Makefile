@@ -56,7 +56,8 @@ remote-setup: ## Install the training dependencies on $(REMOTE) (uv, from the lo
 remote-league: ## Start (or resume) league LEAGUE on $(REMOTE) in tmux; TensorBoard on its LAN address, port 6006
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -C server league-tmux LEAGUE=$(LEAGUE) TB_HOST=0.0.0.0 \
 		$(if $(strip $(GENERATIONS)),GENERATIONS=$(GENERATIONS)) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) \
-		$(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) $(if $(strip $(ENVS)),ENVS=$(ENVS))'
+		$(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) $(if $(strip $(ENVS)),ENVS=$(ENVS)) \
+		$(if $(strip $(IMPORTS)),IMPORTS="$(IMPORTS)")'
 
 remote-status: ## League LEAGUE's standings on $(REMOTE)
 	@ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-status LEAGUE=$(LEAGUE)'

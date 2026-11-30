@@ -1,40 +1,45 @@
 from pathlib import Path
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Optional
 
 import torch
 from torch.utils.tensorboard import SummaryWriter
 
 from rl import checkpoints
-from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.networks import build
-from rl.policies import PolicyMix, make, names
+from rl.policies import PolicyMix, checkpointPath, make, names
+from rl.side import Side
 from training import train
-from training.league import matches, ratings
+from training.league import matches
+from training.league.equilibrium import Equilibrium
 from training.league.league_config import LeagueConfig
-from training.league.models import Match, Player, PlayerKind
+from training.league.meta_game import MetaGame
+from training.league.models import BestResponse, Generation, Player, PlayerKind
 from training.league.paths import portable
 from training.league.registry import Registry
 from training.league.standings import standings
 
+MIN_WEIGHT = 1e-6  # below this, a player isn't part of an equilibrium mix
+
 
 class League:
-    """The self-play league (doc/rl-review.md R6.3).
+    """The self-play league: Policy Space Response Oracles (PSRO, Lanctot et al.
+    2017) with a Nash meta-solver (doc/rl-review.md R6.3).
 
-    Bootstrap (new registry): the scripted bots of both sides plus one `plain`
-    network per side (a GNN with random weights), rated by a round-robin.
+    The population: the scripted bots of both sides, any imported networks, and
+    one champion per side from every generation. The table of match results
+    between the two populations is the meta-game; its Nash equilibrium gives each
+    side's mix and every player's rating.
 
-    Then, generation after generation, sides alternating:
-      1. the learner starts from its side's best-rated network
-      2. it trains (training/train.py) on whole games against a mix of the other
-         side's pool, one opponent per game, drawn by prioritised fictitious
-         self-play plus a uniform share of every player (nothing is forgotten)
-      3. the candidate plays evaluation matches against every opponent; Elo
-         ratings are updated from the real results
-      4. it joins the pool if it out-rates its parent by `margin`, or beat the
-         mix in training by `hurdleGain` more than a random learner of its side
-         does; otherwise it is retired
-      5. the side's pool is pruned to `maxNetworks` (never the bots or the best)
+    Each generation:
+      1. solve the meta-game: each side's equilibrium mix
+      2. per side, train a best response against the other side's mix, starting
+         from the side's latest champion (the plain network at first), for the
+         whole budget; the run's best checkpoint is the generation's champion
+      3. both champions join the population and play every opponent
+      4. solve again: new ratings and weights; prune each side to `maxNetworks`
+         networks (those outside the mix and lowest rated first; never the bots
+         or the latest champion)
     Every step is recorded in the registry, so the league resumes after a crash.
     """
 
@@ -47,9 +52,6 @@ class League:
 
     def run(self, generations: int = 0):
         """Run `generations` generations (0: forever)."""
-        abandoned = self.registry.abandonUnfinished()
-        if abandoned:
-            self.log(f"resuming: {abandoned} interrupted generation(s) marked rejected")
         self.bootstrap()
         self.writer = SummaryWriter(str(train.TB_LOGS / f"league-{self.config.name}"))
         try:
@@ -63,111 +65,171 @@ class League:
     # ---------- bootstrap ----------
 
     def bootstrap(self):
-        """Fill a new registry: the bots, a plain network per side, a round-robin.
-        Resumable: an interrupted bootstrap adds what's missing and plays only the
-        pairs that haven't met; it is marked done at the very end."""
+        """Fill a new registry: the bots, the imported networks, and a match
+        between every pair. Resumable: an interrupted bootstrap adds what's
+        missing and plays only the pairs that haven't met."""
         if self.registry.flag("bootstrapped"):
             return
         known = {(p.side, p.name) for p in self.registry.players(activeOnly=False)}
         for side in Side:
             for name in names(side):
                 if (side, name) not in known:
-                    self.registry.addPlayer(side, PlayerKind.bot, name, ratings.START)
-            plain = f"plain-{side.value}"
-            if (side, plain) not in known:
-                path = self._plainNetwork(side)
-                self.registry.addPlayer(side, PlayerKind.network, plain, ratings.START, path=portable(path))
-        self.log("bootstrap: round-robin between every Jack and every police player")
-        for jack in self.registry.players(Side.jack):
-            for police in self.registry.players(Side.police):
-                if not self.registry.hasMatch(jack.id, police.id):
-                    self._matches([(jack, police)])
+                    self.registry.addPlayer(side, PlayerKind.bot, name)
+        for spec in self.config.imports:
+            path = checkpointPath(spec)
+            side = Side(torch.load(path, map_location="cpu")["side"])
+            name = self._importName(path)
+            if (side, name) not in known:
+                self.registry.addPlayer(side, PlayerKind.network, name, path=portable(path))
+        self.log("bootstrap: a match between every Jack and every police player")
+        self._playMissing()
+        self._solve()
         self.registry.setFlag("bootstrapped")
         self.log(standings(self.registry))
 
-    def _plainNetwork(self, side: Side) -> Path:
-        """A GNN with random weights, saved as a checkpoint: the starting network."""
-        torch.manual_seed(self.config.seed + (0 if side == Side.jack else 1))
-        env = WhitechapelEnv()
-        actor, critic = build("gnn", side, env.observation_space(side), env.action_space(side).n,
-                              self.config.hidden, self.config.layers)
-        path = self.config.dir / f"plain-{side.value}.pt"
-        checkpoints.save(path, side, actor, critic, "gnn", self.config.hidden, self.config.layers,
-                         {"run": f"plain-{side.value}", "win_rate": 0.0})
-        return path
+    @staticmethod
+    def _importName(path: Path) -> str:
+        """An imported checkpoint's name: its run folder (…/<run>/best.pt) or its file name."""
+        return "import-" + (path.parent.name if path.stem in ("best", "last") else path.stem)
 
     # ---------- generations ----------
 
     def generation(self):
-        last = self.registry.lastLearnerSide()
-        side = Side.jack if last is None else last.opponent
-        parent = self.registry.best(side)
-        opponents = self.registry.players(side.opponent)
-        weights = ratings.opponentWeights(parent.rating, [o.rating for o in opponents], self.config.oldShare)
-        mix = PolicyMix([make(side.opponent, o.spec) for o in opponents], weights)
-        gen = self.registry.startGeneration(side, parent.id)
-        self.log(f"generation {gen}: {side.value} from {parent.name} ({parent.rating:.0f}) against "
-                 + ", ".join(f"{o.name} {w:.0%}" for o, w in zip(opponents, weights)))
+        generation = self.registry.openGeneration()
+        # The champions join only once both sides are trained, so while a side is
+        # left to train the table is the one the generation started with (even
+        # after a crash); once they've joined, it may be incomplete until the
+        # missing matches are played, and it isn't needed.
+        start: Optional[Equilibrium] = None
+        for side in Side:
+            response = self.registry.response(generation.id, side)
+            if response is None or response.run is None:
+                start = start or self._equilibrium()
+                self._train(generation, side, start)
+        for side in Side:
+            response = self.registry.response(generation.id, side)
+            if response.championId is None:
+                champion = self.registry.addChampion(response)
+                self.log(f"generation {generation.id}: {side.value} champion {champion.name} joins")
+        self._playMissing()
+        for side in Side:
+            self._prune(side, self._solve())
+        equilibrium = self._solve()
+        self.registry.finishGeneration(generation.id, equilibrium.value)
+        self.log(f"generation {generation.id} done: Jack's equilibrium win rate {equilibrium.value:.0%}")
+        self.log(standings(self.registry))
+        self._record(generation, equilibrium)
 
-        result = self.trainer(self._trainArgs(side, parent, gen), mix, runPrefix=f"league-{self.config.name}-g{gen}")
+    def _train(self, generation: Generation, side: Side, equilibrium: Equilibrium):
+        """A best response for `side` against the other side's equilibrium mix."""
+        parent = self.registry.latestChampion(side)
+        init = parent.path if parent else portable(self._plainNetwork(side))
+        weights = equilibrium.weights[side.opponent]
+        opponents = [o for o in self.registry.players(side.opponent) if weights[o.id] > MIN_WEIGHT]
+        mix = PolicyMix([make(side.opponent, o.spec) for o in opponents], [weights[o.id] for o in opponents])
+        response = self.registry.startResponse(generation.id, side, parent.id if parent else None, init)
+        self.log(f"generation {generation.id}: {side.value} from {parent.name if parent else 'plain'} against "
+                 + ", ".join(f"{o.name} {weights[o.id]:.0%}" for o in opponents))
+        result = self.trainer(self._trainArgs(side, init, generation.id), mix,
+                              runPrefix=f"league-{self.config.name}-g{generation.id}")
+        self.registry.finishResponse(response.id, result.run, portable(result.best), result.bestRate, result.randomRate)
+        self.log(f"generation {generation.id}: {side.value} best response {result.run}: "
+                 f"{result.bestRate:.0%} against the mix (random {result.randomRate:.0%})")
 
-        candidate = self.registry.addPlayer(side, PlayerKind.network, result.run, parent.rating,
-                                            path=portable(result.best), parent=parent.id)
-        self.registry.setCandidate(gen, candidate.id)  # a crash from here on retires it
-        self._matches([(candidate, o) if side == Side.jack else (o, candidate) for o in opponents])
-        accepted = candidate.rating > parent.rating + self.config.margin or result.passed
-        if not accepted:
-            self.registry.retire(candidate.id)
-        self.registry.finishGeneration(gen, result.run, result.bestRate, result.randomRate, candidate.id, accepted)
-        self.log(f"generation {gen}: {candidate.name} rated {candidate.rating:.0f} (parent {parent.rating:.0f}), "
-                 f"mix win rate {result.bestRate:.0%} (random {result.randomRate:.0%}, pass at {result.passAt:.0%}): "
-                 f"{'ACCEPTED' if accepted else 'rejected'}")
-        self._prune(side)
-        self._record(gen, side, candidate, accepted)
-
-    def _trainArgs(self, side: Side, parent: Player, gen: int):
+    def _trainArgs(self, side: Side, init: str, generation: int):
         c = self.config
         return train.parseArgs([
             "--side", side.value, "--opponent", "league-mix", "--episode", "game",
             "--decisions", str(c.budget), "--epoch", str(min(c.epoch, c.budget)), "--envs", str(c.envs),
-            "--eval-episodes", str(c.trainEval), "--target", str(c.hurdleGain),
-            "--init", parent.path, "--seed", str(c.seed + gen),
+            "--eval-episodes", str(c.trainEval), "--full-budget",
+            "--init", init, "--seed", str(c.seed + 2 * generation + (0 if side == Side.jack else 1)),
         ])
 
-    # ---------- matches, pruning, records ----------
+    def _plainNetwork(self, side: Side) -> Path:
+        """A GNN with random weights, saved as a checkpoint: the first starting point."""
+        path = self.config.dir / f"plain-{side.value}.pt"
+        if path.exists():
+            return path
+        torch.manual_seed(self.config.seed + (0 if side == Side.jack else 1))
+        env = WhitechapelEnv()
+        actor, critic = build("gnn", side, env.observation_space(side), env.action_space(side).n,
+                              self.config.hidden, self.config.layers)
+        checkpoints.save(path, side, actor, critic, "gnn", self.config.hidden, self.config.layers,
+                         {"run": f"plain-{side.value}", "win_rate": 0.0})
+        return path
 
-    def _matches(self, pairs: List[Tuple[Player, Player]]):
-        """Play all the (jack, police) pairs first, then record the results and
-        rating updates in one transaction: a crash midway changes nothing."""
-        played, rating = [], {}
-        for jack, police in pairs:
-            seed = 100_000 + 1_000 * jack.id + police.id  # the same pairing always gets the same games
-            res = matches.play(make(Side.jack, jack.spec), make(Side.police, police.spec), self.config.evalGames, seed)
-            rj, rp = rating.get(jack.id, jack.rating), rating.get(police.id, police.rating)
-            rating[jack.id], rating[police.id] = ratings.update(rj, rp, res.jackScore)
-            played.append(Match(jackId=jack.id, policeId=police.id, games=res.games,
-                                jackWins=res.jackWins, arrests=res.arrests, seed=seed))
-            self.log(f"  {jack.name} vs {police.name}: Jack won {res.jackWins}/{res.games}, "
-                     f"{res.arrests} arrested -> {rating[jack.id]:.0f} / {rating[police.id]:.0f}")
-        self.registry.recordMatches(played, rating)
+    # ---------- matches, equilibrium, pruning, records ----------
 
-    def _prune(self, side: Side):
-        """Keep at most maxNetworks networks: drop the lowest-rated, never the best."""
+    def _playMissing(self):
+        """A match for every active pair that hasn't met; each is recorded as soon
+        as it's played, so an interrupted round plays only what's left."""
+        for jack in self.registry.players(Side.jack):
+            for police in self.registry.players(Side.police):
+                if self.registry.hasMatch(jack.id, police.id):
+                    continue
+                seed = 100_000 + 1_000 * jack.id + police.id  # the same pairing always gets the same games
+                res = matches.play(make(Side.jack, jack.spec), make(Side.police, police.spec),
+                                   self.config.evalGames, seed)
+                self.registry.addMatch(jack.id, police.id, res.games, res.jackWins, res.arrests, seed)
+                self.log(f"  {jack.name} vs {police.name}: Jack won {res.jackWins}/{res.games}, "
+                         f"{res.arrests} arrested")
+
+    def _equilibrium(self) -> Equilibrium:
+        """The equilibrium of the active population (every pair must have played)."""
+        return MetaGame.of(self.registry.players(Side.jack), self.registry.players(Side.police),
+                           self.registry.matches()).solve()
+
+    def _solve(self) -> Equilibrium:
+        """The equilibrium of the active population, stored as ratings and weights."""
+        equilibrium = self._equilibrium()
+        self.registry.setEquilibrium(equilibrium)
+        return equilibrium
+
+    def _prune(self, side: Side, equilibrium: Equilibrium):
+        """Keep at most maxNetworks networks: those outside the equilibrium mix go
+        first, lowest rated first; never a bot or the latest champion."""
         networks = [p for p in self.registry.players(side) if p.kind == PlayerKind.network]
-        best = self.registry.best(side)
-        others = sorted((p for p in networks if p.id != best.id), key=lambda p: (p.rating, -p.id))
+        latest = self.registry.latestChampion(side)
+        others = [p for p in networks if latest is None or p.id != latest.id]
+        weights, ratings = equilibrium.weights[side], equilibrium.ratings[side]
+        others.sort(key=lambda p: (weights[p.id] > MIN_WEIGHT, ratings[p.id], p.id))
         for p in others[: max(0, len(networks) - self.config.maxNetworks)]:
             self.registry.retire(p.id)
-            self.log(f"  pruned {p.name} ({p.rating:.0f})")
+            self.log(f"  pruned {p.name} (rating {ratings[p.id]:.0%}, weight {weights[p.id]:.0%})")
 
-    def _record(self, gen: int, side: Side, candidate: Player, accepted: bool):
+    def _record(self, generation: Generation, equilibrium: Equilibrium):
         """The league's TensorBoard curves (league-<name>)."""
-        for s in Side:
-            self.writer.add_scalar(f"league/best_{s.value}_rating", self.registry.best(s).rating, gen)
-            self.writer.add_scalar(f"league/{s.value}_pool", len(self.registry.players(s)), gen)
-        self.writer.add_scalar(f"league/{side.value}_candidate_rating", candidate.rating, gen)
-        self.writer.add_scalar(f"league/{side.value}_accepted", float(accepted), gen)
-        for p in self.registry.players():
-            if p.kind == PlayerKind.bot:
-                self.writer.add_scalar(f"league/bot_{p.side.value}_{p.name}", p.rating, gen)
-        self.writer.flush()
+        g, w = generation.id, self.writer
+        w.add_scalar("league/value", equilibrium.value, g)
+        table = MetaGame.of(self.registry.players(Side.jack), self.registry.players(Side.police),
+                            self.registry.matches())
+        for side in Side:
+            members = self.registry.players(side)
+            w.add_scalar(f"league/{side.value}_population", len(members), g)
+            w.add_scalar(f"league/{side.value}_support",
+                         sum(1 for p in members if equilibrium.weights[side][p.id] > MIN_WEIGHT), g)
+            response: BestResponse = self.registry.response(g, side)
+            w.add_scalar(f"league/{side.value}_train_rate", response.trainRate, g)
+            w.add_scalar(f"league/{side.value}_random_rate", response.randomRate, g)
+            champion = self.registry.player(response.championId)
+            if champion.active:
+                w.add_scalar(f"league/{side.value}_champion_rating", equilibrium.ratings[side][champion.id], g)
+                self._yardstick(table, side, champion, g)
+            for p in members:
+                if p.kind == PlayerKind.bot:
+                    w.add_scalar(f"bots/{side.value}_{p.name}_rating", equilibrium.ratings[side][p.id], g)
+        w.flush()
+
+    def _yardstick(self, table: MetaGame, side: Side, champion: Player, g: int):
+        """The champion's win rate against each scripted bot of the other side:
+        comparable across generations, whatever the population holds."""
+        if side == Side.jack:
+            j = table.jacks.index(champion)
+            for p, police in enumerate(table.police):
+                if police.kind == PlayerKind.bot:
+                    self.writer.add_scalar(f"yardstick/jack_vs_{police.name}", table.wins[j, p], g)
+        else:
+            p = table.police.index(champion)
+            for j, jack in enumerate(table.jacks):
+                if jack.kind == PlayerKind.bot:
+                    self.writer.add_scalar(f"yardstick/police_vs_{jack.name}", 1.0 - table.wins[j, p], g)

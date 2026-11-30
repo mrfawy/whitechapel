@@ -2,6 +2,7 @@
 
     make league                         # run forever (resumes where it stopped)
     make league GENERATIONS=2 BUDGET=20000
+    make league IMPORTS="training/seeds/a.pt training/seeds/b.pt"
     make league-status
     uv run --group train python -m training.league --help
 """
@@ -16,18 +17,16 @@ from training.league.registry import Registry
 from training.league.standings import standings
 
 HELP = {
-    "budget": "learner decisions per generation",
+    "budget": "decisions per best response (each side, each generation)",
     "epoch": "decisions between the training run's own evaluations",
     "envs": "parallel envs for training",
-    "trainEval": "games per evaluation inside a training run",
-    "evalGames": "games per evaluation match (ratings)",
-    "hurdleGain": "accept a candidate whose win rate against the mix in training beats a random learner's by this much",
-    "margin": "... or that out-rates its parent by this much",
-    "maxNetworks": "networks kept per side (bots and the best are never pruned)",
-    "oldShare": "uniform share of the opponent mix, so no opponent is forgotten",
-    "hidden": "GNN width",
-    "layers": "GNN message-passing layers",
+    "trainEval": "games per evaluation inside a training run (picks the run's best checkpoint)",
+    "evalGames": "games per evaluation match (the meta-game table)",
+    "maxNetworks": "networks kept per side (bots and the latest champion are never pruned)",
+    "hidden": "the plain networks' GNN width (a best response keeps its parent's shape)",
+    "layers": "the plain networks' GNN message-passing layers",
     "seed": "base seed",
+    "imports": "checkpoints that join the population when the league starts (any shape)",
 }
 
 
@@ -41,8 +40,11 @@ def main(argv=None):
         if f.name in ("name", "dir"):
             continue
         flag = "--" + re.sub(r"([A-Z])", r"-\1", f.name).lower()  # evalGames -> --eval-games
-        p.add_argument(flag, type=type(getattr(defaults, f.name)), default=getattr(defaults, f.name),
-                       dest=f.name, help=HELP.get(f.name))
+        default = getattr(defaults, f.name)
+        if isinstance(default, list):
+            p.add_argument(flag, nargs="*", default=default, dest=f.name, help=HELP.get(f.name))
+        else:
+            p.add_argument(flag, type=type(default), default=default, dest=f.name, help=HELP.get(f.name))
     args = p.parse_args(argv)
 
     config = LeagueConfig(**{f.name: getattr(args, f.name) for f in dataclasses.fields(LeagueConfig)

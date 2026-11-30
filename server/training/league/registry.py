@@ -1,16 +1,18 @@
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional
+from typing import List, Optional
 
-from sqlalchemy import create_engine, func, select, update
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
 from rl.side import Side
-from training.league.models import Base, Flag, Generation, Match, Player, PlayerKind
+from training.league.equilibrium import Equilibrium
+from training.league.models import Base, BestResponse, Flag, Generation, Match, Player, PlayerKind
 
 
 class Registry:
-    """The league's records in one sqlite file: players, matches, generations.
+    """The league's records in one sqlite file: players, matches, generations
+    and their best responses.
 
     Every write is one transaction (one commit), so a crash leaves the file
     consistent and the league resumes from it (doc/rl-review.md R6.3).
@@ -29,10 +31,10 @@ class Registry:
 
     # ---------- players ----------
 
-    def addPlayer(self, side: Side, kind: PlayerKind, name: str, rating: float,
-                  path: Optional[str] = None, parent: Optional[int] = None) -> Player:
-        player = Player(side=Side(side), kind=PlayerKind(kind), name=name, rating=rating,
-                        path=path, parentId=parent)
+    def addPlayer(self, side: Side, kind: PlayerKind, name: str, path: Optional[str] = None,
+                  parent: Optional[int] = None, generation: Optional[int] = None) -> Player:
+        player = Player(side=Side(side), kind=PlayerKind(kind), name=name, path=path,
+                        parentId=parent, generation=generation)
         self.session.add(player)
         self._commit()
         return player
@@ -48,18 +50,26 @@ class Registry:
             query = query.where(Player.active)
         return list(self.session.scalars(query))
 
-    def best(self, side: Side, kind: PlayerKind = PlayerKind.network) -> Optional[Player]:
-        """The side's highest-rated active player of that kind; the older one on a tie."""
-        query = (select(Player)
-                 .where(Player.side == Side(side), Player.kind == PlayerKind(kind), Player.active)
-                 .order_by(Player.rating.desc(), Player.id)
-                 .limit(1))
+    def best(self, side: Side, kind: Optional[PlayerKind] = PlayerKind.network) -> Optional[Player]:
+        """The side's highest-rated active player (of that kind; None: any); the older one on a tie."""
+        query = select(Player).where(Player.side == Side(side), Player.active)
+        if kind is not None:
+            query = query.where(Player.kind == PlayerKind(kind))
+        return self.session.scalars(query.order_by(Player.rating.desc(), Player.id).limit(1)).first()
+
+    def latestChampion(self, side: Side) -> Optional[Player]:
+        """The side's champion from the most recent generation that has one."""
+        query = (select(Player).join(BestResponse, BestResponse.championId == Player.id)
+                 .where(BestResponse.side == Side(side))
+                 .order_by(BestResponse.generationId.desc()).limit(1))
         return self.session.scalars(query).first()
 
-    def setRating(self, id: int, rating: float, addGames: int = 0):
-        player = self.player(id)
-        player.rating = rating
-        player.games += addGames
+    def setEquilibrium(self, equilibrium: Equilibrium):
+        """Every active player's rating and weight, in one transaction."""
+        for side in Side:
+            for id, weight in equilibrium.weights[side].items():
+                player = self.player(id)
+                player.weight, player.rating = weight, equilibrium.ratings[side][id]
         self._commit()
 
     def retire(self, id: int):
@@ -69,21 +79,13 @@ class Registry:
     # ---------- matches ----------
 
     def addMatch(self, jack: int, police: int, games: int, jackWins: int, arrests: int, seed: int) -> Match:
+        """A match and the games it adds to both players, in one transaction."""
         match = Match(jackId=jack, policeId=police, games=games, jackWins=jackWins, arrests=arrests, seed=seed)
         self.session.add(match)
+        for id in (jack, police):
+            self.player(id).games += games
         self._commit()
         return match
-
-    def recordMatches(self, matches: Iterable[Match], ratings: Dict[int, float]):
-        """Matches and the ratings they lead to, in one transaction: a crash
-        before this changes nothing."""
-        for match in matches:
-            self.session.add(match)
-            for id in (match.jackId, match.policeId):
-                self.player(id).games += match.games
-        for id, rating in ratings.items():
-            self.player(id).rating = rating
-        self._commit()
 
     def matches(self, after: int = 0) -> List[Match]:
         return list(self.session.scalars(select(Match).where(Match.id > after).order_by(Match.id)))
@@ -106,47 +108,65 @@ class Registry:
 
     # ---------- generations ----------
 
-    def startGeneration(self, side: Side, parent: int) -> int:
-        generation = Generation(side=Side(side), parentId=parent)
-        self.session.add(generation)
-        self._commit()
-        return generation.id
+    def openGeneration(self) -> Generation:
+        """The unfinished generation (one a crash interrupted), or a new one."""
+        query = select(Generation).where(Generation.finished.is_(None)).order_by(Generation.id).limit(1)
+        generation = self.session.scalars(query).first()
+        if generation is None:
+            generation = Generation()
+            self.session.add(generation)
+            self._commit()
+        return generation
 
-    def setCandidate(self, id: int, candidate: int):
-        """Record the candidate as soon as it exists, so a crash can retire it."""
-        self.session.get(Generation, id).candidateId = candidate
-        self._commit()
-
-    def finishGeneration(self, id: int, run: str, trainRate: float, randomRate: float,
-                         candidate: Optional[int], accepted: bool):
+    def finishGeneration(self, id: int, value: float):
         generation = self.session.get(Generation, id)
-        generation.run, generation.trainRate, generation.randomRate = run, trainRate, randomRate
-        generation.candidateId, generation.accepted = candidate, accepted
-        generation.finished = datetime.now()
+        generation.value, generation.finished = value, datetime.now()
         self._commit()
 
-    def abandonUnfinished(self) -> int:
-        """Generations a crash interrupted: mark them finished and rejected, and
-        retire their candidates (a half-rated network must not stay in the pool)."""
-        unfinished = list(self.session.scalars(select(Generation).where(Generation.finished.is_(None))))
-        candidates = [g.candidateId for g in unfinished if g.candidateId is not None]
-        if candidates:
-            self.session.execute(update(Player).where(Player.id.in_(candidates)).values(active=False))
-        for generation in unfinished:
-            generation.accepted, generation.finished = False, datetime.now()
+    def generations(self, finishedOnly: bool = False) -> List[Generation]:
+        query = select(Generation).order_by(Generation.id)
+        if finishedOnly:
+            query = query.where(Generation.finished.is_not(None))
+        return list(self.session.scalars(query))
+
+    # ---------- best responses ----------
+
+    def response(self, generation: int, side: Side) -> Optional[BestResponse]:
+        query = select(BestResponse).where(BestResponse.generationId == generation, BestResponse.side == Side(side))
+        return self.session.scalars(query).first()
+
+    def responses(self, side: Optional[Side] = None) -> List[BestResponse]:
+        query = select(BestResponse).order_by(BestResponse.generationId, BestResponse.side)
+        if side is not None:
+            query = query.where(BestResponse.side == Side(side))
+        return list(self.session.scalars(query))
+
+    def startResponse(self, generation: int, side: Side, parent: Optional[int], init: str) -> BestResponse:
+        """A new training run for this generation and side; an interrupted one starts over."""
+        response = self.response(generation, side)
+        if response is None:
+            response = BestResponse(generationId=generation, side=Side(side))
+            self.session.add(response)
+        response.parentId, response.init, response.started = parent, init, datetime.now()
         self._commit()
-        self.session.expire_all()  # the bulk update bypassed the loaded players
-        return len(unfinished)
+        return response
 
-    def generations(self) -> List[Generation]:
-        return list(self.session.scalars(select(Generation).order_by(Generation.id)))
+    def finishResponse(self, id: int, run: str, path: str, trainRate: float, randomRate: float):
+        response = self.session.get(BestResponse, id)
+        response.run, response.path = run, path
+        response.trainRate, response.randomRate, response.trained = trainRate, randomRate, datetime.now()
+        self._commit()
 
-    def lastLearnerSide(self) -> Optional[Side]:
-        """The side of the last completed generation (an interrupted one doesn't
-        count, so that side gets its turn again)."""
-        query = (select(Generation.side).where(Generation.run.is_not(None))
-                 .order_by(Generation.id.desc()).limit(1))
-        return self.session.scalar(query)
+    def addChampion(self, response: BestResponse) -> Player:
+        """The run's best checkpoint joins the population, in one transaction with
+        the record that it did (so a resumed generation adds it only once)."""
+        champion = Player(side=response.side, kind=PlayerKind.network, name=response.run, path=response.path,
+                          parentId=response.parentId, generation=response.generationId)
+        self.session.add(champion)
+        self.session.flush()
+        response.championId = champion.id
+        self._commit()
+        return champion
 
     # ---------- helpers ----------
 

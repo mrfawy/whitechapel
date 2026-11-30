@@ -25,7 +25,8 @@ HIDDEN ?=  # network width (default: mlp 256, gnn 64)
 # league knobs: make league GENERATIONS=2 BUDGET=20000 (doc/rl-review.md R6.3)
 LEAGUE ?= default  # its data is in training/leagues/<name>/
 GENERATIONS ?= 0  # 0: run forever (resumes where it stopped)
-BUDGET ?=  # learner decisions per generation (default 50000)
+BUDGET ?=  # decisions per best response (default 50000)
+IMPORTS ?=  # checkpoints that join a new league's population (space-separated)
 EVAL_GAMES ?=  # games per evaluation match (default 20)
 
 # watch knobs: make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
@@ -89,6 +90,7 @@ league: tensorboard ## Run the self-play league (forever by default; resumes aft
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.league --name $(LEAGUE) \
 		--generations $(GENERATIONS) --envs $(ENVS) \
 		$(if $(strip $(BUDGET)),--budget $(BUDGET)) $(if $(strip $(EVAL_GAMES)),--eval-games $(EVAL_GAMES)) \
+		$(if $(strip $(IMPORTS)),--imports $(IMPORTS)) \
 		2>&1 | tee -a $(LOGS)/league-$(LEAGUE).log
 
 league-tmux: ## Run the league in a detached tmux session (survives logout); same knobs as league
@@ -97,6 +99,7 @@ league-tmux: ## Run the league in a detached tmux session (survives logout); sam
 	else \
 		tmux new-session -d -s league-$(LEAGUE) "PATH='$$PATH' make -C $(CURDIR) league LEAGUE=$(LEAGUE) GENERATIONS=$(GENERATIONS) \
 			ENVS=$(ENVS) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) $(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) \
+			$(if $(strip $(IMPORTS)),IMPORTS='$(IMPORTS)') \
 			TB_HOST=$(TB_HOST)"; \
 		echo "league $(LEAGUE) running in tmux session league-$(LEAGUE): make league-attach (detach: Ctrl-b d)"; \
 	fi

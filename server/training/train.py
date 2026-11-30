@@ -138,6 +138,8 @@ def parseArgs(argv=None):
     p.add_argument("--metric", choices=METRICS, default="win", help="learner win rate, or arrest rate (P0)")
     p.add_argument("--target", type=float, default=0.20, help="required gain over a random learner")
     p.add_argument("--pass-at", type=float, default=None, help="absolute rate to reach instead of --target")
+    p.add_argument("--full-budget", action="store_true",
+                   help="train for the whole budget instead of stopping once the run passes (the league)")
     p.add_argument("--decisions", type=int, default=300_000, help="budget in learner decisions")
     p.add_argument("--epoch", type=int, default=20_000, help="decisions between evaluations")
     p.add_argument("--envs", type=int, default=7)
@@ -254,7 +256,7 @@ def run(args, opponent: Policy, runPrefix: Optional[str] = None) -> TrainResult:
             test_fn=onTest,
             compute_score_fn=evaluate,
             save_best_fn=lambda _: saveCheckpoint("best.pt", lastRate),
-            stop_fn=lambda r: r >= passAt,
+            stop_fn=None if args.full_budget else (lambda r: r >= passAt),
             max_epochs=max(1, args.decisions // args.epoch),
             epoch_num_steps=args.epoch,
             collection_step_num_env_steps=2048,

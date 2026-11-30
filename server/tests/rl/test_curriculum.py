@@ -1,0 +1,118 @@
+"""Curricula (doc/rl-review.md R6.6): a ladder of stages before the league."""
+
+import pytest
+
+from rl.policies import make
+from rl.side import Side
+from tests.rl.curriculum_fakes import StageTrainer
+from training.curriculum.curriculum import Curriculum
+from training.curriculum.stage import Stage
+from training.curriculum.stages import JACK, POLICE
+
+STAGES = [
+    Stage("fixed-night", "random", "night", passAt=0.8, budget=1000, fixedSeed=3),
+    Stage("nights-random", "random", "night", passAt=0.6, budget=2000),
+    Stage("games-heuristic", "heuristic", "game", passAt=0.2, budget=3000),
+]
+
+
+def curriculum(tmp_path, passes, stages=STAGES) -> Curriculum:
+    trainer = StageTrainer(tmp_path / "runs", passes)
+    c = Curriculum("test", Side.jack, stages, envs=2, hidden=8, layers=3, trainer=trainer, log=lambda line: None,
+                   root=tmp_path / "curricula")
+    c.fake = trainer
+    return c
+
+
+def test_the_stages_run_in_order_each_from_the_last_ones_network(tmp_path):
+    c = curriculum(tmp_path, {"fixed-night": True, "nights-random": True, "games-heuristic": True})
+    result = c.run()
+    calls = c.fake.calls
+    assert [call.stage for call in calls] == ["fixed-night", "nights-random", "games-heuristic"]
+    first = calls[0].args
+    assert first.init is None and (first.net, first.hidden, first.layers) == ("gnn", 8, 3)  # a new network
+    assert calls[1].args.init == str(c.stagePath(STAGES[0])) and calls[2].args.init == str(c.stagePath(STAGES[1]))
+    assert result == c.result() and result.read_text() == "games-heuristic best"
+
+
+def test_a_stage_trains_as_its_rung_says(tmp_path):
+    c = curriculum(tmp_path, {})
+    c.run()
+    first, second, third = (call.args for call in c.fake.calls)
+    assert (first.opponent, first.episode, first.fixed_seed, first.pass_at, first.decisions) == (
+        "random", "night", 3, 0.8, 1000)
+    assert second.fixed_seed is None and third.episode == "game" and third.opponent == "heuristic"
+    assert all(not args.full_budget for args in (first, second, third))  # a stage stops once it passes
+    assert c.fake.calls[2].opponent.name == make(Side.police, "heuristic").name  # the stage's opponent
+
+
+def test_a_passed_stage_hands_on_its_passing_network_a_failed_one_its_last(tmp_path):
+    c = curriculum(tmp_path, {"fixed-night": True})
+    c.run()
+    assert c.stagePath(STAGES[0]).read_text() == "fixed-night best"
+    assert c.stagePath(STAGES[1]).read_text() == "nights-random last"
+
+
+def test_the_summary_says_which_stages_passed(tmp_path):
+    c = curriculum(tmp_path, {"fixed-night": True})
+    c.run()
+    summary = c.summaryPath().read_text()
+    assert "fixed-night: PASSED" in summary and "nights-random: not passed" in summary
+    assert f"result: {c.result()}" in summary
+
+
+def test_a_rerun_skips_the_finished_stages(tmp_path):
+    c = curriculum(tmp_path, {}, stages=STAGES[:2])
+    c.run()
+    again = curriculum(tmp_path, {}, stages=STAGES)  # one more stage since
+    again.run()
+    assert [call.stage for call in again.fake.calls] == ["games-heuristic"]
+    assert again.fake.calls[0].args.init == str(c.stagePath(STAGES[1]))
+
+
+def test_jacks_curriculum_goes_from_easy_to_hard():
+    assert JACK[0].fixedSeed is not None and JACK[0].opponent == "random" and JACK[0].episode == "night"
+    assert [s.episode for s in JACK] == sorted(s.episode for s in JACK)[::-1]  # nights before whole games
+    assert JACK[-1].opponent == "heuristic" and JACK[-1].episode == "game"
+    assert len({s.name for s in JACK}) == len(JACK)
+
+
+def test_the_command_line_runs_a_sides_curriculum(tmp_path, monkeypatch):
+    from training.curriculum import __main__ as cli
+    from training.curriculum import curriculum as module
+
+    runs = []
+    monkeypatch.setattr(cli, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
+    cli.main(["--name", "jack1", "--envs", "3"])
+    jack, police = runs  # both sides by default: Jack first
+    assert jack[:2] == ("jack1", Side.jack) and jack[2] == JACK and jack[3:6] == (3, 64, 3)
+    assert police[:2] == ("jack1", Side.police) and police[2] == POLICE
+    runs.clear()
+    cli.main(["--name", "p", "--side", "police"])
+    assert [r[1] for r in runs] == [Side.police]
+    assert module.CURRICULA.name == "curricula"
+
+
+def test_the_police_curriculum_starts_against_a_jack_heading_straight_home():
+    assert POLICE[0].fixedSeed is not None and POLICE[0].opponent == "shortest_path" and POLICE[0].episode == "night"
+    assert POLICE[-1].opponent == "evasive" and POLICE[-1].episode == "game"
+
+
+def test_each_sides_stages_have_their_own_folder(tmp_path):
+    jack = curriculum(tmp_path, {})
+    policeStages = [Stage("fixed-night", "shortest_path", "night", passAt=0.6, budget=1000, fixedSeed=3)]
+    police = Curriculum("test", Side.police, policeStages, trainer=StageTrainer(tmp_path / "runs", {}),
+                        log=lambda line: None, root=tmp_path / "curricula")
+    assert jack.stagePath(STAGES[0]) != police.stagePath(policeStages[0])  # both have a fixed-night stage
+    jack.run()
+    police.run()
+    assert jack.result().name == "jack.pt" and police.result().name == "police.pt"
+    assert jack.summaryPath() != police.summaryPath()
+
+
+def test_a_resumed_run_keeps_the_finished_stages_verdicts_in_its_summary(tmp_path):
+    curriculum(tmp_path, {"fixed-night": True}, stages=STAGES[:1]).run()
+    again = curriculum(tmp_path, {}, stages=STAGES[:2])
+    again.run()
+    summary = again.summaryPath().read_text()
+    assert "fixed-night: PASSED" in summary and "nights-random: not passed" in summary

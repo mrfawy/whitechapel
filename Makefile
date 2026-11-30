@@ -46,7 +46,7 @@ LEAGUE ?= default
 # code only: what training produces stays on the remote and is never deleted by a push
 PUSH_EXCLUDES := --exclude .git --exclude .pytest_cache --exclude __pycache__ \
 	--exclude server/.venv --exclude server/venv --exclude server/league \
-	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues --exclude server/training/deploy \
+	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues --exclude server/training/deploy --exclude server/training/curricula \
 	--exclude client/node_modules --exclude client/build --exclude research --exclude Dockerfile
 
 remote-push: ## Copy the project's code to $(REMOTE):~/$(REMOTE_DIR)
@@ -59,7 +59,8 @@ remote-league: ## Start (or resume) league LEAGUE on $(REMOTE) in tmux; TensorBo
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -C server league-tmux LEAGUE=$(LEAGUE) TB_HOST=0.0.0.0 \
 		$(if $(strip $(GENERATIONS)),GENERATIONS=$(GENERATIONS)) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) \
 		$(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) $(if $(strip $(ENVS)),ENVS=$(ENVS)) \
-		$(if $(strip $(IMPORTS)),IMPORTS="$(IMPORTS)") $(if $(strip $(LEAGUE_ARGS)),LEAGUE_ARGS="$(LEAGUE_ARGS)")'
+		$(if $(strip $(IMPORTS)),IMPORTS="$(IMPORTS)") $(if $(strip $(LEAGUE_ARGS)),LEAGUE_ARGS="$(LEAGUE_ARGS)") \
+		$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM))'
 
 remote-status: ## League LEAGUE's standings on $(REMOTE)
 	@ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-status LEAGUE=$(LEAGUE)'

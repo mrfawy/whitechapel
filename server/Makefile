@@ -28,6 +28,7 @@ GENERATIONS ?= 0  # 0: run forever (resumes where it stopped)
 BUDGET ?=  # decisions per best response (default 50000)
 IMPORTS ?=  # checkpoints that join a new league's population (space-separated)
 LEAGUE_ARGS ?=  # any other league options, e.g. --start-jack <ckpt> --no-exploiters (see --help)
+CURRICULUM ?=  # train both sides up this curriculum first (training/curricula/<name>/) and start the mains from it
 EVAL_GAMES ?=  # games per evaluation match (default 20)
 
 # watch knobs: make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
@@ -44,7 +45,7 @@ LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
 
-.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status league-tmux league-attach league-stop league-best play watch
+.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status league-tmux league-attach league-stop league-best curriculum play watch
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -87,11 +88,19 @@ train: tensorboard ## Train one side against a frozen opponent (watch it in Tens
 stage0: ## J0: Jack vs random police, one night (the first rung)
 	$(MAKE) train SIDE=jack OPPONENT=random EPISODE=night METRIC=win
 
-league: tensorboard ## Run the self-play league (forever by default; resumes after a crash)
+curriculum: tensorboard ## Train Jack, then the police, up their curricula (CURRICULUM=<name>; resumes where it stopped)
+	@test -n "$(CURRICULUM)" || { echo "set CURRICULUM=<name>"; exit 1; }
+	PYTHONHASHSEED=0 uv run --group train python -u -m training.curriculum --name $(CURRICULUM) --envs $(ENVS) \
+		2>&1 | tee -a $(LOGS)/curriculum-$(CURRICULUM).log
+
+league: tensorboard ## Run the self-play league (forever by default; resumes after a crash); with CURRICULUM, both mains start from it
+	$(if $(strip $(CURRICULUM)),$(MAKE) curriculum CURRICULUM=$(CURRICULUM) ENVS=$(ENVS) TB_HOST=$(TB_HOST))
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.league --name $(LEAGUE) \
 		--generations $(GENERATIONS) --envs $(ENVS) \
 		$(if $(strip $(BUDGET)),--budget $(BUDGET)) $(if $(strip $(EVAL_GAMES)),--eval-games $(EVAL_GAMES)) \
-		$(if $(strip $(IMPORTS)),--imports $(IMPORTS)) $(LEAGUE_ARGS) \
+		$(if $(strip $(IMPORTS)),--imports $(IMPORTS)) \
+		$(if $(strip $(CURRICULUM)),--start-jack training/curricula/$(CURRICULUM)/jack.pt \
+			--start-police training/curricula/$(CURRICULUM)/police.pt) $(LEAGUE_ARGS) \
 		2>&1 | tee -a $(LOGS)/league-$(LEAGUE).log
 
 league-tmux: ## Run the league in a detached tmux session (survives logout); same knobs as league
@@ -101,6 +110,7 @@ league-tmux: ## Run the league in a detached tmux session (survives logout); sam
 		tmux new-session -d -s league-$(LEAGUE) "PATH='$$PATH' make -C $(CURDIR) league LEAGUE=$(LEAGUE) GENERATIONS=$(GENERATIONS) \
 			ENVS=$(ENVS) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) $(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) \
 			$(if $(strip $(IMPORTS)),IMPORTS='$(IMPORTS)') $(if $(strip $(LEAGUE_ARGS)),LEAGUE_ARGS='$(LEAGUE_ARGS)') \
+			$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM)) \
 			TB_HOST=$(TB_HOST)"; \
 		echo "league $(LEAGUE) running in tmux session league-$(LEAGUE): make league-attach (detach: Ctrl-b d)"; \
 	fi

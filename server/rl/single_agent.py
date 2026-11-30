@@ -57,23 +57,36 @@ class SingleAgentEnv(gymnasium.Env):
         super().reset(seed=seed)
         if seed is not None:
             self.rng.seed(seed)
+        self._start(seed)
+        # The opponent's opening moves can end the episode before the learner's
+        # first decision (one night, police learning: Jack moves first and may step
+        # home and declare at once). A gymnasium episode can't be over at reset, so
+        # that game counts in the tallies (the learner lost it) and a new one starts.
+        while self.env.terminations[self.side]:
+            if self.fixedSeed is not None:
+                raise RuntimeError(f"fixed game {self.fixedSeed} ends before the learner's first decision")
+            self._record(self.env.infos[self.side])
+            self._start(self.rng.randrange(2**31))
+        return self.env.observe(self.side), {"jack_won": 0.0, "outcome": 0}
+
+    def _start(self, seed: Optional[int]):
         self.env.reset(seed=seed)
         self.opponent.startEpisode(self.rng)
         self._opponentPlays()
-        return self.env.observe(self.side), {"jack_won": 0.0, "outcome": 0}
+
+    def _record(self, end) -> dict:
+        """Count a finished episode; its info for the training library."""
+        self.finishedEpisodes += 1
+        self.jackWins += end["winner"] == Side.jack
+        self.arrests += end["outcome"] == Outcome.JACK_ARRESTED
+        return {"jack_won": float(end["winner"] == Side.jack), "outcome": int(end["outcome"])}
 
     def step(self, action):
         self.env.step(int(action))
         self._opponentPlays()
         reward = self.env._cumulative_rewards[self.side]
         done = self.env.terminations[self.side]
-        info = {"jack_won": 0.0, "outcome": 0}
-        if done:
-            end = self.env.infos[self.side]
-            info = {"jack_won": float(end["winner"] == Side.jack), "outcome": int(end["outcome"])}
-            self.finishedEpisodes += 1
-            self.jackWins += end["winner"] == Side.jack
-            self.arrests += end["outcome"] == Outcome.JACK_ARRESTED
+        info = self._record(self.env.infos[self.side]) if done else {"jack_won": 0.0, "outcome": 0}
         return self.env.observe(self.side), reward, done, False, info
 
     def _opponentPlays(self):

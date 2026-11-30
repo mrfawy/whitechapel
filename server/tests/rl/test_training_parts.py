@@ -144,3 +144,39 @@ def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
     jack = pickle.loads(pickle.dumps(make(Side.jack, str(path))))  # SubprocVectorEnv pickles opponents
     obs, _ = SingleAgentEnv(Side.police, opponent=jack).reset(seed=2)
     assert obs["action_mask"].sum() > 0
+
+
+def jackHomeInOneStep() -> int:
+    """A seed whose night 1 has Jack's murder spot next to his hideout."""
+    from components.track.belief.board_cache import distances
+    from rl.env import WhitechapelEnv
+
+    env = WhitechapelEnv(single_night=True)
+    for seed in range(3000):
+        env.reset(seed=seed)
+        tf = env.game.trackingFacade
+        if distances(env.game.graphFacade)[tf.getJackLoc().idx, tf.getJackGoal().idx] == 1:
+            return seed
+    raise AssertionError("no such seed")
+
+
+def test_an_episode_the_opponent_ends_before_the_learners_first_turn_is_counted_and_skipped():
+    # Jack moves first: on a single night, shortest_path Jack next to his hideout
+    # steps home and declares before the police ever decide. The learner gets a
+    # game it can play; the lost one still counts in the evaluation tallies.
+    from rl.policies import make
+
+    env = SingleAgentEnv(Side.police, make(Side.jack, "shortest_path"), single_night=True)
+    obs, _ = env.reset(seed=jackHomeInOneStep())
+    assert not env.env.terminations[Side.police] and obs["action_mask"].any()
+    assert env.finishedEpisodes == 1 and env.jackWins == 1
+    env.step(int(np.flatnonzero(obs["action_mask"])[0]))  # and the game goes on
+
+
+def test_a_fixed_game_that_ends_before_the_learners_first_turn_is_an_error():
+    from rl.policies import make
+
+    env = SingleAgentEnv(Side.police, make(Side.jack, "shortest_path"), fixedSeed=jackHomeInOneStep(),
+                         single_night=True)
+    with pytest.raises(RuntimeError, match="before the learner's first decision"):
+        env.reset()

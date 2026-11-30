@@ -45,7 +45,7 @@ LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
 
-.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status league-tmux league-attach league-stop league-best curriculum compare showdown play watch
+.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status league-tmux league-attach league-stop league-best curriculum showdown play watch
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -135,16 +135,6 @@ league-best: ## Copy each side's deployment pick to training/deploy/<LEAGUE>/ (j
 
 league-status: ## The league's players and ratings, best first
 	@uv run --group train python -m training.league --name $(LEAGUE) --status
-
-# compare knobs: make compare SIDE=jack STAGE=nights-random NETS="gnn gat" SEEDS="0 1" BUDGET=60000
-STAGE ?= nights-random  # a warm-up stage of SIDE (training/curriculum/stages.py)
-NETS ?= gnn gat
-SEEDS ?= 0 1
-
-compare: tensorboard ## Compare network architectures on one warm-up stage (SIDE STAGE NETS SEEDS BUDGET ENVS)
-	PYTHONHASHSEED=0 uv run --group train python -u -m training.compare --side $(SIDE) --stage $(STAGE) \
-		--nets $(NETS) --seeds $(SEEDS) $(if $(strip $(BUDGET)),--budget $(BUDGET)) --envs $(ENVS) \
-		2>&1 | tee -a $(LOGS)/compare-$(SIDE)-$(STAGE).log
 
 # play knobs: make play MODE=police SUGGEST=training/deploy/mx/police.pt
 MODE ?= watch  # watch (JACK vs POLICE) | police (you play the police at a board) | jack (you play Jack)

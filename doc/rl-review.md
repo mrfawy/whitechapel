@@ -476,7 +476,6 @@ Jack and the police share the network **code** (the architecture above), not the
 - **The network is swappable:** `NetworkSpec` (`rl/networks/network_spec.py`: kind, width, layers) is what the curriculum and the league hand on to every new network; neither looks inside it. `NET=gat` on `make curriculum`, `make league` and `make remote-league` swaps it everywhere.
 - **The long run uses GATv2:** rather than first running a GNN league as a baseline, `srv` trains GATv2 from scratch (warm-up `warmup-gat`, league `gat1`). The GNN's warm-up result (`warmup1`, all stages passed) is kept in `server/training/curricula/warmup1/` as a baseline. `make showdown LEAGUES="<a> <b>"` plays leagues' deployment picks against each other on the same games (against the same police, the better Jack wins more, and the other way round), for any later comparison at equal experience: the same curricula and the same number of league generations.
 - **One change at a time:** GATv2 keeps the GNN's 3 layers, so attention is the only difference. The number of layers is a separate question (layers set how far a node sees, three steps on the board; attention sets how it weighs its neighbours), studied afterwards: 2 against 3 layers, the same experience, the same showdown.
-- **A quick check on one stage:** `make compare` (`training/compare.py`) trains each kind from scratch on one warm-up stage (R6.6), the same budget and seeds, and gives the decisions to reach the pass mark, the best and final win rates and the speed.
 
 #### Later
 - **Option B:** a transformer over game events that *learns* the belief. It's harder to train, so try it only after the GNN works.
@@ -824,7 +823,6 @@ From `server/`, or use the top-level shortcuts in brackets:
 | `make league-status` | each side's members with rating, weight, worst case and role, best first, with checkpoint paths (for `make watch`), and the top deployment picks |
 | `make league-best` | copy each side's deployment pick to `training/deploy/<LEAGUE>/` (`jack.pt`, `police.pt`, `pick.txt`) |
 | `make showdown` | every league's deployment Jack against every league's deployment police (R3), `LEAGUES="<a> <b>"`, `GAMES` (per pair, default 400); the picks come from `make remote-best` / `make league-best`; the table goes to `training/logs/showdown-<leagues>.txt` |
-| `make compare` | each network kind learns one warm-up stage from scratch (R3): `SIDE`, `STAGE`, `NETS`, `SEEDS`, `BUDGET` |
 | `make league-tmux` / `league-attach` / `league-stop` | run the league in a detached tmux session that survives logout (same knobs as `make league`); attach to it (detach: Ctrl-b d); stop it with Ctrl-C, after which `make league` or `league-tmux` resumes it |
 | `make remote-push` / `remote-setup` [top level] | copy the code to the training machine (`REMOTE`, default `srv`; rsync, no git there) / install its training dependencies |
 | `make remote-league` / `remote-status` / `remote-stop` [top level] | start or resume / show / stop league `LEAGUE` there, in tmux (same knobs as `make league`) |

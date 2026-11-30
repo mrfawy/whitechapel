@@ -7,7 +7,7 @@ from rl.side import Side
 from tests.rl.curriculum_fakes import StageTrainer
 from training.curriculum.curriculum import Curriculum
 from training.curriculum.stage import Stage
-from training.curriculum.stages import JACK
+from training.curriculum.stages import JACK, POLICE
 
 STAGES = [
     Stage("fixed-night", "random", "night", passAt=0.8, budget=1000, fixedSeed=3),
@@ -56,7 +56,7 @@ def test_a_passed_stage_hands_on_its_passing_network_a_failed_one_its_last(tmp_p
 def test_the_summary_says_which_stages_passed(tmp_path):
     c = curriculum(tmp_path, {"fixed-night": True})
     c.run()
-    summary = (c.dir / "summary.txt").read_text()
+    summary = c.summaryPath().read_text()
     assert "fixed-night: PASSED" in summary and "nights-random: not passed" in summary
     assert f"result: {c.result()}" in summary
 
@@ -84,6 +84,27 @@ def test_the_command_line_runs_a_sides_curriculum(tmp_path, monkeypatch):
     runs = []
     monkeypatch.setattr(cli, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
     cli.main(["--name", "jack1", "--envs", "3"])
-    (name, side, stages, envs, hidden, layers, seed), = runs
-    assert (name, side, envs, hidden, layers) == ("jack1", Side.jack, 3, 64, 3) and stages == JACK
+    jack, police = runs  # both sides by default: Jack first
+    assert jack[:2] == ("jack1", Side.jack) and jack[2] == JACK and jack[3:6] == (3, 64, 3)
+    assert police[:2] == ("jack1", Side.police) and police[2] == POLICE
+    runs.clear()
+    cli.main(["--name", "p", "--side", "police"])
+    assert [r[1] for r in runs] == [Side.police]
     assert module.CURRICULA.name == "curricula"
+
+
+def test_the_police_curriculum_starts_against_a_jack_heading_straight_home():
+    assert POLICE[0].fixedSeed is not None and POLICE[0].opponent == "shortest_path" and POLICE[0].episode == "night"
+    assert POLICE[-1].opponent == "evasive" and POLICE[-1].episode == "game"
+
+
+def test_each_sides_stages_have_their_own_folder(tmp_path):
+    jack = curriculum(tmp_path, {})
+    policeStages = [Stage("fixed-night", "shortest_path", "night", passAt=0.6, budget=1000, fixedSeed=3)]
+    police = Curriculum("test", Side.police, policeStages, trainer=StageTrainer(tmp_path / "runs", {}),
+                        log=lambda line: None, root=tmp_path / "curricula")
+    assert jack.stagePath(STAGES[0]) != police.stagePath(policeStages[0])  # both have a fixed-night stage
+    jack.run()
+    police.run()
+    assert jack.result().name == "jack.pt" and police.result().name == "police.pt"
+    assert jack.summaryPath() != police.summaryPath()

@@ -17,7 +17,8 @@ class Curriculum:
     network moves on either way, and the summary says which stages passed.
 
     Its folder, training/curricula/<name>/, holds each finished stage's network
-    (<stage>.pt) and the result, <side>.pt: a rerun skips the finished stages.
+    (<side>/<stage>.pt), the result (<side>.pt) and a summary (<side>-summary.txt):
+    a rerun skips the finished stages.
     """
 
     def __init__(self, name: str, side: Side, stages: List[Stage], envs: int = 7, hidden: int = 64,
@@ -32,10 +33,13 @@ class Curriculum:
         return self.dir / f"{self.side.value}.pt"
 
     def stagePath(self, stage: Stage) -> Path:
-        return self.dir / f"{stage.name}.pt"
+        return self.dir / self.side.value / f"{stage.name}.pt"
+
+    def summaryPath(self) -> Path:
+        return self.dir / f"{self.side.value}-summary.txt"
 
     def run(self) -> Path:
-        self.dir.mkdir(parents=True, exist_ok=True)
+        (self.dir / self.side.value).mkdir(parents=True, exist_ok=True)
         init: Optional[Path] = None
         summary = []
         for i, stage in enumerate(self.stages, start=1):
@@ -49,7 +53,7 @@ class Curriculum:
                      + (f", fixed game {stage.fixedSeed}" if stage.fixedSeed is not None else "")
                      + f"; pass at {stage.passAt:.0%} within {stage.budget:,} decisions")
             result = self.trainer(self.trainArgs(stage, init, i), make(self.side.opponent, stage.opponent),
-                                  runPrefix=f"curriculum-{self.name}-{i}-{stage.name}")
+                                  runPrefix=f"curriculum-{self.name}-{self.side.value}-{i}-{stage.name}")
             # a passed stage hands on the network that passed; otherwise the end of the run
             source = result.best if result.passed else result.last
             shutil.copyfile(source, done)
@@ -59,7 +63,7 @@ class Curriculum:
             summary.append(line)
             init = done
         shutil.copyfile(init, self.result())
-        (self.dir / "summary.txt").write_text("\n".join(summary) + f"\nresult: {self.result()}\n")
+        self.summaryPath().write_text("\n".join(summary) + f"\nresult: {self.result()}\n")
         self.log(f"curriculum {self.name}: {self.side.value} network at {self.result()}")
         return self.result()
 

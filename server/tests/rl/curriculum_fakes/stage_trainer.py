@@ -16,7 +16,7 @@ class StageTrainer:
         self.calls: List[SimpleNamespace] = []
 
     def __call__(self, args, opponent, runPrefix: str) -> TrainResult:
-        stage = runPrefix.split("-", 3)[-1]
+        stage = runPrefix.split("-", 4)[-1]  # curriculum-<name>-<side>-<i>-<stage>
         self.calls.append(SimpleNamespace(args=args, opponent=opponent, runPrefix=runPrefix, stage=stage))
         run = self.root / runPrefix
         run.mkdir(parents=True, exist_ok=True)

@@ -16,4 +16,16 @@ JACK = [
     Stage("games-heuristic", "heuristic", "game", passAt=0.20, budget=400_000),
 ]
 
-STAGES = {Side.jack: JACK}
+POLICE = [
+    # one fixed setup, a Jack who heads straight home: getting close to him pays
+    # (the distance shaping), then cutting him off (random police: 10%, heuristic: 25%)
+    Stage("fixed-night", "shortest_path", "night", passAt=0.60, budget=100_000, fixedSeed=3),
+    # any setup, night 1 (a single night is hard for the police: heuristic 25%, random 12%)
+    Stage("nights-shortest", "shortest_path", "night", passAt=0.25, budget=200_000),
+    # all four nights: the hideout narrows night after night (heuristic 95%, random 25%)
+    Stage("games-shortest", "shortest_path", "game", passAt=0.70, budget=300_000),
+    # all four nights against the evasive Jack (heuristic 88%, random 38%)
+    Stage("games-evasive", "evasive", "game", passAt=0.70, budget=400_000),
+]
+
+STAGES = {Side.jack: JACK, Side.police: POLICE}

@@ -28,7 +28,7 @@ GENERATIONS ?= 0  # 0: run forever (resumes where it stopped)
 BUDGET ?=  # decisions per best response (default 50000)
 IMPORTS ?=  # checkpoints that join a new league's population (space-separated)
 LEAGUE_ARGS ?=  # any other league options, e.g. --start-jack <ckpt> --no-exploiters (see --help)
-CURRICULUM ?=  # train Jack up this curriculum first (training/curricula/<name>/) and start his main from it
+CURRICULUM ?=  # train both sides up this curriculum first (training/curricula/<name>/) and start the mains from it
 EVAL_GAMES ?=  # games per evaluation match (default 20)
 
 # watch knobs: make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
@@ -88,18 +88,19 @@ train: tensorboard ## Train one side against a frozen opponent (watch it in Tens
 stage0: ## J0: Jack vs random police, one night (the first rung)
 	$(MAKE) train SIDE=jack OPPONENT=random EPISODE=night METRIC=win
 
-curriculum: tensorboard ## Train Jack up his curriculum (CURRICULUM=<name>; resumes at the first unfinished stage)
+curriculum: tensorboard ## Train Jack, then the police, up their curricula (CURRICULUM=<name>; resumes where it stopped)
 	@test -n "$(CURRICULUM)" || { echo "set CURRICULUM=<name>"; exit 1; }
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.curriculum --name $(CURRICULUM) --envs $(ENVS) \
 		2>&1 | tee -a $(LOGS)/curriculum-$(CURRICULUM).log
 
-league: tensorboard ## Run the self-play league (forever by default; resumes after a crash); with CURRICULUM, Jack's main starts from it
+league: tensorboard ## Run the self-play league (forever by default; resumes after a crash); with CURRICULUM, both mains start from it
 	$(if $(strip $(CURRICULUM)),$(MAKE) curriculum CURRICULUM=$(CURRICULUM) ENVS=$(ENVS) TB_HOST=$(TB_HOST))
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.league --name $(LEAGUE) \
 		--generations $(GENERATIONS) --envs $(ENVS) \
 		$(if $(strip $(BUDGET)),--budget $(BUDGET)) $(if $(strip $(EVAL_GAMES)),--eval-games $(EVAL_GAMES)) \
 		$(if $(strip $(IMPORTS)),--imports $(IMPORTS)) \
-		$(if $(strip $(CURRICULUM)),--start-jack training/curricula/$(CURRICULUM)/jack.pt) $(LEAGUE_ARGS) \
+		$(if $(strip $(CURRICULUM)),--start-jack training/curricula/$(CURRICULUM)/jack.pt \
+			--start-police training/curricula/$(CURRICULUM)/police.pt) $(LEAGUE_ARGS) \
 		2>&1 | tee -a $(LOGS)/league-$(LEAGUE).log
 
 league-tmux: ## Run the league in a detached tmux session (survives logout); same knobs as league

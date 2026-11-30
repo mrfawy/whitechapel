@@ -8,7 +8,7 @@ from commands.PoliceCommands import MovePolice, PoliceArrest, PoliceSearch
 
 
 def officerName(actorType) -> str:
-    return "officer " + actorType.name.rsplit("_", 1)[-1]  # police_4 -> officer 4
+    return "Officer " + actorType.name.rsplit("_", 1)[-1]  # police_4 -> Officer 4
 
 
 def describe(cmd: Command) -> str:

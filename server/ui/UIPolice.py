@@ -27,7 +27,3 @@ class UIPolice:
             self.screen.blit(num, (center[0] + r - 4, center[1] - r - 4))
             if actorType == activeType:
                 circleAlpha(self.screen, (255, 255, 255, 255), center, r + 6, width=3)
-        # the spot the active officer is looking at (search/arrest)
-        spot = tf.getActiveSpot()
-        if spot:
-            circleAlpha(self.screen, (0, 0, 255, 128), xy(spot), 15)

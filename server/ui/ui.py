@@ -20,13 +20,12 @@ from ui.UIMove import UIMove
 from ui.UINight import UINight
 from ui.UIPanel import UIPanel
 from ui.UIPolice import UIPolice
-from ui.utils import HEIGHT, PANEL, WIDTH, image
+from ui.utils import HEIGHT, PANEL, WIDTH, image, startPygame
 
 
 class UI:
     def __init__(self, game: Game):
-        pygame.init()
-        pygame.font.init()
+        startPygame()
         self.screen = pygame.display.set_mode(size=(WIDTH + PANEL, HEIGHT))
         pygame.display.set_caption("Whitechapel")
         self.clock = pygame.time.Clock()

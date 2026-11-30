@@ -40,3 +40,12 @@ def circleAlpha(surface: pygame.Surface, color, center, radius: int, width: int 
     shape = pygame.Surface(rect.size, pygame.SRCALPHA)
     pygame.draw.circle(shape, color, (radius, radius), radius, width)
     surface.blit(shape, rect)
+
+
+def startPygame():
+    """Start pygame for a window. The font and image caches only hold objects of
+    the current pygame session: fonts from before a pygame.quit() crash when used."""
+    pygame.init()
+    pygame.font.init()
+    font.cache_clear()
+    image.cache_clear()

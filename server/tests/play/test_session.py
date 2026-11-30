@@ -147,7 +147,7 @@ def test_a_bot_suggests_one_move_and_a_network_its_top_moves(tmp_path):
     tips = net.suggest(k=3)
     assert len(tips) == 3 and all(any(Session._same(t.command, c) for c in net.options()) for t in tips)
     assert [t.probability for t in tips] == sorted((t.probability for t in tips), reverse=True)
-    assert 0 < sum(t.probability for t in tips) <= 1 + 1e-9 and tips[0].label.startswith("officer 1")
+    assert 0 < sum(t.probability for t in tips) <= 1 + 1e-9 and tips[0].label.startswith("Officer 1")
 
 
 def test_an_assisted_police_game_runs_to_jacks_escape():
@@ -215,4 +215,7 @@ def test_labels_read_like_the_game():
     assert describe(ReportJackMove(MoveKind.coach)) == "Jack took a coach"
     s.play(ReportJackMove(MoveKind.normal))
     move = first(s, MovePolice)
-    assert describe(move) == f"officer 1 to {move.to.id}"
+    assert describe(move) == "Officer 1 moves"  # crossings have no number: they're shown on the board
+    search = PoliceSearch(move.police, s.game.graphFacade.getAllSpots()[0], clue=True)
+    assert describe(search) == f"Officer 1 searches spot {search.at.label}: clue"
+    assert "n" not in describe(search).split()[-2]  # never an internal id

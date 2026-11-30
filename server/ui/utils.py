@@ -40,3 +40,34 @@ def circleAlpha(surface: pygame.Surface, color, center, radius: int, width: int 
     shape = pygame.Surface(rect.size, pygame.SRCALPHA)
     pygame.draw.circle(shape, color, (radius, radius), radius, width)
     surface.blit(shape, rect)
+
+
+def startPygame():
+    """Start pygame for a window. The font and image caches only hold objects of
+    the current pygame session: fonts from before a pygame.quit() crash when used."""
+    pygame.init()
+    pygame.font.init()
+    font.cache_clear()
+    image.cache_clear()
+
+
+def marker(surface: pygame.Surface, color, center, radius: int, outline=(20, 16, 24), alpha: int = 255):
+    """A filled dot with an outline, readable on the brown and yellow map."""
+    circleAlpha(surface, (*outline, alpha), center, radius + 2)
+    circleAlpha(surface, (*color[:3], alpha), center, radius)
+
+
+def legendItem(surface: pygame.Surface, kind: str, color, center):
+    """One legend entry's symbol, drawn as on the board (palette.LEGEND)."""
+    if kind == "belief":
+        circleAlpha(surface, (*color, 180), center, 7)
+    elif kind == "ring":
+        ring(surface, color, center, 6, width=2)
+    else:
+        marker(surface, color, center, 6)
+
+
+def ring(surface: pygame.Surface, color, center, radius: int, width: int = 3, outline=(20, 16, 24)):
+    """A ring with a dark edge on both sides, readable on the brown and yellow map."""
+    circleAlpha(surface, (*outline, 255), center, radius + 2, width=width + 4)
+    circleAlpha(surface, (*color[:3], 255), center, radius, width=width)

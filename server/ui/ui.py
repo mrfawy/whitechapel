@@ -12,6 +12,7 @@ from sys import exit
 import pygame
 
 from Game import Game
+from ui.UIBelief import BeliefView, UIBelief
 from ui.UIBoardMarks import UIBoardMarks
 from ui.UIEventLog import EventLog
 from ui.UIGraph import UIGraph
@@ -20,13 +21,12 @@ from ui.UIMove import UIMove
 from ui.UINight import UINight
 from ui.UIPanel import UIPanel
 from ui.UIPolice import UIPolice
-from ui.utils import HEIGHT, PANEL, WIDTH, image
+from ui.utils import HEIGHT, PANEL, WIDTH, image, startPygame
 
 
 class UI:
     def __init__(self, game: Game):
-        pygame.init()
-        pygame.font.init()
+        startPygame()
         self.screen = pygame.display.set_mode(size=(WIDTH + PANEL, HEIGHT))
         pygame.display.set_caption("Whitechapel")
         self.clock = pygame.time.Clock()
@@ -45,8 +45,11 @@ class UI:
         tf = self.game.trackingFacade
         self.screen.fill("black")
         self.screen.blit(image("large_orig.jpg", WIDTH, HEIGHT), (0, 0))
-        jack = UIJack(self.screen, tf.jackTracker, tf.beliefTracker)
-        jack.draw()  # beliefs and the real hideout, under everything else
+        beliefs = UIBelief(self.screen, tf.beliefTracker)
+        beliefs.draw(BeliefView.hideout)
+        beliefs.draw(BeliefView.location)
+        jack = UIJack(self.screen, tf.jackTracker)
+        jack.draw()  # the real hideout
         UIBoardMarks(self.screen, tf).draw()
         UIPolice(self.screen, tf, self.game.policeColorMap).draw()
         jack.draw_jack()

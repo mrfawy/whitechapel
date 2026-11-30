@@ -84,13 +84,6 @@ class TrackingFacade:
     def isClue(self, at: JackLocation) -> bool:
         return self.jackTracker.isClue(at)
 
-    def getActiveSpot(self) -> Optional[JackLocation]:
-        return (
-            self.activeSpotTracker.activeSpots[0]
-            if self.activeSpotTracker.activeSpots
-            else None
-        )
-
     def getActiveSpots(self) -> List[JackLocation]:
         return self.activeSpotTracker.activeSpots
 

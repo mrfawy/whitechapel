@@ -4,7 +4,8 @@ import pygame
 
 from events.GameEvent import ActorType
 from ui.UIEventLog import EventLog, officerName, readable
-from ui.utils import HEIGHT, PANEL, WIDTH, circleAlpha, font
+from ui import palette
+from ui.utils import HEIGHT, PANEL, WIDTH, circleAlpha, font, legendItem
 
 BG = (24, 24, 28)
 TEXT = (230, 230, 230)
@@ -77,15 +78,8 @@ class UIPanel:
         self.y += sf.get_height() + 4
 
     def legend(self):
-        items = [
-            ((255, 0, 0, 160), "police belief: Jack's location"),
-            ((0, 255, 0, 160), "police belief: hideout"),
-            ((255, 255, 255, 230), "clue (ring: empty search)"),
-            ((200, 0, 200, 220), "failed arrest"),
-            ((255, 140, 0, 230), "crime scene"),
-        ]
-        for color, label in items:
-            circleAlpha(self.screen, color, (self.x + 7, self.y + 8), 7)
+        for kind, color, label in palette.LEGEND:
+            legendItem(self.screen, kind, color, (self.x + 7, self.y + 8))
             sf = font(20).render(label, True, DIM)
             self.screen.blit(sf, (self.x + 20, self.y))
             self.y += sf.get_height() + 4

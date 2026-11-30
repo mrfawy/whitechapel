@@ -1,0 +1,96 @@
+from typing import List, Sequence, Tuple
+
+import pygame
+
+from play import Suggestion
+from ui.UIEventLog import EventLog, readable
+from ui.client.button import Button
+from ui import palette
+from ui.utils import HEIGHT, PANEL, WIDTH, font, legendItem
+
+BG = (24, 24, 28)
+TEXT = (230, 230, 230)
+DIM = (150, 150, 160)
+GOLD = (255, 210, 90)
+BUTTON_H = 34
+
+
+class ClientPanel:
+    """The panel right of the board: where the game is, what to do now, the
+    policy's suggestions, the buttons, messages, and the running log."""
+
+    def __init__(self, screen: pygame.Surface):
+        self.screen = screen
+        self.x = WIDTH + 14
+        self.w = PANEL - 28
+
+    def text(self, y: int, text: str, color=TEXT, size: int = 22, bold: bool = False) -> int:
+        sf = font(size, bold).render(text, True, color)
+        self.screen.blit(sf, (self.x, y))
+        return y + sf.get_height() + 4
+
+    def draw(self, header: Sequence[Tuple[str, tuple]], prompt: str, suggestions: List[Suggestion],
+             buttons: List[Button], messages: Sequence[Tuple[str, tuple]], log: EventLog):
+        pygame.draw.rect(self.screen, BG, (WIDTH, 0, PANEL, HEIGHT))
+        y = 12
+        for i, (line, color) in enumerate(header):
+            y = self.text(y, line, color, 28 if i == 0 else 22, bold=i == 0)
+        y += 6
+        y = self.text(y, prompt, GOLD, 24, bold=True)
+        if suggestions:
+            y = self.text(y, "Suggested:", DIM, 20)
+            for rank, s in enumerate(suggestions, start=1):  # the rank is on the board too
+                odds = f"{s.probability:4.0%}  " if s.probability is not None else ""
+                y = self.text(y, f"  {rank}.  {odds}{s.label}", TEXT, 20)
+        y += 4
+        y = self.layout(buttons, y)
+        for line, color in messages:
+            y = self.text(y, line, color, 20)
+        y = self.legend(y + 4)
+        self.history(y + 4, log)
+
+    def legend(self, y: int) -> int:
+        """What the board's marks mean, two per row."""
+        col = self.w // 2
+        for i, (kind, color, label) in enumerate(palette.LEGEND):
+            x = self.x + (i % 2) * col
+            legendItem(self.screen, kind, color, (x + 7, y + 7))
+            self.screen.blit(font(17).render(label, True, DIM), (x + 18, y))
+            if i % 2 == 1 or i == len(palette.LEGEND) - 1:
+                y += font(17).get_height() + 3
+        return y
+
+    def layout(self, buttons: List[Button], y: int) -> int:
+        """Two buttons per row, a long one alone."""
+        col = (self.w - 8) // 2
+        row: List[Button] = []
+        for b in buttons:
+            wide = font(20).size(b.label)[0] > col - 16 or b.tone == "primary"
+            if wide:
+                if row:
+                    y = self.place(row, y, col)
+                    row = []
+                b.draw(self.screen, pygame.Rect(self.x, y, self.w, BUTTON_H))
+                y += BUTTON_H + 6
+            else:
+                row.append(b)
+                if len(row) == 2:
+                    y = self.place(row, y, col)
+                    row = []
+        if row:
+            y = self.place(row, y, col)
+        return y
+
+    def place(self, row: List[Button], y: int, col: int) -> int:
+        for i, b in enumerate(row):
+            b.draw(self.screen, pygame.Rect(self.x + i * (col + 8), y, col, BUTTON_H))
+        return y + BUTTON_H + 6
+
+    def history(self, y: int, log: EventLog):
+        pygame.draw.line(self.screen, DIM, (self.x, y), (WIDTH + PANEL - 14, y))
+        y += 6
+        rowH = font(19).get_height() + 2
+        rows = max(0, (HEIGHT - y - 6) // rowH)
+        for text, color in list(log.lines)[-rows:]:
+            self.screen.blit(font(19).render(text, True, readable(color)), (self.x, y))
+            y += rowH

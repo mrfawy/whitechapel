@@ -1,33 +1,21 @@
-from typing import Dict
-
 import pygame
 
-from components.graph.JackLocation import JackLocation
-from components.track.BeliefTracker import BeliefTracker
 from components.track.JackTracker import JackTracker
-from ui.utils import circleAlpha, fa, image, xy
+from ui import palette
+from ui.utils import image, marker, xy
 
 
 class UIJack:
-    """Jack (the true position: this is a god view), his hideout and the police beliefs."""
+    """Jack and his hideout, where the engine knows them (a god view, or the
+    Jack player's own view); the police beliefs are UIBelief."""
 
-    def __init__(self, screen: pygame.Surface, jackTracker: JackTracker, beliefTracker: BeliefTracker):
+    def __init__(self, screen: pygame.Surface, jackTracker: JackTracker):
         self.screen = screen
         self.jackTracker = jackTracker
-        self.beliefTracker = beliefTracker
 
     def draw(self):
-        if self.beliefTracker.enabled:  # off in police_belief=False runs
-            self.draw_belief(self.beliefTracker.calcHideoutBelief(), 0, 255, 0)
-        if self.jackTracker.jackGoal:
-            self.draw_belief({self.jackTracker.jackGoal: 1.0}, 0, 255, 0)  # the real hideout
-        if self.beliefTracker.enabled:
-            self.draw_belief(self.beliefTracker.calcBelief(), 255, 0, 0)
-
-    def draw_belief(self, belief: Dict[JackLocation, float], r, g, b):
-        for loc, prob in belief.items():
-            if prob > 0:
-                circleAlpha(self.screen, (r, g, b, max(30, int(fa(prob)))), xy(loc), 10)
+        if self.jackTracker.jackGoal:  # the real hideout (only where the engine knows it)
+            marker(self.screen, palette.HIDEOUT, xy(self.jackTracker.jackGoal), 11, outline=palette.OUTLINE_LIGHT)
 
     def draw_jack(self):
         if not self.jackTracker.jackLoc:

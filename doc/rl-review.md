@@ -58,7 +58,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 2. **At the end:** `make remote-best LEAGUE=mx` pulls the two networks to deploy to `server/training/deploy/mx/`; `make remote-pull` brings everything else back.
 3. **Then, depending on what it shows:** a bigger budget per generation or longer matches; later, Jack choosing where to kill (R6.3, "Missing decisions").
 
-**Clients (R12), while the league runs:** the clients become playing assistants next to a physical board (watch, assist the police, assist Jack). The play-session layer on the server is built; next the pygame client, then the web client.
+**Clients (R12), while the league runs:** the clients become playing assistants next to a physical board (watch, assist the police, assist Jack). The play sessions and the pygame client (`make play`) are built; next, tune the pygame client with the user, then the web client.
 
 **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the new belief code (R4). This can wait.
 
@@ -104,7 +104,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 | R9 | Police: one shared network acting officer by officer | done (env) |
 | R10 | Deployment: Docker Compose, play against the AI online | later |
 | R11 | Remove the legacy game code | done (server); the client side is part of R12 |
-| R12 | Clients as playing assistants: watch, assist the police, assist Jack; play sessions, then pygame, then web | play sessions built; the pygame client next |
+| R12 | Clients as playing assistants: watch, assist the police, assist Jack; play sessions, then pygame, then web | play sessions and the pygame client built; tune it, then the web client |
 
 ---
 
@@ -736,7 +736,13 @@ In both assist modes the tool keeps the state from what's entered, shows the leg
    - **The engine** (`fsm/GameOptions.py`): `setupEntered` makes each night wait for a `NightSetup` command (checked by `Hell.setupErrors`, including G7); `jackReported` keeps a mirrored Jack's position unknown: his turn takes `ReportJackMove` (normal, alley, coach as one report for both legs), `ReportJackEscape` or `ReportJackStuck`, and searches and arrests carry their result (`PoliceSearch.clue`, `PoliceArrest.arrested`). The same events follow, so the belief tracker, move track, tokens and nights are unchanged. The defaults are the training simulation: seeded games replay exactly as before.
    - **The sessions** (`server/play/`): `Session(jack seat, police seat, policies)` with the modes `Session.watch`, `Session.assistPolice`, `Session.assistJack`. `setupRules()` (allowed crossings, murder spots and count, whether the hideout is needed) and `setup(NightSetup)`; `options()` and `play(cmd)` for whoever acts (refused moves come back with a reason); `suggest(k)` (a network's top moves with probabilities, or a bot's pick); `step()`/`advance()` for policy seats. `PolicyView` lets policies read a session's game as they read the RL env; `play/labels.py` gives each command a readable label.
    - **Tests:** `tests/fsm/test_mirrored_board.py` (the engine) and `tests/play/test_session.py` (the three modes, suggestions, refusals, whole assisted games).
-2. **The pygame client:** the three modes, buttons to enter the opponent's moves and your own results, the suggestion and "play suggested". Tune it with the user before the web client.
+2. **The pygame client** (`ui/client/`, `make play`): **built**; to tune with the user before the web client.
+   - **Use:** `make play MODE=watch JACK=… POLICE=…`; `make play MODE=police SUGGEST=<police policy>`; `make play MODE=jack SUGGEST=<Jack policy>` (a bot name or a checkpoint, e.g. `training/deploy/mx/police.pt`). Click the highlighted locations (cyan rings) on the board; the panel has everything else. The top suggestion has a gold ring; space plays it. Keys: space (play suggested; step a paused watch), p (pause), u (undo a setup choice), Esc (cancel a choice).
+   - **Watch:** pause, step.
+   - **Assist the police:** the setup (officers 1–5, the murder spot(s), the Time of the Crime); Jack's turn as report buttons (normal, alley, coach, moved and declared, can't move); your officers' moves and searches or arrests on the board, with the police policy's top three suggestions; "Clue found / Nothing" and "Caught Jack! / Nobody there" for each result. The board shows the police belief, not Jack.
+   - **Assist Jack:** the setup with the hideout on night 1 (only you see it); your moves with the Jack policy's suggestions (a spot that allows several moves asks which); the police's moves and searches entered on the board, with "Tell them: a CLUE / nothing" after each search. The board shows Jack, his hideout and the police belief (where they probably think he is).
+   - **Names and colours:** spots are named by their printed number (1–195), as on the web client; crossings have no number and are only picked and shown on the board ("Officer 1 moves"). Internal ids (`n254`) never show. Markers use one palette (`ui/palette.py`) of strong colours with dark or white outlines, readable on the brown and yellow map: violet rings for what you can click, a white ring with a rank number for each suggestion, crimson crime scenes, an emerald hideout, white clues, slate failed arrests; both panels show the legend. **Beliefs on demand:** the belief button (key `b`) cycles the police belief overlay: off, Jack's location, his hideout. Each spot's colour strength follows its probability (√(p / 30%): 30% and up opaque, 5% clearly visible, 1% faint, so an even spread stays faint), and the likeliest three show their percentage from 5% up (`ui/UIBelief.py`). `make watch` shows both beliefs this way.
+   - **Code** (one class per file): `client.py` (`Client`: state, input, drawing, the loop), `client_panel.py`, `button.py`, `setup_draft.py` (`SetupDraft`), `turn_input.py` (`TurnInput`), `picking.py`. The board layers are the ones `make watch` uses. Tests: `tests/ui/test_client.py` drives it like a person (clicks on highlighted locations and buttons) under a headless display.
    - **Each night starts by mirroring the board's setup:** click the five officers' crossings in order (only the crossings the rules allow are highlighted: yellow on night 1, then G7); click the murder spot (two on night 3); pick the Time of the Crime (I–V); in assist-Jack, click the hideout once on night 1. "Undo last" until the setup is confirmed. There's no suggestion here: the policies don't make setup choices yet (R6.3, "Missing decisions").
 3. **The web client** on the same sessions, through the socket API. The React client is brought up to the current rules: coach and alley moves; declaring escape; the search/clue/arrest flow (G2/G3); clues, empty searches, failed arrests, moves left and tokens on the board; and the legal actions of the side to move. Its dead parts go: the unreachable states (`StartMoveState.js`, `CorpseOnSideWalkState.js`, `AlarmWhistlesState.js`, entered on old state ids), the buttons calling removed handlers (`next/*`, `night/advance`), the Future tool (or rebuilt on `BeliefTracker`), `candidateSlice`, and `NightLegend.js`'s `coachLeft`/`alleyLeft`. Build check: `npm install`, then `npm run build`, then a full game through the UI.
 4. **Later:** online play (`remote` seats, R10).
@@ -758,7 +764,7 @@ In both assist modes the tool keeps the state from what's entered, shows the leg
 | 9 | PSRO league: Nash meta-solver, Nash-averaging ratings, both sides per generation, full budgets, snapshots from the end of each run, imports, yardstick; 3-layer networks; police distance shaping and the critic's distance fields; shapers as classes | R5, R6.3, R6.4 | **done** |
 | 10 | Mains and exploiters per side (AlphaStar roles) on the PSRO meta-game; worst-case deployment pick and `league-best`/`remote-best`; `--start-jack`/`--start-police`; `LEAGUE_ARGS` | R6.3 | **built**; running on `srv` (league `mx`) |
 | 11 | Remove the legacy game code (server) | R11 | **done** |
-| 12 | Clients: play sessions (server), then the pygame client, then the web client | R12 | play sessions **built**; the pygame client next |
+| 12 | Clients: play sessions (server), then the pygame client, then the web client | R12 | play sessions and the pygame client **built**; tuning, then web |
 | later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
 
 ### How to run
@@ -780,6 +786,7 @@ From `server/`, or use the top-level shortcuts in brackets:
 | `make remote-pull` [top level] | copy the registries, checkpoints and TensorBoard logs back |
 | `make tunnel` [top level] | forward the training machine's TensorBoard to http://localhost:6007 |
 | `make tensorboard` / `make tensorboard-stop` | start / stop TensorBoard at http://localhost:6006 |
+| `make play` | the pygame client (R12): `MODE=watch` (`JACK`, `POLICE`, `DELAY`), `MODE=police` or `MODE=jack` (assist at a physical board; `SUGGEST`: the policy that suggests your moves), `SEED` |
 | `make watch` | play one game on the pygame board; knobs `JACK POLICE` (a bot name or a checkpoint `.pt`), `SEED`, `NIGHT=1` (night 1 only), `DELAY` (seconds after every action, Jack's and each officer's; default 0.6), `GREEDY=1` (trained policies take their most likely action instead of sampling) |
 | `make help` | list the targets |
 

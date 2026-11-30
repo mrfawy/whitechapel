@@ -44,7 +44,7 @@ LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
 
-.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status league-tmux league-attach league-stop league-best watch
+.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status league-tmux league-attach league-stop league-best play watch
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -124,6 +124,17 @@ league-best: ## Copy each side's deployment pick to training/deploy/<LEAGUE>/ (j
 
 league-status: ## The league's players and ratings, best first
 	@uv run --group train python -m training.league --name $(LEAGUE) --status
+
+# play knobs: make play MODE=police SUGGEST=training/deploy/mx/police.pt
+MODE ?= watch  # watch (JACK vs POLICE) | police (you play the police at a board) | jack (you play Jack)
+SUGGEST ?=  # assist modes: the policy that suggests your moves (a bot name or a checkpoint .pt)
+
+play: ## The pygame client: watch, or assist the police / Jack at a physical board (MODE, SUGGEST, JACK, POLICE, SEED, DELAY)
+	uv run --group train --group ui python -m ui.client --mode $(MODE) \
+		$(if $(filter watch,$(MODE)),--jack $(JACK) --police $(POLICE) --delay $(DELAY)) \
+		$(if $(filter police,$(MODE)),$(if $(strip $(SUGGEST)),--police $(SUGGEST))) \
+		$(if $(filter jack,$(MODE)),$(if $(strip $(SUGGEST)),--jack $(SUGGEST))) \
+		$(if $(strip $(SEED)),--seed $(SEED))
 
 watch: ## Watch one game on the pygame board (bots or checkpoints); knobs JACK POLICE SEED NIGHT DELAY GREEDY
 	uv run --group train --group ui python -m training.watch --jack $(JACK) --police $(POLICE) \

@@ -16,6 +16,7 @@ from events.JackEvent import (
     MoveKind,
 )
 from events.PoliceEvent import ArrestFailed, PoliceMoved
+from play.labels import spot
 
 
 def officerName(actorType: ActorType) -> str:
@@ -38,7 +39,7 @@ class EventLog:
         # what happened during setup, before we were listening
         self.add(f"--- night {tf.getNight() + 1} ---", "white")
         for loc in tf.publicRecord.crimeScenesTonight:
-            self.add(f"Crime scene at {loc.id}", "orange")
+            self.add(f"Crime scene at {spot(loc)}", "orange")
 
         def active() -> ActorType:
             return tf.getActiveActor().actorType
@@ -51,16 +52,16 @@ class EventLog:
             self.add(f"{officerName(a)} {text}", color(a))
 
         ee.on(NightAdvanced.id, self.onNightAdvanced)
-        ee.on(JackKilled.id, lambda ev: self.add(f"Crime scene at {ev.at.id}", "orange"))
+        ee.on(JackKilled.id, lambda ev: self.add(f"Crime scene at {spot(ev.at)}", "orange"))
         ee.on(JackMoved.id, self.onJackMoved)
         ee.on(JackArrivedHideout.id, self.onJackArrivedHideout)
         ee.on(JackHasNoValidMoves.id, lambda ev: self.add("Jack is out of moves", "orange"))
         ee.on(PoliceMoved.id, lambda ev: self.add(
-            f"{officerName(ev.police.actorType)} moves to {ev.to.id}", color(ev.police.actorType)))
-        ee.on(ClueFound.id, lambda ev: officerSays(f"searches {ev.at.id}: CLUE"))
-        ee.on(EmptyFound.id, lambda ev: officerSays(f"searches {ev.at.id}: empty"))
+            f"{officerName(ev.police.actorType)} moves", color(ev.police.actorType)))  # crossings: on the board
+        ee.on(ClueFound.id, lambda ev: officerSays(f"searches {spot(ev.at)}: CLUE"))
+        ee.on(EmptyFound.id, lambda ev: officerSays(f"searches {spot(ev.at)}: empty"))
         ee.on(ArrestFailed.id, lambda ev: self.add(
-            f"{officerName(ev.police.actorType)} arrests at {ev.at.id}: nobody", color(ev.police.actorType)))
+            f"{officerName(ev.police.actorType)} arrests at {spot(ev.at)}: nobody", color(ev.police.actorType)))
         ee.on(JackArrested.id, lambda ev: officerSays("ARRESTS JACK"))
 
     def add(self, text: str, color: str):
@@ -73,7 +74,7 @@ class EventLog:
     def onJackArrivedHideout(self, ev: JackArrivedHideout):
         # The next night starts while this event is still being handled, so its
         # header and crime scene are already logged: put the declaration before them.
-        text = (f"Jack declares his escape at {ev.at.id}" if ev.at else "Jack declares his escape", "orange")
+        text = (f"Jack declares his escape at {spot(ev.at)}" if ev.at else "Jack declares his escape", "orange")
         if self.nightStart is not None and self.nightStart < len(self.lines):
             self.lines.insert(self.nightStart, text)
         else:
@@ -82,4 +83,4 @@ class EventLog:
     def onJackMoved(self, ev: JackMoved):
         self.nightStart = None
         kind = {MoveKind.normal: "moves", MoveKind.alley: "takes an alley", MoveKind.coach: "takes a coach"}
-        self.add(f"Jack {kind[ev.kind]} to {ev.to.id}" if ev.to else f"Jack {kind[ev.kind]}", "orange")
+        self.add(f"Jack {kind[ev.kind]} to {spot(ev.to)}" if ev.to else f"Jack {kind[ev.kind]}", "orange")

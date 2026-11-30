@@ -1055,6 +1055,7 @@ server = [
 train = [
     { name = "gymnasium" },
     { name = "pettingzoo" },
+    { name = "scipy" },
     { name = "sqlalchemy" },
     { name = "tianshou" },
     { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
@@ -1094,6 +1095,7 @@ server = [
 train = [
     { name = "gymnasium", specifier = ">=0.28" },
     { name = "pettingzoo", specifier = ">=1.24" },
+    { name = "scipy", specifier = ">=1.11" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "tianshou", specifier = ">=1.0" },
     { name = "torch", specifier = ">=2.2", index = "https://download.pytorch.org/whl/cpu" },

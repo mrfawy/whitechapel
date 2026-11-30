@@ -35,7 +35,7 @@ class League:
       1. solve the meta-game: each side's equilibrium mix
       2. per side, train a best response against the other side's mix, starting
          from the side's latest champion (the plain network at first), for the
-         whole budget; the run's best checkpoint is the generation's champion
+         whole budget; the network at the end of the run is the champion
       3. both champions join the population and play every opponent
       4. solve again: new ratings and weights; prune each side to `maxNetworks`
          networks (those outside the mix and lowest rated first; never the bots
@@ -132,9 +132,13 @@ class League:
                  + ", ".join(f"{o.name} {weights[o.id]:.0%}" for o in opponents))
         result = self.trainer(self._trainArgs(side, init, generation.id), mix,
                               runPrefix=f"league-{self.config.name}-g{generation.id}")
-        self.registry.finishResponse(response.id, result.run, portable(result.best), result.bestRate, result.randomRate)
+        # the champion is the network at the end of the run: the run's "best"
+        # checkpoint can be its untrained start (the first evaluation), and the
+        # best of several noisy evaluations favours a lucky one
+        self.registry.finishResponse(response.id, result.run, portable(result.last), result.lastRate, result.randomRate)
         self.log(f"generation {generation.id}: {side.value} best response {result.run}: "
-                 f"{result.bestRate:.0%} against the mix (random {result.randomRate:.0%})")
+                 f"{result.lastRate:.0%} against the mix at the end (best {result.bestRate:.0%}, "
+                 f"random {result.randomRate:.0%})")
 
     def _trainArgs(self, side: Side, init: str, generation: int):
         c = self.config

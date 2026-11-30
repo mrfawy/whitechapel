@@ -140,7 +140,7 @@ Any one of these explains "the model never learns", whatever the network. The or
 
 ### B2. The police reward was always 0
 - **Problem:** the env returned `{"jack": r, "police": 0}`, so the police got no learning signal.
-- **Decision and fix:** zero-sum game outcome, ±1 (`rl/potentials.py`, `rl/reward_config.py`). Per-night results are mid-game signals and belong to the R5 shaping, not the terminal reward (episodes are whole games, R8).
+- **Decision and fix:** zero-sum game outcome, ±1 (`rl/env.py`, weighted by `rl/reward_config.py`). Per-night results are mid-game signals and belong to the R5 shaping, not the terminal reward (episodes are whole games, R8).
 
 ### B3. Both agents got an observation on every step
 - **Problem:**
@@ -463,16 +463,18 @@ Jack and the police share the network **code** (the architecture above), not the
 - **Open question:** should the human-player tools from the README (belief, min-cuts, shortest paths) share this code?
 
 ### R5. Rewards
-Defined in `server/rl/reward_config.py` (`RewardConfig`, the weights) and `server/rl/potentials.py` (`Potentials`, the shaping).
+Defined in `server/rl/reward_config.py` (`RewardConfig`, the weights), `server/rl/shaping/` (one `Shaper` class per shaping function) and `server/rl/potentials.py` (`Potentials`, the sum of a side's shapers).
 
 - **Outcome:** zero-sum ±1 at game end (B2).
-- **Shaping:** potential-based, `F = γ·Φ(next decision) − Φ(this decision)` between an agent's own consecutive decisions, with Φ = 0 at the end. This speeds up learning without changing which strategy is best.
-  - **Jack:** `Φ = −1.0 · dist(Jack, hideout) / maxDist` (weight 0.1 was too weak: stage 0).
-  - **Police:** `Φ = 0.1 · log b_loc(true Jack location) + 0.05 · log b_hideout(true hideout)`, with ε = 1e-3. It rises when police actions make the belief more right, so it rewards useful clues and empty searches without making clue count the goal (a per-clue bonus can be farmed).
+- **Shaping:** potential-based, `F = γ·Φ(next decision) − Φ(this decision)` between an agent's own consecutive decisions, with Φ = 0 at the end. Over a game the shaping adds up to a constant, so it speeds up learning without changing which strategy is best.
+  - **Jack** (`JackHideoutDistance`): `Φ = −1.0 · dist(Jack, hideout) / maxDist` (weight 0.1 was too weak: stage 0).
+  - **Police, distance** (`PoliceJackDistance`): `Φ = −1.0 · dist(nearest officer, Jack's true spot) / maxDist`, the police counterpart of Jack's. The police never see Jack, so the only way to collect it is to move towards where the belief says he probably is: what the `heuristic` police do, and what the first league's networks did too little (their officers spread out like random ones). Distances from a crossing are from the nearest spot next to it (`board_cache.crossingDistances`; the two mid-street crossings use their neighbours' spots).
+  - **Police, belief** (`PoliceLocationBelief`, `PoliceHideoutBelief`): `Φ = 0.1 · log b_loc(true Jack location) + 0.05 · log b_hideout(true hideout)`, with ε = 1e-3. It rises when police actions make the belief more right, so it rewards useful clues and empty searches without making clue count the goal (a per-clue bonus can be farmed).
   - Using hidden information in a reward is legitimate: the actor never sees it.
 - **Discount:** γ Jack 0.99, γ police 0.997 (police make many more decisions per game).
-- **Asymmetric critic:** the police critic also sees the true state (Jack's location and hideout), while the police actor sees only its observation. Jack's critic gets no extra input. See R3, "Networks per side".
-- **Pluggable:** each component is reported separately in `info` (`shaping`, `outcome_reward`). Set a weight to 0 to switch a component off. Fade the shaping out once the policies are competent.
+- **Asymmetric critic:** the police critic also sees the true state, per spot (`rl.encoding.PRIVILEGED`): Jack's location and hideout, and the path length from every spot to each of them (a 3-layer GNN only sees 3 steps around a node; the board is much wider). The police actor sees only its observation. Jack's critic gets no extra input. See R3, "Networks per side".
+- **Pluggable:** a weight of 0 switches a shaper off; to try another shaping function, write a new `Shaper` and pass it to the env (`WhitechapelEnv(shapers=[…])`). The outcome and the shaping are reported separately in `info` (`outcome_reward`, `shaping`). Fade the shaping out once the policies are competent.
+- **Police observation and coordination:** every officer's decision shows which officer is acting (`active_officer_1…5`), where it is (`active_officer_here`), where all five are (`officer_1…5_here`) and which already moved this turn (`moved_this_turn`). Officers decide one after another, and the mask only allows the acting officer's moves, so one shared network can give each officer its own move (R9). Measured on the first league's networks: their officers are as spread out as random police (average 4 steps apart), so they don't clump together.
 
 ### R6. Training procedure (implementation spec)
 Numbers marked *(default)* are starting values to tune, not requirements.
@@ -566,7 +568,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
 **One generation:**
 1. **Solve** the meta-game: each side's mix.
 2. **Best responses:** per side (Jack, then police), train against the other side's mix, one member drawn per game (`PolicyMix`, `rl/policies/mix.py`), for the **whole budget** *(default 50k decisions, whole games)*, no early stop. Each side starts from its **latest champion** (the `plain` network, random weights, in generation 1): `--init`.
-3. **Champions:** each run's best checkpoint (best evaluation against the mix it trained against, *default 40 games*) joins the population and plays every opponent.
+3. **Champions:** the network at the **end** of each run (`last.pt`) joins the population and plays every opponent. Not the run's "best" checkpoint: its first evaluation, at 0 decisions, counts too, so "best" can be the untrained starting network (in the first league, 32 of 71 Jack and 39 of 71 police "new" networks were copies of their parents), and the best of several noisy evaluations favours a lucky one.
 4. **Solve again:** new ratings and weights. **Prune** each side to *(default 20)* networks: those outside the mix go first, lowest rated first; never the bots or the latest champion.
 
 **Imports and network shapes:** `--imports` (`make league IMPORTS="…"`) adds checkpoints to a new league's population. A checkpoint stores its own shape (`net`, `hidden`, `layers`), so every member loads as it was trained, whatever its layer count: the new 3-layer champions and 2-layer imports play each other. A best response keeps its parent's shape (`--init`); the league's `hidden`/`layers` *(default 64, 3)* only shape the `plain` networks.
@@ -615,7 +617,8 @@ The first league (league `main`, 142 generations over ~2 days on `srv`) alternat
 1. **Copies crowded out the strong opponents.** PFSP weights are per member; one `heuristic` against ten similar police networks got only 14% of Jack's training games.
 2. **The hurdle accepted almost everything** (70/72 Jack, 63/71 police generations): a random Jack wins 0% against the mix, so Jack's pass mark was 10%.
 3. **Most generations trained a fifth of their budget:** the hurdle was also the early stop, so 66 of 72 Jack and 49 of 71 police generations stopped after the first 10k of 50k decisions.
-4. **Elo misled:** the Jack networks topped the ratings by beating weak police networks. By Nash averaging over the same matches, the best Jack networks rate 36% against `evasive`'s 28%, and the best police networks tie `heuristic` at 64%. These networks (Jack g125, g127, g129, g139; police g138, g140, g142, the old equilibrium's members) are kept in `training/seeds/` as imports for the PSRO league.
+4. **Over half the new networks were copies:** a run's "best" checkpoint can be the untrained start (above), and it was in 32 of 71 Jack and 39 of 71 police generations.
+5. **Elo misled:** the Jack networks topped the ratings by beating weak police networks. By Nash averaging over the same matches, the best Jack networks rate 36% against `evasive`'s 28%, and the best police networks tie `heuristic` at 64%. These networks (Jack g125, g127, g129, g139; police g138, g140, g142, the old equilibrium's members) are kept in `training/seeds/` as imports for the PSRO league.
 
 #### R6.4 Evaluation and metrics
 - **In the league:** each champion plays a match *(default 20 whole games, fixed seeds per pairing)* against every member of the other side's population, scripted bots included; the meta-game table, the equilibrium and the ratings come from these (R6.3).
@@ -629,7 +632,7 @@ The first league (league `main`, 142 generations over ~2 days on `srv`) alternat
 - **`server/rl/`:**
   - `env.py`: the PettingZoo env.
   - `encoding.py`: R2.
-  - `reward_config.py`, `potentials.py`: R5.
+  - `reward_config.py`, `potentials.py`, `shaping/` (one `Shaper` per shaping function): R5.
   - `policies/`: the `Policy` interface and every policy, scripted, trained, or a per-game mix (R6.2).
   - `side.py`, `outcome.py`: the shared enums `Side` (the two agents) and `Outcome` (how an episode ended).
   - `single_agent.py`: one side learns while a frozen opponent plays inside `step()`.
@@ -713,7 +716,7 @@ The first league (league `main`, 142 generations over ~2 days on `srv`) alternat
 | 6 | GNN with per-node policy head, separate actor/critic | R3 | **done, brought forward**: passes stage 0 (2 layers: 55% at ~20k decisions) |
 | 7 | The first self-play league (sqlite registry via SQLAlchemy, PFSP opponent mix, hurdle, Elo, pruning, resume); replaces the manual ladder | R6.3, S4, R9 | **done** (`331c93e`) |
 | 8 | The first long league run, on `srv` (rsync, tmux, remote targets) | R6.3 | **done**: the networks learned, but the design wasted most of the training (R6.3, "The first long run") |
-| 9 | PSRO league: Nash meta-solver, Nash-averaging ratings, both sides per generation, full budgets, imports, yardstick; 3-layer networks | R6.3, R6.4 | **built**; long run next |
+| 9 | PSRO league: Nash meta-solver, Nash-averaging ratings, both sides per generation, full budgets, champions from the end of each run, imports, yardstick; 3-layer networks; police distance shaping and the critic's distance fields; shapers as classes | R5, R6.3, R6.4 | **built**; long run next |
 | any time | Remove the legacy game code; update the client and its server API to the current rules (one PR) | R11 | inventory ready (R11) |
 | later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
 

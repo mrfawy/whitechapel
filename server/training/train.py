@@ -149,6 +149,8 @@ def parseArgs(argv=None):
                    help="pipeline check: replay this one game every episode")
     p.add_argument("--jack-distance", type=float, default=RewardConfig().jack_distance,
                    help="weight of Jack's distance-to-hideout shaping (R5)")
+    p.add_argument("--police-distance", type=float, default=RewardConfig().police_distance,
+                   help="weight of the police's nearest-officer-to-Jack shaping (R5)")
     p.add_argument("--net", choices=NETS, default="gnn", help="mlp (flat, B6) or gnn (R3)")
     p.add_argument("--hidden", type=int, default=None, help="width (default: mlp 256, gnn 64)")
     p.add_argument("--layers", type=int, default=2, help="gnn message-passing layers (0: per-node head)")
@@ -171,9 +173,10 @@ def run(args, opponent: Policy, runPrefix: Optional[str] = None) -> TrainResult:
     side = Side(args.side)
     init = initFrom(args, side)
     belief = side == Side.police or opponent.readsBelief
-    rewards = RewardConfig(jack_distance=args.jack_distance)
+    rewards = RewardConfig(jack_distance=args.jack_distance, police_distance=args.police_distance)
     if not belief:  # no belief to shape police rewards with
-        rewards = RewardConfig(jack_distance=args.jack_distance, police_location=0.0, police_hideout=0.0)
+        rewards = RewardConfig(jack_distance=args.jack_distance, police_distance=args.police_distance,
+                               police_location=0.0, police_hideout=0.0)
     makeEnv = envFactory(side, opponent, args.episode == "night", args.fixed_seed, rewards, belief)
 
     torch.manual_seed(args.seed)
@@ -276,7 +279,7 @@ def run(args, opponent: Policy, runPrefix: Optional[str] = None) -> TrainResult:
     envs.close()
     testEnvs.close()
     writer.close()
-    return TrainResult(runId, runCheckpoints / "best.pt", runCheckpoints / "last.pt", best, baseline, passAt)
+    return TrainResult(runId, runCheckpoints / "best.pt", runCheckpoints / "last.pt", best, baseline, passAt, lastRate)
 
 
 if __name__ == "__main__":

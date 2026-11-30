@@ -21,8 +21,8 @@ class BestResponse(Base):
     parentId: Mapped[Optional[int]] = mapped_column(ForeignKey("players.id"))  # None: the plain network
     init: Mapped[str]  # the checkpoint training started from
     run: Mapped[Optional[str]]  # training run (TensorBoard name); None until it completes
-    path: Mapped[Optional[str]]  # the run's best checkpoint
-    trainRate: Mapped[Optional[float]]  # best win rate against the mix in training
+    path: Mapped[Optional[str]]  # the run's last checkpoint: the champion
+    trainRate: Mapped[Optional[float]]  # the champion's win rate against the mix at the run's last evaluation
     randomRate: Mapped[Optional[float]]  # a random learner's win rate against the same mix
     championId: Mapped[Optional[int]] = mapped_column(ForeignKey("players.id"))  # set once it joined
     started: Mapped[datetime] = mapped_column(default=datetime.now)

@@ -1,41 +1,37 @@
 """Pluggable rewards (doc/rl-review.md R5, B2).
-
-  outcome:  zero-sum, +1 for the winner and -1 for the loser, at game end.
+  outcome:  zero-sum, +1 for the winner and -1 for the loser, at game end (the env).
   shaping:  potential-based, F = gamma * phi(next decision) - phi(this decision),
             which speeds up learning without changing which strategy is best.
-            phi is 0 at game end.
-    jack:   phi = -jack_distance * dist(Jack, hideout) / maxDist
-    police: phi = police_location * log(belief at Jack's true spot + eps)
-                + police_hideout  * log(hideout belief at the true hideout + eps)
-            uses hidden information, which is fine for a reward: the policy never
-            sees it when acting.
-Set a weight to 0 to switch a component off.
+            phi is 0 at game end. Each shaping function is a `Shaper`
+            (rl/shaping/); a side's phi is the sum of its shapers.
 """
 
-import numpy as np
+from typing import Iterable, List
 
-from components.track.belief.board_cache import distances
 from rl.reward_config import RewardConfig
+from rl.shaping import JackHideoutDistance, PoliceHideoutBelief, PoliceJackDistance, PoliceLocationBelief, Shaper
 from rl.side import Side
 
 
 class Potentials:
-    def __init__(self, config: RewardConfig, gf):
-        self.config = config
-        self.dist = distances(gf)  # spot-to-spot path lengths, cached per process
-        self.maxDist = float(self.dist[self.dist < 10_000].max())
+    """The shapers of both sides; `potentials(side, game)` is that side's phi."""
+
+    def __init__(self, shapers: Iterable[Shaper]):
+        self.shapers: List[Shaper] = [s for s in shapers if s.weight]
+
+    @classmethod
+    def fromConfig(cls, config: RewardConfig, gf) -> "Potentials":
+        """The default shapers, weighted by the config (a weight of 0 leaves one out)."""
+        return cls([
+            JackHideoutDistance(config.jack_distance, gf),
+            PoliceJackDistance(config.police_distance, gf),
+            PoliceLocationBelief(config.police_location, config.eps),
+            PoliceHideoutBelief(config.police_hideout, config.eps),
+        ])
+
+    @property
+    def readsBelief(self) -> bool:
+        return any(s.readsBelief for s in self.shapers)
 
     def __call__(self, agent: Side, game) -> float:
-        tf, c = game.trackingFacade, self.config
-        if agent == Side.jack:
-            if not c.jack_distance:
-                return 0.0
-            d = self.dist[tf.getJackLoc().idx, tf.getJackGoal().idx]
-            return -c.jack_distance * min(d / self.maxDist, 1.0)
-        bt = tf.beliefTracker
-        phi = 0.0
-        if c.police_location:
-            phi += c.police_location * np.log(bt.locBeliefVector()[tf.getJackLoc().idx] + c.eps)
-        if c.police_hideout:
-            phi += c.police_hideout * np.log(bt.hideoutBeliefVector()[tf.getJackGoal().idx] + c.eps)
-        return float(phi)
+        return float(sum(s(game) for s in self.shapers if s.side == agent))

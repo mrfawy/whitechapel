@@ -10,7 +10,7 @@ from training.train_result import TrainResult
 
 class FakeTrainer:
     """Stands in for training.train.run: the best response is a copy of the
-    checkpoint training starts from (--init), saved as <root>/<run>/best.pt with
+    checkpoint training starts from (--init), saved as <root>/<run>/last.pt with
     run = "<runPrefix>-<side>", as a real run is named after its prefix and side.
 
     `failOnce`: (generation, side) pairs whose first run crashes. `calls` records
@@ -32,7 +32,8 @@ class FakeTrainer:
             self.failOnce.discard((generation, side))
             raise RuntimeError("training crashed")
         run = f"{runPrefix}-{side.value}"
-        path = self.root / run / "best.pt"
+        path = self.root / run / "last.pt"
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(checkpointPath(args.init), path)
-        return TrainResult(run, path, path, self.rate, self.randomRate, passAt=0.0)
+        return TrainResult(run, best=path.with_name("best.pt"), last=path, bestRate=self.rate,
+                           randomRate=self.randomRate, passAt=0.0, lastRate=self.rate)

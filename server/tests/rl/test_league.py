@@ -53,7 +53,7 @@ def isNetwork(spec: str) -> bool:
 
 def generationOf(spec: str) -> Optional[int]:
     """The generation whose (fake) training produced this checkpoint; None: not a champion."""
-    found = re.search(r"-g(\d+)-(jack|police)/best\.pt$", spec)
+    found = re.search(r"-g(\d+)-(jack|police)/last\.pt$", spec)
     return int(found.group(1)) if found else None
 
 
@@ -661,7 +661,7 @@ def test_both_champions_join_and_play_every_opponent(tmp_path, monkeypatch):
     jack, police = sorted(champions(r, 1), key=lambda p: p.side != Side.jack)
     assert (jack.side, jack.kind, jack.name) == (Side.jack, PlayerKind.network, "league-join-g1-jack")
     assert (police.side, police.kind, police.name) == (Side.police, PlayerKind.network, "league-join-g1-police")
-    assert jack.path == portable(tmp_path / "runs" / jack.name / "best.pt")
+    assert jack.path == portable(tmp_path / "runs" / jack.name / "last.pt")  # the end of the run
     assert r.response(1, Side.jack).championId == jack.id and r.response(1, Side.police).championId == police.id
     new = [(m.jackId, m.policeId) for m in r.matches(after=seen)]
     expected = {(jack.id, p.id) for p in r.players(Side.police)} | {(j.id, police.id) for j in r.players(Side.jack)}

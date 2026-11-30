@@ -53,7 +53,9 @@ def test_privileged_truth_reaches_the_police_critic_but_not_the_actor():  # R5
     obs, _ = env.reset(seed=3)
     b = batch(obs)
     assert flatten(b).shape[1] == inputSize(env.observation_space)
-    assert flatten(b, privileged=True).shape[1] == inputSize(env.observation_space) + 2 * 195
+    from rl.encoding import PRIVILEGED
+
+    assert flatten(b, privileged=True).shape[1] == inputSize(env.observation_space) + len(PRIVILEGED) * 195
     # changing the hidden truth changes nothing for the actor
     actor = MaskedActor(env.observation_space, env.action_space.n)
     before, _ = actor(b)

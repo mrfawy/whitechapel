@@ -5,7 +5,8 @@ import pygame
 from play import Suggestion
 from ui.UIEventLog import EventLog, readable
 from ui.client.button import Button
-from ui.utils import HEIGHT, PANEL, WIDTH, font
+from ui import palette
+from ui.utils import HEIGHT, PANEL, WIDTH, font, legendItem
 
 BG = (24, 24, 28)
 TEXT = (230, 230, 230)
@@ -38,14 +39,26 @@ class ClientPanel:
         y = self.text(y, prompt, GOLD, 24, bold=True)
         if suggestions:
             y = self.text(y, "Suggested:", DIM, 20)
-            for s in suggestions:
+            for rank, s in enumerate(suggestions, start=1):  # the rank is on the board too
                 odds = f"{s.probability:4.0%}  " if s.probability is not None else ""
-                y = self.text(y, f"  {odds}{s.label}", TEXT, 20)
+                y = self.text(y, f"  {rank}.  {odds}{s.label}", TEXT, 20)
         y += 4
         y = self.layout(buttons, y)
         for line, color in messages:
             y = self.text(y, line, color, 20)
+        y = self.legend(y + 4)
         self.history(y + 4, log)
+
+    def legend(self, y: int) -> int:
+        """What the board's marks mean, two per row."""
+        col = self.w // 2
+        for i, (kind, color, label) in enumerate(palette.LEGEND):
+            x = self.x + (i % 2) * col
+            legendItem(self.screen, kind, color, (x + 7, y + 7))
+            self.screen.blit(font(17).render(label, True, DIM), (x + 18, y))
+            if i % 2 == 1 or i == len(palette.LEGEND) - 1:
+                y += font(17).get_height() + 3
+        return y
 
     def layout(self, buttons: List[Button], y: int) -> int:
         """Two buttons per row, a long one alone."""

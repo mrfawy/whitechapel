@@ -8,7 +8,7 @@ from commands.JackCommands import DeclareEscape, ReportJackEscape, ReportJackMov
 from commands.PoliceCommands import PoliceArrest, PoliceSearch
 from events.GameEvent import ActorType
 from play import Seat, Session, Suggestion
-from play.labels import describe, officerName
+from play.labels import describe, officerName, spot
 from rl.side import Side
 from ui.UIBoardMarks import UIBoardMarks
 from ui.UIEventLog import EventLog
@@ -21,14 +21,13 @@ from ui.client.client_panel import ClientPanel
 from ui.client.picking import nearest
 from ui.client.setup_draft import SetupDraft
 from ui.client.turn_input import TurnInput
-from ui.utils import HEIGHT, PANEL, WIDTH, circleAlpha, font, image, startPygame, xy
+from ui import palette
+from ui.utils import HEIGHT, PANEL, WIDTH, circleAlpha, font, image, marker, ring, startPygame, xy
 
 JACK = (255, 140, 0)
 TEXT = (230, 230, 230)
 DIM = (150, 150, 160)
 ERROR = (255, 120, 120)
-CANDIDATE = (120, 220, 255, 230)
-SUGGESTED = (255, 210, 90, 255)
 TIMES = ["I", "II", "III", "IV", "V"]
 
 
@@ -83,7 +82,7 @@ class Client:
             return "Paused" if self.paused else "Watching"
         if self.turn.awaitingResult is not None:
             what = "search" if isinstance(self.turn.awaitingResult, PoliceSearch) else "arrest"
-            return f"What did the {what} at {self.turn.awaitingResult.at.id} find?"
+            return f"What did the {what} at {spot(self.turn.awaitingResult.at)} find?"
         if self.turn.choices:
             return "Which move?"
         state = s.game.fsm.currentState
@@ -158,10 +157,10 @@ class Client:
         self.turn.reset()
         if not errors and self.session.seats[Side.police] == Seat.mirrored and isinstance(cmd, PoliceSearch):
             found = cmd.at in self.session.game.trackingFacade.publicRecord.cluesTonight
-            self.messages = [(f"Tell them: {'a CLUE' if found else 'nothing'} at {cmd.at.id}", JACK)]
+            self.messages = [(f"Tell them: {'a CLUE' if found else 'nothing'} at {spot(cmd.at)}", JACK)]
         if not errors and self.session.seats[Side.police] == Seat.mirrored and isinstance(cmd, PoliceArrest):
             if not self.session.over:
-                self.messages = [(f"Tell them: nobody at {cmd.at.id}", JACK)]
+                self.messages = [(f"Tell them: nobody at {spot(cmd.at)}", JACK)]
 
     def choose(self, cmd: Command):
         ready = self.turn.choose(cmd)
@@ -261,21 +260,30 @@ class Client:
             self.drawDraft()
         elif not self.watching and not s.over and self.turn.awaitingResult is None:
             for loc in self.turn.targets():
-                circleAlpha(self.screen, CANDIDATE, xy(loc), 13, width=3)
-            tips = self.suggestions()
-            target = TurnInput.target(tips[0].command) if tips else None
-            if target is not None:
-                circleAlpha(self.screen, SUGGESTED, xy(target), 17, width=4)
+                ring(self.screen, palette.CLICKABLE, xy(loc), 13)
+            self.drawSuggestions()
         if self.turn.awaitingResult is not None:
-            circleAlpha(self.screen, SUGGESTED, xy(self.turn.awaitingResult.at), 17, width=4)
+            ring(self.screen, palette.SUGGESTED, xy(self.turn.awaitingResult.at), 18, width=4)
         self.shown = self.buttons()
         self.panel.draw(self.header(), self.prompt(), [] if self.draft else self.suggestions(),
                         self.shown, self.messages, self.log)
 
+    def drawSuggestions(self):
+        """The suggested targets: a white ring with the rank (1 = best), as listed in the panel."""
+        for rank, tip in reversed(list(enumerate(self.suggestions(), start=1))):
+            target = TurnInput.target(tip.command)
+            if target is None:
+                continue
+            x, y = xy(target)
+            ring(self.screen, palette.SUGGESTED, (x, y), 18 if rank == 1 else 15, width=4 if rank == 1 else 2)
+            marker(self.screen, (20, 16, 24), (x + 17, y - 17), 9, outline=palette.OUTLINE_LIGHT)
+            num = font(20, True).render(str(rank), True, (255, 255, 255))
+            self.screen.blit(num, num.get_rect(center=(x + 17, y - 17)))
+
     def drawDraft(self):
         d = self.draft
         for loc in d.candidates():
-            circleAlpha(self.screen, CANDIDATE, xy(loc), 13, width=3)
+            ring(self.screen, palette.CLICKABLE, xy(loc), 13)
         colors = self.session.game.policeColorMap
         officers = [ActorType.police_1, ActorType.police_2, ActorType.police_3, ActorType.police_4, ActorType.police_5]
         for officer, loc in zip(officers, d.officers):
@@ -284,9 +292,9 @@ class Client:
             num = font(20, True).render(officer.value.split("-")[-1], True, (255, 255, 255))
             self.screen.blit(num, num.get_rect(center=xy(loc)))
         for loc in d.murders:
-            circleAlpha(self.screen, (255, 140, 0, 230), xy(loc), 11)
+            marker(self.screen, palette.CRIME, xy(loc), 11, outline=palette.OUTLINE_LIGHT)
         if d.hideout is not None:
-            circleAlpha(self.screen, (0, 255, 0, 200), xy(d.hideout), 11)
+            marker(self.screen, palette.HIDEOUT, xy(d.hideout), 11, outline=palette.OUTLINE_LIGHT)
 
     # ---------- the loop ----------
 

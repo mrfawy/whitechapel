@@ -101,7 +101,7 @@ def test_the_police_assistant_from_setup_to_a_search_result():
     click(c, spot)
     if c.turn.choices:
         press(c, buttonWith(c, "searches"))
-    assert c.prompt() == f"What did the search at {spot.id} find?"
+    assert c.prompt() == f"What did the search at spot {spot.label} find?"  # the printed number
     press(c, "Clue found")
     assert spot in c.session.game.trackingFacade.publicRecord.cluesTonight
 
@@ -152,7 +152,7 @@ def test_the_jack_assistant_tells_what_to_answer_to_a_search():
     if c.turn.choices:
         press(c, buttonWith(c, "searches"))
     found = spot in tf.publicRecord.cluesTonight
-    assert c.messages and c.messages[0][0] == f"Tell them: {'a CLUE' if found else 'nothing'} at {spot.id}"
+    assert c.messages and c.messages[0][0] == f"Tell them: {'a CLUE' if found else 'nothing'} at spot {spot.label}"
 
 
 # ---------- watching ----------

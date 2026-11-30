@@ -5,7 +5,8 @@ import pygame
 from components.graph.JackLocation import JackLocation
 from components.track.BeliefTracker import BeliefTracker
 from components.track.JackTracker import JackTracker
-from ui.utils import circleAlpha, fa, image, xy
+from ui import palette
+from ui.utils import circleAlpha, fa, image, marker, xy
 
 
 class UIJack:
@@ -18,16 +19,16 @@ class UIJack:
 
     def draw(self):
         if self.beliefTracker.enabled:  # off in police_belief=False runs
-            self.draw_belief(self.beliefTracker.calcHideoutBelief(), 0, 255, 0)
-        if self.jackTracker.jackGoal:
-            self.draw_belief({self.jackTracker.jackGoal: 1.0}, 0, 255, 0)  # the real hideout
+            self.draw_belief(self.beliefTracker.calcHideoutBelief(), palette.HIDEOUT_BELIEF)
+        if self.jackTracker.jackGoal:  # the real hideout (only where the engine knows it)
+            marker(self.screen, palette.HIDEOUT, xy(self.jackTracker.jackGoal), 11, outline=palette.OUTLINE_LIGHT)
         if self.beliefTracker.enabled:
-            self.draw_belief(self.beliefTracker.calcBelief(), 255, 0, 0)
+            self.draw_belief(self.beliefTracker.calcBelief(), palette.LOCATION_BELIEF)
 
-    def draw_belief(self, belief: Dict[JackLocation, float], r, g, b):
+    def draw_belief(self, belief: Dict[JackLocation, float], color):
         for loc, prob in belief.items():
             if prob > 0:
-                circleAlpha(self.screen, (r, g, b, max(30, int(fa(prob)))), xy(loc), 10)
+                circleAlpha(self.screen, (*color, max(30, int(fa(prob)))), xy(loc), 10)
 
     def draw_jack(self):
         if not self.jackTracker.jackLoc:

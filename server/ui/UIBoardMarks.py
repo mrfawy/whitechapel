@@ -2,7 +2,8 @@
 
 import pygame
 
-from ui.utils import circleAlpha, xy
+from ui import palette
+from ui.utils import marker, ring, xy
 
 
 class UIBoardMarks:
@@ -12,12 +13,12 @@ class UIBoardMarks:
     def draw(self):
         pr = self.tf.publicRecord
         for loc in pr.crimeScenesEarlier:
-            circleAlpha(self.screen, (255, 140, 0, 120), xy(loc), 9)
+            marker(self.screen, palette.CRIME, xy(loc), 8, alpha=150)
         for loc in pr.crimeScenesTonight:
-            circleAlpha(self.screen, (255, 140, 0, 230), xy(loc), 11)
+            marker(self.screen, palette.CRIME, xy(loc), 11, outline=palette.OUTLINE_LIGHT)
         for loc in pr.emptyTonight:
-            circleAlpha(self.screen, (255, 255, 255, 230), xy(loc), 9, width=3)
+            ring(self.screen, palette.CLUE, xy(loc), 10)
         for loc in pr.cluesTonight:
-            circleAlpha(self.screen, (255, 255, 255, 230), xy(loc), 9)
+            marker(self.screen, palette.CLUE, xy(loc), 10)
         for loc in pr.failedArrestsTonight:
-            circleAlpha(self.screen, (200, 0, 200, 220), xy(loc), 9, width=4)
+            marker(self.screen, palette.FAILED_ARREST, xy(loc), 10, outline=palette.OUTLINE_LIGHT)

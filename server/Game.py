@@ -1,28 +1,16 @@
 from enum import Enum
-import random
-from components.graph.GraphFacade import GraphFacade
-import networkx as nx
-from collections import deque
-import GraphTraversal as gt
-import GraphLoader as gl
-import NavTree as nt
-import GameUtils
-import GameState
-
+import logging
+import sys
+import uuid
 
 from pymitter import EventEmitter
 
-# notes:
-# 3rd night : 1st move is consumed to move to second murder
-
-import logging
-import sys
+import GraphLoader as gl
+from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorType, GameReset
 from fsm.GameEndState import GameEndState, GameStatusReason
-
 from fsm.GameFSM import GameFSM
-import uuid
 
 
 class GameStatus(Enum):
@@ -62,171 +50,14 @@ class Game:
         belief=False: no police belief tracking (faster; see BeliefTracker)."""
         self.reset(seed, belief)
         logging.info("=======")
-
         self.id = id if id else uuid.uuid4()
-        self.currentState = None
-        self.turn = None
-        self.gameOver = False
-        self.cache = {}
-        # self.gPolice = gl.calcPoliceGraph(self.g)
-        # self.gJack = gl.calcJackGraph(self.g)
-        self.navGraph = nt.create()
-        self.kills = []
-        self.clues = []
-        # self.kSteps = 0
-        self.hideouts = []
-        self.currentNight = {
-            "id": self.trackingFacade.getNight(),
-            "moves": GameUtils.getDefaultMoves(),
-            "police": GameUtils.getDefaultPolice(5),
-            "searches": {},
-        }
-        self.highlightedCrossings = []
-        self.highlightedSpots = []
-        self.highlightedEdges = []
-        # self.advanceNight()
-
-    def getPossibleStartLocations(self):
-        base = ["n40", "n62", "n298", "n328", "n356", "n380", "n381", "n404"]
-        return base
-
-    def addKill(self, startIdx):
-        nt.addNewNode(self.navGraph, startIdx, self.g)
-        if startIdx not in self.clues:
-            self.kills.append(startIdx)
-        # self.startMove(self.getCurrentMove()["id"])
-        self.cacheCandidates()
-
-    def moveStep(self, isCoach=False, isAlley=False):
-        validMoveExists = False
-        if isCoach:
-            if self.currentNight["coachLeft"] > 0:
-                self.advanceJack(isCoach=True)
-                self.advanceJack(isCoach=True)
-                validMoveExists = nt.moveCoachStep(
-                    self.navGraph,
-                    self.g,
-                    self.gJack,
-                    self.kills,
-                    self.clues,
-                    self.kSteps,
-                )
-                self.currentNight["coachLeft"] = self.currentNight["coachLeft"] - 1
-        elif isAlley:
-            if self.currentNight["alleyLeft"] > 0:
-                self.advanceJack(isAlley=True)
-                validMoveExists = nt.moveAlleyStep(
-                    self.navGraph,
-                    self.g,
-                    self.gJack,
-                    self.kills,
-                    self.clues,
-                    self.kSteps,
-                )
-                self.currentNight["alleyLeft"] = self.currentNight["alleyLeft"] - 1
-        else:
-            self.advanceJack()
-            validMoveExists = nt.moveNormalStep(
-                self.navGraph,
-                self.g,
-                self.gJack,
-                self.kills,
-                self.clues,
-                self.kSteps,
-                self.getPoliceList(),
-            )
-
-        if not validMoveExists:
-            self.gameOver = True
-
-        self.kSteps = self.kSteps + 1
-        self.cacheCandidates()
-
-    def advanceNight(self):
-        # print("advance night --------------")
-        if self.currentNight["id"] == len(GameUtils.getNightSpecs()):
-            self.gameOver = True
-        else:
-            # update hideouts
-            if len(self.hideouts) == 0:
-                self.hideouts = nt.getPossibleHideouts(self.navGraph)
-            else:
-                self.hideouts = list(
-                    set(self.hideouts).intersection(
-                        set(nt.getPossibleHideouts(self.navGraph))
-                    )
-                )
-
-            nextNight = next(
-                (
-                    n
-                    for n in GameUtils.getNightSpecs()
-                    if n["id"] == self.currentNight["id"] + 1
-                ),
-                None,
-            )
-
-            if nextNight:
-                self.turn = ""
-                self.gameOver = False
-                self.cache = {}
-                self.navGraph = nt.create()
-                self.kills = []
-                self.clues = []
-                self.kSteps = 0
-                self.currentNight["id"] = nextNight["id"]
-                self.currentNight["coachLeft"] = nextNight["maxCoach"]
-                self.currentNight["alleyLeft"] = nextNight["maxAlley"]
-                self.currentNight["killsLeft"] = nextNight["maxKills"]
-                self.currentNight["moves"] = GameUtils.getDefaultMoves()
-                self.currentNight["searches"] = {}
-                # random.shuffle(self.currentNight['police']) #UNCOMMENT keep order or agents not to confuse RL
-
-                self.cacheCandidates()
-
-            self.changeState(StartMoveState(self))
-
-    def cacheCandidates(self):
-        self.cache["critical"] = nt.calcCandidateScores(
-            self.navGraph, self.kSteps, self.kills, self.clues
-        )
-
-    def getCandidates(self):
-        return self.cache["critical"]
-
-    def futureCandidates(self, k):
-        return nt.calcFutureCandidateScores(
-            self.navGraph,
-            self.g,
-            self.gJack,
-            self.kills,
-            self.clues,
-            self.kSteps,
-            futureDeltaK=k,
-        )
-
-    def searchSpot(self, nodeIdx, hasClue=False):
-        if hasClue:
-            self.clues.append(nodeIdx)
-            # print(f"clues:{self.clues}")
-            nt.searchSpotClue(
-                self.navGraph, nodeIdx, self.clues, self.kSteps, self.kills
-            )
-        else:
-            nt.searchSpotEmpty(self.navGraph, nodeIdx, self.clues, self.kills)
-            if nodeIdx in self.currentNight["searches"]:
-                self.currentNight["searches"][nodeIdx].append(self.kSteps)
-            else:
-                self.currentNight["searches"][nodeIdx] = [self.kSteps]
-
-        self.cacheCandidates()
 
     def getGameSate(self):
         gameState = {
             "id": self.id,
             "state": str(self.fsm.currentState.id),
             "turn": self.trackingFacade.getActiveActor().actorType,
-            "gameOver": self.gameOver,
+            "gameOver": self.getStatus() != GameStatus.IN_PROGRESS,
             "hideouts": [self.trackingFacade.getJackGoal().id],
             "navGraph": gl.getGraphAsJson(self.trackingFacade.beliefTracker.navGraph()),
             "night": {
@@ -253,7 +84,7 @@ class Game:
                 c.id for c in self.trackingFacade.getActiveCrossings()
             ],
             "highlightedSpots": [s.id for s in self.trackingFacade.getActiveSpots()],
-            "highlightedEdges": self.highlightedEdges,
+            "highlightedEdges": [],  # kept until the web client is rebuilt on the play sessions (R12)
             "candidate": [
                 {"node": l.id, "score": s}
                 for l, s in self.trackingFacade.getJackLocBelief().items()

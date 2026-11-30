@@ -1,31 +1,12 @@
-from typing import Dict, List
+import logging
+from typing import List
+
 from pymitter import EventEmitter
 
-import networkx as nx
-from components.graph.JackLocation import JackLocation
 from components.graph.GraphFacade import GraphFacade
-from components.graph.PoliceLocation import PoliceLocation
-from components.track.PoliceTracker import PoliceTracker
-from components.graph.BoardGraph import BoardGraph
-from components.graph.JackGraph import JackGraph
-from events.GameEvent import GameReset, NightAdvanced
-
-from events.JackEvent import (
-    ClueFound,
-    JackArrivedHideout,
-    JackKilled,
-    MoveKind,
-    JackMoved,
-    JackPlaced,
-    JackSelectedHideout,
-    MoveAdvanced,
-)
-import logging
-
-
-import NavTree as nt
-import GraphTraversal as gt
-import networkx as nx
+from components.graph.JackLocation import JackLocation
+from events.GameEvent import NightAdvanced
+from events.JackEvent import ClueFound, JackKilled, JackMoved, JackPlaced, JackSelectedHideout, MoveAdvanced
 
 
 class JackTracker:
@@ -50,15 +31,12 @@ class JackTracker:
         self.jackLoc: JackLocation = None
 
         self.jackGoal: JackLocation = None
-        self.jackGoal_belief: Dict[JackLocation, float] = {}
 
     def onJackPlaced(self, ev: JackPlaced):
         logging.info(f"Jack placed at:{ev.at}")
         self.jackHistory = [ev.at]
         self.killHistory.append(ev.at)
         self.jackLoc = ev.at
-        # update belief
-        self.excludeFromHideoutBelief([self.jackLoc])
 
     def onJackKilled(self, ev: JackKilled):
         # Night 3, the double event: the second kill takes the next cell on the
@@ -83,26 +61,10 @@ class JackTracker:
     def onClueFound(self, ev: ClueFound):
         logging.info(f"Clue Found at:{ev.at}")
         self.clueHistory.append(ev.at)
-        # todo update beliefs
-
-    def excludeFromHideoutBelief(self, exclude: List[JackLocation]):
-        for e in exclude:
-            if e in self.jackGoal_belief:
-                self.jackGoal_belief[e] = 0
-        # find # of nodes with some prob >0
-        nonZeroBel = [l for l, v in self.jackGoal_belief.items() if v > 0]
-        n = len(nonZeroBel)
-        for k in nonZeroBel:
-            self.jackGoal_belief[k] = 1.0 / n
 
     def onJackSelectedHideout(self, ev: JackSelectedHideout):
         logging.info(f"Jack selected hideout at:{ev.at}")
         self.jackGoal = ev.at
-        hideouts = self.graphFacade.getPossibleHideouts()
-        n = len(hideouts)
-        self.jackGoal_belief = {l: 0 for l in self.graphFacade.getAllSpots()}
-        for h in hideouts:
-            self.jackGoal_belief[h] = 1.0 / n
 
     def isClue(self, at: JackLocation) -> bool:
         return at in self.jackHistory

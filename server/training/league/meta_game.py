@@ -45,6 +45,21 @@ class MetaGame:
             value=value,
         )
 
+    def winRate(self, player: Player, opponent: Player) -> float:
+        """`player`'s share of the games won against `opponent`, whichever side it plays."""
+        if player.side == Side.jack:
+            return float(self.wins[self._index(self.jacks, player), self._index(self.police, opponent)])
+        return 1.0 - float(self.wins[self._index(self.jacks, opponent), self._index(self.police, player)])
+
+    def worstCase(self, player: Player) -> float:
+        """`player`'s lowest win rate against any member of the other side."""
+        opponents = self.police if player.side == Side.jack else self.jacks
+        return min(self.winRate(player, o) for o in opponents)
+
+    @staticmethod
+    def _index(players: List[Player], player: Player) -> int:
+        return next(i for i, p in enumerate(players) if p.id == player.id)
+
     @staticmethod
     def _byId(players: List[Player], values: np.ndarray) -> Dict[int, float]:
         return {p.id: float(v) for p, v in zip(players, values)}

@@ -7,8 +7,9 @@ from training.league.models.base import Base
 
 
 class Generation(Base):
-    """One PSRO iteration: a best response per side (`BestResponse`) against the
-    other side's equilibrium mix, then both join the population."""
+    """One league iteration: per side, the main trains and joins the population,
+    then the exploiter trains against the other side's new main and joins too
+    (each run a `BestResponse`)."""
 
     __tablename__ = "generations"
 

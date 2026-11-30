@@ -27,6 +27,7 @@ LEAGUE ?= default  # its data is in training/leagues/<name>/
 GENERATIONS ?= 0  # 0: run forever (resumes where it stopped)
 BUDGET ?=  # decisions per best response (default 50000)
 IMPORTS ?=  # checkpoints that join a new league's population (space-separated)
+LEAGUE_ARGS ?=  # any other league options, e.g. --start-jack <ckpt> --no-exploiters (see --help)
 EVAL_GAMES ?=  # games per evaluation match (default 20)
 
 # watch knobs: make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
@@ -43,7 +44,7 @@ LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
 
-.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status league-tmux league-attach league-stop watch
+.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status league-tmux league-attach league-stop league-best watch
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -90,7 +91,7 @@ league: tensorboard ## Run the self-play league (forever by default; resumes aft
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.league --name $(LEAGUE) \
 		--generations $(GENERATIONS) --envs $(ENVS) \
 		$(if $(strip $(BUDGET)),--budget $(BUDGET)) $(if $(strip $(EVAL_GAMES)),--eval-games $(EVAL_GAMES)) \
-		$(if $(strip $(IMPORTS)),--imports $(IMPORTS)) \
+		$(if $(strip $(IMPORTS)),--imports $(IMPORTS)) $(LEAGUE_ARGS) \
 		2>&1 | tee -a $(LOGS)/league-$(LEAGUE).log
 
 league-tmux: ## Run the league in a detached tmux session (survives logout); same knobs as league
@@ -99,7 +100,7 @@ league-tmux: ## Run the league in a detached tmux session (survives logout); sam
 	else \
 		tmux new-session -d -s league-$(LEAGUE) "PATH='$$PATH' make -C $(CURDIR) league LEAGUE=$(LEAGUE) GENERATIONS=$(GENERATIONS) \
 			ENVS=$(ENVS) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) $(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) \
-			$(if $(strip $(IMPORTS)),IMPORTS='$(IMPORTS)') \
+			$(if $(strip $(IMPORTS)),IMPORTS='$(IMPORTS)') $(if $(strip $(LEAGUE_ARGS)),LEAGUE_ARGS='$(LEAGUE_ARGS)') \
 			TB_HOST=$(TB_HOST)"; \
 		echo "league $(LEAGUE) running in tmux session league-$(LEAGUE): make league-attach (detach: Ctrl-b d)"; \
 	fi
@@ -117,6 +118,9 @@ league-stop: ## Stop the league in its tmux session (Ctrl-C); make league / leag
 	fi; \
 	pkill -f "training[.]league --name $(LEAGUE) " 2>/dev/null; \
 	echo "league $(LEAGUE) stopped"
+
+league-best: ## Copy each side's deployment pick to training/deploy/<LEAGUE>/ (jack.pt, police.pt, pick.txt)
+	@uv run --group train python -m training.league --name $(LEAGUE) --best
 
 league-status: ## The league's players and ratings, best first
 	@uv run --group train python -m training.league --name $(LEAGUE) --status

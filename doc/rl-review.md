@@ -31,7 +31,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 
 ## Where we are
 
-**Steps 1–8 are done** (belief tracker, env-correctness batch, PettingZoo env, Tianshou training, scripted bots and the training runner, GNN, the first self-play league and its long run). The GNN passed J0 and J1 (one night); the flat MLP couldn't pass J0. **Decided:** the league is PSRO with a Nash meta-solver (R6.3), replacing the first league's Elo, opponent weighting and hurdle. See [section 6](#6-order-of-work) for the full order of work.
+**Steps 1–8 are done** (belief tracker, env-correctness batch, PettingZoo env, Tianshou training, scripted bots and the training runner, GNN, the first self-play league and its long run). The GNN passed J0 and J1 (one night); the flat MLP couldn't pass J0. **Decided:** the league is a PSRO meta-game with a Nash solver plus a main and an exploiter per side (R6.3), replacing the first league's Elo, opponent weighting and hurdle. See [section 6](#6-order-of-work) for the full order of work.
 
 **What training has taught us so far:**
 - **The pipeline works:** on one fixed game (`FIXED_SEED=3`) even a flat MLP reaches 60–74% (R6.1).
@@ -42,9 +42,21 @@ Each item gives the problem (as found in the original code), the decision, and w
 - **Speed:** the env is 12× faster when nobody reads the police belief; the belief tracker itself stays as it is (vectorising gave only ~20%), so police training scales with more cores (P1).
 - **The first long league run** (Elo league, 142 generations, ~2 days on `srv`): the networks learned (Jack against random police 0% → 80%), but against the strongest opponents the scripted bots stayed as good or better, because the league's design wasted most of the training (R6.3, "The first long run").
 
-**Next actions, in order:**
-1. **Long PSRO run on `srv`** (3-layer networks, with the old league's equilibrium networks imported as starting members): `make remote-league`. Watch it in TensorBoard (`league-<name>`: the game's value, each side's champion rating, the yardstick against every bot) and with `make remote-status`.
-2. **Then, depending on what it shows:** a bigger budget per generation, or exploiters (AlphaStar) if it stalls (R6.3); later, Jack choosing where to kill (R6.3, "Missing decisions").
+**The training strategy** (R6.3 has the details):
+- **Goal:** one Jack network and one police network strong enough to play people, including a human who adapts mid-game. So what counts is how exploitable each *single* network is, not only how a mix of networks does on average.
+- **The league:** a population per side (scripted bots, imported networks, every trained snapshot) and the table of match results between them. Its **Nash equilibrium** (PSRO's meta-game) gives the mixes and the ratings, so copies and weak players never crowd out the strong ones (the first league's failure).
+- **Roles, per side:**
+  - a **main**, the network we'll deploy, continued every generation against fixed shares of the other side's population (its Nash mix, its main, its exploiter, everyone alike)
+  - an **exploiter**, trained only against the other side's current main to find its habits, a stand-in for an adaptive human; it restarts from scratch now and then to look for new ones
+- **Every run trains its whole budget**; a snapshot is the network at the end of the run.
+- **Rewards:** win or lose (±1), plus potential-based shaping. Jack is pulled towards his hideout; the police are pulled towards Jack's true position, which they can only follow through their belief, and towards a sharper belief. The police critic also sees the hidden truth and distances to it.
+- **Measures** (TensorBoard `league-<name>`): the game's value, each main's rating and worst case, the yardstick against every scripted bot, and how well each exploiter beats the main it targets (exploitability).
+- **Deployment pick:** per side, the main snapshot with the highest **worst case**: its lowest win rate against any opponent it has ever played, every exploiter included. `make remote-best` (or `make league-best` on the machine itself) copies the two picks to `training/deploy/<league>/` (`jack.pt`, `police.pt`, `pick.txt`), so at the end of a run the two networks to deploy are known and pulled, and the training machine isn't needed any more.
+
+**Where the runs are, and next actions in order:**
+1. **League `psro` on `srv`** (mains only: the PSRO stage, 3-layer networks, the old league's equilibrium networks imported): let the mains get decent, about a day. Watch it in TensorBoard (`league-psro`) and with `make remote-status LEAGUE=psro`.
+2. **Then mains and exploiters:** a new league that imports `psro`'s networks and the seven seeds from the first league, and starts each main from `psro`'s latest main (`--start-jack`, `--start-police`).
+3. **Then, depending on what it shows:** a bigger budget per generation or longer matches; later, Jack choosing where to kill (R6.3, "Missing decisions").
 
 **Also pending (own PR, any time):** R11, which removes the legacy game code and brings the client up to the current rules (search/clue/arrest flow, coach/alley, declare).
 
@@ -501,7 +513,7 @@ Each side climbs its own **ladder of ever-stronger frozen opponents**: scripted 
 | P2 | `wander`, then `evasive` Jack | whole game | police beat them more often than `heuristic` police do (Jack wins < 10% / < 17%) | |
 | P3 | trained Jacks (frozen GNN checkpoints from Jack's ladder, e.g. the stage-0 graduate) | whole game | police beat them more often than `heuristic` police do | |
 
-**Then the self-play league** (R6.3, PSRO): each generation, Jack and police each train a best response against the other side's equilibrium mix, in a population seeded with the scripted bots (and any imported networks). Pass: the champions' ratings and the game's value move, and the champions keep beating the fixed scripted bots (the yardstick, R6.4).
+**Then the self-play league** (R6.3): each generation, each side's main trains against a mix of the other side's population (its Nash mix, its main, its exploiter, everyone), and each side's exploiter trains against the other side's new main, in a population seeded with the scripted bots (and any imported networks). Pass: the mains' ratings, worst cases and yardstick rise, and the exploiters find it ever harder to beat them (R6.4).
 
 **The runner** (`training/train.py`, `make train`) trains any rung by hand; the league calls the same training step (`train.run`):
 - `--side jack|police`: the learner.
@@ -556,53 +568,62 @@ The bots double as the R7 baselines and keep a share of the self-play pool (R6.3
 
 Over whole games the heuristic police's hideout belief narrows night after night, so they wait ever closer to Jack's home; the best scripted Jack (`evasive`) escapes only 17% of the time. That is J1's bar.
 
-#### R6.3 The self-play league: PSRO (`training/league/`, `make league`)
-**Goal:** start it on a machine, come back days later to strong Jack and police networks, with no manual steps.
+#### R6.3 The self-play league: PSRO with mains and exploiters (`training/league/`, `make league`)
+**Goal:** start it on a machine, come back days later to strong Jack and police networks, with no manual steps; strong enough to face a human who adapts mid-game.
 
-**The algorithm:** Policy Space Response Oracles (PSRO, Lanctot et al. 2017) with a Nash meta-solver. It's built for exactly our kind of game, two players, zero-sum, hidden information, and it captures the user's intention: train mostly against the opponents that are really strong, keep older ones only while they still matter, and never let a crowd of mediocre copies take over.
-- **Population:** each side's scripted bots, any **imported** networks, and one **champion** per side from every generation.
+**The algorithm:** a population and its meta-game, as in Policy Space Response Oracles (PSRO, Lanctot et al. 2017), with AlphaStar's league roles (Vinyals et al. 2019): per side, one **main** and one **exploiter**.
+- **Population:** each side's scripted bots, any **imported** networks, and every main and exploiter **snapshot** (the network at the end of a training run).
 - **Meta-game:** the table of match results between the two populations: `wins[j, p]` = Jack j's win rate against police p (every pair plays one match, *default 20 whole games, fixed seeds per pairing*).
 - **Equilibrium:** the table's Nash equilibrium (a small linear program, `nash.py`) gives each side a **mix**, a probability per member. Dominated players and copies get weight 0, however many there are.
 - **Ratings (Nash averaging, Balduzzi et al. 2018):** a player's rating is its win rate against the other side's mix. Unlike Elo, beating many weak players doesn't raise it, and copies don't change anyone's rating.
 
-**One generation:**
-1. **Solve** the meta-game: each side's mix.
-2. **Best responses:** per side (Jack, then police), train against the other side's mix, one member drawn per game (`PolicyMix`, `rl/policies/mix.py`), for the **whole budget** *(default 50k decisions, whole games)*, no early stop. Each side starts from its **latest champion** (the `plain` network, random weights, in generation 1): `--init`.
-3. **Champions:** the network at the **end** of each run (`last.pt`) joins the population and plays every opponent. Not the run's "best" checkpoint: its first evaluation, at 0 decisions, counts too, so "best" can be the untrained starting network (in the first league, 32 of 71 Jack and 39 of 71 police "new" networks were copies of their parents), and the best of several noisy evaluations favours a lucky one.
-4. **Solve again:** new ratings and weights. **Prune** each side to *(default 20)* networks: those outside the mix go first, lowest rated first; never the bots or the latest champion.
+**Why mains and exploiters, not only PSRO's mix:** PSRO's guarantee is for the equilibrium *mix*, and only over the population trained so far. A human who adapts mid-game can spot which network they face and exploit its habits for the rest of the game, so what matters for deployment is how exploitable each single network is. An **exploiter** is a stand-in for that human: a learner trained only against the current main, to find its habits and punish them. The main then trains against the exploiters too.
 
-**Imports and network shapes:** `--imports` (`make league IMPORTS="…"`) adds checkpoints to a new league's population. A checkpoint stores its own shape (`net`, `hidden`, `layers`), so every member loads as it was trained, whatever its layer count: the new 3-layer champions and 2-layer imports play each other. A best response keeps its parent's shape (`--init`); the league's `hidden`/`layers` *(default 64, 3)* only shape the `plain` networks.
+**One generation:**
+1. **Mains:** per side (Jack, then police), the main continues from its latest snapshot (generation 1: `--start-jack` / `--start-police`, else the `plain` network, random weights) and trains for the **whole budget** *(default 50k decisions, whole games)*, no early stop, against fixed shares of the other side's population (`mixes.mainMix`), one opponent drawn per game (`PolicyMix`):
+   - **Nash** *(40%)*: by the other side's equilibrium mix, so the strong opponents come up most and copies get nothing
+   - **main** *(20%)*: the other side's current main
+   - **exploiter** *(20%)*: the other side's current exploiter
+   - **uniform** *(20%)*: every member alike, for variety
+
+   A group with nobody in it (no exploiter yet, in generation 1) gives its share to the others. Both main snapshots join the population.
+2. **Exploiters:** per side, the exploiter trains only against the other side's **new** main. It continues from its last snapshot, or restarts from scratch (`plain`) once it has beaten the main *(70%)* of the time at the end of a run, or after *(3)* generations, so it keeps looking for new weaknesses. Both exploiter snapshots join.
+3. **Matches and the equilibrium:** every pair that hasn't met plays a match; then **prune** each side to *(default 20)* networks (those outside the Nash mix first, lowest rated first; never the bots, the latest main or the current exploiter) and solve again.
+
+**Snapshots are the end of each run** (`last.pt`), not the run's "best" checkpoint: its first evaluation, at 0 decisions, counts too, so "best" can be the untrained starting network (in the first league, 32 of 71 Jack and 39 of 71 police "new" networks were copies of their parents), and the best of several noisy evaluations favours a lucky one.
+
+**Deployment** (`deployment.py`): per side, the **active main snapshot with the highest worst case**, its lowest win rate against any opponent it has ever played (every exploiter the league produced, the bots, the imports), ties broken by the average: the network hardest to beat by anything the league has produced. Only active mains are candidates, because they've played the whole current population, so their worst cases compare fairly. `make league-status` lists the top five per side; `make league-best` copies the two picks to `training/deploy/<league>/` (`jack.pt`, `police.pt`, and `pick.txt` with each pick's name, generation, worst case, average and source); `make remote-best` does that on the training machine and pulls the folder back. How well the latest exploiter beats the main (`exploit/…` in TensorBoard) estimates how exploitable the main is.
+
+**Imports, starts and network shapes:** `--imports` (`make league IMPORTS="…"`) adds checkpoints to a new league's population; `--start-jack` / `--start-police` set where each main starts (to carry a league's progress into a new one). A checkpoint stores its own shape (`net`, `hidden`, `layers`), so every member loads as it was trained, whatever its layer count: 3-layer snapshots and 2-layer imports play each other. A run keeps its parent's shape (`--init`); the league's `hidden`/`layers` *(default 64, 3)* only shape the `plain` networks.
 
 **Registry:** one sqlite file per league, `training/leagues/<name>/league.sqlite` (gitignored), only through SQLAlchemy ORM models:
 
 | Table | Holds |
 |---|---|
-| `players` | id, side, kind (bot / network), name (unique per side: `random` plays both), checkpoint path, parentId, generation (none for bots and imports), rating and weight (from the latest equilibrium), games played, active (false once pruned), created |
+| `players` | id, side, kind (bot / network), role (main / exploiter; none for bots and imports), name (unique per side: `random` plays both), checkpoint path, parentId, generation, rating and weight (from the latest equilibrium), games played, active (false once pruned), created |
 | `matches` | jackId, policeId, games, jackWins, arrests, seed, created: real results only, so the table can always be rebuilt |
 | `generations` | value (Jack's equilibrium win rate once done), started, finished (empty: running or interrupted) |
-| `best_responses` | generation, side, parentId and init (the starting checkpoint), training run, best checkpoint, trainRate and randomRate (the learner's and a random learner's win rate against the mix), championId, started, trained |
+| `best_responses` | one training run: generation, side, role, parentId and init (the starting checkpoint), training run, snapshot checkpoint, trainRate and randomRate (the learner's and a random learner's win rate against its opponents at the end), championId (the snapshot's player), started, trained |
 | `flags` | milestones passed, e.g. `bootstrapped` |
 
 **Bootstrap** (new registry): the bots of both sides (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`) and the imports, then a match between every pair and the first equilibrium. An interrupted bootstrap completes on the next start.
 
 **Unattended running:**
-- Each step is a transaction, so a crash or reboot resumes where it stopped (`make league` restarts the loop): a finished best response isn't retrained, a champion joins only once, and only the missing matches are played.
-- Each best response is an ordinary TensorBoard run. The league adds its own curves (`league-<name>`): `league/value` (the game's value), each side's population, support (members in the mix), champion rating, training and random-learner rates, the **yardstick** (`yardstick/jack_vs_<bot>`, `yardstick/police_vs_<bot>`: the champion's win rate against each scripted bot of the other side), and the bots' ratings.
-- `make league-status` lists each side's members with rating, weight and checkpoint path, so `make watch` can play any of them.
+- Each step is a transaction, so a crash or reboot resumes where it stopped (`make league` restarts the loop): a finished run isn't retrained, a snapshot joins only once, and only the missing matches are played.
+- Each training run is an ordinary TensorBoard run. The league adds its own curves (`league-<name>`): `league/value` (the game's value), each side's population and support (members in the mix), `main/<side>_rating` and `main/<side>_worst_case`, `exploit/<side>_exploiter_vs_main`, `train/<side>_<role>_rate` (and the random learner's), the **yardstick** `yardstick/<side>_vs_<bot>` (the main against each scripted bot of the other side, comparable whatever the population holds), and the bots' ratings.
+- `make league-status` lists each side's members with rating, weight, worst case, role and checkpoint path, so `make watch` can play any of them.
 - **Worker processes start with spawn, not fork** (`train.vectorEnv`). A forked worker copies the parent's memory, including PyTorch's internal locks; once the parent has run a network, a worker running a network opponent can wait forever on a lock copied while held. Test: `test_workers_with_a_network_opponent_do_not_hang`.
 
 **Code** (`training/league/`, one class per file):
-- `models/`: `Player`, `Match`, `Generation`, `BestResponse`, `Flag`, the `PlayerKind` enum and the declarative `Base`.
+- `models/`: `Player`, `Match`, `Generation`, `BestResponse`, `Flag`, the `PlayerKind` and `Role` enums and the declarative `Base`.
 - `registry.py`: `Registry`, every query and update through the ORM; each write is one transaction (rolled back on error).
-- `meta_game.py`: `MetaGame`, the table and its solution; `nash.py`: the linear programs; `equilibrium.py`: `Equilibrium` (mixes, ratings, value).
+- `meta_game.py`: `MetaGame`, the table, its solution, win rates and worst cases; `nash.py`: the linear programs; `equilibrium.py`: `Equilibrium` (mixes, ratings, value); `mixes.py`: a main's opponent mix.
 - `league.py`: `League`; `league_config.py`: `LeagueConfig`; `matches.py`: `play()`, the evaluation games; `match_result.py`: `MatchResult`; `paths.py`: checkpoint paths relative to `server/`, so a registry copied between machines still finds its networks; `standings.py`; `__main__.py`: the command line.
-- **Tests:** `tests/rl/test_league.py`, with stand-ins for games and training.
+- **Tests:** `tests/rl/test_league.py`, with stand-ins for games and training (`tests/rl/league_fakes/`).
 
-**Compute:** police training runs at the belief tracker's speed (P1), and so does Jack's whenever the police mix holds `heuristic` or a network. Each generation trains both sides for the full budget, then the two champions play the population (about 20 players per side).
+**Compute:** police training runs at the belief tracker's speed (P1), and so does Jack's whenever the police mix holds `heuristic` or a network. Each generation has four training runs (two mains, two exploiters), then the four snapshots play the population (about 20 players per side). `--no-exploiters` halves the training, back to plain PSRO-style mains.
 
 **Missing decisions:** Jack doesn't yet choose where to kill: the murder spot is a random red spot and the Time of the Crime is random (`fsm/Hell.py`, G5), the women and wretched aren't modelled, and "kill or wait" is skipped. The network does see the result: `crime_scene_tonight` (both spots on night 3) and `crime_scene_earlier` per spot, and the night as a one-hot input every node receives. Choosing the murder spot is part of Jack's strategy (it starts the trail to his hideout), so it's a candidate for a later step.
-
-**Later, if the league stalls:** exploiters (AlphaStar), extra learners trained only against the current best to expose its weaknesses.
 
 ##### What the first long run taught us
 The first league (league `main`, 142 generations over ~2 days on `srv`) alternated sides, one learner per generation, against a PFSP-weighted mix of the other side's pool (weight `(1 − p)²` by Elo, plus a 20% uniform share), and kept a candidate if it out-rated its parent or beat the mix by 10 points more than a random learner. **What it showed** (20-game matches):
@@ -621,8 +642,8 @@ The first league (league `main`, 142 generations over ~2 days on `srv`) alternat
 5. **Elo misled:** the Jack networks topped the ratings by beating weak police networks. By Nash averaging over the same matches, the best Jack networks rate 36% against `evasive`'s 28%, and the best police networks tie `heuristic` at 64%. These networks (Jack g125, g127, g129, g139; police g138, g140, g142, the old equilibrium's members) are kept in `training/seeds/` as imports for the PSRO league.
 
 #### R6.4 Evaluation and metrics
-- **In the league:** each champion plays a match *(default 20 whole games, fixed seeds per pairing)* against every member of the other side's population, scripted bots included; the meta-game table, the equilibrium and the ratings come from these (R6.3).
-- **Yardstick:** every generation logs each champion's win rate against every scripted bot of the other side (`yardstick/…`), comparable across generations whatever the population holds. If 20 games prove too noisy, a periodic longer match (e.g. 200 games) against the bots can be added.
+- **In the league:** each new snapshot plays a match *(default 20 whole games, fixed seeds per pairing)* against every member of the other side's population, scripted bots included; the meta-game table, the equilibrium and the ratings come from these (R6.3).
+- **Yardstick:** every generation logs each main's win rate against every scripted bot of the other side (`yardstick/…`), comparable across generations whatever the population holds. If 20 games prove too noisy, a periodic longer match (e.g. 200 games) against the bots can be added.
 - **Game outcomes** come from the env's `info`, never from reward sums.
 - **TensorBoard** (`training/logs/tb/<run>`):
   - **Logged now:** Tianshou's train/test stats (returns, episode lengths), its update stats (actor, critic and entropy losses), and the learner's evaluation rate `eval/<metric>_rate` (win or arrest) against a random learner's `eval/random_<metric>_rate`.
@@ -716,7 +737,8 @@ The first league (league `main`, 142 generations over ~2 days on `srv`) alternat
 | 6 | GNN with per-node policy head, separate actor/critic | R3 | **done, brought forward**: passes stage 0 (2 layers: 55% at ~20k decisions) |
 | 7 | The first self-play league (sqlite registry via SQLAlchemy, PFSP opponent mix, hurdle, Elo, pruning, resume); replaces the manual ladder | R6.3, S4, R9 | **done** (`331c93e`) |
 | 8 | The first long league run, on `srv` (rsync, tmux, remote targets) | R6.3 | **done**: the networks learned, but the design wasted most of the training (R6.3, "The first long run") |
-| 9 | PSRO league: Nash meta-solver, Nash-averaging ratings, both sides per generation, full budgets, champions from the end of each run, imports, yardstick; 3-layer networks; police distance shaping and the critic's distance fields; shapers as classes | R5, R6.3, R6.4 | **built**; long run next |
+| 9 | PSRO league: Nash meta-solver, Nash-averaging ratings, both sides per generation, full budgets, snapshots from the end of each run, imports, yardstick; 3-layer networks; police distance shaping and the critic's distance fields; shapers as classes | R5, R6.3, R6.4 | **built**; running on `srv` (league `psro`) |
+| 10 | Mains and exploiters per side (AlphaStar roles) on the PSRO meta-game; worst-case deployment pick and `league-best`/`remote-best`; `--start-jack`/`--start-police`; `LEAGUE_ARGS` | R6.3 | **built**; next run |
 | any time | Remove the legacy game code; update the client and its server API to the current rules (one PR) | R11 | inventory ready (R11) |
 | later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
 
@@ -729,11 +751,13 @@ From `server/`, or use the top-level shortcuts in brackets:
 | `make test` [`make test-server`] | run the tests |
 | `make train` | start TensorBoard in the background (skipped if it's already up), then train one rung (R6.1); knobs `SIDE` (jack/police), `OPPONENT` (a policy name or a checkpoint `.pt`), `EPISODE` (night/game), `METRIC` (win/arrest), `TARGET` / `PASS_AT`, `DECISIONS EPOCH ENVS EVAL`, `FIXED_SEED` (replay one game every episode, as a pipeline check), `INIT` (start from a checkpoint), `JACK_DISTANCE` (Jack's distance-shaping weight), `NET` (`gnn` default, or `mlp`), `LAYERS` (default 2), `HIDDEN` (default 64) |
 | `make stage0` [`make train-stage0`] | J0: `make train` with Jack against random police, one night |
-| `make league` | run the PSRO league (R6.3), forever by default; resumes after a crash; knobs `LEAGUE` (name, default `default`), `GENERATIONS` (0 = forever), `BUDGET` (decisions per best response), `EVAL_GAMES`, `ENVS`, `IMPORTS` (checkpoints that join a new league, space-separated) |
-| `make league-status` | each side's members with rating and weight, best first, with checkpoint paths (for `make watch`) |
+| `make league` | run the PSRO league (R6.3), forever by default; resumes after a crash; knobs `LEAGUE` (name, default `default`), `GENERATIONS` (0 = forever), `BUDGET` (decisions per best response), `EVAL_GAMES`, `ENVS`, `IMPORTS` (checkpoints that join a new league, space-separated), `LEAGUE_ARGS` (any other league option, e.g. `--start-jack <ckpt> --no-exploiters`; `python -m training.league --help`) |
+| `make league-status` | each side's members with rating, weight, worst case and role, best first, with checkpoint paths (for `make watch`), and the top deployment picks |
+| `make league-best` | copy each side's deployment pick to `training/deploy/<LEAGUE>/` (`jack.pt`, `police.pt`, `pick.txt`) |
 | `make league-tmux` / `league-attach` / `league-stop` | run the league in a detached tmux session that survives logout (same knobs as `make league`); attach to it (detach: Ctrl-b d); stop it with Ctrl-C, after which `make league` or `league-tmux` resumes it |
 | `make remote-push` / `remote-setup` [top level] | copy the code to the training machine (`REMOTE`, default `srv`; rsync, no git there) / install its training dependencies |
 | `make remote-league` / `remote-status` / `remote-stop` [top level] | start or resume / show / stop league `LEAGUE` there, in tmux (same knobs as `make league`) |
+| `make remote-best` [top level] | pick league `LEAGUE`'s deployment networks on the training machine and copy them to `server/training/deploy/<LEAGUE>/` |
 | `make remote-pull` [top level] | copy the registries, checkpoints and TensorBoard logs back |
 | `make tunnel` [top level] | forward the training machine's TensorBoard to http://localhost:6007 |
 | `make tensorboard` / `make tensorboard-stop` | start / stop TensorBoard at http://localhost:6006 |
@@ -748,7 +772,7 @@ From `server/`, or use the top-level shortcuts in brackets:
 **On the training machine** (`srv`, 4 cores / 8 threads, 14 GiB RAM, no GPU; LAN 192.168.10.72):
 1. From this machine: `make remote-push` (the code, plus `training/seeds/`) and `make remote-setup` (uv and make come from `srv`'s package manager; uv lives in `~/.local/bin`, which the remote targets put on the PATH).
 2. `make remote-league LEAGUE=<name> [IMPORTS="…"]`: the league runs in tmux there, and TensorBoard listens on the LAN at http://192.168.10.72:6006 (or `make tunnel`).
-3. `make remote-status LEAGUE=<name>` for the standings; `make remote-pull` to bring the networks back.
+3. `make remote-status LEAGUE=<name>` for the standings; `make remote-best LEAGUE=<name>` to pull the two networks to deploy; `make remote-pull` for everything (registries, checkpoints, logs).
 4. A reboot or crash: `make remote-league` again; the league resumes from its registry.
 
 ---

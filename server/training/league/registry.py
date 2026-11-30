@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from rl.side import Side
 from training.league.equilibrium import Equilibrium
-from training.league.models import Base, BestResponse, Flag, Generation, Match, Player, PlayerKind
+from training.league.models import Base, BestResponse, Flag, Generation, Match, Player, PlayerKind, Role
 
 
 class Registry:
@@ -57,10 +57,10 @@ class Registry:
             query = query.where(Player.kind == PlayerKind(kind))
         return self.session.scalars(query.order_by(Player.rating.desc(), Player.id).limit(1)).first()
 
-    def latestChampion(self, side: Side) -> Optional[Player]:
-        """The side's champion from the most recent generation that has one."""
+    def latestChampion(self, side: Side, role: Role = Role.main) -> Optional[Player]:
+        """The side's champion in that role from the most recent generation that has one."""
         query = (select(Player).join(BestResponse, BestResponse.championId == Player.id)
-                 .where(BestResponse.side == Side(side))
+                 .where(BestResponse.side == Side(side), BestResponse.role == Role(role))
                  .order_by(BestResponse.generationId.desc()).limit(1))
         return self.session.scalars(query).first()
 
@@ -131,21 +131,32 @@ class Registry:
 
     # ---------- best responses ----------
 
-    def response(self, generation: int, side: Side) -> Optional[BestResponse]:
-        query = select(BestResponse).where(BestResponse.generationId == generation, BestResponse.side == Side(side))
+    def response(self, generation: int, side: Side, role: Role = Role.main) -> Optional[BestResponse]:
+        query = select(BestResponse).where(BestResponse.generationId == generation,
+                                           BestResponse.side == Side(side), BestResponse.role == Role(role))
         return self.session.scalars(query).first()
 
-    def responses(self, side: Optional[Side] = None) -> List[BestResponse]:
-        query = select(BestResponse).order_by(BestResponse.generationId, BestResponse.side)
+    def responses(self, side: Optional[Side] = None, role: Optional[Role] = None) -> List[BestResponse]:
+        query = select(BestResponse).order_by(BestResponse.generationId, BestResponse.side, BestResponse.role)
         if side is not None:
             query = query.where(BestResponse.side == Side(side))
+        if role is not None:
+            query = query.where(BestResponse.role == Role(role))
         return list(self.session.scalars(query))
 
-    def startResponse(self, generation: int, side: Side, parent: Optional[int], init: str) -> BestResponse:
-        """A new training run for this generation and side; an interrupted one starts over."""
-        response = self.response(generation, side)
+    def exploiterRuns(self, side: Side) -> List[BestResponse]:
+        """The side's current exploiter: its finished runs since it last started
+        from scratch (a run without a parent), oldest first."""
+        runs = [r for r in self.responses(side, Role.exploiter) if r.championId is not None]
+        restarts = [i for i, r in enumerate(runs) if r.parentId is None]
+        return runs[restarts[-1]:] if restarts else []
+
+    def startResponse(self, generation: int, side: Side, role: Role, parent: Optional[int],
+                      init: str) -> BestResponse:
+        """A new training run for this generation, side and role; an interrupted one starts over."""
+        response = self.response(generation, side, role)
         if response is None:
-            response = BestResponse(generationId=generation, side=Side(side))
+            response = BestResponse(generationId=generation, side=Side(side), role=Role(role))
             self.session.add(response)
         response.parentId, response.init, response.started = parent, init, datetime.now()
         self._commit()
@@ -161,7 +172,7 @@ class Registry:
         """The run's best checkpoint joins the population, in one transaction with
         the record that it did (so a resumed generation adds it only once)."""
         champion = Player(side=response.side, kind=PlayerKind.network, name=response.run, path=response.path,
-                          parentId=response.parentId, generation=response.generationId)
+                          parentId=response.parentId, generation=response.generationId, role=response.role)
         self.session.add(champion)
         self.session.flush()
         response.championId = champion.id

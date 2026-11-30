@@ -7,6 +7,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from rl.side import Side
 from training.league.models.base import Base
 from training.league.models.player_kind import PlayerKind
+from training.league.models.role import Role
 
 
 class Player(Base):
@@ -27,6 +28,7 @@ class Player(Base):
     path: Mapped[Optional[str]]  # checkpoint (networks only)
     parentId: Mapped[Optional[int]] = mapped_column(ForeignKey("players.id"))  # trained from
     generation: Mapped[Optional[int]]  # the generation that produced it (bots and imports: none)
+    role: Mapped[Optional[Role]]  # main or exploiter (bots and imports: none)
     rating: Mapped[float] = mapped_column(default=0.0)
     weight: Mapped[float] = mapped_column(default=0.0)
     games: Mapped[int] = mapped_column(default=0)

@@ -55,8 +55,8 @@ sync: ## Install the game server dependencies
 sync-train: ## Install the training dependencies (CPU torch, Tianshou, TensorBoard)
 	uv sync --group train
 
-test: ## Run the tests
-	uv run pytest
+test: ## Run the tests (with every group they need: training, the pygame board, the web server)
+	uv run --group train --group ui --group server pytest -q
 
 tensorboard: ## Start TensorBoard in the background (does nothing if it is already up)
 	@mkdir -p $(TB_LOGDIR)

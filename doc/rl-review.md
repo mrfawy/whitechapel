@@ -51,7 +51,7 @@ Each item gives the problem (as found in the original code), the decision, and w
   - an **exploiter**, trained only against the other side's current main to find its habits, a stand-in for an adaptive human; it restarts from scratch now and then to look for new ones
 - **Every run trains its whole budget**; a snapshot is the network at the end of the run.
 - **Rewards:** win or lose (±1), plus potential-based shaping. Jack is pulled towards his hideout; the police are pulled towards Jack's true position, which they can only follow through their belief, and towards a sharper belief. The police critic also sees the hidden truth and distances to it.
-- **Measures** (TensorBoard `league-<name>`): the game's value, each main's rating and worst case, the yardstick against every scripted bot, and how well each exploiter beats the main it targets (exploitability).
+- **Measures** (TensorBoard `league-<name>`): the game's value, each main's rating and worst case, the yardstick against every scripted bot, how well each exploiter beats the main it targets (each single network's exploitability), and PSRO's estimate of the population's exploitability: how much each new main gains on the Nash mix it trained against, beyond what its own side's mix wins (`psro/<side>_main_gain`; their sum `psro/nash_conv` shrinks towards 0 as the league converges; no extra games).
 - **Deployment pick:** per side, the main snapshot with the highest **worst case**: its lowest win rate against any opponent it has ever played, every exploiter included. `make remote-best` (or `make league-best` on the machine itself) copies the two picks to `training/deploy/<league>/` (`jack.pt`, `police.pt`, `pick.txt`), so at the end of a run the two networks to deploy are known and pulled, and the training machine isn't needed any more.
 
 **Where the runs are, and next actions in order:**
@@ -599,7 +599,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
 
    A group with nobody in it (no exploiter yet, in generation 1) gives its share to the others. Both main snapshots join the population.
 2. **Exploiters:** per side, the exploiter trains only against the other side's **new** main. It continues from its last snapshot, or restarts from scratch (`plain`) once it has beaten the main *(70%)* of the time at the end of a run, or after *(3)* generations, so it keeps looking for new weaknesses. Both exploiter snapshots join.
-3. **Matches and the equilibrium:** every pair that hasn't met plays a match; then **prune** each side to *(default 20)* networks (those outside the Nash mix first, lowest rated first; never the bots, the latest main or the current exploiter) and solve again.
+3. **Matches and the equilibrium:** every pair that hasn't met plays a match; then **prune** each side towards *(default 20)* networks, removing only networks settled outside the Nash mix: outside it now and at the start of each of the last `pruneAfter` *(default 3)* generations, since one solve of 20-game matches can leave a useful player out once (lowest rated first; never the bots, the latest main or the current exploiter; while too few have settled out, a side keeps more); then solve again. Each generation records the Nash mix it starts from (`start_mixes`), which its mains train against, so a resumed generation trains against the same mix.
 
 **Snapshots are the end of each run** (`last.pt`), not the run's "best" checkpoint: its first evaluation, at 0 decisions, counts too, so "best" can be the untrained starting network (in the first league, 32 of 71 Jack and 39 of 71 police "new" networks were copies of their parents), and the best of several noisy evaluations favours a lucky one.
 
@@ -612,6 +612,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
 | Table | Holds |
 |---|---|
 | `players` | id, side, kind (bot / network), role (main / exploiter; none for bots and imports), name (unique per side: `random` plays both), checkpoint path, parentId, generation, rating and weight (from the latest equilibrium), games played, active (false once pruned), created |
+| `start_mixes` | generationId, playerId, weight: every active player's weight in its side's Nash mix at the start of each generation (pruning, exploitability) |
 | `matches` | jackId, policeId, games, jackWins, arrests, seed, created: real results only, so the table can always be rebuilt |
 | `generations` | value (Jack's equilibrium win rate once done), started, finished (empty: running or interrupted) |
 | `best_responses` | one training run: generation, side, role, parentId and init (the starting checkpoint), training run, snapshot checkpoint, trainRate and randomRate (the learner's and a random learner's win rate against its opponents at the end), championId (the snapshot's player), started, trained |

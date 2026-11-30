@@ -32,14 +32,16 @@ class League:
 
     Each generation:
       1. mains: per side, the main continues from its latest snapshot and trains
-         against fixed shares of the other side's population (its Nash mix, its
-         main, its exploiter, everyone alike); both snapshots join
+         against fixed shares of the other side's population (its Nash mix at
+         the start of the generation, recorded; its main; its exploiter;
+         everyone alike); both snapshots join
       2. exploiters: per side, the exploiter trains only against the other side's
          new main, continuing from its last snapshot or, once it has beaten the
          main often enough or for long enough, from scratch; both snapshots join
-      3. every pair that hasn't met plays a match; prune each side to
-         `maxNetworks` networks (outside the Nash mix and lowest rated first;
-         never the bots, the latest main or the current exploiter); solve again
+      3. every pair that hasn't met plays a match; prune each side towards
+         `maxNetworks` networks (only those outside the Nash mix for
+         `pruneAfter` generations, lowest rated first; never the bots, the
+         latest main or the current exploiter); solve again
     A snapshot is the network at the end of its training run. Every step is
     recorded in the registry, so the league resumes after a crash.
     """
@@ -100,10 +102,11 @@ class League:
         # The mains' snapshots join only once both mains are trained, so while a
         # main is left to train the table is the one the generation started with
         # (even after a crash).
-        start: Optional[Equilibrium] = None
+        start: Optional[Dict[int, float]] = None
         for side in Side:
             if not self._trained(generation, side, Role.main):
-                start = start or self._equilibrium()
+                if start is None:
+                    start = self._startMix(generation)
                 self._trainMain(generation, side, start)
         self._join(generation, Role.main)
         if self.config.exploiters:
@@ -113,7 +116,7 @@ class League:
             self._join(generation, Role.exploiter)
         self._playMissing()
         for side in Side:
-            self._prune(side, self._solve())
+            self._prune(side, self._solve(), generation)
         equilibrium = self._solve()
         self.registry.finishGeneration(generation.id, equilibrium.value)
         self.log(f"generation {generation.id} done: Jack's equilibrium win rate {equilibrium.value:.0%}")
@@ -132,13 +135,24 @@ class League:
                 snapshot = self.registry.addChampion(response)
                 self.log(f"generation {generation.id}: {side.value} {role.value} {snapshot.name} joins")
 
-    def _trainMain(self, generation: Generation, side: Side, equilibrium: Equilibrium):
+    def _startMix(self, generation: Generation) -> Dict[int, float]:
+        """The Nash mix the generation starts from (both sides, by player id):
+        what its mains train against. Solved and recorded once, before anyone of
+        this generation joins, so a resumed generation trains against the same mix."""
+        mix = self.registry.startMix(generation.id)
+        if not mix:
+            equilibrium = self._equilibrium()
+            mix = {**equilibrium.weights[Side.jack], **equilibrium.weights[Side.police]}
+            self.registry.recordStartMix(generation.id, mix)
+        return mix
+
+    def _trainMain(self, generation: Generation, side: Side, nash: Dict[int, float]):
         """The side's main, against fixed shares of the other side's population."""
         parent = self.registry.latestChampion(side, Role.main)
         start = self.config.startJack if side == Side.jack else self.config.startPolice
         init = parent.path if parent else (portable(checkpointPath(start)) if start else self._plainPath(side))
         opponents = self.registry.players(side.opponent)
-        weights = mainMix(opponents, equilibrium.weights[side.opponent],
+        weights = mainMix(opponents, nash,
                           self.registry.latestChampion(side.opponent, Role.main),
                           self.registry.latestChampion(side.opponent, Role.exploiter), self.config)
         self._train(generation, side, Role.main, parent, init, opponents, weights, "league-mix")
@@ -220,17 +234,25 @@ class League:
         self.registry.setEquilibrium(equilibrium)
         return equilibrium
 
-    def _prune(self, side: Side, equilibrium: Equilibrium):
-        """Keep at most maxNetworks networks: those outside the equilibrium mix go
-        first, lowest rated first; never a bot, the latest main or the current
-        exploiter."""
+    def _prune(self, side: Side, equilibrium: Equilibrium, generation: Generation):
+        """Bring the side towards maxNetworks networks, pruning only those that
+        have settled outside the equilibrium mix: outside it now and at the start
+        of each of the last `pruneAfter` generations (one solve of noisy matches
+        can leave a useful player out once). Lowest rated go first; never a bot,
+        the latest main or the current exploiter. While too few have settled
+        out, the side keeps more than maxNetworks."""
         networks = [p for p in self.registry.players(side) if p.kind == PlayerKind.network]
         kept = {p.id for p in (self.registry.latestChampion(side, Role.main),
                                self.registry.latestChampion(side, Role.exploiter)) if p is not None}
-        others = [p for p in networks if p.id not in kept]
         weights, ratings = equilibrium.weights[side], equilibrium.ratings[side]
-        others.sort(key=lambda p: (weights[p.id] > MIN_WEIGHT, ratings[p.id], p.id))
-        for p in others[: max(0, len(networks) - self.config.maxNetworks)]:
+        recent = [self.registry.startMix(g) for g in range(generation.id, generation.id - self.config.pruneAfter, -1)]
+
+        def settledOut(p: Player) -> bool:  # no row: it wasn't in the population yet
+            return weights[p.id] <= MIN_WEIGHT and all(mix.get(p.id, 1.0) <= MIN_WEIGHT for mix in recent)
+
+        candidates = sorted((p for p in networks if p.id not in kept and settledOut(p)),
+                            key=lambda p: (ratings[p.id], p.id))
+        for p in candidates[: max(0, len(networks) - self.config.maxNetworks)]:
             self.registry.retire(p.id)
             self.log(f"  pruned {p.name} (rating {ratings[p.id]:.0%}, weight {weights[p.id]:.0%})")
 
@@ -238,6 +260,9 @@ class League:
         """The league's TensorBoard curves (league-<name>)."""
         g, w = generation.id, self.writer
         table = self._table()
+        # PSRO's exploitability estimate: how much each new main gains on the mix it trained against
+        start = self.registry.startMix(g)
+        gains = {side: table.gain(self.registry.latestChampion(side, Role.main), start) for side in Side} if start else {}
         w.add_scalar("league/value", equilibrium.value, g)
         for side in Side:
             members = self.registry.players(side)
@@ -257,9 +282,13 @@ class League:
             for opponent in table.police if side == Side.jack else table.jacks:
                 if opponent.kind == PlayerKind.bot:  # the yardstick: comparable whatever the population holds
                     w.add_scalar(f"yardstick/{side.value}_vs_{opponent.name}", table.winRate(main, opponent), g)
+            if gains:
+                w.add_scalar(f"psro/{side.value}_main_gain", gains[side], g)
             if self.config.exploiters:
                 exploiter = self.registry.latestChampion(side, Role.exploiter)
                 target = self.registry.latestChampion(side.opponent, Role.main)
                 # how far a learner trained only against the other side's main beats it
                 w.add_scalar(f"exploit/{side.value}_exploiter_vs_main", table.winRate(exploiter, target), g)
+        if gains:
+            w.add_scalar("psro/nash_conv", sum(gains.values()), g)  # NashConv: both sides' gains
         w.flush()

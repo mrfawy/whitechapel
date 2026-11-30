@@ -12,7 +12,7 @@ import random
 import re
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Callable, List, Optional
+from typing import Callable, Dict, List, Optional
 
 import numpy as np
 import pytest
@@ -37,7 +37,7 @@ from training.league.league_config import LeagueConfig
 from training.league.matches import play as playRealMatch  # before any test replaces matches.play
 from training.league.meta_game import MetaGame
 from training.league.mixes import mainMix
-from training.league.models import BestResponse, Match, Player, PlayerKind, Role
+from training.league.models import BestResponse, Generation, Match, Player, PlayerKind, Role
 from training.league.paths import SERVER, portable
 from training.league.registry import Registry
 from training.league.standings import standings
@@ -276,6 +276,21 @@ def test_meta_game_aggregates_every_match_of_a_pair():
     table = MetaGame.of(jacks, police, played)
     assert table.jacks == jacks and table.police == police
     assert table.wins == pytest.approx(np.array([[7 / 14, 1.0]]))
+
+
+def test_a_new_best_response_gains_what_it_wins_beyond_its_sides_mix():
+    a, b, new = transientPlayers(Side.jack, 3, 1)
+    x, y, cop = transientPlayers(Side.police, 3, 10)
+    wins = [[0.6, 0.2, 0.1],   # a
+            [0.3, 0.5, 0.3],   # b
+            [0.8, 0.6, 0.5]]   # new: 0.7 against the police mix
+    table = MetaGame.of([a, b, new], [x, y, cop], matchesOf([a, b, new], [x, y, cop], wins))
+    mix = {a.id: 0.5, b.id: 0.5, new.id: 0.0, x.id: 0.5, y.id: 0.5, cop.id: 0.0}
+    # Jack's mix wins 0.4 against the police mix: the new Jack gains 0.7 - 0.4
+    assert table.gain(new, mix) == pytest.approx(0.3)
+    # the new police hold Jack's mix to 0.2 (win 0.8); the police mix wins 0.6
+    assert table.gain(cop, mix) == pytest.approx(0.2)
+    assert table.gain(a, mix) == pytest.approx(0.0)  # a member of the mix gains nothing on it
 
 
 def test_meta_game_ignores_matches_of_players_outside_it():
@@ -1072,92 +1087,132 @@ def test_resume_after_a_crash_in_the_matches_plays_only_the_missing_pairs(tmp_pa
 
 # ---------- 8. pruning ----------
 
-def test_pruning_keeps_at_most_max_networks_per_side(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger), maxNetworks=3)
-    for generation in range(1, 5):
+def startMixes(r: Registry, mixes: List[Dict[int, float]]) -> Generation:
+    """A generation per mix, each starting from it (weights by player id); the
+    last one is left open: it's the generation that prunes."""
+    for k, mix in enumerate(mixes):
+        generation = r.openGeneration()
+        r.recordStartMix(generation.id, mix)
+        if k < len(mixes) - 1:
+            r.finishGeneration(generation.id, 0.5)
+    return generation
+
+
+def test_pruning_lets_a_side_exceed_max_networks_only_by_networks_not_yet_settled_out(tmp_path, monkeypatch):
+    lg = newLeague(tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger), maxNetworks=3, pruneAfter=2)
+    counts = []
+    for generation in range(1, 8):
         lg.run(generations=1)
         r = lg.registry
+        counts.append(len(networks(r, Side.jack)))
         for side in Side:
             active = [p.id for p in networks(r, side)]
-            assert len(active) == min(2 * generation, 3)  # a main and an exploiter each generation
             assert r.latestChampion(side, Role.main).id in active
             assert r.latestChampion(side, Role.exploiter).id in active
             assert [p.name for p in r.players(side) if p.kind == PlayerKind.bot] == names(side)
-    for side in Side:
-        assert len(networks(lg.registry, side, activeOnly=False)) == 8  # five of each side retired
+    # the three kept, plus the last generation's main and exploiter, outside the mix for one generation only
+    assert counts == [2, 4, 5, 5, 5, 5, 5]
+    assert all(len(networks(lg.registry, side, activeOnly=False)) == 14 for side in Side)
 
 
-def test_pruning_drops_players_outside_the_mix_first_then_the_lowest_rated(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, maxNetworks=2)
+def test_pruning_drops_only_networks_settled_outside_the_mix_lowest_rated_first(tmp_path, monkeypatch):
+    lg = newLeague(tmp_path, monkeypatch, maxNetworks=2, pruneAfter=3)
     r = lg.registry
+    latest = addChampion(r, Side.jack, "latest")
     bot = r.addPlayer(Side.jack, PlayerKind.bot, "evasive")
     inLow = r.addPlayer(Side.jack, PlayerKind.network, "in-low", path="in-low.pt")
     inHigh = r.addPlayer(Side.jack, PlayerKind.network, "in-high", path="in-high.pt")
     outHigh = r.addPlayer(Side.jack, PlayerKind.network, "out-high", path="out-high.pt")
     outLow = r.addPlayer(Side.jack, PlayerKind.network, "out-low", path="out-low.pt")
-    latest = addChampion(r, Side.jack, "latest")
-    equilibrium = Equilibrium(
-        weights={Side.jack: {bot.id: 0.5, inLow.id: 0.3, inHigh.id: 0.2, outHigh.id: 0.0, outLow.id: MIN_WEIGHT / 2,
-                             latest.id: 0.0},
-                 Side.police: {}},
-        ratings={Side.jack: {bot.id: 0.05, inLow.id: 0.2, inHigh.id: 0.6, outHigh.id: 0.9, outLow.id: 0.1,
-                             latest.id: 0.0},
-                 Side.police: {}},
-        value=0.5)
-    lg._prune(Side.jack, equilibrium)
-    assert [p.name for p in networks(r, Side.jack)] == ["in-high", "latest"]
-    assert r.player(bot.id).active  # outside nothing: bots are never pruned
+    lately = r.addPlayer(Side.jack, PlayerKind.network, "lately-in", path="lately-in.pt")
+    newcomer = r.addPlayer(Side.jack, PlayerKind.network, "newcomer", path="newcomer.pt")
+    old = {bot.id: 0.5, inLow.id: 0.3, inHigh.id: 0.2, outHigh.id: 0.0, outLow.id: 0.0, latest.id: 0.0}
+    generation = startMixes(r, [{**old, lately.id: 0.0},
+                                {**old, lately.id: 0.1},  # in the mix two generations ago
+                                {**old, lately.id: 0.0, newcomer.id: 0.0}])  # out, but only for one generation
+    everyone = [bot, inLow, inHigh, outHigh, outLow, lately, newcomer, latest]
+    weights = {**old, lately.id: 0.0, newcomer.id: MIN_WEIGHT / 2}
+    ratings = {bot.id: 0.05, inLow.id: 0.2, inHigh.id: 0.6, outHigh.id: 0.9, outLow.id: 0.1, lately.id: 0.0,
+               newcomer.id: 0.0, latest.id: 0.0}
+    equilibrium = Equilibrium(weights={Side.jack: weights, Side.police: {}},
+                              ratings={Side.jack: ratings, Side.police: {}}, value=0.5)
+    assert set(weights) == {p.id for p in everyone}
+    lg._prune(Side.jack, equilibrium, generation)
+    assert [p.name for p in networks(r, Side.jack)] == ["latest", "in-low", "in-high", "lately-in", "newcomer"]
+    assert r.player(bot.id).active  # bots are never pruned
     retired = [line for line in lg.lines if "pruned" in line]
-    assert [line.split()[1] for line in retired] == ["out-low", "out-high", "in-low"]
+    assert [line.split()[1] for line in retired] == ["out-low", "out-high"]  # lowest rated first
 
 
 def test_pruning_never_drops_the_latest_main_or_the_current_exploiter(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, maxNetworks=0)
+    lg = newLeague(tmp_path, monkeypatch, maxNetworks=0, pruneAfter=1)
     r = lg.registry
     oldMain = addChampion(r, Side.jack, "main-1")
     oldExploiter = addChampion(r, Side.jack, "exploiter-2", role=Role.exploiter)
     main = addChampion(r, Side.jack, "main-3", parent=oldMain)
     exploiter = addChampion(r, Side.jack, "exploiter-4", role=Role.exploiter)  # restarted from scratch
     policeExploiter = addChampion(r, Side.police, "police-exploiter-5", role=Role.exploiter)
-    # the protected two are outside the mix and rated lowest: they'd go first
+    # all four settled outside the mix, the protected two rated lowest: they'd go first
+    outside = {p.id: 0.0 for p in (oldMain, oldExploiter, main, exploiter)}
+    generation = startMixes(r, [{**outside, policeExploiter.id: 1.0}])
     equilibrium = Equilibrium(
-        weights={Side.jack: {oldMain.id: 0.5, oldExploiter.id: 0.5, main.id: 0.0, exploiter.id: 0.0},
-                 Side.police: {policeExploiter.id: 1.0}},
+        weights={Side.jack: outside, Side.police: {policeExploiter.id: 1.0}},
         ratings={Side.jack: {oldMain.id: 0.9, oldExploiter.id: 0.8, main.id: 0.0, exploiter.id: 0.0},
                  Side.police: {policeExploiter.id: 0.5}},
         value=0.5)
-    lg._prune(Side.jack, equilibrium)
+    lg._prune(Side.jack, equilibrium, generation)
     assert [p.name for p in networks(r, Side.jack)] == ["main-3", "exploiter-4"]
     assert r.player(policeExploiter.id).active  # the other side is left alone
 
 
 def test_pruning_counts_only_networks(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, maxNetworks=2)
+    lg = newLeague(tmp_path, monkeypatch, maxNetworks=2, pruneAfter=1)
     r = lg.registry
     bots = [r.addPlayer(Side.police, PlayerKind.bot, name) for name in names(Side.police)]
     first = r.addPlayer(Side.police, PlayerKind.network, "first", path="first.pt")
     latest = addChampion(r, Side.police, "latest")
     jack = r.addPlayer(Side.jack, PlayerKind.network, "jack", path="jack.pt")
     everyone = bots + [first, latest]
+    generation = startMixes(r, [{**{p.id: 0.0 for p in everyone}, jack.id: 1.0}])
     equilibrium = Equilibrium(weights={Side.police: {p.id: 0.0 for p in everyone}, Side.jack: {jack.id: 1.0}},
                               ratings={Side.police: {p.id: 0.0 for p in everyone}, Side.jack: {jack.id: 0.5}},
                               value=0.5)
-    lg._prune(Side.police, equilibrium)
+    lg._prune(Side.police, equilibrium, generation)
     assert len(r.players(Side.police)) == 4  # two networks and two bots: nothing to prune
     lg.config.maxNetworks = 1
-    lg._prune(Side.police, equilibrium)
+    lg._prune(Side.police, equilibrium, generation)
     assert [p.name for p in r.players(Side.police)] == names(Side.police) + ["latest"]
     assert r.player(jack.id).active  # the other side is left alone
 
 
+def test_each_generation_records_the_mix_it_starts_from(tmp_path, monkeypatch):
+    lg = newLeague(tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger))
+    lg.run(generations=2)
+    r = lg.registry
+    for g in (1, 2):
+        mix = r.startMix(g)
+        before = [p for p in r.players(activeOnly=False) if p.generation is None or p.generation < g]
+        assert set(mix) == {p.id for p in before}  # everyone in the population, zero weights included
+        for side in Side:
+            assert sum(mix[p.id] for p in before if p.side == side) == pytest.approx(1.0)
+    assert lg._startMix(r.openGeneration()) == r.startMix(3)  # recorded once: a resumed generation reuses it
+
+
+def test_a_young_league_prunes_nothing(tmp_path, monkeypatch):
+    lg = newLeague(tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger), maxNetworks=0, pruneAfter=3)
+    lg.run(generations=2)  # nobody has been outside the mix at the start of three generations yet
+    assert all(len(networks(lg.registry, side)) == 4 for side in Side)
+
+
 def test_pruning_never_drops_a_bot_the_latest_main_or_the_current_exploiter_in_a_league(tmp_path, monkeypatch):
     lg = newLeague(tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger), maxNetworks=0,
-                   exploiterSpan=2)
-    lg.run(generations=3)
+                   exploiterSpan=2, pruneAfter=1)
+    lg.run(generations=4)
     r = lg.registry
     for side in Side:
         kept = {r.latestChampion(side, Role.main).id, r.latestChampion(side, Role.exploiter).id}
-        assert {p.id for p in networks(r, side)} == kept and len(kept) == 2
+        active = {p.id for p in networks(r, side)}
+        assert kept <= active and len(active) < len(networks(r, side, activeOnly=False))  # some were pruned
         assert [p.name for p in r.players(side) if p.kind == PlayerKind.bot] == names(side)
 
 
@@ -1259,7 +1314,8 @@ def test_tensorboard_records_the_league_curves(tmp_path, monkeypatch):
         expected |= {f"train/{side.value}_{role.value}_{rate}" for role in Role for rate in ("rate", "random_rate")}
         expected |= {f"main/{side.value}_rating", f"main/{side.value}_worst_case"}
         expected |= {f"yardstick/{side.value}_vs_{name}" for name in names(side.opponent)}
-        expected |= {f"exploit/{side.value}_exploiter_vs_main"}
+        expected |= {f"exploit/{side.value}_exploiter_vs_main", f"psro/{side.value}_main_gain"}
+    expected |= {"psro/nash_conv"}
     assert set(events.Tags()["scalars"]) == expected
 
     assert [(e.step, e.value) for e in events.Scalars("league/value")] == [
@@ -1281,6 +1337,11 @@ def test_tensorboard_records_the_league_curves(tmp_path, monkeypatch):
             assert last(f"bots/{side.value}_{bot.name}_rating") == pytest.approx(bot.rating, abs=1e-6)
     assert last("yardstick/jack_vs_random") == pytest.approx(0.8)
     assert last("yardstick/jack_vs_heuristic") == pytest.approx(0.3)
+    table = MetaGame.of(r.players(Side.jack), r.players(Side.police), r.matches())
+    gains = [table.gain(r.latestChampion(side), r.startMix(2)) for side in Side]
+    assert [last(f"psro/{side.value}_main_gain") for side in Side] == pytest.approx(gains, abs=1e-6)
+    assert last("psro/nash_conv") == pytest.approx(sum(gains), abs=1e-6)
+    assert [e.step for e in events.Scalars("psro/nash_conv")] == [1, 2]
     assert all(last(f"yardstick/police_vs_{name}") == pytest.approx(0.8) for name in names(Side.jack))
 
 
@@ -1470,7 +1531,7 @@ def test_deployment_scores_rate_every_active_main_against_every_opponent_it_play
 
 
 def test_deployment_scores_count_opponents_since_pruned(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=networkVsBots, maxNetworks=2)
+    lg = newLeague(tmp_path, monkeypatch, score=networkVsBots, maxNetworks=2, pruneAfter=1)
     lg.run(generations=3)
     r = lg.registry
     for main, _, _, opponents in deploymentScores(r, Side.police):
@@ -1479,11 +1540,14 @@ def test_deployment_scores_count_opponents_since_pruned(tmp_path, monkeypatch):
 
 
 def test_deployment_scores_leave_out_pruned_mains(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=networkVsBots, maxNetworks=0)
+    lg = newLeague(tmp_path, monkeypatch, score=networkVsBots, maxNetworks=0, pruneAfter=1)
     lg.run(generations=3)
     r = lg.registry
     for side in Side:
-        assert [p.id for p, _, _, _ in deploymentScores(r, side)] == [r.latestChampion(side).id]
+        mains = [p for p in r.players(side, activeOnly=False) if p.role == Role.main]
+        retired = {p.id for p in mains if not p.active}
+        assert retired  # some mains were pruned ...
+        assert {p.id for p, _, _, _ in deploymentScores(r, side)} == {p.id for p in mains if p.active}  # ... and left out
 
 
 def test_deployment_scores_put_the_best_worst_case_first(tmp_path, monkeypatch):

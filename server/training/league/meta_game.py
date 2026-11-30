@@ -51,6 +51,22 @@ class MetaGame:
             return float(self.wins[self._index(self.jacks, player), self._index(self.police, opponent)])
         return 1.0 - float(self.wins[self._index(self.jacks, opponent), self._index(self.police, player)])
 
+    def payoff(self, player: Player, mix: Dict[int, float]) -> float:
+        """`player`'s win rate against the other side's members of `mix` (weights
+        by player id), each counted by its share."""
+        opponents = [o for o in (self.police if player.side == Side.jack else self.jacks) if mix.get(o.id, 0.0) > 0]
+        total = sum(mix[o.id] for o in opponents)
+        return sum(mix[o.id] * self.winRate(player, o) for o in opponents) / total
+
+    def gain(self, player: Player, mix: Dict[int, float]) -> float:
+        """How much more `player` wins against the other side's part of `mix`
+        than its own side's part does. For a new best response to a Nash mix,
+        PSRO's estimate of how exploitable that mix was: about 0 once the
+        league has converged, and never more than a true best response gains."""
+        own = [p for p in (self.jacks if player.side == Side.jack else self.police) if mix.get(p.id, 0.0) > 0]
+        value = sum(mix[p.id] * self.payoff(p, mix) for p in own) / sum(mix[p.id] for p in own)
+        return self.payoff(player, mix) - value
+
     def worstCase(self, player: Player) -> float:
         """`player`'s lowest win rate against any member of the other side."""
         opponents = self.police if player.side == Side.jack else self.jacks

@@ -26,6 +26,7 @@ HELP = {
     "trainEval": "games per evaluation inside a training run",
     "evalGames": "games per evaluation match (the meta-game table)",
     "maxNetworks": "networks kept per side (bots, the latest main and the current exploiter are never pruned)",
+    "pruneAfter": "only a network outside the Nash mix now and at the start of this many generations in a row is pruned",
     "seed": "base seed",
     "imports": "checkpoints that join the population when the league starts (any shape)",
     "startJack": "checkpoint Jack's main starts from in generation 1 (default: a plain network)",

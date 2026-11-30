@@ -163,3 +163,32 @@ def test_watching_steps_when_paused():
     left = c.session.game.trackingFacade.moveTracker.getMovesLeft()
     press(c, "Step")
     assert c.session.game.trackingFacade.moveTracker.getMovesLeft() == left - 1
+
+
+# ---------- the belief overlay ----------
+
+def test_the_belief_button_cycles_off_location_hideout_and_is_kept_for_a_new_game():
+    from ui.UIBelief import BeliefView
+
+    c = client(lambda: Session.assistPolice(seed=3))
+    assert c.beliefView == BeliefView.off
+    press(c, "Belief: off")
+    assert c.beliefView == BeliefView.location
+    press(c, "Belief: Jack's location")
+    assert c.beliefView == BeliefView.hideout
+    c.onKey(pygame.K_b)
+    assert c.beliefView == BeliefView.off
+    c.onKey(pygame.K_b)
+    enterSetup(c)
+    press(c, "Jack can't move")
+    press(c, "New game")
+    assert c.beliefView == BeliefView.location  # kept across games
+
+
+def test_the_overlay_strength_follows_the_probability():
+    from ui.UIBelief import UIBelief
+
+    assert UIBelief.strength(0.30) == UIBelief.strength(0.9) == 1.0  # 30% and up: fully opaque
+    assert UIBelief.strength(0.01) < 0.2 < 0.5 < UIBelief.strength(0.10) < 1.0
+    uniform = UIBelief.strength(1 / 150)  # a belief spread evenly over the board stays faint
+    assert uniform < 0.2

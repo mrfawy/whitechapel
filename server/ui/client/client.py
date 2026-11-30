@@ -10,6 +10,7 @@ from events.GameEvent import ActorType
 from play import Seat, Session, Suggestion
 from play.labels import describe, officerName, spot
 from rl.side import Side
+from ui.UIBelief import BeliefView, UIBelief
 from ui.UIBoardMarks import UIBoardMarks
 from ui.UIEventLog import EventLog
 from ui.UIJack import UIJack
@@ -41,8 +42,9 @@ class Client:
       Jack policy suggests moves, and the engine says what to answer to searches.
     Each night of an assist mode starts by mirroring the board's setup.
     Click highlighted locations on the board; the panel has everything else.
-    Keys: space plays the suggestion (or steps a watched game), u undoes a
-    setup choice, Esc cancels a choice.
+    The belief button (b) cycles the police belief overlay: off, Jack's
+    location, his hideout. Keys: space plays the suggestion (or steps a
+    watched game), u undoes a setup choice, b cycles the belief, Esc cancels.
     """
 
     def __init__(self, makeSession: Callable[[], Session], title: str, delay: float = 0.6):
@@ -65,6 +67,7 @@ class Client:
         self.tips: List[Suggestion] = []
         self.tipsFor: Optional[tuple] = None
         self.shown: List[Button] = []  # the buttons last drawn: what a click can hit
+        self.beliefView = getattr(self, "beliefView", BeliefView.off)  # kept across games
 
     # ---------- what the person can do now ----------
 
@@ -104,6 +107,13 @@ class Client:
         return f"{officer}: click a crossing to move to"
 
     def buttons(self) -> List[Button]:
+        return self.actionButtons() + [
+            Button(f"Belief: {self.beliefView.value}", self.cycleBelief, key="b")]
+
+    def cycleBelief(self):
+        self.beliefView = self.beliefView.next()
+
+    def actionButtons(self) -> List[Button]:
         s = self.session
         if s.over:
             return [Button("New game", self.newGame, tone="primary")]
@@ -214,6 +224,8 @@ class Client:
     def onKey(self, key):
         if key == pygame.K_SPACE:
             self.stepWatch() if self.watching else self.playSuggested()
+        elif key == pygame.K_b:
+            self.cycleBelief()
         elif key == pygame.K_p and self.watching:
             self.togglePause()
         elif key == pygame.K_u and self.draft is not None:
@@ -249,8 +261,9 @@ class Client:
         s, tf = self.session, self.session.game.trackingFacade
         self.screen.fill("black")
         self.screen.blit(image("large_orig.jpg", WIDTH, HEIGHT), (0, 0))
-        jack = UIJack(self.screen, tf.jackTracker, tf.beliefTracker)
-        jack.draw()  # beliefs (and Jack's hideout when the engine knows it)
+        UIBelief(self.screen, tf.beliefTracker).draw(self.beliefView)
+        jack = UIJack(self.screen, tf.jackTracker)
+        jack.draw()  # Jack's hideout, when the engine knows it
         UIBoardMarks(self.screen, tf).draw()
         UIPolice(self.screen, tf, s.game.policeColorMap).draw()
         jack.draw_jack()  # only when the engine knows where he is

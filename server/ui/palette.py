@@ -16,8 +16,8 @@ HIDEOUT_BELIEF = (0, 190, 170)  # see-through teal: where they think his hideout
 
 # what the board's marks mean, for the panels' legends: (draw as, colour, text)
 LEGEND = [
-    ("belief", LOCATION_BELIEF, "police belief: Jack's location"),
-    ("belief", HIDEOUT_BELIEF, "police belief: hideout"),
+    ("belief", LOCATION_BELIEF, "belief: Jack's location (B)"),
+    ("belief", HIDEOUT_BELIEF, "belief: hideout (B)"),
     ("marker", CRIME, "crime scene"),
     ("marker", CLUE, "clue"),
     ("ring", CLUE, "empty search"),

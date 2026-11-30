@@ -40,6 +40,7 @@ Each item gives the problem (as found in the original code), the decision, and w
 - **Skills carry up with `--init`:** starting from the J0 graduate, J1 reached 85% of single nights against the heuristic police (the `evasive` bot: 78%).
 - **One-night training doesn't carry over to later nights:** that same Jack wins 0% of whole games against the heuristic police, so real training uses whole games (R8).
 - **Speed:** the env is 12× faster when nobody reads the police belief; the belief tracker itself stays as it is (vectorising gave only ~20%), so police training scales with more cores (P1).
+- **A main from random weights can't start against strong opponents:** league `mx`'s first Jack main ended 50k decisions at 0% against mostly `heuristic` police, so the outcome reward never came. Jack now climbs a curriculum of easy games first (R6.6).
 - **The first long league run** (Elo league, 142 generations, ~2 days on `srv`): the networks learned (Jack against random police 0% → 80%), but against the strongest opponents the scripted bots stayed as good or better, because the league's design wasted most of the training (R6.3, "The first long run").
 
 **The training strategy** (R6.3 has the details):
@@ -54,8 +55,8 @@ Each item gives the problem (as found in the original code), the decision, and w
 - **Deployment pick:** per side, the main snapshot with the highest **worst case**: its lowest win rate against any opponent it has ever played, every exploiter included. `make remote-best` (or `make league-best` on the machine itself) copies the two picks to `training/deploy/<league>/` (`jack.pt`, `police.pt`, `pick.txt`), so at the end of a run the two networks to deploy are known and pulled, and the training machine isn't needed any more.
 
 **Where the runs are, and next actions in order:**
-1. **League `mx` on `srv`** (mains and exploiters, 3-layer networks starting from random weights, the seven equilibrium networks of the first league imported), running for days. About 75 minutes per 50k-decision run, four runs per generation, so about 4 generations a day. Watch it in TensorBoard (http://192.168.10.72:6006, `league-mx`: `main/…` ratings and worst cases, `yardstick/…`, `exploit/…`) and with `make remote-status LEAGUE=mx`.
-2. **At the end:** `make remote-best LEAGUE=mx` pulls the two networks to deploy to `server/training/deploy/mx/`; `make remote-pull` brings everything else back.
+1. **Curriculum `jack1`, then league `mx2`, on `srv`:** Jack climbs his curriculum (R6.6: a fixed game first, then random nights, then the heuristic police, then whole games), and the league starts Jack's main from the result (`make remote-league LEAGUE=mx2 CURRICULUM=jack1 IMPORTS=…`, the seven seeds imported). The police main starts from a new 3-layer network. Watch it in TensorBoard (http://192.168.10.72:6006: the curriculum stages' runs, then `league-mx2`) and with `make remote-status LEAGUE=mx2`.
+2. **At the end:** `make remote-best LEAGUE=mx2` pulls the two networks to deploy to `server/training/deploy/mx2/`; `make remote-pull` brings everything else back.
 3. **Then, depending on what it shows:** a bigger budget per generation or longer matches; later, Jack choosing where to kill (R6.3, "Missing decisions").
 
 **Clients (R12), while the league runs:** the clients become playing assistants next to a physical board (watch, assist the police, assist Jack). The play sessions and the pygame client (`make play`) are built; next, tune the pygame client with the user, then the web client.
@@ -650,6 +651,25 @@ The first league (league `main`, 142 generations over ~2 days on `srv`) alternat
   - **Logged now:** Tianshou's train/test stats (returns, episode lengths), its update stats (actor, critic and entropy losses), and the learner's evaluation rate `eval/<metric>_rate` (win or arrest) against a random learner's `eval/random_<metric>_rate`.
   - **To add:** approx-KL, clip fraction, value explained variance, each reward component separately (R5).
 
+#### R6.6 Curricula: easy games first (`training/curriculum/`, `make curriculum`)
+**Why (user):** a main starting from random weights against strong opponents rarely wins, so the outcome reward almost never comes: league `mx`'s first Jack main ended its 50k-decision run at 0% against a police mix of mostly `heuristic`. Jack should first learn in easy games that heading home pays, then face ever harder ones, and only then the league.
+
+**A curriculum** is a ladder of stages (`Stage`: opponent, night or whole game, an optional fixed game, a pass mark, a budget). Each stage is a `train.run` that starts from the previous stage's network (the first from a new 3-layer network) and stops as soon as it passes or its budget is spent. The network moves on either way: a passed stage hands on the network that passed, an unpassed one the end of its run. The summary says which stages passed.
+
+**Jack's stages** (`stages.py`):
+
+| Stage | Games | Police | Passes at | Budget |
+|---|---|---|---|---|
+| `fixed-night` | one fixed setup (seed 3), night 1, replayed | random | 80% | 100k |
+| `nights-random` | random setups, night 1 | random | 60% | 200k |
+| `nights-heuristic` | random setups, night 1 | heuristic | 50% | 300k |
+| `games-random` | whole games | random | 50% | 300k |
+| `games-heuristic` | whole games | heuristic | 20% (`evasive`: ~17%) | 400k |
+
+The stages against random police run without the belief tracker (P1), so they're fast.
+
+**Running:** `make curriculum CURRICULUM=<name>` writes `training/curricula/<name>/` (gitignored): each finished stage's network, the result `jack.pt`, and `summary.txt`; a rerun skips the finished stages. With `CURRICULUM=<name>`, `make league` (and `league-tmux`, `remote-league`) runs or resumes the curriculum first, then starts Jack's main from its result (`--start-jack`). Tests: `tests/rl/test_curriculum.py`.
+
 #### R6.5 Code layout
 - **`server/rl/`:**
   - `env.py`: the PettingZoo env.
@@ -664,6 +684,7 @@ The first league (league `main`, 142 generations over ~2 days on `srv`) alternat
   - `train.py`: the training step (`run()`), for any side and opponent; `make train` runs it by hand (R6.1).
   - `train_result.py`: `TrainResult`, what `run()` returns.
   - `league/`: the self-play league (R6.3, its code listed there).
+  - `curriculum/`: curricula, the easy-to-hard ladders a side climbs before the league (R6.6).
   - `watch.py`: play one game on the pygame board with any mix of bots and checkpoints.
 - **Env options:** `single_night` (R8), `rewards=RewardConfig(...)`, `police_belief` (P1), `render_mode="human"` (the pygame board), `reset(seed=…)`. The Time-of-the-Crime distribution becomes an option when a rung needs it.
 
@@ -762,7 +783,8 @@ In both assist modes the tool keeps the state from what's entered, shows the leg
 | 7 | The first self-play league (sqlite registry via SQLAlchemy, PFSP opponent mix, hurdle, Elo, pruning, resume); replaces the manual ladder | R6.3, S4, R9 | **done** (`331c93e`) |
 | 8 | The first long league run, on `srv` (rsync, tmux, remote targets) | R6.3 | **done**: the networks learned, but the design wasted most of the training (R6.3, "The first long run") |
 | 9 | PSRO league: Nash meta-solver, Nash-averaging ratings, both sides per generation, full budgets, snapshots from the end of each run, imports, yardstick; 3-layer networks; police distance shaping and the critic's distance fields; shapers as classes | R5, R6.3, R6.4 | **done** |
-| 10 | Mains and exploiters per side (AlphaStar roles) on the PSRO meta-game; worst-case deployment pick and `league-best`/`remote-best`; `--start-jack`/`--start-police`; `LEAGUE_ARGS` | R6.3 | **built**; running on `srv` (league `mx`) |
+| 10 | Mains and exploiters per side (AlphaStar roles) on the PSRO meta-game; worst-case deployment pick and `league-best`/`remote-best`; `--start-jack`/`--start-police`; `LEAGUE_ARGS` | R6.3 | **done** (league `mx`: Jack's main couldn't start, see R6.6) |
+| 13 | Jack's curriculum (easy games first), then the league from its result | R6.6 | **built**; running on `srv` (curriculum `jack1`, league `mx2`) |
 | 11 | Remove the legacy game code (server) | R11 | **done** |
 | 12 | Clients: play sessions (server), then the pygame client, then the web client | R12 | play sessions and the pygame client **built**; tuning, then web |
 | later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
@@ -777,6 +799,7 @@ From `server/`, or use the top-level shortcuts in brackets:
 | `make train` | start TensorBoard in the background (skipped if it's already up), then train one rung (R6.1); knobs `SIDE` (jack/police), `OPPONENT` (a policy name or a checkpoint `.pt`), `EPISODE` (night/game), `METRIC` (win/arrest), `TARGET` / `PASS_AT`, `DECISIONS EPOCH ENVS EVAL`, `FIXED_SEED` (replay one game every episode, as a pipeline check), `INIT` (start from a checkpoint), `JACK_DISTANCE` (Jack's distance-shaping weight), `NET` (`gnn` default, or `mlp`), `LAYERS` (default 2), `HIDDEN` (default 64) |
 | `make stage0` [`make train-stage0`] | J0: `make train` with Jack against random police, one night |
 | `make league` | run the PSRO league (R6.3), forever by default; resumes after a crash; knobs `LEAGUE` (name, default `default`), `GENERATIONS` (0 = forever), `BUDGET` (decisions per best response), `EVAL_GAMES`, `ENVS`, `IMPORTS` (checkpoints that join a new league, space-separated), `LEAGUE_ARGS` (any other league option, e.g. `--start-jack <ckpt> --no-exploiters`; `python -m training.league --help`) |
+| `make curriculum` | train Jack up his curriculum (R6.6), `CURRICULUM=<name>`; resumes at the first unfinished stage. `make league … CURRICULUM=<name>` runs it first and starts Jack's main from it |
 | `make league-status` | each side's members with rating, weight, worst case and role, best first, with checkpoint paths (for `make watch`), and the top deployment picks |
 | `make league-best` | copy each side's deployment pick to `training/deploy/<LEAGUE>/` (`jack.pt`, `police.pt`, `pick.txt`) |
 | `make league-tmux` / `league-attach` / `league-stop` | run the league in a detached tmux session that survives logout (same knobs as `make league`); attach to it (detach: Ctrl-b d); stop it with Ctrl-C, after which `make league` or `league-tmux` resumes it |

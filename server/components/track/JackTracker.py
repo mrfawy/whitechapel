@@ -51,8 +51,11 @@ class JackTracker:
         return self.killHistory
 
     def onJackMoved(self, ev: JackMoved):
-        logging.info(f"jack: moved from:{self.jackLoc.label}-> to:{ev.to.label}")
-        self.jackHistory.append(ev.to)
+        # ev.to is None for a reported Jack (played outside the engine): his
+        # position is unknown from his first move of the night
+        logging.info(f"jack: moved ({ev.kind.value}) to {ev.to.label if ev.to else 'somewhere unknown'}")
+        if ev.to is not None:
+            self.jackHistory.append(ev.to)
         self.jackLoc = ev.to
         # the pawn moves one space on the move track; ending the night is Jack's
         # decision (declare escape, G6), handled in EscapeTheNight

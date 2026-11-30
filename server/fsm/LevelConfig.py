@@ -16,3 +16,6 @@ class LevelConfig(BaseModel):
     timeOfCrimeWeights: List[float] = cfg.TIME_OF_CRIME_WEIGHTS
     # night 3: two murders, police act first (rulebook p. 21, G4)
     doubleEvent: bool = False
+    # how the game is driven (GameOptions): wait for an entered setup; Jack reported, position unknown
+    setupEntered: bool = False
+    jackReported: bool = False

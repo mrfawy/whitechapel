@@ -248,10 +248,17 @@ class Encoding:
             ),
             "globals": np.concatenate([night, resources, phase, activeOneHot, lastMove]),
             # hidden truth, for the police critic only (R5); never the actor's input
-            "privileged": {
-                "jack_location": self._spots([tf.getJackLoc()]),
-                "hideout": self._spots([tf.getJackGoal()]),
-                "jack_distance": self.distance[:, tf.getJackLoc().idx],
-                "hideout_distance": self.distance[:, tf.getJackGoal().idx],
-            },
+            "privileged": self._privileged(tf),
+        }
+
+    def _privileged(self, tf) -> Dict[str, np.ndarray]:
+        """The hidden truth for the police critic; zeros where it's unknown (a
+        reported Jack, played outside the engine: only the actor is used then)."""
+        jack, goal = tf.getJackLoc(), tf.getJackGoal()
+        unknown = np.zeros(self.S, np.float32)
+        return {
+            "jack_location": self._spots([jack]),
+            "hideout": self._spots([goal]),
+            "jack_distance": self.distance[:, jack.idx] if jack is not None else unknown,
+            "hideout_distance": self.distance[:, goal.idx] if goal is not None else unknown,
         }

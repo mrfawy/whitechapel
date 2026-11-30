@@ -1,3 +1,5 @@
+from typing import Optional
+
 from pydantic import BaseModel
 
 from commands.Command import Command
@@ -25,14 +27,21 @@ class MovePolice(Command):
 
 
 class PoliceSearch(Command):
-    def __init__(self, police: PoliceActor, at: JackLocation):
+    """Search an adjacent spot. `clue`: the result, when Jack is reported
+    (GameOptions.jackReported); otherwise the engine knows it from Jack's trail."""
+
+    def __init__(self, police: PoliceActor, at: JackLocation, clue: Optional[bool] = None):
         super(Command, self).__init__()
         self.police = police
         self.at = at
+        self.clue = clue
 
 
 class PoliceArrest(Command):
-    def __init__(self, police: PoliceActor, at: JackLocation):
+    """Arrest at an adjacent spot. `arrested`: the result, when Jack is reported."""
+
+    def __init__(self, police: PoliceActor, at: JackLocation, arrested: Optional[bool] = None):
         super(Command, self).__init__()
         self.police = police
         self.at = at
+        self.arrested = arrested

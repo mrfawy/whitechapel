@@ -73,7 +73,7 @@ class EventLog:
     def onJackArrivedHideout(self, ev: JackArrivedHideout):
         # The next night starts while this event is still being handled, so its
         # header and crime scene are already logged: put the declaration before them.
-        text = (f"Jack declares his escape at {ev.at.id}", "orange")
+        text = (f"Jack declares his escape at {ev.at.id}" if ev.at else "Jack declares his escape", "orange")
         if self.nightStart is not None and self.nightStart < len(self.lines):
             self.lines.insert(self.nightStart, text)
         else:
@@ -82,4 +82,4 @@ class EventLog:
     def onJackMoved(self, ev: JackMoved):
         self.nightStart = None
         kind = {MoveKind.normal: "moves", MoveKind.alley: "takes an alley", MoveKind.coach: "takes a coach"}
-        self.add(f"Jack {kind[ev.kind]} to {ev.to.id}", "orange")
+        self.add(f"Jack {kind[ev.kind]} to {ev.to.id}" if ev.to else f"Jack {kind[ev.kind]}", "orange")

@@ -54,8 +54,8 @@ Each item gives the problem (as found in the original code), the decision, and w
 - **Deployment pick:** per side, the main snapshot with the highest **worst case**: its lowest win rate against any opponent it has ever played, every exploiter included. `make remote-best` (or `make league-best` on the machine itself) copies the two picks to `training/deploy/<league>/` (`jack.pt`, `police.pt`, `pick.txt`), so at the end of a run the two networks to deploy are known and pulled, and the training machine isn't needed any more.
 
 **Where the runs are, and next actions in order:**
-1. **League `psro` on `srv`** (mains only: the PSRO stage, 3-layer networks, the old league's equilibrium networks imported): let the mains get decent, about a day. Watch it in TensorBoard (`league-psro`) and with `make remote-status LEAGUE=psro`.
-2. **Then mains and exploiters:** a new league that imports `psro`'s networks and the seven seeds from the first league, and starts each main from `psro`'s latest main (`--start-jack`, `--start-police`).
+1. **League `mx` on `srv`** (mains and exploiters, 3-layer networks starting from random weights, the seven equilibrium networks of the first league imported), running for days. About 75 minutes per 50k-decision run, four runs per generation, so about 4 generations a day. Watch it in TensorBoard (http://192.168.10.72:6006, `league-mx`: `main/…` ratings and worst cases, `yardstick/…`, `exploit/…`) and with `make remote-status LEAGUE=mx`.
+2. **At the end:** `make remote-best LEAGUE=mx` pulls the two networks to deploy to `server/training/deploy/mx/`; `make remote-pull` brings everything else back.
 3. **Then, depending on what it shows:** a bigger budget per generation or longer matches; later, Jack choosing where to kill (R6.3, "Missing decisions").
 
 **Also pending (own PR, any time):** R11, which removes the legacy game code and brings the client up to the current rules (search/clue/arrest flow, coach/alley, declare).
@@ -737,8 +737,8 @@ The first league (league `main`, 142 generations over ~2 days on `srv`) alternat
 | 6 | GNN with per-node policy head, separate actor/critic | R3 | **done, brought forward**: passes stage 0 (2 layers: 55% at ~20k decisions) |
 | 7 | The first self-play league (sqlite registry via SQLAlchemy, PFSP opponent mix, hurdle, Elo, pruning, resume); replaces the manual ladder | R6.3, S4, R9 | **done** (`331c93e`) |
 | 8 | The first long league run, on `srv` (rsync, tmux, remote targets) | R6.3 | **done**: the networks learned, but the design wasted most of the training (R6.3, "The first long run") |
-| 9 | PSRO league: Nash meta-solver, Nash-averaging ratings, both sides per generation, full budgets, snapshots from the end of each run, imports, yardstick; 3-layer networks; police distance shaping and the critic's distance fields; shapers as classes | R5, R6.3, R6.4 | **built**; running on `srv` (league `psro`) |
-| 10 | Mains and exploiters per side (AlphaStar roles) on the PSRO meta-game; worst-case deployment pick and `league-best`/`remote-best`; `--start-jack`/`--start-police`; `LEAGUE_ARGS` | R6.3 | **built**; next run |
+| 9 | PSRO league: Nash meta-solver, Nash-averaging ratings, both sides per generation, full budgets, snapshots from the end of each run, imports, yardstick; 3-layer networks; police distance shaping and the critic's distance fields; shapers as classes | R5, R6.3, R6.4 | **done** |
+| 10 | Mains and exploiters per side (AlphaStar roles) on the PSRO meta-game; worst-case deployment pick and `league-best`/`remote-best`; `--start-jack`/`--start-police`; `LEAGUE_ARGS` | R6.3 | **built**; running on `srv` (league `mx`) |
 | any time | Remove the legacy game code; update the client and its server API to the current rules (one PR) | R11 | inventory ready (R11) |
 | later | IS-MCTS police benchmark; deployment (Compose, play online) | R7, R10 | |
 

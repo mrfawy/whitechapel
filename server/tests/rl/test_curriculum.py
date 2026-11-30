@@ -2,6 +2,7 @@
 
 import pytest
 
+from rl.networks import NetworkSpec
 from rl.policies import make
 from rl.side import Side
 from tests.rl.curriculum_fakes import StageTrainer
@@ -18,7 +19,8 @@ STAGES = [
 
 def curriculum(tmp_path, passes, stages=STAGES) -> Curriculum:
     trainer = StageTrainer(tmp_path / "runs", passes)
-    c = Curriculum("test", Side.jack, stages, envs=2, hidden=8, layers=3, trainer=trainer, log=lambda line: None,
+    c = Curriculum("test", Side.jack, stages, envs=2, network=NetworkSpec(hidden=8, layers=3),
+                   trainer=trainer, log=lambda line: None,
                    root=tmp_path / "curricula")
     c.fake = trainer
     return c
@@ -33,6 +35,14 @@ def test_the_stages_run_in_order_each_from_the_last_ones_network(tmp_path):
     assert first.init is None and (first.net, first.hidden, first.layers) == ("gnn", 8, 3)  # a new network
     assert calls[1].args.init == str(c.stagePath(STAGES[0])) and calls[2].args.init == str(c.stagePath(STAGES[1]))
     assert result == c.result() and result.read_text() == "games-heuristic best"
+
+
+def test_the_first_stage_starts_a_new_network_of_the_given_spec(tmp_path):
+    trainer = StageTrainer(tmp_path / "runs", {})
+    Curriculum("gat", Side.jack, STAGES[:1], network=NetworkSpec("gat", hidden=16, layers=2), trainer=trainer,
+               log=lambda line: None, root=tmp_path / "curricula").run()
+    first = trainer.calls[0].args
+    assert (first.net, first.hidden, first.layers) == ("gat", 16, 2)
 
 
 def test_a_stage_trains_as_its_rung_says(tmp_path):
@@ -85,7 +95,7 @@ def test_the_command_line_runs_a_sides_curriculum(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
     cli.main(["--name", "jack1", "--envs", "3"])
     jack, police = runs  # both sides by default: Jack first
-    assert jack[:2] == ("jack1", Side.jack) and jack[2] == JACK and jack[3:6] == (3, 64, 3)
+    assert jack[:2] == ("jack1", Side.jack) and jack[2] == JACK and jack[3:5] == (3, NetworkSpec())
     assert police[:2] == ("jack1", Side.police) and police[2] == POLICE
     runs.clear()
     cli.main(["--name", "p", "--side", "police"])

@@ -23,7 +23,7 @@ pytest.importorskip("tianshou")  # needs the train group
 
 from rl import checkpoints
 from rl.env import WhitechapelEnv
-from rl.networks import build
+from rl.networks import NetworkSpec, build
 from rl.policies import PolicyMix, make, names
 from rl.side import Side
 from training import train
@@ -112,7 +112,7 @@ def newLeague(tmp_path: Path, monkeypatch, score=penniesScore, play: Optional[Fa
     monkeypatch.setattr(leagueModule, "make", CachedPolicies())
     trainer = trainer or FakeTrainer(tmp_path / "runs")
     config.setdefault("evalGames", 10)
-    config.setdefault("hidden", 8)
+    config.setdefault("network", NetworkSpec(hidden=8))
     lines: List[str] = []
     league = League(LeagueConfig(name=name, dir=tmp_path / "league", **config), trainer=trainer, log=lines.append)
     league.play, league.fakeTrainer, league.lines = play, trainer, lines
@@ -715,7 +715,8 @@ def test_bootstrap_resumes_after_a_crashed_match(tmp_path, monkeypatch):
 
 def test_imports_of_another_network_shape_play_alongside_the_plain_networks(tmp_path, monkeypatch):
     twoLayers = saveCheckpoint(tmp_path / "seeds" / "old-jack" / "best.pt", Side.jack, hidden=8, layers=2)
-    lg = newLeague(tmp_path, monkeypatch, imports=[str(twoLayers)], hidden=8, layers=3)
+    lg = newLeague(tmp_path, monkeypatch, imports=[str(twoLayers)],
+                   network=NetworkSpec(hidden=8, layers=3))
     lg.run(generations=1)
     r = lg.registry
     imported = next(p for p in networks(r, Side.jack) if p.name == "import-old-jack")
@@ -813,7 +814,7 @@ def test_a_mains_mix_puts_the_main_and_exploiter_shares_on_the_other_sides_previ
 
 
 def test_the_first_generation_starts_from_plain_networks_of_the_configured_shape(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, hidden=8, layers=1)
+    lg = newLeague(tmp_path, monkeypatch, network=NetworkSpec(hidden=8, layers=1))
     lg.run(generations=1)
     r = lg.registry
     assert len(lg.fakeTrainer.calls) == 4
@@ -827,6 +828,14 @@ def test_the_first_generation_starts_from_plain_networks_of_the_configured_shape
         assert (response.parentId, response.init) == (None, portable(plain))
         assert r.player(response.championId).parentId is None
     assert all(p.kind == PlayerKind.bot for p in r.players(activeOnly=False) if p.generation is None)
+
+
+def test_the_plain_networks_are_whatever_kind_the_spec_names(tmp_path, monkeypatch):
+    lg = newLeague(tmp_path, monkeypatch, network=NetworkSpec("gat", hidden=8, layers=1))
+    lg.run(generations=1)
+    for side in Side:
+        checkpoint = torch.load(tmp_path / "league" / f"plain-{side.value}.pt")
+        assert (checkpoint["net"], checkpoint["hidden"], checkpoint["layers"]) == ("gat", 8, 1)
 
 
 def test_later_generations_mains_continue_from_the_sides_latest_main(tmp_path, monkeypatch):
@@ -846,7 +855,7 @@ def test_later_generations_mains_continue_from_the_sides_latest_main(tmp_path, m
 def test_a_start_checkpoint_is_where_that_sides_main_starts_in_the_first_generation_only(tmp_path, monkeypatch, side):
     start = saveCheckpoint(tmp_path / "seeds" / f"start-{side.value}" / "best.pt", side, hidden=8, layers=2)
     option = "startJack" if side == Side.jack else "startPolice"
-    lg = newLeague(tmp_path, monkeypatch, layers=3, **{option: str(start)})
+    lg = newLeague(tmp_path, monkeypatch, network=NetworkSpec(hidden=8, layers=3), **{option: str(start)})
     lg.run(generations=2)
     r = lg.registry
     plain = {s: portable(tmp_path / "league" / f"plain-{s.value}.pt") for s in Side}
@@ -1305,7 +1314,16 @@ def test_cli_imports_take_several_checkpoints(tmp_path, monkeypatch):
     (config, generations), (plain, forever) = runs
     assert config.imports == ["a.pt", "b/best.pt"] and generations == 2
     assert config.maxNetworks == 5 and config.dir == tmp_path / "leagues" / "cli"
-    assert plain.imports == [] and forever == 0 and plain.layers == 3 and plain.trainEval == 40
+    assert plain.imports == [] and forever == 0 and plain.network == NetworkSpec() and plain.trainEval == 40
+
+
+def test_cli_swaps_the_plain_networks(tmp_path, monkeypatch):
+    monkeypatch.setattr(league_config, "LEAGUES", tmp_path / "leagues")
+    runs = []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    cli.main(["--name", "gat", "--net", "gat", "--layers", "2"])
+    (config, _), = runs
+    assert config.network == NetworkSpec("gat", hidden=64, layers=2)
 
 
 def test_cli_sets_the_roles_start_checkpoints_and_shares(tmp_path, monkeypatch):
@@ -1404,7 +1422,7 @@ def test_policy_mix_reads_the_belief_iff_a_member_does(tmp_path):
     assert not PolicyMix([make(Side.police, "random")], [1]).readsBelief
     assert PolicyMix([make(Side.police, "random"), make(Side.police, "heuristic")], [9, 1]).readsBelief
     assert not PolicyMix([make(Side.jack, n) for n in names(Side.jack)], [1] * len(names(Side.jack))).readsBelief
-    lg = League(LeagueConfig(name="test-mix", dir=tmp_path, hidden=8), trainer=None, log=lambda line: None)
+    lg = League(LeagueConfig(name="test-mix", dir=tmp_path, network=NetworkSpec(hidden=8)), trainer=None, log=lambda line: None)
     police = make(Side.police, str(lg._plainPath(Side.police)))
     jack = make(Side.jack, str(lg._plainPath(Side.jack)))
     assert PolicyMix([make(Side.police, "random"), police], [1, 1]).readsBelief
@@ -1412,7 +1430,7 @@ def test_policy_mix_reads_the_belief_iff_a_member_does(tmp_path):
 
 
 def test_policy_mix_plays_real_games_and_pickles(tmp_path):
-    lg = League(LeagueConfig(name="test-mix", dir=tmp_path, hidden=8), trainer=None, log=lambda line: None)
+    lg = League(LeagueConfig(name="test-mix", dir=tmp_path, network=NetworkSpec(hidden=8)), trainer=None, log=lambda line: None)
     net = make(Side.police, str(lg._plainPath(Side.police)))
     mix = PolicyMix([make(Side.police, "heuristic"), net], [1, 1])
     copy = pickle.loads(pickle.dumps(mix))

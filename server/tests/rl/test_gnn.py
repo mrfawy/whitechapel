@@ -147,3 +147,15 @@ def test_gat_networks_act_legally_and_round_trip_a_checkpoint(env, side, tmp_pat
     checkpoints.save(path, side, actor, critic, net="gat", hidden=16, layers=2, meta={"run": "t"})
     loaded, loadedSide, _ = checkpoints.loadActor(path)
     assert loadedSide == side and torch.allclose(logits, loaded(obs)[0])
+
+
+def test_a_network_spec_builds_its_kind_and_refuses_an_unknown_one():
+    from rl.networks import NetworkSpec
+    from rl.networks.gnn.attention_layer import AttentionLayer
+
+    env = WhitechapelEnv()
+    actor, _ = NetworkSpec("gat", hidden=8, layers=1).build(Side.jack, env.observation_space(Side.jack),
+                                                             env.action_space(Side.jack).n)
+    assert any(isinstance(m, AttentionLayer) for m in actor.modules())
+    with pytest.raises(ValueError, match="unknown network"):
+        NetworkSpec("gcn")

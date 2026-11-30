@@ -18,7 +18,7 @@ EVAL ?= 100
 FIXED_SEED ?=  # set to replay one fixed game every episode (pipeline check)
 INIT ?=  # start from this checkpoint (the previous rung's graduate)
 JACK_DISTANCE ?=  # weight of Jack's distance shaping (default: RewardConfig)
-NET ?=  # mlp or gnn (default: gnn)
+NET ?=  # mlp, gnn or gat (default: gnn); also the network a curriculum and a league start new players with
 LAYERS ?=  # gnn message-passing layers (default: 2; 0 = the per-node head)
 HIDDEN ?=  # network width (default: mlp 256, gnn 64)
 
@@ -45,7 +45,7 @@ LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
 
-.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status league-tmux league-attach league-stop league-best curriculum compare play watch
+.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status league-tmux league-attach league-stop league-best curriculum compare showdown play watch
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -91,12 +91,13 @@ stage0: ## J0: Jack vs random police, one night (the first rung)
 curriculum: tensorboard ## Train Jack, then the police, up their curricula (CURRICULUM=<name>; resumes where it stopped)
 	@test -n "$(CURRICULUM)" || { echo "set CURRICULUM=<name>"; exit 1; }
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.curriculum --name $(CURRICULUM) --envs $(ENVS) \
+		$(if $(strip $(NET)),--net $(NET)) \
 		2>&1 | tee -a $(LOGS)/curriculum-$(CURRICULUM).log
 
 league: tensorboard ## Run the self-play league (forever by default; resumes after a crash); with CURRICULUM, both mains start from it
-	$(if $(strip $(CURRICULUM)),$(MAKE) curriculum CURRICULUM=$(CURRICULUM) ENVS=$(ENVS) TB_HOST=$(TB_HOST))
+	$(if $(strip $(CURRICULUM)),$(MAKE) curriculum CURRICULUM=$(CURRICULUM) ENVS=$(ENVS) NET=$(NET) TB_HOST=$(TB_HOST))
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.league --name $(LEAGUE) \
-		--generations $(GENERATIONS) --envs $(ENVS) \
+		--generations $(GENERATIONS) --envs $(ENVS) $(if $(strip $(NET)),--net $(NET)) \
 		$(if $(strip $(BUDGET)),--budget $(BUDGET)) $(if $(strip $(EVAL_GAMES)),--eval-games $(EVAL_GAMES)) \
 		$(if $(strip $(IMPORTS)),--imports $(IMPORTS)) \
 		$(if $(strip $(CURRICULUM)),--start-jack training/curricula/$(CURRICULUM)/jack.pt \
@@ -110,7 +111,7 @@ league-tmux: ## Run the league in a detached tmux session (survives logout); sam
 		tmux new-session -d -s league-$(LEAGUE) "PATH='$$PATH' make -C $(CURDIR) league LEAGUE=$(LEAGUE) GENERATIONS=$(GENERATIONS) \
 			ENVS=$(ENVS) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) $(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) \
 			$(if $(strip $(IMPORTS)),IMPORTS='$(IMPORTS)') $(if $(strip $(LEAGUE_ARGS)),LEAGUE_ARGS='$(LEAGUE_ARGS)') \
-			$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM)) \
+			$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM)) $(if $(strip $(NET)),NET=$(NET)) \
 			TB_HOST=$(TB_HOST)"; \
 		echo "league $(LEAGUE) running in tmux session league-$(LEAGUE): make league-attach (detach: Ctrl-b d)"; \
 	fi
@@ -148,6 +149,14 @@ compare: tensorboard ## Compare network architectures on one warm-up stage (SIDE
 # play knobs: make play MODE=police SUGGEST=training/deploy/mx/police.pt
 MODE ?= watch  # watch (JACK vs POLICE) | police (you play the police at a board) | jack (you play Jack)
 SUGGEST ?=  # assist modes: the policy that suggests your moves (a bot name or a checkpoint .pt)
+
+# showdown knobs: make showdown LEAGUES="mx2 gat1" GAMES=400
+LEAGUES ?=
+GAMES ?= 400
+
+showdown: ## Every league's deployment Jack against every league's deployment police (LEAGUES GAMES)
+	@test -n "$(LEAGUES)" || { echo 'set LEAGUES="<league> <league>"'; exit 1; }
+	uv run --group train python -u -m training.showdown --leagues $(LEAGUES) --games $(GAMES)
 
 play: ## The pygame client: watch, or assist the police / Jack at a physical board (MODE, SUGGEST, JACK, POLICE, SEED, DELAY)
 	uv run --group train --group ui python -m ui.client --mode $(MODE) \

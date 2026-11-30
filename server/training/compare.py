@@ -15,6 +15,7 @@ from typing import List, Optional, Tuple
 
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
+from rl.networks import NetworkSpec
 from rl.policies import make
 from rl.side import Side
 from training import train
@@ -60,7 +61,7 @@ def main(argv=None):
             argv = ["--side", side.value, "--opponent", stage.opponent, "--episode", stage.episode,
                     "--decisions", str(args.budget), "--epoch", str(args.epoch), "--envs", str(args.envs),
                     "--eval-episodes", str(args.eval_episodes), "--full-budget", "--pass-at", str(stage.passAt),
-                    "--net", net, "--hidden", str(args.hidden), "--layers", str(args.layers), "--seed", str(seed)]
+                    "--seed", str(seed)] + NetworkSpec(net, args.hidden, args.layers).trainArgs()
             if stage.fixedSeed is not None:
                 argv += ["--fixed-seed", str(stage.fixedSeed)]
             start = time.time()

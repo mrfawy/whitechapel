@@ -8,5 +8,6 @@ from training.league.models.match import Match
 from training.league.models.player import Player
 from training.league.models.player_kind import PlayerKind
 from training.league.models.role import Role
+from training.league.models.start_mix import StartMix
 
-__all__ = ["Base", "BestResponse", "Flag", "Generation", "Match", "Player", "PlayerKind", "Role"]
+__all__ = ["Base", "BestResponse", "Flag", "Generation", "Match", "Player", "PlayerKind", "Role", "StartMix"]

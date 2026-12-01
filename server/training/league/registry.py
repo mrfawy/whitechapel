@@ -1,13 +1,13 @@
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
 from rl.side import Side
 from training.league.equilibrium import Equilibrium
-from training.league.models import Base, BestResponse, Flag, Generation, Match, Player, PlayerKind, Role
+from training.league.models import Base, BestResponse, Flag, Generation, Match, Player, PlayerKind, Role, StartMix
 
 
 class Registry:
@@ -128,6 +128,17 @@ class Registry:
         if finishedOnly:
             query = query.where(Generation.finished.is_not(None))
         return list(self.session.scalars(query))
+
+    def recordStartMix(self, generation: int, weights: Dict[int, float]):
+        """The Nash mix the generation starts from: every active player's weight, by id."""
+        for id, weight in weights.items():
+            self.session.merge(StartMix(generationId=generation, playerId=id, weight=weight))
+        self._commit()
+
+    def startMix(self, generation: int) -> Dict[int, float]:
+        """The generation's start mix by player id (empty if none was recorded)."""
+        query = select(StartMix).where(StartMix.generationId == generation)
+        return {row.playerId: row.weight for row in self.session.scalars(query)}
 
     # ---------- best responses ----------
 

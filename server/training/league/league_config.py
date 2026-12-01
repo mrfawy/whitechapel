@@ -19,6 +19,7 @@ class LeagueConfig:
     trainEval: int = 40  # games per evaluation inside a training run
     evalGames: int = 20  # games per evaluation match (the meta-game table)
     maxNetworks: int = 20  # per side; bots, the latest main and the current exploiter are never pruned
+    pruneAfter: int = 3  # only a network outside the Nash mix at the start of this many generations in a row is pruned
     network: NetworkSpec = NetworkSpec()  # the plain networks (a run keeps its parent's)
     seed: int = 0
     imports: List[str] = field(default_factory=list)  # checkpoints that join the population at the start

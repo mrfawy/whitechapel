@@ -20,7 +20,7 @@ A behaviour-preserving refactor for readability, organisation and maintainabilit
 - [ ] The web API can't finish Jack's turn on his hideout (no declare / stay silent), nor make alley or coach moves. (PR 8: the generic play-command event.)
 - [x] `getGameSate` crashes with the belief off, or before the first setup (`activeSpots` started as `None`; no active player yet).
 - [x] `BoardLocation.__eq__` / `Actor.__eq__` raise when compared with anything else (e.g. `None`).
-- [ ] The space key steps a running watch game while the Step button shows disabled. (PR 7: key bindings from the buttons.)
+- [x] The space key steps a running watch game while the Step button shows disabled. A key presses the button that shows it, only while that button is enabled: space steps one move only while paused (PR 7).
 - [x] Network-shape defaults disagree (`make train` 2 layers, warm-up and league 3; flat network 256 vs 64). `NetworkSpec` is the one source: graph networks 3 layers, 64 wide, the flat network 256 (so `make train` now builds 3 layers, as decided).
 - [x] League match seeds collide once player ids pass 1000 (~250 generations): flagged in the code; a fix would change which games new pairs play.
 
@@ -65,10 +65,10 @@ A behaviour-preserving refactor for readability, organisation and maintainabilit
 
 ## PR 7: play sessions and the pygame client
 
-- [ ] The Session as the UI's only window onto the game: a `phase` property, read-only game facts, the mirrored-search answer, the suggestion cache.
-- [ ] One board view; `make watch` and the env's pygame renderer retired into `make play MODE=watch` (with greedy, night 1 only and a decision trace).
-- [ ] `Client` split into prompts, a board overlay and a lean controller; key bindings come from the buttons.
-- [ ] `ui/utils.py` split into geometry, assets and shapes; scipy dropped from the `ui` group; every colour in `palette.py`; one officer-name helper; `EventLog` moved to `play/` with tests; small enums and dataclasses for setup steps, button tones and panel lines.
+- [x] The Session as the UI's only window onto the game: a `phase` property, read-only game facts, the mirrored-search answer, the suggestion cache. `Session.phase` (`Phase`: setup, Jack's move, his coach's second leg, declaring, an officer's move, clues, searching on, over); `Session.facts` (`GameFacts`: night, move track, tokens, who acts, Jack and his hideout where known, officers, public record, belief), which the board's layers draw from; `Session.log`; `Session.answer(search or arrest)`; `Session.suggestions(k)`, asked once per decision (suggestions are for human seats only); `Session.outcome`/`winner`; `Hell.hideouts()`. Policies read a `GameView` protocol (the env, or a session's `PolicyView`).
+- [x] One board view; `make watch` and the env's pygame renderer retired into `make play MODE=watch` (with greedy, night 1 only and a decision trace). `ui/board_view.py`; `make play NIGHT=1 GREEDY=1 SEED=…` (`Session.watch(greedy, singleNight)`; a seed is drawn and logged when not given); the trace is logged by the session (players, seed, hideout and crime scene, one line per Jack decision from `play/labels.py`, the result). Gone: `make watch`, `training/watch.py`, `ui/ui.py`, `ui/watch_panel.py`, the env's `render_mode="human"` (the env takes `None` only). The client's defaults (shortest_path vs heuristic) are the only ones; the top-level `make play` replaces `make watch`.
+- [x] `Client` split into prompts, a board overlay and a lean controller; key bindings come from the buttons. `Prompts` (header, prompt), `ActionButtons` (the buttons and their keys), `BoardOverlay` (targets, suggestions, the pending search, the setup draft); `Client.onKey` presses an enabled button with that key; `Client.run` returns when the window closes; the stale `ui/client/__main__.py` docstring fixed.
+- [x] `ui/utils.py` split into geometry, assets and shapes; scipy dropped from the `ui` group; every colour in `palette.py`; one officer-name helper; `EventLog` moved to `play/` with tests; small enums and dataclasses for setup steps, button tones and panel lines. `xy()` is a plain linear scale (the same pixels as scipy's `interp1d`); `palette.OFFICER_COLORS` (which `getGameState` still sends the web client); `labels.officerName`/`officerNumber`; `EventLog` lines are `LogLine`s (text, whose), coloured by `ui/log_colors.py`; `SetupStep`, `ButtonTone`, `PanelLine`, `BeliefView` each in its own file. Pyright: `play/` and `ui/` have no warnings left; `reportReturnType` is an error again. Left: the tests' and `app.py`'s warnings (PR 8).
 
 ## PR 8: the web server, with the web client (R12)
 

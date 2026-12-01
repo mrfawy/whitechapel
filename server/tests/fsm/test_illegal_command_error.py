@@ -17,6 +17,7 @@ from fsm.hunting_the_monster import HuntingTheMonster
 from fsm.illegal_command_error import IllegalCommandError
 from game import Game
 from tests.bounded import steps
+from tests.present import actingActor, activeActor, present
 
 ENTERED = GameOptions(setupEntered=True)
 REPORTED = GameOptions(setupEntered=True, jackReported=True)
@@ -24,11 +25,11 @@ JACK = Actor(actorType=ActorType.jack)
 
 
 def act(game: Game, cmd):
-    game.fsm.processCmd(cmd, game.trackingFacade.getActiveActor())
+    game.fsm.processCmd(cmd, actingActor(game.trackingFacade))
 
 
 def legal(game: Game) -> list:
-    return game.fsm.getAvailableCommands(game.trackingFacade.getActiveActor())
+    return game.fsm.getAvailableCommands(actingActor(game.trackingFacade))
 
 
 def enterSetup(game: Game):
@@ -55,8 +56,8 @@ def gameAt(phase: type, options: GameOptions = ENTERED) -> Game:
             return game
         tf = game.trackingFacade
         if isinstance(state, HuntingTheMonster):
-            officer = tf.getActiveActor()
-            act(game, MovePolice(officer, tf.getPoliceLocation(officer)))
+            officer = activeActor(tf)
+            act(game, MovePolice(officer, present(tf.getPoliceLocation(officer))))
         else:
             act(game, legal(game)[0])
     raise AssertionError(f"never reached {phase.__name__}")
@@ -66,7 +67,7 @@ def refused(game: Game, cmd, actor=None) -> IllegalCommandError:
     """Play an illegal command: it raises, with what is legal, and nothing changes."""
     before = (game.fsm.currentState, game.trackingFacade.getActiveActor(), game.trackingFacade.getMove())
     with pytest.raises(IllegalCommandError) as e:
-        game.fsm.processCmd(cmd, actor or game.trackingFacade.getActiveActor())
+        game.fsm.processCmd(cmd, actor or actingActor(game.trackingFacade))
     assert e.value.cmd == cmd
     assert (game.fsm.currentState, game.trackingFacade.getActiveActor(), game.trackingFacade.getMove()) == before
     return e.value
@@ -89,7 +90,7 @@ def test_a_move_during_the_setup_raises():
 
 def test_an_illegal_jack_move_raises_with_his_legal_moves():
     game = gameAt(EscapeTheNight)
-    jack = game.trackingFacade.getJackLoc()
+    jack = present(game.trackingFacade.getJackLoc())
     away = next(s for s in game.graphFacade.getAllSpots() if s not in game.graphFacade.getAdjSpots(jack))
     e = refused(game, MoveJackNormal(away))
     assert e.legal == legal(game) and e.legal
@@ -114,7 +115,7 @@ def test_jack_moving_on_the_polices_turn_raises():
 def test_an_illegal_police_move_raises_with_the_officers_legal_moves():
     game = gameAt(HuntingTheMonster)
     tf = game.trackingFacade
-    officer = tf.getActiveActor()
+    officer = activeActor(tf)
     far = next(c for c in game.graphFacade.getAllCrossings() if MovePolice(officer, c) not in legal(game))
     e = refused(game, MovePolice(officer, far))
     assert e.legal == legal(game) and e.legal
@@ -123,7 +124,7 @@ def test_an_illegal_police_move_raises_with_the_officers_legal_moves():
 def test_a_search_out_of_reach_raises():
     game = gameAt(CluesAndSuspicion)
     tf = game.trackingFacade
-    officer = tf.getActiveActor()
+    officer = activeActor(tf)
     reach = {c.at for c in legal(game) if isinstance(c, PoliceSearch)}
     far = next(s for s in game.graphFacade.getAllSpots() if s not in reach)
     refused(game, PoliceSearch(officer, far))
@@ -138,7 +139,7 @@ def test_a_reported_search_without_its_result_raises():
 
 def test_any_command_after_the_game_raises():
     game = gameAt(CluesAndSuspicion, REPORTED)
-    officer = game.trackingFacade.getActiveActor()
+    officer = activeActor(game.trackingFacade)
     arrest = next(c for c in legal(game) if isinstance(c, PoliceArrest))
     arrest.arrested = True  # the mirrored Jack was there
     act(game, arrest)

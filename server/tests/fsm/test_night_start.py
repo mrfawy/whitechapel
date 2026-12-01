@@ -16,6 +16,7 @@ from fsm.night_start import NightStart
 from game import Game
 from tests.bounded import steps
 from tests.jack_moves import headHome
+from tests.present import activeActor
 
 
 def jackGoesHome(game: Game):
@@ -26,7 +27,7 @@ def jackGoesHome(game: Game):
     for _ in steps():
         if tf.getNight() != night or game.fsm.isEndState(game.fsm.currentState):
             return
-        actor = tf.getActiveActor()
+        actor = activeActor(tf)
         cmds = game.fsm.getAvailableCommands(actor)
         if isinstance(game.fsm.currentState, EscapeTheNight):
             cmd = headHome(game.graphFacade, cmds, tf.getJackGoal())

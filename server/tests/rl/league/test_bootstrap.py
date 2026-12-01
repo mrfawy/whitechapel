@@ -12,6 +12,7 @@ from rl.networks import NetworkSpec
 from rl.paths import SERVER, portable
 from rl.policies import make, names
 from rl.side import Side
+from tests.present import present
 from tests.rl.league.fakes import FakeMatches
 from tests.rl.league.helpers import networks, newLeague, penniesScore, saveCheckpoint, weightsNow
 from training.league import matches
@@ -103,9 +104,9 @@ def test_imports_of_another_network_shape_play_alongside_the_plain_networks(tmp_
     lg.run(generations=1)
     r = lg.registry
     imported = next(p for p in networks(r, Side.jack) if p.name == "import-old-jack")
-    policeMain = r.latestChampion(Side.police)
-    assert torch.load(imported.path)["layers"] == 2
-    assert torch.load(policeMain.path)["layers"] == 3  # a copy of the plain police network
+    policeMain = present(r.latestChampion(Side.police))
+    assert torch.load(present(imported.path))["layers"] == 2
+    assert torch.load(present(policeMain.path))["layers"] == 3  # a copy of the plain police network
     assert r.hasMatch(imported.id, policeMain.id)
     # the league's matches were scripted: one real game between the two shapes
     result = matches.play(make(Side.jack, imported.spec), make(Side.police, policeMain.spec), games=1, seed=3)

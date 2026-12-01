@@ -3,6 +3,7 @@ an entered setup, and a reported Jack whose position the engine never knows."""
 
 import random
 
+import numpy as np
 import pytest
 
 from commands.game_commands import NightSetup
@@ -20,13 +21,14 @@ from fsm.hunting_the_monster import HuntingTheMonster
 from fsm.illegal_command_error import IllegalCommandError
 from game import Game
 from tests.bounded import steps
+from tests.present import actingActor, activeActor, present
 
 ENTERED = GameOptions(setupEntered=True)
 REPORTED = GameOptions(setupEntered=True, jackReported=True)
 
 
 def act(game: Game, cmd):
-    game.fsm.processCmd(cmd, game.trackingFacade.getActiveActor())
+    game.fsm.processCmd(cmd, actingActor(game.trackingFacade))
 
 
 def setupFor(game: Game, timeOfCrime: int = 3, hideout: bool = True) -> NightSetup:
@@ -46,12 +48,12 @@ def playPoliceTurn(game: Game, clue: bool = False):
     for _ in steps():
         if not (isinstance(game.fsm.currentState, HuntingTheMonster)):
             break
-        here = tf.getPoliceLocation(tf.getActiveActor())
-        act(game, MovePolice(tf.getActiveActor(), here))
+        here = present(tf.getPoliceLocation(activeActor(tf)))
+        act(game, MovePolice(activeActor(tf), here))
     for _ in steps():
         if not (isinstance(game.fsm.currentState, CluesAndSuspicion)):
             break
-        cmd = next(c for c in game.fsm.getAvailableCommands(tf.getActiveActor()) if isinstance(c, PoliceSearch))
+        cmd = next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if isinstance(c, PoliceSearch))
         if game.options.jackReported:
             cmd.clue = clue
         act(game, cmd)
@@ -126,12 +128,10 @@ def test_later_nights_keep_the_officers_near_last_nights_crossings():  # G7
     game = Game(options=ENTERED)
     act(game, setupFor(game))
     tf = game.trackingFacade
-    goal = tf.getJackGoal()
+    goal = present(tf.getJackGoal())
     emit(game.ee, JackMoved(next(s for s in game.graphFacade.getAdjSpots(goal))))  # Jack walks to one step from home
     act(game, MoveJackNormal(goal))
-    act(
-        game, next(c for c in game.fsm.getAvailableCommands(tf.getActiveActor()) if type(c).__name__ == "DeclareEscape")
-    )
+    act(game, next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if type(c).__name__ == "DeclareEscape"))
     hell = game.fsm.currentState
     assert isinstance(hell, Hell)
     assert isinstance(hell, Hell) and tf.getNight() == 1 and not hell.needsHideout()
@@ -165,7 +165,7 @@ def test_a_reported_jacks_setup_has_no_hideout():
 def test_a_reported_jack_reports_his_move_kinds():
     game = Game(options=REPORTED)
     act(game, setupFor(game, hideout=False))
-    cmds = game.fsm.getAvailableCommands(game.trackingFacade.getActiveActor())
+    cmds = game.fsm.getAvailableCommands(activeActor(game.trackingFacade))
     kinds = {(type(c).__name__, getattr(c, "kind", None)) for c in cmds}
     assert kinds == {
         ("ReportJackMove", MoveKind.normal),
@@ -219,15 +219,15 @@ def test_searches_and_arrests_take_the_reported_result():
     for _ in steps():
         if not (isinstance(game.fsm.currentState, HuntingTheMonster)):
             break
-        officer = tf.getActiveActor()
-        act(game, MovePolice(officer, tf.getPoliceLocation(officer)))
+        officer = activeActor(tf)
+        act(game, MovePolice(officer, present(tf.getPoliceLocation(officer))))
     state = game.fsm.currentState
     assert isinstance(state, CluesAndSuspicion)
-    search = next(c for c in game.fsm.getAvailableCommands(tf.getActiveActor()) if isinstance(c, PoliceSearch))
-    officer = tf.getActiveActor().actorType
+    search = next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if isinstance(c, PoliceSearch))
+    officer = activeActor(tf).actorType
     with pytest.raises(IllegalCommandError, match="needs its result"):
         act(game, search)  # no result: refused
-    assert tf.getActiveActor().actorType == officer and not tf.publicRecord.cluesTonight
+    assert activeActor(tf).actorType == officer and not tf.publicRecord.cluesTonight
     search.clue = True
     act(game, search)
     assert [s.id for s in tf.publicRecord.cluesTonight] == [search.at.id]
@@ -241,9 +241,9 @@ def test_a_reported_arrest_ends_the_game():
     for _ in steps():
         if not (isinstance(game.fsm.currentState, HuntingTheMonster)):
             break
-        officer = tf.getActiveActor()
-        act(game, MovePolice(officer, tf.getPoliceLocation(officer)))
-    arrest = next(c for c in game.fsm.getAvailableCommands(tf.getActiveActor()) if isinstance(c, PoliceArrest))
+        officer = activeActor(tf)
+        act(game, MovePolice(officer, present(tf.getPoliceLocation(officer))))
+    arrest = next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if isinstance(c, PoliceArrest))
     arrest.arrested = True
     act(game, arrest)
     assert game.getStatus() == GameStatus.JACK_LOST
@@ -283,4 +283,5 @@ def test_the_police_observation_works_without_knowing_jack():
     act(game, ReportJackMove(MoveKind.normal))
     obs = Encoding(game.graphFacade).policeObservation(game)
     assert not obs["privileged"]["jack_location"].any() and not obs["privileged"]["jack_distance"].any()
-    assert obs["spots"][:, 0].sum() == pytest.approx(1.0, abs=1e-3)  # the location belief
+    spots = obs["spots"]
+    assert isinstance(spots, np.ndarray) and spots[:, 0].sum() == pytest.approx(1.0, abs=1e-3)  # the location belief

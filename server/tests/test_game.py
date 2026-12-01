@@ -11,6 +11,7 @@ from fsm.game_status_reason import GameStatusReason
 from fsm.hunting_the_monster import HuntingTheMonster
 from game import Game
 from tests.bounded import steps
+from tests.present import activeActor
 
 
 def play(game: Game, jackPolicy):
@@ -23,7 +24,7 @@ def play(game: Game, jackPolicy):
     for _ in steps(2000):
         if game.getStatus() != GameStatus.IN_PROGRESS:
             break
-        actor = tf.getActiveActor()
+        actor = activeActor(tf)
         cmds = game.fsm.getAvailableCommands(actor)
         if actor.actorType == ActorType.jack:
             cmd = jackPolicy(game, cmds)

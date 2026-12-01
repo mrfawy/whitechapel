@@ -10,6 +10,7 @@ from play import Seat, Session
 from play.labels import outcomeLabel
 from rl.side import Side
 from tests.bounded import steps
+from tests.present import present
 from ui.client.client import Client
 from ui.client.setup_draft import SetupDraft
 from ui.client.setup_step import SetupStep
@@ -26,7 +27,7 @@ def client(makeSession) -> Client:
 def press(c: Client, label: str):
     c.draw()
     button = next(b for b in c.shown if b.label == label)
-    c.onClick(button.rect.center)
+    c.onClick(present(button.rect).center)  # a shown button has been drawn
     c.update()
 
 
@@ -49,7 +50,7 @@ def stayingPut(c: Client):
 
 
 def enterSetup(c: Client, time: str = "III"):
-    d = c.draft
+    d = present(c.draft)  # the client drafts the setup it waits for
     for _ in steps():
         if d.step not in (SetupStep.officers, SetupStep.murders, SetupStep.hideout):
             break
@@ -63,7 +64,7 @@ def enterSetup(c: Client, time: str = "III"):
 
 def test_the_setup_draft_goes_officers_murder_time_then_confirm():
     s = Session.assistPolice()
-    d = SetupDraft(s.setupRules())
+    d = SetupDraft(present(s.setupRules()))
     assert d.step == SetupStep.officers and d.prompt() == "Click officer 1's crossing"
     for _ in range(5):
         assert d.pick(d.candidates()[0])
@@ -75,7 +76,7 @@ def test_the_setup_draft_goes_officers_murder_time_then_confirm():
 
 
 def test_undo_takes_back_the_last_choice():
-    d = SetupDraft(Session.assistJack().setupRules())
+    d = SetupDraft(present(Session.assistJack().setupRules()))
     for _ in range(5):
         d.pick(d.candidates()[0])
     d.pick(d.candidates()[0])
@@ -89,7 +90,7 @@ def test_undo_takes_back_the_last_choice():
 
 
 def test_officers_already_placed_are_not_offered_again():
-    d = SetupDraft(Session.assistPolice().setupRules())
+    d = SetupDraft(present(Session.assistPolice().setupRules()))
     first = d.candidates()[0]
     d.pick(first)
     assert first not in d.candidates() and not d.pick(first)
@@ -261,7 +262,7 @@ def test_watching_a_single_greedy_night_to_its_end():
             break
         c.update()  # one move each time: no delay
         c.draw()
-    assert c.session.facts.night <= 1 and c.prompts.prompt() == outcomeLabel(c.session.outcome)
+    assert c.session.facts.night <= 1 and c.prompts.prompt() == outcomeLabel(present(c.session.outcome))
     press(c, "New game")
     assert not c.session.over and c.session.facts.night == 0
 

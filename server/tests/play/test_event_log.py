@@ -10,6 +10,7 @@ from fsm.hell import Hell
 from game import Game
 from play.event_log import EventLog
 from play.log_line import LogLine
+from tests.present import actingActor, activeActor
 
 
 def test_jacks_escape_is_logged_before_the_next_night():
@@ -18,8 +19,8 @@ def test_jacks_escape_is_logged_before_the_next_night():
     hell = game.fsm.currentState
     assert isinstance(hell, Hell)
     setup = NightSetup(police=tuple(hell.policeCrossings()[:5]), murders=tuple(hell.murderSpots()[:1]), timeOfCrime=3)
-    game.fsm.processCmd(setup, game.trackingFacade.getActiveActor())
-    game.fsm.processCmd(ReportJackEscape(), game.trackingFacade.getActiveActor())
+    game.fsm.processCmd(setup, actingActor(game.trackingFacade))
+    game.fsm.processCmd(ReportJackEscape(), activeActor(game.trackingFacade))
     texts = [line.text for line in log.lines]
     assert texts.index("Jack declares his escape") < texts.index("--- night 2 ---")
 
@@ -30,9 +31,9 @@ def test_each_line_says_whose_it_is():
     log = EventLog(game)
     assert log.lines[0] == LogLine("--- night 1 ---")
     assert log.lines[1].actor == ActorType.jack and log.lines[1].text.startswith("Crime scene at spot ")
-    jack = game.trackingFacade.getActiveActor()
+    jack = activeActor(game.trackingFacade)
     game.fsm.processCmd(game.fsm.getAvailableCommands(jack)[0], jack)
-    officer = game.trackingFacade.getActiveActor()
+    officer = activeActor(game.trackingFacade)
     game.fsm.processCmd(game.fsm.getAvailableCommands(officer)[0], officer)
     assert log.lines[-2].actor == ActorType.jack and log.lines[-2].text.startswith("Jack moves to spot ")
     assert log.lines[-1] == LogLine("Officer 1 moves", ActorType.police_1)

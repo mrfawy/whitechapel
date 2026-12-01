@@ -21,6 +21,7 @@ from events.jack_events import (
 )
 from events.police_events import ArrestFailed
 from tests.jack_moves import headHome
+from tests.present import activeActor, present
 
 
 @pytest.fixture(scope="module")
@@ -115,7 +116,7 @@ def test_clue_keeps_only_paths_through_it(gf):
     emit(ee, ClueFound(x))
     # after a single move, a clue at x means Jack is at x
     assert bt.locBeliefVector()[x.idx] >= 1 - bt.supportMix
-    assert all(bt.p.visited[:, x.idx])
+    assert all(present(bt.p).visited[:, x.idx])
 
 
 def test_hideout_belief_starts_uniform_over_unmarked(gf):
@@ -179,15 +180,17 @@ def play_games(n, seed):
         nightEnds = []
         g.ee.on(
             JackArrivedHideout.id,
-            lambda ev, tf=tf, ends=nightEnds: ends.append(tf.belief.hideoutBeliefVector()[tf.getJackGoal().idx]),
+            lambda ev, tf=tf, ends=nightEnds: ends.append(
+                tf.belief.hideoutBeliefVector()[present(tf.getJackGoal()).idx]
+            ),
         )
         turns = []
         while g.getStatus() == GameStatus.IN_PROGRESS:
-            actor = tf.getActiveActor()
+            actor = activeActor(tf)
             cmds = g.fsm.getAvailableCommands(actor)  # a pure query (S1)
             if actor.actorType == ActorType.jack:
                 b = tf.belief.locBeliefVector()
-                turns.append((b[tf.getJackLoc().idx], b.sum()))
+                turns.append((b[present(tf.getJackLoc()).idx], b.sum()))
                 cmd = headHome(g.graphFacade, cmds, tf.getJackGoal())
             else:
                 cmd = random.choice(cmds)

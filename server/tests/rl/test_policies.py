@@ -4,6 +4,7 @@ and the league's opponent mix (PolicyMix)."""
 import pickle
 import random
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 import pytest
@@ -11,10 +12,14 @@ import pytest
 from rl.env import WhitechapelEnv
 from rl.outcome import Outcome
 from rl.policies import REGISTRY, Policy, PolicyMix, make, names
+from rl.policies.game_view import GameView
 from rl.side import Side
 from rl.whole_game import playWholeGame
 from tests.rl.fixed_policy import FixedPolicy
 from training.league import matches
+
+# the mix hands the game on to its member; a FixedPolicy never reads it
+NO_GAME = cast(GameView, None)
 
 
 def play(jack, police, seed, singleNight=True, onJackTurn=None) -> WhitechapelEnv:
@@ -174,7 +179,7 @@ def test_policy_mix_draws_follow_the_weights():
     rng, counts = random.Random(1), [0, 0, 0]
     for _ in range(2000):
         mix.startEpisode(rng)
-        counts[mix.act(None, rng)] += 1
+        counts[mix.act(NO_GAME, rng)] += 1
     assert [c / 2000 for c in counts] == pytest.approx([0.2, 0.3, 0.5], abs=0.035)
     assert [m.episodes for m in members] == counts  # only the drawn member starts an episode
 
@@ -185,7 +190,7 @@ def test_policy_mix_normalises_weights_and_never_draws_a_zero_weight():
     rng = random.Random(0)
     for _ in range(50):
         mix.startEpisode(rng)
-        assert mix.act(None, rng) == 1
+        assert mix.act(NO_GAME, rng) == 1
     assert sum(PolicyMix([FixedPolicy(Side.jack, 0)] * 3, [0.1, 0.2, 0.3]).weights) == pytest.approx(1.0)
 
 
@@ -195,7 +200,7 @@ def test_policy_mix_is_reproducible_for_a_seed():
         out = []
         for _ in range(30):
             mix.startEpisode(rng)
-            out.append(mix.act(None, rng))
+            out.append(mix.act(NO_GAME, rng))
         return out
 
     assert draws(3) == draws(3) and draws(3) != draws(4)

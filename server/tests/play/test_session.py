@@ -21,12 +21,13 @@ from rl.outcome import Outcome
 from rl.policies.trained_policy import TrainedPolicy
 from rl.side import Side
 from tests.bounded import steps
+from tests.present import present
 
 C = TypeVar("C", bound=Command)
 
 
 def legalSetup(session: Session, timeOfCrime: int = 3) -> NightSetup:
-    rules = session.setupRules()
+    rules = present(session.setupRules())
     prior = rules.priorPolice()
     hideout = rules.hideouts()[0] if rules.needsHideout() else None
     return NightSetup(
@@ -154,7 +155,7 @@ def test_a_watched_game_traces_jacks_decisions_and_the_result(caplog):
     assert lines[:2] == ["jack: ShortestPathJack", "police: RandomPolicy"]
     assert lines[2].startswith("seed 3: hideout spot ") and ", crime scene spot " in lines[2]
     assert lines[3].startswith("night 1, ") and " moves left: Jack " in lines[3]
-    assert lines[-1] == f"result: {outcomeLabel(s.outcome)}"
+    assert lines[-1] == f"result: {outcomeLabel(present(s.outcome))}"
     assert not any("Officer" in line for line in lines)  # the police's decisions only at DEBUG
 
     caplog.clear()
@@ -170,7 +171,7 @@ def test_assisting_the_police_starts_with_the_setup():
     s = Session.assistPolice("heuristic")
     assert s.inSetup and s.sideToMove is None and s.options() == []
     assert s.play(ReportJackMove(MoveKind.normal)) == ["nobody moves now: enter the night's setup"]
-    rules = s.setupRules()
+    rules = present(s.setupRules())
     assert not rules.needsHideout() and rules.murderCount() == 1
     bad = legalSetup(s)
     bad.police = bad.police[:4]
@@ -258,7 +259,7 @@ def test_a_reported_arrest_wins_for_the_police():
 
 def test_assisting_jack_enters_his_hideout_with_the_first_setup():
     s = Session.assistJack("evasive")
-    rules = s.setupRules()
+    rules = present(s.setupRules())
     assert rules.needsHideout()
     setup = legalSetup(s)
     assert s.setup(setup) == []
@@ -344,11 +345,16 @@ def test_jacks_phases_coach_and_declaring():
     s.play(first(s, MoveJackCoach))
     assert s.phase == Phase.jackCoach  # the coach's second leg is still to come
 
-    for murder in Session.assistJack().setupRules().murderSpots():  # Jack starts next to his hideout
+    move = None
+    for murder in present(Session.assistJack().setupRules()).murderSpots():  # Jack starts next to his hideout
         s = Session.assistJack()
         setup = legalSetup(s)
         home = next(
-            (h for h in s.setupRules().hideouts() if s.game.graphFacade.board.spotDistances[murder.idx][h.idx] == 1),
+            (
+                h
+                for h in present(s.setupRules()).hideouts()
+                if s.game.graphFacade.board.spotDistances[murder.idx][h.idx] == 1
+            ),
             None,
         )
         if home is None:
@@ -358,6 +364,7 @@ def test_jacks_phases_coach_and_declaring():
         move = next((c for c in s.options() if isinstance(c, MoveJackNormal) and c.to == home), None)
         if move is not None:
             break
+    assert move is not None, "no murder spot next to a hideout"
     assert s.play(move) == [] and s.phase == Phase.jackDeclares
     assert {describe(c) for c in s.options()} == {"Jack declares his escape", "Jack stays silent"}
 

@@ -6,6 +6,7 @@ pytest.importorskip("tianshou")  # needs the train group
 
 from rl.policies import names
 from rl.side import Side
+from tests.present import present
 from tests.rl.league.helpers import (
     addChampion,
     byStrength,
@@ -51,8 +52,8 @@ def test_pruning_lets_a_side_exceed_max_networks_only_by_networks_not_yet_settle
         counts.append(len(networks(r, Side.jack)))
         for side in Side:
             active = [p.id for p in networks(r, side)]
-            assert r.latestChampion(side, Role.main).id in active
-            assert r.latestChampion(side, Role.exploiter).id in active
+            assert present(r.latestChampion(side, Role.main)).id in active
+            assert present(r.latestChampion(side, Role.exploiter)).id in active
             assert [p.name for p in r.players(side) if p.kind == PlayerKind.bot] == names(side)
     # the three kept, plus the last generation's main and exploiter, outside the mix for one generation only
     assert counts == [2, 4, 5, 5, 5, 5, 5]
@@ -172,7 +173,7 @@ def test_pruning_never_drops_a_bot_the_latest_main_or_the_current_exploiter_in_a
     lg.run(generations=4)
     r = lg.registry
     for side in Side:
-        kept = {r.latestChampion(side, Role.main).id, r.latestChampion(side, Role.exploiter).id}
+        kept = {present(r.latestChampion(side, Role.main)).id, present(r.latestChampion(side, Role.exploiter)).id}
         active = {p.id for p in networks(r, side)}
         assert kept <= active and len(active) < len(networks(r, side, activeOnly=False))  # some were pruned
         assert [p.name for p in r.players(side) if p.kind == PlayerKind.bot] == names(side)

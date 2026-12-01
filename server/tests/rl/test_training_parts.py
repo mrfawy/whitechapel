@@ -18,6 +18,7 @@ from rl.policies.trained_policy import TrainedPolicy
 from rl.side import Side
 from rl.single_agent import SingleAgentEnv
 from rl.whole_game import playWholeGame
+from tests.present import present
 
 
 @pytest.mark.parametrize("side", [Side.jack, Side.police])
@@ -131,7 +132,7 @@ def jackHomeInOneStep() -> int:
     for seed in range(3000):
         env.reset(seed=seed)
         tf = env.game.trackingFacade
-        if env.game.graphFacade.board.spotDistances[tf.getJackLoc().idx, tf.getJackGoal().idx] == 1:
+        if env.game.graphFacade.board.spotDistances[present(tf.getJackLoc()).idx, present(tf.getJackGoal()).idx] == 1:
             return seed
     raise AssertionError("no such seed")
 

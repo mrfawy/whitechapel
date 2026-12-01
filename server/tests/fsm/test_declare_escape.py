@@ -9,6 +9,7 @@ from fsm.game_end_state import GameEndState
 from fsm.game_status_reason import GameStatusReason
 from fsm.hunting_the_monster import HuntingTheMonster
 from tests.fsm.test_special_moves import JACK, jackTurn
+from tests.jack_moves import JackMove
 
 START = "n71"
 
@@ -18,7 +19,7 @@ def hideoutNextTo(start=START):
     return gf.getAdjSpots(gf.spot(start))[0]
 
 
-def stepOnto(s, hideout, kind=MoveJackNormal):
+def stepOnto(s, hideout, kind: type[JackMove] = MoveJackNormal):
     cmd = next(c for c in s.getAvailableCommands(JACK) if type(c) is kind and c.to == hideout)
     s.processCmd(cmd, JACK)
 

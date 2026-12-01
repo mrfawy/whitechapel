@@ -7,6 +7,7 @@ import pytest
 pytest.importorskip("tianshou")  # needs the train group
 
 from rl.side import Side
+from tests.present import present
 from tests.rl.league.helpers import generationOf, networkVsBots, newLeague
 from training.league.deployment import deploymentScores, export
 from training.league.models import Role
@@ -86,7 +87,7 @@ def test_standings_list_the_deployment_pick(tmp_path):
     lg.run(generations=1)
     lines = standings(lg.registry).splitlines()
     header = next(i for i, line in enumerate(lines) if line.startswith("jack deployment pick"))
-    main = lg.registry.latestChampion(Side.jack)
+    main = present(lg.registry.latestChampion(Side.jack))
     worst, average, opponents, name, path = lines[header + 1].split()
     assert (worst, name, path) == ("30%", main.name, main.path) and int(opponents) == len(
         lg.registry.players(Side.police)

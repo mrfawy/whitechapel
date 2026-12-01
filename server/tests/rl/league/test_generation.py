@@ -12,6 +12,7 @@ from rl.episode import Episode
 from rl.networks import NetworkKind, NetworkSpec
 from rl.paths import portable
 from rl.side import Side
+from tests.present import present
 from tests.rl.league.fakes import FakeTrainer, specOf
 from tests.rl.league.helpers import (
     byStrength,
@@ -112,7 +113,9 @@ def test_a_mains_mix_puts_the_main_and_exploiter_shares_on_the_other_sides_previ
     lg.run(generations=1)
     r = lg.registry
     start = {side: weightsNow(r, side) for side in Side}
-    previous = {side: (r.latestChampion(side, Role.main), r.latestChampion(side, Role.exploiter)) for side in Side}
+    previous = {
+        side: (present(r.latestChampion(side, Role.main)), r.latestChampion(side, Role.exploiter)) for side in Side
+    }
     lg.run(generations=1)
     for call in callsOf(lg.fakeTrainer, Role.main)[-2:]:
         nash, (main, exploiter) = start[call.side.opponent], previous[call.side.opponent]
@@ -120,7 +123,7 @@ def test_a_mains_mix_puts_the_main_and_exploiter_shares_on_the_other_sides_previ
         expected = {spec: 0.4 * w + 0.2 / len(nash) for spec, w in nash.items()}
         expected[main.spec] += 0.2
         if exploiters:
-            expected[exploiter.spec] += 0.2
+            expected[present(exploiter).spec] += 0.2
         total = 1.0 if exploiters else 0.8  # without an exploiter its share goes to the others
         assert mixOf(call) == pytest.approx({spec: w / total for spec, w in expected.items()})
 
@@ -140,9 +143,9 @@ def test_the_first_generation_starts_from_plain_networks_of_the_configured_shape
             8,
             1,
         )
-        response = r.response(1, call.side, call.role)
+        response = present(r.response(1, call.side, call.role))
         assert (response.parentId, response.init) == (None, portable(plain))
-        assert r.player(response.championId).parentId is None
+        assert r.player(present(response.championId)).parentId is None
     assert all(p.kind == PlayerKind.bot for p in r.players(activeOnly=False) if p.generation is None)
 
 
@@ -159,12 +162,12 @@ def test_later_generations_mains_continue_from_the_sides_latest_main(tmp_path):
     lg.run(generations=3)
     r = lg.registry
     for call in callsOf(lg.fakeTrainer, Role.main)[2:]:
-        previous = r.player(r.response(call.generation - 1, call.side, Role.main).championId)
+        previous = r.player(present(present(r.response(call.generation - 1, call.side, Role.main)).championId))
         assert previous.role == Role.main
         assert call.config.init == previous.path
-        response = r.response(call.generation, call.side, Role.main)
+        response = present(r.response(call.generation, call.side, Role.main))
         assert (response.parentId, response.init) == (previous.id, previous.path)
-        assert r.player(response.championId).parentId == previous.id
+        assert r.player(present(response.championId)).parentId == previous.id
 
 
 @pytest.mark.parametrize("side", list(Side))
@@ -176,14 +179,14 @@ def test_a_start_checkpoint_is_where_that_sides_main_starts_in_the_first_generat
     lg.run(generations=2)
     r = lg.registry
     plain = {s: portable(tmp_path / "league" / f"plain-{s.value}.pt") for s in Side}
-    first = r.response(1, side, Role.main)
+    first = present(r.response(1, side, Role.main))
     assert (first.init, first.parentId) == (portable(start), None)
-    firstMain = r.player(first.championId)
-    assert torch.load(firstMain.path)["layers"] == 2  # the fake run copies its start
-    second = r.response(2, side, Role.main)
+    firstMain = r.player(present(first.championId))
+    assert torch.load(present(firstMain.path))["layers"] == 2  # the fake run copies its start
+    second = present(r.response(2, side, Role.main))
     assert (second.init, second.parentId) == (firstMain.path, firstMain.id)  # then the main's own lineage
-    assert r.response(1, side.opponent, Role.main).init == plain[side.opponent]  # the other side: plain
-    assert r.response(1, side, Role.exploiter).init == plain[side]  # an exploiter starts from scratch
+    assert present(r.response(1, side.opponent, Role.main)).init == plain[side.opponent]  # the other side: plain
+    assert present(r.response(1, side, Role.exploiter)).init == plain[side]  # an exploiter starts from scratch
     assert all(p.path != portable(start) for p in r.players(activeOnly=False))  # the start isn't a player
 
 
@@ -211,7 +214,7 @@ def test_the_trainer_gets_the_league_training_args(tmp_path):
         assert c.decisions == 3000 and c.epoch == 3000  # min(epoch, budget)
         assert c.envs == 3 and c.evalEpisodes == 4
         assert c.seed == seeds[(call.generation, call.side, call.role)]
-        assert c.init == lg.registry.response(call.generation, call.side, call.role).init
+        assert c.init == present(lg.registry.response(call.generation, call.side, call.role)).init
         assert c.network is None  # a run's network is its start checkpoint's
         assert call.runPrefix == f"league-args-g{call.generation}" + (
             "-exploiter" if call.role == Role.exploiter else ""
@@ -228,7 +231,7 @@ def test_an_exploiter_trains_only_against_the_other_sides_new_main(tmp_path, cap
     exploiterCalls = callsOf(lg.fakeTrainer, Role.exploiter)
     assert [(c.generation, c.side) for c in exploiterCalls] == [(g, side) for g in (1, 2, 3) for side in Side]
     for call in exploiterCalls:
-        target = r.player(r.response(call.generation, call.side.opponent, Role.main).championId)
+        target = r.player(present(present(r.response(call.generation, call.side.opponent, Role.main)).championId))
         assert target.generation == call.generation  # the main that trained in this generation
         assert call.mix.side == call.side.opponent
         assert mixOf(call) == pytest.approx({target.spec: 1.0})
@@ -256,7 +259,7 @@ def test_an_exploiter_starts_from_scratch_after_exploiter_span_runs(tmp_path):
 
 def test_an_exploiter_starts_from_scratch_once_its_last_run_reached_the_target(tmp_path):
     rates = {1: 0.7, 2: 0.69, 3: 0.9, 4: 0.1}  # the target is 0.7: reached in generations 1 and 3
-    trainer = FakeTrainer(tmp_path / "runs", rate=ratesByRole(0.95, rates.get))
+    trainer = FakeTrainer(tmp_path / "runs", rate=ratesByRole(0.95, lambda g: rates[g]))
     lg = newLeague(tmp_path, trainer=trainer)
     lg.run(generations=4)
     r = lg.registry
@@ -273,13 +276,13 @@ def test_both_mains_and_both_exploiters_join_with_their_role_and_play_every_oppo
     before = {(m.jackId, m.policeId) for m in r.matches()}
     seen = r.matches()[-1].id
     lg.run(generations=1)
-    snapshots = {(p.side, p.role): p for p in champions(r, 1)}
+    snapshots = {(p.side, present(p.role)): p for p in champions(r, 1)}
     assert len(champions(r, 1)) == 4 and set(snapshots) == {(side, role) for side in Side for role in Role}
     for (side, role), snapshot in snapshots.items():
         suffix = "-exploiter" if role == Role.exploiter else ""
         assert (snapshot.kind, snapshot.name) == (PlayerKind.network, f"league-join-g1{suffix}-{side.value}")
         assert snapshot.path == portable(tmp_path / "runs" / snapshot.name / "last.pt")  # the end of the run
-        assert r.response(1, side, role).championId == snapshot.id
+        assert present(r.response(1, side, role)).championId == snapshot.id
         assert snapshot.games == 6 * len(r.players(side.opponent))
         assert f"generation 1: {side.value} {role.value} {snapshot.name} joins" in caplog.messages
     assert all(p.role is None for p in r.players() if p.kind == PlayerKind.bot)

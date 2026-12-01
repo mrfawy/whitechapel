@@ -19,6 +19,7 @@ from rl.reward_config import RewardConfig
 from rl.shaping import JackHideoutDistance, PoliceHideoutBelief, PoliceJackDistance, PoliceLocationBelief
 from rl.side import Side
 from rl.whole_game import playWholeGame
+from tests.present import present
 
 
 @pytest.fixture(scope="module")
@@ -72,7 +73,9 @@ def test_jack_hideout_distance_is_minus_the_normalised_path_to_his_hideout(gf):
     env = WhitechapelEnv()
     env.reset(seed=4)
     tf = env.game.trackingFacade
-    expected = -gf.board.spotDistances[tf.getJackLoc().idx, tf.getJackGoal().idx] / gf.board.longestPath
+    expected = (
+        -gf.board.spotDistances[present(tf.getJackLoc()).idx, present(tf.getJackGoal()).idx] / gf.board.longestPath
+    )
     assert JackHideoutDistance(1.0, gf).potential(env.game) == pytest.approx(expected)
 
 
@@ -106,10 +109,10 @@ def test_the_belief_shapers_are_logs_of_the_belief_at_the_truth():
     tf = env.game.trackingFacade
     bt = tf.belief
     assert PoliceLocationBelief(1.0, 1e-3).potential(env.game) == pytest.approx(
-        np.log(bt.locBeliefVector()[tf.getJackLoc().idx] + 1e-3)
+        np.log(bt.locBeliefVector()[present(tf.getJackLoc()).idx] + 1e-3)
     )
     assert PoliceHideoutBelief(1.0, 1e-3).potential(env.game) == pytest.approx(
-        np.log(bt.hideoutBeliefVector()[tf.getJackGoal().idx] + 1e-3)
+        np.log(bt.hideoutBeliefVector()[present(tf.getJackGoal()).idx] + 1e-3)
     )
 
 
@@ -175,9 +178,9 @@ def test_the_critic_gets_the_distances_to_jack_and_his_hideout(gf):
     assert sorted(hidden) == sorted(PRIVILEGED)
     d = gf.board.spotDistances
     longest = gf.board.longestPath
-    assert hidden["jack_distance"][tf.getJackLoc().idx] == 0.0
-    assert hidden["hideout_distance"][tf.getJackGoal().idx] == 0.0
-    assert np.allclose(hidden["jack_distance"], np.minimum(d[:, tf.getJackLoc().idx] / longest, 1.0))
+    assert hidden["jack_distance"][present(tf.getJackLoc()).idx] == 0.0
+    assert hidden["hideout_distance"][present(tf.getJackGoal()).idx] == 0.0
+    assert np.allclose(hidden["jack_distance"], np.minimum(d[:, present(tf.getJackLoc()).idx] / longest, 1.0))
 
 
 def test_the_distance_fields_never_reach_the_actor():

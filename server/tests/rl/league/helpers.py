@@ -12,6 +12,7 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 from rl.checkpoint import Checkpoint
 from rl.networks import NetworkKind, NetworkSpec
 from rl.side import Side
+from tests.present import present
 from tests.rl.league.fakes import FakeMatches, FakeTrainer, ScriptedLeague, specOf
 from training import paths
 from training.league.equilibrium import Equilibrium
@@ -131,10 +132,10 @@ def addSnapshot(
 ) -> Player:
     """A finished training run of a generation that joined the population, as the league records one."""
     response = registry.startResponse(
-        generation, side, role, parent.id if parent else None, parent.path if parent else "plain.pt"
+        generation, side, role, parent.id if parent else None, present(parent.path) if parent else "plain.pt"
     )
     registry.finishResponse(response.id, run, f"{run}/last.pt", 0.5, 0.1)
-    return registry.addChampion(registry.response(generation, side, role))
+    return registry.addChampion(present(registry.response(generation, side, role)))
 
 
 def addChampion(

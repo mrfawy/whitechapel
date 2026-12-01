@@ -9,6 +9,7 @@ from events.police_events import PoliceMoved
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.hunting_the_monster import HuntingTheMonster
 from fsm.level_config import LevelConfig
+from tests.present import activeActor
 
 NIGHT = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
 
@@ -46,7 +47,7 @@ def test_no_listener_buildup_across_rounds(engine, ee, tf, fsm):  # S9
     for _ in range(3):
         fsm.switchToState(hunting(engine))
         for _ in OFFICERS:
-            actor = tf.getActiveActor()
+            actor = activeActor(tf)
             fsm.processCmd(random.choice(fsm.getAvailableCommands(actor)), actor)
         counts.append(len(ee.listeners(PoliceMoved.id)))
     assert counts[0] == counts[1] == counts[2]

@@ -1,11 +1,14 @@
 """The league's records in sqlite (registry.py, models/)."""
 
+from typing import Any, cast
+
 import pytest
 from sqlalchemy.exc import IntegrityError
 
 pytest.importorskip("tianshou")  # needs the train group
 
 from rl.side import Side
+from tests.present import present
 from tests.rl.league.helpers import addChampion
 from training import paths
 from training.league.equilibrium import Equilibrium
@@ -27,7 +30,8 @@ def test_registry_players_are_unique_per_side_and_a_failed_insert_rolls_back(tmp
 def test_registry_adds_and_gets_players(tmp_path):
     r = Registry(paths.registryPath(tmp_path))
     bot = r.addPlayer(Side.jack, PlayerKind.bot, "evasive")
-    net = r.addPlayer("police", "network", "run-1", path="run-1/best.pt")
+    # the enums' values, not the members: addPlayer coerces them
+    net = r.addPlayer(cast(Any, "police"), cast(Any, "network"), "run-1", path="run-1/best.pt")
     child = r.addPlayer(Side.police, PlayerKind.network, "run-2", path="run-2/best.pt", parent=net.id, generation=3)
     assert r.player(bot.id) is bot and bot.side == Side.jack and bot.kind == PlayerKind.bot
     assert (bot.games, bot.active, bot.path, bot.parentId, bot.generation) == (0, True, None, None, None)
@@ -80,7 +84,9 @@ def test_registry_start_response_reuses_an_interrupted_response(tmp_path):
     assert police.id != started.id
     assert [(b.side, b.init) for b in r.responses()] == [(Side.jack, "parent.pt"), (Side.police, "plain-police.pt")]
     assert [b.id for b in r.responses(Side.police)] == [police.id]
-    assert r.response(generation.id, Side.jack).run is None and r.response(generation.id + 1, Side.jack) is None
+    assert (
+        present(r.response(generation.id, Side.jack)).run is None and r.response(generation.id + 1, Side.jack) is None
+    )
 
 
 def test_registry_keeps_one_response_per_generation_side_and_role(tmp_path):
@@ -89,8 +95,8 @@ def test_registry_keeps_one_response_per_generation_side_and_role(tmp_path):
     main = r.startResponse(generation.id, Side.jack, Role.main, None, "plain-jack.pt")
     exploiter = r.startResponse(generation.id, Side.jack, Role.exploiter, None, "plain-jack.pt")
     assert exploiter.id != main.id and (main.role, exploiter.role) == (Role.main, Role.exploiter)
-    assert r.response(generation.id, Side.jack).id == main.id  # the main by default
-    assert r.response(generation.id, Side.jack, Role.exploiter).id == exploiter.id
+    assert present(r.response(generation.id, Side.jack)).id == main.id  # the main by default
+    assert present(r.response(generation.id, Side.jack, Role.exploiter)).id == exploiter.id
     assert r.response(generation.id, Side.police, Role.exploiter) is None
     assert [b.id for b in r.responses(Side.jack, Role.exploiter)] == [exploiter.id]
     assert [b.id for b in r.responses(role=Role.main)] == [main.id]
@@ -106,7 +112,7 @@ def test_registry_finish_response_records_the_run(tmp_path):
     response = r.startResponse(generation.id, Side.police, Role.main, None, "plain-police.pt")
     assert response.trained is None
     r.finishResponse(response.id, "run-7", "run-7/best.pt", 0.61, 0.2)
-    done = r.response(generation.id, Side.police)
+    done = present(r.response(generation.id, Side.police))
     assert (done.run, done.path, done.lastRate, done.randomRate) == ("run-7", "run-7/best.pt", 0.61, 0.2)
     assert done.trained is not None and done.championId is None
 
@@ -117,8 +123,8 @@ def test_registry_add_champion_joins_the_population_and_records_it(tmp_path):
     generation = r.openGeneration()
     response = r.startResponse(generation.id, Side.jack, Role.exploiter, parent.id, "parent.pt")
     r.finishResponse(response.id, "run-1", "run-1/best.pt", 0.6, 0.1)
-    champion = r.addChampion(r.response(generation.id, Side.jack, Role.exploiter))
-    assert r.response(generation.id, Side.jack, Role.exploiter).championId == champion.id
+    champion = r.addChampion(present(r.response(generation.id, Side.jack, Role.exploiter)))
+    assert present(r.response(generation.id, Side.jack, Role.exploiter)).championId == champion.id
     assert (champion.side, champion.kind, champion.name, champion.path) == (
         Side.jack,
         PlayerKind.network,
@@ -129,7 +135,7 @@ def test_registry_add_champion_joins_the_population_and_records_it(tmp_path):
     assert champion.role == Role.exploiter and parent.role is None  # added players (bots, imports): no role
     r.close()
     reopened = Registry(paths.registryPath(tmp_path))
-    assert reopened.response(generation.id, Side.jack, Role.exploiter).championId == champion.id  # committed
+    assert present(reopened.response(generation.id, Side.jack, Role.exploiter)).championId == champion.id  # committed
     assert reopened.player(champion.id).role == Role.exploiter
 
 
@@ -140,13 +146,15 @@ def test_registry_latest_champion_is_the_roles_snapshot_from_the_most_recent_gen
     police = addChampion(r, Side.police, "police-2")
     second = addChampion(r, Side.jack, "jack-3")
     exploiter = addChampion(r, Side.jack, "jack-exploiter-4", role=Role.exploiter)
-    assert r.latestChampion(Side.jack).id == second.id != first.id  # the main by default
-    assert r.latestChampion(Side.jack, Role.main).id == second.id
-    assert r.latestChampion(Side.jack, Role.exploiter).id == exploiter.id
-    assert r.latestChampion(Side.police).id == police.id and r.latestChampion(Side.police, Role.exploiter) is None
+    assert present(r.latestChampion(Side.jack)).id == second.id != first.id  # the main by default
+    assert present(r.latestChampion(Side.jack, Role.main)).id == second.id
+    assert present(r.latestChampion(Side.jack, Role.exploiter)).id == exploiter.id
+    assert (
+        present(r.latestChampion(Side.police)).id == police.id and r.latestChampion(Side.police, Role.exploiter) is None
+    )
     unfinished = r.openGeneration()
-    r.startResponse(unfinished.id, Side.jack, Role.main, second.id, second.path)  # training, no snapshot yet
-    assert r.latestChampion(Side.jack).id == second.id
+    r.startResponse(unfinished.id, Side.jack, Role.main, second.id, present(second.path))  # training, no snapshot yet
+    assert present(r.latestChampion(Side.jack)).id == second.id
 
 
 def test_registry_exploiter_runs_are_the_lineage_since_the_last_start_from_scratch(tmp_path):
@@ -216,6 +224,6 @@ def test_registry_persists_across_reopening(tmp_path):
     r.close()
     r = Registry(path)
     assert r.player(jack.id).games == 10 and not r.player(police.id).active and r.matchCount() == 1
-    assert r.latestChampion(Side.jack).id == champion.id and r.flag("bootstrapped")
+    assert present(r.latestChampion(Side.jack)).id == champion.id and r.flag("bootstrapped")
     assert [g.finished is None for g in r.generations()] == [False, True]
     assert r.openGeneration().id == unfinished.id

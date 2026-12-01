@@ -15,6 +15,7 @@ from rl.reward_config import RewardConfig
 from rl.side import Side
 from rl.whole_game import playWholeGame
 from tests.jack_moves import JackMove
+from tests.present import activeActor, present
 from tests.rl.scripted_policy import ScriptedPolicy
 
 
@@ -105,7 +106,7 @@ def standStillAndSearch(env, legal):
     enc = env.encoding
     tf = env.game.trackingFacade
 
-    stay = enc.policeMove(tf.getPoliceLocation(tf.getActiveActor()).idx)
+    stay = enc.policeMove(tf.getPoliceLocation(activeActor(tf)).idx)
     if stay in legal:
         return stay  # stay put (moving phase)
     searches = [a for a in legal if enc.policeActionKind(a) == PoliceActionKind.search]
@@ -182,7 +183,7 @@ def test_jack_sees_the_distance_to_his_hideout():
     col = JACK_SPOT_FEATURES.index("hideout_distance")
     d = env.observe(Side.jack)["observation"]["spots"][:, col]
     tf = env.game.trackingFacade
-    home, here = tf.getJackGoal().idx, tf.getJackLoc().idx
+    home, here = present(tf.getJackGoal()).idx, present(tf.getJackLoc()).idx
     assert d[home] == 0 and 0 < d[here] <= 1 and d.min() >= 0 and d.max() <= 1
     # a neighbour of the hideout is one step away: the smallest non-zero distance
     assert np.isclose(d[d > 0].min(), d[np.argsort(d)[1]])
@@ -222,7 +223,7 @@ def test_every_legal_command_encodes_to_the_action_that_decodes_to_it():
         if all(env.terminations.values()):
             break
         tf = env.game.trackingFacade
-        cmds = env.game.fsm.currentState.getAvailableCommands(tf.getActiveActor())
+        cmds = present(env.game.fsm.currentState).getAvailableCommands(activeActor(tf))
         for action, cmd in enc.legalActions(env.agent_selection, cmds).items():
             if env.agent_selection == Side.jack and enc.isJackMove(action):
                 assert isinstance(cmd, JackMove) and enc.jackMoveSpot(action) == cmd.to.idx

@@ -21,17 +21,18 @@ from fsm.illegal_command_error import IllegalCommandError
 from fsm.level_config import LevelConfig
 from game import Game
 from tests.bounded import steps
+from tests.present import actingActor, activeActor, present
 
 ENTERED = GameOptions(setupEntered=True)
 REPORTED = GameOptions(setupEntered=True, jackReported=True)
 
 
 def act(game: Game, cmd):
-    game.fsm.processCmd(cmd, game.trackingFacade.getActiveActor())
+    game.fsm.processCmd(cmd, actingActor(game.trackingFacade))
 
 
 def options(game: Game) -> list:
-    return game.fsm.getAvailableCommands(game.trackingFacade.getActiveActor())
+    return game.fsm.getAvailableCommands(actingActor(game.trackingFacade))
 
 
 def setupFor(game: Game, timeOfCrime: int = 1) -> NightSetup:
@@ -53,8 +54,8 @@ def stayPut(game: Game):
     for _ in steps():
         if not isinstance(game.fsm.currentState, HuntingTheMonster):
             break
-        officer = tf.getActiveActor()
-        act(game, MovePolice(officer, tf.getPoliceLocation(officer)))
+        officer = activeActor(tf)
+        act(game, MovePolice(officer, present(tf.getPoliceLocation(officer))))
 
 
 # ---------- Jack's moves ----------
@@ -90,7 +91,7 @@ def test_an_officer_moved_out_of_turn_is_refused():  # [16]: officers move in tu
     act(game, setupFor(game))
     act(game, next(c for c in options(game) if isinstance(c, MoveJackNormal)))
     tf = game.trackingFacade
-    assert tf.getActiveActor().actorType == ActorType.police_1
+    assert activeActor(tf).actorType == ActorType.police_1
     officer5 = Actor(actorType=ActorType.police_5)
     before = tf.getPoliceLocation(officer5)
     first = options(game)[0]  # a legal move of officer 1
@@ -98,7 +99,7 @@ def test_an_officer_moved_out_of_turn_is_refused():  # [16]: officers move in tu
         act(game, MovePolice(officer5, first.to))
     assert tf.getPoliceLocation(officer5) == before
     assert isinstance(game.fsm.currentState, HuntingTheMonster)
-    assert tf.getActiveActor().actorType == ActorType.police_1
+    assert activeActor(tf).actorType == ActorType.police_1
 
 
 # ---------- clues, nights and the hideout ----------

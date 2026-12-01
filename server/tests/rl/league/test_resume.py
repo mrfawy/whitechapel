@@ -5,6 +5,7 @@ import pytest
 pytest.importorskip("tianshou")  # needs the train group
 
 from rl.side import Side
+from tests.present import present
 from tests.rl.league.fakes import FakeMatches, FakeTrainer, specOf
 from tests.rl.league.helpers import champions, generationOf, mixOf, networks, newLeague, penniesScore
 from training.league.models import Role
@@ -16,10 +17,10 @@ def test_resume_after_a_crash_in_the_police_mains_training_trains_only_what_is_l
     with pytest.raises(RuntimeError, match="training crashed"):
         lg.run(generations=1)
     r = lg.registry
-    assert r.response(1, Side.jack).run is not None and r.response(1, Side.police).run is None
+    assert present(r.response(1, Side.jack)).run is not None and present(r.response(1, Side.police)).run is None
     assert networks(r, Side.jack) == [] and r.generations()[0].finished is None  # nobody joined yet
     assert r.responses(role=Role.exploiter) == []
-    jackRun = r.response(1, Side.jack).run
+    jackRun = present(r.response(1, Side.jack)).run
     r.close()
     caplog.clear()
 
@@ -37,7 +38,7 @@ def test_resume_after_a_crash_in_the_police_mains_training_trains_only_what_is_l
     assert [specOf(m) for m in resumed.mix.members] == [specOf(m) for m in crashed.mix.members]
     assert resumed.mix.weights == pytest.approx(crashed.mix.weights)
     assert [g.id for g in r.generations()] == [1] and r.generations()[0].finished is not None
-    assert len(r.responses()) == 4 and r.response(1, Side.jack).run == jackRun
+    assert len(r.responses()) == 4 and present(r.response(1, Side.jack)).run == jackRun
     assert sorted(p.name for p in champions(r, 1)) == [
         "league-test-g1-exploiter-jack",
         "league-test-g1-exploiter-police",
@@ -55,9 +56,9 @@ def test_resume_after_a_crash_in_an_exploiters_training_trains_only_that_exploit
     r = lg.registry
     mains = {(p.side, p.role): p.id for p in champions(r, 1)}
     assert set(mains) == {(Side.jack, Role.main), (Side.police, Role.main)}  # the mains joined
-    jackExploiter = r.response(1, Side.jack, Role.exploiter)
+    jackExploiter = present(r.response(1, Side.jack, Role.exploiter))
     assert jackExploiter.run is not None and jackExploiter.championId is None  # trained, not joined yet
-    assert r.response(1, Side.police, Role.exploiter).run is None and r.generations()[0].finished is None
+    assert present(r.response(1, Side.police, Role.exploiter)).run is None and r.generations()[0].finished is None
     r.close()
 
     lg = newLeague(tmp_path, trainer=trainer)
@@ -69,7 +70,7 @@ def test_resume_after_a_crash_in_an_exploiters_training_trains_only_that_exploit
     assert mixOf(resumed) == mixOf(crashed) == pytest.approx({jackMain.spec: 1.0})
     assert len(r.responses()) == 4 and len(champions(r, 1)) == 4  # no duplicate snapshots
     assert {(p.side, p.role): p.id for p in champions(r, 1) if p.role == Role.main} == mains
-    assert r.response(1, Side.jack, Role.exploiter).run == jackExploiter.run
+    assert present(r.response(1, Side.jack, Role.exploiter)).run == jackExploiter.run
     assert [g.id for g in r.generations()] == [1] and r.generations()[0].finished is not None
 
 

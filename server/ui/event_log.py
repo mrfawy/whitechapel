@@ -2,7 +2,9 @@
 
 import pygame
 
-from events.game_events import ActorType, NightAdvanced
+from components.track.actor_type import ActorType
+from components.track.move_kind import MoveKind
+from events.game_events import NightAdvanced
 from events.jack_events import (
     ClueFound,
     EmptyFound,
@@ -11,7 +13,6 @@ from events.jack_events import (
     JackHasNoValidMoves,
     JackKilled,
     JackMoved,
-    MoveKind,
 )
 from events.police_events import ArrestFailed, PoliceMoved
 from play.labels import spot

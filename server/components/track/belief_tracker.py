@@ -56,17 +56,11 @@ from components.track.belief.log_math import logsumexp
 from components.track.belief.move_obs import MoveObs
 from components.track.belief.particle_step import ParticleStep
 from components.track.belief.particles import Particles
+from components.track.move_kind import MoveKind
 from components.track.move_tracker import MoveTracker
 from components.track.police_tracker import PoliceTracker
 from events.game_events import NightAdvanced
-from events.jack_events import (
-    ClueFound,
-    EmptyFound,
-    JackArrivedHideout,
-    JackKilled,
-    JackMoved,
-    MoveKind,
-)
+from events.jack_events import ClueFound, EmptyFound, JackArrivedHideout, JackKilled, JackMoved
 from events.police_events import ArrestFailed
 
 Observation = MoveObs | Evidence

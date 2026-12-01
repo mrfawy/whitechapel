@@ -3,7 +3,7 @@ simply unequal to anything else (None included)."""
 
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
-from events.game_events import ActorType
+from components.track.actor_type import ActorType
 
 
 def test_a_location_is_equal_to_the_same_location_only():

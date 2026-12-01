@@ -6,13 +6,14 @@ from pymitter import EventEmitter
 from commands.jack_commands import DeclareEscape, MoveJackNormal
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
+from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
 from events.game_events import ActorActivated as ActorActivatedEvent
-from events.game_events import ActorType
 from events.jack_events import JackPlaced, JackSelectedHideout
 from fsm.escape_the_night import EscapeTheNight
-from fsm.game_end_state import GameEndState, GameStatusReason
+from fsm.game_end_state import GameEndState
 from fsm.game_fsm import GameFSM
+from fsm.game_status_reason import GameStatusReason
 from fsm.hunting_the_monster import HuntingTheMonster
 from fsm.level_config import LevelConfig
 

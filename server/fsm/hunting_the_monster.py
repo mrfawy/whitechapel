@@ -8,9 +8,10 @@ from commands.command import Command, Noop
 from commands.police_commands import MovePolice, PoliceActor
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
+from components.track.actor_type import ActorType
 from components.track.plan.movement_planner import MovementPlanner
 from components.track.tracking_facade import TrackingFacade
-from events.game_events import ActorActivated, ActorType, MultiCrossingActivated
+from events.game_events import ActorActivated, MultiCrossingActivated
 from events.police_events import PoliceMoved
 from fsm.level_config import LevelConfig
 from fsm.state import State

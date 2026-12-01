@@ -4,7 +4,7 @@ highlighted board locations and on panel buttons, under a headless display."""
 import pygame
 
 from commands.police_commands import PoliceArrest, PoliceSearch
-from game import GameStatus
+from fsm.game_status import GameStatus
 from play import Seat, Session
 from rl.side import Side
 from tests.bounded import steps

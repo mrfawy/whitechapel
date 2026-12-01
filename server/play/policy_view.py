@@ -1,5 +1,5 @@
 from components.track.actor import Actor
-from events.game_events import ActorType
+from components.track.actor_type import ActorType
 from game import Game
 from rl.encoding import Encoding
 from rl.side import Side

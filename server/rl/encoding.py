@@ -26,9 +26,9 @@ from commands.jack_commands import (
 )
 from commands.police_commands import MovePolice, PoliceActor, PoliceSearch
 from components.graph.graph_facade import GraphFacade
+from components.track.actor_type import ActorType
 from components.track.belief.board_cache import distances
-from events.game_events import ActorType
-from events.jack_events import MoveKind
+from components.track.move_kind import MoveKind
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
 from fsm.hunting_the_monster import HuntingTheMonster

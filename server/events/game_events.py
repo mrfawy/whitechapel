@@ -1,7 +1,6 @@
-from enum import Enum
-
 from components.graph.jack_location import JackLocation
 from components.graph.police_location import PoliceLocation
+from components.track.actor_type import ActorType
 
 
 class Event:
@@ -15,15 +14,6 @@ class GameReset(Event):
 
     def __init__(self):
         super().__init__()
-
-
-class ActorType(str, Enum):
-    jack = "jack"
-    police_1 = "Police-1"
-    police_2 = "Police-2"
-    police_3 = "Police-3"
-    police_4 = "Police-4"
-    police_5 = "Police-5"
 
 
 class NightAdvanced(Event):

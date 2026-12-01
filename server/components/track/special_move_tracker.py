@@ -1,7 +1,8 @@
 from pymitter import EventEmitter
 
+from components.track.move_kind import MoveKind
 from events.game_events import NightAdvanced
-from events.jack_events import JackMoved, MoveKind
+from events.jack_events import JackMoved
 from events.level_events import AlleyMovesIdentified, CoachMovesIdentified
 
 

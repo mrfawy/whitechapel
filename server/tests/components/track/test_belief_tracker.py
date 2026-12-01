@@ -7,10 +7,11 @@ from pymitter import EventEmitter
 from commands.jack_commands import DeclareEscape
 from commands.police_commands import PoliceActor
 from components.graph.graph_facade import GraphFacade
+from components.track.actor_type import ActorType
 from components.track.belief_tracker import BeliefTracker
 from components.track.move_tracker import MoveTracker
 from components.track.police_tracker import PoliceTracker
-from events.game_events import ActorType, NightAdvanced
+from events.game_events import NightAdvanced
 from events.jack_events import (
     ClueFound,
     EmptyFound,
@@ -179,7 +180,8 @@ def test_game_state_serialises_nav_graph():
 
 def play_games(n, seed):
     """Full games through the FSM: greedy Jack (shortest path home), random police."""
-    from game import Game, GameStatus
+    from fsm.game_status import GameStatus
+    from game import Game
 
     random.seed(seed)
     for _ in range(n):

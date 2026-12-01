@@ -6,8 +6,8 @@ from commands.command import Command
 from commands.game_commands import NightSetup
 from commands.jack_commands import MoveJackNormal, ReportJackEscape, ReportJackMove
 from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
-from events.jack_events import MoveKind
-from game import GameStatus
+from components.track.move_kind import MoveKind
+from fsm.game_status import GameStatus
 from play import Seat, Session
 from play.labels import describe
 from rl import checkpoints

@@ -11,8 +11,8 @@ from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
 from components.graph.police_location import PoliceLocation
 from components.track.actor import Actor
+from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
-from events.game_events import ActorType
 from events.jack_events import JackKilled, JackPlaced, JackSelectedHideout, MoveAdvanced
 from events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from events.police_events import PolicePlaced

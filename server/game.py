@@ -1,22 +1,18 @@
 import logging
 import uuid
-from enum import Enum
 
 from pymitter import EventEmitter
 
 import graph_loader
 from components.graph.graph_facade import GraphFacade
+from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
-from events.game_events import ActorType, GameReset
-from fsm.game_end_state import GameEndState, GameStatusReason
+from events.game_events import GameReset
+from fsm.game_end_state import GameEndState
 from fsm.game_fsm import GameFSM
 from fsm.game_options import GameOptions
-
-
-class GameStatus(Enum):
-    IN_PROGRESS = 0
-    JACK_WON = 1
-    JACK_LOST = 2
+from fsm.game_status import GameStatus
+from fsm.game_status_reason import GameStatusReason
 
 
 class Game:

@@ -8,8 +8,9 @@ from components.track.tracking_facade import TrackingFacade
 from events.game_events import GameReset
 from events.jack_events import JackArrested, JackArrivedHideout, JackHasNoValidMoves
 from fsm.fsm import FSM
-from fsm.game_end_state import GameEndState, GameStatusReason
+from fsm.game_end_state import GameEndState
 from fsm.game_options import GameOptions
+from fsm.game_status_reason import GameStatusReason
 from fsm.level1_state import Level1State
 
 

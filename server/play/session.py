@@ -4,10 +4,11 @@ from commands.command import Command
 from commands.game_commands import NightSetup
 from commands.police_commands import PoliceArrest, PoliceSearch
 from components.track.actor import Actor
-from events.game_events import ActorType
+from components.track.actor_type import ActorType
 from fsm.game_options import GameOptions
+from fsm.game_status import GameStatus
 from fsm.hell import Hell
-from game import Game, GameStatus
+from game import Game
 from play.labels import describe
 from play.policy_view import PolicyView
 from play.seat import Seat

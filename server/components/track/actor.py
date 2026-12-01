@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from events.game_events import ActorType
+from components.track.actor_type import ActorType
 
 
 class Actor(BaseModel):

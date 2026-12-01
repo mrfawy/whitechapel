@@ -1,6 +1,6 @@
 from commands.command import Command
 from components.graph.jack_location import JackLocation
-from events.jack_events import MoveKind
+from components.track.move_kind import MoveKind
 
 
 class MoveJackNormal(Command):

@@ -8,13 +8,14 @@ import pytest
 from commands.game_commands import NightSetup
 from commands.jack_commands import MoveJackNormal, ReportJackEscape, ReportJackMove, ReportJackStuck
 from commands.police_commands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
-from events.jack_events import MoveKind
+from components.track.move_kind import MoveKind
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
 from fsm.game_options import GameOptions
+from fsm.game_status import GameStatus
 from fsm.hell import Hell
 from fsm.hunting_the_monster import HuntingTheMonster
-from game import Game, GameStatus
+from game import Game
 from tests.bounded import steps
 
 ENTERED = GameOptions(setupEntered=True)

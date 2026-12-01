@@ -2,7 +2,7 @@
 
 import pygame
 
-from events.game_events import ActorType
+from components.track.actor_type import ActorType
 from ui import palette
 from ui.event_log import EventLog, officerName, readable
 from ui.utils import HEIGHT, PANEL, WIDTH, circleAlpha, font, legendItem

@@ -5,7 +5,7 @@ from pymitter import EventEmitter
 from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
 from components.graph.police_location import PoliceLocation
-from events.game_events import ActorType
+from components.track.actor_type import ActorType
 from events.police_events import PoliceMoved, PolicePlaced
 
 

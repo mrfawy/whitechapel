@@ -7,8 +7,9 @@ import fsm.escape_the_night as escape
 from commands.police_commands import PoliceActor, PoliceArrest, PoliceSearch
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
+from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
-from events.game_events import ActorType, NightAdvanced
+from events.game_events import NightAdvanced
 from events.jack_events import (
     ClueFound,
     EmptyFound,

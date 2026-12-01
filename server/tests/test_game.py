@@ -4,10 +4,11 @@ import random
 
 from commands.jack_commands import DeclareEscape, SkipDeclare
 from commands.police_commands import MovePolice, PoliceSearch
-from events.game_events import ActorType
-from fsm.game_end_state import GameStatusReason
+from components.track.actor_type import ActorType
+from fsm.game_status import GameStatus
+from fsm.game_status_reason import GameStatusReason
 from fsm.hunting_the_monster import HuntingTheMonster
-from game import Game, GameStatus
+from game import Game
 from tests.bounded import steps
 
 

@@ -5,8 +5,8 @@ from pymitter import EventEmitter
 from commands.police_commands import MovePolice, PoliceActor
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
+from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
-from events.game_events import ActorType
 from events.police_events import PolicePlaced
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.game_fsm import GameFSM

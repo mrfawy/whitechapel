@@ -9,8 +9,9 @@ from commands.police_commands import PoliceActor, PoliceArrest, PoliceSearch
 from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
 from components.track.actor import Actor
+from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
-from events.game_events import ActorActivated, ActorType, MultiSpotActivated
+from events.game_events import ActorActivated, MultiSpotActivated
 from events.jack_events import ClueFound, EmptyFound, JackArrested
 from events.police_events import ArrestFailed
 from fsm.level_config import LevelConfig

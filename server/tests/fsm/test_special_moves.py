@@ -8,8 +8,9 @@ from pymitter import EventEmitter
 from commands.jack_commands import MoveJackAlley, MoveJackCoach, MoveJackNormal
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
+from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
-from events.game_events import ActorType, NightAdvanced
+from events.game_events import NightAdvanced
 from events.jack_events import JackKilled, JackPlaced, JackSelectedHideout
 from events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from fsm.escape_the_night import EscapeTheNight

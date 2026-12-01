@@ -6,7 +6,7 @@ import pygame
 from commands.command import Command
 from commands.jack_commands import DeclareEscape, ReportJackEscape, ReportJackMove, ReportJackStuck, SkipDeclare
 from commands.police_commands import PoliceArrest, PoliceSearch
-from events.game_events import ActorType
+from components.track.actor_type import ActorType
 from play import Seat, Session, Suggestion
 from play.labels import describe, officerName, spot
 from rl.side import Side

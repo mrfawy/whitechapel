@@ -5,7 +5,8 @@ import numpy as np
 from commands.jack_commands import DeclareEscape, MoveJackCoach, MoveJackNormal, SkipDeclare
 from components.graph.graph_facade import GraphFacade
 from fsm.escape_the_night import EscapeTheNight
-from fsm.game_end_state import GameEndState, GameStatusReason
+from fsm.game_end_state import GameEndState
+from fsm.game_status_reason import GameStatusReason
 from fsm.hunting_the_monster import HuntingTheMonster
 from tests.fsm.test_special_moves import JACK, jackTurn
 

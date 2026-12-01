@@ -1,5 +1,4 @@
 import logging
-from enum import Enum
 
 from pymitter import EventEmitter
 
@@ -7,13 +6,8 @@ from commands.command import Command, Noop
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.tracking_facade import TrackingFacade
+from fsm.game_status_reason import GameStatusReason
 from fsm.state import State
-
-
-class GameStatusReason(Enum):
-    JackHasNoValidMoves = 0
-    JackArrested = 1
-    JackArrivedHideout = 2
 
 
 class GameEndState(State):

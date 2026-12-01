@@ -17,10 +17,12 @@ from commands.jack_commands import (
 from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
 from components.track.actor import Actor
+from components.track.actor_type import ActorType
+from components.track.move_kind import MoveKind
 from components.track.plan.movement_planner import MovementPlanner
 from components.track.tracking_facade import TrackingFacade
-from events.game_events import ActorActivated, ActorType, MultiSpotActivated
-from events.jack_events import JackArrivedHideout, JackHasNoValidMoves, JackMoved, MoveKind
+from events.game_events import ActorActivated, MultiSpotActivated
+from events.jack_events import JackArrivedHideout, JackHasNoValidMoves, JackMoved
 from fsm.level_config import LevelConfig
 from fsm.state import State
 

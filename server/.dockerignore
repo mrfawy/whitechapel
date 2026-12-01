@@ -1,0 +1,25 @@
+# environments and caches
+.venv
+venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.idea
+
+# what training produces (the training image keeps these on volumes);
+# training/seeds stays: the leagues import those networks
+training/checkpoints
+training/logs
+training/leagues
+training/curricula
+training/deploy
+
+# old runs and logs
+league
+log
+log.log
+models
+sockioclient/node_modules
+
+Dockerfile
+.dockerignore

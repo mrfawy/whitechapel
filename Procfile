@@ -1,1 +1,1 @@
-web: cd server && gunicorn --worker-class eventlet -w 1 app:app 
+web: cd server && gunicorn --workers 1 --threads 100 app:app

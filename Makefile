@@ -5,13 +5,29 @@ client-setup:
 
 setup: server-setup client-setup
 run-server: 
-	cd server && uv run gunicorn -b 0.0.0.0 --worker-class eventlet -w 1 app:app
+	cd server && uv run --group server gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 100 app:app
 
 
 run-client: 
 	cd client && npm run start
 test-server:
 	cd server && uv run pytest
+
+# Docker images (server/Dockerfile): the game server, and training with CUDA
+# (TORCH=gpu, for a GPU machine) or CPU torch (TORCH=cpu)
+TORCH ?= gpu
+IMAGE ?= whitechapel
+docker-up:
+	docker compose up --build
+docker-server:
+	docker build --target server -t $(IMAGE)-server server/
+docker-train:
+	docker build --target train --build-arg TORCH=$(TORCH) -t $(IMAGE)-train:$(TORCH) server/
+# a training command in the CPU training image, its results in server/training/ and owned by you:
+# make docker-run ARGS="league LEAGUE=… CURRICULUM=… NET=gat"
+ARGS ?= help
+docker-run:
+	HOST_UID=$$(id -u) HOST_GID=$$(id -g) docker compose run --rm --service-ports train $(ARGS)
 
 # training (details and knobs: make -C server help)
 tensorboard:
@@ -45,7 +61,7 @@ LEAGUE ?= default
 PUSH_EXCLUDES := --exclude .git --exclude .pytest_cache --exclude __pycache__ \
 	--exclude server/.venv --exclude server/venv --exclude server/league \
 	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues --exclude server/training/deploy --exclude server/training/curricula \
-	--exclude client/node_modules --exclude client/build --exclude research --exclude Dockerfile
+	--exclude client/node_modules --exclude client/build --exclude research
 
 remote-push: ## Copy the project's code to $(REMOTE):~/$(REMOTE_DIR)
 	rsync -az --delete $(PUSH_EXCLUDES) ./ $(REMOTE):$(REMOTE_DIR)/
@@ -79,8 +95,3 @@ remote-pull: ## Copy the training results back from $(REMOTE): league registries
 tunnel: ## Forward $(REMOTE)'s TensorBoard to http://localhost:$(TUNNEL_PORT)
 	@echo "TensorBoard of $(REMOTE): http://localhost:$(TUNNEL_PORT)  (Ctrl-C to close the tunnel)"
 	ssh -N -L $(TUNNEL_PORT):localhost:6006 $(REMOTE)
-
-docker-build:
-	docker-compose build
-docker-run: #docker-build
-	docker-compose up

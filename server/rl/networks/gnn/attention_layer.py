@@ -1,3 +1,5 @@
+from typing import cast
+
 import torch
 from torch import nn
 from torch_geometric.nn import GATv2Conv
@@ -26,7 +28,7 @@ class AttentionLayer(nn.Module):
     def forward(self, h: torch.Tensor, links) -> torch.Tensor:
         m = self.own(h)
         for conv, edgeIndex in zip(self.links, links, strict=False):
-            m = m + self.attend(conv, h, edgeIndex)
+            m = m + self.attend(cast(GATv2Conv, conv), h, edgeIndex)  # a ModuleList yields plain Modules
         return h + torch.relu(self.norm(m))
 
     @staticmethod

@@ -5,7 +5,7 @@ import pytest
 from pettingzoo.test import api_test
 
 from components.track.move_kind import MoveKind
-from rl.encoding import JACK_MOVE_KINDS
+from rl.encoding import JACK_MOVE_KINDS, JACK_SPOT_FEATURES
 from rl.env import WhitechapelEnv
 from rl.outcome import Outcome
 from rl.police_action_kind import PoliceActionKind
@@ -175,8 +175,6 @@ def test_without_police_belief_nothing_may_read_it():
 
 
 def test_jack_sees_the_distance_to_his_hideout():
-    from rl.encoding import JACK_SPOT_FEATURES
-
     env = WhitechapelEnv()
     env.reset(seed=2)
     col = JACK_SPOT_FEATURES.index("hideout_distance")

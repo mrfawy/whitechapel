@@ -6,6 +6,8 @@ from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
+from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+
 from rl.checkpoint import Checkpoint
 from rl.networks import NetworkKind, NetworkSpec
 from rl.side import Side
@@ -170,7 +172,9 @@ ROCK_PAPER_SCISSORS = [[0.5, 1.0, 0.0], [0.0, 0.5, 1.0], [1.0, 0.0, 0.5]]
 PENNIES_TABLE = [[0.9, 0.3], [0.2, 0.6]]
 
 
-NO_SHARES = {"nashShare": 0.0, "mainShare": 0.0, "exploiterShare": 0.0, "uniformShare": 0.0}
+def onlyShares(nash: float = 0.0, main: float = 0.0, exploiter: float = 0.0, uniform: float = 0.0) -> dict[str, float]:
+    """A main's opponent-mix shares (LeagueConfig's), every one not given 0."""
+    return {"nashShare": nash, "mainShare": main, "exploiterShare": exploiter, "uniformShare": uniform}
 
 
 def exploiterParents(registry: Registry, side: Side) -> list[int | None]:
@@ -236,8 +240,6 @@ def exploitersBeatTheMains(jack: str, police: str) -> float:
 
 
 def tensorBoardEvents(tmp_path: Path, name: str):
-    from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
-
     events = EventAccumulator(str(tmp_path / "tb" / f"league-{name}"))
     events.Reload()
     return events

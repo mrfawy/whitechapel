@@ -36,7 +36,7 @@ def test_learner_only_sees_its_own_turns(side):
 @pytest.mark.parametrize("side", [Side.jack, Side.police])
 def test_actor_never_picks_illegal_actions(side):  # R1 safety net
     env = SingleAgentEnv(side)
-    actor = MaskedActor(env.observation_space, env.action_space.n)
+    actor = MaskedActor(env.observation_space, int(env.action_space.n))
     obs, _ = env.reset(seed=2)
     for _ in range(50):
         logits, _ = actor(batch(obs))
@@ -57,7 +57,7 @@ def test_privileged_truth_reaches_the_police_critic_but_not_the_actor():  # R5
     spots = env.env.encoding.S
     assert flatten(b, privileged=True).shape[1] == inputSize(env.observation_space) + len(PRIVILEGED) * spots
     # changing the hidden truth changes nothing for the actor
-    actor = MaskedActor(env.observation_space, env.action_space.n)
+    actor = MaskedActor(env.observation_space, int(env.action_space.n))
     before, _ = actor(b)
     b["observation"]["privileged"]["jack_location"][:] = 1 - b["observation"]["privileged"]["jack_location"]
     after, _ = actor(b)

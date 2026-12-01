@@ -1,5 +1,6 @@
 from components.graph.graph_facade import GraphFacade
 from game import Game
+from rl.game_facts import hideoutSpot, jackSpot
 from rl.shaping.shaper import Shaper
 from rl.side import Side
 
@@ -16,5 +17,4 @@ class JackHideoutDistance(Shaper):
         self.maxDist = float(gf.board.longestPath)
 
     def potential(self, game: Game) -> float:
-        tf = game.trackingFacade
-        return -min(self.dist[tf.getJackLoc().idx, tf.getJackGoal().idx] / self.maxDist, 1.0)
+        return -min(self.dist[jackSpot(game), hideoutSpot(game)] / self.maxDist, 1.0)

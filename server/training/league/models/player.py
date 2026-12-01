@@ -37,4 +37,8 @@ class Player(Base):
     @property
     def spec(self) -> str:
         """What rl.policies.make takes: a bot name or a checkpoint path."""
-        return self.path if self.kind == PlayerKind.network else self.name
+        if self.kind == PlayerKind.bot:
+            return self.name
+        if self.path is None:
+            raise ValueError(f"network {self.name} has no checkpoint")
+        return self.path

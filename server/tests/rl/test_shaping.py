@@ -184,7 +184,7 @@ def test_the_distance_fields_never_reach_the_actor():
     env = WhitechapelEnv()
     env.reset(seed=9)
     obs = batch(env.observe(Side.police))
-    actor = MaskedActor(env.observation_space(Side.police), env.action_space(Side.police).n)
+    actor = MaskedActor(env.observation_space(Side.police), int(env.action_space(Side.police).n))
     before, _ = actor(obs)
     for field in ("jack_distance", "hideout_distance"):
         obs["observation"]["privileged"][field][:] = 1 - obs["observation"]["privileged"][field]

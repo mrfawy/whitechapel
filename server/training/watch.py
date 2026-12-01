@@ -14,6 +14,7 @@ import random
 import time
 
 from rl.env import WhitechapelEnv
+from rl.game_facts import hideoutSpot, jackSpot
 from rl.policies import Policy, make
 from rl.side import Side
 from training.metric import Metric
@@ -74,7 +75,8 @@ def main():
     env.reset(seed=seed)
     rng = random.Random(seed)
     tf = env.game.trackingFacade
-    print(f"seed {seed}: hideout {tf.getJackGoal().id}, crime scene {tf.getJackLoc().id}")
+    spots = env.game.graphFacade.getAllSpots()
+    print(f"seed {seed}: hideout {spots[hideoutSpot(env.game)].id}, crime scene {spots[jackSpot(env.game)].id}")
 
     while not all(env.terminations.values()):
         agent = env.agent_selection

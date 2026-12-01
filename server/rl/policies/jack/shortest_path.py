@@ -2,6 +2,7 @@ import random
 
 from rl.encoding import JACK_MOVE_KINDS
 from rl.env import WhitechapelEnv
+from rl.game_facts import hideoutSpot
 from rl.policies import board
 from rl.policies.base import Policy
 from rl.side import Side
@@ -11,7 +12,7 @@ def homeward(env: WhitechapelEnv, rng: random.Random, legal: list[int]) -> int:
     """The legal move whose destination is closest to the hideout; among equals a
     normal move, then an alley, then a coach (tokens are saved), then random."""
     enc, dist = env.encoding, board.distances(env)
-    home = env.game.trackingFacade.getJackGoal().idx
+    home = hideoutSpot(env.game)
     moves = [a for a in legal if enc.isJackMove(a)]
     rng.shuffle(moves)
     return min(moves, key=lambda a: (dist[enc.jackMoveSpot(a), home], JACK_MOVE_KINDS.index(enc.jackMoveKind(a))))

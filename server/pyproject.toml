@@ -29,7 +29,7 @@ env = [
 train = [
     {include-group = "env"},
     "torch>=2.2",
-    "tianshou>=1.0",
+    "tianshou>=2.0",
     "sqlalchemy>=2.0",
     "scipy>=1.11",  # the league's Nash solver
     "torch-geometric>=2.5",
@@ -105,16 +105,12 @@ typeCheckingMode = "basic"
 # Type errors already in the code are warnings until the refactor clears them
 # (doc/refactor-plan.md): each PR turns the rules it has cleared back into errors.
 # Every other rule fails `make lint` from the start.
-reportOptionalMemberAccess = "warning"   # PR 6-8: None-able attributes, e.g. the env's game, app.py's game
-reportArgumentType = "warning"           # PR 6-8
-reportAttributeAccessIssue = "warning"   # PR 6-7: a command's fields read through its base class (tests, rl, ui)
-reportReturnType = "warning"             # PR 6-7: the league registry, the play session
-reportAssignmentType = "warning"         # PR 6: LeagueConfig.dir
-reportCallIssue = "warning"              # PR 6-8
-reportOptionalOperand = "warning"        # PR 6
-reportOptionalSubscript = "warning"      # PR 6
-reportOperatorIssue = "warning"          # PR 6
-reportPrivateImportUsage = "warning"     # PR 6: tianshou's PPO import path
+# rl/ and training/ have none left (PR 6); what remains is in app.py, ui/, play/ and the tests
+reportOptionalMemberAccess = "warning"   # PR 7-8: None-able attributes, e.g. app.py's game; the tests' registry lookups
+reportArgumentType = "warning"           # PR 7-8
+reportAttributeAccessIssue = "warning"   # PR 7: a command's fields read through its base class (tests, ui)
+reportReturnType = "warning"             # PR 7: the UI's turn input
+reportCallIssue = "warning"              # PR 8: app.py
 
 # torch from PyTorch's own indexes: the CPU build, or the CUDA build for the GPU
 # image (the wheels bring their CUDA libraries; the host needs only the NVIDIA driver)

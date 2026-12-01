@@ -2,6 +2,7 @@ from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import OFFICERS
 from game import Game
+from rl.game_facts import jackSpot
 from rl.shaping.shaper import Shaper
 from rl.side import Side
 
@@ -20,8 +21,7 @@ class PoliceJackDistance(Shaper):
         self.maxDist = float(gf.board.longestPath)
 
     def potential(self, game: Game) -> float:
-        tf = game.trackingFacade
-        jack = tf.getJackLoc().idx
-        officers = [tf.getPoliceLocation(Actor(actorType=a)) for a in OFFICERS]
+        jack = jackSpot(game)
+        officers = [game.trackingFacade.getPoliceLocation(Actor(actorType=a)) for a in OFFICERS]
         nearest = min(self.dist[o.idx, jack] for o in officers if o is not None)
         return -min(nearest / self.maxDist, 1.0)

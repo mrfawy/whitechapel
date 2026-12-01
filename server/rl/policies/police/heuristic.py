@@ -1,8 +1,8 @@
 import random
 
-from components.track.actor import Actor
 from components.track.actor_type import OFFICERS
 from rl.env import WhitechapelEnv
+from rl.game_facts import activeActor, officerCrossing
 from rl.police_action_kind import PoliceActionKind
 from rl.policies import board
 from rl.policies.base import Policy
@@ -40,9 +40,9 @@ class HeuristicPolice(Policy):
 
         moves = ofKind(PoliceActionKind.move)
         if moves:
-            active = tf.getActiveActor().actorType
+            active = activeActor(env.game).actorType
             before = OFFICERS[: OFFICERS.index(active)] if active in OFFICERS else []
-            covered = {s for a in before for s in cs[tf.getPoliceLocation(Actor(actorType=a)).idx]}
+            covered = {s for officer in before for s in cs[officerCrossing(env.game, officer)]}
             return max(moves, key=lambda a: sum(belief[s] for s in cs[enc.policeTarget(a)] if s not in covered))
 
         arrests = ofKind(PoliceActionKind.arrest)

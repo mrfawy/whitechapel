@@ -8,6 +8,7 @@ ever sees its own turns, with the rewards that accumulated since its last action
 import random
 
 import gymnasium
+from gymnasium import spaces
 
 from rl.env import WhitechapelEnv
 from rl.outcome import Outcome
@@ -47,8 +48,8 @@ class SingleAgentEnv(gymnasium.Env):
         self.jackWins = 0
         self.arrests = 0
         self.env = WhitechapelEnv(singleNight=singleNight, rewardConfig=rewardConfig, policeBelief=policeBelief)
-        self.observation_space = self.env.observation_space(side)
-        self.action_space = self.env.action_space(side)
+        self.observation_space: spaces.Dict = self.env.observation_space(side)
+        self.action_space: spaces.Discrete = self.env.action_space(side)
         self.rng = random.Random()
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):

@@ -12,7 +12,6 @@ from rl.paths import portable
 from rl.side import Side
 from tests.rl.league.fakes import FakeTrainer, specOf
 from tests.rl.league.helpers import (
-    NO_SHARES,
     byStrength,
     callsOf,
     champions,
@@ -21,6 +20,7 @@ from tests.rl.league.helpers import (
     mixOf,
     networks,
     newLeague,
+    onlyShares,
     ratesByRole,
     saveCheckpoint,
     solveNow,
@@ -60,7 +60,7 @@ def test_without_exploiters_a_generation_trains_only_the_mains(tmp_path):
 
 
 def test_with_only_the_nash_share_a_main_trains_against_the_other_sides_equilibrium_mix(tmp_path, caplog):
-    lg = newLeague(tmp_path, **{**NO_SHARES, "nashShare": 1.0})
+    lg = newLeague(tmp_path, **onlyShares(nash=1.0))
     lg.run(generations=1)
     jackCall, policeCall = callsOf(lg.fakeTrainer, Role.main)
     # the pennies equilibrium of the bots; the Jacks without weight are left out
@@ -93,7 +93,7 @@ def test_in_the_first_generation_a_mains_mix_is_its_nash_and_uniform_shares(tmp_
 def test_a_mains_nash_share_is_the_equilibrium_from_the_start_of_the_generation(tmp_path):
     """The police main trains against the same Jack mix as before Jack's main
     trained; in every generation the mix holds exactly the opponents with weight."""
-    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), **{**NO_SHARES, "nashShare": 1.0})
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), **onlyShares(nash=1.0))
     lg.bootstrap()
     for generation in (1, 2, 3):
         startWeights = {side: weightsNow(lg.registry, side) for side in Side}

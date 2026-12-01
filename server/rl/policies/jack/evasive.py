@@ -2,6 +2,7 @@ import random
 
 from components.track.move_kind import MoveKind
 from rl.env import WhitechapelEnv
+from rl.game_facts import hideoutSpot, jackSpot
 from rl.policies import board
 from rl.policies.base import Policy
 from rl.side import Side
@@ -29,7 +30,7 @@ class EvasiveJack(Policy):
         if not moves:
             return rng.choice(legal)
         dist = board.distances(env)
-        here, home = tf.getJackLoc().idx, tf.getJackGoal().idx
+        here, home = jackSpot(env.game), hideoutSpot(env.game)
         left = board.movesLeftAfterThis(env)
         near = board.officerSpots(env)
 

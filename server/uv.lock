@@ -1692,7 +1692,7 @@ train = [
     { name = "pettingzoo", specifier = ">=1.24" },
     { name = "scipy", specifier = ">=1.11" },
     { name = "sqlalchemy", specifier = ">=2.0" },
-    { name = "tianshou", specifier = ">=1.0" },
+    { name = "tianshou", specifier = ">=2.0" },
     { name = "torch", specifier = ">=2.2" },
     { name = "torch-geometric", specifier = ">=2.5" },
 ]

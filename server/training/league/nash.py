@@ -7,10 +7,11 @@ the same value, Jack's win rate when both sides play their mix.
 """
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy.optimize import linprog
 
 
-def solve(wins: np.ndarray) -> tuple[np.ndarray, np.ndarray, float]:
+def solve(wins: ArrayLike) -> tuple[np.ndarray, np.ndarray, float]:
     """(Jack's mix, the police's mix, the game's value)."""
     wins = np.asarray(wins, dtype=float)
     jack, value = _maximinMix(wins)

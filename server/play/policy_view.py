@@ -1,6 +1,8 @@
+from commands.command import Command
 from components.track.actor_type import ActorType
 from game import Game
 from rl.encoding import Encoding
+from rl.game_facts import activeActor, currentState
 from rl.side import Side
 
 
@@ -15,13 +17,11 @@ class PolicyView:
 
     @property
     def agent_selection(self) -> Side:
-        actor = self.game.trackingFacade.getActiveActor()
-        return Side.jack if actor.actorType == ActorType.jack else Side.police
+        return Side.jack if activeActor(self.game).actorType == ActorType.jack else Side.police
 
-    def legalCommands(self) -> dict[int, object]:
+    def legalCommands(self) -> dict[int, Command]:
         """Action index -> command, for the side to move."""
-        tf = self.game.trackingFacade
-        cmds = self.game.fsm.currentState.getAvailableCommands(tf.getActiveActor())
+        cmds = currentState(self.game).getAvailableCommands(activeActor(self.game))
         return self.encoding.legalActions(self.agent_selection, cmds)
 
     def legalActions(self) -> list[int]:

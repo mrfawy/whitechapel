@@ -6,7 +6,7 @@ import pytest
 pytest.importorskip("tianshou")  # needs the train group
 
 from rl.side import Side
-from tests.rl.league.helpers import NO_SHARES, PENNIES_TABLE, metaGameOf, transientPlayers
+from tests.rl.league.helpers import PENNIES_TABLE, metaGameOf, onlyShares, transientPlayers
 from training.league.league_config import LeagueConfig
 from training.league.mixes import mainMix
 
@@ -36,9 +36,9 @@ def test_main_mix_gives_an_empty_groups_share_to_the_others():
 def test_main_mix_leaves_out_a_group_without_a_share():
     a, main, exploiter = opponents = transientPlayers(Side.jack, 3, firstId=1)
     nash = {a.id: 1.0, main.id: 0.0, exploiter.id: 0.0}
-    onlyTheMain = mainMix(opponents, nash, main, exploiter, LeagueConfig(**{**NO_SHARES, "mainShare": 0.3}))
+    onlyTheMain = mainMix(opponents, nash, main, exploiter, LeagueConfig(**onlyShares(main=0.3)))
     assert onlyTheMain == pytest.approx({a.id: 0.0, main.id: 1.0, exploiter.id: 0.0})
-    onlyNash = mainMix(opponents, nash, main, exploiter, LeagueConfig(**{**NO_SHARES, "nashShare": 2.0}))
+    onlyNash = mainMix(opponents, nash, main, exploiter, LeagueConfig(**onlyShares(nash=2.0)))
     assert onlyNash == pytest.approx(nash)
 
 
@@ -73,8 +73,8 @@ def test_main_mix_needs_a_positive_share_with_somebody_in_it():
     a, b = opponents = transientPlayers(Side.police, 2, firstId=1)
     nash = {a.id: 0.5, b.id: 0.5}
     with pytest.raises(ValueError, match="positive share"):
-        mainMix(opponents, nash, a, b, LeagueConfig(**NO_SHARES))
+        mainMix(opponents, nash, a, b, LeagueConfig(**onlyShares()))
     with pytest.raises(ValueError, match="positive share"):  # shares only on groups with nobody in them
-        mainMix(opponents, nash, None, None, LeagueConfig(**{**NO_SHARES, "mainShare": 0.5, "exploiterShare": 0.5}))
+        mainMix(opponents, nash, None, None, LeagueConfig(**onlyShares(main=0.5, exploiter=0.5)))
     with pytest.raises(ValueError, match="positive share"):
         mainMix([], {}, None, None, LeagueConfig())

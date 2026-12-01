@@ -2,6 +2,7 @@ import random
 
 from components.track.move_kind import MoveKind
 from rl.env import WhitechapelEnv
+from rl.game_facts import hideoutSpot, jackSpot
 from rl.policies import board
 from rl.policies.base import Policy
 from rl.policies.jack.shortest_path import ShortestPathJack, homeward
@@ -18,13 +19,13 @@ class WanderJack(Policy):
 
     def act(self, env: WhitechapelEnv, rng: random.Random) -> int:
         legal = env.legalActions()
-        enc, tf = env.encoding, env.game.trackingFacade
+        enc = env.encoding
         if enc.DECLARE in legal:
             return enc.DECLARE
         normal = [a for a in legal if enc.isJackMove(a) and enc.jackMoveKind(a) == MoveKind.normal]
         if not normal:
             return ShortestPathJack().act(env, rng)
-        here, home = tf.getJackLoc().idx, tf.getJackGoal().idx
+        here, home = jackSpot(env.game), hideoutSpot(env.game)
         if board.movesLeftAfterThis(env) > board.distances(env)[here, home] + self.slack:
             return rng.choice(normal)
         return homeward(env, rng, legal)

@@ -5,6 +5,7 @@ from rl.networks import NetworkKind, NetworkSpec
 from rl.policies import make
 from rl.side import Side
 from tests.rl.curriculum_fakes import StageTrainer
+from training.curriculum import __main__ as cli
 from training.curriculum.curriculum import Curriculum
 from training.curriculum.stage import Stage
 from training.curriculum.stages import JACK, POLICE
@@ -105,8 +106,6 @@ def test_jacks_curriculum_goes_from_easy_to_hard():
 
 
 def test_the_command_line_runs_a_sides_curriculum(tmp_path, monkeypatch):
-    from training.curriculum import __main__ as cli
-
     runs = []
     monkeypatch.setattr(cli, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
     cli.main(["--name", "jack1", "--envs", "3"])

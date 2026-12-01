@@ -42,6 +42,8 @@ from components.track.nights import LAST_NIGHT, MOST_ALLEY_MOVES, MOST_COACH_MOV
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
 from fsm.hunting_the_monster import HuntingTheMonster
+from game import Game
+from rl.game_facts import activeActor, hideoutSpot
 from rl.police_action_kind import PoliceActionKind
 from rl.side import Side
 
@@ -199,6 +201,7 @@ class Encoding:
         def box(*shape):
             return spaces.Box(0, 1, shape, np.float32)
 
+        obs: dict[str, spaces.Space]
         if agent == Side.jack:
             obs = {
                 "spots": box(self.S, len(JACK_SPOT_FEATURES)),
@@ -231,7 +234,7 @@ class Encoding:
         v[[loc.idx for loc in locations if loc is not None]] = 1
         return v
 
-    def _common(self, game):
+    def _common(self, game: Game):
         tf = game.trackingFacade
         rec = tf.publicRecord
         officers = np.zeros((self.C, len(OFFICERS)), np.float32)
@@ -257,14 +260,14 @@ class Encoding:
         ]
         return officers, night, resources, public
 
-    def jackObservation(self, game) -> dict[str, np.ndarray]:
+    def jackObservation(self, game: Game) -> dict[str, np.ndarray]:
         tf = game.trackingFacade
         state = game.fsm.currentState
         officers, night, resources, public = self._common(game)
         spots = np.stack(  # the columns of JACK_SPOT_FEATURES
             [self._spots([tf.getJackLoc()]), self._spots([tf.getJackGoal()])]
             + public
-            + [self.red, self.distance[:, tf.getJackGoal().idx]],
+            + [self.red, self.distance[:, hideoutSpot(game)]],
             axis=1,
         )
         flags = np.array(
@@ -280,11 +283,11 @@ class Encoding:
             "globals": np.concatenate([night, resources, flags]),
         }
 
-    def policeObservation(self, game) -> dict[str, np.ndarray | dict[str, np.ndarray]]:
+    def policeObservation(self, game: Game) -> dict[str, np.ndarray | dict[str, np.ndarray]]:
         tf = game.trackingFacade
         state = game.fsm.currentState
         officers, night, resources, public = self._common(game)
-        active = self._activeOfficer(tf)
+        active = self._activeOfficer(game)
         choosable, searched = self._clueSpots(state)
         bt = tf.belief
         spots = np.stack(  # the columns of POLICE_SPOT_FEATURES
@@ -306,9 +309,9 @@ class Encoding:
         }
 
     @staticmethod
-    def _activeOfficer(tf) -> int:
+    def _activeOfficer(game: Game) -> int:
         """The active officer's place in OFFICERS (-1: no officer is active)."""
-        actorType = tf.getActiveActor().actorType
+        actorType = activeActor(game).actorType
         return OFFICERS.index(actorType) if actorType in OFFICERS else -1
 
     def _clueSpots(self, state) -> tuple[np.ndarray, np.ndarray]:

@@ -1,17 +1,20 @@
 """Graph networks (rl/gnn.py, doc/rl-review.md R3)."""
 
 import random
+from typing import cast
 
 import numpy as np
 import pytest
 
 torch = pytest.importorskip("torch")  # needs the train group
 
+from torch_geometric.nn import GATv2Conv
+
 from rl.checkpoint import Checkpoint
 from rl.encoding import JACK_MOVE_KINDS
 from rl.env import WhitechapelEnv
 from rl.networks import NetworkKind, NetworkSpec, batch
-from rl.networks.gnn import GraphActor, GraphCritic, GraphNet, adjacency, neighbourMean
+from rl.networks.gnn import AttentionLayer, GraphActor, GraphCritic, GraphNet, adjacency, edges, neighbourMean
 from rl.side import Side
 
 
@@ -105,8 +108,6 @@ def test_sparse_links_compute_the_same_as_the_dense_matrices():
 
 
 def test_edge_lists_hold_exactly_the_links():
-    from rl.networks.gnn import edges
-
     _, _, A = adjacency()
     for r, index in enumerate(edges()):
         src, dst = index
@@ -116,25 +117,23 @@ def test_edge_lists_hold_exactly_the_links():
 
 def test_attention_without_a_preference_is_the_mean_of_the_neighbours():
     # GATv2 with a zero attention vector weighs every neighbour the same
-    from rl.networks.gnn import AttentionLayer, edges
-
     S, C, A = adjacency()
     layer = AttentionLayer(16, heads=4)
     h = torch.randn(3, S + C, 16)
-    for r, conv in enumerate(layer.links):
+    for r, module in enumerate(layer.links):
+        conv = cast(GATv2Conv, module)
         torch.nn.init.zeros_(conv.att)
         expected = neighbourMean(A[r].to_sparse(), conv.lin_l(h)) + conv.bias
         assert torch.allclose(AttentionLayer.attend(conv, h, edges()[r]), expected, atol=1e-5)
 
 
 def test_a_batch_is_attended_board_by_board():
-    from rl.networks.gnn import AttentionLayer, edges
-
     S, C, _ = adjacency()
     layer = AttentionLayer(8, heads=2)
     h = torch.randn(4, S + C, 8)
-    together = AttentionLayer.attend(layer.links[1], h, edges()[1])
-    alone = torch.cat([AttentionLayer.attend(layer.links[1], h[i : i + 1], edges()[1]) for i in range(4)])
+    conv = cast(GATv2Conv, layer.links[1])
+    together = AttentionLayer.attend(conv, h, edges()[1])
+    alone = torch.cat([AttentionLayer.attend(conv, h[i : i + 1], edges()[1]) for i in range(4)])
     assert torch.allclose(together, alone, atol=1e-6)
     layer(h, edges()).sum().backward()
     assert all(conv.att.grad is not None for conv in layer.links)
@@ -155,8 +154,6 @@ def test_gat_networks_act_legally_and_round_trip_a_checkpoint(env, side, tmp_pat
 
 
 def test_a_network_spec_builds_its_kind_and_refuses_an_unknown_one():
-    from rl.networks.gnn.attention_layer import AttentionLayer
-
     env = WhitechapelEnv()
     actor, _ = NetworkSpec(NetworkKind.gat, hidden=8, layers=1).build(
         Side.jack, env.observation_space(Side.jack), int(env.action_space(Side.jack).n)

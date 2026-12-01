@@ -1,6 +1,7 @@
 import numpy as np
 
 from game import Game
+from rl.game_facts import hideoutSpot
 from rl.shaping.shaper import Shaper
 from rl.side import Side
 
@@ -17,5 +18,4 @@ class PoliceHideoutBelief(Shaper):
         self.eps = eps
 
     def potential(self, game: Game) -> float:
-        tf = game.trackingFacade
-        return float(np.log(tf.belief.hideoutBeliefVector()[tf.getJackGoal().idx] + self.eps))
+        return float(np.log(game.trackingFacade.belief.hideoutBeliefVector()[hideoutSpot(game)] + self.eps))

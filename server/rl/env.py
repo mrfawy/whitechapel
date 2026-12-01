@@ -28,13 +28,17 @@ Options:
 import random
 from collections.abc import Sequence
 
+from gymnasium import spaces
 from pettingzoo import AECEnv
 
+from commands.command import Command
 from components.track.actor_type import ActorType
+from fsm.game_end_state import GameEndState
 from fsm.game_status import GameStatus
 from fsm.game_status_reason import GameStatusReason
 from game import Game
 from rl.encoding import Encoding
+from rl.game_facts import activeActor, currentState
 from rl.outcome import Outcome
 from rl.potentials import Potentials
 from rl.reward_config import RewardConfig
@@ -72,7 +76,7 @@ class WhitechapelEnv(AECEnv):
         self.singleNight = singleNight
         self.rewardConfig = rewardConfig
         self.possible_agents = [Side.jack, Side.police]
-        self.game: Game | None = None
+        self._game: Game | None = None  # the game in play, from the first reset on
         probe = Game()  # only to size the spaces from the board
         self.encoding = Encoding(probe.graphFacade)
         self.potentials = (
@@ -83,18 +87,25 @@ class WhitechapelEnv(AECEnv):
         self._obsSpaces = {a: self.encoding.observationSpace(a) for a in self.possible_agents}
         self._actSpaces = {a: self.encoding.actionSpace(a) for a in self.possible_agents}
 
-    def observation_space(self, agent):
+    def observation_space(self, agent: Side) -> spaces.Dict:
         return self._obsSpaces[agent]
 
-    def action_space(self, agent):
+    def action_space(self, agent: Side) -> spaces.Discrete:
         return self._actSpaces[agent]
+
+    @property
+    def game(self) -> Game:
+        """The game in play."""
+        if self._game is None:
+            raise RuntimeError("no game yet: reset the env first")
+        return self._game
 
     # ---------- AEC API ----------
 
     def reset(self, seed: int | None = None, options: dict | None = None):
         if seed is not None:
             random.seed(seed)  # the game FSM draws from Python's random
-        self.game = Game(seed=seed, belief=self.policeBelief)
+        self._game = Game(seed=seed, belief=self.policeBelief)
         self.agents = self.possible_agents[:]
         self.rewards = dict.fromkeys(self.agents, 0.0)
         self._cumulative_rewards = dict.fromkeys(self.agents, 0.0)
@@ -107,7 +118,7 @@ class WhitechapelEnv(AECEnv):
         if self.render_mode == "human":
             self.render()
 
-    def observe(self, agent: str):
+    def observe(self, agent: Side):
         obs = (
             self.encoding.jackObservation(self.game)
             if agent == Side.jack
@@ -127,8 +138,7 @@ class WhitechapelEnv(AECEnv):
             raise ValueError(f"illegal action {action} for {agent}")
 
         self.lastPhi[agent] = self.potentials(agent, self.game)
-        tf = self.game.trackingFacade
-        self.game.fsm.processCmd(cmd, tf.getActiveActor())
+        self.game.fsm.processCmd(cmd, activeActor(self.game))
         self.steps += 1
         if self.steps > MAX_STEPS:
             raise RuntimeError(f"bug: game still running after {MAX_STEPS} steps")
@@ -173,13 +183,10 @@ class WhitechapelEnv(AECEnv):
     # ---------- helpers ----------
 
     def _sideToMove(self) -> Side:
-        actor = self.game.trackingFacade.getActiveActor()
-        return Side.jack if actor.actorType == ActorType.jack else Side.police
+        return Side.jack if activeActor(self.game).actorType == ActorType.jack else Side.police
 
-    def _legal(self):
-        tf = self.game.trackingFacade
-        actor = tf.getActiveActor()
-        cmds = self.game.fsm.currentState.getAvailableCommands(actor)
+    def _legal(self) -> dict[int, Command]:
+        cmds = currentState(self.game).getAvailableCommands(activeActor(self.game))
         return self.encoding.legalActions(self.agent_selection, cmds)
 
     def _over(self) -> bool:
@@ -195,10 +202,13 @@ class WhitechapelEnv(AECEnv):
             self.infos[agent]["shaping"] = shaping
 
     def _finish(self):
+        state = currentState(self.game)
         if self.game.getStatus() == GameStatus.IN_PROGRESS:  # single night: Jack got home
             outcome = Outcome.JACK_ESCAPED_NIGHT
+        elif isinstance(state, GameEndState):
+            outcome = OUTCOMES[state.reason]
         else:
-            outcome = OUTCOMES[self.game.fsm.currentState.reason]
+            raise RuntimeError(f"bug: the game ended in {type(state).__name__}, not its end state")
         if outcome.jackWon != (self.game.getStatus() != GameStatus.JACK_LOST):
             raise RuntimeError(f"bug: outcome {outcome.name} contradicts {self.game.getStatus()}")
         winner = Side.jack if outcome.jackWon else Side.police

@@ -106,7 +106,6 @@ def test_jacks_curriculum_goes_from_easy_to_hard():
 
 def test_the_command_line_runs_a_sides_curriculum(tmp_path, monkeypatch):
     from training.curriculum import __main__ as cli
-    from training.curriculum import curriculum as module
 
     runs = []
     monkeypatch.setattr(cli, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
@@ -117,7 +116,6 @@ def test_the_command_line_runs_a_sides_curriculum(tmp_path, monkeypatch):
     runs.clear()
     cli.main(["--name", "p", "--side", "police"])
     assert [r[1] for r in runs] == [Side.police]
-    assert module.CURRICULA.name == "curricula"
 
 
 def test_the_police_curriculum_starts_against_a_jack_heading_straight_home():

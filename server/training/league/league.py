@@ -4,16 +4,16 @@ from pathlib import Path
 import torch
 from torch.utils.tensorboard import SummaryWriter
 
-from rl.policies import PolicyMix, checkpointPath, make, names
+from rl.paths import checkpointPath, portable
+from rl.policies import PolicyMix, make, names
 from rl.side import Side
-from training import train
+from training import paths, train
 from training.league import matches
 from training.league.equilibrium import Equilibrium
 from training.league.league_config import LeagueConfig
 from training.league.meta_game import MetaGame
 from training.league.mixes import mainMix
 from training.league.models import Generation, Player, PlayerKind, Role
-from training.league.paths import portable
 from training.league.registry import Registry
 from training.league.standings import standings
 
@@ -50,13 +50,13 @@ class League:
         self.config = config
         self.trainer = trainer  # injectable for tests
         self.log = log
-        self.registry = Registry(config.dir / "league.sqlite")
+        self.registry = Registry(paths.registryPath(config.dir))
         self.writer: SummaryWriter | None = None
 
     def run(self, generations: int = 0):
         """Run `generations` generations (0: forever)."""
         self.bootstrap()
-        self.writer = SummaryWriter(str(train.TB_LOGS / f"league-{self.config.name}"))
+        self.writer = SummaryWriter(str(paths.TB_LOGS / f"league-{self.config.name}"))
         try:
             done = 0
             while generations == 0 or done < generations:

@@ -99,10 +99,10 @@ def test_a_short_run_trains_evaluates_and_saves_both_networks(tmp_path, monkeypa
     # the whole run() wiring: PPO, the worker envs, evaluation, TensorBoard, checkpoints
     from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
-    from training import train
+    from training import paths, train
 
-    monkeypatch.setattr(train, "CHECKPOINTS", tmp_path / "checkpoints")
-    monkeypatch.setattr(train, "TB_LOGS", tmp_path / "tb")
+    monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
+    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
     args = parseArgs(
         ["--side", "jack", "--opponent", "random", "--episode", "night", "--fixed-seed", "3", "--full-budget"]
         + ["--decisions", "2048", "--epoch", "2048", "--envs", "1", "--eval-episodes", "2"]

@@ -11,17 +11,15 @@ win less. The picks come from `make remote-best LEAGUE=…` (training/deploy/<le
 
 import argparse
 import math
-from pathlib import Path
 
 from rl.policies import make
 from rl.side import Side
-from training import train
+from training import paths
 from training.league import matches
-from training.league.league_config import DEPLOY
 
 
 def pick(league: str, side: Side) -> str:
-    path = DEPLOY / league / f"{side.value}.pt"
+    path = paths.DEPLOY / league / f"{side.value}.pt"
     if not path.exists():
         raise SystemExit(f"no {path}: run make remote-best LEAGUE={league} (or make league-best) first")
     return str(path)
@@ -54,7 +52,7 @@ def main(argv=None):
         lines.append(row)
         print(row, flush=True)
     report = "\n".join(lines)
-    out = Path(train.TB_LOGS).parent / f"showdown-{'-'.join(args.leagues)}.txt"
+    out = paths.LOGS / f"showdown-{'-'.join(args.leagues)}.txt"
     out.write_text(report + "\n")
     print(report)
 

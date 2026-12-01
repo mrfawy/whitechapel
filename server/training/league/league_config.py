@@ -2,9 +2,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from rl.networks import NetworkSpec
-
-LEAGUES = Path(__file__).resolve().parents[1] / "leagues"
-DEPLOY = Path(__file__).resolve().parents[1] / "deploy"  # each league's deployment pick (--best)
+from training import paths
 
 
 @dataclass
@@ -35,4 +33,4 @@ class LeagueConfig:
     dir: Path = field(default=None)
 
     def __post_init__(self):
-        self.dir = Path(self.dir) if self.dir else LEAGUES / self.name
+        self.dir = Path(self.dir) if self.dir else paths.LEAGUES / self.name

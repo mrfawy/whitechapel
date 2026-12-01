@@ -5,10 +5,8 @@ from pathlib import Path
 from rl.networks import NetworkSpec
 from rl.policies import make
 from rl.side import Side
-from training import train
+from training import paths, train
 from training.curriculum.stage import Stage
-
-CURRICULA = Path(__file__).resolve().parents[1] / "curricula"
 
 
 class Curriculum:
@@ -33,12 +31,12 @@ class Curriculum:
         seed: int = 0,
         trainer: Callable = train.run,
         log: Callable = print,
-        root: Path = CURRICULA,
+        root: Path | None = None,
     ):
         self.name, self.side, self.stages = name, Side(side), stages
         self.envs, self.network, self.seed = envs, network, seed
         self.trainer, self.log = trainer, log  # the trainer is injectable for tests
-        self.dir = Path(root) / name
+        self.dir = (paths.CURRICULA if root is None else Path(root)) / name
 
     def result(self) -> Path:
         return self.dir / f"{self.side.value}.pt"

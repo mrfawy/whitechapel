@@ -16,8 +16,7 @@ and `readsBelief`. Scripted rules and trained networks are interchangeable:
 into a policy; that's what `--police`, `make watch JACK=…` etc. accept.
 """
 
-from pathlib import Path
-
+from rl.paths import checkpointPath
 from rl.policies.base import Policy
 from rl.policies.jack import JACK_POLICIES
 from rl.policies.mix import PolicyMix
@@ -26,21 +25,12 @@ from rl.side import Side
 
 REGISTRY = {Side.jack: JACK_POLICIES, Side.police: POLICE_POLICIES}
 
-__all__ = ["REGISTRY", "Policy", "PolicyMix", "checkpointPath", "make", "names"]
-_REPO = Path(__file__).resolve().parents[3]
+__all__ = ["REGISTRY", "Policy", "PolicyMix", "make", "names"]
 
 
 def names(side: Side) -> list[str]:
     """The scripted policies of a side, by name."""
     return sorted(REGISTRY[Side(side)])
-
-
-def checkpointPath(spec: str) -> Path:
-    """A checkpoint path as given, or relative to server/ or the repo root."""
-    for p in (Path(spec), _REPO / "server" / spec, _REPO / spec):
-        if p.is_file():
-            return p
-    raise ValueError(f"no checkpoint at {spec}")
 
 
 def make(side: Side, spec: str, greedy: bool = False) -> Policy:

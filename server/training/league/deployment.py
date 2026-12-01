@@ -12,7 +12,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-from rl.policies import checkpointPath
+from rl.paths import checkpointPath
 from rl.side import Side
 from training.league.models import Player, Role
 from training.league.registry import Registry

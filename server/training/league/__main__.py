@@ -13,9 +13,10 @@ import dataclasses
 import re
 
 from rl.networks import NETS, NetworkSpec
+from training import paths
 from training.league.deployment import export
 from training.league.league import League
-from training.league.league_config import DEPLOY, LeagueConfig
+from training.league.league_config import LeagueConfig
 from training.league.registry import Registry
 from training.league.standings import standings
 
@@ -76,10 +77,10 @@ def main(argv=None):
         **{f.name: getattr(args, f.name) for f in dataclasses.fields(LeagueConfig) if f.name not in ("dir", "network")},
     )
     if args.status:
-        print(standings(Registry(config.dir / "league.sqlite")))
+        print(standings(Registry(paths.registryPath(config.dir))))
         return
     if args.best:
-        print(export(Registry(config.dir / "league.sqlite"), DEPLOY / config.name))
+        print(export(Registry(paths.registryPath(config.dir)), paths.DEPLOY / config.name))
         return
     League(config, log=lambda line: print(line, flush=True)).run(args.generations)
 

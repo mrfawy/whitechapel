@@ -3,7 +3,7 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from types import SimpleNamespace
 
-from rl.policies import checkpointPath
+from rl.paths import checkpointPath
 from rl.side import Side
 from training.league.models import Role
 from training.train_result import TrainResult

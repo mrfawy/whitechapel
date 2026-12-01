@@ -24,13 +24,14 @@ pytest.importorskip("tianshou")  # needs the train group
 from rl import checkpoints
 from rl.env import WhitechapelEnv
 from rl.networks import NetworkSpec, build
+from rl.paths import SERVER, portable
 from rl.policies import PolicyMix, make, names
 from rl.side import Side
 from tests.rl.league_fakes import CachedPolicies, FakeMatches, FakeTrainer, FixedPolicy, specOf
-from training import train
+from training import paths, train
 from training.league import __main__ as cli
 from training.league import league as leagueModule
-from training.league import league_config, matches, nash
+from training.league import matches, nash
 from training.league.deployment import deploymentScores, export
 from training.league.equilibrium import Equilibrium
 from training.league.league import MIN_WEIGHT, League
@@ -39,7 +40,6 @@ from training.league.matches import play as playRealMatch  # before any test rep
 from training.league.meta_game import MetaGame
 from training.league.mixes import mainMix
 from training.league.models import BestResponse, Generation, Match, Player, PlayerKind, Role
-from training.league.paths import SERVER, portable
 from training.league.registry import Registry
 from training.league.standings import standings
 
@@ -49,7 +49,7 @@ from training.league.standings import standings
 @pytest.fixture(autouse=True)
 def tensorBoardInTmp(tmp_path, monkeypatch):
     """League runs write their TensorBoard scalars under tmp_path, never training/logs/tb."""
-    monkeypatch.setattr(train, "TB_LOGS", tmp_path / "tb")
+    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
 
 
 def isNetwork(spec: str) -> bool:
@@ -1474,7 +1474,7 @@ def recordLeagueRuns(runs: list) -> Callable:
 
 
 def test_cli_imports_take_several_checkpoints(tmp_path, monkeypatch):
-    monkeypatch.setattr(league_config, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     cli.main(["--name", "cli", "--generations", "2", "--imports", "a.pt", "b/best.pt", "--max-networks", "5"])
@@ -1486,7 +1486,7 @@ def test_cli_imports_take_several_checkpoints(tmp_path, monkeypatch):
 
 
 def test_cli_swaps_the_plain_networks(tmp_path, monkeypatch):
-    monkeypatch.setattr(league_config, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     cli.main(["--name", "gat", "--net", "gat", "--layers", "2"])
@@ -1495,7 +1495,7 @@ def test_cli_swaps_the_plain_networks(tmp_path, monkeypatch):
 
 
 def test_cli_sets_the_roles_start_checkpoints_and_shares(tmp_path, monkeypatch):
-    monkeypatch.setattr(league_config, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     cli.main(
@@ -1535,8 +1535,8 @@ def test_cli_sets_the_roles_start_checkpoints_and_shares(tmp_path, monkeypatch):
 
 
 def test_cli_status_prints_the_standings(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(league_config, "LEAGUES", tmp_path / "leagues")
-    r = Registry(tmp_path / "leagues" / "shown" / "league.sqlite")
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    r = Registry(paths.registryPath(tmp_path / "leagues" / "shown"))
     r.addPlayer(Side.jack, PlayerKind.bot, "evasive")
     r.addPlayer(Side.police, PlayerKind.network, "run-1", path="run-1/best.pt")
     cli.main(["--name", "shown", "--status"])
@@ -1733,11 +1733,11 @@ def test_standings_list_the_deployment_pick(tmp_path, monkeypatch):
 
 
 def test_cli_best_exports_the_pick(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(league_config, "LEAGUES", tmp_path / "leagues")
-    monkeypatch.setattr(cli, "DEPLOY", tmp_path / "deploy")
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(paths, "DEPLOY", tmp_path / "deploy")
     lg = newLeague(tmp_path, monkeypatch, score=networkVsBots, name="cli-best")
     lg.config.dir = tmp_path / "leagues" / "cli-best"
-    lg.registry = Registry(lg.config.dir / "league.sqlite")
+    lg.registry = Registry(paths.registryPath(lg.config.dir))
     lg.run(generations=1)
     cli.main(["--name", "cli-best", "--best"])
     out = capsys.readouterr().out

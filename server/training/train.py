@@ -47,14 +47,14 @@ from torch.utils.tensorboard import SummaryWriter
 
 from rl import checkpoints
 from rl.networks import NETS, build
+from rl.paths import checkpointPath
 from rl.policies import Policy, make, names
 from rl.reward_config import RewardConfig
 from rl.side import Side
 from rl.single_agent import SingleAgentEnv
+from training import paths
 from training.train_result import TrainResult
 
-CHECKPOINTS = Path(__file__).parent / "checkpoints"
-TB_LOGS = Path(__file__).parent / "logs" / "tb"
 METRICS = ("win", "arrest")
 
 
@@ -118,8 +118,6 @@ def initFrom(args, side: Side) -> dict | None:
     network shape replaces --net/--hidden/--layers."""
     if not args.init:
         return None
-    from rl.policies import checkpointPath
-
     ck = torch.load(checkpointPath(args.init), map_location="cpu")
     if Side(ck["side"]) != side:
         raise SystemExit(f"{args.init} is a {ck['side']} checkpoint; this run trains {side.value}")
@@ -247,8 +245,8 @@ def run(args, opponent: Policy, runPrefix: str | None = None) -> TrainResult:
     testCollector = Collector(algorithm, testEnvs)
 
     runId = (runPrefix + "-" if runPrefix else "") + runName(args, side, opponent)
-    runCheckpoints = CHECKPOINTS / runId
-    writer = SummaryWriter(str(TB_LOGS / runId))
+    runCheckpoints = paths.CHECKPOINTS / runId
+    writer = SummaryWriter(str(paths.TB_LOGS / runId))
     writer.add_text("args", str(vars(args)))
     writer.add_scalar(f"eval/random_{args.metric}_rate", baseline, 0)
     logger = TensorboardLogger(writer, update_interval=1)  # counted in updates, not steps

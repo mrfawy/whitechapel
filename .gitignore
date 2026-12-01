@@ -1,35 +1,24 @@
+# editors
+.idea/
+server/board/board.webp-autosave.kra
 
-.idea/inspectionProfiles/profiles_settings.xml
-board/board.webp-autosave.kra
-.idea/**
-__pycache__
-server/venv
+# Python
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+server/.venv/
 
-chapel/package-lock.json
-server/venv
+# the game's log (Game.py)
+server/log.log
 
-server/sockioclient/node_modules
-server/sockioclient/package-lock.json
+# the client's lockfile (npm install writes it)
 client/package-lock.json
 
-server/ai/logs
-server/ai/models/PPO
-server/logs
-server/log
-server/models/PPO
-server/log.log
-server/.idea
-server/cust_env/league/log.log
-server/cluster.yaml
-
-# uv virtualenv
-server/.venv
-.pytest_cache
-
-# training outputs
-server/training/checkpoints
-server/training/logs
-server/training/leagues
-server/training/seeds
-server/training/deploy
-server/training/curricula
+# what training produces (doc/rl-review.md, Appendix D)
+server/training/checkpoints/
+server/training/logs/
+server/training/leagues/
+server/training/curricula/
+server/training/deploy/
+# the networks the leagues import: copied to the training machine with the code
+server/training/seeds/

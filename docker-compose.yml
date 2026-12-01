@@ -1,32 +1,54 @@
-version: '3.6'
+# The game: docker compose up (server, client, redis).
+# Training on this machine: make docker-run ARGS="league LEAGUE=… CURRICULUM=… NET=gat"
+# (CPU torch; for a GPU machine build the image with make docker-train TORCH=gpu, doc/rl-review.md Appendix D)
 
 services:
-    server:
-      image: whitechapel-server
-      ports:
-        - "5000:5000"
-      volumes:
-        - ./server:/app/
-      build : ./server
-   
-    client:
-      image: whitechapel-client
-      build : ./client
-      ports:
-        - "3000:3000"
-      depends_on: 
-        - server
+  server:
+    image: whitechapel-server
+    build:
+      context: ./server
+      target: server
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./server:/app  # the code, live; the virtualenv stays in the image (/opt/venv)
 
-    redis:
-      image: 'redis:latest'
+  client:
+    image: whitechapel-client
+    build: ./client
+    ports:
+      - "3000:3000"
+    depends_on:
+      - server
 
-      ports:
-        - 6379:6379
+  redis:
+    image: redis:latest
+    ports:
+      - "6379:6379"
+    environment:
+      - ALLOW_EMPTY_PASSWORD=yes
 
-      environment:
-          - ALLOW_EMPTY_PASSWORD=yes
-# separate network because it conflicts with VPN
-# REF: https://stackoverflow.com/questions/43720339/docker-error-could-not-find-an-available-non-overlapping-ipv4-address-pool-am
+  train:
+    profiles: ["train"]  # only with docker compose run train …
+    image: whitechapel-train:cpu
+    build:
+      context: ./server
+      target: train
+      args:
+        TORCH: cpu
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"  # results owned by you, not root (make docker-run sets these)
+    environment:
+      - HOME=/tmp
+    ports:
+      - "${TB_PORT:-6006}:6006"  # TensorBoard, on this machine at port TB_PORT
+    volumes:  # what training produces lands where it does outside Docker
+      - ./server/training/checkpoints:/app/training/checkpoints
+      - ./server/training/logs:/app/training/logs
+      - ./server/training/leagues:/app/training/leagues
+      - ./server/training/curricula:/app/training/curricula
+      - ./server/training/deploy:/app/training/deploy
+
+# a separate network: the default one conflicts with the VPN
 networks:
   default:
     driver: bridge

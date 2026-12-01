@@ -355,6 +355,7 @@ What a change means for training:
 ## 13. Later
 
 - **Layers:** 2 against 3 message-passing layers, at equal experience (R3).
+- **Training on a GPU:** a cloud machine with a GPU takes only Docker images. The training image can carry the CUDA build of torch (Appendix D), but the training still runs the networks on the CPU; moving the networks and their inputs to the GPU comes next. The game itself (and the police belief) stays on the CPU, so the GPU speeds up the learning updates, which dominate with attention networks.
 - **Jack's own setup choices:** where and when to kill (section 6, "Missing decision").
 - **Learning the belief:** a network that reads the game's events and learns its own belief, instead of being given the filter's (R3, option B). Harder to train; only if the given belief limits the police.
 - **Recurrent networks,** to notice an opponent's habits within a game.
@@ -476,3 +477,11 @@ The commands are listed by `make help` (in `server/` and at the top level). The 
 - **The result:** `make remote-best LEAGUE=<name>` pulls the two networks to deploy; `make remote-pull` brings back everything else.
 - **Compare versions:** `make showdown LEAGUES="<a> <b>"`.
 - **Watch or assist a game:** `make watch` and `make play`.
+
+**Docker** (`server/Dockerfile`): one file, two images, the same locked dependencies as everywhere else.
+- **The game server** (`make docker-server`): gunicorn with Flask-SocketIO in threading mode, one worker (the games live in its memory) with many threads. `make docker-up` runs the whole game (server, client, Redis) with docker compose.
+- **Training** (`make docker-train TORCH=gpu` or `TORCH=cpu`): the training commands as the image's entry point, so `docker run --gpus all whitechapel-train:gpu league LEAGUE=… CURRICULUM=… NET=gat` does what `make league …` does.
+  - `TORCH=gpu` installs the CUDA build of torch (the host needs only the NVIDIA driver and container toolkit); `TORCH=cpu` the CPU build used on this machine and `srv`.
+  - The five result folders (checkpoints, logs, leagues, warm-ups, deployment picks) are volumes at their usual places, so a league's records stay valid when copied back. TensorBoard listens on port 6006.
+  - The seed networks come from the build folder (`training/seeds/` isn't in git), so build where they are.
+- **Training here in Docker:** `make docker-run ARGS="league LEAGUE=… CURRICULUM=… NET=gat"` (CPU image, results in `server/training/`, owned by you; `TB_PORT` if 6006 is taken).

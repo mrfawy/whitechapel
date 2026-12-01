@@ -17,7 +17,7 @@ dependencies = [
 server = [
     "flask>=3.0",
     "flask-socketio>=5.3",
-    "eventlet>=0.36",
+    "simple-websocket>=1.0",  # WebSockets for Flask-SocketIO's threading mode, under gunicorn's threads
     "gunicorn>=22",
     "redis>=5",
 ]
@@ -35,6 +35,10 @@ train = [
     "scipy>=1.11",  # the league's Nash solver
     "torch-geometric>=2.5",
 ]
+# which torch build training uses: exactly one of these. cpu is a default group
+# (this machine, srv); the GPU image syncs --no-default-groups --group train --group gpu
+cpu = ["torch>=2.2"]
+gpu = ["torch>=2.2"]
 # pygame board renderer: uv sync --group ui
 ui = [
     "pygame>=2.5",
@@ -47,17 +51,27 @@ dev = [
 
 [tool.uv]
 package = false # an application, not a library
+default-groups = ["dev", "cpu"]
+conflicts = [[{ group = "cpu" }, { group = "gpu" }]]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
 
-# CPU-only torch: training currently runs on a machine without a GPU (doc/rl-review.md,
-# open question 3). Remove these two blocks to get the default (CUDA) build.
+# torch from PyTorch's own indexes: the CPU build, or the CUDA build for the GPU
+# image (the wheels bring their CUDA libraries; the host needs only the NVIDIA driver)
 [[tool.uv.index]]
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
 [tool.uv.sources]
-torch = { index = "pytorch-cpu" }
+torch = [
+    { index = "pytorch-cpu", group = "cpu" },
+    { index = "pytorch-cuda", group = "gpu" },
+]

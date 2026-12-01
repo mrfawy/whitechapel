@@ -11,4 +11,4 @@ class BoardLocation(BaseModel):
         return hash(self.id)
 
     def __eq__(self, other):
-        return self.id == other.id
+        return isinstance(other, BoardLocation) and self.id == other.id

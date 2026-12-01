@@ -15,14 +15,16 @@ A behaviour-preserving refactor for readability, organisation and maintainabilit
 
 ## Bugs found by the review (PR 2, each with a test)
 
-- [ ] An officer can be moved out of turn: `HuntingTheMonster` checks only the destination (on officer 1's turn, a move naming officer 5 moves officer 5 and skips 2–4).
-- [ ] Every event's instance `.id` is the builtin `id` function (`super().__init__(id)` in the event catalogs).
-- [ ] The web API can't finish Jack's turn on his hideout (no declare / stay silent), nor make alley or coach moves.
-- [ ] `getGameSate` crashes with the belief off, or before the first setup (`activeSpots` starts as `None`).
-- [ ] `BoardLocation.__eq__` / `Actor.__eq__` raise when compared with anything else (e.g. `None`).
-- [ ] The space key steps a running watch game while the Step button shows disabled.
-- [ ] Network-shape defaults disagree (`make train` 2 layers, warm-up and league 3; flat network 256 vs 64).
-- [ ] League match seeds collide once player ids pass 1000 (~250 generations): flag only, a fix changes which games new pairs play.
+- [x] An officer can be moved out of turn: `HuntingTheMonster` checks only the destination (on officer 1's turn, a move naming officer 5 moves officer 5 and skips 2–4).
+- [x] Every event's instance `.id` is the builtin `id` function (`super().__init__(id)` in the event catalogs).
+- [ ] The web API can't finish Jack's turn on his hideout (no declare / stay silent), nor make alley or coach moves. (PR 8: the generic play-command event.)
+- [x] `getGameSate` crashes with the belief off, or before the first setup (`activeSpots` started as `None`; no active player yet).
+- [x] `BoardLocation.__eq__` / `Actor.__eq__` raise when compared with anything else (e.g. `None`).
+- [ ] The space key steps a running watch game while the Step button shows disabled. (PR 7: key bindings from the buttons.)
+- [ ] Network-shape defaults disagree (`make train` 2 layers, warm-up and league 3; flat network 256 vs 64). (PR 6: one source of defaults.)
+- [x] League match seeds collide once player ids pass 1000 (~250 generations): flagged in the code; a fix would change which games new pairs play.
+
+- [x] Rule tests where coverage was thin (`tests/fsm/test_game_rules.py`, `tests/test_events.py`, `tests/components/test_equality.py`): the Time of the Crime gives 15–19 moves; officers around Jack block his normal moves; officers move in turn; clues are tonight's trail only; the public record starts each night afresh and keeps the crime scenes; one hideout all game.
 
 ## PR 1: tooling and a safety net (no behaviour change)
 

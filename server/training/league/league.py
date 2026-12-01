@@ -249,7 +249,10 @@ class League:
             for police in self.registry.players(Side.police):
                 if self.registry.hasMatch(jack.id, police.id):
                     continue
-                seed = 100_000 + 1_000 * jack.id + police.id  # the same pairing always gets the same games
+                # the same pairing always gets the same games. Note: pairs collide once a
+                # police id passes 1000 (~250 generations); changing the formula would
+                # change which games new pairs play (doc/refactor-plan.md, bugs)
+                seed = 100_000 + 1_000 * jack.id + police.id
                 res = matches.play(
                     make(Side.jack, jack.spec), make(Side.police, police.spec), self.config.evalGames, seed
                 )

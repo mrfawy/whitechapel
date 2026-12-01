@@ -57,13 +57,15 @@ class Game:
         self.id = id if id else uuid.uuid4()
 
     def getGameSate(self):
+        belief = self.trackingFacade.beliefTracker.enabled
+        actor = self.trackingFacade.getActiveActor()  # nobody before the first setup is entered
         return {
             "id": self.id,
             "state": str(self.fsm.currentState.id),
-            "turn": self.trackingFacade.getActiveActor().actorType,
+            "turn": actor.actorType if actor else None,
             "gameOver": self.getStatus() != GameStatus.IN_PROGRESS,
             "hideouts": [g.id for g in [self.trackingFacade.getJackGoal()] if g is not None],
-            "navGraph": gl.getGraphAsJson(self.trackingFacade.beliefTracker.navGraph()),
+            "navGraph": gl.getGraphAsJson(self.trackingFacade.beliefTracker.navGraph()) if belief else None,
             "night": {
                 "current": {
                     "id": self.trackingFacade.getNight(),
@@ -84,5 +86,7 @@ class Game:
             "highlightedEdges": [],  # kept until the web client is rebuilt on the play sessions (R12)
             "candidate": [
                 {"node": spot.id, "score": s} for spot, s in self.trackingFacade.getJackLocBelief().items() if s > 0
-            ],
+            ]
+            if belief
+            else [],
         }

@@ -12,4 +12,4 @@ class Actor(BaseModel):
         return hash(self.actorType)
 
     def __eq__(self, other):
-        return self.actorType == other.actorType
+        return isinstance(other, Actor) and self.actorType == other.actorType

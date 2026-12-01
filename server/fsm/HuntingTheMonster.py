@@ -81,7 +81,10 @@ class HuntingTheMonster(State):
     def processCmd(self, cmd: Command, actor: Actor):
         if actor != self.trackingFacade.getActiveActor():
             return None
-        if isinstance(cmd, MovePolice) and cmd.to.id in [legal.to.id for legal in self.getAvailableCommands(actor)]:
+        legal = self.getAvailableCommands(actor) or []
+        if isinstance(cmd, MovePolice) and any(
+            cmd.police.actorType == m.police.actorType and cmd.to.id == m.to.id for m in legal
+        ):
             # now move police
             self.ee.emit(PoliceMoved.id, PoliceMoved(cmd.police, cmd.to))
             self.refreshActiveCrossings()

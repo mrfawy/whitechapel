@@ -15,7 +15,7 @@ class ActiveSpotTracker:
         self.ee.on(MultiSpotActivated.id, self.onMultiSpotActivated)
 
     def reset(self):
-        self.activeSpots: list[JackLocation] = None
+        self.activeSpots: list[JackLocation] = []
 
     def onMultiSpotActivated(self, ev: MultiSpotActivated):
         self.activeSpots = ev.spots

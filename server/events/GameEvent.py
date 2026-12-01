@@ -5,16 +5,16 @@ from components.graph.PoliceLocation import PoliceLocation
 
 
 class Event:
-    def __init__(self, id):
-        super().__init__()
-        self.id = id
+    """A game event; `id` (a class attribute) is the name it is emitted under."""
+
+    id: str = ""
 
 
 class GameReset(Event):
     id = "game.reset"
 
     def __init__(self):
-        super().__init__(id)
+        super().__init__()
 
 
 class ActorType(str, Enum):
@@ -30,7 +30,7 @@ class NightAdvanced(Event):
     id = "game.night.advanced"
 
     def __init__(self, night: int):
-        super().__init__(id)
+        super().__init__()
         self.night = night
 
 
@@ -38,7 +38,7 @@ class ActorActivated(Event):
     id = "game.actor.activate"
 
     def __init__(self, actorType: ActorType):
-        super().__init__(id)
+        super().__init__()
         self.actorType = actorType
 
 
@@ -46,7 +46,7 @@ class MultiSpotActivated(Event):
     id = "game.spot.multi-activate"
 
     def __init__(self, spots: list[JackLocation]):
-        super().__init__(id)
+        super().__init__()
         self.spots = spots
 
 
@@ -54,5 +54,5 @@ class MultiCrossingActivated(Event):
     id = "game.cross.multi-activate"
 
     def __init__(self, crossings: list[PoliceLocation]):
-        super().__init__(id)
+        super().__init__()
         self.crossings = crossings

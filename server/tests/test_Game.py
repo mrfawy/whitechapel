@@ -8,6 +8,7 @@ from events.GameEvent import ActorType
 from fsm.GameEndState import GameStatusReason
 from fsm.HuntingTheMonster import HuntingTheMonster
 from Game import Game, GameStatus
+from tests.bounded import steps
 
 
 def play(game: Game, jackPolicy):
@@ -17,7 +18,9 @@ def play(game: Game, jackPolicy):
     """
     tf = game.trackingFacade
     movesPerNight = {}
-    while game.getStatus() == GameStatus.IN_PROGRESS:
+    for _ in steps(2000):
+        if game.getStatus() != GameStatus.IN_PROGRESS:
+            break
         actor = tf.getActiveActor()
         cmds = game.fsm.getAvailableCommands(actor)
         if actor.actorType == ActorType.jack:
@@ -64,7 +67,23 @@ def test_jack_gets_home_every_night():
     # can block him; this seed gives a board where he gets home every night.
     random.seed(3)
     game = Game()
-    moves = play(game, headHome)
+    hideouts = set()
+
+    def headHomeNotingTheHideout(game, cmds):
+        hideouts.add(game.trackingFacade.getJackGoal())
+        return headHome(game, cmds)
+
+    moves = play(game, headHomeNotingTheHideout)
     assert game.getStatus() == GameStatus.JACK_WON
+    assert len(hideouts) == 1  # one hideout for the whole game (rulebook p. 12)
     assert sorted(moves) == [0, 1, 2, 3]
     assert all(1 <= m <= 19 for m in moves.values())
+
+
+def test_the_state_export_works_without_the_belief_and_before_the_first_setup():
+    from fsm.GameOptions import GameOptions
+
+    state = Game(belief=False).getGameSate()
+    assert state["navGraph"] is None and state["candidate"] == []
+    waiting = Game(options=GameOptions(setupEntered=True)).getGameSate()  # nothing placed yet
+    assert waiting["highlightedSpots"] == [] and waiting["night"]["current"]["police"] == []

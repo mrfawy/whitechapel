@@ -131,7 +131,8 @@ def readEdgePaths(gzxmlFilePath):
             e["target"] = edge.get("target")
             e["points"] = []
             path = edge.find(".//y:Path", ns)
-
+            if path is None:
+                raise ValueError(f"the board's edge {id} has no path")
             for point in path.findall(".//y:Point", ns):
                 e["points"].append({"x": point.get("x"), "y": point.get("y")})
 

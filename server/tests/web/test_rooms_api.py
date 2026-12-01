@@ -13,7 +13,8 @@ def test_a_move_reaches_its_room_only(connect):
     alice, bob = connect("room-1"), connect("room-2", seed=5)
     carol = connect()
     carol.reply("gameState", "room-1")  # carol joins alice's game
-    alice.received(), bob.received()
+    alice.received()
+    bob.received()
     bobsGame = bob.state()
 
     move = first(alice.commands(), "MoveJackNormal")

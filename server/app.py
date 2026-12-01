@@ -39,7 +39,7 @@ from web.shortest_paths import allShortestPaths
 log = logging.getLogger(__name__)
 
 app = Flask(__name__)
-socketio = SocketIO(app, cors_allowed_origins="*", debug=True)
+socketio = SocketIO(app, cors_allowed_origins="*")
 
 rooms = Rooms()
 board = GraphFacade()  # the one board, the same in every game
@@ -63,8 +63,8 @@ def enter(roomId: str):
 
 
 def toast(message: str):
-    """A message for the sender."""
-    emit("notify/toast", message)
+    """A message for the sender, as a sentence."""
+    emit("notify/toast", message[:1].upper() + message[1:])
 
 
 @app.route("/")
@@ -134,15 +134,15 @@ def play(command: Callable[[Session], Command | None]):
     if refused is None:
         return
     if refused:
-        toast(refused[0][0].upper() + refused[0][1:])
+        toast(refused[0])
         return
     emit("gameState", room.state(), to=room.id)
 
 
 @socketio.on("play")
-def playCommand(payload: dict):
+def playCommand(payload: object):
     """Any legal move, named as in web/command_json.py."""
-    play(lambda session: commandFromJson(payload, session.game.graphFacade))
+    play(lambda session: commandFromJson(payload, board))
 
 
 def playIn(phases: set[Phase], command: Callable[[Session], Command]):

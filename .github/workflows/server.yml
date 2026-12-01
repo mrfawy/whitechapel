@@ -1,5 +1,5 @@
 # Lint and test the server (game engine, training, play sessions, pygame client)
-# on every pull request and on pushes to dev and main (doc/refactor-plan.md).
+# on every pull request and on pushes to dev and main (doc/guidelines.md).
 name: server
 
 on:

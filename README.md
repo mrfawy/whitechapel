@@ -40,6 +40,9 @@ make tensorboard       # training curves at http://localhost:6006
 make -C server help    # all server/training targets
 ```
 
+### Contributing
+Code follows [`doc/guidelines.md`](doc/guidelines.md): layout, naming, the engine's rules, tests, lint and saved data. `make -C server lint` and `make -C server test` pass before every push.
+
 ### Current AI work
 The training design, decisions and plan live in [`doc/rl-review.md`](doc/rl-review.md): start at "Where we are".
 

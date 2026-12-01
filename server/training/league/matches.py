@@ -12,7 +12,7 @@ def matchSeed(jackId: int, policeId: int) -> int:
     """The first game's seed of a match between two league players: the same
     pairing always gets the same games. Note: pairs collide once a police id
     passes 1000 (~250 generations); changing the formula would change which
-    games new pairs play (doc/refactor-plan.md, bugs)."""
+    games new pairs play, so it stays."""
     return 100_000 + 1_000 * jackId + policeId
 
 

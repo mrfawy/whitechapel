@@ -9,7 +9,7 @@ from rl.networks.masked_actor import MaskedActor
 from rl.networks.network_kind import NetworkKind
 from rl.side import Side
 
-# The network-shape defaults, here and nowhere else (doc/refactor-plan.md, decisions):
+# The network-shape defaults, here and nowhere else (doc/guidelines.md, one source of truth):
 GRAPH_HIDDEN = 64  # a graph network's width
 GRAPH_LAYERS = 3  # a graph network's message-passing layers (0: the plain per-node head)
 FLAT_HIDDEN = 256  # the flat network's width (it has no message-passing layers)

@@ -46,7 +46,7 @@ dev = [
     {include-group = "env"},
     "pytest>=8",
 ]
-# code checks: make lint (doc/refactor-plan.md)
+# code checks: make lint (doc/guidelines.md)
 lint = [
     "ruff>=0.17",
     "pyright>=1.1.400",
@@ -79,7 +79,7 @@ select = [
     "C4",      # comprehensions
     "N",       # naming
 ]
-# The project's naming convention (doc/refactor-plan.md): camelCase functions, methods,
+# The project's naming convention (doc/guidelines.md): camelCase functions, methods,
 # variables and fields; PascalCase classes; snake_case files.
 ignore = [
     "N802", "N803", "N806", "N812", "N815", "N816",
@@ -97,7 +97,7 @@ exclude = ["**/__pycache__", ".venv"]
 pythonVersion = "3.11"
 typeCheckingMode = "basic"
 # every rule at basic mode's own severity, none downgraded, and no inline ignores
-# (doc/refactor-plan.md, Tooling)
+# (doc/guidelines.md, Lint configuration)
 
 # torch from PyTorch's own indexes: the CPU build, or the CUDA build for the GPU
 # image (the wheels bring their CUDA libraries; the host needs only the NVIDIA driver)

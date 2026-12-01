@@ -8,6 +8,7 @@ from commands.jack_commands import DeclareEscape, ReportJackEscape, ReportJackMo
 from commands.police_commands import PoliceArrest, PoliceSearch
 from components.track.actor_type import OFFICERS
 from play import Seat, Session, Suggestion
+from play.event_log import EventLog
 from play.labels import describe, officerName, officerNumber, spot
 from rl.side import Side
 from ui import palette
@@ -18,7 +19,6 @@ from ui.client.client_panel import ClientPanel
 from ui.client.picking import nearest
 from ui.client.setup_draft import SetupDraft
 from ui.client.turn_input import TurnInput
-from ui.event_log import EventLog
 from ui.geometry import HEIGHT, PANEL, WIDTH, xy
 from ui.jack_layer import UIJack
 from ui.marks_layer import UIBoardMarks

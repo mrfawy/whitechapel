@@ -12,10 +12,10 @@ from sys import exit
 import pygame
 
 from game import Game
+from play.event_log import EventLog
 from ui import palette
 from ui.assets import image, startPygame
 from ui.belief_layer import BeliefView, UIBelief
-from ui.event_log import EventLog
 from ui.geometry import HEIGHT, PANEL, WIDTH
 from ui.jack_layer import UIJack
 from ui.marks_layer import UIBoardMarks

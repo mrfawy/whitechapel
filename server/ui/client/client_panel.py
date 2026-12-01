@@ -3,11 +3,12 @@ from collections.abc import Sequence
 import pygame
 
 from play import Suggestion
+from play.event_log import EventLog
 from ui import palette
 from ui.assets import font
 from ui.client.button import Button
-from ui.event_log import EventLog, readable
 from ui.geometry import HEIGHT, PANEL, WIDTH
+from ui.log_colors import lineColor
 from ui.shapes import legendItem
 
 BUTTON_H = 34
@@ -96,6 +97,6 @@ class ClientPanel:
         y += 6
         rowH = font(19).get_height() + 2
         rows = max(0, (HEIGHT - y - 6) // rowH)
-        for text, color in list(log.lines)[-rows:]:
-            self.screen.blit(font(19).render(text, True, readable(color)), (self.x, y))
+        for line in log.lines[-rows:] if rows else []:
+            self.screen.blit(font(19).render(line.text, True, lineColor(line)), (self.x, y))
             y += rowH

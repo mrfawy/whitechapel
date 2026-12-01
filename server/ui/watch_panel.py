@@ -3,11 +3,12 @@
 import pygame
 
 from components.track.actor_type import ActorType
+from play.event_log import EventLog
 from play.labels import officerName
 from ui import palette
 from ui.assets import font
-from ui.event_log import EventLog, readable
 from ui.geometry import HEIGHT, PANEL, WIDTH
+from ui.log_colors import lineColor, readable
 from ui.shapes import circleAlpha, legendItem
 
 BG = palette.PANEL_BACKGROUND
@@ -95,7 +96,7 @@ class UIPanel:
         self.y += 6
         rowH = font(20).get_height() + 3
         rows = max(0, (HEIGHT - self.y - 8) // rowH)
-        for text, color in list(self.log.lines)[-rows:]:
-            sf = font(20).render(text, True, readable(color))
+        for line in self.log.lines[-rows:] if rows else []:
+            sf = font(20).render(line.text, True, lineColor(line))
             self.screen.blit(sf, (self.x, self.y))
             self.y += rowH

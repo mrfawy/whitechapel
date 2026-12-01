@@ -6,4 +6,4 @@ import os
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")  # no window
 
 if importlib.util.find_spec("pygame") is None:  # uv sync --group ui
-    collect_ignore = ["test_client.py", "test_event_log.py"]
+    collect_ignore = ["test_client.py"]

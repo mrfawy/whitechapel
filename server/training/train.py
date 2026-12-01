@@ -60,7 +60,7 @@ from training.train_result import TrainResult
 
 
 def envFactory(
-    side: Side, opponent: Policy, single_night: bool, fixedSeed: int | None, rewards: RewardConfig, belief: bool
+    side: Side, opponent: Policy, singleNight: bool, fixedSeed: int | None, rewards: RewardConfig, belief: bool
 ) -> Callable[[], SingleAgentEnv]:
     """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
     return functools.partial(
@@ -68,9 +68,9 @@ def envFactory(
         side,
         opponent=opponent,
         fixedSeed=fixedSeed,
-        single_night=single_night,
-        rewards=rewards,
-        police_belief=belief,
+        singleNight=singleNight,
+        rewardConfig=rewards,
+        policeBelief=belief,
     )
 
 
@@ -141,13 +141,13 @@ def parseArgs(argv=None):
     p.add_argument(
         "--jack-distance",
         type=float,
-        default=RewardConfig().jack_distance,
+        default=RewardConfig().jackDistance,
         help="weight of Jack's distance-to-hideout shaping (R5)",
     )
     p.add_argument(
         "--police-distance",
         type=float,
-        default=RewardConfig().police_distance,
+        default=RewardConfig().policeDistance,
         help="weight of the police's nearest-officer-to-Jack shaping (R5)",
     )
     addNetworkArguments(p, "the new network's")
@@ -173,14 +173,9 @@ def run(args, opponent: Policy, runPrefix: str | None = None) -> TrainResult:
     side = Side(args.side)
     init = initFrom(args, side)
     belief = side == Side.police or opponent.readsBelief
-    rewards = RewardConfig(jack_distance=args.jack_distance, police_distance=args.police_distance)
+    rewards = RewardConfig(jackDistance=args.jack_distance, policeDistance=args.police_distance)
     if not belief:  # no belief to shape police rewards with
-        rewards = RewardConfig(
-            jack_distance=args.jack_distance,
-            police_distance=args.police_distance,
-            police_location=0.0,
-            police_hideout=0.0,
-        )
+        rewards = rewards.withoutBelief()
     makeEnv = envFactory(side, opponent, Episode(args.episode).singleNight, args.fixed_seed, rewards, belief)
 
     torch.manual_seed(args.seed)

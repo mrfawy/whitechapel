@@ -15,7 +15,7 @@ from play.seat import Seat
 from play.suggestion import Suggestion
 from rl.encoding import Encoding
 from rl.policies import Policy, make
-from rl.policies.trained import TrainedPolicy
+from rl.policies.trained_policy import TrainedPolicy
 from rl.side import Side
 
 

@@ -3,7 +3,7 @@
 from functools import partial
 
 from rl.policies.police.heuristic import HeuristicPolice
-from rl.policies.uniform import RandomPolicy
+from rl.policies.random_policy import RandomPolicy
 from rl.side import Side
 
 POLICE_POLICIES = {

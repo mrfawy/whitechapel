@@ -32,7 +32,7 @@ def digest(value, h) -> None:
 
 def replay(seed: int, jack: str, police: str) -> dict:
     jackPolicy, policePolicy = make(Side.jack, jack), make(Side.police, police)
-    env = WhitechapelEnv(police_belief=True)
+    env = WhitechapelEnv(policeBelief=True)
     env.reset(seed=seed)
     rng = random.Random(seed)
     for p in (jackPolicy, policePolicy):

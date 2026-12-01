@@ -11,16 +11,18 @@ FSM (`Game`); this module only translates between the FSM and RL:
     rules, so it would be a bug (S3)
 
 Options:
-  single_night: end the episode when the first night ends (R6 stage 0). Jack
+  singleNight:  end the episode when the first night ends (R6 stage 0). Jack
                 escaping that night is a Jack win.
+  rewardConfig: the reward weights and discounts (RewardConfig's defaults; without
+                the belief, its `withoutBelief()`).
   render_mode:  "human" draws the board with the pygame UI (`server/ui/`) after
                 every step; needs the `ui` dependency group.
-  police_belief: False switches the police belief tracker off, which makes the
+  policeBelief: False switches the police belief tracker off, which makes the
                 env ~12x faster. Only for runs where nobody reads the belief (Jack
                 learning against belief-free bots): police observations then raise,
                 and the shapers that read the belief must be off (the default here).
-  shapers:      a list of `Shaper`s replacing the default ones from `rewards`, to
-                try other shaping functions.
+  shapers:      a list of `Shaper`s replacing the default ones from `rewardConfig`,
+                to try other shaping functions.
 """
 
 import random
@@ -53,21 +55,22 @@ class WhitechapelEnv(AECEnv):
 
     def __init__(
         self,
-        single_night: bool = False,
-        rewards: RewardConfig | None = None,
+        singleNight: bool = False,
+        rewardConfig: RewardConfig | None = None,
         render_mode: str | None = None,
-        police_belief: bool = True,
+        policeBelief: bool = True,
         shapers: Sequence[Shaper] | None = None,
     ):
         super().__init__()
-        assert render_mode in (None, "human"), render_mode
+        if render_mode is not None and render_mode not in self.metadata["render_modes"]:
+            raise ValueError(f"render_mode {render_mode!r}: None or one of {self.metadata['render_modes']}")
         self.render_mode = render_mode
-        self.police_belief = police_belief
-        if not police_belief:
-            rewards = rewards or RewardConfig(police_location=0.0, police_hideout=0.0)
+        self.policeBelief = policeBelief
+        if rewardConfig is None:
+            rewardConfig = RewardConfig() if policeBelief else RewardConfig().withoutBelief()
         self.ui = None  # the pygame window, opened on the first render
-        self.single_night = single_night
-        self.rewardConfig = rewards or RewardConfig()
+        self.singleNight = singleNight
+        self.rewardConfig = rewardConfig
         self.possible_agents = [Side.jack, Side.police]
         self.game: Game | None = None
         probe = Game()  # only to size the spaces from the board
@@ -75,8 +78,8 @@ class WhitechapelEnv(AECEnv):
         self.potentials = (
             Potentials(shapers) if shapers is not None else Potentials.fromConfig(self.rewardConfig, probe.graphFacade)
         )
-        if not police_belief and self.potentials.readsBelief:
-            raise ValueError("a reward shaper reads the police belief: set its weight to 0 or keep police_belief=True")
+        if not policeBelief and self.potentials.readsBelief:
+            raise ValueError("a reward shaper reads the police belief: set its weight to 0 or keep policeBelief=True")
         self._obsSpaces = {a: self.encoding.observationSpace(a) for a in self.possible_agents}
         self._actSpaces = {a: self.encoding.actionSpace(a) for a in self.possible_agents}
 
@@ -91,7 +94,7 @@ class WhitechapelEnv(AECEnv):
     def reset(self, seed: int | None = None, options: dict | None = None):
         if seed is not None:
             random.seed(seed)  # the game FSM draws from Python's random
-        self.game = Game(seed=seed, belief=self.police_belief)
+        self.game = Game(seed=seed, belief=self.policeBelief)
         self.agents = self.possible_agents[:]
         self.rewards = dict.fromkeys(self.agents, 0.0)
         self._cumulative_rewards = dict.fromkeys(self.agents, 0.0)
@@ -182,7 +185,7 @@ class WhitechapelEnv(AECEnv):
     def _over(self) -> bool:
         if self.game.getStatus() != GameStatus.IN_PROGRESS:
             return True
-        return self.single_night and self.game.trackingFacade.getNight() > 0
+        return self.singleNight and self.game.trackingFacade.getNight() > 0
 
     def _shape(self, agent: Side, phiNow: float):
         """Potential-based shaping between this agent's consecutive decisions."""

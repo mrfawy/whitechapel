@@ -37,7 +37,7 @@ def main(checkpoint: Path):
     Checkpoint.of(Side.police, network, actor, critic, {}).save(checkpoint)
 
     makeEnv = functools.partial(
-        SingleAgentEnv, Side.jack, opponent=make(Side.police, str(checkpoint)), single_night=True
+        SingleAgentEnv, Side.jack, opponent=make(Side.police, str(checkpoint)), singleNight=True
     )
     envs = vectorEnv(makeEnv, 2)
     obs, _ = envs.reset()

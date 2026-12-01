@@ -5,7 +5,7 @@ from functools import partial
 from rl.policies.jack.evasive import EvasiveJack
 from rl.policies.jack.shortest_path import ShortestPathJack
 from rl.policies.jack.wander import WanderJack
-from rl.policies.uniform import RandomPolicy
+from rl.policies.random_policy import RandomPolicy
 from rl.side import Side
 
 JACK_POLICIES = {

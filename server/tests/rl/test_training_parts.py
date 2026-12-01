@@ -19,7 +19,7 @@ def batch(obs):
 
 @pytest.mark.parametrize("side", [Side.jack, Side.police])
 def test_learner_only_sees_its_own_turns(side):
-    env = SingleAgentEnv(side, single_night=True)
+    env = SingleAgentEnv(side, singleNight=True)
     obs, _ = env.reset(seed=1)
     rng = np.random.default_rng(1)
     for _ in range(500):
@@ -67,7 +67,7 @@ def test_privileged_truth_reaches_the_police_critic_but_not_the_actor():  # R5
 
 def test_fixed_seed_replays_the_same_game():
     # the pipeline check (R6.1) needs every episode to be the same game
-    env = SingleAgentEnv(Side.jack, fixedSeed=3, single_night=True)
+    env = SingleAgentEnv(Side.jack, fixedSeed=3, singleNight=True)
     games = []
     for _ in range(3):
         obs, _ = env.reset(seed=None if not games else len(games))  # seeds are ignored
@@ -90,9 +90,9 @@ def test_checkpoint_round_trip_plays_legal_moves(tmp_path):
     from rl.env import WhitechapelEnv
     from rl.networks import NetworkKind, NetworkSpec
     from rl.policies import make
-    from rl.policies.trained import TrainedPolicy
+    from rl.policies.trained_policy import TrainedPolicy
 
-    env = WhitechapelEnv(single_night=True)
+    env = WhitechapelEnv(singleNight=True)
     path = tmp_path / "run" / "best.pt"
     Checkpoint.new(Side.jack, NetworkSpec(NetworkKind.mlp, hidden=32), {"run": "test", "win_rate": 0.5}).save(path)
 
@@ -117,7 +117,7 @@ def test_render_draws_the_board(monkeypatch):
     monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")  # no window
     from rl.env import WhitechapelEnv
 
-    env = WhitechapelEnv(single_night=True, render_mode="human")
+    env = WhitechapelEnv(singleNight=True, render_mode="human")
     env.reset(seed=1)
     for _ in range(5):
         env.step(env.legalActions()[0])
@@ -133,7 +133,7 @@ def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
     from rl.policies import make
 
     with pytest.raises(ValueError, match="reads the police belief"):
-        SingleAgentEnv(Side.jack, opponent=make(Side.police, "heuristic"), police_belief=False)
+        SingleAgentEnv(Side.jack, opponent=make(Side.police, "heuristic"), policeBelief=False)
     with pytest.raises(ValueError, match="doesn't play police"):
         SingleAgentEnv(Side.jack, opponent=make(Side.jack, "evasive"))
 
@@ -148,7 +148,7 @@ def jackHomeInOneStep() -> int:
     """A seed whose night 1 has Jack's murder spot next to his hideout."""
     from rl.env import WhitechapelEnv
 
-    env = WhitechapelEnv(single_night=True)
+    env = WhitechapelEnv(singleNight=True)
     for seed in range(3000):
         env.reset(seed=seed)
         tf = env.game.trackingFacade
@@ -163,7 +163,7 @@ def test_an_episode_the_opponent_ends_before_the_learners_first_turn_is_counted_
     # game it can play; the lost one still counts in the evaluation tallies.
     from rl.policies import make
 
-    env = SingleAgentEnv(Side.police, make(Side.jack, "shortest_path"), single_night=True)
+    env = SingleAgentEnv(Side.police, make(Side.jack, "shortest_path"), singleNight=True)
     obs, _ = env.reset(seed=jackHomeInOneStep())
     assert not env.env.terminations[Side.police] and obs["action_mask"].any()
     assert env.finishedEpisodes == 1 and env.jackWins == 1
@@ -173,8 +173,6 @@ def test_an_episode_the_opponent_ends_before_the_learners_first_turn_is_counted_
 def test_a_fixed_game_that_ends_before_the_learners_first_turn_is_an_error():
     from rl.policies import make
 
-    env = SingleAgentEnv(
-        Side.police, make(Side.jack, "shortest_path"), fixedSeed=jackHomeInOneStep(), single_night=True
-    )
+    env = SingleAgentEnv(Side.police, make(Side.jack, "shortest_path"), fixedSeed=jackHomeInOneStep(), singleNight=True)
     with pytest.raises(RuntimeError, match="before the learner's first decision"):
         env.reset()

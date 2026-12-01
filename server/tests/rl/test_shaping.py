@@ -125,7 +125,7 @@ def test_the_belief_shapers_are_logs_of_the_belief_at_the_truth():
 
 
 def test_the_default_shapers_follow_the_reward_config(gf):
-    config = RewardConfig(jack_distance=1.0, police_distance=0.7, police_location=0.0, police_hideout=0.05)
+    config = RewardConfig(jackDistance=1.0, policeDistance=0.7, policeLocation=0.0, policeHideout=0.05)
     shapers = Potentials.fromConfig(config, gf).shapers
     assert [(type(s), s.weight) for s in shapers] == [
         (JackHideoutDistance, 1.0),
@@ -154,13 +154,13 @@ def test_the_env_uses_the_shapers_it_is_given(gf):
 
 def test_without_the_belief_a_belief_shaper_is_refused(gf):
     with pytest.raises(ValueError, match="reads the police belief"):
-        WhitechapelEnv(police_belief=False, shapers=[PoliceLocationBelief(0.1, 1e-3)])
-    WhitechapelEnv(police_belief=False, shapers=[PoliceJackDistance(1.0, gf)])  # needs no belief
+        WhitechapelEnv(policeBelief=False, shapers=[PoliceLocationBelief(0.1, 1e-3)])
+    WhitechapelEnv(policeBelief=False, shapers=[PoliceJackDistance(1.0, gf)])  # needs no belief
 
 
 def test_police_distance_shaping_telescopes(gf):  # R5: with gamma=1, total shaping = -phi(first decision)
-    config = RewardConfig(outcome=0, gamma_police=1.0)
-    env = WhitechapelEnv(rewards=config, shapers=[PoliceJackDistance(1.0, gf)])
+    config = RewardConfig(outcome=0, gammaPolice=1.0)
+    env = WhitechapelEnv(rewardConfig=config, shapers=[PoliceJackDistance(1.0, gf)])
     first = {}
 
     def recordFirstPolicePotential(agent):

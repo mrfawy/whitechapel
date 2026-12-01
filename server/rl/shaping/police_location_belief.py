@@ -1,5 +1,6 @@
 import numpy as np
 
+from game import Game
 from rl.shaping.shaper import Shaper
 from rl.side import Side
 
@@ -15,6 +16,6 @@ class PoliceLocationBelief(Shaper):
         super().__init__(weight)
         self.eps = eps
 
-    def potential(self, game) -> float:
+    def potential(self, game: Game) -> float:
         tf = game.trackingFacade
         return float(np.log(tf.belief.locBeliefVector()[tf.getJackLoc().idx] + self.eps))

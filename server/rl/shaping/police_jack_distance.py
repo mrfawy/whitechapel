@@ -1,5 +1,7 @@
+from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import OFFICERS
+from game import Game
 from rl.shaping.shaper import Shaper
 from rl.side import Side
 
@@ -12,12 +14,12 @@ class PoliceJackDistance(Shaper):
 
     side = Side.police
 
-    def __init__(self, weight: float, gf):
+    def __init__(self, weight: float, gf: GraphFacade):
         super().__init__(weight)
         self.dist = gf.board.crossingDistances
         self.maxDist = float(gf.board.longestPath)
 
-    def potential(self, game) -> float:
+    def potential(self, game: Game) -> float:
         tf = game.trackingFacade
         jack = tf.getJackLoc().idx
         officers = [tf.getPoliceLocation(Actor(actorType=a)) for a in OFFICERS]

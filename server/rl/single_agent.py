@@ -12,11 +12,8 @@ import gymnasium
 from rl.env import WhitechapelEnv
 from rl.outcome import Outcome
 from rl.policies import Policy, make
+from rl.reward_config import RewardConfig
 from rl.side import Side
-
-# info carries the same numeric keys on every step (training libraries stack infos,
-# and Tianshou treats a missing key as a null value): jack_won 0/1, and outcome =
-# an `Outcome` value once the episode is over, 0 before
 
 
 class SingleAgentEnv(gymnasium.Env):
@@ -29,22 +26,25 @@ class SingleAgentEnv(gymnasium.Env):
         side: Side,
         opponent: Policy | None = None,
         fixedSeed: int | None = None,
-        **envKwargs,
+        singleNight: bool = False,
+        rewardConfig: RewardConfig | None = None,
+        policeBelief: bool = True,
     ):
-        """opponent: any Policy of the other side (rl/policies); default random."""
+        """opponent: any Policy of the other side (rl/policies); default random.
+        The other options are WhitechapelEnv's."""
         self.side = Side(side)
         self.opponent = opponent or make(self.side.opponent, "random")
         if self.opponent.side != self.side.opponent:
             raise ValueError(f"opponent {self.opponent} doesn't play {self.side.opponent.value}")
-        if self.opponent.readsBelief and not envKwargs.get("police_belief", True):
-            raise ValueError(f"{self.opponent} reads the police belief: keep police_belief=True")
+        if self.opponent.readsBelief and not policeBelief:
+            raise ValueError(f"{self.opponent} reads the police belief: keep policeBelief=True")
         self.fixedSeed = fixedSeed
         # finished episodes, Jack wins and arrests since these counters were last
         # reset; evaluation reads them from the worker processes (get_env_attr)
         self.finishedEpisodes = 0
         self.jackWins = 0
         self.arrests = 0
-        self.env = WhitechapelEnv(**envKwargs)
+        self.env = WhitechapelEnv(singleNight=singleNight, rewardConfig=rewardConfig, policeBelief=policeBelief)
         self.observation_space = self.env.observation_space(side)
         self.action_space = self.env.action_space(side)
         self.rng = random.Random()
@@ -65,27 +65,37 @@ class SingleAgentEnv(gymnasium.Env):
                 raise RuntimeError(f"fixed game {self.fixedSeed} ends before the learner's first decision")
             self._record(self.env.infos[self.side])
             self._start(self.rng.randrange(2**31))
-        return self.env.observe(self.side), {"jack_won": 0.0, "outcome": 0}
+        return self.env.observe(self.side), self._info()
 
     def _start(self, seed: int | None):
         self.env.reset(seed=seed)
         self.opponent.startEpisode(self.rng)
         self._opponentPlays()
 
-    def _record(self, end) -> dict:
+    def _record(self, end: dict) -> dict:
         """Count a finished episode; its info for the training library."""
         self.finishedEpisodes += 1
         self.jackWins += end["winner"] == Side.jack
         self.arrests += end["outcome"] == Outcome.JACK_ARRESTED
-        return {"jack_won": float(end["winner"] == Side.jack), "outcome": int(end["outcome"])}
+        return self._info(jackWon=end["winner"] == Side.jack, outcome=end["outcome"])
+
+    @staticmethod
+    def _info(jackWon: bool = False, outcome: Outcome | None = None) -> dict:
+        """A step's info: the same numeric keys on every step (training libraries
+        stack infos, and Tianshou treats a missing key as a null value): jack_won
+        0/1, and outcome an `Outcome` value once the episode is over, 0 before."""
+        return {"jack_won": float(jackWon), "outcome": int(outcome) if outcome is not None else 0}
 
     def step(self, action):
         self.env.step(int(action))
         self._opponentPlays()
         reward = self.env._cumulative_rewards[self.side]
         done = self.env.terminations[self.side]
-        info = self._record(self.env.infos[self.side]) if done else {"jack_won": 0.0, "outcome": 0}
+        info = self._record(self.env.infos[self.side]) if done else self._info()
         return self.env.observe(self.side), reward, done, False, info
+
+    def close(self):
+        self.env.close()
 
     def _opponentPlays(self):
         while not self.env.terminations[self.side] and self.env.agent_selection != self.side:

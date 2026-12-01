@@ -79,7 +79,7 @@ def test_random_games_end_zero_sum(env, seed):  # B2
 
 
 def test_outcome_reward_is_zero_sum():
-    env = WhitechapelEnv(rewards=RewardConfig(jack_distance=0, police_distance=0, police_location=0, police_hideout=0))
+    env = WhitechapelEnv(rewardConfig=RewardConfig(jackDistance=0, policeDistance=0, policeLocation=0, policeHideout=0))
     _, total, info = play(env, 3)
     assert total[Side.jack] == -total[Side.police] and abs(total[Side.jack]) == 1
     assert (total[Side.jack] > 0) == (info["winner"] == Side.jack)
@@ -92,8 +92,8 @@ def test_same_seed_same_game(env):
 
 
 def test_shaping_telescopes():  # R5: with gamma=1, total shaping = -phi(first decision)
-    cfg = RewardConfig(outcome=0, police_location=0, police_hideout=0, gamma_jack=1.0)
-    env = WhitechapelEnv(rewards=cfg)
+    cfg = RewardConfig(outcome=0, policeLocation=0, policeHideout=0, gammaJack=1.0)
+    env = WhitechapelEnv(rewardConfig=cfg)
     env.reset(seed=5)
     phi0 = env.potentials(Side.jack, env.game)
     _, total, _ = play(env, 5)
@@ -159,7 +159,7 @@ def test_jack_escapes_all_nights(env):
 
 
 def test_single_night_mode_ends_after_night_one():
-    env = WhitechapelEnv(single_night=True)
+    env = WhitechapelEnv(singleNight=True)
     for seed in range(10):
         _, total, info = play(env, seed, jack=headHome, police=standStillAndSearch)
         if info["outcome"] == Outcome.JACK_ESCAPED_NIGHT:
@@ -170,7 +170,7 @@ def test_single_night_mode_ends_after_night_one():
 
 
 def test_without_police_belief_the_game_is_the_same():
-    # police_belief=False only skips the belief tracker; the game itself must not change
+    # policeBelief=False only skips the belief tracker; the game itself must not change
     def play(env):
         env.reset(seed=8)
         rng, trace = random.Random(8), []
@@ -180,17 +180,17 @@ def test_without_police_belief_the_game_is_the_same():
             env.step(a)
         return trace, env.infos[Side.jack]["outcome"]
 
-    noShaping = RewardConfig(police_location=0.0, police_hideout=0.0)
-    assert play(WhitechapelEnv(rewards=noShaping)) == play(WhitechapelEnv(police_belief=False))
+    noShaping = RewardConfig().withoutBelief()
+    assert play(WhitechapelEnv(rewardConfig=noShaping)) == play(WhitechapelEnv(policeBelief=False))
 
 
 def test_without_police_belief_nothing_may_read_it():
-    env = WhitechapelEnv(police_belief=False)
+    env = WhitechapelEnv(policeBelief=False)
     env.reset(seed=1)
     with pytest.raises(RuntimeError, match="belief tracking is off"):
         env.encoding.policeObservation(env.game)
     with pytest.raises(ValueError, match="reads the police belief"):
-        WhitechapelEnv(police_belief=False, rewards=RewardConfig())
+        WhitechapelEnv(policeBelief=False, rewardConfig=RewardConfig())
 
 
 def test_jack_sees_the_distance_to_his_hideout():

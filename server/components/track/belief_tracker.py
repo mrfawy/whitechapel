@@ -130,7 +130,7 @@ class BeliefTracker:
 
     def _requireEnabled(self):
         if not self.enabled:
-            raise RuntimeError("belief tracking is off for this game (police_belief=False)")
+            raise RuntimeError("belief tracking is off for this game (policeBelief=False)")
 
     def locBeliefVector(self) -> np.ndarray:
         self._requireEnabled()

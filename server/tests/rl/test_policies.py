@@ -11,8 +11,8 @@ from rl.policies import REGISTRY, Policy, make, names
 from rl.side import Side
 
 
-def play(jack, police, seed, single_night=True, onJackTurn=None):
-    env = WhitechapelEnv(single_night=single_night)
+def play(jack, police, seed, singleNight=True, onJackTurn=None):
+    env = WhitechapelEnv(singleNight=singleNight)
     env.reset(seed=seed)
     rng = random.Random(seed)
     while not all(env.terminations.values()):
@@ -33,7 +33,7 @@ def test_every_policy_implements_the_interface_and_plays_legal_whole_games(side,
     for seed in range(3):
         mine, theirs = make(side, name), make(other, "random")
         jack, police = (mine, theirs) if side == Side.jack else (theirs, mine)
-        env = play(jack, police, seed, single_night=False)
+        env = play(jack, police, seed, singleNight=False)
         assert env.infos[Side.jack]["winner"] in (Side.jack, Side.police)
 
 
@@ -95,7 +95,7 @@ def test_belief_follows_a_wandering_jack():
 
 
 def test_visited_share_is_the_share_of_particles_through_each_spot():
-    env = WhitechapelEnv(single_night=True)
+    env = WhitechapelEnv(singleNight=True)
     env.reset(seed=6)
     rng = random.Random(6)
     for _ in range(40):
@@ -130,7 +130,7 @@ def test_evasive_jack_keeps_his_hideout_reachable():
 def test_heuristic_police_catch_more_than_random_police():
     def arrests(police):
         envs = [
-            play(make(Side.jack, "shortest_path"), make(Side.police, police), 300 + s, single_night=False)
+            play(make(Side.jack, "shortest_path"), make(Side.police, police), 300 + s, singleNight=False)
             for s in range(20)
         ]
         return np.mean([e.infos[Side.jack]["outcome"] == Outcome.JACK_ARRESTED for e in envs])

@@ -71,7 +71,7 @@ def main():
         Side.jack: player(Side.jack, args.jack, args.greedy),
         Side.police: player(Side.police, args.police, args.greedy),
     }
-    env = WhitechapelEnv(single_night=args.single_night, render_mode=None if args.no_render else "human")
+    env = WhitechapelEnv(singleNight=args.single_night, render_mode=None if args.no_render else "human")
     env.reset(seed=seed)
     rng = random.Random(seed)
     tf = env.game.trackingFacade

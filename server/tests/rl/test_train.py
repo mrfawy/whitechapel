@@ -21,7 +21,7 @@ def test_rate_is_the_learners_win_rate_or_the_arrest_rate():
 
 
 def test_random_baseline_counts_real_outcomes():
-    noPoliceShaping = RewardConfig(police_location=0.0, police_hideout=0.0)
+    noPoliceShaping = RewardConfig().withoutBelief()
     makeEnv = envFactory(Side.jack, make(Side.police, "random"), True, None, noPoliceShaping, belief=False)
     r = randomRate(makeEnv, Side.jack, Metric.win, episodes=5)
     assert 0.0 <= r <= 1.0

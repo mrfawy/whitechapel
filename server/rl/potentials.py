@@ -8,6 +8,8 @@ shaping:  potential-based, F = gamma * phi(next decision) - phi(this decision),
 
 from collections.abc import Iterable
 
+from components.graph.graph_facade import GraphFacade
+from game import Game
 from rl.reward_config import RewardConfig
 from rl.shaping import JackHideoutDistance, PoliceHideoutBelief, PoliceJackDistance, PoliceLocationBelief, Shaper
 from rl.side import Side
@@ -20,14 +22,14 @@ class Potentials:
         self.shapers: list[Shaper] = [s for s in shapers if s.weight]
 
     @classmethod
-    def fromConfig(cls, config: RewardConfig, gf) -> "Potentials":
+    def fromConfig(cls, config: RewardConfig, gf: GraphFacade) -> "Potentials":
         """The default shapers, weighted by the config (a weight of 0 leaves one out)."""
         return cls(
             [
-                JackHideoutDistance(config.jack_distance, gf),
-                PoliceJackDistance(config.police_distance, gf),
-                PoliceLocationBelief(config.police_location, config.eps),
-                PoliceHideoutBelief(config.police_hideout, config.eps),
+                JackHideoutDistance(config.jackDistance, gf),
+                PoliceJackDistance(config.policeDistance, gf),
+                PoliceLocationBelief(config.policeLocation, config.eps),
+                PoliceHideoutBelief(config.policeHideout, config.eps),
             ]
         )
 
@@ -35,5 +37,5 @@ class Potentials:
     def readsBelief(self) -> bool:
         return any(s.readsBelief for s in self.shapers)
 
-    def __call__(self, agent: Side, game) -> float:
+    def __call__(self, agent: Side, game: Game) -> float:
         return float(sum(s(game) for s in self.shapers if s.side == agent))

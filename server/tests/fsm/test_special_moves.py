@@ -124,7 +124,7 @@ def test_double_event_two_crime_scenes_police_first():
     s = GameFSM(ee, tf, gf)
     ee.emit(NightAdvanced.id, NightAdvanced(2))
     ee.emit(JackSelectedHideout.id, JackSelectedHideout(at=gf.populateSpot("n1")))
-    lx = LevelConfig(availableCoachMoves=2, availableAlleyMoves=1, doubleEvent=True, timeOfCrimeWeights=[1, 0, 0, 0, 0])
+    lx = LevelConfig(availableCoachMoves=2, availableAlleyMoves=1, doubleEvent=True, timeOfCrimeWeights=(1, 0, 0, 0, 0))
     s.switchToState(Hell(ee, tf, gf, lx))
     first, second = tf.jackTracker.jackHistory
     assert first != second and tf.getJackLoc() == second

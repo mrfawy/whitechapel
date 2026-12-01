@@ -7,7 +7,6 @@ requires-python = ">=3.11,<3.12"
 dependencies = [
     "networkx>=3.2",
     "numpy>=1.26,<2",
-    "pydantic>=1.10,<2", # the models rely on pydantic v1 behaviour (doc/rl-review.md S5)
     "pymitter>=1.0",
     "treelib>=1.6",
 ]

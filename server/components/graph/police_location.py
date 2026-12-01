@@ -1,10 +1,10 @@
+from dataclasses import dataclass, field
+
 from components.graph.board_location import BoardLocation
 
 
+@dataclass(frozen=True)
 class PoliceLocation(BoardLocation):
     """A crossing: where an officer can be."""
 
-    marked: bool | None
-
-    def __hash__(self):
-        return hash(self.id)
+    marked: bool | None = field(default=None, compare=False)

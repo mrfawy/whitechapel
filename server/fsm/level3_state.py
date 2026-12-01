@@ -27,8 +27,8 @@ class Level3State(FSM):
             availableCoachMoves=2,
             availableAlleyMoves=1,
             doubleEvent=True,
-            priorPoliceLocations=self.trackingFacade.getAllPoliceLocations(),
-            priorKillLocations=self.trackingFacade.priorKills(),
+            priorPoliceLocations=tuple(self.trackingFacade.getAllPoliceLocations()),
+            priorKillLocations=tuple(self.trackingFacade.priorKills()),
         )
 
     def onEntry(self):

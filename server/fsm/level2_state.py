@@ -26,8 +26,8 @@ class Level2State(FSM):
             jackReported=options.jackReported,
             availableCoachMoves=2,
             availableAlleyMoves=2,
-            priorPoliceLocations=self.trackingFacade.getAllPoliceLocations(),
-            priorKillLocations=self.trackingFacade.priorKills(),
+            priorPoliceLocations=tuple(self.trackingFacade.getAllPoliceLocations()),
+            priorKillLocations=tuple(self.trackingFacade.priorKills()),
         )
 
     def onEntry(self):

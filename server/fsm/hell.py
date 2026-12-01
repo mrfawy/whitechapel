@@ -67,11 +67,11 @@ class Hell(State):
 
     def priorPolice(self) -> list[PoliceLocation]:
         """Where the officers ended last night; none on night 1."""
-        return list(self.levelConfig.priorPoliceLocations or [])
+        return list(self.levelConfig.priorPoliceLocations)
 
     def murderSpots(self) -> list[JackLocation]:
         """Red spots without a prior murder."""
-        prior = self.levelConfig.priorKillLocations or []
+        prior = self.levelConfig.priorKillLocations
         return [s for s in self.graphFacade.getMarkedSpots_red() if s not in prior]
 
     def murderCount(self) -> int:

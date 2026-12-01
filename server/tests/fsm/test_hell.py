@@ -40,7 +40,7 @@ def test_jack_corpseOnSideWalk():
     tf = TrackingFacade(ee, gf)
 
     priorKills = random.sample(gf.getMarkedSpots_red(), 3)
-    lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, priorKillLocations=priorKills)
+    lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, priorKillLocations=tuple(priorKills))
     s = Hell(ee, tf, gf, lxConfig)
     s.onEntry()
 
@@ -59,7 +59,7 @@ def test_police_alarmWhistle():
     assert len(y) == 7
     # sample 5 not at all yellow
     priorPolice = random.sample(ny, 5)
-    lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, priorPoliceLocations=priorPolice)
+    lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, priorPoliceLocations=tuple(priorPolice))
     s = Hell(ee, tf, gf, lxConfig)
     s.onEntry()
     assert len(tf.getAllPoliceLocations()) == 5
@@ -77,7 +77,7 @@ def test_later_night_police_never_share_a_crossing():  # G7
         ee = EventEmitter()
         tf = TrackingFacade(ee, gf)
         prior = random.sample(yellow, 5)  # officers ended last night on 5 yellow crossings
-        lx = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, priorPoliceLocations=prior)
+        lx = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, priorPoliceLocations=tuple(prior))
         Hell(ee, tf, gf, lx).onEntry()
         locs = [loc.id for loc in tf.getAllPoliceLocations()]
         assert len(set(locs)) == 5, f"shared crossing: {locs}"
@@ -89,6 +89,6 @@ def test_time_of_the_crime_follows_the_weights(weights, start):  # G5
     ee = EventEmitter()
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
-    lx = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, timeOfCrimeWeights=weights)
+    lx = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, timeOfCrimeWeights=tuple(weights))
     Hell(ee, tf, gf, lx).onEntry()
     assert tf.moveTracker.startMove == start

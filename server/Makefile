@@ -2,7 +2,7 @@
 SHELL := bash
 .SHELLFLAGS := -o pipefail -c
 
-# training knobs (one rung of the ladders, doc/rl-review.md R6.1):
+# training knobs (one training run by hand, doc/rl-review.md R6.1):
 #   make train SIDE=jack OPPONENT=heuristic EPISODE=night PASS_AT=0.78
 #   make train SIDE=police OPPONENT=random METRIC=arrest
 SIDE ?= jack  # the learner: jack or police
@@ -16,7 +16,7 @@ EPOCH ?= 20000
 ENVS ?= 7
 EVAL ?= 100
 FIXED_SEED ?=  # set to replay one fixed game every episode (pipeline check)
-INIT ?=  # start from this checkpoint (the previous rung's graduate)
+INIT ?=  # start from this checkpoint (e.g. a warm-up stage's network)
 JACK_DISTANCE ?=  # weight of Jack's distance shaping (default: RewardConfig)
 NET ?=  # mlp, gnn or gat (default: gnn); also the network a curriculum and a league start new players with
 LAYERS ?=  # gnn message-passing layers (default: 2; 0 = the per-node head)
@@ -45,7 +45,7 @@ LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
 
-.PHONY: help sync sync-train test tensorboard tensorboard-stop train stage0 league league-status league-tmux league-attach league-stop league-best curriculum showdown play watch
+.PHONY: help sync sync-train test tensorboard tensorboard-stop train league league-status league-tmux league-attach league-stop league-best curriculum showdown play watch
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -84,9 +84,6 @@ train: tensorboard ## Train one side against a frozen opponent (watch it in Tens
 		$(if $(strip $(JACK_DISTANCE)),--jack-distance $(JACK_DISTANCE)) \
 		$(if $(strip $(NET)),--net $(NET)) $(if $(strip $(LAYERS)),--layers $(LAYERS)) \
 		$(if $(strip $(HIDDEN)),--hidden $(HIDDEN)) 2>&1 | tee $(LOGS)/train.log
-
-stage0: ## J0: Jack vs random police, one night (the first rung)
-	$(MAKE) train SIDE=jack OPPONENT=random EPISODE=night METRIC=win
 
 curriculum: tensorboard ## Train Jack, then the police, up their curricula (CURRICULUM=<name>; resumes where it stopped)
 	@test -n "$(CURRICULUM)" || { echo "set CURRICULUM=<name>"; exit 1; }

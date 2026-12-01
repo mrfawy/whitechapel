@@ -1,10 +1,8 @@
-"""Train one side against a frozen opponent: one rung of the training ladders
-(doc/rl-review.md R6.1).
+"""Train one side against a frozen opponent: the training run that the warm-up
+and the league are made of (doc/rl-review.md R6.1). By hand:
 
-    make train SIDE=jack OPPONENT=heuristic EPISODE=night PASS_AT=0.78     # J1
-    make train SIDE=police OPPONENT=random METRIC=arrest                   # P0
-    make train SIDE=police OPPONENT=training/checkpoints/<run>/best.pt     # P3
-    make stage0                                                            # J0
+    make train SIDE=jack OPPONENT=random EPISODE=night FIXED_SEED=3 PASS_AT=0.8   # a pipeline check
+    make train SIDE=police OPPONENT=evasive EPISODE=game PASS_AT=0.7 INIT=<checkpoint>
     uv run --group train python -m training.train --help
 
 The learner (masked PPO, GNN by default) plays `--side`; the opponent is any
@@ -17,8 +15,8 @@ Pass check, on `--metric` (the learner's win rate, or the arrest rate):
               opponent, by `--target` points
   --pass-at   reach an absolute rate instead (e.g. a scripted bot's rate)
 
-A rung usually starts from the previous rung's graduate: `--init <checkpoint>`
-loads its actor and critic (and takes the network shape from it).
+`--init <checkpoint>` starts from a saved network's actor and critic (and takes
+the network shape from it), as each warm-up stage starts from the previous one.
 
 Each run has a name, e.g. jack-vs-heuristic-gnn2-night-<time>, used for:
   training/logs/tb/<run>/        TensorBoard: Tianshou's train/test/update curves,
@@ -135,7 +133,7 @@ def parseArgs(argv=None):
                    help="the other side's policy: a name (jack: %s; police: %s) or a checkpoint .pt"
                         % (", ".join(names(Side.jack)), ", ".join(names(Side.police))))
     p.add_argument("--episode", choices=["night", "game"], default="night", help="one night or the whole game")
-    p.add_argument("--metric", choices=METRICS, default="win", help="learner win rate, or arrest rate (P0)")
+    p.add_argument("--metric", choices=METRICS, default="win", help="learner win rate, or arrest rate")
     p.add_argument("--target", type=float, default=0.20, help="required gain over a random learner")
     p.add_argument("--pass-at", type=float, default=None, help="absolute rate to reach instead of --target")
     p.add_argument("--full-budget", action="store_true",
@@ -156,7 +154,7 @@ def parseArgs(argv=None):
     p.add_argument("--hidden", type=int, default=None, help="width (default: mlp 256, gnn 64)")
     p.add_argument("--layers", type=int, default=2, help="gnn message-passing layers (0: per-node head)")
     p.add_argument("--init", default=None,
-                   help="start from this checkpoint (the previous rung's graduate); its network shape wins")
+                   help="start from this checkpoint (e.g. the previous warm-up stage's network); its network shape wins")
     return p.parse_args(argv)
 
 

@@ -43,8 +43,7 @@ class NightStart(NightPhase):
                 doubleEvent=rules.doubleEvent,
                 priorPoliceLocations=tuple(trackingFacade.getAllPoliceLocations()),
                 priorKillLocations=tuple(trackingFacade.priorKills()),
-                setupEntered=options.setupEntered,
-                jackReported=options.jackReported,
+                options=options,
             ),
         )
         self.night = night
@@ -52,7 +51,7 @@ class NightStart(NightPhase):
     def onEntry(self) -> Transition:
         log.info("night %d", self.night + 1)
         emit(self.ee, NightAdvanced(self.night))
-        if self.night == 0 and not self.levelConfig.setupEntered:
+        if self.night == 0 and not self.levelConfig.options.setupEntered:
             hideout = random.choice(self.graphFacade.getPossibleHideouts())
             emit(self.ee, JackSelectedHideout(at=hideout))
         return Transition.hell

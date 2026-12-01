@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import game_config
 from components.graph.jack_location import JackLocation
 from components.graph.police_location import PoliceLocation
+from fsm.game_options import GameOptions
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,5 @@ class LevelConfig:
     timeOfCrimeWeights: tuple[float, ...] = game_config.TIME_OF_CRIME_WEIGHTS
     # night 3: two murders, police act first (rulebook p. 21, G4)
     doubleEvent: bool = False
-    # how the game is driven (GameOptions): wait for an entered setup; Jack reported, position unknown
-    setupEntered: bool = False
-    jackReported: bool = False
+    # how the game is driven: an entered setup, a reported Jack
+    options: GameOptions = GameOptions()

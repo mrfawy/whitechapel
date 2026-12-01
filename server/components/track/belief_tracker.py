@@ -64,6 +64,8 @@ from events.police_events import ArrestFailed
 
 Observation = MoveObs | Evidence
 
+log = logging.getLogger(__name__)
+
 
 class BeliefTracker:
     def __init__(
@@ -267,7 +269,7 @@ class BeliefTracker:
             res = self._replay()
         if res is None:
             self.depletions += 1
-            logging.warning(f"belief: no particle consistent with {obs}, skipping it")
+            log.warning("belief: no particle consistent with %s, skipping it", obs)
             return
         self.p = res
 

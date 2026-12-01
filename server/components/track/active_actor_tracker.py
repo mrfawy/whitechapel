@@ -5,16 +5,11 @@ from events.game_events import ActorActivated
 
 
 class ActiveActorTracker:
+    """Who acts now: nobody before the first night's setup."""
+
     def __init__(self, ee: EventEmitter):
-        super().__init__()
-        self.ee = ee
-
-        self.reset()
-
-        self.ee.on(ActorActivated.id, self.onActorActivated)
-
-    def reset(self):
-        self.activeActor: Actor = None
+        self.activeActor: Actor | None = None
+        ee.on(ActorActivated.id, self.onActorActivated)
 
     def onActorActivated(self, ev: ActorActivated):
         self.activeActor = Actor(actorType=ev.actorType)

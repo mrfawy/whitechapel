@@ -53,7 +53,10 @@ def loadGraph(graphPath=BOARD_GRAPH, alleyPath=ALLEYS):
 
     with open(alleyPath) as f:
         alleys = json.load(f)["alleys"]
-        g.graph["alleys"] = [[g.graph["label_id"].get(str(n), "NA") for n in alley] for alley in alleys]
+    unknown = sorted({str(n) for alley in alleys for n in alley} - set(label_id))
+    if unknown:
+        raise ValueError(f"{alleyPath}: alleys name spots the board doesn't have: {', '.join(unknown)}")
+    g.graph["alleys"] = [[label_id[str(n)] for n in alley] for alley in alleys]
 
     return g
 

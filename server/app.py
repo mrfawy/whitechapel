@@ -1,3 +1,4 @@
+import logging
 from itertools import islice
 
 import networkx as nx
@@ -16,6 +17,8 @@ from game import Game
 from web.graph_json import getGraphAsJson, getPathAsJson
 from web.shortest_paths import allShortestPaths
 
+log = logging.getLogger(__name__)
+
 app = Flask(__name__)
 socketio = SocketIO(app, cors_allowed_origins="*", debug=True)
 
@@ -30,12 +33,12 @@ def index():
 
 @socketio.on("connect")
 def test_connect():
-    print("connected!!")
+    log.info("client connected")
 
 
 @socketio.on("disconnect")
 def test_disconnect():
-    print("Client disconnected")
+    log.info("client disconnected")
 
 
 @socketio.on("newGame")

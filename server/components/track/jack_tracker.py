@@ -5,28 +5,25 @@ from pymitter import EventEmitter
 from components.graph.jack_location import JackLocation
 from events.jack_events import JackKilled, JackMoved, JackPlaced, JackSelectedHideout
 
+log = logging.getLogger(__name__)
+
 
 class JackTracker:
+    """Where Jack is, his hideout, his trail tonight and every murder so far.
+    Only where the engine knows them: a reported Jack's position is unknown."""
+
     def __init__(self, ee: EventEmitter):
-        super().__init__()
-        self.ee = ee
-        self.jackHistory = []
-        self.killHistory = []
-
-        self.reset()
-
-        self.ee.on(JackPlaced.id, self.onJackPlaced)
-        self.ee.on(JackMoved.id, self.onJackMoved)
-        self.ee.on(JackKilled.id, self.onJackKilled)
-        self.ee.on(JackSelectedHideout.id, self.onJackSelectedHideout)
-
-    def reset(self):
-        self.jackLoc: JackLocation = None
-
-        self.jackGoal: JackLocation = None
+        self.jackLoc: JackLocation | None = None
+        self.jackGoal: JackLocation | None = None
+        self.jackHistory: list[JackLocation] = []  # tonight's trail: the spots that hold a clue
+        self.killHistory: list[JackLocation] = []
+        ee.on(JackPlaced.id, self.onJackPlaced)
+        ee.on(JackMoved.id, self.onJackMoved)
+        ee.on(JackKilled.id, self.onJackKilled)
+        ee.on(JackSelectedHideout.id, self.onJackSelectedHideout)
 
     def onJackPlaced(self, ev: JackPlaced):
-        logging.info(f"Jack placed at:{ev.at}")
+        log.debug("Jack placed on %s", ev.at.id)
         self.jackHistory = [ev.at]
         self.killHistory.append(ev.at)
         self.jackLoc = ev.at
@@ -46,13 +43,13 @@ class JackTracker:
     def onJackMoved(self, ev: JackMoved):
         # ev.to is None for a reported Jack (played outside the engine): his
         # position is unknown from his first move of the night
-        logging.info(f"jack: moved ({ev.kind.value}) to {ev.to.label if ev.to else 'somewhere unknown'}")
+        log.debug("Jack moved (%s) to %s", ev.kind.value, ev.to.id if ev.to else "somewhere unknown")
         if ev.to is not None:
             self.jackHistory.append(ev.to)
         self.jackLoc = ev.to
 
     def onJackSelectedHideout(self, ev: JackSelectedHideout):
-        logging.info(f"Jack selected hideout at:{ev.at}")
+        log.debug("Jack's hideout: %s", ev.at.id)
         self.jackGoal = ev.at
 
     def isClue(self, at: JackLocation) -> bool:

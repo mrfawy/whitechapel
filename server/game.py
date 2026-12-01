@@ -1,4 +1,3 @@
-import logging
 import uuid
 
 from pymitter import EventEmitter
@@ -45,7 +44,6 @@ class Game:
         if options.jackReported and not options.setupEntered:
             raise ValueError("a reported Jack needs an entered setup: his hideout and murder spot aren't drawn")
         self.reset(seed, belief, options)
-        logging.info("=======")
         self.id = id if id else uuid.uuid4()
 
     def getGameState(self):

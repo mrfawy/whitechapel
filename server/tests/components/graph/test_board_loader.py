@@ -1,6 +1,10 @@
 """The board's graphs as the loader derives them (components/graph/board_loader.py)."""
 
-from components.graph.board_loader import loadBoard
+import json
+
+import pytest
+
+from components.graph.board_loader import loadBoard, loadGraph
 from components.graph.board_topology import isCrossing
 
 board = loadBoard()
@@ -49,3 +53,10 @@ def test_jacks_graph_joins_spots_some_street_joins():
 def test_every_alley_names_spots_on_the_board():
     for alley in board.g.graph["alleys"]:
         assert all(spot in board.gJack.graph for spot in alley)
+
+
+def test_an_alley_naming_an_unknown_spot_fails_at_load_time(tmp_path):
+    alleys = tmp_path / "alley.json"
+    alleys.write_text(json.dumps({"alleys": [["1", "no-such-spot"]]}))
+    with pytest.raises(ValueError, match="no-such-spot"):
+        loadGraph(alleyPath=alleys)

@@ -36,8 +36,5 @@ def findAlleyAdjacentSpots(g: nx.Graph, nodeId: str) -> list[str]:
     for alley in g.graph["alleys"]:
         if nodeId in alley:
             res.extend(alley)
-    res = list(set(res))
-    if "NA" in res:
-        print("found NA values in Alleys, possible problems with graph definition!!")
     # sorted: set order varies between processes, which breaks seeded games
-    return sorted(r for r in res if r != nodeId and r != "NA")
+    return sorted(r for r in set(res) if r != nodeId)

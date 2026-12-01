@@ -24,14 +24,14 @@ class Hell(NightPhase):
     officers' crossings (rulebook pp. 10-12, 21).
 
     For training it's drawn at random (G5, G7). With an entered setup
-    (`LevelConfig.setupEntered`, a physical board mirrored) the state waits for a
+    (`GameOptions.setupEntered`, a physical board mirrored) the state waits for a
     `NightSetup` command, checked against the same rules (`setupErrors`). Both
     end in `apply`, which emits the setup's events in the same order.
     """
 
     def onEntry(self) -> Transition | None:
         log.info("the night's setup")
-        if self.levelConfig.setupEntered:
+        if self.levelConfig.options.setupEntered:
             return None  # wait for the night's NightSetup
         return self.apply(self.randomSetup())
 
@@ -67,7 +67,7 @@ class Hell(NightPhase):
         return prior + [y for y in yellow if y not in prior]
 
     def needsHideout(self) -> bool:
-        return self.trackingFacade.getNight() == 0 and not self.levelConfig.jackReported
+        return self.trackingFacade.getNight() == 0 and not self.levelConfig.options.jackReported
 
     def setupErrors(self, setup: NightSetup) -> list[str]:
         """Why an entered setup breaks the rules (empty: it's legal)."""

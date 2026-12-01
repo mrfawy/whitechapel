@@ -46,7 +46,7 @@ class EscapeTheNight(NightPhase):
     anything). A special move onto the hideout can't be declared (G6). Running out
     of moves without declaring loses, right after the last move (p. 18).
 
-    A reported Jack (`LevelConfig.jackReported`: played outside the engine, his
+    A reported Jack (`GameOptions.jackReported`: played outside the engine, his
     position unknown) instead reports what the police see: a normal, alley or
     coach move (`ReportJackMove`; a coach is one report for both legs), a normal
     move with his escape declared (`ReportJackEscape`), or that he can't move
@@ -71,7 +71,7 @@ class EscapeTheNight(NightPhase):
         self.highlight(cmds)
         # Jack's turn starts with no legal move: he loses (rulebook p. 15); a
         # reported Jack says so himself (ReportJackStuck)
-        if not cmds and not self.levelConfig.jackReported:
+        if not cmds and not self.levelConfig.options.jackReported:
             emit(self.ee, JackHasNoValidMoves())
             return Transition.jackStuck
         return None
@@ -87,7 +87,7 @@ class EscapeTheNight(NightPhase):
         """Jack's legal moves. A pure query: never changes the game (S1)."""
         if actor != self.trackingFacade.getActiveActor():
             return []
-        if self.levelConfig.jackReported:
+        if self.levelConfig.options.jackReported:
             return self.reports()
         tf, gf = self.trackingFacade, self.graphFacade
         loc = tf.getJackLoc()
@@ -134,7 +134,7 @@ class EscapeTheNight(NightPhase):
     def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
         if actor != self.trackingFacade.getActiveActor():
             raise IllegalCommand(cmd, [], f"it is not {actor.actorType.value}'s turn")
-        if self.levelConfig.jackReported:
+        if self.levelConfig.options.jackReported:
             return self.processReport(cmd)
         legal = self.getAvailableCommands(actor)
         if cmd not in legal:

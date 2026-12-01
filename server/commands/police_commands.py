@@ -1,32 +1,33 @@
+from dataclasses import dataclass, field
+
 from commands.command import Command
 from components.graph.jack_location import JackLocation
 from components.graph.police_location import PoliceLocation
 from components.track.actor import Actor
 
 
+@dataclass
 class MovePolice(Command):
-    def __init__(self, police: Actor, to: PoliceLocation):
-        super(Command, self).__init__()
-        self.police = police
-        self.to = to
+    police: Actor
+    to: PoliceLocation
 
 
+@dataclass
 class PoliceSearch(Command):
     """Search an adjacent spot. `clue`: the result, when Jack is reported
-    (GameOptions.jackReported); otherwise the engine knows it from Jack's trail."""
+    (GameOptions.jackReported); otherwise the engine knows it from Jack's trail.
+    The result isn't part of the move: it takes no part in comparing."""
 
-    def __init__(self, police: Actor, at: JackLocation, clue: bool | None = None):
-        super(Command, self).__init__()
-        self.police = police
-        self.at = at
-        self.clue = clue
+    police: Actor
+    at: JackLocation
+    clue: bool | None = field(default=None, compare=False)
 
 
+@dataclass
 class PoliceArrest(Command):
-    """Arrest at an adjacent spot. `arrested`: the result, when Jack is reported."""
+    """Arrest at an adjacent spot. `arrested`: the result, when Jack is reported
+    (not part of the move, like a search's clue)."""
 
-    def __init__(self, police: Actor, at: JackLocation, arrested: bool | None = None):
-        super(Command, self).__init__()
-        self.police = police
-        self.at = at
-        self.arrested = arrested
+    police: Actor
+    at: JackLocation
+    arrested: bool | None = field(default=None, compare=False)

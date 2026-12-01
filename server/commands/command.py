@@ -1,8 +1,7 @@
+from dataclasses import dataclass
+
+
+@dataclass
 class Command:
-    def __init__(self):
-        super().__init__()
-
-
-class Noop(Command):
-    def __init__(self):
-        super().__init__()
+    """A move, or a step of the game's setup. Commands are equal when they name
+    the same move: legality is `cmd in legal`."""

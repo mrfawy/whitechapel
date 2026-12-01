@@ -1,7 +1,7 @@
 import random
 
 from commands.command import Command
-from commands.game_commands import NightSetup
+from commands.game_commands import NightSetup, Noop
 from commands.police_commands import PoliceArrest, PoliceSearch
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
@@ -140,15 +140,13 @@ class Session:
         can be seen doing; searches and arrests still need their result)."""
         if self.sideToMove is None:
             return []
-        return [
-            c for c in self.game.fsm.getAvailableCommands(Actor(actorType=self.actor)) if type(c).__name__ != "Noop"
-        ]
+        return [c for c in self.game.fsm.getAvailableCommands(Actor(actorType=self.actor)) if not isinstance(c, Noop)]
 
     def play(self, cmd: Command) -> list[str]:
         """Play a command for the side to move; returns why it's refused (empty: played)."""
         if self.sideToMove is None:
             return ["nobody moves now" + (": the game is over" if self.over else ": enter the night's setup")]
-        if not any(self._same(cmd, c) for c in self.options()):
+        if cmd not in self.options():
             return [f"not a legal move now: {describe(cmd)}"]
         if not self.jackKnown:
             if isinstance(cmd, PoliceSearch) and cmd.clue is None:
@@ -197,10 +195,3 @@ class Session:
     def _process(self, cmd: Command):
         # a setup has no actor of its own (nobody is active before night 1's)
         self.game.fsm.processCmd(cmd, Actor(actorType=self.actor or ActorType.jack))
-
-    @staticmethod
-    def _same(cmd: Command, legal: Command) -> bool:
-        """The same move: type, officer, target and kind (not a search's result)."""
-        if type(cmd) is not type(legal):
-            return False
-        return all(getattr(cmd, f, None) == getattr(legal, f, None) for f in ("to", "at", "kind", "police"))

@@ -3,7 +3,8 @@ import logging
 from pymitter import EventEmitter
 
 import fsm.hunting_the_monster as hunting
-from commands.command import Command, Noop
+from commands.command import Command
+from commands.game_commands import Noop
 from commands.jack_commands import (
     DeclareEscape,
     MoveJackAlley,
@@ -121,7 +122,7 @@ class EscapeTheNight(State):
 
     def processReport(self, cmd: Command) -> State | None:
         legal = self.reports()
-        if not any(type(c) is type(cmd) and getattr(c, "kind", None) == getattr(cmd, "kind", None) for c in legal):
+        if cmd not in legal:
             logging.warning(f"illegal report {cmd}, expecting one of {legal}")
             return None
         if isinstance(cmd, ReportJackStuck):
@@ -142,7 +143,7 @@ class EscapeTheNight(State):
         if self.levelConfig.jackReported:
             return self.processReport(cmd)
         legal = self.getAvailableCommands(actor)
-        if not any(type(c) is type(cmd) and getattr(c, "to", None) == getattr(cmd, "to", None) for c in legal):
+        if cmd not in legal:
             logging.warning(f"illegal command {cmd}, expecting one of {legal}")
             return None
 

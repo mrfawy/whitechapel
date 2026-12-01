@@ -33,7 +33,7 @@ def setupFor(game: Game, timeOfCrime: int = 3, hideout: bool = True) -> NightSet
     prior = hell.priorPolice()
     police = prior if prior else hell.policeCrossings()[:5]
     home = game.graphFacade.getPossibleHideouts()[0] if hideout and hell.needsHideout() else None
-    return NightSetup(police=police, murders=murders, timeOfCrime=timeOfCrime, hideout=home)
+    return NightSetup(police=tuple(police), murders=tuple(murders), timeOfCrime=timeOfCrime, hideout=home)
 
 
 def playPoliceTurn(game: Game, clue: bool = False):
@@ -79,13 +79,15 @@ def test_a_legal_setup_places_everything_as_entered():
     "breakIt, message",
     [
         (lambda s, g: setattr(s, "police", s.police[:4]), "five officers"),
-        (lambda s, g: setattr(s, "police", [s.police[0]] * 5), "five officers"),
+        (lambda s, g: setattr(s, "police", (s.police[0],) * 5), "five officers"),
         (
             lambda s, g: setattr(
                 s,
                 "police",
-                s.police[:4]
-                + [next(c for c in g.graphFacade.getAllCrossings() if c not in g.graphFacade.getMarkedSpots_yellow())],
+                (
+                    *s.police[:4],
+                    next(c for c in g.graphFacade.getAllCrossings() if c not in g.graphFacade.getMarkedSpots_yellow()),
+                ),
             ),
             "crossing the rules don't allow",
         ),
@@ -93,7 +95,7 @@ def test_a_legal_setup_places_everything_as_entered():
             lambda s, g: setattr(
                 s,
                 "murders",
-                [next(sp for sp in g.graphFacade.getAllSpots() if sp not in g.graphFacade.getMarkedSpots_red())],
+                (next(sp for sp in g.graphFacade.getAllSpots() if sp not in g.graphFacade.getMarkedSpots_red()),),
             ),
             "red spot",
         ),
@@ -128,9 +130,9 @@ def test_later_nights_keep_the_officers_near_last_nights_crossings():  # G7
     prior = hell.priorPolice()
     free = [y for y in game.graphFacade.getMarkedSpots_yellow() if y not in prior]
     elsewhere = next(c for c in game.graphFacade.getAllCrossings() if c not in prior and c not in free)
-    three = NightSetup(police=prior[:2] + free[:2] + [elsewhere], murders=hell.murderSpots()[:1], timeOfCrime=3)
+    three = NightSetup(police=(*prior[:2], *free[:2], elsewhere), murders=tuple(hell.murderSpots()[:1]), timeOfCrime=3)
     assert len(free) == 2 and any("at most two" in e for e in hell.setupErrors(three))
-    two = NightSetup(police=prior[:3] + free[:2], murders=hell.murderSpots()[:1], timeOfCrime=3)
+    two = NightSetup(police=(*prior[:3], *free[:2]), murders=tuple(hell.murderSpots()[:1]), timeOfCrime=3)
     assert hell.setupErrors(two) == []
 
 

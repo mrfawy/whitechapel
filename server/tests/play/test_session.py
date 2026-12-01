@@ -22,8 +22,8 @@ def legalSetup(session: Session, timeOfCrime: int = 3) -> NightSetup:
     prior = rules.priorPolice()
     hideout = session.game.graphFacade.getPossibleHideouts()[0] if rules.needsHideout() else None
     return NightSetup(
-        police=prior or rules.policeCrossings()[:5],
-        murders=rules.murderSpots()[: rules.murderCount()],
+        police=tuple(prior or rules.policeCrossings()[:5]),
+        murders=tuple(rules.murderSpots()[: rules.murderCount()]),
         timeOfCrime=timeOfCrime,
         hideout=hideout,
     )
@@ -158,13 +158,13 @@ def test_a_bot_suggests_one_move_and_a_network_its_top_moves(tmp_path):
     bot.setup(legalSetup(bot))
     bot.play(ReportJackMove(MoveKind.normal))
     (tip,) = bot.suggest()
-    assert tip.probability is None and any(Session._same(tip.command, c) for c in bot.options())
+    assert tip.probability is None and tip.command in bot.options()
 
     net = Session.assistPolice(policeCheckpoint(tmp_path))
     net.setup(legalSetup(net))
     net.play(ReportJackMove(MoveKind.normal))
     tips = net.suggest(k=3)
-    assert len(tips) == 3 and all(any(Session._same(t.command, c) for c in net.options()) for t in tips)
+    assert len(tips) == 3 and all(t.command in net.options() for t in tips)
     assert [t.probability for t in tips] == sorted((t.probability for t in tips), reverse=True)
     assert 0 < sum(t.probability for t in tips) <= 1 + 1e-9 and tips[0].label.startswith("Officer 1")
 

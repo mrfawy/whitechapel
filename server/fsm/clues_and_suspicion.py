@@ -4,7 +4,8 @@ from collections import deque
 from pymitter import EventEmitter
 
 import fsm.escape_the_night as escape
-from commands.command import Command, Noop
+from commands.command import Command
+from commands.game_commands import Noop
 from commands.police_commands import PoliceArrest, PoliceSearch
 from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
@@ -90,15 +91,10 @@ class CluesAndSuspicion(State):
             cmds += [PoliceArrest(police=actor, at=s) for s in spots]
         return cmds
 
-    def isLegal(self, cmd: Command, actor: Actor) -> bool:
-        return any(
-            type(c) is type(cmd) and c.at == cmd.at for c in self.getAvailableCommands(actor) if not isinstance(c, Noop)
-        )
-
     def processCmd(self, cmd: Command, actor: Actor):
         if actor != self.trackingFacade.getActiveActor():
             return None
-        if not self.isLegal(cmd, actor):
+        if cmd not in self.getAvailableCommands(actor):
             logging.warning(
                 f"illegal command {cmd} for {actor.actorType}, expecting one of {self.getAvailableCommands(actor)}"
             )

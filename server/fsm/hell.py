@@ -130,7 +130,7 @@ class Hell(State):
             free = [y for y in self.graphFacade.getMarkedSpots_yellow() if y not in prior]
             candidates = random.sample(free, 2) + prior
         police = random.sample(candidates, 5)
-        return NightSetup(police=police, murders=murders, timeOfCrime=timeOfCrime)
+        return NightSetup(police=tuple(police), murders=tuple(murders), timeOfCrime=timeOfCrime)
 
     # ---------- applying a setup ----------
 

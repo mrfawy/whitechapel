@@ -2,7 +2,8 @@ import logging
 
 from pymitter import EventEmitter
 
-from commands.command import Command, Noop
+from commands.command import Command
+from commands.game_commands import Noop
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.tracking_facade import TrackingFacade

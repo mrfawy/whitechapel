@@ -42,8 +42,8 @@ def setupFor(game: Game, timeOfCrime: int = 1) -> NightSetup:
     prior = hell.priorPolice()
     hideout = game.graphFacade.getPossibleHideouts()[0] if hell.needsHideout() else None
     return NightSetup(
-        police=prior or hell.policeCrossings()[:5],
-        murders=hell.murderSpots()[: hell.murderCount()],
+        police=tuple(prior or hell.policeCrossings()[:5]),
+        murders=tuple(hell.murderSpots()[: hell.murderCount()]),
         timeOfCrime=timeOfCrime,
         hideout=hideout,
     )
@@ -140,7 +140,7 @@ def test_the_public_record_starts_each_night_afresh_but_keeps_the_crime_scenes()
         search = next(c for c in options(game) if isinstance(c, PoliceSearch))
         search.clue, clue = clue, False
         act(game, search)
-    assert len(record.cluesTonight) == 1 and record.crimeScenesTonight == first.murders
+    assert len(record.cluesTonight) == 1 and record.crimeScenesTonight == list(first.murders)
     act(game, ReportJackEscape())
     act(game, setupFor(game))  # night 2
     assert record.cluesTonight == [] and record.emptyTonight == []

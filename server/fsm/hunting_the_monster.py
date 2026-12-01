@@ -4,7 +4,8 @@ from collections import deque
 from pymitter import EventEmitter
 
 import fsm.clues_and_suspicion as clues
-from commands.command import Command, Noop
+from commands.command import Command
+from commands.game_commands import Noop
 from commands.police_commands import MovePolice
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
@@ -83,9 +84,7 @@ class HuntingTheMonster(State):
         if actor != self.trackingFacade.getActiveActor():
             return None
         legal = self.getAvailableCommands(actor) or []
-        if isinstance(cmd, MovePolice) and any(
-            cmd.police.actorType == m.police.actorType and cmd.to.id == m.to.id for m in legal
-        ):
+        if isinstance(cmd, MovePolice) and cmd in legal:
             # now move police
             self.ee.emit(PoliceMoved.id, PoliceMoved(cmd.police, cmd.to))
             self.refreshActiveCrossings()

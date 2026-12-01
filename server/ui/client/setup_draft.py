@@ -94,5 +94,8 @@ class SetupDraft:
 
     def toSetup(self) -> NightSetup:
         return NightSetup(
-            police=self.officers, murders=self.murders, timeOfCrime=self.timeOfCrime, hideout=self.hideout
+            police=tuple(self.officers),
+            murders=tuple(self.murders),
+            timeOfCrime=self.timeOfCrime,
+            hideout=self.hideout,
         )

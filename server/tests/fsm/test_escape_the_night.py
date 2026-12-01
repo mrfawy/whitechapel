@@ -1,116 +1,70 @@
-#
+"""Escape in the Night (rulebook pp. 15, 18-20): Jack's turn."""
+
 import random
 
-from pymitter import EventEmitter
-
 from commands.jack_commands import DeclareEscape, MoveJackNormal
-from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
-from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
-from events.game_events import ActorActivated as ActorActivatedEvent
+from events.game_events import ActorActivated
 from events.jack_events import JackPlaced, JackSelectedHideout
 from fsm.escape_the_night import EscapeTheNight
 from fsm.game_end_state import GameEndState
-from fsm.game_fsm import GameFSM
 from fsm.game_status_reason import GameStatusReason
 from fsm.hunting_the_monster import HuntingTheMonster
 from fsm.level_config import LevelConfig
 
+NIGHT = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
+JACK = Actor(actorType=ActorType.jack)
 
-def test_default():
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
 
-    lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
+def escape(engine) -> EscapeTheNight:
+    return EscapeTheNight(engine.ee, engine.tf, engine.gf, NIGHT)
 
-    s = GameFSM(ee, tf, gf)
 
-    # place jack somewhere
+def test_a_normal_move_ends_jacks_turn(engine, ee, gf, tf, fsm):
     emit(ee, JackPlaced(random.choice(gf.getAllSpots())))
-
-    # set goal somewhere
-    emit(
-        ee,
-        JackSelectedHideout(at=gf.spot("n83")),
-    )
-    s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
-    # check jack activated
-    assert tf.getActiveActor().actorType == ActorType.jack
-
-    actor = Actor(actorType=ActorType.jack)
-    cmd = random.choice(s.getAvailableCommands(actor))
+    emit(ee, JackSelectedHideout(at=gf.spot("n83")))
+    fsm.switchToState(escape(engine))
+    assert tf.getActiveActor() == JACK
+    cmd = random.choice(fsm.getAvailableCommands(JACK))
     assert isinstance(cmd, MoveJackNormal)
-    s.processCmd(cmd, actor)
-
-    # check next state
-    assert isinstance(s.currentState, HuntingTheMonster)
+    fsm.processCmd(cmd, JACK)
+    assert isinstance(fsm.currentState, HuntingTheMonster)
 
 
-def test_nightAdvance():
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
-
-    lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
-
-    s = GameFSM(ee, tf, gf)
-
-    # set goal somewhere
+def test_declaring_escape_starts_the_next_night_until_the_last(engine, ee, gf, tf, fsm):
     goal = gf.spot("n83")
-    emit(
-        ee,
-        JackSelectedHideout(at=goal),
-    )
-    # place jack somewhere
-    for i in range(4):
-        emit(ee, JackPlaced(gf.spot("n71")))  # adj to goal
-        s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
-
-        n1 = tf.getNight()
-        assert n1 == i
-        # simulate jack arrived goal
-
-        s.processCmd(MoveJackNormal(to=goal), tf.getActiveActor())
-        assert tf.getNight() == n1  # the night only ends when Jack declares (G6)
-        s.processCmd(DeclareEscape(), tf.getActiveActor())
-        n2 = tf.getNight()
-
-        if i != 3:  # not last night
-            assert n2 - n1 == 1  # assert we're at a new night
+    emit(ee, JackSelectedHideout(at=goal))
+    for night in range(4):
+        emit(ee, JackPlaced(gf.spot("n71")))  # next to his hideout
+        fsm.switchToState(escape(engine))
+        assert tf.getNight() == night
+        fsm.processCmd(MoveJackNormal(to=goal), JACK)
+        assert tf.getNight() == night  # the night only ends when Jack declares (G6)
+        fsm.processCmd(DeclareEscape(), JACK)
+        if night < 3:
+            assert tf.getNight() == night + 1
             # night 3 (index 2) starts with the police: the double event (G4)
-            expected = HuntingTheMonster if n2 == 2 else EscapeTheNight
-            assert isinstance(s.currentState, expected)
+            expected = HuntingTheMonster if night + 1 == 2 else EscapeTheNight
+            assert isinstance(fsm.currentState, expected)
         else:
-            assert s.isEndState(s.currentState)
+            assert isinstance(fsm.currentState, GameEndState) and fsm.currentState.jackWon
 
 
-def test_legal_move_query_never_changes_the_game(everyCrossingHeld):  # S1
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
-    lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
-    s = GameFSM(ee, tf, gf)
+def test_legal_move_query_never_changes_the_game(engine, ee, gf, fsm, everyCrossingHeld):  # S1
     emit(ee, JackSelectedHideout(at=gf.spot("n83")))
     emit(ee, JackPlaced(gf.spot("n71")))
-    state = EscapeTheNight(ee, tf, gf, lxConfig)
-    s.currentState = state  # inspect the state without entering it
-    # police on every crossing (everyCrossingHeld): Jack has no legal move
-    emit(ee, ActorActivatedEvent(ActorType.jack))
-    assert state.getAvailableCommands(Actor(actorType=ActorType.jack)) == []
-    assert not s.isEndState(s.currentState)  # asking did not end the game
+    state = escape(engine)
+    fsm.currentState = state  # inspect the state without entering it
+    emit(ee, ActorActivated(ActorType.jack))
+    assert state.getAvailableCommands(JACK) == []  # police on every crossing: no legal move
+    assert fsm.currentState is state  # asking did not end the game
 
 
-def test_no_legal_move_at_turn_start_ends_the_game(everyCrossingHeld):  # S1
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
-    lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
-    s = GameFSM(ee, tf, gf)
+def test_no_legal_move_at_turn_start_ends_the_game(engine, ee, gf, fsm, everyCrossingHeld):  # S1
     emit(ee, JackSelectedHideout(at=gf.spot("n83")))
     emit(ee, JackPlaced(gf.spot("n71")))
-    s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
-    assert isinstance(s.currentState, GameEndState)
-    assert s.currentState.reason == GameStatusReason.JackHasNoValidMoves
+    fsm.switchToState(escape(engine))
+    assert isinstance(fsm.currentState, GameEndState)
+    assert fsm.currentState.reason == GameStatusReason.JackHasNoValidMoves

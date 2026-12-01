@@ -2,16 +2,12 @@
 (components/track/nights.py; rulebook pp. 10-12, 19-21)."""
 
 import pytest
-from pymitter import EventEmitter
 
 from commands.jack_commands import DeclareEscape
-from components.graph.graph_facade import GraphFacade
 from components.track.nights import NIGHTS
-from components.track.tracking_facade import TrackingFacade
 from events.jack_events import JackSelectedHideout
 from fsm.escape_the_night import EscapeTheNight
 from fsm.game_end_state import GameEndState
-from fsm.game_fsm import GameFSM
 from fsm.game_options import GameOptions
 from fsm.game_status_reason import GameStatusReason
 from fsm.hell import Hell
@@ -41,20 +37,14 @@ def jackGoesHome(game: Game):
 
 
 @pytest.mark.parametrize("night", range(4))
-def test_each_night_gets_its_tokens_from_the_table(night):
-    ee = EventEmitter()
-    gf = GraphFacade()
-    rules = NightStart(ee, TrackingFacade(ee, gf), gf, night, GameOptions()).levelConfig
+def test_each_night_gets_its_tokens_from_the_table(ee, gf, tf, night):
+    rules = NightStart(ee, tf, gf, night, GameOptions()).levelConfig
     assert rules.availableCoachMoves == NIGHTS[night].coachMoves
     assert rules.availableAlleyMoves == NIGHTS[night].alleyMoves
     assert rules.doubleEvent == (night == 2)
 
 
-def test_a_night_start_goes_straight_on_to_the_setup():
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
-    fsm = GameFSM(ee, tf, gf, GameOptions(setupEntered=True))
+def test_a_night_start_goes_straight_on_to_the_setup(ee, gf, tf, fsm):
     fsm.switchToState(NightStart(ee, tf, gf, 1, GameOptions(setupEntered=True)))
     assert tf.getNight() == 1 and isinstance(fsm.currentState, Hell)
 

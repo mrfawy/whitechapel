@@ -1,9 +1,38 @@
 """Fixtures shared by the engine tests."""
 
 import pytest
+from pymitter import EventEmitter
 
 from components.graph.graph_facade import GraphFacade
 from components.track.police_tracker import PoliceTracker
+from components.track.tracking_facade import TrackingFacade
+from fsm.game_fsm import GameFSM
+from tests.engine import Engine
+
+
+@pytest.fixture
+def engine() -> Engine:
+    return Engine.new()
+
+
+@pytest.fixture
+def ee(engine) -> EventEmitter:
+    return engine.ee
+
+
+@pytest.fixture
+def gf(engine) -> GraphFacade:
+    return engine.gf
+
+
+@pytest.fixture
+def tf(engine) -> TrackingFacade:
+    return engine.tf
+
+
+@pytest.fixture
+def fsm(engine) -> GameFSM:
+    return engine.fsm
 
 
 @pytest.fixture

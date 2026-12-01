@@ -3,22 +3,17 @@ brackets; doc/rl-review.md Appendix A), played through the whole engine with
 an entered setup so every position is known."""
 
 import pytest
-from pymitter import EventEmitter
 
 from commands.game_commands import NightSetup
 from commands.jack_commands import MoveJackNormal, ReportJackEscape, ReportJackMove
 from commands.police_commands import MovePolice, PoliceSearch
-from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
-from components.track.actor_type import OFFICERS, ActorType
-from components.track.tracking_facade import TrackingFacade
+from components.track.actor_type import ActorType
 from events.emit import emit
 from events.game_events import NightAdvanced
 from events.jack_events import JackKilled, JackMoved, JackPlaced, JackSelectedHideout
-from events.police_events import PolicePlaced
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
-from fsm.game_fsm import GameFSM
 from fsm.game_options import GameOptions
 from fsm.hell import Hell
 from fsm.hunting_the_monster import HuntingTheMonster
@@ -71,11 +66,7 @@ def test_the_time_of_the_crime_gives_jack_15_to_19_moves(timeOfCrime):  # G5 [13
     assert game.trackingFacade.movesLeft() == 14 + timeOfCrime
 
 
-def test_officers_on_every_crossing_around_jack_block_his_normal_moves():  # [15]
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
-    fsm = GameFSM(ee, tf, gf)
+def test_officers_on_every_crossing_around_jack_block_his_normal_moves(engine, ee, gf, tf, fsm):  # [15]
     # a spot whose surrounding crossings five officers can cover
     jack = next(
         s
@@ -85,8 +76,7 @@ def test_officers_on_every_crossing_around_jack_block_his_normal_moves():  # [15
     around = [c for c in gf.getAllCrossings() if jack in gf.adjSpots(c)]
     emit(ee, JackKilled(at=jack))
     emit(ee, JackSelectedHideout(at=gf.getPossibleHideouts()[0]))
-    for officer, crossing in zip(OFFICERS, around, strict=False):
-        emit(ee, PolicePlaced(Actor(actorType=officer), crossing))
+    engine.placeOfficers(around)
     fsm.switchToState(EscapeTheNight(ee, tf, gf, LevelConfig(availableCoachMoves=0, availableAlleyMoves=0)))
     assert not any(isinstance(c, MoveJackNormal) for c in fsm.getAvailableCommands(Actor(actorType=ActorType.jack)))
 
@@ -113,10 +103,7 @@ def test_an_officer_moved_out_of_turn_is_refused():  # [16]: officers move in tu
 # ---------- clues, nights and the hideout ----------
 
 
-def test_a_clue_is_only_on_tonights_trail():  # [17]: clues are tonight's
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
+def test_a_clue_is_only_on_tonights_trail(ee, gf, tf):  # [17]: clues are tonight's
     start = gf.spot("n83")
     step = gf.getAdjSpots(start)[0]
     emit(ee, JackPlaced(start))  # tonight's murder

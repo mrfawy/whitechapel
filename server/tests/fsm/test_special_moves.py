@@ -3,33 +3,30 @@
 import random
 
 import numpy as np
-from pymitter import EventEmitter
 
 from commands.jack_commands import MoveJackAlley, MoveJackCoach, MoveJackNormal
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
-from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import NightAdvanced
 from events.jack_events import JackKilled, JackPlaced, JackSelectedHideout
 from events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from fsm.escape_the_night import EscapeTheNight
-from fsm.game_fsm import GameFSM
 from fsm.game_options import GameOptions
 from fsm.hell import Hell
 from fsm.hunting_the_monster import HuntingTheMonster
 from fsm.level_config import LevelConfig
 from fsm.night_start import NightStart
+from tests.engine import Engine
 
 JACK = Actor(actorType=ActorType.jack)
 
 
 def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4):
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
-    s = GameFSM(ee, tf, gf)
+    """Jack's turn on a fresh engine: his murder at `start`, these tokens, his pawn at `killAt`."""
+    engine = Engine.new()
+    ee, gf, tf, s = engine.ee, engine.gf, engine.tf, engine.fsm
     emit(ee, JackSelectedHideout(at=gf.spot(hideout)))
     emit(ee, CoachMovesIdentified(coach))
     emit(ee, AlleyMovesIdentified(alley))
@@ -44,10 +41,7 @@ def of(cmds, kind):
     return [c for c in cmds if type(c) is kind]
 
 
-def test_tokens_per_night_follow_the_rulebook():
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
+def test_tokens_per_night_follow_the_rulebook(ee, gf, tf):
     expected = {0: (3, 2), 1: (2, 2), 2: (2, 1), 3: (1, 1)}
     for night, (coach, alley) in expected.items():
         cfg = NightStart(ee, tf, gf, night, GameOptions()).levelConfig
@@ -107,12 +101,9 @@ def test_a_special_move_onto_the_hideout_does_not_end_the_night():
     assert tf.getNight() == 0 and isinstance(s.currentState, EscapeTheNight)
 
 
-def test_double_event_two_crime_scenes_police_first():
+def test_double_event_two_crime_scenes_police_first(ee, gf, tf, fsm):
     random.seed(4)
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
-    s = GameFSM(ee, tf, gf)
+    s = fsm
     emit(ee, NightAdvanced(2))
     emit(ee, JackSelectedHideout(at=gf.spot("n1")))
     lx = LevelConfig(availableCoachMoves=2, availableAlleyMoves=1, doubleEvent=True, timeOfCrimeWeights=(1, 0, 0, 0, 0))

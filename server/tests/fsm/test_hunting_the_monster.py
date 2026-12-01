@@ -1,86 +1,52 @@
+"""Hunting the Monster (rulebook p. 16): the officers move one after another."""
+
 import random
 
-from pymitter import EventEmitter
-
 from commands.police_commands import MovePolice
-from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
-from components.track.actor_type import OFFICERS, ActorType
-from components.track.tracking_facade import TrackingFacade
-from events.emit import emit
-from events.police_events import PolicePlaced
+from components.track.actor_type import OFFICERS
+from events.police_events import PoliceMoved
 from fsm.clues_and_suspicion import CluesAndSuspicion
-from fsm.game_fsm import GameFSM
 from fsm.hunting_the_monster import HuntingTheMonster
 from fsm.level_config import LevelConfig
 
-
-def test_default():
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
-
-    lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
-
-    s = GameFSM(ee, tf, gf)
-    s.switchToState(HuntingTheMonster(ee, tf, gf, lxConfig))
-
-    # place police somewhere
-    placePolice(ee)
-    # check police activated in turn
-    for x in OFFICERS[:-1]:
-        assert tf.getActiveActor().actorType == x
-        actor = Actor(actorType=x)
-        cmd = random.choice(s.getAvailableCommands(actor))
-        assert isinstance(cmd, MovePolice)
-        s.processCmd(cmd, actor)
-
-    # check next state
-    assert tf.getActiveActor().actorType == ActorType.police_5
-    actor = Actor(actorType=ActorType.police_5)
-    cmd = random.choice(s.getAvailableCommands(actor))
-    assert isinstance(cmd, MovePolice)
-    s.processCmd(cmd, actor)
-    assert isinstance(s.currentState, CluesAndSuspicion)
+NIGHT = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
 
 
-def placePolice(ee):
-    selectedPoliceSpots = random.sample(GraphFacade().getAllCrossings(), 5)
-
-    for officer, crossing in zip(OFFICERS, selectedPoliceSpots, strict=True):
-        emit(ee, PolicePlaced(Actor(actorType=officer), crossing))
+def hunting(engine) -> HuntingTheMonster:
+    return HuntingTheMonster(engine.ee, engine.tf, engine.gf, NIGHT)
 
 
-def test_officers_may_stay_put():  # G1: rulebook p. 16, move 0, 1 or 2 crossings
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
-    s = GameFSM(ee, tf, gf)
-    s.switchToState(HuntingTheMonster(ee, tf, gf, LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)))
-    placePolice(ee)
-    for _ in range(5):
-        actor = tf.getActiveActor()
+def test_the_officers_move_in_turn_then_clues_and_suspicion(engine, tf, fsm):
+    engine.placeOfficers(random.sample(engine.gf.getAllCrossings(), 5))
+    fsm.switchToState(hunting(engine))
+    for officer in OFFICERS:
+        assert tf.getActiveActor() == Actor(actorType=officer)
+        cmd = random.choice(fsm.getAvailableCommands(Actor(actorType=officer)))
+        assert isinstance(cmd, MovePolice) and cmd.police.actorType == officer
+        fsm.processCmd(cmd, Actor(actorType=officer))
+    assert isinstance(fsm.currentState, CluesAndSuspicion)
+
+
+def test_officers_may_stay_put(engine, tf, fsm):  # G1: rulebook p. 16, move 0, 1 or 2 crossings
+    engine.placeOfficers(random.sample(engine.gf.getAllCrossings(), 5))
+    fsm.switchToState(hunting(engine))
+    for officer in OFFICERS:
+        actor = Actor(actorType=officer)
         here = tf.getPoliceLocation(actor)
-        stay = [c for c in s.getAvailableCommands(actor) if c.to == here]
-        assert stay, f"{actor.actorType} can't stay on {here.id}"
-        s.processCmd(stay[0], actor)
-    assert isinstance(s.currentState, CluesAndSuspicion)
+        stay = MovePolice(actor, here)
+        assert stay in fsm.getAvailableCommands(actor), f"{officer} can't stay on {here}"
+        fsm.processCmd(stay, actor)
+    assert isinstance(fsm.currentState, CluesAndSuspicion)
 
 
-def test_no_listener_buildup_across_rounds():  # S9
-    from events.police_events import PoliceMoved
-
-    ee = EventEmitter()
-    gf = GraphFacade()
-    tf = TrackingFacade(ee, gf)
-    s = GameFSM(ee, tf, gf)
-    lx = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
-    placePolice(ee)
+def test_no_listener_buildup_across_rounds(engine, ee, tf, fsm):  # S9
+    engine.placeOfficers(random.sample(engine.gf.getAllCrossings(), 5))
     counts = []
     for _ in range(3):
-        s.switchToState(HuntingTheMonster(ee, tf, gf, lx))
-        for _ in range(5):
+        fsm.switchToState(hunting(engine))
+        for _ in OFFICERS:
             actor = tf.getActiveActor()
-            s.processCmd(random.choice(s.getAvailableCommands(actor)), actor)
+            fsm.processCmd(random.choice(fsm.getAvailableCommands(actor)), actor)
         counts.append(len(ee.listeners(PoliceMoved.id)))
     assert counts[0] == counts[1] == counts[2]

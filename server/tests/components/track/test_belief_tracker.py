@@ -193,9 +193,7 @@ def play_games(n, seed):
         turns = []
         while g.getStatus() == GameStatus.IN_PROGRESS:
             actor = tf.getActiveActor()
-            cmds = g.fsm.currentState.getAvailableCommands(actor)
-            if g.getStatus() != GameStatus.IN_PROGRESS:
-                break  # the query itself can end the game today (S1)
+            cmds = g.fsm.getAvailableCommands(actor)  # a pure query (S1)
             if actor.actorType == ActorType.jack:
                 b = tf.belief.locBeliefVector()
                 turns.append((b[tf.getJackLoc().idx], b.sum()))

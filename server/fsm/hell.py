@@ -69,6 +69,10 @@ class Hell(NightPhase):
     def needsHideout(self) -> bool:
         return self.trackingFacade.getNight() == 0 and not self.levelConfig.options.jackReported
 
+    def hideouts(self) -> list[JackLocation]:
+        """The spots Jack may choose his hideout from (when the setup needs it)."""
+        return self.graphFacade.getPossibleHideouts()
+
     def setupErrors(self, setup: NightSetup) -> list[str]:
         """Why an entered setup breaks the rules (empty: it's legal)."""
         errors = []
@@ -88,7 +92,7 @@ class Hell(NightPhase):
         if setup.timeOfCrime not in TIMES_OF_CRIME:
             errors.append("the Time of the Crime is I to V (1 to 5)")
         if self.needsHideout():
-            if setup.hideout is None or setup.hideout not in self.graphFacade.getPossibleHideouts():
+            if setup.hideout is None or setup.hideout not in self.hideouts():
                 errors.append("Jack's hideout, on one of the possible hideout spots")
         elif setup.hideout is not None:
             errors.append("the hideout is chosen once, on night 1, and only for a Jack the engine knows")

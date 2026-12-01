@@ -13,6 +13,7 @@ import pygame
 
 from game import Game
 from play.event_log import EventLog
+from play.game_facts import GameFacts
 from ui import palette
 from ui.assets import image, startPygame
 from ui.belief_layer import BeliefView, UIBelief
@@ -41,19 +42,19 @@ class UI:
         self.result = ""
 
     def draw(self):
-        tf = self.game.trackingFacade
+        tf, facts = self.game.trackingFacade, GameFacts(self.game)
         self.screen.fill(palette.BACKGROUND)
         self.screen.blit(image("large_orig.jpg", WIDTH, HEIGHT), (0, 0))
         beliefs = UIBelief(self.screen, tf.belief)
         beliefs.draw(BeliefView.hideout)
         beliefs.draw(BeliefView.location)
-        jack = UIJack(self.screen, tf)
-        jack.draw()  # the real hideout
-        UIBoardMarks(self.screen, tf).draw()
-        UIPolice(self.screen, tf).draw()
-        jack.draw_jack()
-        UINight(self.screen, tf).draw()
-        UIMove(self.screen, tf).draw()
+        jack = UIJack(self.screen, facts)
+        jack.drawHideout()
+        UIBoardMarks(self.screen, facts).draw()
+        UIPolice(self.screen, facts).draw()
+        jack.drawJack()
+        UINight(self.screen, facts).draw()
+        UIMove(self.screen, facts).draw()
         UIPanel(self.screen, self.game, self.log, self.result).draw()
 
     def render(self):

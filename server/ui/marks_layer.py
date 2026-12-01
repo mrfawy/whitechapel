@@ -1,18 +1,19 @@
-"""Public marks on the board: crime scenes, clues, empty searches, failed arrests."""
-
 import pygame
 
+from play.game_facts import GameFacts
 from ui import palette
 from ui.geometry import xy
 from ui.shapes import marker, ring
 
 
 class UIBoardMarks:
-    def __init__(self, screen: pygame.Surface, tf):
-        self.screen, self.tf = screen, tf
+    """Public marks on the board: crime scenes, clues, empty searches, failed arrests."""
+
+    def __init__(self, screen: pygame.Surface, facts: GameFacts):
+        self.screen, self.facts = screen, facts
 
     def draw(self):
-        pr = self.tf.publicRecord
+        pr = self.facts.publicRecord
         for loc in pr.crimeScenesEarlier:
             marker(self.screen, palette.CRIME, xy(loc), 8, alpha=150)
         for loc in pr.crimeScenesTonight:

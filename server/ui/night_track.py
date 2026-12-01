@@ -1,28 +1,19 @@
 import pygame
 
-from components.track.tracking_facade import TrackingFacade
+from play.game_facts import GameFacts
 from ui.assets import image
+
+NIGHT_SQUARES = {0: (1020, 615), 1: (984, 670), 2: (957, 760), 3: (1048, 770)}  # each night's square, on screen
 
 
 class UINight:
-    def __init__(self, screen: pygame.Surface, tf: TrackingFacade):
-        super().__init__()
+    """The pawn on the night track."""
+
+    def __init__(self, screen: pygame.Surface, facts: GameFacts):
         self.screen = screen
-        self.tf = tf
+        self.facts = facts
 
     def draw(self):
-        map: dict[int, tuple[int, int]] = {
-            0: (1020, 615),
-            1: (984, 670),
-            2: (957, 760),
-            3: (1048, 770),
-        }
-
         w = int(self.screen.get_rect().width * 0.03)
-        night_sf = image("move-jack.png", w, w)
-
-        night = self.tf.getNight()
-
-        night_rc = night_sf.get_rect(center=map[night])
-
-        self.screen.blit(night_sf, night_rc)
+        pawn = image("move-jack.png", w, w)
+        self.screen.blit(pawn, pawn.get_rect(center=NIGHT_SQUARES[self.facts.night]))

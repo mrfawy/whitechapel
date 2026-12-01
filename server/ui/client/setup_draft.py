@@ -56,7 +56,7 @@ class SetupDraft:
         if step == "murders":
             return [s for s in self.rules.murderSpots() if s not in self.murders]
         if step == "hideout":
-            return self.rules.graphFacade.getPossibleHideouts()
+            return self.rules.hideouts()
         return []
 
     def pick(self, loc) -> bool:

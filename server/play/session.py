@@ -5,11 +5,17 @@ from commands.game_commands import NightSetup
 from commands.police_commands import PoliceArrest, PoliceSearch
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
+from fsm.clues_and_suspicion import CluesAndSuspicion
+from fsm.escape_the_night import EscapeTheNight
 from fsm.game_options import GameOptions
 from fsm.game_status import GameStatus
 from fsm.hell import Hell
+from fsm.hunting_the_monster import HuntingTheMonster
 from game import Game
+from play.event_log import EventLog
+from play.game_facts import GameFacts
 from play.labels import describe
+from play.phase import Phase
 from play.policy_view import PolicyView
 from play.seat import Seat
 from play.suggestion import Suggestion
@@ -33,6 +39,10 @@ class Session:
 
     The modes are seat pairs: `watch` (policy vs policy), `assistPolice` (human
     police vs mirrored Jack), `assistJack` (human Jack vs mirrored police).
+
+    A client reads the game through the session only: where it is (`phase`,
+    `sideToMove`, `actor`), the facts on the table (`facts`), the running log
+    (`log`), and what the policy suggests (`suggestions`).
     """
 
     def __init__(
@@ -55,7 +65,11 @@ class Session:
         if seed is not None:
             random.seed(seed)  # the engine draws a random setup from Python's random
         self.game = Game(seed=seed, options=options)
+        self.facts = GameFacts(self.game)
+        self.log = EventLog(self.game)
         self.view = PolicyView(self.game, Encoding(self.game.graphFacade))
+        self.played = 0  # commands played so far (the setups included): one per decision
+        self._suggestions: tuple[tuple[int, int], list[Suggestion]] | None = None  # (played, k), the suggestions
         self.rng = random.Random(seed)
         self.policies: dict[Side, Policy] = {side: make(side, spec) for side, spec in specs.items() if spec}
         for policy in self.policies.values():
@@ -94,9 +108,26 @@ class Session:
         return self.seats[Side.jack] != Seat.mirrored
 
     @property
+    def phase(self) -> Phase:
+        if self.over:
+            return Phase.over
+        state = self.game.fsm.currentState
+        if isinstance(state, Hell):
+            return Phase.setup
+        if isinstance(state, EscapeTheNight):
+            if state.declarePending:
+                return Phase.jackDeclares
+            return Phase.jackCoach if self.game.trackingFacade.coachInProgress() else Phase.jackMoves
+        if isinstance(state, HuntingTheMonster):
+            return Phase.policeMove
+        if isinstance(state, CluesAndSuspicion):
+            return Phase.policeSearching if state.searching else Phase.policeClues
+        raise RuntimeError(f"bug: the game waits in {type(state).__name__}")
+
+    @property
     def inSetup(self) -> bool:
         """The night waits for its setup (`setupRules`, `setup`)."""
-        return not self.over and isinstance(self.game.fsm.currentState, Hell)
+        return self.phase == Phase.setup
 
     @property
     def sideToMove(self) -> Side | None:
@@ -113,8 +144,7 @@ class Session:
     def actor(self) -> ActorType | None:
         """Who acts: Jack, or the police officer whose turn it is (None before the
         first night's setup)."""
-        active = self.game.trackingFacade.getActiveActor()
-        return active.actorType if active else None
+        return self.facts.actor
 
     # ---------- the setup ----------
 
@@ -157,10 +187,28 @@ class Session:
         self._process(cmd)
         return []
 
+    def answer(self, cmd: PoliceSearch | PoliceArrest) -> bool:
+        """The result of a search or arrest just played against a Jack the engine
+        knows, for the tool to tell a mirrored officer: whether the search found a
+        clue, whether the arrest caught Jack."""
+        if not self.jackKnown:
+            raise ValueError("the engine doesn't know where Jack is: the board tells the result")
+        if isinstance(cmd, PoliceSearch):
+            return cmd.at in self.facts.publicRecord.cluesTonight
+        return self.status == GameStatus.JACK_LOST
+
+    def suggestions(self, k: int = 3) -> list[Suggestion]:
+        """`suggest`, asked once per decision: asked again before the next move, it
+        gives the same moves (a bot's pick included) without asking the policy."""
+        key = (self.played, k)
+        if self._suggestions is None or self._suggestions[0] != key:
+            self._suggestions = (key, self.suggest(k))
+        return self._suggestions[1]
+
     def suggest(self, k: int = 3) -> list[Suggestion]:
         """The policy's top moves for the side to move (a human seat with a policy)."""
         side = self.sideToMove
-        if side is None or side not in self.policies or self.seats[side] == Seat.mirrored:
+        if side is None or side not in self.policies or self.seats[side] != Seat.human:
             return []
         legal = self.view.legalCommands()
         policy = self.policies[side]
@@ -196,3 +244,4 @@ class Session:
     def _process(self, cmd: Command):
         # a setup has no actor of its own (nobody is active before night 1's)
         self.game.fsm.processCmd(cmd, Actor(actorType=self.actor or ActorType.jack))
+        self.played += 1

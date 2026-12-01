@@ -7,8 +7,7 @@ from commands.command import Command
 from commands.jack_commands import DeclareEscape, ReportJackEscape, ReportJackMove, ReportJackStuck, SkipDeclare
 from commands.police_commands import PoliceArrest, PoliceSearch
 from components.track.actor_type import OFFICERS
-from play import Seat, Session, Suggestion
-from play.event_log import EventLog
+from play import Phase, Seat, Session, Suggestion
 from play.labels import describe, officerName, officerNumber, spot
 from rl.side import Side
 from ui import palette
@@ -56,14 +55,11 @@ class Client:
 
     def newGame(self):
         self.session = self.makeSession()
-        self.log = EventLog(self.session.game)
         self.turn = TurnInput(self.session)
         self.draft: SetupDraft | None = None
         self.messages: list[tuple[str, tuple]] = []
         self.paused = False
         self.nextStep = time.time() + self.delay
-        self.tips: list[Suggestion] = []
-        self.tipsFor: tuple | None = None
         self.shown: list[Button] = []  # the buttons last drawn: what a click can hit
         self.beliefView = getattr(self, "beliefView", BeliefView.off)  # kept across games
 
@@ -78,7 +74,7 @@ class Client:
         if s.over:
             return {"JACK_WON": "Jack escaped: Jack wins", "JACK_LOST": "Jack is caught: the police win"}[s.status.name]
         if self.draft is not None:
-            return f"Night {s.game.trackingFacade.getNight() + 1} setup: {self.draft.prompt()}"
+            return f"Night {s.facts.night + 1} setup: {self.draft.prompt()}"
         if self.watching:
             return "Paused" if self.paused else "Watching"
         if self.turn.awaitingResult is not None:
@@ -86,24 +82,22 @@ class Client:
             return f"What did the {what} at {spot(self.turn.awaitingResult.at)} find?"
         if self.turn.choices:
             return "Which move?"
-        state = s.game.fsm.currentState
+        phase = s.phase
         mirrored = s.seatToMove == Seat.mirrored
         if s.sideToMove == Side.jack:
             if mirrored:
                 return "What did Jack do?"
-            if getattr(state, "declarePending", False):
+            if phase == Phase.jackDeclares:
                 return "On your hideout: declare your escape?"
-            if getattr(state, "coachStart", None) is not None:
+            if phase == Phase.jackCoach:
                 return "Coach: click the second leg"
             return "Your move: click a spot"
         officer = officerName(s.actor)
-        clues = getattr(state, "id", "") == "CluesAndSuspicion"
+        clues = phase in (Phase.policeClues, Phase.policeSearching)
         if mirrored:
             return f"Enter {officer}'s {'search or arrest: click the spot' if clues else 'move: click the crossing'}"
         if clues:
-            return (
-                f"{officer}: click a spot to {'search' if getattr(state, 'searching', False) else 'search or arrest'}"
-            )
+            return f"{officer}: click a spot to {'search' if phase == Phase.policeSearching else 'search or arrest'}"
         return f"{officer}: click a crossing to move to"
 
     def buttons(self) -> list[Button]:
@@ -162,18 +156,7 @@ class Client:
         return {ReportJackEscape: 3, DeclareEscape: 0, SkipDeclare: 1, ReportJackStuck: 9}.get(type(cmd), 5)
 
     def suggestions(self) -> list[Suggestion]:
-        """The policy's top moves, computed once per decision."""
-        s = self.session
-        key = (
-            len(self.log.lines),
-            s.game.trackingFacade.movesLeft(),
-            s.actor,
-            str(type(s.game.fsm.currentState)),
-        )
-        if key != self.tipsFor:
-            self.tipsFor = key
-            self.tips = [] if s.inSetup or s.over or self.watching else s.suggest(3)
-        return self.tips
+        return self.session.suggestions(3)
 
     # ---------- actions ----------
 
@@ -181,15 +164,12 @@ class Client:
         errors = self.session.play(cmd)
         self.messages = [(e, palette.ERROR) for e in errors]
         self.turn.reset()
-        if not errors and self.session.seats[Side.police] == Seat.mirrored and isinstance(cmd, PoliceSearch):
-            found = cmd.at in self.session.game.trackingFacade.publicRecord.cluesTonight
+        if errors or self.session.seats[Side.police] != Seat.mirrored:
+            return
+        if isinstance(cmd, PoliceSearch):
+            found = self.session.answer(cmd)
             self.messages = [(f"Tell them: {'a CLUE' if found else 'nothing'} at {spot(cmd.at)}", palette.JACK)]
-        if (
-            not errors
-            and self.session.seats[Side.police] == Seat.mirrored
-            and isinstance(cmd, PoliceArrest)
-            and not self.session.over
-        ):
+        elif isinstance(cmd, PoliceArrest) and not self.session.answer(cmd):
             self.messages = [(f"Tell them: nobody at {spot(cmd.at)}", palette.JACK)]
 
     def choose(self, cmd: Command):
@@ -264,8 +244,8 @@ class Client:
     # ---------- drawing ----------
 
     def header(self) -> list[tuple[str, tuple]]:
-        s, tf = self.session, self.session.game.trackingFacade
-        night = tf.getNight()
+        s, facts = self.session, self.session.facts
+        night = facts.night
         lines = [
             (self.title, palette.TEXT),
             (f"Night {night + 1} of 4" + ("  (double event)" if night == 2 else ""), palette.TEXT),
@@ -275,22 +255,22 @@ class Client:
             seat = {Seat.policy: "policy", Seat.human: "you", Seat.mirrored: "at the board"}[s.seatToMove]
             lines.append((f"To act: {who} ({seat})", palette.JACK if s.sideToMove == Side.jack else palette.TEXT))
             lines.append(
-                (f"Jack: {tf.movesLeft()} moves left, coach {tf.coachLeft()}, alley {tf.alleyLeft()}", palette.JACK)
+                (f"Jack: {facts.movesLeft} moves left, coach {facts.coachLeft}, alley {facts.alleyLeft}", palette.JACK)
             )
         return lines
 
     def draw(self):
-        s, tf = self.session, self.session.game.trackingFacade
+        s, facts = self.session, self.session.facts
         self.screen.fill(palette.BACKGROUND)
         self.screen.blit(image("large_orig.jpg", WIDTH, HEIGHT), (0, 0))
-        UIBelief(self.screen, tf.belief).draw(self.beliefView)
-        jack = UIJack(self.screen, tf)
-        jack.draw()  # Jack's hideout, when the engine knows it
-        UIBoardMarks(self.screen, tf).draw()
-        UIPolice(self.screen, tf).draw()
-        jack.draw_jack()  # only when the engine knows where he is
-        UINight(self.screen, tf).draw()
-        UIMove(self.screen, tf).draw()
+        UIBelief(self.screen, facts.belief).draw(self.beliefView)
+        jack = UIJack(self.screen, facts)
+        jack.drawHideout()  # when the engine knows it
+        UIBoardMarks(self.screen, facts).draw()
+        UIPolice(self.screen, facts).draw()
+        jack.drawJack()  # only when the engine knows where he is
+        UINight(self.screen, facts).draw()
+        UIMove(self.screen, facts).draw()
         if self.draft is not None:
             self.drawDraft()
         elif not self.watching and not s.over and self.turn.awaitingResult is None:
@@ -301,7 +281,7 @@ class Client:
             ring(self.screen, palette.SUGGESTED, xy(self.turn.awaitingResult.at), 18, width=4)
         self.shown = self.buttons()
         self.panel.draw(
-            self.header(), self.prompt(), [] if self.draft else self.suggestions(), self.shown, self.messages, self.log
+            self.header(), self.prompt(), [] if self.draft else self.suggestions(), self.shown, self.messages, s.log
         )
 
     def drawSuggestions(self):

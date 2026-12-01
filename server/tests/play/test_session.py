@@ -4,11 +4,13 @@ import pytest
 
 from commands.command import Command
 from commands.game_commands import NightSetup
-from commands.jack_commands import MoveJackNormal, ReportJackEscape, ReportJackMove
+from commands.jack_commands import MoveJackCoach, MoveJackNormal, ReportJackEscape, ReportJackMove, ReportJackStuck
 from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
+from components.track.actor import Actor
+from components.track.actor_type import ActorType
 from components.track.move_kind import MoveKind
 from fsm.game_status import GameStatus
-from play import Seat, Session
+from play import Phase, Seat, Session
 from play.labels import describe
 from rl.checkpoint import Checkpoint
 from rl.networks import NetworkKind, NetworkSpec
@@ -19,7 +21,7 @@ from tests.bounded import steps
 def legalSetup(session: Session, timeOfCrime: int = 3) -> NightSetup:
     rules = session.setupRules()
     prior = rules.priorPolice()
-    hideout = session.game.graphFacade.getPossibleHideouts()[0] if rules.needsHideout() else None
+    hideout = rules.hideouts()[0] if rules.needsHideout() else None
     return NightSetup(
         police=tuple(prior or rules.policeCrossings()[:5]),
         murders=tuple(rules.murderSpots()[: rules.murderCount()]),
@@ -226,6 +228,7 @@ def test_the_engine_answers_searches_from_jacks_trail():
     search = first(s, PoliceSearch)
     onTrail = tf.isClue(search.at)
     assert search.clue is None and s.play(search) == []  # no result needed: the engine knows
+    assert s.answer(search) == onTrail  # what the tool tells the officer at the board
     assert (search.at in tf.publicRecord.cluesTonight) == onTrail
     assert (search.at in tf.publicRecord.emptyTonight) == (not onTrail)
 
@@ -240,3 +243,103 @@ def test_labels_read_like_the_game():
     search = PoliceSearch(move.police, s.game.graphFacade.getAllSpots()[0], clue=True)
     assert describe(search) == f"Officer 1 searches spot {search.at.label}: clue"
     assert "n" not in describe(search).split()[-2]  # never an internal id
+
+
+# ---------- what a client reads ----------
+
+
+def test_the_phase_follows_the_game():
+    s = Session.assistPolice()
+    assert s.phase == Phase.setup
+    s.setup(legalSetup(s))
+    assert s.phase == Phase.jackMoves
+    s.play(ReportJackMove(MoveKind.normal))
+    assert s.phase == Phase.policeMove
+    playPoliceTurn(s)
+    assert s.phase == Phase.jackMoves
+    s.play(ReportJackMove(MoveKind.normal))
+    for _ in steps():
+        if s.phase != Phase.policeMove:
+            break
+        s.play(next(c for c in s.options() if c.to == s.facts.policePositions[c.police.actorType]))
+    assert s.phase == Phase.policeClues
+    for _ in steps():  # an officer with two spots to search: the first is empty
+        searches = [c for c in s.options() if isinstance(c, PoliceSearch)]
+        if len(searches) > 1:
+            break
+        searches[0].clue = False
+        s.play(searches[0])
+    searches[0].clue = False
+    s.play(searches[0])
+    assert s.phase == Phase.policeSearching  # searching on: no arrest now
+    assert not any(isinstance(c, PoliceArrest) for c in s.options())
+    playPoliceTurn(s)
+    s.play(ReportJackStuck())
+    assert s.over and s.phase == Phase.over and s.sideToMove is None
+
+
+def test_jacks_phases_coach_and_declaring():
+    s = Session.assistJack()
+    s.setup(legalSetup(s))
+    s.play(first(s, MoveJackCoach))
+    assert s.phase == Phase.jackCoach  # the coach's second leg is still to come
+
+    for murder in Session.assistJack().setupRules().murderSpots():  # Jack starts next to his hideout
+        s = Session.assistJack()
+        setup = legalSetup(s)
+        home = next(
+            (h for h in s.setupRules().hideouts() if s.game.graphFacade.board.spotDistances[murder.idx][h.idx] == 1),
+            None,
+        )
+        if home is None:
+            continue
+        setup.murders, setup.hideout = (murder,), home
+        assert s.setup(setup) == []
+        move = next((c for c in s.options() if isinstance(c, MoveJackNormal) and c.to == home), None)
+        if move is not None:
+            break
+    assert s.play(move) == [] and s.phase == Phase.jackDeclares
+    assert {describe(c) for c in s.options()} == {"Jack declares his escape", "Jack stays silent"}
+
+
+def test_the_facts_on_the_table():
+    s = Session.assistJack()
+    setup = legalSetup(s)
+    s.setup(setup)
+    f = s.facts
+    assert f.night == 0 and f.actor == ActorType.jack and f.hideout == setup.hideout
+    assert f.jackSpot == setup.murders[0] and f.publicRecord.crimeScenesTonight == [setup.murders[0]]
+    assert list(f.policePositions.values()) == list(setup.police)
+    assert (f.movesLeft, f.coachLeft, f.alleyLeft) == (17, 3, 2) and f.moveTrack > 0  # Time of the Crime III
+    s.play(first(s, MoveJackNormal))
+    assert f.movesLeft == 16 and f.actor == ActorType.police_1
+
+    police = Session.assistPolice()
+    police.setup(legalSetup(police))
+    police.play(ReportJackMove(MoveKind.normal))
+    assert police.facts.jackSpot is None and police.facts.hideout is None  # Jack is at the board
+    with pytest.raises(ValueError, match="the board tells"):
+        police.answer(PoliceSearch(Actor(actorType=ActorType.police_1), setup.murders[0]))
+
+
+def test_suggestions_are_asked_once_per_decision():
+    s = Session.assistPolice("random")
+    s.setup(legalSetup(s))
+    assert s.suggestions() == []  # a mirrored Jack to enter: nothing to suggest
+    s.play(ReportJackMove(MoveKind.normal))
+    tips = s.suggestions()
+    assert len(tips) == 1 and s.suggestions() is tips  # a random bot's pick stays put
+    s.play(tips[0].command)
+    assert s.suggestions() is not tips
+    assert Session.watch("evasive", "heuristic", seed=1).suggestions() == []  # policies play by themselves
+
+
+def test_the_session_keeps_the_running_log():
+    s = Session.assistPolice()
+    s.setup(legalSetup(s))
+    s.play(ReportJackMove(MoveKind.coach))
+    assert [line.text for line in s.log.lines][-3:] == [
+        f"Crime scene at spot {s.facts.publicRecord.crimeScenesTonight[0].label}",
+        "Jack takes a coach",
+        "Jack takes a coach",
+    ]

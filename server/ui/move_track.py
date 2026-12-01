@@ -1,29 +1,24 @@
 import pygame
 
-from components.track.tracking_facade import TrackingFacade
+from play.game_facts import GameFacts
 from ui.assets import image
+
+FIRST_SQUARE = (220, 840)  # where the move track's square 0 would be, on screen
+SQUARE_STEP = 45  # pixels between squares
 
 
 class UIMove:
-    def __init__(self, screen: pygame.Surface, tf: TrackingFacade):
-        super().__init__()
-        self.screen = screen
-        self.tf = tf
+    """Jack's pawn on the move track."""
 
-        self.font = pygame.font.Font(None, 50)
+    def __init__(self, screen: pygame.Surface, facts: GameFacts):
+        self.screen = screen
+        self.facts = facts
 
     def draw(self):
-        if not self.tf.getMove():
+        square = self.facts.moveTrack
+        if not square:
             return
-        dx = 45
-        x, y = 220, 840
-
         w = int(self.screen.get_rect().width * 0.02)
-        move_sf = image("move-jack.png", w, w)
-
-        moveIdx = self.tf.getMove()
-        x += dx * moveIdx
-
-        move_rc = move_sf.get_rect(center=(x, y))
-
-        self.screen.blit(move_sf, move_rc)
+        pawn = image("move-jack.png", w, w)
+        x, y = FIRST_SQUARE
+        self.screen.blit(pawn, pawn.get_rect(center=(x + SQUARE_STEP * square, y)))

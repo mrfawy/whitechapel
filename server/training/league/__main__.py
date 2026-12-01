@@ -6,6 +6,7 @@ make league IMPORTS="training/seeds/a.pt training/seeds/b.pt"
 make league CURRICULUM=warmup1      # the warm-up first; its networks are the league's base networks
 make league-status
 make league-best                    # each side's deployment pick to training/deploy/<name>/
+make league-report                  # the progress plots as PNGs in training/leagues/<name>/report/
 uv run --group train python -m training.league --help
 """
 
@@ -20,6 +21,7 @@ from training.curriculum.curriculum import Curriculum
 from training.league.deployment import export
 from training.league.league import League
 from training.league.league_config import LeagueConfig
+from training.league.progress_plots import writeReport
 from training.league.registry import Registry
 from training.league.standings import standings
 
@@ -36,6 +38,11 @@ def main(argv: list[str] | None = None) -> None:
         "--best",
         action="store_true",
         help="copy each side's deployment pick to training/deploy/<name>/ (jack.pt, police.pt, pick.txt) and exit",
+    )
+    p.add_argument(
+        "--report",
+        action="store_true",
+        help="write the progress plots to training/leagues/<name>/report/ and exit",
     )
     p.add_argument(
         "--curriculum",
@@ -65,6 +72,9 @@ def main(argv: list[str] | None = None) -> None:
             print(standings(registry))
         elif args.best:
             print(export(registry, paths.DEPLOY / config.name))
+        elif args.report:
+            for path in writeReport(registry, config.folder / "report"):
+                print(path)
         else:
             League(config, registry).run(args.generations)
 

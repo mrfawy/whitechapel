@@ -1621,6 +1621,7 @@ server = [
 ]
 train = [
     { name = "gymnasium" },
+    { name = "matplotlib" },
     { name = "pettingzoo" },
     { name = "scipy" },
     { name = "sqlalchemy" },
@@ -1669,6 +1670,7 @@ server = [
 ]
 train = [
     { name = "gymnasium", specifier = ">=0.28" },
+    { name = "matplotlib", specifier = ">=3.8" },
     { name = "pettingzoo", specifier = ">=1.24" },
     { name = "scipy", specifier = ">=1.11" },
     { name = "sqlalchemy", specifier = ">=2.0" },

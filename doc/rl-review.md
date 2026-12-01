@@ -531,7 +531,7 @@ Where the ideas come from: the plain idea first, then the sources. ★ = start h
 
 The commands are listed by `make help` (in `server/` and at the top level). The essentials:
 - **Warm-up, then the league, on the training machine:** `make remote-push`, then `make remote-league LEAGUE=<name> CURRICULUM=<warm-up> NET=<kind> IMPORTS="<seed networks>"`. The same command resumes after a crash.
-- **Watch:** TensorBoard on the training machine (http://192.168.10.72:6006) and `make remote-status LEAGUE=<name>`.
+- **Watch:** TensorBoard on the training machine (http://192.168.10.72:6006; the progress plots of section 7 are under Images), `make remote-status LEAGUE=<name>`, and `make remote-report LEAGUE=<name>` for the progress plots as PNG files (in `server/training/leagues/<name>/report/`).
 - **The result:** `make remote-best LEAGUE=<name>` pulls the two networks to deploy; `make remote-pull` brings back everything else.
 - **Compare versions:** `make showdown LEAGUES="<a> <b>"`.
 - **Watch or assist a game:** `make play` (`MODE=watch`, the default: two policies on the board, with `NIGHT=1`, `GREEDY=1`, `SEED`; `MODE=police` or `MODE=jack` to assist at a physical board).

@@ -47,7 +47,7 @@ LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
 
-.PHONY: help sync sync-train test test-fast lint format tensorboard tensorboard-stop train league league-status league-tmux league-attach league-stop league-best curriculum showdown play
+.PHONY: help sync sync-train test test-fast lint format tensorboard tensorboard-stop train league league-status league-report league-tmux league-attach league-stop league-best curriculum showdown play
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -146,6 +146,9 @@ league-best: ## Copy each side's deployment pick to training/deploy/<LEAGUE>/ (j
 
 league-status: ## The league's players and ratings, best first
 	@uv run --group train python -m training.league --name $(LEAGUE) --status
+
+league-report: ## The league's progress plots (Nash mix per generation, ratings by role) as PNGs in training/leagues/<LEAGUE>/report/
+	@uv run --group train python -m training.league --name $(LEAGUE) --report
 
 # play knobs: make play JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
 #             make play MODE=police SUGGEST=training/deploy/mx/police.pt

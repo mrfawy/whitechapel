@@ -7,6 +7,7 @@ from training.league.equilibrium import Equilibrium
 from training.league.meta_game import MetaGame
 from training.league.mixes import MIN_WEIGHT
 from training.league.models import PlayerKind, Role
+from training.league.progress_plots import progressFigures
 from training.league.registry import Registry
 
 
@@ -59,6 +60,8 @@ class LeagueCurves:
             self._exploiters(registry, g, side)
         if gains:
             w.add_scalar("psro/nash_conv", sum(gains.values()), g)  # NashConv: both sides' gains
+        for name, figure in progressFigures(registry).items():  # TensorBoard's images, a slider per generation
+            w.add_figure(f"progress/{name}", figure, g)
         w.flush()
 
     def _exploiters(self, registry: Registry, g: int, side: Side) -> None:

@@ -33,6 +33,7 @@ train = [
     "sqlalchemy>=2.0",
     "scipy>=1.11",  # the league's Nash solver
     "torch-geometric>=2.5",
+    "matplotlib>=3.8",  # the league's progress plots
 ]
 # which torch build training uses: exactly one of these. cpu is a default group
 # (this machine, srv); the GPU image syncs --no-default-groups --group train --group gpu

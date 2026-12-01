@@ -4,7 +4,6 @@ import pytest
 
 pytest.importorskip("tianshou")  # needs the train group
 
-from rl.networks import NetworkKind, NetworkSpec
 from rl.side import Side
 from tests.rl.league.helpers import networkVsBots, newLeague, recordLeagueRuns
 from training import paths
@@ -24,19 +23,10 @@ def test_cli_imports_take_several_checkpoints(tmp_path, monkeypatch):
     (config, generations), (plain, forever) = runs
     assert config.imports == ["a.pt", "b/best.pt"] and generations == 2
     assert config.maxNetworks == 5 and config.folder == tmp_path / "leagues" / "cli"
-    assert plain.imports == [] and forever == 0 and plain.network == NetworkSpec() and plain.trainEval == 40
+    assert plain.imports == [] and forever == 0 and plain.trainEval == 40
 
 
-def test_cli_swaps_the_plain_networks(tmp_path, monkeypatch):
-    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
-    runs = []
-    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
-    cli.main(["--name", "gat", "--net", "gat", "--layers", "2"])
-    ((config, _),) = runs
-    assert config.network == NetworkSpec(NetworkKind.gat, hidden=64, layers=2)
-
-
-def test_cli_sets_the_roles_start_checkpoints_and_shares(tmp_path, monkeypatch):
+def test_cli_sets_the_base_networks_roles_shares_and_thresholds(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
@@ -44,39 +34,39 @@ def test_cli_sets_the_roles_start_checkpoints_and_shares(tmp_path, monkeypatch):
         [
             "--name",
             "roles",
-            "--no-exploiters",
-            "--start-jack",
+            "--no-main-exploiters",
+            "--base-jack",
             "seeds/jack.pt",
-            "--start-police",
+            "--base-police",
             "seeds/cop.pt",
-            "--exploiter-target",
-            "0.8",
-            "--exploiter-span",
-            "5",
-            "--nash-share",
+            "--exploit-gap",
             "0.5",
-            "--uniform-share",
+            "--exploiter-timeout",
+            "3",
+            "--league-reset-chance",
+            "0.5",
+            "--nash-share",
+            "0.6",
+            "--verification-share",
             "0",
         ]
     )
     cli.main(["--name", "defaults"])
-    cli.main(["--name", "on", "--no-exploiters", "--exploiters"])  # the last one counts
+    cli.main(["--name", "on", "--no-league-exploiters", "--league-exploiters"])  # the last one counts
     (config, _), (defaults, _), (on, _) = runs
-    assert not config.exploiters and (config.startJack, config.startPolice) == ("seeds/jack.pt", "seeds/cop.pt")
-    assert (config.exploiterTarget, config.exploiterSpan, config.nashShare, config.uniformShare) == (0.8, 5, 0.5, 0.0)
-    assert (config.mainShare, config.exploiterShare) == (0.2, 0.2)
-    assert defaults.exploiters and (defaults.startJack, defaults.startPolice) == (None, None)
-    assert (defaults.nashShare, defaults.mainShare, defaults.exploiterShare, defaults.uniformShare) == (
-        0.4,
-        0.2,
-        0.2,
-        0.2,
-    )
-    assert (defaults.exploiterTarget, defaults.exploiterSpan) == (0.7, 3)
-    assert on.exploiters
+    assert not config.mainExploiters and config.leagueExploiters
+    assert (config.baseJack, config.basePolice) == ("seeds/jack.pt", "seeds/cop.pt")
+    assert (config.exploitGap, config.exploiterTimeout, config.leagueResetChance) == (0.5, 3, 0.5)
+    assert (config.selfPlayShare, config.nashShare, config.verificationShare) == (0.35, 0.6, 0.0)
+    assert defaults.mainExploiters and defaults.leagueExploiters
+    assert (defaults.baseJack, defaults.basePolice) == (None, None)
+    assert (defaults.selfPlayShare, defaults.nashShare, defaults.verificationShare) == (0.35, 0.5, 0.15)
+    assert (defaults.exploitGap, defaults.struggleShare, defaults.curriculumShare) == (0.4, 0.4, 0.5)
+    assert (defaults.exploiterTimeout, defaults.leagueResetChance) == (2, 0.25)
+    assert on.leagueExploiters
 
 
-def test_cli_starts_both_mains_from_a_curriculum(tmp_path, monkeypatch):
+def test_cli_takes_the_base_networks_from_a_curriculum(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
     runs = []
@@ -84,13 +74,14 @@ def test_cli_starts_both_mains_from_a_curriculum(tmp_path, monkeypatch):
     cli.main(["--name", "warm", "--curriculum", "warmup1"])
     ((config, _),) = runs
     assert (
-        config.startJack
+        config.baseJack
+        == config.base(Side.jack)
         == str(Curriculum.resultOf("warmup1", Side.jack))
         == str(tmp_path / "curricula" / "warmup1" / "jack.pt")
     )
-    assert config.startPolice == str(tmp_path / "curricula" / "warmup1" / "police.pt")
+    assert config.basePolice == str(tmp_path / "curricula" / "warmup1" / "police.pt")
     with pytest.raises(SystemExit):
-        cli.main(["--name", "warm", "--curriculum", "warmup1", "--start-jack", "seeds/jack.pt"])
+        cli.main(["--name", "warm", "--curriculum", "warmup1", "--base-jack", "seeds/jack.pt"])
 
 
 def test_cli_status_prints_the_standings(tmp_path, monkeypatch, capsys):

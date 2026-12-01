@@ -11,6 +11,7 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 
 from rl.checkpoint import Checkpoint
 from rl.networks import NetworkKind, NetworkSpec
+from rl.paths import portable
 from rl.side import Side
 from tests.present import present
 from tests.rl.league.fakes import FakeMatches, FakeTrainer, ScriptedLeague, specOf
@@ -27,14 +28,19 @@ def isNetwork(spec: str) -> bool:
 
 
 def generationOf(spec: str) -> int | None:
-    """The generation whose (fake) training produced this checkpoint; None: not a snapshot."""
-    found = re.search(r"-g(\d+)(-exploiter)?-(jack|police)/last\.pt$", spec)
+    """The generation whose (fake) training produced this checkpoint; None: not a run's."""
+    found = re.search(r"-g(\d+)(-league)?(-exploiter)?-(jack|police)/last\.pt$", spec)
     return int(found.group(1)) if found else None
 
 
 def isExploiter(spec: str) -> bool:
-    """Whether this checkpoint is an exploiter's snapshot (fake training)."""
+    """Whether this checkpoint is a main exploiter's run (fake training)."""
     return re.search(r"-g\d+-exploiter-(jack|police)/last\.pt$", spec) is not None
+
+
+def isLeagueExploiter(spec: str) -> bool:
+    """Whether this checkpoint is a league exploiter's run (fake training)."""
+    return re.search(r"-g\d+-league-exploiter-(jack|police)/last\.pt$", spec) is not None
 
 
 def evenScore(jack: str, police: str) -> float:
@@ -88,7 +94,10 @@ def newLeague(
     """A league in tmp_path/league (or `location`) with scripted matches and
     training, making each player's policy once; its registry is open."""
     config.setdefault("evalGames", 10)
-    config.setdefault("network", NetworkSpec(hidden=8))
+    for side, option in ((Side.jack, "baseJack"), (Side.police, "basePolice")):
+        if option not in config:
+            base = tmp_path / "base" / f"{side.value}.pt"
+            config[option] = str(base if base.exists() else saveCheckpoint(base, side))
     leagueConfig = LeagueConfig(name=name, location=location or tmp_path / "league", **config)
     registry = Registry(paths.registryPath(leagueConfig.folder))
     return ScriptedLeague(leagueConfig, registry, play or FakeMatches(score), trainer or FakeTrainer(tmp_path / "runs"))
@@ -132,7 +141,7 @@ def addSnapshot(
 ) -> Player:
     """A finished training run of a generation that joined the population, as the league records one."""
     response = registry.startResponse(
-        generation, side, role, parent.id if parent else None, present(parent.path) if parent else "plain.pt"
+        generation, side, role, parent.id if parent else None, present(parent.path) if parent else "base.pt"
     )
     registry.finishResponse(response.id, run, f"{run}/last.pt", 0.5, 0.1)
     return registry.addChampion(present(registry.response(generation, side, role)))
@@ -174,17 +183,14 @@ ROCK_PAPER_SCISSORS = [[0.5, 1.0, 0.0], [0.0, 0.5, 1.0], [1.0, 0.0, 0.5]]
 PENNIES_TABLE = [[0.9, 0.3], [0.2, 0.6]]
 
 
-def onlyShares(nash: float = 0.0, main: float = 0.0, exploiter: float = 0.0, uniform: float = 0.0) -> dict[str, Any]:
+def onlyShares(selfPlay: float = 0.0, nash: float = 0.0, verification: float = 0.0) -> dict[str, Any]:
     """A main's opponent-mix shares (LeagueConfig's), every one not given 0."""
-    return {"nashShare": nash, "mainShare": main, "exploiterShare": exploiter, "uniformShare": uniform}
+    return {"selfPlayShare": selfPlay, "nashShare": nash, "verificationShare": verification}
 
 
-def exploiterParents(registry: Registry, side: Side) -> list[int | None]:
-    """Per generation, the generation of the snapshot the side's exploiter
-    continued from (None: from scratch)."""
-    return [
-        registry.player(b.parentId).generation if b.parentId else None for b in registry.responses(side, Role.exploiter)
-    ]
+def baseOf(tmp_path: Path, side: Side) -> str:
+    """The side's base network as newLeague makes it, as the registry records paths."""
+    return portable(tmp_path / "base" / f"{side.value}.pt")
 
 
 def ratesByRole(main: float, exploiter: Callable[[int], float]) -> Callable[[int, Side, Role], float]:
@@ -217,7 +223,7 @@ def standingsRows(text: str, side: Side) -> list[list[str]]:
 
 def isMain(spec: str) -> bool:
     """Whether this checkpoint is a main's snapshot (fake training)."""
-    return generationOf(spec) is not None and not isExploiter(spec)
+    return generationOf(spec) is not None and not isExploiter(spec) and not isLeagueExploiter(spec)
 
 
 def networkVsBots(jack: str, police: str) -> float:

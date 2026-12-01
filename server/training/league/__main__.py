@@ -3,7 +3,7 @@
 make league                         # run forever (resumes where it stopped)
 make league GENERATIONS=2 BUDGET=20000
 make league IMPORTS="training/seeds/a.pt training/seeds/b.pt"
-make league CURRICULUM=warmup1      # both mains start from that curriculum's networks
+make league CURRICULUM=warmup1      # the warm-up first; its networks are the league's base networks
 make league-status
 make league-best                    # each side's deployment pick to training/deploy/<name>/
 uv run --group train python -m training.league --help
@@ -22,7 +22,6 @@ from training.league.league import League
 from training.league.league_config import LeagueConfig
 from training.league.registry import Registry
 from training.league.standings import standings
-from training.network_arguments import addNetworkArguments, networkSpecOf
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -41,11 +40,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument(
         "--curriculum",
         default=None,
-        help="both mains start from this curriculum's networks (training/curricula/<name>/), "
-        "instead of --start-jack and --start-police",
+        help="the base networks are this curriculum's (training/curricula/<name>/), "
+        "instead of --base-jack and --base-police",
     )
-    # the plain networks (a run keeps its parent's): the league hands the spec on
-    addNetworkArguments(p, "the plain networks'")
     for f in options:
         flag = "--" + re.sub(r"([A-Z])", r"-\1", f.name).lower()  # evalGames -> --eval-games
         default, text = getattr(defaults, f.name), f.metadata["help"]
@@ -58,13 +55,11 @@ def main(argv: list[str] | None = None) -> None:
             p.add_argument(flag, type=valueType, default=default, dest=f.name, help=text)
     args = p.parse_args(argv)
     if args.curriculum is not None:
-        if args.startJack is not None or args.startPolice is not None:
-            p.error("--curriculum names both start checkpoints: leave out --start-jack and --start-police")
-        args.startJack, args.startPolice = (str(Curriculum.resultOf(args.curriculum, side)) for side in Side)
+        if args.baseJack is not None or args.basePolice is not None:
+            p.error("--curriculum names both base networks: leave out --base-jack and --base-police")
+        args.baseJack, args.basePolice = (str(Curriculum.resultOf(args.curriculum, side)) for side in Side)
 
-    config = LeagueConfig(
-        name=args.name, network=networkSpecOf(args), **{f.name: getattr(args, f.name) for f in options}
-    )
+    config = LeagueConfig(name=args.name, **{f.name: getattr(args, f.name) for f in options})
     with Registry(paths.registryPath(config.folder)) as registry:
         if args.status:
             print(standings(registry))

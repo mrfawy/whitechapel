@@ -16,6 +16,13 @@ def matchSeed(jackId: int, policeId: int) -> int:
     return 100_000 + 1_000 * jackId + policeId
 
 
+def probeSeed(generation: int, opponentId: int) -> int:
+    """The first game's seed of a main exploiter's probe or check against a
+    league player: the same generation and opponent get the same games, apart
+    from the table's matches."""
+    return 50_000_000 + 10_000 * generation + opponentId
+
+
 def play(jack: Policy, police: Policy, games: int, seed: int) -> MatchResult:
     """`games` whole games, seeds seed, seed+1, …; the same seeds give the same setups."""
     if jack.side != Side.jack or police.side != Side.police:

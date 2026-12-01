@@ -1,15 +1,13 @@
 import logging
-from typing import List, Optional
-import networkx as nx
-from pydantic import BaseModel
 
-from components.graph.BoardLocation import BoardLocation
+import networkx as nx
+
 from components.graph.PoliceLocation import PoliceLocation
 
 
 class PoliceGraph:
     def __init__(self, gPolice: nx.Graph):
-        super(PoliceGraph, self).__init__()
+        super().__init__()
         self.gPolice = gPolice
 
         logging.debug(self.gPolice.nodes)
@@ -22,12 +20,10 @@ class PoliceGraph:
             self.idx_id[i] = n
             self.id_idx[n] = i
 
-    def getYellowMarkedSpots(self) -> List[PoliceLocation]:
+    def getYellowMarkedSpots(self) -> list[PoliceLocation]:
         if not self.yellowMarkedSpots:
             self.yellowMarkedSpots = [
-                self.populatePoliceLoc(n)
-                for n in self.gPolice.nodes
-                if bool(self.gPolice.nodes[n]["marked"])
+                self.populatePoliceLoc(n) for n in self.gPolice.nodes if bool(self.gPolice.nodes[n]["marked"])
             ]
             logging.debug(f"yellow:{self.yellowMarkedSpots}")
         return self.yellowMarkedSpots
@@ -47,9 +43,9 @@ class PoliceGraph:
         )
         return self._locCache[id]
 
-    def getAllLocations(self) -> List[PoliceLocation]:
+    def getAllLocations(self) -> list[PoliceLocation]:
         return [self.populatePoliceLoc(n) for n in self.gPolice.nodes]
 
-    def getAdjCross(self, loc: PoliceLocation) -> List[PoliceLocation]:
+    def getAdjCross(self, loc: PoliceLocation) -> list[PoliceLocation]:
         ids = [n for n in nx.neighbors(self.gPolice, loc.id)]
         return [self.populatePoliceLoc(id) for id in ids]

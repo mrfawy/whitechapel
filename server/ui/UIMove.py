@@ -1,14 +1,12 @@
-from typing import Dict, Tuple
 import pygame
 
-from ui.utils import image
-
 from components.track.MoveTracker import MoveTracker
+from ui.utils import image
 
 
 class UIMove:
     def __init__(self, screen: pygame.Surface, moveTracker: MoveTracker):
-        super(UIMove, self).__init__()
+        super().__init__()
         self.screen = screen
         self.moveTracker = moveTracker
 

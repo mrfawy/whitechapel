@@ -27,8 +27,9 @@ def standings(registry: Registry) -> str:
     for side in Side:
         scores = deploymentScores(registry, side)
         if scores:
-            lines.append(f"{side.value} deployment pick (worst case against every opponent played):   "
-                         f"worst  average  opponents")
+            lines.append(
+                f"{side.value} deployment pick (worst case against every opponent played):   worst  average  opponents"
+            )
             for p, worst, average, opponents in scores[:5]:
                 lines.append(f"  {worst:6.0%}  {average:6.0%}  {opponents:4d}  {p.name}  {p.path}")
     finished = registry.generations(finishedOnly=True)

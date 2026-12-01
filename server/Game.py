@@ -1,7 +1,7 @@
-from enum import Enum
 import logging
 import sys
 import uuid
+from enum import Enum
 
 from pymitter import EventEmitter
 
@@ -43,8 +43,7 @@ class Game:
             end: GameEndState = self.fsm.currentState
             if end.reason == GameStatusReason.JackArrivedHideout:
                 return GameStatus.JACK_WON
-            else:
-                return GameStatus.JACK_LOST
+            return GameStatus.JACK_LOST
         return GameStatus.IN_PROGRESS
 
     def __init__(self, id=None, seed=None, belief: bool = True, options: GameOptions = GameOptions()):
@@ -75,26 +74,17 @@ class Game:
                     "jackLoc": getattr(self.trackingFacade.getJackLoc(), "id", None),  # None: reported Jack
                     "policeColorMap": self.policeColorMap,
                     "police": [
-                        {"id": k, "node": v.id}
-                        for k, v in self.trackingFacade.policeTracker._policeLoc.items()
+                        {"id": k, "node": v.id} for k, v in self.trackingFacade.policeTracker._policeLoc.items()
                     ],
-                    "kills": [
-                        n.id for n in self.trackingFacade.jackTracker.killHistory
-                    ],
-                    "clues": [
-                        n.id for n in self.trackingFacade.jackTracker.clueHistory
-                    ],
+                    "kills": [n.id for n in self.trackingFacade.jackTracker.killHistory],
+                    "clues": [n.id for n in self.trackingFacade.jackTracker.clueHistory],
                 },
             },
-            "highlightedCrossings": [
-                c.id for c in self.trackingFacade.getActiveCrossings()
-            ],
+            "highlightedCrossings": [c.id for c in self.trackingFacade.getActiveCrossings()],
             "highlightedSpots": [s.id for s in self.trackingFacade.getActiveSpots()],
             "highlightedEdges": [],  # kept until the web client is rebuilt on the play sessions (R12)
             "candidate": [
-                {"node": l.id, "score": s}
-                for l, s in self.trackingFacade.getJackLocBelief().items()
-                if s > 0
+                {"node": l.id, "score": s} for l, s in self.trackingFacade.getJackLocBelief().items() if s > 0
             ],
         }
         return gameState

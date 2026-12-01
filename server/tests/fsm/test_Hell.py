@@ -1,14 +1,14 @@
+import random
+
 import pytest
 from pymitter import EventEmitter
+
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
 from fsm.EscapeTheNight import EscapeTheNight
 from fsm.GameFSM import GameFSM
-
 from fsm.Hell import Hell
-from fsm.Level1State import Level1State
 from fsm.LevelConfig import LevelConfig
-import random
 
 
 # blank level
@@ -40,17 +40,13 @@ def test_jack_corpseOnSideWalk():
     tf = TrackingFacade(ee, gf)
 
     priorKills = random.sample(gf.getMarkedSpots_red(), 3)
-    lxConfig = LevelConfig(
-        availableCoachMoves=1, availableAlleyMoves=1, priorKillLocations=priorKills
-    )
+    lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, priorKillLocations=priorKills)
     s = Hell(ee, tf, gf, lxConfig)
     s.onEntry()
 
     # check jack
     assert tf.getJackLoc()
-    assert (
-        tf.getJackLoc() in gf.getMarkedSpots_red() and tf.getJackLoc() not in priorKills
-    )
+    assert tf.getJackLoc() in gf.getMarkedSpots_red() and tf.getJackLoc() not in priorKills
 
 
 # check Police placed some according To Prior
@@ -63,9 +59,7 @@ def test_police_alarmWhistle():
     assert len(y) == 7
     # sample 5 not at all yellow
     priorPolice = random.sample(ny, 5)
-    lxConfig = LevelConfig(
-        availableCoachMoves=1, availableAlleyMoves=1, priorPoliceLocations=priorPolice
-    )
+    lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, priorPoliceLocations=priorPolice)
     s = Hell(ee, tf, gf, lxConfig)
     s.onEntry()
     assert len(tf.getAllPoliceLocations()) == 5

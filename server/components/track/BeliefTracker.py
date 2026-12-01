@@ -42,7 +42,7 @@ keeps a sampling miss from ruling out the real hideout forever.
 """
 
 import logging
-from typing import Dict, FrozenSet, List, Optional, Union
+from typing import Union
 
 import networkx as nx
 import numpy as np
@@ -50,13 +50,13 @@ from pymitter import EventEmitter
 
 from components.graph.GraphFacade import GraphFacade
 from components.graph.JackLocation import JackLocation
+from components.track.belief.board_cache import adjacent, alley, distances
 from components.track.belief.Evidence import Evidence
 from components.track.belief.EvidenceKind import EvidenceKind
-from components.track.belief.MoveObs import MoveObs
-from components.track.belief.ParticleStep import ParticleStep
-from components.track.belief.Particles import Particles
-from components.track.belief.board_cache import adjacent, alley, distances
 from components.track.belief.log_math import logsumexp
+from components.track.belief.MoveObs import MoveObs
+from components.track.belief.Particles import Particles
+from components.track.belief.ParticleStep import ParticleStep
 from components.track.MoveTracker import MoveTracker
 from components.track.PoliceTracker import PoliceTracker
 from events.GameEvent import NightAdvanced
@@ -69,8 +69,6 @@ from events.JackEvent import (
     MoveKind,
 )
 from events.PoliceEvent import ArrestFailed
-
-
 
 Observation = Union[MoveObs, Evidence]
 
@@ -90,7 +88,7 @@ class BeliefTracker:
         hideoutFloor: float = 0.01,
         replayFactor: int = 10,
         replayAttempts: int = 3,
-        seed: Optional[int] = None,
+        seed: int | None = None,
         enabled: bool = True,
     ):
         """enabled=False: track nothing (no event listeners, no cost). For runs where
@@ -110,7 +108,7 @@ class BeliefTracker:
         self.replayAttempts = replayAttempts
         self.rng = np.random.default_rng(seed)
 
-        self.spots: List[JackLocation] = gf.getAllSpots()  # index == spot idx
+        self.spots: list[JackLocation] = gf.getAllSpots()  # index == spot idx
         self.S = len(self.spots)
         self.dist = distances(gf)
 
@@ -147,7 +145,7 @@ class BeliefTracker:
         particles = np.bincount(self.p.loc, minlength=self.S) / len(self.p)
         return (1 - self.supportMix) * particles + self.supportMix * uniform
 
-    def calcBelief(self) -> Dict[JackLocation, float]:
+    def calcBelief(self) -> dict[JackLocation, float]:
         return {l: float(p) for l, p in zip(self.spots, self.locBeliefVector())}
 
     def hideoutBeliefVector(self) -> np.ndarray:
@@ -162,7 +160,7 @@ class BeliefTracker:
             return np.zeros(self.S)
         return self.p.visited.mean(axis=0)
 
-    def calcHideoutBelief(self) -> Dict[JackLocation, float]:
+    def calcHideoutBelief(self) -> dict[JackLocation, float]:
         return {l: float(p) for l, p in zip(self.spots, self.hideoutBeliefVector())}
 
     def navGraph(self) -> nx.DiGraph:
@@ -195,9 +193,9 @@ class BeliefTracker:
     # ---------- event handlers ----------
 
     def resetNight(self):
-        self.starts: List[int] = []
-        self.log: List[Observation] = []  # this night's observations, for replay
-        self.p: Optional[Particles] = None
+        self.starts: list[int] = []
+        self.log: list[Observation] = []  # this night's observations, for replay
+        self.p: Particles | None = None
         self.support = np.zeros(self.S, dtype=bool)  # superset of possible spots
         self.coachLegDone = False  # first coach leg made, second pending
 
@@ -254,9 +252,7 @@ class BeliefTracker:
         post = prior * np.bincount(p.loc, weights=w, minlength=self.S)
         floor = prior * self.support
         if post.sum() > 0 and floor.sum() > 0:
-            self.hideoutBelief = (1 - self.hideoutFloor) * post / post.sum() + (
-                self.hideoutFloor * floor / floor.sum()
-            )
+            self.hideoutBelief = (1 - self.hideoutFloor) * post / post.sum() + (self.hideoutFloor * floor / floor.sum())
         elif floor.sum() > 0:
             self.hideoutBelief = floor / floor.sum()
 
@@ -267,9 +263,7 @@ class BeliefTracker:
         visited = np.zeros((n, self.S), dtype=bool)
         visited[:, self.starts] = True  # double event: both crime scenes are on his sheet
         hyp = self.rng.choice(self.S, size=n, p=self.hideoutBelief)
-        return Particles(
-            loc, visited, hyp, np.zeros((n, self.S), dtype=np.float32), loc[:, None]
-        )
+        return Particles(loc, visited, hyp, np.zeros((n, self.S), dtype=np.float32), loc[:, None])
 
     def _apply(self, obs: Observation):
         if self.p is None:
@@ -284,7 +278,7 @@ class BeliefTracker:
             return
         self.p = res
 
-    def _step(self, p: Particles, obs: Observation, refillTo: int) -> Optional[Particles]:
+    def _step(self, p: Particles, obs: Observation, refillTo: int) -> Particles | None:
         if isinstance(obs, MoveObs):
             p = self._move(p, obs.step, obs.police, obs.movesLeftAfter)
         else:
@@ -304,9 +298,7 @@ class BeliefTracker:
             p = p.take(self.rng.integers(0, len(p), size=refillTo))
         return p
 
-    def _move(
-        self, p: Particles, step: ParticleStep, police: FrozenSet[str], movesLeftAfter: int
-    ) -> Particles:
+    def _move(self, p: Particles, step: ParticleStep, police: frozenset[str], movesLeftAfter: int) -> Particles:
         newLoc = np.full(len(p), -1, dtype=np.int64)
         ll = p.ll.copy()
         # the second coach leg also depends on where the coach started
@@ -326,9 +318,7 @@ class BeliefTracker:
             g = self.rng.gumbel(size=(len(legal), len(members)))
             choice = np.argmax(logw[:, p.hyp[members]] + g, axis=0)
             if self.wanderMix > 0:  # sometimes a uniformly random legal step
-                logp = np.logaddexp(
-                    np.log1p(-self.wanderMix) + logp, np.log(self.wanderMix / len(legal))
-                )
+                logp = np.logaddexp(np.log1p(-self.wanderMix) + logp, np.log(self.wanderMix / len(legal)))
                 wander = self.rng.random(len(members)) < self.wanderMix
                 choice[wander] = self.rng.integers(0, len(legal), size=int(wander.sum()))
             newLoc[members] = legal[choice]
@@ -341,9 +331,7 @@ class BeliefTracker:
         p.visited[rows, p.loc] = True
         return p
 
-    def _destinations(
-        self, u: int, step: ParticleStep, police: FrozenSet[str], prev: int
-    ) -> List[int]:
+    def _destinations(self, u: int, step: ParticleStep, police: frozenset[str], prev: int) -> list[int]:
         """Where a Jack on spot u can go with this step (rulebook pp. 15, 19-20)."""
         if step == ParticleStep.NORMAL:
             return self._legalMoves(u, police)
@@ -355,7 +343,7 @@ class BeliefTracker:
             return [v for v in adjacent(self.gf, u) if v != prev]
         raise ValueError(step)
 
-    def _legalMoves(self, u: int, police: FrozenSet[str]) -> List[int]:
+    def _legalMoves(self, u: int, police: frozenset[str]) -> list[int]:
         # legal if at least one connecting path avoids every police-held crossing
         return [
             self.gf.gJack.id_idx[v]
@@ -363,7 +351,7 @@ class BeliefTracker:
             if any(not (p & police) for p in paths)
         ]
 
-    def _replay(self) -> Optional[Particles]:
+    def _replay(self) -> Particles | None:
         """Rebuild tonight's particles from the log with more particles."""
         for _ in range(self.replayAttempts):
             n = self.N * self.replayFactor

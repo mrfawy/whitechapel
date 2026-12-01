@@ -33,7 +33,7 @@ def playRandomly(env, seed: int, onDecision=None) -> dict:
     """A whole game with random legal actions; the total reward per side."""
     env.reset(seed=seed)
     rng = np.random.default_rng(seed)
-    total = {a: 0.0 for a in env.possible_agents}
+    total = dict.fromkeys(env.possible_agents, 0.0)
     for agent in env.agent_iter(5000):
         obs, reward, term, trunc, _ = env.last()
         total[agent] += reward
@@ -47,6 +47,7 @@ def playRandomly(env, seed: int, onDecision=None) -> dict:
 
 
 # ---------- the crossing-to-spot distances ----------
+
 
 def test_crossing_distances_agree_with_the_graph(gf):
     d = crossingDistances(gf)
@@ -73,6 +74,7 @@ def test_mid_street_crossings_get_finite_distances(gf):
 
 
 # ---------- each shaper ----------
+
 
 def test_jack_hideout_distance_is_minus_the_normalised_path_to_his_hideout(gf):
     env = WhitechapelEnv()
@@ -112,18 +114,24 @@ def test_the_belief_shapers_are_logs_of_the_belief_at_the_truth():
     tf = env.game.trackingFacade
     bt = tf.beliefTracker
     assert PoliceLocationBelief(1.0, 1e-3).potential(env.game) == pytest.approx(
-        np.log(bt.locBeliefVector()[tf.getJackLoc().idx] + 1e-3))
+        np.log(bt.locBeliefVector()[tf.getJackLoc().idx] + 1e-3)
+    )
     assert PoliceHideoutBelief(1.0, 1e-3).potential(env.game) == pytest.approx(
-        np.log(bt.hideoutBeliefVector()[tf.getJackGoal().idx] + 1e-3))
+        np.log(bt.hideoutBeliefVector()[tf.getJackGoal().idx] + 1e-3)
+    )
 
 
 # ---------- the sum of shapers ----------
+
 
 def test_the_default_shapers_follow_the_reward_config(gf):
     config = RewardConfig(jack_distance=1.0, police_distance=0.7, police_location=0.0, police_hideout=0.05)
     shapers = Potentials.fromConfig(config, gf).shapers
     assert [(type(s), s.weight) for s in shapers] == [
-        (JackHideoutDistance, 1.0), (PoliceJackDistance, 0.7), (PoliceHideoutBelief, 0.05)]  # weight 0: left out
+        (JackHideoutDistance, 1.0),
+        (PoliceJackDistance, 0.7),
+        (PoliceHideoutBelief, 0.05),
+    ]  # weight 0: left out
 
 
 def test_a_sides_potential_sums_only_its_own_shapers(gf):
@@ -165,6 +173,7 @@ def test_police_distance_shaping_telescopes(gf):  # R5: with gamma=1, total shap
 
 
 # ---------- the critic's distance fields ----------
+
 
 def test_the_critic_gets_the_distances_to_jack_and_his_hideout(gf):
     env = WhitechapelEnv()

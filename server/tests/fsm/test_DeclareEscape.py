@@ -39,7 +39,9 @@ def test_declaring_ends_the_night_and_narrows_the_hideout():
     assert tf.getNight() == 1
     hb = tf.beliefTracker.hideoutBeliefVector()
     assert hb[h.idx] > 0
-    assert set(np.flatnonzero(hb > 0.01)) <= {a.idx for a in GraphFacade().getAdjSpots(GraphFacade().populateSpot(START))}
+    assert set(np.flatnonzero(hb > 0.01)) <= {
+        a.idx for a in GraphFacade().getAdjSpots(GraphFacade().populateSpot(START))
+    }
 
 
 def test_staying_silent_ends_the_turn_and_reveals_nothing():

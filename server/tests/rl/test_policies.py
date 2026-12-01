@@ -6,10 +6,10 @@ import numpy as np
 import pytest
 
 from components.track.belief.board_cache import distances
-from rl.outcome import Outcome
-from rl.side import Side
-from rl.policies import REGISTRY, Policy, make, names
 from rl.env import WhitechapelEnv
+from rl.outcome import Outcome
+from rl.policies import REGISTRY, Policy, make, names
+from rl.side import Side
 
 
 def play(jack, police, seed, single_night=True, onJackTurn=None):
@@ -127,8 +127,10 @@ def test_evasive_jack_keeps_his_hideout_reachable():
 
 def test_heuristic_police_catch_more_than_random_police():
     def arrests(police):
-        envs = [play(make(Side.jack, "shortest_path"), make(Side.police, police), 300 + s, single_night=False)
-                for s in range(20)]
+        envs = [
+            play(make(Side.jack, "shortest_path"), make(Side.police, police), 300 + s, single_night=False)
+            for s in range(20)
+        ]
         return np.mean([e.infos[Side.jack]["outcome"] == Outcome.JACK_ARRESTED for e in envs])
 
     # whole games: the heuristic police's hideout belief narrows night after night

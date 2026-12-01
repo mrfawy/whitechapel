@@ -1,7 +1,5 @@
 """A running log of what happens in a game, read from the game's own events."""
 
-from typing import List, Optional, Tuple
-
 import pygame
 
 from events.GameEvent import ActorType, NightAdvanced
@@ -33,8 +31,8 @@ class EventLog:
 
     def __init__(self, game):
         self.game = game
-        self.lines: List[Tuple[str, str]] = []  # a whole game is at most ~1,600 lines
-        self.nightStart: Optional[int] = None  # where tonight's header went in the log
+        self.lines: list[tuple[str, str]] = []  # a whole game is at most ~1,600 lines
+        self.nightStart: int | None = None  # where tonight's header went in the log
         ee, tf = game.ee, game.trackingFacade
         # what happened during setup, before we were listening
         self.add(f"--- night {tf.getNight() + 1} ---", "white")
@@ -56,12 +54,17 @@ class EventLog:
         ee.on(JackMoved.id, self.onJackMoved)
         ee.on(JackArrivedHideout.id, self.onJackArrivedHideout)
         ee.on(JackHasNoValidMoves.id, lambda ev: self.add("Jack is out of moves", "orange"))
-        ee.on(PoliceMoved.id, lambda ev: self.add(
-            f"{officerName(ev.police.actorType)} moves", color(ev.police.actorType)))  # crossings: on the board
+        ee.on(
+            PoliceMoved.id, lambda ev: self.add(f"{officerName(ev.police.actorType)} moves", color(ev.police.actorType))
+        )  # crossings: on the board
         ee.on(ClueFound.id, lambda ev: officerSays(f"searches {spot(ev.at)}: CLUE"))
         ee.on(EmptyFound.id, lambda ev: officerSays(f"searches {spot(ev.at)}: empty"))
-        ee.on(ArrestFailed.id, lambda ev: self.add(
-            f"{officerName(ev.police.actorType)} arrests at {spot(ev.at)}: nobody", color(ev.police.actorType)))
+        ee.on(
+            ArrestFailed.id,
+            lambda ev: self.add(
+                f"{officerName(ev.police.actorType)} arrests at {spot(ev.at)}: nobody", color(ev.police.actorType)
+            ),
+        )
         ee.on(JackArrested.id, lambda ev: officerSays("ARRESTS JACK"))
 
     def add(self, text: str, color: str):

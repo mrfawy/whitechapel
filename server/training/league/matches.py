@@ -2,11 +2,11 @@
 
 import random
 
-from rl.outcome import Outcome
-from rl.side import Side
 from rl.env import WhitechapelEnv
+from rl.outcome import Outcome
 from rl.policies import Policy
 from rl.reward_config import RewardConfig
+from rl.side import Side
 from training.league.match_result import MatchResult
 
 
@@ -14,8 +14,9 @@ def play(jack: Policy, police: Policy, games: int, seed: int) -> MatchResult:
     """`games` whole games, seeds seed, seed+1, …; the same seeds give the same setups."""
     assert jack.side == Side.jack and police.side == Side.police
     belief = police.readsBelief
-    env = WhitechapelEnv(police_belief=belief,
-                         rewards=None if belief else RewardConfig(police_location=0.0, police_hideout=0.0))
+    env = WhitechapelEnv(
+        police_belief=belief, rewards=None if belief else RewardConfig(police_location=0.0, police_hideout=0.0)
+    )
     wins = arrests = 0
     for g in range(games):
         env.reset(seed=seed + g)

@@ -19,17 +19,17 @@ into a policy; that's what `--police`, `make watch JACK=…` etc. accept.
 from pathlib import Path
 from typing import List
 
-from rl.side import Side
 from rl.policies.base import Policy
-from rl.policies.mix import PolicyMix
 from rl.policies.jack import JACK_POLICIES
+from rl.policies.mix import PolicyMix
 from rl.policies.police import POLICE_POLICIES
+from rl.side import Side
 
 REGISTRY = {Side.jack: JACK_POLICIES, Side.police: POLICE_POLICIES}
 _REPO = Path(__file__).resolve().parents[3]
 
 
-def names(side: Side) -> List[str]:
+def names(side: Side) -> list[str]:
     """The scripted policies of a side, by name."""
     return sorted(REGISTRY[Side(side)])
 

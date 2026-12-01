@@ -1,5 +1,4 @@
 from enum import Enum
-from typing import List
 
 from components.graph.JackLocation import JackLocation
 from components.graph.PoliceLocation import PoliceLocation
@@ -7,7 +6,7 @@ from components.graph.PoliceLocation import PoliceLocation
 
 class Event:
     def __init__(self, id):
-        super(Event, self).__init__()
+        super().__init__()
         self.id = id
 
 
@@ -15,7 +14,7 @@ class GameReset(Event):
     id = "game.reset"
 
     def __init__(self):
-        super(GameReset, self).__init__(id)
+        super().__init__(id)
 
 
 class ActorType(str, Enum):
@@ -31,7 +30,7 @@ class NightAdvanced(Event):
     id = "game.night.advanced"
 
     def __init__(self, night: int):
-        super(NightAdvanced, self).__init__(id)
+        super().__init__(id)
         self.night = night
 
 
@@ -39,7 +38,7 @@ class ActorActivated(Event):
     id = "game.actor.activate"
 
     def __init__(self, actorType: ActorType):
-        super(ActorActivated, self).__init__(id)
+        super().__init__(id)
         self.actorType = actorType
 
 
@@ -47,21 +46,21 @@ class SpotActivated(Event):
     id = "game.spot.activate"
 
     def __init__(self, spot: JackLocation):
-        super(SpotActivated, self).__init__(id)
+        super().__init__(id)
         self.spot = spot
 
 
 class MultiSpotActivated(Event):
     id = "game.spot.multi-activate"
 
-    def __init__(self, spots: List[JackLocation]):
-        super(MultiSpotActivated, self).__init__(id)
+    def __init__(self, spots: list[JackLocation]):
+        super().__init__(id)
         self.spots = spots
 
 
 class MultiCrossingActivated(Event):
     id = "game.cross.multi-activate"
 
-    def __init__(self, crossings: List[PoliceLocation]):
-        super(MultiCrossingActivated, self).__init__(id)
+    def __init__(self, crossings: list[PoliceLocation]):
+        super().__init__(id)
         self.crossings = crossings

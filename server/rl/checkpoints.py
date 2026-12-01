@@ -14,16 +14,16 @@ of the same name. To play a checkpoint, make it a policy:
 """
 
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 
 import torch
 
-from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.networks import build
+from rl.side import Side
 
 
-def save(path: Path, side: Side, actor, critic, net: str, hidden: int, layers: int, meta: Dict[str, Any]):
+def save(path: Path, side: Side, actor, critic, net: str, hidden: int, layers: int, meta: dict[str, Any]):
     path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(
         {
@@ -39,13 +39,19 @@ def save(path: Path, side: Side, actor, critic, net: str, hidden: int, layers: i
     )
 
 
-def loadActor(path: Path, env: Optional[WhitechapelEnv] = None) -> Tuple[Any, Side, Dict[str, Any]]:
+def loadActor(path: Path, env: WhitechapelEnv | None = None) -> tuple[Any, Side, dict[str, Any]]:
     """The actor of a checkpoint, ready to play (eval mode), its side, and its meta."""
     ck = torch.load(path, map_location="cpu")
     side = Side(ck["side"])
     env = env or WhitechapelEnv()
-    actor, _ = build(ck.get("net", "mlp"), side, env.observation_space(side),
-                     env.action_space(side).n, ck["hidden"], ck.get("layers", 0))
+    actor, _ = build(
+        ck.get("net", "mlp"),
+        side,
+        env.observation_space(side),
+        env.action_space(side).n,
+        ck["hidden"],
+        ck.get("layers", 0),
+    )
     actor.load_state_dict(ck["actor"])
     actor.eval()
     return actor, side, ck.get("meta", {})

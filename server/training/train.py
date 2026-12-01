@@ -29,13 +29,12 @@ import argparse
 import functools
 import random
 import time
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Optional
 
 import numpy as np
 import torch
-from torch.distributions import Categorical
 from tianshou.algorithm import PPO
 from tianshou.algorithm.modelfree.reinforce import ProbabilisticActorPolicy
 from tianshou.algorithm.optim import AdamOptimizerFactory
@@ -43,13 +42,14 @@ from tianshou.data import Collector, VectorReplayBuffer
 from tianshou.env import SubprocVectorEnv
 from tianshou.trainer import OnPolicyTrainerParams
 from tianshou.utils import TensorboardLogger
+from torch.distributions import Categorical
 from torch.utils.tensorboard import SummaryWriter
 
 from rl import checkpoints
-from rl.side import Side
 from rl.networks import NETS, build
 from rl.policies import Policy, make, names
 from rl.reward_config import RewardConfig
+from rl.side import Side
 from rl.single_agent import SingleAgentEnv
 from training.train_result import TrainResult
 
@@ -58,8 +58,9 @@ TB_LOGS = Path(__file__).parent / "logs" / "tb"
 METRICS = ("win", "arrest")
 
 
-def envFactory(side: Side, opponent: Policy, single_night: bool, fixedSeed: Optional[int],
-               rewards: RewardConfig, belief: bool) -> Callable[[], SingleAgentEnv]:
+def envFactory(
+    side: Side, opponent: Policy, single_night: bool, fixedSeed: int | None, rewards: RewardConfig, belief: bool
+) -> Callable[[], SingleAgentEnv]:
     """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
     return functools.partial(
         SingleAgentEnv,
@@ -112,7 +113,7 @@ def runName(args, side: Side, opponent: Policy) -> str:
     return f"{name}-{datetime.now():%Y%m%d-%H%M%S}"
 
 
-def initFrom(args, side: Side) -> Optional[dict]:
+def initFrom(args, side: Side) -> dict | None:
     """The checkpoint to start from (--init), checked to be this side's. Its
     network shape replaces --net/--hidden/--layers."""
     if not args.init:
@@ -129,32 +130,52 @@ def initFrom(args, side: Side) -> Optional[dict]:
 def parseArgs(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--side", choices=[s.value for s in Side], default="jack", help="the learner")
-    p.add_argument("--opponent", default="random",
-                   help="the other side's policy: a name (jack: %s; police: %s) or a checkpoint .pt"
-                        % (", ".join(names(Side.jack)), ", ".join(names(Side.police))))
+    p.add_argument(
+        "--opponent",
+        default="random",
+        help="the other side's policy: a name (jack: %s; police: %s) or a checkpoint .pt"
+        % (", ".join(names(Side.jack)), ", ".join(names(Side.police))),
+    )
     p.add_argument("--episode", choices=["night", "game"], default="night", help="one night or the whole game")
     p.add_argument("--metric", choices=METRICS, default="win", help="learner win rate, or arrest rate")
     p.add_argument("--target", type=float, default=0.20, help="required gain over a random learner")
     p.add_argument("--pass-at", type=float, default=None, help="absolute rate to reach instead of --target")
-    p.add_argument("--full-budget", action="store_true",
-                   help="train for the whole budget instead of stopping once the run passes (the league)")
+    p.add_argument(
+        "--full-budget",
+        action="store_true",
+        help="train for the whole budget instead of stopping once the run passes (the league)",
+    )
     p.add_argument("--decisions", type=int, default=300_000, help="budget in learner decisions")
     p.add_argument("--epoch", type=int, default=20_000, help="decisions between evaluations")
     p.add_argument("--envs", type=int, default=7)
     p.add_argument("--eval-episodes", type=int, default=100)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--fixed-seed", type=int, default=None,
-                   help="pipeline check: replay this one game every episode")
-    p.add_argument("--jack-distance", type=float, default=RewardConfig().jack_distance,
-                   help="weight of Jack's distance-to-hideout shaping (R5)")
-    p.add_argument("--police-distance", type=float, default=RewardConfig().police_distance,
-                   help="weight of the police's nearest-officer-to-Jack shaping (R5)")
-    p.add_argument("--net", choices=NETS, default="gnn",
-                   help="mlp (flat, B6), gnn (R3: neighbours averaged) or gat (R3: GATv2 attention)")
+    p.add_argument("--fixed-seed", type=int, default=None, help="pipeline check: replay this one game every episode")
+    p.add_argument(
+        "--jack-distance",
+        type=float,
+        default=RewardConfig().jack_distance,
+        help="weight of Jack's distance-to-hideout shaping (R5)",
+    )
+    p.add_argument(
+        "--police-distance",
+        type=float,
+        default=RewardConfig().police_distance,
+        help="weight of the police's nearest-officer-to-Jack shaping (R5)",
+    )
+    p.add_argument(
+        "--net",
+        choices=NETS,
+        default="gnn",
+        help="mlp (flat, B6), gnn (R3: neighbours averaged) or gat (R3: GATv2 attention)",
+    )
     p.add_argument("--hidden", type=int, default=None, help="width (default: mlp 256, gnn 64)")
     p.add_argument("--layers", type=int, default=2, help="gnn message-passing layers (0: per-node head)")
-    p.add_argument("--init", default=None,
-                   help="start from this checkpoint (e.g. the previous warm-up stage's network); its network shape wins")
+    p.add_argument(
+        "--init",
+        default=None,
+        help="start from this checkpoint (e.g. the previous warm-up stage's network); its network shape wins",
+    )
     return p.parse_args(argv)
 
 
@@ -167,23 +188,30 @@ def main(argv=None):
     run(args, opponent)
 
 
-def run(args, opponent: Policy, runPrefix: Optional[str] = None) -> TrainResult:
+def run(args, opponent: Policy, runPrefix: str | None = None) -> TrainResult:
     """Train `args.side` against the frozen `opponent` (any Policy, e.g. a mix)."""
     side = Side(args.side)
     init = initFrom(args, side)
     belief = side == Side.police or opponent.readsBelief
     rewards = RewardConfig(jack_distance=args.jack_distance, police_distance=args.police_distance)
     if not belief:  # no belief to shape police rewards with
-        rewards = RewardConfig(jack_distance=args.jack_distance, police_distance=args.police_distance,
-                               police_location=0.0, police_hideout=0.0)
+        rewards = RewardConfig(
+            jack_distance=args.jack_distance,
+            police_distance=args.police_distance,
+            police_location=0.0,
+            police_hideout=0.0,
+        )
     makeEnv = envFactory(side, opponent, args.episode == "night", args.fixed_seed, rewards, belief)
 
     torch.manual_seed(args.seed)
     baseline = randomRate(makeEnv, side, args.metric, args.eval_episodes)
     passAt = args.pass_at if args.pass_at is not None else baseline + args.target
     what = f"{args.metric} rate"
-    print(f"a random {side.value} has a {what} of {baseline:.1%} against {opponent.name} "
-          f"({args.episode}); pass at {passAt:.1%}", flush=True)
+    print(
+        f"a random {side.value} has a {what} of {baseline:.1%} against {opponent.name} "
+        f"({args.episode}); pass at {passAt:.1%}",
+        flush=True,
+    )
 
     probe = makeEnv()
     hidden = args.hidden or (256 if args.net == "mlp" else 64)
@@ -238,16 +266,27 @@ def run(args, opponent: Policy, runPrefix: Optional[str] = None) -> TrainResult:
         # from the real outcomes the test envs counted, not from returns (shaping
         # can push a lost game's return above 0)
         nonlocal lastRate
-        lastRate = rate(side, args.metric, *(sum(testEnvs.get_env_attr(c))
-                                              for c in ("finishedEpisodes", "jackWins", "arrests")))
+        lastRate = rate(
+            side, args.metric, *(sum(testEnvs.get_env_attr(c)) for c in ("finishedEpisodes", "jackWins", "arrests"))
+        )
         writer.add_scalar(f"eval/{args.metric}_rate", lastRate, envStep)
-        print(f"{envStep:>8} decisions  {time.time() - start:6.0f}s  {what} {lastRate:.1%} "
-              f"(random {baseline:.1%}, pass at {passAt:.1%})", flush=True)
+        print(
+            f"{envStep:>8} decisions  {time.time() - start:6.0f}s  {what} {lastRate:.1%} "
+            f"(random {baseline:.1%}, pass at {passAt:.1%})",
+            flush=True,
+        )
         return lastRate
 
     def saveCheckpoint(fileName: str, value: float):
-        meta = {"run": runId, "decisions": envStep, "win_rate" if args.metric == "win" else "arrest_rate": value,
-                "metric": args.metric, "opponent": args.opponent, "init": args.init, "args": vars(args)}
+        meta = {
+            "run": runId,
+            "decisions": envStep,
+            "win_rate" if args.metric == "win" else "arrest_rate": value,
+            "metric": args.metric,
+            "opponent": args.opponent,
+            "init": args.init,
+            "args": vars(args),
+        }
         checkpoints.save(runCheckpoints / fileName, side, actor, critic, args.net, hidden, args.layers, meta)
 
     result = algorithm.run_training(

@@ -1,5 +1,5 @@
 import logging
-from typing import List, Optional
+
 from pymitter import EventEmitter
 
 from commands.Command import Command, Noop
@@ -9,9 +9,7 @@ from components.track.TrackingFacade import TrackingFacade
 
 
 class State:
-    def __init__(
-        self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade
-    ):
+    def __init__(self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade):
         self.ee = ee
         self.trackingFacade = trackingFacade
         self.graphFacade = graphFacade
@@ -28,5 +26,5 @@ class State:
     def onExit(self):
         pass
 
-    def getAvailableCommands(self, actor: Actor) -> List[Command]:
+    def getAvailableCommands(self, actor: Actor) -> list[Command]:
         return [Noop()]

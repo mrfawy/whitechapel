@@ -1,6 +1,5 @@
 import logging
 from collections import deque
-from typing import List, Optional
 
 from pymitter import EventEmitter
 
@@ -42,7 +41,7 @@ class CluesAndSuspicion(State):
         graphFacade: GraphFacade,
         levelConfig: LevelConfig,
     ):
-        super(CluesAndSuspicion, self).__init__(ee, trackingFacade, graphFacade)
+        super().__init__(ee, trackingFacade, graphFacade)
         self.id = "CluesAndSuspicion"
         self.levelConfig = levelConfig
         self.queue = deque(
@@ -54,7 +53,7 @@ class CluesAndSuspicion(State):
                 ActorType.police_5,
             ]
         )
-        self.searched: List[JackLocation] = []  # inspected (empty) by this officer
+        self.searched: list[JackLocation] = []  # inspected (empty) by this officer
         self.searching = False  # committed to searching: arrest no longer allowed
 
     def onEntry(self):
@@ -64,14 +63,14 @@ class CluesAndSuspicion(State):
     def onExit(self):
         self.ee.emit(MultiSpotActivated.id, MultiSpotActivated([]))
 
-    def adjacentSpots(self) -> List[JackLocation]:
+    def adjacentSpots(self) -> list[JackLocation]:
         loc = self.trackingFacade.getPoliceLocation(self.trackingFacade.getActiveActor())
         return self.graphFacade.adjSpots(loc) if loc else []
 
-    def choosableSpots(self) -> List[JackLocation]:
+    def choosableSpots(self) -> list[JackLocation]:
         return [s for s in self.adjacentSpots() if s not in self.searched]
 
-    def nextOfficer(self) -> Optional[State]:
+    def nextOfficer(self) -> State | None:
         """Activate the next officer who has something to decide, or end the phase."""
         while self.queue:
             self.ee.emit(ActorActivated.id, ActorActivated(self.queue.popleft()))
@@ -79,50 +78,45 @@ class CluesAndSuspicion(State):
             if self.adjacentSpots():
                 self.ee.emit(MultiSpotActivated.id, MultiSpotActivated(self.choosableSpots()))
                 return None
-        return es.EscapeTheNight(
-            self.ee, self.trackingFacade, self.graphFacade, self.levelConfig
-        )
+        return es.EscapeTheNight(self.ee, self.trackingFacade, self.graphFacade, self.levelConfig)
 
-    def getAvailableCommands(self, actor: Actor) -> List[Command]:
+    def getAvailableCommands(self, actor: Actor) -> list[Command]:
         if actor != self.trackingFacade.getActiveActor():
             return [Noop()]
         police = PoliceActor(actorType=actor.actorType)
         spots = self.choosableSpots()
-        cmds: List[Command] = [PoliceSearch(police=police, at=s) for s in spots]
+        cmds: list[Command] = [PoliceSearch(police=police, at=s) for s in spots]
         if not self.searching:
             cmds += [PoliceArrest(police=police, at=s) for s in spots]
         return cmds
 
     def isLegal(self, cmd: Command, actor: Actor) -> bool:
         return any(
-            type(c) is type(cmd) and c.at == cmd.at
-            for c in self.getAvailableCommands(actor)
-            if not isinstance(c, Noop)
+            type(c) is type(cmd) and c.at == cmd.at for c in self.getAvailableCommands(actor) if not isinstance(c, Noop)
         )
 
     def processCmd(self, cmd: Command, actor: Actor):
         if actor != self.trackingFacade.getActiveActor():
-            return
+            return None
         if not self.isLegal(cmd, actor):
             logging.warning(
-                f"illegal command {cmd} for {actor.actorType}, "
-                f"expecting one of {self.getAvailableCommands(actor)}"
+                f"illegal command {cmd} for {actor.actorType}, expecting one of {self.getAvailableCommands(actor)}"
             )
-            return
+            return None
 
         reported = self.levelConfig.jackReported
         if reported and getattr(cmd, "clue" if isinstance(cmd, PoliceSearch) else "arrested") is None:
             logging.warning(f"{cmd} needs its result: Jack is reported, so the engine can't tell")
-            return
+            return None
         if isinstance(cmd, PoliceArrest):
-            if (cmd.arrested if reported else self.trackingFacade.getJackLoc() == cmd.at):
+            if cmd.arrested if reported else self.trackingFacade.getJackLoc() == cmd.at:
                 self.ee.emit(JackArrested.id, JackArrested())
-                return
+                return None
             self.ee.emit(ArrestFailed.id, ArrestFailed(cmd.police, cmd.at))
             return self.nextOfficer()
 
         # PoliceSearch
-        if (cmd.clue if reported else self.trackingFacade.isClue(cmd.at)):
+        if cmd.clue if reported else self.trackingFacade.isClue(cmd.at):
             self.ee.emit(ClueFound.id, ClueFound(cmd.at))
             return self.nextOfficer()
         self.ee.emit(EmptyFound.id, EmptyFound(cmd.at))

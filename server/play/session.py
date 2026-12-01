@@ -1,7 +1,5 @@
 import random
-from typing import Dict, List, Optional
 
-from Game import Game, GameStatus
 from commands.Command import Command
 from commands.GameCommands import NightSetup
 from commands.PoliceCommands import PoliceArrest, PoliceSearch
@@ -9,6 +7,7 @@ from components.track.Actor import Actor
 from events.GameEvent import ActorType
 from fsm.GameOptions import GameOptions
 from fsm.Hell import Hell
+from Game import Game, GameStatus
 from play.labels import describe
 from play.policy_view import PolicyView
 from play.seat import Seat
@@ -35,9 +34,15 @@ class Session:
     police vs mirrored Jack), `assistJack` (human Jack vs mirrored police).
     """
 
-    def __init__(self, jack: Seat, police: Seat, jackPolicy: Optional[str] = None,
-                 policePolicy: Optional[str] = None, seed: Optional[int] = None):
-        self.seats: Dict[Side, Seat] = {Side.jack: Seat(jack), Side.police: Seat(police)}
+    def __init__(
+        self,
+        jack: Seat,
+        police: Seat,
+        jackPolicy: str | None = None,
+        policePolicy: str | None = None,
+        seed: int | None = None,
+    ):
+        self.seats: dict[Side, Seat] = {Side.jack: Seat(jack), Side.police: Seat(police)}
         specs = {Side.jack: jackPolicy, Side.police: policePolicy}
         for side, seat in self.seats.items():
             if seat == Seat.policy and not specs[side]:
@@ -51,24 +56,24 @@ class Session:
         self.game = Game(seed=seed, options=options)
         self.view = PolicyView(self.game, Encoding(self.game.graphFacade))
         self.rng = random.Random(seed)
-        self.policies: Dict[Side, Policy] = {side: make(side, spec) for side, spec in specs.items() if spec}
+        self.policies: dict[Side, Policy] = {side: make(side, spec) for side, spec in specs.items() if spec}
         for policy in self.policies.values():
             policy.startEpisode(self.rng)
 
     # ---------- the modes ----------
 
     @classmethod
-    def watch(cls, jackPolicy: str, policePolicy: str, seed: Optional[int] = None) -> "Session":
+    def watch(cls, jackPolicy: str, policePolicy: str, seed: int | None = None) -> "Session":
         """Two policies play each other; the setup is random."""
         return cls(Seat.policy, Seat.policy, jackPolicy, policePolicy, seed)
 
     @classmethod
-    def assistPolice(cls, policePolicy: Optional[str] = None, seed: Optional[int] = None) -> "Session":
+    def assistPolice(cls, policePolicy: str | None = None, seed: int | None = None) -> "Session":
         """The person plays the police at a physical board; Jack is mirrored."""
         return cls(Seat.mirrored, Seat.human, None, policePolicy, seed)
 
     @classmethod
-    def assistJack(cls, jackPolicy: Optional[str] = None, seed: Optional[int] = None) -> "Session":
+    def assistJack(cls, jackPolicy: str | None = None, seed: int | None = None) -> "Session":
         """The person plays Jack at a physical board; the police are mirrored."""
         return cls(Seat.human, Seat.mirrored, jackPolicy, None, seed)
 
@@ -93,18 +98,18 @@ class Session:
         return not self.over and isinstance(self.game.fsm.currentState, Hell)
 
     @property
-    def sideToMove(self) -> Optional[Side]:
+    def sideToMove(self) -> Side | None:
         if self.over or self.inSetup:
             return None
         return self.view.agent_selection
 
     @property
-    def seatToMove(self) -> Optional[Seat]:
+    def seatToMove(self) -> Seat | None:
         side = self.sideToMove
         return self.seats[side] if side else None
 
     @property
-    def actor(self) -> Optional[ActorType]:
+    def actor(self) -> ActorType | None:
         """Who acts: Jack, or the police officer whose turn it is (None before the
         first night's setup)."""
         active = self.game.trackingFacade.getActiveActor()
@@ -112,12 +117,12 @@ class Session:
 
     # ---------- the setup ----------
 
-    def setupRules(self) -> Optional[Hell]:
+    def setupRules(self) -> Hell | None:
         """While the night waits for its setup: what the rules allow (officers'
         crossings, murder spots and count, whether the hideout is needed)."""
         return self.game.fsm.currentState if self.inSetup else None
 
-    def setup(self, setup: NightSetup) -> List[str]:
+    def setup(self, setup: NightSetup) -> list[str]:
         """Enter the night's setup; returns why it's illegal (empty: applied)."""
         rules = self.setupRules()
         if rules is None:
@@ -129,15 +134,16 @@ class Session:
 
     # ---------- moves ----------
 
-    def options(self) -> List[Command]:
+    def options(self) -> list[Command]:
         """The legal commands of whoever acts now (for a mirrored Jack: what he
         can be seen doing; searches and arrests still need their result)."""
         if self.sideToMove is None:
             return []
-        return [c for c in self.game.fsm.getAvailableCommands(Actor(actorType=self.actor))
-                if type(c).__name__ != "Noop"]
+        return [
+            c for c in self.game.fsm.getAvailableCommands(Actor(actorType=self.actor)) if type(c).__name__ != "Noop"
+        ]
 
-    def play(self, cmd: Command) -> List[str]:
+    def play(self, cmd: Command) -> list[str]:
         """Play a command for the side to move; returns why it's refused (empty: played)."""
         if self.sideToMove is None:
             return ["nobody moves now" + (": the game is over" if self.over else ": enter the night's setup")]
@@ -151,7 +157,7 @@ class Session:
         self._process(cmd)
         return []
 
-    def suggest(self, k: int = 3) -> List[Suggestion]:
+    def suggest(self, k: int = 3) -> list[Suggestion]:
         """The policy's top moves for the side to move (a human seat with a policy)."""
         side = self.sideToMove
         if side is None or side not in self.policies or self.seats[side] == Seat.mirrored:
@@ -165,7 +171,7 @@ class Session:
         action = policy.act(self.view, random.Random(self.rng.random()))  # a bot picks one
         return [Suggestion(legal[action], None, describe(legal[action]))]
 
-    def step(self) -> Optional[Command]:
+    def step(self) -> Command | None:
         """One move by the policy seat to move; None if it isn't a policy's turn."""
         side = self.sideToMove
         if side is None or self.seats[side] != Seat.policy:
@@ -175,7 +181,7 @@ class Session:
         self._process(cmd)
         return cmd
 
-    def advance(self, limit: int = 10_000) -> List[Command]:
+    def advance(self, limit: int = 10_000) -> list[Command]:
         """Let the policy seats move until someone else must act (or the game ends)."""
         played = []
         while len(played) < limit:

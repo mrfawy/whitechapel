@@ -8,10 +8,10 @@ from pettingzoo.test import api_test
 
 from commands.PoliceCommands import PoliceActor
 from components.track.belief.board_cache import distances
-from rl.outcome import Outcome
-from rl.side import Side
 from rl.env import WhitechapelEnv
+from rl.outcome import Outcome
 from rl.reward_config import RewardConfig
+from rl.side import Side
 
 
 @pytest.fixture(scope="module")
@@ -23,7 +23,7 @@ def play(env, seed, jack="random", police="random", maxSteps=5000):
     """Play one episode. Policies: 'random' or a function (env, legal) -> action."""
     rng = random.Random(seed)
     env.reset(seed=seed)
-    trace, total = [], {a: 0.0 for a in env.possible_agents}
+    trace, total = [], dict.fromkeys(env.possible_agents, 0.0)
     for agent in env.agent_iter(maxSteps):
         obs, reward, term, trunc, info = env.last()
         total[agent] += reward

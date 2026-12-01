@@ -1,7 +1,6 @@
 """The board's links, for message passing."""
 
 from functools import lru_cache
-from typing import Tuple
 
 import numpy as np
 import torch
@@ -12,7 +11,7 @@ RELATIONS = ("board", "jack", "police")
 
 
 @lru_cache(maxsize=1)
-def adjacency() -> Tuple[int, int, torch.Tensor]:
+def adjacency() -> tuple[int, int, torch.Tensor]:
     """(S, C, A) with A: (relations, N, N), each row averaging over the neighbours.
     Spot idx i is node i, crossing idx j is node S + j."""
     gf = GraphFacade()
@@ -39,7 +38,7 @@ def neighbourMean(A: torch.Tensor, h: torch.Tensor) -> torch.Tensor:
 
 
 @lru_cache(maxsize=1)
-def edges() -> Tuple[torch.Tensor, ...]:
+def edges() -> tuple[torch.Tensor, ...]:
     """Per relation, the links as a (2, E) index tensor (source row 0, target
     row 1), both directions, no self-loops: what attention layers walk."""
     _, _, A = adjacency()

@@ -1,17 +1,15 @@
 """Board facts the belief tracker (and others) need often. The board never
 changes, so each is computed once per process."""
 
-from typing import Dict, List, Optional
-
 import networkx as nx
 import numpy as np
 
 from components.graph.GraphFacade import GraphFacade
 
-_DIST: Optional[np.ndarray] = None  # spot-to-spot shortest path lengths, by spot idx
-_ADJ: Dict[int, List[int]] = {}  # spot idx -> adjacent spot idxs (police ignored)
-_ALLEY: Dict[int, List[int]] = {}  # spot idx -> alley destination idxs
-_CROSSING_DIST: Optional[np.ndarray] = None  # crossing idx x spot idx -> path length
+_DIST: np.ndarray | None = None  # spot-to-spot shortest path lengths, by spot idx
+_ADJ: dict[int, list[int]] = {}  # spot idx -> adjacent spot idxs (police ignored)
+_ALLEY: dict[int, list[int]] = {}  # spot idx -> alley destination idxs
+_CROSSING_DIST: np.ndarray | None = None  # crossing idx x spot idx -> path length
 
 
 def distances(gf: GraphFacade) -> np.ndarray:
@@ -28,19 +26,17 @@ def distances(gf: GraphFacade) -> np.ndarray:
     return _DIST
 
 
-def adjacent(gf: GraphFacade, u: int) -> List[int]:
+def adjacent(gf: GraphFacade, u: int) -> list[int]:
     """Spots next to spot u, police ignored (a coach leg)."""
     if u not in _ADJ:
         _ADJ[u] = [v.idx for v in gf.getAdjSpots(gf.gJack.populateJackLoc(gf.gJack.idx_id[u]))]
     return _ADJ[u]
 
 
-def alley(gf: GraphFacade, u: int) -> List[int]:
+def alley(gf: GraphFacade, u: int) -> list[int]:
     """Where an alley move from spot u can go."""
     if u not in _ALLEY:
-        _ALLEY[u] = [
-            v.idx for v in gf.getAlleyDestinations(gf.gJack.populateJackLoc(gf.gJack.idx_id[u]))
-        ]
+        _ALLEY[u] = [v.idx for v in gf.getAlleyDestinations(gf.gJack.populateJackLoc(gf.gJack.idx_id[u]))]
     return _ALLEY[u]
 
 

@@ -1,11 +1,11 @@
 import random
 
 from commands.PoliceCommands import PoliceActor
-from rl.side import Side
 from rl.encoding import OFFICERS
 from rl.env import WhitechapelEnv
 from rl.policies import board
 from rl.policies.base import Policy
+from rl.side import Side
 
 
 class HeuristicPolice(Policy):

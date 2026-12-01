@@ -1,27 +1,28 @@
+from collections import deque
 from itertools import islice
+
 import networkx as nx
 from networkx.algorithms.flow import shortest_augmenting_path
-from collections import deque
 
 
 def isCrossing(g: nx.Graph, nodeIdx):
-    return g.nodes[nodeIdx]['type'] == 'crossing'
+    return g.nodes[nodeIdx]["type"] == "crossing"
 
 
 def isSpot(g: nx.Graph, nodeIdx):
-    return g.nodes[nodeIdx]['type'] == 'spot'
+    return g.nodes[nodeIdx]["type"] == "spot"
 
 
 def findAlleyAdjacentSpots(g: nx.Graph, nodeIdx):
     res = []
-    for alley in g.graph['alleys']:
+    for alley in g.graph["alleys"]:
         if nodeIdx in alley:
             res.extend(alley)
     res = list(set(res))
-    if 'NA' in res:
+    if "NA" in res:
         print("found NA values in Alleys, possible problems with graph definition!!")
     # sorted: set order varies between processes, which breaks seeded games
-    res = sorted(r for r in res if r != nodeIdx and r != 'NA')
+    res = sorted(r for r in res if r != nodeIdx and r != "NA")
     return res
 
 
@@ -48,8 +49,7 @@ def getAdjacentSpotsFromCrossing(g: nx.Graph, crossId):
     if isCrossing(g, crossId):
         return [n for n in nx.neighbors(g, crossId) if isSpot(g, n)]
 
-    else:
-        return[]
+    return []
 
 
 def getAdjacentCrossingsFromCrossing(g: nx.Graph, crossId):
@@ -57,8 +57,7 @@ def getAdjacentCrossingsFromCrossing(g: nx.Graph, crossId):
     if isCrossing(g, crossId):
         return [n for n in nx.neighbors(g, crossId) if isCrossing(g, n)]
 
-    else:
-        return[]
+    return []
 
 
 def allShortestPaths(g: nx.Graph, gJack: nx.Graph, gPolice: nx.Graph, source, target):
@@ -71,14 +70,11 @@ def allShortestPaths(g: nx.Graph, gJack: nx.Graph, gPolice: nx.Graph, source, ta
         if isCrossing(g, target):
             return nx.algorithms.all_shortest_paths(gPolice, source, target)
         # target is a spot -> change target to  nearest crossings
-        else:
-            adjCrossings = [v for v in list(
-                nx.neighbors(g, target)) if isCrossing(g, v)]
-            res = []
-            for adjCrossing in adjCrossings:
-                res.extend(nx.algorithms.all_shortest_paths(
-                    gPolice, source, adjCrossing))
-            return res
+        adjCrossings = [v for v in list(nx.neighbors(g, target)) if isCrossing(g, v)]
+        res = []
+        for adjCrossing in adjCrossings:
+            res.extend(nx.algorithms.all_shortest_paths(gPolice, source, adjCrossing))
+        return res
 
 
 def allSimplePaths(g: nx.Graph, source, target, cutoff):
@@ -103,8 +99,7 @@ def subGraphSpotView(gBoard: nx.Graph, spotList):
 
 
 def minCuts(g: nx.Graph, source, target):
-    nodes = list(nx.minimum_node_cut(
-        g, source, target, flow_func=shortest_augmenting_path))
+    nodes = list(nx.minimum_node_cut(g, source, target, flow_func=shortest_augmenting_path))
     return nodes
 
 

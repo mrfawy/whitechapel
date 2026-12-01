@@ -6,8 +6,16 @@ Internal ids (n254) never show."""
 
 from commands.Command import Command
 from commands.GameCommands import NightSetup
-from commands.JackCommands import (DeclareEscape, MoveJackAlley, MoveJackCoach, MoveJackNormal, ReportJackEscape,
-                                   ReportJackMove, ReportJackStuck, SkipDeclare)
+from commands.JackCommands import (
+    DeclareEscape,
+    MoveJackAlley,
+    MoveJackCoach,
+    MoveJackNormal,
+    ReportJackEscape,
+    ReportJackMove,
+    ReportJackStuck,
+    SkipDeclare,
+)
 from commands.PoliceCommands import MovePolice, PoliceArrest, PoliceSearch
 
 
@@ -40,13 +48,16 @@ def describe(cmd: Command) -> str:
     if isinstance(cmd, SkipDeclare):
         return "Jack stays silent"
     if isinstance(cmd, ReportJackMove):
-        return {"normal": "Jack made a normal move", "alley": "Jack took an alley",
-                "coach": "Jack took a coach"}[cmd.kind.value]
+        return {"normal": "Jack made a normal move", "alley": "Jack took an alley", "coach": "Jack took a coach"}[
+            cmd.kind.value
+        ]
     if isinstance(cmd, ReportJackEscape):
         return "Jack moved and declared his escape"
     if isinstance(cmd, ReportJackStuck):
         return "Jack can't move"
     if isinstance(cmd, NightSetup):
-        return (f"setup: murder at {', '.join(spot(s) for s in cmd.murders)}; "
-                f"Time of the Crime {'I II III IV V'.split()[cmd.timeOfCrime - 1]}")
+        return (
+            f"setup: murder at {', '.join(spot(s) for s in cmd.murders)}; "
+            f"Time of the Crime {['I', 'II', 'III', 'IV', 'V'][cmd.timeOfCrime - 1]}"
+        )
     return type(cmd).__name__

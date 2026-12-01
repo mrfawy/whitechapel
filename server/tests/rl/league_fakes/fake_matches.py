@@ -1,7 +1,7 @@
-from typing import Callable, List, Optional, Tuple
+from collections.abc import Callable
 
-from training.league.match_result import MatchResult
 from tests.rl.league_fakes.specs import specOf
+from training.league.match_result import MatchResult
 
 
 class FakeMatches:
@@ -11,11 +11,10 @@ class FakeMatches:
     `failAt(jackSpec, policeSpec, played)` (optional) says when to crash, with
     `played` the number of matches played so far. `calls` lists the pairs played."""
 
-    def __init__(self, score: Callable[[str, str], float],
-                 failAt: Optional[Callable[[str, str, int], bool]] = None):
+    def __init__(self, score: Callable[[str, str], float], failAt: Callable[[str, str, int], bool] | None = None):
         self.score = score
         self.failAt = failAt
-        self.calls: List[Tuple[str, str]] = []
+        self.calls: list[tuple[str, str]] = []
 
     def __call__(self, jack, police, games: int, seed: int) -> MatchResult:
         jackSpec, policeSpec = specOf(jack), specOf(police)

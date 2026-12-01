@@ -1,15 +1,14 @@
 import random
 from pathlib import Path
-from typing import Union
 
 import numpy as np
 import torch
 
 from rl.checkpoints import loadActor
-from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.networks import batch
 from rl.policies.base import Policy
+from rl.side import Side
 
 
 class TrainedPolicy(Policy):
@@ -21,7 +20,7 @@ class TrainedPolicy(Policy):
     `rng` alone, so the opponent's random choices don't depend on this policy.
     """
 
-    def __init__(self, path: Union[str, Path], greedy: bool = False, seed: int = 0):
+    def __init__(self, path: str | Path, greedy: bool = False, seed: int = 0):
         self.path = Path(path)
         self.actor, side, self.meta = loadActor(self.path)
         super().__init__(side)

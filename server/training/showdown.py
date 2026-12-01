@@ -35,13 +35,19 @@ def main(argv=None):
     args = p.parse_args(argv)
 
     width = max(len(name) for name in args.leagues) + 14
-    lines = [f"Jack's win rate (± 95%), {args.games} games per pair; rows: whose Jack, columns: whose police",
-             " " * width + "".join(f"{name + ' police':>{width}}" for name in args.leagues)]
+    lines = [
+        f"Jack's win rate (± 95%), {args.games} games per pair; rows: whose Jack, columns: whose police",
+        " " * width + "".join(f"{name + ' police':>{width}}" for name in args.leagues),
+    ]
     for jackLeague in args.leagues:
         row = f"{jackLeague + ' Jack':<{width}}"
         for policeLeague in args.leagues:
-            result = matches.play(make(Side.jack, pick(jackLeague, Side.jack)),
-                                  make(Side.police, pick(policeLeague, Side.police)), args.games, args.seed)
+            result = matches.play(
+                make(Side.jack, pick(jackLeague, Side.jack)),
+                make(Side.police, pick(policeLeague, Side.police)),
+                args.games,
+                args.seed,
+            )
             rate = result.jackScore
             margin = 1.96 * math.sqrt(rate * (1 - rate) / result.games)
             row += f"{f'{rate:.0%} ± {margin:.0%}':>{width}}"

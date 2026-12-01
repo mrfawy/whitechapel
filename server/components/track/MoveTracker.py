@@ -1,13 +1,14 @@
 import logging
-from pymitter import EventEmitter
-from events.JackEvent import JackHasNoValidMoves, JackMoved, MoveAdvanced
 
+from pymitter import EventEmitter
+
+from events.JackEvent import MoveAdvanced
 from events.LevelEvent import MoveTrackSet
 
 
 class MoveTracker:
     def __init__(self, ee: EventEmitter):
-        super(MoveTracker, self).__init__()
+        super().__init__()
         self.startMove: int = 0
         self.currentMove: int = self.startMove
         self.maxMoves = 19  # index of square 15, the last space on the move track

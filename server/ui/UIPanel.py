@@ -3,8 +3,8 @@
 import pygame
 
 from events.GameEvent import ActorType
-from ui.UIEventLog import EventLog, officerName, readable
 from ui import palette
+from ui.UIEventLog import EventLog, officerName, readable
 from ui.utils import HEIGHT, PANEL, WIDTH, circleAlpha, font, legendItem
 
 BG = (24, 24, 28)
@@ -35,11 +35,14 @@ class UIPanel:
         self.line(f"Phase: {self.phase(state)}", TEXT)
         self.activeLine()
         sm = tf.specialMoveTracker
-        self.line(f"Jack: {tf.moveTracker.getMovesLeft()} moves left, "
-                  f"coach {sm.coachLeft}, alley {sm.alleyLeft}", JACK)
+        self.line(f"Jack: {tf.moveTracker.getMovesLeft()} moves left, coach {sm.coachLeft}, alley {sm.alleyLeft}", JACK)
         pr = tf.publicRecord
-        self.line(f"Tonight: {len(pr.cluesTonight)} clues, {len(pr.emptyTonight)} empty, "
-                  f"{len(pr.failedArrestsTonight)} failed arrests", DIM, dy=6)
+        self.line(
+            f"Tonight: {len(pr.cluesTonight)} clues, {len(pr.emptyTonight)} empty, "
+            f"{len(pr.failedArrestsTonight)} failed arrests",
+            DIM,
+            dy=6,
+        )
 
         self.legend()
         if self.result:

@@ -5,7 +5,6 @@ import random
 
 import pytest
 
-from Game import Game, GameStatus
 from commands.GameCommands import NightSetup
 from commands.JackCommands import MoveJackNormal, ReportJackEscape, ReportJackMove, ReportJackStuck
 from commands.PoliceCommands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
@@ -15,6 +14,7 @@ from fsm.EscapeTheNight import EscapeTheNight
 from fsm.GameOptions import GameOptions
 from fsm.Hell import Hell
 from fsm.HuntingTheMonster import HuntingTheMonster
+from Game import Game, GameStatus
 
 ENTERED = GameOptions(setupEntered=True)
 REPORTED = GameOptions(setupEntered=True, jackReported=True)
@@ -49,6 +49,7 @@ def playPoliceTurn(game: Game, clue: bool = False):
 
 # ---------- an entered setup ----------
 
+
 def test_an_entered_setup_waits_for_the_nights_setup():
     game = Game(options=ENTERED)
     assert isinstance(game.fsm.currentState, Hell)
@@ -68,18 +69,33 @@ def test_a_legal_setup_places_everything_as_entered():
     assert isinstance(game.fsm.currentState, EscapeTheNight)
 
 
-@pytest.mark.parametrize("breakIt, message", [
-    (lambda s, g: setattr(s, "police", s.police[:4]), "five officers"),
-    (lambda s, g: setattr(s, "police", [s.police[0]] * 5), "five officers"),
-    (lambda s, g: setattr(s, "police", s.police[:4] + [next(c for c in g.graphFacade.getAllCrossings()
-                                                             if c not in g.graphFacade.getMarkedSpots_yellow())]),
-     "crossing the rules don't allow"),
-    (lambda s, g: setattr(s, "murders", [next(sp for sp in g.graphFacade.getAllSpots()
-                                              if sp not in g.graphFacade.getMarkedSpots_red())]), "red spot"),
-    (lambda s, g: setattr(s, "murders", s.murders * 2), "1 murder spot"),
-    (lambda s, g: setattr(s, "timeOfCrime", 6), "Time of the Crime"),
-    (lambda s, g: setattr(s, "hideout", None), "hideout"),
-])
+@pytest.mark.parametrize(
+    "breakIt, message",
+    [
+        (lambda s, g: setattr(s, "police", s.police[:4]), "five officers"),
+        (lambda s, g: setattr(s, "police", [s.police[0]] * 5), "five officers"),
+        (
+            lambda s, g: setattr(
+                s,
+                "police",
+                s.police[:4]
+                + [next(c for c in g.graphFacade.getAllCrossings() if c not in g.graphFacade.getMarkedSpots_yellow())],
+            ),
+            "crossing the rules don't allow",
+        ),
+        (
+            lambda s, g: setattr(
+                s,
+                "murders",
+                [next(sp for sp in g.graphFacade.getAllSpots() if sp not in g.graphFacade.getMarkedSpots_red())],
+            ),
+            "red spot",
+        ),
+        (lambda s, g: setattr(s, "murders", s.murders * 2), "1 murder spot"),
+        (lambda s, g: setattr(s, "timeOfCrime", 6), "Time of the Crime"),
+        (lambda s, g: setattr(s, "hideout", None), "hideout"),
+    ],
+)
 def test_an_illegal_setup_is_refused(breakIt, message):
     game = Game(options=ENTERED)
     setup = setupFor(game)
@@ -98,7 +114,9 @@ def test_later_nights_keep_the_officers_near_last_nights_crossings():  # G7
     goal = tf.getJackGoal()
     tf.jackTracker.jackLoc = next(s for s in game.graphFacade.getAdjSpots(goal))  # one step from home
     act(game, MoveJackNormal(goal))
-    act(game, next(c for c in game.fsm.getAvailableCommands(tf.getActiveActor()) if type(c).__name__ == "DeclareEscape"))
+    act(
+        game, next(c for c in game.fsm.getAvailableCommands(tf.getActiveActor()) if type(c).__name__ == "DeclareEscape")
+    )
     hell: Hell = game.fsm.currentState
     assert isinstance(hell, Hell) and tf.getNight() == 1 and not hell.needsHideout()
     prior = hell.priorPolice()
@@ -111,6 +129,7 @@ def test_later_nights_keep_the_officers_near_last_nights_crossings():  # G7
 
 
 # ---------- a reported Jack ----------
+
 
 def test_a_reported_jack_needs_an_entered_setup():
     with pytest.raises(ValueError, match="entered setup"):
@@ -131,8 +150,13 @@ def test_a_reported_jack_reports_his_move_kinds():
     act(game, setupFor(game, hideout=False))
     cmds = game.fsm.getAvailableCommands(game.trackingFacade.getActiveActor())
     kinds = {(type(c).__name__, getattr(c, "kind", None)) for c in cmds}
-    assert kinds == {("ReportJackMove", MoveKind.normal), ("ReportJackMove", MoveKind.alley),
-                     ("ReportJackMove", MoveKind.coach), ("ReportJackEscape", None), ("ReportJackStuck", None)}
+    assert kinds == {
+        ("ReportJackMove", MoveKind.normal),
+        ("ReportJackMove", MoveKind.alley),
+        ("ReportJackMove", MoveKind.coach),
+        ("ReportJackEscape", None),
+        ("ReportJackStuck", None),
+    }
 
 
 def test_a_reported_move_uses_a_move_and_hides_jack():
@@ -165,7 +189,9 @@ def test_the_belief_follows_a_reported_jack():
     assert tf.getJackLocBelief()[murder] == pytest.approx(1.0, abs=0.05)
     act(game, ReportJackMove(MoveKind.normal))
     belief = tf.getJackLocBelief()
-    assert belief.get(murder, 0) < 0.5 and any(p > 0 for s, p in belief.items() if s in game.graphFacade.getAdjSpots(murder))
+    assert belief.get(murder, 0) < 0.5 and any(
+        p > 0 for s, p in belief.items() if s in game.graphFacade.getAdjSpots(murder)
+    )
 
 
 def test_searches_and_arrests_take_the_reported_result():

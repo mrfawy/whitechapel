@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -25,10 +24,10 @@ class Player(Base):
     side: Mapped[Side]
     kind: Mapped[PlayerKind]
     name: Mapped[str]  # a bot's policy name, or the training run
-    path: Mapped[Optional[str]]  # checkpoint (networks only)
-    parentId: Mapped[Optional[int]] = mapped_column(ForeignKey("players.id"))  # trained from
-    generation: Mapped[Optional[int]]  # the generation that produced it (bots and imports: none)
-    role: Mapped[Optional[Role]]  # main or exploiter (bots and imports: none)
+    path: Mapped[str | None]  # checkpoint (networks only)
+    parentId: Mapped[int | None] = mapped_column(ForeignKey("players.id"))  # trained from
+    generation: Mapped[int | None]  # the generation that produced it (bots and imports: none)
+    role: Mapped[Role | None]  # main or exploiter (bots and imports: none)
     rating: Mapped[float] = mapped_column(default=0.0)
     weight: Mapped[float] = mapped_column(default=0.0)
     games: Mapped[int] = mapped_column(default=0)

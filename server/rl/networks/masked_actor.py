@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 
 from torch import nn
 
@@ -13,7 +13,7 @@ class MaskedActor(nn.Module):
         super().__init__()
         self.net = mlp(inputSize(observationSpace), actions, hidden)
 
-    def forward(self, obs, state: Optional[Any] = None, info: Optional[Any] = None):
+    def forward(self, obs, state: Any | None = None, info: Any | None = None):
         logits = self.net(flatten(obs, privileged=False))
         mask = asTensor(obs["action_mask"]) > 0
         return logits.masked_fill(~mask, MASKED), state

@@ -2,12 +2,12 @@
 
 import pytest
 
-from Game import GameStatus
 from commands.Command import Command
 from commands.GameCommands import NightSetup
 from commands.JackCommands import MoveJackNormal, ReportJackEscape, ReportJackMove
 from commands.PoliceCommands import MovePolice, PoliceArrest, PoliceSearch
 from events.JackEvent import MoveKind
+from Game import GameStatus
 from play import Seat, Session
 from play.labels import describe
 from rl import checkpoints
@@ -20,8 +20,12 @@ def legalSetup(session: Session, timeOfCrime: int = 3) -> NightSetup:
     rules = session.setupRules()
     prior = rules.priorPolice()
     hideout = session.game.graphFacade.getPossibleHideouts()[0] if rules.needsHideout() else None
-    return NightSetup(police=prior or rules.policeCrossings()[:5], murders=rules.murderSpots()[: rules.murderCount()],
-                      timeOfCrime=timeOfCrime, hideout=hideout)
+    return NightSetup(
+        police=prior or rules.policeCrossings()[:5],
+        murders=rules.murderSpots()[: rules.murderCount()],
+        timeOfCrime=timeOfCrime,
+        hideout=hideout,
+    )
 
 
 def first(session: Session, kind: type):
@@ -31,8 +35,14 @@ def first(session: Session, kind: type):
 def playPoliceTurn(session: Session, clue: bool = False):
     """The police stay put, then search (with a mirrored Jack: the given result)."""
     while session.sideToMove == Side.police and not session.over:
-        cmd = next((c for c in session.options() if isinstance(c, MovePolice)
-                    and c.to == session.game.trackingFacade.getPoliceLocation(c.police)), None)
+        cmd = next(
+            (
+                c
+                for c in session.options()
+                if isinstance(c, MovePolice) and c.to == session.game.trackingFacade.getPoliceLocation(c.police)
+            ),
+            None,
+        )
         if cmd is None:
             cmd = first(session, PoliceSearch)
             if not session.jackKnown:
@@ -49,6 +59,7 @@ def policeCheckpoint(tmp_path) -> str:
 
 
 # ---------- seats ----------
+
 
 def test_a_policy_seat_needs_a_policy_and_a_mirrored_one_has_none():
     with pytest.raises(ValueError, match="needs a policy"):
@@ -67,6 +78,7 @@ def test_the_seats_choose_how_the_engine_runs():
 
 # ---------- watch ----------
 
+
 def test_watch_plays_a_whole_game_by_itself():
     s = Session.watch("evasive", "heuristic", seed=1)
     assert not s.inSetup and s.seatToMove == Seat.policy
@@ -77,6 +89,7 @@ def test_watch_plays_a_whole_game_by_itself():
 def test_watch_is_reproducible_for_a_seed():
     def moves(seed):
         return [describe(c) for c in Session.watch("evasive", "heuristic", seed=seed).advance()]
+
     assert moves(5) == moves(5)
 
 
@@ -89,6 +102,7 @@ def test_step_plays_one_move_of_a_policy_seat_only():
 
 
 # ---------- assist the police ----------
+
 
 def test_assisting_the_police_starts_with_the_setup():
     s = Session.assistPolice("heuristic")
@@ -138,7 +152,7 @@ def test_a_bot_suggests_one_move_and_a_network_its_top_moves(tmp_path):
     bot = Session.assistPolice("heuristic")
     bot.setup(legalSetup(bot))
     bot.play(ReportJackMove(MoveKind.normal))
-    tip, = bot.suggest()
+    (tip,) = bot.suggest()
     assert tip.probability is None and any(Session._same(tip.command, c) for c in bot.options())
 
     net = Session.assistPolice(policeCheckpoint(tmp_path))
@@ -175,6 +189,7 @@ def test_a_reported_arrest_wins_for_the_police():
 
 # ---------- assist Jack ----------
 
+
 def test_assisting_jack_enters_his_hideout_with_the_first_setup():
     s = Session.assistJack("evasive")
     rules = s.setupRules()
@@ -188,7 +203,7 @@ def test_jack_gets_real_moves_and_suggestions_the_mirrored_police_are_entered():
     s = Session.assistJack("evasive")
     s.setup(legalSetup(s))
     assert s.seatToMove == Seat.human and all(hasattr(c, "to") for c in s.options())
-    tip, = s.suggest()
+    (tip,) = s.suggest()
     assert s.play(tip.command) == []
     assert s.sideToMove == Side.police and s.seatToMove == Seat.mirrored and s.suggest() == []
     playPoliceTurn(s)  # entered by hand; the engine answers the searches from Jack's trail

@@ -13,8 +13,6 @@ network (flatten) or a graph network (one row per node). All values are in [0, 1
           truth for the police *critic* only (R5). Never feed it to the actor.
 """
 
-from typing import Dict, List
-
 import numpy as np
 from gymnasium import spaces
 
@@ -26,14 +24,14 @@ from commands.JackCommands import (
     MoveJackNormal,
     SkipDeclare,
 )
-from commands.PoliceCommands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
+from commands.PoliceCommands import MovePolice, PoliceActor, PoliceSearch
 from components.graph.GraphFacade import GraphFacade
+from components.track.belief.board_cache import distances
 from events.GameEvent import ActorType
 from events.JackEvent import MoveKind
 from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.EscapeTheNight import EscapeTheNight
 from fsm.HuntingTheMonster import HuntingTheMonster
-from components.track.belief.board_cache import distances
 from rl.side import Side
 
 OFFICERS = [
@@ -47,21 +45,40 @@ NIGHTS = 4
 MAX_MOVES = 19  # most moves a night can give (Time of the Crime at V)
 
 JACK_SPOT_FEATURES = [
-    "jack_here", "hideout", "crime_scene_tonight", "crime_scene_earlier",
-    "clue", "searched_empty", "arrest_failed", "red_marked",
+    "jack_here",
+    "hideout",
+    "crime_scene_tonight",
+    "crime_scene_earlier",
+    "clue",
+    "searched_empty",
+    "arrest_failed",
+    "red_marked",
     "hideout_distance",  # shortest normal-move path to Jack's hideout / longest such path
 ]
 JACK_CROSSING_FEATURES = [f"officer_{i + 1}_here" for i in range(5)] + ["yellow_marked"]
 JACK_GLOBALS = [f"night_{n}" for n in range(NIGHTS)] + [
-    "moves_left", "coach_left", "alley_left", "coach_second_leg", "declare_pending",
+    "moves_left",
+    "coach_left",
+    "alley_left",
+    "coach_second_leg",
+    "declare_pending",
 ]
 POLICE_SPOT_FEATURES = [
-    "location_belief", "hideout_belief", "crime_scene_tonight", "crime_scene_earlier",
-    "clue", "searched_empty", "arrest_failed", "choosable_now", "searched_by_active",
+    "location_belief",
+    "hideout_belief",
+    "crime_scene_tonight",
+    "crime_scene_earlier",
+    "clue",
+    "searched_empty",
+    "arrest_failed",
+    "choosable_now",
+    "searched_by_active",
     "red_marked",
 ]
 POLICE_CROSSING_FEATURES = [f"officer_{i + 1}_here" for i in range(5)] + [
-    "active_officer_here", "moved_this_turn", "yellow_marked",
+    "active_officer_here",
+    "moved_this_turn",
+    "yellow_marked",
 ]
 POLICE_GLOBALS = (
     [f"night_{n}" for n in range(NIGHTS)]
@@ -72,8 +89,10 @@ POLICE_GLOBALS = (
 )
 # the police critic's hidden truth, one value per spot (R5): never the actor's input
 PRIVILEGED = [
-    "jack_location", "hideout",
-    "jack_distance", "hideout_distance",  # path length to Jack's spot / his hideout, / longest path
+    "jack_location",
+    "hideout",
+    "jack_distance",
+    "hideout_distance",  # path length to Jack's spot / his hideout, / longest path
 ]
 
 
@@ -108,11 +127,11 @@ class Encoding:
         offset = self.C if isinstance(cmd, PoliceSearch) else self.C + self.S
         return offset + cmd.at.idx
 
-    def legalActions(self, agent: Side, cmds: List[Command]) -> Dict[int, Command]:
+    def legalActions(self, agent: Side, cmds: list[Command]) -> dict[int, Command]:
         encode = self.jackAction if agent == Side.jack else self.policeAction
         return {encode(c): c for c in cmds}
 
-    def mask(self, agent: Side, legal: Dict[int, Command]) -> np.ndarray:
+    def mask(self, agent: Side, legal: dict[int, Command]) -> np.ndarray:
         m = np.zeros(self.nJack if agent == Side.jack else self.nPolice, np.int8)
         m[list(legal)] = 1
         return m
@@ -180,7 +199,7 @@ class Encoding:
         ]
         return officers, night, resources, public
 
-    def jackObservation(self, game) -> Dict[str, np.ndarray]:
+    def jackObservation(self, game) -> dict[str, np.ndarray]:
         tf = game.trackingFacade
         state = game.fsm.currentState
         officers, night, resources, public = self._common(game)
@@ -203,7 +222,7 @@ class Encoding:
             "globals": np.concatenate([night, resources, flags]),
         }
 
-    def policeObservation(self, game) -> Dict[str, np.ndarray]:
+    def policeObservation(self, game) -> dict[str, np.ndarray]:
         tf = game.trackingFacade
         state = game.fsm.currentState
         officers, night, resources, public = self._common(game)
@@ -243,15 +262,13 @@ class Encoding:
         )
         return {
             "spots": spots,
-            "crossings": np.concatenate(
-                [officers, activeHere[:, None], moved[:, None], self.yellow[:, None]], axis=1
-            ),
+            "crossings": np.concatenate([officers, activeHere[:, None], moved[:, None], self.yellow[:, None]], axis=1),
             "globals": np.concatenate([night, resources, phase, activeOneHot, lastMove]),
             # hidden truth, for the police critic only (R5); never the actor's input
             "privileged": self._privileged(tf),
         }
 
-    def _privileged(self, tf) -> Dict[str, np.ndarray]:
+    def _privileged(self, tf) -> dict[str, np.ndarray]:
         """The hidden truth for the police critic; zeros where it's unknown (a
         reported Jack, played outside the engine: only the actor is used then)."""
         jack, goal = tf.getJackLoc(), tf.getJackGoal()

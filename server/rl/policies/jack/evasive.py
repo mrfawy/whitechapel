@@ -1,9 +1,9 @@
 import random
 
-from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.policies import board
 from rl.policies.base import Policy
+from rl.side import Side
 
 
 class EvasiveJack(Policy):
@@ -45,8 +45,7 @@ class EvasiveJack(Policy):
 
         def score(a: int) -> float:
             to = a % S
-            return (danger(to) - w * dist[to, home]
-                    - self.cluePenalty * (to in clues) - self.tokenPenalty * (a >= S))
+            return danger(to) - w * dist[to, home] - self.cluePenalty * (to in clues) - self.tokenPenalty * (a >= S)
 
         rng.shuffle(inTime)  # random among equals
         return max(inTime, key=score)

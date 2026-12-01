@@ -1,12 +1,8 @@
 from pymitter import EventEmitter
-import GraphLoader as gl
+
 from commands.PoliceCommands import PoliceActor
 from components.graph.GraphFacade import GraphFacade
-from components.track.Actor import Actor
 from components.track.PoliceTracker import PoliceTracker
-from components.graph.BoardGraph import BoardGraph
-from components.graph.JackGraph import JackGraph
-from components.graph.PoliceGraph import PoliceGraph
 from events.GameEvent import ActorType
 from events.PoliceEvent import PolicePlaced
 

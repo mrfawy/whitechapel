@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -14,6 +13,6 @@ class Generation(Base):
     __tablename__ = "generations"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    value: Mapped[Optional[float]]  # Jack's equilibrium win rate once the generation is done
+    value: Mapped[float | None]  # Jack's equilibrium win rate once the generation is done
     started: Mapped[datetime] = mapped_column(default=datetime.now)
-    finished: Mapped[Optional[datetime]]  # None: still running, or interrupted
+    finished: Mapped[datetime | None]  # None: still running, or interrupted

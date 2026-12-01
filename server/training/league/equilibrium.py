@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import Dict
 
 from rl.side import Side
 
@@ -13,6 +12,6 @@ class Equilibrium:
     side's mix (Nash averaging: copies and weak players don't inflate it).
     `value`: Jack's win rate when both sides play their mix."""
 
-    weights: Dict[Side, Dict[int, float]]
-    ratings: Dict[Side, Dict[int, float]]
+    weights: dict[Side, dict[int, float]]
+    ratings: dict[Side, dict[int, float]]
     value: float

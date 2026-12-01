@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 
 import torch
 from torch import nn
@@ -28,7 +28,7 @@ class GraphActor(nn.Module):
             self.crossingHead = nn.Linear(hidden, 1)  # move to this crossing
             self.spotHead = nn.Linear(hidden, 2)  # search, arrest this spot
 
-    def forward(self, obs, state: Optional[Any] = None, info: Optional[Any] = None):
+    def forward(self, obs, state: Any | None = None, info: Any | None = None):
         spots, crossings, globals_ = nodeInputs(obs, privileged=False)
         h = self.net(spots, crossings, globals_)
         S = self.net.S

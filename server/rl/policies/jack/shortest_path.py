@@ -1,13 +1,12 @@
 import random
-from typing import List
 
-from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.policies import board
 from rl.policies.base import Policy
+from rl.side import Side
 
 
-def homeward(env: WhitechapelEnv, rng: random.Random, legal: List[int]) -> int:
+def homeward(env: WhitechapelEnv, rng: random.Random, legal: list[int]) -> int:
     """The legal move whose destination is closest to the hideout; normal moves
     win ties (tokens are saved), random among equals."""
     S, dist = env.encoding.S, board.distances(env)

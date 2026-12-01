@@ -35,8 +35,9 @@ def main(checkpoint: Path):
         actor(batch(env.observe(Side.police)))
     checkpoints.save(checkpoint, Side.police, actor, critic, "gnn", 16, 2, {})
 
-    makeEnv = functools.partial(SingleAgentEnv, Side.jack, opponent=make(Side.police, str(checkpoint)),
-                                single_night=True)
+    makeEnv = functools.partial(
+        SingleAgentEnv, Side.jack, opponent=make(Side.police, str(checkpoint)), single_night=True
+    )
     envs = vectorEnv(makeEnv, 2)
     obs, _ = envs.reset()
     for _ in range(10):

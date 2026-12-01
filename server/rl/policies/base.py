@@ -8,8 +8,8 @@ stand in for the other: an opponent in training (rl/single_agent.py), a player i
 import random
 from abc import ABC, abstractmethod
 
-from rl.side import Side
 from rl.env import WhitechapelEnv
+from rl.side import Side
 
 
 class Policy(ABC):

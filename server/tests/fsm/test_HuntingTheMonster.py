@@ -1,6 +1,8 @@
-from pymitter import EventEmitter
-from commands.PoliceCommands import MovePolice, PoliceActor
+import random
 
+from pymitter import EventEmitter
+
+from commands.PoliceCommands import MovePolice, PoliceActor
 from components.graph.GraphFacade import GraphFacade
 from components.track.Actor import Actor
 from components.track.TrackingFacade import TrackingFacade
@@ -10,7 +12,6 @@ from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.GameFSM import GameFSM
 from fsm.HuntingTheMonster import HuntingTheMonster
 from fsm.LevelConfig import LevelConfig
-import random
 
 
 def test_default():
@@ -51,25 +52,15 @@ def placePolice(ee):
     selectedPoliceSpots = random.sample(GraphFacade().gPolice.getAllLocations(), 5)
 
     events = []
-    events.append(
-        PolicePlaced(PoliceActor(actorType=ActorType.police_1), selectedPoliceSpots[0])
-    )
+    events.append(PolicePlaced(PoliceActor(actorType=ActorType.police_1), selectedPoliceSpots[0]))
 
-    events.append(
-        PolicePlaced(PoliceActor(actorType=ActorType.police_2), selectedPoliceSpots[1])
-    )
+    events.append(PolicePlaced(PoliceActor(actorType=ActorType.police_2), selectedPoliceSpots[1]))
 
-    events.append(
-        PolicePlaced(PoliceActor(actorType=ActorType.police_3), selectedPoliceSpots[2])
-    )
+    events.append(PolicePlaced(PoliceActor(actorType=ActorType.police_3), selectedPoliceSpots[2]))
 
-    events.append(
-        PolicePlaced(PoliceActor(actorType=ActorType.police_4), selectedPoliceSpots[3])
-    )
+    events.append(PolicePlaced(PoliceActor(actorType=ActorType.police_4), selectedPoliceSpots[3]))
 
-    events.append(
-        PolicePlaced(PoliceActor(actorType=ActorType.police_5), selectedPoliceSpots[4])
-    )
+    events.append(PolicePlaced(PoliceActor(actorType=ActorType.police_5), selectedPoliceSpots[4]))
     for ev in events:
         ee.emit(PolicePlaced.id, ev)
 

@@ -1,4 +1,4 @@
-from typing import Callable, Dict, Tuple
+from collections.abc import Callable
 
 from rl.policies import Policy, make
 from rl.side import Side
@@ -14,7 +14,7 @@ class CachedPolicies:
 
     def __init__(self, makePolicy: Callable[[Side, str], Policy] = make):
         self.makePolicy = makePolicy
-        self.cache: Dict[Tuple[Side, str], Policy] = {}
+        self.cache: dict[tuple[Side, str], Policy] = {}
         self.made = 0
 
     def __call__(self, side: Side, spec: str) -> Policy:

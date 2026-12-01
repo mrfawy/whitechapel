@@ -48,6 +48,11 @@ dev = [
     {include-group = "env"},
     "pytest>=8",
 ]
+# code checks: make lint (doc/refactor-plan.md)
+lint = [
+    "ruff>=0.17",
+    "pyright>=1.1.400",
+]
 
 [tool.uv]
 package = false # an application, not a library
@@ -57,6 +62,34 @@ conflicts = [[{ group = "cpu" }, { group = "gpu" }]]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+markers = ["slow: statistical tests that play many games (deselect with -m 'not slow')"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle
+    "F",       # pyflakes: unused imports and variables, undefined names
+    "I",       # import order
+    "B",       # bugbear: likely bugs
+    "UP",      # modern syntax for Python 3.11
+    "SIM",     # simpler forms
+    "RET",     # return statements
+    "PIE",     # unnecessary code
+    "C4",      # comprehensions
+    "N",       # naming
+]
+# The project's naming convention (doc/refactor-plan.md): camelCase functions, methods,
+# variables and fields; PascalCase classes; snake_case files.
+ignore = ["N802", "N803", "N806", "N815", "N816"]
+
+[tool.pyright]
+include = ["."]
+exclude = ["**/__pycache__", ".venv"]
+pythonVersion = "3.11"
+typeCheckingMode = "basic"
 
 # torch from PyTorch's own indexes: the CPU build, or the CUDA build for the GPU
 # image (the wheels bring their CUDA libraries; the host needs only the NVIDIA driver)

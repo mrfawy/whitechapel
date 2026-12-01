@@ -4,9 +4,9 @@ import pytest
 
 pytest.importorskip("tianshou")  # needs the train group
 
-from rl.side import Side
 from rl.policies import make
 from rl.reward_config import RewardConfig
+from rl.side import Side
 from training.train import envFactory, parseArgs, randomRate, rate, runName
 
 
@@ -29,8 +29,20 @@ def test_random_baseline_counts_real_outcomes():
 
 
 def test_run_names_say_what_is_trained():
-    args = parseArgs(["--side", "police", "--opponent", "training/checkpoints/jack-run/best.pt",
-                      "--episode", "game", "--net", "gnn", "--layers", "2"])
+    args = parseArgs(
+        [
+            "--side",
+            "police",
+            "--opponent",
+            "training/checkpoints/jack-run/best.pt",
+            "--episode",
+            "game",
+            "--net",
+            "gnn",
+            "--layers",
+            "2",
+        ]
+    )
     name = runName(args, Side.police, None)
     assert name.startswith("police-vs-jack-run-gnn2-game-")
     assert runName(parseArgs(["--fixed-seed", "3"]), Side.jack, None).startswith("jack-vs-random-gnn2-night-fixed3-")
@@ -70,6 +82,12 @@ def test_workers_with_a_network_opponent_do_not_hang(tmp_path):
     server = Path(__file__).resolve().parents[2]
     script = Path(__file__).parent / "scripts" / "workers_with_a_network_opponent.py"
     env = {**os.environ, "PYTHONPATH": str(server)}
-    result = subprocess.run([sys.executable, str(script), str(tmp_path / "police.pt")],
-                            cwd=server, env=env, capture_output=True, text=True, timeout=180)
+    result = subprocess.run(
+        [sys.executable, str(script), str(tmp_path / "police.pt")],
+        cwd=server,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=180,
+    )
     assert result.returncode == 0 and "finished" in result.stdout, result.stderr[-2000:]

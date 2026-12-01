@@ -1,7 +1,7 @@
 # test_with_pytest.py
 from pymitter import EventEmitter
-from components.graph.GraphFacade import GraphFacade
 
+from components.graph.GraphFacade import GraphFacade
 from components.track.JackTracker import JackTracker
 from events.JackEvent import JackMoved, JackPlaced, JackSelectedHideout
 

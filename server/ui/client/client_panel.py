@@ -1,11 +1,11 @@
-from typing import List, Sequence, Tuple
+from collections.abc import Sequence
 
 import pygame
 
 from play import Suggestion
-from ui.UIEventLog import EventLog, readable
-from ui.client.button import Button
 from ui import palette
+from ui.client.button import Button
+from ui.UIEventLog import EventLog, readable
 from ui.utils import HEIGHT, PANEL, WIDTH, font, legendItem
 
 BG = (24, 24, 28)
@@ -29,8 +29,15 @@ class ClientPanel:
         self.screen.blit(sf, (self.x, y))
         return y + sf.get_height() + 4
 
-    def draw(self, header: Sequence[Tuple[str, tuple]], prompt: str, suggestions: List[Suggestion],
-             buttons: List[Button], messages: Sequence[Tuple[str, tuple]], log: EventLog):
+    def draw(
+        self,
+        header: Sequence[tuple[str, tuple]],
+        prompt: str,
+        suggestions: list[Suggestion],
+        buttons: list[Button],
+        messages: Sequence[tuple[str, tuple]],
+        log: EventLog,
+    ):
         pygame.draw.rect(self.screen, BG, (WIDTH, 0, PANEL, HEIGHT))
         y = 12
         for i, (line, color) in enumerate(header):
@@ -60,10 +67,10 @@ class ClientPanel:
                 y += font(17).get_height() + 3
         return y
 
-    def layout(self, buttons: List[Button], y: int) -> int:
+    def layout(self, buttons: list[Button], y: int) -> int:
         """Two buttons per row, a long one alone."""
         col = (self.w - 8) // 2
-        row: List[Button] = []
+        row: list[Button] = []
         for b in buttons:
             wide = font(20).size(b.label)[0] > col - 16 or b.tone == "primary"
             if wide:
@@ -81,7 +88,7 @@ class ClientPanel:
             y = self.place(row, y, col)
         return y
 
-    def place(self, row: List[Button], y: int, col: int) -> int:
+    def place(self, row: list[Button], y: int, col: int) -> int:
         for i, b in enumerate(row):
             b.draw(self.screen, pygame.Rect(self.x + i * (col + 8), y, col, BUTTON_H))
         return y + BUTTON_H + 6

@@ -18,7 +18,7 @@ from events.JackEvent import (
     JackKilled,
     JackMoved,
 )
-from events.PoliceEvent import ArrestFailed, PolicePlaced
+from events.PoliceEvent import ArrestFailed
 
 
 @pytest.fixture(scope="module")
@@ -188,9 +188,7 @@ def play_games(n, seed):
         nightEnds = []
         g.ee.on(
             JackArrivedHideout.id,
-            lambda ev, tf=tf, ends=nightEnds: ends.append(
-                tf.beliefTracker.hideoutBeliefVector()[tf.getJackGoal().idx]
-            ),
+            lambda ev, tf=tf, ends=nightEnds: ends.append(tf.beliefTracker.hideoutBeliefVector()[tf.getJackGoal().idx]),
         )
         turns = []
         while g.getStatus() == GameStatus.IN_PROGRESS:

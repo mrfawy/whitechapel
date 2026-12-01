@@ -8,8 +8,8 @@ import pytest
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 pygame = pytest.importorskip("pygame")
 
-from Game import GameStatus  # noqa: E402
 from commands.PoliceCommands import PoliceArrest, PoliceSearch  # noqa: E402
+from Game import GameStatus  # noqa: E402
 from play import Seat, Session  # noqa: E402
 from rl.side import Side  # noqa: E402
 from ui.client.client import Client  # noqa: E402
@@ -52,6 +52,7 @@ def enterSetup(c: Client, time: str = "III"):
 
 # ---------- the setup draft ----------
 
+
 def test_the_setup_draft_goes_officers_murder_time_then_confirm():
     s = Session.assistPolice()
     d = SetupDraft(s.setupRules())
@@ -87,6 +88,7 @@ def test_officers_already_placed_are_not_offered_again():
 
 
 # ---------- assisting the police ----------
+
 
 def test_the_police_assistant_from_setup_to_a_search_result():
     c = client(lambda: Session.assistPolice("heuristic", seed=3))
@@ -138,6 +140,7 @@ def test_jack_cant_move_ends_the_game_and_offers_a_new_one():
 
 # ---------- assisting Jack ----------
 
+
 def test_the_jack_assistant_tells_what_to_answer_to_a_search():
     c = client(lambda: Session.assistJack("evasive", seed=4))
     enterSetup(c)
@@ -157,6 +160,7 @@ def test_the_jack_assistant_tells_what_to_answer_to_a_search():
 
 # ---------- watching ----------
 
+
 def test_watching_steps_when_paused():
     c = client(lambda: Session.watch("evasive", "heuristic", seed=1))
     press(c, "Pause")
@@ -166,6 +170,7 @@ def test_watching_steps_when_paused():
 
 
 # ---------- the belief overlay ----------
+
 
 def test_the_belief_button_cycles_off_location_hideout_and_is_kept_for_a_new_game():
     from ui.UIBelief import BeliefView

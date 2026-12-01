@@ -1,14 +1,13 @@
 import logging
-from typing import List, Optional
+
 import networkx as nx
 
-from components.graph.BoardLocation import BoardLocation
 from components.graph.JackLocation import JackLocation
 
 
 class JackGraph:
     def __init__(self, gJack: nx.Graph):
-        super(JackGraph, self).__init__()
+        super().__init__()
         self.gJack = gJack
         logging.debug(self.gJack.nodes["n0"])
         self.redMarkedSpots = None
@@ -19,25 +18,19 @@ class JackGraph:
             self.idx_id[i] = n
             self.id_idx[n] = i
 
-    def getRedMarkedSpots(self) -> List[JackLocation]:
+    def getRedMarkedSpots(self) -> list[JackLocation]:
         if not self.redMarkedSpots:
             self.redMarkedSpots = [
-                self.populateJackLoc(n)
-                for n in self.gJack.nodes
-                if bool(self.gJack.nodes[n]["marked"])
+                self.populateJackLoc(n) for n in self.gJack.nodes if bool(self.gJack.nodes[n]["marked"])
             ]
             logging.debug(f"red:{self.redMarkedSpots}")
         return self.redMarkedSpots
 
-    def getPossibleHideouts(self) -> List[JackLocation]:
+    def getPossibleHideouts(self) -> list[JackLocation]:
         # any unmarked spot
-        return [
-            self.populateJackLoc(n)
-            for n in self.gJack.nodes
-            if not bool(self.gJack.nodes[n]["marked"])
-        ]
+        return [self.populateJackLoc(n) for n in self.gJack.nodes if not bool(self.gJack.nodes[n]["marked"])]
 
-    def getAllLocations(self) -> List[JackLocation]:
+    def getAllLocations(self) -> list[JackLocation]:
         return [self.populateJackLoc(n) for n in self.gJack.nodes]
 
     def populateJackLoc(self, id: str):
@@ -56,7 +49,7 @@ class JackGraph:
         )
         return self._locCache[id]
 
-    def getAdj(self, src: JackLocation) -> List[JackLocation]:
+    def getAdj(self, src: JackLocation) -> list[JackLocation]:
         return [self.populateJackLoc(n) for n in list(nx.neighbors(self.gJack, src.id))]
 
     def dist(self, src: JackLocation, dst: JackLocation) -> int:

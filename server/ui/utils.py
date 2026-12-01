@@ -1,4 +1,4 @@
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import pygame
@@ -21,13 +21,13 @@ def xy(loc):
     return int(fx(loc.x)), int(fy(loc.y))
 
 
-@lru_cache(maxsize=None)
+@cache
 def image(name: str, w: int, h: int) -> pygame.Surface:
     """An image from client/src/images, loaded and scaled once."""
     return pygame.transform.scale(pygame.image.load(str(IMAGES / name)).convert_alpha(), (w, h))
 
 
-@lru_cache(maxsize=None)
+@cache
 def font(size: int, bold: bool = False) -> pygame.font.Font:
     f = pygame.font.Font(None, size)
     f.set_bold(bold)

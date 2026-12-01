@@ -1,13 +1,11 @@
 from pymitter import EventEmitter
-import logging
 
 from events.GameEvent import NightAdvanced
-from events.JackEvent import JackHasNoValidMoves
 
 
 class NightTracker:
     def __init__(self, ee: EventEmitter):
-        super(NightTracker, self).__init__()
+        super().__init__()
         self.currentNight = 0
         self.maxNights = 3
         self.ee = ee

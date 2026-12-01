@@ -1,7 +1,6 @@
 """Board facts shared by the scripted policies (the board never changes)."""
 
 from functools import lru_cache
-from typing import List, Tuple
 
 import numpy as np
 
@@ -15,16 +14,16 @@ def distances(env: WhitechapelEnv) -> np.ndarray:
 
 
 @lru_cache(maxsize=1)
-def _crossingSpots(gf) -> Tuple[List[int], ...]:
+def _crossingSpots(gf) -> tuple[list[int], ...]:
     return tuple([s.idx for s in gf.adjSpots(c)] for c in gf.getAllCrossings())
 
 
-def crossingSpots(env: WhitechapelEnv) -> Tuple[List[int], ...]:
+def crossingSpots(env: WhitechapelEnv) -> tuple[list[int], ...]:
     """Per crossing idx, the idx of its adjacent spots."""
     return _crossingSpots(env.game.graphFacade)
 
 
-def officerSpots(env: WhitechapelEnv) -> List[int]:
+def officerSpots(env: WhitechapelEnv) -> list[int]:
     """Spots next to any officer (police positions are public)."""
     cs = crossingSpots(env)
     return sorted({s for loc in env.game.trackingFacade.getAllPoliceLocations() for s in cs[loc.idx]})

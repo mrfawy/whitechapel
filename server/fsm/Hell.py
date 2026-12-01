@@ -1,6 +1,5 @@
 import logging
 import random
-from typing import List, Optional
 
 from pymitter import EventEmitter
 
@@ -41,7 +40,7 @@ class Hell(State):
         graphFacade: GraphFacade,
         levelConfig: LevelConfig,
     ):
-        super(Hell, self).__init__(ee, trackingFacade, graphFacade)
+        super().__init__(ee, trackingFacade, graphFacade)
         self.id = "Hell"
         self.levelConfig = levelConfig
 
@@ -51,7 +50,7 @@ class Hell(State):
             return None  # wait for the night's NightSetup
         return self.processCmd(BootstrapHell(), self.trackingFacade.getActiveActor())
 
-    def getAvailableCommands(self, actor: Actor) -> List[Command]:
+    def getAvailableCommands(self, actor: Actor) -> list[Command]:
         return []  # an entered setup is one NightSetup, checked by setupErrors
 
     def processCmd(self, cmd: Command, actor: Actor):
@@ -67,11 +66,11 @@ class Hell(State):
 
     # ---------- what the rules allow ----------
 
-    def priorPolice(self) -> List[PoliceLocation]:
+    def priorPolice(self) -> list[PoliceLocation]:
         """Where the officers ended last night; none on night 1."""
         return list(self.levelConfig.priorPoliceLocations or [])
 
-    def murderSpots(self) -> List[JackLocation]:
+    def murderSpots(self) -> list[JackLocation]:
         """Red spots without a prior murder."""
         prior = self.levelConfig.priorKillLocations or []
         return [s for s in self.graphFacade.getMarkedSpots_red() if s not in prior]
@@ -79,7 +78,7 @@ class Hell(State):
     def murderCount(self) -> int:
         return 2 if self.levelConfig.doubleEvent else 1
 
-    def policeCrossings(self) -> List[PoliceLocation]:
+    def policeCrossings(self) -> list[PoliceLocation]:
         """Where officers may start: the yellow crossings on night 1; later, the five
         positions from the end of the previous night plus yellow crossings not
         occupied then, at most two of them (rulebook p. 11, G7)."""
@@ -91,7 +90,7 @@ class Hell(State):
     def needsHideout(self) -> bool:
         return self.trackingFacade.getNight() == 0 and not self.levelConfig.jackReported
 
-    def setupErrors(self, setup: NightSetup) -> List[str]:
+    def setupErrors(self, setup: NightSetup) -> list[str]:
         """Why an entered setup breaks the rules (empty: it's legal)."""
         errors = []
         allowed = self.policeCrossings()
@@ -140,7 +139,7 @@ class Hell(State):
 
     # ---------- applying a setup ----------
 
-    def apply(self, setup: NightSetup) -> Optional[State]:
+    def apply(self, setup: NightSetup) -> State | None:
         self.ee.emit(CoachMovesIdentified.id, CoachMovesIdentified(self.levelConfig.availableCoachMoves))
         self.ee.emit(AlleyMovesIdentified.id, AlleyMovesIdentified(self.levelConfig.availableAlleyMoves))
         if setup.hideout is not None:

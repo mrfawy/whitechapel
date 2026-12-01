@@ -1,6 +1,5 @@
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional
 
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
@@ -31,10 +30,18 @@ class Registry:
 
     # ---------- players ----------
 
-    def addPlayer(self, side: Side, kind: PlayerKind, name: str, path: Optional[str] = None,
-                  parent: Optional[int] = None, generation: Optional[int] = None) -> Player:
-        player = Player(side=Side(side), kind=PlayerKind(kind), name=name, path=path,
-                        parentId=parent, generation=generation)
+    def addPlayer(
+        self,
+        side: Side,
+        kind: PlayerKind,
+        name: str,
+        path: str | None = None,
+        parent: int | None = None,
+        generation: int | None = None,
+    ) -> Player:
+        player = Player(
+            side=Side(side), kind=PlayerKind(kind), name=name, path=path, parentId=parent, generation=generation
+        )
         self.session.add(player)
         self._commit()
         return player
@@ -42,7 +49,7 @@ class Registry:
     def player(self, id: int) -> Player:
         return self.session.get(Player, id)
 
-    def players(self, side: Optional[Side] = None, activeOnly: bool = True) -> List[Player]:
+    def players(self, side: Side | None = None, activeOnly: bool = True) -> list[Player]:
         query = select(Player).order_by(Player.id)
         if side is not None:
             query = query.where(Player.side == Side(side))
@@ -50,18 +57,22 @@ class Registry:
             query = query.where(Player.active)
         return list(self.session.scalars(query))
 
-    def best(self, side: Side, kind: Optional[PlayerKind] = PlayerKind.network) -> Optional[Player]:
+    def best(self, side: Side, kind: PlayerKind | None = PlayerKind.network) -> Player | None:
         """The side's highest-rated active player (of that kind; None: any); the older one on a tie."""
         query = select(Player).where(Player.side == Side(side), Player.active)
         if kind is not None:
             query = query.where(Player.kind == PlayerKind(kind))
         return self.session.scalars(query.order_by(Player.rating.desc(), Player.id).limit(1)).first()
 
-    def latestChampion(self, side: Side, role: Role = Role.main) -> Optional[Player]:
+    def latestChampion(self, side: Side, role: Role = Role.main) -> Player | None:
         """The side's champion in that role from the most recent generation that has one."""
-        query = (select(Player).join(BestResponse, BestResponse.championId == Player.id)
-                 .where(BestResponse.side == Side(side), BestResponse.role == Role(role))
-                 .order_by(BestResponse.generationId.desc()).limit(1))
+        query = (
+            select(Player)
+            .join(BestResponse, BestResponse.championId == Player.id)
+            .where(BestResponse.side == Side(side), BestResponse.role == Role(role))
+            .order_by(BestResponse.generationId.desc())
+            .limit(1)
+        )
         return self.session.scalars(query).first()
 
     def setEquilibrium(self, equilibrium: Equilibrium):
@@ -87,7 +98,7 @@ class Registry:
         self._commit()
         return match
 
-    def matches(self, after: int = 0) -> List[Match]:
+    def matches(self, after: int = 0) -> list[Match]:
         return list(self.session.scalars(select(Match).where(Match.id > after).order_by(Match.id)))
 
     def matchCount(self) -> int:
@@ -123,31 +134,32 @@ class Registry:
         generation.value, generation.finished = value, datetime.now()
         self._commit()
 
-    def generations(self, finishedOnly: bool = False) -> List[Generation]:
+    def generations(self, finishedOnly: bool = False) -> list[Generation]:
         query = select(Generation).order_by(Generation.id)
         if finishedOnly:
             query = query.where(Generation.finished.is_not(None))
         return list(self.session.scalars(query))
 
-    def recordStartMix(self, generation: int, weights: Dict[int, float]):
+    def recordStartMix(self, generation: int, weights: dict[int, float]):
         """The Nash mix the generation starts from: every active player's weight, by id."""
         for id, weight in weights.items():
             self.session.merge(StartMix(generationId=generation, playerId=id, weight=weight))
         self._commit()
 
-    def startMix(self, generation: int) -> Dict[int, float]:
+    def startMix(self, generation: int) -> dict[int, float]:
         """The generation's start mix by player id (empty if none was recorded)."""
         query = select(StartMix).where(StartMix.generationId == generation)
         return {row.playerId: row.weight for row in self.session.scalars(query)}
 
     # ---------- best responses ----------
 
-    def response(self, generation: int, side: Side, role: Role = Role.main) -> Optional[BestResponse]:
-        query = select(BestResponse).where(BestResponse.generationId == generation,
-                                           BestResponse.side == Side(side), BestResponse.role == Role(role))
+    def response(self, generation: int, side: Side, role: Role = Role.main) -> BestResponse | None:
+        query = select(BestResponse).where(
+            BestResponse.generationId == generation, BestResponse.side == Side(side), BestResponse.role == Role(role)
+        )
         return self.session.scalars(query).first()
 
-    def responses(self, side: Optional[Side] = None, role: Optional[Role] = None) -> List[BestResponse]:
+    def responses(self, side: Side | None = None, role: Role | None = None) -> list[BestResponse]:
         query = select(BestResponse).order_by(BestResponse.generationId, BestResponse.side, BestResponse.role)
         if side is not None:
             query = query.where(BestResponse.side == Side(side))
@@ -155,15 +167,14 @@ class Registry:
             query = query.where(BestResponse.role == Role(role))
         return list(self.session.scalars(query))
 
-    def exploiterRuns(self, side: Side) -> List[BestResponse]:
+    def exploiterRuns(self, side: Side) -> list[BestResponse]:
         """The side's current exploiter: its finished runs since it last started
         from scratch (a run without a parent), oldest first."""
         runs = [r for r in self.responses(side, Role.exploiter) if r.championId is not None]
         restarts = [i for i, r in enumerate(runs) if r.parentId is None]
-        return runs[restarts[-1]:] if restarts else []
+        return runs[restarts[-1] :] if restarts else []
 
-    def startResponse(self, generation: int, side: Side, role: Role, parent: Optional[int],
-                      init: str) -> BestResponse:
+    def startResponse(self, generation: int, side: Side, role: Role, parent: int | None, init: str) -> BestResponse:
         """A new training run for this generation, side and role; an interrupted one starts over."""
         response = self.response(generation, side, role)
         if response is None:
@@ -182,8 +193,15 @@ class Registry:
     def addChampion(self, response: BestResponse) -> Player:
         """The run's best checkpoint joins the population, in one transaction with
         the record that it did (so a resumed generation adds it only once)."""
-        champion = Player(side=response.side, kind=PlayerKind.network, name=response.run, path=response.path,
-                          parentId=response.parentId, generation=response.generationId, role=response.role)
+        champion = Player(
+            side=response.side,
+            kind=PlayerKind.network,
+            name=response.run,
+            path=response.path,
+            parentId=response.parentId,
+            generation=response.generationId,
+            role=response.role,
+        )
         self.session.add(champion)
         self.session.flush()
         response.championId = champion.id

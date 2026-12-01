@@ -1,6 +1,5 @@
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import List
 
 from rl.networks import NetworkSpec
 
@@ -22,7 +21,7 @@ class LeagueConfig:
     pruneAfter: int = 3  # only a network outside the Nash mix at the start of this many generations in a row is pruned
     network: NetworkSpec = NetworkSpec()  # the plain networks (a run keeps its parent's)
     seed: int = 0
-    imports: List[str] = field(default_factory=list)  # checkpoints that join the population at the start
+    imports: list[str] = field(default_factory=list)  # checkpoints that join the population at the start
     startJack: str = ""  # checkpoint Jack's main starts from in generation 1 (default: the plain network)
     startPolice: str = ""  # the same for the police's main
     # a main's opponent mix: shares of the other side's population (an empty group's share goes to the others)

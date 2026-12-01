@@ -65,7 +65,16 @@ def test_the_human_player_tools_answer(client):
 
 def test_the_legacy_handlers_are_gone():
     handlers = set(server.socketio.server.handlers["/"])
-    legacy = {"candidate", "start/move", "place/kill", "place/police", "next/normal", "next/alley",
-              "next/coach", "move/police/ai", "future"}
+    legacy = {
+        "candidate",
+        "start/move",
+        "place/kill",
+        "place/police",
+        "next/normal",
+        "next/alley",
+        "next/coach",
+        "move/police/ai",
+        "future",
+    }
     assert {"newGame", "gameState", "move/jack", "search"} <= handlers  # the live ones are registered
     assert not handlers & legacy

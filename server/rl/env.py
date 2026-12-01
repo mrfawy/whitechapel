@@ -24,21 +24,20 @@ Options:
 """
 
 import random
-from typing import Dict, Optional, Sequence
+from collections.abc import Sequence
 
-import numpy as np
 from pettingzoo import AECEnv
 
-from Game import Game, GameStatus
 from components.track.Actor import Actor
 from events.GameEvent import ActorType
 from fsm.GameEndState import GameStatusReason
-from rl.outcome import Outcome
-from rl.side import Side
+from Game import Game, GameStatus
 from rl.encoding import Encoding
+from rl.outcome import Outcome
 from rl.potentials import Potentials
 from rl.reward_config import RewardConfig
 from rl.shaping import Shaper
+from rl.side import Side
 
 MAX_STEPS = 3000  # a full game needs at most ~1,600 steps
 
@@ -55,10 +54,10 @@ class WhitechapelEnv(AECEnv):
     def __init__(
         self,
         single_night: bool = False,
-        rewards: Optional[RewardConfig] = None,
-        render_mode: Optional[str] = None,
+        rewards: RewardConfig | None = None,
+        render_mode: str | None = None,
         police_belief: bool = True,
-        shapers: Optional[Sequence[Shaper]] = None,
+        shapers: Sequence[Shaper] | None = None,
     ):
         super().__init__()
         assert render_mode in (None, "human"), render_mode
@@ -70,14 +69,14 @@ class WhitechapelEnv(AECEnv):
         self.single_night = single_night
         self.rewardConfig = rewards or RewardConfig()
         self.possible_agents = [Side.jack, Side.police]
-        self.game: Optional[Game] = None
+        self.game: Game | None = None
         probe = Game()  # only to size the spaces from the board
         self.encoding = Encoding(probe.graphFacade)
-        self.potentials = (Potentials(shapers) if shapers is not None
-                           else Potentials.fromConfig(self.rewardConfig, probe.graphFacade))
+        self.potentials = (
+            Potentials(shapers) if shapers is not None else Potentials.fromConfig(self.rewardConfig, probe.graphFacade)
+        )
         if not police_belief and self.potentials.readsBelief:
-            raise ValueError("a reward shaper reads the police belief: set its weight to 0 "
-                             "or keep police_belief=True")
+            raise ValueError("a reward shaper reads the police belief: set its weight to 0 or keep police_belief=True")
         self._obsSpaces = {a: self.encoding.observationSpace(a) for a in self.possible_agents}
         self._actSpaces = {a: self.encoding.actionSpace(a) for a in self.possible_agents}
 
@@ -89,18 +88,18 @@ class WhitechapelEnv(AECEnv):
 
     # ---------- AEC API ----------
 
-    def reset(self, seed: Optional[int] = None, options: Optional[dict] = None):
+    def reset(self, seed: int | None = None, options: dict | None = None):
         if seed is not None:
             random.seed(seed)  # the game FSM draws from Python's random
         self.game = Game(seed=seed, belief=self.police_belief)
         self.agents = self.possible_agents[:]
-        self.rewards = {a: 0.0 for a in self.agents}
-        self._cumulative_rewards = {a: 0.0 for a in self.agents}
-        self.terminations = {a: False for a in self.agents}
-        self.truncations = {a: False for a in self.agents}
+        self.rewards = dict.fromkeys(self.agents, 0.0)
+        self._cumulative_rewards = dict.fromkeys(self.agents, 0.0)
+        self.terminations = dict.fromkeys(self.agents, False)
+        self.truncations = dict.fromkeys(self.agents, False)
         self.infos = {a: {} for a in self.agents}
         self.steps = 0
-        self.lastPhi: Dict[str, float] = {}  # potential at each agent's last decision
+        self.lastPhi: dict[str, float] = {}  # potential at each agent's last decision
         self.agent_selection = self._sideToMove()
         if self.render_mode == "human":
             self.render()

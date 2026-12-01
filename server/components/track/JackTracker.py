@@ -1,5 +1,4 @@
 import logging
-from typing import List
 
 from pymitter import EventEmitter
 
@@ -11,7 +10,7 @@ from events.JackEvent import ClueFound, JackKilled, JackMoved, JackPlaced, JackS
 
 class JackTracker:
     def __init__(self, ee: EventEmitter, graphFacade: GraphFacade):
-        super(JackTracker, self).__init__()
+        super().__init__()
         self.ee = ee
         self.graphFacade = graphFacade
         self.jackHistory = []
@@ -47,7 +46,7 @@ class JackTracker:
             self.jackHistory.append(ev.at)
             self.killHistory.append(ev.at)
 
-    def priorKills(self) -> List[JackLocation]:
+    def priorKills(self) -> list[JackLocation]:
         return self.killHistory
 
     def onJackMoved(self, ev: JackMoved):

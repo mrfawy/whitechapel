@@ -1,7 +1,8 @@
 import logging
 from enum import Enum
-from typing import List
+
 from pymitter import EventEmitter
+
 from commands.Command import Command, Noop
 from components.graph.GraphFacade import GraphFacade
 from components.track.Actor import Actor
@@ -24,11 +25,11 @@ class GameEndState(State):
         jackWon: bool,
         reason: GameStatusReason,
     ):
-        super(GameEndState, self).__init__(ee, tf, gf)
+        super().__init__(ee, tf, gf)
         self.jackWon = jackWon
         self.reason = reason
 
-    def getAvailableCommands(self, actor: Actor) -> List[Command]:
+    def getAvailableCommands(self, actor: Actor) -> list[Command]:
         return [Noop()]
 
     # do nothing

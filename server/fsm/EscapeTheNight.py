@@ -1,5 +1,4 @@
 import logging
-from typing import List, Optional
 
 from pymitter import EventEmitter
 
@@ -18,8 +17,8 @@ from commands.JackCommands import (
 from components.graph.GraphFacade import GraphFacade
 from components.graph.JackLocation import JackLocation
 from components.track.Actor import Actor
-from components.track.TrackingFacade import TrackingFacade
 from components.track.plan.MovementPlanner import MovementPlanner
+from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import ActorActivated, ActorType, MultiSpotActivated
 from events.JackEvent import JackArrivedHideout, JackHasNoValidMoves, JackMoved, MoveKind
 from fsm.LevelConfig import LevelConfig
@@ -56,11 +55,11 @@ class EscapeTheNight(State):
         graphFacade: GraphFacade,
         levelConfig: LevelConfig,
     ):
-        super(EscapeTheNight, self).__init__(ee, trackingFacade, graphFacade)
+        super().__init__(ee, trackingFacade, graphFacade)
         self.id = "EscapeTheNight"
         self.levelConfig = levelConfig
         self.movementPlanner = MovementPlanner(self.trackingFacade, self.graphFacade)
-        self.coachStart: Optional[JackLocation] = None
+        self.coachStart: JackLocation | None = None
         self.declarePending = False  # just made a normal move onto the hideout
 
     def onEntry(self):
@@ -76,11 +75,11 @@ class EscapeTheNight(State):
     def onExit(self):
         self.ee.emit(MultiSpotActivated.id, MultiSpotActivated([]))
 
-    def highlight(self, cmds: List[Command]):
+    def highlight(self, cmds: list[Command]):
         spots = list({c.to.id: c.to for c in cmds if hasattr(c, "to")}.values())
         self.ee.emit(MultiSpotActivated.id, MultiSpotActivated(spots))
 
-    def getAvailableCommands(self, actor: Actor) -> List[Command]:
+    def getAvailableCommands(self, actor: Actor) -> list[Command]:
         """Jack's legal moves. A pure query: never changes the game (S1)."""
         if actor != self.trackingFacade.getActiveActor():
             return [Noop()]
@@ -94,15 +93,9 @@ class EscapeTheNight(State):
             return [DeclareEscape(), SkipDeclare()]
 
         if tokens.coachInProgress:  # second coach leg
-            return [
-                MoveJackCoach(v)
-                for v in gf.getAdjSpots(loc)
-                if v != self.coachStart
-            ]
+            return [MoveJackCoach(v) for v in gf.getAdjSpots(loc) if v != self.coachStart]
 
-        cmds: List[Command] = [
-            MoveJackNormal(l) for l in self.movementPlanner.getPossibleNormalMoves()
-        ]
+        cmds: list[Command] = [MoveJackNormal(l) for l in self.movementPlanner.getPossibleNormalMoves()]
         if tokens.alleyLeft > 0:
             cmds += [MoveJackAlley(l) for l in gf.getAlleyDestinations(loc)]
         if tokens.coachLeft > 0 and tf.moveTracker.getMovesLeft() >= 2:
@@ -113,18 +106,18 @@ class EscapeTheNight(State):
             ]
         return cmds
 
-    def reports(self) -> List[Command]:
+    def reports(self) -> list[Command]:
         """What a reported Jack can be seen doing this turn."""
         tf = self.trackingFacade
         tokens, movesLeft = tf.specialMoveTracker, tf.moveTracker.getMovesLeft()
-        cmds: List[Command] = [ReportJackMove(MoveKind.normal), ReportJackEscape()]
+        cmds: list[Command] = [ReportJackMove(MoveKind.normal), ReportJackEscape()]
         if tokens.alleyLeft > 0:
             cmds.append(ReportJackMove(MoveKind.alley))
         if tokens.coachLeft > 0 and movesLeft >= 2:
             cmds.append(ReportJackMove(MoveKind.coach))
         return cmds + [ReportJackStuck()]
 
-    def processReport(self, cmd: Command) -> Optional[State]:
+    def processReport(self, cmd: Command) -> State | None:
         legal = self.reports()
         if not any(type(c) is type(cmd) and getattr(c, "kind", None) == getattr(cmd, "kind", None) for c in legal):
             logging.warning(f"illegal report {cmd}, expecting one of {legal}")
@@ -143,16 +136,13 @@ class EscapeTheNight(State):
 
     def processCmd(self, cmd: Command, actor: Actor):
         if actor != self.trackingFacade.getActiveActor():
-            return
+            return None
         if self.levelConfig.jackReported:
             return self.processReport(cmd)
         legal = self.getAvailableCommands(actor)
-        if not any(
-            type(c) is type(cmd) and getattr(c, "to", None) == getattr(cmd, "to", None)
-            for c in legal
-        ):
+        if not any(type(c) is type(cmd) and getattr(c, "to", None) == getattr(cmd, "to", None) for c in legal):
             logging.warning(f"illegal command {cmd}, expecting one of {legal}")
-            return
+            return None
 
         if isinstance(cmd, DeclareEscape):
             self.declarePending = False
@@ -181,11 +171,9 @@ class EscapeTheNight(State):
             return None
         return self.endTurn()
 
-    def endTurn(self) -> Optional[State]:
+    def endTurn(self) -> State | None:
         if self.trackingFacade.moveTracker.getMovesLeft() <= 0:
             # square 15 used without declaring escape: Jack loses (rulebook p. 18)
             self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())
             return None
-        return hm.HuntingTheMonster(
-            self.ee, self.trackingFacade, self.graphFacade, self.levelConfig
-        )
+        return hm.HuntingTheMonster(self.ee, self.trackingFacade, self.graphFacade, self.levelConfig)

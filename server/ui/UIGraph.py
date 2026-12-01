@@ -1,14 +1,9 @@
-import logging
-from typing import Dict, List
 import pygame
+
 from components.graph.BoardGraph import BoardGraph, BoardLocation
 from components.graph.JackGraph import JackGraph
-from components.graph.JackLocation import JackLocation
-
-from components.track.JackTracker import JackTracker
 from components.graph.PoliceGraph import PoliceGraph
-import ui
-from ui.utils import fx, fy, fa
+from ui.utils import fx
 
 
 class UIGraph:
@@ -19,7 +14,7 @@ class UIGraph:
         gJack: JackGraph,
         gPolice: PoliceGraph,
     ):
-        super(UIGraph, self).__init__()
+        super().__init__()
         self.screen = screen
         self.gBoard = gBoard
         self.gJack = gJack
@@ -32,7 +27,7 @@ class UIGraph:
         # self.drawGPolice()
         pass
 
-    def drawLocations(self, locations: List[BoardLocation], color):
+    def drawLocations(self, locations: list[BoardLocation], color):
         for l in locations:
             text_sf = self.font.render(l.id, False, color)
             text_rc = text_sf.get_rect(center=((int(fx(l.x)), int(fx(l.y)))))

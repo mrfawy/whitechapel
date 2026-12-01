@@ -1,11 +1,11 @@
 """Run the self-play league, or show its standings.
 
-    make league                         # run forever (resumes where it stopped)
-    make league GENERATIONS=2 BUDGET=20000
-    make league IMPORTS="training/seeds/a.pt training/seeds/b.pt"
-    make league-status
-    make league-best                    # each side's deployment pick to training/deploy/<name>/
-    uv run --group train python -m training.league --help
+make league                         # run forever (resumes where it stopped)
+make league GENERATIONS=2 BUDGET=20000
+make league IMPORTS="training/seeds/a.pt training/seeds/b.pt"
+make league-status
+make league-best                    # each side's deployment pick to training/deploy/<name>/
+uv run --group train python -m training.league --help
 """
 
 import argparse
@@ -47,13 +47,15 @@ def main(argv=None):
     p.add_argument("--name", default=defaults.name, help="league name: its data is in training/leagues/<name>/")
     p.add_argument("--generations", type=int, default=0, help="how many to run (0: forever)")
     p.add_argument("--status", action="store_true", help="print the standings and exit")
-    p.add_argument("--best", action="store_true",
-                   help="copy each side's deployment pick to training/deploy/<name>/ (jack.pt, police.pt, pick.txt) and exit")
+    p.add_argument(
+        "--best",
+        action="store_true",
+        help="copy each side's deployment pick to training/deploy/<name>/ (jack.pt, police.pt, pick.txt) and exit",
+    )
     # the plain networks (a run keeps its parent's): the league hands the spec on
     p.add_argument("--net", choices=NETS, default=NetworkSpec.net, help="the plain networks' kind")
     p.add_argument("--hidden", type=int, default=NetworkSpec.hidden, help="the plain networks' width")
-    p.add_argument("--layers", type=int, default=NetworkSpec.layers,
-                   help="the plain networks' message-passing layers")
+    p.add_argument("--layers", type=int, default=NetworkSpec.layers, help="the plain networks' message-passing layers")
     for f in dataclasses.fields(LeagueConfig):
         if f.name in ("name", "dir", "network"):
             continue
@@ -62,15 +64,17 @@ def main(argv=None):
         if isinstance(default, list):
             p.add_argument(flag, nargs="*", default=default, dest=f.name, help=HELP.get(f.name))
         elif isinstance(default, bool):
-            p.add_argument(flag, action=argparse.BooleanOptionalAction, default=default, dest=f.name,
-                           help=HELP.get(f.name))
+            p.add_argument(
+                flag, action=argparse.BooleanOptionalAction, default=default, dest=f.name, help=HELP.get(f.name)
+            )
         else:
             p.add_argument(flag, type=type(default), default=default, dest=f.name, help=HELP.get(f.name))
     args = p.parse_args(argv)
 
-    config = LeagueConfig(network=NetworkSpec(args.net, args.hidden, args.layers),
-                          **{f.name: getattr(args, f.name) for f in dataclasses.fields(LeagueConfig)
-                             if f.name not in ("dir", "network")})
+    config = LeagueConfig(
+        network=NetworkSpec(args.net, args.hidden, args.layers),
+        **{f.name: getattr(args, f.name) for f in dataclasses.fields(LeagueConfig) if f.name not in ("dir", "network")},
+    )
     if args.status:
         print(standings(Registry(config.dir / "league.sqlite")))
         return

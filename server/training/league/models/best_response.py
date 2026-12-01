@@ -1,5 +1,4 @@
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -20,12 +19,12 @@ class BestResponse(Base):
     generationId: Mapped[int] = mapped_column(ForeignKey("generations.id"))
     side: Mapped[Side]
     role: Mapped[Role]
-    parentId: Mapped[Optional[int]] = mapped_column(ForeignKey("players.id"))  # None: the plain network
+    parentId: Mapped[int | None] = mapped_column(ForeignKey("players.id"))  # None: the plain network
     init: Mapped[str]  # the checkpoint training started from
-    run: Mapped[Optional[str]]  # training run (TensorBoard name); None until it completes
-    path: Mapped[Optional[str]]  # the run's last checkpoint: the champion
-    trainRate: Mapped[Optional[float]]  # the champion's win rate against its opponents at the run's last evaluation
-    randomRate: Mapped[Optional[float]]  # a random learner's win rate against the same mix
-    championId: Mapped[Optional[int]] = mapped_column(ForeignKey("players.id"))  # set once it joined
+    run: Mapped[str | None]  # training run (TensorBoard name); None until it completes
+    path: Mapped[str | None]  # the run's last checkpoint: the champion
+    trainRate: Mapped[float | None]  # the champion's win rate against its opponents at the run's last evaluation
+    randomRate: Mapped[float | None]  # a random learner's win rate against the same mix
+    championId: Mapped[int | None] = mapped_column(ForeignKey("players.id"))  # set once it joined
     started: Mapped[datetime] = mapped_column(default=datetime.now)
-    trained: Mapped[Optional[datetime]]
+    trained: Mapped[datetime | None]

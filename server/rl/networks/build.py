@@ -13,6 +13,8 @@ def build(net: str, side, observationSpace, actions: int, hidden: int, layers: i
         from rl.networks.gnn import GraphActor, GraphCritic
 
         layer = "mean" if net == "gnn" else "attention"
-        return (GraphActor(observationSpace, side, hidden, layers, layer),
-                GraphCritic(observationSpace, hidden, layers, layer))
+        return (
+            GraphActor(observationSpace, side, hidden, layers, layer),
+            GraphCritic(observationSpace, hidden, layers, layer),
+        )
     raise ValueError(f"unknown network {net!r}; choose from {NETS}")

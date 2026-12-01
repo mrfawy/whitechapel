@@ -1,7 +1,6 @@
 """Clues and Suspicion per the rulebook (p. 17; doc/rl-review.md G2, G3, S2)."""
 
 from pymitter import EventEmitter
-import pytest
 
 import fsm.CluesAndSuspicion as cl
 import fsm.EscapeTheNight as es

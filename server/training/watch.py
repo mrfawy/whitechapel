@@ -13,9 +13,9 @@ import argparse
 import random
 import time
 
-from rl.side import Side
 from rl.env import WhitechapelEnv
 from rl.policies import Policy, make
+from rl.side import Side
 
 
 def player(side: Side, spec: str, greedy: bool) -> Policy:
@@ -57,8 +57,9 @@ def main():
     p.add_argument("--police", default="random", help="police policy name or checkpoint .pt")
     p.add_argument("--seed", type=int, default=None, help="game seed (default: random)")
     p.add_argument("--single-night", action="store_true", help="stop after night 1 (as in stage 0)")
-    p.add_argument("--delay", type=float, default=0.6,
-                   help="seconds to pause after every action (Jack's and each officer's)")
+    p.add_argument(
+        "--delay", type=float, default=0.6, help="seconds to pause after every action (Jack's and each officer's)"
+    )
     p.add_argument("--hold", type=float, default=5.0, help="seconds to keep the final board on screen")
     p.add_argument("--greedy", action="store_true", help="trained policies take their most likely action")
     p.add_argument("--no-render", action="store_true", help="console only, no window")

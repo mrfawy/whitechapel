@@ -1,22 +1,25 @@
 import logging
+
 from pymitter import EventEmitter
+
+import fsm.Hell as h
 from components.graph.GraphFacade import GraphFacade
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import NightAdvanced
+from fsm.FSM import FSM
 from fsm.GameOptions import GameOptions
 from fsm.LevelConfig import LevelConfig
-
-from fsm.FSM import FSM
-
-import fsm.Hell as h
 
 
 class Level4State(FSM):
     def __init__(
-        self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade,
+        self,
+        ee: EventEmitter,
+        trackingFacade: TrackingFacade,
+        graphFacade: GraphFacade,
         options: GameOptions = GameOptions(),
     ):
-        super(Level4State, self).__init__(ee, trackingFacade, graphFacade)
+        super().__init__(ee, trackingFacade, graphFacade)
 
         self.levelConfig = LevelConfig(
             setupEntered=options.setupEntered,
@@ -26,7 +29,6 @@ class Level4State(FSM):
             priorPoliceLocations=self.trackingFacade.getAllPoliceLocations(),
             priorKillLocations=self.trackingFacade.priorKills(),
         )
-
 
     def onEntry(self):
         logging.info("enter level4")

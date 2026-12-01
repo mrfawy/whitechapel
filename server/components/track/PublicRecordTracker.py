@@ -1,5 +1,3 @@
-from typing import List
-
 from pymitter import EventEmitter
 
 from components.graph.JackLocation import JackLocation
@@ -16,7 +14,7 @@ class PublicRecordTracker:
     """
 
     def __init__(self, ee: EventEmitter):
-        self.crimeScenesEarlier: List[JackLocation] = []
+        self.crimeScenesEarlier: list[JackLocation] = []
         self.resetNight()
         ee.on(NightAdvanced.id, self.onNightAdvanced)
         ee.on(JackKilled.id, lambda ev: self.crimeScenesTonight.append(ev.at))
@@ -25,10 +23,10 @@ class PublicRecordTracker:
         ee.on(ArrestFailed.id, lambda ev: self.failedArrestsTonight.append(ev.at))
 
     def resetNight(self):
-        self.crimeScenesTonight: List[JackLocation] = []
-        self.cluesTonight: List[JackLocation] = []
-        self.emptyTonight: List[JackLocation] = []
-        self.failedArrestsTonight: List[JackLocation] = []
+        self.crimeScenesTonight: list[JackLocation] = []
+        self.cluesTonight: list[JackLocation] = []
+        self.emptyTonight: list[JackLocation] = []
+        self.failedArrestsTonight: list[JackLocation] = []
 
     def onNightAdvanced(self, ev: NightAdvanced):
         self.crimeScenesEarlier += self.crimeScenesTonight

@@ -2,9 +2,9 @@
 
 from functools import partial
 
-from rl.side import Side
 from rl.policies.police.heuristic import HeuristicPolice
 from rl.policies.uniform import RandomPolicy
+from rl.side import Side
 
 POLICE_POLICIES = {
     "random": partial(RandomPolicy, Side.police),

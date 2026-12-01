@@ -1,8 +1,9 @@
 from pathlib import Path
+
 import networkx as nx
+
 import GraphTraversal as gt
 from components.graph.NodeType import NodeType
-import os
 
 
 def mapNodeToidx(g):
@@ -37,9 +38,7 @@ def loadGraph(
     g = nx.read_graphml(graphPath)
     g = g.to_undirected()
     for v in g.nodes():
-        g.nodes[v]["type"] = (
-            NodeType.crossing if g.nodes[v]["shape_type"] == "diamond" else NodeType.spot
-        )
+        g.nodes[v]["type"] = NodeType.crossing if g.nodes[v]["shape_type"] == "diamond" else NodeType.spot
         if g.nodes[v]["label"].startswith("x") or g.nodes[v]["label"].startswith("y"):
             g.nodes[v]["label"] = g.nodes[v]["label"][1:]
             g.nodes[v]["marked"] = True
@@ -65,11 +64,7 @@ def loadGraph(
     with open(alleyPath) as f:
         alleys = json.load(f)["alleys"]
         g.graph["alleys"] = [
-            [
-                g.graph["label_id"][str(n)] if str(n) in g.graph["label_id"] else "NA"
-                for n in alley
-            ]
-            for alley in alleys
+            [g.graph["label_id"][str(n)] if str(n) in g.graph["label_id"] else "NA" for n in alley] for alley in alleys
         ]
 
     return g
@@ -83,7 +78,7 @@ def calcPoliceGraph(g: nx.Graph):
     for n in pg.nodes:
         if pg.nodes[n]["type"] == NodeType.spot:
             neighbors = list(nx.neighbors(pg, n))
-            for i in range(0, len(neighbors) - 1):
+            for i in range(len(neighbors) - 1):
                 for j in range(i + 1, len(neighbors)):
                     pg.add_edge(neighbors[i], neighbors[j], weight=0)
             spots.append(n)
@@ -154,8 +149,8 @@ def getPathAsJson(path):
 
 
 def readEdgePaths(gzxmlFilePath):
-    import xml.etree.ElementTree as ET
     import gzip
+    import xml.etree.ElementTree as ET
 
     ns = {
         "y": "http://www.yworks.com/xml/graphml",

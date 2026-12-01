@@ -32,5 +32,14 @@ from rl.networks.gnn.graph_critic import GraphCritic
 from rl.networks.gnn.graph_net import GraphNet
 from rl.networks.gnn.message_layer import MessageLayer
 
-__all__ = ["RELATIONS", "adjacency", "edges", "neighbourMean", "AttentionLayer", "GraphActor", "GraphCritic",
-           "GraphNet", "MessageLayer"]
+__all__ = [
+    "RELATIONS",
+    "adjacency",
+    "edges",
+    "neighbourMean",
+    "AttentionLayer",
+    "GraphActor",
+    "GraphCritic",
+    "GraphNet",
+    "MessageLayer",
+]

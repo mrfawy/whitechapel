@@ -21,4 +21,15 @@ from rl.networks.masked_actor import MaskedActor
 from rl.networks.network_spec import NetworkSpec
 from rl.networks.tensors import MASKED, asTensor, batch, flatten, inputSize
 
-__all__ = ["NETS", "build", "Critic", "MaskedActor", "MASKED", "NetworkSpec", "asTensor", "batch", "flatten", "inputSize"]
+__all__ = [
+    "NETS",
+    "build",
+    "Critic",
+    "MaskedActor",
+    "MASKED",
+    "NetworkSpec",
+    "asTensor",
+    "batch",
+    "flatten",
+    "inputSize",
+]

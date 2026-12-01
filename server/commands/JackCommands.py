@@ -1,6 +1,3 @@
-from typing import List, Optional
-from pydantic import BaseModel
-
 from commands.Command import Command
 from components.graph.JackLocation import JackLocation
 from events.JackEvent import MoveKind
@@ -13,8 +10,8 @@ class PlaceJack(Command):
 
 
 class MoveJackMask:
-    def __init__(self, to: List[JackLocation]):
-        super(MoveJackMask, self).__init__()
+    def __init__(self, to: list[JackLocation]):
+        super().__init__()
         self.to = to
 
 

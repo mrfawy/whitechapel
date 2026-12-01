@@ -14,8 +14,15 @@ class GraphNet(nn.Module):
     layer: "mean" (MessageLayer, each neighbour counts the same) or "attention"
     (AttentionLayer, GATv2: learned weights per neighbour)."""
 
-    def __init__(self, spotFeatures: int, crossingFeatures: int, globalFeatures: int, hidden: int, layers: int,
-                 layer: str = "mean"):
+    def __init__(
+        self,
+        spotFeatures: int,
+        crossingFeatures: int,
+        globalFeatures: int,
+        hidden: int,
+        layers: int,
+        layer: str = "mean",
+    ):
         super().__init__()
         self.S, self.C, A = adjacency()
         self.layer = layer

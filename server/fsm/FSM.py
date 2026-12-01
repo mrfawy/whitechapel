@@ -1,5 +1,5 @@
-from typing import List, Optional
 from pymitter import EventEmitter
+
 from commands.Command import Command
 from components.graph.GraphFacade import GraphFacade
 from components.track.Actor import Actor
@@ -8,10 +8,8 @@ from fsm.State import State
 
 
 class FSM(State):
-    def __init__(
-        self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade
-    ):
-        super(FSM, self).__init__(ee, trackingFacade, graphFacade)
+    def __init__(self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade):
+        super().__init__(ee, trackingFacade, graphFacade)
         self.ee = ee
         self.currentState: State = None
 
@@ -37,7 +35,7 @@ class FSM(State):
         if s:
             self.switchToState(s)
 
-    def getAvailableCommands(self, actor: Actor) -> List[Command]:
+    def getAvailableCommands(self, actor: Actor) -> list[Command]:
         if self.currentState:
             return self.currentState.getAvailableCommands(actor)
         return []

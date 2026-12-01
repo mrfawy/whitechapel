@@ -1,31 +1,34 @@
 import logging
+import random
+
 from pymitter import EventEmitter
+
+import fsm.Hell as h
 from components.graph.GraphFacade import GraphFacade
 from components.graph.JackLocation import JackLocation
 from components.track.TrackingFacade import TrackingFacade
 from events.GameEvent import NightAdvanced
 from events.JackEvent import JackSelectedHideout
-from fsm.FSM import FSM
 from fsm.GameOptions import GameOptions
 from fsm.LevelConfig import LevelConfig
-
-import random
-
-import fsm.Hell as h
 from fsm.State import State
 
 
 class Level1State(State):
     def __init__(
-        self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade,
+        self,
+        ee: EventEmitter,
+        trackingFacade: TrackingFacade,
+        graphFacade: GraphFacade,
         options: GameOptions = GameOptions(),
     ):
-        super(Level1State, self).__init__(ee, trackingFacade, graphFacade)
+        super().__init__(ee, trackingFacade, graphFacade)
 
         self.initialLevelConfig = LevelConfig(
             setupEntered=options.setupEntered,
             jackReported=options.jackReported,
-            availableCoachMoves=3, availableAlleyMoves=2
+            availableCoachMoves=3,
+            availableAlleyMoves=2,
         )
 
     def selectHideout(self):

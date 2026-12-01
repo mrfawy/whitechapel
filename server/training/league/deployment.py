@@ -11,7 +11,6 @@ import shutil
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Tuple
 
 from rl.policies import checkpointPath
 from rl.side import Side
@@ -19,14 +18,15 @@ from training.league.models import Player, Role
 from training.league.registry import Registry
 
 
-def deploymentScores(registry: Registry, side: Side) -> List[Tuple[Player, float, float, int]]:
+def deploymentScores(registry: Registry, side: Side) -> list[tuple[Player, float, float, int]]:
     """(main snapshot, worst case, average, opponents played) for the side's
     active mains, best worst case first (then best average)."""
     mains = {p.id: p for p in registry.players(side) if p.role == Role.main}
-    results: Dict[int, Dict[int, List[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    results: dict[int, dict[int, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
     for m in registry.matches():
-        main, opponent, won = ((m.jackId, m.policeId, m.jackWins) if side == Side.jack
-                               else (m.policeId, m.jackId, m.games - m.jackWins))
+        main, opponent, won = (
+            (m.jackId, m.policeId, m.jackWins) if side == Side.jack else (m.policeId, m.jackId, m.games - m.jackWins)
+        )
         if main in mains:
             results[main][opponent][0] += m.games
             results[main][opponent][1] += won
@@ -42,8 +42,10 @@ def export(registry: Registry, dest: Path) -> str:
     """Copy each side's pick to `dest` as jack.pt and police.pt, with a summary
     in pick.txt; returns the summary."""
     dest.mkdir(parents=True, exist_ok=True)
-    lines = [f"deployment pick, {datetime.now():%Y-%m-%d %H:%M}: per side, the active main with the highest "
-             f"worst case against every opponent it has played"]
+    lines = [
+        f"deployment pick, {datetime.now():%Y-%m-%d %H:%M}: per side, the active main with the highest "
+        f"worst case against every opponent it has played"
+    ]
     for side in Side:
         scores = deploymentScores(registry, side)
         if not scores:
@@ -51,8 +53,10 @@ def export(registry: Registry, dest: Path) -> str:
             continue
         main, worst, average, opponents = scores[0]
         shutil.copyfile(checkpointPath(main.path), dest / f"{side.value}.pt")
-        lines.append(f"{side.value}: {main.name} (generation {main.generation}), worst case {worst:.0%}, "
-                     f"average {average:.0%} over {opponents} opponents, rating {main.rating:.0%}; from {main.path}")
+        lines.append(
+            f"{side.value}: {main.name} (generation {main.generation}), worst case {worst:.0%}, "
+            f"average {average:.0%} over {opponents} opponents, rating {main.rating:.0%}; from {main.path}"
+        )
     summary = "\n".join(lines)
     (dest / "pick.txt").write_text(summary + "\n")
     return summary

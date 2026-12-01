@@ -1,5 +1,3 @@
-from typing import List, Optional
-
 from commands.Command import Command
 from components.graph.JackLocation import JackLocation
 from components.graph.PoliceLocation import PoliceLocation
@@ -20,8 +18,13 @@ class NightSetup(Command):
     hideout: Jack's hideout, on night 1 only, and only when Jack isn't reported.
     """
 
-    def __init__(self, police: List[PoliceLocation], murders: List[JackLocation], timeOfCrime: int,
-                 hideout: Optional[JackLocation] = None):
+    def __init__(
+        self,
+        police: list[PoliceLocation],
+        murders: list[JackLocation],
+        timeOfCrime: int,
+        hideout: JackLocation | None = None,
+    ):
         super(Command, self).__init__()
         self.police = list(police)
         self.murders = list(murders)

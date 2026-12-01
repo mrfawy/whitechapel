@@ -1,19 +1,20 @@
 #
-from pymitter import EventEmitter
-from commands.JackCommands import DeclareEscape, MoveJackNormal
+import random
 
+from pymitter import EventEmitter
+
+from commands.JackCommands import DeclareEscape, MoveJackNormal
 from components.graph.GraphFacade import GraphFacade
 from components.track.Actor import Actor
 from components.track.TrackingFacade import TrackingFacade
+from events.GameEvent import ActorActivated as ActorActivatedEvent
 from events.GameEvent import ActorType
-from events.JackEvent import JackMoved, JackPlaced, JackSelectedHideout
+from events.JackEvent import JackPlaced, JackSelectedHideout
 from fsm.EscapeTheNight import EscapeTheNight
+from fsm.GameEndState import GameEndState, GameStatusReason
 from fsm.GameFSM import GameFSM
 from fsm.HuntingTheMonster import HuntingTheMonster
 from fsm.LevelConfig import LevelConfig
-from fsm.GameEndState import GameEndState, GameStatusReason
-from events.GameEvent import ActorActivated as ActorActivatedEvent
-import random
 
 
 def test_default():
@@ -27,7 +28,6 @@ def test_default():
 
     # place jack somewhere
     ee.emit(JackPlaced.id, JackPlaced(random.choice(gf.getAllSpots())))
-
 
     # set goal somewhere
     ee.emit(
@@ -64,7 +64,6 @@ def test_nightAdvance():
     )
     # place jack somewhere
     for i in range(4):
-
         ee.emit(JackPlaced.id, JackPlaced(gf.populateSpot("n71")))  # adj to goal
         s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
 

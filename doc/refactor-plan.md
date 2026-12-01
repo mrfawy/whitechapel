@@ -1,0 +1,70 @@
+# Refactor plan: server and pygame client
+
+A behaviour-preserving refactor for readability, organisation and maintainability. It came from a code review of `server/` (engine, learning code, play sessions, pygame client). Each PR below is merged on its own; items are ticked as they land. Saved checkpoints and league registries stay loadable throughout.
+
+## Decisions (user)
+
+- **Naming:** camelCase for functions, methods, variables and config fields; PascalCase for classes; **snake_case for every file and module name**. Names required by libraries stay (PettingZoo/gymnasium API, SQLAlchemy columns of existing registries, checkpoint keys).
+- **Tooling:** ruff (lint and format) and pyright, run by `make lint` and on every PR.
+- **Network defaults:** one source of truth, the league's: graph networks 3 layers, 64 wide (the flat network keeps 256).
+- **Illegal commands:** the engine raises an `IllegalCommand` error (with the legal options) instead of logging and ignoring.
+- **Space key in watch mode:** steps one move only while paused, as the button shows.
+- **`make watch`:** retired; `make play MODE=watch` gains its options (greedy, night 1 only, a decision trace).
+
+## Bugs found by the review (PR 2, each with a test)
+
+- [ ] An officer can be moved out of turn: `HuntingTheMonster` checks only the destination (on officer 1's turn, a move naming officer 5 moves officer 5 and skips 2–4).
+- [ ] Every event's instance `.id` is the builtin `id` function (`super().__init__(id)` in the event catalogs).
+- [ ] The web API can't finish Jack's turn on his hideout (no declare / stay silent), nor make alley or coach moves.
+- [ ] `getGameSate` crashes with the belief off, or before the first setup (`activeSpots` starts as `None`).
+- [ ] `BoardLocation.__eq__` / `Actor.__eq__` raise when compared with anything else (e.g. `None`).
+- [ ] The space key steps a running watch game while the Step button shows disabled.
+- [ ] Network-shape defaults disagree (`make train` 2 layers, warm-up and league 3; flat network 256 vs 64).
+- [ ] League match seeds collide once player ids pass 1000 (~250 generations): flag only, a fix changes which games new pairs play.
+
+## PR 1: tooling and a safety net (no behaviour change)
+
+- [ ] ruff and pyright configured in `server/pyproject.toml`; `make lint`; a GitHub Actions workflow running lint and tests on every PR.
+- [ ] ruff's automatic fixes: unused imports, import order, builtin generics and `X | None`, `super()`.
+- [ ] Dead code removed (each verified unused): `ui/UIGraph.py`, `UI.mainloop`, `Game.py`'s `__main__`, the unused `GraphLoader`/`GraphTraversal` helpers, `GameConfig`'s unused constants, `CommandMask`/`MoveJackMask`/`PlaceJack`/`PlacePolice`, `JackWon`, `MoveTrackAdvance`, the `SpotActivated` listener, unused `BoardGraph` helpers, `Registry.best`, unneeded lazy imports.
+- [ ] A smoke test for `train.run()`; a `slow` marker for the statistical tests; bounded loops in the UI and session tests; seeded randomness in the engine tests.
+
+## PR 3: file names (snake_case) and package layout
+
+- [ ] Every module renamed to snake_case (`Game.py` → `game.py`, `GraphLoader.py` → …, `fsm/EscapeTheNight.py` → …, `ui/UIBelief.py` → …), imports updated, `__init__.py` in every package.
+- [ ] Tests mirror the source layout; a `conftest.py` with shared engine fixtures.
+
+## PR 4: engine data types and structure
+
+- [ ] Locations, actors, commands and events become frozen dataclasses; pydantic v1 is dropped; legality is `cmd in legal`; one `emit(ee, event)` helper.
+- [ ] Domain types out of the catalogs (`ActorType`, `MoveKind`, `GameStatus`, `Event`); `Actor` and `PoliceActor` merged: events and commands stop importing each other.
+- [ ] The board as one immutable, cached object in `components/graph/` (replacing three hand-rolled global caches); networkx wrappers removed; JSON serialisers moved to the web server.
+- [ ] One place for each game fact: the officers, the move-track layout, the nights and their tokens, the unreachable distance.
+
+## PR 5: the FSM and the facades
+
+- [ ] One-way, documented state transitions; `IllegalCommand` raised for illegal commands.
+- [ ] One table-driven `NightStart` replacing `Level1–4State` (same random draws); one next-phase function instead of the hidden import cycle between the night phases.
+- [ ] The rules (not a tracker) announce a used move; the stale listener-order comment fixed.
+- [ ] The facades answer what callers need (no `gf.gJack.gJack`, no reaching into trackers or private fields); one police-move rule; rules shared by the engine and the belief tracker live in one place.
+- [ ] Module loggers, per-move lines at DEBUG, no `print`.
+
+## PR 6: learning code
+
+- [ ] `TrainConfig` dataclass instead of building argv and re-parsing it; a structured trainer request (fakes stop decoding run names).
+- [ ] `train.py` split: a logged `PPOConfig`, an evaluation tracker, a thin `run()` that closes its resources.
+- [ ] One `Checkpoint` reader/writer (file format unchanged).
+- [ ] The league split: pruning as a pure function, TensorBoard records in their own class, the match player and policy factory injected; the registry as a context manager.
+- [ ] Action decoders on `Encoding`; paths in `rl/paths.py` and `training/paths.py`; enums for network kind, episode and metric; one source of defaults (the Makefile stops repeating them).
+- [ ] Small items: `RewardConfig.withoutBelief()`, one play-a-game loop, no `assert`/`SystemExit` in library code, `test_league.py` split by section.
+
+## PR 7: play sessions and the pygame client
+
+- [ ] The Session as the UI's only window onto the game: a `phase` property, read-only game facts, the mirrored-search answer, the suggestion cache.
+- [ ] One board view; `make watch` and the env's pygame renderer retired into `make play MODE=watch` (with greedy, night 1 only and a decision trace).
+- [ ] `Client` split into prompts, a board overlay and a lean controller; key bindings come from the buttons.
+- [ ] `ui/utils.py` split into geometry, assets and shapes; scipy dropped from the `ui` group; every colour in `palette.py`; one officer-name helper; `EventLog` moved to `play/` with tests; small enums and dataclasses for setup steps, button tones and panel lines.
+
+## PR 8: the web server, with the web client (R12)
+
+- [ ] One game per room on `play.Session`, with a lock; one generic play-command handler from the legal commands; socket-level gameplay tests; the unused `redis` dependency dropped.

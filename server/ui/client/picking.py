@@ -1,6 +1,6 @@
 """Which board location a click means."""
 
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 from ui.utils import xy
 

@@ -1,15 +1,13 @@
-from typing import List, Optional
-from pydantic import BaseModel
 import networkx as nx
+
 from components.graph.BoardLocation import BoardLocation
 from components.graph.NodeType import NodeType
-from components.graph.JackLocation import JackLocation
 from components.graph.PoliceLocation import PoliceLocation
 
 
 class BoardGraph:
     def __init__(self, gBoard: nx.Graph):
-        super(BoardGraph, self).__init__()
+        super().__init__()
         self.gBoard = gBoard
         self.id_idx = {}
         self.idx_id = {}
@@ -17,7 +15,7 @@ class BoardGraph:
             self.idx_id[i] = n
             self.id_idx[n] = i
 
-    def getAllLocations(self) -> List[BoardLocation]:
+    def getAllLocations(self) -> list[BoardLocation]:
         return [self.populateBoardLoc(n) for n in self.gBoard.nodes]
 
     def populateBoardLoc(self, id: str):
@@ -37,7 +35,5 @@ class BoardGraph:
     def isJackLocation(self, id):
         return self.gBoard.nodes[id]["type"] == NodeType.spot
 
-    def adjSpotsIds(self, cross: PoliceLocation) -> List[str]:
-        return [
-            n for n in nx.neighbors(self.gBoard, cross.id) if self.isJackLocation(n)
-        ]
+    def adjSpotsIds(self, cross: PoliceLocation) -> list[str]:
+        return [n for n in nx.neighbors(self.gBoard, cross.id) if self.isJackLocation(n)]

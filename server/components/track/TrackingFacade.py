@@ -1,30 +1,25 @@
-from typing import Dict, List, Optional
 from pymitter import EventEmitter
+
 from commands.PoliceCommands import PoliceActor
-
-from components.graph.BoardGraph import BoardGraph
 from components.graph.GraphFacade import GraphFacade
-from components.graph.JackGraph import JackGraph
 from components.graph.JackLocation import JackLocation
-from components.graph.PoliceGraph import PoliceGraph
 from components.graph.PoliceLocation import PoliceLocation
-from components.track.ActiveCrossingTracker import ActiveCrossingTracker
-from components.track.BeliefTracker import BeliefTracker
-
-from components.track.NightTracker import NightTracker
-from components.track.SpecialMoveTracker import SpecialMoveTracker
-from components.track.PublicRecordTracker import PublicRecordTracker
-from components.track.MoveTracker import MoveTracker
-from components.track.PoliceTracker import PoliceTracker
-from components.track.JackTracker import JackTracker
 from components.track.ActiveActorTracker import ActiveActorTracker
-from components.track.Actor import Actor
+from components.track.ActiveCrossingTracker import ActiveCrossingTracker
 from components.track.ActiveSpotTracker import ActiveSpotTracker
+from components.track.Actor import Actor
+from components.track.BeliefTracker import BeliefTracker
+from components.track.JackTracker import JackTracker
+from components.track.MoveTracker import MoveTracker
+from components.track.NightTracker import NightTracker
+from components.track.PoliceTracker import PoliceTracker
+from components.track.PublicRecordTracker import PublicRecordTracker
+from components.track.SpecialMoveTracker import SpecialMoveTracker
 
 
 class TrackingFacade:
     def __init__(self, ee: EventEmitter, graphFacade: GraphFacade, seed=None, belief: bool = True):
-        super(TrackingFacade, self).__init__()
+        super().__init__()
         self.ee = ee
         self.graphFacade = graphFacade
         self.nightTracker = NightTracker(self.ee)
@@ -35,7 +30,11 @@ class TrackingFacade:
         # new police) inside the same JackMoved dispatch. pymitter calls listeners in
         # registration order.
         self.beliefTracker = BeliefTracker(
-            self.ee, self.policeTracker, self.moveTracker, self.graphFacade, seed=seed,
+            self.ee,
+            self.policeTracker,
+            self.moveTracker,
+            self.graphFacade,
+            seed=seed,
             enabled=belief,
         )
         self.jackTracker = JackTracker(self.ee, self.graphFacade)
@@ -48,16 +47,16 @@ class TrackingFacade:
     def getJackLoc(self) -> JackLocation:
         return self.jackTracker.jackLoc
 
-    def getJackLocBelief(self) -> Dict[JackLocation, float]:
+    def getJackLocBelief(self) -> dict[JackLocation, float]:
         return self.beliefTracker.calcBelief()
 
-    def getJackGoalBelief(self) -> Dict[JackLocation, float]:
+    def getJackGoalBelief(self) -> dict[JackLocation, float]:
         return self.beliefTracker.calcHideoutBelief()
 
     def getJackGoal(self) -> JackLocation:
         return self.jackTracker.jackGoal
 
-    def getAllPoliceLocations(self) -> List[PoliceLocation]:
+    def getAllPoliceLocations(self) -> list[PoliceLocation]:
         return self.policeTracker.getAllPoliceLocations()
 
     def getPoliceLocation(self, actor: PoliceActor) -> PoliceLocation:
@@ -78,14 +77,14 @@ class TrackingFacade:
     def isLastMove(self) -> bool:
         return self.moveTracker.isLastMove()
 
-    def priorKills(self) -> List[JackLocation]:
+    def priorKills(self) -> list[JackLocation]:
         return self.jackTracker.priorKills()
 
     def isClue(self, at: JackLocation) -> bool:
         return self.jackTracker.isClue(at)
 
-    def getActiveSpots(self) -> List[JackLocation]:
+    def getActiveSpots(self) -> list[JackLocation]:
         return self.activeSpotTracker.activeSpots
 
-    def getActiveCrossings(self) -> List[PoliceLocation]:
+    def getActiveCrossings(self) -> list[PoliceLocation]:
         return self.activeCrossingTracker.activeCrossings

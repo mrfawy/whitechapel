@@ -1,19 +1,17 @@
-from typing import Dict, Tuple
 import pygame
 
-from ui.utils import image
-
 from components.track.NightTracker import NightTracker
+from ui.utils import image
 
 
 class UINight:
     def __init__(self, screen: pygame.Surface, nightTracker: NightTracker):
-        super(UINight, self).__init__()
+        super().__init__()
         self.screen = screen
         self.nightTracker = nightTracker
 
     def draw(self):
-        map: Dict[int, Tuple[int, int]] = {
+        map: dict[int, tuple[int, int]] = {
             0: (1020, 615),
             1: (984, 670),
             2: (957, 760),

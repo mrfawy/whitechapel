@@ -1,5 +1,4 @@
 from enum import Enum
-from typing import Dict
 
 import pygame
 
@@ -48,7 +47,7 @@ class UIBelief:
         else:
             self.overlay(self.beliefTracker.calcHideoutBelief(), palette.HIDEOUT_BELIEF)
 
-    def overlay(self, belief: Dict[JackLocation, float], color):
+    def overlay(self, belief: dict[JackLocation, float], color):
         spots = sorted(((p, loc) for loc, p in belief.items() if p > 0), key=lambda t: t[0])
         if not spots:
             return
@@ -57,7 +56,7 @@ class UIBelief:
             circleAlpha(self.screen, (*color, int(40 + 215 * strength)), xy(loc), 12)
             if strength > 0.6:
                 ring(self.screen, color, xy(loc), 12, width=2)
-        for p, loc in spots[-self.LABELLED:]:
+        for p, loc in spots[-self.LABELLED :]:
             if p < self.LABEL_FROM:
                 continue
             x, y = xy(loc)

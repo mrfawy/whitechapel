@@ -1,4 +1,3 @@
-from typing import List
 from components.graph.GraphFacade import GraphFacade
 from components.graph.JackLocation import JackLocation
 from components.graph.PoliceLocation import PoliceLocation
@@ -7,18 +6,18 @@ from components.track.TrackingFacade import TrackingFacade
 
 class MovementPlanner:
     def __init__(self, tf: TrackingFacade, gf: GraphFacade):
-        super(MovementPlanner, self).__init__()
+        super().__init__()
         self.tf = tf
         self.gf = gf
 
-    def getPossibleNormalMoves(self) -> List[JackLocation]:
+    def getPossibleNormalMoves(self) -> list[JackLocation]:
         jackLoc = self.tf.getJackLoc()
         policeLocations = self.tf.getAllPoliceLocations()
         return self.gf.getPossibleNormalMoves(jackLoc, policeLocations)
 
-    def getPossiblePoliceMoves(self) -> List[PoliceLocation]:
+    def getPossiblePoliceMoves(self) -> list[PoliceLocation]:
         at = self.tf.policeTracker.getPoliceLoc(self.tf.getActiveActor().actorType)
-        out=[]
+        out = []
         if at:
             other = [l for l in self.tf.getAllPoliceLocations() if l != at]
             out = [c for c in self.gf.getAdjCross(at) if c not in other]

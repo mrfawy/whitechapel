@@ -1,5 +1,5 @@
 import time
-from typing import Callable, List, Optional, Tuple
+from collections.abc import Callable
 
 import pygame
 
@@ -10,6 +10,12 @@ from events.GameEvent import ActorType
 from play import Seat, Session, Suggestion
 from play.labels import describe, officerName, spot
 from rl.side import Side
+from ui import palette
+from ui.client.button import Button
+from ui.client.client_panel import ClientPanel
+from ui.client.picking import nearest
+from ui.client.setup_draft import SetupDraft
+from ui.client.turn_input import TurnInput
 from ui.UIBelief import BeliefView, UIBelief
 from ui.UIBoardMarks import UIBoardMarks
 from ui.UIEventLog import EventLog
@@ -17,12 +23,6 @@ from ui.UIJack import UIJack
 from ui.UIMove import UIMove
 from ui.UINight import UINight
 from ui.UIPolice import UIPolice
-from ui.client.button import Button
-from ui.client.client_panel import ClientPanel
-from ui.client.picking import nearest
-from ui.client.setup_draft import SetupDraft
-from ui.client.turn_input import TurnInput
-from ui import palette
 from ui.utils import HEIGHT, PANEL, WIDTH, circleAlpha, font, image, marker, ring, startPygame, xy
 
 JACK = (255, 140, 0)
@@ -60,13 +60,13 @@ class Client:
         self.session = self.makeSession()
         self.log = EventLog(self.session.game)
         self.turn = TurnInput(self.session)
-        self.draft: Optional[SetupDraft] = None
-        self.messages: List[Tuple[str, tuple]] = []
+        self.draft: SetupDraft | None = None
+        self.messages: list[tuple[str, tuple]] = []
         self.paused = False
         self.nextStep = time.time() + self.delay
-        self.tips: List[Suggestion] = []
-        self.tipsFor: Optional[tuple] = None
-        self.shown: List[Button] = []  # the buttons last drawn: what a click can hit
+        self.tips: list[Suggestion] = []
+        self.tipsFor: tuple | None = None
+        self.shown: list[Button] = []  # the buttons last drawn: what a click can hit
         self.beliefView = getattr(self, "beliefView", BeliefView.off)  # kept across games
 
     # ---------- what the person can do now ----------
@@ -103,41 +103,55 @@ class Client:
         if mirrored:
             return f"Enter {officer}'s {'search or arrest: click the spot' if clues else 'move: click the crossing'}"
         if clues:
-            return f"{officer}: click a spot to {'search' if getattr(state, 'searching', False) else 'search or arrest'}"
+            return (
+                f"{officer}: click a spot to {'search' if getattr(state, 'searching', False) else 'search or arrest'}"
+            )
         return f"{officer}: click a crossing to move to"
 
-    def buttons(self) -> List[Button]:
-        return self.actionButtons() + [
-            Button(f"Belief: {self.beliefView.value}", self.cycleBelief, key="b")]
+    def buttons(self) -> list[Button]:
+        return self.actionButtons() + [Button(f"Belief: {self.beliefView.value}", self.cycleBelief, key="b")]
 
     def cycleBelief(self):
         self.beliefView = self.beliefView.next()
 
-    def actionButtons(self) -> List[Button]:
+    def actionButtons(self) -> list[Button]:
         s = self.session
         if s.over:
             return [Button("New game", self.newGame, tone="primary")]
         if self.draft is not None:
-            times = [Button(t, lambda n=i + 1: self.draft.setTime(n),
-                            tone="chosen" if self.draft.timeOfCrime == i + 1 else "normal",
-                            enabled=self.draft.step in ("time", "confirm")) for i, t in enumerate(TIMES)]
-            return times + [Button("Undo", self.draft.undo, enabled=bool(self.draft.history), key="u"),
-                            Button("Confirm setup", self.confirmSetup, tone="primary",
-                                   enabled=self.draft.step == "confirm")]
+            times = [
+                Button(
+                    t,
+                    lambda n=i + 1: self.draft.setTime(n),
+                    tone="chosen" if self.draft.timeOfCrime == i + 1 else "normal",
+                    enabled=self.draft.step in ("time", "confirm"),
+                )
+                for i, t in enumerate(TIMES)
+            ]
+            return times + [
+                Button("Undo", self.draft.undo, enabled=bool(self.draft.history), key="u"),
+                Button("Confirm setup", self.confirmSetup, tone="primary", enabled=self.draft.step == "confirm"),
+            ]
         if self.watching:
-            return [Button("Resume" if self.paused else "Pause", self.togglePause, key="p"),
-                    Button("Step", self.stepWatch, enabled=self.paused, key="space")]
+            return [
+                Button("Resume" if self.paused else "Pause", self.togglePause, key="p"),
+                Button("Step", self.stepWatch, enabled=self.paused, key="space"),
+            ]
         if self.turn.awaitingResult is not None:
             search = isinstance(self.turn.awaitingResult, PoliceSearch)
-            return [Button("Clue found" if search else "Caught Jack!", lambda: self.result(True), tone="primary"),
-                    Button("Nothing" if search else "Nobody there", lambda: self.result(False)),
-                    Button("Cancel", self.turn.reset, key="esc")]
+            return [
+                Button("Clue found" if search else "Caught Jack!", lambda: self.result(True), tone="primary"),
+                Button("Nothing" if search else "Nobody there", lambda: self.result(False)),
+                Button("Cancel", self.turn.reset, key="esc"),
+            ]
         if self.turn.choices:
             return [Button(describe(c), lambda c=c: self.choose(c)) for c in self.turn.choices] + [
-                Button("Cancel", self.turn.reset, key="esc")]
-        buttons = [Button(describe(c), lambda c=c: self.choose(c),
-                          tone="warn" if isinstance(c, ReportJackStuck) else "normal")
-                   for c in sorted(self.turn.untargeted(), key=self.reportOrder)]
+                Button("Cancel", self.turn.reset, key="esc")
+            ]
+        buttons = [
+            Button(describe(c), lambda c=c: self.choose(c), tone="warn" if isinstance(c, ReportJackStuck) else "normal")
+            for c in sorted(self.turn.untargeted(), key=self.reportOrder)
+        ]
         if self.suggestions():
             buttons.insert(0, Button("Play suggested", self.playSuggested, tone="primary", key="space"))
         return buttons
@@ -149,11 +163,15 @@ class Client:
             return kinds[cmd.kind.value]
         return {ReportJackEscape: 3, DeclareEscape: 0, SkipDeclare: 1, ReportJackStuck: 9}.get(type(cmd), 5)
 
-    def suggestions(self) -> List[Suggestion]:
+    def suggestions(self) -> list[Suggestion]:
         """The policy's top moves, computed once per decision."""
         s = self.session
-        key = (len(self.log.lines), s.game.trackingFacade.moveTracker.getMovesLeft(), s.actor,
-               str(type(s.game.fsm.currentState)))
+        key = (
+            len(self.log.lines),
+            s.game.trackingFacade.moveTracker.getMovesLeft(),
+            s.actor,
+            str(type(s.game.fsm.currentState)),
+        )
         if key != self.tipsFor:
             self.tipsFor = key
             self.tips = [] if s.inSetup or s.over or self.watching else s.suggest(3)
@@ -243,18 +261,18 @@ class Client:
 
     # ---------- drawing ----------
 
-    def header(self) -> List[Tuple[str, tuple]]:
+    def header(self) -> list[tuple[str, tuple]]:
         s, tf = self.session, self.session.game.trackingFacade
         night = tf.getNight()
-        lines = [(self.title, TEXT),
-                 (f"Night {night + 1} of 4" + ("  (double event)" if night == 2 else ""), TEXT)]
+        lines = [(self.title, TEXT), (f"Night {night + 1} of 4" + ("  (double event)" if night == 2 else ""), TEXT)]
         if not s.inSetup and not s.over:
             who = "Jack" if s.sideToMove == Side.jack else officerName(s.actor)
             seat = {Seat.policy: "policy", Seat.human: "you", Seat.mirrored: "at the board"}[s.seatToMove]
             lines.append((f"To act: {who} ({seat})", JACK if s.sideToMove == Side.jack else TEXT))
             sm = tf.specialMoveTracker
-            lines.append((f"Jack: {tf.moveTracker.getMovesLeft()} moves left, coach {sm.coachLeft}, "
-                          f"alley {sm.alleyLeft}", JACK))
+            lines.append(
+                (f"Jack: {tf.moveTracker.getMovesLeft()} moves left, coach {sm.coachLeft}, alley {sm.alleyLeft}", JACK)
+            )
         return lines
 
     def draw(self):
@@ -278,8 +296,9 @@ class Client:
         if self.turn.awaitingResult is not None:
             ring(self.screen, palette.SUGGESTED, xy(self.turn.awaitingResult.at), 18, width=4)
         self.shown = self.buttons()
-        self.panel.draw(self.header(), self.prompt(), [] if self.draft else self.suggestions(),
-                        self.shown, self.messages, self.log)
+        self.panel.draw(
+            self.header(), self.prompt(), [] if self.draft else self.suggestions(), self.shown, self.messages, self.log
+        )
 
     def drawSuggestions(self):
         """The suggested targets: a white ring with the rank (1 = best), as listed in the panel."""

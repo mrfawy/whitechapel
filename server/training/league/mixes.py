@@ -1,13 +1,12 @@
 """The opponent mix a main trains against (doc/rl-review.md R6.3)."""
 
-from typing import Dict, List, Optional
-
 from training.league.league_config import LeagueConfig
 from training.league.models import Player
 
 
-def mainMix(opponents: List[Player], nash: Dict[int, float], main: Optional[Player],
-            exploiter: Optional[Player], config: LeagueConfig) -> Dict[int, float]:
+def mainMix(
+    opponents: list[Player], nash: dict[int, float], main: Player | None, exploiter: Player | None, config: LeagueConfig
+) -> dict[int, float]:
     """Weights over the other side's population, by fixed shares: its Nash mix,
     its current main, its current exploiter, and everyone alike. A group with
     nobody in it (no exploiter yet) gives its share to the others."""

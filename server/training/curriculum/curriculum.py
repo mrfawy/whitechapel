@@ -1,6 +1,6 @@
 import shutil
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, List, Optional
 
 from rl.networks import NetworkSpec
 from rl.policies import make
@@ -23,9 +23,18 @@ class Curriculum:
     a rerun skips the finished stages.
     """
 
-    def __init__(self, name: str, side: Side, stages: List[Stage], envs: int = 7,
-                 network: NetworkSpec = NetworkSpec(), seed: int = 0, trainer: Callable = train.run, log: Callable = print,
-                 root: Path = CURRICULA):
+    def __init__(
+        self,
+        name: str,
+        side: Side,
+        stages: list[Stage],
+        envs: int = 7,
+        network: NetworkSpec = NetworkSpec(),
+        seed: int = 0,
+        trainer: Callable = train.run,
+        log: Callable = print,
+        root: Path = CURRICULA,
+    ):
         self.name, self.side, self.stages = name, Side(side), stages
         self.envs, self.network, self.seed = envs, network, seed
         self.trainer, self.log = trainer, log  # the trainer is injectable for tests
@@ -42,7 +51,7 @@ class Curriculum:
 
     def run(self) -> Path:
         (self.dir / self.side.value).mkdir(parents=True, exist_ok=True)
-        init: Optional[Path] = None
+        init: Path | None = None
         summary = []
         for i, stage in enumerate(self.stages, start=1):
             done = self.stagePath(stage)
@@ -52,11 +61,16 @@ class Curriculum:
                 summary.append(verdict.read_text().strip() if verdict.exists() else f"{stage.name}: done before")
                 init = done
                 continue
-            self.log(f"stage {i} {stage.name}: {self.side.value} vs {stage.opponent}, {stage.episode}"
-                     + (f", fixed game {stage.fixedSeed}" if stage.fixedSeed is not None else "")
-                     + f"; pass at {stage.passAt:.0%} within {stage.budget:,} decisions")
-            result = self.trainer(self.trainArgs(stage, init, i), make(self.side.opponent, stage.opponent),
-                                  runPrefix=f"curriculum-{self.name}-{self.side.value}-{i}-{stage.name}")
+            self.log(
+                f"stage {i} {stage.name}: {self.side.value} vs {stage.opponent}, {stage.episode}"
+                + (f", fixed game {stage.fixedSeed}" if stage.fixedSeed is not None else "")
+                + f"; pass at {stage.passAt:.0%} within {stage.budget:,} decisions"
+            )
+            result = self.trainer(
+                self.trainArgs(stage, init, i),
+                make(self.side.opponent, stage.opponent),
+                runPrefix=f"curriculum-{self.name}-{self.side.value}-{i}-{stage.name}",
+            )
             # a passed stage hands on the network that passed; otherwise the end of the run
             source = result.best if result.passed else result.last
             shutil.copyfile(source, done)
@@ -71,11 +85,27 @@ class Curriculum:
         self.log(f"curriculum {self.name}: {self.side.value} network at {self.result()}")
         return self.result()
 
-    def trainArgs(self, stage: Stage, init: Optional[Path], index: int):
-        argv = ["--side", self.side.value, "--opponent", stage.opponent, "--episode", stage.episode,
-                "--pass-at", str(stage.passAt), "--decisions", str(stage.budget),
-                "--epoch", str(min(10_000, stage.budget)), "--envs", str(self.envs),
-                "--eval-episodes", "40", "--seed", str(self.seed + index)]
+    def trainArgs(self, stage: Stage, init: Path | None, index: int):
+        argv = [
+            "--side",
+            self.side.value,
+            "--opponent",
+            stage.opponent,
+            "--episode",
+            stage.episode,
+            "--pass-at",
+            str(stage.passAt),
+            "--decisions",
+            str(stage.budget),
+            "--epoch",
+            str(min(10_000, stage.budget)),
+            "--envs",
+            str(self.envs),
+            "--eval-episodes",
+            "40",
+            "--seed",
+            str(self.seed + index),
+        ]
         if stage.fixedSeed is not None:
             argv += ["--fixed-seed", str(stage.fixedSeed)]
         if init is not None:

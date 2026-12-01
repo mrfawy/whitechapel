@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List
 
 from rl.networks.build import NETS, build
 
@@ -23,7 +22,7 @@ class NetworkSpec:
         """A new (actor, critic) with random weights."""
         return build(self.net, side, observationSpace, actions, self.hidden, self.layers)
 
-    def trainArgs(self) -> List[str]:
+    def trainArgs(self) -> list[str]:
         """training.train's options for a new network of this spec."""
         return ["--net", self.net, "--hidden", str(self.hidden), "--layers", str(self.layers)]
 

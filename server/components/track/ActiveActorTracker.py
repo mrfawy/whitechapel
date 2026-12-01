@@ -1,25 +1,12 @@
-from typing import Dict, List
-from pydantic import BaseModel
 from pymitter import EventEmitter
 
-import networkx as nx
-from components.graph.JackLocation import JackLocation
-from components.graph.JackGraph import JackGraph
-from events.GameEvent import ActorActivated, ActorType
-
-from events.JackEvent import JackPlaced, JackSelectedHideout
-import logging
-
-import GraphLoader as gl
-
-from enum import Enum
-
 from components.track.Actor import Actor
+from events.GameEvent import ActorActivated
 
 
 class ActiveActorTracker:
     def __init__(self, ee: EventEmitter):
-        super(ActiveActorTracker, self).__init__()
+        super().__init__()
         self.ee = ee
 
         self.reset()

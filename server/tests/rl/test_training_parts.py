@@ -5,8 +5,8 @@ import pytest
 
 torch = pytest.importorskip("torch")  # needs the train group: uv sync --group train
 
-from rl.side import Side
 from rl.networks import Critic, MaskedActor, flatten, inputSize
+from rl.side import Side
 from rl.single_agent import SingleAgentEnv
 
 
@@ -84,18 +84,20 @@ def test_fixed_seed_replays_the_same_game():
 
 
 def test_checkpoint_round_trip_plays_legal_moves(tmp_path):
+    import random
+
     from rl import checkpoints
     from rl.env import WhitechapelEnv
     from rl.policies import make
     from rl.policies.trained import TrainedPolicy
-    import random
 
     env = WhitechapelEnv(single_night=True)
     actor = MaskedActor(env.observation_space(Side.jack), env.action_space(Side.jack).n, hidden=32)
     critic = Critic(env.observation_space(Side.jack), hidden=32)
     path = tmp_path / "run" / "best.pt"
-    checkpoints.save(path, Side.jack, actor, critic, net="mlp", hidden=32, layers=0,
-                     meta={"run": "test", "win_rate": 0.5})
+    checkpoints.save(
+        path, Side.jack, actor, critic, net="mlp", hidden=32, layers=0, meta={"run": "test", "win_rate": 0.5}
+    )
 
     loaded, side, meta = checkpoints.loadActor(path)
     assert side == Side.jack and meta["win_rate"] == 0.5
@@ -128,6 +130,7 @@ def test_render_draws_the_board(monkeypatch):
 
 def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
     import pickle
+
     from rl import checkpoints
     from rl.policies import make
 
@@ -176,7 +179,8 @@ def test_an_episode_the_opponent_ends_before_the_learners_first_turn_is_counted_
 def test_a_fixed_game_that_ends_before_the_learners_first_turn_is_an_error():
     from rl.policies import make
 
-    env = SingleAgentEnv(Side.police, make(Side.jack, "shortest_path"), fixedSeed=jackHomeInOneStep(),
-                         single_night=True)
+    env = SingleAgentEnv(
+        Side.police, make(Side.jack, "shortest_path"), fixedSeed=jackHomeInOneStep(), single_night=True
+    )
     with pytest.raises(RuntimeError, match="before the learner's first decision"):
         env.reset()

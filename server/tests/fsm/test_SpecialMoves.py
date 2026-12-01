@@ -3,7 +3,6 @@
 import random
 
 import numpy as np
-import pytest
 from pymitter import EventEmitter
 
 from commands.JackCommands import MoveJackAlley, MoveJackCoach, MoveJackNormal

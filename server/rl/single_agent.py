@@ -6,15 +6,13 @@ ever sees its own turns, with the rewards that accumulated since its last action
 """
 
 import random
-from typing import Optional
 
 import gymnasium
-import numpy as np
 
-from rl.outcome import Outcome
-from rl.side import Side
 from rl.env import WhitechapelEnv
+from rl.outcome import Outcome
 from rl.policies import Policy, make
+from rl.side import Side
 
 # info carries the same numeric keys on every step (training libraries stack infos,
 # and Tianshou treats a missing key as a null value): jack_won 0/1, and outcome =
@@ -29,8 +27,8 @@ class SingleAgentEnv(gymnasium.Env):
     def __init__(
         self,
         side: Side,
-        opponent: Optional[Policy] = None,
-        fixedSeed: Optional[int] = None,
+        opponent: Policy | None = None,
+        fixedSeed: int | None = None,
         **envKwargs,
     ):
         """opponent: any Policy of the other side (rl/policies); default random."""
@@ -51,7 +49,7 @@ class SingleAgentEnv(gymnasium.Env):
         self.action_space = self.env.action_space(side)
         self.rng = random.Random()
 
-    def reset(self, *, seed: Optional[int] = None, options: Optional[dict] = None):
+    def reset(self, *, seed: int | None = None, options: dict | None = None):
         if self.fixedSeed is not None:
             seed = self.fixedSeed
         super().reset(seed=seed)
@@ -69,7 +67,7 @@ class SingleAgentEnv(gymnasium.Env):
             self._start(self.rng.randrange(2**31))
         return self.env.observe(self.side), {"jack_won": 0.0, "outcome": 0}
 
-    def _start(self, seed: Optional[int]):
+    def _start(self, seed: int | None):
         self.env.reset(seed=seed)
         self.opponent.startEpisode(self.rng)
         self._opponentPlays()

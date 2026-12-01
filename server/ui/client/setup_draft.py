@@ -1,5 +1,3 @@
-from typing import List, Optional
-
 from commands.GameCommands import NightSetup
 from fsm.Hell import Hell
 
@@ -15,11 +13,11 @@ class SetupDraft:
 
     def __init__(self, rules: Hell):
         self.rules = rules
-        self.officers: List = []
-        self.murders: List = []
+        self.officers: list = []
+        self.murders: list = []
         self.hideout = None
-        self.timeOfCrime: Optional[int] = None
-        self.history: List[str] = []  # which field each choice went to, for undo
+        self.timeOfCrime: int | None = None
+        self.history: list[str] = []  # which field each choice went to, for undo
 
     @property
     def step(self) -> str:
@@ -46,7 +44,7 @@ class SetupDraft:
             return "Pick the Time of the Crime"
         return "Confirm the setup"
 
-    def candidates(self) -> List:
+    def candidates(self) -> list:
         """The board locations the current step can take."""
         step = self.step
         if step == "officers":
@@ -95,5 +93,6 @@ class SetupDraft:
             self.timeOfCrime = None
 
     def toSetup(self) -> NightSetup:
-        return NightSetup(police=self.officers, murders=self.murders, timeOfCrime=self.timeOfCrime,
-                          hideout=self.hideout)
+        return NightSetup(
+            police=self.officers, murders=self.murders, timeOfCrime=self.timeOfCrime, hideout=self.hideout
+        )

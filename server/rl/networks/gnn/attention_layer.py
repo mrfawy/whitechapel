@@ -18,8 +18,9 @@ class AttentionLayer(nn.Module):
         if hidden % heads:
             raise ValueError(f"hidden ({hidden}) must be a multiple of heads ({heads})")
         self.own = nn.Linear(hidden, hidden)
-        self.links = nn.ModuleList(GATv2Conv(hidden, hidden // heads, heads=heads, add_self_loops=False)
-                                   for _ in RELATIONS)
+        self.links = nn.ModuleList(
+            GATv2Conv(hidden, hidden // heads, heads=heads, add_self_loops=False) for _ in RELATIONS
+        )
         self.norm = nn.LayerNorm(hidden)
 
     def forward(self, h: torch.Tensor, links) -> torch.Tensor:

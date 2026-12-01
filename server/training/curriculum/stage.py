@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import Optional
 
 
 @dataclass
@@ -17,4 +16,4 @@ class Stage:
     episode: str
     passAt: float
     budget: int
-    fixedSeed: Optional[int] = None
+    fixedSeed: int | None = None

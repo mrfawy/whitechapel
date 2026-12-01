@@ -1,23 +1,19 @@
+import logging
+from collections import deque
+
+from pymitter import EventEmitter
+
+import fsm.CluesAndSuspicion as cl
+from commands.Command import Command, Noop
 from commands.PoliceCommands import MovePolice, PoliceActor
 from components.graph.GraphFacade import GraphFacade
 from components.track.Actor import Actor
-from components.track.TrackingFacade import TrackingFacade
 from components.track.plan.MovementPlanner import MovementPlanner
+from components.track.TrackingFacade import TrackingFacade
+from events.GameEvent import ActorActivated, ActorType, MultiCrossingActivated
 from events.PoliceEvent import PoliceMoved
 from fsm.LevelConfig import LevelConfig
-
-import logging
-from typing import Optional, List
-from pymitter import EventEmitter
-from commands.Command import Command, Noop
-from events.GameEvent import ActorActivated, ActorType, MultiCrossingActivated
-
-from fsm.LevelConfig import LevelConfig
-from collections import deque
-
 from fsm.State import State
-
-import fsm.CluesAndSuspicion as cl
 
 
 class HuntingTheMonster(State):
@@ -28,7 +24,7 @@ class HuntingTheMonster(State):
         graphFacade: GraphFacade,
         levelConfig: LevelConfig,
     ):
-        super(HuntingTheMonster, self).__init__(ee, trackingFacade, graphFacade)
+        super().__init__(ee, trackingFacade, graphFacade)
 
         self.id = "HuntingTheMonster"
         self.levelConfig = levelConfig  # prepare the scene
@@ -69,7 +65,7 @@ class HuntingTheMonster(State):
         # one instance per round: unregister, or listeners pile up (S9)
         self.ee.off(PoliceMoved.id, self.onPoliceMoved)
 
-    def getAvailableCommands(self, actor: Actor) -> Optional[List[Command]]:
+    def getAvailableCommands(self, actor: Actor) -> list[Command] | None:
         if actor != self.trackingFacade.getActiveActor():
             return [Noop()]
         # current police can move to
@@ -78,18 +74,14 @@ class HuntingTheMonster(State):
         actor: Actor = self.trackingFacade.getActiveActor()
 
         for m in self.movementPlanner.getPossiblePoliceMoves():
-            possibleCommands.append(
-                MovePolice(police=PoliceActor(actorType=actor.actorType), to=m)
-            )
+            possibleCommands.append(MovePolice(police=PoliceActor(actorType=actor.actorType), to=m))
 
         return possibleCommands
 
     def processCmd(self, cmd: Command, actor: Actor):
         if actor != self.trackingFacade.getActiveActor():
-            return
-        if isinstance(cmd, MovePolice) and cmd.to.id in [
-            l.to.id for l in self.getAvailableCommands(actor)
-        ]:
+            return None
+        if isinstance(cmd, MovePolice) and cmd.to.id in [l.to.id for l in self.getAvailableCommands(actor)]:
             # now move police
             self.ee.emit(PoliceMoved.id, PoliceMoved(cmd.police, cmd.to))
             self.refreshActiveCrossings()
@@ -102,7 +94,5 @@ class HuntingTheMonster(State):
                     self.levelConfig,
                 )
         else:
-            logging.warning(
-                f"wrong command args {cmd},expecting {self.getAvailableCommands(actor)}, but got{cmd}"
-            )
+            logging.warning(f"wrong command args {cmd},expecting {self.getAvailableCommands(actor)}, but got{cmd}")
             super().processCmd(cmd, actor)

@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import Optional
 
 from commands.Command import Command
 
@@ -10,5 +9,5 @@ class Suggestion:
     (None for a scripted bot, which just picks one), and a label for people."""
 
     command: Command
-    probability: Optional[float]
+    probability: float | None
     label: str

@@ -2,12 +2,12 @@
 
 import random
 
-from Game import Game, GameStatus
 from commands.JackCommands import DeclareEscape, SkipDeclare
 from commands.PoliceCommands import MovePolice, PoliceSearch
 from events.GameEvent import ActorType
 from fsm.GameEndState import GameStatusReason
 from fsm.HuntingTheMonster import HuntingTheMonster
+from Game import Game, GameStatus
 
 
 def play(game: Game, jackPolicy):

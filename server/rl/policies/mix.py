@@ -1,5 +1,5 @@
 import random
-from typing import List, Sequence
+from collections.abc import Sequence
 
 from rl.env import WhitechapelEnv
 from rl.policies.base import Policy
@@ -16,7 +16,7 @@ class PolicyMix(Policy):
         if len(sides) != 1:
             raise ValueError(f"a mix plays one side, got {sorted(s.value for s in sides)}")
         super().__init__(members[0].side)
-        self.members: List[Policy] = list(members)
+        self.members: list[Policy] = list(members)
         total = float(sum(weights))
         self.weights = [w / total for w in weights]
         self.readsBelief = any(m.readsBelief for m in members)

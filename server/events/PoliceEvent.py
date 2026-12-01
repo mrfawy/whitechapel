@@ -7,7 +7,7 @@ class PolicePlaced(Event):
     id = "police.placed"
 
     def __init__(self, actor: PoliceActor, at: PoliceLocation):
-        super(PolicePlaced, self).__init__(id)
+        super().__init__(id)
         self.actor = actor
         self.at = at
 
@@ -18,7 +18,7 @@ class ArrestFailed(Event):
     id = "police.arrest.failed"
 
     def __init__(self, police: PoliceActor, at):
-        super(ArrestFailed, self).__init__(id)
+        super().__init__(id)
         self.police = police
         self.at = at
 
@@ -27,6 +27,6 @@ class PoliceMoved(Event):
     id = "police.moved"
 
     def __init__(self, police: PoliceActor, to: PoliceLocation):
-        super(PoliceMoved, self).__init__(id)
+        super().__init__(id)
         self.police = police
         self.to = to

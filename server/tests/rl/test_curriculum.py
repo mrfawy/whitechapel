@@ -1,7 +1,5 @@
 """Curricula (doc/rl-review.md R6.6): a ladder of stages before the league."""
 
-import pytest
-
 from rl.networks import NetworkSpec
 from rl.policies import make
 from rl.side import Side
@@ -19,9 +17,16 @@ STAGES = [
 
 def curriculum(tmp_path, passes, stages=STAGES) -> Curriculum:
     trainer = StageTrainer(tmp_path / "runs", passes)
-    c = Curriculum("test", Side.jack, stages, envs=2, network=NetworkSpec(hidden=8, layers=3),
-                   trainer=trainer, log=lambda line: None,
-                   root=tmp_path / "curricula")
+    c = Curriculum(
+        "test",
+        Side.jack,
+        stages,
+        envs=2,
+        network=NetworkSpec(hidden=8, layers=3),
+        trainer=trainer,
+        log=lambda line: None,
+        root=tmp_path / "curricula",
+    )
     c.fake = trainer
     return c
 
@@ -39,8 +44,15 @@ def test_the_stages_run_in_order_each_from_the_last_ones_network(tmp_path):
 
 def test_the_first_stage_starts_a_new_network_of_the_given_spec(tmp_path):
     trainer = StageTrainer(tmp_path / "runs", {})
-    Curriculum("gat", Side.jack, STAGES[:1], network=NetworkSpec("gat", hidden=16, layers=2), trainer=trainer,
-               log=lambda line: None, root=tmp_path / "curricula").run()
+    Curriculum(
+        "gat",
+        Side.jack,
+        STAGES[:1],
+        network=NetworkSpec("gat", hidden=16, layers=2),
+        trainer=trainer,
+        log=lambda line: None,
+        root=tmp_path / "curricula",
+    ).run()
     first = trainer.calls[0].args
     assert (first.net, first.hidden, first.layers) == ("gat", 16, 2)
 
@@ -50,7 +62,12 @@ def test_a_stage_trains_as_its_rung_says(tmp_path):
     c.run()
     first, second, third = (call.args for call in c.fake.calls)
     assert (first.opponent, first.episode, first.fixed_seed, first.pass_at, first.decisions) == (
-        "random", "night", 3, 0.8, 1000)
+        "random",
+        "night",
+        3,
+        0.8,
+        1000,
+    )
     assert second.fixed_seed is None and third.episode == "game" and third.opponent == "heuristic"
     assert all(not args.full_budget for args in (first, second, third))  # a stage stops once it passes
     assert c.fake.calls[2].opponent.name == make(Side.police, "heuristic").name  # the stage's opponent
@@ -111,8 +128,14 @@ def test_the_police_curriculum_starts_against_a_jack_heading_straight_home():
 def test_each_sides_stages_have_their_own_folder(tmp_path):
     jack = curriculum(tmp_path, {})
     policeStages = [Stage("fixed-night", "shortest_path", "night", passAt=0.6, budget=1000, fixedSeed=3)]
-    police = Curriculum("test", Side.police, policeStages, trainer=StageTrainer(tmp_path / "runs", {}),
-                        log=lambda line: None, root=tmp_path / "curricula")
+    police = Curriculum(
+        "test",
+        Side.police,
+        policeStages,
+        trainer=StageTrainer(tmp_path / "runs", {}),
+        log=lambda line: None,
+        root=tmp_path / "curricula",
+    )
     assert jack.stagePath(STAGES[0]) != police.stagePath(policeStages[0])  # both have a fixed-night stage
     jack.run()
     police.run()

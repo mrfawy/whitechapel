@@ -1,14 +1,14 @@
 from flask import Flask
-from flask_socketio import SocketIO, join_room, emit
+from flask_socketio import SocketIO, emit, join_room
 
 import GraphLoader as gl
 import GraphTraversal as gt
-from Game import Game
 from commands.JackCommands import MoveJackNormal
 from commands.PoliceCommands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
 from fsm.CluesAndSuspicion import CluesAndSuspicion
 from fsm.EscapeTheNight import EscapeTheNight
 from fsm.HuntingTheMonster import HuntingTheMonster
+from Game import Game
 
 app = Flask(__name__)
 socketio = SocketIO(app, cors_allowed_origins="*", debug=True)
@@ -140,9 +140,7 @@ def arrest(spotId):
 
 @socketio.on("degree")
 def degreeJack():
-    sortedDegrees = sorted(
-        game.graphFacade.gJack.gJack.degree(), key=lambda x: x[1], reverse=True
-    )
+    sortedDegrees = sorted(game.graphFacade.gJack.gJack.degree(), key=lambda x: x[1], reverse=True)
     response = [{"node": n, "degree": d} for n, d in sortedDegrees]
     emit("degree", response)
 
@@ -167,12 +165,7 @@ def shortestPaths(source, target):
 @socketio.on("path/simple")
 def simplePaths(source, target, cutoff):
     global game
-    paths = [
-        gl.getPathAsJson(p)
-        for p in gt.allSimplePaths(
-            game.graphFacade.gJack.gJack, source, target, int(cutoff)
-        )
-    ]
+    paths = [gl.getPathAsJson(p) for p in gt.allSimplePaths(game.graphFacade.gJack.gJack, source, target, int(cutoff))]
     emit("path/simple", paths)
 
 

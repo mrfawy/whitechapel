@@ -38,8 +38,7 @@ class UI:
         self.game = game
         self.log = EventLog(game)
         self.result = ""
-        self.graph = UIGraph(self.screen, game.graphFacade.gBoard, game.graphFacade.gJack,
-                             game.graphFacade.gPolice)
+        self.graph = UIGraph(self.screen, game.graphFacade.gBoard, game.graphFacade.gJack, game.graphFacade.gPolice)
 
     def draw(self):
         tf = self.game.trackingFacade

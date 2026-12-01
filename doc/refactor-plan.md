@@ -24,10 +24,10 @@ A behaviour-preserving refactor for readability, organisation and maintainabilit
 
 ## PR 1: tooling and a safety net (no behaviour change)
 
-- [ ] ruff and pyright configured in `server/pyproject.toml`; `make lint`; a GitHub Actions workflow running lint and tests on every PR.
-- [ ] ruff's automatic fixes: unused imports, import order, builtin generics and `X | None`, `super()`.
-- [ ] Dead code removed (each verified unused): `ui/UIGraph.py`, `UI.mainloop`, `Game.py`'s `__main__`, the unused `GraphLoader`/`GraphTraversal` helpers, `GameConfig`'s unused constants, `CommandMask`/`MoveJackMask`/`PlaceJack`/`PlacePolice`, `JackWon`, `MoveTrackAdvance`, the `SpotActivated` listener, unused `BoardGraph` helpers, `Registry.best`, unneeded lazy imports.
-- [ ] A smoke test for `train.run()`; a `slow` marker for the statistical tests; bounded loops in the UI and session tests; seeded randomness in the engine tests.
+- [x] ruff and pyright configured in `server/pyproject.toml`; `make lint` (and `make format`); a GitHub Actions workflow running lint and tests on every PR. Pyright's existing errors (448, mostly `None` checks and argument types) are warnings for now, each rule marked with the PR that clears it; every other rule fails.
+- [x] ruff's automatic fixes: unused imports, import order, builtin generics and `X | None`, `super()`; `ruff format`; the rest by hand (the `l` variables renamed, `GameOptions` a frozen dataclass).
+- [x] Dead code removed (each verified unused): `ui/UIGraph.py`, `UI.mainloop`, `Game.py`'s `__main__`, the unused `GraphLoader`/`GraphTraversal` helpers, `GameConfig`'s unused constants, `CommandMask`/`MoveJackMask`/`PlaceJack`/`PlacePolice`, `JackWon`, `MoveTrackAdvance`, the `SpotActivated` listener, unused `BoardGraph` helpers, `Registry.best`, unneeded lazy imports. (`PoliceTracker.getPossibleMoves` and `GraphFacade.getMaxDist` stay until PR 5 merges the duplicated rules.)
+- [x] A smoke test for `train.run()`; a `slow` marker for the statistical tests (`make test-fast` skips them); bounded loops in the tests (`tests/bounded.py`); `random` seeded before every engine test; the pygame tests' headless setup in a `conftest.py`.
 
 ## PR 3: file names (snake_case) and package layout
 

@@ -68,6 +68,7 @@ def test_init_takes_the_checkpoints_shape_and_side(tmp_path):
         initFrom(parseArgs(["--side", "police", "--init", str(path)]), Side.police)
 
 
+@pytest.mark.slow
 def test_workers_with_a_network_opponent_do_not_hang(tmp_path):
     # Forked workers copy the parent's PyTorch locks; once the parent has used
     # PyTorch, a worker running a network opponent could wait on one forever.
@@ -91,3 +92,28 @@ def test_workers_with_a_network_opponent_do_not_hang(tmp_path):
         timeout=180,
     )
     assert result.returncode == 0 and "finished" in result.stdout, result.stderr[-2000:]
+
+
+@pytest.mark.slow
+def test_a_short_run_trains_evaluates_and_saves_both_networks(tmp_path, monkeypatch):
+    # the whole run() wiring: PPO, the worker envs, evaluation, TensorBoard, checkpoints
+    from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+
+    from training import train
+
+    monkeypatch.setattr(train, "CHECKPOINTS", tmp_path / "checkpoints")
+    monkeypatch.setattr(train, "TB_LOGS", tmp_path / "tb")
+    args = parseArgs(
+        ["--side", "jack", "--opponent", "random", "--episode", "night", "--fixed-seed", "3", "--full-budget"]
+        + ["--decisions", "2048", "--epoch", "2048", "--envs", "1", "--eval-episodes", "2"]
+        + ["--net", "mlp", "--hidden", "8"]
+    )
+    result = train.run(args, make(Side.police, "random"))
+    assert result.best.parent == result.last.parent == tmp_path / "checkpoints" / result.run
+    for path in (result.best, result.last):
+        assert make(Side.jack, str(path)).side == Side.jack  # both load and play Jack
+    assert 0.0 <= result.lastRate <= 1.0 and result.randomRate == 0.0  # a random Jack never escapes
+    events = EventAccumulator(str(tmp_path / "tb" / result.run))
+    events.Reload()
+    assert [e.step for e in events.Scalars("eval/win_rate")][0] == 0  # evaluated before any learning, then after
+    assert len(events.Scalars("eval/win_rate")) >= 2

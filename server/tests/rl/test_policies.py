@@ -62,6 +62,7 @@ def test_shortest_path_jack_never_moves_away_from_home():
         assert gaps[-1] <= gaps[0]
 
 
+@pytest.mark.slow
 def test_scripted_jacks_beat_random_jack():
     wins = {}
     for name in ("random", "shortest_path"):
@@ -86,6 +87,7 @@ def beliefLogScore(wanderMix, games=30):
     return float(np.mean(scores))
 
 
+@pytest.mark.slow
 def test_belief_follows_a_wandering_jack():
     # B4: a Jack who hides where he's going (wanders, then heads home late) must
     # keep real probability on his true spot. A move model that assumes he always
@@ -125,6 +127,7 @@ def test_evasive_jack_keeps_his_hideout_reachable():
         play(make(Side.jack, "evasive"), make(Side.police, "random"), seed, onJackTurn=check)
 
 
+@pytest.mark.slow
 def test_heuristic_police_catch_more_than_random_police():
     def arrests(police):
         envs = [

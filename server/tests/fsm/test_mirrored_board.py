@@ -15,6 +15,7 @@ from fsm.GameOptions import GameOptions
 from fsm.Hell import Hell
 from fsm.HuntingTheMonster import HuntingTheMonster
 from Game import Game, GameStatus
+from tests.bounded import steps
 
 ENTERED = GameOptions(setupEntered=True)
 REPORTED = GameOptions(setupEntered=True, jackReported=True)
@@ -37,10 +38,14 @@ def setupFor(game: Game, timeOfCrime: int = 3, hideout: bool = True) -> NightSet
 def playPoliceTurn(game: Game, clue: bool = False):
     """Every officer stays put and searches (with a reported Jack: the given result)."""
     tf = game.trackingFacade
-    while isinstance(game.fsm.currentState, HuntingTheMonster):
+    for _ in steps():
+        if not (isinstance(game.fsm.currentState, HuntingTheMonster)):
+            break
         here = tf.getPoliceLocation(PoliceActor(actorType=tf.getActiveActor().actorType))
         act(game, MovePolice(PoliceActor(actorType=tf.getActiveActor().actorType), here))
-    while isinstance(game.fsm.currentState, CluesAndSuspicion):
+    for _ in steps():
+        if not (isinstance(game.fsm.currentState, CluesAndSuspicion)):
+            break
         cmd = next(c for c in game.fsm.getAvailableCommands(tf.getActiveActor()) if isinstance(c, PoliceSearch))
         if game.options.jackReported:
             cmd.clue = clue
@@ -199,7 +204,9 @@ def test_searches_and_arrests_take_the_reported_result():
     act(game, setupFor(game, hideout=False))
     tf = game.trackingFacade
     act(game, ReportJackMove(MoveKind.normal))
-    while isinstance(game.fsm.currentState, HuntingTheMonster):
+    for _ in steps():
+        if not (isinstance(game.fsm.currentState, HuntingTheMonster)):
+            break
         officer = PoliceActor(actorType=tf.getActiveActor().actorType)
         act(game, MovePolice(officer, tf.getPoliceLocation(officer)))
     state = game.fsm.currentState
@@ -218,7 +225,9 @@ def test_a_reported_arrest_ends_the_game():
     act(game, setupFor(game, hideout=False))
     tf = game.trackingFacade
     act(game, ReportJackMove(MoveKind.normal))
-    while isinstance(game.fsm.currentState, HuntingTheMonster):
+    for _ in steps():
+        if not (isinstance(game.fsm.currentState, HuntingTheMonster)):
+            break
         officer = PoliceActor(actorType=tf.getActiveActor().actorType)
         act(game, MovePolice(officer, tf.getPoliceLocation(officer)))
     arrest = next(c for c in game.fsm.getAvailableCommands(tf.getActiveActor()) if isinstance(c, PoliceArrest))

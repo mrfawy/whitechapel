@@ -105,6 +105,21 @@ include = ["."]
 exclude = ["**/__pycache__", ".venv"]
 pythonVersion = "3.11"
 typeCheckingMode = "basic"
+# Type errors already in the code are warnings until the refactor clears them
+# (doc/refactor-plan.md): each PR turns the rules it has cleared back into errors.
+# Every other rule fails `make lint` from the start.
+reportOptionalMemberAccess = "warning"   # PR 4-6: None-able attributes, e.g. the env's game
+reportArgumentType = "warning"           # PR 4-6
+reportAttributeAccessIssue = "warning"   # PR 4: trackers assign attributes they don't declare
+reportReturnType = "warning"             # PR 4-5
+reportAssignmentType = "warning"         # PR 5: FSM states typed by their base class
+reportOptionalIterable = "warning"       # PR 5
+reportCallIssue = "warning"              # PR 6-8
+reportRedeclaration = "warning"          # PR 5
+reportOptionalOperand = "warning"        # PR 6
+reportOptionalSubscript = "warning"      # PR 6
+reportOperatorIssue = "warning"          # PR 6
+reportPrivateImportUsage = "warning"     # PR 6: tianshou's PPO import path
 
 # torch from PyTorch's own indexes: the CPU build, or the CUDA build for the GPU
 # image (the wheels bring their CUDA libraries; the host needs only the NVIDIA driver)

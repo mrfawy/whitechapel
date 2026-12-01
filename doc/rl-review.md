@@ -327,7 +327,7 @@ What a change means for training:
 - **League settings** (shares, budgets, match length, pruning, exploiters): a running league can continue with the new settings; it keeps its population and results.
 - **A new scripted bot:** new leagues include it from the start; it gets a line in the bot-against-bot table.
 - **A game rule:** everything trained before played another game. Check the bot-against-bot table again, then retrain.
-- **Always:** the tests pass before the training machine gets new code; one change at a time; versions compared at equal experience (section 8).
+- **Always:** `make lint` and the tests pass (they also run on every pull request) before the training machine gets new code; one change at a time; versions compared at equal experience (section 8).
 
 ## 12. Clients: playing assistants (R12)
 

@@ -1,20 +1,16 @@
 """The pygame client (doc/rl-review.md R12), driven like a person would: clicks on
 highlighted board locations and on panel buttons, under a headless display."""
 
-import os
+import pygame
 
-import pytest
-
-os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
-pygame = pytest.importorskip("pygame")
-
-from commands.PoliceCommands import PoliceArrest, PoliceSearch  # noqa: E402
-from Game import GameStatus  # noqa: E402
-from play import Seat, Session  # noqa: E402
-from rl.side import Side  # noqa: E402
-from ui.client.client import Client  # noqa: E402
-from ui.client.setup_draft import SetupDraft  # noqa: E402
-from ui.utils import xy  # noqa: E402
+from commands.PoliceCommands import PoliceArrest, PoliceSearch
+from Game import GameStatus
+from play import Seat, Session
+from rl.side import Side
+from tests.bounded import steps
+from ui.client.client import Client
+from ui.client.setup_draft import SetupDraft
+from ui.utils import xy
 
 
 def client(makeSession) -> Client:
@@ -44,7 +40,9 @@ def click(c: Client, loc):
 
 def enterSetup(c: Client, time: str = "III"):
     d = c.draft
-    while d.step in ("officers", "murders", "hideout"):
+    for _ in steps():
+        if d.step not in ("officers", "murders", "hideout"):
+            break
         click(c, d.candidates()[0])
     press(c, time)
     press(c, "Confirm setup")
@@ -97,7 +95,9 @@ def test_the_police_assistant_from_setup_to_a_search_result():
     assert c.draft is None and c.prompt() == "What did Jack do?"
     press(c, "Jack made a normal move")
     assert c.session.sideToMove == Side.police and c.suggestions()
-    while not any(isinstance(cmd, (PoliceSearch, PoliceArrest)) for cmd in c.session.options()):
+    for _ in steps():
+        if any(isinstance(cmd, (PoliceSearch, PoliceArrest)) for cmd in c.session.options()):
+            break
         press(c, "Play suggested")
     spot = c.turn.targets()[0]
     click(c, spot)
@@ -112,7 +112,9 @@ def test_cancel_drops_a_pending_choice():
     c = client(lambda: Session.assistPolice(seed=3))
     enterSetup(c)
     press(c, "Jack made a normal move")
-    while not any(isinstance(cmd, PoliceSearch) for cmd in c.session.options()):
+    for _ in steps():
+        if any(isinstance(cmd, PoliceSearch) for cmd in c.session.options()):
+            break
         here = c.session.game.trackingFacade.getPoliceLocation
         click(c, next(cmd.to for cmd in c.session.options() if cmd.to == here(cmd.police)))
     click(c, c.turn.targets()[0])
@@ -147,7 +149,9 @@ def test_the_jack_assistant_tells_what_to_answer_to_a_search():
     assert c.session.seatToMove == Seat.human and c.suggestions()
     press(c, "Play suggested")
     tf = c.session.game.trackingFacade
-    while not any(isinstance(cmd, PoliceSearch) for cmd in c.session.options()):
+    for _ in steps():
+        if any(isinstance(cmd, PoliceSearch) for cmd in c.session.options()):
+            break
         here = tf.getPoliceLocation
         click(c, next(cmd.to for cmd in c.session.options() if cmd.to == here(cmd.police)))
     spot = c.turn.targets()[0]

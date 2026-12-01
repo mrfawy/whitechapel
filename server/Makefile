@@ -45,7 +45,7 @@ LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
 
-.PHONY: help sync sync-train test tensorboard tensorboard-stop train league league-status league-tmux league-attach league-stop league-best curriculum showdown play watch
+.PHONY: help sync sync-train test test-fast lint format tensorboard tensorboard-stop train league league-status league-tmux league-attach league-stop league-best curriculum showdown play watch
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -58,6 +58,18 @@ sync-train: ## Install the training dependencies (CPU torch, Tianshou, TensorBoa
 
 test: ## Run the tests (with every group they need: training, the pygame board, the web server)
 	uv run --group train --group ui --group server pytest -q
+
+test-fast: ## The tests without the slow statistical ones (marked slow)
+	uv run --group train --group ui --group server pytest -q -m "not slow"
+
+lint: ## Check the code: ruff (lint and format) and pyright; run before pushing
+	uv run --group lint ruff check .
+	uv run --group lint ruff format --check .
+	uv run --group train --group ui --group server --group lint pyright
+
+format: ## Apply ruff's fixes and formatting
+	uv run --group lint ruff check --fix .
+	uv run --group lint ruff format .
 
 tensorboard: ## Start TensorBoard in the background (does nothing if it is already up)
 	@mkdir -p $(TB_LOGDIR)

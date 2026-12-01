@@ -14,6 +14,7 @@ from rl import checkpoints
 from rl.env import WhitechapelEnv
 from rl.networks import build
 from rl.side import Side
+from tests.bounded import steps
 
 
 def legalSetup(session: Session, timeOfCrime: int = 3) -> NightSetup:
@@ -34,7 +35,9 @@ def first(session: Session, kind: type):
 
 def playPoliceTurn(session: Session, clue: bool = False):
     """The police stay put, then search (with a mirrored Jack: the given result)."""
-    while session.sideToMove == Side.police and not session.over:
+    for _ in steps():
+        if not (session.sideToMove == Side.police and not session.over):
+            break
         cmd = next(
             (
                 c
@@ -129,7 +132,9 @@ def test_searches_against_a_mirrored_jack_need_their_result():
     s = Session.assistPolice("heuristic")
     s.setup(legalSetup(s))
     s.play(ReportJackMove(MoveKind.normal))
-    while not any(isinstance(c, PoliceSearch) for c in s.options()):
+    for _ in steps():
+        if any(isinstance(c, PoliceSearch) for c in s.options()):
+            break
         stay = next(c for c in s.options() if c.to == s.game.trackingFacade.getPoliceLocation(c.police))
         s.play(stay)
     search = first(s, PoliceSearch)
@@ -180,7 +185,9 @@ def test_a_reported_arrest_wins_for_the_police():
     s = Session.assistPolice()
     s.setup(legalSetup(s))
     s.play(ReportJackMove(MoveKind.normal))
-    while not any(isinstance(c, PoliceArrest) for c in s.options()):
+    for _ in steps():
+        if any(isinstance(c, PoliceArrest) for c in s.options()):
+            break
         s.play(next(c for c in s.options() if c.to == s.game.trackingFacade.getPoliceLocation(c.police)))
     arrest = first(s, PoliceArrest)
     arrest.arrested = True
@@ -215,7 +222,9 @@ def test_the_engine_answers_searches_from_jacks_trail():
     s.setup(legalSetup(s))
     tf = s.game.trackingFacade
     s.play(first(s, MoveJackNormal))
-    while not any(isinstance(c, PoliceSearch) for c in s.options()):
+    for _ in steps():
+        if any(isinstance(c, PoliceSearch) for c in s.options()):
+            break
         s.play(next(c for c in s.options() if c.to == tf.getPoliceLocation(c.police)))
     search = first(s, PoliceSearch)
     onTrail = tf.isClue(search.at)

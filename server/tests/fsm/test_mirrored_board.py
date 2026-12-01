@@ -31,7 +31,8 @@ def act(game: Game, cmd):
 
 def setupFor(game: Game, timeOfCrime: int = 3, hideout: bool = True) -> NightSetup:
     """A legal setup for the night the game waits on."""
-    hell: Hell = game.fsm.currentState
+    hell = game.fsm.currentState
+    assert isinstance(hell, Hell)
     murders = hell.murderSpots()[: hell.murderCount()]
     prior = hell.priorPolice()
     police = prior if prior else hell.policeCrossings()[:5]
@@ -111,7 +112,8 @@ def test_an_illegal_setup_is_refused(breakIt, message):
     game = Game(options=ENTERED)
     setup = setupFor(game)
     breakIt(setup, game)
-    hell: Hell = game.fsm.currentState
+    hell = game.fsm.currentState
+    assert isinstance(hell, Hell)
     assert any(message in e for e in hell.setupErrors(setup))
     with pytest.raises(IllegalCommand) as refused:
         act(game, setup)
@@ -130,7 +132,8 @@ def test_later_nights_keep_the_officers_near_last_nights_crossings():  # G7
     act(
         game, next(c for c in game.fsm.getAvailableCommands(tf.getActiveActor()) if type(c).__name__ == "DeclareEscape")
     )
-    hell: Hell = game.fsm.currentState
+    hell = game.fsm.currentState
+    assert isinstance(hell, Hell)
     assert isinstance(hell, Hell) and tf.getNight() == 1 and not hell.needsHideout()
     prior = hell.priorPolice()
     free = [y for y in game.graphFacade.getYellowCrossings() if y not in prior]
@@ -151,7 +154,8 @@ def test_a_reported_jack_needs_an_entered_setup():
 
 def test_a_reported_jacks_setup_has_no_hideout():
     game = Game(options=REPORTED)
-    hell: Hell = game.fsm.currentState
+    hell = game.fsm.currentState
+    assert isinstance(hell, Hell)
     assert not hell.needsHideout()
     setup = setupFor(game, hideout=False)
     setup.hideout = game.graphFacade.getPossibleHideouts()[0]

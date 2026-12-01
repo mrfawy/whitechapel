@@ -105,14 +105,12 @@ typeCheckingMode = "basic"
 # Type errors already in the code are warnings until the refactor clears them
 # (doc/refactor-plan.md): each PR turns the rules it has cleared back into errors.
 # Every other rule fails `make lint` from the start.
-reportOptionalMemberAccess = "warning"   # PR 4-6: None-able attributes, e.g. the env's game
-reportArgumentType = "warning"           # PR 4-6
-reportAttributeAccessIssue = "warning"   # PR 4: trackers assign attributes they don't declare
-reportReturnType = "warning"             # PR 4-5
-reportAssignmentType = "warning"         # PR 5: FSM states typed by their base class
-reportOptionalIterable = "warning"       # PR 5
+reportOptionalMemberAccess = "warning"   # PR 6-8: None-able attributes, e.g. the env's game, app.py's game
+reportArgumentType = "warning"           # PR 6-8
+reportAttributeAccessIssue = "warning"   # PR 6-7: a command's fields read through its base class (tests, rl, ui)
+reportReturnType = "warning"             # PR 6-7: the league registry, the play session
+reportAssignmentType = "warning"         # PR 6: LeagueConfig.dir
 reportCallIssue = "warning"              # PR 6-8
-reportRedeclaration = "warning"          # PR 5
 reportOptionalOperand = "warning"        # PR 6
 reportOptionalSubscript = "warning"      # PR 6
 reportOperatorIssue = "warning"          # PR 6

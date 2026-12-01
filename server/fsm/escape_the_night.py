@@ -29,6 +29,7 @@ from fsm.transition import Transition
 
 log = logging.getLogger(__name__)
 
+JackMove = MoveJackNormal | MoveJackAlley | MoveJackCoach
 KIND = {MoveJackNormal: MoveKind.normal, MoveJackAlley: MoveKind.alley, MoveJackCoach: MoveKind.coach}
 
 
@@ -80,7 +81,7 @@ class EscapeTheNight(NightPhase):
         emit(self.ee, MultiSpotActivated([]))
 
     def highlight(self, cmds: list[Command]):
-        spots = list({c.to.id: c.to for c in cmds if hasattr(c, "to")}.values())
+        spots = list({c.to.id: c.to for c in cmds if isinstance(c, JackMove)}.values())
         emit(self.ee, MultiSpotActivated(spots))
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
@@ -94,9 +95,11 @@ class EscapeTheNight(NightPhase):
 
         if self.declarePending:
             return [DeclareEscape(), SkipDeclare()]
+        if loc is None:  # no murder yet tonight: Jack isn't on the board
+            return []
 
-        if tf.coachInProgress():  # second coach leg
-            return [MoveJackCoach(v) for v in gf.coachSecondLegs(loc, self.coachStart)]
+        if tf.coachInProgress():  # second coach leg; the first one left coachStart
+            return [MoveJackCoach(v) for v in gf.coachSecondLegs(loc, self.coachStart or loc)]
 
         cmds: list[Command] = [MoveJackNormal(v) for v in gf.getPossibleNormalMoves(loc, tf.getAllPoliceLocations())]
         if tf.alleyLeft() > 0:
@@ -119,17 +122,19 @@ class EscapeTheNight(NightPhase):
         legal = self.reports()
         if cmd not in legal:
             raise IllegalCommand(cmd, legal)
-        if isinstance(cmd, ReportJackStuck):
-            emit(self.ee, JackHasNoValidMoves())
-            return Transition.jackStuck
-        if isinstance(cmd, ReportJackEscape):
-            self.move(None, MoveKind.normal)
-            emit(self.ee, JackArrivedHideout(at=None))
-            return Transition.nightOver
-        legs = 2 if cmd.kind == MoveKind.coach else 1
-        for _ in range(legs):
-            self.move(None, cmd.kind)
-        return self.endTurn()
+        match cmd:
+            case ReportJackStuck():
+                emit(self.ee, JackHasNoValidMoves())
+                return Transition.jackStuck
+            case ReportJackEscape():
+                self.move(None, MoveKind.normal)
+                emit(self.ee, JackArrivedHideout(at=None))
+                return Transition.nightOver
+            case ReportJackMove(kind=kind):
+                for _ in range(2 if kind == MoveKind.coach else 1):  # a coach: one report, both legs
+                    self.move(None, kind)
+                return self.endTurn()
+        return None
 
     def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
         if actor != self.trackingFacade.getActiveActor():
@@ -140,17 +145,19 @@ class EscapeTheNight(NightPhase):
         if cmd not in legal:
             raise IllegalCommand(cmd, legal)
 
-        if isinstance(cmd, DeclareEscape):
-            self.declarePending = False
-            emit(
-                self.ee,
-                JackArrivedHideout(at=self.trackingFacade.getJackGoal()),
-            )
-            return Transition.nightOver
-        if isinstance(cmd, SkipDeclare):
-            self.declarePending = False
-            return self.endTurn()
+        match cmd:
+            case DeclareEscape():
+                self.declarePending = False
+                emit(self.ee, JackArrivedHideout(at=self.trackingFacade.getJackGoal()))
+                return Transition.nightOver
+            case SkipDeclare():
+                self.declarePending = False
+                return self.endTurn()
+            case MoveJackNormal() | MoveJackAlley() | MoveJackCoach():
+                return self.jackMoves(cmd, actor)
+        return None
 
+    def jackMoves(self, cmd: JackMove, actor: Actor) -> Transition | None:
         kind = KIND[type(cmd)]
         firstCoachLeg = kind == MoveKind.coach and not self.trackingFacade.coachInProgress()
         if firstCoachLeg:

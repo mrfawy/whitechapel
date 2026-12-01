@@ -47,4 +47,4 @@ class JackGraph:
         return [self.spot(n) for n in nx.neighbors(self.graph, src.id)]
 
     def dist(self, src: JackLocation, dst: JackLocation) -> int:
-        return nx.algorithms.shortest_path_length(self.graph, src.id, dst.id)
+        return int(nx.shortest_path_length(self.graph, src.id, dst.id))

@@ -23,7 +23,7 @@ app = Flask(__name__)
 socketio = SocketIO(app, cors_allowed_origins="*", debug=True)
 
 
-game: Game = None
+game: Game | None = None
 
 
 @app.route("/")

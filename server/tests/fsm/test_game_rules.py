@@ -35,7 +35,8 @@ def options(game: Game) -> list:
 
 
 def setupFor(game: Game, timeOfCrime: int = 1) -> NightSetup:
-    hell: Hell = game.fsm.currentState
+    hell = game.fsm.currentState
+    assert isinstance(hell, Hell)
     prior = hell.priorPolice()
     hideout = game.graphFacade.getPossibleHideouts()[0] if hell.needsHideout() else None
     return NightSetup(

@@ -1,21 +1,39 @@
+"""The web server: the socket API the React client (../client) plays through.
+
+One game per room (`web/rooms.py`), each a play session behind its room's lock.
+A socket plays in the room it last started a game in (`newGame`) or asked about
+(`gameState`); the move events act on that room's game and answer with its new
+state, sent to the whole room, or with a toast to the sender when the move is
+illegal (the game stays as it was).
+
+    newGame(roomId), gameState(roomId)   start / show a room's game
+    play(command), commands()            any legal move (web/command_json.py), and the list of them
+    move/jack, move/police,              the client's original moves: a normal move, an officer's
+      search, arrest                       move (the officer whose turn it is), a search, an arrest
+    board, board/police, board/jack,     the board and questions about it, answered to the sender
+      degree, path/shortest, path/simple,  (they need no game)
+      mincut, alley
+"""
+
 import logging
+from collections.abc import Callable
 from itertools import islice
 
 import networkx as nx
-from flask import Flask
-from flask_socketio import SocketIO, emit, join_room
+from flask import Flask, request
+from flask_socketio import SocketIO, emit, join_room, leave_room
 from networkx.algorithms.flow import shortest_augmenting_path
 
 from commands.command import Command
 from commands.jack_commands import MoveJackNormal
 from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
-from fsm.clues_and_suspicion import CluesAndSuspicion
-from fsm.escape_the_night import EscapeTheNight
-from fsm.hunting_the_monster import HuntingTheMonster
-from fsm.illegal_command import IllegalCommand
-from game import Game
-from web.game_state_json import getGameState
+from components.graph.graph_facade import GraphFacade
+from components.track.actor import Actor
+from play.phase import Phase
+from play.session import Session
+from web.command_json import commandFromJson
 from web.graph_json import getGraphAsJson, getPathAsJson
+from web.rooms import Rooms
 from web.shortest_paths import allShortestPaths
 
 log = logging.getLogger(__name__)
@@ -23,9 +41,30 @@ log = logging.getLogger(__name__)
 app = Flask(__name__)
 socketio = SocketIO(app, cors_allowed_origins="*", debug=True)
 
+rooms = Rooms()
+board = GraphFacade()  # the one board, the same in every game
 
-game: Game | None = None
-gameId = ""  # the room playing it
+JACK_TURN = {Phase.jackMoves, Phase.jackCoach, Phase.jackDeclares}
+CLUES = {Phase.policeClues, Phase.policeSearching}
+NO_GAME = "No game here yet: start a new game"
+
+
+def socketId() -> str:
+    """The socket whose event is being handled (Flask-SocketIO sets it on the request)."""
+    return request.sid  # pyright: ignore[reportAttributeAccessIssue]
+
+
+def enter(roomId: str):
+    """The socket plays in this room from now on (and hears its broadcasts, not another's)."""
+    left = rooms.join(socketId(), roomId)
+    if left is not None:
+        leave_room(left)
+    join_room(roomId)
+
+
+def toast(message: str):
+    """A message for the sender."""
+    emit("notify/toast", message)
 
 
 @app.route("/")
@@ -34,152 +73,163 @@ def index():
 
 
 @socketio.on("connect")
-def test_connect():
+def connected():
     log.info("client connected")
 
 
 @socketio.on("disconnect")
-def test_disconnect():
+def disconnected():
+    rooms.leave(socketId())
     log.info("client disconnected")
 
 
+# ---------- games ----------
+
+
 @socketio.on("newGame")
-def newGame(roomId):
-    global game, gameId
-    game, gameId = Game(), roomId
-    join_room(roomId)
-    emit("state/changed", to=gameId)
-    emit("notify/toast", "Starting new game!", to=gameId)
+def newGame(roomId: str):
+    rooms.newGame(roomId)
+    enter(roomId)
+    emit("state/changed", to=roomId)
+    emit("notify/toast", "Starting new game!", to=roomId)
 
 
 @socketio.on("gameState")
-def state(roomId):
-    # todo:fetch game from roomId
-    global game
-    emit("gameState", getGameState(game, gameId), to=gameId)
-
-
-@socketio.on("board")
-def board():
-    global game
-    if game:
-        emit(
-            "board",
-            getGraphAsJson(game.graphFacade.boardGraph(), ignorePoints=False),
-            to=gameId,
-        )
-
-
-@socketio.on("board/police")
-def boardPolice():
-    global game
-    if game:
-        emit(
-            "board/police",
-            getGraphAsJson(game.graphFacade.policeGraph()),
-            to=gameId,
-        )
-
-
-@socketio.on("board/jack")
-def boardJack():
-    global game
-    if game:
-        emit("board/jack", getGraphAsJson(game.graphFacade.jackGraph()), to=gameId)
-
-
-def play(cmd: Command):
-    """Play a command built from the client's input. An illegal one is answered
-    with a message; the game stays as it was."""
-    try:
-        game.fsm.processCmd(cmd, game.trackingFacade.getActiveActor())
-    except IllegalCommand as e:
-        emit("notify/toast", f"Not a legal move now{': ' + e.why if e.why else ''}")
+def gameState(roomId: str | None = None):
+    """The game's state, to the whole room. A room id joins that room's game
+    (none: the socket's own)."""
+    room = rooms.find(roomId) if roomId is not None else rooms.of(socketId())
+    if room is None:
+        toast(NO_GAME)
         return
-    emit("gameState", getGameState(game, gameId), to=gameId)
+    enter(room.id)
+    emit("gameState", room.state(), to=room.id)
+
+
+@socketio.on("commands")
+def commands():
+    """The legal commands of whoever acts now, as `play` takes them (empty when the game is over)."""
+    room = rooms.of(socketId())
+    if room is None:
+        toast(NO_GAME)
+        return
+    emit("commands", room.commands())
+
+
+# ---------- moves ----------
+
+
+def play(command: Callable[[Session], Command | None]):
+    """Play the command `command` builds from the socket's game (None: not now,
+    nothing is said). Played: the room gets the new state; refused: the sender
+    gets a toast saying why."""
+    room = rooms.of(socketId())
+    if room is None:
+        toast(NO_GAME)
+        return
+    try:
+        refused = room.play(command)
+    except ValueError as e:  # the client named no such command, spot or crossing
+        refused = [f"not a legal move now: {e}"]
+    if refused is None:
+        return
+    if refused:
+        toast(refused[0][0].upper() + refused[0][1:])
+        return
+    emit("gameState", room.state(), to=room.id)
+
+
+@socketio.on("play")
+def playCommand(payload: dict):
+    """Any legal move, named as in web/command_json.py."""
+    play(lambda session: commandFromJson(payload, session.game.graphFacade))
+
+
+def playIn(phases: set[Phase], command: Callable[[Session], Command]):
+    """`play`, in these phases only: at any other time the event is ignored, as
+    the client's original move events always were."""
+    play(lambda session: command(session) if session.phase in phases else None)
 
 
 @socketio.on("move/jack")
-def moveJack(spotId):
-    if isinstance(game.fsm.currentState, EscapeTheNight):
-        play(MoveJackNormal(to=game.graphFacade.spot(spotId)))
+def moveJack(spotId: str):
+    """Jack's normal move."""
+    playIn(JACK_TURN, lambda session: MoveJackNormal(to=board.spot(spotId)))
 
 
 @socketio.on("move/police")
-def movePolice(crossId):
-    if isinstance(game.fsm.currentState, HuntingTheMonster):
-        play(MovePolice(game.trackingFacade.getActiveActor(), to=game.graphFacade.crossing(crossId)))
+def movePolice(crossId: str):
+    """The move of the officer whose turn it is."""
+    playIn({Phase.policeMove}, lambda session: MovePolice(officer(session), to=board.crossing(crossId)))
 
 
 @socketio.on("search")
-def search(spotId):
-    if isinstance(game.fsm.currentState, CluesAndSuspicion):
-        play(PoliceSearch(game.trackingFacade.getActiveActor(), at=game.graphFacade.spot(spotId)))
+def search(spotId: str):
+    """A search by the officer whose turn it is."""
+    playIn(CLUES, lambda session: PoliceSearch(officer(session), at=board.spot(spotId)))
 
 
 @socketio.on("arrest")
-def arrest(spotId):
-    if isinstance(game.fsm.currentState, CluesAndSuspicion):
-        play(PoliceArrest(game.trackingFacade.getActiveActor(), at=game.graphFacade.spot(spotId)))
+def arrest(spotId: str):
+    """An arrest by the officer whose turn it is."""
+    playIn(CLUES, lambda session: PoliceArrest(officer(session), at=board.spot(spotId)))
+
+
+def officer(session: Session) -> Actor:
+    """The officer whose turn it is."""
+    actor = session.actor
+    if actor is None:
+        raise ValueError("no officer acts now")
+    return Actor(actorType=actor)
+
+
+# ---------- the board ----------
+
+
+@socketio.on("board")
+def boardGraph():
+    emit("board", getGraphAsJson(board.boardGraph(), ignorePoints=False))
+
+
+@socketio.on("board/police")
+def policeGraph():
+    emit("board/police", getGraphAsJson(board.policeGraph()))
+
+
+@socketio.on("board/jack")
+def jackGraph():
+    emit("board/jack", getGraphAsJson(board.jackGraph()))
 
 
 @socketio.on("degree")
 def degreeJack():
-    sortedDegrees = sorted(game.graphFacade.jackGraph().degree(), key=lambda x: x[1], reverse=True)
-    response = [{"node": n, "degree": d} for n, d in sortedDegrees]
-    emit("degree", response)
+    sortedDegrees = sorted(board.jackGraph().degree(), key=lambda x: x[1], reverse=True)
+    emit("degree", [{"node": n, "degree": d} for n, d in sortedDegrees])
 
 
 @socketio.on("path/shortest")
-def shortestPaths(source, target):
-    global game
-    paths = [
-        getPathAsJson(p)
-        for p in allShortestPaths(
-            game.graphFacade.boardGraph(),
-            game.graphFacade.jackGraph(),
-            game.graphFacade.policeGraph(),
-            source,
-            target,
-        )
-    ]
-
-    emit("path/shortest", paths)
+def shortestPaths(source: str, target: str):
+    paths = allShortestPaths(board.boardGraph(), board.jackGraph(), board.policeGraph(), source, target)
+    emit("path/shortest", [getPathAsJson(p) for p in paths])
 
 
 @socketio.on("path/simple")
-def simplePaths(source, target, cutoff):
+def simplePaths(source: str, target: str, cutoff):
     """The first `cutoff` shortest simple paths between two spots."""
-    global game
-    paths = [
-        getPathAsJson(p)
-        for p in islice(nx.shortest_simple_paths(game.graphFacade.jackGraph(), source, target), int(cutoff))
-    ]
-    emit("path/simple", paths)
+    paths = islice(nx.shortest_simple_paths(board.jackGraph(), source, target), int(cutoff))
+    emit("path/simple", [getPathAsJson(p) for p in paths])
 
 
 @socketio.on("mincut")
-def getMincut(source, target):
-    global game
-    res = {
-        "source": source,
-        "target": target,
-        "nodes": list(
-            nx.minimum_node_cut(game.graphFacade.jackGraph(), source, target, flow_func=shortest_augmenting_path)
-        ),
-    }
-
-    emit("mincut", res)
+def minimumCut(source: str, target: str):
+    cut = nx.minimum_node_cut(board.jackGraph(), source, target, flow_func=shortest_augmenting_path)
+    emit("mincut", {"source": source, "target": target, "nodes": list(cut)})
 
 
 @socketio.on("alley")
-def alleySpots(spotId):
-    global game
-    response = {
-        "source": [spotId],
-        "alley": [s.id for s in game.graphFacade.getAlleyDestinations(game.graphFacade.spot(spotId))],
-    }
-    emit("alley", response)
+def alleySpots(spotId: str):
+    alley = [s.id for s in board.getAlleyDestinations(board.spot(spotId))]
+    emit("alley", {"source": [spotId], "alley": alley})
 
 
 if __name__ == "__main__":

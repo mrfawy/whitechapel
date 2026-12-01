@@ -30,12 +30,11 @@ from components.track.actor import Actor
 from components.track.actor_type import OFFICERS
 from components.track.move_kind import MoveKind
 from components.track.move_track import MOST_MOVES
+from components.track.nights import LAST_NIGHT, MOST_ALLEY_MOVES, MOST_COACH_MOVES, NIGHTS
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
 from fsm.hunting_the_monster import HuntingTheMonster
 from rl.side import Side
-
-NIGHTS = 4
 
 JACK_SPOT_FEATURES = [
     "jack_here",
@@ -49,7 +48,7 @@ JACK_SPOT_FEATURES = [
     "hideout_distance",  # shortest normal-move path to Jack's hideout / longest such path
 ]
 JACK_CROSSING_FEATURES = [f"officer_{i + 1}_here" for i in range(len(OFFICERS))] + ["yellow_marked"]
-JACK_GLOBALS = [f"night_{n}" for n in range(NIGHTS)] + [
+JACK_GLOBALS = [f"night_{n}" for n in range(len(NIGHTS))] + [
     "moves_left",
     "coach_left",
     "alley_left",
@@ -74,7 +73,7 @@ POLICE_CROSSING_FEATURES = [f"officer_{i + 1}_here" for i in range(len(OFFICERS)
     "yellow_marked",
 ]
 POLICE_GLOBALS = (
-    [f"night_{n}" for n in range(NIGHTS)]
+    [f"night_{n}" for n in range(len(NIGHTS))]
     + ["moves_left", "coach_left", "alley_left"]
     + ["phase_move", "phase_choose_action", "phase_continue_search"]
     + [f"active_officer_{i + 1}" for i in range(len(OFFICERS))]
@@ -175,13 +174,13 @@ class Encoding:
             loc = tf.getPoliceLocation(Actor(actorType=a))
             if loc is not None:
                 officers[loc.idx, i] = 1
-        night = np.eye(NIGHTS, dtype=np.float32)[min(tf.getNight(), NIGHTS - 1)]
+        night = np.eye(len(NIGHTS), dtype=np.float32)[min(tf.getNight(), LAST_NIGHT)]
         tokens = tf.specialMoveTracker
         resources = np.array(
             [
                 tf.moveTracker.getMovesLeft() / MOST_MOVES,
-                min(tokens.coachLeft, 3) / 3,
-                min(tokens.alleyLeft, 2) / 2,
+                min(tokens.coachLeft, MOST_COACH_MOVES) / MOST_COACH_MOVES,
+                min(tokens.alleyLeft, MOST_ALLEY_MOVES) / MOST_ALLEY_MOVES,
             ],
             np.float32,
         )

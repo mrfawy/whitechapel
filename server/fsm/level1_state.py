@@ -6,6 +6,7 @@ from pymitter import EventEmitter
 import fsm.hell as hell
 from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
+from components.track.nights import NIGHTS
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import NightAdvanced
@@ -28,8 +29,9 @@ class Level1State(State):
         self.initialLevelConfig = LevelConfig(
             setupEntered=options.setupEntered,
             jackReported=options.jackReported,
-            availableCoachMoves=3,
-            availableAlleyMoves=2,
+            availableCoachMoves=NIGHTS[0].coachMoves,
+            availableAlleyMoves=NIGHTS[0].alleyMoves,
+            doubleEvent=NIGHTS[0].doubleEvent,
         )
 
     def selectHideout(self):

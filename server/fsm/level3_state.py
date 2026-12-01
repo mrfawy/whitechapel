@@ -4,6 +4,7 @@ from pymitter import EventEmitter
 
 import fsm.hell as hell
 from components.graph.graph_facade import GraphFacade
+from components.track.nights import NIGHTS
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import NightAdvanced
@@ -25,9 +26,9 @@ class Level3State(FSM):
         self.levelConfig = LevelConfig(
             setupEntered=options.setupEntered,
             jackReported=options.jackReported,
-            availableCoachMoves=2,
-            availableAlleyMoves=1,
-            doubleEvent=True,
+            availableCoachMoves=NIGHTS[2].coachMoves,
+            availableAlleyMoves=NIGHTS[2].alleyMoves,
+            doubleEvent=NIGHTS[2].doubleEvent,
             priorPoliceLocations=tuple(self.trackingFacade.getAllPoliceLocations()),
             priorKillLocations=tuple(self.trackingFacade.priorKills()),
         )

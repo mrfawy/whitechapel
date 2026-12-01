@@ -1,5 +1,7 @@
 """Play sessions (doc/rl-review.md R12): watch, assist the police, assist Jack."""
 
+import logging
+
 import pytest
 
 from commands.command import Command
@@ -11,9 +13,11 @@ from components.track.actor_type import ActorType
 from components.track.move_kind import MoveKind
 from fsm.game_status import GameStatus
 from play import Phase, Seat, Session
-from play.labels import describe
+from play.labels import describe, outcomeLabel
 from rl.checkpoint import Checkpoint
 from rl.networks import NetworkKind, NetworkSpec
+from rl.outcome import Outcome
+from rl.policies.trained_policy import TrainedPolicy
 from rl.side import Side
 from tests.bounded import steps
 
@@ -101,6 +105,48 @@ def test_step_plays_one_move_of_a_policy_seat_only():
     assert isinstance(s.step(), Command) and s.game.trackingFacade.movesLeft() < before
     human = Session.assistPolice("heuristic")
     assert human.step() is None and human.advance() == []
+
+
+def test_a_single_night_watch_ends_with_the_first_night():
+    for seed in range(4):
+        s = Session.watch("shortest_path", "random", seed=seed, singleNight=True)
+        s.advance()
+        assert s.over and s.step() is None and s.phase == Phase.over
+        assert s.facts.night <= 1  # night 2 never starts to be played
+        if s.status == GameStatus.IN_PROGRESS:  # Jack got home
+            assert s.outcome == Outcome.JACK_ESCAPED_NIGHT and s.winner == Side.jack
+        else:
+            assert s.outcome in (Outcome.JACK_ARRESTED, Outcome.JACK_OUT_OF_MOVES) and s.winner == Side.police
+
+
+def test_greedy_trained_policies_take_their_likeliest_move(tmp_path):
+    checkpoint = policeCheckpoint(tmp_path)
+    assert not Session.watch("evasive", checkpoint, seed=3).policies[Side.police].greedy
+    s = Session.watch("evasive", checkpoint, seed=3, greedy=True)
+    police = s.policies[Side.police]
+    assert isinstance(police, TrainedPolicy) and police.greedy
+    s.step()  # Jack's move
+    for _ in range(5):  # the officers move
+        assert s.sideToMove == Side.police
+        best = s.view.legalCommands()[int(police.probabilities(s.view).argmax())]
+        assert s.step() == best
+
+
+def test_a_watched_game_traces_jacks_decisions_and_the_result(caplog):
+    caplog.set_level(logging.INFO, logger="play")
+    s = Session.watch("shortest_path", "random", seed=3, singleNight=True)
+    s.advance()
+    lines = [r.getMessage() for r in caplog.records if r.name == "play.session"]
+    assert lines[:2] == ["jack: ShortestPathJack", "police: RandomPolicy"]
+    assert lines[2].startswith("seed 3: hideout spot ") and ", crime scene spot " in lines[2]
+    assert lines[3].startswith("night 1, ") and " moves left: Jack " in lines[3]
+    assert lines[-1] == f"result: {outcomeLabel(s.outcome)}"
+    assert not any("Officer" in line for line in lines)  # the police's decisions only at DEBUG
+
+    caplog.clear()
+    Session.watch("shortest_path", "random")
+    drawn = [r.getMessage() for r in caplog.records if r.getMessage().startswith("seed ")]
+    assert len(drawn) == 1  # no seed given: one is drawn and logged, to watch the game again
 
 
 # ---------- assist the police ----------

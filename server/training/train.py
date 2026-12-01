@@ -23,7 +23,7 @@ Each run has a name, e.g. jack-vs-heuristic-gnn3-night-<time>, used for:
                                  eval/<metric>_rate and eval/random_<metric>_rate,
                                  the run's config (PPO's settings too) as text
   training/checkpoints/<run>/    best.pt (best evaluation rate), last.pt
-The console gets one line per epoch. Watch a checkpoint play: make watch.
+The console gets one line per epoch. Watch a checkpoint play: make play JACK=… (or POLICE=…).
 """
 
 import argparse

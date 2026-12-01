@@ -2,7 +2,7 @@
 
 Scripted rules and trained networks implement the same interface, so either can
 stand in for the other: an opponent in training (rl/single_agent.py), a player in
-`make watch`, a member of a self-play pool (doc/rl-review.md R6).
+`make play`, a member of a self-play pool (doc/rl-review.md R6).
 """
 
 import random

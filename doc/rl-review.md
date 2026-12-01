@@ -476,7 +476,7 @@ The commands are listed by `make help` (in `server/` and at the top level). The 
 - **Watch:** TensorBoard on the training machine (http://192.168.10.72:6006) and `make remote-status LEAGUE=<name>`.
 - **The result:** `make remote-best LEAGUE=<name>` pulls the two networks to deploy; `make remote-pull` brings back everything else.
 - **Compare versions:** `make showdown LEAGUES="<a> <b>"`.
-- **Watch or assist a game:** `make watch` and `make play`.
+- **Watch or assist a game:** `make play` (`MODE=watch`, the default: two policies on the board, with `NIGHT=1`, `GREEDY=1`, `SEED`; `MODE=police` or `MODE=jack` to assist at a physical board).
 
 **Docker** (`server/Dockerfile`): one file, two images, the same locked dependencies as everywhere else.
 - **The game server** (`make docker-server`): gunicorn with Flask-SocketIO in threading mode, one worker (the games live in its memory) with many threads. `make docker-up` runs the whole game (server, client, Redis) with docker compose.

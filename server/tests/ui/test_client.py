@@ -6,6 +6,7 @@ import pygame
 from commands.police_commands import PoliceArrest, PoliceSearch
 from fsm.game_status import GameStatus
 from play import Seat, Session
+from play.labels import outcomeLabel
 from rl.side import Side
 from tests.bounded import steps
 from ui.client.client import Client
@@ -201,3 +202,15 @@ def test_the_overlay_strength_follows_the_probability():
     assert UIBelief.strength(0.01) < 0.2 < 0.5 < UIBelief.strength(0.10) < 1.0
     uniform = UIBelief.strength(1 / 150)  # a belief spread evenly over the board stays faint
     assert uniform < 0.2
+
+
+def test_watching_a_single_greedy_night_to_its_end():
+    c = Client(lambda: Session.watch("evasive", "heuristic", seed=1, greedy=True, singleNight=True), "test", delay=0)
+    for _ in steps(1000):
+        if c.session.over:
+            break
+        c.update()  # one move each time: no delay
+        c.draw()
+    assert c.session.facts.night <= 1 and c.prompt() == outcomeLabel(c.session.outcome)
+    press(c, "New game")
+    assert not c.session.over and c.session.facts.night == 0

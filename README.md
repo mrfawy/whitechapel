@@ -35,7 +35,7 @@ make -C server sync-train   # training dependencies (CPU torch, Tianshou, Tensor
 make league            # the self-play league: trains Jack and police in turn, resumes after a crash
 make league-status     # the league's players and ratings, with checkpoint paths
 make train             # train one side against one opponent by hand (see doc/rl-review.md R6.1)
-make watch             # watch a game on the pygame board (bots or checkpoints)
+make play              # watch a game on the pygame board (bots or checkpoints), or assist at a physical board
 make tensorboard       # training curves at http://localhost:6006
 make -C server help    # all server/training targets
 ```

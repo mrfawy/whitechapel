@@ -39,13 +39,6 @@ LEAGUE_ARGS ?=  # any other league options, e.g. --no-exploiters (see --help)
 CURRICULUM ?=  # train both sides up this curriculum first (training/curricula/<name>/) and start the mains from it
 EVAL_GAMES ?=  # games per evaluation match
 
-# watch knobs: make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
-JACK ?= shortest_path
-POLICE ?= random
-SEED ?=
-NIGHT ?=  # set to 1 to stop after night 1 (as in stage 0)
-DELAY ?=  # seconds after every action (Jack's and each officer's)
-GREEDY ?=  # set to 1: trained policies always take their most likely action
 
 TB_PORT ?= 6006
 # 0.0.0.0: reachable from other machines on the LAN
@@ -54,7 +47,7 @@ LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
 
-.PHONY: help sync sync-train test test-fast lint format tensorboard tensorboard-stop train league league-status league-tmux league-attach league-stop league-best curriculum showdown play watch
+.PHONY: help sync sync-train test test-fast lint format tensorboard tensorboard-stop train league league-status league-tmux league-attach league-stop league-best curriculum showdown play
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -155,10 +148,17 @@ league-best: ## Copy each side's deployment pick to training/deploy/<LEAGUE>/ (j
 league-status: ## The league's players and ratings, best first
 	@uv run --group train python -m training.league --name $(LEAGUE) --status
 
-# play knobs: make play MODE=police SUGGEST=training/deploy/mx/police.pt
+# play knobs: make play JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
+#             make play MODE=police SUGGEST=training/deploy/mx/police.pt
 # watch (JACK vs POLICE) | police (you play the police at a board) | jack (you play Jack)
 MODE ?= watch
 SUGGEST ?=  # assist modes: the policy that suggests your moves (a bot name or a checkpoint .pt)
+JACK ?=  # watch: Jack's policy, a bot name or a checkpoint .pt
+POLICE ?=  # watch: the police policy
+SEED ?=  # the game's seed (watch: drawn and printed when not set)
+NIGHT ?=  # watch: set to 1 to stop after night 1 (as in stage 0)
+DELAY ?=  # watch: seconds between moves
+GREEDY ?=  # watch: set to 1, trained policies always take their most likely action
 
 # showdown knobs: make showdown LEAGUES="mx2 gat1" GAMES=400
 LEAGUES ?=
@@ -168,14 +168,10 @@ showdown: ## Every league's deployment Jack against every league's deployment po
 	@test -n "$(LEAGUES)" || { echo 'set LEAGUES="<league> <league>"'; exit 1; }
 	uv run --group train python -u -m training.showdown --leagues $(LEAGUES) $(call opt,--games,$(GAMES))
 
-play: ## The pygame client: watch, or assist the police / Jack at a physical board (MODE, SUGGEST, JACK, POLICE, SEED, DELAY)
+play: ## The pygame client: watch a game (bots or checkpoints), or assist the police / Jack at a physical board; see the knobs above
 	uv run --group train --group ui python -m ui.client --mode $(MODE) \
-		$(if $(filter watch,$(MODE)),--jack $(JACK) --police $(POLICE) $(call opt,--delay,$(DELAY))) \
-		$(if $(filter police,$(MODE)),$(if $(strip $(SUGGEST)),--police $(SUGGEST))) \
-		$(if $(filter jack,$(MODE)),$(if $(strip $(SUGGEST)),--jack $(SUGGEST))) \
-		$(if $(strip $(SEED)),--seed $(SEED))
-
-watch: ## Watch one game on the pygame board (bots or checkpoints); knobs JACK POLICE SEED NIGHT DELAY GREEDY
-	uv run --group train --group ui python -m training.watch --jack $(JACK) --police $(POLICE) \
-		$(call opt,--delay,$(DELAY)) $(if $(strip $(SEED)),--seed $(SEED)) $(if $(strip $(NIGHT)),--single-night) \
-		$(if $(strip $(GREEDY)),--greedy)
+		$(if $(filter watch,$(MODE)),$(call opt,--jack,$(JACK)) $(call opt,--police,$(POLICE)) \
+			$(call opt,--delay,$(DELAY)) $(if $(strip $(NIGHT)),--single-night) $(if $(strip $(GREEDY)),--greedy)) \
+		$(if $(filter police,$(MODE)),$(call opt,--police,$(SUGGEST))) \
+		$(if $(filter jack,$(MODE)),$(call opt,--jack,$(SUGGEST))) \
+		$(call opt,--seed,$(SEED))

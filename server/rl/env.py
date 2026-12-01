@@ -15,8 +15,8 @@ Options:
                 escaping that night is a Jack win.
   rewardConfig: the reward weights and discounts (RewardConfig's defaults; without
                 the belief, its `withoutBelief()`).
-  render_mode:  "human" draws the board with the pygame UI (`server/ui/`) after
-                every step; needs the `ui` dependency group.
+  render_mode:  None only: the env draws nothing (gymnasium's API asks for the
+                option). A game is watched on the board with `make play`.
   policeBelief: False switches the police belief tracker off, which makes the
                 env ~12x faster. Only for runs where nobody reads the belief (Jack
                 learning against belief-free bots): police observations then raise,
@@ -55,7 +55,7 @@ OUTCOMES = {
 
 
 class WhitechapelEnv(AECEnv):
-    metadata = {"name": "whitechapel_v0", "render_modes": ["human"], "is_parallelizable": False}
+    metadata = {"name": "whitechapel_v0", "render_modes": [], "is_parallelizable": False}
 
     def __init__(
         self,
@@ -66,13 +66,12 @@ class WhitechapelEnv(AECEnv):
         shapers: Sequence[Shaper] | None = None,
     ):
         super().__init__()
-        if render_mode is not None and render_mode not in self.metadata["render_modes"]:
-            raise ValueError(f"render_mode {render_mode!r}: None or one of {self.metadata['render_modes']}")
+        if render_mode is not None:
+            raise ValueError(f"render_mode {render_mode!r}: the env draws nothing (None); watch a game with make play")
         self.render_mode = render_mode
         self.policeBelief = policeBelief
         if rewardConfig is None:
             rewardConfig = RewardConfig() if policeBelief else RewardConfig().withoutBelief()
-        self.ui = None  # the pygame window, opened on the first render
         self.singleNight = singleNight
         self.rewardConfig = rewardConfig
         self.possible_agents = [Side.jack, Side.police]
@@ -115,8 +114,6 @@ class WhitechapelEnv(AECEnv):
         self.steps = 0
         self.lastPhi: dict[str, float] = {}  # potential at each agent's last decision
         self.agent_selection = self._sideToMove()
-        if self.render_mode == "human":
-            self.render()
 
     def observe(self, agent: Side):
         obs = (
@@ -152,29 +149,12 @@ class WhitechapelEnv(AECEnv):
             self._shape(nxt, self.rewardConfig.gamma(nxt) * self.potentials(nxt, self.game))
             self.agent_selection = nxt
         self._accumulate_rewards()
-        if self.render_mode == "human":
-            self.render()
 
-    def render(self):
-        if self.render_mode is None:
-            return
-        if self.ui is None:
-            from ui.ui import UI  # pygame only when rendering
-
-            self.ui = UI(self.game)
-        elif self.ui.game is not self.game:  # a reset makes a new Game
-            self.ui.attach(self.game)
-        if self.agents and all(self.terminations.values()):
-            info = self.infos[self.agents[0]]
-            self.ui.result = f"{info['outcome'].name.replace('_', ' ').lower()}: {info['winner'].value} wins"
-        self.ui.render()
+    def render(self) -> None:
+        """Nothing to draw (render_mode is None)."""
 
     def close(self):
-        if self.ui is not None:
-            import pygame
-
-            pygame.quit()
-            self.ui = None
+        """Nothing to release: the env has no window."""
 
     def legalActions(self):
         """Legal actions of the side to move, without building an observation."""

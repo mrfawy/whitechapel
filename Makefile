@@ -36,8 +36,8 @@ tensorboard-stop:
 	$(MAKE) -C server tensorboard-stop
 train:
 	$(MAKE) -C server train
-watch:
-	$(MAKE) -C server watch
+play:
+	$(MAKE) -C server play
 league:
 	$(MAKE) -C server league
 league-status:

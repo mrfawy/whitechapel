@@ -8,22 +8,18 @@ from commands.jack_commands import DeclareEscape, ReportJackEscape, ReportJackMo
 from commands.police_commands import PoliceArrest, PoliceSearch
 from components.track.actor_type import OFFICERS
 from play import Phase, Seat, Session, Suggestion
-from play.labels import describe, officerName, officerNumber, spot
+from play.labels import describe, officerName, officerNumber, outcomeLabel, spot
 from rl.side import Side
 from ui import palette
-from ui.assets import font, image, startPygame
-from ui.belief_layer import BeliefView, UIBelief
+from ui.assets import font, startPygame
+from ui.belief_layer import BeliefView
+from ui.board_view import BoardView
 from ui.client.button import Button
 from ui.client.client_panel import ClientPanel
 from ui.client.picking import nearest
 from ui.client.setup_draft import SetupDraft
 from ui.client.turn_input import TurnInput
 from ui.geometry import HEIGHT, PANEL, WIDTH, xy
-from ui.jack_layer import UIJack
-from ui.marks_layer import UIBoardMarks
-from ui.move_track import UIMove
-from ui.night_track import UINight
-from ui.police_layer import UIPolice
 from ui.shapes import circleAlpha, marker, ring
 
 TIMES = ["I", "II", "III", "IV", "V"]
@@ -50,6 +46,7 @@ class Client:
         pygame.display.set_caption(f"Whitechapel: {title}")
         self.clock = pygame.time.Clock()
         self.panel = ClientPanel(self.screen)
+        self.board = BoardView(self.screen)
         self.makeSession, self.title, self.delay = makeSession, title, delay
         self.newGame()
 
@@ -71,8 +68,8 @@ class Client:
 
     def prompt(self) -> str:
         s = self.session
-        if s.over:
-            return {"JACK_WON": "Jack escaped: Jack wins", "JACK_LOST": "Jack is caught: the police win"}[s.status.name]
+        if s.outcome is not None:
+            return outcomeLabel(s.outcome)
         if self.draft is not None:
             return f"Night {s.facts.night + 1} setup: {self.draft.prompt()}"
         if self.watching:
@@ -260,17 +257,8 @@ class Client:
         return lines
 
     def draw(self):
-        s, facts = self.session, self.session.facts
-        self.screen.fill(palette.BACKGROUND)
-        self.screen.blit(image("large_orig.jpg", WIDTH, HEIGHT), (0, 0))
-        UIBelief(self.screen, facts.belief).draw(self.beliefView)
-        jack = UIJack(self.screen, facts)
-        jack.drawHideout()  # when the engine knows it
-        UIBoardMarks(self.screen, facts).draw()
-        UIPolice(self.screen, facts).draw()
-        jack.drawJack()  # only when the engine knows where he is
-        UINight(self.screen, facts).draw()
-        UIMove(self.screen, facts).draw()
+        s = self.session
+        self.board.draw(s.facts, self.beliefView)
         if self.draft is not None:
             self.drawDraft()
         elif not self.watching and not s.over and self.turn.awaitingResult is None:

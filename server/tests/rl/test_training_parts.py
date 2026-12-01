@@ -99,15 +99,12 @@ def test_checkpoint_round_trip_plays_legal_moves(tmp_path):
     assert game.actions and game.winner in Side
 
 
-def test_render_draws_the_board(monkeypatch):
-    pytest.importorskip("pygame")  # needs the ui group
-    monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")  # no window
-
-    env = WhitechapelEnv(singleNight=True, render_mode="human")
+def test_the_env_draws_nothing():
+    with pytest.raises(ValueError, match="draws nothing"):
+        WhitechapelEnv(render_mode="human")  # a game is watched with make play
+    env = WhitechapelEnv(singleNight=True)
     env.reset(seed=1)
-    for _ in range(5):
-        env.step(env.legalActions()[0])
-    assert env.ui is not None and env.ui.game is env.game
+    assert env.render_mode is None and env.render() is None
     env.close()
 
 

@@ -1,3 +1,4 @@
+import logging
 import random
 
 from commands.command import Command
@@ -7,6 +8,7 @@ from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
+from fsm.game_end_state import GameEndState
 from fsm.game_options import GameOptions
 from fsm.game_status import GameStatus
 from fsm.hell import Hell
@@ -14,15 +16,19 @@ from fsm.hunting_the_monster import HuntingTheMonster
 from game import Game
 from play.event_log import EventLog
 from play.game_facts import GameFacts
-from play.labels import describe
+from play.labels import describe, outcomeLabel, policyLabel, spot
 from play.phase import Phase
 from play.policy_view import PolicyView
 from play.seat import Seat
 from play.suggestion import Suggestion
 from rl.encoding import Encoding
+from rl.env import OUTCOMES
+from rl.outcome import Outcome
 from rl.policies import Policy, make
 from rl.policies.trained_policy import TrainedPolicy
 from rl.side import Side
+
+log = logging.getLogger(__name__)
 
 
 class Session:
@@ -43,6 +49,13 @@ class Session:
     A client reads the game through the session only: where it is (`phase`,
     `sideToMove`, `actor`), the facts on the table (`facts`), the running log
     (`log`), and what the policy suggests (`suggestions`).
+
+    greedy: trained policies take their most likely action (sampled otherwise,
+    as in training). singleNight: the session is over when the first night
+    ends (Jack getting home wins), as in the first training stage.
+
+    The policies' decisions are logged (at INFO, the police's at DEBUG): a
+    watched game's trace.
     """
 
     def __init__(
@@ -52,6 +65,8 @@ class Session:
         jackPolicy: str | None = None,
         policePolicy: str | None = None,
         seed: int | None = None,
+        greedy: bool = False,
+        singleNight: bool = False,
     ):
         self.seats: dict[Side, Seat] = {Side.jack: Seat(jack), Side.police: Seat(police)}
         specs = {Side.jack: jackPolicy, Side.police: policePolicy}
@@ -70,17 +85,36 @@ class Session:
         self.view = PolicyView(self.game, Encoding(self.game.graphFacade))
         self.played = 0  # commands played so far (the setups included): one per decision
         self._suggestions: tuple[tuple[int, int], list[Suggestion]] | None = None  # (played, k), the suggestions
+        self.singleNight = singleNight
         self.rng = random.Random(seed)
-        self.policies: dict[Side, Policy] = {side: make(side, spec) for side, spec in specs.items() if spec}
+        self.policies: dict[Side, Policy] = {
+            side: make(side, spec, greedy=greedy) for side, spec in specs.items() if spec
+        }
         for policy in self.policies.values():
             policy.startEpisode(self.rng)
 
     # ---------- the modes ----------
 
     @classmethod
-    def watch(cls, jackPolicy: str, policePolicy: str, seed: int | None = None) -> "Session":
-        """Two policies play each other; the setup is random."""
-        return cls(Seat.policy, Seat.policy, jackPolicy, policePolicy, seed)
+    def watch(
+        cls,
+        jackPolicy: str,
+        policePolicy: str,
+        seed: int | None = None,
+        greedy: bool = False,
+        singleNight: bool = False,
+    ) -> "Session":
+        """Two policies play each other; the setup is random. Without a seed, one
+        is drawn and logged, so the game can be watched again."""
+        if seed is None:
+            seed = random.randrange(10_000)
+        session = cls(Seat.policy, Seat.policy, jackPolicy, policePolicy, seed, greedy, singleNight)
+        for side, policy in session.policies.items():
+            log.info("%s: %s", side.value, policyLabel(policy))
+        hideout, crime = session.facts.hideout, session.facts.jackSpot
+        if hideout is not None and crime is not None:
+            log.info("seed %d: hideout %s, crime scene %s", seed, spot(hideout), spot(crime))
+        return session
 
     @classmethod
     def assistPolice(cls, policePolicy: str | None = None, seed: int | None = None) -> "Session":
@@ -96,7 +130,26 @@ class Session:
 
     @property
     def over(self) -> bool:
-        return self.game.getStatus() != GameStatus.IN_PROGRESS
+        if self.game.getStatus() != GameStatus.IN_PROGRESS:
+            return True
+        return self.singleNight and self.facts.night > 0
+
+    @property
+    def outcome(self) -> Outcome | None:
+        """How the game ended (None while it goes on)."""
+        if not self.over:
+            return None
+        state = self.game.fsm.currentState
+        if isinstance(state, GameEndState):
+            return OUTCOMES[state.reason]
+        return Outcome.JACK_ESCAPED_NIGHT  # a single night, and Jack got home
+
+    @property
+    def winner(self) -> Side | None:
+        outcome = self.outcome
+        if outcome is None:
+            return None
+        return Side.jack if outcome.jackWon else Side.police
 
     @property
     def status(self) -> GameStatus:
@@ -226,7 +279,13 @@ class Session:
             return None
         legal = self.view.legalCommands()
         cmd = legal[self.policies[side].act(self.view, self.rng)]
+        night, movesLeft = self.facts.night, self.facts.movesLeft
         self._process(cmd)
+        trace = log.info if side == Side.jack else log.debug
+        trace("night %d, %2d moves left: %s", night + 1, movesLeft, describe(cmd))
+        outcome = self.outcome
+        if outcome is not None:
+            log.info("result: %s", outcomeLabel(outcome))
         return cmd
 
     def advance(self, limit: int = 10_000) -> list[Command]:

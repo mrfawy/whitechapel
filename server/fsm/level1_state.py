@@ -7,6 +7,7 @@ import fsm.hell as hell
 from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
 from components.track.tracking_facade import TrackingFacade
+from events.emit import emit
 from events.game_events import NightAdvanced
 from events.jack_events import JackSelectedHideout
 from fsm.game_options import GameOptions
@@ -33,11 +34,11 @@ class Level1State(State):
 
     def selectHideout(self):
         hideout: JackLocation = random.choice(self.graphFacade.getPossibleHideouts())
-        self.ee.emit(JackSelectedHideout.id, JackSelectedHideout(at=hideout))
+        emit(self.ee, JackSelectedHideout(at=hideout))
 
     def onEntry(self):
         logging.info("enter level1")
-        self.ee.emit(NightAdvanced.id, NightAdvanced(0))
+        emit(self.ee, NightAdvanced(0))
         if not self.initialLevelConfig.setupEntered:  # entered: the hideout comes with the night's setup
             self.selectHideout()
         return hell.Hell(

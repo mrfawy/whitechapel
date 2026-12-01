@@ -11,6 +11,7 @@ from components.track.actor_type import ActorType
 from components.track.belief_tracker import BeliefTracker
 from components.track.move_tracker import MoveTracker
 from components.track.police_tracker import PoliceTracker
+from events.emit import emit
 from events.game_events import NightAdvanced
 from events.jack_events import (
     ClueFound,
@@ -37,12 +38,12 @@ def make(gf, **kw):
 
 def kill(ee, gf, spotId="n83"):
     spot = gf.populateSpot(spotId)
-    ee.emit(JackKilled.id, JackKilled(at=spot))
+    emit(ee, JackKilled(at=spot))
     return spot
 
 
 def move(ee):
-    ee.emit(JackMoved.id, JackMoved(to=None))  # the tracker never reads the true move
+    emit(ee, JackMoved(to=None))  # the tracker never reads the true move
 
 
 def test_empty_before_kill(gf):
@@ -84,7 +85,7 @@ def test_failed_arrest_excludes_spot(gf):
     spot = kill(ee, gf)
     move(ee)
     x = gf.gJack.getAdj(spot)[0]
-    ee.emit(ArrestFailed.id, ArrestFailed(Actor(actorType=ActorType.police_1), x))
+    emit(ee, ArrestFailed(Actor(actorType=ActorType.police_1), x))
     b = bt.locBeliefVector()
     assert b[x.idx] == 0
     assert b.sum() == pytest.approx(1.0)
@@ -95,7 +96,7 @@ def test_empty_search_excludes_spot_now(gf):
     spot = kill(ee, gf)
     move(ee)
     x = gf.gJack.getAdj(spot)[0]
-    ee.emit(EmptyFound.id, EmptyFound(x))
+    emit(ee, EmptyFound(x))
     assert bt.locBeliefVector()[x.idx] == 0
 
 
@@ -104,7 +105,7 @@ def test_empty_search_does_not_forbid_visiting_later(gf):
     ee, _, bt = make(gf)
     spot = kill(ee, gf)
     x = gf.gJack.getAdj(spot)[0]
-    ee.emit(EmptyFound.id, EmptyFound(x))
+    emit(ee, EmptyFound(x))
     move(ee)
     assert bt.locBeliefVector()[x.idx] > 0
 
@@ -114,7 +115,7 @@ def test_clue_keeps_only_paths_through_it(gf):
     spot = kill(ee, gf)
     move(ee)
     x = gf.gJack.getAdj(spot)[0]
-    ee.emit(ClueFound.id, ClueFound(x))
+    emit(ee, ClueFound(x))
     # after a single move, a clue at x means Jack is at x
     assert bt.locBeliefVector()[x.idx] >= 1 - bt.supportMix
     assert all(bt.p.visited[:, x.idx])
@@ -134,7 +135,7 @@ def test_hideout_belief_narrows_at_night_end(gf):
     ee, _, bt = make(gf)
     spot = kill(ee, gf)
     move(ee)
-    ee.emit(JackArrivedHideout.id, JackArrivedHideout(at=None))
+    emit(ee, JackArrivedHideout(at=None))
     hb = bt.hideoutBeliefVector()
     # after one move, Jack's hideout must be a neighbour of the kill spot
     neighbours = {a.idx for a in gf.gJack.getAdj(spot)}
@@ -146,9 +147,9 @@ def test_night_advanced_resets_location_keeps_hideout(gf):
     ee, _, bt = make(gf)
     kill(ee, gf)
     move(ee)
-    ee.emit(JackArrivedHideout.id, JackArrivedHideout(at=None))
+    emit(ee, JackArrivedHideout(at=None))
     hb = bt.hideoutBeliefVector()
-    ee.emit(NightAdvanced.id, NightAdvanced(1))
+    emit(ee, NightAdvanced(1))
     assert bt.locBeliefVector().sum() == 0
     np.testing.assert_allclose(bt.hideoutBeliefVector(), hb)
 
@@ -165,7 +166,7 @@ def test_nav_graph_follows_particle_paths(gf):
     assert sum(w for _, _, w in g.edges(data="weight")) == pytest.approx(1.0)
     # an excluded spot keeps no paths through it
     x = gf.gJack.getAdj(spot)[0]
-    ee.emit(ArrestFailed.id, ArrestFailed(Actor(actorType=ActorType.police_1), x))
+    emit(ee, ArrestFailed(Actor(actorType=ActorType.police_1), x))
     assert x.id not in bt.navGraph().nodes
 
 

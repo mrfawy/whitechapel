@@ -9,6 +9,7 @@ from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
+from events.emit import emit
 from events.game_events import NightAdvanced
 from events.jack_events import (
     ClueFound,
@@ -39,12 +40,12 @@ def setup(crossings=CROSSINGS, jackPath=("n406",)):
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
     for a, c in zip(OFFICERS, crossings, strict=False):
-        ee.emit(PolicePlaced.id, PolicePlaced(Actor(actorType=a), gf.populateCrossing(c)))
-    ee.emit(NightAdvanced.id, NightAdvanced(1))
-    ee.emit(JackSelectedHideout.id, JackSelectedHideout(at=gf.populateSpot("n1")))
-    ee.emit(JackPlaced.id, JackPlaced(gf.populateSpot(jackPath[0])))
+        emit(ee, PolicePlaced(Actor(actorType=a), gf.populateCrossing(c)))
+    emit(ee, NightAdvanced(1))
+    emit(ee, JackSelectedHideout(at=gf.populateSpot("n1")))
+    emit(ee, JackPlaced(gf.populateSpot(jackPath[0])))
     for spot in jackPath[1:]:
-        ee.emit(JackMoved.id, JackMoved(gf.populateSpot(spot)))
+        emit(ee, JackMoved(gf.populateSpot(spot)))
     events = []
     for e in (ClueFound, EmptyFound, ArrestFailed):
         ee.on(e.id, lambda ev, name=e.__name__: events.append((name, ev.at.id)))

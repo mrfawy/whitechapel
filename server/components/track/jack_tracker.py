@@ -4,6 +4,7 @@ from pymitter import EventEmitter
 
 from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
+from events.emit import emit
 from events.game_events import NightAdvanced
 from events.jack_events import ClueFound, JackKilled, JackMoved, JackPlaced, JackSelectedHideout, MoveAdvanced
 
@@ -58,7 +59,7 @@ class JackTracker:
         self.jackLoc = ev.to
         # the pawn moves one space on the move track; ending the night is Jack's
         # decision (declare escape, G6), handled in EscapeTheNight
-        self.ee.emit(MoveAdvanced.id, MoveAdvanced())
+        emit(self.ee, MoveAdvanced())
 
     def onClueFound(self, ev: ClueFound):
         logging.info(f"Clue Found at:{ev.at}")

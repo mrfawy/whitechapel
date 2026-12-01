@@ -12,6 +12,7 @@ from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
+from events.emit import emit
 from events.game_events import NightAdvanced
 from events.jack_events import JackKilled, JackMoved, JackPlaced, JackSelectedHideout
 from events.police_events import PolicePlaced
@@ -81,11 +82,11 @@ def test_officers_on_every_crossing_around_jack_block_his_normal_moves():  # [15
         if len({c for t in gf.getAdjSpots(s) for c in gf.getAllCrossings() if s in gf.adjSpots(c)}) <= 5
     )
     around = [c for c in gf.getAllCrossings() if jack in gf.adjSpots(c)]
-    ee.emit(JackKilled.id, JackKilled(at=jack))
-    ee.emit(JackSelectedHideout.id, JackSelectedHideout(at=gf.getPossibleHideouts()[0]))
+    emit(ee, JackKilled(at=jack))
+    emit(ee, JackSelectedHideout(at=gf.getPossibleHideouts()[0]))
     officers = [ActorType.police_1, ActorType.police_2, ActorType.police_3, ActorType.police_4, ActorType.police_5]
     for officer, crossing in zip(officers, around, strict=False):
-        ee.emit(PolicePlaced.id, PolicePlaced(Actor(actorType=officer), crossing))
+        emit(ee, PolicePlaced(Actor(actorType=officer), crossing))
     fsm.switchToState(EscapeTheNight(ee, tf, gf, LevelConfig(availableCoachMoves=0, availableAlleyMoves=0)))
     assert not any(isinstance(c, MoveJackNormal) for c in fsm.getAvailableCommands(Actor(actorType=ActorType.jack)))
 
@@ -117,12 +118,12 @@ def test_a_clue_is_only_on_tonights_trail():  # [17]: clues are tonight's
     tf = TrackingFacade(ee, gf)
     start = gf.populateSpot("n83")
     step = gf.getAdjSpots(start)[0]
-    ee.emit(JackPlaced.id, JackPlaced(start))  # tonight's murder
-    ee.emit(JackMoved.id, JackMoved(step))
+    emit(ee, JackPlaced(start))  # tonight's murder
+    emit(ee, JackMoved(step))
     assert tf.isClue(start) and tf.isClue(step)
     nextMurder = next(s for s in gf.getAllSpots() if s not in (start, step) and s not in gf.getAdjSpots(start))
-    ee.emit(NightAdvanced.id, NightAdvanced(1))
-    ee.emit(JackPlaced.id, JackPlaced(nextMurder))  # the next night starts at its own murder
+    emit(ee, NightAdvanced(1))
+    emit(ee, JackPlaced(nextMurder))  # the next night starts at its own murder
     assert not tf.isClue(start) and not tf.isClue(step) and tf.isClue(nextMurder)
 
 

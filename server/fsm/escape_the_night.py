@@ -22,6 +22,7 @@ from components.track.actor_type import ActorType
 from components.track.move_kind import MoveKind
 from components.track.plan.movement_planner import MovementPlanner
 from components.track.tracking_facade import TrackingFacade
+from events.emit import emit
 from events.game_events import ActorActivated, MultiSpotActivated
 from events.jack_events import JackArrivedHideout, JackHasNoValidMoves, JackMoved
 from fsm.level_config import LevelConfig
@@ -67,20 +68,20 @@ class EscapeTheNight(State):
 
     def onEntry(self):
         logging.info("escape the night...")
-        self.ee.emit(ActorActivated.id, ActorActivated(ActorType.jack))
+        emit(self.ee, ActorActivated(ActorType.jack))
         cmds = self.getAvailableCommands(self.trackingFacade.getActiveActor())
         self.highlight(cmds)
         # Jack's turn starts with no legal move: he loses (rulebook p. 15); a
         # reported Jack says so himself (ReportJackStuck)
         if not cmds and not self.levelConfig.jackReported:
-            self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())
+            emit(self.ee, JackHasNoValidMoves())
 
     def onExit(self):
-        self.ee.emit(MultiSpotActivated.id, MultiSpotActivated([]))
+        emit(self.ee, MultiSpotActivated([]))
 
     def highlight(self, cmds: list[Command]):
         spots = list({c.to.id: c.to for c in cmds if hasattr(c, "to")}.values())
-        self.ee.emit(MultiSpotActivated.id, MultiSpotActivated(spots))
+        emit(self.ee, MultiSpotActivated(spots))
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
         """Jack's legal moves. A pure query: never changes the game (S1)."""
@@ -126,15 +127,15 @@ class EscapeTheNight(State):
             logging.warning(f"illegal report {cmd}, expecting one of {legal}")
             return None
         if isinstance(cmd, ReportJackStuck):
-            self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())
+            emit(self.ee, JackHasNoValidMoves())
             return None
         if isinstance(cmd, ReportJackEscape):
-            self.ee.emit(JackMoved.id, JackMoved(None, MoveKind.normal))
-            self.ee.emit(JackArrivedHideout.id, JackArrivedHideout(at=None))
+            emit(self.ee, JackMoved(None, MoveKind.normal))
+            emit(self.ee, JackArrivedHideout(at=None))
             return None  # night (or game) over; GameFSM already moved on
         legs = 2 if cmd.kind == MoveKind.coach else 1
         for _ in range(legs):
-            self.ee.emit(JackMoved.id, JackMoved(None, cmd.kind))
+            emit(self.ee, JackMoved(None, cmd.kind))
         return self.endTurn()
 
     def processCmd(self, cmd: Command, actor: Actor):
@@ -149,8 +150,8 @@ class EscapeTheNight(State):
 
         if isinstance(cmd, DeclareEscape):
             self.declarePending = False
-            self.ee.emit(
-                JackArrivedHideout.id,
+            emit(
+                self.ee,
                 JackArrivedHideout(at=self.trackingFacade.getJackGoal()),
             )
             return None  # night (or game) over; GameFSM already moved on
@@ -163,7 +164,7 @@ class EscapeTheNight(State):
         if firstCoachLeg:
             self.coachStart = self.trackingFacade.getJackLoc()
 
-        self.ee.emit(JackMoved.id, JackMoved(cmd.to, kind))
+        emit(self.ee, JackMoved(cmd.to, kind))
 
         if firstCoachLeg:  # same turn: the second leg comes next
             self.highlight(self.getAvailableCommands(actor))
@@ -177,6 +178,6 @@ class EscapeTheNight(State):
     def endTurn(self) -> State | None:
         if self.trackingFacade.moveTracker.getMovesLeft() <= 0:
             # square 15 used without declaring escape: Jack loses (rulebook p. 18)
-            self.ee.emit(JackHasNoValidMoves.id, JackHasNoValidMoves())
+            emit(self.ee, JackHasNoValidMoves())
             return None
         return hunting.HuntingTheMonster(self.ee, self.trackingFacade, self.graphFacade, self.levelConfig)

@@ -3,6 +3,7 @@ from pymitter import EventEmitter
 
 from components.graph.graph_facade import GraphFacade
 from components.track.jack_tracker import JackTracker
+from events.emit import emit
 from events.jack_events import JackMoved, JackPlaced, JackSelectedHideout
 
 
@@ -13,8 +14,8 @@ def test_JackPlaced():
 
     spot = gf.populateSpot("n83")
     assert jt.jackLoc is None
-    ee.emit(
-        JackPlaced.id,
+    emit(
+        ee,
         JackPlaced(at=spot),
     )
 
@@ -29,17 +30,17 @@ def test_JackMoved():
     spot = gf.populateSpot("n83")
     assert jt.jackLoc is None
 
-    ee.emit(
-        JackSelectedHideout.id,
+    emit(
+        ee,
         JackSelectedHideout(at=gf.populateSpot("n83")),
     )
 
-    ee.emit(
-        JackPlaced.id,
+    emit(
+        ee,
         JackPlaced(at=gf.populateSpot("n85")),
     )
-    ee.emit(
-        JackMoved.id,
+    emit(
+        ee,
         JackMoved(to=spot),
     )
 

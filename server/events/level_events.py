@@ -1,25 +1,25 @@
-from events.game_events import Event
+from dataclasses import dataclass
+from typing import ClassVar
+
+from events.event import Event
 
 
+@dataclass(frozen=True)
 class CoachMovesIdentified(Event):
-    id = "game.level.coach.identify"
+    id: ClassVar[str] = "game.level.coach.identify"
 
-    def __init__(self, count: int):
-        super().__init__()
-        self.count = count
+    count: int
 
 
+@dataclass(frozen=True)
 class AlleyMovesIdentified(Event):
-    id = "game.level.alley.identify"
+    id: ClassVar[str] = "game.level.alley.identify"
 
-    def __init__(self, count: int):
-        super().__init__()
-        self.count = count
+    count: int
 
 
+@dataclass(frozen=True)
 class MoveTrackSet(Event):
-    id = "game.level.move.set"
+    id: ClassVar[str] = "game.level.move.set"
 
-    def __init__(self, idx: int):
-        super().__init__()
-        self.idx = idx
+    idx: int

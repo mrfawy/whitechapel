@@ -12,6 +12,7 @@ from components.graph.police_location import PoliceLocation
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
+from events.emit import emit
 from events.jack_events import JackKilled, JackPlaced, JackSelectedHideout, MoveAdvanced
 from events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from events.police_events import PolicePlaced
@@ -135,23 +136,23 @@ class Hell(State):
     # ---------- applying a setup ----------
 
     def apply(self, setup: NightSetup) -> State | None:
-        self.ee.emit(CoachMovesIdentified.id, CoachMovesIdentified(self.levelConfig.availableCoachMoves))
-        self.ee.emit(AlleyMovesIdentified.id, AlleyMovesIdentified(self.levelConfig.availableAlleyMoves))
+        emit(self.ee, CoachMovesIdentified(self.levelConfig.availableCoachMoves))
+        emit(self.ee, AlleyMovesIdentified(self.levelConfig.availableAlleyMoves))
         if setup.hideout is not None:
-            self.ee.emit(JackSelectedHideout.id, JackSelectedHideout(at=setup.hideout))
+            emit(self.ee, JackSelectedHideout(at=setup.hideout))
         # move-track indices: V=0, IV=1, III=2, II=3, I=4, then squares 1..15 = 5..19
-        self.ee.emit(MoveTrackSet.id, MoveTrackSet(idx=5 - setup.timeOfCrime))
+        emit(self.ee, MoveTrackSet(idx=5 - setup.timeOfCrime))
         first = setup.murders[0]
-        self.ee.emit(JackPlaced.id, JackPlaced(first))
-        self.ee.emit(JackKilled.id, JackKilled(first))
+        emit(self.ee, JackPlaced(first))
+        emit(self.ee, JackKilled(first))
         if self.levelConfig.doubleEvent:
             # Night 3, the double event (rulebook p. 21): two murders in consecutive
             # cells of the move track. Jack escapes from the second; going there uses
             # up his first move. The police see both crime scenes, not their order.
-            self.ee.emit(JackKilled.id, JackKilled(setup.murders[1]))
-            self.ee.emit(MoveAdvanced.id, MoveAdvanced())
+            emit(self.ee, JackKilled(setup.murders[1]))
+            emit(self.ee, MoveAdvanced())
         for officer, crossing in zip(OFFICERS, setup.police, strict=False):
-            self.ee.emit(PolicePlaced.id, PolicePlaced(Actor(actorType=officer), crossing))
+            emit(self.ee, PolicePlaced(Actor(actorType=officer), crossing))
         if self.levelConfig.doubleEvent:  # the detectives act first tonight
             return hunting.HuntingTheMonster(self.ee, self.trackingFacade, self.graphFacade, self.levelConfig)
         return EscapeTheNight(self.ee, self.trackingFacade, self.graphFacade, self.levelConfig)

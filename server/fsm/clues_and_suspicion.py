@@ -12,6 +12,7 @@ from components.graph.jack_location import JackLocation
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
+from events.emit import emit
 from events.game_events import ActorActivated, MultiSpotActivated
 from events.jack_events import ClueFound, EmptyFound, JackArrested
 from events.police_events import ArrestFailed
@@ -63,7 +64,7 @@ class CluesAndSuspicion(State):
         return self.nextOfficer()
 
     def onExit(self):
-        self.ee.emit(MultiSpotActivated.id, MultiSpotActivated([]))
+        emit(self.ee, MultiSpotActivated([]))
 
     def adjacentSpots(self) -> list[JackLocation]:
         loc = self.trackingFacade.getPoliceLocation(self.trackingFacade.getActiveActor())
@@ -75,10 +76,10 @@ class CluesAndSuspicion(State):
     def nextOfficer(self) -> State | None:
         """Activate the next officer who has something to decide, or end the phase."""
         while self.queue:
-            self.ee.emit(ActorActivated.id, ActorActivated(self.queue.popleft()))
+            emit(self.ee, ActorActivated(self.queue.popleft()))
             self.searched, self.searching = [], False
             if self.adjacentSpots():
-                self.ee.emit(MultiSpotActivated.id, MultiSpotActivated(self.choosableSpots()))
+                emit(self.ee, MultiSpotActivated(self.choosableSpots()))
                 return None
         return escape.EscapeTheNight(self.ee, self.trackingFacade, self.graphFacade, self.levelConfig)
 
@@ -106,19 +107,19 @@ class CluesAndSuspicion(State):
             return None
         if isinstance(cmd, PoliceArrest):
             if cmd.arrested if reported else self.trackingFacade.getJackLoc() == cmd.at:
-                self.ee.emit(JackArrested.id, JackArrested())
+                emit(self.ee, JackArrested())
                 return None
-            self.ee.emit(ArrestFailed.id, ArrestFailed(cmd.police, cmd.at))
+            emit(self.ee, ArrestFailed(cmd.police, cmd.at))
             return self.nextOfficer()
 
         # PoliceSearch
         if cmd.clue if reported else self.trackingFacade.isClue(cmd.at):
-            self.ee.emit(ClueFound.id, ClueFound(cmd.at))
+            emit(self.ee, ClueFound(cmd.at))
             return self.nextOfficer()
-        self.ee.emit(EmptyFound.id, EmptyFound(cmd.at))
+        emit(self.ee, EmptyFound(cmd.at))
         self.searched.append(cmd.at)
         self.searching = True
         if self.choosableSpots():
-            self.ee.emit(MultiSpotActivated.id, MultiSpotActivated(self.choosableSpots()))
+            emit(self.ee, MultiSpotActivated(self.choosableSpots()))
             return None
         return self.nextOfficer()

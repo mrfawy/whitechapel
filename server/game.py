@@ -7,6 +7,7 @@ import graph_loader
 from components.graph.graph_facade import GraphFacade
 from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
+from events.emit import emit
 from events.game_events import GameReset
 from fsm.game_end_state import GameEndState
 from fsm.game_fsm import GameFSM
@@ -24,7 +25,7 @@ class Game:
 
         self.options = options
         self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade, options)
-        self.ee.emit(GameReset.id, {"a": 1, "b": 2})
+        emit(self.ee, GameReset())
         self.policeColorMap = {
             ActorType.police_1: "red",
             ActorType.police_2: "blue",

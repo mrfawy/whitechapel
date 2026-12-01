@@ -1,83 +1,73 @@
+from dataclasses import dataclass
+from typing import ClassVar
+
 from components.graph.jack_location import JackLocation
 from components.track.move_kind import MoveKind
-from events.game_events import Event
+from events.event import Event
 
 
+@dataclass(frozen=True)
 class JackPlaced(Event):
-    id = "jack.placed"
+    id: ClassVar[str] = "jack.placed"
 
-    def __init__(self, at: JackLocation):
-        super().__init__()
-        self.at = at
+    at: JackLocation
 
 
+@dataclass(frozen=True)
 class JackKilled(Event):
-    id = "jack.killed"
+    id: ClassVar[str] = "jack.killed"
 
-    def __init__(self, at: JackLocation):
-        super().__init__()
-        self.at = at
+    at: JackLocation
 
 
+@dataclass(frozen=True)
 class JackMoved(Event):
-    id = "jack.moved"
+    id: ClassVar[str] = "jack.moved"
 
-    def __init__(self, to: JackLocation, kind: MoveKind = MoveKind.normal):
-        super().__init__()
-        self.to = to
-        self.kind = kind
+    to: JackLocation | None  # None: a reported Jack, his position unknown
+    kind: MoveKind = MoveKind.normal
 
 
+@dataclass(frozen=True)
 class JackSelectedHideout(Event):
-    id = "jack.hideout.selected"
+    id: ClassVar[str] = "jack.hideout.selected"
 
-    def __init__(self, at: JackLocation):
-        super().__init__()
-        self.at = at
+    at: JackLocation
 
 
+@dataclass(frozen=True)
 class JackArrivedHideout(Event):
     """Jack declared his escape on his hideout; the night ends (G6). Public."""
 
-    id = "jack.hideout.arrived"
+    id: ClassVar[str] = "jack.hideout.arrived"
 
-    def __init__(self, at: JackLocation):
-        super().__init__()
-        self.at = at
+    at: JackLocation | None  # None: a reported Jack
 
 
+@dataclass(frozen=True)
 class JackHasNoValidMoves(Event):
-    id = "jack.nomoves"
-
-    def __init__(self):
-        super().__init__()
+    id: ClassVar[str] = "jack.nomoves"
 
 
+@dataclass(frozen=True)
 class JackArrested(Event):
-    id = "game.end.jacklost"
-
-    def __init__(self):
-        super().__init__()
+    id: ClassVar[str] = "game.end.jacklost"
 
 
+@dataclass(frozen=True)
 class MoveAdvanced(Event):
-    id = "game.move.advanced"
-
-    def __init__(self):
-        super().__init__()
+    id: ClassVar[str] = "game.move.advanced"
 
 
+@dataclass(frozen=True)
 class EmptyFound(Event):
-    id = "jack.empty"
+    id: ClassVar[str] = "jack.empty"
 
-    def __init__(self, at: JackLocation):
-        super().__init__()
-        self.at = at
+    at: JackLocation
 
 
+@dataclass(frozen=True)
 class ClueFound(Event):
-    id = "jack.clue"
+    id: ClassVar[str] = "jack.clue"
 
-    def __init__(self, at: JackLocation):
-        super().__init__()
-        self.at = at
+    at: JackLocation

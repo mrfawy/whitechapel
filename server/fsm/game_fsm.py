@@ -77,5 +77,5 @@ class GameFSM(FSM):
             elif n == 2:
                 self.switchToState(level4.Level4State(self.ee, self.trackingFacade, self.graphFacade, self.options))
 
-    def onGameReset(self, arg):
+    def onGameReset(self, ev: GameReset):
         self.switchToState(Level1State(self.ee, self.trackingFacade, self.graphFacade, self.options))

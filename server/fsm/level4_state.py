@@ -5,6 +5,7 @@ from pymitter import EventEmitter
 import fsm.hell as hell
 from components.graph.graph_facade import GraphFacade
 from components.track.tracking_facade import TrackingFacade
+from events.emit import emit
 from events.game_events import NightAdvanced
 from fsm.fsm import FSM
 from fsm.game_options import GameOptions
@@ -32,7 +33,7 @@ class Level4State(FSM):
 
     def onEntry(self):
         logging.info("enter level4")
-        self.ee.emit(NightAdvanced.id, NightAdvanced(3))
+        emit(self.ee, NightAdvanced(3))
         return hell.Hell(
             self.ee,
             self.trackingFacade,

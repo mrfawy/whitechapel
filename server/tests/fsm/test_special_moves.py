@@ -10,6 +10,7 @@ from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
+from events.emit import emit
 from events.game_events import NightAdvanced
 from events.jack_events import JackKilled, JackPlaced, JackSelectedHideout
 from events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
@@ -31,12 +32,12 @@ def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4):
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
     s = GameFSM(ee, tf, gf)
-    ee.emit(JackSelectedHideout.id, JackSelectedHideout(at=gf.populateSpot(hideout)))
-    ee.emit(CoachMovesIdentified.id, CoachMovesIdentified(coach))
-    ee.emit(AlleyMovesIdentified.id, AlleyMovesIdentified(alley))
-    ee.emit(MoveTrackSet.id, MoveTrackSet(killAt))
-    ee.emit(JackPlaced.id, JackPlaced(gf.populateSpot(start)))
-    ee.emit(JackKilled.id, JackKilled(gf.populateSpot(start)))
+    emit(ee, JackSelectedHideout(at=gf.populateSpot(hideout)))
+    emit(ee, CoachMovesIdentified(coach))
+    emit(ee, AlleyMovesIdentified(alley))
+    emit(ee, MoveTrackSet(killAt))
+    emit(ee, JackPlaced(gf.populateSpot(start)))
+    emit(ee, JackKilled(gf.populateSpot(start)))
     s.switchToState(EscapeTheNight(ee, tf, gf, LevelConfig(availableCoachMoves=coach, availableAlleyMoves=alley)))
     return ee, gf, tf, s
 
@@ -122,8 +123,8 @@ def test_double_event_two_crime_scenes_police_first():
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
     s = GameFSM(ee, tf, gf)
-    ee.emit(NightAdvanced.id, NightAdvanced(2))
-    ee.emit(JackSelectedHideout.id, JackSelectedHideout(at=gf.populateSpot("n1")))
+    emit(ee, NightAdvanced(2))
+    emit(ee, JackSelectedHideout(at=gf.populateSpot("n1")))
     lx = LevelConfig(availableCoachMoves=2, availableAlleyMoves=1, doubleEvent=True, timeOfCrimeWeights=(1, 0, 0, 0, 0))
     s.switchToState(Hell(ee, tf, gf, lx))
     first, second = tf.jackTracker.jackHistory

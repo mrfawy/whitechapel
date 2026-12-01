@@ -12,6 +12,7 @@ from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from components.track.plan.movement_planner import MovementPlanner
 from components.track.tracking_facade import TrackingFacade
+from events.emit import emit
 from events.game_events import ActorActivated, MultiCrossingActivated
 from events.police_events import PoliceMoved
 from fsm.level_config import LevelConfig
@@ -46,7 +47,7 @@ class HuntingTheMonster(State):
     def onPoliceMoved(self, ev: PoliceMoved):
         # activate next actor
         if len(self.queue):
-            self.ee.emit(ActorActivated.id, ActorActivated(self.queue.popleft()))
+            emit(self.ee, ActorActivated(self.queue.popleft()))
 
     def refreshActiveCrossings(self):
         activeCrossings = []
@@ -54,16 +55,16 @@ class HuntingTheMonster(State):
             if isinstance(c, MovePolice):
                 activeCrossings.append(c.to)
 
-        self.ee.emit(MultiCrossingActivated.id, MultiCrossingActivated(activeCrossings))
+        emit(self.ee, MultiCrossingActivated(activeCrossings))
 
     def onEntry(self):
         logging.info("Hunting the monster...")
-        self.ee.emit(ActorActivated.id, ActorActivated(self.queue.popleft()))
+        emit(self.ee, ActorActivated(self.queue.popleft()))
         self.refreshActiveCrossings()
 
     def onExit(self):
         # deactivate active crossings
-        self.ee.emit(MultiCrossingActivated.id, MultiCrossingActivated([]))
+        emit(self.ee, MultiCrossingActivated([]))
         # one instance per round: unregister, or listeners pile up (S9)
         self.ee.off(PoliceMoved.id, self.onPoliceMoved)
 
@@ -86,7 +87,7 @@ class HuntingTheMonster(State):
         legal = self.getAvailableCommands(actor) or []
         if isinstance(cmd, MovePolice) and cmd in legal:
             # now move police
-            self.ee.emit(PoliceMoved.id, PoliceMoved(cmd.police, cmd.to))
+            emit(self.ee, PoliceMoved(cmd.police, cmd.to))
             self.refreshActiveCrossings()
             # if last police moved, go next state
             if cmd.police.actorType == ActorType.police_5:

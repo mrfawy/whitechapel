@@ -7,6 +7,7 @@ from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
+from events.emit import emit
 from events.police_events import PolicePlaced
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.game_fsm import GameFSM
@@ -62,7 +63,7 @@ def placePolice(ee):
 
     events.append(PolicePlaced(Actor(actorType=ActorType.police_5), selectedPoliceSpots[4]))
     for ev in events:
-        ee.emit(PolicePlaced.id, ev)
+        emit(ee, ev)
 
 
 def test_officers_may_stay_put():  # G1: rulebook p. 16, move 0, 1 or 2 crossings

@@ -6,7 +6,7 @@ import events.game_events
 import events.jack_events
 import events.level_events
 import events.police_events
-from events.game_events import Event
+from events.event import Event
 
 
 def allEvents() -> list[type[Event]]:

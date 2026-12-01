@@ -1,48 +1,40 @@
+from dataclasses import dataclass
+from typing import ClassVar
+
 from components.graph.jack_location import JackLocation
 from components.graph.police_location import PoliceLocation
 from components.track.actor_type import ActorType
+from events.event import Event
 
 
-class Event:
-    """A game event; `id` (a class attribute) is the name it is emitted under."""
-
-    id: str = ""
-
-
+@dataclass(frozen=True)
 class GameReset(Event):
-    id = "game.reset"
-
-    def __init__(self):
-        super().__init__()
+    id: ClassVar[str] = "game.reset"
 
 
+@dataclass(frozen=True)
 class NightAdvanced(Event):
-    id = "game.night.advanced"
+    id: ClassVar[str] = "game.night.advanced"
 
-    def __init__(self, night: int):
-        super().__init__()
-        self.night = night
+    night: int
 
 
+@dataclass(frozen=True)
 class ActorActivated(Event):
-    id = "game.actor.activate"
+    id: ClassVar[str] = "game.actor.activate"
 
-    def __init__(self, actorType: ActorType):
-        super().__init__()
-        self.actorType = actorType
+    actorType: ActorType
 
 
+@dataclass(frozen=True)
 class MultiSpotActivated(Event):
-    id = "game.spot.multi-activate"
+    id: ClassVar[str] = "game.spot.multi-activate"
 
-    def __init__(self, spots: list[JackLocation]):
-        super().__init__()
-        self.spots = spots
+    spots: list[JackLocation]
 
 
+@dataclass(frozen=True)
 class MultiCrossingActivated(Event):
-    id = "game.cross.multi-activate"
+    id: ClassVar[str] = "game.cross.multi-activate"
 
-    def __init__(self, crossings: list[PoliceLocation]):
-        super().__init__()
-        self.crossings = crossings
+    crossings: list[PoliceLocation]

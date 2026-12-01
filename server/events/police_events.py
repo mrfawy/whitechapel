@@ -1,32 +1,33 @@
+from dataclasses import dataclass
+from typing import ClassVar
+
+from components.graph.jack_location import JackLocation
 from components.graph.police_location import PoliceLocation
 from components.track.actor import Actor
-from events.game_events import Event
+from events.event import Event
 
 
+@dataclass(frozen=True)
 class PolicePlaced(Event):
-    id = "police.placed"
+    id: ClassVar[str] = "police.placed"
 
-    def __init__(self, actor: Actor, at: PoliceLocation):
-        super().__init__()
-        self.actor = actor
-        self.at = at
+    actor: Actor
+    at: PoliceLocation
 
 
+@dataclass(frozen=True)
 class ArrestFailed(Event):
     """Public: an arrest was attempted at `at` and Jack was not there."""
 
-    id = "police.arrest.failed"
+    id: ClassVar[str] = "police.arrest.failed"
 
-    def __init__(self, police: Actor, at):
-        super().__init__()
-        self.police = police
-        self.at = at
+    police: Actor
+    at: JackLocation
 
 
+@dataclass(frozen=True)
 class PoliceMoved(Event):
-    id = "police.moved"
+    id: ClassVar[str] = "police.moved"
 
-    def __init__(self, police: Actor, to: PoliceLocation):
-        super().__init__()
-        self.police = police
-        self.to = to
+    police: Actor
+    to: PoliceLocation

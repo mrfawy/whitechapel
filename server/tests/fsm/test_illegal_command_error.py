@@ -1,4 +1,4 @@
-"""An illegal command raises IllegalCommand, with the legal options, in every phase,
+"""An illegal command raises IllegalCommandError, with the legal options, in every phase,
 and leaves the game as it was (doc/refactor-plan.md: the user's decision)."""
 
 import pytest
@@ -14,7 +14,7 @@ from fsm.game_end_state import GameEndState
 from fsm.game_options import GameOptions
 from fsm.hell import Hell
 from fsm.hunting_the_monster import HuntingTheMonster
-from fsm.illegal_command import IllegalCommand
+from fsm.illegal_command_error import IllegalCommandError
 from game import Game
 from tests.bounded import steps
 
@@ -62,10 +62,10 @@ def gameAt(phase: type, options: GameOptions = ENTERED) -> Game:
     raise AssertionError(f"never reached {phase.__name__}")
 
 
-def refused(game: Game, cmd, actor=None) -> IllegalCommand:
+def refused(game: Game, cmd, actor=None) -> IllegalCommandError:
     """Play an illegal command: it raises, with what is legal, and nothing changes."""
     before = (game.fsm.currentState, game.trackingFacade.getActiveActor(), game.trackingFacade.getMove())
-    with pytest.raises(IllegalCommand) as e:
+    with pytest.raises(IllegalCommandError) as e:
         game.fsm.processCmd(cmd, actor or game.trackingFacade.getActiveActor())
     assert e.value.cmd == cmd
     assert (game.fsm.currentState, game.trackingFacade.getActiveActor(), game.trackingFacade.getMove()) == before

@@ -17,7 +17,7 @@ from fsm.game_options import GameOptions
 from fsm.game_status import GameStatus
 from fsm.hell import Hell
 from fsm.hunting_the_monster import HuntingTheMonster
-from fsm.illegal_command import IllegalCommand
+from fsm.illegal_command_error import IllegalCommandError
 from game import Game
 from tests.bounded import steps
 
@@ -115,7 +115,7 @@ def test_an_illegal_setup_is_refused(breakIt, message):
     hell = game.fsm.currentState
     assert isinstance(hell, Hell)
     assert any(message in e for e in hell.setupErrors(setup))
-    with pytest.raises(IllegalCommand) as refused:
+    with pytest.raises(IllegalCommandError) as refused:
         act(game, setup)
     assert message in refused.value.why
     assert game.fsm.currentState is hell  # nothing happened
@@ -225,7 +225,7 @@ def test_searches_and_arrests_take_the_reported_result():
     assert isinstance(state, CluesAndSuspicion)
     search = next(c for c in game.fsm.getAvailableCommands(tf.getActiveActor()) if isinstance(c, PoliceSearch))
     officer = tf.getActiveActor().actorType
-    with pytest.raises(IllegalCommand, match="needs its result"):
+    with pytest.raises(IllegalCommandError, match="needs its result"):
         act(game, search)  # no result: refused
     assert tf.getActiveActor().actorType == officer and not tf.publicRecord.cluesTonight
     search.clue = True

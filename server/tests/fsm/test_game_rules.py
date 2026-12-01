@@ -17,7 +17,7 @@ from fsm.escape_the_night import EscapeTheNight
 from fsm.game_options import GameOptions
 from fsm.hell import Hell
 from fsm.hunting_the_monster import HuntingTheMonster
-from fsm.illegal_command import IllegalCommand
+from fsm.illegal_command_error import IllegalCommandError
 from fsm.level_config import LevelConfig
 from game import Game
 from tests.bounded import steps
@@ -94,7 +94,7 @@ def test_an_officer_moved_out_of_turn_is_refused():  # [16]: officers move in tu
     officer5 = Actor(actorType=ActorType.police_5)
     before = tf.getPoliceLocation(officer5)
     first = options(game)[0]  # a legal move of officer 1
-    with pytest.raises(IllegalCommand):
+    with pytest.raises(IllegalCommandError):
         act(game, MovePolice(officer5, first.to))
     assert tf.getPoliceLocation(officer5) == before
     assert isinstance(game.fsm.currentState, HuntingTheMonster)

@@ -22,7 +22,7 @@ from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import ActorActivated, MultiSpotActivated
 from events.jack_events import JackArrivedHideout, JackHasNoValidMoves, JackMoved, MoveAdvanced
-from fsm.illegal_command import IllegalCommand
+from fsm.illegal_command_error import IllegalCommandError
 from fsm.level_config import LevelConfig
 from fsm.night_phase import NightPhase
 from fsm.transition import Transition
@@ -121,7 +121,7 @@ class EscapeTheNight(NightPhase):
     def processReport(self, cmd: Command) -> Transition | None:
         legal = self.reports()
         if cmd not in legal:
-            raise IllegalCommand(cmd, legal)
+            raise IllegalCommandError(cmd, legal)
         match cmd:
             case ReportJackStuck():
                 emit(self.ee, JackHasNoValidMoves())
@@ -138,12 +138,12 @@ class EscapeTheNight(NightPhase):
 
     def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
         if actor != self.trackingFacade.getActiveActor():
-            raise IllegalCommand(cmd, [], f"it is not {actor.actorType.value}'s turn")
+            raise IllegalCommandError(cmd, [], f"it is not {actor.actorType.value}'s turn")
         if self.levelConfig.options.jackReported:
             return self.processReport(cmd)
         legal = self.getAvailableCommands(actor)
         if cmd not in legal:
-            raise IllegalCommand(cmd, legal)
+            raise IllegalCommandError(cmd, legal)
 
         match cmd:
             case DeclareEscape():

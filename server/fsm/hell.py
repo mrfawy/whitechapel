@@ -12,7 +12,7 @@ from events.emit import emit
 from events.jack_events import JackKilled, JackPlaced, JackSelectedHideout, MoveAdvanced
 from events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from events.police_events import PolicePlaced
-from fsm.illegal_command import IllegalCommand
+from fsm.illegal_command_error import IllegalCommandError
 from fsm.night_phase import NightPhase
 from fsm.transition import Transition
 
@@ -37,10 +37,10 @@ class Hell(NightPhase):
 
     def processCmd(self, cmd: Command, actor: Actor) -> Transition:
         if not isinstance(cmd, NightSetup):
-            raise IllegalCommand(cmd, [], "the night waits for its setup")
+            raise IllegalCommandError(cmd, [], "the night waits for its setup")
         errors = self.setupErrors(cmd)  # an entered setup is one NightSetup, checked against the rules
         if errors:
-            raise IllegalCommand(cmd, [], "; ".join(errors))
+            raise IllegalCommandError(cmd, [], "; ".join(errors))
         return self.apply(cmd)
 
     # ---------- what the rules allow ----------

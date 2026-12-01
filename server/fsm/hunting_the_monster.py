@@ -12,7 +12,7 @@ from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import ActorActivated, MultiCrossingActivated
 from events.police_events import PoliceMoved
-from fsm.illegal_command import IllegalCommand
+from fsm.illegal_command_error import IllegalCommandError
 from fsm.level_config import LevelConfig
 from fsm.night_phase import NightPhase
 from fsm.transition import Transition
@@ -64,7 +64,7 @@ class HuntingTheMonster(NightPhase):
     def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
         legal = self.getAvailableCommands(actor)
         if not isinstance(cmd, MovePolice) or cmd not in legal:
-            raise IllegalCommand(cmd, legal)
+            raise IllegalCommandError(cmd, legal)
         emit(self.ee, PoliceMoved(cmd.police, cmd.to))
         if self.queue:  # the next officer's turn
             self.activateNextOfficer()

@@ -4,7 +4,7 @@ from commands.command import Command
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.tracking_facade import TrackingFacade
-from fsm.illegal_command import IllegalCommand
+from fsm.illegal_command_error import IllegalCommandError
 from fsm.transition import Transition
 
 
@@ -17,8 +17,8 @@ class State:
         self.graphFacade = graphFacade
 
     def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
-        """Play a command; raises IllegalCommand if the rules don't allow it now."""
-        raise IllegalCommand(cmd, self.getAvailableCommands(actor))
+        """Play a command; raises IllegalCommandError if the rules don't allow it now."""
+        raise IllegalCommandError(cmd, self.getAvailableCommands(actor))
 
     def onEntry(self) -> Transition | None:
         return None

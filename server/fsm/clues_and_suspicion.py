@@ -14,7 +14,7 @@ from events.emit import emit
 from events.game_events import ActorActivated, MultiSpotActivated
 from events.jack_events import ClueFound, EmptyFound, JackArrested
 from events.police_events import ArrestFailed
-from fsm.illegal_command import IllegalCommand
+from fsm.illegal_command_error import IllegalCommandError
 from fsm.level_config import LevelConfig
 from fsm.night_phase import NightPhase
 from fsm.transition import Transition
@@ -88,11 +88,11 @@ class CluesAndSuspicion(NightPhase):
     def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
         legal = self.getAvailableCommands(actor)
         if not isinstance(cmd, (PoliceSearch, PoliceArrest)) or cmd not in legal:
-            raise IllegalCommand(cmd, legal)
+            raise IllegalCommandError(cmd, legal)
 
         reported = self.levelConfig.options.jackReported
         if reported and (cmd.clue if isinstance(cmd, PoliceSearch) else cmd.arrested) is None:
-            raise IllegalCommand(cmd, legal, "it needs its result: Jack is reported, so the engine can't tell")
+            raise IllegalCommandError(cmd, legal, "it needs its result: Jack is reported, so the engine can't tell")
         if isinstance(cmd, PoliceArrest):
             if cmd.arrested if reported else self.trackingFacade.getJackLoc() == cmd.at:
                 emit(self.ee, JackArrested())

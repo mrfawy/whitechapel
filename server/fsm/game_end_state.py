@@ -7,7 +7,7 @@ from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.tracking_facade import TrackingFacade
 from fsm.game_status_reason import GameStatusReason
-from fsm.illegal_command import IllegalCommand
+from fsm.illegal_command_error import IllegalCommandError
 from fsm.state import State
 
 log = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ class GameEndState(State):
         self.reason = reason
 
     def processCmd(self, cmd: Command, actor: Actor):
-        raise IllegalCommand(cmd, [], "the game is over")
+        raise IllegalCommandError(cmd, [], "the game is over")
 
     def onEntry(self) -> None:
         log.info("game over: %s, %s", "Jack won" if self.jackWon else "Jack lost", self.reason.name)

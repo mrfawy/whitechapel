@@ -1,6 +1,6 @@
 from commands.command import Command
 from components.track.actor import Actor
-from fsm.illegal_command import IllegalCommand
+from fsm.illegal_command_error import IllegalCommandError
 from fsm.state import State
 from fsm.transition import Transition
 
@@ -16,7 +16,7 @@ class FSM:
       return a Transition in turn (a night's start goes straight on to its
       setup, a random setup to the first turn). Transitions only go forward:
       nothing runs on behind a state that has been left.
-    - An illegal command raises IllegalCommand from the state, before anything
+    - An illegal command raises IllegalCommandError from the state, before anything
       changes.
     - An end state is final: nothing is legal in it, and switching away from it
       raises.
@@ -44,7 +44,7 @@ class FSM:
 
     def processCmd(self, cmd: Command, actor: Actor):
         if self.currentState is None:
-            raise IllegalCommand(cmd, [], "the game has not started")
+            raise IllegalCommandError(cmd, [], "the game has not started")
         transition = self.currentState.processCmd(cmd, actor)
         if transition is not None:
             self.switchToState(self.nextState(transition))

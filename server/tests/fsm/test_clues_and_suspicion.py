@@ -18,7 +18,7 @@ from events.police_events import ArrestFailed
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
 from fsm.game_end_state import GameEndState
-from fsm.illegal_command import IllegalCommand
+from fsm.illegal_command_error import IllegalCommandError
 from fsm.level_config import LevelConfig
 from tests.engine import Engine
 
@@ -91,7 +91,7 @@ def test_empty_search_continues_and_arrest_is_no_longer_allowed():
     assert searches == cmds
     assert sorted(c.at.id for c in searches) == sorted(rest)
     # an arrest now is illegal
-    with pytest.raises(IllegalCommand):
+    with pytest.raises(IllegalCommandError):
         s.processCmd(cmd(PoliceArrest, tf, gf, rest[0]), active(tf))
     assert tf.getActiveActor().actorType == ActorType.police_1
     assert len(events) == 1
@@ -118,7 +118,7 @@ def test_search_ends_when_no_spot_is_left():
 
 def test_search_on_a_non_adjacent_spot_is_rejected():  # S2
     _, gf, tf, s, events = cluesPhase()
-    with pytest.raises(IllegalCommand):
+    with pytest.raises(IllegalCommandError):
         s.processCmd(cmd(PoliceSearch, tf, gf, "n406"), active(tf))
     assert events == []
     assert tf.getActiveActor().actorType == ActorType.police_1

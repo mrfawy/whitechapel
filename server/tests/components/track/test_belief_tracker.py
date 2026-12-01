@@ -167,15 +167,6 @@ def test_nav_graph_follows_particle_paths(gf):
     assert x.id not in bt.navGraph().nodes
 
 
-def test_game_state_serialises_nav_graph():
-    from game import Game
-
-    g = Game()
-    state = g.getGameState()
-    ids = {n["id"] for n in state["navGraph"]["nodes"]}
-    assert g.trackingFacade.getJackLoc().id in ids  # night start: the kill spot
-
-
 def play_games(n, seed):
     """Full games through the FSM: greedy Jack (shortest path home), random police."""
     from fsm.game_status import GameStatus

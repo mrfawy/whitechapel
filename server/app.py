@@ -14,6 +14,7 @@ from fsm.escape_the_night import EscapeTheNight
 from fsm.hunting_the_monster import HuntingTheMonster
 from fsm.illegal_command import IllegalCommand
 from game import Game
+from web.game_state_json import getGameState
 from web.graph_json import getGraphAsJson, getPathAsJson
 from web.shortest_paths import allShortestPaths
 
@@ -24,6 +25,7 @@ socketio = SocketIO(app, cors_allowed_origins="*", debug=True)
 
 
 game: Game | None = None
+gameId = ""  # the room playing it
 
 
 @app.route("/")
@@ -43,18 +45,18 @@ def test_disconnect():
 
 @socketio.on("newGame")
 def newGame(roomId):
-    global game
-    game = Game(roomId)
+    global game, gameId
+    game, gameId = Game(), roomId
     join_room(roomId)
-    emit("state/changed", to=game.id)
-    emit("notify/toast", "Starting new game!", to=game.id)
+    emit("state/changed", to=gameId)
+    emit("notify/toast", "Starting new game!", to=gameId)
 
 
 @socketio.on("gameState")
 def state(roomId):
     # todo:fetch game from roomId
     global game
-    emit("gameState", game.getGameState(), to=game.id)
+    emit("gameState", getGameState(game, gameId), to=gameId)
 
 
 @socketio.on("board")
@@ -64,7 +66,7 @@ def board():
         emit(
             "board",
             getGraphAsJson(game.graphFacade.boardGraph(), ignorePoints=False),
-            to=game.id,
+            to=gameId,
         )
 
 
@@ -75,7 +77,7 @@ def boardPolice():
         emit(
             "board/police",
             getGraphAsJson(game.graphFacade.policeGraph()),
-            to=game.id,
+            to=gameId,
         )
 
 
@@ -83,7 +85,7 @@ def boardPolice():
 def boardJack():
     global game
     if game:
-        emit("board/jack", getGraphAsJson(game.graphFacade.jackGraph()), to=game.id)
+        emit("board/jack", getGraphAsJson(game.graphFacade.jackGraph()), to=gameId)
 
 
 def play(cmd: Command):
@@ -94,7 +96,7 @@ def play(cmd: Command):
     except IllegalCommand as e:
         emit("notify/toast", f"Not a legal move now{': ' + e.why if e.why else ''}")
         return
-    emit("gameState", game.getGameState(), to=game.id)
+    emit("gameState", getGameState(game, gameId), to=gameId)
 
 
 @socketio.on("move/jack")

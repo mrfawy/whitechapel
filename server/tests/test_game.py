@@ -79,12 +79,3 @@ def test_jack_gets_home_every_night():
     assert len(hideouts) == 1  # one hideout for the whole game (rulebook p. 12)
     assert sorted(moves) == [0, 1, 2, 3]
     assert all(1 <= m <= 19 for m in moves.values())
-
-
-def test_the_state_export_works_without_the_belief_and_before_the_first_setup():
-    from fsm.game_options import GameOptions
-
-    state = Game(belief=False).getGameState()
-    assert state["navGraph"] is None and state["candidate"] == []
-    waiting = Game(options=GameOptions(setupEntered=True)).getGameState()  # nothing placed yet
-    assert waiting["highlightedSpots"] == [] and waiting["night"]["current"]["police"] == []

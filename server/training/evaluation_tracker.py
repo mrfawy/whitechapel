@@ -1,12 +1,11 @@
 import logging
 import time
 
-from tianshou.env import BaseVectorEnv
-from torch.utils.tensorboard import SummaryWriter
-
 from rl.side import Side
 from rl.single_agent import SingleAgentEnv
+from training.env_tallies import EnvTallies
 from training.metric import Metric
+from training.scalar_writer import ScalarWriter
 
 log = logging.getLogger(__name__)
 
@@ -21,7 +20,7 @@ class EvaluationTracker:
     are those of the latest evaluation."""
 
     def __init__(
-        self, testEnvs: BaseVectorEnv, writer: SummaryWriter, side: Side, metric: Metric, baseline: float, passAt: float
+        self, testEnvs: EnvTallies, writer: ScalarWriter, side: Side, metric: Metric, baseline: float, passAt: float
     ):
         self.testEnvs, self.writer = testEnvs, writer
         self.side, self.metric = side, metric

@@ -153,7 +153,7 @@ class Scalars:
 
 def test_an_evaluation_reads_the_test_envs_tallies_and_resets_them_before_the_next():
     envs, writer = TalliesOfTwoEnvs([3, 2], [1, 1], [2, 0]), Scalars()
-    tracker = EvaluationTracker(envs, writer, Side.police, Metric.win, baseline=0.1, passAt=0.5)  # type: ignore[arg-type]
+    tracker = EvaluationTracker(envs, writer, Side.police, Metric.win, baseline=0.1, passAt=0.5)
     tracker.beforeTest(epoch=1, decisions=2048)
     assert envs.tallies == {"finishedEpisodes": [0, 0], "jackWins": [0, 0], "arrests": [0, 0]}
     envs.tallies = {"finishedEpisodes": [3, 2], "jackWins": [1, 1], "arrests": [2, 0]}

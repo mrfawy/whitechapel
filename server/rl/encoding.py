@@ -29,13 +29,13 @@ from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import OFFICERS
 from components.track.move_kind import MoveKind
+from components.track.move_track import MOST_MOVES
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
 from fsm.hunting_the_monster import HuntingTheMonster
 from rl.side import Side
 
 NIGHTS = 4
-MAX_MOVES = 19  # most moves a night can give (Time of the Crime at V)
 
 JACK_SPOT_FEATURES = [
     "jack_here",
@@ -179,7 +179,7 @@ class Encoding:
         tokens = tf.specialMoveTracker
         resources = np.array(
             [
-                tf.moveTracker.getMovesLeft() / MAX_MOVES,
+                tf.moveTracker.getMovesLeft() / MOST_MOVES,
                 min(tokens.coachLeft, 3) / 3,
                 min(tokens.alleyLeft, 2) / 2,
             ],

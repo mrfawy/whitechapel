@@ -117,7 +117,7 @@ def test_evasive_jack_keeps_his_hideout_reachable():
         a = make(Side.jack, "evasive").act(env, random.Random(0))
         if a >= 3 * S or not legal:
             return
-        left = tf.moveTracker.maxMoves - tf.moveTracker.currentMove - 1
+        left = tf.moveTracker.getMovesLeft() - 1
         home = tf.getJackGoal().idx
         if any(dist[b % S, home] <= left for b in legal):
             assert dist[a % S, home] <= left

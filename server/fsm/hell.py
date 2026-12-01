@@ -11,6 +11,7 @@ from components.graph.jack_location import JackLocation
 from components.graph.police_location import PoliceLocation
 from components.track.actor import Actor
 from components.track.actor_type import OFFICERS
+from components.track.move_track import TIMES_OF_CRIME, startIndex
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.jack_events import JackKilled, JackPlaced, JackSelectedHideout, MoveAdvanced
@@ -104,7 +105,7 @@ class Hell(State):
             errors.append(f"{self.murderCount()} murder spot(s) tonight")
         if any(s not in spots for s in setup.murders):
             errors.append("a murder spot must be a red spot without a prior murder")
-        if setup.timeOfCrime not in (1, 2, 3, 4, 5):
+        if setup.timeOfCrime not in TIMES_OF_CRIME:
             errors.append("the Time of the Crime is I to V (1 to 5)")
         if self.needsHideout():
             if setup.hideout is None or setup.hideout not in self.graphFacade.getPossibleHideouts():
@@ -119,7 +120,7 @@ class Hell(State):
         """The setup drawn at random, in the order the draws were always made, so
         seeded games stay the same (the hideout is drawn earlier, in Level1State)."""
         # Time of the Crime (G5): I to V with the configured weights
-        timeOfCrime = random.choices([1, 2, 3, 4, 5], weights=self.levelConfig.timeOfCrimeWeights)[0]
+        timeOfCrime = random.choices(TIMES_OF_CRIME, weights=self.levelConfig.timeOfCrimeWeights)[0]
         spots = self.murderSpots()
         murders = random.sample(spots, 2) if self.levelConfig.doubleEvent else [random.choice(spots)]
         prior = self.priorPolice()
@@ -138,8 +139,7 @@ class Hell(State):
         emit(self.ee, AlleyMovesIdentified(self.levelConfig.availableAlleyMoves))
         if setup.hideout is not None:
             emit(self.ee, JackSelectedHideout(at=setup.hideout))
-        # move-track indices: V=0, IV=1, III=2, II=3, I=4, then squares 1..15 = 5..19
-        emit(self.ee, MoveTrackSet(idx=5 - setup.timeOfCrime))
+        emit(self.ee, MoveTrackSet(idx=startIndex(setup.timeOfCrime)))
         first = setup.murders[0]
         emit(self.ee, JackPlaced(first))
         emit(self.ee, JackKilled(first))

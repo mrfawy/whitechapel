@@ -23,5 +23,4 @@ def officerSpots(env: WhitechapelEnv) -> list[int]:
 
 def movesLeftAfterThis(env: WhitechapelEnv) -> int:
     """Jack's moves left once the move he's choosing now is made."""
-    mt = env.game.trackingFacade.moveTracker
-    return mt.maxMoves - mt.currentMove - 1
+    return env.game.trackingFacade.moveTracker.getMovesLeft() - 1

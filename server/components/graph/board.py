@@ -8,9 +8,6 @@ from components.graph.board_topology import findAlleyAdjacentSpots, isCrossing
 from components.graph.jack_graph import JackGraph
 from components.graph.police_graph import PoliceGraph
 
-# the path length between two spots no path joins
-UNREACHABLE = 10_000
-
 
 class Board:
     """The board and the facts derived from it. It never changes: one is loaded
@@ -42,9 +39,10 @@ class Board:
 
     @cached_property
     def spotDistances(self) -> np.ndarray:
-        """Spot-to-spot shortest normal-move path lengths by spot idx (UNREACHABLE: no path)."""
+        """Spot-to-spot shortest normal-move path lengths by spot idx. Every pair
+        has one: the loader refuses a board whose spots aren't all joined."""
         spots = self.gJack.locations
-        d = np.full((len(spots), len(spots)), UNREACHABLE, dtype=np.int32)
+        d = np.zeros((len(spots), len(spots)), dtype=np.int32)
         for src, lengths in nx.all_pairs_shortest_path_length(self.gJack.graph):
             for dst, length in lengths.items():
                 d[spots[src].idx, spots[dst].idx] = length
@@ -52,9 +50,8 @@ class Board:
 
     @cached_property
     def longestPath(self) -> int:
-        """The longest of the shortest paths between two spots (that a path joins)."""
-        d = self.spotDistances
-        return int(d[d < UNREACHABLE].max())
+        """The longest of the shortest paths between two spots."""
+        return int(self.spotDistances.max())
 
     @cached_property
     def spotNeighbours(self) -> list[list[int]]:

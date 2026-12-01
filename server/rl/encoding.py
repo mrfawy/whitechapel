@@ -121,7 +121,7 @@ class Encoding:
         self.yellow = np.zeros(self.C, np.float32)
         self.yellow[[c.idx for c in gf.getYellowCrossings()]] = 1
         d = gf.board.spotDistances.astype(np.float32)  # spot-to-spot path lengths
-        self.distance = np.minimum(d / gf.board.longestPath, 1.0)  # unreachable -> 1
+        self.distance = d / gf.board.longestPath  # in [0, 1]
 
     # ---------- actions ----------
 

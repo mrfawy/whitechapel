@@ -370,6 +370,7 @@ What a change means for training:
 Checked against the rulebook (pp. 6, 10–21). The only deliberate simplification is the random setup (section 1).
 
 - **G1. Officers may stay put:** an officer moves 0, 1 or 2 crossings (p. 16).
+  Officers ignore the numbered circles (p. 16): one step joins two crossings past any run of circles. On the board, two streets join two circles with no crossing between (26–28, 45–47), so a step can pass both circles, and no officer can block Jack between them.
 - **G2, G3. Search or arrest:** each officer takes *one* action (p. 17):
   - arrest at one adjacent spot, *or*
   - search adjacent spots in an order he chooses, stopping at the first clue.

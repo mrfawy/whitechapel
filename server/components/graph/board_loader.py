@@ -3,6 +3,7 @@ Jack's (spots joined by a normal move) and the police's (crossings joined by
 one police move)."""
 
 import gzip
+import itertools
 import json
 import xml.etree.ElementTree as ET
 from functools import cache
@@ -62,35 +63,40 @@ def loadGraph(graphPath=BOARD_GRAPH, alleyPath=ALLEYS):
 
 
 def calcPoliceGraph(g: nx.Graph):
-    # equavlent graph from police, no spots
-    # for each spot(S) edge(u_i,s) connect u_i, u_j with an edge , remove spot(S) and all its edges
+    """The police's graph: crossings joined where one police move goes (rulebook
+    p. 16). An officer moves along the streets up to two crossings and ignores the
+    numbered circles, so one street step joins two crossings through any run of
+    circles. Mostly that run is one circle; at 26–28 and 45–47 a street joins two
+    circles directly, with no crossing between, and a step passes both.
+
+    Every crossing is also joined to itself: an officer may stay put (G1).
+
+    The order of each crossing's neighbours is the order of its legal moves, which
+    seeded games replay: it follows the board file's order."""
     pg = g.copy()
-    spots = []
-    for n in pg.nodes:
-        if pg.nodes[n]["type"] == NodeType.spot:
-            neighbors = list(nx.neighbors(pg, n))
-            for i in range(len(neighbors) - 1):
-                for j in range(i + 1, len(neighbors)):
-                    pg.add_edge(neighbors[i], neighbors[j], weight=0)
-            spots.append(n)
-    pg.remove_nodes_from(spots)
-
-    # now all crossings 2 steps away should be connected as well as it still count as one police move.
-    # A crossing is two steps from itself (there and back), so this also joins every crossing
-    # to itself: that self-loop is how an officer stays put, a move of 0 crossings (G1)
-    twoStepEdges = []
-    for n in pg.nodes:
-        for u in list(nx.neighbors(pg, n)):
-            for v in list(nx.neighbors(pg, u)):
-                twoStepEdges.append((n, v))
-
-    for u, v in twoStepEdges:
-        pg.add_edge(u, v)
-
+    _eliminateCircles(pg)
+    _addSecondSteps(pg)
     for u, v in pg.edges:
         pg[u][v]["capacity"] = 1
         pg.edges[u, v]["points"] = []
     return pg
+
+
+def _eliminateCircles(pg: nx.Graph):
+    """One street step: remove the circles one at a time, joining each one's
+    neighbours to each other first. A street through a run of circles then
+    becomes one edge between the crossings at its ends, however long the run."""
+    for spot in [n for n in pg.nodes if pg.nodes[n]["type"] == NodeType.spot]:
+        neighbours = list(nx.neighbors(pg, spot))
+        pg.add_edges_from(itertools.combinations(neighbours, 2))
+        pg.remove_node(spot)
+
+
+def _addSecondSteps(pg: nx.Graph):
+    """Join every crossing to those two street steps away. A crossing is two steps
+    from itself (there and back): that self-loop is how an officer stays put."""
+    secondSteps = [(n, v) for n in pg.nodes for u in nx.neighbors(pg, n) for v in nx.neighbors(pg, u)]
+    pg.add_edges_from(secondSteps)
 
 
 def calcJackGraph(g: nx.Graph):
@@ -106,6 +112,8 @@ def calcJackGraph(g: nx.Graph):
                 pg.add_edge(n, adj)
 
     pg.remove_nodes_from(crossings)
+    if not nx.is_connected(pg):
+        raise ValueError("the board's spots are not all joined by streets: Jack could not reach every spot")
 
     for u, v in pg.edges:
         pg[u][v]["capacity"] = 1

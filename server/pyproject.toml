@@ -87,11 +87,6 @@ ignore = [
     "UP042",
 ]
 
-[tool.ruff.lint.per-file-ignores]
-# these tests import the training stack only after pytest.importorskip("torch")
-"tests/rl/test_gnn.py" = ["E402"]
-"tests/rl/test_training_parts.py" = ["E402"]
-
 [tool.ruff.lint.flake8-bugbear]
 # frozen dataclasses: safe as default arguments
 extend-immutable-calls = ["fsm.game_options.GameOptions", "rl.networks.network_spec.NetworkSpec", "rl.networks.NetworkSpec"]

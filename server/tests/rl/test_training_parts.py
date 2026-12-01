@@ -5,7 +5,9 @@ import pickle
 import numpy as np
 import pytest
 
-torch = pytest.importorskip("torch")  # needs the train group: uv sync --group train
+pytest.importorskip("torch")  # needs the train group: uv sync --group train
+
+import torch
 
 from rl.checkpoint import Checkpoint
 from rl.encoding import PRIVILEGED

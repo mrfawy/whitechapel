@@ -6,8 +6,9 @@ from typing import cast
 import numpy as np
 import pytest
 
-torch = pytest.importorskip("torch")  # needs the train group
+pytest.importorskip("torch")  # needs the train group
 
+import torch
 from torch_geometric.nn import GATv2Conv
 
 from rl.checkpoint import Checkpoint

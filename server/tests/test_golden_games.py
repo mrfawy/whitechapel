@@ -9,7 +9,7 @@ import pytest
 
 pytest.importorskip("torch")  # the env's policies need the train group
 
-from tests.golden.replay import replay  # noqa: E402
+from tests.golden.replay import replay
 
 GOLDEN = json.loads((Path(__file__).parent / "golden" / "games.json").read_text())
 

@@ -3,8 +3,7 @@ import logging
 from pymitter import EventEmitter
 
 from components.graph.jack_location import JackLocation
-from events.emit import emit
-from events.jack_events import JackKilled, JackMoved, JackPlaced, JackSelectedHideout, MoveAdvanced
+from events.jack_events import JackKilled, JackMoved, JackPlaced, JackSelectedHideout
 
 
 class JackTracker:
@@ -51,9 +50,6 @@ class JackTracker:
         if ev.to is not None:
             self.jackHistory.append(ev.to)
         self.jackLoc = ev.to
-        # the pawn moves one space on the move track; ending the night is Jack's
-        # decision (declare escape, G6), handled in EscapeTheNight
-        emit(self.ee, MoveAdvanced())
 
     def onJackSelectedHideout(self, ev: JackSelectedHideout):
         logging.info(f"Jack selected hideout at:{ev.at}")

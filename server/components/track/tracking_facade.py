@@ -24,6 +24,12 @@ class TrackingFacade:
 
     Two read models are public as they are: `belief` (the police's belief about
     Jack, BeliefTracker) and `publicRecord` (what everyone at the table has seen).
+
+    Ordering: pymitter calls an event's listeners in the order they registered
+    (the order below), but no tracker depends on it. A handler reads another
+    tracker only for what earlier events set: on JackMoved the belief tracker
+    reads the officers' crossings and the moves left, and the rules advance the
+    move track afterwards, with MoveAdvanced (EscapeTheNight.move).
     """
 
     def __init__(self, ee: EventEmitter, graphFacade: GraphFacade, seed=None, belief: bool = True):

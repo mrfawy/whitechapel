@@ -206,7 +206,7 @@ class BeliefTracker:
         if self.p is None:
             return
         police = frozenset(loc.id for loc in self.policeTracker.getAllPoliceLocations())
-        # MoveTracker advances after this handler (JackTracker emits MoveAdvanced)
+        # the move track advances after JackMoved (MoveAdvanced, EscapeTheNight.move)
         movesLeftAfter = self.moveTracker.getMovesLeft() - 1
         if ev.kind == MoveKind.coach:
             step = ParticleStep.COACH_SECOND if self.coachLegDone else ParticleStep.COACH_FIRST

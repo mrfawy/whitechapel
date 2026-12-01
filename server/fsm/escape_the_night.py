@@ -23,7 +23,7 @@ from components.track.move_kind import MoveKind
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import ActorActivated, MultiSpotActivated
-from events.jack_events import JackArrivedHideout, JackHasNoValidMoves, JackMoved
+from events.jack_events import JackArrivedHideout, JackHasNoValidMoves, JackMoved, MoveAdvanced
 from fsm.level_config import LevelConfig
 from fsm.state import State
 
@@ -122,12 +122,12 @@ class EscapeTheNight(State):
             emit(self.ee, JackHasNoValidMoves())
             return None
         if isinstance(cmd, ReportJackEscape):
-            emit(self.ee, JackMoved(None, MoveKind.normal))
+            self.move(None, MoveKind.normal)
             emit(self.ee, JackArrivedHideout(at=None))
             return None  # night (or game) over; GameFSM already moved on
         legs = 2 if cmd.kind == MoveKind.coach else 1
         for _ in range(legs):
-            emit(self.ee, JackMoved(None, cmd.kind))
+            self.move(None, cmd.kind)
         return self.endTurn()
 
     def processCmd(self, cmd: Command, actor: Actor):
@@ -156,7 +156,7 @@ class EscapeTheNight(State):
         if firstCoachLeg:
             self.coachStart = self.trackingFacade.getJackLoc()
 
-        emit(self.ee, JackMoved(cmd.to, kind))
+        self.move(cmd.to, kind)
 
         if firstCoachLeg:  # same turn: the second leg comes next
             self.highlight(self.getAvailableCommands(actor))
@@ -166,6 +166,13 @@ class EscapeTheNight(State):
             self.highlight([])
             return None
         return self.endTurn()
+
+    def move(self, to: JackLocation | None, kind: MoveKind):
+        """Jack moves (to None: a reported Jack, somewhere unknown), and his pawn
+        moves one space on the move track. The trackers see the move before the
+        track advances: the belief tracker reads the moves left after it."""
+        emit(self.ee, JackMoved(to, kind))
+        emit(self.ee, MoveAdvanced())
 
     def endTurn(self) -> State | None:
         if self.trackingFacade.movesLeft() <= 0:

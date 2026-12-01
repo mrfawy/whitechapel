@@ -1,25 +1,12 @@
-from enum import Enum
-
 import pygame
 
 from components.graph.jack_location import JackLocation
 from components.track.belief_tracker import BeliefTracker
 from ui import palette
 from ui.assets import font
+from ui.belief_view import BeliefView
 from ui.geometry import xy
 from ui.shapes import circleAlpha, ring
-
-
-class BeliefView(str, Enum):
-    """Which police belief the board shows (the client's belief button cycles them)."""
-
-    off = "off"
-    location = "Jack's location"
-    hideout = "hideout"
-
-    def next(self) -> "BeliefView":
-        order = list(BeliefView)
-        return order[(order.index(self) + 1) % len(order)]
 
 
 class UIBelief:

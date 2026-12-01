@@ -3,7 +3,8 @@ import pygame
 from play.game_facts import GameFacts
 from ui import palette
 from ui.assets import image
-from ui.belief_layer import BeliefView, UIBelief
+from ui.belief_layer import UIBelief
+from ui.belief_view import BeliefView
 from ui.geometry import HEIGHT, WIDTH
 from ui.jack_layer import UIJack
 from ui.marks_layer import UIBoardMarks

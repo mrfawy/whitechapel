@@ -7,6 +7,8 @@ from play.event_log import EventLog
 from ui import palette
 from ui.assets import font
 from ui.client.button import Button
+from ui.client.button_tone import ButtonTone
+from ui.client.panel_line import Color, PanelLine
 from ui.geometry import HEIGHT, PANEL, WIDTH
 from ui.log_colors import lineColor
 from ui.shapes import legendItem
@@ -23,24 +25,24 @@ class ClientPanel:
         self.x = WIDTH + 14
         self.w = PANEL - 28
 
-    def text(self, y: int, text: str, color=palette.TEXT, size: int = 22, bold: bool = False) -> int:
+    def text(self, y: int, text: str, color: Color = palette.TEXT, size: int = 22, bold: bool = False) -> int:
         sf = font(size, bold).render(text, True, color)
         self.screen.blit(sf, (self.x, y))
         return y + sf.get_height() + 4
 
     def draw(
         self,
-        header: Sequence[tuple[str, tuple]],
+        header: Sequence[PanelLine],
         prompt: str,
         suggestions: list[Suggestion],
         buttons: list[Button],
-        messages: Sequence[tuple[str, tuple]],
+        messages: Sequence[PanelLine],
         log: EventLog,
     ):
         pygame.draw.rect(self.screen, palette.PANEL_BACKGROUND, (WIDTH, 0, PANEL, HEIGHT))
         y = 12
-        for i, (line, color) in enumerate(header):
-            y = self.text(y, line, color, 28 if i == 0 else 22, bold=i == 0)
+        for i, line in enumerate(header):  # the first line is the title
+            y = self.text(y, line.text, line.color, 28 if i == 0 else 22, bold=i == 0)
         y += 6
         y = self.text(y, prompt, palette.PROMPT, 24, bold=True)
         if suggestions:
@@ -50,8 +52,8 @@ class ClientPanel:
                 y = self.text(y, f"  {rank}.  {odds}{s.label}", palette.TEXT, 20)
         y += 4
         y = self.layout(buttons, y)
-        for line, color in messages:
-            y = self.text(y, line, color, 20)
+        for line in messages:
+            y = self.text(y, line.text, line.color, 20)
         y = self.legend(y + 4)
         self.history(y + 4, log)
 
@@ -71,7 +73,7 @@ class ClientPanel:
         col = (self.w - 8) // 2
         row: list[Button] = []
         for b in buttons:
-            wide = font(20).size(b.label)[0] > col - 16 or b.tone == "primary"
+            wide = font(20).size(b.label)[0] > col - 16 or b.tone == ButtonTone.primary
             if wide:
                 if row:
                     y = self.place(row, y, col)

@@ -11,6 +11,7 @@ from rl.side import Side
 from tests.bounded import steps
 from ui.client.client import Client
 from ui.client.setup_draft import SetupDraft
+from ui.client.setup_step import SetupStep
 from ui.geometry import xy
 
 
@@ -39,10 +40,16 @@ def click(c: Client, loc):
     c.update()
 
 
+def stayingPut(c: Client):
+    """The crossing the officer to move stands on (he stays put)."""
+    positions = c.session.facts.policePositions
+    return next(cmd.to for cmd in c.session.options() if cmd.to == positions[cmd.police.actorType])
+
+
 def enterSetup(c: Client, time: str = "III"):
     d = c.draft
     for _ in steps():
-        if d.step not in ("officers", "murders", "hideout"):
+        if d.step not in (SetupStep.officers, SetupStep.murders, SetupStep.hideout):
             break
         click(c, d.candidates()[0])
     press(c, time)
@@ -55,14 +62,14 @@ def enterSetup(c: Client, time: str = "III"):
 def test_the_setup_draft_goes_officers_murder_time_then_confirm():
     s = Session.assistPolice()
     d = SetupDraft(s.setupRules())
-    assert d.step == "officers" and d.prompt() == "Click officer 1's crossing"
+    assert d.step == SetupStep.officers and d.prompt() == "Click officer 1's crossing"
     for _ in range(5):
         assert d.pick(d.candidates()[0])
-    assert d.step == "murders" and not d.pick(s.game.graphFacade.getAllCrossings()[0])  # not a murder spot
+    assert d.step == SetupStep.murders and not d.pick(d.rules.policeCrossings()[0])  # not a murder spot
     d.pick(d.candidates()[0])
-    assert d.step == "time"  # a mirrored Jack: no hideout
+    assert d.step == SetupStep.time  # a mirrored Jack: no hideout
     d.setTime(2)
-    assert d.step == "confirm" and s.setup(d.toSetup()) == []
+    assert d.step == SetupStep.confirm and s.setup(d.toSetup()) == []
 
 
 def test_undo_takes_back_the_last_choice():
@@ -70,11 +77,11 @@ def test_undo_takes_back_the_last_choice():
     for _ in range(5):
         d.pick(d.candidates()[0])
     d.pick(d.candidates()[0])
-    assert d.step == "hideout"  # the engine knows Jack: his hideout on night 1
+    assert d.step == SetupStep.hideout  # the engine knows Jack: his hideout on night 1
     d.pick(d.candidates()[0])
     d.setTime(4)
-    for step in ("time", "hideout", "murders", "officers"):
-        assert d.step == "confirm" or d.step != step
+    for step in (SetupStep.time, SetupStep.hideout, SetupStep.murders, SetupStep.officers):
+        assert d.step == SetupStep.confirm or d.step != step
         d.undo()
         assert d.step == step
 
@@ -91,11 +98,11 @@ def test_officers_already_placed_are_not_offered_again():
 
 def test_the_police_assistant_from_setup_to_a_search_result():
     c = client(lambda: Session.assistPolice("heuristic", seed=3))
-    assert c.draft is not None and c.prompt().startswith("Night 1 setup")
+    assert c.draft is not None and c.prompts.prompt().startswith("Night 1 setup")
     enterSetup(c)
-    assert c.draft is None and c.prompt() == "What did Jack do?"
+    assert c.draft is None and c.prompts.prompt() == "What did Jack do?"
     press(c, "Jack made a normal move")
-    assert c.session.sideToMove == Side.police and c.suggestions()
+    assert c.session.sideToMove == Side.police and c.session.suggestions()
     for _ in steps():
         if any(isinstance(cmd, (PoliceSearch, PoliceArrest)) for cmd in c.session.options()):
             break
@@ -104,9 +111,9 @@ def test_the_police_assistant_from_setup_to_a_search_result():
     click(c, spot)
     if c.turn.choices:
         press(c, buttonWith(c, "searches"))
-    assert c.prompt() == f"What did the search at spot {spot.label} find?"  # the printed number
+    assert c.prompts.prompt() == f"What did the search at spot {spot.label} find?"  # the printed number
     press(c, "Clue found")
-    assert spot in c.session.game.trackingFacade.publicRecord.cluesTonight
+    assert spot in c.session.facts.publicRecord.cluesTonight
 
 
 def test_cancel_drops_a_pending_choice():
@@ -116,8 +123,7 @@ def test_cancel_drops_a_pending_choice():
     for _ in steps():
         if any(isinstance(cmd, PoliceSearch) for cmd in c.session.options()):
             break
-        here = c.session.game.trackingFacade.getPoliceLocation
-        click(c, next(cmd.to for cmd in c.session.options() if cmd.to == here(cmd.police)))
+        click(c, stayingPut(c))
     click(c, c.turn.targets()[0])
     if c.turn.choices:
         press(c, buttonWith(c, "searches"))
@@ -129,14 +135,14 @@ def test_a_reported_escape_moves_on_to_the_next_nights_setup():
     c = client(lambda: Session.assistPolice(seed=3))
     enterSetup(c)
     press(c, "Jack moved and declared his escape")
-    assert c.draft is not None and c.session.game.trackingFacade.getNight() == 1
+    assert c.draft is not None and c.session.facts.night == 1
 
 
 def test_jack_cant_move_ends_the_game_and_offers_a_new_one():
     c = client(lambda: Session.assistPolice(seed=3))
     enterSetup(c)
     press(c, "Jack can't move")
-    assert c.session.status == GameStatus.JACK_LOST and "police win" in c.prompt()
+    assert c.session.status == GameStatus.JACK_LOST and "police win" in c.prompts.prompt()
     press(c, "New game")
     assert c.draft is not None and not c.session.over
 
@@ -147,20 +153,19 @@ def test_jack_cant_move_ends_the_game_and_offers_a_new_one():
 def test_the_jack_assistant_tells_what_to_answer_to_a_search():
     c = client(lambda: Session.assistJack("evasive", seed=4))
     enterSetup(c)
-    assert c.session.seatToMove == Seat.human and c.suggestions()
+    assert c.session.seatToMove == Seat.human and c.session.suggestions()
     press(c, "Play suggested")
-    tf = c.session.game.trackingFacade
+    facts = c.session.facts
     for _ in steps():
         if any(isinstance(cmd, PoliceSearch) for cmd in c.session.options()):
             break
-        here = tf.getPoliceLocation
-        click(c, next(cmd.to for cmd in c.session.options() if cmd.to == here(cmd.police)))
+        click(c, stayingPut(c))
     spot = c.turn.targets()[0]
     click(c, spot)
     if c.turn.choices:
         press(c, buttonWith(c, "searches"))
-    found = spot in tf.publicRecord.cluesTonight
-    assert c.messages and c.messages[0][0] == f"Tell them: {'a CLUE' if found else 'nothing'} at spot {spot.label}"
+    found = spot in facts.publicRecord.cluesTonight
+    assert c.messages and c.messages[0].text == f"Tell them: {'a CLUE' if found else 'nothing'} at spot {spot.label}"
 
 
 # ---------- watching ----------
@@ -169,16 +174,57 @@ def test_the_jack_assistant_tells_what_to_answer_to_a_search():
 def test_watching_steps_when_paused():
     c = client(lambda: Session.watch("evasive", "heuristic", seed=1))
     press(c, "Pause")
-    left = c.session.game.trackingFacade.movesLeft()
+    played = c.session.played
     press(c, "Step")
-    assert c.session.game.trackingFacade.movesLeft() == left - 1
+    assert c.session.played == played + 1
+
+
+# ---------- keys: the buttons' ----------
+
+
+def test_space_steps_a_watched_game_only_while_paused():
+    c = client(lambda: Session.watch("evasive", "heuristic", seed=1))  # the next move is due in 0.6 s
+    played = c.session.played
+    c.onKey(pygame.K_SPACE)  # running: Step is disabled, and so is its key
+    assert c.session.played == played
+    c.onKey(pygame.K_p)
+    assert c.paused and next(b for b in c.actionButtons.buttons() if b.label == "Step").enabled
+    c.onKey(pygame.K_SPACE)
+    assert c.session.played == played + 1
+    c.onKey(pygame.K_p)
+    assert not c.paused
+
+
+def test_a_key_acts_only_while_its_button_is_enabled():
+    c = client(lambda: Session.assistPolice("heuristic", seed=3))
+    c.onKey(pygame.K_u)  # nothing to undo yet
+    assert c.draft is not None and not c.draft.history
+    click(c, c.draft.candidates()[0])
+    c.onKey(pygame.K_u)
+    assert not c.draft.officers
+    enterSetup(c)
+    press(c, "Jack made a normal move")
+    for _ in steps():
+        if any(isinstance(cmd, PoliceSearch) for cmd in c.session.options()):
+            break
+        click(c, stayingPut(c))
+    click(c, c.turn.targets()[0])
+    if c.turn.choices:
+        press(c, buttonWith(c, "searches"))
+    pending, played = c.turn.awaitingResult, c.session.played
+    c.onKey(pygame.K_SPACE)  # waiting for the search's result: no Play suggested button, so no key
+    assert c.turn.awaitingResult is pending and c.session.played == played
+    c.onKey(pygame.K_ESCAPE)  # Cancel
+    assert c.turn.awaitingResult is None
+    c.onKey(pygame.K_SPACE)  # Play suggested
+    assert c.turn.awaitingResult is not None or c.session.played == played + 1
 
 
 # ---------- the belief overlay ----------
 
 
 def test_the_belief_button_cycles_off_location_hideout_and_is_kept_for_a_new_game():
-    from ui.belief_layer import BeliefView
+    from ui.belief_view import BeliefView
 
     c = client(lambda: Session.assistPolice(seed=3))
     assert c.beliefView == BeliefView.off
@@ -211,6 +257,12 @@ def test_watching_a_single_greedy_night_to_its_end():
             break
         c.update()  # one move each time: no delay
         c.draw()
-    assert c.session.facts.night <= 1 and c.prompt() == outcomeLabel(c.session.outcome)
+    assert c.session.facts.night <= 1 and c.prompts.prompt() == outcomeLabel(c.session.outcome)
     press(c, "New game")
     assert not c.session.over and c.session.facts.night == 0
+
+
+def test_closing_the_window_ends_the_loop_and_returns():
+    c = client(lambda: Session.assistJack(seed=4))
+    pygame.event.post(pygame.event.Event(pygame.QUIT))
+    c.run()  # returns: the program's main decides what comes next

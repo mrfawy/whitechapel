@@ -39,6 +39,11 @@ def officerName(officer: ActorType) -> str:
     return f"Officer {officerNumber(officer)}"
 
 
+def timeOfCrime(time: int) -> str:
+    """A Time of the Crime (1 to 5) as on the move track: I to V."""
+    return ("I", "II", "III", "IV", "V")[time - 1]
+
+
 def describe(cmd: Command) -> str:
     if isinstance(cmd, MovePolice):
         return f"{officerName(cmd.police.actorType)} moves"  # crossings are shown on the board
@@ -69,7 +74,7 @@ def describe(cmd: Command) -> str:
     if isinstance(cmd, NightSetup):
         return (
             f"setup: murder at {', '.join(spot(s) for s in cmd.murders)}; "
-            f"Time of the Crime {['I', 'II', 'III', 'IV', 'V'][cmd.timeOfCrime - 1]}"
+            f"Time of the Crime {timeOfCrime(cmd.timeOfCrime)}"
         )
     return type(cmd).__name__
 

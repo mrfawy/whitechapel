@@ -20,7 +20,6 @@ from components.graph.jack_location import JackLocation
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from components.track.move_kind import MoveKind
-from components.track.plan.movement_planner import MovementPlanner
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import ActorActivated, MultiSpotActivated
@@ -62,7 +61,6 @@ class EscapeTheNight(State):
         super().__init__(ee, trackingFacade, graphFacade)
         self.id = "EscapeTheNight"
         self.levelConfig = levelConfig
-        self.movementPlanner = MovementPlanner(self.trackingFacade, self.graphFacade)
         self.coachStart: JackLocation | None = None
         self.declarePending = False  # just made a normal move onto the hideout
 
@@ -96,17 +94,13 @@ class EscapeTheNight(State):
             return [DeclareEscape(), SkipDeclare()]
 
         if tf.coachInProgress():  # second coach leg
-            return [MoveJackCoach(v) for v in gf.getAdjSpots(loc) if v != self.coachStart]
+            return [MoveJackCoach(v) for v in gf.coachSecondLegs(loc, self.coachStart)]
 
-        cmds: list[Command] = [MoveJackNormal(spot) for spot in self.movementPlanner.getPossibleNormalMoves()]
+        cmds: list[Command] = [MoveJackNormal(v) for v in gf.getPossibleNormalMoves(loc, tf.getAllPoliceLocations())]
         if tf.alleyLeft() > 0:
-            cmds += [MoveJackAlley(spot) for spot in gf.getAlleyDestinations(loc)]
+            cmds += [MoveJackAlley(v) for v in gf.getAlleyDestinations(loc)]
         if tf.coachLeft() > 0 and tf.movesLeft() >= 2:
-            cmds += [
-                MoveJackCoach(v)
-                for v in gf.getAdjSpots(loc)
-                if any(w != loc for w in gf.getAdjSpots(v))  # a second leg exists
-            ]
+            cmds += [MoveJackCoach(v) for v in gf.coachFirstLegs(loc)]
         return cmds
 
     def reports(self) -> list[Command]:

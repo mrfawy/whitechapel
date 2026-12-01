@@ -45,6 +45,44 @@ def test_getPossibleNormalMoves_BlockedAll():
     assert len(res) == 0
 
 
+# from crossing n81, one police move reaches these (n81 itself: staying put, G1)
+N81_MOVES = [
+    "n81", "n74", "n70", "n72", "n64", "n61", "n58", "n60",
+    "n65", "n56", "n77", "n79", "n78", "n76", "n73", "n67",
+]  # fmt: skip
+
+
+def test_an_officer_moves_up_to_two_crossings_or_stays_put():  # rulebook p. 16
+    gf = GraphFacade()
+    at = gf.crossing("n81")
+    moves = gf.getPossiblePoliceMoves(at, [at])
+    assert sorted(c.id for c in moves) == sorted(N81_MOVES)
+
+
+def test_an_officer_cannot_move_onto_another_officers_crossing():
+    gf = GraphFacade()
+    at = gf.crossing("n81")
+    others = [gf.crossing(c) for c in ("n74", "n70", "n77", "n56")]
+    moves = gf.getPossiblePoliceMoves(at, [at, *others])
+    assert sorted(c.id for c in moves) == sorted(set(N81_MOVES) - {"n74", "n70", "n77", "n56"})
+
+
+def test_a_coachs_first_leg_needs_a_second_leg():  # rulebook p. 19
+    gf = GraphFacade()
+    for spot in gf.getAllSpots():
+        for leg in gf.coachFirstLegs(spot):
+            assert leg in gf.getAdjSpots(spot)
+            assert gf.coachSecondLegs(leg, spot), f"{spot.id} -> {leg.id}: no second leg"
+
+
+def test_a_coachs_second_leg_does_not_come_back():
+    gf = GraphFacade()
+    start = gf.spot("n83")
+    leg = gf.coachFirstLegs(start)[0]
+    assert start not in gf.coachSecondLegs(leg, start)
+    assert set(gf.coachSecondLegs(leg, start)) == set(gf.getAdjSpots(leg)) - {start}
+
+
 def test_getallSpots():
     gf = GraphFacade()
     assert len(gf.getAllSpots()) == 195

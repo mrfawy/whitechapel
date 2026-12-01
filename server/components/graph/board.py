@@ -28,11 +28,11 @@ class Board:
         self.gJack = JackGraph(gJack)
 
     @cached_property
-    def normalMovePaths(self) -> dict[str, list[tuple[str, list[frozenset[str]]]]]:
-        """Per spot id: each neighbouring spot, with the crossings on every street
-        path to it. Shared by Jack's real moves and the belief tracker."""
-        jack = self.gJack.graph
-        return {s: [(m, self._streetPaths(s, m)) for m in nx.neighbors(jack, s)] for s in jack.nodes}
+    def normalMovePaths(self) -> list[list[tuple[int, list[frozenset[str]]]]]:
+        """Per spot idx: each neighbouring spot's idx, with the crossings (ids) on
+        every street path to it."""
+        spots = self.gJack.locations
+        return [[(spots[m].idx, self._streetPaths(s, m)) for m in nx.neighbors(self.gJack.graph, s)] for s in spots]
 
     def _streetPaths(self, a: str, b: str) -> list[frozenset[str]]:
         """The crossings on each street path from spot a to spot b."""
@@ -61,6 +61,25 @@ class Board:
         """Per spot idx, the spots next to it, police ignored (a coach leg)."""
         spots = self.gJack.locations
         return [[spots[v].idx for v in nx.neighbors(self.gJack.graph, s)] for s in spots]
+
+    # ---------- Jack's moves, by spot idx: one rule for the game and the belief tracker ----------
+
+    def normalMoves(self, u: int, police: frozenset[str]) -> list[int]:
+        """Where a normal move from spot u goes (rulebook p. 15): to a neighbouring
+        spot that some street reaches without passing a crossing held by police
+        (police: the ids of the crossings they hold)."""
+        return [v for v, paths in self.normalMovePaths[u] if any(not (p & police) for p in paths)]
+
+    def coachFirstLegs(self, u: int) -> list[int]:
+        """Where a coach's first leg from spot u goes (rulebook p. 19): a neighbouring
+        spot, police ignored, from which a second leg can go on without coming back to u."""
+        near = self.spotNeighbours
+        return [v for v in near[u] if any(w != u for w in near[v])]
+
+    def coachSecondLegs(self, u: int, start: int) -> list[int]:
+        """Where a coach's second leg from spot u goes: a neighbouring spot, police
+        ignored, other than where the coach started."""
+        return [v for v in self.spotNeighbours[u] if v != start]
 
     @cached_property
     def alleyDestinations(self) -> list[list[int]]:

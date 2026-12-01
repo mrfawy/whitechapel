@@ -327,23 +327,14 @@ class BeliefTracker:
     def _destinations(self, u: int, step: ParticleStep, police: frozenset[str], prev: int) -> list[int]:
         """Where a Jack on spot u can go with this step (rulebook pp. 15, 19-20)."""
         if step == ParticleStep.NORMAL:
-            return self._legalMoves(u, police)
+            return self.board.normalMoves(u, police)
         if step == ParticleStep.ALLEY:
             return self.board.alleyDestinations[u]
-        if step == ParticleStep.COACH_FIRST:  # needs a second leg that doesn't come back to u
-            near = self.board.spotNeighbours
-            return [v for v in near[u] if any(w != u for w in near[v])]
+        if step == ParticleStep.COACH_FIRST:
+            return self.board.coachFirstLegs(u)
         if step == ParticleStep.COACH_SECOND:
-            return [v for v in self.board.spotNeighbours[u] if v != prev]
+            return self.board.coachSecondLegs(u, prev)
         raise ValueError(step)
-
-    def _legalMoves(self, u: int, police: frozenset[str]) -> list[int]:
-        # legal if at least one connecting path avoids every police-held crossing
-        return [
-            self.gf.spot(v).idx
-            for v, paths in self.gf.normalMovePaths(self.spots[u].id)
-            if any(not (p & police) for p in paths)
-        ]
 
     def _replay(self) -> Particles | None:
         """Rebuild tonight's particles from the log with more particles."""

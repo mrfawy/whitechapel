@@ -72,7 +72,9 @@ def calcPoliceGraph(g: nx.Graph):
             spots.append(n)
     pg.remove_nodes_from(spots)
 
-    # now all crossings 2 steps away should be connected as well as it still count as one police move
+    # now all crossings 2 steps away should be connected as well as it still count as one police move.
+    # A crossing is two steps from itself (there and back), so this also joins every crossing
+    # to itself: that self-loop is how an officer stays put, a move of 0 crossings (G1)
     twoStepEdges = []
     for n in pg.nodes:
         for u in list(nx.neighbors(pg, n)):

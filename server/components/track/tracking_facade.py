@@ -29,7 +29,7 @@ class TrackingFacade:
     def __init__(self, ee: EventEmitter, graphFacade: GraphFacade, seed=None, belief: bool = True):
         self._nightTracker = NightTracker(ee)
         self._moveTracker = MoveTracker(ee)
-        self._policeTracker = PoliceTracker(ee, graphFacade)
+        self._policeTracker = PoliceTracker(ee)
         self.belief = BeliefTracker(ee, self._policeTracker, self._moveTracker, graphFacade, seed=seed, enabled=belief)
         self._jackTracker = JackTracker(ee)
         self._specialMoves = SpecialMoveTracker(ee)

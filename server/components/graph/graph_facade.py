@@ -78,21 +78,32 @@ class GraphFacade:
     # ---------- moves ----------
 
     def getPossibleNormalMoves(
-        self, jackLoc: JackLocation, policeLocations: list[PoliceLocation]
+        self, jackLoc: JackLocation | None, policeLocations: list[PoliceLocation]
     ) -> list[JackLocation]:
+        """Jack's normal moves: not through a crossing held by police (Board.normalMoves)."""
         if not jackLoc:
             return []
-        police = {loc.id for loc in policeLocations}
-        return [
-            self.spot(m)
-            for m, paths in self.normalMovePaths(jackLoc.id)
-            # jack can't cross police: legal if some connecting street avoids them
-            if any(not (p & police) for p in paths)
-        ]
+        police = frozenset(loc.id for loc in policeLocations)
+        return self._spots(self.board.normalMoves(jackLoc.idx, police))
 
-    def normalMovePaths(self, spotId: str) -> list[tuple[str, list[frozenset[str]]]]:
-        """Each neighbouring spot, with the crossings on every street path to it."""
-        return self.board.normalMovePaths[spotId]
+    def coachFirstLegs(self, loc: JackLocation) -> list[JackLocation]:
+        """Where a coach's first leg goes (Board.coachFirstLegs)."""
+        return self._spots(self.board.coachFirstLegs(loc.idx))
+
+    def coachSecondLegs(self, loc: JackLocation, start: JackLocation) -> list[JackLocation]:
+        """Where a coach's second leg goes (Board.coachSecondLegs)."""
+        return self._spots(self.board.coachSecondLegs(loc.idx, start.idx))
+
+    def getPossiblePoliceMoves(self, at: PoliceLocation, policeLocations: list[PoliceLocation]) -> list[PoliceLocation]:
+        """An officer's moves (rulebook p. 16): up to two crossings along the
+        streets, onto a crossing no other officer holds. Staying put is one of them:
+        the police graph joins every crossing to itself (board_loader, G1)."""
+        others = [loc for loc in policeLocations if loc != at]
+        return [c for c in self.getAdjCross(at) if c not in others]
+
+    def _spots(self, idxs: list[int]) -> list[JackLocation]:
+        spots = self.getAllSpots()
+        return [spots[i] for i in idxs]
 
     def dist(self, src: JackLocation, dst: JackLocation) -> int:
         return self.board.gJack.dist(src, dst)

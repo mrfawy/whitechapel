@@ -30,7 +30,7 @@ def gf():
 
 def make(gf, **kw):
     ee = EventEmitter()
-    pt = PoliceTracker(ee, gf)
+    pt = PoliceTracker(ee)
     mt = MoveTracker(ee)
     bt = BeliefTracker(ee, pt, mt, gf, seed=0, **kw)
     return ee, pt, bt

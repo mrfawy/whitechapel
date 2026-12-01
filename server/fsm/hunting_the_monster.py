@@ -10,7 +10,6 @@ from commands.police_commands import MovePolice
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import OFFICERS
-from components.track.plan.movement_planner import MovementPlanner
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import ActorActivated, MultiCrossingActivated
@@ -31,7 +30,6 @@ class HuntingTheMonster(State):
 
         self.id = "HuntingTheMonster"
         self.levelConfig = levelConfig  # prepare the scene
-        self.movementPlanner = MovementPlanner(self.trackingFacade, self.graphFacade)
         self.queue = deque(OFFICERS)
 
         self.ee.on(PoliceMoved.id, self.onPoliceMoved)
@@ -63,15 +61,12 @@ class HuntingTheMonster(State):
     def getAvailableCommands(self, actor: Actor) -> list[Command] | None:
         if actor != self.trackingFacade.getActiveActor():
             return [Noop()]
-        # current police can move to
-        possibleCommands = []
-
-        actor: Actor = self.trackingFacade.getActiveActor()
-
-        for m in self.movementPlanner.getPossiblePoliceMoves():
-            possibleCommands.append(MovePolice(police=actor, to=m))
-
-        return possibleCommands
+        tf = self.trackingFacade
+        at = tf.getPoliceLocation(actor)
+        if at is None:
+            return []
+        moves = self.graphFacade.getPossiblePoliceMoves(at, tf.getAllPoliceLocations())
+        return [MovePolice(police=actor, to=c) for c in moves]
 
     def processCmd(self, cmd: Command, actor: Actor):
         if actor != self.trackingFacade.getActiveActor():

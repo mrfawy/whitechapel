@@ -217,7 +217,7 @@ Per side:
 | **Purpose** | the network to deploy: strong against everything | find the main's weaknesses, so the main learns to cover them | find what no member of the population beats |
 | **Starts from** | the base network (generation 1) | the base network | the base network |
 | **Trains against** | the other side's current main, its Nash mix, and the players it is losing to (below) | the other side's new main, with a curriculum while it can't win (below) | the other side's Nash mix |
-| **Joins the population** | after every run | when it beats the main ≥70% of the time, or after 2 runs | after every run |
+| **Joins the population** | after every run | when it beats the main far more often than its side's Nash mix does (below), or after 2 runs | after every run |
 | **After joining** | continues from its snapshot: **never resets** | **always resets** to the base network | resets to the base network with **25% probability**, otherwise continues |
 | **AlphaStar** | 35% self-play, 50% PFSP over all past players, 15% forgotten players and exploiters; a snapshot every 2·10⁹ steps | the current mains; half of its games over past mains while it wins under 20%; joins on 70% or after 4·10⁹ steps | PFSP over all past players; joins on 70% against everyone or after 2·10⁹ steps |
 
@@ -231,13 +231,21 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 | 50% | **the other side's Nash mix** at the start of the generation | the strongest opponents, by the equilibrium; in place of AlphaStar's PFSP |
 | 15% | **verification:** the other side's past mains and main exploiters, weighted by (1 − x)², where x is the main's win rate against each in the table | don't forget how to beat old strategies; learn from the weaknesses the exploiters found. With nobody to draw (generation 1), this share goes to self-play, as in AlphaStar. |
 
+**The main exploiter's thresholds, relative to the Nash mix:** the game is lopsided, so AlphaStar's 70% and 20% can't be used as they are. A good Jack beats the heuristic police only about 25% of the time, while police networks beat Jacks 75–90%. With the paper's numbers, a Jack exploiter would hardly ever join before its timeout, and a police exploiter would join at once.
+- So an exploiter is measured against what its own side's Nash mix already achieves against that main. Call the mix's win rate against the main m, from the table, and the exploiter's e.
+- **It has exploited the main** when e ≥ m + 0.4·(1 − m): it closed 40% of the gap between the mix and always winning.
+- **It is struggling** when e < 0.4·m.
+- In a fair game (m = 50%) these are AlphaStar's 70% and 20%. Two examples:
+  - **A Jack exploiter:** if Jack's mix beats the police main 15% of the time, it has exploited the main at 49% and is struggling below 6%.
+  - **A police exploiter:** if the police mix beats the Jack main 85% of the time, it has exploited the main at 91% and is struggling below 34%.
+
 **The main exploiter's opponents:** the other side's **new** main, the one trained this generation.
 - **A probe** starts each run: a match of the exploiter's starting network against that main.
-- **If it wins at least 20%:** all its games are against that main.
-- **If it wins less than 20%:** the run needs a curriculum.
+- **If it isn't struggling:** all its games are against that main.
+- **If it is struggling:** the run needs a curriculum.
   - Half its games are against that main.
   - The other half are against the other side's past mains, weighted by x(1 − x): those it beats about half the time teach the most. Here x is its win rate against each, from probe matches against them too.
-- **A check match** ends each run, against the same main. It decides whether the exploiter joins.
+- **A check match** ends each run, against the same main. The exploiter joins if it has exploited the main, or if this was its second run since its reset.
 - It continues from its own weights between runs until it joins. A main that holds out for a whole timeout still gets the exploiter's snapshot as an opponent, as AlphaStar's timeout adds one.
 
 **The league exploiter's opponents:** the other side's Nash mix at the start of the generation, alone. That is PSRO's best response to the population, without the main's self-play and verification shares. Its 25% reset is decided by a seeded draw recorded in the registry, so a resumed league makes the same decision.
@@ -287,7 +295,7 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 | main's rating | its win rate against the other side's Nash mix | rises |
 | **yardstick** | the main against each scripted bot of the other side | rises, then holds; comparable across generations whatever the population holds |
 | main exploiter's check | how often the main exploiter beats the main it trained against: how exploitable the single network is | falls over time |
-| runs to exploit | how many runs a main exploiter needs to reach 70% against the main (a timeout counts as not reached) | rises: the main gets harder to exploit (AlphaStar saw its main exploiters weaken over time) |
+| runs to exploit | how many runs a main exploiter needs to exploit the main (section 6; a timeout counts as not reached) | rises: the main gets harder to exploit (AlphaStar saw its main exploiters weaken over time) |
 | league exploiter vs the mix | how far the league exploiter beats the Nash mix it trained against | falls: fewer blind spots left in the population |
 | **main's gain** (PSRO's exploitability estimate) | how much better the new main does against the start mix than its own side's mix did | positive early, shrinking towards 0 |
 | NashConv | both sides' gains together | towards 0: the league is converging |

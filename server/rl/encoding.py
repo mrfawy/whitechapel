@@ -27,20 +27,13 @@ from commands.jack_commands import (
 from commands.police_commands import MovePolice, PoliceSearch
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
-from components.track.actor_type import ActorType
+from components.track.actor_type import OFFICERS
 from components.track.move_kind import MoveKind
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
 from fsm.hunting_the_monster import HuntingTheMonster
 from rl.side import Side
 
-OFFICERS = [
-    ActorType.police_1,
-    ActorType.police_2,
-    ActorType.police_3,
-    ActorType.police_4,
-    ActorType.police_5,
-]
 NIGHTS = 4
 MAX_MOVES = 19  # most moves a night can give (Time of the Crime at V)
 
@@ -55,7 +48,7 @@ JACK_SPOT_FEATURES = [
     "red_marked",
     "hideout_distance",  # shortest normal-move path to Jack's hideout / longest such path
 ]
-JACK_CROSSING_FEATURES = [f"officer_{i + 1}_here" for i in range(5)] + ["yellow_marked"]
+JACK_CROSSING_FEATURES = [f"officer_{i + 1}_here" for i in range(len(OFFICERS))] + ["yellow_marked"]
 JACK_GLOBALS = [f"night_{n}" for n in range(NIGHTS)] + [
     "moves_left",
     "coach_left",
@@ -75,7 +68,7 @@ POLICE_SPOT_FEATURES = [
     "searched_by_active",
     "red_marked",
 ]
-POLICE_CROSSING_FEATURES = [f"officer_{i + 1}_here" for i in range(5)] + [
+POLICE_CROSSING_FEATURES = [f"officer_{i + 1}_here" for i in range(len(OFFICERS))] + [
     "active_officer_here",
     "moved_this_turn",
     "yellow_marked",
@@ -84,7 +77,7 @@ POLICE_GLOBALS = (
     [f"night_{n}" for n in range(NIGHTS)]
     + ["moves_left", "coach_left", "alley_left"]
     + ["phase_move", "phase_choose_action", "phase_continue_search"]
-    + [f"active_officer_{i + 1}" for i in range(5)]
+    + [f"active_officer_{i + 1}" for i in range(len(OFFICERS))]
     + [f"jack_last_move_{k.value}" for k in MoveKind]
 )
 # the police critic's hidden truth, one value per spot (R5): never the actor's input
@@ -177,7 +170,7 @@ class Encoding:
     def _common(self, game):
         tf = game.trackingFacade
         rec = tf.publicRecord
-        officers = np.zeros((self.C, 5), np.float32)
+        officers = np.zeros((self.C, len(OFFICERS)), np.float32)
         for i, a in enumerate(OFFICERS):
             loc = tf.getPoliceLocation(Actor(actorType=a))
             if loc is not None:
@@ -248,7 +241,7 @@ class Encoding:
             if loc is not None:
                 moved[loc.idx] = 1
         activeHere = officers[:, activeIdx] if activeIdx >= 0 else np.zeros(self.C, np.float32)
-        activeOneHot = np.zeros(5, np.float32)
+        activeOneHot = np.zeros(len(OFFICERS), np.float32)
         if activeIdx >= 0:
             activeOneHot[activeIdx] = 1
         lastMove = np.zeros(len(MoveKind), np.float32)

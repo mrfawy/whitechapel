@@ -5,7 +5,7 @@ from pymitter import EventEmitter
 from commands.police_commands import MovePolice
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
-from components.track.actor_type import ActorType
+from components.track.actor_type import OFFICERS, ActorType
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.police_events import PolicePlaced
@@ -28,12 +28,7 @@ def test_default():
     # place police somewhere
     placePolice(ee)
     # check police activated in turn
-    for x in [
-        ActorType.police_1,
-        ActorType.police_2,
-        ActorType.police_3,
-        ActorType.police_4,
-    ]:
+    for x in OFFICERS[:-1]:
         assert tf.getActiveActor().actorType == x
         actor = Actor(actorType=x)
         cmd = random.choice(s.getAvailableCommands(actor))
@@ -52,18 +47,8 @@ def test_default():
 def placePolice(ee):
     selectedPoliceSpots = random.sample(GraphFacade().gPolice.getAllLocations(), 5)
 
-    events = []
-    events.append(PolicePlaced(Actor(actorType=ActorType.police_1), selectedPoliceSpots[0]))
-
-    events.append(PolicePlaced(Actor(actorType=ActorType.police_2), selectedPoliceSpots[1]))
-
-    events.append(PolicePlaced(Actor(actorType=ActorType.police_3), selectedPoliceSpots[2]))
-
-    events.append(PolicePlaced(Actor(actorType=ActorType.police_4), selectedPoliceSpots[3]))
-
-    events.append(PolicePlaced(Actor(actorType=ActorType.police_5), selectedPoliceSpots[4]))
-    for ev in events:
-        emit(ee, ev)
+    for officer, crossing in zip(OFFICERS, selectedPoliceSpots, strict=True):
+        emit(ee, PolicePlaced(Actor(actorType=officer), crossing))
 
 
 def test_officers_may_stay_put():  # G1: rulebook p. 16, move 0, 1 or 2 crossings

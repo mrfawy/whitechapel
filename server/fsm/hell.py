@@ -10,7 +10,7 @@ from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
 from components.graph.police_location import PoliceLocation
 from components.track.actor import Actor
-from components.track.actor_type import ActorType
+from components.track.actor_type import OFFICERS
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.jack_events import JackKilled, JackPlaced, JackSelectedHideout, MoveAdvanced
@@ -19,8 +19,6 @@ from events.police_events import PolicePlaced
 from fsm.escape_the_night import EscapeTheNight
 from fsm.level_config import LevelConfig
 from fsm.state import State
-
-OFFICERS = [ActorType.police_1, ActorType.police_2, ActorType.police_3, ActorType.police_4, ActorType.police_5]
 
 
 class Hell(State):

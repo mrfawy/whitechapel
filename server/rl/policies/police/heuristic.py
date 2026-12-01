@@ -1,7 +1,7 @@
 import random
 
 from components.track.actor import Actor
-from rl.encoding import OFFICERS
+from components.track.actor_type import OFFICERS
 from rl.env import WhitechapelEnv
 from rl.policies import board
 from rl.policies.base import Policy

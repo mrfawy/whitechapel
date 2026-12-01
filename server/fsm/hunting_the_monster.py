@@ -9,7 +9,7 @@ from commands.game_commands import Noop
 from commands.police_commands import MovePolice
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
-from components.track.actor_type import ActorType
+from components.track.actor_type import OFFICERS
 from components.track.plan.movement_planner import MovementPlanner
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
@@ -32,15 +32,7 @@ class HuntingTheMonster(State):
         self.id = "HuntingTheMonster"
         self.levelConfig = levelConfig  # prepare the scene
         self.movementPlanner = MovementPlanner(self.trackingFacade, self.graphFacade)
-        self.queue = deque(
-            [
-                ActorType.police_1,
-                ActorType.police_2,
-                ActorType.police_3,
-                ActorType.police_4,
-                ActorType.police_5,
-            ]
-        )
+        self.queue = deque(OFFICERS)
 
         self.ee.on(PoliceMoved.id, self.onPoliceMoved)
 
@@ -90,7 +82,7 @@ class HuntingTheMonster(State):
             emit(self.ee, PoliceMoved(cmd.police, cmd.to))
             self.refreshActiveCrossings()
             # if last police moved, go next state
-            if cmd.police.actorType == ActorType.police_5:
+            if cmd.police.actorType == OFFICERS[-1]:
                 return clues.CluesAndSuspicion(
                     self.ee,
                     self.trackingFacade,

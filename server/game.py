@@ -4,7 +4,7 @@ import uuid
 from pymitter import EventEmitter
 
 from components.graph.graph_facade import GraphFacade
-from components.track.actor_type import ActorType
+from components.track.actor_type import OFFICERS
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import GameReset
@@ -26,13 +26,7 @@ class Game:
         self.options = options
         self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade, options)
         emit(self.ee, GameReset())
-        self.policeColorMap = {
-            ActorType.police_1: "red",
-            ActorType.police_2: "blue",
-            ActorType.police_3: "yellow",
-            ActorType.police_4: "green",
-            ActorType.police_5: "maroon",
-        }
+        self.policeColorMap = dict(zip(OFFICERS, ["red", "blue", "yellow", "green", "maroon"], strict=True))
 
     def getStatus(self):
         if self.fsm.isEndState(self.fsm.currentState):

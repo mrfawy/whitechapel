@@ -6,7 +6,7 @@ import pygame
 from commands.command import Command
 from commands.jack_commands import DeclareEscape, ReportJackEscape, ReportJackMove, ReportJackStuck, SkipDeclare
 from commands.police_commands import PoliceArrest, PoliceSearch
-from components.track.actor_type import ActorType
+from components.track.actor_type import OFFICERS
 from play import Seat, Session, Suggestion
 from play.labels import describe, officerName, spot
 from rl.side import Side
@@ -321,8 +321,7 @@ class Client:
         for loc in d.candidates():
             ring(self.screen, palette.CLICKABLE, xy(loc), 13)
         colors = self.session.game.policeColorMap
-        officers = [ActorType.police_1, ActorType.police_2, ActorType.police_3, ActorType.police_4, ActorType.police_5]
-        for officer, loc in zip(officers, d.officers, strict=False):
+        for officer, loc in zip(OFFICERS, d.officers, strict=False):
             color = pygame.Color(colors[officer])
             circleAlpha(self.screen, (color.r, color.g, color.b, 230), xy(loc), 12)
             num = font(20, True).render(officer.value.split("-")[-1], True, (255, 255, 255))

@@ -1,5 +1,5 @@
 from components.track.actor import Actor
-from rl.encoding import OFFICERS
+from components.track.actor_type import OFFICERS
 from rl.shaping.shaper import Shaper
 from rl.side import Side
 

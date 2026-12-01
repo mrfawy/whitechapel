@@ -10,7 +10,7 @@ from commands.jack_commands import MoveJackNormal, ReportJackEscape, ReportJackM
 from commands.police_commands import MovePolice, PoliceSearch
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
-from components.track.actor_type import ActorType
+from components.track.actor_type import OFFICERS, ActorType
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import NightAdvanced
@@ -84,8 +84,7 @@ def test_officers_on_every_crossing_around_jack_block_his_normal_moves():  # [15
     around = [c for c in gf.getAllCrossings() if jack in gf.adjSpots(c)]
     emit(ee, JackKilled(at=jack))
     emit(ee, JackSelectedHideout(at=gf.getPossibleHideouts()[0]))
-    officers = [ActorType.police_1, ActorType.police_2, ActorType.police_3, ActorType.police_4, ActorType.police_5]
-    for officer, crossing in zip(officers, around, strict=False):
+    for officer, crossing in zip(OFFICERS, around, strict=False):
         emit(ee, PolicePlaced(Actor(actorType=officer), crossing))
     fsm.switchToState(EscapeTheNight(ee, tf, gf, LevelConfig(availableCoachMoves=0, availableAlleyMoves=0)))
     assert not any(isinstance(c, MoveJackNormal) for c in fsm.getAvailableCommands(Actor(actorType=ActorType.jack)))

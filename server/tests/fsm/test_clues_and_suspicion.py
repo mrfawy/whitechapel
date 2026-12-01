@@ -7,7 +7,7 @@ import fsm.escape_the_night as escape
 from commands.police_commands import PoliceArrest, PoliceSearch
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
-from components.track.actor_type import ActorType
+from components.track.actor_type import OFFICERS, ActorType
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import NightAdvanced
@@ -23,13 +23,6 @@ from fsm.game_end_state import GameEndState
 from fsm.game_fsm import GameFSM
 from fsm.level_config import LevelConfig
 
-OFFICERS = [
-    ActorType.police_1,
-    ActorType.police_2,
-    ActorType.police_3,
-    ActorType.police_4,
-    ActorType.police_5,
-]
 # police_1 on a crossing with 3 adjacent spots; the others on 2-spot crossings
 CROSSINGS = ["n11", "n2", "n4", "n8", "n15"]
 

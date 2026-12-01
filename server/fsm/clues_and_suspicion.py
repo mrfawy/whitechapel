@@ -10,7 +10,7 @@ from commands.police_commands import PoliceArrest, PoliceSearch
 from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
 from components.track.actor import Actor
-from components.track.actor_type import ActorType
+from components.track.actor_type import OFFICERS
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import ActorActivated, MultiSpotActivated
@@ -47,15 +47,7 @@ class CluesAndSuspicion(State):
         super().__init__(ee, trackingFacade, graphFacade)
         self.id = "CluesAndSuspicion"
         self.levelConfig = levelConfig
-        self.queue = deque(
-            [
-                ActorType.police_1,
-                ActorType.police_2,
-                ActorType.police_3,
-                ActorType.police_4,
-                ActorType.police_5,
-            ]
-        )
+        self.queue = deque(OFFICERS)
         self.searched: list[JackLocation] = []  # inspected (empty) by this officer
         self.searching = False  # committed to searching: arrest no longer allowed
 

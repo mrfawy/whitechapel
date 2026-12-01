@@ -3,8 +3,8 @@ highlighted board locations and on panel buttons, under a headless display."""
 
 import pygame
 
-from commands.PoliceCommands import PoliceArrest, PoliceSearch
-from Game import GameStatus
+from commands.police_commands import PoliceArrest, PoliceSearch
+from game import GameStatus
 from play import Seat, Session
 from rl.side import Side
 from tests.bounded import steps
@@ -177,7 +177,7 @@ def test_watching_steps_when_paused():
 
 
 def test_the_belief_button_cycles_off_location_hideout_and_is_kept_for_a_new_game():
-    from ui.UIBelief import BeliefView
+    from ui.belief_layer import BeliefView
 
     c = client(lambda: Session.assistPolice(seed=3))
     assert c.beliefView == BeliefView.off
@@ -195,7 +195,7 @@ def test_the_belief_button_cycles_off_location_hideout_and_is_kept_for_a_new_gam
 
 
 def test_the_overlay_strength_follows_the_probability():
-    from ui.UIBelief import UIBelief
+    from ui.belief_layer import UIBelief
 
     assert UIBelief.strength(0.30) == UIBelief.strength(0.9) == 1.0  # 30% and up: fully opaque
     assert UIBelief.strength(0.01) < 0.2 < 0.5 < UIBelief.strength(0.10) < 1.0

@@ -1,13 +1,13 @@
 import random
 
-from commands.Command import Command
-from commands.GameCommands import NightSetup
-from commands.PoliceCommands import PoliceArrest, PoliceSearch
-from components.track.Actor import Actor
-from events.GameEvent import ActorType
-from fsm.GameOptions import GameOptions
-from fsm.Hell import Hell
-from Game import Game, GameStatus
+from commands.command import Command
+from commands.game_commands import NightSetup
+from commands.police_commands import PoliceArrest, PoliceSearch
+from components.track.actor import Actor
+from events.game_events import ActorType
+from fsm.game_options import GameOptions
+from fsm.hell import Hell
+from game import Game, GameStatus
 from play.labels import describe
 from play.policy_view import PolicyView
 from play.seat import Seat

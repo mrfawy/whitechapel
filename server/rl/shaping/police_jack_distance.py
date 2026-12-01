@@ -1,4 +1,4 @@
-from commands.PoliceCommands import PoliceActor
+from commands.police_commands import PoliceActor
 from components.track.belief.board_cache import crossingDistances, distances
 from rl.encoding import OFFICERS
 from rl.shaping.shaper import Shaper

@@ -5,7 +5,7 @@ import pygame
 from play import Suggestion
 from ui import palette
 from ui.client.button import Button
-from ui.UIEventLog import EventLog, readable
+from ui.event_log import EventLog, readable
 from ui.utils import HEIGHT, PANEL, WIDTH, font, legendItem
 
 BG = (24, 24, 28)

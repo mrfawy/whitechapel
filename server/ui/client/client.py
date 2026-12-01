@@ -3,26 +3,26 @@ from collections.abc import Callable
 
 import pygame
 
-from commands.Command import Command
-from commands.JackCommands import DeclareEscape, ReportJackEscape, ReportJackMove, ReportJackStuck, SkipDeclare
-from commands.PoliceCommands import PoliceArrest, PoliceSearch
-from events.GameEvent import ActorType
+from commands.command import Command
+from commands.jack_commands import DeclareEscape, ReportJackEscape, ReportJackMove, ReportJackStuck, SkipDeclare
+from commands.police_commands import PoliceArrest, PoliceSearch
+from events.game_events import ActorType
 from play import Seat, Session, Suggestion
 from play.labels import describe, officerName, spot
 from rl.side import Side
 from ui import palette
+from ui.belief_layer import BeliefView, UIBelief
 from ui.client.button import Button
 from ui.client.client_panel import ClientPanel
 from ui.client.picking import nearest
 from ui.client.setup_draft import SetupDraft
 from ui.client.turn_input import TurnInput
-from ui.UIBelief import BeliefView, UIBelief
-from ui.UIBoardMarks import UIBoardMarks
-from ui.UIEventLog import EventLog
-from ui.UIJack import UIJack
-from ui.UIMove import UIMove
-from ui.UINight import UINight
-from ui.UIPolice import UIPolice
+from ui.event_log import EventLog
+from ui.jack_layer import UIJack
+from ui.marks_layer import UIBoardMarks
+from ui.move_track import UIMove
+from ui.night_track import UINight
+from ui.police_layer import UIPolice
 from ui.utils import HEIGHT, PANEL, WIDTH, circleAlpha, font, image, marker, ring, startPygame, xy
 
 JACK = (255, 140, 0)

@@ -28,10 +28,10 @@ from collections.abc import Sequence
 
 from pettingzoo import AECEnv
 
-from components.track.Actor import Actor
-from events.GameEvent import ActorType
-from fsm.GameEndState import GameStatusReason
-from Game import Game, GameStatus
+from components.track.actor import Actor
+from events.game_events import ActorType
+from fsm.game_end_state import GameStatusReason
+from game import Game, GameStatus
 from rl.encoding import Encoding
 from rl.outcome import Outcome
 from rl.potentials import Potentials

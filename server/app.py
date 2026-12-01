@@ -1,14 +1,14 @@
 from flask import Flask
 from flask_socketio import SocketIO, emit, join_room
 
-import GraphLoader as gl
-import GraphTraversal as gt
-from commands.JackCommands import MoveJackNormal
-from commands.PoliceCommands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
-from fsm.CluesAndSuspicion import CluesAndSuspicion
-from fsm.EscapeTheNight import EscapeTheNight
-from fsm.HuntingTheMonster import HuntingTheMonster
-from Game import Game
+import graph_loader
+import graph_traversal
+from commands.jack_commands import MoveJackNormal
+from commands.police_commands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
+from fsm.clues_and_suspicion import CluesAndSuspicion
+from fsm.escape_the_night import EscapeTheNight
+from fsm.hunting_the_monster import HuntingTheMonster
+from game import Game
 
 app = Flask(__name__)
 socketio = SocketIO(app, cors_allowed_origins="*", debug=True)
@@ -54,7 +54,7 @@ def board():
     if game:
         emit(
             "board",
-            gl.getGraphAsJson(game.graphFacade.gBoard.gBoard, ignorePoints=False),
+            graph_loader.getGraphAsJson(game.graphFacade.gBoard.gBoard, ignorePoints=False),
             to=game.id,
         )
 
@@ -65,7 +65,7 @@ def boardPolice():
     if game:
         emit(
             "board/police",
-            gl.getGraphAsJson(game.graphFacade.gPolice.gPolice),
+            graph_loader.getGraphAsJson(game.graphFacade.gPolice.gPolice),
             to=game.id,
         )
 
@@ -74,7 +74,7 @@ def boardPolice():
 def boardJack():
     global game
     if game:
-        emit("board/jack", gl.getGraphAsJson(game.graphFacade.gJack.gJack), to=game.id)
+        emit("board/jack", graph_loader.getGraphAsJson(game.graphFacade.gJack.gJack), to=game.id)
 
 
 @socketio.on("move/jack")
@@ -149,8 +149,8 @@ def degreeJack():
 def shortestPaths(source, target):
     global game
     paths = [
-        gl.getPathAsJson(p)
-        for p in gt.allShortestPaths(
+        graph_loader.getPathAsJson(p)
+        for p in graph_traversal.allShortestPaths(
             game.graphFacade.gBoard.gBoard,
             game.graphFacade.gJack.gJack,
             game.graphFacade.gPolice.gPolice,
@@ -165,7 +165,10 @@ def shortestPaths(source, target):
 @socketio.on("path/simple")
 def simplePaths(source, target, cutoff):
     global game
-    paths = [gl.getPathAsJson(p) for p in gt.allSimplePaths(game.graphFacade.gJack.gJack, source, target, int(cutoff))]
+    paths = [
+        graph_loader.getPathAsJson(p)
+        for p in graph_traversal.allSimplePaths(game.graphFacade.gJack.gJack, source, target, int(cutoff))
+    ]
     emit("path/simple", paths)
 
 
@@ -175,7 +178,7 @@ def getMincut(source, target):
     res = {
         "source": source,
         "target": target,
-        "nodes": gt.minCuts(game.graphFacade.gJack.gJack, source, target),
+        "nodes": graph_traversal.minCuts(game.graphFacade.gJack.gJack, source, target),
     }
 
     emit("mincut", res)
@@ -186,7 +189,7 @@ def findAlleyAdjacentSpots(spotId):
     global game
     response = {
         "source": [spotId],
-        "alley": gt.findAlleyAdjacentSpots(game.graphFacade.gJack.gJack, spotId),
+        "alley": graph_traversal.findAlleyAdjacentSpots(game.graphFacade.gJack.gJack, spotId),
     }
     emit("alley", response)
 

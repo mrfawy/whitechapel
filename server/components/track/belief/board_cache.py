@@ -4,7 +4,7 @@ changes, so each is computed once per process."""
 import networkx as nx
 import numpy as np
 
-from components.graph.GraphFacade import GraphFacade
+from components.graph.graph_facade import GraphFacade
 
 _DIST: np.ndarray | None = None  # spot-to-spot shortest path lengths, by spot idx
 _ADJ: dict[int, list[int]] = {}  # spot idx -> adjacent spot idxs (police ignored)

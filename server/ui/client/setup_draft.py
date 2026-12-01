@@ -1,5 +1,5 @@
-from commands.GameCommands import NightSetup
-from fsm.Hell import Hell
+from commands.game_commands import NightSetup
+from fsm.hell import Hell
 
 
 class SetupDraft:

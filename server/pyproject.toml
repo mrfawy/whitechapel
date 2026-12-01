@@ -84,9 +84,7 @@ select = [
 # The project's naming convention (doc/refactor-plan.md): camelCase functions, methods,
 # variables and fields; PascalCase classes; snake_case files.
 ignore = [
-    "N802", "N803", "N806", "N815", "N816",
-    # until the snake_case file renames (doc/refactor-plan.md, PR 3)
-    "N999", "N812", "N813",
+    "N802", "N803", "N806", "N812", "N815", "N816",
     # `class X(str, Enum)` stays: StrEnum changes what str() of a member returns
     "UP042",
 ]
@@ -98,7 +96,7 @@ ignore = [
 
 [tool.ruff.lint.flake8-bugbear]
 # frozen dataclasses: safe as default arguments
-extend-immutable-calls = ["fsm.GameOptions.GameOptions", "rl.networks.network_spec.NetworkSpec", "rl.networks.NetworkSpec"]
+extend-immutable-calls = ["fsm.game_options.GameOptions", "rl.networks.network_spec.NetworkSpec", "rl.networks.NetworkSpec"]
 
 [tool.pyright]
 include = ["."]

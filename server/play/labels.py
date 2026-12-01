@@ -4,9 +4,9 @@ Spots are named by their number on the printed board (1-195, their `label`).
 Crossings have no number: they're picked and shown on the board, never named.
 Internal ids (n254) never show."""
 
-from commands.Command import Command
-from commands.GameCommands import NightSetup
-from commands.JackCommands import (
+from commands.command import Command
+from commands.game_commands import NightSetup
+from commands.jack_commands import (
     DeclareEscape,
     MoveJackAlley,
     MoveJackCoach,
@@ -16,7 +16,7 @@ from commands.JackCommands import (
     ReportJackStuck,
     SkipDeclare,
 )
-from commands.PoliceCommands import MovePolice, PoliceArrest, PoliceSearch
+from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 
 
 def spot(loc) -> str:

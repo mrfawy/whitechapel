@@ -2,15 +2,15 @@
 
 import inspect
 
-import events.GameEvent
-import events.JackEvent
-import events.LevelEvent
-import events.PoliceEvent
-from events.GameEvent import Event
+import events.game_events
+import events.jack_events
+import events.level_events
+import events.police_events
+from events.game_events import Event
 
 
 def allEvents() -> list[type[Event]]:
-    modules = (events.GameEvent, events.JackEvent, events.LevelEvent, events.PoliceEvent)
+    modules = (events.game_events, events.jack_events, events.level_events, events.police_events)
     return [
         c for m in modules for c in vars(m).values() if inspect.isclass(c) and issubclass(c, Event) and c is not Event
     ]

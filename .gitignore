@@ -8,7 +8,7 @@ __pycache__/
 .ruff_cache/
 server/.venv/
 
-# the game's log (Game.py)
+# the game's log (game.py)
 server/log.log
 
 # the client's lockfile (npm install writes it)

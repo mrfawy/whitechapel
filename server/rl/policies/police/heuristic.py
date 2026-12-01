@@ -1,6 +1,6 @@
 import random
 
-from commands.PoliceCommands import PoliceActor
+from commands.police_commands import PoliceActor
 from rl.encoding import OFFICERS
 from rl.env import WhitechapelEnv
 from rl.policies import board

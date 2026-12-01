@@ -5,16 +5,16 @@ import random
 
 import pytest
 
-from commands.GameCommands import NightSetup
-from commands.JackCommands import MoveJackNormal, ReportJackEscape, ReportJackMove, ReportJackStuck
-from commands.PoliceCommands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
-from events.JackEvent import MoveKind
-from fsm.CluesAndSuspicion import CluesAndSuspicion
-from fsm.EscapeTheNight import EscapeTheNight
-from fsm.GameOptions import GameOptions
-from fsm.Hell import Hell
-from fsm.HuntingTheMonster import HuntingTheMonster
-from Game import Game, GameStatus
+from commands.game_commands import NightSetup
+from commands.jack_commands import MoveJackNormal, ReportJackEscape, ReportJackMove, ReportJackStuck
+from commands.police_commands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
+from events.jack_events import MoveKind
+from fsm.clues_and_suspicion import CluesAndSuspicion
+from fsm.escape_the_night import EscapeTheNight
+from fsm.game_options import GameOptions
+from fsm.hell import Hell
+from fsm.hunting_the_monster import HuntingTheMonster
+from game import Game, GameStatus
 from tests.bounded import steps
 
 ENTERED = GameOptions(setupEntered=True)

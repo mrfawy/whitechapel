@@ -1,9 +1,9 @@
 """Board locations and actors compare by identity of what they name, and are
 simply unequal to anything else (None included)."""
 
-from components.graph.GraphFacade import GraphFacade
-from components.track.Actor import Actor
-from events.GameEvent import ActorType
+from components.graph.graph_facade import GraphFacade
+from components.track.actor import Actor
+from events.game_events import ActorType
 
 
 def test_a_location_is_equal_to_the_same_location_only():

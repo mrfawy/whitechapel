@@ -5,7 +5,7 @@ from functools import lru_cache
 import numpy as np
 import torch
 
-from components.graph.GraphFacade import GraphFacade
+from components.graph.graph_facade import GraphFacade
 
 RELATIONS = ("board", "jack", "police")
 

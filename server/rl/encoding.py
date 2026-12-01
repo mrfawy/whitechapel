@@ -16,22 +16,22 @@ network (flatten) or a graph network (one row per node). All values are in [0, 1
 import numpy as np
 from gymnasium import spaces
 
-from commands.Command import Command
-from commands.JackCommands import (
+from commands.command import Command
+from commands.jack_commands import (
     DeclareEscape,
     MoveJackAlley,
     MoveJackCoach,
     MoveJackNormal,
     SkipDeclare,
 )
-from commands.PoliceCommands import MovePolice, PoliceActor, PoliceSearch
-from components.graph.GraphFacade import GraphFacade
+from commands.police_commands import MovePolice, PoliceActor, PoliceSearch
+from components.graph.graph_facade import GraphFacade
 from components.track.belief.board_cache import distances
-from events.GameEvent import ActorType
-from events.JackEvent import MoveKind
-from fsm.CluesAndSuspicion import CluesAndSuspicion
-from fsm.EscapeTheNight import EscapeTheNight
-from fsm.HuntingTheMonster import HuntingTheMonster
+from events.game_events import ActorType
+from events.jack_events import MoveKind
+from fsm.clues_and_suspicion import CluesAndSuspicion
+from fsm.escape_the_night import EscapeTheNight
+from fsm.hunting_the_monster import HuntingTheMonster
 from rl.side import Side
 
 OFFICERS = [

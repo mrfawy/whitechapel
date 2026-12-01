@@ -5,23 +5,23 @@ an entered setup so every position is known."""
 import pytest
 from pymitter import EventEmitter
 
-from commands.GameCommands import NightSetup
-from commands.JackCommands import MoveJackNormal, ReportJackEscape, ReportJackMove
-from commands.PoliceCommands import MovePolice, PoliceActor, PoliceSearch
-from components.graph.GraphFacade import GraphFacade
-from components.track.Actor import Actor
-from components.track.TrackingFacade import TrackingFacade
-from events.GameEvent import ActorType, NightAdvanced
-from events.JackEvent import JackKilled, JackMoved, JackPlaced, JackSelectedHideout
-from events.PoliceEvent import PolicePlaced
-from fsm.CluesAndSuspicion import CluesAndSuspicion
-from fsm.EscapeTheNight import EscapeTheNight
-from fsm.GameFSM import GameFSM
-from fsm.GameOptions import GameOptions
-from fsm.Hell import Hell
-from fsm.HuntingTheMonster import HuntingTheMonster
-from fsm.LevelConfig import LevelConfig
-from Game import Game
+from commands.game_commands import NightSetup
+from commands.jack_commands import MoveJackNormal, ReportJackEscape, ReportJackMove
+from commands.police_commands import MovePolice, PoliceActor, PoliceSearch
+from components.graph.graph_facade import GraphFacade
+from components.track.actor import Actor
+from components.track.tracking_facade import TrackingFacade
+from events.game_events import ActorType, NightAdvanced
+from events.jack_events import JackKilled, JackMoved, JackPlaced, JackSelectedHideout
+from events.police_events import PolicePlaced
+from fsm.clues_and_suspicion import CluesAndSuspicion
+from fsm.escape_the_night import EscapeTheNight
+from fsm.game_fsm import GameFSM
+from fsm.game_options import GameOptions
+from fsm.hell import Hell
+from fsm.hunting_the_monster import HuntingTheMonster
+from fsm.level_config import LevelConfig
+from game import Game
 from tests.bounded import steps
 
 ENTERED = GameOptions(setupEntered=True)

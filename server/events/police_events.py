@@ -1,0 +1,32 @@
+from commands.police_commands import PoliceActor
+from components.graph.police_location import PoliceLocation
+from events.game_events import Event
+
+
+class PolicePlaced(Event):
+    id = "police.placed"
+
+    def __init__(self, actor: PoliceActor, at: PoliceLocation):
+        super().__init__()
+        self.actor = actor
+        self.at = at
+
+
+class ArrestFailed(Event):
+    """Public: an arrest was attempted at `at` and Jack was not there."""
+
+    id = "police.arrest.failed"
+
+    def __init__(self, police: PoliceActor, at):
+        super().__init__()
+        self.police = police
+        self.at = at
+
+
+class PoliceMoved(Event):
+    id = "police.moved"
+
+    def __init__(self, police: PoliceActor, to: PoliceLocation):
+        super().__init__()
+        self.police = police
+        self.to = to

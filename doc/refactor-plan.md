@@ -35,8 +35,8 @@ A behaviour-preserving refactor for readability, organisation and maintainabilit
 
 ## PR 3: file names (snake_case) and package layout
 
-- [ ] Every module renamed to snake_case (`Game.py` → `game.py`, `GraphLoader.py` → …, `fsm/EscapeTheNight.py` → …, `ui/UIBelief.py` → …), imports updated, `__init__.py` in every package.
-- [ ] Tests mirror the source layout; a `conftest.py` with shared engine fixtures.
+- [x] Every module renamed to snake_case (73 files, `git mv`: `Game.py` → `game.py`, `fsm/EscapeTheNight.py` → `fsm/escape_the_night.py`; the catalogs `events/game_events.py`, `commands/jack_commands.py`; the old renderer `ui/belief_layer.py`, `ui/watch_panel.py`, …), imports and readable module aliases updated (`hell`, `hunting`, `clues`, `escape` instead of `h`, `hm`, `cl`, `es`), `__init__.py` in every package; ruff's module-name rules are on.
+- [x] Tests mirror the source layout (`tests/components/graph/`); shared engine fixtures come with PR 4's value types.
 
 ## PR 4: engine data types and structure
 

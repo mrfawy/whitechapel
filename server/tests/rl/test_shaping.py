@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 import torch
 
-from commands.PoliceCommands import PoliceActor
-from components.graph.GraphFacade import GraphFacade
+from commands.police_commands import PoliceActor
+from components.graph.graph_facade import GraphFacade
 from components.track.belief.board_cache import crossingDistances, distances
 from rl.encoding import OFFICERS, PRIVILEGED
 from rl.env import WhitechapelEnv

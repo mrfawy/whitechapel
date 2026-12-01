@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from pettingzoo.test import api_test
 
-from commands.PoliceCommands import PoliceActor
+from commands.police_commands import PoliceActor
 from components.track.belief.board_cache import distances
 from rl.env import WhitechapelEnv
 from rl.outcome import Outcome

@@ -11,16 +11,16 @@ from sys import exit
 
 import pygame
 
-from Game import Game
-from ui.UIBelief import BeliefView, UIBelief
-from ui.UIBoardMarks import UIBoardMarks
-from ui.UIEventLog import EventLog
-from ui.UIJack import UIJack
-from ui.UIMove import UIMove
-from ui.UINight import UINight
-from ui.UIPanel import UIPanel
-from ui.UIPolice import UIPolice
+from game import Game
+from ui.belief_layer import BeliefView, UIBelief
+from ui.event_log import EventLog
+from ui.jack_layer import UIJack
+from ui.marks_layer import UIBoardMarks
+from ui.move_track import UIMove
+from ui.night_track import UINight
+from ui.police_layer import UIPolice
 from ui.utils import HEIGHT, PANEL, WIDTH, image, startPygame
+from ui.watch_panel import UIPanel
 
 
 class UI:

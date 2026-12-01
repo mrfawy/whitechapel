@@ -1,6 +1,6 @@
-from components.track.Actor import Actor
-from events.GameEvent import ActorType
-from Game import Game
+from components.track.actor import Actor
+from events.game_events import ActorType
+from game import Game
 from rl.encoding import Encoding
 from rl.side import Side
 

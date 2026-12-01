@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from commands.Command import Command
+from commands.command import Command
 
 
 @dataclass

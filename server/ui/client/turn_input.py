@@ -1,5 +1,5 @@
-from commands.Command import Command
-from commands.PoliceCommands import PoliceArrest, PoliceSearch
+from commands.command import Command
+from commands.police_commands import PoliceArrest, PoliceSearch
 from play import Session
 
 

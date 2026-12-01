@@ -1,0 +1,93 @@
+"""Each side's deployment pick (deployment.py, make league-best)."""
+
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("tianshou")  # needs the train group
+
+from rl.side import Side
+from tests.rl.league.helpers import generationOf, networkVsBots, newLeague
+from training.league.deployment import deploymentScores, export
+from training.league.models import Role
+from training.league.standings import standings
+
+
+def test_deployment_scores_rate_every_active_main_against_every_opponent_it_played(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots, exploiters=False)
+    lg.run(generations=2)
+    r = lg.registry
+    scores = deploymentScores(r, Side.jack)
+    assert {s.player.id for s in scores} == {p.id for p in r.players(Side.jack) if p.role == Role.main}
+    for score in scores:  # random police 80%, heuristic 30%, police networks 50%
+        played = {m.policeId for m in r.matches() if m.jackId == score.player.id}
+        assert score.opponents == len(played)
+        assert score.worstCase == pytest.approx(0.3)
+        assert 0.3 < score.average < 0.8
+
+
+def test_deployment_scores_count_opponents_since_pruned(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots, maxNetworks=2, pruneAfter=1)
+    lg.run(generations=3)
+    r = lg.registry
+    for score in deploymentScores(r, Side.police):
+        played = {m.jackId for m in r.matches() if m.policeId == score.player.id}
+        assert score.opponents == len(played) > len(r.players(Side.jack))  # some opponents were pruned since
+
+
+def test_deployment_scores_leave_out_pruned_mains(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots, maxNetworks=0, pruneAfter=1)
+    lg.run(generations=3)
+    r = lg.registry
+    for side in Side:
+        mains = [p for p in r.players(side, activeOnly=False) if p.role == Role.main]
+        retired = {p.id for p in mains if not p.active}
+        assert retired  # some mains were pruned ...
+        assert {s.player.id for s in deploymentScores(r, side)} == {p.id for p in mains if p.active}  # ... and left out
+
+
+def test_deployment_scores_put_the_best_worst_case_first(tmp_path):
+    def laterPoliceMainsHoldBetter(jack: str, police: str) -> float:
+        generation = generationOf(police)
+        if generation is not None and "/runs/" in police and "exploiter" not in police:
+            return 0.6 - 0.2 * generation  # generation 1 concedes 40%, generation 2 concedes 20%
+        return networkVsBots(jack, police)
+
+    lg = newLeague(tmp_path, score=laterPoliceMainsHoldBetter, exploiters=False)
+    lg.run(generations=2)
+    scores = deploymentScores(lg.registry, Side.police)
+    assert [s.player.generation for s in scores] == [2, 1]
+    assert [s.worstCase for s in scores] == [pytest.approx(0.8), pytest.approx(0.6)]
+
+
+def test_export_copies_each_sides_pick_with_a_summary(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots)
+    lg.run(generations=2)
+    r = lg.registry
+    summary = export(r, tmp_path / "deploy")
+    for side in Side:
+        pick = deploymentScores(r, side)[0]
+        copied = tmp_path / "deploy" / f"{side.value}.pt"
+        assert copied.read_bytes() == Path(str(pick.player.path)).read_bytes()
+        assert f"{side.value}: {pick.player.name}" in summary and f"worst case {pick.worstCase:.0%}" in summary
+    assert (tmp_path / "deploy" / "pick.txt").read_text() == summary + "\n"
+
+
+def test_export_before_any_generation_says_so(tmp_path):
+    lg = newLeague(tmp_path)
+    lg.bootstrap()
+    summary = export(lg.registry, tmp_path / "deploy")
+    assert "jack: no main yet" in summary and "police: no main yet" in summary
+    assert not (tmp_path / "deploy" / "jack.pt").exists()
+
+
+def test_standings_list_the_deployment_pick(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots, exploiters=False)
+    lg.run(generations=1)
+    lines = standings(lg.registry).splitlines()
+    header = next(i for i, line in enumerate(lines) if line.startswith("jack deployment pick"))
+    main = lg.registry.latestChampion(Side.jack)
+    worst, average, opponents, name, path = lines[header + 1].split()
+    assert (worst, name, path) == ("30%", main.name, main.path) and int(opponents) == len(
+        lg.registry.players(Side.police)
+    )

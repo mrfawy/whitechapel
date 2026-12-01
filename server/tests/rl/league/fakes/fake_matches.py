@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from tests.rl.league_fakes.specs import specOf
+from tests.rl.league.fakes.specs import specOf
 from training.league.match_result import MatchResult
 
 

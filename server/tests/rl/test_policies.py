@@ -1,15 +1,20 @@
-"""Policies (rl/policies): the interface, the scripted ones, and making them by name."""
+"""Policies (rl/policies): the interface, the scripted ones, making them by name,
+and the league's opponent mix (PolicyMix)."""
 
+import pickle
 import random
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from rl.env import WhitechapelEnv
 from rl.outcome import Outcome
-from rl.policies import REGISTRY, Policy, make, names
+from rl.policies import REGISTRY, Policy, PolicyMix, make, names
 from rl.side import Side
 from rl.whole_game import playWholeGame
+from tests.rl.fixed_policy import FixedPolicy
+from training.league import matches
 
 
 def play(jack, police, seed, singleNight=True, onJackTurn=None) -> WhitechapelEnv:
@@ -136,3 +141,90 @@ def test_heuristic_police_catch_more_than_random_police():
 
     # whole games: the heuristic police's hideout belief narrows night after night
     assert arrests("heuristic") > arrests("random") + 0.3
+
+
+# ---------- PolicyMix: one of several policies per episode ----------
+
+
+def plainNetwork(folder: Path, side: Side) -> Path:
+    """A small network with random weights, saved as a checkpoint (needs the train group)."""
+    pytest.importorskip("torch")
+    from rl.checkpoint import Checkpoint  # torch only here: the other tests here run without it
+    from rl.networks import NetworkSpec
+
+    path = folder / f"plain-{side.value}.pt"
+    Checkpoint.new(side, NetworkSpec(hidden=8), {"run": path.stem}).save(path)
+    return path
+
+
+def test_policy_mix_draws_one_member_per_episode_and_pickles():
+    mix = PolicyMix([make(Side.police, "random"), make(Side.police, "heuristic")], [1, 3])
+    assert mix.side == Side.police and mix.readsBelief and mix.weights == [0.25, 0.75]
+    rng, seen = random.Random(0), set()
+    for _ in range(40):
+        mix.startEpisode(rng)
+        seen.add(mix.current.name)
+    assert seen == {"RandomPolicy", "HeuristicPolice"}
+    assert pickle.loads(pickle.dumps(mix)).weights == [0.25, 0.75]
+
+
+def test_policy_mix_draws_follow_the_weights():
+    members = [FixedPolicy(Side.jack, i) for i in range(3)]
+    mix = PolicyMix(members, [2, 3, 5])
+    rng, counts = random.Random(1), [0, 0, 0]
+    for _ in range(2000):
+        mix.startEpisode(rng)
+        counts[mix.act(None, rng)] += 1
+    assert [c / 2000 for c in counts] == pytest.approx([0.2, 0.3, 0.5], abs=0.035)
+    assert [m.episodes for m in members] == counts  # only the drawn member starts an episode
+
+
+def test_policy_mix_normalises_weights_and_never_draws_a_zero_weight():
+    mix = PolicyMix([FixedPolicy(Side.police, 0), FixedPolicy(Side.police, 1)], [0, 7])
+    assert mix.weights == [0.0, 1.0] and mix.name == "mix of 2"
+    rng = random.Random(0)
+    for _ in range(50):
+        mix.startEpisode(rng)
+        assert mix.act(None, rng) == 1
+    assert sum(PolicyMix([FixedPolicy(Side.jack, 0)] * 3, [0.1, 0.2, 0.3]).weights) == pytest.approx(1.0)
+
+
+def test_policy_mix_is_reproducible_for_a_seed():
+    def draws(seed):
+        mix, rng = PolicyMix([FixedPolicy(Side.jack, i) for i in range(4)], [1, 1, 1, 1]), random.Random(seed)
+        out = []
+        for _ in range(30):
+            mix.startEpisode(rng)
+            out.append(mix.act(None, rng))
+        return out
+
+    assert draws(3) == draws(3) and draws(3) != draws(4)
+
+
+def test_policy_mix_rejects_bad_members():
+    with pytest.raises(ValueError, match="one side"):
+        PolicyMix([FixedPolicy(Side.jack, 0), FixedPolicy(Side.police, 0)], [1, 1])
+    with pytest.raises(ValueError):
+        PolicyMix([], [])
+    with pytest.raises(ValueError):
+        PolicyMix([FixedPolicy(Side.jack, 0)], [1, 2])
+
+
+def test_policy_mix_reads_the_belief_iff_a_member_does(tmp_path):
+    assert not PolicyMix([make(Side.police, "random")], [1]).readsBelief
+    assert PolicyMix([make(Side.police, "random"), make(Side.police, "heuristic")], [9, 1]).readsBelief
+    assert not PolicyMix([make(Side.jack, n) for n in names(Side.jack)], [1] * len(names(Side.jack))).readsBelief
+    police = make(Side.police, str(plainNetwork(tmp_path, Side.police)))
+    jack = make(Side.jack, str(plainNetwork(tmp_path, Side.jack)))
+    assert PolicyMix([make(Side.police, "random"), police], [1, 1]).readsBelief
+    assert not PolicyMix([make(Side.jack, "random"), jack], [1, 1]).readsBelief
+
+
+def test_policy_mix_plays_real_games_and_pickles(tmp_path):
+    net = make(Side.police, str(plainNetwork(tmp_path, Side.police)))
+    mix = PolicyMix([make(Side.police, "heuristic"), net], [1, 1])
+    copy = pickle.loads(pickle.dumps(mix))
+    assert copy.weights == mix.weights and [m.name for m in copy.members] == [m.name for m in mix.members]
+    assert copy.readsBelief and copy.side == Side.police
+    res = matches.play(make(Side.jack, "shortest_path"), copy, games=2, seed=5)
+    assert res.games == 2

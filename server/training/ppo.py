@@ -1,10 +1,13 @@
 """The learner: masked PPO (Tianshou 2.0) over the actor and critic, as the
 PPOConfig says."""
 
+from typing import cast
+
 from gymnasium import spaces
 from tianshou.algorithm.modelfree.ppo import PPO
 from tianshou.algorithm.modelfree.reinforce import ProbabilisticActorPolicy
 from tianshou.algorithm.optim import AdamOptimizerFactory
+from tianshou.utils.net.common import ActionReprNet
 from torch import nn
 from torch.distributions import Categorical
 
@@ -23,8 +26,8 @@ def ppo(
     policy, trained by PPO with the critic."""
     policy = ProbabilisticActorPolicy(
         # Tianshou types its actors as its own classes; ours (rl/networks) are plain
-        # torch modules with the same call: obs -> (logits, state)
-        actor=actor,  # pyright: ignore[reportArgumentType]
+        # torch modules with the same call (obs -> (logits, state)), so typed as its base
+        actor=cast(ActionReprNet, actor),
         dist_fn=lambda logits: Categorical(logits=logits),
         action_space=actionSpace,
         observation_space=observationSpace,

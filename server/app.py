@@ -20,6 +20,7 @@ illegal (the game stays as it was).
 import logging
 from collections.abc import Callable
 from itertools import islice
+from typing import Any, cast
 
 import networkx as nx
 from flask import Flask, request
@@ -52,8 +53,10 @@ NO_GAME = "No game here yet: start a new game"
 
 
 def socketId() -> str:
-    """The socket whose event is being handled (Flask-SocketIO sets it on the request)."""
-    return request.sid  # pyright: ignore[reportAttributeAccessIssue]
+    """The socket whose event is being handled (Flask-SocketIO sets it on the request;
+    Flask's request type doesn't declare it)."""
+    sid: str = cast(Any, request).sid
+    return sid
 
 
 def enter(roomId: str):

@@ -55,3 +55,80 @@ def test_a_room_ignores_a_command_it_was_not_given():
     state = room.state()
     assert room.play(lambda session: None) is None
     assert room.state() == state
+
+
+# ---------- closing abandoned rooms ----------
+
+
+class FakeClock:
+    """Seconds that pass only when a test says so."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def roomsWithClock(grace: float = 600) -> tuple[Rooms, FakeClock]:
+    clock = FakeClock()
+    return Rooms(graceSeconds=grace, clock=clock), clock
+
+
+def test_an_emptied_room_keeps_its_game_through_the_grace_period():  # a refresh, a dropped connection
+    rooms, clock = roomsWithClock()
+    room = rooms.newGame("a")
+    rooms.join("s1", "a")
+    rooms.leave("s1")
+    clock.now = 599
+    assert rooms.find("a") is room
+    rooms.join("s2", "a")  # back, under a new socket
+    clock.now = 10_000
+    assert rooms.find("a") is room  # someone is in it: it stays, however long
+
+
+def test_a_room_nobody_is_in_closes_after_the_grace_period():
+    rooms, clock = roomsWithClock()
+    rooms.newGame("a")
+    rooms.join("s1", "a")
+    rooms.leave("s1")
+    clock.now = 600
+    assert rooms.find("a") is None and len(rooms) == 0
+
+
+def test_a_room_stays_open_while_anyone_is_in_it():
+    rooms, clock = roomsWithClock()
+    room = rooms.newGame("a")
+    rooms.join("s1", "a")
+    rooms.join("s2", "a")
+    rooms.leave("s1")
+    clock.now = 10_000
+    assert rooms.find("a") is room
+
+
+def test_leaving_for_another_room_starts_the_old_ones_grace_period():
+    rooms, clock = roomsWithClock()
+    rooms.newGame("a")
+    rooms.join("s1", "a")
+    clock.now = 100
+    rooms.newGame("b")
+    rooms.join("s1", "b")
+    clock.now = 699
+    assert rooms.find("a") is not None
+    clock.now = 700
+    assert rooms.find("a") is None and rooms.find("b") is not None
+
+
+def test_a_game_started_but_never_joined_closes_too():
+    rooms, clock = roomsWithClock()
+    rooms.newGame("a")
+    clock.now = 600
+    assert rooms.find("a") is None
+
+
+def test_a_new_game_in_a_closed_room_starts_afresh():
+    rooms, clock = roomsWithClock()
+    old = rooms.newGame("a")
+    clock.now = 600
+    new = rooms.newGame("a")
+    assert new is not old and rooms.find("a") is new

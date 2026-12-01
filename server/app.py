@@ -1,6 +1,8 @@
 """The web server: the socket API the React client (../client) plays through.
 
 One game per room (`web/rooms.py`), each a play session behind its room's lock.
+A room nobody is in closes after a grace period (10 minutes), so a refresh or a
+dropped connection finds its game again.
 A socket plays in the room it last started a game in (`newGame`) or asked about
 (`gameState`); the move events act on that room's game and answer with its new
 state, sent to the whole room, or with a toast to the sender when the move is

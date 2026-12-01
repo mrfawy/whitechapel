@@ -102,7 +102,7 @@ class Encoding:
         self.yellow = np.zeros(self.C, np.float32)
         self.yellow[[c.idx for c in gf.getMarkedSpots_yellow()]] = 1
         d = gf.board.spotDistances.astype(np.float32)  # spot-to-spot path lengths
-        self.distance = np.minimum(d / d[d < 10_000].max(), 1.0)  # unreachable -> 1
+        self.distance = np.minimum(d / gf.board.longestPath, 1.0)  # unreachable -> 1
 
     # ---------- actions ----------
 

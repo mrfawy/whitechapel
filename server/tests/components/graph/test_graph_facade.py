@@ -69,7 +69,7 @@ def test_dist():
 
 def test_getMaxDist():
     gf = GraphFacade()
-    assert gf.getMaxDist() == 12
+    assert gf.getMaxDist() == 12 == gf.board.longestPath
 
 
 def test_distToAgent():

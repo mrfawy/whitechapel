@@ -24,11 +24,6 @@ def gf():
     return GraphFacade()
 
 
-def longestPath(gf) -> float:
-    d = gf.board.spotDistances
-    return float(d[d < 10_000].max())
-
-
 def playRandomly(env, seed: int, onDecision=None) -> dict:
     """A whole game with random legal actions; the total reward per side."""
     env.reset(seed=seed)
@@ -70,7 +65,7 @@ def test_mid_street_crossings_get_finite_distances(gf):
     midStreet = [c for c in gf.getAllCrossings() if not gf.adjSpots(c)]
     assert midStreet  # the board has two
     for c in midStreet:
-        assert d[c.idx].max() <= longestPath(gf)
+        assert d[c.idx].max() <= gf.board.longestPath
 
 
 # ---------- each shaper ----------
@@ -80,7 +75,7 @@ def test_jack_hideout_distance_is_minus_the_normalised_path_to_his_hideout(gf):
     env = WhitechapelEnv()
     env.reset(seed=4)
     tf = env.game.trackingFacade
-    expected = -gf.board.spotDistances[tf.getJackLoc().idx, tf.getJackGoal().idx] / longestPath(gf)
+    expected = -gf.board.spotDistances[tf.getJackLoc().idx, tf.getJackGoal().idx] / gf.board.longestPath
     assert JackHideoutDistance(1.0, gf).potential(env.game) == pytest.approx(expected)
 
 
@@ -92,7 +87,7 @@ def test_police_jack_distance_is_minus_the_nearest_officers_normalised_path(gf):
         tf = env.game.trackingFacade
         jack = tf.getJackLoc()
         nearest = min(gf.distToAgent(jack, tf.getPoliceLocation(Actor(actorType=a))) for a in OFFICERS)
-        assert shaper.potential(env.game) == pytest.approx(-nearest / longestPath(gf))
+        assert shaper.potential(env.game) == pytest.approx(-nearest / gf.board.longestPath)
         assert -1.0 <= shaper.potential(env.game) <= 0.0
 
 
@@ -182,7 +177,7 @@ def test_the_critic_gets_the_distances_to_jack_and_his_hideout(gf):
     hidden = env.observe(Side.police)["observation"]["privileged"]
     assert sorted(hidden) == sorted(PRIVILEGED)
     d = gf.board.spotDistances
-    longest = float(d[d < 10_000].max())
+    longest = gf.board.longestPath
     assert hidden["jack_distance"][tf.getJackLoc().idx] == 0.0
     assert hidden["hideout_distance"][tf.getJackGoal().idx] == 0.0
     assert np.allclose(hidden["jack_distance"], np.minimum(d[:, tf.getJackLoc().idx] / longest, 1.0))

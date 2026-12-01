@@ -52,6 +52,12 @@ class Board:
         return d
 
     @cached_property
+    def longestPath(self) -> int:
+        """The longest of the shortest paths between two spots (that a path joins)."""
+        d = self.spotDistances
+        return int(d[d < UNREACHABLE].max())
+
+    @cached_property
     def spotNeighbours(self) -> list[list[int]]:
         """Per spot idx, the spots next to it, police ignored (a coach leg)."""
         g = self.gJack

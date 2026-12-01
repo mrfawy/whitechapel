@@ -15,8 +15,7 @@ class PoliceJackDistance(Shaper):
     def __init__(self, weight: float, gf):
         super().__init__(weight)
         self.dist = gf.board.crossingDistances
-        spots = gf.board.spotDistances
-        self.maxDist = float(spots[spots < 10_000].max())
+        self.maxDist = float(gf.board.longestPath)
 
     def potential(self, game) -> float:
         tf = game.trackingFacade

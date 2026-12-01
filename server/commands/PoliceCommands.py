@@ -10,13 +10,6 @@ class PoliceActor(BaseModel):
     actorType: ActorType
 
 
-class PlacePolice(Command):
-    def __init__(self, police: PoliceActor, loc: PoliceLocation):
-        super(Command, self).__init__()
-        self.police = police
-        self.loc = loc
-
-
 class MovePolice(Command):
     def __init__(self, police: PoliceActor, to: PoliceLocation):
         super(Command, self).__init__()

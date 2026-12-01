@@ -57,13 +57,6 @@ class Registry:
             query = query.where(Player.active)
         return list(self.session.scalars(query))
 
-    def best(self, side: Side, kind: PlayerKind | None = PlayerKind.network) -> Player | None:
-        """The side's highest-rated active player (of that kind; None: any); the older one on a tie."""
-        query = select(Player).where(Player.side == Side(side), Player.active)
-        if kind is not None:
-            query = query.where(Player.kind == PlayerKind(kind))
-        return self.session.scalars(query.order_by(Player.rating.desc(), Player.id).limit(1)).first()
-
     def latestChampion(self, side: Side, role: Role = Role.main) -> Player | None:
         """The side's champion in that role from the most recent generation that has one."""
         query = (

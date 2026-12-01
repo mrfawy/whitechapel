@@ -42,14 +42,6 @@ class ActorActivated(Event):
         self.actorType = actorType
 
 
-class SpotActivated(Event):
-    id = "game.spot.activate"
-
-    def __init__(self, spot: JackLocation):
-        super().__init__(id)
-        self.spot = spot
-
-
 class MultiSpotActivated(Event):
     id = "game.spot.multi-activate"
 

@@ -1,5 +1,4 @@
 import logging
-import sys
 import uuid
 from enum import Enum
 
@@ -87,22 +86,3 @@ class Game:
                 {"node": spot.id, "score": s} for spot, s in self.trackingFacade.getJackLocBelief().items() if s > 0
             ],
         }
-
-
-def setupLogger():
-    logging.basicConfig(
-        filename="log.log",
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(module)s:%(funcName)s: %(message)s",
-        datefmt="%H:%M:%S",
-    )
-    logging.getLogger().addHandler(logging.StreamHandler(sys.stdout))
-
-
-if __name__ == "__main__":
-    from ui.ui import UI
-
-    setupLogger()
-    g = Game("1")
-    gui: UI = UI(g)
-    gui.mainloop()

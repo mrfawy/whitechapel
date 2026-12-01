@@ -5,32 +5,6 @@ import networkx as nx
 import GraphTraversal as gt
 from components.graph.NodeType import NodeType
 
-
-def mapNodeToidx(g):
-    v_id = {}
-    id_v = {}
-    i = 0
-    for v in g.nodes:
-        v_id[v] = i
-        id_v[i] = v
-        i = i + 1
-    return v_id, id_v
-
-
-def nodetoIdx(g, label):
-    v_id, _ = mapNodeToidx(g)
-    return v_id[label]
-
-
-def idxtoNode(g, idx):
-    _, id_v = mapNodeToidx(g)
-    return id_v[idx]
-
-
-def idxtoNodeLabel(g, idx):
-    return g.nodes[idxtoNode(g, idx)]["label"]
-
-
 BOARD_GRAPH = Path(__file__).parent.resolve() / "board" / "board.graphml.gz"
 ALLEYS = Path(__file__).parent.resolve() / "board" / "alley.json"
 

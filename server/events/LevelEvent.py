@@ -23,11 +23,3 @@ class MoveTrackSet(Event):
     def __init__(self, idx: int):
         super().__init__(id)
         self.idx = idx
-
-
-class MoveTrackAdvance(Event):
-    id = "game.level.move.advance"
-
-    def __init__(self, count: int):
-        super().__init__(id)
-        self.count = count

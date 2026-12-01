@@ -13,8 +13,6 @@ PANEL = 400  # the info panel to the right of the board
 fx = interp1d([0, 2070], [0, WIDTH])
 fy = interp1d([0, 1410], [0, HEIGHT])
 
-fa = interp1d([0, 1], [0, 255])  # interpolate prob to alpha transparency
-
 
 def xy(loc):
     """Board coordinates of a spot or crossing, on screen."""

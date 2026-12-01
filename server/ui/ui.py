@@ -15,7 +15,6 @@ from Game import Game
 from ui.UIBelief import BeliefView, UIBelief
 from ui.UIBoardMarks import UIBoardMarks
 from ui.UIEventLog import EventLog
-from ui.UIGraph import UIGraph
 from ui.UIJack import UIJack
 from ui.UIMove import UIMove
 from ui.UINight import UINight
@@ -38,7 +37,6 @@ class UI:
         self.game = game
         self.log = EventLog(game)
         self.result = ""
-        self.graph = UIGraph(self.screen, game.graphFacade.gBoard, game.graphFacade.gJack, game.graphFacade.gPolice)
 
     def draw(self):
         tf = self.game.trackingFacade
@@ -54,7 +52,6 @@ class UI:
         jack.draw_jack()
         UINight(self.screen, tf.nightTracker).draw()
         UIMove(self.screen, tf.moveTracker).draw()
-        self.graph.draw()
         UIPanel(self.screen, self.game, self.log, self.result).draw()
 
     def render(self):
@@ -64,13 +61,3 @@ class UI:
         self.draw()
         pygame.display.update()
         self.clock.tick(60)  # FPS
-
-    def mainloop(self):
-        while True:
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    pygame.quit()
-                    exit()
-                if event.type == pygame.MOUSEBUTTONDOWN:
-                    print(pygame.mouse.get_pos())
-            self.render()

@@ -50,9 +50,6 @@ class TrackingFacade:
     def getJackLocBelief(self) -> dict[JackLocation, float]:
         return self.beliefTracker.calcBelief()
 
-    def getJackGoalBelief(self) -> dict[JackLocation, float]:
-        return self.beliefTracker.calcHideoutBelief()
-
     def getJackGoal(self) -> JackLocation:
         return self.jackTracker.jackGoal
 
@@ -73,9 +70,6 @@ class TrackingFacade:
 
     def isLastNight(self) -> bool:
         return self.nightTracker.isLastNight()
-
-    def isLastMove(self) -> bool:
-        return self.moveTracker.isLastMove()
 
     def priorKills(self) -> list[JackLocation]:
         return self.jackTracker.priorKills()

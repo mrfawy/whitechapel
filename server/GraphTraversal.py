@@ -43,22 +43,6 @@ def findAdjacentSpots(g: nx.Graph, nodeIdx):
     return res
 
 
-def getAdjacentSpotsFromCrossing(g: nx.Graph, crossId):
-    # graph is both graph, used when police perform search/arrest
-    if isCrossing(g, crossId):
-        return [n for n in nx.neighbors(g, crossId) if isSpot(g, n)]
-
-    return []
-
-
-def getAdjacentCrossingsFromCrossing(g: nx.Graph, crossId):
-    # graph is police graph, used when police perform move
-    if isCrossing(g, crossId):
-        return [n for n in nx.neighbors(g, crossId) if isCrossing(g, n)]
-
-    return []
-
-
 def allShortestPaths(g: nx.Graph, gJack: nx.Graph, gPolice: nx.Graph, source, target):
     # moving jack
     if not isCrossing(g, source) and not isCrossing(g, target):
@@ -86,21 +70,9 @@ def allPaths(g: nx.Graph, source, target, cutoff=None):
     return nx.algorithms.all_simple_paths(g, source, target, cutoff)
 
 
-def shortestPath(g: nx.Graph, source, target):
-    return nx.algorithms.shortest_path(g, source, target)
-
-
-def shortestPathLen(g, source, target):
-    return nx.algorithms.shortest_path_length(g, source, target)
-
-
 def subGraphSpotView(gBoard: nx.Graph, spotList):
     return nx.subgraph_view(gBoard, filter_node=lambda v: isCrossing(gBoard, v) or v in spotList)
 
 
 def minCuts(g: nx.Graph, source, target):
     return list(nx.minimum_node_cut(g, source, target, flow_func=shortest_augmenting_path))
-
-
-def nextClue(g: nx.DiGraph, source):
-    return [v for v in nx.bfs_tree(g, source, depth_limit=1) if v != source]

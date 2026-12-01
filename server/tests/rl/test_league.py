@@ -540,27 +540,6 @@ def test_registry_exploiter_runs_are_the_lineage_since_the_last_start_from_scrat
     assert [b.run for b in r.exploiterRuns(Side.police)] == ["police-x-5"]
 
 
-def test_registry_best_is_the_top_rated_active_network_older_on_a_tie(tmp_path):
-    r = Registry(tmp_path / "league.sqlite")
-    assert r.best(Side.jack) is None
-    bot = r.addPlayer(Side.jack, PlayerKind.bot, "evasive")
-    a = r.addPlayer(Side.jack, PlayerKind.network, "a", path="a.pt")
-    b = r.addPlayer(Side.jack, PlayerKind.network, "b", path="b.pt")
-    top = r.addPlayer(Side.jack, PlayerKind.network, "top", path="top.pt")
-    cop = r.addPlayer(Side.police, PlayerKind.network, "cop", path="cop.pt")
-    r.setEquilibrium(
-        Equilibrium(
-            weights={Side.jack: {bot.id: 0.5, a.id: 0.2, b.id: 0.2, top.id: 0.1}, Side.police: {cop.id: 1.0}},
-            ratings={Side.jack: {bot.id: 0.9, a.id: 0.4, b.id: 0.4, top.id: 0.6}, Side.police: {cop.id: 0.99}},
-            value=0.5,
-        )
-    )
-    assert r.best(Side.jack).id == top.id  # bots don't count
-    assert r.best(Side.jack, kind=None).id == bot.id and r.best(Side.jack, kind=PlayerKind.bot).id == bot.id
-    r.retire(top.id)
-    assert r.best(Side.jack).id == a.id  # a tie: the older one
-
-
 def test_registry_set_equilibrium_stores_every_rating_and_weight(tmp_path):
     r = Registry(tmp_path / "league.sqlite")
     jack = r.addPlayer(Side.jack, PlayerKind.bot, "evasive")

@@ -69,13 +69,6 @@ class JackArrested(Event):
         super().__init__(id)
 
 
-class JackWon(Event):
-    id = "game.end.jackwon"
-
-    def __init__(self):
-        super().__init__(id)
-
-
 class MoveAdvanced(Event):
     id = "game.move.advanced"
 

@@ -16,9 +16,6 @@ class MoveTracker:
         self.ee.on(MoveTrackSet.id, self.onMoveTrackSet)
         self.ee.on(MoveAdvanced.id, self.onMoveAdvanced)
 
-    def isLastMove(self):
-        return self.currentMove == self.maxMoves
-
     def onMoveTrackSet(self, ev: MoveTrackSet):
         logging.info(f"tracking move:{ev}")
         self.startMove = ev.idx

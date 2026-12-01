@@ -101,7 +101,6 @@ def test_checkpoint_round_trip_plays_legal_moves(tmp_path):
 
 def test_render_draws_the_board(monkeypatch):
     pytest.importorskip("pygame")  # needs the ui group
-    pytest.importorskip("scipy")
     monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")  # no window
 
     env = WhitechapelEnv(singleNight=True, render_mode="human")

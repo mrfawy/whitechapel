@@ -2,7 +2,9 @@ import pygame
 
 from components.track.tracking_facade import TrackingFacade
 from ui import palette
-from ui.utils import image, marker, xy
+from ui.assets import image
+from ui.geometry import xy
+from ui.shapes import marker
 
 
 class UIJack:

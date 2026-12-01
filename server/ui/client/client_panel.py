@@ -4,14 +4,12 @@ import pygame
 
 from play import Suggestion
 from ui import palette
+from ui.assets import font
 from ui.client.button import Button
 from ui.event_log import EventLog, readable
-from ui.utils import HEIGHT, PANEL, WIDTH, font, legendItem
+from ui.geometry import HEIGHT, PANEL, WIDTH
+from ui.shapes import legendItem
 
-BG = (24, 24, 28)
-TEXT = (230, 230, 230)
-DIM = (150, 150, 160)
-GOLD = (255, 210, 90)
 BUTTON_H = 34
 
 
@@ -24,7 +22,7 @@ class ClientPanel:
         self.x = WIDTH + 14
         self.w = PANEL - 28
 
-    def text(self, y: int, text: str, color=TEXT, size: int = 22, bold: bool = False) -> int:
+    def text(self, y: int, text: str, color=palette.TEXT, size: int = 22, bold: bool = False) -> int:
         sf = font(size, bold).render(text, True, color)
         self.screen.blit(sf, (self.x, y))
         return y + sf.get_height() + 4
@@ -38,17 +36,17 @@ class ClientPanel:
         messages: Sequence[tuple[str, tuple]],
         log: EventLog,
     ):
-        pygame.draw.rect(self.screen, BG, (WIDTH, 0, PANEL, HEIGHT))
+        pygame.draw.rect(self.screen, palette.PANEL_BACKGROUND, (WIDTH, 0, PANEL, HEIGHT))
         y = 12
         for i, (line, color) in enumerate(header):
             y = self.text(y, line, color, 28 if i == 0 else 22, bold=i == 0)
         y += 6
-        y = self.text(y, prompt, GOLD, 24, bold=True)
+        y = self.text(y, prompt, palette.PROMPT, 24, bold=True)
         if suggestions:
-            y = self.text(y, "Suggested:", DIM, 20)
+            y = self.text(y, "Suggested:", palette.DIM, 20)
             for rank, s in enumerate(suggestions, start=1):  # the rank is on the board too
                 odds = f"{s.probability:4.0%}  " if s.probability is not None else ""
-                y = self.text(y, f"  {rank}.  {odds}{s.label}", TEXT, 20)
+                y = self.text(y, f"  {rank}.  {odds}{s.label}", palette.TEXT, 20)
         y += 4
         y = self.layout(buttons, y)
         for line, color in messages:
@@ -62,7 +60,7 @@ class ClientPanel:
         for i, (kind, color, label) in enumerate(palette.LEGEND):
             x = self.x + (i % 2) * col
             legendItem(self.screen, kind, color, (x + 7, y + 7))
-            self.screen.blit(font(17).render(label, True, DIM), (x + 18, y))
+            self.screen.blit(font(17).render(label, True, palette.DIM), (x + 18, y))
             if i % 2 == 1 or i == len(palette.LEGEND) - 1:
                 y += font(17).get_height() + 3
         return y
@@ -94,7 +92,7 @@ class ClientPanel:
         return y + BUTTON_H + 6
 
     def history(self, y: int, log: EventLog):
-        pygame.draw.line(self.screen, DIM, (self.x, y), (WIDTH + PANEL - 14, y))
+        pygame.draw.line(self.screen, palette.DIM, (self.x, y), (WIDTH + PANEL - 14, y))
         y += 6
         rowH = font(19).get_height() + 2
         rows = max(0, (HEIGHT - y - 6) // rowH)

@@ -1,7 +1,7 @@
 import pygame
 
 from components.track.tracking_facade import TrackingFacade
-from ui.utils import image
+from ui.assets import image
 
 
 class UINight:

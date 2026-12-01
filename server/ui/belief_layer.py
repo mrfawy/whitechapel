@@ -5,7 +5,9 @@ import pygame
 from components.graph.jack_location import JackLocation
 from components.track.belief_tracker import BeliefTracker
 from ui import palette
-from ui.utils import circleAlpha, font, ring, xy
+from ui.assets import font
+from ui.geometry import xy
+from ui.shapes import circleAlpha, ring
 
 
 class BeliefView(str, Enum):
@@ -60,7 +62,7 @@ class UIBelief:
             if p < self.LABEL_FROM:
                 continue
             x, y = xy(loc)
-            text = font(18, True).render(f"{p:.0%}", True, (255, 255, 255))
+            text = font(18, True).render(f"{p:.0%}", True, palette.WHITE)
             box = text.get_rect(midleft=(x + 14, y))
-            pygame.draw.rect(self.screen, (20, 16, 24), box.inflate(6, 2), border_radius=4)
+            pygame.draw.rect(self.screen, palette.LABEL_BOX, box.inflate(6, 2), border_radius=4)
             self.screen.blit(text, box)

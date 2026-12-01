@@ -2,14 +2,15 @@ from collections.abc import Callable
 
 import pygame
 
-from ui.utils import font
+from ui import palette
+from ui.assets import font
 
 FILL = {
-    "normal": (52, 58, 70),
-    "primary": (40, 110, 70),
-    "chosen": (40, 110, 70),
-    "warn": (120, 50, 50),
-    "off": (38, 38, 44),
+    "normal": palette.BUTTON_NORMAL,
+    "primary": palette.BUTTON_PRIMARY,
+    "chosen": palette.BUTTON_PRIMARY,
+    "warn": palette.BUTTON_WARN,
+    "off": palette.BUTTON_OFF,
 }  # primary: a main action (full width); chosen: a picked option
 
 
@@ -35,7 +36,7 @@ class Button:
         self.rect = rect
         pygame.draw.rect(screen, FILL[self.tone if self.enabled else "off"], rect, border_radius=6)
         text = self.label + (f"  [{self.key}]" if self.key else "")
-        color = (235, 235, 235) if self.enabled else (110, 110, 120)
+        color = palette.BUTTON_TEXT if self.enabled else palette.BUTTON_TEXT_OFF
         sf = font(20).render(text, True, color)
         screen.blit(sf, sf.get_rect(center=rect.center))
 

@@ -8,9 +8,10 @@ from commands.jack_commands import DeclareEscape, ReportJackEscape, ReportJackMo
 from commands.police_commands import PoliceArrest, PoliceSearch
 from components.track.actor_type import OFFICERS
 from play import Seat, Session, Suggestion
-from play.labels import describe, officerName, spot
+from play.labels import describe, officerName, officerNumber, spot
 from rl.side import Side
 from ui import palette
+from ui.assets import font, image, startPygame
 from ui.belief_layer import BeliefView, UIBelief
 from ui.client.button import Button
 from ui.client.client_panel import ClientPanel
@@ -18,17 +19,14 @@ from ui.client.picking import nearest
 from ui.client.setup_draft import SetupDraft
 from ui.client.turn_input import TurnInput
 from ui.event_log import EventLog
+from ui.geometry import HEIGHT, PANEL, WIDTH, xy
 from ui.jack_layer import UIJack
 from ui.marks_layer import UIBoardMarks
 from ui.move_track import UIMove
 from ui.night_track import UINight
 from ui.police_layer import UIPolice
-from ui.utils import HEIGHT, PANEL, WIDTH, circleAlpha, font, image, marker, ring, startPygame, xy
+from ui.shapes import circleAlpha, marker, ring
 
-JACK = (255, 140, 0)
-TEXT = (230, 230, 230)
-DIM = (150, 150, 160)
-ERROR = (255, 120, 120)
 TIMES = ["I", "II", "III", "IV", "V"]
 
 
@@ -181,18 +179,18 @@ class Client:
 
     def play(self, cmd: Command):
         errors = self.session.play(cmd)
-        self.messages = [(e, ERROR) for e in errors]
+        self.messages = [(e, palette.ERROR) for e in errors]
         self.turn.reset()
         if not errors and self.session.seats[Side.police] == Seat.mirrored and isinstance(cmd, PoliceSearch):
             found = cmd.at in self.session.game.trackingFacade.publicRecord.cluesTonight
-            self.messages = [(f"Tell them: {'a CLUE' if found else 'nothing'} at {spot(cmd.at)}", JACK)]
+            self.messages = [(f"Tell them: {'a CLUE' if found else 'nothing'} at {spot(cmd.at)}", palette.JACK)]
         if (
             not errors
             and self.session.seats[Side.police] == Seat.mirrored
             and isinstance(cmd, PoliceArrest)
             and not self.session.over
         ):
-            self.messages = [(f"Tell them: nobody at {spot(cmd.at)}", JACK)]
+            self.messages = [(f"Tell them: nobody at {spot(cmd.at)}", palette.JACK)]
 
     def choose(self, cmd: Command):
         ready = self.turn.choose(cmd)
@@ -209,7 +207,7 @@ class Client:
 
     def confirmSetup(self):
         errors = self.session.setup(self.draft.toSetup())
-        self.messages = [(e, ERROR) for e in errors]
+        self.messages = [(e, palette.ERROR) for e in errors]
         if not errors:
             self.draft = None
 
@@ -268,23 +266,28 @@ class Client:
     def header(self) -> list[tuple[str, tuple]]:
         s, tf = self.session, self.session.game.trackingFacade
         night = tf.getNight()
-        lines = [(self.title, TEXT), (f"Night {night + 1} of 4" + ("  (double event)" if night == 2 else ""), TEXT)]
+        lines = [
+            (self.title, palette.TEXT),
+            (f"Night {night + 1} of 4" + ("  (double event)" if night == 2 else ""), palette.TEXT),
+        ]
         if not s.inSetup and not s.over:
             who = "Jack" if s.sideToMove == Side.jack else officerName(s.actor)
             seat = {Seat.policy: "policy", Seat.human: "you", Seat.mirrored: "at the board"}[s.seatToMove]
-            lines.append((f"To act: {who} ({seat})", JACK if s.sideToMove == Side.jack else TEXT))
-            lines.append((f"Jack: {tf.movesLeft()} moves left, coach {tf.coachLeft()}, alley {tf.alleyLeft()}", JACK))
+            lines.append((f"To act: {who} ({seat})", palette.JACK if s.sideToMove == Side.jack else palette.TEXT))
+            lines.append(
+                (f"Jack: {tf.movesLeft()} moves left, coach {tf.coachLeft()}, alley {tf.alleyLeft()}", palette.JACK)
+            )
         return lines
 
     def draw(self):
         s, tf = self.session, self.session.game.trackingFacade
-        self.screen.fill("black")
+        self.screen.fill(palette.BACKGROUND)
         self.screen.blit(image("large_orig.jpg", WIDTH, HEIGHT), (0, 0))
         UIBelief(self.screen, tf.belief).draw(self.beliefView)
         jack = UIJack(self.screen, tf)
         jack.draw()  # Jack's hideout, when the engine knows it
         UIBoardMarks(self.screen, tf).draw()
-        UIPolice(self.screen, tf, s.game.policeColorMap).draw()
+        UIPolice(self.screen, tf).draw()
         jack.draw_jack()  # only when the engine knows where he is
         UINight(self.screen, tf).draw()
         UIMove(self.screen, tf).draw()
@@ -309,19 +312,18 @@ class Client:
                 continue
             x, y = xy(target)
             ring(self.screen, palette.SUGGESTED, (x, y), 18 if rank == 1 else 15, width=4 if rank == 1 else 2)
-            marker(self.screen, (20, 16, 24), (x + 17, y - 17), 9, outline=palette.OUTLINE_LIGHT)
-            num = font(20, True).render(str(rank), True, (255, 255, 255))
+            marker(self.screen, palette.LABEL_BOX, (x + 17, y - 17), 9, outline=palette.OUTLINE_LIGHT)
+            num = font(20, True).render(str(rank), True, palette.WHITE)
             self.screen.blit(num, num.get_rect(center=(x + 17, y - 17)))
 
     def drawDraft(self):
         d = self.draft
         for loc in d.candidates():
             ring(self.screen, palette.CLICKABLE, xy(loc), 13)
-        colors = self.session.game.policeColorMap
         for officer, loc in zip(OFFICERS, d.officers, strict=False):
-            color = pygame.Color(colors[officer])
+            color = pygame.Color(palette.OFFICER_COLORS[officer])
             circleAlpha(self.screen, (color.r, color.g, color.b, 230), xy(loc), 12)
-            num = font(20, True).render(officer.value.split("-")[-1], True, (255, 255, 255))
+            num = font(20, True).render(officerNumber(officer), True, palette.WHITE)
             self.screen.blit(num, num.get_rect(center=xy(loc)))
         for loc in d.murders:
             marker(self.screen, palette.CRIME, xy(loc), 11, outline=palette.OUTLINE_LIGHT)

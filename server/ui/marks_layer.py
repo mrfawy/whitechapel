@@ -3,7 +3,8 @@
 import pygame
 
 from ui import palette
-from ui.utils import marker, ring, xy
+from ui.geometry import xy
+from ui.shapes import marker, ring
 
 
 class UIBoardMarks:

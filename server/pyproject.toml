@@ -41,7 +41,6 @@ gpu = ["torch>=2.2"]
 # pygame board renderer: uv sync --group ui
 ui = [
     "pygame>=2.5",
-    "scipy>=1.11",
 ]
 dev = [
     {include-group = "env"},

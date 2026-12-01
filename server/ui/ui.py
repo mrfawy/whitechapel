@@ -12,14 +12,16 @@ from sys import exit
 import pygame
 
 from game import Game
+from ui import palette
+from ui.assets import image, startPygame
 from ui.belief_layer import BeliefView, UIBelief
 from ui.event_log import EventLog
+from ui.geometry import HEIGHT, PANEL, WIDTH
 from ui.jack_layer import UIJack
 from ui.marks_layer import UIBoardMarks
 from ui.move_track import UIMove
 from ui.night_track import UINight
 from ui.police_layer import UIPolice
-from ui.utils import HEIGHT, PANEL, WIDTH, image, startPygame
 from ui.watch_panel import UIPanel
 
 
@@ -40,7 +42,7 @@ class UI:
 
     def draw(self):
         tf = self.game.trackingFacade
-        self.screen.fill("black")
+        self.screen.fill(palette.BACKGROUND)
         self.screen.blit(image("large_orig.jpg", WIDTH, HEIGHT), (0, 0))
         beliefs = UIBelief(self.screen, tf.belief)
         beliefs.draw(BeliefView.hideout)
@@ -48,7 +50,7 @@ class UI:
         jack = UIJack(self.screen, tf)
         jack.draw()  # the real hideout
         UIBoardMarks(self.screen, tf).draw()
-        UIPolice(self.screen, tf, self.game.policeColorMap).draw()
+        UIPolice(self.screen, tf).draw()
         jack.draw_jack()
         UINight(self.screen, tf).draw()
         UIMove(self.screen, tf).draw()

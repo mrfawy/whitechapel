@@ -3,7 +3,6 @@ import uuid
 from pymitter import EventEmitter
 
 from components.graph.graph_facade import GraphFacade
-from components.track.actor_type import OFFICERS
 from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import GameReset
@@ -12,6 +11,7 @@ from fsm.game_fsm import GameFSM
 from fsm.game_options import GameOptions
 from fsm.game_status import GameStatus
 from fsm.game_status_reason import GameStatusReason
+from ui.palette import OFFICER_COLORS
 from web.graph_json import getGraphAsJson
 
 
@@ -26,7 +26,6 @@ class Game:
         self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade, options)
         emit(self.ee, GameReset())
         self.fsm.start()
-        self.policeColorMap = dict(zip(OFFICERS, ["red", "blue", "yellow", "green", "maroon"], strict=True))
 
     def getStatus(self):
         end = self.fsm.currentState
@@ -63,7 +62,7 @@ class Game:
                     "jackMove": self.trackingFacade.getMove(),
                     "normalMovesLeft": self.trackingFacade.movesLeft(),
                     "jackLoc": getattr(self.trackingFacade.getJackLoc(), "id", None),  # None: reported Jack
-                    "policeColorMap": self.policeColorMap,
+                    "policeColorMap": dict(OFFICER_COLORS),  # the web client draws the officers in these
                     "police": [{"id": k, "node": v.id} for k, v in self.trackingFacade.policePositions().items()],
                     "kills": [n.id for n in self.trackingFacade.priorKills()],
                     "clues": [n.id for n in self.trackingFacade.publicRecord.cluesTonight],

@@ -3,14 +3,17 @@
 import pygame
 
 from components.track.actor_type import ActorType
+from play.labels import officerName
 from ui import palette
-from ui.event_log import EventLog, officerName, readable
-from ui.utils import HEIGHT, PANEL, WIDTH, circleAlpha, font, legendItem
+from ui.assets import font
+from ui.event_log import EventLog, readable
+from ui.geometry import HEIGHT, PANEL, WIDTH
+from ui.shapes import circleAlpha, legendItem
 
-BG = (24, 24, 28)
-TEXT = (230, 230, 230)
-DIM = (150, 150, 160)
-JACK = (255, 140, 0)
+BG = palette.PANEL_BACKGROUND
+TEXT = palette.TEXT
+DIM = palette.DIM
+JACK = palette.JACK
 
 
 class UIPanel:
@@ -45,7 +48,7 @@ class UIPanel:
 
         self.legend()
         if self.result:
-            self.line(self.result, (255, 220, 120), 28, bold=True, dy=4)
+            self.line(self.result, palette.PROMPT, 28, bold=True, dy=4)
         self.history()
 
     def phase(self, state) -> str:
@@ -73,7 +76,7 @@ class UIPanel:
         if a.actorType == ActorType.jack:
             self.line("Active: Jack", JACK, bold=True)
             return
-        color = pygame.Color(self.game.policeColorMap.get(a.actorType, "white"))
+        color = pygame.Color(palette.OFFICER_COLORS[a.actorType])
         sf = font(24, True).render(f"Active: {officerName(a.actorType)}", True, readable(color))
         circleAlpha(self.screen, color, (self.x + 7, self.y + 8), 7)
         self.screen.blit(sf, (self.x + 20, self.y))

@@ -17,15 +17,23 @@ from commands.jack_commands import (
     SkipDeclare,
 )
 from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
+from components.graph.jack_location import JackLocation
+from components.track.actor_type import ActorType
 
 
-def spot(loc) -> str:
+def spot(loc: JackLocation) -> str:
     """A spot by its number on the printed board (1-195)."""
     return f"spot {loc.label}"
 
 
-def officerName(actorType) -> str:
-    return "Officer " + actorType.name.rsplit("_", 1)[-1]  # police_4 -> Officer 4
+def officerNumber(officer: ActorType) -> str:
+    """An officer's number, as on the board (Police-4 -> 4)."""
+    return officer.value.rsplit("-", 1)[-1]
+
+
+def officerName(officer: ActorType) -> str:
+    """An officer for people (Police-4 -> Officer 4)."""
+    return f"Officer {officerNumber(officer)}"
 
 
 def describe(cmd: Command) -> str:

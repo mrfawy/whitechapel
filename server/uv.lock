@@ -1653,7 +1653,6 @@ train = [
 ]
 ui = [
     { name = "pygame" },
-    { name = "scipy" },
 ]
 
 [package.metadata]
@@ -1696,10 +1695,7 @@ train = [
     { name = "torch", specifier = ">=2.2" },
     { name = "torch-geometric", specifier = ">=2.5" },
 ]
-ui = [
-    { name = "pygame", specifier = ">=2.5" },
-    { name = "scipy", specifier = ">=1.11" },
-]
+ui = [{ name = "pygame", specifier = ">=2.5" }]
 
 [[package]]
 name = "wsproto"

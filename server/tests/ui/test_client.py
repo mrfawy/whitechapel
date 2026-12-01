@@ -10,7 +10,7 @@ from rl.side import Side
 from tests.bounded import steps
 from ui.client.client import Client
 from ui.client.setup_draft import SetupDraft
-from ui.utils import xy
+from ui.geometry import xy
 
 
 def client(makeSession) -> Client:

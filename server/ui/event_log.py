@@ -15,16 +15,13 @@ from events.jack_events import (
     JackMoved,
 )
 from events.police_events import ArrestFailed, PoliceMoved
-from play.labels import spot
-
-
-def officerName(actorType: ActorType) -> str:
-    return actorType.value.replace("Police-", "Officer ")
+from play.labels import officerName, spot
+from ui import palette
 
 
 def readable(color: str) -> pygame.Color:
     """A colour lightened enough to read on the dark panel."""
-    return pygame.Color(color).lerp((255, 255, 255), 0.45)
+    return pygame.Color(color).lerp(palette.WHITE, 0.45)
 
 
 class EventLog:
@@ -35,25 +32,25 @@ class EventLog:
         self.lines: list[tuple[str, str]] = []  # a whole game is at most ~1,600 lines
         ee, tf = game.ee, game.trackingFacade
         # what happened during setup, before we were listening
-        self.add(f"--- night {tf.getNight() + 1} ---", "white")
+        self.add(f"--- night {tf.getNight() + 1} ---", palette.LOG_NIGHT)
         for loc in tf.publicRecord.crimeScenesTonight:
-            self.add(f"Crime scene at {spot(loc)}", "orange")
+            self.add(f"Crime scene at {spot(loc)}", palette.LOG_JACK)
 
         def active() -> ActorType:
             return tf.getActiveActor().actorType
 
         def color(actorType: ActorType) -> str:
-            return game.policeColorMap.get(actorType, "white")
+            return palette.OFFICER_COLORS.get(actorType, palette.LOG_NIGHT)
 
         def officerSays(text: str):
             a = active()
             self.add(f"{officerName(a)} {text}", color(a))
 
         ee.on(NightAdvanced.id, self.onNightAdvanced)
-        ee.on(JackKilled.id, lambda ev: self.add(f"Crime scene at {spot(ev.at)}", "orange"))
+        ee.on(JackKilled.id, lambda ev: self.add(f"Crime scene at {spot(ev.at)}", palette.LOG_JACK))
         ee.on(JackMoved.id, self.onJackMoved)
         ee.on(JackArrivedHideout.id, self.onJackArrivedHideout)
-        ee.on(JackHasNoValidMoves.id, lambda ev: self.add("Jack is out of moves", "orange"))
+        ee.on(JackHasNoValidMoves.id, lambda ev: self.add("Jack is out of moves", palette.LOG_JACK))
         ee.on(
             PoliceMoved.id, lambda ev: self.add(f"{officerName(ev.police.actorType)} moves", color(ev.police.actorType))
         )  # crossings: on the board
@@ -71,12 +68,14 @@ class EventLog:
         self.lines.append((text, color))
 
     def onNightAdvanced(self, ev: NightAdvanced):
-        self.add(f"--- night {ev.night + 1} ---", "white")
+        self.add(f"--- night {ev.night + 1} ---", palette.LOG_NIGHT)
 
     def onJackArrivedHideout(self, ev: JackArrivedHideout):
         # the next night starts after this event (fsm/fsm.py), so its header comes next
-        self.add(f"Jack declares his escape at {spot(ev.at)}" if ev.at else "Jack declares his escape", "orange")
+        self.add(
+            f"Jack declares his escape at {spot(ev.at)}" if ev.at else "Jack declares his escape", palette.LOG_JACK
+        )
 
     def onJackMoved(self, ev: JackMoved):
         kind = {MoveKind.normal: "moves", MoveKind.alley: "takes an alley", MoveKind.coach: "takes a coach"}
-        self.add(f"Jack {kind[ev.kind]} to {spot(ev.to)}" if ev.to else f"Jack {kind[ev.kind]}", "orange")
+        self.add(f"Jack {kind[ev.kind]} to {spot(ev.to)}" if ev.to else f"Jack {kind[ev.kind]}", palette.LOG_JACK)

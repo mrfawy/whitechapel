@@ -349,7 +349,7 @@ What a change means for training:
 - **Order of work:**
   1. The play sessions (server): **built**.
   2. The desktop client: **built**; to tune with the user.
-  3. The web client, brought up to the current rules: coach and alley moves, declaring, the search and arrest flow.
+  3. The web client, brought up to the current rules: coach and alley moves, declaring, the search and arrest flow. Its server side is **built**: one session per room, a `play` event taking any legal move and a `commands` list of them (`server/app.py`, `server/web/`).
   4. Online play.
 
 ## 13. Later
@@ -479,7 +479,7 @@ The commands are listed by `make help` (in `server/` and at the top level). The 
 - **Watch or assist a game:** `make play` (`MODE=watch`, the default: two policies on the board, with `NIGHT=1`, `GREEDY=1`, `SEED`; `MODE=police` or `MODE=jack` to assist at a physical board).
 
 **Docker** (`server/Dockerfile`): one file, two images, the same locked dependencies as everywhere else.
-- **The game server** (`make docker-server`): gunicorn with Flask-SocketIO in threading mode, one worker (the games live in its memory) with many threads. `make docker-up` runs the whole game (server, client, Redis) with docker compose.
+- **The game server** (`make docker-server`): gunicorn with Flask-SocketIO in threading mode, one worker (the games live in its memory) with many threads. Each room's game is a play session (people at the web client play both sides) behind its own lock. `make docker-up` runs the whole game (server and client) with docker compose.
 - **Training** (`make docker-train TORCH=gpu` or `TORCH=cpu`): the training commands as the image's entry point, so `docker run --gpus all whitechapel-train:gpu league LEAGUE=… CURRICULUM=… NET=gat` does what `make league …` does.
   - `TORCH=gpu` installs the CUDA build of torch (the host needs only the NVIDIA driver and container toolkit); `TORCH=cpu` the CPU build used on this machine and `srv`.
   - The five result folders (checkpoints, logs, leagues, warm-ups, deployment picks) are volumes at their usual places, so a league's records stay valid when copied back. TensorBoard listens on port 6006.

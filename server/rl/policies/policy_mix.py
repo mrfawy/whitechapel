@@ -1,8 +1,8 @@
 import random
 from collections.abc import Sequence
 
-from rl.env import WhitechapelEnv
 from rl.policies.base import Policy
+from rl.policies.game_view import GameView
 
 
 class PolicyMix(Policy):
@@ -30,5 +30,5 @@ class PolicyMix(Policy):
         self.current = rng.choices(self.members, weights=self.weights)[0]
         self.current.startEpisode(rng)
 
-    def act(self, env: WhitechapelEnv, rng: random.Random) -> int:
+    def act(self, env: GameView, rng: random.Random) -> int:
         return self.current.act(env, rng)

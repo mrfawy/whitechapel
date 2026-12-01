@@ -5,9 +5,9 @@ import numpy as np
 import torch
 
 from rl.checkpoint import Checkpoint
-from rl.env import WhitechapelEnv
 from rl.networks import batch
 from rl.policies.base import Policy
+from rl.policies.game_view import GameView
 from rl.side import Side
 
 
@@ -33,14 +33,14 @@ class TrainedPolicy(Policy):
     def name(self) -> str:
         return f"{self.path.parent.name}/{self.path.name}"
 
-    def probabilities(self, env: WhitechapelEnv) -> np.ndarray:
+    def probabilities(self, env: GameView) -> np.ndarray:
         """The network's probability for every action (illegal ones ~0)."""
         with torch.no_grad():
             logits, _ = self.actor(batch(env.observe(self.side)))
         probs = torch.softmax(logits[0].double(), dim=0).numpy()
         return probs / probs.sum()
 
-    def act(self, env: WhitechapelEnv, rng: random.Random) -> int:
+    def act(self, env: GameView, rng: random.Random) -> int:
         probs = self.probabilities(env)
         if self.greedy:
             return int(probs.argmax())

@@ -104,11 +104,10 @@ typeCheckingMode = "basic"
 # Type errors already in the code are warnings until the refactor clears them
 # (doc/refactor-plan.md): each PR turns the rules it has cleared back into errors.
 # Every other rule fails `make lint` from the start.
-# rl/ and training/ have none left (PR 6); what remains is in app.py, ui/, play/ and the tests
-reportOptionalMemberAccess = "warning"   # PR 7-8: None-able attributes, e.g. app.py's game; the tests' registry lookups
-reportArgumentType = "warning"           # PR 7-8
-reportAttributeAccessIssue = "warning"   # PR 7: a command's fields read through its base class (tests, ui)
-reportReturnType = "warning"             # PR 7: the UI's turn input
+# rl/, training/ (PR 6), play/ and ui/ (PR 7) have none left; what remains is in app.py and the tests
+reportOptionalMemberAccess = "warning"   # PR 8: None-able attributes, e.g. app.py's game; the tests' lookups
+reportArgumentType = "warning"           # PR 8: app.py; the tests
+reportAttributeAccessIssue = "warning"   # the tests: a command's fields read through its base class
 reportCallIssue = "warning"              # PR 8: app.py
 
 # torch from PyTorch's own indexes: the CPU build, or the CUDA build for the GPU

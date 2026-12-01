@@ -1,11 +1,11 @@
 import random
 
 from components.track.actor_type import OFFICERS
-from rl.env import WhitechapelEnv
 from rl.game_facts import activeActor, officerCrossing
 from rl.police_action_kind import PoliceActionKind
 from rl.policies import board
 from rl.policies.base import Policy
+from rl.policies.game_view import GameView
 from rl.side import Side
 
 
@@ -24,7 +24,7 @@ class HeuristicPolice(Policy):
     def __init__(self):
         super().__init__(Side.police)
 
-    def act(self, env: WhitechapelEnv, rng: random.Random) -> int:
+    def act(self, env: GameView, rng: random.Random) -> int:
         legal = env.legalActions()
         enc, tf = env.encoding, env.game.trackingFacade
         bt = tf.belief

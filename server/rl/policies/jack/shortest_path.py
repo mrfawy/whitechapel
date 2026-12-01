@@ -1,14 +1,14 @@
 import random
 
 from rl.encoding import JACK_MOVE_KINDS
-from rl.env import WhitechapelEnv
 from rl.game_facts import hideoutSpot
 from rl.policies import board
 from rl.policies.base import Policy
+from rl.policies.game_view import GameView
 from rl.side import Side
 
 
-def homeward(env: WhitechapelEnv, rng: random.Random, legal: list[int]) -> int:
+def homeward(env: GameView, rng: random.Random, legal: list[int]) -> int:
     """The legal move whose destination is closest to the hideout; among equals a
     normal move, then an alley, then a coach (tokens are saved), then random."""
     enc, dist = env.encoding, board.distances(env)
@@ -25,7 +25,7 @@ class ShortestPathJack(Policy):
     def __init__(self):
         super().__init__(Side.jack)
 
-    def act(self, env: WhitechapelEnv, rng: random.Random) -> int:
+    def act(self, env: GameView, rng: random.Random) -> int:
         legal = env.legalActions()
         if env.encoding.DECLARE in legal:
             return env.encoding.DECLARE

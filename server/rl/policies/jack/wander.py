@@ -1,10 +1,10 @@
 import random
 
 from components.track.move_kind import MoveKind
-from rl.env import WhitechapelEnv
 from rl.game_facts import hideoutSpot, jackSpot
 from rl.policies import board
 from rl.policies.base import Policy
+from rl.policies.game_view import GameView
 from rl.policies.jack.shortest_path import ShortestPathJack, homeward
 from rl.side import Side
 
@@ -17,7 +17,7 @@ class WanderJack(Policy):
         super().__init__(Side.jack)
         self.slack = slack
 
-    def act(self, env: WhitechapelEnv, rng: random.Random) -> int:
+    def act(self, env: GameView, rng: random.Random) -> int:
         legal = env.legalActions()
         enc = env.encoding
         if enc.DECLARE in legal:

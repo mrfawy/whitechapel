@@ -222,9 +222,10 @@ class Session:
     def options(self) -> list[Command]:
         """The legal commands of whoever acts now (for a mirrored Jack: what he
         can be seen doing; searches and arrests still need their result)."""
-        if self.sideToMove is None:
+        actor = self.actor
+        if self.sideToMove is None or actor is None:
             return []
-        return self.game.fsm.getAvailableCommands(Actor(actorType=self.actor))
+        return self.game.fsm.getAvailableCommands(Actor(actorType=actor))
 
     def play(self, cmd: Command) -> list[str]:
         """Play a command for the side to move; returns why it's refused (empty: played)."""

@@ -11,14 +11,24 @@ nested keys; the first dimension is the batch.
     masked_actor.py   MaskedActor: the flat MLP actor
     critic.py         Critic: the flat MLP critic
     gnn/              the graph networks (R3)
-    build.py          build(net, ...): the actor and critic of a kind
-    network_spec.py   NetworkSpec: which network a new player gets (kind and shape)
+    network_kind.py   NetworkKind: mlp, gnn or gat
+    network_spec.py   NetworkSpec: a network's kind and shape (the defaults), and build()
 """
 
-from rl.networks.build import NETS, build
 from rl.networks.critic import Critic
 from rl.networks.masked_actor import MaskedActor
+from rl.networks.network_kind import NetworkKind
 from rl.networks.network_spec import NetworkSpec
 from rl.networks.tensors import MASKED, asTensor, batch, flatten, inputSize
 
-__all__ = ["NETS", "build", "Critic", "MaskedActor", "MASKED", "NetworkSpec", "asTensor", "batch", "flatten", "inputSize"]
+__all__ = [
+    "Critic",
+    "MaskedActor",
+    "MASKED",
+    "NetworkKind",
+    "NetworkSpec",
+    "asTensor",
+    "batch",
+    "flatten",
+    "inputSize",
+]

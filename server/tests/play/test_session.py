@@ -1,38 +1,70 @@
 """Play sessions (doc/rl-review.md R12): watch, assist the police, assist Jack."""
 
+import logging
+from typing import TypeVar
+
 import pytest
 
-from Game import GameStatus
-from commands.Command import Command
-from commands.GameCommands import NightSetup
-from commands.JackCommands import MoveJackNormal, ReportJackEscape, ReportJackMove
-from commands.PoliceCommands import MovePolice, PoliceArrest, PoliceSearch
-from events.JackEvent import MoveKind
-from play import Seat, Session
-from play.labels import describe
-from rl import checkpoints
-from rl.env import WhitechapelEnv
-from rl.networks import build
+from commands.command import Command
+from commands.game_commands import NightSetup
+from commands.jack_commands import MoveJackCoach, MoveJackNormal, ReportJackEscape, ReportJackMove, ReportJackStuck
+from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
+from components.track.actor import Actor
+from components.track.actor_type import ActorType
+from components.track.move_kind import MoveKind
+from fsm.game_status import GameStatus
+from play import Phase, Seat, Session
+from play.labels import describe, outcomeLabel
+from rl.checkpoint import Checkpoint
+from rl.networks import NetworkKind, NetworkSpec
+from rl.outcome import Outcome
+from rl.policies.trained_policy import TrainedPolicy
 from rl.side import Side
+from tests.bounded import steps
+from tests.present import present
+
+C = TypeVar("C", bound=Command)
 
 
 def legalSetup(session: Session, timeOfCrime: int = 3) -> NightSetup:
-    rules = session.setupRules()
+    rules = present(session.setupRules())
     prior = rules.priorPolice()
-    hideout = session.game.graphFacade.getPossibleHideouts()[0] if rules.needsHideout() else None
-    return NightSetup(police=prior or rules.policeCrossings()[:5], murders=rules.murderSpots()[: rules.murderCount()],
-                      timeOfCrime=timeOfCrime, hideout=hideout)
+    hideout = rules.hideouts()[0] if rules.needsHideout() else None
+    return NightSetup(
+        police=tuple(prior or rules.policeCrossings()[:5]),
+        murders=tuple(rules.murderSpots()[: rules.murderCount()]),
+        timeOfCrime=timeOfCrime,
+        hideout=hideout,
+    )
 
 
-def first(session: Session, kind: type):
+def first(session: Session, kind: type[C]) -> C:
     return next(c for c in session.options() if isinstance(c, kind))
+
+
+def moves(session: Session) -> list[MovePolice]:
+    return [c for c in session.options() if isinstance(c, MovePolice)]
+
+
+def stayPut(session: Session) -> MovePolice:
+    """The officer whose turn it is stays where he is (always legal)."""
+    positions = session.facts.policePositions
+    return next(c for c in moves(session) if c.to == positions[c.police.actorType])
 
 
 def playPoliceTurn(session: Session, clue: bool = False):
     """The police stay put, then search (with a mirrored Jack: the given result)."""
-    while session.sideToMove == Side.police and not session.over:
-        cmd = next((c for c in session.options() if isinstance(c, MovePolice)
-                    and c.to == session.game.trackingFacade.getPoliceLocation(c.police)), None)
+    for _ in steps():
+        if not (session.sideToMove == Side.police and not session.over):
+            break
+        cmd = next(
+            (
+                c
+                for c in session.options()
+                if isinstance(c, MovePolice) and c.to == session.game.trackingFacade.getPoliceLocation(c.police)
+            ),
+            None,
+        )
         if cmd is None:
             cmd = first(session, PoliceSearch)
             if not session.jackKnown:
@@ -41,14 +73,13 @@ def playPoliceTurn(session: Session, clue: bool = False):
 
 
 def policeCheckpoint(tmp_path) -> str:
-    env = WhitechapelEnv()
-    actor, critic = build("gnn", Side.police, env.observation_space(Side.police), env.action_space(Side.police).n, 8, 1)
     path = tmp_path / "police" / "last.pt"
-    checkpoints.save(path, Side.police, actor, critic, "gnn", 8, 1, {"run": "police"})
+    Checkpoint.new(Side.police, NetworkSpec(NetworkKind.gnn, 8, 1), {"run": "police"}).save(path)
     return str(path)
 
 
 # ---------- seats ----------
+
 
 def test_a_policy_seat_needs_a_policy_and_a_mirrored_one_has_none():
     with pytest.raises(ValueError, match="needs a policy"):
@@ -67,6 +98,7 @@ def test_the_seats_choose_how_the_engine_runs():
 
 # ---------- watch ----------
 
+
 def test_watch_plays_a_whole_game_by_itself():
     s = Session.watch("evasive", "heuristic", seed=1)
     assert not s.inSetup and s.seatToMove == Seat.policy
@@ -77,24 +109,69 @@ def test_watch_plays_a_whole_game_by_itself():
 def test_watch_is_reproducible_for_a_seed():
     def moves(seed):
         return [describe(c) for c in Session.watch("evasive", "heuristic", seed=seed).advance()]
+
     assert moves(5) == moves(5)
 
 
 def test_step_plays_one_move_of_a_policy_seat_only():
     s = Session.watch("shortest_path", "random", seed=2)
-    before = s.game.trackingFacade.moveTracker.getMovesLeft()
-    assert isinstance(s.step(), Command) and s.game.trackingFacade.moveTracker.getMovesLeft() < before
+    before = s.game.trackingFacade.movesLeft()
+    assert isinstance(s.step(), Command) and s.game.trackingFacade.movesLeft() < before
     human = Session.assistPolice("heuristic")
     assert human.step() is None and human.advance() == []
 
 
+def test_a_single_night_watch_ends_with_the_first_night():
+    for seed in range(4):
+        s = Session.watch("shortest_path", "random", seed=seed, singleNight=True)
+        s.advance()
+        assert s.over and s.step() is None and s.phase == Phase.over
+        assert s.facts.night <= 1  # night 2 never starts to be played
+        if s.status == GameStatus.IN_PROGRESS:  # Jack got home
+            assert s.outcome == Outcome.JACK_ESCAPED_NIGHT and s.winner == Side.jack
+        else:
+            assert s.outcome in (Outcome.JACK_ARRESTED, Outcome.JACK_OUT_OF_MOVES) and s.winner == Side.police
+
+
+def test_greedy_trained_policies_take_their_likeliest_move(tmp_path):
+    checkpoint = policeCheckpoint(tmp_path)
+    sampling = Session.watch("evasive", checkpoint, seed=3).policies[Side.police]
+    assert isinstance(sampling, TrainedPolicy) and not sampling.greedy
+    s = Session.watch("evasive", checkpoint, seed=3, greedy=True)
+    police = s.policies[Side.police]
+    assert isinstance(police, TrainedPolicy) and police.greedy
+    s.step()  # Jack's move
+    for _ in range(5):  # the officers move
+        assert s.sideToMove == Side.police
+        best = s.view.legalCommands()[int(police.probabilities(s.view).argmax())]
+        assert s.step() == best
+
+
+def test_a_watched_game_traces_jacks_decisions_and_the_result(caplog):
+    caplog.set_level(logging.INFO, logger="play")
+    s = Session.watch("shortest_path", "random", seed=3, singleNight=True)
+    s.advance()
+    lines = [r.getMessage() for r in caplog.records if r.name == "play.session"]
+    assert lines[:2] == ["jack: ShortestPathJack", "police: RandomPolicy"]
+    assert lines[2].startswith("seed 3: hideout spot ") and ", crime scene spot " in lines[2]
+    assert lines[3].startswith("night 1, ") and " moves left: Jack " in lines[3]
+    assert lines[-1] == f"result: {outcomeLabel(present(s.outcome))}"
+    assert not any("Officer" in line for line in lines)  # the police's decisions only at DEBUG
+
+    caplog.clear()
+    Session.watch("shortest_path", "random")
+    drawn = [r.getMessage() for r in caplog.records if r.getMessage().startswith("seed ")]
+    assert len(drawn) == 1  # no seed given: one is drawn and logged, to watch the game again
+
+
 # ---------- assist the police ----------
+
 
 def test_assisting_the_police_starts_with_the_setup():
     s = Session.assistPolice("heuristic")
     assert s.inSetup and s.sideToMove is None and s.options() == []
     assert s.play(ReportJackMove(MoveKind.normal)) == ["nobody moves now: enter the night's setup"]
-    rules = s.setupRules()
+    rules = present(s.setupRules())
     assert not rules.needsHideout() and rules.murderCount() == 1
     bad = legalSetup(s)
     bad.police = bad.police[:4]
@@ -115,9 +192,10 @@ def test_searches_against_a_mirrored_jack_need_their_result():
     s = Session.assistPolice("heuristic")
     s.setup(legalSetup(s))
     s.play(ReportJackMove(MoveKind.normal))
-    while not any(isinstance(c, PoliceSearch) for c in s.options()):
-        stay = next(c for c in s.options() if c.to == s.game.trackingFacade.getPoliceLocation(c.police))
-        s.play(stay)
+    for _ in steps():
+        if any(isinstance(c, PoliceSearch) for c in s.options()):
+            break
+        s.play(stayPut(s))
     search = first(s, PoliceSearch)
     assert s.play(search) == ["say whether the search found a clue"]
     search.clue = True
@@ -130,7 +208,7 @@ def test_illegal_moves_are_refused_with_a_reason():
     s.setup(legalSetup(s))
     s.play(ReportJackMove(MoveKind.normal))
     move = first(s, MovePolice)
-    far = next(c for c in s.game.graphFacade.getAllCrossings() if all(c != o.to for o in s.options()))
+    far = next(c for c in s.game.graphFacade.getAllCrossings() if all(c != o.to for o in moves(s)))
     assert s.play(MovePolice(move.police, far))[0].startswith("not a legal move now")
 
 
@@ -138,16 +216,17 @@ def test_a_bot_suggests_one_move_and_a_network_its_top_moves(tmp_path):
     bot = Session.assistPolice("heuristic")
     bot.setup(legalSetup(bot))
     bot.play(ReportJackMove(MoveKind.normal))
-    tip, = bot.suggest()
-    assert tip.probability is None and any(Session._same(tip.command, c) for c in bot.options())
+    (tip,) = bot.suggest()
+    assert tip.probability is None and tip.command in bot.options()
 
     net = Session.assistPolice(policeCheckpoint(tmp_path))
     net.setup(legalSetup(net))
     net.play(ReportJackMove(MoveKind.normal))
     tips = net.suggest(k=3)
-    assert len(tips) == 3 and all(any(Session._same(t.command, c) for c in net.options()) for t in tips)
-    assert [t.probability for t in tips] == sorted((t.probability for t in tips), reverse=True)
-    assert 0 < sum(t.probability for t in tips) <= 1 + 1e-9 and tips[0].label.startswith("Officer 1")
+    assert len(tips) == 3 and all(t.command in net.options() for t in tips)
+    probabilities = [t.probability for t in tips if t.probability is not None]
+    assert len(probabilities) == 3 and probabilities == sorted(probabilities, reverse=True)
+    assert 0 < sum(probabilities) <= 1 + 1e-9 and tips[0].label.startswith("Officer 1")
 
 
 def test_an_assisted_police_game_runs_to_jacks_escape():
@@ -166,8 +245,10 @@ def test_a_reported_arrest_wins_for_the_police():
     s = Session.assistPolice()
     s.setup(legalSetup(s))
     s.play(ReportJackMove(MoveKind.normal))
-    while not any(isinstance(c, PoliceArrest) for c in s.options()):
-        s.play(next(c for c in s.options() if c.to == s.game.trackingFacade.getPoliceLocation(c.police)))
+    for _ in steps():
+        if any(isinstance(c, PoliceArrest) for c in s.options()):
+            break
+        s.play(stayPut(s))
     arrest = first(s, PoliceArrest)
     arrest.arrested = True
     assert s.play(arrest) == [] and s.status == GameStatus.JACK_LOST
@@ -175,9 +256,10 @@ def test_a_reported_arrest_wins_for_the_police():
 
 # ---------- assist Jack ----------
 
+
 def test_assisting_jack_enters_his_hideout_with_the_first_setup():
     s = Session.assistJack("evasive")
-    rules = s.setupRules()
+    rules = present(s.setupRules())
     assert rules.needsHideout()
     setup = legalSetup(s)
     assert s.setup(setup) == []
@@ -188,7 +270,7 @@ def test_jack_gets_real_moves_and_suggestions_the_mirrored_police_are_entered():
     s = Session.assistJack("evasive")
     s.setup(legalSetup(s))
     assert s.seatToMove == Seat.human and all(hasattr(c, "to") for c in s.options())
-    tip, = s.suggest()
+    (tip,) = s.suggest()
     assert s.play(tip.command) == []
     assert s.sideToMove == Side.police and s.seatToMove == Seat.mirrored and s.suggest() == []
     playPoliceTurn(s)  # entered by hand; the engine answers the searches from Jack's trail
@@ -200,11 +282,14 @@ def test_the_engine_answers_searches_from_jacks_trail():
     s.setup(legalSetup(s))
     tf = s.game.trackingFacade
     s.play(first(s, MoveJackNormal))
-    while not any(isinstance(c, PoliceSearch) for c in s.options()):
-        s.play(next(c for c in s.options() if c.to == tf.getPoliceLocation(c.police)))
+    for _ in steps():
+        if any(isinstance(c, PoliceSearch) for c in s.options()):
+            break
+        s.play(stayPut(s))
     search = first(s, PoliceSearch)
     onTrail = tf.isClue(search.at)
     assert search.clue is None and s.play(search) == []  # no result needed: the engine knows
+    assert s.answer(search) == onTrail  # what the tool tells the officer at the board
     assert (search.at in tf.publicRecord.cluesTonight) == onTrail
     assert (search.at in tf.publicRecord.emptyTonight) == (not onTrail)
 
@@ -219,3 +304,109 @@ def test_labels_read_like_the_game():
     search = PoliceSearch(move.police, s.game.graphFacade.getAllSpots()[0], clue=True)
     assert describe(search) == f"Officer 1 searches spot {search.at.label}: clue"
     assert "n" not in describe(search).split()[-2]  # never an internal id
+
+
+# ---------- what a client reads ----------
+
+
+def test_the_phase_follows_the_game():
+    s = Session.assistPolice()
+    assert s.phase == Phase.setup
+    s.setup(legalSetup(s))
+    assert s.phase == Phase.jackMoves
+    s.play(ReportJackMove(MoveKind.normal))
+    assert s.phase == Phase.policeMove
+    playPoliceTurn(s)
+    assert s.phase == Phase.jackMoves
+    s.play(ReportJackMove(MoveKind.normal))
+    for _ in steps():
+        if s.phase != Phase.policeMove:
+            break
+        s.play(stayPut(s))
+    assert s.phase == Phase.policeClues
+    for _ in steps():  # an officer with two spots to search: the first is empty
+        searches = [c for c in s.options() if isinstance(c, PoliceSearch)]
+        if len(searches) > 1:
+            break
+        searches[0].clue = False
+        s.play(searches[0])
+    searches[0].clue = False
+    s.play(searches[0])
+    assert s.phase == Phase.policeSearching  # searching on: no arrest now
+    assert not any(isinstance(c, PoliceArrest) for c in s.options())
+    playPoliceTurn(s)
+    s.play(ReportJackStuck())
+    assert s.over and s.phase == Phase.over and s.sideToMove is None
+
+
+def test_jacks_phases_coach_and_declaring():
+    s = Session.assistJack()
+    s.setup(legalSetup(s))
+    s.play(first(s, MoveJackCoach))
+    assert s.phase == Phase.jackCoach  # the coach's second leg is still to come
+
+    move = None
+    for murder in present(Session.assistJack().setupRules()).murderSpots():  # Jack starts next to his hideout
+        s = Session.assistJack()
+        setup = legalSetup(s)
+        home = next(
+            (
+                h
+                for h in present(s.setupRules()).hideouts()
+                if s.game.graphFacade.board.spotDistances[murder.idx][h.idx] == 1
+            ),
+            None,
+        )
+        if home is None:
+            continue
+        setup.murders, setup.hideout = (murder,), home
+        assert s.setup(setup) == []
+        move = next((c for c in s.options() if isinstance(c, MoveJackNormal) and c.to == home), None)
+        if move is not None:
+            break
+    assert move is not None, "no murder spot next to a hideout"
+    assert s.play(move) == [] and s.phase == Phase.jackDeclares
+    assert {describe(c) for c in s.options()} == {"Jack declares his escape", "Jack stays silent"}
+
+
+def test_the_facts_on_the_table():
+    s = Session.assistJack()
+    setup = legalSetup(s)
+    s.setup(setup)
+    f = s.facts
+    assert f.night == 0 and f.actor == ActorType.jack and f.hideout == setup.hideout
+    assert f.jackSpot == setup.murders[0] and f.publicRecord.crimeScenesTonight == [setup.murders[0]]
+    assert list(f.policePositions.values()) == list(setup.police)
+    assert (f.movesLeft, f.coachLeft, f.alleyLeft) == (17, 3, 2) and f.moveTrack > 0  # Time of the Crime III
+    s.play(first(s, MoveJackNormal))
+    assert f.movesLeft == 16 and f.actor == ActorType.police_1
+
+    police = Session.assistPolice()
+    police.setup(legalSetup(police))
+    police.play(ReportJackMove(MoveKind.normal))
+    assert police.facts.jackSpot is None and police.facts.hideout is None  # Jack is at the board
+    with pytest.raises(ValueError, match="the board tells"):
+        police.answer(PoliceSearch(Actor(actorType=ActorType.police_1), setup.murders[0]))
+
+
+def test_suggestions_are_asked_once_per_decision():
+    s = Session.assistPolice("random")
+    s.setup(legalSetup(s))
+    assert s.suggestions() == []  # a mirrored Jack to enter: nothing to suggest
+    s.play(ReportJackMove(MoveKind.normal))
+    tips = s.suggestions()
+    assert len(tips) == 1 and s.suggestions() is tips  # a random bot's pick stays put
+    s.play(tips[0].command)
+    assert s.suggestions() is not tips
+    assert Session.watch("evasive", "heuristic", seed=1).suggestions() == []  # policies play by themselves
+
+
+def test_the_session_keeps_the_running_log():
+    s = Session.assistPolice()
+    s.setup(legalSetup(s))
+    s.play(ReportJackMove(MoveKind.coach))
+    assert [line.text for line in s.log.lines][-3:] == [
+        f"Crime scene at spot {s.facts.publicRecord.crimeScenesTonight[0].label}",
+        "Jack takes a coach",
+        "Jack takes a coach",
+    ]

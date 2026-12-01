@@ -11,34 +11,39 @@ FSM (`Game`); this module only translates between the FSM and RL:
     rules, so it would be a bug (S3)
 
 Options:
-  single_night: end the episode when the first night ends (R6 stage 0). Jack
+  singleNight:  end the episode when the first night ends (R6 stage 0). Jack
                 escaping that night is a Jack win.
-  render_mode:  "human" draws the board with the pygame UI (`server/ui/`) after
-                every step; needs the `ui` dependency group.
-  police_belief: False switches the police belief tracker off, which makes the
+  rewardConfig: the reward weights and discounts (RewardConfig's defaults; without
+                the belief, its `withoutBelief()`).
+  render_mode:  None only: the env draws nothing (gymnasium's API asks for the
+                option). A game is watched on the board with `make play`.
+  policeBelief: False switches the police belief tracker off, which makes the
                 env ~12x faster. Only for runs where nobody reads the belief (Jack
                 learning against belief-free bots): police observations then raise,
                 and the shapers that read the belief must be off (the default here).
-  shapers:      a list of `Shaper`s replacing the default ones from `rewards`, to
-                try other shaping functions.
+  shapers:      a list of `Shaper`s replacing the default ones from `rewardConfig`,
+                to try other shaping functions.
 """
 
 import random
-from typing import Dict, Optional, Sequence
+from collections.abc import Sequence
 
-import numpy as np
+from gymnasium import spaces
 from pettingzoo import AECEnv
 
-from Game import Game, GameStatus
-from components.track.Actor import Actor
-from events.GameEvent import ActorType
-from fsm.GameEndState import GameStatusReason
-from rl.outcome import Outcome
-from rl.side import Side
+from commands.command import Command
+from components.track.actor_type import ActorType
+from fsm.game_end_state import GameEndState
+from fsm.game_status import GameStatus
+from fsm.game_status_reason import GameStatusReason
+from game import Game
 from rl.encoding import Encoding
+from rl.game_facts import activeActor, currentState
+from rl.outcome import Outcome
 from rl.potentials import Potentials
 from rl.reward_config import RewardConfig
 from rl.shaping import Shaper
+from rl.side import Side
 
 MAX_STEPS = 3000  # a full game needs at most ~1,600 steps
 
@@ -50,62 +55,67 @@ OUTCOMES = {
 
 
 class WhitechapelEnv(AECEnv):
-    metadata = {"name": "whitechapel_v0", "render_modes": ["human"], "is_parallelizable": False}
+    metadata = {"name": "whitechapel_v0", "render_modes": [], "is_parallelizable": False}
 
     def __init__(
         self,
-        single_night: bool = False,
-        rewards: Optional[RewardConfig] = None,
-        render_mode: Optional[str] = None,
-        police_belief: bool = True,
-        shapers: Optional[Sequence[Shaper]] = None,
+        singleNight: bool = False,
+        rewardConfig: RewardConfig | None = None,
+        render_mode: str | None = None,
+        policeBelief: bool = True,
+        shapers: Sequence[Shaper] | None = None,
     ):
         super().__init__()
-        assert render_mode in (None, "human"), render_mode
+        if render_mode is not None:
+            raise ValueError(f"render_mode {render_mode!r}: the env draws nothing (None); watch a game with make play")
         self.render_mode = render_mode
-        self.police_belief = police_belief
-        if not police_belief:
-            rewards = rewards or RewardConfig(police_location=0.0, police_hideout=0.0)
-        self.ui = None  # the pygame window, opened on the first render
-        self.single_night = single_night
-        self.rewardConfig = rewards or RewardConfig()
+        self.policeBelief = policeBelief
+        if rewardConfig is None:
+            rewardConfig = RewardConfig() if policeBelief else RewardConfig().withoutBelief()
+        self.singleNight = singleNight
+        self.rewardConfig = rewardConfig
         self.possible_agents = [Side.jack, Side.police]
-        self.game: Optional[Game] = None
+        self._game: Game | None = None  # the game in play, from the first reset on
         probe = Game()  # only to size the spaces from the board
         self.encoding = Encoding(probe.graphFacade)
-        self.potentials = (Potentials(shapers) if shapers is not None
-                           else Potentials.fromConfig(self.rewardConfig, probe.graphFacade))
-        if not police_belief and self.potentials.readsBelief:
-            raise ValueError("a reward shaper reads the police belief: set its weight to 0 "
-                             "or keep police_belief=True")
+        self.potentials = (
+            Potentials(shapers) if shapers is not None else Potentials.fromConfig(self.rewardConfig, probe.graphFacade)
+        )
+        if not policeBelief and self.potentials.readsBelief:
+            raise ValueError("a reward shaper reads the police belief: set its weight to 0 or keep policeBelief=True")
         self._obsSpaces = {a: self.encoding.observationSpace(a) for a in self.possible_agents}
         self._actSpaces = {a: self.encoding.actionSpace(a) for a in self.possible_agents}
 
-    def observation_space(self, agent):
+    def observation_space(self, agent: Side) -> spaces.Dict:
         return self._obsSpaces[agent]
 
-    def action_space(self, agent):
+    def action_space(self, agent: Side) -> spaces.Discrete:
         return self._actSpaces[agent]
+
+    @property
+    def game(self) -> Game:
+        """The game in play."""
+        if self._game is None:
+            raise RuntimeError("no game yet: reset the env first")
+        return self._game
 
     # ---------- AEC API ----------
 
-    def reset(self, seed: Optional[int] = None, options: Optional[dict] = None):
+    def reset(self, seed: int | None = None, options: dict | None = None):
         if seed is not None:
             random.seed(seed)  # the game FSM draws from Python's random
-        self.game = Game(seed=seed, belief=self.police_belief)
+        self._game = Game(seed=seed, belief=self.policeBelief)
         self.agents = self.possible_agents[:]
-        self.rewards = {a: 0.0 for a in self.agents}
-        self._cumulative_rewards = {a: 0.0 for a in self.agents}
-        self.terminations = {a: False for a in self.agents}
-        self.truncations = {a: False for a in self.agents}
+        self.rewards = dict.fromkeys(self.agents, 0.0)
+        self._cumulative_rewards = dict.fromkeys(self.agents, 0.0)
+        self.terminations = dict.fromkeys(self.agents, False)
+        self.truncations = dict.fromkeys(self.agents, False)
         self.infos = {a: {} for a in self.agents}
         self.steps = 0
-        self.lastPhi: Dict[str, float] = {}  # potential at each agent's last decision
+        self.lastPhi: dict[str, float] = {}  # potential at each agent's last decision
         self.agent_selection = self._sideToMove()
-        if self.render_mode == "human":
-            self.render()
 
-    def observe(self, agent: str):
+    def observe(self, agent: Side):
         obs = (
             self.encoding.jackObservation(self.game)
             if agent == Side.jack
@@ -125,8 +135,7 @@ class WhitechapelEnv(AECEnv):
             raise ValueError(f"illegal action {action} for {agent}")
 
         self.lastPhi[agent] = self.potentials(agent, self.game)
-        tf = self.game.trackingFacade
-        self.game.fsm.processCmd(cmd, Actor(actorType=tf.getActiveActor().actorType))
+        self.game.fsm.processCmd(cmd, activeActor(self.game))
         self.steps += 1
         if self.steps > MAX_STEPS:
             raise RuntimeError(f"bug: game still running after {MAX_STEPS} steps")
@@ -140,29 +149,12 @@ class WhitechapelEnv(AECEnv):
             self._shape(nxt, self.rewardConfig.gamma(nxt) * self.potentials(nxt, self.game))
             self.agent_selection = nxt
         self._accumulate_rewards()
-        if self.render_mode == "human":
-            self.render()
 
-    def render(self):
-        if self.render_mode is None:
-            return
-        if self.ui is None:
-            from ui.ui import UI  # pygame only when rendering
-
-            self.ui = UI(self.game)
-        elif self.ui.game is not self.game:  # a reset makes a new Game
-            self.ui.attach(self.game)
-        if self.agents and all(self.terminations.values()):
-            info = self.infos[self.agents[0]]
-            self.ui.result = f"{info['outcome'].name.replace('_', ' ').lower()}: {info['winner'].value} wins"
-        self.ui.render()
+    def render(self) -> None:
+        """Nothing to draw (render_mode is None)."""
 
     def close(self):
-        if self.ui is not None:
-            import pygame
-
-            pygame.quit()
-            self.ui = None
+        """Nothing to release: the env has no window."""
 
     def legalActions(self):
         """Legal actions of the side to move, without building an observation."""
@@ -171,19 +163,16 @@ class WhitechapelEnv(AECEnv):
     # ---------- helpers ----------
 
     def _sideToMove(self) -> Side:
-        actor = self.game.trackingFacade.getActiveActor()
-        return Side.jack if actor.actorType == ActorType.jack else Side.police
+        return Side.jack if activeActor(self.game).actorType == ActorType.jack else Side.police
 
-    def _legal(self):
-        tf = self.game.trackingFacade
-        actor = Actor(actorType=tf.getActiveActor().actorType)
-        cmds = self.game.fsm.currentState.getAvailableCommands(actor)
+    def _legal(self) -> dict[int, Command]:
+        cmds = currentState(self.game).getAvailableCommands(activeActor(self.game))
         return self.encoding.legalActions(self.agent_selection, cmds)
 
     def _over(self) -> bool:
         if self.game.getStatus() != GameStatus.IN_PROGRESS:
             return True
-        return self.single_night and self.game.trackingFacade.getNight() > 0
+        return self.singleNight and self.game.trackingFacade.getNight() > 0
 
     def _shape(self, agent: Side, phiNow: float):
         """Potential-based shaping between this agent's consecutive decisions."""
@@ -193,10 +182,13 @@ class WhitechapelEnv(AECEnv):
             self.infos[agent]["shaping"] = shaping
 
     def _finish(self):
+        state = currentState(self.game)
         if self.game.getStatus() == GameStatus.IN_PROGRESS:  # single night: Jack got home
             outcome = Outcome.JACK_ESCAPED_NIGHT
+        elif isinstance(state, GameEndState):
+            outcome = OUTCOMES[state.reason]
         else:
-            outcome = OUTCOMES[self.game.fsm.currentState.reason]
+            raise RuntimeError(f"bug: the game ended in {type(state).__name__}, not its end state")
         if outcome.jackWon != (self.game.getStatus() != GameStatus.JACK_LOST):
             raise RuntimeError(f"bug: outcome {outcome.name} contradicts {self.game.getStatus()}")
         winner = Side.jack if outcome.jackWon else Side.police

@@ -1,0 +1,77 @@
+"""The league's TensorBoard curves (league_curves.py)."""
+
+import pytest
+
+pytest.importorskip("tianshou")  # needs the train group
+
+from rl.policies import names
+from rl.side import Side
+from tests.present import present
+from tests.rl.league.fakes import FakeTrainer
+from tests.rl.league.helpers import exploitersBeatTheMains, networkVsBots, newLeague, ratesByRole, tensorBoardEvents
+from training.league.meta_game import MetaGame
+from training.league.mixes import MIN_WEIGHT
+from training.league.models import PlayerKind, Role
+
+
+def test_tensorboard_records_the_league_curves(tmp_path):
+    trainer = FakeTrainer(tmp_path / "runs", rate=ratesByRole(0.7, lambda generation: 0.6), randomRate=0.2)
+    lg = newLeague(tmp_path, name="tb", score=exploitersBeatTheMains, trainer=trainer)
+    lg.run(generations=2)
+    r = lg.registry
+    events = tensorBoardEvents(tmp_path, "tb")
+
+    def last(tag):
+        return events.Scalars(tag)[-1].value
+
+    expected = {"league/value"}
+    for side in Side:
+        expected |= {f"league/{side.value}_population", f"league/{side.value}_support"}
+        expected |= {f"bots/{side.value}_{name}_rating" for name in names(side)}
+        expected |= {f"train/{side.value}_{role.value}_{rate}" for role in Role for rate in ("rate", "random_rate")}
+        expected |= {f"main/{side.value}_rating", f"main/{side.value}_worst_case"}
+        expected |= {f"yardstick/{side.value}_vs_{name}" for name in names(side.opponent)}
+        expected |= {f"exploit/{side.value}_exploiter_vs_main", f"psro/{side.value}_main_gain"}
+    expected |= {"psro/nash_conv"}
+    assert set(events.Tags()["scalars"]) == expected
+
+    assert [(e.step, e.value) for e in events.Scalars("league/value")] == [
+        (g.id, pytest.approx(g.value, abs=1e-6)) for g in r.generations()
+    ]
+    for side in Side:
+        members = r.players(side)
+        assert [e.step for e in events.Scalars(f"league/{side.value}_population")] == [1, 2]
+        assert last(f"league/{side.value}_population") == len(members)
+        assert last(f"league/{side.value}_support") == sum(1 for p in members if p.weight > MIN_WEIGHT)
+        assert [e.step for e in events.Scalars(f"train/{side.value}_exploiter_rate")] == [1, 2]
+        assert last(f"train/{side.value}_main_rate") == pytest.approx(0.7)
+        assert last(f"train/{side.value}_exploiter_rate") == pytest.approx(0.6)
+        assert last(f"train/{side.value}_main_random_rate") == pytest.approx(0.2)
+        assert last(f"train/{side.value}_exploiter_random_rate") == pytest.approx(0.2)
+        assert last(f"main/{side.value}_rating") == pytest.approx(present(r.latestChampion(side)).rating, abs=1e-6)
+        assert last(f"main/{side.value}_worst_case") == pytest.approx(0.1)  # against the other side's exploiters
+        assert last(f"exploit/{side.value}_exploiter_vs_main") == pytest.approx(0.9)
+        for bot in (p for p in members if p.kind == PlayerKind.bot):
+            assert last(f"bots/{side.value}_{bot.name}_rating") == pytest.approx(bot.rating, abs=1e-6)
+    assert last("yardstick/jack_vs_random") == pytest.approx(0.8)
+    assert last("yardstick/jack_vs_heuristic") == pytest.approx(0.3)
+    table = MetaGame.of(r.players(Side.jack), r.players(Side.police), r.matches())
+    gains = [table.gain(present(r.latestChampion(side)), r.startMix(2)) for side in Side]
+    assert [last(f"psro/{side.value}_main_gain") for side in Side] == pytest.approx(gains, abs=1e-6)
+    assert last("psro/nash_conv") == pytest.approx(sum(gains), abs=1e-6)
+    assert [e.step for e in events.Scalars("psro/nash_conv")] == [1, 2]
+    assert all(last(f"yardstick/police_vs_{name}") == pytest.approx(0.8) for name in names(Side.jack))
+
+
+def test_tensorboard_without_exploiters_records_no_exploiter_curves(tmp_path):
+    lg = newLeague(tmp_path, name="tb-mains", score=networkVsBots, exploiters=False)
+    lg.run(generations=1)
+    tags = set(tensorBoardEvents(tmp_path, "tb-mains").Tags()["scalars"])
+    assert not any("exploit" in tag for tag in tags)
+    for side in Side:
+        assert {
+            f"train/{side.value}_main_rate",
+            f"train/{side.value}_main_random_rate",
+            f"main/{side.value}_rating",
+            f"main/{side.value}_worst_case",
+        } <= tags

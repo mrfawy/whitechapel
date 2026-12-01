@@ -1,0 +1,96 @@
+"""A league resumes after a crash, training and playing only what is left."""
+
+import pytest
+
+pytest.importorskip("tianshou")  # needs the train group
+
+from rl.side import Side
+from tests.present import present
+from tests.rl.league.fakes import FakeMatches, FakeTrainer, specOf
+from tests.rl.league.helpers import champions, generationOf, mixOf, networks, newLeague, penniesScore
+from training.league.models import Role
+
+
+def test_resume_after_a_crash_in_the_police_mains_training_trains_only_what_is_left(tmp_path, caplog):
+    trainer = FakeTrainer(tmp_path / "runs", failOnce={(1, Side.police, Role.main)})
+    lg = newLeague(tmp_path, trainer=trainer)
+    with pytest.raises(RuntimeError, match="training crashed"):
+        lg.run(generations=1)
+    r = lg.registry
+    assert present(r.response(1, Side.jack)).run is not None and present(r.response(1, Side.police)).run is None
+    assert networks(r, Side.jack) == [] and r.generations()[0].finished is None  # nobody joined yet
+    assert r.responses(role=Role.exploiter) == []
+    jackRun = present(r.response(1, Side.jack)).run
+    r.close()
+    caplog.clear()
+
+    lg = newLeague(tmp_path, trainer=trainer)
+    lg.run(generations=1)
+    r = lg.registry
+    assert [(c.generation, c.side, c.role) for c in trainer.calls] == [
+        (1, Side.jack, Role.main),
+        (1, Side.police, Role.main),
+        (1, Side.police, Role.main),
+        (1, Side.jack, Role.exploiter),
+        (1, Side.police, Role.exploiter),
+    ]
+    crashed, resumed = trainer.calls[1], trainer.calls[2]
+    assert [specOf(m) for m in resumed.mix.members] == [specOf(m) for m in crashed.mix.members]
+    assert resumed.mix.weights == pytest.approx(crashed.mix.weights)
+    assert [g.id for g in r.generations()] == [1] and r.generations()[0].finished is not None
+    assert len(r.responses()) == 4 and present(r.response(1, Side.jack)).run == jackRun
+    assert sorted(p.name for p in champions(r, 1)) == [
+        "league-test-g1-exploiter-jack",
+        "league-test-g1-exploiter-police",
+        "league-test-g1-jack",
+        "league-test-g1-police",
+    ]
+    assert not any("bootstrap" in line for line in caplog.messages)
+
+
+def test_resume_after_a_crash_in_an_exploiters_training_trains_only_that_exploiter(tmp_path):
+    trainer = FakeTrainer(tmp_path / "runs", failOnce={(1, Side.police, Role.exploiter)})
+    lg = newLeague(tmp_path, trainer=trainer)
+    with pytest.raises(RuntimeError, match="training crashed"):
+        lg.run(generations=1)
+    r = lg.registry
+    mains = {(p.side, p.role): p.id for p in champions(r, 1)}
+    assert set(mains) == {(Side.jack, Role.main), (Side.police, Role.main)}  # the mains joined
+    jackExploiter = present(r.response(1, Side.jack, Role.exploiter))
+    assert jackExploiter.run is not None and jackExploiter.championId is None  # trained, not joined yet
+    assert present(r.response(1, Side.police, Role.exploiter)).run is None and r.generations()[0].finished is None
+    r.close()
+
+    lg = newLeague(tmp_path, trainer=trainer)
+    lg.run(generations=1)
+    r = lg.registry
+    assert [(c.generation, c.side, c.role) for c in trainer.calls[4:]] == [(1, Side.police, Role.exploiter)]
+    crashed, resumed = trainer.calls[3], trainer.calls[4]
+    jackMain = r.player(mains[(Side.jack, Role.main)])
+    assert mixOf(resumed) == mixOf(crashed) == pytest.approx({jackMain.spec: 1.0})
+    assert len(r.responses()) == 4 and len(champions(r, 1)) == 4  # no duplicate snapshots
+    assert {(p.side, p.role): p.id for p in champions(r, 1) if p.role == Role.main} == mains
+    assert present(r.response(1, Side.jack, Role.exploiter)).run == jackExploiter.run
+    assert [g.id for g in r.generations()] == [1] and r.generations()[0].finished is not None
+
+
+def test_resume_after_a_crash_in_the_matches_plays_only_the_missing_pairs(tmp_path):
+    crashing = FakeMatches(
+        penniesScore, failAt=lambda jack, police, played: generationOf(jack) == 1 and police == "random"
+    )
+    lg = newLeague(tmp_path, play=crashing)
+    with pytest.raises(RuntimeError, match="match crashed"):
+        lg.run(generations=1)
+    r = lg.registry
+    assert len(champions(r, 1)) == 4 and r.generations()[0].finished is None
+    played = {(m.jackId, m.policeId) for m in r.matches()}
+    r.close()
+
+    lg = newLeague(tmp_path, trainer=lg.fakeTrainer)
+    lg.run(generations=1)
+    r = lg.registry
+    allPairs = {(j.id, p.id) for j in r.players(Side.jack) for p in r.players(Side.police)}
+    assert len(lg.fakeMatches.calls) == len(allPairs - played)  # only the missing pairs
+    assert r.matchCount() == len(allPairs)
+    assert len(champions(r, 1)) == 4 and len(lg.fakeTrainer.calls) == 4  # no retraining, no duplicates
+    assert [g.id for g in r.generations()] == [1] and r.generations()[0].finished is not None

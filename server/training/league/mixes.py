@@ -1,13 +1,14 @@
 """The opponent mix a main trains against (doc/rl-review.md R6.3)."""
 
-from typing import Dict, List, Optional
-
 from training.league.league_config import LeagueConfig
 from training.league.models import Player
 
+MIN_WEIGHT = 1e-6  # below this, a player isn't part of a mix
 
-def mainMix(opponents: List[Player], nash: Dict[int, float], main: Optional[Player],
-            exploiter: Optional[Player], config: LeagueConfig) -> Dict[int, float]:
+
+def mainMix(
+    opponents: list[Player], nash: dict[int, float], main: Player | None, exploiter: Player | None, config: LeagueConfig
+) -> dict[int, float]:
     """Weights over the other side's population, by fixed shares: its Nash mix,
     its current main, its current exploiter, and everyone alike. A group with
     nobody in it (no exploiter yet) gives its share to the others."""
@@ -23,9 +24,9 @@ def mainMix(opponents: List[Player], nash: Dict[int, float], main: Optional[Play
         mass = sum(members.values())
         if share <= 0 or mass <= 0:
             continue
-        for id, w in members.items():
-            weights[id] += share * w / mass
+        for playerId, w in members.items():
+            weights[playerId] += share * w / mass
         total += share
     if total == 0:
         raise ValueError("a main's opponent mix needs a positive share with somebody in it")
-    return {id: w / total for id, w in weights.items()}
+    return {playerId: w / total for playerId, w in weights.items()}

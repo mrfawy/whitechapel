@@ -1,8 +1,10 @@
-from typing import Any, Optional
+from typing import Any
 
 import torch
 from torch import nn
 
+from rl.encoding import JACK_MOVE_KINDS
+from rl.networks.gnn.aggregation import Aggregation
 from rl.networks.gnn.graph_net import GraphNet
 from rl.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
 from rl.networks.tensors import MASKED, asTensor
@@ -16,19 +18,26 @@ class GraphActor(nn.Module):
     coach) plus declare / stay silent from the pooled nodes; the police get 1 per
     crossing (move) and 2 per spot (search, arrest)."""
 
-    def __init__(self, observationSpace, side: Side, hidden: int = 64, layers: int = 0, layer: str = "mean"):
+    def __init__(
+        self,
+        observationSpace,
+        side: Side,
+        hidden: int = 64,
+        layers: int = 0,
+        aggregation: Aggregation = Aggregation.mean,
+    ):
         super().__init__()
         self.side = Side(side)
         spot, crossing, glob = nodeSizes(observationSpace, privileged=False)
-        self.net = GraphNet(spot, crossing, glob, hidden, layers, layer)
+        self.net = GraphNet(spot, crossing, glob, hidden, layers, aggregation)
         if self.side == Side.jack:
-            self.spotHead = nn.Linear(hidden, 3)  # normal, alley, coach to this spot
+            self.spotHead = nn.Linear(hidden, len(JACK_MOVE_KINDS))  # normal, alley, coach to this spot
             self.globalHead = nn.Sequential(nn.Linear(2 * hidden + glob, hidden), nn.ReLU(), nn.Linear(hidden, 2))
         else:
             self.crossingHead = nn.Linear(hidden, 1)  # move to this crossing
-            self.spotHead = nn.Linear(hidden, 2)  # search, arrest this spot
+            self.spotHead = nn.Linear(hidden, 2)  # search, arrest at this spot (PoliceActionKind)
 
-    def forward(self, obs, state: Optional[Any] = None, info: Optional[Any] = None):
+    def forward(self, obs, state: Any | None = None, info: Any | None = None):
         spots, crossings, globals_ = nodeInputs(obs, privileged=False)
         h = self.net(spots, crossings, globals_)
         S = self.net.S

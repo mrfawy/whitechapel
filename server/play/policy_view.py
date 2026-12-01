@@ -1,9 +1,8 @@
-from typing import Dict, List
-
-from Game import Game
-from components.track.Actor import Actor
-from events.GameEvent import ActorType
+from commands.command import Command
+from components.track.actor_type import ActorType
+from game import Game
 from rl.encoding import Encoding
+from rl.game_facts import activeActor, currentState
 from rl.side import Side
 
 
@@ -18,20 +17,21 @@ class PolicyView:
 
     @property
     def agent_selection(self) -> Side:
-        actor = self.game.trackingFacade.getActiveActor()
-        return Side.jack if actor.actorType == ActorType.jack else Side.police
+        return Side.jack if activeActor(self.game).actorType == ActorType.jack else Side.police
 
-    def legalCommands(self) -> Dict[int, object]:
+    def legalCommands(self) -> dict[int, Command]:
         """Action index -> command, for the side to move."""
-        tf = self.game.trackingFacade
-        cmds = self.game.fsm.currentState.getAvailableCommands(Actor(actorType=tf.getActiveActor().actorType))
+        cmds = currentState(self.game).getAvailableCommands(activeActor(self.game))
         return self.encoding.legalActions(self.agent_selection, cmds)
 
-    def legalActions(self) -> List[int]:
+    def legalActions(self) -> list[int]:
         return sorted(self.legalCommands())
 
     def observe(self, side: Side):
-        obs = (self.encoding.jackObservation(self.game) if side == Side.jack
-               else self.encoding.policeObservation(self.game))
+        obs = (
+            self.encoding.jackObservation(self.game)
+            if side == Side.jack
+            else self.encoding.policeObservation(self.game)
+        )
         legal = self.legalCommands() if side == self.agent_selection else {}
         return {"observation": obs, "action_mask": self.encoding.mask(side, legal)}

@@ -1,37 +1,52 @@
 from dataclasses import dataclass
-from pathlib import Path
-from typing import List
 
-from rl.networks.build import NETS, build
+from gymnasium import spaces
+from torch import nn
+
+from rl.networks.critic import Critic
+from rl.networks.gnn import GraphActor, GraphCritic
+from rl.networks.masked_actor import MaskedActor
+from rl.networks.network_kind import NetworkKind
+from rl.side import Side
+
+# The network-shape defaults, here and nowhere else (doc/guidelines.md, one source of truth):
+GRAPH_HIDDEN = 64  # a graph network's width
+GRAPH_LAYERS = 3  # a graph network's message-passing layers (0: the plain per-node head)
+FLAT_HIDDEN = 256  # the flat network's width (it has no message-passing layers)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class NetworkSpec:
-    """Which network a new player gets: its architecture (one of NETS) and its
-    shape. The curriculum and the league take one and hand it on without
-    looking inside, so the network is swapped here and nowhere else."""
+    """Which network a player gets: its kind and its shape. Training, the
+    curriculum and the league take one and hand it on without looking inside,
+    so the network is swapped here and nowhere else.
 
-    net: str = "gnn"
-    hidden: int = 64
-    layers: int = 3
+    A width or layer count left out is the kind's default: graph networks 64
+    wide with 3 layers, the flat network 256 wide."""
 
-    def __post_init__(self):
-        if self.net not in NETS:
-            raise ValueError(f"unknown network {self.net!r}; choose from {NETS}")
+    kind: NetworkKind
+    hidden: int
+    layers: int
 
-    def build(self, side, observationSpace, actions: int):
-        """A new (actor, critic) with random weights."""
-        return build(self.net, side, observationSpace, actions, self.hidden, self.layers)
+    def __init__(self, kind: NetworkKind = NetworkKind.gnn, hidden: int | None = None, layers: int | None = None):
+        if not isinstance(kind, NetworkKind):
+            raise TypeError(f"a network kind is a NetworkKind, not {kind!r}")
+        defaultHidden, defaultLayers = (GRAPH_HIDDEN, GRAPH_LAYERS) if kind.isGraph else (FLAT_HIDDEN, 0)
+        object.__setattr__(self, "kind", kind)
+        object.__setattr__(self, "hidden", defaultHidden if hidden is None else hidden)
+        object.__setattr__(self, "layers", defaultLayers if layers is None else layers)
 
-    def trainArgs(self) -> List[str]:
-        """training.train's options for a new network of this spec."""
-        return ["--net", self.net, "--hidden", str(self.hidden), "--layers", str(self.layers)]
+    @property
+    def label(self) -> str:
+        """Short, for run names: "mlp", "gnn3", "gat2"."""
+        return self.kind.value + (str(self.layers) if self.kind.isGraph else "")
 
-    def saveNew(self, path: Path, side, meta: dict):
-        """A new network of this spec, with random weights, saved as a checkpoint."""
-        from rl import checkpoints
-        from rl.env import WhitechapelEnv
-
-        env = WhitechapelEnv()
-        actor, critic = self.build(side, env.observation_space(side), env.action_space(side).n)
-        checkpoints.save(path, side, actor, critic, self.net, self.hidden, self.layers, meta)
+    def build(self, side: Side, observationSpace: spaces.Dict, actions: int) -> tuple[nn.Module, nn.Module]:
+        """A new (actor, critic) of this kind and shape, with random weights."""
+        if not self.kind.isGraph:
+            return MaskedActor(observationSpace, actions, self.hidden), Critic(observationSpace, self.hidden)
+        aggregation = self.kind.aggregation
+        return (
+            GraphActor(observationSpace, side, self.hidden, self.layers, aggregation),
+            GraphCritic(observationSpace, self.hidden, self.layers, aggregation),
+        )

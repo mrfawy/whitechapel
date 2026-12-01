@@ -4,49 +4,40 @@ Every policy implements `Policy` (base.py): `side`, `act(env, rng) -> action`
 and `readsBelief`. Scripted rules and trained networks are interchangeable:
 
     rl/policies/
-      base.py          the Policy interface
-      uniform.py       RandomPolicy (either side)
-      jack/            ShortestPathJack, WanderJack, EvasiveJack
-      police/          HeuristicPolice
-      trained.py       TrainedPolicy: a checkpointed network
-      mix.py           PolicyMix: one of several policies per episode (the league's opponent mix)
-      board.py         board facts the scripted policies share
+      base.py               the Policy interface
+      random_policy.py      RandomPolicy (either side)
+      jack/                 ShortestPathJack, WanderJack, EvasiveJack
+      police/               HeuristicPolice
+      trained_policy.py     TrainedPolicy: a checkpointed network
+      policy_mix.py         PolicyMix: one of several policies per episode (the league's opponent mix)
+      board.py              board facts the scripted policies share
 
 `make(side, spec)` turns a name ("evasive") or a checkpoint path ("…/best.pt")
-into a policy; that's what `--police`, `make watch JACK=…` etc. accept.
+into a policy; that's what `--police`, `make play JACK=…` etc. accept.
 """
 
-from pathlib import Path
-from typing import List
-
-from rl.side import Side
+from rl.paths import checkpointPath
 from rl.policies.base import Policy
-from rl.policies.mix import PolicyMix
 from rl.policies.jack import JACK_POLICIES
 from rl.policies.police import POLICE_POLICIES
+from rl.policies.policy_mix import PolicyMix
+from rl.side import Side
 
 REGISTRY = {Side.jack: JACK_POLICIES, Side.police: POLICE_POLICIES}
-_REPO = Path(__file__).resolve().parents[3]
+
+__all__ = ["REGISTRY", "Policy", "PolicyMix", "make", "names"]
 
 
-def names(side: Side) -> List[str]:
+def names(side: Side) -> list[str]:
     """The scripted policies of a side, by name."""
     return sorted(REGISTRY[Side(side)])
-
-
-def checkpointPath(spec: str) -> Path:
-    """A checkpoint path as given, or relative to server/ or the repo root."""
-    for p in (Path(spec), _REPO / "server" / spec, _REPO / spec):
-        if p.is_file():
-            return p
-    raise ValueError(f"no checkpoint at {spec}")
 
 
 def make(side: Side, spec: str, greedy: bool = False) -> Policy:
     """A policy for `side`: a scripted one by name, or a checkpoint (.pt)."""
     side = Side(side)
     if spec.endswith(".pt"):
-        from rl.policies.trained import TrainedPolicy  # torch only when needed
+        from rl.policies.trained_policy import TrainedPolicy  # torch only when needed
 
         policy = TrainedPolicy(checkpointPath(spec), greedy=greedy)
         if policy.side != side:

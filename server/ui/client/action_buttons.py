@@ -1,0 +1,92 @@
+from typing import TYPE_CHECKING
+
+import pygame
+
+from commands.command import Command
+from commands.jack_commands import DeclareEscape, ReportJackEscape, ReportJackMove, ReportJackStuck, SkipDeclare
+from commands.police_commands import PoliceSearch
+from components.track.move_track import TIMES_OF_CRIME
+from play.labels import describe, timeOfCrime
+from ui.client.button import Button
+from ui.client.button_tone import ButtonTone
+from ui.client.setup_draft import SetupDraft
+from ui.client.setup_step import SetupStep
+
+if TYPE_CHECKING:
+    from ui.client.client import Client
+
+REPORT_KINDS = {"normal": 0, "alley": 1, "coach": 2}
+
+
+def reportOrder(cmd: Command) -> int:
+    """Jack's commands without a target, in the order the panel lists them."""
+    if isinstance(cmd, ReportJackMove):
+        return REPORT_KINDS[cmd.kind.value]
+    return {ReportJackEscape: 3, DeclareEscape: 0, SkipDeclare: 1, ReportJackStuck: 9}.get(type(cmd), 5)
+
+
+class ActionButtons:
+    """The panel's buttons: what the person can do now, each with its key if it
+    has one. The client presses a button by click or by key alike, and only
+    while it's enabled."""
+
+    def __init__(self, client: "Client"):
+        self.client = client
+
+    def buttons(self) -> list[Button]:
+        c = self.client
+        belief = Button(f"Belief: {c.beliefView.value}", c.cycleBelief, key=pygame.K_b)
+        return self.actions() + [belief]
+
+    def actions(self) -> list[Button]:
+        c = self.client
+        if c.session.over:
+            return [Button("New game", c.newGame, tone=ButtonTone.primary)]
+        if c.draft is not None:
+            return self.setup(c.draft)
+        if c.watching:
+            return [
+                Button("Resume" if c.paused else "Pause", c.togglePause, key=pygame.K_p),
+                Button("Step", c.stepWatch, enabled=c.paused, key=pygame.K_SPACE),  # one move, while paused
+            ]
+        cancel = Button("Cancel", c.turn.reset, key=pygame.K_ESCAPE)
+        if c.turn.awaitingResult is not None:
+            search = isinstance(c.turn.awaitingResult, PoliceSearch)
+            return [
+                Button("Clue found" if search else "Caught Jack!", lambda: c.result(True), tone=ButtonTone.primary),
+                Button("Nothing" if search else "Nobody there", lambda: c.result(False)),
+                cancel,
+            ]
+        if c.turn.choices:
+            return [Button(describe(cmd), lambda cmd=cmd: c.choose(cmd)) for cmd in c.turn.choices] + [cancel]
+        buttons = [
+            Button(
+                describe(cmd),
+                lambda cmd=cmd: c.choose(cmd),
+                tone=ButtonTone.warn if isinstance(cmd, ReportJackStuck) else ButtonTone.normal,
+            )
+            for cmd in sorted(c.turn.untargeted(), key=reportOrder)
+        ]
+        if c.session.suggestions():
+            buttons.insert(0, Button("Play suggested", c.playSuggested, tone=ButtonTone.primary, key=pygame.K_SPACE))
+        return buttons
+
+    def setup(self, draft: SetupDraft) -> list[Button]:
+        times = [
+            Button(
+                timeOfCrime(time),
+                lambda time=time: draft.setTime(time),
+                tone=ButtonTone.chosen if draft.timeOfCrime == time else ButtonTone.normal,
+                enabled=draft.picksTime,
+            )
+            for time in TIMES_OF_CRIME
+        ]
+        return times + [
+            Button("Undo", draft.undo, enabled=bool(draft.history), key=pygame.K_u),
+            Button(
+                "Confirm setup",
+                self.client.confirmSetup,
+                tone=ButtonTone.primary,
+                enabled=draft.step == SetupStep.confirm,
+            ),
+        ]

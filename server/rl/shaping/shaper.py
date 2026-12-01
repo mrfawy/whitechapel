@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 
+from game import Game
 from rl.side import Side
 
 
@@ -19,9 +20,9 @@ class Shaper(ABC):
     def __init__(self, weight: float):
         self.weight = weight
 
-    def __call__(self, game) -> float:
+    def __call__(self, game: Game) -> float:
         return self.weight * self.potential(game)
 
     @abstractmethod
-    def potential(self, game) -> float:
+    def potential(self, game: Game) -> float:
         """The unweighted potential of this game state."""

@@ -1,0 +1,12 @@
+from dataclasses import dataclass
+
+from components.track.belief.particle_step import ParticleStep
+
+
+@dataclass(frozen=True)
+class MoveObs:
+    """Jack made a step of this kind; the police were on these crossings."""
+
+    step: ParticleStep
+    police: frozenset[str]
+    movesLeftAfter: int

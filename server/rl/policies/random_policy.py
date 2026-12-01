@@ -1,0 +1,11 @@
+import random
+
+from rl.policies.base import Policy
+from rl.policies.game_view import GameView
+
+
+class RandomPolicy(Policy):
+    """Any legal action, uniformly. Plays either side."""
+
+    def act(self, env: GameView, rng: random.Random) -> int:
+        return rng.choice(env.legalActions())

@@ -1,25 +1,24 @@
 """The board's links, for message passing."""
 
 from functools import lru_cache
-from typing import Tuple
 
 import numpy as np
 import torch
 
-from components.graph.GraphFacade import GraphFacade
+from components.graph.graph_facade import GraphFacade
 
 RELATIONS = ("board", "jack", "police")
 
 
 @lru_cache(maxsize=1)
-def adjacency() -> Tuple[int, int, torch.Tensor]:
+def adjacency() -> tuple[int, int, torch.Tensor]:
     """(S, C, A) with A: (relations, N, N), each row averaging over the neighbours.
     Spot idx i is node i, crossing idx j is node S + j."""
     gf = GraphFacade()
     S, C = len(gf.getAllSpots()), len(gf.getAllCrossings())
-    node = {sid: i for i, sid in gf.gJack.idx_id.items()}
-    node.update({cid: S + j for j, cid in gf.gPolice.idx_id.items()})
-    graphs = {"board": gf.gBoard.gBoard, "jack": gf.gJack.gJack, "police": gf.gPolice.gPolice}
+    node = {s.id: s.idx for s in gf.getAllSpots()}
+    node.update({c.id: S + c.idx for c in gf.getAllCrossings()})
+    graphs = {"board": gf.boardGraph(), "jack": gf.jackGraph(), "police": gf.policeGraph()}
     A = np.zeros((len(RELATIONS), S + C, S + C), np.float32)
     for r, name in enumerate(RELATIONS):
         for u, v in graphs[name].edges:
@@ -39,7 +38,7 @@ def neighbourMean(A: torch.Tensor, h: torch.Tensor) -> torch.Tensor:
 
 
 @lru_cache(maxsize=1)
-def edges() -> Tuple[torch.Tensor, ...]:
+def edges() -> tuple[torch.Tensor, ...]:
     """Per relation, the links as a (2, E) index tensor (source row 0, target
     row 1), both directions, no self-loops: what attention layers walk."""
     _, _, A = adjacency()

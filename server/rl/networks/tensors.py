@@ -24,7 +24,9 @@ def flatten(obs, privileged: bool = False) -> torch.Tensor:
     parts = [asTensor(o["spots"]).flatten(1), asTensor(o["crossings"]).flatten(1), asTensor(o["globals"])]
     if privileged and "privileged" in o:
         p = o["privileged"]
-        parts += [asTensor(p[k]) for k in sorted(p)]  # the space's order (gymnasium sorts Dict keys)
+        # sorted keys, gymnasium's Dict order; nodeInputs takes PRIVILEGED's order
+        # instead. Both orders are baked into trained weights: keep each as it is.
+        parts += [asTensor(p[k]) for k in sorted(p)]
     return torch.cat(parts, dim=1)
 
 

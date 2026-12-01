@@ -1,7 +1,6 @@
-from typing import Dict, List, Optional
-
-from commands.Command import Command
-from commands.PoliceCommands import PoliceArrest, PoliceSearch
+from commands.command import Command
+from commands.police_commands import PoliceArrest, PoliceSearch
+from components.graph.board_location import BoardLocation
 from play import Session
 
 
@@ -14,32 +13,33 @@ class TurnInput:
 
     def __init__(self, session: Session):
         self.session = session
-        self.choices: List[Command] = []  # the commands of a clicked target, to pick from
-        self.awaitingResult: Optional[Command] = None  # a search/arrest waiting for its result
+        self.choices: list[Command] = []  # the commands of a clicked target, to pick from
+        self.awaitingResult: PoliceSearch | PoliceArrest | None = None  # a search/arrest waiting for its result
 
     def reset(self):
         self.choices, self.awaitingResult = [], None
 
     @staticmethod
-    def target(cmd: Command):
+    def target(cmd: Command) -> BoardLocation | None:
+        """Where on the board a command is played: where it goes, or the spot it names."""
         return getattr(cmd, "to", None) or getattr(cmd, "at", None)
 
-    def byTarget(self) -> Dict[str, List[Command]]:
-        targets: Dict[str, List[Command]] = {}
+    def byTarget(self) -> dict[str, list[Command]]:
+        targets: dict[str, list[Command]] = {}
         for cmd in self.session.options():
             loc = self.target(cmd)
             if loc is not None:
                 targets.setdefault(loc.id, []).append(cmd)
         return targets
 
-    def targets(self) -> List:
+    def targets(self) -> list[BoardLocation]:
         """The board locations that have a legal command now."""
-        return [self.target(cmds[0]) for cmds in self.byTarget().values()]
+        return [loc for cmds in self.byTarget().values() if (loc := self.target(cmds[0])) is not None]
 
-    def untargeted(self) -> List[Command]:
+    def untargeted(self) -> list[Command]:
         return [c for c in self.session.options() if self.target(c) is None]
 
-    def click(self, loc) -> Optional[Command]:
+    def click(self, loc: BoardLocation) -> Command | None:
         """A clicked target: its command, or None (then `choices` holds several)."""
         cmds = self.byTarget().get(loc.id, [])
         if len(cmds) == 1:
@@ -47,7 +47,7 @@ class TurnInput:
         self.choices = cmds
         return None
 
-    def choose(self, cmd: Command) -> Optional[Command]:
+    def choose(self, cmd: Command) -> Command | None:
         """A command to play, or None while its result is still needed."""
         self.choices = []
         if not self.session.jackKnown and isinstance(cmd, (PoliceSearch, PoliceArrest)):
@@ -55,9 +55,11 @@ class TurnInput:
             return None
         return cmd
 
-    def result(self, found: bool) -> Command:
+    def result(self, found: bool) -> PoliceSearch | PoliceArrest:
         """The pending search's or arrest's result, as told at the board."""
         cmd, self.awaitingResult = self.awaitingResult, None
+        if cmd is None:
+            raise ValueError("no search or arrest waits for its result")
         if isinstance(cmd, PoliceSearch):
             cmd.clue = found
         else:

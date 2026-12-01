@@ -1,0 +1,89 @@
+"""The checkpoint of a trained network: one `.pt` file holding the actor and
+critic weights plus what's needed to rebuild them:
+    {"side": "jack", "net": "gnn", "hidden": 64, "layers": 3,
+     "actor": ..., "critic": ..., "meta": {...}}
+`meta` records the run (name, config, rate) for later reference.
+
+Training runs save to `training/checkpoints/<run>/` (`best.pt` = highest
+evaluation rate, `last.pt` = end of the run), next to the TensorBoard run of the
+same name. To play a checkpoint, make it a policy:
+`rl.policies.make(side, "path/to/best.pt")` (rl/policies/trained_policy.py).
+"""
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import torch
+from torch import nn
+
+from rl.env import WhitechapelEnv
+from rl.networks import NetworkKind, NetworkSpec
+from rl.side import Side
+
+
+@dataclass
+class Checkpoint:
+    """A side's network: its kind and shape, the actor's and the critic's
+    weights (state dicts), and the run's record. The one reader and writer of
+    the file format."""
+
+    side: Side
+    network: NetworkSpec
+    actor: dict[str, Any]
+    critic: dict[str, Any]
+    meta: dict[str, Any] = field(default_factory=dict)
+
+    @classmethod
+    def of(cls, side: Side, network: NetworkSpec, actor: nn.Module, critic: nn.Module, meta: dict[str, Any]):
+        """A checkpoint of these networks' current weights."""
+        return cls(side, network, actor.state_dict(), critic.state_dict(), meta)
+
+    @classmethod
+    def new(cls, side: Side, network: NetworkSpec, meta: dict[str, Any]) -> "Checkpoint":
+        """A new network of this spec, with random weights (torch's generator)."""
+        env = WhitechapelEnv()
+        actor, critic = network.build(side, env.observation_space(side), int(env.action_space(side).n))
+        return cls.of(side, network, actor, critic, meta)
+
+    @classmethod
+    def load(cls, path: str | Path) -> "Checkpoint":
+        saved = torch.load(path, map_location="cpu")
+        # saved before the graph networks: no "net" (the flat network) and no "layers"
+        kind = NetworkKind(saved.get("net", NetworkKind.mlp.value))
+        network = NetworkSpec(kind, saved["hidden"], saved.get("layers", 0))
+        return cls(Side(saved["side"]), network, saved["actor"], saved["critic"], saved.get("meta", {}))
+
+    def save(self, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        torch.save(
+            {
+                "side": self.side.value,
+                "net": self.network.kind.value,
+                "hidden": self.network.hidden,
+                "layers": self.network.layers,
+                "actor": self.actor,
+                "critic": self.critic,
+                "meta": self.meta,
+            },
+            path,
+        )
+
+    def networks(self, env: WhitechapelEnv | None = None) -> tuple[nn.Module, nn.Module]:
+        """(actor, critic) with these weights, to train on; `env` sizes them (a new one by default)."""
+        actor, critic = self._build(env)
+        actor.load_state_dict(self.actor)
+        critic.load_state_dict(self.critic)
+        return actor, critic
+
+    def player(self, env: WhitechapelEnv | None = None) -> nn.Module:
+        """The actor with these weights, ready to play (eval mode). Only the actor
+        is loaded: the critics of older checkpoints read fewer privileged fields."""
+        actor, _ = self._build(env)
+        actor.load_state_dict(self.actor)
+        actor.eval()
+        return actor
+
+    def _build(self, env: WhitechapelEnv | None) -> tuple[nn.Module, nn.Module]:
+        env = env or WhitechapelEnv()
+        return self.network.build(self.side, env.observation_space(self.side), int(env.action_space(self.side).n))

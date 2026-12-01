@@ -1,0 +1,16 @@
+from enum import Enum
+
+
+class ActorType(str, Enum):
+    """Who acts: Jack or one of the five officers."""
+
+    jack = "jack"
+    police_1 = "Police-1"
+    police_2 = "Police-2"
+    police_3 = "Police-3"
+    police_4 = "Police-4"
+    police_5 = "Police-5"
+
+
+# the five officers, in the order they act (1 to 5)
+OFFICERS = (ActorType.police_1, ActorType.police_2, ActorType.police_3, ActorType.police_4, ActorType.police_5)

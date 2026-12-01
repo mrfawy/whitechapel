@@ -1,0 +1,122 @@
+"""Coach, alley and the night-3 double event (rulebook pp. 14, 19-21; doc/rl-review.md G4)."""
+
+import random
+from typing import TypeVar
+
+import numpy as np
+
+from commands.command import Command
+from commands.jack_commands import MoveJackAlley, MoveJackCoach, MoveJackNormal
+from components.graph.graph_facade import GraphFacade
+from components.track.actor import Actor
+from components.track.actor_type import ActorType
+from events.emit import emit
+from events.game_events import NightAdvanced
+from events.jack_events import JackKilled, JackPlaced, JackSelectedHideout
+from events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
+from fsm.escape_the_night import EscapeTheNight
+from fsm.game_options import GameOptions
+from fsm.hell import Hell
+from fsm.hunting_the_monster import HuntingTheMonster
+from fsm.level_config import LevelConfig
+from fsm.night_start import NightStart
+from tests.engine import Engine
+
+JACK = Actor(actorType=ActorType.jack)
+C = TypeVar("C", bound=Command)
+
+
+def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4):
+    """Jack's turn on a fresh engine: his murder at `start`, these tokens, his pawn at `killAt`."""
+    engine = Engine.new()
+    ee, gf, tf, s = engine.ee, engine.gf, engine.tf, engine.fsm
+    emit(ee, JackSelectedHideout(at=gf.spot(hideout)))
+    emit(ee, CoachMovesIdentified(coach))
+    emit(ee, AlleyMovesIdentified(alley))
+    emit(ee, MoveTrackSet(killAt))
+    emit(ee, JackPlaced(gf.spot(start)))
+    emit(ee, JackKilled(gf.spot(start)))
+    s.switchToState(EscapeTheNight(ee, tf, gf, LevelConfig(availableCoachMoves=coach, availableAlleyMoves=alley)))
+    return ee, gf, tf, s
+
+
+def of(cmds: list[Command], kind: type[C]) -> list[C]:
+    return [c for c in cmds if type(c) is kind]
+
+
+def test_tokens_per_night_follow_the_rulebook(ee, gf, tf):
+    expected = {0: (3, 2), 1: (2, 2), 2: (2, 1), 3: (1, 1)}
+    for night, (coach, alley) in expected.items():
+        cfg = NightStart(ee, tf, gf, night, GameOptions()).levelConfig
+        assert (cfg.availableCoachMoves, cfg.availableAlleyMoves) == (coach, alley)
+        assert cfg.doubleEvent == (night == 2)
+
+
+def test_coach_passes_police_takes_two_legs_and_one_token(everyCrossingHeld):
+    ee, gf, tf, s = jackTurn()
+    start = tf.getJackLoc()
+    cmds = s.getAvailableCommands(JACK)
+    assert of(cmds, MoveJackNormal) == []  # every crossing is held by police
+    legs1 = of(cmds, MoveJackCoach)
+    assert legs1, "the coach ignores police"
+    move0 = tf.getMove()
+    s.processCmd(legs1[0], JACK)
+    assert isinstance(s.currentState, EscapeTheNight)  # still Jack's turn
+    assert tf.coachLeft() == 0
+    cmds = s.getAvailableCommands(JACK)
+    legs2 = of(cmds, MoveJackCoach)
+    assert legs2 and len(legs2) == len(cmds)
+    assert start not in [c.to for c in legs2] and legs1[0].to not in [c.to for c in legs2]
+    s.processCmd(legs2[0], JACK)
+    assert isinstance(s.currentState, HuntingTheMonster)  # police only after both legs
+    assert tf.getMove() == move0 + 2  # two spaces on the move track
+    assert tf.isClue(legs1[0].to) and tf.getJackLoc() == legs2[0].to
+
+
+def test_no_coach_without_a_token_or_with_one_move_left():
+    _, _, _, s = jackTurn(coach=0)
+    assert of(s.getAvailableCommands(JACK), MoveJackCoach) == []
+    _, _, tf, s = jackTurn(coach=1, killAt=18)  # one move left: square 15
+    assert tf.movesLeft() == 1
+    assert of(s.getAvailableCommands(JACK), MoveJackCoach) == []
+
+
+def test_alley_goes_to_another_circle_on_the_block():
+    gf = GraphFacade()
+    start = next(sp for sp in gf.getAllSpots() if len(gf.getAlleyDestinations(sp)) >= 3)
+    ee, gf, tf, s = jackTurn(start=start.id)
+    alleys = of(s.getAvailableCommands(JACK), MoveJackAlley)
+    assert sorted(c.to.id for c in alleys) == sorted(d.id for d in gf.getAlleyDestinations(start))
+    s.processCmd(alleys[0], JACK)
+    assert tf.alleyLeft() == 0
+    assert tf.getJackLoc() == alleys[0].to
+    assert isinstance(s.currentState, HuntingTheMonster)
+    _, _, _, s = jackTurn(start=start.id, alley=0)
+    assert of(s.getAvailableCommands(JACK), MoveJackAlley) == []
+
+
+def test_a_special_move_onto_the_hideout_does_not_end_the_night():
+    gf = GraphFacade()
+    start = gf.spot("n71")
+    hideout = gf.getAdjSpots(start)[0]
+    ee, gf, tf, s = jackTurn(start="n71", hideout=hideout.id)
+    leg1 = next(c for c in of(s.getAvailableCommands(JACK), MoveJackCoach) if c.to == hideout)
+    s.processCmd(leg1, JACK)
+    assert tf.getNight() == 0 and isinstance(s.currentState, EscapeTheNight)
+
+
+def test_double_event_two_crime_scenes_police_first(ee, gf, tf, fsm):
+    random.seed(4)
+    s = fsm
+    emit(ee, NightAdvanced(2))
+    emit(ee, JackSelectedHideout(at=gf.spot("n1")))
+    lx = LevelConfig(availableCoachMoves=2, availableAlleyMoves=1, doubleEvent=True, timeOfCrimeWeights=(1, 0, 0, 0, 0))
+    s.switchToState(Hell(ee, tf, gf, lx))
+    first, second = tf.publicRecord.crimeScenesTonight
+    assert first != second and tf.getJackLoc() == second
+    assert tf.isClue(first) and tf.isClue(second)  # both are on Jack's sheet tonight
+    assert tf.getMove() == 5  # killed at I and I+1: his first move is used up
+    assert isinstance(s.currentState, HuntingTheMonster)  # the detectives act first
+    bt = tf.belief
+    assert set(np.flatnonzero(bt.locBeliefVector())) == {first.idx, second.idx}
+    assert bt.p.visited[:, [first.idx, second.idx]].all()

@@ -1,35 +1,27 @@
 import time
-from typing import Callable, List, Optional, Tuple
+from collections.abc import Callable
 
 import pygame
 
-from commands.Command import Command
-from commands.JackCommands import DeclareEscape, ReportJackEscape, ReportJackMove, ReportJackStuck, SkipDeclare
-from commands.PoliceCommands import PoliceArrest, PoliceSearch
-from events.GameEvent import ActorType
-from play import Seat, Session, Suggestion
-from play.labels import describe, officerName, spot
+from commands.command import Command
+from commands.police_commands import PoliceArrest, PoliceSearch
+from play import Seat, Session
+from play.labels import spot
 from rl.side import Side
-from ui.UIBelief import BeliefView, UIBelief
-from ui.UIBoardMarks import UIBoardMarks
-from ui.UIEventLog import EventLog
-from ui.UIJack import UIJack
-from ui.UIMove import UIMove
-from ui.UINight import UINight
-from ui.UIPolice import UIPolice
+from ui import palette
+from ui.assets import startPygame
+from ui.belief_view import BeliefView
+from ui.board_view import BoardView
+from ui.client.action_buttons import ActionButtons
+from ui.client.board_overlay import BoardOverlay
 from ui.client.button import Button
 from ui.client.client_panel import ClientPanel
+from ui.client.panel_line import PanelLine
 from ui.client.picking import nearest
+from ui.client.prompts import Prompts
 from ui.client.setup_draft import SetupDraft
 from ui.client.turn_input import TurnInput
-from ui import palette
-from ui.utils import HEIGHT, PANEL, WIDTH, circleAlpha, font, image, marker, ring, startPygame, xy
-
-JACK = (255, 140, 0)
-TEXT = (230, 230, 230)
-DIM = (150, 150, 160)
-ERROR = (255, 120, 120)
-TIMES = ["I", "II", "III", "IV", "V"]
+from ui.geometry import HEIGHT, PANEL, WIDTH
 
 
 class Client:
@@ -41,10 +33,16 @@ class Client:
     - assist Jack: the person plays Jack and mirrors the police's moves; the
       Jack policy suggests moves, and the engine says what to answer to searches.
     Each night of an assist mode starts by mirroring the board's setup.
-    Click highlighted locations on the board; the panel has everything else.
-    The belief button (b) cycles the police belief overlay: off, Jack's
-    location, his hideout. Keys: space plays the suggestion (or steps a
-    watched game), u undoes a setup choice, b cycles the belief, Esc cancels.
+
+    Click highlighted locations on the board; the panel has everything else
+    (`ActionButtons`). A key presses the button that shows it, and only while
+    that button is enabled: space plays the suggestion (or steps a paused
+    watched game), p pauses, u undoes a setup choice, b cycles the police
+    belief overlay (off, Jack's location, his hideout), Esc cancels.
+
+    The client keeps what the person is entering (`turn`, `draft`) and the
+    messages; it reads the game through the session only. The panel's text is
+    `Prompts`', the marks over the board `BoardOverlay`'s.
     """
 
     def __init__(self, makeSession: Callable[[], Session], title: str, delay: float = 0.6):
@@ -52,125 +50,43 @@ class Client:
         self.screen = pygame.display.set_mode(size=(WIDTH + PANEL, HEIGHT))
         pygame.display.set_caption(f"Whitechapel: {title}")
         self.clock = pygame.time.Clock()
+        self.board = BoardView(self.screen)
+        self.overlay = BoardOverlay(self.screen)
         self.panel = ClientPanel(self.screen)
+        self.prompts = Prompts(self)
+        self.actionButtons = ActionButtons(self)
         self.makeSession, self.title, self.delay = makeSession, title, delay
+        self.beliefView = BeliefView.off  # kept across games
         self.newGame()
 
     def newGame(self):
         self.session = self.makeSession()
-        self.log = EventLog(self.session.game)
         self.turn = TurnInput(self.session)
-        self.draft: Optional[SetupDraft] = None
-        self.messages: List[Tuple[str, tuple]] = []
+        self.draft: SetupDraft | None = None
+        self.messages: list[PanelLine] = []
         self.paused = False
         self.nextStep = time.time() + self.delay
-        self.tips: List[Suggestion] = []
-        self.tipsFor: Optional[tuple] = None
-        self.shown: List[Button] = []  # the buttons last drawn: what a click can hit
-        self.beliefView = getattr(self, "beliefView", BeliefView.off)  # kept across games
-
-    # ---------- what the person can do now ----------
+        self.shown: list[Button] = []  # the buttons last drawn: what a click can hit
 
     @property
     def watching(self) -> bool:
         return all(seat == Seat.policy for seat in self.session.seats.values())
 
-    def prompt(self) -> str:
-        s = self.session
-        if s.over:
-            return {"JACK_WON": "Jack escaped: Jack wins", "JACK_LOST": "Jack is caught: the police win"}[s.status.name]
-        if self.draft is not None:
-            return f"Night {s.game.trackingFacade.getNight() + 1} setup: {self.draft.prompt()}"
-        if self.watching:
-            return "Paused" if self.paused else "Watching"
-        if self.turn.awaitingResult is not None:
-            what = "search" if isinstance(self.turn.awaitingResult, PoliceSearch) else "arrest"
-            return f"What did the {what} at {spot(self.turn.awaitingResult.at)} find?"
-        if self.turn.choices:
-            return "Which move?"
-        state = s.game.fsm.currentState
-        mirrored = s.seatToMove == Seat.mirrored
-        if s.sideToMove == Side.jack:
-            if mirrored:
-                return "What did Jack do?"
-            if getattr(state, "declarePending", False):
-                return "On your hideout: declare your escape?"
-            if getattr(state, "coachStart", None) is not None:
-                return "Coach: click the second leg"
-            return "Your move: click a spot"
-        officer = officerName(s.actor)
-        clues = getattr(state, "id", "") == "CluesAndSuspicion"
-        if mirrored:
-            return f"Enter {officer}'s {'search or arrest: click the spot' if clues else 'move: click the crossing'}"
-        if clues:
-            return f"{officer}: click a spot to {'search' if getattr(state, 'searching', False) else 'search or arrest'}"
-        return f"{officer}: click a crossing to move to"
-
-    def buttons(self) -> List[Button]:
-        return self.actionButtons() + [
-            Button(f"Belief: {self.beliefView.value}", self.cycleBelief, key="b")]
-
-    def cycleBelief(self):
-        self.beliefView = self.beliefView.next()
-
-    def actionButtons(self) -> List[Button]:
-        s = self.session
-        if s.over:
-            return [Button("New game", self.newGame, tone="primary")]
-        if self.draft is not None:
-            times = [Button(t, lambda n=i + 1: self.draft.setTime(n),
-                            tone="chosen" if self.draft.timeOfCrime == i + 1 else "normal",
-                            enabled=self.draft.step in ("time", "confirm")) for i, t in enumerate(TIMES)]
-            return times + [Button("Undo", self.draft.undo, enabled=bool(self.draft.history), key="u"),
-                            Button("Confirm setup", self.confirmSetup, tone="primary",
-                                   enabled=self.draft.step == "confirm")]
-        if self.watching:
-            return [Button("Resume" if self.paused else "Pause", self.togglePause, key="p"),
-                    Button("Step", self.stepWatch, enabled=self.paused, key="space")]
-        if self.turn.awaitingResult is not None:
-            search = isinstance(self.turn.awaitingResult, PoliceSearch)
-            return [Button("Clue found" if search else "Caught Jack!", lambda: self.result(True), tone="primary"),
-                    Button("Nothing" if search else "Nobody there", lambda: self.result(False)),
-                    Button("Cancel", self.turn.reset, key="esc")]
-        if self.turn.choices:
-            return [Button(describe(c), lambda c=c: self.choose(c)) for c in self.turn.choices] + [
-                Button("Cancel", self.turn.reset, key="esc")]
-        buttons = [Button(describe(c), lambda c=c: self.choose(c),
-                          tone="warn" if isinstance(c, ReportJackStuck) else "normal")
-                   for c in sorted(self.turn.untargeted(), key=self.reportOrder)]
-        if self.suggestions():
-            buttons.insert(0, Button("Play suggested", self.playSuggested, tone="primary", key="space"))
-        return buttons
-
-    @staticmethod
-    def reportOrder(cmd: Command) -> int:
-        kinds = {"normal": 0, "alley": 1, "coach": 2}
-        if isinstance(cmd, ReportJackMove):
-            return kinds[cmd.kind.value]
-        return {ReportJackEscape: 3, DeclareEscape: 0, SkipDeclare: 1, ReportJackStuck: 9}.get(type(cmd), 5)
-
-    def suggestions(self) -> List[Suggestion]:
-        """The policy's top moves, computed once per decision."""
-        s = self.session
-        key = (len(self.log.lines), s.game.trackingFacade.moveTracker.getMovesLeft(), s.actor,
-               str(type(s.game.fsm.currentState)))
-        if key != self.tipsFor:
-            self.tipsFor = key
-            self.tips = [] if s.inSetup or s.over or self.watching else s.suggest(3)
-        return self.tips
-
     # ---------- actions ----------
 
     def play(self, cmd: Command):
         errors = self.session.play(cmd)
-        self.messages = [(e, ERROR) for e in errors]
+        self.messages = [PanelLine(e, palette.ERROR) for e in errors]
         self.turn.reset()
-        if not errors and self.session.seats[Side.police] == Seat.mirrored and isinstance(cmd, PoliceSearch):
-            found = cmd.at in self.session.game.trackingFacade.publicRecord.cluesTonight
-            self.messages = [(f"Tell them: {'a CLUE' if found else 'nothing'} at {spot(cmd.at)}", JACK)]
-        if not errors and self.session.seats[Side.police] == Seat.mirrored and isinstance(cmd, PoliceArrest):
-            if not self.session.over:
-                self.messages = [(f"Tell them: nobody at {spot(cmd.at)}", JACK)]
+        if errors or self.session.seats[Side.police] != Seat.mirrored:
+            return
+        if isinstance(cmd, PoliceSearch):
+            found = self.session.answer(cmd)
+            self.messages = [
+                PanelLine(f"Tell them: {'a CLUE' if found else 'nothing'} at {spot(cmd.at)}", palette.JACK)
+            ]
+        elif isinstance(cmd, PoliceArrest) and not self.session.answer(cmd):
+            self.messages = [PanelLine(f"Tell them: nobody at {spot(cmd.at)}", palette.JACK)]
 
     def choose(self, cmd: Command):
         ready = self.turn.choose(cmd)
@@ -181,13 +97,15 @@ class Client:
         self.play(self.turn.result(found))
 
     def playSuggested(self):
-        tips = self.suggestions()
+        tips = self.session.suggestions()
         if tips:
             self.choose(tips[0].command)
 
     def confirmSetup(self):
+        if self.draft is None:
+            return
         errors = self.session.setup(self.draft.toSetup())
-        self.messages = [(e, ERROR) for e in errors]
+        self.messages = [PanelLine(e, palette.ERROR) for e in errors]
         if not errors:
             self.draft = None
 
@@ -198,6 +116,9 @@ class Client:
     def stepWatch(self):
         if not self.session.over:
             self.session.step()
+
+    def cycleBelief(self):
+        self.beliefView = self.beliefView.next()
 
     # ---------- events ----------
 
@@ -221,97 +142,40 @@ class Client:
             if ready is not None:
                 self.play(ready)
 
-    def onKey(self, key):
-        if key == pygame.K_SPACE:
-            self.stepWatch() if self.watching else self.playSuggested()
-        elif key == pygame.K_b:
-            self.cycleBelief()
-        elif key == pygame.K_p and self.watching:
-            self.togglePause()
-        elif key == pygame.K_u and self.draft is not None:
-            self.draft.undo()
-        elif key == pygame.K_ESCAPE:
-            self.turn.reset()
+    def onKey(self, key: int):
+        """A key presses the button that shows it, if that button is enabled now."""
+        for b in self.actionButtons.buttons():
+            if b.answers(key):
+                b.onClick()
+                return
 
     def update(self):
         s = self.session
-        if s.inSetup and self.draft is None:
-            self.draft = SetupDraft(s.setupRules())
+        rules = s.setupRules()
+        if rules is not None and self.draft is None:
+            self.draft = SetupDraft(rules)
         if self.watching and not self.paused and not s.over and time.time() >= self.nextStep:
             s.step()
             self.nextStep = time.time() + self.delay
 
     # ---------- drawing ----------
 
-    def header(self) -> List[Tuple[str, tuple]]:
-        s, tf = self.session, self.session.game.trackingFacade
-        night = tf.getNight()
-        lines = [(self.title, TEXT),
-                 (f"Night {night + 1} of 4" + ("  (double event)" if night == 2 else ""), TEXT)]
-        if not s.inSetup and not s.over:
-            who = "Jack" if s.sideToMove == Side.jack else officerName(s.actor)
-            seat = {Seat.policy: "policy", Seat.human: "you", Seat.mirrored: "at the board"}[s.seatToMove]
-            lines.append((f"To act: {who} ({seat})", JACK if s.sideToMove == Side.jack else TEXT))
-            sm = tf.specialMoveTracker
-            lines.append((f"Jack: {tf.moveTracker.getMovesLeft()} moves left, coach {sm.coachLeft}, "
-                          f"alley {sm.alleyLeft}", JACK))
-        return lines
-
     def draw(self):
-        s, tf = self.session, self.session.game.trackingFacade
-        self.screen.fill("black")
-        self.screen.blit(image("large_orig.jpg", WIDTH, HEIGHT), (0, 0))
-        UIBelief(self.screen, tf.beliefTracker).draw(self.beliefView)
-        jack = UIJack(self.screen, tf.jackTracker)
-        jack.draw()  # Jack's hideout, when the engine knows it
-        UIBoardMarks(self.screen, tf).draw()
-        UIPolice(self.screen, tf, s.game.policeColorMap).draw()
-        jack.draw_jack()  # only when the engine knows where he is
-        UINight(self.screen, tf.nightTracker).draw()
-        UIMove(self.screen, tf.moveTracker).draw()
+        s = self.session
+        self.board.draw(s.facts, self.beliefView)
         if self.draft is not None:
-            self.drawDraft()
+            self.overlay.drawDraft(self.draft)
         elif not self.watching and not s.over and self.turn.awaitingResult is None:
-            for loc in self.turn.targets():
-                ring(self.screen, palette.CLICKABLE, xy(loc), 13)
-            self.drawSuggestions()
-        if self.turn.awaitingResult is not None:
-            ring(self.screen, palette.SUGGESTED, xy(self.turn.awaitingResult.at), 18, width=4)
-        self.shown = self.buttons()
-        self.panel.draw(self.header(), self.prompt(), [] if self.draft else self.suggestions(),
-                        self.shown, self.messages, self.log)
-
-    def drawSuggestions(self):
-        """The suggested targets: a white ring with the rank (1 = best), as listed in the panel."""
-        for rank, tip in reversed(list(enumerate(self.suggestions(), start=1))):
-            target = TurnInput.target(tip.command)
-            if target is None:
-                continue
-            x, y = xy(target)
-            ring(self.screen, palette.SUGGESTED, (x, y), 18 if rank == 1 else 15, width=4 if rank == 1 else 2)
-            marker(self.screen, (20, 16, 24), (x + 17, y - 17), 9, outline=palette.OUTLINE_LIGHT)
-            num = font(20, True).render(str(rank), True, (255, 255, 255))
-            self.screen.blit(num, num.get_rect(center=(x + 17, y - 17)))
-
-    def drawDraft(self):
-        d = self.draft
-        for loc in d.candidates():
-            ring(self.screen, palette.CLICKABLE, xy(loc), 13)
-        colors = self.session.game.policeColorMap
-        officers = [ActorType.police_1, ActorType.police_2, ActorType.police_3, ActorType.police_4, ActorType.police_5]
-        for officer, loc in zip(officers, d.officers):
-            color = pygame.Color(colors[officer])
-            circleAlpha(self.screen, (color.r, color.g, color.b, 230), xy(loc), 12)
-            num = font(20, True).render(officer.value.split("-")[-1], True, (255, 255, 255))
-            self.screen.blit(num, num.get_rect(center=xy(loc)))
-        for loc in d.murders:
-            marker(self.screen, palette.CRIME, xy(loc), 11, outline=palette.OUTLINE_LIGHT)
-        if d.hideout is not None:
-            marker(self.screen, palette.HIDEOUT, xy(d.hideout), 11, outline=palette.OUTLINE_LIGHT)
+            self.overlay.drawTurn(self.turn, s.suggestions())
+        self.overlay.drawPending(self.turn)
+        self.shown = self.actionButtons.buttons()
+        suggestions = [] if self.draft else s.suggestions()
+        self.panel.draw(self.prompts.header(), self.prompts.prompt(), suggestions, self.shown, self.messages, s.log)
 
     # ---------- the loop ----------
 
-    def frame(self):
+    def frame(self) -> bool:
+        """One frame: the events, a move if one is due, the drawing. False once the window is closed."""
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return False
@@ -326,6 +190,7 @@ class Client:
         return True
 
     def run(self):
+        """Until the window is closed."""
         while self.frame():
             pass
         pygame.quit()

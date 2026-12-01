@@ -2,14 +2,14 @@
 
 Scripted rules and trained networks implement the same interface, so either can
 stand in for the other: an opponent in training (rl/single_agent.py), a player in
-`make watch`, a member of a self-play pool (doc/rl-review.md R6).
+`make play`, a member of a self-play pool (doc/rl-review.md R6).
 """
 
 import random
 from abc import ABC, abstractmethod
 
+from rl.policies.game_view import GameView
 from rl.side import Side
-from rl.env import WhitechapelEnv
 
 
 class Policy(ABC):
@@ -31,9 +31,10 @@ class Policy(ABC):
 
     def startEpisode(self, rng: random.Random) -> None:
         """Called before each episode (game) the policy plays; nothing by default."""
+        return
 
     @abstractmethod
-    def act(self, env: WhitechapelEnv, rng: random.Random) -> int:
+    def act(self, env: GameView, rng: random.Random) -> int:
         """A legal action for `self.side`, whose turn it is in `env`."""
 
     def __repr__(self) -> str:

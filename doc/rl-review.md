@@ -327,7 +327,7 @@ What a change means for training:
 - **League settings** (shares, budgets, match length, pruning, exploiters): a running league can continue with the new settings; it keeps its population and results.
 - **A new scripted bot:** new leagues include it from the start; it gets a line in the bot-against-bot table.
 - **A game rule:** everything trained before played another game. Check the bot-against-bot table again, then retrain.
-- **Always:** the tests pass before the training machine gets new code; one change at a time; versions compared at equal experience (section 8).
+- **Always:** `make lint` and the tests pass (they also run on every pull request) before the training machine gets new code; one change at a time; versions compared at equal experience (section 8).
 
 ## 12. Clients: playing assistants (R12)
 
@@ -349,7 +349,7 @@ What a change means for training:
 - **Order of work:**
   1. The play sessions (server): **built**.
   2. The desktop client: **built**; to tune with the user.
-  3. The web client, brought up to the current rules: coach and alley moves, declaring, the search and arrest flow.
+  3. The web client, brought up to the current rules: coach and alley moves, declaring, the search and arrest flow. Its server side is **built**: one session per room, a `play` event taking any legal move and a `commands` list of them (`server/app.py`, `server/web/`).
   4. Online play.
 
 ## 13. Later
@@ -370,6 +370,7 @@ What a change means for training:
 Checked against the rulebook (pp. 6, 10–21). The only deliberate simplification is the random setup (section 1).
 
 - **G1. Officers may stay put:** an officer moves 0, 1 or 2 crossings (p. 16).
+  Officers ignore the numbered circles (p. 16): one step joins two crossings past any run of circles. On the board, two streets join two circles with no crossing between (26–28, 45–47), so a step can pass both circles, and no officer can block Jack between them.
 - **G2, G3. Search or arrest:** each officer takes *one* action (p. 17):
   - arrest at one adjacent spot, *or*
   - search adjacent spots in an order he chooses, stopping at the first clue.
@@ -476,10 +477,10 @@ The commands are listed by `make help` (in `server/` and at the top level). The 
 - **Watch:** TensorBoard on the training machine (http://192.168.10.72:6006) and `make remote-status LEAGUE=<name>`.
 - **The result:** `make remote-best LEAGUE=<name>` pulls the two networks to deploy; `make remote-pull` brings back everything else.
 - **Compare versions:** `make showdown LEAGUES="<a> <b>"`.
-- **Watch or assist a game:** `make watch` and `make play`.
+- **Watch or assist a game:** `make play` (`MODE=watch`, the default: two policies on the board, with `NIGHT=1`, `GREEDY=1`, `SEED`; `MODE=police` or `MODE=jack` to assist at a physical board).
 
 **Docker** (`server/Dockerfile`): one file, two images, the same locked dependencies as everywhere else.
-- **The game server** (`make docker-server`): gunicorn with Flask-SocketIO in threading mode, one worker (the games live in its memory) with many threads. `make docker-up` runs the whole game (server, client, Redis) with docker compose.
+- **The game server** (`make docker-server`): gunicorn with Flask-SocketIO in threading mode, one worker (the games live in its memory) with many threads. Each room's game is a play session (people at the web client play both sides) behind its own lock. `make docker-up` runs the whole game (server and client) with docker compose.
 - **Training** (`make docker-train TORCH=gpu` or `TORCH=cpu`): the training commands as the image's entry point, so `docker run --gpus all whitechapel-train:gpu league LEAGUE=… CURRICULUM=… NET=gat` does what `make league …` does.
   - `TORCH=gpu` installs the CUDA build of torch (the host needs only the NVIDIA driver and container toolkit); `TORCH=cpu` the CPU build used on this machine and `srv`.
   - The five result folders (checkpoints, logs, leagues, warm-ups, deployment picks) are volumes at their usual places, so a league's records stay valid when copied back. TensorBoard listens on port 6006.

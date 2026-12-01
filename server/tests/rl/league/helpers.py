@@ -1,0 +1,259 @@
+"""Shared helpers of the league's tests: scripted scores, a league with fakes, registry records."""
+
+import math
+import re
+from collections.abc import Callable
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+
+from rl.checkpoint import Checkpoint
+from rl.networks import NetworkKind, NetworkSpec
+from rl.side import Side
+from tests.present import present
+from tests.rl.league.fakes import FakeMatches, FakeTrainer, ScriptedLeague, specOf
+from training import paths
+from training.league.equilibrium import Equilibrium
+from training.league.league_config import LeagueConfig
+from training.league.meta_game import MetaGame
+from training.league.models import Generation, Match, Player, PlayerKind, Role
+from training.league.registry import Registry
+
+
+def isNetwork(spec: str) -> bool:
+    return spec.endswith(".pt")
+
+
+def generationOf(spec: str) -> int | None:
+    """The generation whose (fake) training produced this checkpoint; None: not a snapshot."""
+    found = re.search(r"-g(\d+)(-exploiter)?-(jack|police)/last\.pt$", spec)
+    return int(found.group(1)) if found else None
+
+
+def isExploiter(spec: str) -> bool:
+    """Whether this checkpoint is an exploiter's snapshot (fake training)."""
+    return re.search(r"-g\d+-exploiter-(jack|police)/last\.pt$", spec) is not None
+
+
+def evenScore(jack: str, police: str) -> float:
+    return 0.5
+
+
+# Matching pennies between two Jack bots and the two police bots; the other two
+# Jack bots never win. Its equilibrium (unique): Jack evasive 40%, wander 60%;
+# police random 30%, heuristic 70%; Jack wins 48%.
+PENNIES = {
+    ("evasive", "random"): 0.9,
+    ("evasive", "heuristic"): 0.3,
+    ("wander", "random"): 0.2,
+    ("wander", "heuristic"): 0.6,
+}
+
+
+def penniesScore(jack: str, police: str) -> float:
+    """Matching pennies among the bots; anything with a network is even."""
+    if isNetwork(jack) or isNetwork(police):
+        return 0.5
+    return PENNIES.get((jack, police), 0.0)
+
+
+def byStrength(strength: Callable[[str], float]) -> Callable[[str, str], float]:
+    """A score from hidden strengths: Jack's share is logistic in the difference."""
+
+    def score(jack: str, police: str) -> float:
+        return 1.0 / (1.0 + math.exp(strength(police) - strength(jack)))
+
+    return score
+
+
+def laterChampionsAreStronger(spec: str) -> float:
+    """A hidden strength: bots 0, imports 0.5, a snapshot its generation."""
+    generation = generationOf(spec)
+    if generation is not None:
+        return float(generation)
+    return 0.5 if isNetwork(spec) else 0.0
+
+
+def newLeague(
+    tmp_path: Path,
+    score=penniesScore,
+    play: FakeMatches | None = None,
+    trainer: FakeTrainer | None = None,
+    name: str = "test",
+    location: Path | None = None,
+    **config,
+) -> ScriptedLeague:
+    """A league in tmp_path/league (or `location`) with scripted matches and
+    training, making each player's policy once; its registry is open."""
+    config.setdefault("evalGames", 10)
+    config.setdefault("network", NetworkSpec(hidden=8))
+    leagueConfig = LeagueConfig(name=name, location=location or tmp_path / "league", **config)
+    registry = Registry(paths.registryPath(leagueConfig.folder))
+    return ScriptedLeague(leagueConfig, registry, play or FakeMatches(score), trainer or FakeTrainer(tmp_path / "runs"))
+
+
+def saveCheckpoint(path: Path, side: Side, hidden: int = 8, layers: int = 2) -> Path:
+    """A GNN checkpoint with random weights, as a training run would save it."""
+    Checkpoint.new(side, NetworkSpec(NetworkKind.gnn, hidden, layers), {"run": path.parent.name}).save(path)
+    return path
+
+
+def networks(registry: Registry, side: Side, activeOnly: bool = True) -> list[Player]:
+    return [p for p in registry.players(side, activeOnly=activeOnly) if p.kind == PlayerKind.network]
+
+
+def champions(registry: Registry, generation: int) -> list[Player]:
+    """Every snapshot a generation added (mains and exploiters)."""
+    return [p for p in registry.players(activeOnly=False) if p.generation == generation]
+
+
+def callsOf(trainer: FakeTrainer, role: Role) -> list:
+    return [c for c in trainer.calls if c.role == role]
+
+
+def mixOf(call) -> dict:
+    """A training call's opponent mix, by spec."""
+    return dict(zip((specOf(m) for m in call.mix.members), call.mix.weights, strict=False))
+
+
+def weightsNow(registry: Registry, side: Side) -> dict:
+    """The stored weights of a side's active players, by spec (values, not live objects)."""
+    return {p.spec: p.weight for p in registry.players(side)}
+
+
+def solveNow(registry: Registry) -> Equilibrium:
+    return MetaGame.of(registry.players(Side.jack), registry.players(Side.police), registry.matches()).solve()
+
+
+def addSnapshot(
+    registry: Registry, generation: int, side: Side, role: Role, run: str, parent: Player | None = None
+) -> Player:
+    """A finished training run of a generation that joined the population, as the league records one."""
+    response = registry.startResponse(
+        generation, side, role, parent.id if parent else None, present(parent.path) if parent else "plain.pt"
+    )
+    registry.finishResponse(response.id, run, f"{run}/last.pt", 0.5, 0.1)
+    return registry.addChampion(present(registry.response(generation, side, role)))
+
+
+def addChampion(
+    registry: Registry, side: Side, run: str, role: Role = Role.main, parent: Player | None = None
+) -> Player:
+    """A snapshot of a new generation (one finished generation per call)."""
+    generation = registry.openGeneration()
+    champion = addSnapshot(registry, generation.id, side, role, run, parent)
+    registry.finishGeneration(generation.id, 0.5)
+    return champion
+
+
+def transientPlayers(side: Side, count: int, firstId: int) -> list[Player]:
+    """Players outside any database: MetaGame only needs their ids."""
+    return [Player(id=firstId + i, side=side, kind=PlayerKind.bot, name=f"{side.value}-{i}") for i in range(count)]
+
+
+def matchesOf(jacks: list[Player], police: list[Player], wins, games: int = 100) -> list[Match]:
+    """One match per pair with Jack's share of the games from `wins[j][p]`."""
+    return [
+        Match(jackId=jack.id, policeId=cop.id, games=games, jackWins=round(wins[j][p] * games), arrests=0, seed=0)
+        for j, jack in enumerate(jacks)
+        for p, cop in enumerate(police)
+    ]
+
+
+def metaGameOf(wins) -> MetaGame:
+    jacks = transientPlayers(Side.jack, len(wins), firstId=1)
+    police = transientPlayers(Side.police, len(wins[0]), firstId=100)
+    return MetaGame.of(jacks, police, matchesOf(jacks, police, wins))
+
+
+ROCK_PAPER_SCISSORS = [[0.5, 1.0, 0.0], [0.0, 0.5, 1.0], [1.0, 0.0, 0.5]]
+
+
+PENNIES_TABLE = [[0.9, 0.3], [0.2, 0.6]]
+
+
+def onlyShares(nash: float = 0.0, main: float = 0.0, exploiter: float = 0.0, uniform: float = 0.0) -> dict[str, Any]:
+    """A main's opponent-mix shares (LeagueConfig's), every one not given 0."""
+    return {"nashShare": nash, "mainShare": main, "exploiterShare": exploiter, "uniformShare": uniform}
+
+
+def exploiterParents(registry: Registry, side: Side) -> list[int | None]:
+    """Per generation, the generation of the snapshot the side's exploiter
+    continued from (None: from scratch)."""
+    return [
+        registry.player(b.parentId).generation if b.parentId else None for b in registry.responses(side, Role.exploiter)
+    ]
+
+
+def ratesByRole(main: float, exploiter: Callable[[int], float]) -> Callable[[int, Side, Role], float]:
+    """A FakeTrainer rate: every main's `main`, an exploiter's by generation."""
+
+    def rate(generation: int, side: Side, role: Role) -> float:
+        return main if role == Role.main else exploiter(generation)
+
+    return rate
+
+
+def startMixes(r: Registry, mixes: list[dict[int, float]]) -> Generation:
+    """A generation per mix, each starting from it (weights by player id); the
+    last one is left open: it's the generation that prunes."""
+    for k, mix in enumerate(mixes):
+        generation = r.openGeneration()
+        r.recordStartMix(generation.id, mix)
+        if k < len(mixes) - 1:
+            r.finishGeneration(generation.id, 0.5)
+    return generation
+
+
+def standingsRows(text: str, side: Side) -> list[list[str]]:
+    """A side's rows of the standings, split into their fields."""
+    lines = text.splitlines()
+    start = lines.index(f"{side.value}:   rating  weight   worst  role") + 1
+    end = next(i for i in range(start, len(lines)) if not lines[i].startswith("  "))
+    return [line.split() for line in lines[start:end]]
+
+
+def isMain(spec: str) -> bool:
+    """Whether this checkpoint is a main's snapshot (fake training)."""
+    return generationOf(spec) is not None and not isExploiter(spec)
+
+
+def networkVsBots(jack: str, police: str) -> float:
+    """Jack networks win 80% against the random police and 30% against the
+    heuristic; police networks hold the Jack bots to 20%; bots play pennies."""
+    if isNetwork(jack) and isNetwork(police):
+        return 0.5
+    if isNetwork(jack):
+        return 0.8 if police == "random" else 0.3
+    if isNetwork(police):
+        return 0.2
+    return penniesScore(jack, police)
+
+
+def exploitersBeatTheMains(jack: str, police: str) -> float:
+    """networkVsBots, except that an exploiter wins 90% of its games against the other side's mains."""
+    if isExploiter(jack) and isMain(police):
+        return 0.9
+    if isMain(jack) and isExploiter(police):
+        return 0.1
+    return networkVsBots(jack, police)
+
+
+def tensorBoardEvents(tmp_path: Path, name: str):
+    events = EventAccumulator(str(tmp_path / "tb" / f"league-{name}"))
+    events.Reload()
+    return events
+
+
+def recordLeagueRuns(runs: list) -> Callable:
+    """Stands in for League in the CLI: records (config, generations) instead of running."""
+
+    def makeLeague(config, registry):
+        def run(generations):
+            runs.append((config, generations))
+
+        return SimpleNamespace(run=run)
+
+    return makeLeague

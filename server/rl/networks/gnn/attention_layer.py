@@ -1,3 +1,5 @@
+from typing import cast
+
 import torch
 from torch import nn
 from torch_geometric.nn import GATv2Conv
@@ -18,14 +20,15 @@ class AttentionLayer(nn.Module):
         if hidden % heads:
             raise ValueError(f"hidden ({hidden}) must be a multiple of heads ({heads})")
         self.own = nn.Linear(hidden, hidden)
-        self.links = nn.ModuleList(GATv2Conv(hidden, hidden // heads, heads=heads, add_self_loops=False)
-                                   for _ in RELATIONS)
+        self.links = nn.ModuleList(
+            GATv2Conv(hidden, hidden // heads, heads=heads, add_self_loops=False) for _ in RELATIONS
+        )
         self.norm = nn.LayerNorm(hidden)
 
     def forward(self, h: torch.Tensor, links) -> torch.Tensor:
         m = self.own(h)
-        for conv, edgeIndex in zip(self.links, links):
-            m = m + self.attend(conv, h, edgeIndex)
+        for conv, edgeIndex in zip(self.links, links, strict=False):
+            m = m + self.attend(cast(GATv2Conv, conv), h, edgeIndex)  # a ModuleList yields plain Modules
         return h + torch.relu(self.norm(m))
 
     @staticmethod

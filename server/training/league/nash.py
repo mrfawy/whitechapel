@@ -6,13 +6,12 @@ solution of one small linear program (von Neumann's minimax theorem); both give
 the same value, Jack's win rate when both sides play their mix.
 """
 
-from typing import Tuple
-
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy.optimize import linprog
 
 
-def solve(wins: np.ndarray) -> Tuple[np.ndarray, np.ndarray, float]:
+def solve(wins: ArrayLike) -> tuple[np.ndarray, np.ndarray, float]:
     """(Jack's mix, the police's mix, the game's value)."""
     wins = np.asarray(wins, dtype=float)
     jack, value = _maximinMix(wins)
@@ -20,7 +19,7 @@ def solve(wins: np.ndarray) -> Tuple[np.ndarray, np.ndarray, float]:
     return jack, police, value
 
 
-def _maximinMix(payoff: np.ndarray) -> Tuple[np.ndarray, float]:
+def _maximinMix(payoff: np.ndarray) -> tuple[np.ndarray, float]:
     """The row player's mix x maximising v subject to (x · payoff)[c] >= v for every column c."""
     rows, cols = payoff.shape
     # variables: x_1..x_rows, v; linprog minimises, so minimise -v

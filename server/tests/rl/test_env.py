@@ -1,17 +1,22 @@
 """The PettingZoo env (doc/rl-review.md S6, R2, R5, B2, B3, B8)."""
 
-import random
-
 import numpy as np
 import pytest
 from pettingzoo.test import api_test
 
-from commands.PoliceCommands import PoliceActor
-from components.track.belief.board_cache import distances
-from rl.outcome import Outcome
-from rl.side import Side
+from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
+from components.track.move_kind import MoveKind
+from rl.encoding import JACK_MOVE_KINDS, JACK_SPOT_FEATURES
 from rl.env import WhitechapelEnv
+from rl.outcome import Outcome
+from rl.police_action_kind import PoliceActionKind
+from rl.policies import make
 from rl.reward_config import RewardConfig
+from rl.side import Side
+from rl.whole_game import playWholeGame
+from tests.jack_moves import JackMove
+from tests.present import activeActor, present
+from tests.rl.scripted_policy import ScriptedPolicy
 
 
 @pytest.fixture(scope="module")
@@ -19,23 +24,12 @@ def env():
     return WhitechapelEnv()
 
 
-def play(env, seed, jack="random", police="random", maxSteps=5000):
-    """Play one episode. Policies: 'random' or a function (env, legal) -> action."""
-    rng = random.Random(seed)
-    env.reset(seed=seed)
-    trace, total = [], {a: 0.0 for a in env.possible_agents}
-    for agent in env.agent_iter(maxSteps):
-        obs, reward, term, trunc, info = env.last()
-        total[agent] += reward
-        if term or trunc:
-            env.step(None)
-            continue
-        legal = np.flatnonzero(obs["action_mask"])
-        policy = jack if agent == Side.jack else police
-        a = int(rng.choice(legal)) if policy == "random" else policy(env, legal)
-        trace.append((agent, a))
-        env.step(a)
-    return trace, total, info
+def play(env, seed, jack=None, police=None):
+    """Play one episode; a side's policy is random unless given as a rule (env, legal) -> action.
+    The game's (actions, total rewards, outcome and winner)."""
+    jackPolicy = ScriptedPolicy(Side.jack, jack) if jack else make(Side.jack, "random")
+    policePolicy = ScriptedPolicy(Side.police, police) if police else make(Side.police, "random")
+    return playWholeGame(env, jackPolicy, policePolicy, seed)
 
 
 @pytest.mark.filterwarnings("ignore::UserWarning")  # style tips: dict obs, agent names
@@ -74,32 +68,29 @@ def test_jack_sees_no_beliefs_police_critic_gets_the_truth(env):  # B8, R5
 
 @pytest.mark.parametrize("seed", range(8))
 def test_random_games_end_zero_sum(env, seed):  # B2
-    _, total, info = play(env, seed)
-    assert info["outcome"] in {Outcome.JACK_ESCAPED, Outcome.JACK_ARRESTED, Outcome.JACK_OUT_OF_MOVES}
-    assert info["winner"] == (Side.jack if info["outcome"] == Outcome.JACK_ESCAPED else Side.police)
-    assert env.agents == []  # both agents terminated and stepped out
+    game = play(env, seed)
+    assert game.outcome in {Outcome.JACK_ESCAPED, Outcome.JACK_ARRESTED, Outcome.JACK_OUT_OF_MOVES}
+    assert game.winner == (Side.jack if game.outcome == Outcome.JACK_ESCAPED else Side.police)
+    assert all(env.terminations.values())  # both agents terminated
 
 
 def test_outcome_reward_is_zero_sum():
-    env = WhitechapelEnv(rewards=RewardConfig(jack_distance=0, police_distance=0, police_location=0, police_hideout=0))
-    _, total, info = play(env, 3)
-    assert total[Side.jack] == -total[Side.police] and abs(total[Side.jack]) == 1
-    assert (total[Side.jack] > 0) == (info["winner"] == Side.jack)
+    env = WhitechapelEnv(rewardConfig=RewardConfig(jackDistance=0, policeDistance=0, policeLocation=0, policeHideout=0))
+    game = play(env, 3)
+    assert game.rewards[Side.jack] == -game.rewards[Side.police] and abs(game.rewards[Side.jack]) == 1
+    assert (game.rewards[Side.jack] > 0) == (game.winner == Side.jack)
 
 
 def test_same_seed_same_game(env):
-    a = play(env, 42)[0]
-    b = play(env, 42)[0]
-    assert a == b
+    assert play(env, 42).actions == play(env, 42).actions
 
 
 def test_shaping_telescopes():  # R5: with gamma=1, total shaping = -phi(first decision)
-    cfg = RewardConfig(outcome=0, police_location=0, police_hideout=0, gamma_jack=1.0)
-    env = WhitechapelEnv(rewards=cfg)
+    cfg = RewardConfig(outcome=0, policeLocation=0, policeHideout=0, gammaJack=1.0)
+    env = WhitechapelEnv(rewardConfig=cfg)
     env.reset(seed=5)
     phi0 = env.potentials(Side.jack, env.game)
-    _, total, _ = play(env, 5)
-    assert total[Side.jack] == pytest.approx(-phi0, abs=1e-6)
+    assert play(env, 5).rewards[Side.jack] == pytest.approx(-phi0, abs=1e-6)
 
 
 def headHome(env, legal):
@@ -107,32 +98,32 @@ def headHome(env, legal):
     if enc.DECLARE in legal:
         return enc.DECLARE
     goal = tf.getJackGoal().idx
-    d = distances(env.game.graphFacade)
-    return int(min(legal, key=lambda a: d[a % enc.S, goal] if a < enc.DECLARE else 99))
+    d = env.game.graphFacade.board.spotDistances
+    return int(min(legal, key=lambda a: d[enc.jackMoveSpot(a), goal] if enc.isJackMove(a) else 99))
 
 
 def standStillAndSearch(env, legal):
     enc = env.encoding
     tf = env.game.trackingFacade
 
-    here = tf.getPoliceLocation(PoliceActor(actorType=tf.getActiveActor().actorType)).idx
-    if here in legal:
-        return here  # stay put (moving phase)
-    searches = [a for a in legal if enc.C <= a < enc.C + enc.S]
+    stay = enc.policeMove(tf.getPoliceLocation(activeActor(tf)).idx)
+    if stay in legal:
+        return stay  # stay put (moving phase)
+    searches = [a for a in legal if enc.policeActionKind(a) == PoliceActionKind.search]
     return int(searches[0])
 
 
 def arrestJackIfAdjacent(env, legal):  # cheats with the truth: only to force an arrest
     enc = env.encoding
-    arrest = enc.C + enc.S + env.game.trackingFacade.getJackLoc().idx
+    arrest = enc.policeArrest(env.game.trackingFacade.getJackLoc().idx)
     return arrest if arrest in legal else int(legal[0])
 
 
 def test_game_ends_right_at_the_arrest(env):
     for seed in range(30):
-        trace, _, info = play(env, seed, police=arrestJackIfAdjacent)
-        if info["outcome"] == Outcome.JACK_ARRESTED:
-            assert trace[-1][0] == Side.police  # the arrest was the last action
+        game = play(env, seed, police=arrestJackIfAdjacent)
+        if game.outcome == Outcome.JACK_ARRESTED:
+            assert game.actions[-1][0] == Side.police  # the arrest was the last action
             return
     pytest.fail("no arrest in 30 games")
 
@@ -143,67 +134,102 @@ def test_out_of_moves_ends_the_game(env):
         if enc.SKIP in legal:
             return enc.SKIP
         goal = env.game.trackingFacade.getJackGoal().idx
-        safe = [a for a in legal if a % enc.S != goal]
+        safe = [a for a in legal if enc.jackMoveSpot(a) != goal]
         return int((safe or list(legal))[0])
 
-    trace, _, info = play(env, 2, jack=avoidHome, police=standStillAndSearch)
-    assert info["outcome"] == Outcome.JACK_OUT_OF_MOVES
-    assert trace[-1][0] == Side.jack  # ended right after Jack's last move
+    game = play(env, 2, jack=avoidHome, police=standStillAndSearch)
+    assert game.outcome == Outcome.JACK_OUT_OF_MOVES
+    assert game.actions[-1][0] == Side.jack  # ended right after Jack's last move
 
 
 def test_jack_escapes_all_nights(env):
     for seed in range(10):
-        _, total, info = play(env, seed, jack=headHome, police=standStillAndSearch)
-        if info["outcome"] == Outcome.JACK_ESCAPED:
+        if play(env, seed, jack=headHome, police=standStillAndSearch).outcome == Outcome.JACK_ESCAPED:
             assert env.game.trackingFacade.getNight() == 3
             return
     pytest.fail("greedy Jack never escaped in 10 games")
 
 
 def test_single_night_mode_ends_after_night_one():
-    env = WhitechapelEnv(single_night=True)
+    env = WhitechapelEnv(singleNight=True)
     for seed in range(10):
-        _, total, info = play(env, seed, jack=headHome, police=standStillAndSearch)
-        if info["outcome"] == Outcome.JACK_ESCAPED_NIGHT:
+        game = play(env, seed, jack=headHome, police=standStillAndSearch)
+        if game.outcome == Outcome.JACK_ESCAPED_NIGHT:
             assert env.game.trackingFacade.getNight() == 1
-            assert info["winner"] == Side.jack
+            assert game.winner == Side.jack
             return
     pytest.fail("no night escape in 10 games")
 
 
 def test_without_police_belief_the_game_is_the_same():
-    # police_belief=False only skips the belief tracker; the game itself must not change
-    def play(env):
-        env.reset(seed=8)
-        rng, trace = random.Random(8), []
-        while not all(env.terminations.values()):
-            a = rng.choice(env.legalActions())
-            trace.append((env.agent_selection, a))
-            env.step(a)
-        return trace, env.infos[Side.jack]["outcome"]
-
-    noShaping = RewardConfig(police_location=0.0, police_hideout=0.0)
-    assert play(WhitechapelEnv(rewards=noShaping)) == play(WhitechapelEnv(police_belief=False))
+    # policeBelief=False only skips the belief tracker; the game itself must not change
+    withBelief = play(WhitechapelEnv(rewardConfig=RewardConfig().withoutBelief()), 8)
+    without = play(WhitechapelEnv(policeBelief=False), 8)
+    assert (withBelief.actions, withBelief.outcome) == (without.actions, without.outcome)
 
 
 def test_without_police_belief_nothing_may_read_it():
-    env = WhitechapelEnv(police_belief=False)
+    env = WhitechapelEnv(policeBelief=False)
     env.reset(seed=1)
     with pytest.raises(RuntimeError, match="belief tracking is off"):
         env.encoding.policeObservation(env.game)
     with pytest.raises(ValueError, match="reads the police belief"):
-        WhitechapelEnv(police_belief=False, rewards=RewardConfig())
+        WhitechapelEnv(policeBelief=False, rewardConfig=RewardConfig())
 
 
 def test_jack_sees_the_distance_to_his_hideout():
-    from rl.encoding import JACK_SPOT_FEATURES
-
     env = WhitechapelEnv()
     env.reset(seed=2)
     col = JACK_SPOT_FEATURES.index("hideout_distance")
     d = env.observe(Side.jack)["observation"]["spots"][:, col]
     tf = env.game.trackingFacade
-    home, here = tf.getJackGoal().idx, tf.getJackLoc().idx
+    home, here = present(tf.getJackGoal()).idx, present(tf.getJackLoc()).idx
     assert d[home] == 0 and 0 < d[here] <= 1 and d.min() >= 0 and d.max() <= 1
     # a neighbour of the hideout is one step away: the smallest non-zero distance
     assert np.isclose(d[d > 0].min(), d[np.argsort(d)[1]])
+
+
+def test_action_decoders_invert_the_encoders(env):
+    enc = env.encoding
+    for kind in JACK_MOVE_KINDS:
+        for spot in (0, 17, enc.S - 1):
+            a = enc.jackMove(kind, spot)
+            assert enc.isJackMove(a) and (enc.jackMoveKind(a), enc.jackMoveSpot(a)) == (kind, spot)
+    assert not enc.isJackMove(enc.DECLARE) and not enc.isJackMove(enc.SKIP) and enc.nJack - 1 == enc.SKIP
+    for encode, kind, target in (
+        (enc.policeMove, PoliceActionKind.move, enc.C - 1),
+        (enc.policeSearch, PoliceActionKind.search, 0),
+        (enc.policeArrest, PoliceActionKind.arrest, enc.S - 1),
+    ):
+        a = encode(target)
+        assert (enc.policeActionKind(a), enc.policeTarget(a)) == (kind, target)
+    assert enc.policeArrest(enc.S - 1) == enc.nPolice - 1
+
+
+def test_the_action_layout_is_the_one_the_trained_networks_learnt(env):
+    # indices fixed by the trained weights: Jack's kinds in blocks of S, the police's moves first
+    enc = env.encoding
+    assert (enc.S, enc.C) == (195, 234)
+    assert [enc.jackMove(k, 5) for k in (MoveKind.normal, MoveKind.alley, MoveKind.coach)] == [5, 200, 395]
+    assert (enc.DECLARE, enc.SKIP) == (585, 586)
+    assert (enc.policeMove(7), enc.policeSearch(7), enc.policeArrest(7)) == (7, 241, 436)
+
+
+def test_every_legal_command_encodes_to_the_action_that_decodes_to_it():
+    env = WhitechapelEnv()
+    enc = env.encoding
+    env.reset(seed=3)
+    for _ in range(300):
+        if all(env.terminations.values()):
+            break
+        tf = env.game.trackingFacade
+        cmds = present(env.game.fsm.currentState).getAvailableCommands(activeActor(tf))
+        for action, cmd in enc.legalActions(env.agent_selection, cmds).items():
+            if env.agent_selection == Side.jack and enc.isJackMove(action):
+                assert isinstance(cmd, JackMove) and enc.jackMoveSpot(action) == cmd.to.idx
+            elif env.agent_selection == Side.police:
+                assert isinstance(cmd, MovePolice | PoliceSearch | PoliceArrest)
+                assert (enc.policeActionKind(action) == PoliceActionKind.move) == isinstance(cmd, MovePolice)
+                where = cmd.to if isinstance(cmd, MovePolice) else cmd.at
+                assert enc.policeTarget(action) == where.idx
+        env.step(env.legalActions()[0])

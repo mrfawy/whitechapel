@@ -1,6 +1,7 @@
 import torch
 from torch import nn
 
+from rl.networks.gnn.aggregation import Aggregation
 from rl.networks.gnn.graph_net import GraphNet
 from rl.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
 
@@ -8,10 +9,12 @@ from rl.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
 class GraphCritic(nn.Module):
     """obs -> value. The police critic also reads the privileged truth."""
 
-    def __init__(self, observationSpace, hidden: int = 64, layers: int = 0, layer: str = "mean"):
+    def __init__(
+        self, observationSpace, hidden: int = 64, layers: int = 0, aggregation: Aggregation = Aggregation.mean
+    ):
         super().__init__()
         spot, crossing, glob = nodeSizes(observationSpace, privileged=True)
-        self.net = GraphNet(spot, crossing, glob, hidden, layers, layer)
+        self.net = GraphNet(spot, crossing, glob, hidden, layers, aggregation)
         self.value = nn.Sequential(nn.Linear(2 * hidden + glob, hidden), nn.ReLU(), nn.Linear(hidden, 1))
 
     def forward(self, obs, **kwargs):

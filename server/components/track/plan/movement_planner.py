@@ -16,7 +16,7 @@ class MovementPlanner:
         return self.gf.getPossibleNormalMoves(jackLoc, policeLocations)
 
     def getPossiblePoliceMoves(self) -> list[PoliceLocation]:
-        at = self.tf.policeTracker.getPoliceLoc(self.tf.getActiveActor().actorType)
+        at = self.tf.getPoliceLocation(self.tf.getActiveActor())
         out = []
         if at:
             other = [loc for loc in self.tf.getAllPoliceLocations() if loc != at]

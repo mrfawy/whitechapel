@@ -17,7 +17,7 @@ class UIPolice:
         active = tf.getActiveActor()
         activeType = active.actorType if active else None
         r = int(self.screen.get_rect().height * 0.016)
-        for actorType, loc in tf.policeTracker._policeLoc.items():
+        for actorType, loc in tf.policePositions().items():
             center = xy(loc)
             color = pygame.Color(self.colors.get(actorType, "white"))
             circleAlpha(self.screen, (color.r, color.g, color.b, 220), center, r)

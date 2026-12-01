@@ -2,21 +2,17 @@ import logging
 
 from pymitter import EventEmitter
 
-from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
 from events.emit import emit
-from events.game_events import NightAdvanced
-from events.jack_events import ClueFound, JackKilled, JackMoved, JackPlaced, JackSelectedHideout, MoveAdvanced
+from events.jack_events import JackKilled, JackMoved, JackPlaced, JackSelectedHideout, MoveAdvanced
 
 
 class JackTracker:
-    def __init__(self, ee: EventEmitter, graphFacade: GraphFacade):
+    def __init__(self, ee: EventEmitter):
         super().__init__()
         self.ee = ee
-        self.graphFacade = graphFacade
         self.jackHistory = []
         self.killHistory = []
-        self.clueHistory = []
 
         self.reset()
 
@@ -24,8 +20,6 @@ class JackTracker:
         self.ee.on(JackMoved.id, self.onJackMoved)
         self.ee.on(JackKilled.id, self.onJackKilled)
         self.ee.on(JackSelectedHideout.id, self.onJackSelectedHideout)
-        self.ee.on(ClueFound.id, self.onClueFound)
-        self.ee.on(NightAdvanced.id, self.onNightAdvanced)
 
     def reset(self):
         self.jackLoc: JackLocation = None
@@ -61,16 +55,9 @@ class JackTracker:
         # decision (declare escape, G6), handled in EscapeTheNight
         emit(self.ee, MoveAdvanced())
 
-    def onClueFound(self, ev: ClueFound):
-        logging.info(f"Clue Found at:{ev.at}")
-        self.clueHistory.append(ev.at)
-
     def onJackSelectedHideout(self, ev: JackSelectedHideout):
         logging.info(f"Jack selected hideout at:{ev.at}")
         self.jackGoal = ev.at
 
     def isClue(self, at: JackLocation) -> bool:
         return at in self.jackHistory
-
-    def onNightAdvanced(self, ev: NightAdvanced):
-        self.clueHistory = []

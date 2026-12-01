@@ -17,4 +17,4 @@ class PoliceHideoutBelief(Shaper):
 
     def potential(self, game) -> float:
         tf = game.trackingFacade
-        return float(np.log(tf.beliefTracker.hideoutBeliefVector()[tf.getJackGoal().idx] + self.eps))
+        return float(np.log(tf.belief.hideoutBeliefVector()[tf.getJackGoal().idx] + self.eps))

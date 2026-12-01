@@ -38,7 +38,7 @@ def test_declaring_ends_the_night_and_narrows_the_hideout():
     stepOnto(s, h)
     s.processCmd(DeclareEscape(), JACK)
     assert tf.getNight() == 1
-    hb = tf.beliefTracker.hideoutBeliefVector()
+    hb = tf.belief.hideoutBeliefVector()
     assert hb[h.idx] > 0
     assert set(np.flatnonzero(hb > 0.01)) <= {a.idx for a in GraphFacade().getAdjSpots(GraphFacade().spot(START))}
 
@@ -46,12 +46,12 @@ def test_declaring_ends_the_night_and_narrows_the_hideout():
 def test_staying_silent_ends_the_turn_and_reveals_nothing():
     h = hideoutNextTo()
     _, _, tf, s = jackTurn(start=START, hideout=h.id)
-    before = tf.beliefTracker.hideoutBeliefVector()
+    before = tf.belief.hideoutBeliefVector()
     stepOnto(s, h)
     s.processCmd(SkipDeclare(), JACK)
     assert tf.getNight() == 0
     assert isinstance(s.currentState, HuntingTheMonster)  # the police play on
-    np.testing.assert_allclose(tf.beliefTracker.hideoutBeliefVector(), before)
+    np.testing.assert_allclose(tf.belief.hideoutBeliefVector(), before)
 
 
 def test_no_declare_after_a_special_move_onto_the_hideout():
@@ -65,7 +65,7 @@ def test_last_move_onto_the_hideout_can_still_be_declared():
     h = hideoutNextTo()
     _, _, tf, s = jackTurn(start=START, hideout=h.id, killAt=18)  # one move left
     stepOnto(s, h)
-    assert tf.moveTracker.getMovesLeft() == 0
+    assert tf.movesLeft() == 0
     s.processCmd(DeclareEscape(), JACK)
     assert tf.getNight() == 1
 

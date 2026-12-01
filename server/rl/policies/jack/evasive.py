@@ -37,7 +37,7 @@ class EvasiveJack(Policy):
             return min(min((int(dist[spot, s]) for s in near), default=self.dangerCap), self.dangerCap)
 
         inTime = [a for a in moves if dist[a % S, home] <= left] or moves
-        if danger(here) > 0 and not tf.specialMoveTracker.coachInProgress:
+        if danger(here) > 0 and not tf.coachInProgress():
             inTime = [a for a in inTime if a < S] or inTime  # tokens only when cornered
         slack = max(left - int(dist[here, home]), 0)
         w = 1 + 4 / (1 + slack)  # head home harder as the spare moves run out

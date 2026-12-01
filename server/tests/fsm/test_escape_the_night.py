@@ -87,7 +87,7 @@ def test_nightAdvance():
             assert s.isEndState(s.currentState)
 
 
-def test_legal_move_query_never_changes_the_game():  # S1
+def test_legal_move_query_never_changes_the_game(everyCrossingHeld):  # S1
     ee = EventEmitter()
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
@@ -97,15 +97,13 @@ def test_legal_move_query_never_changes_the_game():  # S1
     emit(ee, JackPlaced(gf.spot("n71")))
     state = EscapeTheNight(ee, tf, gf, lxConfig)
     s.currentState = state  # inspect the state without entering it
-    # police on every crossing: Jack has no legal move
-    for i, c in enumerate(gf.getAllCrossings()):
-        tf.policeTracker._policeLoc[f"blocker_{i}"] = c
+    # police on every crossing (everyCrossingHeld): Jack has no legal move
     emit(ee, ActorActivatedEvent(ActorType.jack))
     assert state.getAvailableCommands(Actor(actorType=ActorType.jack)) == []
     assert not s.isEndState(s.currentState)  # asking did not end the game
 
 
-def test_no_legal_move_at_turn_start_ends_the_game():  # S1
+def test_no_legal_move_at_turn_start_ends_the_game(everyCrossingHeld):  # S1
     ee = EventEmitter()
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
@@ -113,8 +111,6 @@ def test_no_legal_move_at_turn_start_ends_the_game():  # S1
     s = GameFSM(ee, tf, gf)
     emit(ee, JackSelectedHideout(at=gf.spot("n83")))
     emit(ee, JackPlaced(gf.spot("n71")))
-    for i, c in enumerate(gf.getAllCrossings()):
-        tf.policeTracker._policeLoc[f"blocker_{i}"] = c
     s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
     assert isinstance(s.currentState, GameEndState)
     assert s.currentState.reason == GameStatusReason.JackHasNoValidMoves

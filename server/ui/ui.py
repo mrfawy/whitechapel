@@ -42,16 +42,16 @@ class UI:
         tf = self.game.trackingFacade
         self.screen.fill("black")
         self.screen.blit(image("large_orig.jpg", WIDTH, HEIGHT), (0, 0))
-        beliefs = UIBelief(self.screen, tf.beliefTracker)
+        beliefs = UIBelief(self.screen, tf.belief)
         beliefs.draw(BeliefView.hideout)
         beliefs.draw(BeliefView.location)
-        jack = UIJack(self.screen, tf.jackTracker)
+        jack = UIJack(self.screen, tf)
         jack.draw()  # the real hideout
         UIBoardMarks(self.screen, tf).draw()
         UIPolice(self.screen, tf, self.game.policeColorMap).draw()
         jack.draw_jack()
-        UINight(self.screen, tf.nightTracker).draw()
-        UIMove(self.screen, tf.moveTracker).draw()
+        UINight(self.screen, tf).draw()
+        UIMove(self.screen, tf).draw()
         UIPanel(self.screen, self.game, self.log, self.result).draw()
 
     def render(self):

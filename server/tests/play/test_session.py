@@ -98,8 +98,8 @@ def test_watch_is_reproducible_for_a_seed():
 
 def test_step_plays_one_move_of_a_policy_seat_only():
     s = Session.watch("shortest_path", "random", seed=2)
-    before = s.game.trackingFacade.moveTracker.getMovesLeft()
-    assert isinstance(s.step(), Command) and s.game.trackingFacade.moveTracker.getMovesLeft() < before
+    before = s.game.trackingFacade.movesLeft()
+    assert isinstance(s.step(), Command) and s.game.trackingFacade.movesLeft() < before
     human = Session.assistPolice("heuristic")
     assert human.step() is None and human.advance() == []
 

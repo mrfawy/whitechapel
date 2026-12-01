@@ -76,7 +76,7 @@ def beliefLogScore(wanderMix, games=30):
 
     def check(env):
         tf = env.game.trackingFacade
-        bt = tf.beliefTracker
+        bt = tf.belief
         bt.wanderMix = wanderMix
         if bt.p is not None and tf.getMove() > 0:
             scores.append(np.log(bt.locBeliefVector()[tf.getJackLoc().idx]))
@@ -100,7 +100,7 @@ def test_visited_share_is_the_share_of_particles_through_each_spot():
     rng = random.Random(6)
     for _ in range(40):
         env.step(rng.choice(env.legalActions()))
-    share = env.game.trackingFacade.beliefTracker.visitedShare()
+    share = env.game.trackingFacade.belief.visitedShare()
     assert share.shape == (env.encoding.S,) and share.min() >= 0 and share.max() <= 1
     for loc in env.game.trackingFacade.publicRecord.crimeScenesTonight:
         assert share[loc.idx] == 1  # every imaginary Jack started there
@@ -117,7 +117,7 @@ def test_evasive_jack_keeps_his_hideout_reachable():
         a = make(Side.jack, "evasive").act(env, random.Random(0))
         if a >= 3 * S or not legal:
             return
-        left = tf.moveTracker.getMovesLeft() - 1
+        left = tf.movesLeft() - 1
         home = tf.getJackGoal().idx
         if any(dist[b % S, home] <= left for b in legal):
             assert dist[a % S, home] <= left

@@ -175,12 +175,11 @@ class Encoding:
             if loc is not None:
                 officers[loc.idx, i] = 1
         night = np.eye(len(NIGHTS), dtype=np.float32)[min(tf.getNight(), LAST_NIGHT)]
-        tokens = tf.specialMoveTracker
         resources = np.array(
             [
-                tf.moveTracker.getMovesLeft() / MOST_MOVES,
-                min(tokens.coachLeft, MOST_COACH_MOVES) / MOST_COACH_MOVES,
-                min(tokens.alleyLeft, MOST_ALLEY_MOVES) / MOST_ALLEY_MOVES,
+                tf.movesLeft() / MOST_MOVES,
+                min(tf.coachLeft(), MOST_COACH_MOVES) / MOST_COACH_MOVES,
+                min(tf.alleyLeft(), MOST_ALLEY_MOVES) / MOST_ALLEY_MOVES,
             ],
             np.float32,
         )
@@ -205,7 +204,7 @@ class Encoding:
         )
         flags = np.array(
             [
-                float(tf.specialMoveTracker.coachInProgress),
+                float(tf.coachInProgress()),
                 float(isinstance(state, EscapeTheNight) and state.declarePending),
             ],
             np.float32,
@@ -244,10 +243,10 @@ class Encoding:
         if activeIdx >= 0:
             activeOneHot[activeIdx] = 1
         lastMove = np.zeros(len(MoveKind), np.float32)
-        if tf.specialMoveTracker.lastMoveKind is not None:
-            lastMove[list(MoveKind).index(tf.specialMoveTracker.lastMoveKind)] = 1
+        if tf.lastMoveKind() is not None:
+            lastMove[list(MoveKind).index(tf.lastMoveKind())] = 1
 
-        bt = tf.beliefTracker
+        bt = tf.belief
         spots = np.stack(
             [bt.locBeliefVector().astype(np.float32), bt.hideoutBeliefVector().astype(np.float32)]
             + public

@@ -1,14 +1,14 @@
 import pygame
 
-from components.track.night_tracker import NightTracker
+from components.track.tracking_facade import TrackingFacade
 from ui.utils import image
 
 
 class UINight:
-    def __init__(self, screen: pygame.Surface, nightTracker: NightTracker):
+    def __init__(self, screen: pygame.Surface, tf: TrackingFacade):
         super().__init__()
         self.screen = screen
-        self.nightTracker = nightTracker
+        self.tf = tf
 
     def draw(self):
         map: dict[int, tuple[int, int]] = {
@@ -21,7 +21,7 @@ class UINight:
         w = int(self.screen.get_rect().width * 0.03)
         night_sf = image("move-jack.png", w, w)
 
-        night = self.nightTracker.currentNight
+        night = self.tf.getNight()
 
         night_rc = night_sf.get_rect(center=map[night])
 

@@ -24,6 +24,9 @@ class PoliceTracker:
     def getAllPoliceLocations(self) -> list[PoliceLocation]:
         return [v for _, v in self._policeLoc.items()]
 
+    def positions(self) -> dict[ActorType, PoliceLocation]:
+        return dict(self._policeLoc)
+
     def reset(self):
         self._policeLoc: dict[ActorType, PoliceLocation] = {}
 

@@ -67,7 +67,7 @@ def stayPut(game: Game):
 def test_the_time_of_the_crime_gives_jack_15_to_19_moves(timeOfCrime):  # G5 [13]
     game = Game(options=ENTERED)
     act(game, setupFor(game, timeOfCrime))
-    assert game.trackingFacade.moveTracker.getMovesLeft() == 14 + timeOfCrime
+    assert game.trackingFacade.movesLeft() == 14 + timeOfCrime
 
 
 def test_officers_on_every_crossing_around_jack_block_his_normal_moves():  # [15]

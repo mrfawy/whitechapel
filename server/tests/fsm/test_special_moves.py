@@ -42,11 +42,6 @@ def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4):
     return ee, gf, tf, s
 
 
-def blockAllCrossings(tf, gf):
-    for i, c in enumerate(gf.getAllCrossings()):
-        tf.policeTracker._policeLoc[f"blocker_{i}"] = c
-
-
 def of(cmds, kind):
     return [c for c in cmds if type(c) is kind]
 
@@ -64,9 +59,8 @@ def test_tokens_per_night_follow_the_rulebook():
     assert not Level2State(ee, tf, gf).levelConfig.doubleEvent
 
 
-def test_coach_passes_police_takes_two_legs_and_one_token():
+def test_coach_passes_police_takes_two_legs_and_one_token(everyCrossingHeld):
     ee, gf, tf, s = jackTurn()
-    blockAllCrossings(tf, gf)
     start = tf.getJackLoc()
     cmds = s.getAvailableCommands(JACK)
     assert of(cmds, MoveJackNormal) == []  # every crossing is held by police
@@ -75,21 +69,21 @@ def test_coach_passes_police_takes_two_legs_and_one_token():
     move0 = tf.getMove()
     s.processCmd(legs1[0], JACK)
     assert isinstance(s.currentState, EscapeTheNight)  # still Jack's turn
-    assert tf.specialMoveTracker.coachLeft == 0
+    assert tf.coachLeft() == 0
     legs2 = s.getAvailableCommands(JACK)
     assert legs2 and all(type(c) is MoveJackCoach for c in legs2)
     assert start not in [c.to for c in legs2] and legs1[0].to not in [c.to for c in legs2]
     s.processCmd(legs2[0], JACK)
     assert isinstance(s.currentState, HuntingTheMonster)  # police only after both legs
     assert tf.getMove() == move0 + 2  # two spaces on the move track
-    assert tf.jackTracker.jackHistory[-2:] == [legs1[0].to, legs2[0].to]
+    assert tf.isClue(legs1[0].to) and tf.getJackLoc() == legs2[0].to
 
 
 def test_no_coach_without_a_token_or_with_one_move_left():
     _, _, _, s = jackTurn(coach=0)
     assert of(s.getAvailableCommands(JACK), MoveJackCoach) == []
     _, _, tf, s = jackTurn(coach=1, killAt=18)  # one move left: square 15
-    assert tf.moveTracker.getMovesLeft() == 1
+    assert tf.movesLeft() == 1
     assert of(s.getAvailableCommands(JACK), MoveJackCoach) == []
 
 
@@ -100,7 +94,7 @@ def test_alley_goes_to_another_circle_on_the_block():
     alleys = of(s.getAvailableCommands(JACK), MoveJackAlley)
     assert sorted(c.to.id for c in alleys) == sorted(d.id for d in gf.getAlleyDestinations(start))
     s.processCmd(alleys[0], JACK)
-    assert tf.specialMoveTracker.alleyLeft == 0
+    assert tf.alleyLeft() == 0
     assert tf.getJackLoc() == alleys[0].to
     assert isinstance(s.currentState, HuntingTheMonster)
     _, _, _, s = jackTurn(start=start.id, alley=0)
@@ -127,11 +121,11 @@ def test_double_event_two_crime_scenes_police_first():
     emit(ee, JackSelectedHideout(at=gf.spot("n1")))
     lx = LevelConfig(availableCoachMoves=2, availableAlleyMoves=1, doubleEvent=True, timeOfCrimeWeights=(1, 0, 0, 0, 0))
     s.switchToState(Hell(ee, tf, gf, lx))
-    first, second = tf.jackTracker.jackHistory
+    first, second = tf.publicRecord.crimeScenesTonight
     assert first != second and tf.getJackLoc() == second
     assert tf.isClue(first) and tf.isClue(second)  # both are on Jack's sheet tonight
     assert tf.getMove() == 5  # killed at I and I+1: his first move is used up
     assert isinstance(s.currentState, HuntingTheMonster)  # the detectives act first
-    bt = tf.beliefTracker
+    bt = tf.belief
     assert set(np.flatnonzero(bt.locBeliefVector())) == {first.idx, second.idx}
     assert bt.p.visited[:, [first.idx, second.idx]].all()

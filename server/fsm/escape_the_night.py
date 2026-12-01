@@ -90,19 +90,18 @@ class EscapeTheNight(State):
         if self.levelConfig.jackReported:
             return self.reports()
         tf, gf = self.trackingFacade, self.graphFacade
-        tokens = tf.specialMoveTracker
         loc = tf.getJackLoc()
 
         if self.declarePending:
             return [DeclareEscape(), SkipDeclare()]
 
-        if tokens.coachInProgress:  # second coach leg
+        if tf.coachInProgress():  # second coach leg
             return [MoveJackCoach(v) for v in gf.getAdjSpots(loc) if v != self.coachStart]
 
         cmds: list[Command] = [MoveJackNormal(spot) for spot in self.movementPlanner.getPossibleNormalMoves()]
-        if tokens.alleyLeft > 0:
+        if tf.alleyLeft() > 0:
             cmds += [MoveJackAlley(spot) for spot in gf.getAlleyDestinations(loc)]
-        if tokens.coachLeft > 0 and tf.moveTracker.getMovesLeft() >= 2:
+        if tf.coachLeft() > 0 and tf.movesLeft() >= 2:
             cmds += [
                 MoveJackCoach(v)
                 for v in gf.getAdjSpots(loc)
@@ -113,11 +112,10 @@ class EscapeTheNight(State):
     def reports(self) -> list[Command]:
         """What a reported Jack can be seen doing this turn."""
         tf = self.trackingFacade
-        tokens, movesLeft = tf.specialMoveTracker, tf.moveTracker.getMovesLeft()
         cmds: list[Command] = [ReportJackMove(MoveKind.normal), ReportJackEscape()]
-        if tokens.alleyLeft > 0:
+        if tf.alleyLeft() > 0:
             cmds.append(ReportJackMove(MoveKind.alley))
-        if tokens.coachLeft > 0 and movesLeft >= 2:
+        if tf.coachLeft() > 0 and tf.movesLeft() >= 2:
             cmds.append(ReportJackMove(MoveKind.coach))
         return cmds + [ReportJackStuck()]
 
@@ -160,7 +158,7 @@ class EscapeTheNight(State):
             return self.endTurn()
 
         kind = KIND[type(cmd)]
-        firstCoachLeg = kind == MoveKind.coach and not self.trackingFacade.specialMoveTracker.coachInProgress
+        firstCoachLeg = kind == MoveKind.coach and not self.trackingFacade.coachInProgress()
         if firstCoachLeg:
             self.coachStart = self.trackingFacade.getJackLoc()
 
@@ -176,7 +174,7 @@ class EscapeTheNight(State):
         return self.endTurn()
 
     def endTurn(self) -> State | None:
-        if self.trackingFacade.moveTracker.getMovesLeft() <= 0:
+        if self.trackingFacade.movesLeft() <= 0:
             # square 15 used without declaring escape: Jack loses (rulebook p. 18)
             emit(self.ee, JackHasNoValidMoves())
             return None

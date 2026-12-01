@@ -47,8 +47,8 @@ class Game:
         logging.info("=======")
         self.id = id if id else uuid.uuid4()
 
-    def getGameSate(self):
-        belief = self.trackingFacade.beliefTracker.enabled
+    def getGameState(self):
+        belief = self.trackingFacade.belief.enabled
         actor = self.trackingFacade.getActiveActor()  # nobody before the first setup is entered
         return {
             "id": self.id,
@@ -56,20 +56,18 @@ class Game:
             "turn": actor.actorType if actor else None,
             "gameOver": self.getStatus() != GameStatus.IN_PROGRESS,
             "hideouts": [g.id for g in [self.trackingFacade.getJackGoal()] if g is not None],
-            "navGraph": getGraphAsJson(self.trackingFacade.beliefTracker.navGraph()) if belief else None,
+            "navGraph": getGraphAsJson(self.trackingFacade.belief.navGraph()) if belief else None,
             "night": {
                 "current": {
                     "id": self.trackingFacade.getNight(),
                     "killsLeft": 10,
                     "jackMove": self.trackingFacade.getMove(),
-                    "normalMovesLeft": self.trackingFacade.moveTracker.getMovesLeft(),
+                    "normalMovesLeft": self.trackingFacade.movesLeft(),
                     "jackLoc": getattr(self.trackingFacade.getJackLoc(), "id", None),  # None: reported Jack
                     "policeColorMap": self.policeColorMap,
-                    "police": [
-                        {"id": k, "node": v.id} for k, v in self.trackingFacade.policeTracker._policeLoc.items()
-                    ],
-                    "kills": [n.id for n in self.trackingFacade.jackTracker.killHistory],
-                    "clues": [n.id for n in self.trackingFacade.jackTracker.clueHistory],
+                    "police": [{"id": k, "node": v.id} for k, v in self.trackingFacade.policePositions().items()],
+                    "kills": [n.id for n in self.trackingFacade.priorKills()],
+                    "clues": [n.id for n in self.trackingFacade.publicRecord.cluesTonight],
                 },
             },
             "highlightedCrossings": [c.id for c in self.trackingFacade.getActiveCrossings()],

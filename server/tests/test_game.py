@@ -5,7 +5,6 @@ import random
 from commands.jack_commands import DeclareEscape, SkipDeclare
 from commands.police_commands import MovePolice, PoliceSearch
 from components.track.actor_type import ActorType
-from components.track.move_track import LAST_SQUARE
 from fsm.game_status import GameStatus
 from fsm.game_status_reason import GameStatusReason
 from fsm.hunting_the_monster import HuntingTheMonster
@@ -56,7 +55,7 @@ def test_jack_runs_out_of_moves():
     random.seed(7)
     game = Game()
     tf = game.trackingFacade
-    movesAllowed = LAST_SQUARE - tf.moveTracker.startMove  # 15 when killing at I
+    movesAllowed = tf.movesLeft()  # 15 when killing at I
     moves = play(game, avoidHideout)
     assert game.getStatus() == GameStatus.JACK_LOST
     assert game.fsm.currentState.reason == GameStatusReason.JackHasNoValidMoves
@@ -85,7 +84,7 @@ def test_jack_gets_home_every_night():
 def test_the_state_export_works_without_the_belief_and_before_the_first_setup():
     from fsm.game_options import GameOptions
 
-    state = Game(belief=False).getGameSate()
+    state = Game(belief=False).getGameState()
     assert state["navGraph"] is None and state["candidate"] == []
-    waiting = Game(options=GameOptions(setupEntered=True)).getGameSate()  # nothing placed yet
+    waiting = Game(options=GameOptions(setupEntered=True)).getGameState()  # nothing placed yet
     assert waiting["highlightedSpots"] == [] and waiting["night"]["current"]["police"] == []

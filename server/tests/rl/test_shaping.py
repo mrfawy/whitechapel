@@ -112,7 +112,7 @@ def test_the_belief_shapers_are_logs_of_the_belief_at_the_truth():
     env = WhitechapelEnv()
     env.reset(seed=6)
     tf = env.game.trackingFacade
-    bt = tf.beliefTracker
+    bt = tf.belief
     assert PoliceLocationBelief(1.0, 1e-3).potential(env.game) == pytest.approx(
         np.log(bt.locBeliefVector()[tf.getJackLoc().idx] + 1e-3)
     )

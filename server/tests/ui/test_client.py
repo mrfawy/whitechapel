@@ -168,9 +168,9 @@ def test_the_jack_assistant_tells_what_to_answer_to_a_search():
 def test_watching_steps_when_paused():
     c = client(lambda: Session.watch("evasive", "heuristic", seed=1))
     press(c, "Pause")
-    left = c.session.game.trackingFacade.moveTracker.getMovesLeft()
+    left = c.session.game.trackingFacade.movesLeft()
     press(c, "Step")
-    assert c.session.game.trackingFacade.moveTracker.getMovesLeft() == left - 1
+    assert c.session.game.trackingFacade.movesLeft() == left - 1
 
 
 # ---------- the belief overlay ----------

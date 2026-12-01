@@ -9,6 +9,8 @@ from commands.game_commands import NightSetup
 from commands.jack_commands import MoveJackNormal, ReportJackEscape, ReportJackMove, ReportJackStuck
 from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from components.track.move_kind import MoveKind
+from events.emit import emit
+from events.jack_events import JackMoved
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
 from fsm.game_options import GameOptions
@@ -71,7 +73,7 @@ def test_a_legal_setup_places_everything_as_entered():
     assert [loc.id for loc in tf.getAllPoliceLocations()] == [c.id for c in setup.police]
     assert tf.getJackLoc() == setup.murders[0] and tf.getJackGoal() == setup.hideout
     assert [s.id for s in tf.publicRecord.crimeScenesTonight] == [setup.murders[0].id]
-    assert tf.moveTracker.startMove == 5 - 2  # Time of the Crime II
+    assert tf.getMove() == 5 - 2  # Time of the Crime II
     assert isinstance(game.fsm.currentState, EscapeTheNight)
 
 
@@ -120,7 +122,7 @@ def test_later_nights_keep_the_officers_near_last_nights_crossings():  # G7
     act(game, setupFor(game))
     tf = game.trackingFacade
     goal = tf.getJackGoal()
-    tf.jackTracker.jackLoc = next(s for s in game.graphFacade.getAdjSpots(goal))  # one step from home
+    emit(game.ee, JackMoved(next(s for s in game.graphFacade.getAdjSpots(goal))))  # Jack walks to one step from home
     act(game, MoveJackNormal(goal))
     act(
         game, next(c for c in game.fsm.getAvailableCommands(tf.getActiveActor()) if type(c).__name__ == "DeclareEscape")
@@ -171,21 +173,21 @@ def test_a_reported_move_uses_a_move_and_hides_jack():
     game = Game(options=REPORTED)
     act(game, setupFor(game, hideout=False))
     tf = game.trackingFacade
-    left = tf.moveTracker.getMovesLeft()
+    left = tf.movesLeft()
     act(game, ReportJackMove(MoveKind.normal))
-    assert tf.getJackLoc() is None and tf.moveTracker.getMovesLeft() == left - 1
+    assert tf.getJackLoc() is None and tf.movesLeft() == left - 1
     assert isinstance(game.fsm.currentState, HuntingTheMonster)
-    assert tf.specialMoveTracker.lastMoveKind == MoveKind.normal
+    assert tf.lastMoveKind() == MoveKind.normal
 
 
 def test_a_reported_coach_is_two_legs_and_one_token():
     game = Game(options=REPORTED)
     act(game, setupFor(game, hideout=False))
     tf = game.trackingFacade
-    left, coaches = tf.moveTracker.getMovesLeft(), tf.specialMoveTracker.coachLeft
+    left, coaches = tf.movesLeft(), tf.coachLeft()
     act(game, ReportJackMove(MoveKind.coach))
-    assert tf.moveTracker.getMovesLeft() == left - 2 and tf.specialMoveTracker.coachLeft == coaches - 1
-    assert not tf.specialMoveTracker.coachInProgress
+    assert tf.movesLeft() == left - 2 and tf.coachLeft() == coaches - 1
+    assert not tf.coachInProgress()
 
 
 def test_the_belief_follows_a_reported_jack():

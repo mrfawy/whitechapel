@@ -17,4 +17,4 @@ class PoliceLocationBelief(Shaper):
 
     def potential(self, game) -> float:
         tf = game.trackingFacade
-        return float(np.log(tf.beliefTracker.locBeliefVector()[tf.getJackLoc().idx] + self.eps))
+        return float(np.log(tf.belief.locBeliefVector()[tf.getJackLoc().idx] + self.eps))

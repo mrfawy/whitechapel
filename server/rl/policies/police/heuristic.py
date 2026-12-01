@@ -27,7 +27,7 @@ class HeuristicPolice(Policy):
         legal = env.legalActions()
         enc, tf = env.encoding, env.game.trackingFacade
         S, C = enc.S, enc.C
-        bt = tf.beliefTracker
+        bt = tf.belief
         belief = bt.locBeliefVector()
         cs = board.crossingSpots(env)
         rng.shuffle(legal)  # random among equals

@@ -34,8 +34,7 @@ class UIPanel:
         self.line(f"Night {night + 1} of 4{double}", TEXT, 28, bold=True)
         self.line(f"Phase: {self.phase(state)}", TEXT)
         self.activeLine()
-        sm = tf.specialMoveTracker
-        self.line(f"Jack: {tf.moveTracker.getMovesLeft()} moves left, coach {sm.coachLeft}, alley {sm.alleyLeft}", JACK)
+        self.line(f"Jack: {tf.movesLeft()} moves left, coach {tf.coachLeft()}, alley {tf.alleyLeft()}", JACK)
         pr = tf.publicRecord
         self.line(
             f"Tonight: {len(pr.cluesTonight)} clues, {len(pr.emptyTonight)} empty, "

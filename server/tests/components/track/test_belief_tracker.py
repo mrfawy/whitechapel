@@ -69,13 +69,10 @@ def test_move_spreads_over_legal_neighbours(gf):
     assert set(np.flatnonzero(b)) == neighbours  # no police: every neighbour is legal
 
 
-def test_police_block_moves(gf):
+def test_police_block_moves(gf, everyCrossingHeld):
     ee, pt, bt = make(gf)
     kill(ee, gf)
-    # put police on every crossing: Jack can't go anywhere
-    for i, c in enumerate(gf.getAllCrossings()):
-        pt._policeLoc[f"blocker_{i}"] = c
-    move(ee)
+    move(ee)  # police on every crossing: Jack can't go anywhere
     assert bt.p is not None  # nothing consistent: filter skipped, not crashed
     assert bt.depletions == 1
 
@@ -174,7 +171,7 @@ def test_game_state_serialises_nav_graph():
     from game import Game
 
     g = Game()
-    state = g.getGameSate()
+    state = g.getGameState()
     ids = {n["id"] for n in state["navGraph"]["nodes"]}
     assert g.trackingFacade.getJackLoc().id in ids  # night start: the kill spot
 
@@ -191,7 +188,7 @@ def play_games(n, seed):
         nightEnds = []
         g.ee.on(
             JackArrivedHideout.id,
-            lambda ev, tf=tf, ends=nightEnds: ends.append(tf.beliefTracker.hideoutBeliefVector()[tf.getJackGoal().idx]),
+            lambda ev, tf=tf, ends=nightEnds: ends.append(tf.belief.hideoutBeliefVector()[tf.getJackGoal().idx]),
         )
         turns = []
         while g.getStatus() == GameStatus.IN_PROGRESS:
@@ -200,7 +197,7 @@ def play_games(n, seed):
             if g.getStatus() != GameStatus.IN_PROGRESS:
                 break  # the query itself can end the game today (S1)
             if actor.actorType == ActorType.jack:
-                b = tf.beliefTracker.locBeliefVector()
+                b = tf.belief.locBeliefVector()
                 turns.append((b[tf.getJackLoc().idx], b.sum()))
                 goal = tf.getJackGoal()
                 declare = [c for c in cmds if isinstance(c, DeclareEscape)]

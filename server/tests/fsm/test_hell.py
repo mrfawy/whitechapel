@@ -91,4 +91,4 @@ def test_time_of_the_crime_follows_the_weights(weights, start):  # G5
     tf = TrackingFacade(ee, gf)
     lx = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, timeOfCrimeWeights=tuple(weights))
     Hell(ee, tf, gf, lx).onEntry()
-    assert tf.moveTracker.startMove == start
+    assert tf.getMove() == start

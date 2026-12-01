@@ -80,7 +80,7 @@ def main():
         agent = env.agent_selection
         action = players[agent].act(env, rng)
         if agent == Side.jack:
-            night, left = tf.getNight() + 1, tf.moveTracker.getMovesLeft()
+            night, left = tf.getNight() + 1, tf.movesLeft()
             print(f"night {night}, {left:>2} moves left: Jack {describe(env, action)}")
         env.step(action)
         if not args.no_render:

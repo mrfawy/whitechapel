@@ -49,7 +49,7 @@ def newGame(roomId):
 def state(roomId):
     # todo:fetch game from roomId
     global game
-    emit("gameState", game.getGameSate(), to=game.id)
+    emit("gameState", game.getGameState(), to=game.id)
 
 
 @socketio.on("board")
@@ -91,7 +91,7 @@ def moveJack(spotId):
             game.trackingFacade.getActiveActor(),
         )
 
-        emit("gameState", game.getGameSate(), to=game.id)
+        emit("gameState", game.getGameState(), to=game.id)
 
 
 @socketio.on("move/police")
@@ -107,7 +107,7 @@ def movePolice(crossId):
             game.trackingFacade.getActiveActor(),
         )
 
-        emit("gameState", game.getGameSate(), to=game.id)
+        emit("gameState", game.getGameState(), to=game.id)
 
 
 @socketio.on("search")
@@ -123,7 +123,7 @@ def search(spotId):
             game.trackingFacade.getActiveActor(),
         )
 
-        emit("gameState", game.getGameSate(), to=game.id)
+        emit("gameState", game.getGameState(), to=game.id)
 
 
 @socketio.on("arrest")
@@ -139,7 +139,7 @@ def arrest(spotId):
             game.trackingFacade.getActiveActor(),
         )
 
-        emit("gameState", game.getGameSate(), to=game.id)
+        emit("gameState", game.getGameState(), to=game.id)
 
 
 @socketio.on("degree")

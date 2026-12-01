@@ -168,7 +168,7 @@ class Client:
         s = self.session
         key = (
             len(self.log.lines),
-            s.game.trackingFacade.moveTracker.getMovesLeft(),
+            s.game.trackingFacade.movesLeft(),
             s.actor,
             str(type(s.game.fsm.currentState)),
         )
@@ -273,24 +273,21 @@ class Client:
             who = "Jack" if s.sideToMove == Side.jack else officerName(s.actor)
             seat = {Seat.policy: "policy", Seat.human: "you", Seat.mirrored: "at the board"}[s.seatToMove]
             lines.append((f"To act: {who} ({seat})", JACK if s.sideToMove == Side.jack else TEXT))
-            sm = tf.specialMoveTracker
-            lines.append(
-                (f"Jack: {tf.moveTracker.getMovesLeft()} moves left, coach {sm.coachLeft}, alley {sm.alleyLeft}", JACK)
-            )
+            lines.append((f"Jack: {tf.movesLeft()} moves left, coach {tf.coachLeft()}, alley {tf.alleyLeft()}", JACK))
         return lines
 
     def draw(self):
         s, tf = self.session, self.session.game.trackingFacade
         self.screen.fill("black")
         self.screen.blit(image("large_orig.jpg", WIDTH, HEIGHT), (0, 0))
-        UIBelief(self.screen, tf.beliefTracker).draw(self.beliefView)
-        jack = UIJack(self.screen, tf.jackTracker)
+        UIBelief(self.screen, tf.belief).draw(self.beliefView)
+        jack = UIJack(self.screen, tf)
         jack.draw()  # Jack's hideout, when the engine knows it
         UIBoardMarks(self.screen, tf).draw()
         UIPolice(self.screen, tf, s.game.policeColorMap).draw()
         jack.draw_jack()  # only when the engine knows where he is
-        UINight(self.screen, tf.nightTracker).draw()
-        UIMove(self.screen, tf.moveTracker).draw()
+        UINight(self.screen, tf).draw()
+        UIMove(self.screen, tf).draw()
         if self.draft is not None:
             self.drawDraft()
         elif not self.watching and not s.over and self.turn.awaitingResult is None:

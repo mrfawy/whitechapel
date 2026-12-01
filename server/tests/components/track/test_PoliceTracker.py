@@ -23,7 +23,7 @@ def test_getPossiblePoliceMove_NonOccubied():
     )
 
     res = policeTracker.getPossibleMoves(ActorType.police_1)
-    ids = [l.id for l in res]
+    ids = [loc.id for loc in res]
 
     expected = [
         "n81",  # self
@@ -92,7 +92,7 @@ def test_getPossiblePoliceMove_Occupied():
     )
 
     res = policeTracker.getPossibleMoves(ActorType.police_1)
-    ids = [l.id for l in res]
+    ids = [loc.id for loc in res]
 
     expected = [
         "n81",  # self

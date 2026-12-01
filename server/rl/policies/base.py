@@ -31,6 +31,7 @@ class Policy(ABC):
 
     def startEpisode(self, rng: random.Random) -> None:
         """Called before each episode (game) the policy plays; nothing by default."""
+        return
 
     @abstractmethod
     def act(self, env: WhitechapelEnv, rng: random.Random) -> int:

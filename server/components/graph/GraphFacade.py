@@ -69,7 +69,7 @@ class GraphFacade:
     ) -> list[JackLocation]:
         if not jackLoc:
             return []
-        police = {l.id for l in policeLocations}
+        police = {loc.id for loc in policeLocations}
         return [
             self.gJack.populateJackLoc(m)
             for m, paths in self.normalMovePaths(jackLoc.id)
@@ -100,8 +100,8 @@ class GraphFacade:
     def distToAgent(self, src: JackLocation, cross: PoliceLocation) -> int:
         adj = self.adjSpots(cross)
         res = 1e3
-        for l in adj:
-            res = min(res, self.dist(src, l))
+        for spot in adj:
+            res = min(res, self.dist(src, spot))
         return int(res)
 
     def getMaxDist(self):

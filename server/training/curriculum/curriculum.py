@@ -75,7 +75,10 @@ class Curriculum:
             source = result.best if result.passed else result.last
             shutil.copyfile(source, done)
             verdict = "PASSED" if result.passed else "not passed"
-            line = f"{stage.name}: {verdict}, best {result.bestRate:.0%} (pass at {stage.passAt:.0%}, random {result.randomRate:.0%})"
+            line = (
+                f"{stage.name}: {verdict}, best {result.bestRate:.0%} "
+                f"(pass at {stage.passAt:.0%}, random {result.randomRate:.0%})"
+            )
             done.with_suffix(".txt").write_text(line + "\n")  # kept for the summary of a resumed run
             self.log(f"stage {i} {line}")
             summary.append(line)

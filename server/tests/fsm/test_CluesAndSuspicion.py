@@ -37,7 +37,7 @@ def setup(crossings=CROSSINGS, jackPath=("n406",)):
     ee = EventEmitter()
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
-    for a, c in zip(OFFICERS, crossings):
+    for a, c in zip(OFFICERS, crossings, strict=False):
         ee.emit(PolicePlaced.id, PolicePlaced(PoliceActor(actorType=a), gf.populateCrossing(c)))
     ee.emit(NightAdvanced.id, NightAdvanced(1))
     ee.emit(JackSelectedHideout.id, JackSelectedHideout(at=gf.populateSpot("n1")))
@@ -71,7 +71,7 @@ def test_first_decision_is_search_or_arrest_on_any_adjacent_spot():
     spots = adj(gf, "n11")
     assert sorted(c.at.id for c in cmds if isinstance(c, PoliceSearch)) == sorted(spots)
     assert sorted(c.at.id for c in cmds if isinstance(c, PoliceArrest)) == sorted(spots)
-    assert sorted(l.id for l in tf.getActiveSpots()) == sorted(spots)
+    assert sorted(spot.id for spot in tf.getActiveSpots()) == sorted(spots)
 
 
 def test_failed_arrest_ends_the_officers_action():

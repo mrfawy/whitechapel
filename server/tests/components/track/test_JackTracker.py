@@ -11,14 +11,14 @@ def test_JackPlaced():
     gf = GraphFacade()
     jt = JackTracker(ee, gf)
 
-    l = gf.populateSpot("n83")
-    assert jt.jackLoc == None
+    spot = gf.populateSpot("n83")
+    assert jt.jackLoc is None
     ee.emit(
         JackPlaced.id,
-        JackPlaced(at=l),
+        JackPlaced(at=spot),
     )
 
-    assert jt.jackLoc == l
+    assert jt.jackLoc == spot
 
 
 def test_JackMoved():
@@ -26,8 +26,8 @@ def test_JackMoved():
     gf = GraphFacade()
     jt = JackTracker(ee, gf)
 
-    l = gf.populateSpot("n83")
-    assert jt.jackLoc == None
+    spot = gf.populateSpot("n83")
+    assert jt.jackLoc is None
 
     ee.emit(
         JackSelectedHideout.id,
@@ -40,7 +40,7 @@ def test_JackMoved():
     )
     ee.emit(
         JackMoved.id,
-        JackMoved(to=l),
+        JackMoved(to=spot),
     )
 
-    assert jt.jackLoc == l
+    assert jt.jackLoc == spot

@@ -20,8 +20,8 @@ def distances(gf: GraphFacade) -> np.ndarray:
         n = len(g.idx_id)
         d = np.full((n, n), 10_000, dtype=np.int32)
         for src, lengths in nx.all_pairs_shortest_path_length(g.gJack):
-            for dst, l in lengths.items():
-                d[g.id_idx[src], g.id_idx[dst]] = l
+            for dst, length in lengths.items():
+                d[g.id_idx[src], g.id_idx[dst]] = length
         _DIST = d
     return _DIST
 

@@ -19,6 +19,6 @@ class MovementPlanner:
         at = self.tf.policeTracker.getPoliceLoc(self.tf.getActiveActor().actorType)
         out = []
         if at:
-            other = [l for l in self.tf.getAllPoliceLocations() if l != at]
+            other = [loc for loc in self.tf.getAllPoliceLocations() if loc != at]
             out = [c for c in self.gf.getAdjCross(at) if c not in other]
         return out

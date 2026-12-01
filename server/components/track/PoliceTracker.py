@@ -19,7 +19,7 @@ class PoliceTracker:
         self.ee.on(PoliceMoved.id, self.onPoliceMoved)
 
     def getPoliceLoc(self, actorType: ActorType) -> PoliceLocation | None:
-        return self._policeLoc[actorType] if actorType in self._policeLoc else None
+        return self._policeLoc.get(actorType, None)
 
     def getAllPoliceLocations(self) -> list[PoliceLocation]:
         return [v for _, v in self._policeLoc.items()]
@@ -42,9 +42,7 @@ class PoliceTracker:
         # drop if occupied by another police
         occupiedByOthers = [v for k, v in self._policeLoc.items() if actorType != k]
 
-        out = [t for t in adj if t not in occupiedByOthers]
-
-        return out
+        return [t for t in adj if t not in occupiedByOthers]
 
     def getSearchableSpots(self, actorType: ActorType) -> list[JackLocation]:
         # get adjacent spots

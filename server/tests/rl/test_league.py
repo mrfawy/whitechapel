@@ -153,7 +153,7 @@ def callsOf(trainer: FakeTrainer, role: Role) -> list:
 
 def mixOf(call) -> dict:
     """A training call's opponent mix, by spec."""
-    return dict(zip((specOf(m) for m in call.mix.members), call.mix.weights))
+    return dict(zip((specOf(m) for m in call.mix.members), call.mix.weights, strict=False))
 
 
 def weightsNow(registry: Registry, side: Side) -> dict:
@@ -618,7 +618,7 @@ def test_registry_persists_across_reopening(tmp_path):
 
 # ---------- 4. a main's opponent mix (mainMix) ----------
 
-NO_SHARES = dict(nashShare=0.0, mainShare=0.0, exploiterShare=0.0, uniformShare=0.0)
+NO_SHARES = {"nashShare": 0.0, "mainShare": 0.0, "exploiterShare": 0.0, "uniformShare": 0.0}
 
 
 def test_main_mix_gives_each_group_its_share():
@@ -656,7 +656,7 @@ def test_main_mix_leaves_out_a_group_without_a_share():
 def test_main_mix_weights_are_a_distribution_over_the_opponents(seed):
     rng = np.random.default_rng(seed)
     opponents = transientPlayers(Side.jack, int(rng.integers(1, 8)), firstId=1)
-    nash = dict(zip((o.id for o in opponents), rng.dirichlet(np.ones(len(opponents)))))
+    nash = dict(zip((o.id for o in opponents), rng.dirichlet(np.ones(len(opponents))), strict=False))
     shares = rng.random(4) * (rng.random(4) < 0.7)  # some shares zero
     shares[0] += 0.01  # the Nash group always has somebody in it
     main = opponents[int(rng.integers(len(opponents)))]
@@ -1191,7 +1191,7 @@ def startMixes(r: Registry, mixes: list[dict[int, float]]) -> Generation:
 def test_pruning_lets_a_side_exceed_max_networks_only_by_networks_not_yet_settled_out(tmp_path, monkeypatch):
     lg = newLeague(tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger), maxNetworks=3, pruneAfter=2)
     counts = []
-    for generation in range(1, 8):
+    for _generation in range(1, 8):
         lg.run(generations=1)
         r = lg.registry
         counts.append(len(networks(r, Side.jack)))
@@ -1351,7 +1351,7 @@ def test_standings_list_each_side_best_first_with_worst_case_role_and_path(tmp_p
         ranked = sorted(r.players(side), key=lambda p: (-p.rating, p.id))
         rows = standingsRows(text, side)
         assert len(rows) == len(ranked)
-        for player, row in zip(ranked, rows):
+        for player, row in zip(ranked, rows, strict=False):
             role = player.role.value if player.role else player.kind.value
             fields = [
                 f"{player.rating:.0%}",
@@ -1745,7 +1745,7 @@ def test_standings_list_the_deployment_pick(tmp_path, monkeypatch):
     lg = newLeague(tmp_path, monkeypatch, score=networkVsBots, exploiters=False)
     lg.run(generations=1)
     lines = standings(lg.registry).splitlines()
-    header = next(i for i, l in enumerate(lines) if l.startswith("jack deployment pick"))
+    header = next(i for i, line in enumerate(lines) if line.startswith("jack deployment pick"))
     main = lg.registry.latestChampion(Side.jack)
     worst, average, opponents, name, path = lines[header + 1].split()
     assert (worst, name, path) == ("30%", main.name, main.path) and int(opponents) == len(

@@ -139,7 +139,9 @@ class Encoding:
     # ---------- spaces ----------
 
     def observationSpace(self, agent: Side) -> spaces.Dict:
-        box = lambda *shape: spaces.Box(0, 1, shape, np.float32)
+        def box(*shape):
+            return spaces.Box(0, 1, shape, np.float32)
+
         if agent == Side.jack:
             obs = {
                 "spots": box(self.S, len(JACK_SPOT_FEATURES)),
@@ -169,7 +171,7 @@ class Encoding:
 
     def _spots(self, locations) -> np.ndarray:
         v = np.zeros(self.S, np.float32)
-        v[[l.idx for l in locations if l is not None]] = 1
+        v[[loc.idx for loc in locations if loc is not None]] = 1
         return v
 
     def _common(self, game):

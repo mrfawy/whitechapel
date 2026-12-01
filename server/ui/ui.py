@@ -58,7 +58,7 @@ class UI:
         UIPanel(self.screen, self.game, self.log, self.result).draw()
 
     def render(self):
-        for event in pygame.event.get(pygame.QUIT):  # keep the window responsive
+        for _event in pygame.event.get(pygame.QUIT):  # keep the window responsive
             pygame.quit()
             exit()
         self.draw()

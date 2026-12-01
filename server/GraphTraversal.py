@@ -22,8 +22,7 @@ def findAlleyAdjacentSpots(g: nx.Graph, nodeIdx):
     if "NA" in res:
         print("found NA values in Alleys, possible problems with graph definition!!")
     # sorted: set order varies between processes, which breaks seeded games
-    res = sorted(r for r in res if r != nodeIdx and r != "NA")
-    return res
+    return sorted(r for r in res if r != nodeIdx and r != "NA")
 
 
 def findAdjacentSpots(g: nx.Graph, nodeIdx):
@@ -75,6 +74,7 @@ def allShortestPaths(g: nx.Graph, gJack: nx.Graph, gPolice: nx.Graph, source, ta
         for adjCrossing in adjCrossings:
             res.extend(nx.algorithms.all_shortest_paths(gPolice, source, adjCrossing))
         return res
+    return None
 
 
 def allSimplePaths(g: nx.Graph, source, target, cutoff):
@@ -99,8 +99,7 @@ def subGraphSpotView(gBoard: nx.Graph, spotList):
 
 
 def minCuts(g: nx.Graph, source, target):
-    nodes = list(nx.minimum_node_cut(g, source, target, flow_func=shortest_augmenting_path))
-    return nodes
+    return list(nx.minimum_node_cut(g, source, target, flow_func=shortest_augmenting_path))
 
 
 def nextClue(g: nx.DiGraph, source):

@@ -62,7 +62,7 @@ def test_a_legal_setup_places_everything_as_entered():
     setup = setupFor(game, timeOfCrime=2)
     act(game, setup)
     tf = game.trackingFacade
-    assert [l.id for l in tf.getAllPoliceLocations()] == [c.id for c in setup.police]
+    assert [loc.id for loc in tf.getAllPoliceLocations()] == [c.id for c in setup.police]
     assert tf.getJackLoc() == setup.murders[0] and tf.getJackGoal() == setup.hideout
     assert [s.id for s in tf.publicRecord.crimeScenesTonight] == [setup.murders[0].id]
     assert tf.moveTracker.startMove == 5 - 2  # Time of the Crime II

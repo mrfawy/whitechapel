@@ -95,9 +95,9 @@ class EscapeTheNight(State):
         if tokens.coachInProgress:  # second coach leg
             return [MoveJackCoach(v) for v in gf.getAdjSpots(loc) if v != self.coachStart]
 
-        cmds: list[Command] = [MoveJackNormal(l) for l in self.movementPlanner.getPossibleNormalMoves()]
+        cmds: list[Command] = [MoveJackNormal(spot) for spot in self.movementPlanner.getPossibleNormalMoves()]
         if tokens.alleyLeft > 0:
-            cmds += [MoveJackAlley(l) for l in gf.getAlleyDestinations(loc)]
+            cmds += [MoveJackAlley(spot) for spot in gf.getAlleyDestinations(loc)]
         if tokens.coachLeft > 0 and tf.moveTracker.getMovesLeft() >= 2:
             cmds += [
                 MoveJackCoach(v)

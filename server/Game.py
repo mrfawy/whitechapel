@@ -58,7 +58,7 @@ class Game:
         self.id = id if id else uuid.uuid4()
 
     def getGameSate(self):
-        gameState = {
+        return {
             "id": self.id,
             "state": str(self.fsm.currentState.id),
             "turn": self.trackingFacade.getActiveActor().actorType,
@@ -84,10 +84,9 @@ class Game:
             "highlightedSpots": [s.id for s in self.trackingFacade.getActiveSpots()],
             "highlightedEdges": [],  # kept until the web client is rebuilt on the play sessions (R12)
             "candidate": [
-                {"node": l.id, "score": s} for l, s in self.trackingFacade.getJackLocBelief().items() if s > 0
+                {"node": spot.id, "score": s} for spot, s in self.trackingFacade.getJackLocBelief().items() if s > 0
             ],
         }
-        return gameState
 
 
 def setupLogger():

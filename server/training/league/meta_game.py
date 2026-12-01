@@ -80,4 +80,4 @@ class MetaGame:
 
     @staticmethod
     def _byId(players: list[Player], values: np.ndarray) -> dict[int, float]:
-        return {p.id: float(v) for p, v in zip(players, values)}
+        return {p.id: float(v) for p, v in zip(players, values, strict=False)}

@@ -82,7 +82,7 @@ def test_nightAdvance():
             expected = HuntingTheMonster if n2 == 2 else EscapeTheNight
             assert isinstance(s.currentState, expected)
         else:
-            assert s.isEndState(s.currentState) == True
+            assert s.isEndState(s.currentState)
 
 
 def test_legal_move_query_never_changes_the_game():  # S1

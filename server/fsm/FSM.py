@@ -34,6 +34,7 @@ class FSM(State):
         s = self.currentState.processCmd(cmd, actor)
         if s:
             self.switchToState(s)
+        return None
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
         if self.currentState:

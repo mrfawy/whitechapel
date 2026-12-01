@@ -31,10 +31,11 @@ def idxtoNodeLabel(g, idx):
     return g.nodes[idxtoNode(g, idx)]["label"]
 
 
-def loadGraph(
-    graphPath=f"{Path(__file__).parent.resolve()}/board/board.graphml.gz",
-    alleyPath=f"{Path(__file__).parent.resolve()}/board/alley.json",
-):
+BOARD_GRAPH = Path(__file__).parent.resolve() / "board" / "board.graphml.gz"
+ALLEYS = Path(__file__).parent.resolve() / "board" / "alley.json"
+
+
+def loadGraph(graphPath=BOARD_GRAPH, alleyPath=ALLEYS):
     g = nx.read_graphml(graphPath)
     g = g.to_undirected()
     for v in g.nodes():
@@ -63,9 +64,7 @@ def loadGraph(
 
     with open(alleyPath) as f:
         alleys = json.load(f)["alleys"]
-        g.graph["alleys"] = [
-            [g.graph["label_id"][str(n)] if str(n) in g.graph["label_id"] else "NA" for n in alley] for alley in alleys
-        ]
+        g.graph["alleys"] = [[g.graph["label_id"].get(str(n), "NA") for n in alley] for alley in alleys]
 
     return g
 

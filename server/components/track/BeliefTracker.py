@@ -42,7 +42,6 @@ keeps a sampling miss from ruling out the real hideout forever.
 """
 
 import logging
-from typing import Union
 
 import networkx as nx
 import numpy as np
@@ -70,7 +69,7 @@ from events.JackEvent import (
 )
 from events.PoliceEvent import ArrestFailed
 
-Observation = Union[MoveObs, Evidence]
+Observation = MoveObs | Evidence
 
 
 class BeliefTracker:
@@ -146,7 +145,7 @@ class BeliefTracker:
         return (1 - self.supportMix) * particles + self.supportMix * uniform
 
     def calcBelief(self) -> dict[JackLocation, float]:
-        return {l: float(p) for l, p in zip(self.spots, self.locBeliefVector())}
+        return {spot: float(p) for spot, p in zip(self.spots, self.locBeliefVector(), strict=False)}
 
     def hideoutBeliefVector(self) -> np.ndarray:
         self._requireEnabled()
@@ -161,7 +160,7 @@ class BeliefTracker:
         return self.p.visited.mean(axis=0)
 
     def calcHideoutBelief(self) -> dict[JackLocation, float]:
-        return {l: float(p) for l, p in zip(self.spots, self.hideoutBeliefVector())}
+        return {spot: float(p) for spot, p in zip(self.spots, self.hideoutBeliefVector(), strict=False)}
 
     def navGraph(self) -> nx.DiGraph:
         self._requireEnabled()
@@ -182,7 +181,7 @@ class BeliefTracker:
         if self.p.path.shape[1] > 1:
             pairs = np.stack([self.p.path[:, :-1], self.p.path[:, 1:]], axis=-1).reshape(-1, 2)
             edges, counts = np.unique(pairs, axis=0, return_counts=True)
-            for (u, v), c in zip(edges, counts):
+            for (u, v), c in zip(edges, counts, strict=False):
                 g.add_edge(
                     self.gf.gJack.idx_id[int(u)],
                     self.gf.gJack.idx_id[int(v)],
@@ -212,7 +211,7 @@ class BeliefTracker:
     def onJackMoved(self, ev: JackMoved):
         if self.p is None:
             return
-        police = frozenset(l.id for l in self.policeTracker.getAllPoliceLocations())
+        police = frozenset(loc.id for loc in self.policeTracker.getAllPoliceLocations())
         # MoveTracker advances after this handler (JackTracker emits MoveAdvanced)
         movesLeftAfter = self.moveTracker.maxMoves - self.moveTracker.currentMove - 1
         if ev.kind == MoveKind.coach:

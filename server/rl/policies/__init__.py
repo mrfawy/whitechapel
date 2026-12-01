@@ -17,7 +17,6 @@ into a policy; that's what `--police`, `make watch JACK=…` etc. accept.
 """
 
 from pathlib import Path
-from typing import List
 
 from rl.policies.base import Policy
 from rl.policies.jack import JACK_POLICIES
@@ -26,6 +25,8 @@ from rl.policies.police import POLICE_POLICIES
 from rl.side import Side
 
 REGISTRY = {Side.jack: JACK_POLICIES, Side.police: POLICE_POLICIES}
+
+__all__ = ["REGISTRY", "Policy", "PolicyMix", "checkpointPath", "make", "names"]
 _REPO = Path(__file__).resolve().parents[3]
 
 

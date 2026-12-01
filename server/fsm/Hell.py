@@ -94,16 +94,15 @@ class Hell(State):
         """Why an entered setup breaks the rules (empty: it's legal)."""
         errors = []
         allowed = self.policeCrossings()
-        if len(setup.police) != 5 or len(set(c.id for c in setup.police)) != 5:
+        if len(setup.police) != 5 or len({c.id for c in setup.police}) != 5:
             errors.append("five officers, each on a different crossing")
         if any(c not in allowed for c in setup.police):
             errors.append("an officer starts on a crossing the rules don't allow tonight")
         prior = self.priorPolice()
-        if prior:
-            if sum(1 for c in setup.police if c not in prior) > 2:
-                errors.append("at most two officers start away from last night's crossings")
+        if prior and sum(1 for c in setup.police if c not in prior) > 2:
+            errors.append("at most two officers start away from last night's crossings")
         spots = self.murderSpots()
-        if len(setup.murders) != self.murderCount() or len(set(s.id for s in setup.murders)) != len(setup.murders):
+        if len(setup.murders) != self.murderCount() or len({s.id for s in setup.murders}) != len(setup.murders):
             errors.append(f"{self.murderCount()} murder spot(s) tonight")
         if any(s not in spots for s in setup.murders):
             errors.append("a murder spot must be a red spot without a prior murder")
@@ -124,10 +123,7 @@ class Hell(State):
         # Time of the Crime (G5): I to V with the configured weights
         timeOfCrime = random.choices([1, 2, 3, 4, 5], weights=self.levelConfig.timeOfCrimeWeights)[0]
         spots = self.murderSpots()
-        if self.levelConfig.doubleEvent:
-            murders = random.sample(spots, 2)
-        else:
-            murders = [random.choice(spots)]
+        murders = random.sample(spots, 2) if self.levelConfig.doubleEvent else [random.choice(spots)]
         prior = self.priorPolice()
         if not prior:
             candidates = self.graphFacade.getMarkedSpots_yellow()
@@ -155,7 +151,7 @@ class Hell(State):
             # up his first move. The police see both crime scenes, not their order.
             self.ee.emit(JackKilled.id, JackKilled(setup.murders[1]))
             self.ee.emit(MoveAdvanced.id, MoveAdvanced())
-        for officer, crossing in zip(OFFICERS, setup.police):
+        for officer, crossing in zip(OFFICERS, setup.police, strict=False):
             self.ee.emit(PolicePlaced.id, PolicePlaced(PoliceActor(actorType=officer), crossing))
         if self.levelConfig.doubleEvent:  # the detectives act first tonight
             return hm.HuntingTheMonster(self.ee, self.trackingFacade, self.graphFacade, self.levelConfig)

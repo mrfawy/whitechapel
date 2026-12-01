@@ -81,7 +81,7 @@ class HuntingTheMonster(State):
     def processCmd(self, cmd: Command, actor: Actor):
         if actor != self.trackingFacade.getActiveActor():
             return None
-        if isinstance(cmd, MovePolice) and cmd.to.id in [l.to.id for l in self.getAvailableCommands(actor)]:
+        if isinstance(cmd, MovePolice) and cmd.to.id in [legal.to.id for legal in self.getAvailableCommands(actor)]:
             # now move police
             self.ee.emit(PoliceMoved.id, PoliceMoved(cmd.police, cmd.to))
             self.refreshActiveCrossings()
@@ -96,3 +96,4 @@ class HuntingTheMonster(State):
         else:
             logging.warning(f"wrong command args {cmd},expecting {self.getAvailableCommands(actor)}, but got{cmd}")
             super().processCmd(cmd, actor)
+        return None

@@ -47,5 +47,5 @@ class PoliceGraph:
         return [self.populatePoliceLoc(n) for n in self.gPolice.nodes]
 
     def getAdjCross(self, loc: PoliceLocation) -> list[PoliceLocation]:
-        ids = [n for n in nx.neighbors(self.gPolice, loc.id)]
+        ids = list(nx.neighbors(self.gPolice, loc.id))
         return [self.populatePoliceLoc(id) for id in ids]

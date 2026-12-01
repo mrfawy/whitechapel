@@ -186,9 +186,13 @@ class Client:
         if not errors and self.session.seats[Side.police] == Seat.mirrored and isinstance(cmd, PoliceSearch):
             found = cmd.at in self.session.game.trackingFacade.publicRecord.cluesTonight
             self.messages = [(f"Tell them: {'a CLUE' if found else 'nothing'} at {spot(cmd.at)}", JACK)]
-        if not errors and self.session.seats[Side.police] == Seat.mirrored and isinstance(cmd, PoliceArrest):
-            if not self.session.over:
-                self.messages = [(f"Tell them: nobody at {spot(cmd.at)}", JACK)]
+        if (
+            not errors
+            and self.session.seats[Side.police] == Seat.mirrored
+            and isinstance(cmd, PoliceArrest)
+            and not self.session.over
+        ):
+            self.messages = [(f"Tell them: nobody at {spot(cmd.at)}", JACK)]
 
     def choose(self, cmd: Command):
         ready = self.turn.choose(cmd)
@@ -318,7 +322,7 @@ class Client:
             ring(self.screen, palette.CLICKABLE, xy(loc), 13)
         colors = self.session.game.policeColorMap
         officers = [ActorType.police_1, ActorType.police_2, ActorType.police_3, ActorType.police_4, ActorType.police_5]
-        for officer, loc in zip(officers, d.officers):
+        for officer, loc in zip(officers, d.officers, strict=False):
             color = pygame.Color(colors[officer])
             circleAlpha(self.screen, (color.r, color.g, color.b, 230), xy(loc), 12)
             num = font(20, True).render(officer.value.split("-")[-1], True, (255, 255, 255))

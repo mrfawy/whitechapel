@@ -16,6 +16,6 @@ class MessageLayer(nn.Module):
 
     def forward(self, h: torch.Tensor, links) -> torch.Tensor:
         m = self.own(h)
-        for weights, A in zip(self.links, links):
+        for weights, A in zip(self.links, links, strict=False):
             m = m + weights(neighbourMean(A, h))
         return h + torch.relu(self.norm(m))

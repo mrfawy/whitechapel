@@ -22,7 +22,7 @@ def player(side: Side, spec: str, greedy: bool) -> Policy:
     try:
         policy = make(side, spec, greedy=greedy)
     except ValueError as e:
-        raise SystemExit(str(e))
+        raise SystemExit(str(e)) from e
     meta = getattr(policy, "meta", None)
     extra = ""
     if meta:
@@ -33,7 +33,7 @@ def player(side: Side, spec: str, greedy: bool) -> Policy:
 
 
 def describe(env: WhitechapelEnv, action: int) -> str:
-    enc, tf = env.encoding, env.game.trackingFacade
+    enc = env.encoding
     if action == enc.DECLARE:
         return "declares his escape"
     if action == enc.SKIP:

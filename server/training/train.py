@@ -133,8 +133,8 @@ def parseArgs(argv=None):
     p.add_argument(
         "--opponent",
         default="random",
-        help="the other side's policy: a name (jack: %s; police: %s) or a checkpoint .pt"
-        % (", ".join(names(Side.jack)), ", ".join(names(Side.police))),
+        help=f"the other side's policy: a name (jack: {', '.join(names(Side.jack))}; "
+        f"police: {', '.join(names(Side.police))}) or a checkpoint .pt",
     )
     p.add_argument("--episode", choices=["night", "game"], default="night", help="one night or the whole game")
     p.add_argument("--metric", choices=METRICS, default="win", help="learner win rate, or arrest rate")
@@ -184,7 +184,7 @@ def main(argv=None):
     try:
         opponent = make(Side(args.side).opponent, args.opponent)
     except ValueError as e:
-        raise SystemExit(str(e))
+        raise SystemExit(str(e)) from e
     run(args, opponent)
 
 

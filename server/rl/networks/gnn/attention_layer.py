@@ -25,7 +25,7 @@ class AttentionLayer(nn.Module):
 
     def forward(self, h: torch.Tensor, links) -> torch.Tensor:
         m = self.own(h)
-        for conv, edgeIndex in zip(self.links, links):
+        for conv, edgeIndex in zip(self.links, links, strict=False):
             m = m + self.attend(conv, h, edgeIndex)
         return h + torch.relu(self.norm(m))
 

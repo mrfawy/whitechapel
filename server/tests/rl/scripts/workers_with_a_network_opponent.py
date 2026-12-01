@@ -6,7 +6,8 @@ in its own process, so a hang shows up as a timeout. With forked workers this
 used to hang: a worker could wait forever on a PyTorch lock copied from the
 parent while it was held. Prints "finished" when the workers played through.
 
-    cd server && PYTHONPATH=. uv run --group train python tests/rl/scripts/workers_with_a_network_opponent.py <checkpoint>
+    cd server
+    PYTHONPATH=. uv run --group train python tests/rl/scripts/workers_with_a_network_opponent.py <checkpoint>
 """
 
 import functools

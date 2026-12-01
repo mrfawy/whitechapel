@@ -1,7 +1,8 @@
-from pydantic import BaseModel
+from dataclasses import dataclass
 
 
-class GameOptions(BaseModel):
+@dataclass(frozen=True)
+class GameOptions:
     """How a game is driven (doc/rl-review.md R12). The defaults are the
     simulation used for training: a random setup and a Jack the engine moves.
 

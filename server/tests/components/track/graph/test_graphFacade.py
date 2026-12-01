@@ -6,7 +6,7 @@ def test_getPossibleNormalMoves_NonBlocked():
     jackLoc = gf.populateSpot("n83")
     policeLcations = []
     res = gf.getPossibleNormalMoves(jackLoc, policeLcations)
-    ids = [l.id for l in res]
+    ids = [loc.id for loc in res]
     expected = [
         "n71",
         "n68",
@@ -28,7 +28,7 @@ def test_getPossibleNormalMoves_Blocked():
     policeLcations = [gf.populateCrossing("n74"), gf.populateCrossing("n77")]
 
     res = gf.getPossibleNormalMoves(jackLoc, policeLcations)
-    ids = [l.id for l in res]
+    ids = [loc.id for loc in res]
     assert len(ids) == 1
     assert "n80" in ids
 

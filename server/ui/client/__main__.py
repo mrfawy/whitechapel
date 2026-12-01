@@ -12,6 +12,7 @@ moves. jack: you play Jack and enter what the police do; the Jack policy
 """
 
 import argparse
+from functools import partial
 
 from play import Session
 from ui.client.client import Client
@@ -28,13 +29,13 @@ def main(argv=None):
 
     if args.mode == "watch":
         jack, police = args.jack or "shortest_path", args.police or "heuristic"
-        makeSession = lambda: Session.watch(jack, police, args.seed)
+        makeSession = partial(Session.watch, jack, police, args.seed)
         title = f"watch: {jack} vs {police}"
     elif args.mode == "police":
-        makeSession = lambda: Session.assistPolice(args.police, args.seed)
+        makeSession = partial(Session.assistPolice, args.police, args.seed)
         title = "assist the police" + (f" ({args.police})" if args.police else "")
     else:
-        makeSession = lambda: Session.assistJack(args.jack, args.seed)
+        makeSession = partial(Session.assistJack, args.jack, args.seed)
         title = "assist Jack" + (f" ({args.jack})" if args.jack else "")
     Client(makeSession, title, args.delay).run()
 

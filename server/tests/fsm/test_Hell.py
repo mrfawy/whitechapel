@@ -23,8 +23,8 @@ def test_HellBootStrap_l1():
     # check police placed
     assert len(tf.getAllPoliceLocations()) == 5
     # place police only on yellow
-    for l in tf.getAllPoliceLocations():
-        assert l in gf.getMarkedSpots_yellow()
+    for loc in tf.getAllPoliceLocations():
+        assert loc in gf.getMarkedSpots_yellow()
     # check jack
     assert tf.getJackLoc()
     # jack only on red
@@ -55,7 +55,7 @@ def test_police_alarmWhistle():
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
     y = gf.getMarkedSpots_yellow()
-    ny = [l for l in gf.gPolice.getAllLocations() if l not in y]
+    ny = [loc for loc in gf.gPolice.getAllLocations() if loc not in y]
     assert len(y) == 7
     # sample 5 not at all yellow
     priorPolice = random.sample(ny, 5)
@@ -64,8 +64,8 @@ def test_police_alarmWhistle():
     s.onEntry()
     assert len(tf.getAllPoliceLocations()) == 5
     cnt = 0
-    for l in tf.getAllPoliceLocations():
-        if l in priorPolice:
+    for loc in tf.getAllPoliceLocations():
+        if loc in priorPolice:
             cnt += 1
     assert cnt > 0
 
@@ -73,15 +73,15 @@ def test_police_alarmWhistle():
 def test_later_night_police_never_share_a_crossing():  # G7
     gf = GraphFacade()
     yellow = gf.getMarkedSpots_yellow()
-    for i in range(50):
+    for _i in range(50):
         ee = EventEmitter()
         tf = TrackingFacade(ee, gf)
         prior = random.sample(yellow, 5)  # officers ended last night on 5 yellow crossings
         lx = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, priorPoliceLocations=prior)
         Hell(ee, tf, gf, lx).onEntry()
-        locs = [l.id for l in tf.getAllPoliceLocations()]
+        locs = [loc.id for loc in tf.getAllPoliceLocations()]
         assert len(set(locs)) == 5, f"shared crossing: {locs}"
-        assert set(locs) <= {l.id for l in yellow}
+        assert set(locs) <= {loc.id for loc in yellow}
 
 
 @pytest.mark.parametrize("weights,start", [([1, 0, 0, 0, 0], 4), ([0, 0, 0, 0, 1], 0)])

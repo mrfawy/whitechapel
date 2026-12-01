@@ -28,9 +28,9 @@ class UIGraph:
         pass
 
     def drawLocations(self, locations: list[BoardLocation], color):
-        for l in locations:
-            text_sf = self.font.render(l.id, False, color)
-            text_rc = text_sf.get_rect(center=((int(fx(l.x)), int(fx(l.y)))))
+        for loc in locations:
+            text_sf = self.font.render(loc.id, False, color)
+            text_rc = text_sf.get_rect(center=((int(fx(loc.x)), int(fx(loc.y)))))
             self.screen.blit(text_sf, text_rc)
 
     def drawGBoard(self):

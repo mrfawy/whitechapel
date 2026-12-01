@@ -1,20 +1,21 @@
 """Single-agent wrapper and networks (doc/rl-review.md R6.3, B6, R1, R5)."""
 
+import pickle
+
 import numpy as np
 import pytest
 
 torch = pytest.importorskip("torch")  # needs the train group: uv sync --group train
 
-from rl.networks import Critic, MaskedActor, flatten, inputSize
+from rl.checkpoint import Checkpoint
+from rl.encoding import PRIVILEGED
+from rl.env import WhitechapelEnv
+from rl.networks import Critic, MaskedActor, NetworkKind, NetworkSpec, batch, flatten, inputSize
+from rl.policies import make
+from rl.policies.trained_policy import TrainedPolicy
 from rl.side import Side
 from rl.single_agent import SingleAgentEnv
-
-
-def batch(obs):
-    """Add a batch dimension to a (nested) observation."""
-    if isinstance(obs, dict):
-        return {k: batch(v) for k, v in obs.items()}
-    return np.asarray(obs)[None]
+from rl.whole_game import playWholeGame
 
 
 @pytest.mark.parametrize("side", [Side.jack, Side.police])
@@ -53,9 +54,8 @@ def test_privileged_truth_reaches_the_police_critic_but_not_the_actor():  # R5
     obs, _ = env.reset(seed=3)
     b = batch(obs)
     assert flatten(b).shape[1] == inputSize(env.observation_space)
-    from rl.encoding import PRIVILEGED
-
-    assert flatten(b, privileged=True).shape[1] == inputSize(env.observation_space) + len(PRIVILEGED) * 195
+    spots = env.env.encoding.S
+    assert flatten(b, privileged=True).shape[1] == inputSize(env.observation_space) + len(PRIVILEGED) * spots
     # changing the hidden truth changes nothing for the actor
     actor = MaskedActor(env.observation_space, env.action_space.n)
     before, _ = actor(b)
@@ -84,13 +84,6 @@ def test_fixed_seed_replays_the_same_game():
 
 
 def test_checkpoint_round_trip_plays_legal_moves(tmp_path):
-    import random
-
-    from rl.checkpoint import Checkpoint
-    from rl.env import WhitechapelEnv
-    from rl.networks import NetworkKind, NetworkSpec
-    from rl.policies import make
-    from rl.policies.trained_policy import TrainedPolicy
 
     env = WhitechapelEnv(singleNight=True)
     path = tmp_path / "run" / "best.pt"
@@ -102,20 +95,14 @@ def test_checkpoint_round_trip_plays_legal_moves(tmp_path):
     assert isinstance(jack, TrainedPolicy) and not jack.readsBelief
     with pytest.raises(ValueError, match="plays jack"):
         make(Side.police, str(path))
-    rng = random.Random(0)
-    env.reset(seed=4)
-    while not all(env.terminations.values()):
-        agent = env.agent_selection
-        a = jack.act(env, rng) if agent == Side.jack else rng.choice(env.legalActions())
-        assert a in env.legalActions()
-        env.step(a)
+    game = playWholeGame(env, jack, make(Side.police, "random"), seed=4)  # the env refuses an illegal action
+    assert game.actions and game.winner in Side
 
 
 def test_render_draws_the_board(monkeypatch):
     pytest.importorskip("pygame")  # needs the ui group
     pytest.importorskip("scipy")
     monkeypatch.setenv("SDL_VIDEODRIVER", "dummy")  # no window
-    from rl.env import WhitechapelEnv
 
     env = WhitechapelEnv(singleNight=True, render_mode="human")
     env.reset(seed=1)
@@ -126,11 +113,6 @@ def test_render_draws_the_board(monkeypatch):
 
 
 def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
-    import pickle
-
-    from rl.checkpoint import Checkpoint
-    from rl.networks import NetworkKind, NetworkSpec
-    from rl.policies import make
 
     with pytest.raises(ValueError, match="reads the police belief"):
         SingleAgentEnv(Side.jack, opponent=make(Side.police, "heuristic"), policeBelief=False)
@@ -146,7 +128,6 @@ def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
 
 def jackHomeInOneStep() -> int:
     """A seed whose night 1 has Jack's murder spot next to his hideout."""
-    from rl.env import WhitechapelEnv
 
     env = WhitechapelEnv(singleNight=True)
     for seed in range(3000):
@@ -161,7 +142,6 @@ def test_an_episode_the_opponent_ends_before_the_learners_first_turn_is_counted_
     # Jack moves first: on a single night, shortest_path Jack next to his hideout
     # steps home and declares before the police ever decide. The learner gets a
     # game it can play; the lost one still counts in the evaluation tallies.
-    from rl.policies import make
 
     env = SingleAgentEnv(Side.police, make(Side.jack, "shortest_path"), singleNight=True)
     obs, _ = env.reset(seed=jackHomeInOneStep())
@@ -171,7 +151,6 @@ def test_an_episode_the_opponent_ends_before_the_learners_first_turn_is_counted_
 
 
 def test_a_fixed_game_that_ends_before_the_learners_first_turn_is_an_error():
-    from rl.policies import make
 
     env = SingleAgentEnv(Side.police, make(Side.jack, "shortest_path"), fixedSeed=jackHomeInOneStep(), singleNight=True)
     with pytest.raises(RuntimeError, match="before the learner's first decision"):

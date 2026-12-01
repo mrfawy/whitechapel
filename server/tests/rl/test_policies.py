@@ -9,19 +9,18 @@ from rl.env import WhitechapelEnv
 from rl.outcome import Outcome
 from rl.policies import REGISTRY, Policy, make, names
 from rl.side import Side
+from rl.whole_game import playWholeGame
 
 
-def play(jack, police, seed, singleNight=True, onJackTurn=None):
+def play(jack, police, seed, singleNight=True, onJackTurn=None) -> WhitechapelEnv:
+    """A game between two policies (the env refuses an illegal action); the env at its end."""
     env = WhitechapelEnv(singleNight=singleNight)
-    env.reset(seed=seed)
-    rng = random.Random(seed)
-    while not all(env.terminations.values()):
-        agent = env.agent_selection
-        if agent == Side.jack and onJackTurn:
+
+    def onTurn(env, side):
+        if side == Side.jack and onJackTurn:
             onJackTurn(env)
-        a = (jack if agent == Side.jack else police).act(env, rng)
-        assert a in env.legalActions(), f"{agent} policy chose an illegal action"
-        env.step(a)
+
+    playWholeGame(env, jack, police, seed, onTurn)
     return env
 
 

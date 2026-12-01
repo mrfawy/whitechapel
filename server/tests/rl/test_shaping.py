@@ -13,10 +13,12 @@ from rl.encoding import PRIVILEGED
 from rl.env import WhitechapelEnv
 from rl.networks import batch
 from rl.networks.masked_actor import MaskedActor
+from rl.policies import make
 from rl.potentials import Potentials
 from rl.reward_config import RewardConfig
 from rl.shaping import JackHideoutDistance, PoliceHideoutBelief, PoliceJackDistance, PoliceLocationBelief
 from rl.side import Side
+from rl.whole_game import playWholeGame
 
 
 @pytest.fixture(scope="module")
@@ -26,19 +28,9 @@ def gf():
 
 def playRandomly(env, seed: int, onDecision=None) -> dict:
     """A whole game with random legal actions; the total reward per side."""
-    env.reset(seed=seed)
-    rng = np.random.default_rng(seed)
-    total = dict.fromkeys(env.possible_agents, 0.0)
-    for agent in env.agent_iter(5000):
-        obs, reward, term, trunc, _ = env.last()
-        total[agent] += reward
-        if term or trunc:
-            env.step(None)
-            continue
-        if onDecision is not None:
-            onDecision(agent)
-        env.step(int(rng.choice(np.flatnonzero(obs["action_mask"]))))
-    return total
+    random = (make(Side.jack, "random"), make(Side.police, "random"))
+    game = playWholeGame(env, *random, seed, onTurn=lambda env, side: onDecision and onDecision(side))
+    return game.rewards
 
 
 # ---------- the crossing-to-spot distances ----------

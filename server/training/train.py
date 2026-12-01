@@ -18,136 +18,99 @@ Pass check, on `--metric` (the learner's win rate, or the arrest rate):
 `--init <checkpoint>` starts from a saved network's actor and critic (and takes
 the network shape from it), as each warm-up stage starts from the previous one.
 
-Each run has a name, e.g. jack-vs-heuristic-gnn2-night-<time>, used for:
+Each run has a name, e.g. jack-vs-heuristic-gnn3-night-<time>, used for:
   training/logs/tb/<run>/        TensorBoard: Tianshou's train/test/update curves,
-                                 eval/<metric>_rate and eval/random_<metric>_rate
+                                 eval/<metric>_rate and eval/random_<metric>_rate,
+                                 the run's config (PPO's settings too) as text
   training/checkpoints/<run>/    best.pt (best evaluation rate), last.pt
 The console gets one line per epoch. Watch a checkpoint play: make watch.
 """
 
 import argparse
-import functools
-import random
-import time
-from collections.abc import Callable
+import logging
+from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
 
-import numpy as np
 import torch
-from tianshou.algorithm import PPO
-from tianshou.algorithm.modelfree.reinforce import ProbabilisticActorPolicy
-from tianshou.algorithm.optim import AdamOptimizerFactory
 from tianshou.data import Collector, VectorReplayBuffer
-from tianshou.env import SubprocVectorEnv
 from tianshou.trainer import OnPolicyTrainerParams
 from tianshou.utils import TensorboardLogger
-from torch.distributions import Categorical
 from torch.utils.tensorboard import SummaryWriter
 
 from rl.checkpoint import Checkpoint
 from rl.episode import Episode
 from rl.networks import NetworkSpec
 from rl.paths import checkpointPath
-from rl.policies import Policy, make, names
+from rl.policies import make, names
 from rl.reward_config import RewardConfig
 from rl.side import Side
-from rl.single_agent import SingleAgentEnv
 from training import paths
+from training.console import logToConsole
+from training.envs import envFactory, randomRate, vectorEnv
+from training.evaluation_tracker import EvaluationTracker
 from training.metric import Metric
 from training.network_arguments import addNetworkArguments, networkSpecOf
+from training.ppo import ppo
+from training.train_config import TrainConfig
+from training.train_request import TrainRequest
 from training.train_result import TrainResult
 
-
-def envFactory(
-    side: Side, opponent: Policy, singleNight: bool, fixedSeed: int | None, rewards: RewardConfig, belief: bool
-) -> Callable[[], SingleAgentEnv]:
-    """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
-    return functools.partial(
-        SingleAgentEnv,
-        side,
-        opponent=opponent,
-        fixedSeed=fixedSeed,
-        singleNight=singleNight,
-        rewardConfig=rewards,
-        policeBelief=belief,
-    )
+log = logging.getLogger(__name__)
 
 
-def vectorEnv(makeEnv: Callable[[], SingleAgentEnv], n: int) -> SubprocVectorEnv:
-    """`n` envs in worker processes, started with spawn, not fork: a forked worker
-    that runs PyTorch (a network opponent) can deadlock on locks copied from the
-    parent once the parent has used PyTorch itself."""
-    return SubprocVectorEnv([makeEnv for _ in range(n)], context="spawn")
+def main(argv: list[str] | None = None) -> None:
+    logToConsole()
+    args = parseArgs(argv)
+    try:
+        config = configOf(args)
+        run(TrainRequest(config=config, opponent=make(config.side.opponent, args.opponent)))
+    except ValueError as e:
+        raise SystemExit(str(e)) from e
 
 
-def randomRate(makeEnv, side: Side, metric: Metric, episodes: int, seed: int = 10_000) -> float:
-    """The metric for a random learner against the same opponent: the baseline."""
-    env = makeEnv()
-    rng = random.Random(seed)
-    for ep in range(episodes):
-        obs, _ = env.reset(seed=seed + ep)
-        done = False
-        while not done:
-            obs, _, done, _, _ = env.step(rng.choice(np.flatnonzero(obs["action_mask"])))
-    return metric.rate(side, env.finishedEpisodes, env.jackWins, env.arrests)
-
-
-def runName(args, side: Side, network: NetworkSpec) -> str:
-    against = Path(args.opponent).parent.name if args.opponent.endswith(".pt") else args.opponent
-    name = f"{side.value}-vs-{against}-{network.label}-{args.episode}"
-    if args.fixed_seed is not None:
-        name += f"-fixed{args.fixed_seed}"
-    if args.init:
-        name += "-init"
-    return f"{name}-{datetime.now():%Y%m%d-%H%M%S}"
-
-
-def initFrom(args, side: Side) -> Checkpoint | None:
-    """The checkpoint to start from (--init), checked to be this side's. Its
-    network shape wins over --net/--hidden/--layers."""
-    if not args.init:
-        return None
-    checkpoint = Checkpoint.load(checkpointPath(args.init))
-    if checkpoint.side != side:
-        raise ValueError(f"{args.init} is a {checkpoint.side.value} checkpoint; this run trains {side.value}")
-    return checkpoint
-
-
-def parseArgs(argv=None):
+def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
+    defaults, rewards = TrainConfig(), RewardConfig()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--side", choices=[s.value for s in Side], default="jack", help="the learner")
+    p.add_argument("--side", choices=[s.value for s in Side], default=defaults.side.value, help="the learner")
     p.add_argument(
         "--opponent",
-        default="random",
+        default=defaults.opponentLabel,
         help=f"the other side's policy: a name (jack: {', '.join(names(Side.jack))}; "
         f"police: {', '.join(names(Side.police))}) or a checkpoint .pt",
     )
-    p.add_argument("--episode", choices=[e.value for e in Episode], default="night", help="one night or the whole game")
-    p.add_argument("--metric", choices=[m.value for m in Metric], default="win", help="win rate or arrest rate")
-    p.add_argument("--target", type=float, default=0.20, help="required gain over a random learner")
-    p.add_argument("--pass-at", type=float, default=None, help="absolute rate to reach instead of --target")
+    p.add_argument(
+        "--episode",
+        choices=[e.value for e in Episode],
+        default=defaults.episode.value,
+        help="one night or the whole game",
+    )
+    p.add_argument(
+        "--metric", choices=[m.value for m in Metric], default=defaults.metric.value, help="win rate or arrest rate"
+    )
+    p.add_argument("--target", type=float, default=defaults.target, help="required gain over a random learner")
+    p.add_argument("--pass-at", type=float, default=defaults.passAt, help="absolute rate to reach instead of --target")
     p.add_argument(
         "--full-budget",
         action="store_true",
         help="train for the whole budget instead of stopping once the run passes (the league)",
     )
-    p.add_argument("--decisions", type=int, default=300_000, help="budget in learner decisions")
-    p.add_argument("--epoch", type=int, default=20_000, help="decisions between evaluations")
-    p.add_argument("--envs", type=int, default=7)
-    p.add_argument("--eval-episodes", type=int, default=100)
-    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--decisions", type=int, default=defaults.decisions, help="budget in learner decisions")
+    p.add_argument("--epoch", type=int, default=defaults.epoch, help="decisions between evaluations")
+    p.add_argument("--envs", type=int, default=defaults.envs, help="worker processes")
+    p.add_argument("--eval-episodes", type=int, default=defaults.evalEpisodes, help="games per evaluation")
+    p.add_argument("--seed", type=int, default=defaults.seed)
     p.add_argument("--fixed-seed", type=int, default=None, help="pipeline check: replay this one game every episode")
     p.add_argument(
         "--jack-distance",
         type=float,
-        default=RewardConfig().jackDistance,
+        default=rewards.jackDistance,
         help="weight of Jack's distance-to-hideout shaping (R5)",
     )
     p.add_argument(
         "--police-distance",
         type=float,
-        default=RewardConfig().policeDistance,
+        default=rewards.policeDistance,
         help="weight of the police's nearest-officer-to-Jack shaping (R5)",
     )
     addNetworkArguments(p, "the new network's")
@@ -159,141 +122,135 @@ def parseArgs(argv=None):
     return p.parse_args(argv)
 
 
-def main(argv=None):
-    args = parseArgs(argv)
-    try:
-        opponent = make(Side(args.side).opponent, args.opponent)
-        run(args, opponent)
-    except ValueError as e:
-        raise SystemExit(str(e)) from e
+def configOf(args: argparse.Namespace) -> TrainConfig:
+    """The TrainConfig the command line asks for."""
+    return TrainConfig(
+        side=Side(args.side),
+        opponentLabel=args.opponent,
+        episode=Episode(args.episode),
+        metric=Metric(args.metric),
+        target=args.target,
+        passAt=args.pass_at,
+        fullBudget=args.full_budget,
+        decisions=args.decisions,
+        epoch=args.epoch,
+        envs=args.envs,
+        evalEpisodes=args.eval_episodes,
+        seed=args.seed,
+        fixedSeed=args.fixed_seed,
+        rewards=RewardConfig(jackDistance=args.jack_distance, policeDistance=args.police_distance),
+        network=None if args.init else networkSpecOf(args),  # a checkpoint brings its own network
+        init=args.init,
+    )
 
 
-def run(args, opponent: Policy, runPrefix: str | None = None) -> TrainResult:
-    """Train `args.side` against the frozen `opponent` (any Policy, e.g. a mix)."""
-    side = Side(args.side)
-    init = initFrom(args, side)
+def runName(config: TrainConfig, network: NetworkSpec) -> str:
+    """e.g. jack-vs-heuristic-gnn3-night-<time>; an opponent checkpoint by its run folder."""
+    label = config.opponentLabel
+    against = Path(label).parent.name if label.endswith(".pt") else label
+    name = f"{config.side.value}-vs-{against}-{network.label}-{config.episode.value}"
+    if config.fixedSeed is not None:
+        name += f"-fixed{config.fixedSeed}"
+    if config.init:
+        name += "-init"
+    return f"{name}-{datetime.now():%Y%m%d-%H%M%S}"
+
+
+def startCheckpoint(config: TrainConfig) -> Checkpoint | None:
+    """The checkpoint to start from (init), checked to be the learner's side."""
+    if not config.init:
+        return None
+    checkpoint = Checkpoint.load(checkpointPath(config.init))
+    if checkpoint.side != config.side:
+        raise ValueError(f"{config.init} is a {checkpoint.side.value} checkpoint; this run trains {config.side.value}")
+    return checkpoint
+
+
+def run(request: TrainRequest) -> TrainResult:
+    """Train `config.side` against the request's frozen opponent; returns the
+    run's checkpoints and rates. Every env, worker and writer it opens is
+    closed when it ends, also on an error."""
+    config, opponent, side = request.config, request.opponent, request.config.side
+    init = startCheckpoint(config)
+    network = init.network if init is not None else config.network or NetworkSpec()
     belief = side == Side.police or opponent.readsBelief
-    rewards = RewardConfig(jackDistance=args.jack_distance, policeDistance=args.police_distance)
-    if not belief:  # no belief to shape police rewards with
-        rewards = rewards.withoutBelief()
-    makeEnv = envFactory(side, opponent, Episode(args.episode).singleNight, args.fixed_seed, rewards, belief)
+    rewards = config.rewards if belief else config.rewards.withoutBelief()  # no belief to shape with
+    makeEnv = envFactory(side, opponent, config.episode, config.fixedSeed, rewards, belief)
 
-    torch.manual_seed(args.seed)
-    metric = Metric(args.metric)
-    baseline = randomRate(makeEnv, side, metric, args.eval_episodes)
-    passAt = args.pass_at if args.pass_at is not None else baseline + args.target
-    what = f"{args.metric} rate"
-    print(
+    torch.manual_seed(config.seed)
+    baseline = randomRate(makeEnv, side, config.metric, config.evalEpisodes)
+    passAt = config.passAt if config.passAt is not None else baseline + config.target
+    what = f"{config.metric.value} rate"
+    log.info(
         f"a random {side.value} has a {what} of {baseline:.1%} against {opponent.name} "
-        f"({args.episode}); pass at {passAt:.1%}",
-        flush=True,
+        f"({config.episode.value}); pass at {passAt:.1%}"
     )
 
-    probe = makeEnv()
-    network = init.network if init is not None else networkSpecOf(args)
-    actor, critic = network.build(side, probe.observation_space, int(probe.action_space.n))
-    if init is not None:
-        actor.load_state_dict(init.actor)
-        critic.load_state_dict(init.critic)
-        print(f"starting from {args.init} ({init.meta.get('run', '?')})", flush=True)
-    policy = ProbabilisticActorPolicy(
-        actor=actor,
-        dist_fn=lambda logits: Categorical(logits=logits),
-        action_space=probe.action_space,
-        observation_space=probe.observation_space,
-        action_scaling=False,
-        action_bound_method=None,
-    )
-    algorithm = PPO(
-        policy=policy,
-        critic=critic,
-        optim=AdamOptimizerFactory(lr=3e-4),
-        gamma=rewards.gamma(side),
-        gae_lambda=0.95,
-        eps_clip=0.2,
-        ent_coef=0.01,
-        vf_coef=0.5,
-        max_grad_norm=0.5,
-    )
-    envs = vectorEnv(makeEnv, args.envs)
-    envs.seed(args.seed)
-    testEnvs = vectorEnv(makeEnv, args.envs)
-    testEnvs.seed(args.seed + 10_000)
-    collector = Collector(algorithm, envs, VectorReplayBuffer(4096, args.envs))
-    testCollector = Collector(algorithm, testEnvs)
+    with ExitStack() as resources:
+        probe = makeEnv()
+        resources.callback(probe.close)
+        actor, critic = network.build(side, probe.observation_space, int(probe.action_space.n))
+        if init is not None:
+            actor.load_state_dict(init.actor)
+            critic.load_state_dict(init.critic)
+            log.info(f"starting from {config.init} ({init.meta.get('run', '?')})")
+        algorithm = ppo(actor, critic, probe.observation_space, probe.action_space, config.ppo, rewards.gamma(side))
+        envs = vectorEnv(makeEnv, config.envs)
+        resources.callback(envs.close)
+        envs.seed(config.seed)
+        testEnvs = vectorEnv(makeEnv, config.envs)
+        resources.callback(testEnvs.close)
+        testEnvs.seed(config.seed + 10_000)
+        collector = Collector(algorithm, envs, VectorReplayBuffer(config.ppo.buffer, config.envs))
+        testCollector = Collector(algorithm, testEnvs)
 
-    runId = (runPrefix + "-" if runPrefix else "") + runName(args, side, network)
-    runCheckpoints = paths.CHECKPOINTS / runId
-    writer = SummaryWriter(str(paths.TB_LOGS / runId))
-    writer.add_text("args", str(vars(args)))
-    writer.add_scalar(f"eval/random_{metric.rateKey}", baseline, 0)
-    logger = TensorboardLogger(writer, update_interval=1)  # counted in updates, not steps
-    print(f"run {runId}: TensorBoard (make tensorboard) and {runCheckpoints}", flush=True)
+        runId = (request.runPrefix + "-" if request.runPrefix else "") + runName(config, network)
+        folder = paths.CHECKPOINTS / runId
+        writer = SummaryWriter(str(paths.TB_LOGS / runId))
+        resources.callback(writer.close)
+        writer.add_text("config", str(config.record()))
+        writer.add_scalar(f"eval/random_{config.metric.rateKey}", baseline, 0)
+        log.info(f"run {runId}: TensorBoard (make tensorboard) and {folder}")
+        evaluation = EvaluationTracker(testEnvs, writer, side, config.metric, baseline, passAt)
 
-    start, envStep, lastRate = time.time(), 0, 0.0
+        def save(fileName: str) -> None:
+            meta = {
+                "run": runId,
+                "decisions": evaluation.decisions,
+                config.metric.rateKey: evaluation.lastRate,
+                "metric": config.metric.value,
+                "opponent": config.opponentLabel,
+                "init": config.init,
+                "config": config.record(),
+            }
+            Checkpoint.of(side, network, actor, critic, meta).save(folder / fileName)
 
-    def onTest(epoch, step):
-        nonlocal envStep
-        envStep = step or 0
-        for counter in ("finishedEpisodes", "jackWins", "arrests"):
-            testEnvs.set_env_attr(counter, 0)
-
-    def evaluate(stats) -> float:
-        # from the real outcomes the test envs counted, not from returns (shaping
-        # can push a lost game's return above 0)
-        nonlocal lastRate
-        lastRate = metric.rate(
-            side, *(sum(testEnvs.get_env_attr(c)) for c in ("finishedEpisodes", "jackWins", "arrests"))
+        result = algorithm.run_training(
+            OnPolicyTrainerParams(
+                training_collector=collector,
+                test_collector=testCollector,
+                test_step_num_episodes=config.evalEpisodes,
+                test_fn=evaluation.beforeTest,
+                compute_score_fn=evaluation.evaluate,
+                save_best_fn=lambda _: save("best.pt"),
+                stop_fn=None if config.fullBudget else (lambda rate: rate >= passAt),
+                max_epochs=max(1, config.decisions // config.epoch),
+                epoch_num_steps=config.epoch,
+                collection_step_num_env_steps=config.ppo.collectSteps,
+                update_step_num_repetitions=config.ppo.repetitions,
+                batch_size=config.ppo.batchSize,
+                test_in_training=False,
+                logger=TensorboardLogger(writer, update_interval=1),  # counted in updates, not steps
+                verbose=False,
+                show_progress=False,
+            )
         )
-        writer.add_scalar(f"eval/{metric.rateKey}", lastRate, envStep)
-        print(
-            f"{envStep:>8} decisions  {time.time() - start:6.0f}s  {what} {lastRate:.1%} "
-            f"(random {baseline:.1%}, pass at {passAt:.1%})",
-            flush=True,
-        )
-        return lastRate
-
-    def saveCheckpoint(fileName: str, value: float):
-        meta = {
-            "run": runId,
-            "decisions": envStep,
-            metric.rateKey: value,
-            "metric": args.metric,
-            "opponent": args.opponent,
-            "init": args.init,
-            "args": vars(args),
-        }
-        Checkpoint.of(side, network, actor, critic, meta).save(runCheckpoints / fileName)
-
-    result = algorithm.run_training(
-        OnPolicyTrainerParams(
-            training_collector=collector,
-            test_collector=testCollector,
-            test_step_num_episodes=args.eval_episodes,
-            test_fn=onTest,
-            compute_score_fn=evaluate,
-            save_best_fn=lambda _: saveCheckpoint("best.pt", lastRate),
-            stop_fn=None if args.full_budget else (lambda r: r >= passAt),
-            max_epochs=max(1, args.decisions // args.epoch),
-            epoch_num_steps=args.epoch,
-            collection_step_num_env_steps=2048,
-            update_step_num_repetitions=4,
-            batch_size=256,
-            test_in_training=False,
-            logger=logger,
-            verbose=False,
-            show_progress=False,
-        )
-    )
-    best = result.best_score
-    verdict = "PASS" if best >= passAt else "FAIL"
-    print(f"{verdict}: best {what} {best:.1%}, pass at {passAt:.1%} (random {baseline:.1%})")
-    saveCheckpoint("last.pt", lastRate)
-    print(f"saved {runCheckpoints / 'best.pt'} and last.pt")
-    envs.close()
-    testEnvs.close()
-    writer.close()
-    return TrainResult(runId, runCheckpoints / "best.pt", runCheckpoints / "last.pt", best, baseline, passAt, lastRate)
+        best = result.best_score
+        verdict = "PASS" if best >= passAt else "FAIL"
+        log.info(f"{verdict}: best {what} {best:.1%}, pass at {passAt:.1%} (random {baseline:.1%})")
+        save("last.pt")
+        log.info(f"saved {folder / 'best.pt'} and last.pt")
+    return TrainResult(runId, folder / "best.pt", folder / "last.pt", best, baseline, passAt, evaluation.lastRate)
 
 
 if __name__ == "__main__":

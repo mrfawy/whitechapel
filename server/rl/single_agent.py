@@ -21,6 +21,10 @@ class SingleAgentEnv(gymnasium.Env):
     opponent play for the same learner actions). A pipeline check: a working
     learner should master one fixed game quickly (doc/rl-review.md R6.1)."""
 
+    # finished episodes, Jack's wins and arrests since these tallies were last
+    # reset; evaluation reads and resets them in the worker processes
+    TALLIES = ("finishedEpisodes", "jackWins", "arrests")
+
     def __init__(
         self,
         side: Side,
@@ -39,9 +43,7 @@ class SingleAgentEnv(gymnasium.Env):
         if self.opponent.readsBelief and not policeBelief:
             raise ValueError(f"{self.opponent} reads the police belief: keep policeBelief=True")
         self.fixedSeed = fixedSeed
-        # finished episodes, Jack wins and arrests since these counters were last
-        # reset; evaluation reads them from the worker processes (get_env_attr)
-        self.finishedEpisodes = 0
+        self.finishedEpisodes = 0  # the TALLIES
         self.jackWins = 0
         self.arrests = 0
         self.env = WhitechapelEnv(singleNight=singleNight, rewardConfig=rewardConfig, policeBelief=policeBelief)

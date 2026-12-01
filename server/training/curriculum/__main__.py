@@ -8,12 +8,15 @@ uv run --group train python -m training.curriculum --help
 import argparse
 
 from rl.side import Side
+from training.console import logToConsole
 from training.curriculum.curriculum import Curriculum
 from training.curriculum.stages import STAGES
 from training.network_arguments import addNetworkArguments, networkSpecOf
+from training.train_config import TrainConfig
 
 
-def main(argv=None):
+def main(argv: list[str] | None = None) -> None:
+    logToConsole()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--name", required=True, help="its folder: training/curricula/<name>/")
     p.add_argument(
@@ -22,21 +25,13 @@ def main(argv=None):
         default="both",
         help="whose curriculum (both: Jack's, then the police's)",
     )
-    p.add_argument("--envs", type=int, default=7)
+    p.add_argument("--envs", type=int, default=TrainConfig.envs, help="worker processes per run")
     addNetworkArguments(p, "the new network's")
     p.add_argument("--seed", type=int, default=0)
     args = p.parse_args(argv)
     sides = list(STAGES) if args.side == "both" else [Side(args.side)]
     for side in sides:
-        Curriculum(
-            args.name,
-            side,
-            STAGES[side],
-            args.envs,
-            networkSpecOf(args),
-            args.seed,
-            log=lambda line: print(line, flush=True),
-        ).run()
+        Curriculum(args.name, side, STAGES[side], args.envs, networkSpecOf(args), args.seed).run()
 
 
 if __name__ == "__main__":

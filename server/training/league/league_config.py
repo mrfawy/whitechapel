@@ -3,6 +3,7 @@ from pathlib import Path
 
 from rl.networks import NetworkSpec
 from training import paths
+from training.train_config import SHORT_RUN_EPOCH, SHORT_RUN_EVAL_EPISODES, TrainConfig
 
 
 @dataclass
@@ -11,9 +12,9 @@ class LeagueConfig:
 
     name: str = "default"
     budget: int = 50_000  # decisions per training run (each side and role, each generation)
-    epoch: int = 10_000  # decisions between the training run's own evaluations
-    envs: int = 7
-    trainEval: int = 40  # games per evaluation inside a training run
+    epoch: int = SHORT_RUN_EPOCH  # decisions between the training run's own evaluations
+    envs: int = TrainConfig.envs
+    trainEval: int = SHORT_RUN_EVAL_EPISODES  # games per evaluation inside a training run
     evalGames: int = 20  # games per evaluation match (the meta-game table)
     maxNetworks: int = 20  # per side; bots, the latest main and the current exploiter are never pruned
     pruneAfter: int = 3  # only a network outside the Nash mix at the start of this many generations in a row is pruned

@@ -22,12 +22,13 @@ from sqlalchemy.exc import IntegrityError
 pytest.importorskip("tianshou")  # needs the train group
 
 from rl.checkpoint import Checkpoint
+from rl.episode import Episode
 from rl.networks import NetworkKind, NetworkSpec
 from rl.paths import SERVER, portable
 from rl.policies import PolicyMix, make, names
 from rl.side import Side
 from tests.rl.league_fakes import CachedPolicies, FakeMatches, FakeTrainer, FixedPolicy, specOf
-from training import paths, train
+from training import paths
 from training.league import __main__ as cli
 from training.league import league as leagueModule
 from training.league import matches, nash
@@ -869,7 +870,7 @@ def test_the_first_generation_starts_from_plain_networks_of_the_configured_shape
     assert len(lg.fakeTrainer.calls) == 4
     for call in lg.fakeTrainer.calls:  # the mains and the exploiters
         plain = tmp_path / "league" / f"plain-{call.side.value}.pt"
-        assert call.args.init == portable(plain)
+        assert call.config.init == portable(plain)
         checkpoint = torch.load(plain)
         assert (checkpoint["side"], checkpoint["net"], checkpoint["hidden"], checkpoint["layers"]) == (
             call.side.value,
@@ -898,7 +899,7 @@ def test_later_generations_mains_continue_from_the_sides_latest_main(tmp_path, m
     for call in callsOf(lg.fakeTrainer, Role.main)[2:]:
         previous = r.player(r.response(call.generation - 1, call.side, Role.main).championId)
         assert previous.role == Role.main
-        assert call.args.init == previous.path
+        assert call.config.init == previous.path
         response = r.response(call.generation, call.side, Role.main)
         assert (response.parentId, response.init) == (previous.id, previous.path)
         assert r.player(response.championId).parentId == previous.id
@@ -940,20 +941,21 @@ def test_the_trainer_gets_the_league_training_args(tmp_path, monkeypatch):
     calls = lg.fakeTrainer.calls
     assert len(calls) == 8
     for call in calls:
-        a = call.args
-        assert a.side == call.side.value and a.episode == "game"
-        assert a.opponent == ("league-mix" if call.role == Role.main else "main")
-        assert a.full_budget  # a run trains for the whole budget
-        assert a.decisions == 3000 and a.epoch == 3000  # min(epoch, budget)
-        assert a.envs == 3 and a.eval_episodes == 4
-        assert a.seed == seeds[(call.generation, call.side, call.role)]
-        assert a.init == lg.registry.response(call.generation, call.side, call.role).init
+        c = call.config
+        assert c.side == call.side and c.episode == Episode.game
+        assert c.opponentLabel == ("league-mix" if call.role == Role.main else "main")
+        assert c.fullBudget  # a run trains for the whole budget
+        assert c.decisions == 3000 and c.epoch == 3000  # min(epoch, budget)
+        assert c.envs == 3 and c.evalEpisodes == 4
+        assert c.seed == seeds[(call.generation, call.side, call.role)]
+        assert c.init == lg.registry.response(call.generation, call.side, call.role).init
+        assert c.network is None  # a run's network is its start checkpoint's
         assert call.runPrefix == f"league-args-g{call.generation}" + (
             "-exploiter" if call.role == Role.exploiter else ""
         )
     lg = newLeague(tmp_path / "small-epoch", monkeypatch, budget=3000, epoch=1000)
     lg.run(generations=1)
-    assert lg.fakeTrainer.calls[0].args.epoch == 1000
+    assert lg.fakeTrainer.calls[0].config.epoch == 1000
 
 
 def test_an_exploiter_trains_only_against_the_other_sides_new_main(tmp_path, monkeypatch):
@@ -1540,14 +1542,6 @@ def test_cli_status_prints_the_standings(tmp_path, monkeypatch, capsys):
     printed = capsys.readouterr().out
     assert printed == standings(r) + "\n"
     assert "evasive" in printed and "run-1/best.pt" in printed
-
-
-# ---------- 11. training for the league ----------
-
-
-def test_full_budget_flag_disables_the_early_stop():
-    assert train.parseArgs(["--full-budget"]).full_budget
-    assert not train.parseArgs([]).full_budget
 
 
 # ---------- PolicyMix and matches ----------

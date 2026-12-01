@@ -5,6 +5,7 @@ import torch
 from torch.utils.tensorboard import SummaryWriter
 
 from rl.checkpoint import Checkpoint
+from rl.episode import Episode
 from rl.paths import checkpointPath, portable
 from rl.policies import PolicyMix, make, names
 from rl.side import Side
@@ -12,11 +13,14 @@ from training import paths, train
 from training.league import matches
 from training.league.equilibrium import Equilibrium
 from training.league.league_config import LeagueConfig
+from training.league.league_train_request import LeagueTrainRequest
 from training.league.meta_game import MetaGame
 from training.league.mixes import mainMix
 from training.league.models import Generation, Player, PlayerKind, Role
 from training.league.registry import Registry
 from training.league.standings import standings
+from training.train_config import TrainConfig
+from training.trainer import Trainer
 
 MIN_WEIGHT = 1e-6  # below this, a player isn't part of a mix
 
@@ -47,7 +51,7 @@ class League:
     recorded in the registry, so the league resumes after a crash.
     """
 
-    def __init__(self, config: LeagueConfig, trainer: Callable = train.run, log: Callable = print):
+    def __init__(self, config: LeagueConfig, trainer: Trainer[LeagueTrainRequest] = train.run, log: Callable = print):
         self.config = config
         self.trainer = trainer  # injectable for tests
         self.log = log
@@ -193,7 +197,10 @@ class League:
             f"against " + ", ".join(f"{o.name} {weights[o.id]:.0%}" for o in members)
         )
         prefix = f"league-{self.config.name}-g{generation.id}" + ("-exploiter" if role == Role.exploiter else "")
-        result = self.trainer(self._trainArgs(side, role, init, against, generation.id), mix, runPrefix=prefix)
+        config = self._trainConfig(side, role, init, against, generation.id)
+        result = self.trainer(
+            LeagueTrainRequest(config=config, opponent=mix, runPrefix=prefix, generation=generation.id, role=role)
+        )
         # the snapshot is the network at the end of the run: the run's "best"
         # checkpoint can be its untrained start (the first evaluation), and the
         # best of several noisy evaluations favours a lucky one
@@ -204,31 +211,21 @@ class League:
             f"random {result.randomRate:.0%})"
         )
 
-    def _trainArgs(self, side: Side, role: Role, init: str, against: str, generation: int):
+    def _trainConfig(self, side: Side, role: Role, init: str, against: str, generation: int) -> TrainConfig:
+        """A league run: whole games, the whole budget, from `init`."""
         c = self.config
         seed = c.seed + 4 * generation + (0 if side == Side.jack else 1) + (0 if role == Role.main else 2)
-        return train.parseArgs(
-            [
-                "--side",
-                side.value,
-                "--opponent",
-                against,
-                "--episode",
-                "game",
-                "--decisions",
-                str(c.budget),
-                "--epoch",
-                str(min(c.epoch, c.budget)),
-                "--envs",
-                str(c.envs),
-                "--eval-episodes",
-                str(c.trainEval),
-                "--full-budget",
-                "--init",
-                init,
-                "--seed",
-                str(seed),
-            ]
+        return TrainConfig(
+            side=side,
+            opponentLabel=against,
+            episode=Episode.game,
+            fullBudget=True,
+            decisions=c.budget,
+            epoch=min(c.epoch, c.budget),
+            envs=c.envs,
+            evalEpisodes=c.trainEval,
+            seed=seed,
+            init=init,
         )
 
     def _plainPath(self, side: Side) -> str:

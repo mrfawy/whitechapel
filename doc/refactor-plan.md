@@ -1,6 +1,6 @@
 # Refactor plan: server and pygame client
 
-A behaviour-preserving refactor for readability, organisation and maintainability. It came from a code review of `server/` (engine, learning code, play sessions, pygame client). Each PR below is merged on its own; items are ticked as they land. Saved checkpoints and league registries stay loadable throughout.
+A behaviour-preserving refactor for readability, organisation and maintainability. It came from a code review of `server/` (engine, learning code, play sessions, pygame client). The PRs below are steps on one branch, merged into `dev` together; items are ticked as they land. Saved checkpoints and league registries stay loadable throughout.
 
 ## Decisions (user)
 
@@ -10,6 +10,8 @@ A behaviour-preserving refactor for readability, organisation and maintainabilit
 - **Illegal commands:** the engine raises an `IllegalCommand` error (with the legal options) instead of logging and ignoring.
 - **Space key in watch mode:** steps one move only while paused, as the button shows.
 - **`make watch`:** retired; `make play MODE=watch` gains its options (greedy, night 1 only, a decision trace).
+- **Web API:** the existing socket events stay compatible (the React client keeps working until it is rebuilt); behind them, one session per room with a lock, plus a generic play-command event.
+- **Delivery:** all PRs stack on one branch (`refactor/tooling`) and merge into `dev` together; tests stay green at every step, and the game rules gain tests where coverage is thin.
 
 ## Bugs found by the review (PR 2, each with a test)
 

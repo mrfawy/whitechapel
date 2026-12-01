@@ -24,11 +24,11 @@ def test_HellBootStrap_l1():
     assert len(tf.getAllPoliceLocations()) == 5
     # place police only on yellow
     for loc in tf.getAllPoliceLocations():
-        assert loc in gf.getMarkedSpots_yellow()
+        assert loc in gf.getYellowCrossings()
     # check jack
     assert tf.getJackLoc()
     # jack only on red
-    assert tf.getJackLoc() in gf.getMarkedSpots_red()
+    assert tf.getJackLoc() in gf.getRedSpots()
     # check next state
     assert isinstance(s.currentState, EscapeTheNight)
 
@@ -39,14 +39,14 @@ def test_jack_corpseOnSideWalk():
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
 
-    priorKills = random.sample(gf.getMarkedSpots_red(), 3)
+    priorKills = random.sample(gf.getRedSpots(), 3)
     lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, priorKillLocations=tuple(priorKills))
     s = Hell(ee, tf, gf, lxConfig)
     s.onEntry()
 
     # check jack
     assert tf.getJackLoc()
-    assert tf.getJackLoc() in gf.getMarkedSpots_red() and tf.getJackLoc() not in priorKills
+    assert tf.getJackLoc() in gf.getRedSpots() and tf.getJackLoc() not in priorKills
 
 
 # check Police placed some according To Prior
@@ -54,8 +54,8 @@ def test_police_alarmWhistle():
     ee = EventEmitter()
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
-    y = gf.getMarkedSpots_yellow()
-    ny = [loc for loc in gf.gPolice.getAllLocations() if loc not in y]
+    y = gf.getYellowCrossings()
+    ny = [loc for loc in gf.getAllCrossings() if loc not in y]
     assert len(y) == 7
     # sample 5 not at all yellow
     priorPolice = random.sample(ny, 5)
@@ -72,7 +72,7 @@ def test_police_alarmWhistle():
 
 def test_later_night_police_never_share_a_crossing():  # G7
     gf = GraphFacade()
-    yellow = gf.getMarkedSpots_yellow()
+    yellow = gf.getYellowCrossings()
     for _i in range(50):
         ee = EventEmitter()
         tf = TrackingFacade(ee, gf)

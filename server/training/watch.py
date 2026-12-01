@@ -39,7 +39,7 @@ def describe(env: WhitechapelEnv, action: int) -> str:
     if action == enc.SKIP:
         return "stays silent on his hideout"
     kind = ["normal", "alley", "coach"][action // enc.S]
-    to = env.game.graphFacade.gJack.idx_id[action % enc.S]
+    to = env.game.graphFacade.getAllSpots()[action % enc.S].id
     return f"{kind} move to {to}"
 
 

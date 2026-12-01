@@ -15,7 +15,7 @@ START = "n71"
 
 def hideoutNextTo(start=START):
     gf = GraphFacade()
-    return gf.getAdjSpots(gf.populateSpot(start))[0]
+    return gf.getAdjSpots(gf.spot(start))[0]
 
 
 def stepOnto(s, hideout, kind=MoveJackNormal):
@@ -40,9 +40,7 @@ def test_declaring_ends_the_night_and_narrows_the_hideout():
     assert tf.getNight() == 1
     hb = tf.beliefTracker.hideoutBeliefVector()
     assert hb[h.idx] > 0
-    assert set(np.flatnonzero(hb > 0.01)) <= {
-        a.idx for a in GraphFacade().getAdjSpots(GraphFacade().populateSpot(START))
-    }
+    assert set(np.flatnonzero(hb > 0.01)) <= {a.idx for a in GraphFacade().getAdjSpots(GraphFacade().spot(START))}
 
 
 def test_staying_silent_ends_the_turn_and_reveals_nothing():

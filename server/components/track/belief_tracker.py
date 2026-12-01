@@ -167,18 +167,18 @@ class BeliefTracker:
         g = nx.DiGraph()
         if self.p is None:
             return g
-        attrs = self.gf.gJack.gJack.nodes
+        attrs = self.gf.jackGraph().nodes
         belief = self.locBeliefVector()
         for i in np.unique(self.p.path):
-            sid = self.gf.gJack.idx_id[int(i)]
+            sid = self.spots[int(i)].id
             g.add_node(sid, **attrs[sid], prob=float(belief[i]))
         if self.p.path.shape[1] > 1:
             pairs = np.stack([self.p.path[:, :-1], self.p.path[:, 1:]], axis=-1).reshape(-1, 2)
             edges, counts = np.unique(pairs, axis=0, return_counts=True)
             for (u, v), c in zip(edges, counts, strict=False):
                 g.add_edge(
-                    self.gf.gJack.idx_id[int(u)],
-                    self.gf.gJack.idx_id[int(v)],
+                    self.spots[int(u)].id,
+                    self.spots[int(v)].id,
                     weight=float(c) / len(self.p),
                 )
         return g
@@ -340,8 +340,8 @@ class BeliefTracker:
     def _legalMoves(self, u: int, police: frozenset[str]) -> list[int]:
         # legal if at least one connecting path avoids every police-held crossing
         return [
-            self.gf.gJack.id_idx[v]
-            for v, paths in self.gf.normalMovePaths(self.gf.gJack.idx_id[u])
+            self.gf.spot(v).idx
+            for v, paths in self.gf.normalMovePaths(self.spots[u].id)
             if any(not (p & police) for p in paths)
         ]
 

@@ -33,12 +33,12 @@ def setup(crossings=CROSSINGS, jackPath=("n406",)):
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
     for a, c in zip(OFFICERS, crossings, strict=False):
-        emit(ee, PolicePlaced(Actor(actorType=a), gf.populateCrossing(c)))
+        emit(ee, PolicePlaced(Actor(actorType=a), gf.crossing(c)))
     emit(ee, NightAdvanced(1))
-    emit(ee, JackSelectedHideout(at=gf.populateSpot("n1")))
-    emit(ee, JackPlaced(gf.populateSpot(jackPath[0])))
+    emit(ee, JackSelectedHideout(at=gf.spot("n1")))
+    emit(ee, JackPlaced(gf.spot(jackPath[0])))
     for spot in jackPath[1:]:
-        emit(ee, JackMoved(gf.populateSpot(spot)))
+        emit(ee, JackMoved(gf.spot(spot)))
     events = []
     for e in (ClueFound, EmptyFound, ArrestFailed):
         ee.on(e.id, lambda ev, name=e.__name__: events.append((name, ev.at.id)))
@@ -52,11 +52,11 @@ def active(tf):
 
 
 def cmd(kind, tf, gf, spotId):
-    return kind(police=tf.getActiveActor(), at=gf.populateSpot(spotId))
+    return kind(police=tf.getActiveActor(), at=gf.spot(spotId))
 
 
 def adj(gf, crossId):
-    return [s.id for s in gf.adjSpots(gf.populateCrossing(crossId))]
+    return [s.id for s in gf.adjSpots(gf.crossing(crossId))]
 
 
 def test_first_decision_is_search_or_arrest_on_any_adjacent_spot():

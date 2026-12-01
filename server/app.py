@@ -7,7 +7,6 @@ from networkx.algorithms.flow import shortest_augmenting_path
 
 from commands.jack_commands import MoveJackNormal
 from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
-from components.graph.board_topology import findAlleyAdjacentSpots
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
 from fsm.hunting_the_monster import HuntingTheMonster
@@ -59,7 +58,7 @@ def board():
     if game:
         emit(
             "board",
-            getGraphAsJson(game.graphFacade.gBoard.gBoard, ignorePoints=False),
+            getGraphAsJson(game.graphFacade.boardGraph(), ignorePoints=False),
             to=game.id,
         )
 
@@ -70,7 +69,7 @@ def boardPolice():
     if game:
         emit(
             "board/police",
-            getGraphAsJson(game.graphFacade.gPolice.gPolice),
+            getGraphAsJson(game.graphFacade.policeGraph()),
             to=game.id,
         )
 
@@ -79,7 +78,7 @@ def boardPolice():
 def boardJack():
     global game
     if game:
-        emit("board/jack", getGraphAsJson(game.graphFacade.gJack.gJack), to=game.id)
+        emit("board/jack", getGraphAsJson(game.graphFacade.jackGraph()), to=game.id)
 
 
 @socketio.on("move/jack")
@@ -88,7 +87,7 @@ def moveJack(spotId):
 
     if isinstance(game.fsm.currentState, EscapeTheNight):
         game.fsm.processCmd(
-            MoveJackNormal(to=game.graphFacade.gJack.populateJackLoc(spotId)),
+            MoveJackNormal(to=game.graphFacade.spot(spotId)),
             game.trackingFacade.getActiveActor(),
         )
 
@@ -103,7 +102,7 @@ def movePolice(crossId):
         game.fsm.processCmd(
             MovePolice(
                 game.trackingFacade.getActiveActor(),
-                to=game.graphFacade.gPolice.populatePoliceLoc(crossId),
+                to=game.graphFacade.crossing(crossId),
             ),
             game.trackingFacade.getActiveActor(),
         )
@@ -119,7 +118,7 @@ def search(spotId):
         game.fsm.processCmd(
             PoliceSearch(
                 game.trackingFacade.getActiveActor(),
-                at=game.graphFacade.gJack.populateJackLoc(spotId),
+                at=game.graphFacade.spot(spotId),
             ),
             game.trackingFacade.getActiveActor(),
         )
@@ -135,7 +134,7 @@ def arrest(spotId):
         game.fsm.processCmd(
             PoliceArrest(
                 game.trackingFacade.getActiveActor(),
-                at=game.graphFacade.gJack.populateJackLoc(spotId),
+                at=game.graphFacade.spot(spotId),
             ),
             game.trackingFacade.getActiveActor(),
         )
@@ -145,7 +144,7 @@ def arrest(spotId):
 
 @socketio.on("degree")
 def degreeJack():
-    sortedDegrees = sorted(game.graphFacade.gJack.gJack.degree(), key=lambda x: x[1], reverse=True)
+    sortedDegrees = sorted(game.graphFacade.jackGraph().degree(), key=lambda x: x[1], reverse=True)
     response = [{"node": n, "degree": d} for n, d in sortedDegrees]
     emit("degree", response)
 
@@ -156,9 +155,9 @@ def shortestPaths(source, target):
     paths = [
         getPathAsJson(p)
         for p in allShortestPaths(
-            game.graphFacade.gBoard.gBoard,
-            game.graphFacade.gJack.gJack,
-            game.graphFacade.gPolice.gPolice,
+            game.graphFacade.boardGraph(),
+            game.graphFacade.jackGraph(),
+            game.graphFacade.policeGraph(),
             source,
             target,
         )
@@ -173,7 +172,7 @@ def simplePaths(source, target, cutoff):
     global game
     paths = [
         getPathAsJson(p)
-        for p in islice(nx.shortest_simple_paths(game.graphFacade.gJack.gJack, source, target), int(cutoff))
+        for p in islice(nx.shortest_simple_paths(game.graphFacade.jackGraph(), source, target), int(cutoff))
     ]
     emit("path/simple", paths)
 
@@ -185,7 +184,7 @@ def getMincut(source, target):
         "source": source,
         "target": target,
         "nodes": list(
-            nx.minimum_node_cut(game.graphFacade.gJack.gJack, source, target, flow_func=shortest_augmenting_path)
+            nx.minimum_node_cut(game.graphFacade.jackGraph(), source, target, flow_func=shortest_augmenting_path)
         ),
     }
 
@@ -197,7 +196,7 @@ def alleySpots(spotId):
     global game
     response = {
         "source": [spotId],
-        "alley": findAlleyAdjacentSpots(game.graphFacade.gJack.gJack, spotId),
+        "alley": [s.id for s in game.graphFacade.getAlleyDestinations(game.graphFacade.spot(spotId))],
     }
     emit("alley", response)
 

@@ -16,9 +16,9 @@ def adjacency() -> tuple[int, int, torch.Tensor]:
     Spot idx i is node i, crossing idx j is node S + j."""
     gf = GraphFacade()
     S, C = len(gf.getAllSpots()), len(gf.getAllCrossings())
-    node = {sid: i for i, sid in gf.gJack.idx_id.items()}
-    node.update({cid: S + j for j, cid in gf.gPolice.idx_id.items()})
-    graphs = {"board": gf.gBoard.gBoard, "jack": gf.gJack.gJack, "police": gf.gPolice.gPolice}
+    node = {s.id: s.idx for s in gf.getAllSpots()}
+    node.update({c.id: S + c.idx for c in gf.getAllCrossings()})
+    graphs = {"board": gf.boardGraph(), "jack": gf.jackGraph(), "police": gf.policeGraph()}
     A = np.zeros((len(RELATIONS), S + C, S + C), np.float32)
     for r, name in enumerate(RELATIONS):
         for u, v in graphs[name].edges:

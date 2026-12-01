@@ -72,7 +72,7 @@ class Hell(State):
     def murderSpots(self) -> list[JackLocation]:
         """Red spots without a prior murder."""
         prior = self.levelConfig.priorKillLocations
-        return [s for s in self.graphFacade.getMarkedSpots_red() if s not in prior]
+        return [s for s in self.graphFacade.getRedSpots() if s not in prior]
 
     def murderCount(self) -> int:
         return 2 if self.levelConfig.doubleEvent else 1
@@ -81,7 +81,7 @@ class Hell(State):
         """Where officers may start: the yellow crossings on night 1; later, the five
         positions from the end of the previous night plus yellow crossings not
         occupied then, at most two of them (rulebook p. 11, G7)."""
-        yellow, prior = self.graphFacade.getMarkedSpots_yellow(), self.priorPolice()
+        yellow, prior = self.graphFacade.getYellowCrossings(), self.priorPolice()
         if not prior:
             return yellow
         return prior + [y for y in yellow if y not in prior]
@@ -125,9 +125,9 @@ class Hell(State):
         murders = random.sample(spots, 2) if self.levelConfig.doubleEvent else [random.choice(spots)]
         prior = self.priorPolice()
         if not prior:
-            candidates = self.graphFacade.getMarkedSpots_yellow()
+            candidates = self.graphFacade.getYellowCrossings()
         else:
-            free = [y for y in self.graphFacade.getMarkedSpots_yellow() if y not in prior]
+            free = [y for y in self.graphFacade.getYellowCrossings() if y not in prior]
             candidates = random.sample(free, 2) + prior
         police = random.sample(candidates, 5)
         return NightSetup(police=tuple(police), murders=tuple(murders), timeOfCrime=timeOfCrime)

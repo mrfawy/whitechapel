@@ -86,7 +86,7 @@ def test_a_legal_setup_places_everything_as_entered():
                 "police",
                 (
                     *s.police[:4],
-                    next(c for c in g.graphFacade.getAllCrossings() if c not in g.graphFacade.getMarkedSpots_yellow()),
+                    next(c for c in g.graphFacade.getAllCrossings() if c not in g.graphFacade.getYellowCrossings()),
                 ),
             ),
             "crossing the rules don't allow",
@@ -95,7 +95,7 @@ def test_a_legal_setup_places_everything_as_entered():
             lambda s, g: setattr(
                 s,
                 "murders",
-                (next(sp for sp in g.graphFacade.getAllSpots() if sp not in g.graphFacade.getMarkedSpots_red()),),
+                (next(sp for sp in g.graphFacade.getAllSpots() if sp not in g.graphFacade.getRedSpots()),),
             ),
             "red spot",
         ),
@@ -128,7 +128,7 @@ def test_later_nights_keep_the_officers_near_last_nights_crossings():  # G7
     hell: Hell = game.fsm.currentState
     assert isinstance(hell, Hell) and tf.getNight() == 1 and not hell.needsHideout()
     prior = hell.priorPolice()
-    free = [y for y in game.graphFacade.getMarkedSpots_yellow() if y not in prior]
+    free = [y for y in game.graphFacade.getYellowCrossings() if y not in prior]
     elsewhere = next(c for c in game.graphFacade.getAllCrossings() if c not in prior and c not in free)
     three = NightSetup(police=(*prior[:2], *free[:2], elsewhere), murders=tuple(hell.murderSpots()[:1]), timeOfCrime=3)
     assert len(free) == 2 and any("at most two" in e for e in hell.setupErrors(three))

@@ -13,7 +13,7 @@ def test_getPossiblePoliceMove_NonOccubied():
 
     policeTracker = PoliceTracker(ee, GraphFacade())
 
-    agentLoc = policeTracker.graphFacade.gPolice.populatePoliceLoc("n81")
+    agentLoc = policeTracker.graphFacade.crossing("n81")
 
     emit(
         ee,
@@ -53,7 +53,7 @@ def test_getPossiblePoliceMove_Occupied():
     ee = EventEmitter()
 
     policeTracker = PoliceTracker(ee, GraphFacade())
-    agentLoc = policeTracker.graphFacade.gPolice.populatePoliceLoc("n81")
+    agentLoc = policeTracker.graphFacade.crossing("n81")
 
     emit(
         ee,
@@ -64,7 +64,7 @@ def test_getPossiblePoliceMove_Occupied():
         ee,
         PolicePlaced(
             actor=Actor(actorType=ActorType.police_2),
-            at=policeTracker.graphFacade.gPolice.populatePoliceLoc("n74"),
+            at=policeTracker.graphFacade.crossing("n74"),
         ),
     )
 
@@ -72,7 +72,7 @@ def test_getPossiblePoliceMove_Occupied():
         ee,
         PolicePlaced(
             actor=Actor(actorType=ActorType.police_3),
-            at=policeTracker.graphFacade.gPolice.populatePoliceLoc("n70"),
+            at=policeTracker.graphFacade.crossing("n70"),
         ),
     )
 
@@ -80,7 +80,7 @@ def test_getPossiblePoliceMove_Occupied():
         ee,
         PolicePlaced(
             actor=Actor(actorType=ActorType.police_4),
-            at=policeTracker.graphFacade.gPolice.populatePoliceLoc("n77"),
+            at=policeTracker.graphFacade.crossing("n77"),
         ),
     )
 
@@ -88,7 +88,7 @@ def test_getPossiblePoliceMove_Occupied():
         ee,
         PolicePlaced(
             actor=Actor(actorType=ActorType.police_5),
-            at=policeTracker.graphFacade.gPolice.populatePoliceLoc("n56"),
+            at=policeTracker.graphFacade.crossing("n56"),
         ),
     )
 

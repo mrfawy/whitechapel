@@ -34,7 +34,7 @@ def test_default():
     # set goal somewhere
     emit(
         ee,
-        JackSelectedHideout(at=gf.populateSpot("n83")),
+        JackSelectedHideout(at=gf.spot("n83")),
     )
     s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
     # check jack activated
@@ -59,14 +59,14 @@ def test_nightAdvance():
     s = GameFSM(ee, tf, gf)
 
     # set goal somewhere
-    goal = gf.populateSpot("n83")
+    goal = gf.spot("n83")
     emit(
         ee,
         JackSelectedHideout(at=goal),
     )
     # place jack somewhere
     for i in range(4):
-        emit(ee, JackPlaced(gf.populateSpot("n71")))  # adj to goal
+        emit(ee, JackPlaced(gf.spot("n71")))  # adj to goal
         s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))
 
         n1 = tf.getNight()
@@ -93,8 +93,8 @@ def test_legal_move_query_never_changes_the_game():  # S1
     tf = TrackingFacade(ee, gf)
     lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
     s = GameFSM(ee, tf, gf)
-    emit(ee, JackSelectedHideout(at=gf.populateSpot("n83")))
-    emit(ee, JackPlaced(gf.populateSpot("n71")))
+    emit(ee, JackSelectedHideout(at=gf.spot("n83")))
+    emit(ee, JackPlaced(gf.spot("n71")))
     state = EscapeTheNight(ee, tf, gf, lxConfig)
     s.currentState = state  # inspect the state without entering it
     # police on every crossing: Jack has no legal move
@@ -111,8 +111,8 @@ def test_no_legal_move_at_turn_start_ends_the_game():  # S1
     tf = TrackingFacade(ee, gf)
     lxConfig = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
     s = GameFSM(ee, tf, gf)
-    emit(ee, JackSelectedHideout(at=gf.populateSpot("n83")))
-    emit(ee, JackPlaced(gf.populateSpot("n71")))
+    emit(ee, JackSelectedHideout(at=gf.spot("n83")))
+    emit(ee, JackPlaced(gf.spot("n71")))
     for i, c in enumerate(gf.getAllCrossings()):
         tf.policeTracker._policeLoc[f"blocker_{i}"] = c
     s.switchToState(EscapeTheNight(ee, tf, gf, lxConfig))

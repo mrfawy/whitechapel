@@ -8,8 +8,8 @@ from components.track.actor_type import ActorType
 
 def test_a_location_is_equal_to_the_same_location_only():
     gf = GraphFacade()
-    spot = gf.populateSpot("n83")
-    assert spot == gf.populateSpot("n83") and spot != gf.getAdjSpots(spot)[0]
+    spot = gf.spot("n83")
+    assert spot == gf.spot("n83") and spot != gf.getAdjSpots(spot)[0]
     assert spot != None and spot != "n83"  # noqa: E711 (the comparison is the point)
 
 

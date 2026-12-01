@@ -6,16 +6,15 @@ from components.graph.police_location import PoliceLocation
 
 
 class PoliceGraph:
-    def __init__(self, gPolice: nx.Graph):
-        super().__init__()
-        self.gPolice = gPolice
-        self.idx_id = dict(enumerate(gPolice.nodes))
-        self.id_idx = {n: i for i, n in self.idx_id.items()}
+    """The police's graph: the crossings, joined where one police move goes."""
+
+    def __init__(self, graph: nx.Graph):
+        self.graph = graph
 
     @cached_property
     def locations(self) -> dict[str, PoliceLocation]:
         """Every crossing, by id, in idx order."""
-        nodes = self.gPolice.nodes
+        nodes = self.graph.nodes
         return {
             n: PoliceLocation(
                 id=n,
@@ -24,14 +23,14 @@ class PoliceGraph:
                 y=float(nodes[n]["y"]),
                 marked=bool(nodes[n]["marked"]),
             )
-            for i, n in self.idx_id.items()
+            for i, n in enumerate(nodes)
         }
 
     @cached_property
-    def yellowMarkedSpots(self) -> list[PoliceLocation]:
+    def yellowCrossings(self) -> list[PoliceLocation]:
         return [loc for loc in self.locations.values() if loc.marked]
 
-    def populatePoliceLoc(self, id: str) -> PoliceLocation:
+    def crossing(self, id: str) -> PoliceLocation:
         if id not in self.locations:
             raise ValueError(f"invalid id:{id}")
         return self.locations[id]
@@ -40,5 +39,4 @@ class PoliceGraph:
         return list(self.locations.values())
 
     def getAdjCross(self, loc: PoliceLocation) -> list[PoliceLocation]:
-        ids = list(nx.neighbors(self.gPolice, loc.id))
-        return [self.populatePoliceLoc(id) for id in ids]
+        return [self.crossing(id) for id in nx.neighbors(self.graph, loc.id)]

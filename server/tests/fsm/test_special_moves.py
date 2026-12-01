@@ -32,12 +32,12 @@ def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4):
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
     s = GameFSM(ee, tf, gf)
-    emit(ee, JackSelectedHideout(at=gf.populateSpot(hideout)))
+    emit(ee, JackSelectedHideout(at=gf.spot(hideout)))
     emit(ee, CoachMovesIdentified(coach))
     emit(ee, AlleyMovesIdentified(alley))
     emit(ee, MoveTrackSet(killAt))
-    emit(ee, JackPlaced(gf.populateSpot(start)))
-    emit(ee, JackKilled(gf.populateSpot(start)))
+    emit(ee, JackPlaced(gf.spot(start)))
+    emit(ee, JackKilled(gf.spot(start)))
     s.switchToState(EscapeTheNight(ee, tf, gf, LevelConfig(availableCoachMoves=coach, availableAlleyMoves=alley)))
     return ee, gf, tf, s
 
@@ -109,7 +109,7 @@ def test_alley_goes_to_another_circle_on_the_block():
 
 def test_a_special_move_onto_the_hideout_does_not_end_the_night():
     gf = GraphFacade()
-    start = gf.populateSpot("n71")
+    start = gf.spot("n71")
     hideout = gf.getAdjSpots(start)[0]
     ee, gf, tf, s = jackTurn(start="n71", hideout=hideout.id)
     leg1 = next(c for c in of(s.getAvailableCommands(JACK), MoveJackCoach) if c.to == hideout)
@@ -124,7 +124,7 @@ def test_double_event_two_crime_scenes_police_first():
     tf = TrackingFacade(ee, gf)
     s = GameFSM(ee, tf, gf)
     emit(ee, NightAdvanced(2))
-    emit(ee, JackSelectedHideout(at=gf.populateSpot("n1")))
+    emit(ee, JackSelectedHideout(at=gf.spot("n1")))
     lx = LevelConfig(availableCoachMoves=2, availableAlleyMoves=1, doubleEvent=True, timeOfCrimeWeights=(1, 0, 0, 0, 0))
     s.switchToState(Hell(ee, tf, gf, lx))
     first, second = tf.jackTracker.jackHistory

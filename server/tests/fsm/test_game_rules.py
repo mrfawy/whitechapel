@@ -115,7 +115,7 @@ def test_a_clue_is_only_on_tonights_trail():  # [17]: clues are tonight's
     ee = EventEmitter()
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
-    start = gf.populateSpot("n83")
+    start = gf.spot("n83")
     step = gf.getAdjSpots(start)[0]
     emit(ee, JackPlaced(start))  # tonight's murder
     emit(ee, JackMoved(step))

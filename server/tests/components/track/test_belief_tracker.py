@@ -37,7 +37,7 @@ def make(gf, **kw):
 
 
 def kill(ee, gf, spotId="n83"):
-    spot = gf.populateSpot(spotId)
+    spot = gf.spot(spotId)
     emit(ee, JackKilled(at=spot))
     return spot
 
@@ -64,7 +64,7 @@ def test_move_spreads_over_legal_neighbours(gf):
     spot = kill(ee, gf)
     move(ee)
     b = bt.locBeliefVector()
-    neighbours = {a.idx for a in gf.gJack.getAdj(spot)}
+    neighbours = {a.idx for a in gf.getAdjSpots(spot)}
     assert b.sum() == pytest.approx(1.0)
     assert set(np.flatnonzero(b)) == neighbours  # no police: every neighbour is legal
 
@@ -84,7 +84,7 @@ def test_failed_arrest_excludes_spot(gf):
     ee, _, bt = make(gf)
     spot = kill(ee, gf)
     move(ee)
-    x = gf.gJack.getAdj(spot)[0]
+    x = gf.getAdjSpots(spot)[0]
     emit(ee, ArrestFailed(Actor(actorType=ActorType.police_1), x))
     b = bt.locBeliefVector()
     assert b[x.idx] == 0
@@ -95,7 +95,7 @@ def test_empty_search_excludes_spot_now(gf):
     ee, _, bt = make(gf)
     spot = kill(ee, gf)
     move(ee)
-    x = gf.gJack.getAdj(spot)[0]
+    x = gf.getAdjSpots(spot)[0]
     emit(ee, EmptyFound(x))
     assert bt.locBeliefVector()[x.idx] == 0
 
@@ -104,7 +104,7 @@ def test_empty_search_does_not_forbid_visiting_later(gf):
     # "empty" means not visited *so far*; Jack may still go there afterwards
     ee, _, bt = make(gf)
     spot = kill(ee, gf)
-    x = gf.gJack.getAdj(spot)[0]
+    x = gf.getAdjSpots(spot)[0]
     emit(ee, EmptyFound(x))
     move(ee)
     assert bt.locBeliefVector()[x.idx] > 0
@@ -114,7 +114,7 @@ def test_clue_keeps_only_paths_through_it(gf):
     ee, _, bt = make(gf)
     spot = kill(ee, gf)
     move(ee)
-    x = gf.gJack.getAdj(spot)[0]
+    x = gf.getAdjSpots(spot)[0]
     emit(ee, ClueFound(x))
     # after a single move, a clue at x means Jack is at x
     assert bt.locBeliefVector()[x.idx] >= 1 - bt.supportMix
@@ -127,7 +127,7 @@ def test_hideout_belief_starts_uniform_over_unmarked(gf):
     hideouts = {h.idx for h in gf.getPossibleHideouts()}
     assert hb.sum() == pytest.approx(1.0)
     assert set(np.flatnonzero(hb)) == hideouts
-    for r in gf.getMarkedSpots_red():
+    for r in gf.getRedSpots():
         assert hb[r.idx] == 0
 
 
@@ -138,7 +138,7 @@ def test_hideout_belief_narrows_at_night_end(gf):
     emit(ee, JackArrivedHideout(at=None))
     hb = bt.hideoutBeliefVector()
     # after one move, Jack's hideout must be a neighbour of the kill spot
-    neighbours = {a.idx for a in gf.gJack.getAdj(spot)}
+    neighbours = {a.idx for a in gf.getAdjSpots(spot)}
     assert hb.sum() == pytest.approx(1.0)
     assert set(np.flatnonzero(hb)) <= neighbours
 
@@ -160,12 +160,12 @@ def test_nav_graph_follows_particle_paths(gf):
     assert set(bt.navGraph().nodes) == {spot.id}
     move(ee)
     g = bt.navGraph()
-    neighbours = {a.id for a in gf.gJack.getAdj(spot)}
+    neighbours = {a.id for a in gf.getAdjSpots(spot)}
     assert set(g.nodes) == {spot.id} | neighbours
     assert {u for u, _ in g.edges} == {spot.id}
     assert sum(w for _, _, w in g.edges(data="weight")) == pytest.approx(1.0)
     # an excluded spot keeps no paths through it
-    x = gf.gJack.getAdj(spot)[0]
+    x = gf.getAdjSpots(spot)[0]
     emit(ee, ArrestFailed(Actor(actorType=ActorType.police_1), x))
     assert x.id not in bt.navGraph().nodes
 

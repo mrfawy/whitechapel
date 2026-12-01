@@ -45,7 +45,7 @@ def test_default():
 
 
 def placePolice(ee):
-    selectedPoliceSpots = random.sample(GraphFacade().gPolice.getAllLocations(), 5)
+    selectedPoliceSpots = random.sample(GraphFacade().getAllCrossings(), 5)
 
     for officer, crossing in zip(OFFICERS, selectedPoliceSpots, strict=True):
         emit(ee, PolicePlaced(Actor(actorType=officer), crossing))

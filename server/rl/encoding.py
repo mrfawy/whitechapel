@@ -97,9 +97,9 @@ class Encoding:
         self.nPolice = self.C + 2 * self.S
         self.DECLARE, self.SKIP = 3 * self.S, 3 * self.S + 1
         self.red = np.zeros(self.S, np.float32)
-        self.red[[s.idx for s in gf.getMarkedSpots_red()]] = 1
+        self.red[[s.idx for s in gf.getRedSpots()]] = 1
         self.yellow = np.zeros(self.C, np.float32)
-        self.yellow[[c.idx for c in gf.getMarkedSpots_yellow()]] = 1
+        self.yellow[[c.idx for c in gf.getYellowCrossings()]] = 1
         d = gf.board.spotDistances.astype(np.float32)  # spot-to-spot path lengths
         self.distance = np.minimum(d / gf.board.longestPath, 1.0)  # unreachable -> 1
 

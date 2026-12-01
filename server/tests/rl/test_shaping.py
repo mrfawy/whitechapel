@@ -44,13 +44,18 @@ def playRandomly(env, seed: int, onDecision=None) -> dict:
 # ---------- the crossing-to-spot distances ----------
 
 
+def nearestSpotDistance(gf, spot, crossing) -> int:
+    """How far a spot is from the nearest spot next to a crossing."""
+    return min(gf.dist(spot, s) for s in gf.adjSpots(crossing))
+
+
 def test_crossing_distances_agree_with_the_graph(gf):
     d = gf.board.crossingDistances
     rng = random.Random(0)
     crossings = [c for c in gf.getAllCrossings() if gf.adjSpots(c)]
     for c in rng.sample(crossings, 40):
         for s in rng.sample(gf.getAllSpots(), 40):
-            assert d[c.idx, s.idx] == gf.distToAgent(s, c)
+            assert d[c.idx, s.idx] == nearestSpotDistance(gf, s, c)
 
 
 def test_a_crossing_is_next_to_the_spots_around_it(gf):
@@ -86,7 +91,7 @@ def test_police_jack_distance_is_minus_the_nearest_officers_normalised_path(gf):
         env.reset(seed=seed)
         tf = env.game.trackingFacade
         jack = tf.getJackLoc()
-        nearest = min(gf.distToAgent(jack, tf.getPoliceLocation(Actor(actorType=a))) for a in OFFICERS)
+        nearest = min(nearestSpotDistance(gf, jack, tf.getPoliceLocation(Actor(actorType=a))) for a in OFFICERS)
         assert shaper.potential(env.game) == pytest.approx(-nearest / gf.board.longestPath)
         assert -1.0 <= shaper.potential(env.game) <= 0.0
 

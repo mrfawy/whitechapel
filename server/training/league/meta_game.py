@@ -18,9 +18,15 @@ class MetaGame:
     police: list[Player]
     wins: np.ndarray
 
+    @staticmethod
+    def isComplete(jacks: list[Player], police: list[Player], matches: list[Match]) -> bool:
+        """Whether every pair of these players has played (a table can be made)."""
+        played = {(m.jackId, m.policeId) for m in matches if m.games}
+        return all((jack.id, cop.id) in played for jack in jacks for cop in police)
+
     @classmethod
     def of(cls, jacks: list[Player], police: list[Player], matches: list[Match]) -> "MetaGame":
-        """The table for these players; every pair must have played."""
+        """The table for these players; every pair must have played (isComplete)."""
         played: dict[tuple[int, int], list[int]] = {}
         for m in matches:
             games, won = played.get((m.jackId, m.policeId), [0, 0])

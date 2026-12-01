@@ -13,6 +13,7 @@ import dataclasses
 import re
 
 from training import paths
+from training.console import logToConsole
 from training.league.deployment import export
 from training.league.league import League
 from training.league.league_config import LeagueConfig
@@ -20,30 +21,11 @@ from training.league.registry import Registry
 from training.league.standings import standings
 from training.network_arguments import addNetworkArguments, networkSpecOf
 
-HELP = {
-    "budget": "decisions per training run (each side and role, each generation)",
-    "epoch": "decisions between the training run's own evaluations",
-    "envs": "parallel envs for training",
-    "trainEval": "games per evaluation inside a training run",
-    "evalGames": "games per evaluation match (the meta-game table)",
-    "maxNetworks": "networks kept per side (bots, the latest main and the current exploiter are never pruned)",
-    "pruneAfter": "only a network outside the Nash mix now and at the start of this many generations is pruned",
-    "seed": "base seed",
-    "imports": "checkpoints that join the population when the league starts (any shape)",
-    "startJack": "checkpoint Jack's main starts from in generation 1 (default: a plain network)",
-    "startPolice": "checkpoint the police's main starts from in generation 1 (default: a plain network)",
-    "nashShare": "share of a main's opponent mix drawn by the other side's Nash mix",
-    "mainShare": "... against the other side's current main",
-    "exploiterShare": "... against the other side's current exploiter",
-    "uniformShare": "... against every member of the other side alike",
-    "exploiters": "train an exploiter per side every generation",
-    "exploiterTarget": "an exploiter restarts from scratch once it beats the main this often ...",
-    "exploiterSpan": "... or after this many generations",
-}
 
-
-def main(argv=None):
+def main(argv: list[str] | None = None) -> None:
+    logToConsole()
     defaults = LeagueConfig()
+    options = [f for f in dataclasses.fields(LeagueConfig) if "help" in f.metadata]
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--name", default=defaults.name, help="league name: its data is in training/leagues/<name>/")
     p.add_argument("--generations", type=int, default=0, help="how many to run (0: forever)")
@@ -55,32 +37,28 @@ def main(argv=None):
     )
     # the plain networks (a run keeps its parent's): the league hands the spec on
     addNetworkArguments(p, "the plain networks'")
-    for f in dataclasses.fields(LeagueConfig):
-        if f.name in ("name", "dir", "network"):
-            continue
+    for f in options:
         flag = "--" + re.sub(r"([A-Z])", r"-\1", f.name).lower()  # evalGames -> --eval-games
-        default = getattr(defaults, f.name)
+        default, text = getattr(defaults, f.name), f.metadata["help"]
         if isinstance(default, list):
-            p.add_argument(flag, nargs="*", default=default, dest=f.name, help=HELP.get(f.name))
+            p.add_argument(flag, nargs="*", default=default, dest=f.name, help=text)
         elif isinstance(default, bool):
-            p.add_argument(
-                flag, action=argparse.BooleanOptionalAction, default=default, dest=f.name, help=HELP.get(f.name)
-            )
+            p.add_argument(flag, action=argparse.BooleanOptionalAction, default=default, dest=f.name, help=text)
         else:
-            p.add_argument(flag, type=type(default), default=default, dest=f.name, help=HELP.get(f.name))
+            valueType = str if default is None else type(default)  # a checkpoint, or none
+            p.add_argument(flag, type=valueType, default=default, dest=f.name, help=text)
     args = p.parse_args(argv)
 
     config = LeagueConfig(
-        network=networkSpecOf(args),
-        **{f.name: getattr(args, f.name) for f in dataclasses.fields(LeagueConfig) if f.name not in ("dir", "network")},
+        name=args.name, network=networkSpecOf(args), **{f.name: getattr(args, f.name) for f in options}
     )
-    if args.status:
-        print(standings(Registry(paths.registryPath(config.dir))))
-        return
-    if args.best:
-        print(export(Registry(paths.registryPath(config.dir)), paths.DEPLOY / config.name))
-        return
-    League(config, log=lambda line: print(line, flush=True)).run(args.generations)
+    with Registry(paths.registryPath(config.folder)) as registry:
+        if args.status:
+            print(standings(registry))
+        elif args.best:
+            print(export(registry, paths.DEPLOY / config.name))
+        else:
+            League(config, registry).run(args.generations)
 
 
 if __name__ == "__main__":

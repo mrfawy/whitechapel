@@ -11,7 +11,8 @@ from training.league.models import Base, BestResponse, Flag, Generation, Match, 
 
 class Registry:
     """The league's records in one sqlite file: players, matches, generations
-    and their best responses.
+    and their best responses. A context manager: `with Registry(path) as registry:`
+    closes it at the end.
 
     Every write is one transaction (one commit), so a crash leaves the file
     consistent and the league resumes from it (doc/rl-review.md R6.3).
@@ -27,6 +28,12 @@ class Registry:
     def close(self):
         self.session.close()
         self.engine.dispose()
+
+    def __enter__(self) -> "Registry":
+        return self
+
+    def __exit__(self, *exception) -> None:
+        self.close()
 
     # ---------- players ----------
 
@@ -46,8 +53,8 @@ class Registry:
         self._commit()
         return player
 
-    def player(self, id: int) -> Player:
-        return self.session.get(Player, id)
+    def player(self, playerId: int) -> Player:
+        return self.session.get_one(Player, playerId)
 
     def players(self, side: Side | None = None, activeOnly: bool = True) -> list[Player]:
         query = select(Player).order_by(Player.id)
@@ -71,13 +78,13 @@ class Registry:
     def setEquilibrium(self, equilibrium: Equilibrium):
         """Every active player's rating and weight, in one transaction."""
         for side in Side:
-            for id, weight in equilibrium.weights[side].items():
-                player = self.player(id)
-                player.weight, player.rating = weight, equilibrium.ratings[side][id]
+            for playerId, weight in equilibrium.weights[side].items():
+                player = self.player(playerId)
+                player.weight, player.rating = weight, equilibrium.ratings[side][playerId]
         self._commit()
 
-    def retire(self, id: int):
-        self.player(id).active = False
+    def retire(self, playerId: int):
+        self.player(playerId).active = False
         self._commit()
 
     # ---------- matches ----------
@@ -86,16 +93,16 @@ class Registry:
         """A match and the games it adds to both players, in one transaction."""
         match = Match(jackId=jack, policeId=police, games=games, jackWins=jackWins, arrests=arrests, seed=seed)
         self.session.add(match)
-        for id in (jack, police):
-            self.player(id).games += games
+        for playerId in (jack, police):
+            self.player(playerId).games += games
         self._commit()
         return match
 
-    def matches(self, after: int = 0) -> list[Match]:
-        return list(self.session.scalars(select(Match).where(Match.id > after).order_by(Match.id)))
+    def matches(self) -> list[Match]:
+        return list(self.session.scalars(select(Match).order_by(Match.id)))
 
     def matchCount(self) -> int:
-        return self.session.scalar(select(func.count()).select_from(Match))
+        return self.session.scalar(select(func.count()).select_from(Match)) or 0
 
     def hasMatch(self, jack: int, police: int) -> bool:
         query = select(Match.id).where(Match.jackId == jack, Match.policeId == police).limit(1)
@@ -122,8 +129,8 @@ class Registry:
             self._commit()
         return generation
 
-    def finishGeneration(self, id: int, value: float):
-        generation = self.session.get(Generation, id)
+    def finishGeneration(self, generationId: int, value: float):
+        generation = self.session.get_one(Generation, generationId)
         generation.value, generation.finished = value, datetime.now()
         self._commit()
 
@@ -135,8 +142,8 @@ class Registry:
 
     def recordStartMix(self, generation: int, weights: dict[int, float]):
         """The Nash mix the generation starts from: every active player's weight, by id."""
-        for id, weight in weights.items():
-            self.session.merge(StartMix(generationId=generation, playerId=id, weight=weight))
+        for playerId, weight in weights.items():
+            self.session.merge(StartMix(generationId=generation, playerId=playerId, weight=weight))
         self._commit()
 
     def startMix(self, generation: int) -> dict[int, float]:
@@ -177,10 +184,10 @@ class Registry:
         self._commit()
         return response
 
-    def finishResponse(self, id: int, run: str, path: str, trainRate: float, randomRate: float):
-        response = self.session.get(BestResponse, id)
+    def finishResponse(self, responseId: int, run: str, path: str, lastRate: float, randomRate: float):
+        response = self.session.get_one(BestResponse, responseId)
         response.run, response.path = run, path
-        response.trainRate, response.randomRate, response.trained = trainRate, randomRate, datetime.now()
+        response.lastRate, response.randomRate, response.trained = lastRate, randomRate, datetime.now()
         self._commit()
 
     def addChampion(self, response: BestResponse) -> Player:

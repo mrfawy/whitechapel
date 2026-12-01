@@ -8,6 +8,14 @@ from rl.whole_game import playWholeGame
 from training.league.match_result import MatchResult
 
 
+def matchSeed(jackId: int, policeId: int) -> int:
+    """The first game's seed of a match between two league players: the same
+    pairing always gets the same games. Note: pairs collide once a police id
+    passes 1000 (~250 generations); changing the formula would change which
+    games new pairs play (doc/refactor-plan.md, bugs)."""
+    return 100_000 + 1_000 * jackId + policeId
+
+
 def play(jack: Policy, police: Policy, games: int, seed: int) -> MatchResult:
     """`games` whole games, seeds seed, seed+1, …; the same seeds give the same setups."""
     if jack.side != Side.jack or police.side != Side.police:

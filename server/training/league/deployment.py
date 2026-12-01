@@ -14,13 +14,13 @@ from pathlib import Path
 
 from rl.paths import checkpointPath
 from rl.side import Side
-from training.league.models import Player, Role
+from training.league.deployment_score import DeploymentScore
+from training.league.models import Role
 from training.league.registry import Registry
 
 
-def deploymentScores(registry: Registry, side: Side) -> list[tuple[Player, float, float, int]]:
-    """(main snapshot, worst case, average, opponents played) for the side's
-    active mains, best worst case first (then best average)."""
+def deploymentScores(registry: Registry, side: Side) -> list[DeploymentScore]:
+    """The side's active mains, best worst case first (then best average, then oldest)."""
     mains = {p.id: p for p in registry.players(side) if p.role == Role.main}
     results: dict[int, dict[int, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
     for m in registry.matches():
@@ -31,11 +31,11 @@ def deploymentScores(registry: Registry, side: Side) -> list[tuple[Player, float
             results[main][opponent][0] += m.games
             results[main][opponent][1] += won
     scores = []
-    for id, main in mains.items():
-        rates = [won / games for games, won in results[id].values() if games]
+    for mainId, main in mains.items():
+        rates = [won / games for games, won in results[mainId].values() if games]
         if rates:
-            scores.append((main, min(rates), sum(rates) / len(rates), len(rates)))
-    return sorted(scores, key=lambda s: (-s[1], -s[2], s[0].id))
+            scores.append(DeploymentScore(main, min(rates), sum(rates) / len(rates), len(rates)))
+    return sorted(scores, key=lambda s: (-s.worstCase, -s.average, s.player.id))
 
 
 def export(registry: Registry, dest: Path) -> str:
@@ -51,11 +51,14 @@ def export(registry: Registry, dest: Path) -> str:
         if not scores:
             lines.append(f"{side.value}: no main yet")
             continue
-        main, worst, average, opponents = scores[0]
+        pick = scores[0]
+        main = pick.player
+        if main.path is None:
+            raise ValueError(f"{main.name} has no checkpoint")
         shutil.copyfile(checkpointPath(main.path), dest / f"{side.value}.pt")
         lines.append(
-            f"{side.value}: {main.name} (generation {main.generation}), worst case {worst:.0%}, "
-            f"average {average:.0%} over {opponents} opponents, rating {main.rating:.0%}; from {main.path}"
+            f"{side.value}: {main.name} (generation {main.generation}), worst case {pick.worstCase:.0%}, "
+            f"average {pick.average:.0%} over {pick.opponents} opponents, rating {main.rating:.0%}; from {main.path}"
         )
     summary = "\n".join(lines)
     (dest / "pick.txt").write_text(summary + "\n")

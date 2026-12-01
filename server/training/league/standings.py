@@ -12,10 +12,9 @@ def standings(registry: Registry) -> str:
     checkpoint path (for `make watch`); then each side's best mains for
     deployment (training/league/deployment.py)."""
     jacks, police = registry.players(Side.jack), registry.players(Side.police)
-    try:
-        table = MetaGame.of(jacks, police, registry.matches())
-    except ValueError:  # some pairs haven't played yet (a generation in progress)
-        table = None
+    matches = registry.matches()
+    # while some pairs haven't played yet (a generation in progress) there's no table
+    table = MetaGame.of(jacks, police, matches) if MetaGame.isComplete(jacks, police, matches) else None
     lines = []
     for side, members in ((Side.jack, jacks), (Side.police, police)):
         lines.append(f"{side.value}:   rating  weight   worst  role")
@@ -30,8 +29,9 @@ def standings(registry: Registry) -> str:
             lines.append(
                 f"{side.value} deployment pick (worst case against every opponent played):   worst  average  opponents"
             )
-            for p, worst, average, opponents in scores[:5]:
-                lines.append(f"  {worst:6.0%}  {average:6.0%}  {opponents:4d}  {p.name}  {p.path}")
+            for s in scores[:5]:
+                p = s.player
+                lines.append(f"  {s.worstCase:6.0%}  {s.average:6.0%}  {s.opponents:4d}  {p.name}  {p.path}")
     finished = registry.generations(finishedOnly=True)
     value = f", Jack's equilibrium win rate {finished[-1].value:.0%}" if finished else ""
     lines.append(f"{len(finished)} generations{value}, {registry.matchCount()} matches")

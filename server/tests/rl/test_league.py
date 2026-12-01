@@ -6,6 +6,7 @@ The meta-solver (nash, meta_game), the registry, a main's opponent mix
 (tests/rl/league_fakes), its records, the CLI, and the opponent mix
 (PolicyMix). No test trains a network."""
 
+import logging
 import math
 import pickle
 import random
@@ -27,19 +28,18 @@ from rl.networks import NetworkKind, NetworkSpec
 from rl.paths import SERVER, portable
 from rl.policies import PolicyMix, make, names
 from rl.side import Side
-from tests.rl.league_fakes import CachedPolicies, FakeMatches, FakeTrainer, FixedPolicy, specOf
+from tests.rl.league_fakes import FakeMatches, FakeTrainer, FixedPolicy, ScriptedLeague, specOf
 from training import paths
 from training.league import __main__ as cli
-from training.league import league as leagueModule
 from training.league import matches, nash
 from training.league.deployment import deploymentScores, export
 from training.league.equilibrium import Equilibrium
-from training.league.league import MIN_WEIGHT, League
+from training.league.league import League
 from training.league.league_config import LeagueConfig
-from training.league.matches import play as playRealMatch  # before any test replaces matches.play
 from training.league.meta_game import MetaGame
-from training.league.mixes import mainMix
+from training.league.mixes import MIN_WEIGHT, mainMix
 from training.league.models import BestResponse, Generation, Match, Player, PlayerKind, Role
+from training.league.pruning import pruned
 from training.league.registry import Registry
 from training.league.standings import standings
 
@@ -50,6 +50,12 @@ from training.league.standings import standings
 def tensorBoardInTmp(tmp_path, monkeypatch):
     """League runs write their TensorBoard scalars under tmp_path, never training/logs/tb."""
     monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
+
+
+@pytest.fixture(autouse=True)
+def leagueLog(caplog):
+    """The league's log lines are in caplog.messages."""
+    caplog.set_level(logging.INFO, logger="training")
 
 
 def isNetwork(spec: str) -> bool:
@@ -108,26 +114,20 @@ def laterChampionsAreStronger(spec: str) -> float:
 
 def newLeague(
     tmp_path: Path,
-    monkeypatch,
     score=penniesScore,
     play: FakeMatches | None = None,
     trainer: FakeTrainer | None = None,
     name: str = "test",
+    location: Path | None = None,
     **config,
-) -> League:
-    """A league in tmp_path/league with scripted matches and training, making
-    each player's policy once. The fakes are on `.play` and `.fakeTrainer`, the
-    log lines on `.lines`."""
-    play = play or FakeMatches(score)
-    monkeypatch.setattr(matches, "play", play)
-    monkeypatch.setattr(leagueModule, "make", CachedPolicies())
-    trainer = trainer or FakeTrainer(tmp_path / "runs")
+) -> ScriptedLeague:
+    """A league in tmp_path/league (or `location`) with scripted matches and
+    training, making each player's policy once; its registry is open."""
     config.setdefault("evalGames", 10)
     config.setdefault("network", NetworkSpec(hidden=8))
-    lines: list[str] = []
-    league = League(LeagueConfig(name=name, dir=tmp_path / "league", **config), trainer=trainer, log=lines.append)
-    league.play, league.fakeTrainer, league.lines = play, trainer, lines
-    return league
+    leagueConfig = LeagueConfig(name=name, location=location or tmp_path / "league", **config)
+    registry = Registry(paths.registryPath(leagueConfig.folder))
+    return ScriptedLeague(leagueConfig, registry, play or FakeMatches(score), trainer or FakeTrainer(tmp_path / "runs"))
 
 
 def saveCheckpoint(path: Path, side: Side, hidden: int = 8, layers: int = 2) -> Path:
@@ -423,7 +423,7 @@ def test_registry_add_match_adds_the_games_to_both_players(tmp_path):
         (jack.id, police.id, 10, 7, 2, 123),
         (jack.id, police.id, 4, 0, 4, 124),
     ]
-    assert [m.seed for m in r.matches(after=r.matches()[0].id)] == [124]
+    assert [m.seed for m in r.matches()[1:]] == [124]
     assert (r.player(jack.id).games, r.player(police.id).games, r.player(other.id).games) == (14, 14, 0)
 
 
@@ -479,7 +479,7 @@ def test_registry_finish_response_records_the_run(tmp_path):
     assert response.trained is None
     r.finishResponse(response.id, "run-7", "run-7/best.pt", 0.61, 0.2)
     done = r.response(generation.id, Side.police)
-    assert (done.run, done.path, done.trainRate, done.randomRate) == ("run-7", "run-7/best.pt", 0.61, 0.2)
+    assert (done.run, done.path, done.lastRate, done.randomRate) == ("run-7", "run-7/best.pt", 0.61, 0.2)
     assert done.trained is not None and done.championId is None
 
 
@@ -670,8 +670,8 @@ def test_main_mix_needs_a_positive_share_with_somebody_in_it():
 # ---------- 5. bootstrap ----------
 
 
-def test_bootstrap_adds_every_bot_of_both_sides(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch)
+def test_bootstrap_adds_every_bot_of_both_sides(tmp_path):
+    lg = newLeague(tmp_path)
     lg.bootstrap()
     r = lg.registry
     for side in Side:
@@ -680,13 +680,13 @@ def test_bootstrap_adds_every_bot_of_both_sides(tmp_path, monkeypatch):
     assert r.flag("bootstrapped")
 
 
-def test_bootstrap_plays_every_pair_once_and_solves(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, evalGames=10)
+def test_bootstrap_plays_every_pair_once_and_solves(tmp_path):
+    lg = newLeague(tmp_path, evalGames=10)
     lg.bootstrap()
     r = lg.registry
     jacks, police = r.players(Side.jack), r.players(Side.police)
-    assert len(lg.play.calls) == r.matchCount() == len(jacks) * len(police) == 8
-    assert sorted(lg.play.calls) == sorted((j.spec, p.spec) for j in jacks for p in police)
+    assert len(lg.fakeMatches.calls) == r.matchCount() == len(jacks) * len(police) == 8
+    assert sorted(lg.fakeMatches.calls) == sorted((j.spec, p.spec) for j in jacks for p in police)
     assert len({m.seed for m in r.matches()}) == r.matchCount()  # every pairing its own games
     assert all(j.games == 10 * len(police) for j in jacks) and all(p.games == 10 * len(jacks) for p in police)
     # the pennies equilibrium, stored as weights and ratings
@@ -700,10 +700,10 @@ def test_bootstrap_plays_every_pair_once_and_solves(tmp_path, monkeypatch):
     assert {p.name: p.rating for p in police} == pytest.approx({"heuristic": 0.52, "random": 0.52})
 
 
-def test_bootstrap_adds_imports_with_their_side_name_and_portable_path(tmp_path, monkeypatch):
+def test_bootstrap_adds_imports_with_their_side_name_and_portable_path(tmp_path):
     jackImport = saveCheckpoint(tmp_path / "seeds" / "jack-run-a" / "best.pt", Side.jack)
     policeImport = saveCheckpoint(tmp_path / "seeds" / "police-seed.pt", Side.police)
-    lg = newLeague(tmp_path, monkeypatch, imports=[str(jackImport), str(policeImport)])
+    lg = newLeague(tmp_path, imports=[str(jackImport), str(policeImport)])
     lg.bootstrap()
     r = lg.registry
     [jack] = networks(r, Side.jack)
@@ -711,7 +711,7 @@ def test_bootstrap_adds_imports_with_their_side_name_and_portable_path(tmp_path,
     assert (jack.name, jack.path, jack.generation) == ("import-jack-run-a", portable(jackImport), None)
     assert (police.name, police.path, police.generation) == ("import-police-seed", portable(policeImport), None)
     assert r.hasMatch(jack.id, police.id) and r.matchCount() == 5 * 3
-    assert (str(jackImport), str(policeImport)) in lg.play.calls
+    assert (str(jackImport), str(policeImport)) in lg.fakeMatches.calls
 
 
 def test_an_imports_name_is_its_run_folder_or_its_file_name():
@@ -720,37 +720,37 @@ def test_an_imports_name_is_its_run_folder_or_its_file_name():
     assert League._importName(Path("seeds/strong.pt")) == "import-strong"
 
 
-def test_bootstrap_twice_does_nothing(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch)
+def test_bootstrap_twice_does_nothing(tmp_path):
+    lg = newLeague(tmp_path)
     lg.bootstrap()
     before = [(p.id, p.name, p.rating, p.weight, p.games) for p in lg.registry.players(activeOnly=False)]
     lg.bootstrap()
     lg.registry.close()
-    again = newLeague(tmp_path, monkeypatch, play=lg.play)
+    again = newLeague(tmp_path, play=lg.fakeMatches)
     again.bootstrap()
     after = [(p.id, p.name, p.rating, p.weight, p.games) for p in again.registry.players(activeOnly=False)]
-    assert after == before and again.registry.matchCount() == len(lg.play.calls) == 8
+    assert after == before and again.registry.matchCount() == len(lg.fakeMatches.calls) == 8
 
 
-def test_bootstrap_resumes_after_a_crashed_match(tmp_path, monkeypatch):
+def test_bootstrap_resumes_after_a_crashed_match(tmp_path):
     crashing = FakeMatches(penniesScore, failAt=lambda jack, police, played: played == 5)
-    lg = newLeague(tmp_path, monkeypatch, play=crashing)
+    lg = newLeague(tmp_path, play=crashing)
     with pytest.raises(RuntimeError, match="match crashed"):
         lg.bootstrap()
     assert lg.registry.matchCount() == 5 and not lg.registry.flag("bootstrapped")
     lg.registry.close()
 
-    lg = newLeague(tmp_path, monkeypatch)
+    lg = newLeague(tmp_path)
     lg.bootstrap()
     r = lg.registry
-    assert len(lg.play.calls) == 3  # only the pairs that hadn't met
+    assert len(lg.fakeMatches.calls) == 3  # only the pairs that hadn't met
     assert r.matchCount() == 8 and len(r.players(activeOnly=False)) == 6  # no bot added twice
     assert r.flag("bootstrapped")
 
 
-def test_imports_of_another_network_shape_play_alongside_the_plain_networks(tmp_path, monkeypatch):
+def test_imports_of_another_network_shape_play_alongside_the_plain_networks(tmp_path):
     twoLayers = saveCheckpoint(tmp_path / "seeds" / "old-jack" / "best.pt", Side.jack, hidden=8, layers=2)
-    lg = newLeague(tmp_path, monkeypatch, imports=[str(twoLayers)], network=NetworkSpec(hidden=8, layers=3))
+    lg = newLeague(tmp_path, imports=[str(twoLayers)], network=NetworkSpec(hidden=8, layers=3))
     lg.run(generations=1)
     r = lg.registry
     imported = next(p for p in networks(r, Side.jack) if p.name == "import-old-jack")
@@ -759,15 +759,15 @@ def test_imports_of_another_network_shape_play_alongside_the_plain_networks(tmp_
     assert torch.load(policeMain.path)["layers"] == 3  # a copy of the plain police network
     assert r.hasMatch(imported.id, policeMain.id)
     # the league's matches were scripted: one real game between the two shapes
-    result = playRealMatch(make(Side.jack, imported.spec), make(Side.police, policeMain.spec), games=1, seed=3)
+    result = matches.play(make(Side.jack, imported.spec), make(Side.police, policeMain.spec), games=1, seed=3)
     assert result.games == 1
 
 
 # ---------- 6. a generation ----------
 
 
-def test_a_generation_trains_both_mains_then_both_exploiters_jack_first(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, name="order")
+def test_a_generation_trains_both_mains_then_both_exploiters_jack_first(tmp_path):
+    lg = newLeague(tmp_path, name="order")
     lg.run(generations=1)
     calls = lg.fakeTrainer.calls
     assert [(c.generation, c.side, c.role) for c in calls] == [
@@ -780,8 +780,8 @@ def test_a_generation_trains_both_mains_then_both_exploiters_jack_first(tmp_path
     assert [c.runPrefix for c in calls] == ["league-order-g1"] * 2 + ["league-order-g1-exploiter"] * 2
 
 
-def test_without_exploiters_a_generation_trains_only_the_mains(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, exploiters=False)
+def test_without_exploiters_a_generation_trains_only_the_mains(tmp_path):
+    lg = newLeague(tmp_path, exploiters=False)
     lg.run(generations=2)
     r = lg.registry
     assert [(c.generation, c.side, c.role) for c in lg.fakeTrainer.calls] == [
@@ -795,8 +795,8 @@ def test_without_exploiters_a_generation_trains_only_the_mains(tmp_path, monkeyp
     assert all(r.latestChampion(side, Role.exploiter) is None for side in Side)
 
 
-def test_with_only_the_nash_share_a_main_trains_against_the_other_sides_equilibrium_mix(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, **{**NO_SHARES, "nashShare": 1.0})
+def test_with_only_the_nash_share_a_main_trains_against_the_other_sides_equilibrium_mix(tmp_path, caplog):
+    lg = newLeague(tmp_path, **{**NO_SHARES, "nashShare": 1.0})
     lg.run(generations=1)
     jackCall, policeCall = callsOf(lg.fakeTrainer, Role.main)
     # the pennies equilibrium of the bots; the Jacks without weight are left out
@@ -804,12 +804,12 @@ def test_with_only_the_nash_share_a_main_trains_against_the_other_sides_equilibr
     assert jackCall.mix.weights == pytest.approx([0.7, 0.3])
     assert [specOf(m) for m in policeCall.mix.members] == ["evasive", "wander"]
     assert policeCall.mix.weights == pytest.approx([0.4, 0.6])
-    assert any("against heuristic 70%, random 30%" in line for line in lg.lines)
+    assert any("against heuristic 70%, random 30%" in line for line in caplog.messages)
 
 
-def test_in_the_first_generation_a_mains_mix_is_its_nash_and_uniform_shares(tmp_path, monkeypatch):
+def test_in_the_first_generation_a_mains_mix_is_its_nash_and_uniform_shares(tmp_path, caplog):
     """No main or exploiter has joined yet: their shares go to the others (Nash 0.4 and everyone 0.2, of 0.6)."""
-    lg = newLeague(tmp_path, monkeypatch)
+    lg = newLeague(tmp_path)
     lg.run(generations=1)
     jackCall, policeCall = callsOf(lg.fakeTrainer, Role.main)
     assert mixOf(jackCall) == pytest.approx(
@@ -823,15 +823,13 @@ def test_in_the_first_generation_a_mains_mix_is_its_nash_and_uniform_shares(tmp_
             "shortest_path": (0.2 / 4) / 0.6,
         }
     )
-    assert any("against heuristic 63%, random 37%" in line for line in lg.lines)
+    assert any("against heuristic 63%, random 37%" in line for line in caplog.messages)
 
 
-def test_a_mains_nash_share_is_the_equilibrium_from_the_start_of_the_generation(tmp_path, monkeypatch):
+def test_a_mains_nash_share_is_the_equilibrium_from_the_start_of_the_generation(tmp_path):
     """The police main trains against the same Jack mix as before Jack's main
     trained; in every generation the mix holds exactly the opponents with weight."""
-    lg = newLeague(
-        tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger), **{**NO_SHARES, "nashShare": 1.0}
-    )
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), **{**NO_SHARES, "nashShare": 1.0})
     lg.bootstrap()
     for generation in (1, 2, 3):
         startWeights = {side: weightsNow(lg.registry, side) for side in Side}
@@ -843,10 +841,8 @@ def test_a_mains_nash_share_is_the_equilibrium_from_the_start_of_the_generation(
 
 
 @pytest.mark.parametrize("exploiters", [True, False])
-def test_a_mains_mix_puts_the_main_and_exploiter_shares_on_the_other_sides_previous_snapshots(
-    tmp_path, monkeypatch, exploiters
-):
-    lg = newLeague(tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger), exploiters=exploiters)
+def test_a_mains_mix_puts_the_main_and_exploiter_shares_on_the_other_sides_previous_snapshots(tmp_path, exploiters):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), exploiters=exploiters)
     lg.run(generations=1)
     r = lg.registry
     start = {side: weightsNow(r, side) for side in Side}
@@ -863,8 +859,8 @@ def test_a_mains_mix_puts_the_main_and_exploiter_shares_on_the_other_sides_previ
         assert mixOf(call) == pytest.approx({spec: w / total for spec, w in expected.items()})
 
 
-def test_the_first_generation_starts_from_plain_networks_of_the_configured_shape(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, network=NetworkSpec(hidden=8, layers=1))
+def test_the_first_generation_starts_from_plain_networks_of_the_configured_shape(tmp_path):
+    lg = newLeague(tmp_path, network=NetworkSpec(hidden=8, layers=1))
     lg.run(generations=1)
     r = lg.registry
     assert len(lg.fakeTrainer.calls) == 4
@@ -884,16 +880,16 @@ def test_the_first_generation_starts_from_plain_networks_of_the_configured_shape
     assert all(p.kind == PlayerKind.bot for p in r.players(activeOnly=False) if p.generation is None)
 
 
-def test_the_plain_networks_are_whatever_kind_the_spec_names(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, network=NetworkSpec(NetworkKind.gat, hidden=8, layers=1))
+def test_the_plain_networks_are_whatever_kind_the_spec_names(tmp_path):
+    lg = newLeague(tmp_path, network=NetworkSpec(NetworkKind.gat, hidden=8, layers=1))
     lg.run(generations=1)
     for side in Side:
         checkpoint = torch.load(tmp_path / "league" / f"plain-{side.value}.pt")
         assert (checkpoint["net"], checkpoint["hidden"], checkpoint["layers"]) == ("gat", 8, 1)
 
 
-def test_later_generations_mains_continue_from_the_sides_latest_main(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch)
+def test_later_generations_mains_continue_from_the_sides_latest_main(tmp_path):
+    lg = newLeague(tmp_path)
     lg.run(generations=3)
     r = lg.registry
     for call in callsOf(lg.fakeTrainer, Role.main)[2:]:
@@ -906,10 +902,10 @@ def test_later_generations_mains_continue_from_the_sides_latest_main(tmp_path, m
 
 
 @pytest.mark.parametrize("side", list(Side))
-def test_a_start_checkpoint_is_where_that_sides_main_starts_in_the_first_generation_only(tmp_path, monkeypatch, side):
+def test_a_start_checkpoint_is_where_that_sides_main_starts_in_the_first_generation_only(tmp_path, side):
     start = saveCheckpoint(tmp_path / "seeds" / f"start-{side.value}" / "best.pt", side, hidden=8, layers=2)
     option = "startJack" if side == Side.jack else "startPolice"
-    lg = newLeague(tmp_path, monkeypatch, network=NetworkSpec(hidden=8, layers=3), **{option: str(start)})
+    lg = newLeague(tmp_path, network=NetworkSpec(hidden=8, layers=3), **{option: str(start)})
     lg.run(generations=2)
     r = lg.registry
     plain = {s: portable(tmp_path / "league" / f"plain-{s.value}.pt") for s in Side}
@@ -924,8 +920,8 @@ def test_a_start_checkpoint_is_where_that_sides_main_starts_in_the_first_generat
     assert all(p.path != portable(start) for p in r.players(activeOnly=False))  # the start isn't a player
 
 
-def test_the_trainer_gets_the_league_training_args(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, name="args", budget=3000, epoch=5000, envs=3, trainEval=4, seed=40)
+def test_the_trainer_gets_the_league_training_args(tmp_path):
+    lg = newLeague(tmp_path, name="args", budget=3000, epoch=5000, envs=3, trainEval=4, seed=40)
     lg.run(generations=2)
     # seed + 4 * generation, + 1 for the police, + 2 for an exploiter
     seeds = {
@@ -953,13 +949,13 @@ def test_the_trainer_gets_the_league_training_args(tmp_path, monkeypatch):
         assert call.runPrefix == f"league-args-g{call.generation}" + (
             "-exploiter" if call.role == Role.exploiter else ""
         )
-    lg = newLeague(tmp_path / "small-epoch", monkeypatch, budget=3000, epoch=1000)
+    lg = newLeague(tmp_path / "small-epoch", budget=3000, epoch=1000)
     lg.run(generations=1)
     assert lg.fakeTrainer.calls[0].config.epoch == 1000
 
 
-def test_an_exploiter_trains_only_against_the_other_sides_new_main(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger))
+def test_an_exploiter_trains_only_against_the_other_sides_new_main(tmp_path, caplog):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
     lg.run(generations=3)
     r = lg.registry
     exploiterCalls = callsOf(lg.fakeTrainer, Role.exploiter)
@@ -970,7 +966,7 @@ def test_an_exploiter_trains_only_against_the_other_sides_new_main(tmp_path, mon
         assert call.mix.side == call.side.opponent
         assert mixOf(call) == pytest.approx({target.spec: 1.0})
         assert any(
-            f"{call.side.value} exploiter" in line and f"against {target.name} 100%" in line for line in lg.lines
+            f"{call.side.value} exploiter" in line and f"against {target.name} 100%" in line for line in caplog.messages
         )
 
 
@@ -982,8 +978,8 @@ def exploiterParents(registry: Registry, side: Side) -> list[int | None]:
     ]
 
 
-def test_an_exploiter_starts_from_scratch_after_exploiter_span_runs(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, exploiterSpan=2)  # rate 0.5: never reaches the target
+def test_an_exploiter_starts_from_scratch_after_exploiter_span_runs(tmp_path):
+    lg = newLeague(tmp_path, exploiterSpan=2)  # rate 0.5: never reaches the target
     lg.run(generations=5)
     r = lg.registry
     for side in Side:
@@ -1008,20 +1004,20 @@ def ratesByRole(main: float, exploiter: Callable[[int], float]) -> Callable[[int
     return rate
 
 
-def test_an_exploiter_starts_from_scratch_once_its_last_run_reached_the_target(tmp_path, monkeypatch):
+def test_an_exploiter_starts_from_scratch_once_its_last_run_reached_the_target(tmp_path):
     rates = {1: 0.7, 2: 0.69, 3: 0.9, 4: 0.1}  # the target is 0.7: reached in generations 1 and 3
     trainer = FakeTrainer(tmp_path / "runs", rate=ratesByRole(0.95, rates.get))
-    lg = newLeague(tmp_path, monkeypatch, trainer=trainer)
+    lg = newLeague(tmp_path, trainer=trainer)
     lg.run(generations=4)
     r = lg.registry
     for side in Side:
         assert exploiterParents(r, side) == [None, None, 2, None]
-        assert [b.trainRate for b in r.responses(side, Role.exploiter)] == [0.7, 0.69, 0.9, 0.1]
+        assert [b.lastRate for b in r.responses(side, Role.exploiter)] == [0.7, 0.69, 0.9, 0.1]
         assert [b.parentId is None for b in r.responses(side, Role.main)] == [True, False, False, False]
 
 
-def test_both_mains_and_both_exploiters_join_with_their_role_and_play_every_opponent(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, name="join", evalGames=6)
+def test_both_mains_and_both_exploiters_join_with_their_role_and_play_every_opponent(tmp_path, caplog):
+    lg = newLeague(tmp_path, name="join", evalGames=6)
     lg.bootstrap()
     r = lg.registry
     before = {(m.jackId, m.policeId) for m in r.matches()}
@@ -1035,18 +1031,17 @@ def test_both_mains_and_both_exploiters_join_with_their_role_and_play_every_oppo
         assert snapshot.path == portable(tmp_path / "runs" / snapshot.name / "last.pt")  # the end of the run
         assert r.response(1, side, role).championId == snapshot.id
         assert snapshot.games == 6 * len(r.players(side.opponent))
-        assert f"generation 1: {side.value} {role.value} {snapshot.name} joins" in lg.lines
+        assert f"generation 1: {side.value} {role.value} {snapshot.name} joins" in caplog.messages
     assert all(p.role is None for p in r.players() if p.kind == PlayerKind.bot)
-    new = [(m.jackId, m.policeId) for m in r.matches(after=seen)]
+    new = [(m.jackId, m.policeId) for m in (m for m in r.matches() if m.id > seen)]
     allPairs = {(j.id, p.id) for j in r.players(Side.jack) for p in r.players(Side.police)}
     assert sorted(new) == sorted(allPairs - before)  # every new pair once, the snapshots' own matches too
-    assert all(m.games == 6 for m in r.matches(after=seen))
+    assert all(m.games == 6 for m in (m for m in r.matches() if m.id > seen))
 
 
-def test_a_generation_stores_ratings_weights_and_its_value(tmp_path, monkeypatch):
+def test_a_generation_stores_ratings_weights_and_its_value(tmp_path, caplog):
     lg = newLeague(
         tmp_path,
-        monkeypatch,
         score=byStrength(laterChampionsAreStronger),
         trainer=FakeTrainer(tmp_path / "runs", rate=0.75, randomRate=0.25),
     )
@@ -1061,16 +1056,16 @@ def test_a_generation_stores_ratings_weights_and_its_value(tmp_path, monkeypatch
     generations = r.generations()
     assert [g.id for g in generations] == [1, 2] and all(g.finished is not None for g in generations)
     assert generations[-1].value == pytest.approx(equilibrium.value)
-    assert len(r.responses()) == 8 and all((b.trainRate, b.randomRate) == (0.75, 0.25) for b in r.responses())
-    assert any("generation 2 done: Jack's equilibrium win rate" in line for line in lg.lines)
+    assert len(r.responses()) == 8 and all((b.lastRate, b.randomRate) == (0.75, 0.25) for b in r.responses())
+    assert any("generation 2 done: Jack's equilibrium win rate" in line for line in caplog.messages)
 
 
 # ---------- 7. resume ----------
 
 
-def test_resume_after_a_crash_in_the_police_mains_training_trains_only_what_is_left(tmp_path, monkeypatch):
+def test_resume_after_a_crash_in_the_police_mains_training_trains_only_what_is_left(tmp_path, caplog):
     trainer = FakeTrainer(tmp_path / "runs", failOnce={(1, Side.police, Role.main)})
-    lg = newLeague(tmp_path, monkeypatch, trainer=trainer)
+    lg = newLeague(tmp_path, trainer=trainer)
     with pytest.raises(RuntimeError, match="training crashed"):
         lg.run(generations=1)
     r = lg.registry
@@ -1079,8 +1074,9 @@ def test_resume_after_a_crash_in_the_police_mains_training_trains_only_what_is_l
     assert r.responses(role=Role.exploiter) == []
     jackRun = r.response(1, Side.jack).run
     r.close()
+    caplog.clear()
 
-    lg = newLeague(tmp_path, monkeypatch, trainer=trainer)
+    lg = newLeague(tmp_path, trainer=trainer)
     lg.run(generations=1)
     r = lg.registry
     assert [(c.generation, c.side, c.role) for c in trainer.calls] == [
@@ -1101,12 +1097,12 @@ def test_resume_after_a_crash_in_the_police_mains_training_trains_only_what_is_l
         "league-test-g1-jack",
         "league-test-g1-police",
     ]
-    assert not any("bootstrap" in line for line in lg.lines)
+    assert not any("bootstrap" in line for line in caplog.messages)
 
 
-def test_resume_after_a_crash_in_an_exploiters_training_trains_only_that_exploiter(tmp_path, monkeypatch):
+def test_resume_after_a_crash_in_an_exploiters_training_trains_only_that_exploiter(tmp_path):
     trainer = FakeTrainer(tmp_path / "runs", failOnce={(1, Side.police, Role.exploiter)})
-    lg = newLeague(tmp_path, monkeypatch, trainer=trainer)
+    lg = newLeague(tmp_path, trainer=trainer)
     with pytest.raises(RuntimeError, match="training crashed"):
         lg.run(generations=1)
     r = lg.registry
@@ -1117,7 +1113,7 @@ def test_resume_after_a_crash_in_an_exploiters_training_trains_only_that_exploit
     assert r.response(1, Side.police, Role.exploiter).run is None and r.generations()[0].finished is None
     r.close()
 
-    lg = newLeague(tmp_path, monkeypatch, trainer=trainer)
+    lg = newLeague(tmp_path, trainer=trainer)
     lg.run(generations=1)
     r = lg.registry
     assert [(c.generation, c.side, c.role) for c in trainer.calls[4:]] == [(1, Side.police, Role.exploiter)]
@@ -1130,11 +1126,11 @@ def test_resume_after_a_crash_in_an_exploiters_training_trains_only_that_exploit
     assert [g.id for g in r.generations()] == [1] and r.generations()[0].finished is not None
 
 
-def test_resume_after_a_crash_in_the_matches_plays_only_the_missing_pairs(tmp_path, monkeypatch):
+def test_resume_after_a_crash_in_the_matches_plays_only_the_missing_pairs(tmp_path):
     crashing = FakeMatches(
         penniesScore, failAt=lambda jack, police, played: generationOf(jack) == 1 and police == "random"
     )
-    lg = newLeague(tmp_path, monkeypatch, play=crashing)
+    lg = newLeague(tmp_path, play=crashing)
     with pytest.raises(RuntimeError, match="match crashed"):
         lg.run(generations=1)
     r = lg.registry
@@ -1142,11 +1138,11 @@ def test_resume_after_a_crash_in_the_matches_plays_only_the_missing_pairs(tmp_pa
     played = {(m.jackId, m.policeId) for m in r.matches()}
     r.close()
 
-    lg = newLeague(tmp_path, monkeypatch, trainer=lg.fakeTrainer)
+    lg = newLeague(tmp_path, trainer=lg.fakeTrainer)
     lg.run(generations=1)
     r = lg.registry
     allPairs = {(j.id, p.id) for j in r.players(Side.jack) for p in r.players(Side.police)}
-    assert len(lg.play.calls) == len(allPairs - played)  # only the missing pairs
+    assert len(lg.fakeMatches.calls) == len(allPairs - played)  # only the missing pairs
     assert r.matchCount() == len(allPairs)
     assert len(champions(r, 1)) == 4 and len(lg.fakeTrainer.calls) == 4  # no retraining, no duplicates
     assert [g.id for g in r.generations()] == [1] and r.generations()[0].finished is not None
@@ -1166,8 +1162,29 @@ def startMixes(r: Registry, mixes: list[dict[int, float]]) -> Generation:
     return generation
 
 
-def test_pruning_lets_a_side_exceed_max_networks_only_by_networks_not_yet_settled_out(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger), maxNetworks=3, pruneAfter=2)
+def test_pruned_are_the_lowest_rated_of_the_networks_settled_outside_the_mix():
+    a, b, c, d = networks = transientPlayers(Side.jack, 4, firstId=1)
+    weights = {a.id: 0.0, b.id: 0.0, c.id: 0.0, d.id: 1.0}  # d is in the mix now
+    ratings = {a.id: 0.5, b.id: 0.1, c.id: 0.3, d.id: 0.9}
+    out = {p.id: 0.0 for p in networks}
+    assert pruned(networks, set(), weights, ratings, [out, out], maxNetworks=2) == [b, c]
+    assert pruned(networks, set(), weights, ratings, [out], maxNetworks=1) == [b, c, a]
+    assert pruned(networks, {b.id}, weights, ratings, [out], maxNetworks=2) == [c, a]  # protected: never
+    assert pruned(networks, set(), weights, ratings, [out], maxNetworks=4) == []
+
+
+def test_pruned_networks_were_outside_the_mix_at_the_start_of_every_recent_generation():
+    a, b, c = networks = transientPlayers(Side.police, 3, firstId=1)
+    now = {a.id: 0.0, b.id: 0.0, c.id: MIN_WEIGHT / 2}  # below MIN_WEIGHT counts as outside
+    ratings = {a.id: 0.1, b.id: 0.2, c.id: 0.3}
+    earlier = {a.id: 0.0, b.id: 0.3, c.id: 0.0}  # b was in the mix a generation ago
+    newcomer = {a.id: 0.0, b.id: 0.0}  # c wasn't in the population yet: not settled out
+    assert pruned(networks, set(), now, ratings, [newcomer, earlier], maxNetworks=0) == [a]
+    assert pruned(networks, set(), now, ratings, [], maxNetworks=0) == [a, b, c]  # no history to wait for
+
+
+def test_pruning_lets_a_side_exceed_max_networks_only_by_networks_not_yet_settled_out(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), maxNetworks=3, pruneAfter=2)
     counts = []
     for _generation in range(1, 8):
         lg.run(generations=1)
@@ -1183,8 +1200,8 @@ def test_pruning_lets_a_side_exceed_max_networks_only_by_networks_not_yet_settle
     assert all(len(networks(lg.registry, side, activeOnly=False)) == 14 for side in Side)
 
 
-def test_pruning_drops_only_networks_settled_outside_the_mix_lowest_rated_first(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, maxNetworks=2, pruneAfter=3)
+def test_pruning_drops_only_networks_settled_outside_the_mix_lowest_rated_first(tmp_path, caplog):
+    lg = newLeague(tmp_path, maxNetworks=2, pruneAfter=3)
     r = lg.registry
     latest = addChampion(r, Side.jack, "latest")
     bot = r.addPlayer(Side.jack, PlayerKind.bot, "evasive")
@@ -1222,12 +1239,12 @@ def test_pruning_drops_only_networks_settled_outside_the_mix_lowest_rated_first(
     lg._prune(Side.jack, equilibrium, generation)
     assert [p.name for p in networks(r, Side.jack)] == ["latest", "in-low", "in-high", "lately-in", "newcomer"]
     assert r.player(bot.id).active  # bots are never pruned
-    retired = [line for line in lg.lines if "pruned" in line]
+    retired = [line for line in caplog.messages if "pruned" in line]
     assert [line.split()[1] for line in retired] == ["out-low", "out-high"]  # lowest rated first
 
 
-def test_pruning_never_drops_the_latest_main_or_the_current_exploiter(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, maxNetworks=0, pruneAfter=1)
+def test_pruning_never_drops_the_latest_main_or_the_current_exploiter(tmp_path):
+    lg = newLeague(tmp_path, maxNetworks=0, pruneAfter=1)
     r = lg.registry
     oldMain = addChampion(r, Side.jack, "main-1")
     oldExploiter = addChampion(r, Side.jack, "exploiter-2", role=Role.exploiter)
@@ -1250,8 +1267,8 @@ def test_pruning_never_drops_the_latest_main_or_the_current_exploiter(tmp_path, 
     assert r.player(policeExploiter.id).active  # the other side is left alone
 
 
-def test_pruning_counts_only_networks(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, maxNetworks=2, pruneAfter=1)
+def test_pruning_counts_only_networks(tmp_path):
+    lg = newLeague(tmp_path, maxNetworks=2, pruneAfter=1)
     r = lg.registry
     bots = [r.addPlayer(Side.police, PlayerKind.bot, name) for name in names(Side.police)]
     first = r.addPlayer(Side.police, PlayerKind.network, "first", path="first.pt")
@@ -1272,8 +1289,8 @@ def test_pruning_counts_only_networks(tmp_path, monkeypatch):
     assert r.player(jack.id).active  # the other side is left alone
 
 
-def test_each_generation_records_the_mix_it_starts_from(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger))
+def test_each_generation_records_the_mix_it_starts_from(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
     lg.run(generations=2)
     r = lg.registry
     for g in (1, 2):
@@ -1285,16 +1302,14 @@ def test_each_generation_records_the_mix_it_starts_from(tmp_path, monkeypatch):
     assert lg._startMix(r.openGeneration()) == r.startMix(3)  # recorded once: a resumed generation reuses it
 
 
-def test_a_young_league_prunes_nothing(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger), maxNetworks=0, pruneAfter=3)
+def test_a_young_league_prunes_nothing(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), maxNetworks=0, pruneAfter=3)
     lg.run(generations=2)  # nobody has been outside the mix at the start of three generations yet
     assert all(len(networks(lg.registry, side)) == 4 for side in Side)
 
 
-def test_pruning_never_drops_a_bot_the_latest_main_or_the_current_exploiter_in_a_league(tmp_path, monkeypatch):
-    lg = newLeague(
-        tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger), maxNetworks=0, exploiterSpan=2, pruneAfter=1
-    )
+def test_pruning_never_drops_a_bot_the_latest_main_or_the_current_exploiter_in_a_league(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), maxNetworks=0, exploiterSpan=2, pruneAfter=1)
     lg.run(generations=4)
     r = lg.registry
     for side in Side:
@@ -1315,9 +1330,9 @@ def standingsRows(text: str, side: Side) -> list[list[str]]:
     return [line.split() for line in lines[start:end]]
 
 
-def test_standings_list_each_side_best_first_with_worst_case_role_and_path(tmp_path, monkeypatch):
+def test_standings_list_each_side_best_first_with_worst_case_role_and_path(tmp_path):
     jackImport = saveCheckpoint(tmp_path / "seeds" / "jack-seed.pt", Side.jack)
-    lg = newLeague(tmp_path, monkeypatch, score=byStrength(laterChampionsAreStronger), imports=[str(jackImport)])
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), imports=[str(jackImport)])
     lg.bootstrap()
     assert standings(lg.registry).splitlines()[-1] == "0 generations, 10 matches"
     lg.run(generations=1)
@@ -1394,9 +1409,9 @@ def tensorBoardEvents(tmp_path: Path, name: str):
     return events
 
 
-def test_tensorboard_records_the_league_curves(tmp_path, monkeypatch):
+def test_tensorboard_records_the_league_curves(tmp_path):
     trainer = FakeTrainer(tmp_path / "runs", rate=ratesByRole(0.7, lambda generation: 0.6), randomRate=0.2)
-    lg = newLeague(tmp_path, monkeypatch, name="tb", score=exploitersBeatTheMains, trainer=trainer)
+    lg = newLeague(tmp_path, name="tb", score=exploitersBeatTheMains, trainer=trainer)
     lg.run(generations=2)
     r = lg.registry
     events = tensorBoardEvents(tmp_path, "tb")
@@ -1443,8 +1458,8 @@ def test_tensorboard_records_the_league_curves(tmp_path, monkeypatch):
     assert all(last(f"yardstick/police_vs_{name}") == pytest.approx(0.8) for name in names(Side.jack))
 
 
-def test_tensorboard_without_exploiters_records_no_exploiter_curves(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, name="tb-mains", score=networkVsBots, exploiters=False)
+def test_tensorboard_without_exploiters_records_no_exploiter_curves(tmp_path):
+    lg = newLeague(tmp_path, name="tb-mains", score=networkVsBots, exploiters=False)
     lg.run(generations=1)
     tags = set(tensorBoardEvents(tmp_path, "tb-mains").Tags()["scalars"])
     assert not any("exploit" in tag for tag in tags)
@@ -1463,7 +1478,7 @@ def test_tensorboard_without_exploiters_records_no_exploiter_curves(tmp_path, mo
 def recordLeagueRuns(runs: list) -> Callable:
     """Stands in for League in the CLI: records (config, generations) instead of running."""
 
-    def makeLeague(config, log):
+    def makeLeague(config, registry):
         def run(generations):
             runs.append((config, generations))
 
@@ -1480,7 +1495,7 @@ def test_cli_imports_take_several_checkpoints(tmp_path, monkeypatch):
     cli.main(["--name", "plain"])
     (config, generations), (plain, forever) = runs
     assert config.imports == ["a.pt", "b/best.pt"] and generations == 2
-    assert config.maxNetworks == 5 and config.dir == tmp_path / "leagues" / "cli"
+    assert config.maxNetworks == 5 and config.folder == tmp_path / "leagues" / "cli"
     assert plain.imports == [] and forever == 0 and plain.network == NetworkSpec() and plain.trainEval == 40
 
 
@@ -1522,7 +1537,7 @@ def test_cli_sets_the_roles_start_checkpoints_and_shares(tmp_path, monkeypatch):
     assert not config.exploiters and (config.startJack, config.startPolice) == ("seeds/jack.pt", "seeds/cop.pt")
     assert (config.exploiterTarget, config.exploiterSpan, config.nashShare, config.uniformShare) == (0.8, 5, 0.5, 0.0)
     assert (config.mainShare, config.exploiterShare) == (0.2, 0.2)
-    assert defaults.exploiters and (defaults.startJack, defaults.startPolice) == ("", "")
+    assert defaults.exploiters and (defaults.startJack, defaults.startPolice) == (None, None)
     assert (defaults.nashShare, defaults.mainShare, defaults.exploiterShare, defaults.uniformShare) == (
         0.4,
         0.2,
@@ -1545,6 +1560,13 @@ def test_cli_status_prints_the_standings(tmp_path, monkeypatch, capsys):
 
 
 # ---------- PolicyMix and matches ----------
+
+
+def plainNetwork(folder: Path, side: Side) -> Path:
+    """A small network with random weights, saved as a checkpoint."""
+    path = folder / f"plain-{side.value}.pt"
+    Checkpoint.new(side, NetworkSpec(hidden=8), {"run": path.stem}).save(path)
+    return path
 
 
 def test_policy_mix_draws_one_member_per_episode_and_pickles():
@@ -1604,20 +1626,14 @@ def test_policy_mix_reads_the_belief_iff_a_member_does(tmp_path):
     assert not PolicyMix([make(Side.police, "random")], [1]).readsBelief
     assert PolicyMix([make(Side.police, "random"), make(Side.police, "heuristic")], [9, 1]).readsBelief
     assert not PolicyMix([make(Side.jack, n) for n in names(Side.jack)], [1] * len(names(Side.jack))).readsBelief
-    lg = League(
-        LeagueConfig(name="test-mix", dir=tmp_path, network=NetworkSpec(hidden=8)), trainer=None, log=lambda line: None
-    )
-    police = make(Side.police, str(lg._plainPath(Side.police)))
-    jack = make(Side.jack, str(lg._plainPath(Side.jack)))
+    police = make(Side.police, str(plainNetwork(tmp_path, Side.police)))
+    jack = make(Side.jack, str(plainNetwork(tmp_path, Side.jack)))
     assert PolicyMix([make(Side.police, "random"), police], [1, 1]).readsBelief
     assert not PolicyMix([make(Side.jack, "random"), jack], [1, 1]).readsBelief
 
 
 def test_policy_mix_plays_real_games_and_pickles(tmp_path):
-    lg = League(
-        LeagueConfig(name="test-mix", dir=tmp_path, network=NetworkSpec(hidden=8)), trainer=None, log=lambda line: None
-    )
-    net = make(Side.police, str(lg._plainPath(Side.police)))
+    net = make(Side.police, str(plainNetwork(tmp_path, Side.police)))
     mix = PolicyMix([make(Side.police, "heuristic"), net], [1, 1])
     copy = pickle.loads(pickle.dumps(mix))
     assert copy.weights == mix.weights and [m.name for m in copy.members] == [m.name for m in mix.members]
@@ -1641,78 +1657,76 @@ def test_checkpoint_paths_inside_server_are_recorded_relative(tmp_path):
 # ---------- the deployment pick ----------
 
 
-def test_deployment_scores_rate_every_active_main_against_every_opponent_it_played(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=networkVsBots, exploiters=False)
+def test_deployment_scores_rate_every_active_main_against_every_opponent_it_played(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots, exploiters=False)
     lg.run(generations=2)
     r = lg.registry
     scores = deploymentScores(r, Side.jack)
-    assert {p.id for p, _, _, _ in scores} == {p.id for p in r.players(Side.jack) if p.role == Role.main}
-    for main, worst, average, opponents in scores:  # random police 80%, heuristic 30%, police networks 50%
-        played = {m.policeId for m in r.matches() if m.jackId == main.id}
-        assert opponents == len(played)
-        assert worst == pytest.approx(0.3)
-        assert 0.3 < average < 0.8
+    assert {s.player.id for s in scores} == {p.id for p in r.players(Side.jack) if p.role == Role.main}
+    for score in scores:  # random police 80%, heuristic 30%, police networks 50%
+        played = {m.policeId for m in r.matches() if m.jackId == score.player.id}
+        assert score.opponents == len(played)
+        assert score.worstCase == pytest.approx(0.3)
+        assert 0.3 < score.average < 0.8
 
 
-def test_deployment_scores_count_opponents_since_pruned(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=networkVsBots, maxNetworks=2, pruneAfter=1)
+def test_deployment_scores_count_opponents_since_pruned(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots, maxNetworks=2, pruneAfter=1)
     lg.run(generations=3)
     r = lg.registry
-    for main, _, _, opponents in deploymentScores(r, Side.police):
-        played = {m.jackId for m in r.matches() if m.policeId == main.id}
-        assert opponents == len(played) > len(r.players(Side.jack))  # some opponents were pruned since
+    for score in deploymentScores(r, Side.police):
+        played = {m.jackId for m in r.matches() if m.policeId == score.player.id}
+        assert score.opponents == len(played) > len(r.players(Side.jack))  # some opponents were pruned since
 
 
-def test_deployment_scores_leave_out_pruned_mains(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=networkVsBots, maxNetworks=0, pruneAfter=1)
+def test_deployment_scores_leave_out_pruned_mains(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots, maxNetworks=0, pruneAfter=1)
     lg.run(generations=3)
     r = lg.registry
     for side in Side:
         mains = [p for p in r.players(side, activeOnly=False) if p.role == Role.main]
         retired = {p.id for p in mains if not p.active}
         assert retired  # some mains were pruned ...
-        assert {p.id for p, _, _, _ in deploymentScores(r, side)} == {
-            p.id for p in mains if p.active
-        }  # ... and left out
+        assert {s.player.id for s in deploymentScores(r, side)} == {p.id for p in mains if p.active}  # ... and left out
 
 
-def test_deployment_scores_put_the_best_worst_case_first(tmp_path, monkeypatch):
+def test_deployment_scores_put_the_best_worst_case_first(tmp_path):
     def laterPoliceMainsHoldBetter(jack: str, police: str) -> float:
         generation = generationOf(police)
         if generation is not None and "/runs/" in police and "exploiter" not in police:
             return 0.6 - 0.2 * generation  # generation 1 concedes 40%, generation 2 concedes 20%
         return networkVsBots(jack, police)
 
-    lg = newLeague(tmp_path, monkeypatch, score=laterPoliceMainsHoldBetter, exploiters=False)
+    lg = newLeague(tmp_path, score=laterPoliceMainsHoldBetter, exploiters=False)
     lg.run(generations=2)
     scores = deploymentScores(lg.registry, Side.police)
-    assert [p.generation for p, _, _, _ in scores] == [2, 1]
-    assert [worst for _, worst, _, _ in scores] == [pytest.approx(0.8), pytest.approx(0.6)]
+    assert [s.player.generation for s in scores] == [2, 1]
+    assert [s.worstCase for s in scores] == [pytest.approx(0.8), pytest.approx(0.6)]
 
 
-def test_export_copies_each_sides_pick_with_a_summary(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=networkVsBots)
+def test_export_copies_each_sides_pick_with_a_summary(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots)
     lg.run(generations=2)
     r = lg.registry
     summary = export(r, tmp_path / "deploy")
     for side in Side:
-        pick, worst, _, _ = deploymentScores(r, side)[0]
+        pick = deploymentScores(r, side)[0]
         copied = tmp_path / "deploy" / f"{side.value}.pt"
-        assert copied.read_bytes() == Path(pick.path).read_bytes()
-        assert f"{side.value}: {pick.name}" in summary and f"worst case {worst:.0%}" in summary
+        assert copied.read_bytes() == Path(str(pick.player.path)).read_bytes()
+        assert f"{side.value}: {pick.player.name}" in summary and f"worst case {pick.worstCase:.0%}" in summary
     assert (tmp_path / "deploy" / "pick.txt").read_text() == summary + "\n"
 
 
-def test_export_before_any_generation_says_so(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch)
+def test_export_before_any_generation_says_so(tmp_path):
+    lg = newLeague(tmp_path)
     lg.bootstrap()
     summary = export(lg.registry, tmp_path / "deploy")
     assert "jack: no main yet" in summary and "police: no main yet" in summary
     assert not (tmp_path / "deploy" / "jack.pt").exists()
 
 
-def test_standings_list_the_deployment_pick(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, score=networkVsBots, exploiters=False)
+def test_standings_list_the_deployment_pick(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots, exploiters=False)
     lg.run(generations=1)
     lines = standings(lg.registry).splitlines()
     header = next(i for i, line in enumerate(lines) if line.startswith("jack deployment pick"))
@@ -1726,10 +1740,9 @@ def test_standings_list_the_deployment_pick(tmp_path, monkeypatch):
 def test_cli_best_exports_the_pick(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     monkeypatch.setattr(paths, "DEPLOY", tmp_path / "deploy")
-    lg = newLeague(tmp_path, monkeypatch, score=networkVsBots, name="cli-best")
-    lg.config.dir = tmp_path / "leagues" / "cli-best"
-    lg.registry = Registry(paths.registryPath(lg.config.dir))
+    lg = newLeague(tmp_path, score=networkVsBots, name="cli-best", location=tmp_path / "leagues" / "cli-best")
     lg.run(generations=1)
+    lg.registry.close()
     cli.main(["--name", "cli-best", "--best"])
     out = capsys.readouterr().out
     assert "deployment pick" in out

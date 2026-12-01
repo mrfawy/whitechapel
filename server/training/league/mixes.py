@@ -3,6 +3,8 @@
 from training.league.league_config import LeagueConfig
 from training.league.models import Player
 
+MIN_WEIGHT = 1e-6  # below this, a player isn't part of a mix
+
 
 def mainMix(
     opponents: list[Player], nash: dict[int, float], main: Player | None, exploiter: Player | None, config: LeagueConfig
@@ -22,9 +24,9 @@ def mainMix(
         mass = sum(members.values())
         if share <= 0 or mass <= 0:
             continue
-        for id, w in members.items():
-            weights[id] += share * w / mass
+        for playerId, w in members.items():
+            weights[playerId] += share * w / mass
         total += share
     if total == 0:
         raise ValueError("a main's opponent mix needs a positive share with somebody in it")
-    return {id: w / total for id, w in weights.items()}
+    return {playerId: w / total for playerId, w in weights.items()}

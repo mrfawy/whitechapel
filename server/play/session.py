@@ -1,7 +1,7 @@
 import random
 
 from commands.command import Command
-from commands.game_commands import NightSetup, Noop
+from commands.game_commands import NightSetup
 from commands.police_commands import PoliceArrest, PoliceSearch
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
@@ -140,7 +140,7 @@ class Session:
         can be seen doing; searches and arrests still need their result)."""
         if self.sideToMove is None:
             return []
-        return [c for c in self.game.fsm.getAvailableCommands(Actor(actorType=self.actor)) if not isinstance(c, Noop)]
+        return self.game.fsm.getAvailableCommands(Actor(actorType=self.actor))
 
     def play(self, cmd: Command) -> list[str]:
         """Play a command for the side to move; returns why it's refused (empty: played)."""

@@ -1,5 +1,6 @@
 """Clues and Suspicion per the rulebook (p. 17; doc/rl-review.md G2, G3, S2)."""
 
+import pytest
 from pymitter import EventEmitter
 
 import fsm.clues_and_suspicion as clues
@@ -21,6 +22,7 @@ from events.jack_events import (
 from events.police_events import ArrestFailed, PolicePlaced
 from fsm.game_end_state import GameEndState
 from fsm.game_fsm import GameFSM
+from fsm.illegal_command import IllegalCommand
 from fsm.level_config import LevelConfig
 
 # police_1 on a crossing with 3 adjacent spots; the others on 2-spot crossings
@@ -93,8 +95,9 @@ def test_empty_search_continues_and_arrest_is_no_longer_allowed():
     cmds = s.getAvailableCommands(active(tf))
     assert all(isinstance(c, PoliceSearch) for c in cmds)
     assert sorted(c.at.id for c in cmds) == sorted(rest)
-    # an arrest now is illegal and ignored
-    s.processCmd(cmd(PoliceArrest, tf, gf, rest[0]), active(tf))
+    # an arrest now is illegal
+    with pytest.raises(IllegalCommand):
+        s.processCmd(cmd(PoliceArrest, tf, gf, rest[0]), active(tf))
     assert tf.getActiveActor().actorType == ActorType.police_1
     assert len(events) == 1
 
@@ -120,7 +123,8 @@ def test_search_ends_when_no_spot_is_left():
 
 def test_search_on_a_non_adjacent_spot_is_rejected():  # S2
     _, gf, tf, s, events = setup()
-    s.processCmd(cmd(PoliceSearch, tf, gf, "n406"), active(tf))
+    with pytest.raises(IllegalCommand):
+        s.processCmd(cmd(PoliceSearch, tf, gf, "n406"), active(tf))
     assert events == []
     assert tf.getActiveActor().actorType == ActorType.police_1
 

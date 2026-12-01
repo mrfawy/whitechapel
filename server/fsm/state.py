@@ -1,12 +1,10 @@
-import logging
-
 from pymitter import EventEmitter
 
 from commands.command import Command
-from commands.game_commands import Noop
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.tracking_facade import TrackingFacade
+from fsm.illegal_command import IllegalCommand
 
 
 class State:
@@ -16,10 +14,9 @@ class State:
         self.graphFacade = graphFacade
         self.id = -1
 
-    def processCmd(self, cmd, actor: Actor):
-        if isinstance(cmd, Noop):
-            logging.warning(f"{self} got NOOP, skipping....")
-            return
+    def processCmd(self, cmd: Command, actor: Actor):
+        """Play a command; raises IllegalCommand if the rules don't allow it now."""
+        raise IllegalCommand(cmd, self.getAvailableCommands(actor))
 
     def onEntry(self):
         pass
@@ -28,4 +25,5 @@ class State:
         pass
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
-        return [Noop()]
+        """What this actor may play now: nothing, unless a state says otherwise."""
+        return []

@@ -4,7 +4,6 @@ from pymitter import EventEmitter
 
 import fsm.hunting_the_monster as hunting
 from commands.command import Command
-from commands.game_commands import Noop
 from commands.jack_commands import (
     DeclareEscape,
     MoveJackAlley,
@@ -24,6 +23,7 @@ from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import ActorActivated, MultiSpotActivated
 from events.jack_events import JackArrivedHideout, JackHasNoValidMoves, JackMoved, MoveAdvanced
+from fsm.illegal_command import IllegalCommand
 from fsm.level_config import LevelConfig
 from fsm.state import State
 
@@ -84,7 +84,7 @@ class EscapeTheNight(State):
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
         """Jack's legal moves. A pure query: never changes the game (S1)."""
         if actor != self.trackingFacade.getActiveActor():
-            return [Noop()]
+            return []
         if self.levelConfig.jackReported:
             return self.reports()
         tf, gf = self.trackingFacade, self.graphFacade
@@ -116,8 +116,7 @@ class EscapeTheNight(State):
     def processReport(self, cmd: Command) -> State | None:
         legal = self.reports()
         if cmd not in legal:
-            logging.warning(f"illegal report {cmd}, expecting one of {legal}")
-            return None
+            raise IllegalCommand(cmd, legal)
         if isinstance(cmd, ReportJackStuck):
             emit(self.ee, JackHasNoValidMoves())
             return None
@@ -132,13 +131,12 @@ class EscapeTheNight(State):
 
     def processCmd(self, cmd: Command, actor: Actor):
         if actor != self.trackingFacade.getActiveActor():
-            return None
+            raise IllegalCommand(cmd, [], f"it is not {actor.actorType.value}'s turn")
         if self.levelConfig.jackReported:
             return self.processReport(cmd)
         legal = self.getAvailableCommands(actor)
         if cmd not in legal:
-            logging.warning(f"illegal command {cmd}, expecting one of {legal}")
-            return None
+            raise IllegalCommand(cmd, legal)
 
         if isinstance(cmd, DeclareEscape):
             self.declarePending = False

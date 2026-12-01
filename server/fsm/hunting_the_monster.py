@@ -5,7 +5,6 @@ from pymitter import EventEmitter
 
 import fsm.clues_and_suspicion as clues
 from commands.command import Command
-from commands.game_commands import Noop
 from commands.police_commands import MovePolice
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
@@ -14,6 +13,7 @@ from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.game_events import ActorActivated, MultiCrossingActivated
 from events.police_events import PoliceMoved
+from fsm.illegal_command import IllegalCommand
 from fsm.level_config import LevelConfig
 from fsm.state import State
 
@@ -58,9 +58,9 @@ class HuntingTheMonster(State):
         # one instance per round: unregister, or listeners pile up (S9)
         self.ee.off(PoliceMoved.id, self.onPoliceMoved)
 
-    def getAvailableCommands(self, actor: Actor) -> list[Command] | None:
+    def getAvailableCommands(self, actor: Actor) -> list[Command]:
         if actor != self.trackingFacade.getActiveActor():
-            return [Noop()]
+            return []
         tf = self.trackingFacade
         at = tf.getPoliceLocation(actor)
         if at is None:
@@ -69,22 +69,16 @@ class HuntingTheMonster(State):
         return [MovePolice(police=actor, to=c) for c in moves]
 
     def processCmd(self, cmd: Command, actor: Actor):
-        if actor != self.trackingFacade.getActiveActor():
-            return None
-        legal = self.getAvailableCommands(actor) or []
-        if isinstance(cmd, MovePolice) and cmd in legal:
-            # now move police
-            emit(self.ee, PoliceMoved(cmd.police, cmd.to))
-            self.refreshActiveCrossings()
-            # if last police moved, go next state
-            if cmd.police.actorType == OFFICERS[-1]:
-                return clues.CluesAndSuspicion(
-                    self.ee,
-                    self.trackingFacade,
-                    self.graphFacade,
-                    self.levelConfig,
-                )
-        else:
-            logging.warning(f"wrong command args {cmd},expecting {self.getAvailableCommands(actor)}, but got{cmd}")
-            super().processCmd(cmd, actor)
+        legal = self.getAvailableCommands(actor)
+        if not isinstance(cmd, MovePolice) or cmd not in legal:
+            raise IllegalCommand(cmd, legal)
+        emit(self.ee, PoliceMoved(cmd.police, cmd.to))
+        self.refreshActiveCrossings()
+        if cmd.police.actorType == OFFICERS[-1]:  # the last officer moved
+            return clues.CluesAndSuspicion(
+                self.ee,
+                self.trackingFacade,
+                self.graphFacade,
+                self.levelConfig,
+            )
         return None

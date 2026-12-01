@@ -5,7 +5,7 @@ from pymitter import EventEmitter
 
 import fsm.hunting_the_monster as hunting
 from commands.command import Command
-from commands.game_commands import BootstrapHell, NightSetup
+from commands.game_commands import NightSetup
 from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
 from components.graph.police_location import PoliceLocation
@@ -18,6 +18,7 @@ from events.jack_events import JackKilled, JackPlaced, JackSelectedHideout, Move
 from events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from events.police_events import PolicePlaced
 from fsm.escape_the_night import EscapeTheNight
+from fsm.illegal_command import IllegalCommand
 from fsm.level_config import LevelConfig
 from fsm.state import State
 
@@ -47,21 +48,15 @@ class Hell(State):
         logging.info("HELL")
         if self.levelConfig.setupEntered:
             return None  # wait for the night's NightSetup
-        return self.processCmd(BootstrapHell(), self.trackingFacade.getActiveActor())
-
-    def getAvailableCommands(self, actor: Actor) -> list[Command]:
-        return []  # an entered setup is one NightSetup, checked by setupErrors
+        return self.apply(self.randomSetup())
 
     def processCmd(self, cmd: Command, actor: Actor):
-        if isinstance(cmd, BootstrapHell):
-            return self.apply(self.randomSetup())
-        if isinstance(cmd, NightSetup):
-            errors = self.setupErrors(cmd)
-            if errors:
-                logging.warning(f"illegal setup: {'; '.join(errors)}")
-                return None
-            return self.apply(cmd)
-        return super().processCmd(cmd, actor)
+        if not isinstance(cmd, NightSetup):
+            raise IllegalCommand(cmd, [], "the night waits for its setup")
+        errors = self.setupErrors(cmd)  # an entered setup is one NightSetup, checked against the rules
+        if errors:
+            raise IllegalCommand(cmd, [], "; ".join(errors))
+        return self.apply(cmd)
 
     # ---------- what the rules allow ----------
 

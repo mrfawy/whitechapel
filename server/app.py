@@ -5,11 +5,13 @@ from flask import Flask
 from flask_socketio import SocketIO, emit, join_room
 from networkx.algorithms.flow import shortest_augmenting_path
 
+from commands.command import Command
 from commands.jack_commands import MoveJackNormal
 from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
 from fsm.hunting_the_monster import HuntingTheMonster
+from fsm.illegal_command import IllegalCommand
 from game import Game
 from web.graph_json import getGraphAsJson, getPathAsJson
 from web.shortest_paths import allShortestPaths
@@ -81,65 +83,39 @@ def boardJack():
         emit("board/jack", getGraphAsJson(game.graphFacade.jackGraph()), to=game.id)
 
 
+def play(cmd: Command):
+    """Play a command built from the client's input. An illegal one is answered
+    with a message; the game stays as it was."""
+    try:
+        game.fsm.processCmd(cmd, game.trackingFacade.getActiveActor())
+    except IllegalCommand as e:
+        emit("notify/toast", f"Not a legal move now{': ' + e.why if e.why else ''}")
+        return
+    emit("gameState", game.getGameState(), to=game.id)
+
+
 @socketio.on("move/jack")
 def moveJack(spotId):
-    global game
-
     if isinstance(game.fsm.currentState, EscapeTheNight):
-        game.fsm.processCmd(
-            MoveJackNormal(to=game.graphFacade.spot(spotId)),
-            game.trackingFacade.getActiveActor(),
-        )
-
-        emit("gameState", game.getGameState(), to=game.id)
+        play(MoveJackNormal(to=game.graphFacade.spot(spotId)))
 
 
 @socketio.on("move/police")
 def movePolice(crossId):
-    global game
-
     if isinstance(game.fsm.currentState, HuntingTheMonster):
-        game.fsm.processCmd(
-            MovePolice(
-                game.trackingFacade.getActiveActor(),
-                to=game.graphFacade.crossing(crossId),
-            ),
-            game.trackingFacade.getActiveActor(),
-        )
-
-        emit("gameState", game.getGameState(), to=game.id)
+        play(MovePolice(game.trackingFacade.getActiveActor(), to=game.graphFacade.crossing(crossId)))
 
 
 @socketio.on("search")
 def search(spotId):
-    global game
-
     if isinstance(game.fsm.currentState, CluesAndSuspicion):
-        game.fsm.processCmd(
-            PoliceSearch(
-                game.trackingFacade.getActiveActor(),
-                at=game.graphFacade.spot(spotId),
-            ),
-            game.trackingFacade.getActiveActor(),
-        )
-
-        emit("gameState", game.getGameState(), to=game.id)
+        play(PoliceSearch(game.trackingFacade.getActiveActor(), at=game.graphFacade.spot(spotId)))
 
 
 @socketio.on("arrest")
 def arrest(spotId):
-    global game
-
     if isinstance(game.fsm.currentState, CluesAndSuspicion):
-        game.fsm.processCmd(
-            PoliceArrest(
-                game.trackingFacade.getActiveActor(),
-                at=game.graphFacade.spot(spotId),
-            ),
-            game.trackingFacade.getActiveActor(),
-        )
-
-        emit("gameState", game.getGameState(), to=game.id)
+        play(PoliceArrest(game.trackingFacade.getActiveActor(), at=game.graphFacade.spot(spotId)))
 
 
 @socketio.on("degree")

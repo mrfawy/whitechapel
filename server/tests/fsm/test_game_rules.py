@@ -22,6 +22,7 @@ from fsm.game_fsm import GameFSM
 from fsm.game_options import GameOptions
 from fsm.hell import Hell
 from fsm.hunting_the_monster import HuntingTheMonster
+from fsm.illegal_command import IllegalCommand
 from fsm.level_config import LevelConfig
 from game import Game
 from tests.bounded import steps
@@ -102,7 +103,8 @@ def test_an_officer_moved_out_of_turn_is_refused():  # [16]: officers move in tu
     officer5 = Actor(actorType=ActorType.police_5)
     before = tf.getPoliceLocation(officer5)
     first = options(game)[0]  # a legal move of officer 1
-    act(game, MovePolice(officer5, first.to))
+    with pytest.raises(IllegalCommand):
+        act(game, MovePolice(officer5, first.to))
     assert tf.getPoliceLocation(officer5) == before
     assert isinstance(game.fsm.currentState, HuntingTheMonster)
     assert tf.getActiveActor().actorType == ActorType.police_1

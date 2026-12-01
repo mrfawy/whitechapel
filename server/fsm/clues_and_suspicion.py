@@ -5,7 +5,6 @@ from pymitter import EventEmitter
 
 import fsm.escape_the_night as escape
 from commands.command import Command
-from commands.game_commands import Noop
 from commands.police_commands import PoliceArrest, PoliceSearch
 from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
@@ -16,6 +15,7 @@ from events.emit import emit
 from events.game_events import ActorActivated, MultiSpotActivated
 from events.jack_events import ClueFound, EmptyFound, JackArrested
 from events.police_events import ArrestFailed
+from fsm.illegal_command import IllegalCommand
 from fsm.level_config import LevelConfig
 from fsm.state import State
 
@@ -77,7 +77,7 @@ class CluesAndSuspicion(State):
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
         if actor != self.trackingFacade.getActiveActor():
-            return [Noop()]
+            return []
         spots = self.choosableSpots()
         cmds: list[Command] = [PoliceSearch(police=actor, at=s) for s in spots]
         if not self.searching:
@@ -85,18 +85,13 @@ class CluesAndSuspicion(State):
         return cmds
 
     def processCmd(self, cmd: Command, actor: Actor):
-        if actor != self.trackingFacade.getActiveActor():
-            return None
-        if cmd not in self.getAvailableCommands(actor):
-            logging.warning(
-                f"illegal command {cmd} for {actor.actorType}, expecting one of {self.getAvailableCommands(actor)}"
-            )
-            return None
+        legal = self.getAvailableCommands(actor)
+        if not isinstance(cmd, (PoliceSearch, PoliceArrest)) or cmd not in legal:
+            raise IllegalCommand(cmd, legal)
 
         reported = self.levelConfig.jackReported
-        if reported and getattr(cmd, "clue" if isinstance(cmd, PoliceSearch) else "arrested") is None:
-            logging.warning(f"{cmd} needs its result: Jack is reported, so the engine can't tell")
-            return None
+        if reported and (cmd.clue if isinstance(cmd, PoliceSearch) else cmd.arrested) is None:
+            raise IllegalCommand(cmd, legal, "it needs its result: Jack is reported, so the engine can't tell")
         if isinstance(cmd, PoliceArrest):
             if cmd.arrested if reported else self.trackingFacade.getJackLoc() == cmd.at:
                 emit(self.ee, JackArrested())

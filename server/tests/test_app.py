@@ -63,6 +63,16 @@ def test_the_human_player_tools_answer(client):
     assert reply(client, "alley", a)["source"] == [a]
 
 
+def test_an_illegal_move_is_answered_and_changes_nothing(client):
+    game = server.game
+    gf, jack = game.graphFacade, game.trackingFacade.getJackLoc()
+    away = next(s for s in gf.getAllSpots() if s != jack and s not in gf.getAdjSpots(jack))
+    client.emit("move/jack", away.id)
+    toasts = [r["args"][0] for r in client.get_received() if r["name"] == "notify/toast"]
+    assert toasts and toasts[-1].startswith("Not a legal move now")
+    assert game.trackingFacade.getJackLoc() == jack
+
+
 def test_the_legacy_handlers_are_gone():
     handlers = set(server.socketio.server.handlers["/"])
     legacy = {

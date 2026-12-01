@@ -6,16 +6,6 @@ from components.graph.police_location import PoliceLocation
 
 
 @dataclass
-class Noop(Command):
-    """Nothing to do: what an actor who isn't acting now may play."""
-
-
-@dataclass
-class BootstrapHell(Command):
-    """Draw the night's setup at random (training)."""
-
-
-@dataclass
 class NightSetup(Command):
     """A night's setup, as entered at a physical board (GameOptions.setupEntered).
 

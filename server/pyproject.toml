@@ -19,7 +19,6 @@ server = [
     "flask-socketio>=5.3",
     "simple-websocket>=1.0",  # WebSockets for Flask-SocketIO's threading mode, under gunicorn's threads
     "gunicorn>=22",
-    "redis>=5",
 ]
 # the turn-based RL environment (PettingZoo AEC), without the training stack
 env = [

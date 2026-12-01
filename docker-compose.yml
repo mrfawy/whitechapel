@@ -1,4 +1,4 @@
-# The game: docker compose up (server, client, redis).
+# The game: docker compose up (server, client).
 # Training on this machine: make docker-run ARGS="league LEAGUE=… CURRICULUM=… NET=gat"
 # (CPU torch; for a GPU machine build the image with make docker-train TORCH=gpu, doc/rl-review.md Appendix D)
 
@@ -20,13 +20,6 @@ services:
       - "3000:3000"
     depends_on:
       - server
-
-  redis:
-    image: redis:latest
-    ports:
-      - "6379:6379"
-    environment:
-      - ALLOW_EMPTY_PASSWORD=yes
 
   train:
     profiles: ["train"]  # only with docker compose run train …

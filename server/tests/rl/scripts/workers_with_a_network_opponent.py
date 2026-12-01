@@ -17,9 +17,9 @@ from pathlib import Path
 
 import numpy as np
 
-from rl import checkpoints
+from rl.checkpoint import Checkpoint
 from rl.env import WhitechapelEnv
-from rl.networks import batch, build
+from rl.networks import NetworkKind, NetworkSpec, batch
 from rl.policies import make
 from rl.side import Side
 from rl.single_agent import SingleAgentEnv
@@ -29,12 +29,12 @@ from training.train import vectorEnv
 def main(checkpoint: Path):
     logging.disable(logging.WARNING)
     env = WhitechapelEnv()
-    space = env.observation_space(Side.police)
-    actor, critic = build("gnn", Side.police, space, env.action_space(Side.police).n, hidden=16, layers=2)
+    network = NetworkSpec(NetworkKind.gnn, hidden=16, layers=2)
+    actor, critic = network.build(Side.police, env.observation_space(Side.police), int(env.action_space(Side.police).n))
     env.reset(seed=1)
     for _ in range(3):  # the parent uses PyTorch first
         actor(batch(env.observe(Side.police)))
-    checkpoints.save(checkpoint, Side.police, actor, critic, "gnn", 16, 2, {})
+    Checkpoint.of(Side.police, network, actor, critic, {}).save(checkpoint)
 
     makeEnv = functools.partial(
         SingleAgentEnv, Side.jack, opponent=make(Side.police, str(checkpoint)), single_night=True

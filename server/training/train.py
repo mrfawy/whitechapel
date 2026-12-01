@@ -45,17 +45,18 @@ from tianshou.utils import TensorboardLogger
 from torch.distributions import Categorical
 from torch.utils.tensorboard import SummaryWriter
 
-from rl import checkpoints
-from rl.networks import NETS, build
+from rl.checkpoint import Checkpoint
+from rl.episode import Episode
+from rl.networks import NetworkSpec
 from rl.paths import checkpointPath
 from rl.policies import Policy, make, names
 from rl.reward_config import RewardConfig
 from rl.side import Side
 from rl.single_agent import SingleAgentEnv
 from training import paths
+from training.metric import Metric
+from training.network_arguments import addNetworkArguments, networkSpecOf
 from training.train_result import TrainResult
-
-METRICS = ("win", "arrest")
 
 
 def envFactory(
@@ -80,17 +81,7 @@ def vectorEnv(makeEnv: Callable[[], SingleAgentEnv], n: int) -> SubprocVectorEnv
     return SubprocVectorEnv([makeEnv for _ in range(n)], context="spawn")
 
 
-def rate(side: Side, metric: str, finished: int, jackWins: int, arrests: int) -> float:
-    """The learner's win rate, or the arrest rate, from the envs' counters."""
-    if not finished:
-        return 0.0
-    if metric == "arrest":
-        return arrests / finished
-    wins = jackWins if side == Side.jack else finished - jackWins
-    return wins / finished
-
-
-def randomRate(makeEnv, side: Side, metric: str, episodes: int, seed: int = 10_000) -> float:
+def randomRate(makeEnv, side: Side, metric: Metric, episodes: int, seed: int = 10_000) -> float:
     """The metric for a random learner against the same opponent: the baseline."""
     env = makeEnv()
     rng = random.Random(seed)
@@ -99,13 +90,12 @@ def randomRate(makeEnv, side: Side, metric: str, episodes: int, seed: int = 10_0
         done = False
         while not done:
             obs, _, done, _, _ = env.step(rng.choice(np.flatnonzero(obs["action_mask"])))
-    return rate(side, metric, env.finishedEpisodes, env.jackWins, env.arrests)
+    return metric.rate(side, env.finishedEpisodes, env.jackWins, env.arrests)
 
 
-def runName(args, side: Side, opponent: Policy) -> str:
+def runName(args, side: Side, network: NetworkSpec) -> str:
     against = Path(args.opponent).parent.name if args.opponent.endswith(".pt") else args.opponent
-    net = args.net + (str(args.layers) if args.net in ("gnn", "gat") else "")
-    name = f"{side.value}-vs-{against}-{net}-{args.episode}"
+    name = f"{side.value}-vs-{against}-{network.label}-{args.episode}"
     if args.fixed_seed is not None:
         name += f"-fixed{args.fixed_seed}"
     if args.init:
@@ -113,16 +103,15 @@ def runName(args, side: Side, opponent: Policy) -> str:
     return f"{name}-{datetime.now():%Y%m%d-%H%M%S}"
 
 
-def initFrom(args, side: Side) -> dict | None:
+def initFrom(args, side: Side) -> Checkpoint | None:
     """The checkpoint to start from (--init), checked to be this side's. Its
-    network shape replaces --net/--hidden/--layers."""
+    network shape wins over --net/--hidden/--layers."""
     if not args.init:
         return None
-    ck = torch.load(checkpointPath(args.init), map_location="cpu")
-    if Side(ck["side"]) != side:
-        raise SystemExit(f"{args.init} is a {ck['side']} checkpoint; this run trains {side.value}")
-    args.net, args.hidden, args.layers = ck.get("net", "mlp"), ck["hidden"], ck.get("layers", 0)
-    return ck
+    checkpoint = Checkpoint.load(checkpointPath(args.init))
+    if checkpoint.side != side:
+        raise ValueError(f"{args.init} is a {checkpoint.side.value} checkpoint; this run trains {side.value}")
+    return checkpoint
 
 
 def parseArgs(argv=None):
@@ -134,8 +123,8 @@ def parseArgs(argv=None):
         help=f"the other side's policy: a name (jack: {', '.join(names(Side.jack))}; "
         f"police: {', '.join(names(Side.police))}) or a checkpoint .pt",
     )
-    p.add_argument("--episode", choices=["night", "game"], default="night", help="one night or the whole game")
-    p.add_argument("--metric", choices=METRICS, default="win", help="learner win rate, or arrest rate")
+    p.add_argument("--episode", choices=[e.value for e in Episode], default="night", help="one night or the whole game")
+    p.add_argument("--metric", choices=[m.value for m in Metric], default="win", help="win rate or arrest rate")
     p.add_argument("--target", type=float, default=0.20, help="required gain over a random learner")
     p.add_argument("--pass-at", type=float, default=None, help="absolute rate to reach instead of --target")
     p.add_argument(
@@ -161,14 +150,7 @@ def parseArgs(argv=None):
         default=RewardConfig().police_distance,
         help="weight of the police's nearest-officer-to-Jack shaping (R5)",
     )
-    p.add_argument(
-        "--net",
-        choices=NETS,
-        default="gnn",
-        help="mlp (flat, B6), gnn (R3: neighbours averaged) or gat (R3: GATv2 attention)",
-    )
-    p.add_argument("--hidden", type=int, default=None, help="width (default: mlp 256, gnn 64)")
-    p.add_argument("--layers", type=int, default=2, help="gnn message-passing layers (0: per-node head)")
+    addNetworkArguments(p, "the new network's")
     p.add_argument(
         "--init",
         default=None,
@@ -181,9 +163,9 @@ def main(argv=None):
     args = parseArgs(argv)
     try:
         opponent = make(Side(args.side).opponent, args.opponent)
+        run(args, opponent)
     except ValueError as e:
         raise SystemExit(str(e)) from e
-    run(args, opponent)
 
 
 def run(args, opponent: Policy, runPrefix: str | None = None) -> TrainResult:
@@ -199,10 +181,11 @@ def run(args, opponent: Policy, runPrefix: str | None = None) -> TrainResult:
             police_location=0.0,
             police_hideout=0.0,
         )
-    makeEnv = envFactory(side, opponent, args.episode == "night", args.fixed_seed, rewards, belief)
+    makeEnv = envFactory(side, opponent, Episode(args.episode).singleNight, args.fixed_seed, rewards, belief)
 
     torch.manual_seed(args.seed)
-    baseline = randomRate(makeEnv, side, args.metric, args.eval_episodes)
+    metric = Metric(args.metric)
+    baseline = randomRate(makeEnv, side, metric, args.eval_episodes)
     passAt = args.pass_at if args.pass_at is not None else baseline + args.target
     what = f"{args.metric} rate"
     print(
@@ -212,12 +195,12 @@ def run(args, opponent: Policy, runPrefix: str | None = None) -> TrainResult:
     )
 
     probe = makeEnv()
-    hidden = args.hidden or (256 if args.net == "mlp" else 64)
-    actor, critic = build(args.net, side, probe.observation_space, probe.action_space.n, hidden, args.layers)
+    network = init.network if init is not None else networkSpecOf(args)
+    actor, critic = network.build(side, probe.observation_space, int(probe.action_space.n))
     if init is not None:
-        actor.load_state_dict(init["actor"])
-        critic.load_state_dict(init["critic"])
-        print(f"starting from {args.init} ({init.get('meta', {}).get('run', '?')})", flush=True)
+        actor.load_state_dict(init.actor)
+        critic.load_state_dict(init.critic)
+        print(f"starting from {args.init} ({init.meta.get('run', '?')})", flush=True)
     policy = ProbabilisticActorPolicy(
         actor=actor,
         dist_fn=lambda logits: Categorical(logits=logits),
@@ -244,11 +227,11 @@ def run(args, opponent: Policy, runPrefix: str | None = None) -> TrainResult:
     collector = Collector(algorithm, envs, VectorReplayBuffer(4096, args.envs))
     testCollector = Collector(algorithm, testEnvs)
 
-    runId = (runPrefix + "-" if runPrefix else "") + runName(args, side, opponent)
+    runId = (runPrefix + "-" if runPrefix else "") + runName(args, side, network)
     runCheckpoints = paths.CHECKPOINTS / runId
     writer = SummaryWriter(str(paths.TB_LOGS / runId))
     writer.add_text("args", str(vars(args)))
-    writer.add_scalar(f"eval/random_{args.metric}_rate", baseline, 0)
+    writer.add_scalar(f"eval/random_{metric.rateKey}", baseline, 0)
     logger = TensorboardLogger(writer, update_interval=1)  # counted in updates, not steps
     print(f"run {runId}: TensorBoard (make tensorboard) and {runCheckpoints}", flush=True)
 
@@ -264,10 +247,10 @@ def run(args, opponent: Policy, runPrefix: str | None = None) -> TrainResult:
         # from the real outcomes the test envs counted, not from returns (shaping
         # can push a lost game's return above 0)
         nonlocal lastRate
-        lastRate = rate(
-            side, args.metric, *(sum(testEnvs.get_env_attr(c)) for c in ("finishedEpisodes", "jackWins", "arrests"))
+        lastRate = metric.rate(
+            side, *(sum(testEnvs.get_env_attr(c)) for c in ("finishedEpisodes", "jackWins", "arrests"))
         )
-        writer.add_scalar(f"eval/{args.metric}_rate", lastRate, envStep)
+        writer.add_scalar(f"eval/{metric.rateKey}", lastRate, envStep)
         print(
             f"{envStep:>8} decisions  {time.time() - start:6.0f}s  {what} {lastRate:.1%} "
             f"(random {baseline:.1%}, pass at {passAt:.1%})",
@@ -279,13 +262,13 @@ def run(args, opponent: Policy, runPrefix: str | None = None) -> TrainResult:
         meta = {
             "run": runId,
             "decisions": envStep,
-            "win_rate" if args.metric == "win" else "arrest_rate": value,
+            metric.rateKey: value,
             "metric": args.metric,
             "opponent": args.opponent,
             "init": args.init,
             "args": vars(args),
         }
-        checkpoints.save(runCheckpoints / fileName, side, actor, critic, args.net, hidden, args.layers, meta)
+        Checkpoint.of(side, network, actor, critic, meta).save(runCheckpoints / fileName)
 
     result = algorithm.run_training(
         OnPolicyTrainerParams(

@@ -16,6 +16,7 @@ import time
 from rl.env import WhitechapelEnv
 from rl.policies import Policy, make
 from rl.side import Side
+from training.metric import Metric
 
 
 def player(side: Side, spec: str, greedy: bool) -> Policy:
@@ -26,8 +27,8 @@ def player(side: Side, spec: str, greedy: bool) -> Policy:
     meta = getattr(policy, "meta", None)
     extra = ""
     if meta:
-        metric = meta.get("metric", "win")
-        extra = f" (run {meta.get('run')}, {metric} rate {meta.get(metric + '_rate', 0):.0%})"
+        metric = Metric(meta.get("metric", Metric.win.value))
+        extra = f" (run {meta.get('run')}, {metric.value} rate {meta.get(metric.rateKey, 0):.0%})"
     print(f"{side.value}: {policy.name}{extra}")
     return policy
 

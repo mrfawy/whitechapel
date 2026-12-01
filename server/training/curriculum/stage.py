@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from rl.episode import Episode
+
 
 @dataclass
 class Stage:
@@ -7,13 +9,13 @@ class Stage:
     soon as the learner passes `passAt` (its win rate), or after `budget` decisions.
 
     opponent: the other side's policy (a bot name or a checkpoint).
-    episode: "night" (night 1 only) or "game" (all four nights).
+    episode: one night (night 1 only) or the whole game.
     fixedSeed: replay this one game in every episode (the easiest start).
     """
 
     name: str
     opponent: str
-    episode: str
+    episode: Episode
     passAt: float
     budget: int
     fixedSeed: int | None = None

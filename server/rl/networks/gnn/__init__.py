@@ -12,9 +12,10 @@ matrices: a message step costs O(edges), not O(nodes^2), in plain PyTorch.
 uses PyTorch Geometric's GATv2Conv.
 
 GraphNet: per-node encoder (own features + the global features) followed by
-`layers` message-passing layers (residual + layer norm): MessageLayer (the
-neighbours averaged, `--net gnn`) or AttentionLayer (GATv2, `--net gat`). layers=0 is the plain
-per-node head: each node is scored from its own features only.
+`layers` message-passing layers (residual + layer norm), by `Aggregation`:
+MessageLayer (the neighbours averaged, `--net gnn`) or AttentionLayer (GATv2,
+`--net gat`). layers=0 is the plain per-node head: each node is scored from its
+own features only.
 
 GraphActor: one shared scorer per node type turns each node into the scores of
 the actions that point at it, then the mask:
@@ -26,6 +27,7 @@ actor never reads it.
 """
 
 from rl.networks.gnn.adjacency import RELATIONS, adjacency, edges, neighbourMean
+from rl.networks.gnn.aggregation import Aggregation
 from rl.networks.gnn.attention_layer import AttentionLayer
 from rl.networks.gnn.graph_actor import GraphActor
 from rl.networks.gnn.graph_critic import GraphCritic
@@ -37,6 +39,7 @@ __all__ = [
     "adjacency",
     "edges",
     "neighbourMean",
+    "Aggregation",
     "AttentionLayer",
     "GraphActor",
     "GraphCritic",

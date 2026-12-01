@@ -10,9 +10,8 @@ from components.track.move_kind import MoveKind
 from fsm.game_status import GameStatus
 from play import Seat, Session
 from play.labels import describe
-from rl import checkpoints
-from rl.env import WhitechapelEnv
-from rl.networks import build
+from rl.checkpoint import Checkpoint
+from rl.networks import NetworkKind, NetworkSpec
 from rl.side import Side
 from tests.bounded import steps
 
@@ -54,10 +53,8 @@ def playPoliceTurn(session: Session, clue: bool = False):
 
 
 def policeCheckpoint(tmp_path) -> str:
-    env = WhitechapelEnv()
-    actor, critic = build("gnn", Side.police, env.observation_space(Side.police), env.action_space(Side.police).n, 8, 1)
     path = tmp_path / "police" / "last.pt"
-    checkpoints.save(path, Side.police, actor, critic, "gnn", 8, 1, {"run": "police"})
+    Checkpoint.new(Side.police, NetworkSpec(NetworkKind.gnn, 8, 1), {"run": "police"}).save(path)
     return str(path)
 
 

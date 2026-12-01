@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from rl.checkpoints import loadActor
+from rl.checkpoint import Checkpoint
 from rl.env import WhitechapelEnv
 from rl.networks import batch
 from rl.policies.base import Policy
@@ -12,7 +12,7 @@ from rl.side import Side
 
 
 class TrainedPolicy(Policy):
-    """A trained network (a checkpoint, rl/checkpoints.py) as a policy. It plays
+    """A trained network (a checkpoint, rl/checkpoint.py) as a policy. It plays
     from its side's observation, as in training.
 
     greedy: always the most likely action; otherwise sample, as in training.
@@ -22,8 +22,9 @@ class TrainedPolicy(Policy):
 
     def __init__(self, path: str | Path, greedy: bool = False, seed: int = 0):
         self.path = Path(path)
-        self.actor, side, self.meta = loadActor(self.path)
-        super().__init__(side)
+        checkpoint = Checkpoint.load(self.path)
+        self.actor, self.meta = checkpoint.player(), checkpoint.meta
+        super().__init__(checkpoint.side)
         self.readsBelief = self.side == Side.police  # police networks observe the belief
         self.greedy = greedy
         self.rng = np.random.default_rng(seed)  # picklable, unlike a torch generator

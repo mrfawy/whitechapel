@@ -4,22 +4,23 @@ import pytest
 
 pytest.importorskip("torch")  # needs the train group
 
-from rl.networks import NetworkSpec
+from rl.checkpoint import Checkpoint
+from rl.networks import NetworkKind, NetworkSpec
 from rl.side import Side
 from training import paths, showdown
 
 
 def deployed(root, league: str, spec: NetworkSpec):
     for side in Side:
-        spec.saveNew(root / league / f"{side.value}.pt", side, {"run": f"{league}-{side.value}"})
+        Checkpoint.new(side, spec, {"run": f"{league}-{side.value}"}).save(root / league / f"{side.value}.pt")
 
 
 def test_every_jack_plays_every_police_and_the_table_is_saved(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(paths, "DEPLOY", tmp_path / "deploy")
     monkeypatch.setattr(paths, "LOGS", tmp_path / "logs")
     (tmp_path / "logs").mkdir()
-    deployed(tmp_path / "deploy", "plain", NetworkSpec("gnn", hidden=8, layers=1))
-    deployed(tmp_path / "deploy", "attn", NetworkSpec("gat", hidden=8, layers=1))
+    deployed(tmp_path / "deploy", "plain", NetworkSpec(NetworkKind.gnn, hidden=8, layers=1))
+    deployed(tmp_path / "deploy", "attn", NetworkSpec(NetworkKind.gat, hidden=8, layers=1))
     showdown.main(["--leagues", "plain", "attn", "--games", "2"])
     table = (tmp_path / "logs" / "showdown-plain-attn.txt").read_text().splitlines()
     assert "plain police" in table[1] and "attn police" in table[1]

@@ -4,6 +4,7 @@ from pathlib import Path
 import torch
 from torch.utils.tensorboard import SummaryWriter
 
+from rl.checkpoint import Checkpoint
 from rl.paths import checkpointPath, portable
 from rl.policies import PolicyMix, make, names
 from rl.side import Side
@@ -80,7 +81,7 @@ class League:
                     self.registry.addPlayer(side, PlayerKind.bot, name)
         for spec in self.config.imports:
             path = checkpointPath(spec)
-            side = Side(torch.load(path, map_location="cpu")["side"])
+            side = Checkpoint.load(path).side
             name = self._importName(path)
             if (side, name) not in known:
                 self.registry.addPlayer(side, PlayerKind.network, name, path=portable(path))
@@ -237,7 +238,7 @@ class League:
         path = self.config.dir / f"plain-{side.value}.pt"
         if not path.exists():
             torch.manual_seed(self.config.seed + (0 if side == Side.jack else 1))
-            self.config.network.saveNew(path, side, {"run": f"plain-{side.value}", "win_rate": 0.0})
+            Checkpoint.new(side, self.config.network, {"run": f"plain-{side.value}", "win_rate": 0.0}).save(path)
         return portable(path)
 
     # ---------- matches, equilibrium, pruning, records ----------

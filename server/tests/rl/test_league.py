@@ -21,9 +21,8 @@ from sqlalchemy.exc import IntegrityError
 
 pytest.importorskip("tianshou")  # needs the train group
 
-from rl import checkpoints
-from rl.env import WhitechapelEnv
-from rl.networks import NetworkSpec, build
+from rl.checkpoint import Checkpoint
+from rl.networks import NetworkKind, NetworkSpec
 from rl.paths import SERVER, portable
 from rl.policies import PolicyMix, make, names
 from rl.side import Side
@@ -132,9 +131,7 @@ def newLeague(
 
 def saveCheckpoint(path: Path, side: Side, hidden: int = 8, layers: int = 2) -> Path:
     """A GNN checkpoint with random weights, as a training run would save it."""
-    env = WhitechapelEnv()
-    actor, critic = build("gnn", side, env.observation_space(side), env.action_space(side).n, hidden, layers)
-    checkpoints.save(path, side, actor, critic, "gnn", hidden, layers, {"run": path.parent.name})
+    Checkpoint.new(side, NetworkSpec(NetworkKind.gnn, hidden, layers), {"run": path.parent.name}).save(path)
     return path
 
 
@@ -887,7 +884,7 @@ def test_the_first_generation_starts_from_plain_networks_of_the_configured_shape
 
 
 def test_the_plain_networks_are_whatever_kind_the_spec_names(tmp_path, monkeypatch):
-    lg = newLeague(tmp_path, monkeypatch, network=NetworkSpec("gat", hidden=8, layers=1))
+    lg = newLeague(tmp_path, monkeypatch, network=NetworkSpec(NetworkKind.gat, hidden=8, layers=1))
     lg.run(generations=1)
     for side in Side:
         checkpoint = torch.load(tmp_path / "league" / f"plain-{side.value}.pt")
@@ -1491,7 +1488,7 @@ def test_cli_swaps_the_plain_networks(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     cli.main(["--name", "gat", "--net", "gat", "--layers", "2"])
     ((config, _),) = runs
-    assert config.network == NetworkSpec("gat", hidden=64, layers=2)
+    assert config.network == NetworkSpec(NetworkKind.gat, hidden=64, layers=2)
 
 
 def test_cli_sets_the_roles_start_checkpoints_and_shares(tmp_path, monkeypatch):

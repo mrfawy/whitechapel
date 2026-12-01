@@ -12,13 +12,13 @@ import argparse
 import dataclasses
 import re
 
-from rl.networks import NETS, NetworkSpec
 from training import paths
 from training.league.deployment import export
 from training.league.league import League
 from training.league.league_config import LeagueConfig
 from training.league.registry import Registry
 from training.league.standings import standings
+from training.network_arguments import addNetworkArguments, networkSpecOf
 
 HELP = {
     "budget": "decisions per training run (each side and role, each generation)",
@@ -54,9 +54,7 @@ def main(argv=None):
         help="copy each side's deployment pick to training/deploy/<name>/ (jack.pt, police.pt, pick.txt) and exit",
     )
     # the plain networks (a run keeps its parent's): the league hands the spec on
-    p.add_argument("--net", choices=NETS, default=NetworkSpec.net, help="the plain networks' kind")
-    p.add_argument("--hidden", type=int, default=NetworkSpec.hidden, help="the plain networks' width")
-    p.add_argument("--layers", type=int, default=NetworkSpec.layers, help="the plain networks' message-passing layers")
+    addNetworkArguments(p, "the plain networks'")
     for f in dataclasses.fields(LeagueConfig):
         if f.name in ("name", "dir", "network"):
             continue
@@ -73,7 +71,7 @@ def main(argv=None):
     args = p.parse_args(argv)
 
     config = LeagueConfig(
-        network=NetworkSpec(args.net, args.hidden, args.layers),
+        network=networkSpecOf(args),
         **{f.name: getattr(args, f.name) for f in dataclasses.fields(LeagueConfig) if f.name not in ("dir", "network")},
     )
     if args.status:

@@ -1,6 +1,7 @@
 """Curricula (doc/rl-review.md R6.6): a ladder of stages before the league."""
 
-from rl.networks import NetworkSpec
+from rl.episode import Episode
+from rl.networks import NetworkKind, NetworkSpec
 from rl.policies import make
 from rl.side import Side
 from tests.rl.curriculum_fakes import StageTrainer
@@ -9,9 +10,9 @@ from training.curriculum.stage import Stage
 from training.curriculum.stages import JACK, POLICE
 
 STAGES = [
-    Stage("fixed-night", "random", "night", passAt=0.8, budget=1000, fixedSeed=3),
-    Stage("nights-random", "random", "night", passAt=0.6, budget=2000),
-    Stage("games-heuristic", "heuristic", "game", passAt=0.2, budget=3000),
+    Stage("fixed-night", "random", Episode.night, passAt=0.8, budget=1000, fixedSeed=3),
+    Stage("nights-random", "random", Episode.night, passAt=0.6, budget=2000),
+    Stage("games-heuristic", "heuristic", Episode.game, passAt=0.2, budget=3000),
 ]
 
 
@@ -48,7 +49,7 @@ def test_the_first_stage_starts_a_new_network_of_the_given_spec(tmp_path):
         "gat",
         Side.jack,
         STAGES[:1],
-        network=NetworkSpec("gat", hidden=16, layers=2),
+        network=NetworkSpec(NetworkKind.gat, hidden=16, layers=2),
         trainer=trainer,
         log=lambda line: None,
         root=tmp_path / "curricula",
@@ -98,9 +99,9 @@ def test_a_rerun_skips_the_finished_stages(tmp_path):
 
 
 def test_jacks_curriculum_goes_from_easy_to_hard():
-    assert JACK[0].fixedSeed is not None and JACK[0].opponent == "random" and JACK[0].episode == "night"
-    assert [s.episode for s in JACK] == sorted(s.episode for s in JACK)[::-1]  # nights before whole games
-    assert JACK[-1].opponent == "heuristic" and JACK[-1].episode == "game"
+    assert JACK[0].fixedSeed is not None and JACK[0].opponent == "random" and JACK[0].episode == Episode.night
+    assert [s.episode for s in JACK] == sorted((s.episode for s in JACK), key=lambda e: e != Episode.night)
+    assert JACK[-1].opponent == "heuristic" and JACK[-1].episode == Episode.game
     assert len({s.name for s in JACK}) == len(JACK)
 
 
@@ -119,13 +120,14 @@ def test_the_command_line_runs_a_sides_curriculum(tmp_path, monkeypatch):
 
 
 def test_the_police_curriculum_starts_against_a_jack_heading_straight_home():
-    assert POLICE[0].fixedSeed is not None and POLICE[0].opponent == "shortest_path" and POLICE[0].episode == "night"
-    assert POLICE[-1].opponent == "evasive" and POLICE[-1].episode == "game"
+    first = POLICE[0]
+    assert first.fixedSeed is not None and first.opponent == "shortest_path" and first.episode == Episode.night
+    assert POLICE[-1].opponent == "evasive" and POLICE[-1].episode == Episode.game
 
 
 def test_each_sides_stages_have_their_own_folder(tmp_path):
     jack = curriculum(tmp_path, {})
-    policeStages = [Stage("fixed-night", "shortest_path", "night", passAt=0.6, budget=1000, fixedSeed=3)]
+    policeStages = [Stage("fixed-night", "shortest_path", Episode.night, passAt=0.6, budget=1000, fixedSeed=3)]
     police = Curriculum(
         "test",
         Side.police,

@@ -60,7 +60,7 @@ class Curriculum:
                 init = done
                 continue
             self.log(
-                f"stage {i} {stage.name}: {self.side.value} vs {stage.opponent}, {stage.episode}"
+                f"stage {i} {stage.name}: {self.side.value} vs {stage.opponent}, {stage.episode.value}"
                 + (f", fixed game {stage.fixedSeed}" if stage.fixedSeed is not None else "")
                 + f"; pass at {stage.passAt:.0%} within {stage.budget:,} decisions"
             )
@@ -93,7 +93,7 @@ class Curriculum:
             "--opponent",
             stage.opponent,
             "--episode",
-            stage.episode,
+            stage.episode.value,
             "--pass-at",
             str(stage.passAt),
             "--decisions",
@@ -112,5 +112,6 @@ class Curriculum:
         if init is not None:
             argv += ["--init", str(init)]
         else:
-            argv += self.network.trainArgs()
+            argv += ["--net", self.network.kind.value, "--hidden", str(self.network.hidden)]
+            argv += ["--layers", str(self.network.layers)]
         return train.parseArgs(argv)

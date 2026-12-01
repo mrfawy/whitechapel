@@ -7,10 +7,10 @@ uv run --group train python -m training.curriculum --help
 
 import argparse
 
-from rl.networks import NETS, NetworkSpec
 from rl.side import Side
 from training.curriculum.curriculum import Curriculum
 from training.curriculum.stages import STAGES
+from training.network_arguments import addNetworkArguments, networkSpecOf
 
 
 def main(argv=None):
@@ -23,9 +23,7 @@ def main(argv=None):
         help="whose curriculum (both: Jack's, then the police's)",
     )
     p.add_argument("--envs", type=int, default=7)
-    p.add_argument("--net", choices=NETS, default=NetworkSpec.net, help="the new network's kind")
-    p.add_argument("--hidden", type=int, default=NetworkSpec.hidden, help="the new network's width")
-    p.add_argument("--layers", type=int, default=NetworkSpec.layers, help="the new network's message-passing layers")
+    addNetworkArguments(p, "the new network's")
     p.add_argument("--seed", type=int, default=0)
     args = p.parse_args(argv)
     sides = list(STAGES) if args.side == "both" else [Side(args.side)]
@@ -35,7 +33,7 @@ def main(argv=None):
             side,
             STAGES[side],
             args.envs,
-            NetworkSpec(args.net, args.hidden, args.layers),
+            networkSpecOf(args),
             args.seed,
             log=lambda line: print(line, flush=True),
         ).run()

@@ -2,17 +2,18 @@ import torch
 from torch import nn
 
 from rl.networks.gnn.adjacency import RELATIONS, adjacency, edges
+from rl.networks.gnn.aggregation import Aggregation
 from rl.networks.gnn.attention_layer import AttentionLayer
 from rl.networks.gnn.message_layer import MessageLayer
 
-LAYERS = {"mean": MessageLayer, "attention": AttentionLayer}  # how a node combines its neighbours
+LAYERS = {Aggregation.mean: MessageLayer, Aggregation.attention: AttentionLayer}
 
 
 class GraphNet(nn.Module):
     """Node features (+ globals) -> node embeddings (B, S + C, hidden).
 
-    layer: "mean" (MessageLayer, each neighbour counts the same) or "attention"
-    (AttentionLayer, GATv2: learned weights per neighbour)."""
+    aggregation: how a node combines its neighbours (Aggregation: the mean,
+    or GATv2 attention)."""
 
     def __init__(
         self,
@@ -21,19 +22,18 @@ class GraphNet(nn.Module):
         globalFeatures: int,
         hidden: int,
         layers: int,
-        layer: str = "mean",
+        aggregation: Aggregation = Aggregation.mean,
     ):
         super().__init__()
         self.S, self.C, A = adjacency()
-        self.layer = layer
         # the links per relation, rebuilt from the board, not saved: sparse
         # averaging matrices for the mean layer, edge lists for attention
         for r in range(len(RELATIONS)):
-            links = A[r].to_sparse() if layer == "mean" else edges()[r]
+            links = A[r].to_sparse() if aggregation == Aggregation.mean else edges()[r]
             self.register_buffer(f"A{r}", links, persistent=False)
         self.spotIn = nn.Sequential(nn.Linear(spotFeatures + globalFeatures, hidden), nn.ReLU())
         self.crossingIn = nn.Sequential(nn.Linear(crossingFeatures + globalFeatures, hidden), nn.ReLU())
-        self.layers = nn.ModuleList(LAYERS[layer](hidden) for _ in range(layers))
+        self.layers = nn.ModuleList(LAYERS[aggregation](hidden) for _ in range(layers))
 
     def forward(self, spots, crossings, globals_) -> torch.Tensor:
         def withGlobals(x):

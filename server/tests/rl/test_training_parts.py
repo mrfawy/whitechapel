@@ -86,21 +86,18 @@ def test_fixed_seed_replays_the_same_game():
 def test_checkpoint_round_trip_plays_legal_moves(tmp_path):
     import random
 
-    from rl import checkpoints
+    from rl.checkpoint import Checkpoint
     from rl.env import WhitechapelEnv
+    from rl.networks import NetworkKind, NetworkSpec
     from rl.policies import make
     from rl.policies.trained import TrainedPolicy
 
     env = WhitechapelEnv(single_night=True)
-    actor = MaskedActor(env.observation_space(Side.jack), env.action_space(Side.jack).n, hidden=32)
-    critic = Critic(env.observation_space(Side.jack), hidden=32)
     path = tmp_path / "run" / "best.pt"
-    checkpoints.save(
-        path, Side.jack, actor, critic, net="mlp", hidden=32, layers=0, meta={"run": "test", "win_rate": 0.5}
-    )
+    Checkpoint.new(Side.jack, NetworkSpec(NetworkKind.mlp, hidden=32), {"run": "test", "win_rate": 0.5}).save(path)
 
-    loaded, side, meta = checkpoints.loadActor(path)
-    assert side == Side.jack and meta["win_rate"] == 0.5
+    loaded = Checkpoint.load(path)
+    assert loaded.side == Side.jack and loaded.meta["win_rate"] == 0.5
     jack = make(Side.jack, str(path), greedy=True)
     assert isinstance(jack, TrainedPolicy) and not jack.readsBelief
     with pytest.raises(ValueError, match="plays jack"):
@@ -131,7 +128,8 @@ def test_render_draws_the_board(monkeypatch):
 def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
     import pickle
 
-    from rl import checkpoints
+    from rl.checkpoint import Checkpoint
+    from rl.networks import NetworkKind, NetworkSpec
     from rl.policies import make
 
     with pytest.raises(ValueError, match="reads the police belief"):
@@ -139,11 +137,8 @@ def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
     with pytest.raises(ValueError, match="doesn't play police"):
         SingleAgentEnv(Side.jack, opponent=make(Side.jack, "evasive"))
 
-    env = SingleAgentEnv(Side.police)
-    space = env.env.observation_space(Side.jack)
-    actor = MaskedActor(space, env.env.action_space(Side.jack).n, hidden=8)
     path = tmp_path / "jack.pt"
-    checkpoints.save(path, Side.jack, actor, Critic(space, hidden=8), "mlp", 8, 0, {})
+    Checkpoint.new(Side.jack, NetworkSpec(NetworkKind.mlp, hidden=8), {}).save(path)
     jack = pickle.loads(pickle.dumps(make(Side.jack, str(path))))  # SubprocVectorEnv pickles opponents
     obs, _ = SingleAgentEnv(Side.police, opponent=jack).reset(seed=2)
     assert obs["action_mask"].sum() > 0

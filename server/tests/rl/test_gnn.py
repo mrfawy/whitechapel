@@ -1,7 +1,7 @@
 """Graph networks (rl/gnn.py, doc/rl-review.md R3)."""
 
 import random
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -163,7 +163,7 @@ def test_a_network_spec_builds_its_kind_and_refuses_an_unknown_one():
     with pytest.raises(ValueError, match="not a valid NetworkKind"):
         NetworkKind("gcn")
     with pytest.raises(TypeError, match="NetworkKind"):
-        NetworkSpec("gat")  # type: ignore[arg-type]
+        NetworkSpec(cast(Any, "gat"))  # a str, not a NetworkKind, on purpose
 
 
 def test_network_shapes_default_by_kind():

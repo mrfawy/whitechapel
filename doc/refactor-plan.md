@@ -36,7 +36,7 @@ A behaviour-preserving refactor for readability, organisation and maintainabilit
 ## PR 3: file names (snake_case) and package layout
 
 - [x] Every module renamed to snake_case (73 files, `git mv`: `Game.py` → `game.py`, `fsm/EscapeTheNight.py` → `fsm/escape_the_night.py`; the catalogs `events/game_events.py`, `commands/jack_commands.py`; the old renderer `ui/belief_layer.py`, `ui/watch_panel.py`, …), imports and readable module aliases updated (`hell`, `hunting`, `clues`, `escape` instead of `h`, `hm`, `cl`, `es`), `__init__.py` in every package; ruff's module-name rules are on.
-- [x] Tests mirror the source layout (`tests/components/graph/`); shared engine fixtures come with PR 4's value types.
+- [x] Tests mirror the source layout (`tests/components/graph/`). Shared engine fixtures landed with PR 5: `tests/engine.py` (`Engine.new()`, `placeOfficers`) and `tests/conftest.py` (`engine`, `ee`, `gf`, `tf`, `fsm`, `everyCrossingHeld`).
 
 ## PR 4: engine data types and structure
 
@@ -47,11 +47,12 @@ A behaviour-preserving refactor for readability, organisation and maintainabilit
 
 ## PR 5: the FSM and the facades
 
-- [ ] One-way, documented state transitions; `IllegalCommand` raised for illegal commands.
-- [ ] One table-driven `NightStart` replacing `Level1–4State` (same random draws); one next-phase function instead of the hidden import cycle between the night phases.
-- [ ] The rules (not a tracker) announce a used move; the stale listener-order comment fixed.
-- [ ] The facades answer what callers need (no `gf.gJack.gJack`, no reaching into trackers or private fields); one police-move rule; rules shared by the engine and the belief tracker live in one place.
-- [ ] Module loggers, per-move lines at DEBUG, no `print`.
+- [x] One-way, documented state transitions; `IllegalCommand` raised for illegal commands. A state's `onEntry`/`processCmd` returns a `Transition` (`fsm/transition.py`) or None; events are for the trackers and observers only (`GameFSM` listens to none; the game starts with `GameFSM.start()`). The contract is in `fsm/fsm.py`; switching away from the end state raises. `IllegalCommand` (`fsm/illegal_command.py`) carries the command, the legal commands and why; every state raises it, a command after the game too. The web server answers an illegal move with a toast. "Nothing to do" is `[]` everywhere: `Noop` and `BootstrapHell` are gone. State ids are the class names.
+- [x] One table-driven `NightStart` replacing `Level1–4State` (same random draws); one next-phase function instead of the hidden import cycle between the night phases. `GameFSM.nextState` is the one place that knows the order of the phases; the night phases share their night's `LevelConfig` as `NightPhase`s and import none of each other. `HuntingTheMonster` activates the next officer itself instead of listening to its own `PoliceMoved`.
+- [x] The rules (not a tracker) announce a used move; the stale listener-order comment fixed. `EscapeTheNight.move` emits `JackMoved`, then `MoveAdvanced`; the real ordering contract is in `TrackingFacade`.
+- [x] The facades answer what callers need (no `gf.gJack.gJack`, no reaching into trackers or private fields); one police-move rule; rules shared by the engine and the belief tracker live in one place. `GraphFacade`: `spot(id)`, `crossing(id)`, `getRedSpots`, `getYellowCrossings`, `boardGraph/jackGraph/policeGraph`, `getPossiblePoliceMoves`, `coachFirstLegs/coachSecondLegs`; the idx-based rules are on `Board` (`normalMoves`, `coachFirstLegs`, `coachSecondLegs`), used by the belief tracker directly. `TrackingFacade`: `movesLeft`, `coachLeft`, `alleyLeft`, `coachInProgress`, `lastMoveKind`, `policePositions`; its trackers are private except two read models, `belief` and `publicRecord`. `getGameSate` → `getGameState`. `MovementPlanner`, `PoliceTracker.getPossibleMoves`, `getMaxDist`, `distToAgent` removed; staying put is the loader's self-loop (G1), commented and tested.
+- [x] Module loggers, per-move lines at DEBUG, no `print` (engine and web server; the training CLIs print their output). The loader raises on an alley naming an unknown spot. `LevelConfig` holds the `GameOptions`; trackers' `reset()` folded into their constructors; Optional annotations where values can be None. Pyright: `reportOptionalIterable` and `reportRedeclaration` are errors again.
+- [x] Tests: an illegal command in every phase; the night chain through `NightStart`; the board loader's graphs; `SpecialMoveTracker`, `PublicRecordTracker`, `NightTracker`, `JackTracker`, `PoliceTracker`; the police-move and coach rules on the path the game uses.
 
 ## PR 6: learning code
 

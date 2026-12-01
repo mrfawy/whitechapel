@@ -3,6 +3,7 @@ from typing import Any
 import torch
 from torch import nn
 
+from rl.encoding import JACK_MOVE_KINDS
 from rl.networks.gnn.aggregation import Aggregation
 from rl.networks.gnn.graph_net import GraphNet
 from rl.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
@@ -30,11 +31,11 @@ class GraphActor(nn.Module):
         spot, crossing, glob = nodeSizes(observationSpace, privileged=False)
         self.net = GraphNet(spot, crossing, glob, hidden, layers, aggregation)
         if self.side == Side.jack:
-            self.spotHead = nn.Linear(hidden, 3)  # normal, alley, coach to this spot
+            self.spotHead = nn.Linear(hidden, len(JACK_MOVE_KINDS))  # normal, alley, coach to this spot
             self.globalHead = nn.Sequential(nn.Linear(2 * hidden + glob, hidden), nn.ReLU(), nn.Linear(hidden, 2))
         else:
             self.crossingHead = nn.Linear(hidden, 1)  # move to this crossing
-            self.spotHead = nn.Linear(hidden, 2)  # search, arrest this spot
+            self.spotHead = nn.Linear(hidden, 2)  # search, arrest at this spot (PoliceActionKind)
 
     def forward(self, obs, state: Any | None = None, info: Any | None = None):
         spots, crossings, globals_ = nodeInputs(obs, privileged=False)

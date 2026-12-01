@@ -8,6 +8,7 @@ import pytest
 torch = pytest.importorskip("torch")  # needs the train group
 
 from rl.checkpoint import Checkpoint
+from rl.encoding import JACK_MOVE_KINDS
 from rl.env import WhitechapelEnv
 from rl.networks import NetworkKind, NetworkSpec, batch
 from rl.networks.gnn import GraphActor, GraphCritic, GraphNet, adjacency, neighbourMean
@@ -47,12 +48,13 @@ def test_per_node_head_scores_each_spot_from_its_own_features(env):
     actor = GraphActor(env.observation_space(Side.jack), Side.jack, hidden=16, layers=0)
     unmasked = {**obs, "action_mask": np.ones_like(obs["action_mask"])}
     before, _ = actor(batch(unmasked))
-    j, S = 17, env.encoding.S
+    j, enc = 17, env.encoding
     changed = {**unmasked, "observation": {**obs["observation"], "spots": obs["observation"]["spots"].copy()}}
     changed["observation"]["spots"][j] += 0.5
     after, _ = actor(batch(changed))
-    moved = np.flatnonzero(~np.isclose(before[0, : 3 * S].detach(), after[0, : 3 * S].detach()))
-    assert set(moved) <= {j, S + j, 2 * S + j} and len(moved) > 0
+    moves = slice(0, enc.DECLARE)
+    moved = np.flatnonzero(~np.isclose(before[0, moves].detach(), after[0, moves].detach()))
+    assert set(moved) <= {enc.jackMove(kind, j) for kind in JACK_MOVE_KINDS} and len(moved) > 0
 
 
 def test_messages_travel_only_along_links():

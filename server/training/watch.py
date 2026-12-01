@@ -39,9 +39,8 @@ def describe(env: WhitechapelEnv, action: int) -> str:
         return "declares his escape"
     if action == enc.SKIP:
         return "stays silent on his hideout"
-    kind = ["normal", "alley", "coach"][action // enc.S]
-    to = env.game.graphFacade.getAllSpots()[action % enc.S].id
-    return f"{kind} move to {to}"
+    to = env.game.graphFacade.getAllSpots()[enc.jackMoveSpot(action)].id
+    return f"{enc.jackMoveKind(action).value} move to {to}"
 
 
 def wait(env: WhitechapelEnv, seconds: float):

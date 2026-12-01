@@ -19,6 +19,8 @@ def nodeInputs(obs, privileged: bool):
     spots, crossings, globals_ = asTensor(o["spots"]), asTensor(o["crossings"]), asTensor(o["globals"])
     if privileged and "privileged" in o:
         p = o["privileged"]
+        # PRIVILEGED's order (tensors.flatten sorts the keys instead); both orders
+        # are baked into trained weights: keep each as it is
         spots = torch.cat([spots] + [asTensor(p[k])[..., None] for k in PRIVILEGED], dim=2)
     return spots, crossings, globals_
 

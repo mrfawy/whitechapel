@@ -4,8 +4,11 @@ import numpy as np
 import pytest
 from pettingzoo.test import api_test
 
+from components.track.move_kind import MoveKind
+from rl.encoding import JACK_MOVE_KINDS
 from rl.env import WhitechapelEnv
 from rl.outcome import Outcome
+from rl.police_action_kind import PoliceActionKind
 from rl.policies import make
 from rl.reward_config import RewardConfig
 from rl.side import Side
@@ -93,23 +96,23 @@ def headHome(env, legal):
         return enc.DECLARE
     goal = tf.getJackGoal().idx
     d = env.game.graphFacade.board.spotDistances
-    return int(min(legal, key=lambda a: d[a % enc.S, goal] if a < enc.DECLARE else 99))
+    return int(min(legal, key=lambda a: d[enc.jackMoveSpot(a), goal] if enc.isJackMove(a) else 99))
 
 
 def standStillAndSearch(env, legal):
     enc = env.encoding
     tf = env.game.trackingFacade
 
-    here = tf.getPoliceLocation(tf.getActiveActor()).idx
-    if here in legal:
-        return here  # stay put (moving phase)
-    searches = [a for a in legal if enc.C <= a < enc.C + enc.S]
+    stay = enc.policeMove(tf.getPoliceLocation(tf.getActiveActor()).idx)
+    if stay in legal:
+        return stay  # stay put (moving phase)
+    searches = [a for a in legal if enc.policeActionKind(a) == PoliceActionKind.search]
     return int(searches[0])
 
 
 def arrestJackIfAdjacent(env, legal):  # cheats with the truth: only to force an arrest
     enc = env.encoding
-    arrest = enc.C + enc.S + env.game.trackingFacade.getJackLoc().idx
+    arrest = enc.policeArrest(env.game.trackingFacade.getJackLoc().idx)
     return arrest if arrest in legal else int(legal[0])
 
 
@@ -128,7 +131,7 @@ def test_out_of_moves_ends_the_game(env):
         if enc.SKIP in legal:
             return enc.SKIP
         goal = env.game.trackingFacade.getJackGoal().idx
-        safe = [a for a in legal if a % enc.S != goal]
+        safe = [a for a in legal if enc.jackMoveSpot(a) != goal]
         return int((safe or list(legal))[0])
 
     game = play(env, 2, jack=avoidHome, police=standStillAndSearch)
@@ -183,3 +186,47 @@ def test_jack_sees_the_distance_to_his_hideout():
     assert d[home] == 0 and 0 < d[here] <= 1 and d.min() >= 0 and d.max() <= 1
     # a neighbour of the hideout is one step away: the smallest non-zero distance
     assert np.isclose(d[d > 0].min(), d[np.argsort(d)[1]])
+
+
+def test_action_decoders_invert_the_encoders(env):
+    enc = env.encoding
+    for kind in JACK_MOVE_KINDS:
+        for spot in (0, 17, enc.S - 1):
+            a = enc.jackMove(kind, spot)
+            assert enc.isJackMove(a) and (enc.jackMoveKind(a), enc.jackMoveSpot(a)) == (kind, spot)
+    assert not enc.isJackMove(enc.DECLARE) and not enc.isJackMove(enc.SKIP) and enc.nJack - 1 == enc.SKIP
+    for encode, kind, target in (
+        (enc.policeMove, PoliceActionKind.move, enc.C - 1),
+        (enc.policeSearch, PoliceActionKind.search, 0),
+        (enc.policeArrest, PoliceActionKind.arrest, enc.S - 1),
+    ):
+        a = encode(target)
+        assert (enc.policeActionKind(a), enc.policeTarget(a)) == (kind, target)
+    assert enc.policeArrest(enc.S - 1) == enc.nPolice - 1
+
+
+def test_the_action_layout_is_the_one_the_trained_networks_learnt(env):
+    # indices fixed by the trained weights: Jack's kinds in blocks of S, the police's moves first
+    enc = env.encoding
+    assert (enc.S, enc.C) == (195, 234)
+    assert [enc.jackMove(k, 5) for k in (MoveKind.normal, MoveKind.alley, MoveKind.coach)] == [5, 200, 395]
+    assert (enc.DECLARE, enc.SKIP) == (585, 586)
+    assert (enc.policeMove(7), enc.policeSearch(7), enc.policeArrest(7)) == (7, 241, 436)
+
+
+def test_every_legal_command_encodes_to_the_action_that_decodes_to_it():
+    env = WhitechapelEnv()
+    enc = env.encoding
+    env.reset(seed=3)
+    for _ in range(300):
+        if all(env.terminations.values()):
+            break
+        tf = env.game.trackingFacade
+        cmds = env.game.fsm.currentState.getAvailableCommands(tf.getActiveActor())
+        for action, cmd in enc.legalActions(env.agent_selection, cmds).items():
+            if env.agent_selection == Side.jack and enc.isJackMove(action):
+                assert enc.jackMoveSpot(action) == cmd.to.idx
+            elif env.agent_selection == Side.police:
+                where = cmd.to if enc.policeActionKind(action) == PoliceActionKind.move else cmd.at
+                assert enc.policeTarget(action) == where.idx
+        env.step(env.legalActions()[0])

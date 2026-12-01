@@ -110,16 +110,16 @@ def test_evasive_jack_keeps_his_hideout_reachable():
 
     def check(env):
         nonlocal dist
-        tf, S = env.game.trackingFacade, env.encoding.S
+        tf, enc = env.game.trackingFacade, env.encoding
         dist = dist if dist is not None else env.game.graphFacade.board.spotDistances
-        legal = [a for a in env.legalActions() if a < 3 * S]
+        legal = [a for a in env.legalActions() if enc.isJackMove(a)]
         a = make(Side.jack, "evasive").act(env, random.Random(0))
-        if a >= 3 * S or not legal:
+        if not enc.isJackMove(a) or not legal:
             return
         left = tf.movesLeft() - 1
         home = tf.getJackGoal().idx
-        if any(dist[b % S, home] <= left for b in legal):
-            assert dist[a % S, home] <= left
+        if any(dist[enc.jackMoveSpot(b), home] <= left for b in legal):
+            assert dist[enc.jackMoveSpot(a), home] <= left
 
     for seed in range(5):
         play(make(Side.jack, "evasive"), make(Side.police, "random"), seed, onJackTurn=check)

@@ -3,7 +3,8 @@ highlighted board locations and on panel buttons, under a headless display."""
 
 import pygame
 
-from commands.police_commands import PoliceArrest, PoliceSearch
+from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
+from components.graph.jack_location import JackLocation
 from fsm.game_status import GameStatus
 from play import Seat, Session
 from play.labels import outcomeLabel
@@ -43,7 +44,8 @@ def click(c: Client, loc):
 def stayingPut(c: Client):
     """The crossing the officer to move stands on (he stays put)."""
     positions = c.session.facts.policePositions
-    return next(cmd.to for cmd in c.session.options() if cmd.to == positions[cmd.police.actorType])
+    moves = [cmd for cmd in c.session.options() if isinstance(cmd, MovePolice)]
+    return next(cmd.to for cmd in moves if cmd.to == positions[cmd.police.actorType])
 
 
 def enterSetup(c: Client, time: str = "III"):
@@ -108,6 +110,7 @@ def test_the_police_assistant_from_setup_to_a_search_result():
             break
         press(c, "Play suggested")
     spot = c.turn.targets()[0]
+    assert isinstance(spot, JackLocation)
     click(c, spot)
     if c.turn.choices:
         press(c, buttonWith(c, "searches"))
@@ -161,6 +164,7 @@ def test_the_jack_assistant_tells_what_to_answer_to_a_search():
             break
         click(c, stayingPut(c))
     spot = c.turn.targets()[0]
+    assert isinstance(spot, JackLocation)
     click(c, spot)
     if c.turn.choices:
         press(c, buttonWith(c, "searches"))

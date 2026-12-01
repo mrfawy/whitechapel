@@ -4,7 +4,6 @@ import numpy as np
 import pytest
 from pymitter import EventEmitter
 
-from commands.jack_commands import DeclareEscape
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
@@ -21,6 +20,7 @@ from events.jack_events import (
     JackMoved,
 )
 from events.police_events import ArrestFailed
+from tests.jack_moves import headHome
 
 
 @pytest.fixture(scope="module")
@@ -188,9 +188,7 @@ def play_games(n, seed):
             if actor.actorType == ActorType.jack:
                 b = tf.belief.locBeliefVector()
                 turns.append((b[tf.getJackLoc().idx], b.sum()))
-                goal = tf.getJackGoal()
-                declare = [c for c in cmds if isinstance(c, DeclareEscape)]
-                cmd = declare[0] if declare else min(cmds, key=lambda c: g.graphFacade.dist(c.to, goal))
+                cmd = headHome(g.graphFacade, cmds, tf.getJackGoal())
             else:
                 cmd = random.choice(cmds)
             g.fsm.processCmd(cmd, actor)

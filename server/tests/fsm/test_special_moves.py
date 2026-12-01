@@ -1,9 +1,11 @@
 """Coach, alley and the night-3 double event (rulebook pp. 14, 19-21; doc/rl-review.md G4)."""
 
 import random
+from typing import TypeVar
 
 import numpy as np
 
+from commands.command import Command
 from commands.jack_commands import MoveJackAlley, MoveJackCoach, MoveJackNormal
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
@@ -21,6 +23,7 @@ from fsm.night_start import NightStart
 from tests.engine import Engine
 
 JACK = Actor(actorType=ActorType.jack)
+C = TypeVar("C", bound=Command)
 
 
 def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4):
@@ -37,7 +40,7 @@ def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4):
     return ee, gf, tf, s
 
 
-def of(cmds, kind):
+def of(cmds: list[Command], kind: type[C]) -> list[C]:
     return [c for c in cmds if type(c) is kind]
 
 
@@ -60,8 +63,9 @@ def test_coach_passes_police_takes_two_legs_and_one_token(everyCrossingHeld):
     s.processCmd(legs1[0], JACK)
     assert isinstance(s.currentState, EscapeTheNight)  # still Jack's turn
     assert tf.coachLeft() == 0
-    legs2 = s.getAvailableCommands(JACK)
-    assert legs2 and all(type(c) is MoveJackCoach for c in legs2)
+    cmds = s.getAvailableCommands(JACK)
+    legs2 = of(cmds, MoveJackCoach)
+    assert legs2 and len(legs2) == len(cmds)
     assert start not in [c.to for c in legs2] and legs1[0].to not in [c.to for c in legs2]
     s.processCmd(legs2[0], JACK)
     assert isinstance(s.currentState, HuntingTheMonster)  # police only after both legs

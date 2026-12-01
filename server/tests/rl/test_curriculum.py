@@ -18,24 +18,27 @@ STAGES = [
 
 
 def curriculum(tmp_path, passes, stages=STAGES) -> Curriculum:
-    trainer = StageTrainer(tmp_path / "runs", passes)
-    c = Curriculum(
+    return Curriculum(
         "test",
         Side.jack,
         stages,
         envs=2,
         network=NetworkSpec(hidden=8, layers=3),
-        trainer=trainer,
+        trainer=StageTrainer(tmp_path / "runs", passes),
         root=tmp_path / "curricula",
     )
-    c.fake = trainer
-    return c
+
+
+def fake(c: Curriculum) -> StageTrainer:
+    """The curriculum's trainer: the fake that recorded its calls."""
+    assert isinstance(c.trainer, StageTrainer)
+    return c.trainer
 
 
 def test_the_stages_run_in_order_each_from_the_last_ones_network(tmp_path):
     c = curriculum(tmp_path, {"fixed-night": True, "nights-random": True, "games-heuristic": True})
     result = c.run()
-    calls = c.fake.calls
+    calls = fake(c).calls
     assert [call.stage for call in calls] == ["fixed-night", "nights-random", "games-heuristic"]
     first = calls[0].config
     assert first.init is None and first.network == NetworkSpec(hidden=8, layers=3)  # a new network
@@ -59,7 +62,7 @@ def test_the_first_stage_starts_a_new_network_of_the_given_spec(tmp_path):
 def test_a_stage_trains_as_its_rung_says(tmp_path):
     c = curriculum(tmp_path, {})
     c.run()
-    first, second, third = (call.config for call in c.fake.calls)
+    first, second, third = (call.config for call in fake(c).calls)
     assert (first.opponentLabel, first.episode, first.fixedSeed, first.passAt, first.decisions) == (
         "random",
         Episode.night,
@@ -71,7 +74,7 @@ def test_a_stage_trains_as_its_rung_says(tmp_path):
     assert second.fixedSeed is None and third.episode == Episode.game and third.opponentLabel == "heuristic"
     assert (second.network, second.seed) == (None, 2)  # from the last stage's network
     assert all(not config.fullBudget for config in (first, second, third))  # a stage stops once it passes
-    assert c.fake.calls[2].opponent.name == make(Side.police, "heuristic").name  # the stage's opponent
+    assert fake(c).calls[2].opponent.name == make(Side.police, "heuristic").name  # the stage's opponent
 
 
 def test_a_passed_stage_hands_on_its_passing_network_a_failed_one_its_last(tmp_path):
@@ -94,8 +97,8 @@ def test_a_rerun_skips_the_finished_stages(tmp_path):
     c.run()
     again = curriculum(tmp_path, {}, stages=STAGES)  # one more stage since
     again.run()
-    assert [call.stage for call in again.fake.calls] == ["games-heuristic"]
-    assert again.fake.calls[0].config.init == str(c.stagePath(STAGES[1]))
+    assert [call.stage for call in fake(again).calls] == ["games-heuristic"]
+    assert fake(again).calls[0].config.init == str(c.stagePath(STAGES[1]))
 
 
 def test_jacks_curriculum_goes_from_easy_to_hard():

@@ -1,6 +1,7 @@
 """Play sessions (doc/rl-review.md R12): watch, assist the police, assist Jack."""
 
 import logging
+from typing import TypeVar
 
 import pytest
 
@@ -21,6 +22,8 @@ from rl.policies.trained_policy import TrainedPolicy
 from rl.side import Side
 from tests.bounded import steps
 
+C = TypeVar("C", bound=Command)
+
 
 def legalSetup(session: Session, timeOfCrime: int = 3) -> NightSetup:
     rules = session.setupRules()
@@ -34,8 +37,18 @@ def legalSetup(session: Session, timeOfCrime: int = 3) -> NightSetup:
     )
 
 
-def first(session: Session, kind: type):
+def first(session: Session, kind: type[C]) -> C:
     return next(c for c in session.options() if isinstance(c, kind))
+
+
+def moves(session: Session) -> list[MovePolice]:
+    return [c for c in session.options() if isinstance(c, MovePolice)]
+
+
+def stayPut(session: Session) -> MovePolice:
+    """The officer whose turn it is stays where he is (always legal)."""
+    positions = session.facts.policePositions
+    return next(c for c in moves(session) if c.to == positions[c.police.actorType])
 
 
 def playPoliceTurn(session: Session, clue: bool = False):
@@ -121,7 +134,8 @@ def test_a_single_night_watch_ends_with_the_first_night():
 
 def test_greedy_trained_policies_take_their_likeliest_move(tmp_path):
     checkpoint = policeCheckpoint(tmp_path)
-    assert not Session.watch("evasive", checkpoint, seed=3).policies[Side.police].greedy
+    sampling = Session.watch("evasive", checkpoint, seed=3).policies[Side.police]
+    assert isinstance(sampling, TrainedPolicy) and not sampling.greedy
     s = Session.watch("evasive", checkpoint, seed=3, greedy=True)
     police = s.policies[Side.police]
     assert isinstance(police, TrainedPolicy) and police.greedy
@@ -180,8 +194,7 @@ def test_searches_against_a_mirrored_jack_need_their_result():
     for _ in steps():
         if any(isinstance(c, PoliceSearch) for c in s.options()):
             break
-        stay = next(c for c in s.options() if c.to == s.game.trackingFacade.getPoliceLocation(c.police))
-        s.play(stay)
+        s.play(stayPut(s))
     search = first(s, PoliceSearch)
     assert s.play(search) == ["say whether the search found a clue"]
     search.clue = True
@@ -194,7 +207,7 @@ def test_illegal_moves_are_refused_with_a_reason():
     s.setup(legalSetup(s))
     s.play(ReportJackMove(MoveKind.normal))
     move = first(s, MovePolice)
-    far = next(c for c in s.game.graphFacade.getAllCrossings() if all(c != o.to for o in s.options()))
+    far = next(c for c in s.game.graphFacade.getAllCrossings() if all(c != o.to for o in moves(s)))
     assert s.play(MovePolice(move.police, far))[0].startswith("not a legal move now")
 
 
@@ -210,8 +223,9 @@ def test_a_bot_suggests_one_move_and_a_network_its_top_moves(tmp_path):
     net.play(ReportJackMove(MoveKind.normal))
     tips = net.suggest(k=3)
     assert len(tips) == 3 and all(t.command in net.options() for t in tips)
-    assert [t.probability for t in tips] == sorted((t.probability for t in tips), reverse=True)
-    assert 0 < sum(t.probability for t in tips) <= 1 + 1e-9 and tips[0].label.startswith("Officer 1")
+    probabilities = [t.probability for t in tips if t.probability is not None]
+    assert len(probabilities) == 3 and probabilities == sorted(probabilities, reverse=True)
+    assert 0 < sum(probabilities) <= 1 + 1e-9 and tips[0].label.startswith("Officer 1")
 
 
 def test_an_assisted_police_game_runs_to_jacks_escape():
@@ -233,7 +247,7 @@ def test_a_reported_arrest_wins_for_the_police():
     for _ in steps():
         if any(isinstance(c, PoliceArrest) for c in s.options()):
             break
-        s.play(next(c for c in s.options() if c.to == s.game.trackingFacade.getPoliceLocation(c.police)))
+        s.play(stayPut(s))
     arrest = first(s, PoliceArrest)
     arrest.arrested = True
     assert s.play(arrest) == [] and s.status == GameStatus.JACK_LOST
@@ -270,7 +284,7 @@ def test_the_engine_answers_searches_from_jacks_trail():
     for _ in steps():
         if any(isinstance(c, PoliceSearch) for c in s.options()):
             break
-        s.play(next(c for c in s.options() if c.to == tf.getPoliceLocation(c.police)))
+        s.play(stayPut(s))
     search = first(s, PoliceSearch)
     onTrail = tf.isClue(search.at)
     assert search.clue is None and s.play(search) == []  # no result needed: the engine knows
@@ -307,7 +321,7 @@ def test_the_phase_follows_the_game():
     for _ in steps():
         if s.phase != Phase.policeMove:
             break
-        s.play(next(c for c in s.options() if c.to == s.facts.policePositions[c.police.actorType]))
+        s.play(stayPut(s))
     assert s.phase == Phase.policeClues
     for _ in steps():  # an officer with two spots to search: the first is empty
         searches = [c for c in s.options() if isinstance(c, PoliceSearch)]

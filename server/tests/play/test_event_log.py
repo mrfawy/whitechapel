@@ -6,6 +6,7 @@ from commands.game_commands import NightSetup
 from commands.jack_commands import ReportJackEscape
 from components.track.actor_type import ActorType
 from fsm.game_options import GameOptions
+from fsm.hell import Hell
 from game import Game
 from play.event_log import EventLog
 from play.log_line import LogLine
@@ -15,6 +16,7 @@ def test_jacks_escape_is_logged_before_the_next_night():
     game = Game(options=GameOptions(setupEntered=True, jackReported=True))
     log = EventLog(game)
     hell = game.fsm.currentState
+    assert isinstance(hell, Hell)
     setup = NightSetup(police=tuple(hell.policeCrossings()[:5]), murders=tuple(hell.murderSpots()[:1]), timeOfCrime=3)
     game.fsm.processCmd(setup, game.trackingFacade.getActiveActor())
     game.fsm.processCmd(ReportJackEscape(), game.trackingFacade.getActiveActor())

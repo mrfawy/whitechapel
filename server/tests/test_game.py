@@ -5,6 +5,7 @@ import random
 from commands.jack_commands import DeclareEscape, SkipDeclare
 from commands.police_commands import MovePolice, PoliceSearch
 from components.track.actor_type import ActorType
+from fsm.game_end_state import GameEndState
 from fsm.game_status import GameStatus
 from fsm.game_status_reason import GameStatusReason
 from fsm.hunting_the_monster import HuntingTheMonster
@@ -58,7 +59,8 @@ def test_jack_runs_out_of_moves():
     movesAllowed = tf.movesLeft()  # 15 when killing at I
     moves = play(game, avoidHideout)
     assert game.getStatus() == GameStatus.JACK_LOST
-    assert game.fsm.currentState.reason == GameStatusReason.JackHasNoValidMoves
+    end = game.fsm.currentState
+    assert isinstance(end, GameEndState) and end.reason == GameStatusReason.JackHasNoValidMoves
     assert moves == {0: movesAllowed}  # exactly the moves the track allows (G5)
     assert 15 <= movesAllowed <= 19
 

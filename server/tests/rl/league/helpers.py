@@ -5,6 +5,7 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
@@ -172,7 +173,7 @@ ROCK_PAPER_SCISSORS = [[0.5, 1.0, 0.0], [0.0, 0.5, 1.0], [1.0, 0.0, 0.5]]
 PENNIES_TABLE = [[0.9, 0.3], [0.2, 0.6]]
 
 
-def onlyShares(nash: float = 0.0, main: float = 0.0, exploiter: float = 0.0, uniform: float = 0.0) -> dict[str, float]:
+def onlyShares(nash: float = 0.0, main: float = 0.0, exploiter: float = 0.0, uniform: float = 0.0) -> dict[str, Any]:
     """A main's opponent-mix shares (LeagueConfig's), every one not given 0."""
     return {"nashShare": nash, "mainShare": main, "exploiterShare": exploiter, "uniformShare": uniform}
 

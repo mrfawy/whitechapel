@@ -1,5 +1,7 @@
 """A generation: the mains, then the exploiters, their runs and snapshots (League.generation)."""
 
+from typing import Any
+
 import pytest
 
 pytest.importorskip("tianshou")  # needs the train group
@@ -169,7 +171,8 @@ def test_later_generations_mains_continue_from_the_sides_latest_main(tmp_path):
 def test_a_start_checkpoint_is_where_that_sides_main_starts_in_the_first_generation_only(tmp_path, side):
     start = saveCheckpoint(tmp_path / "seeds" / f"start-{side.value}" / "best.pt", side, hidden=8, layers=2)
     option = "startJack" if side == Side.jack else "startPolice"
-    lg = newLeague(tmp_path, network=NetworkSpec(hidden=8, layers=3), **{option: str(start)})
+    starts: dict[str, Any] = {option: str(start)}
+    lg = newLeague(tmp_path, network=NetworkSpec(hidden=8, layers=3), **starts)
     lg.run(generations=2)
     r = lg.registry
     plain = {s: portable(tmp_path / "league" / f"plain-{s.value}.pt") for s in Side}

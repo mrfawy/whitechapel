@@ -3,7 +3,6 @@
 
 import pytest
 
-from commands.jack_commands import DeclareEscape
 from components.track.nights import NIGHTS
 from events.jack_events import JackSelectedHideout
 from fsm.escape_the_night import EscapeTheNight
@@ -12,9 +11,11 @@ from fsm.game_options import GameOptions
 from fsm.game_status_reason import GameStatusReason
 from fsm.hell import Hell
 from fsm.hunting_the_monster import HuntingTheMonster
+from fsm.night_phase import NightPhase
 from fsm.night_start import NightStart
 from game import Game
 from tests.bounded import steps
+from tests.jack_moves import headHome
 
 
 def jackGoesHome(game: Game):
@@ -28,9 +29,7 @@ def jackGoesHome(game: Game):
         actor = tf.getActiveActor()
         cmds = game.fsm.getAvailableCommands(actor)
         if isinstance(game.fsm.currentState, EscapeTheNight):
-            goal = tf.getJackGoal()
-            declare = [c for c in cmds if isinstance(c, DeclareEscape)]
-            cmd = declare[0] if declare else min(cmds, key=lambda c: game.graphFacade.dist(c.to, goal))
+            cmd = headHome(game.graphFacade, cmds, tf.getJackGoal())
         else:
             cmd = cmds[0]
         game.fsm.processCmd(cmd, actor)
@@ -70,7 +69,9 @@ def test_the_nights_follow_one_another_and_jack_wins_after_the_last():
         night = tf.getNight()
         seen.append(night)
         # each night starts with its tokens and, on night 3, with the police
-        rules = game.fsm.currentState.levelConfig
+        state = game.fsm.currentState
+        assert isinstance(state, NightPhase)
+        rules = state.levelConfig
         assert (tf.coachLeft(), tf.alleyLeft()) == (NIGHTS[night].coachMoves, NIGHTS[night].alleyMoves)
         assert rules.priorKillLocations == tuple(tf.priorKills()[: -1 - rules.doubleEvent])
         expected = HuntingTheMonster if NIGHTS[night].doubleEvent else EscapeTheNight

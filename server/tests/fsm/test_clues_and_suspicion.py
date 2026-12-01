@@ -87,8 +87,9 @@ def test_empty_search_continues_and_arrest_is_no_longer_allowed():
     assert events == [("EmptyFound", x)]
     assert tf.getActiveActor().actorType == ActorType.police_1  # same officer goes on
     cmds = s.getAvailableCommands(active(tf))
-    assert all(isinstance(c, PoliceSearch) for c in cmds)
-    assert sorted(c.at.id for c in cmds) == sorted(rest)
+    searches = [c for c in cmds if isinstance(c, PoliceSearch)]
+    assert searches == cmds
+    assert sorted(c.at.id for c in searches) == sorted(rest)
     # an arrest now is illegal
     with pytest.raises(IllegalCommand):
         s.processCmd(cmd(PoliceArrest, tf, gf, rest[0]), active(tf))

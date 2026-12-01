@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 from pettingzoo.test import api_test
 
+from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from components.track.move_kind import MoveKind
 from rl.encoding import JACK_MOVE_KINDS, JACK_SPOT_FEATURES
 from rl.env import WhitechapelEnv
@@ -13,6 +14,7 @@ from rl.policies import make
 from rl.reward_config import RewardConfig
 from rl.side import Side
 from rl.whole_game import playWholeGame
+from tests.jack_moves import JackMove
 from tests.rl.scripted_policy import ScriptedPolicy
 
 
@@ -223,8 +225,10 @@ def test_every_legal_command_encodes_to_the_action_that_decodes_to_it():
         cmds = env.game.fsm.currentState.getAvailableCommands(tf.getActiveActor())
         for action, cmd in enc.legalActions(env.agent_selection, cmds).items():
             if env.agent_selection == Side.jack and enc.isJackMove(action):
-                assert enc.jackMoveSpot(action) == cmd.to.idx
+                assert isinstance(cmd, JackMove) and enc.jackMoveSpot(action) == cmd.to.idx
             elif env.agent_selection == Side.police:
-                where = cmd.to if enc.policeActionKind(action) == PoliceActionKind.move else cmd.at
+                assert isinstance(cmd, MovePolice | PoliceSearch | PoliceArrest)
+                assert (enc.policeActionKind(action) == PoliceActionKind.move) == isinstance(cmd, MovePolice)
+                where = cmd.to if isinstance(cmd, MovePolice) else cmd.at
                 assert enc.policeTarget(action) == where.idx
         env.step(env.legalActions()[0])

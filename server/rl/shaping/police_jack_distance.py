@@ -1,5 +1,4 @@
 from components.track.actor import Actor
-from components.track.belief.board_cache import crossingDistances, distances
 from rl.encoding import OFFICERS
 from rl.shaping.shaper import Shaper
 from rl.side import Side
@@ -15,8 +14,8 @@ class PoliceJackDistance(Shaper):
 
     def __init__(self, weight: float, gf):
         super().__init__(weight)
-        self.dist = crossingDistances(gf)
-        spots = distances(gf)
+        self.dist = gf.board.crossingDistances
+        spots = gf.board.spotDistances
         self.maxDist = float(spots[spots < 10_000].max())
 
     def potential(self, game) -> float:

@@ -1,12 +1,29 @@
+"""The board, loaded from its files (board/), and the graphs derived from it:
+Jack's (spots joined by a normal move) and the police's (crossings joined by
+one police move)."""
+
+import gzip
+import json
+import xml.etree.ElementTree as ET
+from functools import cache
 from pathlib import Path
 
 import networkx as nx
 
-import graph_traversal
+from components.graph.board import Board
+from components.graph.board_topology import findAdjacentSpots
 from components.graph.node_type import NodeType
 
-BOARD_GRAPH = Path(__file__).parent.resolve() / "board" / "board.graphml.gz"
-ALLEYS = Path(__file__).parent.resolve() / "board" / "alley.json"
+BOARD_DIR = Path(__file__).resolve().parents[2] / "board"
+BOARD_GRAPH = BOARD_DIR / "board.graphml.gz"
+ALLEYS = BOARD_DIR / "alley.json"
+
+
+@cache
+def loadBoard() -> Board:
+    """The board, loaded once per process and shared: it never changes."""
+    g = loadGraph()
+    return Board(g, calcPoliceGraph(g), calcJackGraph(g))
 
 
 def loadGraph(graphPath=BOARD_GRAPH, alleyPath=ALLEYS):
@@ -33,8 +50,6 @@ def loadGraph(graphPath=BOARD_GRAPH, alleyPath=ALLEYS):
 
     g.graph["label_id"] = label_id
     g.graph["id_label"] = id_label
-
-    import json
 
     with open(alleyPath) as f:
         alleys = json.load(f)["alleys"]
@@ -82,7 +97,7 @@ def calcJackGraph(g: nx.Graph):
         if pg.nodes[n]["type"] != NodeType.spot:
             crossings.append(n)
         else:
-            for adj in graph_traversal.findAdjacentSpots(pg, n):
+            for adj in findAdjacentSpots(pg, n):
                 pg.add_edge(n, adj)
 
     pg.remove_nodes_from(crossings)
@@ -93,38 +108,7 @@ def calcJackGraph(g: nx.Graph):
     return pg
 
 
-def getGraphAsJson(g: nx.Graph, ignorePoints=True):
-    nodes = [
-        {
-            "id": n,
-            "type": NodeType(g.nodes[n]["type"]).value,
-            "label": g.nodes[n]["label"],
-            "x": float(g.nodes[n]["x"]),
-            "y": float(g.nodes[n]["y"]),
-            "marked": g.nodes[n]["marked"],
-        }
-        for n in g.nodes
-    ]
-    edges = [
-        {
-            "source": u,
-            "target": v,
-            "points": [] if ignorePoints else g.edges[u, v]["points"],
-        }
-        for (u, v) in g.edges
-    ]
-    path = []
-    return {"nodes": nodes, "links": edges, "path": path}
-
-
-def getPathAsJson(path):
-    return [{"source": u, "target": v} for u, v in nx.utils.pairwise(path)]
-
-
 def readEdgePaths(gzxmlFilePath):
-    import gzip
-    import xml.etree.ElementTree as ET
-
     ns = {
         "y": "http://www.yworks.com/xml/graphml",
         "ns": "http://graphml.graphdrawing.org/xmlns",

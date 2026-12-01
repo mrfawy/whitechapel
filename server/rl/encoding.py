@@ -28,7 +28,6 @@ from commands.police_commands import MovePolice, PoliceSearch
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
-from components.track.belief.board_cache import distances
 from components.track.move_kind import MoveKind
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
@@ -109,7 +108,7 @@ class Encoding:
         self.red[[s.idx for s in gf.getMarkedSpots_red()]] = 1
         self.yellow = np.zeros(self.C, np.float32)
         self.yellow[[c.idx for c in gf.getMarkedSpots_yellow()]] = 1
-        d = distances(gf).astype(np.float32)  # spot-to-spot path lengths, shared cache
+        d = gf.board.spotDistances.astype(np.float32)  # spot-to-spot path lengths
         self.distance = np.minimum(d / d[d < 10_000].max(), 1.0)  # unreachable -> 1
 
     # ---------- actions ----------

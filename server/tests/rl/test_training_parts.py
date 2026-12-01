@@ -151,14 +151,13 @@ def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
 
 def jackHomeInOneStep() -> int:
     """A seed whose night 1 has Jack's murder spot next to his hideout."""
-    from components.track.belief.board_cache import distances
     from rl.env import WhitechapelEnv
 
     env = WhitechapelEnv(single_night=True)
     for seed in range(3000):
         env.reset(seed=seed)
         tf = env.game.trackingFacade
-        if distances(env.game.graphFacade)[tf.getJackLoc().idx, tf.getJackGoal().idx] == 1:
+        if env.game.graphFacade.board.spotDistances[tf.getJackLoc().idx, tf.getJackGoal().idx] == 1:
             return seed
     raise AssertionError("no such seed")
 

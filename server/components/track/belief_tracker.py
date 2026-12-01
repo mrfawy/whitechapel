@@ -49,7 +49,6 @@ from pymitter import EventEmitter
 
 from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
-from components.track.belief.board_cache import adjacent, alley, distances
 from components.track.belief.evidence import Evidence
 from components.track.belief.evidence_kind import EvidenceKind
 from components.track.belief.log_math import logsumexp
@@ -103,7 +102,8 @@ class BeliefTracker:
 
         self.spots: list[JackLocation] = gf.getAllSpots()  # index == spot idx
         self.S = len(self.spots)
-        self.dist = distances(gf)
+        self.board = gf.board
+        self.dist = self.board.spotDistances
 
         self.hideoutBelief = np.zeros(self.S)
         for h in gf.getPossibleHideouts():
@@ -329,11 +329,12 @@ class BeliefTracker:
         if step == ParticleStep.NORMAL:
             return self._legalMoves(u, police)
         if step == ParticleStep.ALLEY:
-            return alley(self.gf, u)
+            return self.board.alleyDestinations[u]
         if step == ParticleStep.COACH_FIRST:  # needs a second leg that doesn't come back to u
-            return [v for v in adjacent(self.gf, u) if any(w != u for w in adjacent(self.gf, v))]
+            near = self.board.spotNeighbours
+            return [v for v in near[u] if any(w != u for w in near[v])]
         if step == ParticleStep.COACH_SECOND:
-            return [v for v in adjacent(self.gf, u) if v != prev]
+            return [v for v in self.board.spotNeighbours[u] if v != prev]
         raise ValueError(step)
 
     def _legalMoves(self, u: int, police: frozenset[str]) -> list[int]:

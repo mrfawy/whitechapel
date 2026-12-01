@@ -1,4 +1,4 @@
-import logging
+from functools import cached_property
 
 import networkx as nx
 
@@ -9,42 +9,35 @@ class PoliceGraph:
     def __init__(self, gPolice: nx.Graph):
         super().__init__()
         self.gPolice = gPolice
+        self.idx_id = dict(enumerate(gPolice.nodes))
+        self.id_idx = {n: i for i, n in self.idx_id.items()}
 
-        logging.debug(self.gPolice.nodes)
-        self.yellowMarkedSpots = None
-        self._locCache = {}
+    @cached_property
+    def locations(self) -> dict[str, PoliceLocation]:
+        """Every crossing, by id, in idx order."""
+        nodes = self.gPolice.nodes
+        return {
+            n: PoliceLocation(
+                id=n,
+                idx=i,
+                x=float(nodes[n]["x"]),
+                y=float(nodes[n]["y"]),
+                marked=bool(nodes[n]["marked"]),
+            )
+            for i, n in self.idx_id.items()
+        }
 
-        self.id_idx = {}
-        self.idx_id = {}
-        for i, n in enumerate(gPolice.nodes):
-            self.idx_id[i] = n
-            self.id_idx[n] = i
+    @cached_property
+    def yellowMarkedSpots(self) -> list[PoliceLocation]:
+        return [loc for loc in self.locations.values() if loc.marked]
 
-    def getYellowMarkedSpots(self) -> list[PoliceLocation]:
-        if not self.yellowMarkedSpots:
-            self.yellowMarkedSpots = [
-                self.populatePoliceLoc(n) for n in self.gPolice.nodes if bool(self.gPolice.nodes[n]["marked"])
-            ]
-            logging.debug(f"yellow:{self.yellowMarkedSpots}")
-        return self.yellowMarkedSpots
-
-    def populatePoliceLoc(self, id: str):
-        if id in self._locCache:
-            return self._locCache[id]
-        if id not in self.gPolice.nodes:
+    def populatePoliceLoc(self, id: str) -> PoliceLocation:
+        if id not in self.locations:
             raise ValueError(f"invalid id:{id}")
-        n = self.gPolice.nodes[id]
-        self._locCache[id] = PoliceLocation(
-            id=id,
-            idx=self.id_idx[id],
-            x=float(n["x"]),
-            y=float(n["y"]),
-            marked=bool(n["marked"]),
-        )
-        return self._locCache[id]
+        return self.locations[id]
 
     def getAllLocations(self) -> list[PoliceLocation]:
-        return [self.populatePoliceLoc(n) for n in self.gPolice.nodes]
+        return list(self.locations.values())
 
     def getAdjCross(self, loc: PoliceLocation) -> list[PoliceLocation]:
         ids = list(nx.neighbors(self.gPolice, loc.id))

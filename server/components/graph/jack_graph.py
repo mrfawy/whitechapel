@@ -1,4 +1,4 @@
-import logging
+from functools import cached_property
 
 import networkx as nx
 
@@ -9,45 +9,40 @@ class JackGraph:
     def __init__(self, gJack: nx.Graph):
         super().__init__()
         self.gJack = gJack
-        logging.debug(self.gJack.nodes["n0"])
-        self.redMarkedSpots = None
-        self._locCache = {}
-        self.id_idx = {}
-        self.idx_id = {}
-        for i, n in enumerate(gJack.nodes):
-            self.idx_id[i] = n
-            self.id_idx[n] = i
+        self.idx_id = dict(enumerate(gJack.nodes))
+        self.id_idx = {n: i for i, n in self.idx_id.items()}
 
-    def getRedMarkedSpots(self) -> list[JackLocation]:
-        if not self.redMarkedSpots:
-            self.redMarkedSpots = [
-                self.populateJackLoc(n) for n in self.gJack.nodes if bool(self.gJack.nodes[n]["marked"])
-            ]
-            logging.debug(f"red:{self.redMarkedSpots}")
-        return self.redMarkedSpots
+    @cached_property
+    def locations(self) -> dict[str, JackLocation]:
+        """Every spot, by id, in idx order."""
+        nodes = self.gJack.nodes
+        return {
+            n: JackLocation(
+                id=n,
+                idx=i,
+                label=nodes[n]["label"],
+                x=float(nodes[n]["x"]),
+                y=float(nodes[n]["y"]),
+                marked=bool(nodes[n]["marked"]),
+            )
+            for i, n in self.idx_id.items()
+        }
+
+    @cached_property
+    def redMarkedSpots(self) -> list[JackLocation]:
+        return [loc for loc in self.locations.values() if loc.marked]
 
     def getPossibleHideouts(self) -> list[JackLocation]:
         # any unmarked spot
-        return [self.populateJackLoc(n) for n in self.gJack.nodes if not bool(self.gJack.nodes[n]["marked"])]
+        return [loc for loc in self.locations.values() if not loc.marked]
 
     def getAllLocations(self) -> list[JackLocation]:
-        return [self.populateJackLoc(n) for n in self.gJack.nodes]
+        return list(self.locations.values())
 
-    def populateJackLoc(self, id: str):
-        if id in self._locCache:
-            return self._locCache[id]
-        if id not in self.gJack.nodes:
+    def populateJackLoc(self, id: str) -> JackLocation:
+        if id not in self.locations:
             raise ValueError(f"invalid id:{id}")
-        n = self.gJack.nodes[id]
-        self._locCache[id] = JackLocation(
-            id=id,
-            idx=self.id_idx[id],
-            label=n["label"],
-            x=float(n["x"]),
-            y=float(n["y"]),
-            marked=bool(n["marked"]),
-        )
-        return self._locCache[id]
+        return self.locations[id]
 
     def getAdj(self, src: JackLocation) -> list[JackLocation]:
         return [self.populateJackLoc(n) for n in list(nx.neighbors(self.gJack, src.id))]

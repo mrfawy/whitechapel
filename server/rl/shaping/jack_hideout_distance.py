@@ -1,4 +1,3 @@
-from components.track.belief.board_cache import distances
 from rl.shaping.shaper import Shaper
 from rl.side import Side
 
@@ -11,7 +10,7 @@ class JackHideoutDistance(Shaper):
 
     def __init__(self, weight: float, gf):
         super().__init__(weight)
-        self.dist = distances(gf)
+        self.dist = gf.board.spotDistances
         self.maxDist = float(self.dist[self.dist < 10_000].max())
 
     def potential(self, game) -> float:

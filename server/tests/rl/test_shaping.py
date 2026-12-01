@@ -8,7 +8,6 @@ import torch
 
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
-from components.track.belief.board_cache import crossingDistances, distances
 from rl.encoding import OFFICERS, PRIVILEGED
 from rl.env import WhitechapelEnv
 from rl.networks import batch
@@ -25,7 +24,7 @@ def gf():
 
 
 def longestPath(gf) -> float:
-    d = distances(gf)
+    d = gf.board.spotDistances
     return float(d[d < 10_000].max())
 
 
@@ -50,7 +49,7 @@ def playRandomly(env, seed: int, onDecision=None) -> dict:
 
 
 def test_crossing_distances_agree_with_the_graph(gf):
-    d = crossingDistances(gf)
+    d = gf.board.crossingDistances
     rng = random.Random(0)
     crossings = [c for c in gf.getAllCrossings() if gf.adjSpots(c)]
     for c in rng.sample(crossings, 40):
@@ -59,14 +58,14 @@ def test_crossing_distances_agree_with_the_graph(gf):
 
 
 def test_a_crossing_is_next_to_the_spots_around_it(gf):
-    d = crossingDistances(gf)
+    d = gf.board.crossingDistances
     for c in gf.getAllCrossings()[:50]:
         for s in gf.adjSpots(c):
             assert d[c.idx, s.idx] == 0
 
 
 def test_mid_street_crossings_get_finite_distances(gf):
-    d = crossingDistances(gf)
+    d = gf.board.crossingDistances
     midStreet = [c for c in gf.getAllCrossings() if not gf.adjSpots(c)]
     assert midStreet  # the board has two
     for c in midStreet:
@@ -80,7 +79,7 @@ def test_jack_hideout_distance_is_minus_the_normalised_path_to_his_hideout(gf):
     env = WhitechapelEnv()
     env.reset(seed=4)
     tf = env.game.trackingFacade
-    expected = -distances(gf)[tf.getJackLoc().idx, tf.getJackGoal().idx] / longestPath(gf)
+    expected = -gf.board.spotDistances[tf.getJackLoc().idx, tf.getJackGoal().idx] / longestPath(gf)
     assert JackHideoutDistance(1.0, gf).potential(env.game) == pytest.approx(expected)
 
 
@@ -181,7 +180,7 @@ def test_the_critic_gets_the_distances_to_jack_and_his_hideout(gf):
     tf = env.game.trackingFacade
     hidden = env.observe(Side.police)["observation"]["privileged"]
     assert sorted(hidden) == sorted(PRIVILEGED)
-    d = distances(gf)
+    d = gf.board.spotDistances
     longest = float(d[d < 10_000].max())
     assert hidden["jack_distance"][tf.getJackLoc().idx] == 0.0
     assert hidden["hideout_distance"][tf.getJackGoal().idx] == 0.0

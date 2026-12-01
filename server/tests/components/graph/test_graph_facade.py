@@ -83,3 +83,9 @@ def test_distToAgent():
 
     p2 = gf.populateCrossing("n39")
     assert gf.distToAgent(p1, p2) == 2
+
+
+def test_every_game_shares_one_board_loaded_once():
+    a, b = GraphFacade(), GraphFacade()
+    assert a.board is b.board and a.gJack is b.gJack
+    assert a.board.spotDistances is b.board.spotDistances  # derived once, then kept

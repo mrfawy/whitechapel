@@ -3,7 +3,6 @@ import uuid
 
 from pymitter import EventEmitter
 
-import graph_loader
 from components.graph.graph_facade import GraphFacade
 from components.track.actor_type import ActorType
 from components.track.tracking_facade import TrackingFacade
@@ -14,6 +13,7 @@ from fsm.game_fsm import GameFSM
 from fsm.game_options import GameOptions
 from fsm.game_status import GameStatus
 from fsm.game_status_reason import GameStatusReason
+from web.graph_json import getGraphAsJson
 
 
 class Game:
@@ -62,7 +62,7 @@ class Game:
             "turn": actor.actorType if actor else None,
             "gameOver": self.getStatus() != GameStatus.IN_PROGRESS,
             "hideouts": [g.id for g in [self.trackingFacade.getJackGoal()] if g is not None],
-            "navGraph": graph_loader.getGraphAsJson(self.trackingFacade.beliefTracker.navGraph()) if belief else None,
+            "navGraph": getGraphAsJson(self.trackingFacade.beliefTracker.navGraph()) if belief else None,
             "night": {
                 "current": {
                     "id": self.trackingFacade.getNight(),

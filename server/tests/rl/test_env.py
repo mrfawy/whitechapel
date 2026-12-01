@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 from pettingzoo.test import api_test
 
-from components.track.belief.board_cache import distances
 from rl.env import WhitechapelEnv
 from rl.outcome import Outcome
 from rl.reward_config import RewardConfig
@@ -106,7 +105,7 @@ def headHome(env, legal):
     if enc.DECLARE in legal:
         return enc.DECLARE
     goal = tf.getJackGoal().idx
-    d = distances(env.game.graphFacade)
+    d = env.game.graphFacade.board.spotDistances
     return int(min(legal, key=lambda a: d[a % enc.S, goal] if a < enc.DECLARE else 99))
 
 

@@ -1,6 +1,5 @@
 # environments and caches
 .venv
-venv
 **/__pycache__
 .pytest_cache
 .ruff_cache
@@ -14,12 +13,8 @@ training/leagues
 training/curricula
 training/deploy
 
-# old runs and logs
-league
-log
+# the game's log
 log.log
-models
-sockioclient/node_modules
 
 Dockerfile
 .dockerignore

@@ -59,7 +59,7 @@ TUNNEL_PORT ?= 6007
 LEAGUE ?= default
 # code only: what training produces stays on the remote and is never deleted by a push
 PUSH_EXCLUDES := --exclude .git --exclude .pytest_cache --exclude __pycache__ \
-	--exclude server/.venv --exclude server/venv --exclude server/league \
+	--exclude server/.venv \
 	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues --exclude server/training/deploy --exclude server/training/curricula \
 	--exclude client/node_modules --exclude client/build --exclude research
 

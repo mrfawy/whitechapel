@@ -1636,6 +1636,8 @@ server = [
     { name = "flask" },
     { name = "flask-socketio" },
     { name = "gunicorn" },
+    { name = "gymnasium" },
+    { name = "pettingzoo" },
     { name = "redis" },
     { name = "simple-websocket" },
 ]
@@ -1683,6 +1685,8 @@ server = [
     { name = "flask", specifier = ">=3.0" },
     { name = "flask-socketio", specifier = ">=5.3" },
     { name = "gunicorn", specifier = ">=22" },
+    { name = "gymnasium", specifier = ">=0.28" },
+    { name = "pettingzoo", specifier = ">=1.24" },
     { name = "redis", specifier = ">=5" },
     { name = "simple-websocket", specifier = ">=1.0" },
 ]

@@ -25,7 +25,6 @@ from rl.encoding import Encoding
 from rl.env import OUTCOMES
 from rl.outcome import Outcome
 from rl.policies import Policy, make
-from rl.policies.trained_policy import TrainedPolicy
 from rl.side import Side
 
 log = logging.getLogger(__name__)
@@ -44,7 +43,8 @@ class Session:
       is entered too (`setup`), as it happens at the physical board.
 
     The modes are seat pairs: `watch` (policy vs policy), `assistPolice` (human
-    police vs mirrored Jack), `assistJack` (human Jack vs mirrored police).
+    police vs mirrored Jack), `assistJack` (human Jack vs mirrored police),
+    `hotseat` (human vs human: the web client's games).
 
     A client reads the game through the session only: where it is (`phase`,
     `sideToMove`, `actor`), the facts on the table (`facts`), the running log
@@ -125,6 +125,11 @@ class Session:
     def assistJack(cls, jackPolicy: str | None = None, seed: int | None = None) -> "Session":
         """The person plays Jack at a physical board; the police are mirrored."""
         return cls(Seat.human, Seat.mirrored, jackPolicy, None, seed)
+
+    @classmethod
+    def hotseat(cls) -> "Session":
+        """People play both sides at the tool (the web client); the setup is random."""
+        return cls(Seat.human, Seat.human)
 
     # ---------- where the game is ----------
 
@@ -264,6 +269,9 @@ class Session:
         side = self.sideToMove
         if side is None or side not in self.policies or self.seats[side] != Seat.human:
             return []
+        # torch only once a policy suggests: the web server plays without it
+        from rl.policies.trained_policy import TrainedPolicy
+
         legal = self.view.legalCommands()
         policy = self.policies[side]
         if isinstance(policy, TrainedPolicy):

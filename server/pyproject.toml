@@ -14,6 +14,7 @@ dependencies = [
 [dependency-groups]
 # web server for the React client: uv sync --group server
 server = [
+    {include-group = "env"},  # the games are play sessions (play/session.py), which encode for the policies
     "flask>=3.0",
     "flask-socketio>=5.3",
     "simple-websocket>=1.0",  # WebSockets for Flask-SocketIO's threading mode, under gunicorn's threads

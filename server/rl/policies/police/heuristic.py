@@ -1,6 +1,6 @@
 import random
 
-from commands.police_commands import PoliceActor
+from components.track.actor import Actor
 from rl.encoding import OFFICERS
 from rl.env import WhitechapelEnv
 from rl.policies import board
@@ -36,7 +36,7 @@ class HeuristicPolice(Policy):
         if moves:
             active = tf.getActiveActor().actorType
             before = OFFICERS[: OFFICERS.index(active)] if active in OFFICERS else []
-            covered = {s for a in before for s in cs[tf.getPoliceLocation(PoliceActor(actorType=a)).idx]}
+            covered = {s for a in before for s in cs[tf.getPoliceLocation(Actor(actorType=a)).idx]}
             return max(moves, key=lambda c: sum(belief[s] for s in cs[c] if s not in covered))
 
         arrests = [a for a in legal if a >= C + S]

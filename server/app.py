@@ -4,7 +4,7 @@ from flask_socketio import SocketIO, emit, join_room
 import graph_loader
 import graph_traversal
 from commands.jack_commands import MoveJackNormal
-from commands.police_commands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
+from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
 from fsm.hunting_the_monster import HuntingTheMonster
@@ -97,7 +97,7 @@ def movePolice(crossId):
     if isinstance(game.fsm.currentState, HuntingTheMonster):
         game.fsm.processCmd(
             MovePolice(
-                PoliceActor(actorType=game.trackingFacade.getActiveActor().actorType),
+                game.trackingFacade.getActiveActor(),
                 to=game.graphFacade.gPolice.populatePoliceLoc(crossId),
             ),
             game.trackingFacade.getActiveActor(),
@@ -113,7 +113,7 @@ def search(spotId):
     if isinstance(game.fsm.currentState, CluesAndSuspicion):
         game.fsm.processCmd(
             PoliceSearch(
-                PoliceActor(actorType=game.trackingFacade.getActiveActor().actorType),
+                game.trackingFacade.getActiveActor(),
                 at=game.graphFacade.gJack.populateJackLoc(spotId),
             ),
             game.trackingFacade.getActiveActor(),
@@ -129,7 +129,7 @@ def arrest(spotId):
     if isinstance(game.fsm.currentState, CluesAndSuspicion):
         game.fsm.processCmd(
             PoliceArrest(
-                PoliceActor(actorType=game.trackingFacade.getActiveActor().actorType),
+                game.trackingFacade.getActiveActor(),
                 at=game.graphFacade.gJack.populateJackLoc(spotId),
             ),
             game.trackingFacade.getActiveActor(),

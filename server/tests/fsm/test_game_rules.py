@@ -7,7 +7,7 @@ from pymitter import EventEmitter
 
 from commands.game_commands import NightSetup
 from commands.jack_commands import MoveJackNormal, ReportJackEscape, ReportJackMove
-from commands.police_commands import MovePolice, PoliceActor, PoliceSearch
+from commands.police_commands import MovePolice, PoliceSearch
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
@@ -55,7 +55,7 @@ def stayPut(game: Game):
     for _ in steps():
         if not isinstance(game.fsm.currentState, HuntingTheMonster):
             break
-        officer = PoliceActor(actorType=tf.getActiveActor().actorType)
+        officer = tf.getActiveActor()
         act(game, MovePolice(officer, tf.getPoliceLocation(officer)))
 
 
@@ -85,7 +85,7 @@ def test_officers_on_every_crossing_around_jack_block_his_normal_moves():  # [15
     ee.emit(JackSelectedHideout.id, JackSelectedHideout(at=gf.getPossibleHideouts()[0]))
     officers = [ActorType.police_1, ActorType.police_2, ActorType.police_3, ActorType.police_4, ActorType.police_5]
     for officer, crossing in zip(officers, around, strict=False):
-        ee.emit(PolicePlaced.id, PolicePlaced(PoliceActor(actorType=officer), crossing))
+        ee.emit(PolicePlaced.id, PolicePlaced(Actor(actorType=officer), crossing))
     fsm.switchToState(EscapeTheNight(ee, tf, gf, LevelConfig(availableCoachMoves=0, availableAlleyMoves=0)))
     assert not any(isinstance(c, MoveJackNormal) for c in fsm.getAvailableCommands(Actor(actorType=ActorType.jack)))
 
@@ -99,7 +99,7 @@ def test_an_officer_moved_out_of_turn_is_refused():  # [16]: officers move in tu
     act(game, next(c for c in options(game) if isinstance(c, MoveJackNormal)))
     tf = game.trackingFacade
     assert tf.getActiveActor().actorType == ActorType.police_1
-    officer5 = PoliceActor(actorType=ActorType.police_5)
+    officer5 = Actor(actorType=ActorType.police_5)
     before = tf.getPoliceLocation(officer5)
     first = options(game)[0]  # a legal move of officer 1
     act(game, MovePolice(officer5, first.to))

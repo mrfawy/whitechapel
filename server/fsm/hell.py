@@ -6,7 +6,6 @@ from pymitter import EventEmitter
 import fsm.hunting_the_monster as hunting
 from commands.command import Command
 from commands.game_commands import BootstrapHell, NightSetup
-from commands.police_commands import PoliceActor
 from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
 from components.graph.police_location import PoliceLocation
@@ -152,7 +151,7 @@ class Hell(State):
             self.ee.emit(JackKilled.id, JackKilled(setup.murders[1]))
             self.ee.emit(MoveAdvanced.id, MoveAdvanced())
         for officer, crossing in zip(OFFICERS, setup.police, strict=False):
-            self.ee.emit(PolicePlaced.id, PolicePlaced(PoliceActor(actorType=officer), crossing))
+            self.ee.emit(PolicePlaced.id, PolicePlaced(Actor(actorType=officer), crossing))
         if self.levelConfig.doubleEvent:  # the detectives act first tonight
             return hunting.HuntingTheMonster(self.ee, self.trackingFacade, self.graphFacade, self.levelConfig)
         return EscapeTheNight(self.ee, self.trackingFacade, self.graphFacade, self.levelConfig)

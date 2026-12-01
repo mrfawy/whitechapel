@@ -28,7 +28,6 @@ from collections.abc import Sequence
 
 from pettingzoo import AECEnv
 
-from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from fsm.game_status import GameStatus
 from fsm.game_status_reason import GameStatusReason
@@ -126,7 +125,7 @@ class WhitechapelEnv(AECEnv):
 
         self.lastPhi[agent] = self.potentials(agent, self.game)
         tf = self.game.trackingFacade
-        self.game.fsm.processCmd(cmd, Actor(actorType=tf.getActiveActor().actorType))
+        self.game.fsm.processCmd(cmd, tf.getActiveActor())
         self.steps += 1
         if self.steps > MAX_STEPS:
             raise RuntimeError(f"bug: game still running after {MAX_STEPS} steps")
@@ -176,7 +175,7 @@ class WhitechapelEnv(AECEnv):
 
     def _legal(self):
         tf = self.game.trackingFacade
-        actor = Actor(actorType=tf.getActiveActor().actorType)
+        actor = tf.getActiveActor()
         cmds = self.game.fsm.currentState.getAvailableCommands(actor)
         return self.encoding.legalActions(self.agent_selection, cmds)
 

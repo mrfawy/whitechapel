@@ -1,7 +1,7 @@
 from pymitter import EventEmitter
 
-from commands.police_commands import PoliceActor
 from components.graph.graph_facade import GraphFacade
+from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from components.track.police_tracker import PoliceTracker
 from events.police_events import PolicePlaced
@@ -17,7 +17,7 @@ def test_getPossiblePoliceMove_NonOccubied():
     ee.emit(
         PolicePlaced.id,
         PolicePlaced(
-            actor=PoliceActor(actorType=ActorType.police_1),
+            actor=Actor(actorType=ActorType.police_1),
             at=agentLoc,
         ),
     )
@@ -56,13 +56,13 @@ def test_getPossiblePoliceMove_Occupied():
 
     ee.emit(
         PolicePlaced.id,
-        PolicePlaced(actor=PoliceActor(actorType=ActorType.police_1), at=agentLoc),
+        PolicePlaced(actor=Actor(actorType=ActorType.police_1), at=agentLoc),
     )
 
     ee.emit(
         PolicePlaced.id,
         PolicePlaced(
-            actor=PoliceActor(actorType=ActorType.police_2),
+            actor=Actor(actorType=ActorType.police_2),
             at=policeTracker.graphFacade.gPolice.populatePoliceLoc("n74"),
         ),
     )
@@ -70,7 +70,7 @@ def test_getPossiblePoliceMove_Occupied():
     ee.emit(
         PolicePlaced.id,
         PolicePlaced(
-            actor=PoliceActor(actorType=ActorType.police_3),
+            actor=Actor(actorType=ActorType.police_3),
             at=policeTracker.graphFacade.gPolice.populatePoliceLoc("n70"),
         ),
     )
@@ -78,7 +78,7 @@ def test_getPossiblePoliceMove_Occupied():
     ee.emit(
         PolicePlaced.id,
         PolicePlaced(
-            actor=PoliceActor(actorType=ActorType.police_4),
+            actor=Actor(actorType=ActorType.police_4),
             at=policeTracker.graphFacade.gPolice.populatePoliceLoc("n77"),
         ),
     )
@@ -86,7 +86,7 @@ def test_getPossiblePoliceMove_Occupied():
     ee.emit(
         PolicePlaced.id,
         PolicePlaced(
-            actor=PoliceActor(actorType=ActorType.police_5),
+            actor=Actor(actorType=ActorType.police_5),
             at=policeTracker.graphFacade.gPolice.populatePoliceLoc("n56"),
         ),
     )

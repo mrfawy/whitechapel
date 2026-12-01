@@ -6,7 +6,6 @@ import numpy as np
 import pytest
 from pettingzoo.test import api_test
 
-from commands.police_commands import PoliceActor
 from components.track.belief.board_cache import distances
 from rl.env import WhitechapelEnv
 from rl.outcome import Outcome
@@ -115,7 +114,7 @@ def standStillAndSearch(env, legal):
     enc = env.encoding
     tf = env.game.trackingFacade
 
-    here = tf.getPoliceLocation(PoliceActor(actorType=tf.getActiveActor().actorType)).idx
+    here = tf.getPoliceLocation(tf.getActiveActor()).idx
     if here in legal:
         return here  # stay put (moving phase)
     searches = [a for a in legal if enc.C <= a < enc.C + enc.S]

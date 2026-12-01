@@ -2,7 +2,7 @@ import random
 
 from pymitter import EventEmitter
 
-from commands.police_commands import MovePolice, PoliceActor
+from commands.police_commands import MovePolice
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
@@ -52,15 +52,15 @@ def placePolice(ee):
     selectedPoliceSpots = random.sample(GraphFacade().gPolice.getAllLocations(), 5)
 
     events = []
-    events.append(PolicePlaced(PoliceActor(actorType=ActorType.police_1), selectedPoliceSpots[0]))
+    events.append(PolicePlaced(Actor(actorType=ActorType.police_1), selectedPoliceSpots[0]))
 
-    events.append(PolicePlaced(PoliceActor(actorType=ActorType.police_2), selectedPoliceSpots[1]))
+    events.append(PolicePlaced(Actor(actorType=ActorType.police_2), selectedPoliceSpots[1]))
 
-    events.append(PolicePlaced(PoliceActor(actorType=ActorType.police_3), selectedPoliceSpots[2]))
+    events.append(PolicePlaced(Actor(actorType=ActorType.police_3), selectedPoliceSpots[2]))
 
-    events.append(PolicePlaced(PoliceActor(actorType=ActorType.police_4), selectedPoliceSpots[3]))
+    events.append(PolicePlaced(Actor(actorType=ActorType.police_4), selectedPoliceSpots[3]))
 
-    events.append(PolicePlaced(PoliceActor(actorType=ActorType.police_5), selectedPoliceSpots[4]))
+    events.append(PolicePlaced(Actor(actorType=ActorType.police_5), selectedPoliceSpots[4]))
     for ev in events:
         ee.emit(PolicePlaced.id, ev)
 

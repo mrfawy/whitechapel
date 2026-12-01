@@ -7,7 +7,7 @@ import pytest
 
 from commands.game_commands import NightSetup
 from commands.jack_commands import MoveJackNormal, ReportJackEscape, ReportJackMove, ReportJackStuck
-from commands.police_commands import MovePolice, PoliceActor, PoliceArrest, PoliceSearch
+from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from components.track.move_kind import MoveKind
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
@@ -42,8 +42,8 @@ def playPoliceTurn(game: Game, clue: bool = False):
     for _ in steps():
         if not (isinstance(game.fsm.currentState, HuntingTheMonster)):
             break
-        here = tf.getPoliceLocation(PoliceActor(actorType=tf.getActiveActor().actorType))
-        act(game, MovePolice(PoliceActor(actorType=tf.getActiveActor().actorType), here))
+        here = tf.getPoliceLocation(tf.getActiveActor())
+        act(game, MovePolice(tf.getActiveActor(), here))
     for _ in steps():
         if not (isinstance(game.fsm.currentState, CluesAndSuspicion)):
             break
@@ -208,7 +208,7 @@ def test_searches_and_arrests_take_the_reported_result():
     for _ in steps():
         if not (isinstance(game.fsm.currentState, HuntingTheMonster)):
             break
-        officer = PoliceActor(actorType=tf.getActiveActor().actorType)
+        officer = tf.getActiveActor()
         act(game, MovePolice(officer, tf.getPoliceLocation(officer)))
     state = game.fsm.currentState
     assert isinstance(state, CluesAndSuspicion)
@@ -229,7 +229,7 @@ def test_a_reported_arrest_ends_the_game():
     for _ in steps():
         if not (isinstance(game.fsm.currentState, HuntingTheMonster)):
             break
-        officer = PoliceActor(actorType=tf.getActiveActor().actorType)
+        officer = tf.getActiveActor()
         act(game, MovePolice(officer, tf.getPoliceLocation(officer)))
     arrest = next(c for c in game.fsm.getAvailableCommands(tf.getActiveActor()) if isinstance(c, PoliceArrest))
     arrest.arrested = True

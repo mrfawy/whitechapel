@@ -1,4 +1,4 @@
-from commands.police_commands import PoliceActor
+from components.track.actor import Actor
 from components.track.belief.board_cache import crossingDistances, distances
 from rl.encoding import OFFICERS
 from rl.shaping.shaper import Shaper
@@ -22,6 +22,6 @@ class PoliceJackDistance(Shaper):
     def potential(self, game) -> float:
         tf = game.trackingFacade
         jack = tf.getJackLoc().idx
-        officers = [tf.getPoliceLocation(PoliceActor(actorType=a)) for a in OFFICERS]
+        officers = [tf.getPoliceLocation(Actor(actorType=a)) for a in OFFICERS]
         nearest = min(self.dist[o.idx, jack] for o in officers if o is not None)
         return -min(nearest / self.maxDist, 1.0)

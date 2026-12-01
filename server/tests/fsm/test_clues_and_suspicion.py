@@ -4,7 +4,7 @@ from pymitter import EventEmitter
 
 import fsm.clues_and_suspicion as clues
 import fsm.escape_the_night as escape
-from commands.police_commands import PoliceActor, PoliceArrest, PoliceSearch
+from commands.police_commands import PoliceArrest, PoliceSearch
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
@@ -39,7 +39,7 @@ def setup(crossings=CROSSINGS, jackPath=("n406",)):
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
     for a, c in zip(OFFICERS, crossings, strict=False):
-        ee.emit(PolicePlaced.id, PolicePlaced(PoliceActor(actorType=a), gf.populateCrossing(c)))
+        ee.emit(PolicePlaced.id, PolicePlaced(Actor(actorType=a), gf.populateCrossing(c)))
     ee.emit(NightAdvanced.id, NightAdvanced(1))
     ee.emit(JackSelectedHideout.id, JackSelectedHideout(at=gf.populateSpot("n1")))
     ee.emit(JackPlaced.id, JackPlaced(gf.populateSpot(jackPath[0])))
@@ -54,11 +54,11 @@ def setup(crossings=CROSSINGS, jackPath=("n406",)):
 
 
 def active(tf):
-    return Actor(actorType=tf.getActiveActor().actorType)
+    return tf.getActiveActor()
 
 
 def cmd(kind, tf, gf, spotId):
-    return kind(police=PoliceActor(actorType=tf.getActiveActor().actorType), at=gf.populateSpot(spotId))
+    return kind(police=tf.getActiveActor(), at=gf.populateSpot(spotId))
 
 
 def adj(gf, crossId):

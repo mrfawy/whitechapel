@@ -5,8 +5,8 @@ import pytest
 from pymitter import EventEmitter
 
 from commands.jack_commands import DeclareEscape
-from commands.police_commands import PoliceActor
 from components.graph.graph_facade import GraphFacade
+from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from components.track.belief_tracker import BeliefTracker
 from components.track.move_tracker import MoveTracker
@@ -84,7 +84,7 @@ def test_failed_arrest_excludes_spot(gf):
     spot = kill(ee, gf)
     move(ee)
     x = gf.gJack.getAdj(spot)[0]
-    ee.emit(ArrestFailed.id, ArrestFailed(PoliceActor(actorType=ActorType.police_1), x))
+    ee.emit(ArrestFailed.id, ArrestFailed(Actor(actorType=ActorType.police_1), x))
     b = bt.locBeliefVector()
     assert b[x.idx] == 0
     assert b.sum() == pytest.approx(1.0)
@@ -165,7 +165,7 @@ def test_nav_graph_follows_particle_paths(gf):
     assert sum(w for _, _, w in g.edges(data="weight")) == pytest.approx(1.0)
     # an excluded spot keeps no paths through it
     x = gf.gJack.getAdj(spot)[0]
-    ee.emit(ArrestFailed.id, ArrestFailed(PoliceActor(actorType=ActorType.police_1), x))
+    ee.emit(ArrestFailed.id, ArrestFailed(Actor(actorType=ActorType.police_1), x))
     assert x.id not in bt.navGraph().nodes
 
 

@@ -24,8 +24,9 @@ from commands.jack_commands import (
     MoveJackNormal,
     SkipDeclare,
 )
-from commands.police_commands import MovePolice, PoliceActor, PoliceSearch
+from commands.police_commands import MovePolice, PoliceSearch
 from components.graph.graph_facade import GraphFacade
+from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from components.track.belief.board_cache import distances
 from components.track.move_kind import MoveKind
@@ -179,7 +180,7 @@ class Encoding:
         rec = tf.publicRecord
         officers = np.zeros((self.C, 5), np.float32)
         for i, a in enumerate(OFFICERS):
-            loc = tf.getPoliceLocation(PoliceActor(actorType=a))
+            loc = tf.getPoliceLocation(Actor(actorType=a))
             if loc is not None:
                 officers[loc.idx, i] = 1
         night = np.eye(NIGHTS, dtype=np.float32)[min(tf.getNight(), NIGHTS - 1)]
@@ -244,7 +245,7 @@ class Encoding:
             choosable = self._spots(state.choosableSpots())
             searched = self._spots(state.searched)
         for a in done:
-            loc = tf.getPoliceLocation(PoliceActor(actorType=a))
+            loc = tf.getPoliceLocation(Actor(actorType=a))
             if loc is not None:
                 moved[loc.idx] = 1
         activeHere = officers[:, activeIdx] if activeIdx >= 0 else np.zeros(self.C, np.float32)

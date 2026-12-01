@@ -5,7 +5,7 @@ from pymitter import EventEmitter
 
 import fsm.escape_the_night as escape
 from commands.command import Command, Noop
-from commands.police_commands import PoliceActor, PoliceArrest, PoliceSearch
+from commands.police_commands import PoliceArrest, PoliceSearch
 from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
 from components.track.actor import Actor
@@ -84,11 +84,10 @@ class CluesAndSuspicion(State):
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
         if actor != self.trackingFacade.getActiveActor():
             return [Noop()]
-        police = PoliceActor(actorType=actor.actorType)
         spots = self.choosableSpots()
-        cmds: list[Command] = [PoliceSearch(police=police, at=s) for s in spots]
+        cmds: list[Command] = [PoliceSearch(police=actor, at=s) for s in spots]
         if not self.searching:
-            cmds += [PoliceArrest(police=police, at=s) for s in spots]
+            cmds += [PoliceArrest(police=actor, at=s) for s in spots]
         return cmds
 
     def isLegal(self, cmd: Command, actor: Actor) -> bool:

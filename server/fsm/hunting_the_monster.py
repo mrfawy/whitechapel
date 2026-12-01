@@ -5,7 +5,7 @@ from pymitter import EventEmitter
 
 import fsm.clues_and_suspicion as clues
 from commands.command import Command, Noop
-from commands.police_commands import MovePolice, PoliceActor
+from commands.police_commands import MovePolice
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
@@ -75,7 +75,7 @@ class HuntingTheMonster(State):
         actor: Actor = self.trackingFacade.getActiveActor()
 
         for m in self.movementPlanner.getPossiblePoliceMoves():
-            possibleCommands.append(MovePolice(police=PoliceActor(actorType=actor.actorType), to=m))
+            possibleCommands.append(MovePolice(police=actor, to=m))
 
         return possibleCommands
 

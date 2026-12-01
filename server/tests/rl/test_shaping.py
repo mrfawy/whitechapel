@@ -6,8 +6,8 @@ import numpy as np
 import pytest
 import torch
 
-from commands.police_commands import PoliceActor
 from components.graph.graph_facade import GraphFacade
+from components.track.actor import Actor
 from components.track.belief.board_cache import crossingDistances, distances
 from rl.encoding import OFFICERS, PRIVILEGED
 from rl.env import WhitechapelEnv
@@ -91,7 +91,7 @@ def test_police_jack_distance_is_minus_the_nearest_officers_normalised_path(gf):
         env.reset(seed=seed)
         tf = env.game.trackingFacade
         jack = tf.getJackLoc()
-        nearest = min(gf.distToAgent(jack, tf.getPoliceLocation(PoliceActor(actorType=a))) for a in OFFICERS)
+        nearest = min(gf.distToAgent(jack, tf.getPoliceLocation(Actor(actorType=a))) for a in OFFICERS)
         assert shaper.potential(env.game) == pytest.approx(-nearest / longestPath(gf))
         assert -1.0 <= shaper.potential(env.game) <= 0.0
 

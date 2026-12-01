@@ -1,4 +1,3 @@
-from components.track.actor import Actor
 from components.track.actor_type import ActorType
 from game import Game
 from rl.encoding import Encoding
@@ -22,7 +21,7 @@ class PolicyView:
     def legalCommands(self) -> dict[int, object]:
         """Action index -> command, for the side to move."""
         tf = self.game.trackingFacade
-        cmds = self.game.fsm.currentState.getAvailableCommands(Actor(actorType=tf.getActiveActor().actorType))
+        cmds = self.game.fsm.currentState.getAvailableCommands(tf.getActiveActor())
         return self.encoding.legalActions(self.agent_selection, cmds)
 
     def legalActions(self) -> list[int]:

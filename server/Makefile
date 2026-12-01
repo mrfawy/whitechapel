@@ -2,45 +2,54 @@
 SHELL := bash
 .SHELLFLAGS := -o pipefail -c
 
+# A knob left empty passes nothing: the command's own default applies (the
+# Python code is the one source of defaults; each command's --help lists them).
+# $(call opt,--flag,$(KNOB)): the flag and its value, only when the knob is set.
+opt = $(if $(strip $(2)),$(1) $(strip $(2)))
+
 # training knobs (one training run by hand, doc/rl-review.md R6.1):
 #   make train SIDE=jack OPPONENT=heuristic EPISODE=night PASS_AT=0.78
 #   make train SIDE=police OPPONENT=random METRIC=arrest
-SIDE ?= jack  # the learner: jack or police
-OPPONENT ?= random  # the other side: a policy name or a checkpoint .pt
-EPISODE ?= night  # night or game
-METRIC ?= win  # win (the learner's win rate) or arrest (arrest rate)
-TARGET ?=  # required gain over a random learner (default 0.20)
+#   uv run --group train python -m training.train --help
+SIDE ?=  # the learner: jack or police
+OPPONENT ?=  # the other side: a policy name or a checkpoint .pt
+EPISODE ?=  # night or game
+METRIC ?=  # win (the learner's win rate) or arrest (arrest rate)
+TARGET ?=  # required gain over a random learner
 PASS_AT ?=  # an absolute rate to reach instead of TARGET
-DECISIONS ?= 300000
-EPOCH ?= 20000
-ENVS ?= 7
-EVAL ?= 100
+DECISIONS ?=  # the budget, in learner decisions
+EPOCH ?=  # decisions between evaluations
+ENVS ?=  # worker processes per training run (also the curriculum's and the league's)
+EVAL ?=  # games per evaluation
 FIXED_SEED ?=  # set to replay one fixed game every episode (pipeline check)
 INIT ?=  # start from this checkpoint (e.g. a warm-up stage's network)
-JACK_DISTANCE ?=  # weight of Jack's distance shaping (default: RewardConfig)
-NET ?=  # mlp, gnn or gat (default: gnn); also the network a curriculum and a league start new players with
-LAYERS ?=  # gnn message-passing layers (default: 2; 0 = the per-node head)
-HIDDEN ?=  # network width (default: mlp 256, gnn 64)
+JACK_DISTANCE ?=  # weight of Jack's distance shaping
+NET ?=  # mlp, gnn or gat; also the network a curriculum and a league start new players with
+LAYERS ?=  # graph networks' message-passing layers (0 = the per-node head)
+HIDDEN ?=  # network width
 
 # league knobs: make league GENERATIONS=2 BUDGET=20000 (doc/rl-review.md R6.3)
-LEAGUE ?= default  # its data is in training/leagues/<name>/
-GENERATIONS ?= 0  # 0: run forever (resumes where it stopped)
-BUDGET ?=  # decisions per best response (default 50000)
+# the league's name: its data is in training/leagues/<name>/ (a knob with a value has its
+# comment above it: one on the same line would add trailing spaces to the value)
+LEAGUE ?= default
+GENERATIONS ?=  # how many to run (none: run forever; resumes where it stopped)
+BUDGET ?=  # decisions per best response
 IMPORTS ?=  # checkpoints that join a new league's population (space-separated)
-LEAGUE_ARGS ?=  # any other league options, e.g. --start-jack <ckpt> --no-exploiters (see --help)
+LEAGUE_ARGS ?=  # any other league options, e.g. --no-exploiters (see --help)
 CURRICULUM ?=  # train both sides up this curriculum first (training/curricula/<name>/) and start the mains from it
-EVAL_GAMES ?=  # games per evaluation match (default 20)
+EVAL_GAMES ?=  # games per evaluation match
 
 # watch knobs: make watch JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
 JACK ?= shortest_path
 POLICE ?= random
 SEED ?=
 NIGHT ?=  # set to 1 to stop after night 1 (as in stage 0)
-DELAY ?= 0.6  # seconds after every action (Jack's and each officer's)
+DELAY ?=  # seconds after every action (Jack's and each officer's)
 GREEDY ?=  # set to 1: trained policies always take their most likely action
 
 TB_PORT ?= 6006
-TB_HOST ?= localhost  # 0.0.0.0: reachable from other machines on the LAN
+# 0.0.0.0: reachable from other machines on the LAN
+TB_HOST ?= localhost
 LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
@@ -89,38 +98,39 @@ tensorboard-stop: ## Stop the background TensorBoard
 
 train: tensorboard ## Train one side against a frozen opponent (watch it in TensorBoard); see the knobs above
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.train \
-		--side $(SIDE) --opponent $(OPPONENT) --episode $(EPISODE) --metric $(METRIC) \
-		--decisions $(DECISIONS) --epoch $(EPOCH) --envs $(ENVS) --eval-episodes $(EVAL) \
-		$(if $(strip $(TARGET)),--target $(TARGET)) $(if $(strip $(PASS_AT)),--pass-at $(PASS_AT)) \
-		$(if $(strip $(FIXED_SEED)),--fixed-seed $(FIXED_SEED)) $(if $(strip $(INIT)),--init $(INIT)) \
-		$(if $(strip $(JACK_DISTANCE)),--jack-distance $(JACK_DISTANCE)) \
-		$(if $(strip $(NET)),--net $(NET)) $(if $(strip $(LAYERS)),--layers $(LAYERS)) \
-		$(if $(strip $(HIDDEN)),--hidden $(HIDDEN)) 2>&1 | tee $(LOGS)/train.log
+		$(call opt,--side,$(SIDE)) $(call opt,--opponent,$(OPPONENT)) $(call opt,--episode,$(EPISODE)) \
+		$(call opt,--metric,$(METRIC)) $(call opt,--target,$(TARGET)) $(call opt,--pass-at,$(PASS_AT)) \
+		$(call opt,--decisions,$(DECISIONS)) $(call opt,--epoch,$(EPOCH)) $(call opt,--envs,$(ENVS)) \
+		$(call opt,--eval-episodes,$(EVAL)) $(call opt,--fixed-seed,$(FIXED_SEED)) $(call opt,--init,$(INIT)) \
+		$(call opt,--jack-distance,$(JACK_DISTANCE)) $(call opt,--net,$(NET)) $(call opt,--layers,$(LAYERS)) \
+		$(call opt,--hidden,$(HIDDEN)) 2>&1 | tee $(LOGS)/train.log
 
 curriculum: tensorboard ## Train Jack, then the police, up their curricula (CURRICULUM=<name>; resumes where it stopped)
 	@test -n "$(CURRICULUM)" || { echo "set CURRICULUM=<name>"; exit 1; }
-	PYTHONHASHSEED=0 uv run --group train python -u -m training.curriculum --name $(CURRICULUM) --envs $(ENVS) \
-		$(if $(strip $(NET)),--net $(NET)) \
+	PYTHONHASHSEED=0 uv run --group train python -u -m training.curriculum --name $(CURRICULUM) \
+		$(call opt,--envs,$(ENVS)) $(call opt,--net,$(NET)) $(call opt,--layers,$(LAYERS)) $(call opt,--hidden,$(HIDDEN)) \
 		2>&1 | tee -a $(LOGS)/curriculum-$(CURRICULUM).log
 
 league: tensorboard ## Run the self-play league (forever by default; resumes after a crash); with CURRICULUM, both mains start from it
-	$(if $(strip $(CURRICULUM)),$(MAKE) curriculum CURRICULUM=$(CURRICULUM) ENVS=$(ENVS) NET=$(NET) TB_HOST=$(TB_HOST))
+	$(if $(strip $(CURRICULUM)),$(MAKE) curriculum CURRICULUM=$(CURRICULUM) ENVS=$(ENVS) NET=$(NET) \
+		LAYERS=$(LAYERS) HIDDEN=$(HIDDEN) TB_HOST=$(TB_HOST))
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.league --name $(LEAGUE) \
-		--generations $(GENERATIONS) --envs $(ENVS) $(if $(strip $(NET)),--net $(NET)) \
-		$(if $(strip $(BUDGET)),--budget $(BUDGET)) $(if $(strip $(EVAL_GAMES)),--eval-games $(EVAL_GAMES)) \
-		$(if $(strip $(IMPORTS)),--imports $(IMPORTS)) \
-		$(if $(strip $(CURRICULUM)),--start-jack training/curricula/$(CURRICULUM)/jack.pt \
-			--start-police training/curricula/$(CURRICULUM)/police.pt) $(LEAGUE_ARGS) \
+		$(call opt,--generations,$(GENERATIONS)) $(call opt,--envs,$(ENVS)) $(call opt,--net,$(NET)) \
+		$(call opt,--layers,$(LAYERS)) $(call opt,--hidden,$(HIDDEN)) $(call opt,--budget,$(BUDGET)) \
+		$(call opt,--eval-games,$(EVAL_GAMES)) $(call opt,--imports,$(IMPORTS)) \
+		$(call opt,--curriculum,$(CURRICULUM)) $(LEAGUE_ARGS) \
 		2>&1 | tee -a $(LOGS)/league-$(LEAGUE).log
 
 league-tmux: ## Run the league in a detached tmux session (survives logout); same knobs as league
 	@if tmux has-session -t league-$(LEAGUE) 2>/dev/null; then \
 		echo "already running: make league-attach LEAGUE=$(LEAGUE)"; \
 	else \
-		tmux new-session -d -s league-$(LEAGUE) "PATH='$$PATH' make -C $(CURDIR) league LEAGUE=$(LEAGUE) GENERATIONS=$(GENERATIONS) \
-			ENVS=$(ENVS) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) $(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) \
+		tmux new-session -d -s league-$(LEAGUE) "PATH='$$PATH' make -C $(CURDIR) league LEAGUE=$(LEAGUE) \
+			$(if $(strip $(GENERATIONS)),GENERATIONS=$(GENERATIONS)) $(if $(strip $(ENVS)),ENVS=$(ENVS)) \
+			$(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) $(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) \
 			$(if $(strip $(IMPORTS)),IMPORTS='$(IMPORTS)') $(if $(strip $(LEAGUE_ARGS)),LEAGUE_ARGS='$(LEAGUE_ARGS)') \
 			$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM)) $(if $(strip $(NET)),NET=$(NET)) \
+			$(if $(strip $(LAYERS)),LAYERS=$(LAYERS)) $(if $(strip $(HIDDEN)),HIDDEN=$(HIDDEN)) \
 			TB_HOST=$(TB_HOST)"; \
 		echo "league $(LEAGUE) running in tmux session league-$(LEAGUE): make league-attach (detach: Ctrl-b d)"; \
 	fi
@@ -146,25 +156,26 @@ league-status: ## The league's players and ratings, best first
 	@uv run --group train python -m training.league --name $(LEAGUE) --status
 
 # play knobs: make play MODE=police SUGGEST=training/deploy/mx/police.pt
-MODE ?= watch  # watch (JACK vs POLICE) | police (you play the police at a board) | jack (you play Jack)
+# watch (JACK vs POLICE) | police (you play the police at a board) | jack (you play Jack)
+MODE ?= watch
 SUGGEST ?=  # assist modes: the policy that suggests your moves (a bot name or a checkpoint .pt)
 
 # showdown knobs: make showdown LEAGUES="mx2 gat1" GAMES=400
 LEAGUES ?=
-GAMES ?= 400
+GAMES ?=  # games per pair
 
 showdown: ## Every league's deployment Jack against every league's deployment police (LEAGUES GAMES)
 	@test -n "$(LEAGUES)" || { echo 'set LEAGUES="<league> <league>"'; exit 1; }
-	uv run --group train python -u -m training.showdown --leagues $(LEAGUES) --games $(GAMES)
+	uv run --group train python -u -m training.showdown --leagues $(LEAGUES) $(call opt,--games,$(GAMES))
 
 play: ## The pygame client: watch, or assist the police / Jack at a physical board (MODE, SUGGEST, JACK, POLICE, SEED, DELAY)
 	uv run --group train --group ui python -m ui.client --mode $(MODE) \
-		$(if $(filter watch,$(MODE)),--jack $(JACK) --police $(POLICE) --delay $(DELAY)) \
+		$(if $(filter watch,$(MODE)),--jack $(JACK) --police $(POLICE) $(call opt,--delay,$(DELAY))) \
 		$(if $(filter police,$(MODE)),$(if $(strip $(SUGGEST)),--police $(SUGGEST))) \
 		$(if $(filter jack,$(MODE)),$(if $(strip $(SUGGEST)),--jack $(SUGGEST))) \
 		$(if $(strip $(SEED)),--seed $(SEED))
 
 watch: ## Watch one game on the pygame board (bots or checkpoints); knobs JACK POLICE SEED NIGHT DELAY GREEDY
 	uv run --group train --group ui python -m training.watch --jack $(JACK) --police $(POLICE) \
-		--delay $(DELAY) $(if $(strip $(SEED)),--seed $(SEED)) $(if $(strip $(NIGHT)),--single-night) \
+		$(call opt,--delay,$(DELAY)) $(if $(strip $(SEED)),--seed $(SEED)) $(if $(strip $(NIGHT)),--single-night) \
 		$(if $(strip $(GREEDY)),--greedy)

@@ -30,6 +30,7 @@ from rl.policies import PolicyMix, make, names
 from rl.side import Side
 from tests.rl.league_fakes import FakeMatches, FakeTrainer, FixedPolicy, ScriptedLeague, specOf
 from training import paths
+from training.curriculum.curriculum import Curriculum
 from training.league import __main__ as cli
 from training.league import matches, nash
 from training.league.deployment import deploymentScores, export
@@ -1546,6 +1547,23 @@ def test_cli_sets_the_roles_start_checkpoints_and_shares(tmp_path, monkeypatch):
     )
     assert (defaults.exploiterTarget, defaults.exploiterSpan) == (0.7, 3)
     assert on.exploiters
+
+
+def test_cli_starts_both_mains_from_a_curriculum(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
+    runs = []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    cli.main(["--name", "warm", "--curriculum", "warmup1"])
+    ((config, _),) = runs
+    assert (
+        config.startJack
+        == str(Curriculum.resultOf("warmup1", Side.jack))
+        == str(tmp_path / "curricula" / "warmup1" / "jack.pt")
+    )
+    assert config.startPolice == str(tmp_path / "curricula" / "warmup1" / "police.pt")
+    with pytest.raises(SystemExit):
+        cli.main(["--name", "warm", "--curriculum", "warmup1", "--start-jack", "seeds/jack.pt"])
 
 
 def test_cli_status_prints_the_standings(tmp_path, monkeypatch, capsys):

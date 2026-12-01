@@ -3,6 +3,7 @@
 make league                         # run forever (resumes where it stopped)
 make league GENERATIONS=2 BUDGET=20000
 make league IMPORTS="training/seeds/a.pt training/seeds/b.pt"
+make league CURRICULUM=warmup1      # both mains start from that curriculum's networks
 make league-status
 make league-best                    # each side's deployment pick to training/deploy/<name>/
 uv run --group train python -m training.league --help
@@ -12,8 +13,10 @@ import argparse
 import dataclasses
 import re
 
+from rl.side import Side
 from training import paths
 from training.console import logToConsole
+from training.curriculum.curriculum import Curriculum
 from training.league.deployment import export
 from training.league.league import League
 from training.league.league_config import LeagueConfig
@@ -35,6 +38,12 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="copy each side's deployment pick to training/deploy/<name>/ (jack.pt, police.pt, pick.txt) and exit",
     )
+    p.add_argument(
+        "--curriculum",
+        default=None,
+        help="both mains start from this curriculum's networks (training/curricula/<name>/), "
+        "instead of --start-jack and --start-police",
+    )
     # the plain networks (a run keeps its parent's): the league hands the spec on
     addNetworkArguments(p, "the plain networks'")
     for f in options:
@@ -48,6 +57,10 @@ def main(argv: list[str] | None = None) -> None:
             valueType = str if default is None else type(default)  # a checkpoint, or none
             p.add_argument(flag, type=valueType, default=default, dest=f.name, help=text)
     args = p.parse_args(argv)
+    if args.curriculum is not None:
+        if args.startJack is not None or args.startPolice is not None:
+            p.error("--curriculum names both start checkpoints: leave out --start-jack and --start-police")
+        args.startJack, args.startPolice = (str(Curriculum.resultOf(args.curriculum, side)) for side in Side)
 
     config = LeagueConfig(
         name=args.name, network=networkSpecOf(args), **{f.name: getattr(args, f.name) for f in options}

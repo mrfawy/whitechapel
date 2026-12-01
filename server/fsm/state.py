@@ -5,21 +5,23 @@ from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.tracking_facade import TrackingFacade
 from fsm.illegal_command import IllegalCommand
+from fsm.transition import Transition
 
 
 class State:
+    """A phase of the game (fsm/fsm.py has the contract a state keeps)."""
+
     def __init__(self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade):
         self.ee = ee
         self.trackingFacade = trackingFacade
         self.graphFacade = graphFacade
-        self.id = -1
 
-    def processCmd(self, cmd: Command, actor: Actor):
+    def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
         """Play a command; raises IllegalCommand if the rules don't allow it now."""
         raise IllegalCommand(cmd, self.getAvailableCommands(actor))
 
-    def onEntry(self):
-        pass
+    def onEntry(self) -> Transition | None:
+        return None
 
     def onExit(self):
         pass

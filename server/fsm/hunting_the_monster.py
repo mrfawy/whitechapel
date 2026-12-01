@@ -3,7 +3,6 @@ from collections import deque
 
 from pymitter import EventEmitter
 
-import fsm.clues_and_suspicion as clues
 from commands.command import Command
 from commands.police_commands import MovePolice
 from components.graph.graph_facade import GraphFacade
@@ -15,10 +14,16 @@ from events.game_events import ActorActivated, MultiCrossingActivated
 from events.police_events import PoliceMoved
 from fsm.illegal_command import IllegalCommand
 from fsm.level_config import LevelConfig
-from fsm.state import State
+from fsm.night_phase import NightPhase
+from fsm.transition import Transition
+
+log = logging.getLogger(__name__)
 
 
-class HuntingTheMonster(State):
+class HuntingTheMonster(NightPhase):
+    """Police phase 2, "Hunting the Monster" (rulebook p. 16): the officers move
+    one after another (1 to 5), each up to two crossings, or stays put."""
+
     def __init__(
         self,
         ee: EventEmitter,
@@ -26,37 +31,25 @@ class HuntingTheMonster(State):
         graphFacade: GraphFacade,
         levelConfig: LevelConfig,
     ):
-        super().__init__(ee, trackingFacade, graphFacade)
-
-        self.id = "HuntingTheMonster"
-        self.levelConfig = levelConfig  # prepare the scene
+        super().__init__(ee, trackingFacade, graphFacade, levelConfig)
         self.queue = deque(OFFICERS)
+        self.officer = Actor(actorType=OFFICERS[0])  # whose turn it is
 
-        self.ee.on(PoliceMoved.id, self.onPoliceMoved)
-
-    def onPoliceMoved(self, ev: PoliceMoved):
-        # activate next actor
-        if len(self.queue):
-            emit(self.ee, ActorActivated(self.queue.popleft()))
+    def activateNextOfficer(self):
+        self.officer = Actor(actorType=self.queue.popleft())
+        emit(self.ee, ActorActivated(self.officer.actorType))
 
     def refreshActiveCrossings(self):
-        activeCrossings = []
-        for c in self.getAvailableCommands(self.trackingFacade.getActiveActor()):
-            if isinstance(c, MovePolice):
-                activeCrossings.append(c.to)
+        moves = self.getAvailableCommands(self.officer)
+        emit(self.ee, MultiCrossingActivated([c.to for c in moves if isinstance(c, MovePolice)]))
 
-        emit(self.ee, MultiCrossingActivated(activeCrossings))
-
-    def onEntry(self):
-        logging.info("Hunting the monster...")
-        emit(self.ee, ActorActivated(self.queue.popleft()))
+    def onEntry(self) -> None:
+        log.debug("hunting the monster")
+        self.activateNextOfficer()
         self.refreshActiveCrossings()
 
     def onExit(self):
-        # deactivate active crossings
         emit(self.ee, MultiCrossingActivated([]))
-        # one instance per round: unregister, or listeners pile up (S9)
-        self.ee.off(PoliceMoved.id, self.onPoliceMoved)
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
         if actor != self.trackingFacade.getActiveActor():
@@ -68,17 +61,14 @@ class HuntingTheMonster(State):
         moves = self.graphFacade.getPossiblePoliceMoves(at, tf.getAllPoliceLocations())
         return [MovePolice(police=actor, to=c) for c in moves]
 
-    def processCmd(self, cmd: Command, actor: Actor):
+    def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
         legal = self.getAvailableCommands(actor)
         if not isinstance(cmd, MovePolice) or cmd not in legal:
             raise IllegalCommand(cmd, legal)
         emit(self.ee, PoliceMoved(cmd.police, cmd.to))
+        if self.queue:  # the next officer's turn
+            self.activateNextOfficer()
         self.refreshActiveCrossings()
         if cmd.police.actorType == OFFICERS[-1]:  # the last officer moved
-            return clues.CluesAndSuspicion(
-                self.ee,
-                self.trackingFacade,
-                self.graphFacade,
-                self.levelConfig,
-            )
+            return Transition.cluesAndSuspicion
         return None

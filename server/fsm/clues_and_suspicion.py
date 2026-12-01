@@ -3,7 +3,6 @@ from collections import deque
 
 from pymitter import EventEmitter
 
-import fsm.escape_the_night as escape
 from commands.command import Command
 from commands.police_commands import PoliceArrest, PoliceSearch
 from components.graph.graph_facade import GraphFacade
@@ -17,10 +16,13 @@ from events.jack_events import ClueFound, EmptyFound, JackArrested
 from events.police_events import ArrestFailed
 from fsm.illegal_command import IllegalCommand
 from fsm.level_config import LevelConfig
-from fsm.state import State
+from fsm.night_phase import NightPhase
+from fsm.transition import Transition
+
+log = logging.getLogger(__name__)
 
 
-class CluesAndSuspicion(State):
+class CluesAndSuspicion(NightPhase):
     """Police phase 3, "Clues and Suspicion" (rulebook p. 17).
 
     Officers act one after another (1 to 5). Each does exactly ONE action:
@@ -44,28 +46,27 @@ class CluesAndSuspicion(State):
         graphFacade: GraphFacade,
         levelConfig: LevelConfig,
     ):
-        super().__init__(ee, trackingFacade, graphFacade)
-        self.id = "CluesAndSuspicion"
-        self.levelConfig = levelConfig
+        super().__init__(ee, trackingFacade, graphFacade, levelConfig)
         self.queue = deque(OFFICERS)
         self.searched: list[JackLocation] = []  # inspected (empty) by this officer
         self.searching = False  # committed to searching: arrest no longer allowed
 
-    def onEntry(self):
-        logging.info("CluesAndSuspicion...")
+    def onEntry(self) -> Transition | None:
+        log.debug("clues and suspicion")
         return self.nextOfficer()
 
     def onExit(self):
         emit(self.ee, MultiSpotActivated([]))
 
     def adjacentSpots(self) -> list[JackLocation]:
-        loc = self.trackingFacade.getPoliceLocation(self.trackingFacade.getActiveActor())
+        officer = self.trackingFacade.getActiveActor()
+        loc = self.trackingFacade.getPoliceLocation(officer) if officer else None
         return self.graphFacade.adjSpots(loc) if loc else []
 
     def choosableSpots(self) -> list[JackLocation]:
         return [s for s in self.adjacentSpots() if s not in self.searched]
 
-    def nextOfficer(self) -> State | None:
+    def nextOfficer(self) -> Transition | None:
         """Activate the next officer who has something to decide, or end the phase."""
         while self.queue:
             emit(self.ee, ActorActivated(self.queue.popleft()))
@@ -73,7 +74,7 @@ class CluesAndSuspicion(State):
             if self.adjacentSpots():
                 emit(self.ee, MultiSpotActivated(self.choosableSpots()))
                 return None
-        return escape.EscapeTheNight(self.ee, self.trackingFacade, self.graphFacade, self.levelConfig)
+        return Transition.escapeTheNight
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
         if actor != self.trackingFacade.getActiveActor():
@@ -84,7 +85,7 @@ class CluesAndSuspicion(State):
             cmds += [PoliceArrest(police=actor, at=s) for s in spots]
         return cmds
 
-    def processCmd(self, cmd: Command, actor: Actor):
+    def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
         legal = self.getAvailableCommands(actor)
         if not isinstance(cmd, (PoliceSearch, PoliceArrest)) or cmd not in legal:
             raise IllegalCommand(cmd, legal)
@@ -95,7 +96,7 @@ class CluesAndSuspicion(State):
         if isinstance(cmd, PoliceArrest):
             if cmd.arrested if reported else self.trackingFacade.getJackLoc() == cmd.at:
                 emit(self.ee, JackArrested())
-                return None
+                return Transition.jackArrested
             emit(self.ee, ArrestFailed(cmd.police, cmd.at))
             return self.nextOfficer()
 

@@ -1,20 +1,39 @@
 from pymitter import EventEmitter
 
-import fsm.level2_state as level2
-import fsm.level3_state as level3
-import fsm.level4_state as level4
 from components.graph.graph_facade import GraphFacade
 from components.track.tracking_facade import TrackingFacade
-from events.game_events import GameReset
-from events.jack_events import JackArrested, JackArrivedHideout, JackHasNoValidMoves
+from fsm.clues_and_suspicion import CluesAndSuspicion
+from fsm.escape_the_night import EscapeTheNight
 from fsm.fsm import FSM
 from fsm.game_end_state import GameEndState
 from fsm.game_options import GameOptions
 from fsm.game_status_reason import GameStatusReason
-from fsm.level1_state import Level1State
+from fsm.hell import Hell
+from fsm.hunting_the_monster import HuntingTheMonster
+from fsm.night_phase import NightPhase
+from fsm.night_start import NightStart
+from fsm.state import State
+from fsm.transition import Transition
+
+# the phases within a night, each played by the night's rules
+NIGHT_PHASES: dict[Transition, type[NightPhase]] = {
+    Transition.hell: Hell,
+    Transition.escapeTheNight: EscapeTheNight,
+    Transition.huntingTheMonster: HuntingTheMonster,
+    Transition.cluesAndSuspicion: CluesAndSuspicion,
+}
+
+# how the game ends: whether Jack won, and why
+GAME_ENDS: dict[Transition, tuple[bool, GameStatusReason]] = {
+    Transition.jackArrested: (False, GameStatusReason.JackArrested),
+    Transition.jackStuck: (False, GameStatusReason.JackHasNoValidMoves),
+}
 
 
 class GameFSM(FSM):
+    """The whole game: four nights (NightStart, then the night's phases), and the
+    end. The one place that knows the order of the phases (nextState)."""
+
     def __init__(
         self,
         ee: EventEmitter,
@@ -22,60 +41,33 @@ class GameFSM(FSM):
         graphFacade: GraphFacade,
         options: GameOptions = GameOptions(),
     ):
-        super().__init__(ee, trackingFacade, graphFacade)
+        super().__init__()
+        self.ee = ee
+        self.trackingFacade = trackingFacade
+        self.graphFacade = graphFacade
         self.options = options
-        self.ee.on(GameReset.id, self.onGameReset)
-        self.ee.on(JackArrivedHideout.id, self.onJackArrivedHideout)
-        self.ee.on(JackHasNoValidMoves.id, self.onJackHasNoValidMoves)
-        self.ee.on(JackArrested.id, self.onJackArrested)
 
-    def isEndState(self, s) -> bool:
+    def start(self):
+        """The first night begins."""
+        self.switchToState(self.nightStart(0))
+
+    def isEndState(self, s: State | None) -> bool:
         return isinstance(s, GameEndState)
 
-    def onJackArrested(self, ev: JackArrested):
-        self.switchToState(
-            GameEndState(
-                self.ee,
-                self.trackingFacade,
-                self.graphFacade,
-                jackWon=False,
-                reason=GameStatusReason.JackArrested,
-            )
-        )
+    def nextState(self, transition: Transition) -> State:
+        if transition == Transition.nightOver:
+            if self.trackingFacade.isLastNight():
+                return self.gameEnd(True, GameStatusReason.JackArrivedHideout)
+            return self.nightStart(self.trackingFacade.getNight() + 1)
+        if transition in GAME_ENDS:
+            return self.gameEnd(*GAME_ENDS[transition])
+        night = self.currentState
+        if not isinstance(night, NightPhase):
+            raise RuntimeError(f"{transition.value} asked from {type(night).__name__}, not a phase of a night")
+        return NIGHT_PHASES[transition](self.ee, self.trackingFacade, self.graphFacade, night.levelConfig)
 
-    def onJackHasNoValidMoves(self, ev: JackHasNoValidMoves):
-        self.switchToState(
-            GameEndState(
-                self.ee,
-                self.trackingFacade,
-                self.graphFacade,
-                jackWon=False,
-                reason=GameStatusReason.JackHasNoValidMoves,
-            )
-        )
+    def nightStart(self, night: int) -> NightStart:
+        return NightStart(self.ee, self.trackingFacade, self.graphFacade, night, self.options)
 
-    def onJackArrivedHideout(self, ev: JackArrivedHideout):
-        if self.trackingFacade.isLastNight():
-            self.switchToState(
-                GameEndState(
-                    self.ee,
-                    self.trackingFacade,
-                    self.graphFacade,
-                    jackWon=True,
-                    reason=GameStatusReason.JackArrivedHideout,
-                )
-            )
-        # next night
-        else:
-            n = self.trackingFacade.getNight()
-            if n == 0:
-                self.switchToState(level2.Level2State(self.ee, self.trackingFacade, self.graphFacade, self.options))
-
-            elif n == 1:
-                self.switchToState(level3.Level3State(self.ee, self.trackingFacade, self.graphFacade, self.options))
-
-            elif n == 2:
-                self.switchToState(level4.Level4State(self.ee, self.trackingFacade, self.graphFacade, self.options))
-
-    def onGameReset(self, ev: GameReset):
-        self.switchToState(Level1State(self.ee, self.trackingFacade, self.graphFacade, self.options))
+    def gameEnd(self, jackWon: bool, reason: GameStatusReason) -> GameEndState:
+        return GameEndState(self.ee, self.trackingFacade, self.graphFacade, jackWon=jackWon, reason=reason)

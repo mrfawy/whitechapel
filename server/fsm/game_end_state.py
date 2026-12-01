@@ -10,8 +10,12 @@ from fsm.game_status_reason import GameStatusReason
 from fsm.illegal_command import IllegalCommand
 from fsm.state import State
 
+log = logging.getLogger(__name__)
+
 
 class GameEndState(State):
+    """The game is over: whether Jack won, and why. Nothing is legal any more."""
+
     def __init__(
         self,
         ee: EventEmitter,
@@ -27,5 +31,5 @@ class GameEndState(State):
     def processCmd(self, cmd: Command, actor: Actor):
         raise IllegalCommand(cmd, [], "the game is over")
 
-    def onEntry(self):
-        return logging.info(f"game end, jackwon:{self.jackWon},reason:{self.reason}")
+    def onEntry(self) -> None:
+        log.info("game over: %s, %s", "Jack won" if self.jackWon else "Jack lost", self.reason.name)

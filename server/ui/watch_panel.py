@@ -49,7 +49,7 @@ class UIPanel:
         self.history()
 
     def phase(self, state) -> str:
-        name = getattr(state, "id", "")
+        name = type(state).__name__ if state is not None else ""
         if name == "EscapeTheNight":
             if getattr(state, "declarePending", False):
                 return "Jack is on his hideout: declare?"

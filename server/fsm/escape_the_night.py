@@ -2,7 +2,6 @@ import logging
 
 from pymitter import EventEmitter
 
-import fsm.hunting_the_monster as hunting
 from commands.command import Command
 from commands.jack_commands import (
     DeclareEscape,
@@ -25,12 +24,15 @@ from events.game_events import ActorActivated, MultiSpotActivated
 from events.jack_events import JackArrivedHideout, JackHasNoValidMoves, JackMoved, MoveAdvanced
 from fsm.illegal_command import IllegalCommand
 from fsm.level_config import LevelConfig
-from fsm.state import State
+from fsm.night_phase import NightPhase
+from fsm.transition import Transition
+
+log = logging.getLogger(__name__)
 
 KIND = {MoveJackNormal: MoveKind.normal, MoveJackAlley: MoveKind.alley, MoveJackCoach: MoveKind.coach}
 
 
-class EscapeTheNight(State):
+class EscapeTheNight(NightPhase):
     """Jack's turn, "Escape in the Night" (rulebook pp. 15, 19-20).
 
     Jack makes one of:
@@ -58,21 +60,21 @@ class EscapeTheNight(State):
         graphFacade: GraphFacade,
         levelConfig: LevelConfig,
     ):
-        super().__init__(ee, trackingFacade, graphFacade)
-        self.id = "EscapeTheNight"
-        self.levelConfig = levelConfig
+        super().__init__(ee, trackingFacade, graphFacade, levelConfig)
         self.coachStart: JackLocation | None = None
         self.declarePending = False  # just made a normal move onto the hideout
 
-    def onEntry(self):
-        logging.info("escape the night...")
+    def onEntry(self) -> Transition | None:
+        log.debug("Jack's turn")
         emit(self.ee, ActorActivated(ActorType.jack))
-        cmds = self.getAvailableCommands(self.trackingFacade.getActiveActor())
+        cmds = self.getAvailableCommands(Actor(actorType=ActorType.jack))
         self.highlight(cmds)
         # Jack's turn starts with no legal move: he loses (rulebook p. 15); a
         # reported Jack says so himself (ReportJackStuck)
         if not cmds and not self.levelConfig.jackReported:
             emit(self.ee, JackHasNoValidMoves())
+            return Transition.jackStuck
+        return None
 
     def onExit(self):
         emit(self.ee, MultiSpotActivated([]))
@@ -113,23 +115,23 @@ class EscapeTheNight(State):
             cmds.append(ReportJackMove(MoveKind.coach))
         return cmds + [ReportJackStuck()]
 
-    def processReport(self, cmd: Command) -> State | None:
+    def processReport(self, cmd: Command) -> Transition | None:
         legal = self.reports()
         if cmd not in legal:
             raise IllegalCommand(cmd, legal)
         if isinstance(cmd, ReportJackStuck):
             emit(self.ee, JackHasNoValidMoves())
-            return None
+            return Transition.jackStuck
         if isinstance(cmd, ReportJackEscape):
             self.move(None, MoveKind.normal)
             emit(self.ee, JackArrivedHideout(at=None))
-            return None  # night (or game) over; GameFSM already moved on
+            return Transition.nightOver
         legs = 2 if cmd.kind == MoveKind.coach else 1
         for _ in range(legs):
             self.move(None, cmd.kind)
         return self.endTurn()
 
-    def processCmd(self, cmd: Command, actor: Actor):
+    def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
         if actor != self.trackingFacade.getActiveActor():
             raise IllegalCommand(cmd, [], f"it is not {actor.actorType.value}'s turn")
         if self.levelConfig.jackReported:
@@ -144,7 +146,7 @@ class EscapeTheNight(State):
                 self.ee,
                 JackArrivedHideout(at=self.trackingFacade.getJackGoal()),
             )
-            return None  # night (or game) over; GameFSM already moved on
+            return Transition.nightOver
         if isinstance(cmd, SkipDeclare):
             self.declarePending = False
             return self.endTurn()
@@ -172,9 +174,9 @@ class EscapeTheNight(State):
         emit(self.ee, JackMoved(to, kind))
         emit(self.ee, MoveAdvanced())
 
-    def endTurn(self) -> State | None:
+    def endTurn(self) -> Transition:
         if self.trackingFacade.movesLeft() <= 0:
             # square 15 used without declaring escape: Jack loses (rulebook p. 18)
             emit(self.ee, JackHasNoValidMoves())
-            return None
-        return hunting.HuntingTheMonster(self.ee, self.trackingFacade, self.graphFacade, self.levelConfig)
+            return Transition.jackStuck
+        return Transition.huntingTheMonster

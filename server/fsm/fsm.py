@@ -1,42 +1,55 @@
-from pymitter import EventEmitter
-
 from commands.command import Command
-from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
-from components.track.tracking_facade import TrackingFacade
+from fsm.illegal_command import IllegalCommand
 from fsm.state import State
+from fsm.transition import Transition
 
 
-class FSM(State):
-    def __init__(self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade):
-        super().__init__(ee, trackingFacade, graphFacade)
-        self.ee = ee
-        self.currentState: State = None
+class FSM:
+    """A state machine of game phases. The contract every state keeps:
 
-    def isEndState(self, s) -> bool:
+    - A state changes the game only by emitting events. The trackers and other
+      observers listen to them; events never change the state.
+    - A state says what comes next by returning a Transition from onEntry or
+      processCmd (None: it goes on). The FSM builds the next state (nextState),
+      calls the current state's onExit, then the next one's onEntry, which may
+      return a Transition in turn (a night's start goes straight on to its
+      setup, a random setup to the first turn). Transitions only go forward:
+      nothing runs on behind a state that has been left.
+    - An illegal command raises IllegalCommand from the state, before anything
+      changes.
+    - An end state is final: nothing is legal in it, and switching away from it
+      raises.
+    """
+
+    def __init__(self):
+        self.currentState: State | None = None
+
+    def isEndState(self, s: State | None) -> bool:
+        raise NotImplementedError
+
+    def nextState(self, transition: Transition) -> State:
+        """The state a transition leads to, from the current one."""
         raise NotImplementedError
 
     def switchToState(self, s: State):
-        # once we reach an end state, no more transitions
-        if not self.isEndState(self.currentState):
-            if self.currentState:
-                self.currentState.onExit()
-            self.currentState = s
-            next = self.currentState.onEntry()
-            # allow  a state automatically switche to another upon entry
-            if next:
-                self.switchToState(next)
+        if self.isEndState(self.currentState):
+            raise RuntimeError(f"the game is over: no transition to {type(s).__name__}")
+        if self.currentState is not None:
+            self.currentState.onExit()
+        self.currentState = s
+        transition = s.onEntry()
+        if transition is not None:
+            self.switchToState(self.nextState(transition))
 
     def processCmd(self, cmd: Command, actor: Actor):
-        if not self.currentState:
-            return super().processCmd(cmd, actor)
-
-        s = self.currentState.processCmd(cmd, actor)
-        if s:
-            self.switchToState(s)
-        return None
+        if self.currentState is None:
+            raise IllegalCommand(cmd, [], "the game has not started")
+        transition = self.currentState.processCmd(cmd, actor)
+        if transition is not None:
+            self.switchToState(self.nextState(transition))
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
-        if self.currentState:
-            return self.currentState.getAvailableCommands(actor)
-        return []
+        if self.currentState is None:
+            return []
+        return self.currentState.getAvailableCommands(actor)

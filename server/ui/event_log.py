@@ -33,7 +33,6 @@ class EventLog:
     def __init__(self, game):
         self.game = game
         self.lines: list[tuple[str, str]] = []  # a whole game is at most ~1,600 lines
-        self.nightStart: int | None = None  # where tonight's header went in the log
         ee, tf = game.ee, game.trackingFacade
         # what happened during setup, before we were listening
         self.add(f"--- night {tf.getNight() + 1} ---", "white")
@@ -72,19 +71,12 @@ class EventLog:
         self.lines.append((text, color))
 
     def onNightAdvanced(self, ev: NightAdvanced):
-        self.nightStart = len(self.lines)
         self.add(f"--- night {ev.night + 1} ---", "white")
 
     def onJackArrivedHideout(self, ev: JackArrivedHideout):
-        # The next night starts while this event is still being handled, so its
-        # header and crime scene are already logged: put the declaration before them.
-        text = (f"Jack declares his escape at {spot(ev.at)}" if ev.at else "Jack declares his escape", "orange")
-        if self.nightStart is not None and self.nightStart < len(self.lines):
-            self.lines.insert(self.nightStart, text)
-        else:
-            self.lines.append(text)
+        # the next night starts after this event (fsm/fsm.py), so its header comes next
+        self.add(f"Jack declares his escape at {spot(ev.at)}" if ev.at else "Jack declares his escape", "orange")
 
     def onJackMoved(self, ev: JackMoved):
-        self.nightStart = None
         kind = {MoveKind.normal: "moves", MoveKind.alley: "takes an alley", MoveKind.coach: "takes a coach"}
         self.add(f"Jack {kind[ev.kind]} to {spot(ev.to)}" if ev.to else f"Jack {kind[ev.kind]}", "orange")

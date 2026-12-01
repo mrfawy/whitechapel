@@ -1,29 +1,25 @@
 import logging
 import random
 
-from pymitter import EventEmitter
-
-import fsm.hunting_the_monster as hunting
 from commands.command import Command
 from commands.game_commands import NightSetup
-from components.graph.graph_facade import GraphFacade
 from components.graph.jack_location import JackLocation
 from components.graph.police_location import PoliceLocation
 from components.track.actor import Actor
 from components.track.actor_type import OFFICERS
 from components.track.move_track import TIMES_OF_CRIME, startIndex
-from components.track.tracking_facade import TrackingFacade
 from events.emit import emit
 from events.jack_events import JackKilled, JackPlaced, JackSelectedHideout, MoveAdvanced
 from events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from events.police_events import PolicePlaced
-from fsm.escape_the_night import EscapeTheNight
 from fsm.illegal_command import IllegalCommand
-from fsm.level_config import LevelConfig
-from fsm.state import State
+from fsm.night_phase import NightPhase
+from fsm.transition import Transition
+
+log = logging.getLogger(__name__)
 
 
-class Hell(State):
+class Hell(NightPhase):
     """A night's setup: the tokens, the Time of the Crime, the murder(s) and the
     officers' crossings (rulebook pp. 10-12, 21).
 
@@ -33,24 +29,13 @@ class Hell(State):
     end in `apply`, which emits the setup's events in the same order.
     """
 
-    def __init__(
-        self,
-        ee: EventEmitter,
-        trackingFacade: TrackingFacade,
-        graphFacade: GraphFacade,
-        levelConfig: LevelConfig,
-    ):
-        super().__init__(ee, trackingFacade, graphFacade)
-        self.id = "Hell"
-        self.levelConfig = levelConfig
-
-    def onEntry(self):
-        logging.info("HELL")
+    def onEntry(self) -> Transition | None:
+        log.info("the night's setup")
         if self.levelConfig.setupEntered:
             return None  # wait for the night's NightSetup
         return self.apply(self.randomSetup())
 
-    def processCmd(self, cmd: Command, actor: Actor):
+    def processCmd(self, cmd: Command, actor: Actor) -> Transition:
         if not isinstance(cmd, NightSetup):
             raise IllegalCommand(cmd, [], "the night waits for its setup")
         errors = self.setupErrors(cmd)  # an entered setup is one NightSetup, checked against the rules
@@ -113,7 +98,7 @@ class Hell(State):
 
     def randomSetup(self) -> NightSetup:
         """The setup drawn at random, in the order the draws were always made, so
-        seeded games stay the same (the hideout is drawn earlier, in Level1State)."""
+        seeded games stay the same (the hideout is drawn earlier, in NightStart)."""
         # Time of the Crime (G5): I to V with the configured weights
         timeOfCrime = random.choices(TIMES_OF_CRIME, weights=self.levelConfig.timeOfCrimeWeights)[0]
         spots = self.murderSpots()
@@ -129,7 +114,7 @@ class Hell(State):
 
     # ---------- applying a setup ----------
 
-    def apply(self, setup: NightSetup) -> State | None:
+    def apply(self, setup: NightSetup) -> Transition:
         emit(self.ee, CoachMovesIdentified(self.levelConfig.availableCoachMoves))
         emit(self.ee, AlleyMovesIdentified(self.levelConfig.availableAlleyMoves))
         if setup.hideout is not None:
@@ -147,5 +132,5 @@ class Hell(State):
         for officer, crossing in zip(OFFICERS, setup.police, strict=False):
             emit(self.ee, PolicePlaced(Actor(actorType=officer), crossing))
         if self.levelConfig.doubleEvent:  # the detectives act first tonight
-            return hunting.HuntingTheMonster(self.ee, self.trackingFacade, self.graphFacade, self.levelConfig)
-        return EscapeTheNight(self.ee, self.trackingFacade, self.graphFacade, self.levelConfig)
+            return Transition.huntingTheMonster
+        return Transition.escapeTheNight

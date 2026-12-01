@@ -121,7 +121,8 @@ class Session:
     def setupRules(self) -> Hell | None:
         """While the night waits for its setup: what the rules allow (officers'
         crossings, murder spots and count, whether the hideout is needed)."""
-        return self.game.fsm.currentState if self.inSetup else None
+        state = self.game.fsm.currentState
+        return state if isinstance(state, Hell) and not self.over else None
 
     def setup(self, setup: NightSetup) -> list[str]:
         """Enter the night's setup; returns why it's illegal (empty: applied)."""

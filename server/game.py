@@ -26,11 +26,12 @@ class Game:
         self.options = options
         self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade, options)
         emit(self.ee, GameReset())
+        self.fsm.start()
         self.policeColorMap = dict(zip(OFFICERS, ["red", "blue", "yellow", "green", "maroon"], strict=True))
 
     def getStatus(self):
-        if self.fsm.isEndState(self.fsm.currentState):
-            end: GameEndState = self.fsm.currentState
+        end = self.fsm.currentState
+        if isinstance(end, GameEndState):
             if end.reason == GameStatusReason.JackArrivedHideout:
                 return GameStatus.JACK_WON
             return GameStatus.JACK_LOST
@@ -52,7 +53,7 @@ class Game:
         actor = self.trackingFacade.getActiveActor()  # nobody before the first setup is entered
         return {
             "id": self.id,
-            "state": str(self.fsm.currentState.id),
+            "state": type(self.fsm.currentState).__name__,
             "turn": actor.actorType if actor else None,
             "gameOver": self.getStatus() != GameStatus.IN_PROGRESS,
             "hideouts": [g.id for g in [self.trackingFacade.getJackGoal()] if g is not None],

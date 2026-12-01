@@ -16,13 +16,11 @@ from events.jack_events import JackKilled, JackPlaced, JackSelectedHideout
 from events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from fsm.escape_the_night import EscapeTheNight
 from fsm.game_fsm import GameFSM
+from fsm.game_options import GameOptions
 from fsm.hell import Hell
 from fsm.hunting_the_monster import HuntingTheMonster
-from fsm.level1_state import Level1State
-from fsm.level2_state import Level2State
-from fsm.level3_state import Level3State
-from fsm.level4_state import Level4State
 from fsm.level_config import LevelConfig
+from fsm.night_start import NightStart
 
 JACK = Actor(actorType=ActorType.jack)
 
@@ -50,13 +48,11 @@ def test_tokens_per_night_follow_the_rulebook():
     ee = EventEmitter()
     gf = GraphFacade()
     tf = TrackingFacade(ee, gf)
-    expected = {Level1State: (3, 2), Level2State: (2, 2), Level3State: (2, 1), Level4State: (1, 1)}
-    for level, (coach, alley) in expected.items():
-        cfg = level(ee, tf, gf)
-        cfg = cfg.initialLevelConfig if level is Level1State else cfg.levelConfig
+    expected = {0: (3, 2), 1: (2, 2), 2: (2, 1), 3: (1, 1)}
+    for night, (coach, alley) in expected.items():
+        cfg = NightStart(ee, tf, gf, night, GameOptions()).levelConfig
         assert (cfg.availableCoachMoves, cfg.availableAlleyMoves) == (coach, alley)
-    assert Level3State(ee, tf, gf).levelConfig.doubleEvent
-    assert not Level2State(ee, tf, gf).levelConfig.doubleEvent
+        assert cfg.doubleEvent == (night == 2)
 
 
 def test_coach_passes_police_takes_two_legs_and_one_token(everyCrossingHeld):

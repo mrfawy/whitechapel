@@ -20,11 +20,11 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 
 - **The design below is built and tested,** including the league's three roles (section 6) and its progress plots (section 7).
 - **On the training machine** (`srv`, no GPU): **the fast run `fast1`,** a whole pipeline from scratch, on a small network (a plain GNN, 2 layers, 32 wide) with 50k-decision runs:
-  - first its warm-up `warmup-gnn2x32` (the reinforcement plan);
+  - first its warm-up `warmup-gnn2x32`, made by an earlier warm-up of training runs against the bots (section 10);
   - then the league with the three roles, from the bots alone (no imports), until its progress plots say it has stopped learning (section 7).
 - **Next:**
   1. Judge `fast1` by its progress plots, and adjust the league's settings if needed.
-  2. A second fast run from the **imitation** warm-up (section 5), to compare with `fast1` at equal experience: its networks start at the sensible bots' level instead of below it.
+  2. Once `fast1` stalls, `fast2`: the same network from the imitation warm-up (section 5), already made, to compare with `fast1` at equal experience. Its networks start at the sensible bots' level instead of below it.
   3. Whether Jack's distance shaping helps or hinders whole-game runs (an experiment against the heuristic police, with and without it).
   4. The larger, slower network (GATv2) gets its long run on the same pipeline, with `fast1`'s mains as imports: strong opponents from the start, and a fixed pool that stays informative for longer. Its deployment picks are pulled back when its league stops learning (section 8).
   5. Then the number of message-passing layers, 2 against 3, compared at equal experience (R3).
@@ -46,7 +46,7 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 
 **How it's framed:**
 - **Two learners, zero-sum:** a win for one side is a loss for the other. Each side has its own networks, because the two sides see and do different things.
-- **An episode is the whole game** (R8): what Jack does on night 1 decides how much the police learn about his hideout for the later nights. Single nights are used only as easy warm-up stages.
+- **An episode is the whole game** (R8): what Jack does on night 1 decides how much the police learn about his hideout for the later nights. Single nights remain only for training runs by hand (`make train EPISODE=night`).
 - **The setup is random** (the murder spot, the Time of the Crime, the police placement), so the networks learn to play well whatever the setup. At a physical board the setup is entered instead (R12).
 - **The police are one team** (R9): one network decides for all five officers, one after another, each decision seeing what the earlier officers just did. In the real game the detectives consult openly, so they are one player with a five-part move. Deciding officer by officer keeps each choice small (about 13 options instead of 13⁵ for all five at once), the way AlphaStar splits its actions.
 - **Self-play** is the only source of strong opponents: no expert games exist, and scripted bots stop being a challenge once a network beats them.
@@ -150,50 +150,25 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 
 **Why:**
 - A network with random weights against strong opponents almost never wins, so the outcome reward never comes and nothing is learned. A league's first Jack, started from scratch, ended its run at 0% (section 10).
-- So each side first learns its goal in easy games, where success is common, then faces harder opponents.
-  - **Jack:** heading home pays.
-  - **Police:** getting near Jack pays.
-- It is a warm-up, not the league: one network per side against fixed scripted bots, no population.
-- Its two final networks are the league's **base networks**: every league learner starts from its side's, and every reset returns to it (section 6).
+- So each side's network first copies the side's **sensible bot**, as AlphaStar's agents start from a network trained on human games. The league then only has to improve on the bots.
+- The warm-up's two networks are the league's **base networks**: every league learner starts from its side's, and every reset returns to it (section 6).
 
-**Two plans** (`WARMUP=reinforcement`, the default, or `WARMUP=imitation`); a warm-up's folder records which one it follows.
-
-**The reinforcement plan:**
-- Each side climbs a ladder of **stages**, each a training run against a bot.
-- Each stage starts from the previous stage's network; the first starts from new weights.
-- A stage ends when it passes or its budget runs out. The network moves on either way: a stage that misses its pass mark is a warning that the next stages start weak, not a reason to stop.
-- Evaluations: 40 games, every 10k decisions.
-
-**The imitation plan,** as AlphaStar starts from a network trained on human games:
-- A new network copies its side's **sensible bot**: Jack the evasive bot, from its games against the heuristic and the random police; the police the heuristic bot, from its games against the evasive, shortest-path and wandering Jacks.
-- **What it learns:** the actor the bot's moves (cross-entropy over the legal moves); the critic the returns of those games (the same outcome and shaping rewards as in training), so the first PPO updates judge moves by a sensible value.
+**How:**
+- **The teachers:** Jack copies the evasive bot, from its games against the heuristic and the random police; the police copy the heuristic bot, from its games against the evasive, shortest-path and wandering Jacks.
+- **What the network learns:** the actor the bot's moves (cross-entropy over the legal moves); the critic the returns of those games (the same outcome and shaping rewards as in training), so the first PPO updates judge moves by a sensible value.
 - **The recording:** 40k of Jack's decisions; 60k of the police's, keeping one in four (the police make about 200 decisions a game, each much like the last).
 - **Its verdict:** the network's win rate against the same opponents next to the bot's own, on the same 100 games each, and how often its likeliest move is the bot's on decisions it didn't train on. It passes at 80% of the bot's win rate.
-- **Why:** the reinforcement warm-up's networks start the league weaker than the bots (`fast1`: its police main won 80% against the Jack bots where the heuristic police win 91%; its Jack main 30% where the evasive bot wins 45%), and the league's short runs didn't close the gap. Starting from the bots' level, the league only has to improve on them.
+- **A side whose network exists is done:** it is never made again, so a resumed league keeps its base networks. A warm-up made on one machine is copied to another as its folder.
 - About 20 minutes per side on 8 cores, most of it recording.
 
-**Jack's stages:** first one game he can memorise, then random setups, then a stronger police, then whole games.
+**Measured** on the fast network (2 layers, 32 wide):
 
-| Stage | Games | Police | Pass mark | Budget (decisions) |
-|---|---|---|---|---|
-| fixed night | one setup, night 1, replayed | random | 80% | 100k |
-| random nights | random setups, night 1 | random | 60% | 200k |
-| nights vs heuristic | random setups, night 1 | heuristic | 50% | 300k |
-| random games | whole games | random | 50% | 300k |
-| games vs heuristic | whole games | heuristic | 20% (the best Jack bot gets ~17%) | 400k |
+| Side | Agrees with the bot | The network wins | The bot wins |
+|---|---|---|---|
+| Jack, copying evasive | 86% | 40% | 46% |
+| police, copying heuristic | 65% | 88% | 88% |
 
-**The police's stages:** a random Jack never gets home, so police would "win" against him without learning anything. Their opponents head home on purpose instead.
-
-| Stage | Games | Jack | Random police win | Heuristic police win | Pass mark | Budget |
-|---|---|---|---|---|---|---|
-| fixed night | one setup, night 1, replayed | heads straight home | 10% | 25% | 60% | 100k |
-| random nights | random setups, night 1 | heads straight home | 12% | 25% | 25% | 200k |
-| straight games | whole games | heads straight home | 25% | 95% | 70% | 300k |
-| evasive games | whole games | evasive | 38% | 88% | 70% | 400k |
-
-A single night is hard for the police: they must arrest Jack within it. Over whole games the hideout belief narrows night after night, so they can wait for him.
-
-**The pass marks** sit between a random learner and the best scripted player of the same side. Passing means "learned the goal and beats the bots at it", not "strong".
+**Not measured yet:** whether a league's first PPO runs keep what the copy learned. A single 50k run from the Jack copy against the league's kind of opponents answers it before a long run; if the copy loses more than a few points, the fix is AlphaStar's, a penalty for straying from the copy.
 
 ## 6. Phase 2: the league (R6.3)
 
@@ -302,7 +277,7 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
   - the scripted bots against each other (section 9).
 - **Compare at equal experience:** two versions are compared after the same games and decisions (the same warm-up, the same number of league generations), not after the same time. The goal is the strongest player; time is only how long we wait. A slower network that learns more from the same games is the better learner.
 
-**The warm-up:** each stage's verdict (passed or not, its best win rate, its pass mark, the random rate) and its win-rate curve.
+**The warm-up:** each side's verdict: the copy's win rate next to its bot's, and how often it picks the bot's move.
 
 ### The league: is there still something to learn?
 
@@ -443,8 +418,9 @@ Over whole games the heuristic police's hideout belief narrows night after night
   - the game crashed from night 2.
 - **A flat network can't generalise across random games**, and a graph network can (section 3).
 - **Shaping must be strong enough** to guide exploration: Jack's distance shaping at 0.1 was too weak; 1.0 works.
-- **One-night skills don't carry over to whole games:** a Jack winning 85% of single nights against the heuristic police won 0% of whole games and ran out of moves on night 2. Hence whole-game episodes, and whole-game warm-up stages.
-- **A network from random weights can't start against strong opponents:** a league's first Jack ended its run at 0% against mostly heuristic police. Hence the warm-up.
+- **One-night skills don't carry over to whole games:** a Jack winning 85% of single nights against the heuristic police won 0% of whole games and ran out of moves on night 2. Hence whole-game episodes.
+- **A network from random weights can't start against strong opponents:** a league's first Jack ended its run at 0% against mostly heuristic police. Hence a warm-up.
+- **A warm-up of training runs left the networks below the bots:** a ladder of runs against bots, from one memorised night to whole games against the heuristic police, took about 2½ hours. `fast1`'s mains started the league from it below the sensible bots (its police main won 80% against the Jack bots where the heuristic police win 91%; its Jack main 30% where the evasive bot wins 45%), and the league's runs didn't close the gap. Copying the bots reaches their level in about 40 minutes. Hence the imitation warm-up.
 - **A league run needs more than a warm-up stage:** `fast1`'s first five generations, at 20k decisions a run (about 10 PPO updates), barely moved their networks. Its Jack mains ended each run below where they started, its league exploiters gained nothing on the mix they trained against, and its mains' strength stayed flat. The warm-up's first task is learned in 20k decisions; a best response to a changing mix, over whole games, needs more. Hence 50k.
 - **Measure with enough games:** two evaluations of the same network on 100 games differed by 10 points; the 20-game matches left the exploitability swinging by ±0.1 from one generation to the next. Hence 100-game evaluations at a run's start and end, and 60 games for the pairs the Nash mix is solved on.
 - **The first league learned, but wasted most of its training** (142 generations, two days; Elo ratings, an opponent pool weighted by Elo, a hurdle to accept new networks):
@@ -462,7 +438,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
 What a change means for training:
 - **Reward weights or shaping, what a side observes, or the network kind:** earlier networks learned another task. Run a new warm-up and a new league.
   - Networks with different inputs can't be loaded into the new design at all, so old imports must go too.
-- **Warm-up stages:** a new warm-up.
+- **The warm-up's teachers or recording:** a new warm-up.
 - **League settings** (shares, budgets, match length, pruning, the exploiters' thresholds and timeouts): a running league can continue with the new settings; it keeps its population and results.
 - **A new scripted bot:** new leagues include it from the start; it gets a line in the bot-against-bot table.
 - **A game rule:** everything trained before played another game. Check the bot-against-bot table again, then retrain.
@@ -616,7 +592,7 @@ Where the ideas come from: the plain idea first, then the sources. ★ = start h
 
 The commands are listed by `make help` (in `server/` and at the top level). The essentials:
 - **Warm-up, then the league, on the training machine:** `make remote-push`, then `make remote-league LEAGUE=<name> CURRICULUM=<warm-up> NET=<kind> LAYERS=<n> HIDDEN=<width>`, with `IMPORTS="<checkpoints>"` to start the population with an earlier league's mains. The same command resumes after a crash.
-- **An imitation warm-up** (section 5): `WARMUP=imitation` with `CURRICULUM=<name>`, e.g. `make remote-league LEAGUE=fast2 CURRICULUM=imitate-gnn2x32 WARMUP=imitation NET=gnn LAYERS=2 HIDDEN=32`.
+- **A warm-up made here, used there:** `make curriculum CURRICULUM=<name> NET=… LAYERS=… HIDDEN=…` here, then `rsync -a server/training/curricula/<name> srv:whitechapel/server/training/curricula/`; on the training machine the league finds both networks made and starts from them, e.g. `make remote-league LEAGUE=fast2 CURRICULUM=imitate-gnn2x32 NET=gnn LAYERS=2 HIDDEN=32 ENVS=3`. `ENVS=3` keeps two runs side by side within its 14 GB.
 - **A fast run, to check the pipeline** (section 6): a small network and short runs, e.g. `make remote-league LEAGUE=fast1 CURRICULUM=warmup-gnn2x32 NET=gnn LAYERS=2 HIDDEN=32` (league runs train the default budget, 50k decisions). Judge it by the progress plots (`make remote-report LEAGUE=fast1`).
 - **Watch:** TensorBoard on the training machine (http://192.168.10.72:6006; the progress plots of section 7 are under Images), `make remote-status LEAGUE=<name>`, and `make remote-report LEAGUE=<name>` for the progress plots as PNG files (in `server/training/leagues/<name>/report/`).
 - **The result:** `make remote-best LEAGUE=<name>` pulls the two networks to deploy; `make remote-pull` brings back everything else.

@@ -1,7 +1,5 @@
 """Imitation of the sensible bots (training/imitation/, doc/rl-review.md R6.6)."""
 
-from pathlib import Path
-
 import numpy as np
 import pytest
 
@@ -10,11 +8,6 @@ pytest.importorskip("tianshou")  # needs the train group
 from rl.checkpoint import Checkpoint
 from rl.networks import NetworkSpec
 from rl.side import Side
-from tests.rl.curriculum_fakes import StageTrainer
-from training.curriculum import __main__ as cli
-from training.curriculum.curriculum import Curriculum
-from training.curriculum.progress import warmupProgress
-from training.curriculum.stages import IMITATION, PLANS
 from training.imitation import imitate
 from training.imitation.demonstrations import Demonstrations, discountedReturns
 from training.imitation.imitation_result import ImitationResult
@@ -71,78 +64,3 @@ def test_imitation_trains_a_new_network_towards_the_teachers_moves(tmp_path):
 def test_an_imitation_passes_at_its_share_of_the_teachers_rate():
     assert ImitationResult(rate=0.4, teacherRate=0.5, agreement=0.7, passShare=0.8).passed
     assert not ImitationResult(rate=0.39, teacherRate=0.5, agreement=0.9, passShare=0.8).passed
-
-
-class FakeImitator:
-    """Stands in for imitate.run: saves a new network at `out` and reports `rate`."""
-
-    def __init__(self, rate: float = 0.5, teacherRate: float = 0.5):
-        self.rate, self.teacherRate = rate, teacherRate
-        self.calls: list[tuple[str, Side, int]] = []
-
-    def __call__(self, stage: ImitationStage, side: Side, network: NetworkSpec, seed: int, out: Path):
-        self.calls.append((stage.name, side, seed))
-        Checkpoint.new(side, network, {"stage": stage.name}).save(out)
-        return ImitationResult(self.rate, self.teacherRate, 0.75, stage.passShare)
-
-
-STAGE = ImitationStage("imitate-evasive", "evasive", ("heuristic", "random"), decisions=10)
-
-
-def imitationCurriculum(tmp_path, imitator, stages=(STAGE,), plan="imitation") -> Curriculum:
-    return Curriculum(
-        "warm",
-        Side.jack,
-        stages,
-        network=SMALL,
-        trainer=StageTrainer(tmp_path / "runs", {}),
-        root=tmp_path / "curricula",
-        plan=plan,
-        imitator=imitator,
-    )
-
-
-def test_an_imitation_warm_up_hands_its_network_to_the_league(tmp_path):
-    imitator = FakeImitator(rate=0.3, teacherRate=0.45)
-    c = imitationCurriculum(tmp_path, imitator)
-    result = c.run()
-    assert imitator.calls == [("imitate-evasive", Side.jack, 1)]
-    assert Checkpoint.load(result).meta["stage"] == "imitate-evasive"
-    line = "imitate-evasive: not passed, 30% against heuristic, random (evasive 45%, pass at 80% of it), its moves 75%"
-    assert c.summaryPath().read_text().startswith(line) and (c.dir / "plan.txt").read_text() == "imitation\n"
-    imitationCurriculum(tmp_path, imitator).run()  # a rerun skips the finished stage
-    assert len(imitator.calls) == 1
-
-
-def test_a_warm_up_keeps_to_its_plan_and_imitates_first(tmp_path):
-    imitationCurriculum(tmp_path, FakeImitator()).run()
-    with pytest.raises(ValueError, match="follows the imitation plan, not reinforcement"):
-        imitationCurriculum(tmp_path, FakeImitator(), plan="reinforcement").run()
-    later = imitationCurriculum(
-        tmp_path / "other", FakeImitator(), stages=(*PLANS["reinforcement"][Side.jack][:1], STAGE)
-    )
-    with pytest.raises(ValueError, match="imitation trains a new network, so it comes first"):
-        later.run()
-
-
-def test_the_warm_up_progress_follows_the_folders_plan(tmp_path):
-    imitationCurriculum(tmp_path, FakeImitator(rate=0.5, teacherRate=0.5)).run()
-    lines = warmupProgress(tmp_path / "curricula")
-    assert lines[0] == "warm-up warm (imitation):"
-    assert lines[1] == "  jack: 1 of 1 stages done" and lines[2].startswith("    imitate-evasive: PASSED")
-    assert lines[3] == f"  police: 0 of 1 stages done, next: {IMITATION[Side.police][0].name}"
-
-
-def test_the_command_line_picks_the_plan(monkeypatch):
-    runs = []
-    monkeypatch.setattr(cli, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append((a, k))})())
-    cli.main(["--name", "imitate1", "--plan", "imitation"])
-    (jackArgs, jackKw), (policeArgs, _) = runs
-    assert jackArgs[2] == IMITATION[Side.jack] and policeArgs[2] == IMITATION[Side.police]
-    assert jackKw["plan"] == "imitation"
-
-
-def test_each_side_imitates_its_sensible_bot():
-    for side, teacher in ((Side.jack, "evasive"), (Side.police, "heuristic")):
-        (stage,) = IMITATION[side]
-        assert isinstance(stage, ImitationStage) and stage.teacher == teacher

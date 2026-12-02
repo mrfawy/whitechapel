@@ -115,18 +115,19 @@ def test_a_look_at_a_league_that_hasnt_started_shows_its_warm_up_and_creates_not
 ):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
-    jack = tmp_path / "curricula" / "warmup1" / "jack"
-    jack.mkdir(parents=True)
-    (jack / "fixed-night.txt").write_text("fixed-night: PASSED, best 88% (pass at 80%, random 0%)\n")
+    warm = tmp_path / "curricula" / "warmup1"
+    warm.mkdir(parents=True)
+    (warm / "jack.pt").write_bytes(b"")  # Jack's copy is made; the police's isn't yet
+    (warm / "jack.txt").write_text("imitate-evasive: PASSED, 40% against heuristic, random\n")
     cli.main(["--name", "waiting", look])
     lines = capsys.readouterr().out.splitlines()
     assert lines[0].startswith("league waiting hasn't started")
-    assert lines[1:4] == [
-        "warm-up warmup1 (reinforcement):",  # a folder from before plans follows the reinforcement one
-        "  jack: 1 of 5 stages done, next: nights-random",
-        "    fixed-night: PASSED, best 88% (pass at 80%, random 0%)",
+    assert lines[1:] == [
+        "warm-up warmup1:",
+        "  jack: done",
+        "    imitate-evasive: PASSED, 40% against heuristic, random",
+        "  police: not yet",
     ]
-    assert lines[4] == "  police: 0 of 4 stages done, next: fixed-night"
     assert not (tmp_path / "leagues" / "waiting").exists()  # no empty league left behind
 
 

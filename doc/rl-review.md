@@ -32,7 +32,7 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
      - **Imports:** `fast1`'s picks join the population. `fast1`'s Jack pick, winning about half its games, is then in the police's fixed pool, a yardstick the bots no longer are.
      - **Reading it:** if `fast2`'s police goes clearly past `fast1`'s pick, the small network was the limit. If it stalls at the same level, size isn't the problem and the reward or the training method is next.
      - **Before it starts:** the larger police's speed and memory are measured on this machine; `srv` already uses 12 of its 14 GB.
-  3. The larger, slower network (GATv2) gets its long run on the same pipeline, with the best picks so far as imports and teachers. Its deployment picks are pulled back when its league stops learning (section 8).
+  3. The larger, slower network (GATv2) gets its long run on the same pipeline, with the best league's picks as imports and teachers. Its deployment picks are pulled back when its league stops learning (section 8).
   4. If the larger police helps, which part does: 3 layers or 64 wide, compared at equal experience (R3).
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
@@ -165,6 +165,7 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
   - **Why the import:** it started from the bot and improved on it, so it holds the bot's skills and more.
   - **The other side's imports** join the opponents, in the recording and in the verdict.
   - **One teacher per side:** copying two would blend their moves into a play that switches plans mid-game. A side without an import copies its bot.
+  - **Its agreement reads lower than a bot's:** a network samples its moves, so the move it played isn't always its likeliest one, and the copy can't match it every time even when it plays alike. The win rates are what to compare.
   - **What it buys:** a new, larger network starts where the earlier league ended instead of at the bots' level. If it then climbs past the import, its size made the difference.
 - **Each side its own shape:** the warm-up makes one side at a time when asked (`SIDE=`), so the police's network can be larger than Jack's.
 - **What the network learns:** the actor the bot's moves (cross-entropy over the legal moves); the critic the returns of those games (the same outcome and shaping rewards as in training), so the first PPO updates judge moves by a sensible value.

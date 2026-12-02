@@ -11,7 +11,7 @@ opt = $(if $(strip $(2)),$(1) $(strip $(2)))
 #   make train SIDE=jack OPPONENT=heuristic EPISODE=night PASS_AT=0.78
 #   make train SIDE=police OPPONENT=random METRIC=arrest
 #   uv run --group train python -m training.train --help
-SIDE ?=  # the learner: jack or police
+SIDE ?=  # the learner: jack or police (a curriculum: whose network it makes, each side its own shape)
 OPPONENT ?=  # the other side: a policy name or a checkpoint .pt
 EPISODE ?=  # night or game
 METRIC ?=  # win (the learner's win rate) or arrest (arrest rate)
@@ -38,8 +38,6 @@ MAIN_BUDGET ?=  # decisions per main's run
 IMPORTS ?=  # checkpoints that join a new league's population (space-separated)
 LEAGUE_ARGS ?=  # any other league options, e.g. --no-exploiters (see --help)
 CURRICULUM ?=  # train both sides up this curriculum first (training/curricula/<name>/) and start the mains from it
-# whose network a curriculum makes: jack, police or both (a side may have its own shape)
-SIDE ?=
 EVAL_GAMES ?=  # games per evaluation match
 
 
@@ -96,7 +94,7 @@ train: tensorboard ## Train one side against a frozen opponent (watch it in Tens
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.train \
 		$(call opt,--side,$(SIDE)) $(call opt,--opponent,$(OPPONENT)) $(call opt,--episode,$(EPISODE)) \
 		$(call opt,--metric,$(METRIC)) $(call opt,--target,$(TARGET)) $(call opt,--pass-at,$(PASS_AT)) \
-		$(call opt,--decisions,$(DECISIONS)) $(call opt,--epoch,$(EPOCH)) \
+		$(call opt,--decisions,$(DECISIONS)) $(call opt,--epoch,$(EPOCH)) $(call opt,--envs,$(ENVS)) \
 		$(call opt,--eval-episodes,$(EVAL)) $(call opt,--fixed-seed,$(FIXED_SEED)) $(call opt,--init,$(INIT)) \
 		$(call opt,--jack-distance,$(JACK_DISTANCE)) $(call opt,--net,$(NET)) $(call opt,--layers,$(LAYERS)) \
 		$(call opt,--hidden,$(HIDDEN)) 2>&1 | tee $(LOGS)/train.log

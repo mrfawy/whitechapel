@@ -76,7 +76,8 @@ remote-league: ## Start (or resume) league LEAGUE on $(REMOTE) in tmux; TensorBo
 		$(if $(strip $(GENERATIONS)),GENERATIONS=$(GENERATIONS)) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) \
 		$(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) $(if $(strip $(ENVS)),ENVS=$(ENVS)) \
 		$(if $(strip $(IMPORTS)),IMPORTS="$(IMPORTS)") $(if $(strip $(LEAGUE_ARGS)),LEAGUE_ARGS="$(LEAGUE_ARGS)") \
-		$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM)) $(if $(strip $(NET)),NET=$(NET))'
+		$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM)) $(if $(strip $(NET)),NET=$(NET)) \
+		$(if $(strip $(LAYERS)),LAYERS=$(LAYERS)) $(if $(strip $(HIDDEN)),HIDDEN=$(HIDDEN))'
 
 remote-status: ## League LEAGUE's standings on $(REMOTE)
 	@ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-status LEAGUE=$(LEAGUE)'

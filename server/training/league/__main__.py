@@ -18,6 +18,7 @@ from rl.side import Side
 from training import paths
 from training.console import logToConsole
 from training.curriculum.curriculum import Curriculum
+from training.curriculum.progress import warmupProgress
 from training.league.deployment import export
 from training.league.league import League
 from training.league.league_config import LeagueConfig
@@ -68,6 +69,9 @@ def main(argv: list[str] | None = None) -> None:
         args.baseJack, args.basePolice = (str(Curriculum.resultOf(args.curriculum, side)) for side in Side)
 
     config = LeagueConfig(name=args.name, **{f.name: getattr(args, f.name) for f in options})
+    if (args.status or args.best or args.report) and not paths.registryPath(config.folder).exists():
+        print(notStarted(config.name))  # a look must not create the league
+        return
     with Registry(paths.registryPath(config.folder)) as registry:
         if args.status:
             print(standings(registry))
@@ -79,6 +83,12 @@ def main(argv: list[str] | None = None) -> None:
             print(summary(registry))
         else:
             League(config, registry).run(args.generations)
+
+
+def notStarted(name: str) -> str:
+    """What the status shows before league `name` has records: the warm-ups' progress."""
+    lines = [f"league {name} hasn't started: no records yet (a league starts once its warm-up is done)"]
+    return "\n".join(lines + (warmupProgress() or ["no warm-ups on this machine"]))
 
 
 if __name__ == "__main__":

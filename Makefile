@@ -87,8 +87,11 @@ remote-stop: ## Stop league LEAGUE on $(REMOTE) (it resumes with remote-league)
 
 remote-report: ## League LEAGUE's progress plots on $(REMOTE), copied to server/training/leagues/LEAGUE/report/
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-report LEAGUE=$(LEAGUE)'
-	mkdir -p server/training/leagues/$(LEAGUE)
-	rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/leagues/$(LEAGUE)/report server/training/leagues/$(LEAGUE)/
+	@if ssh $(REMOTE) test -d $(REMOTE_DIR)/server/training/leagues/$(LEAGUE)/report; then \
+		mkdir -p server/training/leagues/$(LEAGUE) && \
+		rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/leagues/$(LEAGUE)/report server/training/leagues/$(LEAGUE)/ && \
+		echo "plots in server/training/leagues/$(LEAGUE)/report/"; \
+	fi
 
 remote-best: ## Pick league LEAGUE's deployment networks on $(REMOTE) and copy them to server/training/deploy/LEAGUE/
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-best LEAGUE=$(LEAGUE)'

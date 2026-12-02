@@ -107,3 +107,31 @@ def test_cli_best_exports_the_pick(tmp_path, monkeypatch, capsys):
     assert (tmp_path / "deploy" / "cli-best" / "jack.pt").exists() and (
         tmp_path / "deploy" / "cli-best" / "police.pt"
     ).exists()
+
+
+@pytest.mark.parametrize("look", ["--status", "--report", "--best"])
+def test_a_look_at_a_league_that_hasnt_started_shows_its_warm_up_and_creates_nothing(
+    tmp_path, monkeypatch, capsys, look
+):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
+    jack = tmp_path / "curricula" / "warmup1" / "jack"
+    jack.mkdir(parents=True)
+    (jack / "fixed-night.txt").write_text("fixed-night: PASSED, best 88% (pass at 80%, random 0%)\n")
+    cli.main(["--name", "waiting", look])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("league waiting hasn't started")
+    assert lines[1:4] == [
+        "warm-up warmup1:",
+        "  jack: 1 of 5 stages done, next: nights-random",
+        "    fixed-night: PASSED, best 88% (pass at 80%, random 0%)",
+    ]
+    assert lines[4] == "  police: 0 of 4 stages done, next: fixed-night"
+    assert not (tmp_path / "leagues" / "waiting").exists()  # no empty league left behind
+
+
+def test_a_look_without_any_warm_up_says_so(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
+    cli.main(["--name", "none", "--status"])
+    assert capsys.readouterr().out.splitlines()[1:] == ["no warm-ups on this machine"]

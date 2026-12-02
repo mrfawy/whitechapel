@@ -463,6 +463,11 @@ Over whole games the heuristic police's hideout belief narrows night after night
   - the game crashed from night 2.
 - **A flat network can't generalise across random games**, and a graph network can (section 3).
 - **Shaping must be strong enough** to guide exploration: Jack's distance shaping at 0.1 was too weak; 1.0 works.
+- **Past the start, the shaping hardly matters, and no better one was found:**
+  - **On or off:** two whole-game Jack runs against the heuristic police from the same network, 50k decisions each, with Jack's distance shaping at 1.0 and at 0, ended at 28% and 31%, the same within noise.
+  - **Better potentials:** over 600 bot games, none of several candidates predicted whether Jack gets home that night better than the distance to his hideout (AUC about 0.6 for all): his time to spare (moves left minus the way home around the police), the nearest officer's distance, the police belief on his spot or hideout, and their combinations.
+  - **Why:** the sensible Jacks never ran out of moves; they got home or were arrested (88% arrested against the heuristic police). An arrest turns on whether the police guess right, which no simple function of the position captures.
+  - **Hence** the shaping stays as it is (R5). It matters most for a network that starts from random weights, and the warm-up now starts from the bots' moves.
 - **One-night skills don't carry over to whole games:** a Jack winning 85% of single nights against the heuristic police won 0% of whole games and ran out of moves on night 2. Hence whole-game episodes.
 - **A network from random weights can't start against strong opponents:** a league's first Jack ended its run at 0% against mostly heuristic police. Hence a warm-up.
 - **A warm-up of training runs left the networks below the bots:** a ladder of runs against bots, from one memorised night to whole games against the heuristic police, took about 2½ hours. `fast1`'s mains started the league from it below the sensible bots (its police main won 80% against the Jack bots where the heuristic police win 91%; its Jack main 30% where the evasive bot wins 45%), and the league's runs didn't close the gap. Copying the bots reaches their level in about 40 minutes. Hence the imitation warm-up.

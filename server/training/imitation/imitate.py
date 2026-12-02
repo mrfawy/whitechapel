@@ -1,0 +1,110 @@
+"""Imitation, the warm-up's first way to a network (doc/rl-review.md R6.6): a
+new network copies a sensible bot from its recorded games, then the league's
+reinforcement learning improves on it. AlphaStar starts its agents the same
+way, from a network trained on human games.
+
+The actor learns the teacher's moves (cross-entropy over the legal moves), and
+the critic the returns of the teacher's games, so that the first PPO updates
+judge moves by a sensible value instead of a random one.
+"""
+
+import logging
+from pathlib import Path
+
+import numpy as np
+import torch
+from torch.nn import functional
+
+from rl.checkpoint import Checkpoint
+from rl.networks import NetworkSpec
+from rl.reward_config import RewardConfig
+from rl.side import Side
+from training.imitation.demonstrations import Demonstrations
+from training.imitation.imitation_result import ImitationResult
+from training.imitation.imitation_stage import ImitationStage
+from training.league import matches
+from training.league.match_job import MatchJob
+from training.train_config import TrainConfig
+
+log = logging.getLogger(__name__)
+
+BATCH = 256
+LEARNING_RATE = 1e-3
+VALUE_WEIGHT = 0.5  # as in PPO's loss
+HOLDOUT = 0.1  # share of the decisions kept out of training, to measure the agreement
+EVAL_SEED = 60_000_000  # the evaluation games' seeds, apart from the recorded games'
+
+
+def run(stage: ImitationStage, side: Side, network: NetworkSpec, seed: int, out: Path) -> ImitationResult:
+    """Record the teacher, train a new network on it, save it at `out`, and
+    measure it against the stage's opponents next to the teacher."""
+    torch.manual_seed(seed)
+    gamma = RewardConfig().gamma(side)
+    log.info(
+        f"{stage.name}: recording {stage.decisions:,} decisions of {stage.teacher} against {', '.join(stage.opponents)}"
+    )
+    demonstrations = Demonstrations.record(
+        side, stage.teacher, stage.opponents, stage.decisions, stage.keep, seed, gamma
+    )
+    training, holdout = demonstrations.split(HOLDOUT, seed)
+    checkpoint = Checkpoint.new(side, network, {})
+    actor, critic = checkpoint.networks()
+    optimizer = torch.optim.Adam([*actor.parameters(), *critic.parameters()], lr=LEARNING_RATE)
+    rng = np.random.default_rng(seed)
+    agreed = 0.0
+    for epoch in range(1, stage.epochs + 1):
+        actor.train()
+        critic.train()
+        moveLoss = valueLoss = 0.0
+        for observations, actions, returns in training.batches(BATCH, rng):
+            logits, _ = actor(observations)
+            values = critic(observations).squeeze(-1)
+            move = functional.cross_entropy(logits, torch.as_tensor(actions))
+            value = functional.mse_loss(values, torch.as_tensor(returns))
+            optimizer.zero_grad()
+            (move + VALUE_WEIGHT * value).backward()
+            optimizer.step()
+            moveLoss += move.item() * len(actions)
+            valueLoss += value.item() * len(actions)
+        agreed = agreement(actor, holdout)
+        log.info(
+            f"{stage.name} epoch {epoch}/{stage.epochs}: move loss {moveLoss / len(training):.3f}, "
+            f"value loss {valueLoss / len(training):.3f}, agrees with {stage.teacher} on {agreed:.1%} "
+            "of the held-out moves"
+        )
+    meta = {"run": f"imitate-{stage.teacher}", "stage": stage.name, "decisions": len(demonstrations)}
+    Checkpoint.of(side, network, actor, critic, meta).save(out)
+    rate, teacherRate = _rates(stage, side, out)
+    result = ImitationResult(rate, teacherRate, agreed, stage.passShare)
+    log.info(
+        f"{stage.name}: the network wins {rate:.0%} against {', '.join(stage.opponents)}, "
+        f"{stage.teacher} {teacherRate:.0%} ({stage.evalGames} games each)"
+    )
+    return result
+
+
+def agreement(actor: torch.nn.Module, holdout: Demonstrations) -> float:
+    """How often the network's likeliest move is the teacher's."""
+    actor.eval()
+    same = 0
+    with torch.no_grad():
+        for observations, actions, _ in holdout.batches(BATCH):
+            logits, _ = actor(observations)
+            same += int((logits.argmax(dim=1).numpy() == actions).sum())
+    return same / max(1, len(holdout))
+
+
+def _rates(stage: ImitationStage, side: Side, network: Path) -> tuple[float, float]:
+    """The network's and the teacher's win rates against the stage's opponents
+    (an even share of games each), on the same games, played in parallel."""
+    jobs = {}
+    for i, opponent in enumerate(stage.opponents):
+        seed = EVAL_SEED + 10_000 * i
+        for player in (str(network), stage.teacher):
+            jack, police = (player, opponent) if side == Side.jack else (opponent, player)
+            jobs[MatchJob(jack, police, stage.evalGames, seed)] = player
+    won = {str(network): 0.0, stage.teacher: 0.0}
+    for job, result in matches.playJobs(list(jobs), TrainConfig.envs):
+        jackRate = result.jackWins / result.games
+        won[jobs[job]] += (jackRate if side == Side.jack else 1.0 - jackRate) / len(stage.opponents)
+    return won[str(network)], won[stage.teacher]

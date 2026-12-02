@@ -122,7 +122,7 @@ def test_a_look_at_a_league_that_hasnt_started_shows_its_warm_up_and_creates_not
     lines = capsys.readouterr().out.splitlines()
     assert lines[0].startswith("league waiting hasn't started")
     assert lines[1:4] == [
-        "warm-up warmup1:",
+        "warm-up warmup1 (reinforcement):",  # a folder from before plans follows the reinforcement one
         "  jack: 1 of 5 stages done, next: nights-random",
         "    fixed-night: PASSED, best 88% (pass at 80%, random 0%)",
     ]

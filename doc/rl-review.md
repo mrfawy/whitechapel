@@ -18,17 +18,17 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 
 ## Where we are
 
-- **The design below is built and tested,** except the league's three roles and its progress plots (sections 6 and 7), which are being built.
+- **The design below is built and tested,** including the league's three roles (section 6) and its progress plots (section 7).
 - **On the training machine** (`srv`, no GPU):
   - **The warm-up (Phase 1)** uses GATv2 networks: graph networks with attention, 3 layers, 64 wide.
     - **Jack:** passed all five stages: 85%, 82%, 92%, 60%, 25%, against the plain GNN warm-up's 90%, 72%, 72%, 55%, 22% (40-game evaluations, ±15%).
     - **Police:** passed all four stages: 98%, 45%, 75%, 88%.
-  - **The league (Phase 2)** ran its first generation on those networks. It was stopped because its exploiters restarted from random weights, and a Jack exploiter started that way stayed at 0% against the new police main.
+  - **League `gat1`** ran its first generation on those networks under the earlier league design, whose exploiters restarted from random weights; it was stopped.
+  - **Now: the fast run `fast1`,** proving the pipeline with a small network (a plain GNN, 2 layers, 32 wide) and 20k-decision runs: its warm-up `warmup-gnn2`, then the league with the three roles.
 - **Next:**
-  1. The league's roles follow AlphaStar's (section 6): a main, a main exploiter and a league exploiter per side, every reset back to the warm-up network, and the progress plots of section 7.
-  2. The pipeline is proven with a small, fast network (a plain GNN, 2 layers) and short budgets: a warm-up and several generations in hours, judged by the progress plots.
-  3. Then the GATv2 network gets its long run on the same pipeline, and the two networks to deploy are pulled back when it stops improving (R6.4).
-  4. Then the number of message-passing layers, 2 against 3, compared at equal experience (R3).
+  1. Judge `fast1` by its progress plots (section 7) and adjust the league's settings if needed.
+  2. Then the GATv2 network gets its long run on the same pipeline, and the two networks to deploy are pulled back when the league stops learning (section 8).
+  3. Then the number of message-passing layers, 2 against 3, compared at equal experience (R3).
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
 
@@ -289,50 +289,99 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 
 **The warm-up:** each stage's verdict (passed or not, its best win rate, its pass mark, the random rate) and its win-rate curve.
 
-**The league,** one point per generation:
+### The league: is there still something to learn?
 
-| Measure | Meaning | Healthy |
-|---|---|---|
-| **main's worst case** | its lowest win rate against any member of the other side | rises, or holds while the population grows stronger. **The deployment criterion** (section 8). |
-| main's rating | its win rate against the other side's Nash mix | rises |
-| **yardstick** | the main against each scripted bot of the other side | rises, then holds; comparable across generations whatever the population holds |
-| main exploiter's check | how often the main exploiter beats the main it trained against: how exploitable the single network is | falls over time |
-| runs to exploit | how many runs a main exploiter needs to exploit the main (section 6; a timeout counts as not reached) | rises: the main gets harder to exploit (AlphaStar saw its main exploiters weaken over time) |
-| league exploiter vs the mix | how far the league exploiter beats the Nash mix it trained against | falls: fewer blind spots left in the population |
-| **main's gain** (PSRO's exploitability estimate) | how much better the new main does against the start mix than its own side's mix did | positive early, shrinking towards 0 |
-| NashConv | both sides' gains together | towards 0: the league is converging |
-| game value | Jack's win rate when both sides play their mix | settles; its level says which side the game favours at this skill |
-| population and support | members, and members in the Nash mix | if the support holds only bots, the networks aren't competitive yet |
-| bots' ratings | each scripted bot's rating | fall as the networks overtake them |
-| training win rate | each run's win rate against its own training opponents, next to a random learner's | well above the random learner's |
+The league runs for days, so the question that matters is whether it is still learning, or has stalled and can be stopped. Five plots answer it, after AlphaStar's league plots (Vinyals et al. 2019, Fig. 4) and PSRO's diagnostics (Lanctot et al. 2017).
+- **Where:** they are redrawn after every generation, in TensorBoard's Images tab (`progress/…`, with a slider through the generations), and as PNG files from `make league-report` (`make remote-report LEAGUE=<name>` on the training machine).
+- **What they are made from:** the matches the league plays anyway. No extra games, nothing from the game engine.
 
-**The league's progress plots** answer one question: is there still something to learn, or has learning stalled? They are redrawn each generation (TensorBoard's Images, and `make league-report`), after AlphaStar's league plots and PSRO's diagnostics. Everything comes from the matches the league plays anyway, with no extra games.
+**1. Strength** (`progress/jack_strength`, `progress/police_strength`): is the main getting stronger?
+- **What it shows:** each snapshot's win rate against a **fixed pool**, by the generation it joined.
+  - **The pool:** the other side's bots and imported networks. Both are never pruned, so the yardstick is the same in every generation.
+  - **The main** is a line with its 95% band; a 20-game match is uncertain by about ±20%.
+  - **The exploiters** are markers, hollow once pruned.
+  - **The dashed line** is the side's sensible bot (the evasive Jack, the heuristic police) against the same pool. A network above it plays better than a sensible scripted player; the random bots are left out, since anything beats them.
+- **How to read it:**
+  - **Rising:** the main is learning.
+  - **Flat inside its band for several generations:** it has stopped getting stronger against this pool.
+  - **Flat at the top:** it beats the whole pool, which can no longer measure it. From then on, plots 2 and 4 carry the signal; strong imports delay this.
+- **Why not Elo:** Elo against a changing population misled the first league, which rated networks highly for beating weak copies (section 10). A fixed pool never changes, so its win rates compare across generations.
 
-1. **Strength** (per side): each snapshot's win rate against a **fixed pool**, by the generation it joined.
-   - **The pool:** the other side's bots and imports, which are never pruned, so the yardstick never moves.
-   - **Drawing:** the mains are a line with a 95% band (a 20-game match is uncertain by about ±20%). The exploiters are markers, hollow once pruned. The side's sensible bot (evasive Jack, heuristic police) is the reference line: a network above it plays better than a sensible scripted player.
-   - **Healthy:** the main's line rises.
-   - **Learning has stalled** when it stays flat within its band for several generations.
-   - **Why not Elo:** Elo against a changing population misled the first league (section 10). A fixed pool doesn't change, so its win rate is comparable across generations.
-   - **Limit:** once the main beats the whole pool, the line saturates at the top. From then on, the next two plots carry the signal, and strong imports keep the pool useful for longer.
-2. **Exploitability** (both sides): how much each side's league exploiter (a pure best response to the start Nash mix) beats that mix, beyond what its own side's mix does. **NashConv** is their sum.
-   - **Healthy:** it falls towards 0 as the league converges.
-   - **Stays high:** the mix still has holes a best response finds.
-   - **Limit:** a 20k-decision run is only an approximate best response, so this is a lower bound; the trend is what counts.
-3. **The Nash mix by kind of player** (per side): each generation's Nash mix, summed into bots, imports, mains, main exploiters and league exploiters, as stacked areas.
-   - **Healthy:** the networks take the mix over from the bots and imports.
-4. **The Nash mix by player id** (per side): one row per generation, one column per player id, so each row sums to 1.
-   - **Healthy:** the weight moves to the right, onto the newest snapshots: later players beat earlier ones, with no cycling or forgetting.
-   - **Unhealthy:** old players keep weight for many generations, or the weight jumps back and forth between the same few.
-5. **The payoff table** of the current population: Jack's win rate for every pair, coloured around the game's value (red favours Jack, blue the police).
-   - **What it shows:** counters and cycles show as cells off the pattern of "newer beats older". TensorBoard's slider shows earlier generations' tables.
+**2. Exploitability** (`progress/exploitability`): how much is left to learn?
+- **What it shows:** per side, how much the league exploiter beats the Nash mix it trained against, beyond what its own side's mix does. The league exploiter trains only against that mix, so it is the side's best response (PSRO's oracle). **NashConv**, the black line, is the two sides' gains together.
+- **How to read it:**
+  - **Falling towards 0:** a best response finds less and less to exploit, so the league converges.
+  - **High and flat:** the mix still has holes, but the league isn't closing them.
+  - It is a lower bound (a 20k-decision run is only an approximate best response), so its trend counts more than its level.
 
-**The summary** (`make league-report` prints it, and writes it as `summary.txt` beside the plots): per side, the latest main against its fixed pool now and 3 generations earlier, its exploitability, and the share of the Nash mix on the last 3 generations' snapshots. Then a verdict:
+**3. The Nash mix by kind of player** (`progress/jack_nash_by_role`, `progress/police_nash_by_role`): are our networks the strongest players yet?
+- **What it shows:** each generation's Nash mix (the mix a perfect player would use against this population), summed into bots, imports, mains, main exploiters and league exploiters, as stacked areas.
+- **How to read it:**
+  - **Healthy:** the networks take the mix over from the bots and imports.
+  - **Bots or imports keep most of it:** the league's networks aren't competitive with them yet.
+  - **Exploiters taking much of it:** they found strategies the main doesn't beat; the main should learn them in the next generations.
+
+**4. The Nash mix by player id** (`progress/jack_nash_mix`, `progress/police_nash_mix`): do newer players beat older ones?
+- **What it shows:** one row per generation (the Nash mix it ended with) and one column per player id, in order of joining, so each row sums to 1.
+- **How to read it:**
+  - **Healthy:** a diagonal: the weight moves to the right, onto the newest snapshots. AlphaStar read the same pattern as "latest strategies dominate the previous ones, without much forgetting or cycling".
+  - **Old players keeping weight for many generations:** the new ones aren't better than them; learning has stalled.
+  - **Weight jumping back and forth between the same few:** strategies are going in circles.
+
+**5. The payoff table** (`progress/payoff`): where are the counters and cycles?
+- **What it shows:** Jack's win rate for every pair of the current population, rows Jack and columns police, each labelled by id and kind (M main, E main exploiter, L league exploiter, I import), or by name for a bot.
+  - **Colours** are centred on the game's value, not on 50%, because the game is lopsided: red cells favour Jack more than the equilibrium does, blue ones the police.
+- **How to read it:**
+  - **Healthy:** "newer beats older": rows of newer Jacks redder towards older police, columns of newer police bluer towards older Jacks.
+  - **Off-pattern cells:** a specialist counter (an exploiter's whole row or column standing out), or a cycle.
+  - TensorBoard's slider shows earlier generations' tables.
+
+**Reading them together:**
+
+| Strength | Exploitability | Nash mix (by id) | What it means | What to do |
+|---|---|---|---|---|
+| rising | falling | moving onto the newest | learning well | keep going |
+| flat at the top | falling | moving onto the newest | still learning, past the pool's reach | keep going; plots 2 and 4 carry the signal |
+| flat in its band | high, flat | moving onto the newest | the networks keep changing but don't get better: the runs find no real improvement | more budget per run, or a larger network, rather than more generations |
+| flat in its band | high, flat | old players keep it | stalled with holes left | as above |
+| flat in its band | near 0, flat | old players keep it | converged at this skill: nothing left to learn with this setup | stop, and deploy (section 8) |
+| falling or jumping | any | jumping between the same few | going in circles, or forgetting | check that the main's verification share and the pruning keep the old strategies |
+| below the sensible bot | any | bots keep most of it | the networks aren't competitive yet | check the warm-up's networks (section 5) |
+
+**The summary,** for the stop decision without reading every plot: `make league-report` prints it and writes it as `summary.txt` beside the plots. Per side, it gives:
+- the latest main against its fixed pool now and 3 generations earlier;
+- its exploitability;
+- the share of its Nash mix on the last 3 generations' snapshots.
+
+It ends with a verdict:
 - **Too early to tell:** fewer than 4 generations.
-- **Still learning:** a main rose beyond noise (more than twice the standard error of the difference), or the newest snapshots hold at least half of a side's Nash mix.
-- **Stalling:** neither.
+- **Still learning:** a main's strength rose beyond noise (more than twice the standard error of the difference), or the newest snapshots hold at least half of a side's Nash mix.
+- **Stalling:** neither of these.
 
-**When to stop:** when the summary says "stalling" for several reports in a row: the mains' strength is flat within its band, NashConv has stopped falling (ideally near 0), and older players hold the Nash mix. The main exploiters needing their whole timeout points the same way. Or stop at any chosen time, since the deployment pick is valid at every point.
+**When to stop:** when the summary says "stalling" in several reports in a row, which means:
+- the mains' strength is flat within its band;
+- NashConv has stopped falling, ideally near 0;
+- older players hold the Nash mix.
+
+The main exploiters needing their whole timeout points the same way. The league can also be stopped at any chosen time, since the deployment pick is valid at every point.
+
+**The scalars behind the plots,** one point per generation in TensorBoard's Scalars tab, for detail:
+
+| Measure (tag) | Meaning | Healthy |
+|---|---|---|
+| **strength** (`strength/<side>_main`) | the latest main against the fixed pool, as in plot 1 | rises, until the pool is beaten |
+| **exploitability** (`psro/<side>_exploitability`, `psro/nash_conv`) | as in plot 2 | falls towards 0 |
+| **main's worst case** (`main/<side>_worst_case`) | its lowest win rate against any member of the other side | rises, or holds while the population grows stronger. **The deployment criterion** (section 8). |
+| main's rating (`main/<side>_rating`) | its win rate against the other side's Nash mix | rises |
+| yardstick (`yardstick/<side>_vs_<bot>`) | the main against each scripted bot of the other side | rises, then holds |
+| main's gain (`psro/<side>_main_gain`) | how much better the new main does against the start mix than its own side's mix did; a blurrier exploitability, since the main trains only half its games against that mix | positive early, shrinking towards 0 |
+| main exploiter's probe and check (`exploit/<side>_main_exploiter_probe`, `…_check`, `exploit/<side>_mix_vs_main`) | how the main exploiter did against the main before and after its run, next to its own side's mix | the check falls over time: the main gets harder to exploit |
+| runs to exploit (`exploit/<side>_main_exploiter_runs`, `…_exploited`) | how many runs a main exploiter needed, and whether it exploited the main or timed out | rises, then timeouts: the main gets harder to exploit (AlphaStar saw its main exploiters weaken over time) |
+| league exploiter vs the mix (`exploit/<side>_league_exploiter_vs_mix`) | the league exploiter's win rate against the Nash mix it trained against | falls: fewer blind spots left |
+| game value (`league/value`) | Jack's win rate when both sides play their mix | settles; its level says which side the game favours at this skill |
+| population and support (`league/<side>_population`, `…_support`) | members, and members in the Nash mix | if the support holds only bots, the networks aren't competitive yet |
+| bots' ratings (`bots/<side>_<bot>_rating`) | each scripted bot's rating | fall as the networks overtake them |
+| training win rate (`train/<side>_<role>_rate`, `…_random_rate`) | each run's win rate against its own training opponents, next to a random learner's | well above the random learner's |
 
 ## 8. The result: what gets deployed, and comparing versions
 

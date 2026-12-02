@@ -34,6 +34,7 @@ make run-server        # game server (with make run-client for the React client)
 make -C server sync-train   # training dependencies (CPU torch, Tianshou, TensorBoard, SQLAlchemy)
 make league            # the self-play league: trains Jack and police in turn, resumes after a crash
 make league-status     # the league's players and ratings, with checkpoint paths
+make league-report     # the league's progress plots and a verdict: still learning, or stalling?
 make train             # train one side against one opponent by hand (see doc/rl-review.md R6.1)
 make play              # watch a game on the pygame board (bots or checkpoints), or assist at a physical board
 make tensorboard       # training curves at http://localhost:6006

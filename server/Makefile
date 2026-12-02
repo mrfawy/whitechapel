@@ -147,7 +147,7 @@ league-best: ## Copy each side's deployment pick to training/deploy/<LEAGUE>/ (j
 league-status: ## The league's players and ratings, best first
 	@uv run --group train python -m training.league --name $(LEAGUE) --status
 
-league-report: ## The league's progress plots (Nash mix per generation, ratings by role) as PNGs in training/leagues/<LEAGUE>/report/
+league-report: ## The league's progress plots as PNGs in training/leagues/<LEAGUE>/report/, and a verdict: still learning or stalling
 	@uv run --group train python -m training.league --name $(LEAGUE) --report
 
 # play knobs: make play JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3

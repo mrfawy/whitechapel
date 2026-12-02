@@ -48,10 +48,11 @@ class Demonstrations:
         actions: list[int] = []
         returns: list[float] = []
         game = 0
+        player = make(side, teacher)  # made once: a network teacher loads its checkpoint once
+        others = [make(side.opponent, opponent) for opponent in opponents]
         while len(actions) < decisions:
             gameSeed = seed + game
-            opponent = make(side.opponent, opponents[game % len(opponents)])
-            players = {side: make(side, teacher), side.opponent: opponent}
+            players = {side: player, side.opponent: others[game % len(others)]}
             env.reset(seed=gameSeed)
             rng = random.Random(gameSeed)
             for s in Side:  # Jack's episode starts first, as in every played game

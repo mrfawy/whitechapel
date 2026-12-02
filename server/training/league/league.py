@@ -1,7 +1,6 @@
 import logging
 import random
 import shutil
-from pathlib import Path
 
 from rl.checkpoint import Checkpoint
 from rl.episode import Episode
@@ -9,6 +8,7 @@ from rl.paths import checkpointPath, portable
 from rl.policies import make, names
 from rl.side import Side
 from training import paths, train
+from training.imports import importName
 from training.league import matches, runs
 from training.league.equilibrium import Equilibrium
 from training.league.exploitation import exploited, struggling
@@ -108,7 +108,7 @@ class League:
         for spec in self.config.imports:
             path = checkpointPath(spec)
             side = Checkpoint.load(path).side
-            name = self._importName(path)
+            name = importName(path)
             if (side, name) not in known:
                 copy = self.config.importsFolder / f"{name}.pt"  # the league keeps its own
                 copy.parent.mkdir(parents=True, exist_ok=True)
@@ -119,11 +119,6 @@ class League:
         self._solveAndStore()
         self.registry.setFlag("bootstrapped")
         log.info(standings(self.registry))
-
-    @staticmethod
-    def _importName(path: Path) -> str:
-        """An imported checkpoint's name: its run folder (…/<run>/best.pt) or its file name."""
-        return "import-" + (path.parent.name if path.stem in ("best", "last") else path.stem)
 
     # ---------- generations ----------
 

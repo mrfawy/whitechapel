@@ -7,13 +7,15 @@ from training import paths
 from training.imitation import imitate
 from training.imitation.imitation_stage import ImitationStage
 from training.imitation.imitator import Imitator
+from training.imports import playerName
 
 log = logging.getLogger(__name__)
 
 
 class Curriculum:
     """A side's warm-up (doc/rl-review.md R6.6): a new network of `network`
-    copies the side's sensible bot (`stage`). Its folder,
+    copies the side's sensible bot, or the league's import of the side
+    (`stage`). Its folder,
     training/curricula/<name>/, holds the result (<side>.pt, the league's base
     network) and its verdict (<side>.txt). A side whose network is there is
     done: it is never trained again, so a resumed league keeps its base
@@ -50,12 +52,12 @@ class Curriculum:
             log.info(f"warm-up {self.name}: {self.side.value} done before, {self.result()}")
             return self.result()
         stage = self.stage
-        log.info(f"warm-up {self.name}: a new {self.side.value} network copies {stage.teacher}")
+        log.info(f"warm-up {self.name}: a new {self.side.value} network copies {playerName(stage.teacher)}")
         result = self.imitator(stage, self.side, self.network, self.seed, self.result())
         verdict = "PASSED" if result.passed else "not passed"
         line = (
-            f"{stage.name}: {verdict}, {result.rate:.0%} against {', '.join(stage.opponents)} "
-            f"({stage.teacher} {result.teacherRate:.0%}, pass at {stage.passShare:.0%} of it), "
+            f"{stage.name}: {verdict}, {result.rate:.0%} against {', '.join(map(playerName, stage.opponents))} "
+            f"({playerName(stage.teacher)} {result.teacherRate:.0%}, pass at {stage.passShare:.0%} of it), "
             f"its moves {result.agreement:.0%} of the time"
         )
         self.verdictPath().write_text(line + "\n")

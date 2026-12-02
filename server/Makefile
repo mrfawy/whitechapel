@@ -11,7 +11,7 @@ opt = $(if $(strip $(2)),$(1) $(strip $(2)))
 #   make train SIDE=jack OPPONENT=heuristic EPISODE=night PASS_AT=0.78
 #   make train SIDE=police OPPONENT=random METRIC=arrest
 #   uv run --group train python -m training.train --help
-SIDE ?=  # the learner: jack or police
+SIDE ?=  # the learner: jack or police (a curriculum: whose network it makes, each side its own shape)
 OPPONENT ?=  # the other side: a policy name or a checkpoint .pt
 EPISODE ?=  # night or game
 METRIC ?=  # win (the learner's win rate) or arrest (arrest rate)
@@ -99,15 +99,16 @@ train: tensorboard ## Train one side against a frozen opponent (watch it in Tens
 		$(call opt,--jack-distance,$(JACK_DISTANCE)) $(call opt,--net,$(NET)) $(call opt,--layers,$(LAYERS)) \
 		$(call opt,--hidden,$(HIDDEN)) 2>&1 | tee $(LOGS)/train.log
 
-curriculum: ## The warm-up: Jack's, then the police's network copies its sensible bot (CURRICULUM=<name>; a side already done is kept)
+curriculum: ## The warm-up: Jack's, then the police's network copies its sensible bot or its IMPORTS (CURRICULUM=<name>; a side already done is kept)
 	@test -n "$(CURRICULUM)" || { echo "set CURRICULUM=<name>"; exit 1; }
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.curriculum --name $(CURRICULUM) \
 		$(call opt,--net,$(NET)) $(call opt,--layers,$(LAYERS)) $(call opt,--hidden,$(HIDDEN)) \
+		$(call opt,--side,$(SIDE)) $(call opt,--imports,$(IMPORTS)) \
 		2>&1 | tee -a $(LOGS)/curriculum-$(CURRICULUM).log
 
 league: tensorboard ## Run the self-play league (forever by default; resumes after a crash); CURRICULUM's networks are its base networks
 	$(if $(strip $(CURRICULUM)),$(MAKE) curriculum CURRICULUM=$(CURRICULUM) NET=$(NET) \
-		LAYERS=$(LAYERS) HIDDEN=$(HIDDEN))
+		LAYERS=$(LAYERS) HIDDEN=$(HIDDEN) IMPORTS='$(IMPORTS)')
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.league --name $(LEAGUE) \
 		$(call opt,--generations,$(GENERATIONS)) $(call opt,--envs,$(ENVS)) $(call opt,--budget,$(BUDGET)) \
 		$(call opt,--main-budget,$(MAIN_BUDGET)) $(call opt,--eval-games,$(EVAL_GAMES)) $(call opt,--imports,$(IMPORTS)) \

@@ -10,6 +10,7 @@ pytest.importorskip("tianshou")  # needs the train group
 from rl.checkpoint import Checkpoint
 from rl.networks import NetworkSpec
 from rl.side import Side
+from tests.rl.league.helpers import saveCheckpoint
 from training.curriculum import __main__ as cli
 from training.curriculum.curriculum import Curriculum
 from training.curriculum.progress import warmupProgress
@@ -78,6 +79,48 @@ def test_the_command_line_makes_jacks_network_then_the_polices(monkeypatch):
     runs.clear()
     cli.main(["--name", "p", "--side", "police"])
     assert [r[1] for r in runs] == [Side.police]
+
+
+def test_the_command_line_hands_each_side_its_import_as_teacher(monkeypatch, tmp_path):
+    jack = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "jack.pt", Side.jack))
+    police = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "police.pt", Side.police))
+    runs = []
+    monkeypatch.setattr(cli, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
+    cli.main(["--name", "w2", "--side", "police", "--imports", jack, police])
+    [(_, side, stage, *_)] = runs
+    assert side == Side.police and stage == WARM_UP[Side.police].withImports(
+        Side.police, {Side.jack: [jack], Side.police: [police]}
+    )
+
+
+def test_a_sides_import_is_its_teacher_and_the_other_sides_imports_its_opponents():
+    imports = {Side.jack: ["training/leagues/fast1/deploy/jack.pt"], Side.police: ["fast1/deploy/police.pt"]}
+    police = WARM_UP[Side.police].withImports(Side.police, imports)
+    assert (police.name, police.teacher) == ("imitate-import-fast1-police", "fast1/deploy/police.pt")
+    assert police.opponents == (*WARM_UP[Side.police].opponents, "training/leagues/fast1/deploy/jack.pt")
+    assert (police.decisions, police.keep) == (WARM_UP[Side.police].decisions, WARM_UP[Side.police].keep)
+
+
+def test_without_an_import_of_its_side_the_bot_stays_the_teacher():
+    jack = WARM_UP[Side.jack].withImports(Side.jack, {Side.jack: [], Side.police: ["p.pt"]})
+    assert (jack.name, jack.teacher) == ("imitate-evasive", "evasive")
+    assert jack.opponents == ("heuristic", "random", "p.pt")
+    assert WARM_UP[Side.jack].withImports(Side.jack, {}) == WARM_UP[Side.jack]
+
+
+def test_a_side_has_at_most_one_teacher():
+    with pytest.raises(ValueError, match="one police import can be the teacher, not 2"):
+        WARM_UP[Side.police].withImports(Side.police, {Side.police: ["a.pt", "b.pt"]})
+
+
+def test_the_verdict_names_an_imported_teacher_by_its_league(tmp_path):
+    stage = WARM_UP[Side.police].withImports(Side.police, {Side.police: ["training/leagues/fast1/deploy/police.pt"]})
+    c = Curriculum("w2", Side.police, stage, SMALL, imitator=FakeImitator(0.9, 0.95), root=tmp_path / "curricula")
+    c.run()
+    assert c.verdictPath().read_text() == (
+        "imitate-import-fast1-police: PASSED, 90% against evasive, shortest_path, wander "
+        "(import-fast1-police 95%, pass at 80% of it), its moves 75% of the time\n"
+    )
 
 
 def test_each_side_copies_its_sensible_bot():

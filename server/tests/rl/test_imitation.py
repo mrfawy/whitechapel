@@ -8,6 +8,7 @@ pytest.importorskip("tianshou")  # needs the train group
 from rl.checkpoint import Checkpoint
 from rl.networks import NetworkSpec
 from rl.side import Side
+from tests.rl.league.helpers import saveCheckpoint
 from training.imitation import imitate
 from training.imitation.demonstrations import Demonstrations, discountedReturns
 from training.imitation.imitation_result import ImitationResult
@@ -30,6 +31,14 @@ def test_the_recording_holds_the_teachers_legal_moves_and_is_the_same_for_a_seed
     assert all(array.dtype == np.float16 for array in demos.leaves.values())
     again = Demonstrations.record(Side.police, "heuristic", ("shortest_path",), 60, keep=0.5, seed=1, gamma=0.997)
     assert np.array_equal(demos.actions, again.actions) and np.array_equal(demos.returns, again.returns)
+
+
+def test_an_imported_network_can_be_the_teacher_and_an_opponent(tmp_path):
+    teacher = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "police.pt", Side.police))
+    opponent = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "jack.pt", Side.jack))
+    demos = Demonstrations.record(Side.police, teacher, ("evasive", opponent), 40, keep=0.5, seed=2, gamma=0.997)
+    masks = demos.leaves[("action_mask",)]
+    assert len(demos) == 40 and all(masks[i, a] == 1 for i, a in enumerate(demos.actions))
 
 
 def test_a_winning_teachers_moves_carry_the_win_in_their_returns():

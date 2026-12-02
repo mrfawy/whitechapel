@@ -1,5 +1,6 @@
-"""Imitation, the warm-up's first way to a network (doc/rl-review.md R6.6): a
-new network copies a sensible bot from its recorded games, then the league's
+"""Imitation, the warm-up's way to a network (doc/rl-review.md R6.6): a new
+network copies a sensible bot, or an earlier league's imported main, from its
+recorded games, then the league's
 reinforcement learning improves on it. AlphaStar starts its agents the same
 way, from a network trained on human games.
 
@@ -22,6 +23,7 @@ from rl.side import Side
 from training.imitation.demonstrations import Demonstrations
 from training.imitation.imitation_result import ImitationResult
 from training.imitation.imitation_stage import ImitationStage
+from training.imports import playerName
 from training.league import matches
 from training.league.match_job import MatchJob
 from training.train_config import TrainConfig
@@ -41,7 +43,8 @@ def run(stage: ImitationStage, side: Side, network: NetworkSpec, seed: int, out:
     torch.manual_seed(seed)
     gamma = RewardConfig().gamma(side)
     log.info(
-        f"{stage.name}: recording {stage.decisions:,} decisions of {stage.teacher} against {', '.join(stage.opponents)}"
+        f"{stage.name}: recording {stage.decisions:,} decisions of {playerName(stage.teacher)} "
+        f"against {', '.join(map(playerName, stage.opponents))}"
     )
     demonstrations = Demonstrations.record(
         side, stage.teacher, stage.opponents, stage.decisions, stage.keep, seed, gamma
@@ -69,16 +72,16 @@ def run(stage: ImitationStage, side: Side, network: NetworkSpec, seed: int, out:
         agreed = agreement(actor, holdout)
         log.info(
             f"{stage.name} epoch {epoch}/{stage.epochs}: move loss {moveLoss / len(training):.3f}, "
-            f"value loss {valueLoss / len(training):.3f}, agrees with {stage.teacher} on {agreed:.1%} "
+            f"value loss {valueLoss / len(training):.3f}, agrees with {playerName(stage.teacher)} on {agreed:.1%} "
             "of the held-out moves"
         )
-    meta = {"run": f"imitate-{stage.teacher}", "stage": stage.name, "decisions": len(demonstrations)}
+    meta = {"run": stage.name, "stage": stage.name, "decisions": len(demonstrations)}
     Checkpoint.of(side, network, actor, critic, meta).save(out)
     rate, teacherRate = _rates(stage, side, out)
     result = ImitationResult(rate, teacherRate, agreed, stage.passShare)
     log.info(
-        f"{stage.name}: the network wins {rate:.0%} against {', '.join(stage.opponents)}, "
-        f"{stage.teacher} {teacherRate:.0%} ({stage.evalGames} games each)"
+        f"{stage.name}: the network wins {rate:.0%} against {', '.join(map(playerName, stage.opponents))}, "
+        f"{playerName(stage.teacher)} {teacherRate:.0%} ({stage.evalGames} games each)"
     )
     return result
 

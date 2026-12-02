@@ -22,12 +22,18 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 - **On the training machine** (`srv`, no GPU): **the fast run `fast1`,** a whole pipeline from scratch, on a small network (a plain GNN, 2 layers, 32 wide), its mains training 150k decisions a generation and its exploiters 50k:
   - first its warm-up `warmup-gnn2x32`, made by an earlier warm-up of training runs against the bots (section 10);
   - then the league with the three roles, from the bots alone (no imports), until its progress plots say it has stopped learning (section 7).
+  - **Jack is learning:** since its mains train 150k decisions a generation, Jack's main against its fixed pool rose from 38% to 53% in three generations, past the evasive bot's 45%.
+  - **The police can't be measured by the bots any more:** its main wins about 95% against the Jack bots (the heuristic bot 91%). The bots are too easy to tell whether it still improves, or whether its small network holds it back: it has the harder problem, five officers acting on clues where Jack sees every officer.
 - **Next:**
-  1. Judge `fast1` by its progress plots, and adjust the league's settings if needed.
-  2. Once `fast1` stalls, `fast2`: the same network from the imitation warm-up (section 5), already made, to compare with `fast1` at equal experience. Its networks start at the sensible bots' level instead of below it.
-  3. Whether Jack's distance shaping helps or hinders whole-game runs (an experiment against the heuristic police, with and without it).
-  4. The larger, slower network (GATv2) gets its long run on the same pipeline, with `fast1`'s mains as imports: strong opponents from the start, and a fixed pool that stays informative for longer. Its deployment picks are pulled back when its league stops learning (section 8).
-  5. Then the number of message-passing layers, 2 against 3, compared at equal experience (R3).
+  1. `fast1` runs about another day; then its deployment picks are pulled back (`make remote-best`).
+  2. **`fast2`: is the small network what holds the police back?**
+     - **Networks:** a larger police (3 layers, 64 wide); Jack keeps the small one (2 layers, 32 wide), so the police's size is the one thing that changes.
+     - **Warm-up:** each side copies `fast1`'s pick instead of its bot (section 5), so both start where `fast1` ended.
+     - **Imports:** `fast1`'s picks join the population. `fast1`'s Jack pick, winning about half its games, is then in the police's fixed pool, a yardstick the bots no longer are.
+     - **Reading it:** if `fast2`'s police goes clearly past `fast1`'s pick, the small network was the limit. If it stalls at the same level, size isn't the problem and the reward or the training method is next.
+     - **Before it starts:** the larger police's speed and memory are measured on this machine; `srv` already uses 12 of its 14 GB.
+  3. The larger, slower network (GATv2) gets its long run on the same pipeline, with the best league's picks as imports and teachers. Its deployment picks are pulled back when its league stops learning (section 8).
+  4. If the larger police helps, which part does: 3 layers or 64 wide, compared at equal experience (R3).
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
 
@@ -155,9 +161,16 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 
 **How:**
 - **The teachers:** Jack copies the evasive bot, from its games against the heuristic and the random police; the police copy the heuristic bot, from its games against the evasive, shortest-path and wandering Jacks.
+- **With imports, the import teaches:** a league started with imports (usually an earlier league's deployment picks) has each side copy its import instead of its bot.
+  - **Why the import:** it started from the bot and improved on it, so it holds the bot's skills and more.
+  - **The other side's imports** join the opponents, in the recording and in the verdict.
+  - **One teacher per side:** copying two would blend their moves into a play that switches plans mid-game. A side without an import copies its bot.
+  - **Its agreement reads lower than a bot's:** a network samples its moves, so the move it played isn't always its likeliest one, and the copy can't match it every time even when it plays alike. The win rates are what to compare.
+  - **What it buys:** a new, larger network starts where the earlier league ended instead of at the bots' level. If it then climbs past the import, its size made the difference.
+- **Each side its own shape:** the warm-up makes one side at a time when asked (`SIDE=`), so the police's network can be larger than Jack's.
 - **What the network learns:** the actor the bot's moves (cross-entropy over the legal moves); the critic the returns of those games (the same outcome and shaping rewards as in training), so the first PPO updates judge moves by a sensible value.
 - **The recording:** 40k of Jack's decisions; 60k of the police's, keeping one in four (the police make about 200 decisions a game, each much like the last).
-- **Its verdict:** the network's win rate against the same opponents next to the bot's own, on the same 100 games each, and how often its likeliest move is the bot's on decisions it didn't train on. It passes at 80% of the bot's win rate.
+- **Its verdict:** the network's win rate against the same opponents next to its teacher's, on the same 100 games each, and how often its likeliest move is the teacher's on decisions it didn't train on. It passes at 80% of the teacher's win rate.
 - **A side whose network exists is done:** it is never made again, so a resumed league keeps its base networks. A warm-up made on one machine is copied to another as its folder.
 - About 20 minutes per side on 8 cores, most of it recording.
 
@@ -221,7 +234,7 @@ So a main improves once per generation, through its one run: generation 7's main
 | `runs/<run>/last.pt` | every training run's snapshot |
 | `deploy/jack.pt`, `deploy/police.pt` | its deployment pick (section 8) |
 
-Every `.pt` is a whole checkpoint: the actor (it plays) and the critic (used only in training), with the network's kind and shape. What carries over to a later league is a league's `deploy/` picks, as imports; its `base/` networks are copies of the bots, who are in every league already.
+Every `.pt` is a whole checkpoint: the actor (it plays) and the critic (used only in training), with the network's kind and shape. What carries over to a later league is a league's `deploy/` picks: the later league imports them as opponents, and its warm-up copies them as teachers (section 5).
 
 ### The three roles
 
@@ -642,7 +655,11 @@ Where the ideas come from: the plain idea first, then the sources. ★ = start h
 
 The commands are listed by `make help` (in `server/` and at the top level). The essentials:
 - **Warm-up, then the league, on the training machine:** `make remote-push`, then `make remote-league LEAGUE=<name> CURRICULUM=<warm-up> NET=<kind> LAYERS=<n> HIDDEN=<width>`, with `IMPORTS="<checkpoints>"` to start the population with an earlier league's picks (e.g. `IMPORTS="training/leagues/fast1/deploy/jack.pt training/leagues/fast1/deploy/police.pt"`). The same command resumes after a crash.
-- **A warm-up made here, used there:** `make curriculum CURRICULUM=<name> NET=… LAYERS=… HIDDEN=…` here, then `rsync -a server/training/curricula/<name> srv:whitechapel/server/training/curricula/`; on the training machine the league finds both networks made and starts from them, e.g. `make remote-league LEAGUE=fast2 CURRICULUM=imitate-gnn2x32 NET=gnn LAYERS=2 HIDDEN=32 ENVS=3`. `ENVS=3` keeps two runs side by side within its 14 GB.
+- **A warm-up made here, used there:** `make curriculum CURRICULUM=<name> NET=… LAYERS=… HIDDEN=…` here, then `rsync -a server/training/curricula/<name> srv:whitechapel/server/training/curricula/`; on the training machine the league finds both networks made and starts from them. `ENVS=3` keeps two runs side by side within its 14 GB.
+- **A league that builds on an earlier one** (`fast2` on `fast1`), each side its own shape, copying the earlier league's picks:
+  - `make remote-best LEAGUE=fast1`, then here, with `PICKS="training/leagues/fast1/deploy/jack.pt training/leagues/fast1/deploy/police.pt"`:
+  - `make curriculum CURRICULUM=copy-fast1 SIDE=jack NET=gnn LAYERS=2 HIDDEN=32 IMPORTS="$PICKS"` and `make curriculum CURRICULUM=copy-fast1 SIDE=police NET=gnn LAYERS=3 HIDDEN=64 IMPORTS="$PICKS"`;
+  - the rsync above, then `make remote-league LEAGUE=fast2 CURRICULUM=copy-fast1 IMPORTS="$PICKS" ENVS=3`.
 - **A fast run, to check the pipeline** (section 6): a small network and short runs, e.g. `make remote-league LEAGUE=fast1 CURRICULUM=warmup-gnn2x32 NET=gnn LAYERS=2 HIDDEN=32` (league runs train the default budgets: 150k decisions for mains, 50k for exploiters). Judge it by the progress plots (`make remote-report LEAGUE=fast1`).
 - **Watch:** TensorBoard on the training machine (http://192.168.10.72:6006; the progress plots of section 7 are under Images), `make remote-status LEAGUE=<name>`, and `make remote-report LEAGUE=<name>` for the progress plots as PNG files (in `server/training/leagues/<name>/report/`).
 - **The result:** `make remote-best LEAGUE=<name>` pulls the two networks to deploy (into `server/training/leagues/<name>/deploy/`); `make remote-pull` brings back everything else.

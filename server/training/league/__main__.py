@@ -2,7 +2,7 @@
 
 make league                         # run forever (resumes where it stopped)
 make league GENERATIONS=2 BUDGET=20000
-make league IMPORTS="training/seeds/a.pt training/seeds/b.pt"
+make league IMPORTS="training/checkpoints/<run>/last.pt …"   # an earlier league's mains join the population
 make league CURRICULUM=warmup1      # the warm-up first; its networks are the league's base networks
 make league-status
 make league-best                    # each side's deployment pick to training/deploy/<name>/

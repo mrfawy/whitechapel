@@ -20,5 +20,3 @@ server/training/logs/
 server/training/leagues/
 server/training/curricula/
 server/training/deploy/
-# the networks the leagues import: copied to the training machine with the code
-server/training/seeds/

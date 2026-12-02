@@ -49,10 +49,8 @@ class Checkpoint:
     @classmethod
     def load(cls, path: str | Path) -> "Checkpoint":
         saved = torch.load(path, map_location="cpu")
-        # saved before the graph networks: no "net" (the flat network) and no "layers"
-        kind = NetworkKind(saved.get("net", NetworkKind.mlp.value))
-        network = NetworkSpec(kind, saved["hidden"], saved.get("layers", 0))
-        return cls(Side(saved["side"]), network, saved["actor"], saved["critic"], saved.get("meta", {}))
+        network = NetworkSpec(NetworkKind(saved["net"]), saved["hidden"], saved["layers"])
+        return cls(Side(saved["side"]), network, saved["actor"], saved["critic"], saved["meta"])
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)

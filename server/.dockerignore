@@ -5,8 +5,7 @@
 .ruff_cache
 .idea
 
-# what training produces (the training image keeps these on volumes);
-# training/seeds stays: the leagues import those networks
+# what training produces (the training image keeps these on volumes)
 training/checkpoints
 training/logs
 training/leagues

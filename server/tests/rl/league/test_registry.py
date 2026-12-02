@@ -158,7 +158,7 @@ def test_registry_latest_champion_is_the_roles_snapshot_from_the_most_recent_gen
 
 
 def exploiterRun(r: Registry, run: str, resets: bool | None, side: Side = Side.jack) -> int:
-    """A finished main exploiter's run of a new generation, judged unless `resets` is None (an older league's)."""
+    """A finished main exploiter's run of a new generation, judged unless `resets` is None."""
     generation = r.openGeneration()
     response = r.startResponse(generation.id, side, Role.exploiter, None, "base.pt")
     r.finishResponse(response.id, run, f"{run}/last.pt", 0.5, 0.1)
@@ -185,11 +185,11 @@ def test_registry_counts_an_exploiters_runs_since_it_last_reset(tmp_path):
     assert r.runsSinceReset(Side.police, Role.exploiter, unfinished.id) == 2
 
 
-def test_registry_an_older_leagues_unjudged_run_counts_as_a_reset(tmp_path):
+def test_registry_a_finished_run_without_a_verdict_is_an_error(tmp_path):
     r = Registry(paths.registryPath(tmp_path))
-    exploiterRun(r, "x-1", resets=False)
-    exploiterRun(r, "x-2", resets=None)  # written before verdicts existed
-    assert r.runsSinceReset(Side.jack, Role.exploiter, 3) == 1
+    exploiterRun(r, "x-1", resets=None)
+    with pytest.raises(ValueError, match="x-1 has no verdict"):
+        r.runsSinceReset(Side.jack, Role.exploiter, 2)
 
 
 def test_registry_keeps_a_main_exploiters_probe_and_judgement(tmp_path):

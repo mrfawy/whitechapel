@@ -25,9 +25,7 @@ class BestResponse(Base):
     init: Mapped[str]  # the checkpoint training started from
     run: Mapped[str | None]  # training run (TensorBoard name); None until it completes
     path: Mapped[str | None]  # the run's last checkpoint: the champion
-    # the champion's win rate against its opponents at the run's last evaluation
-    # (the column keeps its first name, trainRate, so older registries open)
-    lastRate: Mapped[float | None] = mapped_column("trainRate")
+    lastRate: Mapped[float | None]  # the snapshot's win rate against its opponents at the run's last evaluation
     randomRate: Mapped[float | None]  # a random learner's win rate against the same mix
     championId: Mapped[int | None] = mapped_column(ForeignKey("players.id"))  # set once it joined
     started: Mapped[datetime] = mapped_column(default=datetime.now)

@@ -193,15 +193,21 @@ class Registry:
     def runsSinceReset(self, side: Side, role: Role, generation: int) -> int:
         """How many runs the side's learner in that role has trained since it
         last started from the base network, counting this generation's: a run
-        whose verdict didn't reset it (resets False) is continued by the next."""
+        that didn't reset it is continued by the next."""
         runs = [r for r in self.responses(side, role) if r.run is not None and r.generationId < generation]
         count = 1
         for run in reversed(runs):
-            verdict = self.verdict(run.id)
-            if verdict is None or verdict.resets is not False:
+            if self.resets(run):
                 break
             count += 1
         return count
+
+    def resets(self, run: BestResponse) -> bool:
+        """Whether the learner went back to the base network after this run (every finished generation's is judged)."""
+        verdict = self.verdict(run.id)
+        if verdict is None or verdict.resets is None:
+            raise ValueError(f"run {run.run} has no verdict")
+        return verdict.resets
 
     def startResponse(self, generation: int, side: Side, role: Role, parent: int | None, init: str) -> BestResponse:
         """A new training run for this generation, side and role; an interrupted one starts over."""

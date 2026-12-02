@@ -175,17 +175,14 @@ def test_network_shapes_default_by_kind():
     assert [NetworkSpec(k).label for k in NetworkKind] == ["mlp", "gnn3", "gat3"]
 
 
-def test_a_checkpoint_saved_before_the_graph_networks_loads_as_the_flat_network(env, tmp_path):
-    # the file format of the first checkpoints: no "net", no "layers"
+def test_a_checkpoint_without_its_network_shape_fails_to_load(env, tmp_path):
     network = NetworkSpec(NetworkKind.mlp, hidden=8)
     actor, critic = network.build(Side.jack, env.observation_space(Side.jack), int(env.action_space(Side.jack).n))
-    path = tmp_path / "old.pt"
+    path = tmp_path / "incomplete.pt"
     saved = {"side": "jack", "hidden": 8, "actor": actor.state_dict(), "critic": critic.state_dict(), "meta": {}}
     torch.save(saved, path)
-    loaded = Checkpoint.load(path)
-    assert loaded.network == network and loaded.side == Side.jack
-    obs = batch(observeTurn(env, Side.jack))
-    assert torch.allclose(actor(obs)[0], loaded.player()(obs)[0])
+    with pytest.raises(KeyError, match="net"):
+        Checkpoint.load(path)
 
 
 def test_a_checkpoint_file_keeps_its_keys(env, tmp_path):

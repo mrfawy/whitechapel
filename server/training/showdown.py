@@ -19,7 +19,7 @@ from training.league import matches
 
 
 def pick(league: str, side: Side) -> str:
-    path = paths.DEPLOY / league / f"{side.value}.pt"
+    path = paths.LEAGUES / league / "deploy" / f"{side.value}.pt"
     if not path.exists():
         raise SystemExit(f"no {path}: run make remote-best LEAGUE={league} (or make league-best) first")
     return str(path)
@@ -27,7 +27,9 @@ def pick(league: str, side: Side) -> str:
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--leagues", nargs="+", required=True, help="leagues whose picks play (training/deploy/<league>/)")
+    p.add_argument(
+        "--leagues", nargs="+", required=True, help="leagues whose picks play (training/leagues/<league>/deploy/)"
+    )
     p.add_argument("--games", type=int, default=400, help="games per pair")
     p.add_argument("--seed", type=int, default=0, help="the first game's seed; every pair plays the same games")
     args = p.parse_args(argv)

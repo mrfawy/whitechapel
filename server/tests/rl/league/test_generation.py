@@ -388,7 +388,8 @@ def test_the_snapshots_join_with_their_role_and_play_every_opponent(tmp_path, ca
     assert len(champions(r, 1)) == 6 and set(snapshots) == {(side, role) for side in Side for role in Role}
     for (side, role), snapshot in snapshots.items():
         assert (snapshot.kind, snapshot.name) == (PlayerKind.network, f"league-join-g1{role.runSuffix}-{side.value}")
-        assert snapshot.path == portable(tmp_path / "runs" / snapshot.name / "last.pt")  # the end of the run
+        # the end of the run, in the league's runs/
+        assert snapshot.path == portable(tmp_path / "league" / "runs" / snapshot.name / "last.pt")
         assert present(r.response(1, side, role)).championId == snapshot.id
         assert snapshot.games == 6 * len(r.players(side.opponent))
         assert f"generation 1: {side.value} {role.value} {snapshot.name} joins" in caplog.messages

@@ -141,7 +141,7 @@ league-stop: ## Stop the league in its tmux session (Ctrl-C); make league / leag
 	pkill -f "training[.]league --name $(LEAGUE) " 2>/dev/null; \
 	echo "league $(LEAGUE) stopped"
 
-league-best: ## Copy each side's deployment pick to training/deploy/<LEAGUE>/ (jack.pt, police.pt, pick.txt)
+league-best: ## Copy each side's deployment pick to training/leagues/<LEAGUE>/deploy/ (jack.pt, police.pt, pick.txt)
 	@uv run --group train python -m training.league --name $(LEAGUE) --best
 
 league-status: ## The league's players and ratings, best first
@@ -151,7 +151,7 @@ league-report: ## The league's progress plots as PNGs in training/leagues/<LEAGU
 	@uv run --group train python -m training.league --name $(LEAGUE) --report
 
 # play knobs: make play JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
-#             make play MODE=police SUGGEST=training/deploy/mx/police.pt
+#             make play MODE=police SUGGEST=training/leagues/fast1/deploy/police.pt
 # watch (JACK vs POLICE) | police (you play the police at a board) | jack (you play Jack)
 MODE ?= watch
 SUGGEST ?=  # assist modes: the policy that suggests your moves (a bot name or a checkpoint .pt)

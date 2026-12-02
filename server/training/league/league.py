@@ -1,5 +1,6 @@
 import logging
 import random
+import shutil
 from pathlib import Path
 
 from rl.checkpoint import Checkpoint
@@ -108,7 +109,10 @@ class League:
             side = Checkpoint.load(path).side
             name = self._importName(path)
             if (side, name) not in known:
-                self.registry.addPlayer(side, PlayerKind.network, name, path=portable(path))
+                copy = self.config.importsFolder / f"{name}.pt"  # the league keeps its own
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, copy)
+                self.registry.addPlayer(side, PlayerKind.network, name, path=portable(copy))
         log.info("bootstrap: a match between every Jack and every police player")
         self._playMissing()
         self._solveAndStore()
@@ -199,7 +203,7 @@ class League:
         against the other side's current main, its Nash mix, and the past mains
         and main exploiters it does worse against than against the mix."""
         parent = self.registry.latestChampion(side, Role.main)
-        init = self._pathOf(parent) if parent is not None else self.config.base(side)
+        init = self._pathOf(parent) if parent is not None else self._base(side)
         opponents = self.registry.players(side.opponent)
         otherMain = self.registry.latestChampion(side.opponent, Role.main)
         verification: dict[int, float] = {}
@@ -333,12 +337,21 @@ class League:
 
     # ---------- runs ----------
 
+    def _base(self, side: Side) -> str:
+        """The side's base network: the league's own copy (base/), made from the
+        warm-up's the first time, so a resumed league needs no warm-up."""
+        copy = self.config.basePath(side)
+        if not copy.exists():
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(checkpointPath(self.config.base(side)), copy)
+        return portable(copy)
+
     def _exploiterStart(self, side: Side, role: Role) -> tuple[Player | None, str]:
         """Where an exploiter's next run starts: its last run's end, unless that
         run reset it (or it has none yet): then the base network."""
         last = self.registry.lastRun(side, role)
         if last is None or self.registry.resets(last):
-            return None, self.config.base(side)
+            return None, self._base(side)
         parent = self.registry.player(last.championId) if last.championId is not None else None
         return parent, self._pathOfRun(last)
 
@@ -381,6 +394,7 @@ class League:
             opponentSpecs=tuple(o.spec for o in members),
             weights=tuple(weights[o.id] for o in members),
             runPrefix=f"league-{self.config.name}-g{generation.id}{role.runSuffix}",
+            checkpoints=self.config.runsFolder,
             generation=generation.id,
             role=role,
         )

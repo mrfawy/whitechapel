@@ -11,10 +11,11 @@ from rl.paths import SERVER
 TRAINING = SERVER / "training"
 LOGS = TRAINING / "logs"  # console logs, showdown tables
 TB_LOGS = LOGS / "tb"  # TensorBoard: one folder per training run, one per league
-CHECKPOINTS = TRAINING / "checkpoints"  # one folder per training run: best.pt, last.pt
-LEAGUES = TRAINING / "leagues"  # one folder per league: its registry and plain networks
-CURRICULA = TRAINING / "curricula"  # one folder per curriculum: each stage's network, the result
-DEPLOY = TRAINING / "deploy"  # one folder per league: its deployment pick (jack.pt, police.pt)
+CHECKPOINTS = TRAINING / "checkpoints"  # one folder per training run by hand: best.pt, last.pt
+# one folder per league, everything it uses and makes (LeagueConfig): its registry, its
+# report, base/ (its base networks), imports/, runs/ (its training runs), deploy/ (its pick)
+LEAGUES = TRAINING / "leagues"
+CURRICULA = TRAINING / "curricula"  # one folder per warm-up: each side's network and verdict
 
 
 def registryPath(leagueFolder: Path) -> Path:

@@ -45,8 +45,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY . .
 # what training produces, each kept on a volume at its usual place (the league
 # records checkpoint paths relative to server/, so they stay valid when copied back)
-VOLUME ["/app/training/checkpoints", "/app/training/logs", "/app/training/leagues", \
-        "/app/training/curricula", "/app/training/deploy"]
+VOLUME ["/app/training/checkpoints", "/app/training/logs", "/app/training/leagues", "/app/training/curricula"]
 # TensorBoard, reachable from outside the container
 ENV TB_HOST=0.0.0.0
 EXPOSE 6006

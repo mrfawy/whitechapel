@@ -10,7 +10,6 @@ training/checkpoints
 training/logs
 training/leagues
 training/curricula
-training/deploy
 
 # the game's log
 log.log

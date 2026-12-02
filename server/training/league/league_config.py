@@ -67,11 +67,31 @@ class LeagueConfig:
 
     @property
     def folder(self) -> Path:
-        """Where the league's data lives: its registry."""
+        """Where everything the league uses and makes lives: its registry and
+        report, base/, imports/, runs/ and deploy/ (so a league is one folder)."""
         return self.location if self.location is not None else paths.LEAGUES / self.name
 
+    def basePath(self, side: Side) -> Path:
+        """The league's own copy of the side's base network (base/<side>.pt)."""
+        return self.folder / "base" / f"{side.value}.pt"
+
+    @property
+    def importsFolder(self) -> Path:
+        return self.folder / "imports"
+
+    @property
+    def runsFolder(self) -> Path:
+        """Its training runs' checkpoints, one folder per run."""
+        return self.folder / "runs"
+
+    @property
+    def deployFolder(self) -> Path:
+        """Its deployment pick: jack.pt, police.pt and pick.txt."""
+        return self.folder / "deploy"
+
     def base(self, side: Side) -> str:
-        """The side's base network: where its learners start and reset to (doc/rl-review.md R6.3)."""
+        """Where the side's base network comes from (the warm-up's, given on the
+        command line); the league copies it to `basePath` the first time."""
         base = self.baseJack if side == Side.jack else self.basePolice
         if base is None:
             raise ValueError(

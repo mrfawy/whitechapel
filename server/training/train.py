@@ -205,7 +205,7 @@ def run(request: TrainRequest) -> TrainResult:
         testCollector = Collector(algorithm, testEnvs)
 
         runId = (request.runPrefix + "-" if request.runPrefix else "") + runName(config, network)
-        folder = paths.CHECKPOINTS / runId
+        folder = (request.checkpoints or paths.CHECKPOINTS) / runId
         writer = SummaryWriter(str(paths.TB_LOGS / runId))
         resources.callback(writer.close)
         writer.add_text("config", str(config.record()))

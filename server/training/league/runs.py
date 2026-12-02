@@ -28,7 +28,12 @@ def request(job: RunJob, makePolicy: PolicyMaker) -> LeagueTrainRequest:
     side = job.config.side.opponent
     mix = PolicyMix([makePolicy(side, spec) for spec in job.opponentSpecs], list(job.weights))
     return LeagueTrainRequest(
-        config=job.config, opponent=mix, runPrefix=job.runPrefix, generation=job.generation, role=job.role
+        config=job.config,
+        opponent=mix,
+        runPrefix=job.runPrefix,
+        checkpoints=job.checkpoints,
+        generation=job.generation,
+        role=job.role,
     )
 
 

@@ -52,7 +52,7 @@ def slowOrCrashing(request: LeagueTrainRequest) -> TrainResult:
 
 def job(responseId: int, role: Role, tmp_path: Path) -> RunJob:
     config = TrainConfig(side=Side.jack, init=str(tmp_path))
-    return RunJob(responseId, config, ("random",), (1.0,), f"run-{responseId}", 1, role)
+    return RunJob(responseId, config, ("random",), (1.0,), f"run-{responseId}", tmp_path / "runs", 1, role)
 
 
 def test_a_crashed_run_lets_the_run_beside_it_finish_then_is_raised(tmp_path):
@@ -66,8 +66,10 @@ def test_a_crashed_run_lets_the_run_beside_it_finish_then_is_raised(tmp_path):
 
 def test_a_job_becomes_the_trainers_request_with_its_opponents_mixed():
     config = TrainConfig(side=Side.police, init="base.pt")
-    request = runs.request(RunJob(7, config, ("evasive", "wander"), (0.75, 0.25), "p", 3, Role.main), make)
+    job = RunJob(7, config, ("evasive", "wander"), (0.75, 0.25), "p", Path("league/runs"), 3, Role.main)
+    request = runs.request(job, make)
     assert (request.config, request.runPrefix, request.generation, request.role) == (config, "p", 3, Role.main)
+    assert request.checkpoints == Path("league/runs")
     mix = request.opponent
     assert isinstance(mix, PolicyMix)
     assert [m.side for m in mix.members] == [Side.jack, Side.jack]

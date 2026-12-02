@@ -49,7 +49,7 @@ def test_bootstrap_plays_every_pair_once_and_solves(tmp_path):
     assert {p.name: p.rating for p in police} == pytest.approx({"heuristic": 0.52, "random": 0.52})
 
 
-def test_bootstrap_adds_imports_with_their_side_name_and_portable_path(tmp_path):
+def test_bootstrap_copies_the_imports_into_the_league_with_their_side_and_name(tmp_path):
     jackImport = saveCheckpoint(tmp_path / "seeds" / "jack-run-a" / "best.pt", Side.jack)
     policeImport = saveCheckpoint(tmp_path / "seeds" / "police-seed.pt", Side.police)
     lg = newLeague(tmp_path, imports=[str(jackImport), str(policeImport)])
@@ -57,10 +57,16 @@ def test_bootstrap_adds_imports_with_their_side_name_and_portable_path(tmp_path)
     r = lg.registry
     [jack] = networks(r, Side.jack)
     [police] = networks(r, Side.police)
-    assert (jack.name, jack.path, jack.generation) == ("import-jack-run-a", portable(jackImport), None)
-    assert (police.name, police.path, police.generation) == ("import-police-seed", portable(policeImport), None)
+    imports = tmp_path / "league" / "imports"
+    assert (jack.name, jack.path, jack.generation) == (
+        "import-jack-run-a",
+        portable(imports / "import-jack-run-a.pt"),
+        None,
+    )
+    assert (police.name, police.path) == ("import-police-seed", portable(imports / "import-police-seed.pt"))
+    assert (imports / "import-jack-run-a.pt").read_bytes() == jackImport.read_bytes()
     assert r.hasMatch(jack.id, police.id) and r.matchCount() == 5 * 3
-    assert (str(jackImport), str(policeImport)) in lg.fakeMatches.calls
+    assert (jack.spec, police.spec) in lg.fakeMatches.calls  # played from the league's copies
 
 
 def test_an_imports_name_is_its_run_folder_or_its_file_name():

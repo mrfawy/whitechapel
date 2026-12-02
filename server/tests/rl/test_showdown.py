@@ -11,16 +11,19 @@ from training import paths, showdown
 
 
 def deployed(root, league: str, spec: NetworkSpec):
+    """A league's pick, where `make league-best` leaves it: <league>/deploy/<side>.pt."""
     for side in Side:
-        Checkpoint.new(side, spec, {"run": f"{league}-{side.value}"}).save(root / league / f"{side.value}.pt")
+        Checkpoint.new(side, spec, {"run": f"{league}-{side.value}"}).save(
+            root / league / "deploy" / f"{side.value}.pt"
+        )
 
 
 def test_every_jack_plays_every_police_and_the_table_is_saved(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(paths, "DEPLOY", tmp_path / "deploy")
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     monkeypatch.setattr(paths, "LOGS", tmp_path / "logs")
     (tmp_path / "logs").mkdir()
-    deployed(tmp_path / "deploy", "plain", NetworkSpec(NetworkKind.gnn, hidden=8, layers=1))
-    deployed(tmp_path / "deploy", "attn", NetworkSpec(NetworkKind.gat, hidden=8, layers=1))
+    deployed(tmp_path / "leagues", "plain", NetworkSpec(NetworkKind.gnn, hidden=8, layers=1))
+    deployed(tmp_path / "leagues", "attn", NetworkSpec(NetworkKind.gat, hidden=8, layers=1))
     showdown.main(["--leagues", "plain", "attn", "--games", "2"])
     table = (tmp_path / "logs" / "showdown-plain-attn.txt").read_text().splitlines()
     assert "plain police" in table[1] and "attn police" in table[1]
@@ -29,6 +32,6 @@ def test_every_jack_plays_every_police_and_the_table_is_saved(tmp_path, monkeypa
 
 
 def test_a_league_without_picks_says_how_to_get_them(tmp_path, monkeypatch):
-    monkeypatch.setattr(paths, "DEPLOY", tmp_path / "deploy")
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     with pytest.raises(SystemExit, match="make remote-best LEAGUE=nowhere"):
         showdown.main(["--leagues", "nowhere"])

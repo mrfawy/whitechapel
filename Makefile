@@ -50,6 +50,8 @@ league-stop:
 	$(MAKE) -C server league-stop
 league-best:
 	$(MAKE) -C server league-best
+league-report:
+	$(MAKE) -C server league-report
 
 # the training machine (doc/rl-review.md, "How to run"): code goes there with
 # rsync, results come back with rsync; it needs uv, not git
@@ -81,6 +83,11 @@ remote-status: ## League LEAGUE's standings on $(REMOTE)
 
 remote-stop: ## Stop league LEAGUE on $(REMOTE) (it resumes with remote-league)
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -C server league-stop LEAGUE=$(LEAGUE)'
+
+remote-report: ## League LEAGUE's progress plots on $(REMOTE), copied to server/training/leagues/LEAGUE/report/
+	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-report LEAGUE=$(LEAGUE)'
+	mkdir -p server/training/leagues/$(LEAGUE)
+	rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/leagues/$(LEAGUE)/report server/training/leagues/$(LEAGUE)/
 
 remote-best: ## Pick league LEAGUE's deployment networks on $(REMOTE) and copy them to server/training/deploy/LEAGUE/
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-best LEAGUE=$(LEAGUE)'

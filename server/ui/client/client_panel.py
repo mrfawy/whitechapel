@@ -18,7 +18,8 @@ BUTTON_H = 34
 
 class ClientPanel:
     """The panel right of the board: where the game is, what to do now, the
-    policy's suggestions, the buttons, messages, and the running log."""
+    policy's suggestions, the buttons (the moves, then a row of tools), messages,
+    and the running log."""
 
     def __init__(self, screen: pygame.Surface):
         self.screen = screen
@@ -36,6 +37,7 @@ class ClientPanel:
         prompt: str,
         suggestions: list[Suggestion],
         buttons: list[Button],
+        tools: list[Button],
         messages: Sequence[PanelLine],
         log: EventLog,
     ):
@@ -52,6 +54,7 @@ class ClientPanel:
                 y = self.text(y, f"  {rank}.  {odds}{s.label}", palette.TEXT, 20)
         y += 4
         y = self.layout(buttons, y)
+        y = self.place(tools, y + 6, (self.w - 8 * (len(tools) - 1)) // len(tools))
         for line in messages:
             y = self.text(y, line.text, line.color, 20)
         y = self.legend(y + 4)
@@ -90,6 +93,7 @@ class ClientPanel:
         return y
 
     def place(self, row: list[Button], y: int, col: int) -> int:
+        """A row of buttons `col` wide."""
         for i, b in enumerate(row):
             b.draw(self.screen, pygame.Rect(self.x + i * (col + 8), y, col, BUTTON_H))
         return y + BUTTON_H + 6

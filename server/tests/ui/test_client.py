@@ -184,6 +184,65 @@ def test_watching_steps_when_paused():
     assert c.session.played == played + 1
 
 
+# ---------- undo and redo ----------
+
+
+def test_undo_takes_back_a_mirrored_move_and_redo_plays_it_again():
+    c = client(lambda: Session.assistPolice("heuristic", seed=3))
+    assert not next(b for b in c.shown if b.label == "Undo").enabled  # nothing played yet
+    enterSetup(c)
+    press(c, "Jack made a normal move")
+    assert c.session.sideToMove == Side.police
+    press(c, "Undo")
+    assert c.session.sideToMove == Side.jack and c.messages[0].text == "Took back: Jack made a normal move"
+    press(c, "Redo")
+    assert c.session.sideToMove == Side.police and c.messages[0].text == "Played again: Jack made a normal move"
+    press(c, "Undo")
+    press(c, "Undo")  # the night's setup too: it's drafted again
+    assert c.session.inSetup and c.draft is not None and not c.draft.history
+
+
+def test_a_pending_search_is_dropped_by_an_undo():
+    c = client(lambda: Session.assistPolice("heuristic", seed=3))
+    enterSetup(c)
+    press(c, "Jack made a normal move")
+    for _ in steps():
+        if any(isinstance(cmd, PoliceSearch) for cmd in c.session.options()):
+            break
+        click(c, stayingPut(c))
+    click(c, c.turn.targets()[0])
+    if c.turn.choices:
+        press(c, buttonWith(c, "searches"))
+    assert c.turn.awaitingResult is not None
+    c.onKey(pygame.K_LEFT)
+    assert c.turn.awaitingResult is None and not c.turn.choices
+
+
+def test_a_watched_game_pauses_on_undo_and_steps_through_the_moves_taken_back():
+    c = client(lambda: Session.watch("evasive", "heuristic", seed=1))
+    press(c, "Pause")
+    for _ in range(5):
+        press(c, "Step")
+    lines = [line.text for line in c.session.log.lines]
+    press(c, "Resume")
+    c.onKey(pygame.K_LEFT)
+    c.onKey(pygame.K_LEFT)
+    assert c.paused and c.session.played == 3
+    press(c, "Step")  # the moves taken back come first
+    press(c, "Step")
+    assert c.session.played == 5 and not c.session.canRedo
+    assert [line.text for line in c.session.log.lines] == lines
+
+
+def test_a_finished_game_can_be_stepped_back_into():
+    c = client(lambda: Session.assistPolice(seed=3))
+    enterSetup(c)
+    press(c, "Jack can't move")
+    assert c.session.over
+    press(c, "Undo")
+    assert not c.session.over and c.session.sideToMove == Side.jack
+
+
 # ---------- keys: the buttons' ----------
 
 

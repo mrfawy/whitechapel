@@ -6,7 +6,7 @@ import pygame
 from commands.command import Command
 from commands.police_commands import PoliceArrest, PoliceSearch
 from play import Seat, Session
-from play.labels import spot
+from play.labels import describe, spot
 from rl.side import Side
 from ui import palette
 from ui.assets import startPygame
@@ -39,6 +39,12 @@ class Client:
     that button is enabled: space plays the suggestion (or steps a paused
     watched game), p pauses, u undoes a setup choice, b cycles the police
     belief overlay (off, Jack's location, his hideout), Esc cancels.
+
+    Left takes the last move back (a night's setup included) and right plays it
+    again (`Session.undo`, `redo`), in every mode and once the game is over:
+    to correct a move mis-entered from the board, or to step through a game.
+    A watched game pauses when a move is taken back; stepping or resuming
+    plays the moves taken back first, then the policies move again.
 
     The client keeps what the person is entering (`turn`, `draft`) and the
     messages; it reads the game through the session only. The panel's text is
@@ -109,12 +115,33 @@ class Client:
         if not errors:
             self.draft = None
 
+    def undo(self):
+        taken = self.session.undo()
+        if taken is not None:
+            self.rewound(f"Took back: {describe(taken)}")
+
+    def redo(self):
+        again = self.session.redo()
+        if again is not None:
+            self.rewound(f"Played again: {describe(again)}")
+
+    def rewound(self, message: str):
+        """After an undo or redo: what was being entered belonged to the old
+        position, and a watched game waits."""
+        self.turn.reset()
+        self.draft = None  # a setup the game waits for is drafted again (`update`)
+        self.messages = [PanelLine(message, palette.DIM)]
+        self.paused = self.watching
+
     def togglePause(self):
         self.paused = not self.paused
         self.nextStep = time.time() + self.delay
 
     def stepWatch(self):
-        if not self.session.over:
+        """One move of a watched game: a move taken back first, else the policy's."""
+        if self.session.canRedo:
+            self.session.redo()
+        elif not self.session.over:
             self.session.step()
 
     def cycleBelief(self):
@@ -155,7 +182,7 @@ class Client:
         if rules is not None and self.draft is None:
             self.draft = SetupDraft(rules)
         if self.watching and not self.paused and not s.over and time.time() >= self.nextStep:
-            s.step()
+            self.stepWatch()
             self.nextStep = time.time() + self.delay
 
     # ---------- drawing ----------
@@ -168,9 +195,10 @@ class Client:
         elif not self.watching and not s.over and self.turn.awaitingResult is None:
             self.overlay.drawTurn(self.turn, s.suggestions())
         self.overlay.drawPending(self.turn)
-        self.shown = self.actionButtons.buttons()
+        actions, tools = self.actionButtons.actions(), self.actionButtons.tools()
+        self.shown = actions + tools
         suggestions = [] if self.draft else s.suggestions()
-        self.panel.draw(self.prompts.header(), self.prompts.prompt(), suggestions, self.shown, self.messages, s.log)
+        self.panel.draw(self.prompts.header(), self.prompts.prompt(), suggestions, actions, tools, self.messages, s.log)
 
     # ---------- the loop ----------
 

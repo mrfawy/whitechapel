@@ -37,7 +37,6 @@ BUDGET ?=  # decisions per best response
 IMPORTS ?=  # checkpoints that join a new league's population (space-separated)
 LEAGUE_ARGS ?=  # any other league options, e.g. --no-exploiters (see --help)
 CURRICULUM ?=  # train both sides up this curriculum first (training/curricula/<name>/) and start the mains from it
-WARMUP ?=  # the curriculum's plan: reinforcement (runs against bots) or imitation (copy the sensible bots)
 EVAL_GAMES ?=  # games per evaluation match
 
 
@@ -99,15 +98,15 @@ train: tensorboard ## Train one side against a frozen opponent (watch it in Tens
 		$(call opt,--jack-distance,$(JACK_DISTANCE)) $(call opt,--net,$(NET)) $(call opt,--layers,$(LAYERS)) \
 		$(call opt,--hidden,$(HIDDEN)) 2>&1 | tee $(LOGS)/train.log
 
-curriculum: tensorboard ## Train Jack, then the police, up their curricula (CURRICULUM=<name>; resumes where it stopped)
+curriculum: ## The warm-up: Jack's, then the police's network copies its sensible bot (CURRICULUM=<name>; a side already done is kept)
 	@test -n "$(CURRICULUM)" || { echo "set CURRICULUM=<name>"; exit 1; }
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.curriculum --name $(CURRICULUM) \
-		$(call opt,--plan,$(WARMUP)) $(call opt,--envs,$(ENVS)) $(call opt,--net,$(NET)) $(call opt,--layers,$(LAYERS)) $(call opt,--hidden,$(HIDDEN)) \
+		$(call opt,--net,$(NET)) $(call opt,--layers,$(LAYERS)) $(call opt,--hidden,$(HIDDEN)) \
 		2>&1 | tee -a $(LOGS)/curriculum-$(CURRICULUM).log
 
 league: tensorboard ## Run the self-play league (forever by default; resumes after a crash); CURRICULUM's networks are its base networks
-	$(if $(strip $(CURRICULUM)),$(MAKE) curriculum CURRICULUM=$(CURRICULUM) WARMUP=$(WARMUP) ENVS=$(ENVS) NET=$(NET) \
-		LAYERS=$(LAYERS) HIDDEN=$(HIDDEN) TB_HOST=$(TB_HOST))
+	$(if $(strip $(CURRICULUM)),$(MAKE) curriculum CURRICULUM=$(CURRICULUM) NET=$(NET) \
+		LAYERS=$(LAYERS) HIDDEN=$(HIDDEN))
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.league --name $(LEAGUE) \
 		$(call opt,--generations,$(GENERATIONS)) $(call opt,--envs,$(ENVS)) $(call opt,--budget,$(BUDGET)) \
 		$(call opt,--eval-games,$(EVAL_GAMES)) $(call opt,--imports,$(IMPORTS)) \
@@ -122,7 +121,7 @@ league-tmux: ## Run the league in a detached tmux session (survives logout); sam
 			$(if $(strip $(GENERATIONS)),GENERATIONS=$(GENERATIONS)) $(if $(strip $(ENVS)),ENVS=$(ENVS)) \
 			$(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) $(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) \
 			$(if $(strip $(IMPORTS)),IMPORTS='$(IMPORTS)') $(if $(strip $(LEAGUE_ARGS)),LEAGUE_ARGS='$(LEAGUE_ARGS)') \
-			$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM)) $(if $(strip $(WARMUP)),WARMUP=$(WARMUP)) $(if $(strip $(NET)),NET=$(NET)) \
+			$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM)) $(if $(strip $(NET)),NET=$(NET)) \
 			$(if $(strip $(LAYERS)),LAYERS=$(LAYERS)) $(if $(strip $(HIDDEN)),HIDDEN=$(HIDDEN)) \
 			TB_HOST=$(TB_HOST)"; \
 		echo "league $(LEAGUE) running in tmux session league-$(LEAGUE): make league-attach (detach: Ctrl-b d)"; \

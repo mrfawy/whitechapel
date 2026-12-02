@@ -9,8 +9,8 @@ from rl.side import Side
 from training.metric import Metric
 from training.ppo_config import PPOConfig
 
-# How often the curriculum's and the league's runs evaluate, and on how many
-# games (a run by hand, `make train`, uses TrainConfig's own defaults).
+# How often the curriculum's runs evaluate, and on how many games (a run by
+# hand, `make train`, uses TrainConfig's own defaults).
 SHORT_RUN_EPOCH = 10_000
 SHORT_RUN_EVAL_EPISODES = 40
 

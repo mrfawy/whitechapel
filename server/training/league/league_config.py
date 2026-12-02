@@ -4,7 +4,7 @@ from typing import Any
 
 from rl.side import Side
 from training import paths
-from training.train_config import SHORT_RUN_EPOCH, SHORT_RUN_EVAL_EPISODES, TrainConfig
+from training.train_config import TrainConfig
 
 
 def option(default: Any, helpText: str, factory: Any = None) -> Any:
@@ -24,10 +24,16 @@ class LeagueConfig:
     name: str = "default"  # its data: training/leagues/<name>/ unless `location` says otherwise
     location: Path | None = None
     budget: int = option(50_000, "decisions per training run (each side and role, each generation)")
-    epoch: int = option(SHORT_RUN_EPOCH, "decisions between the training run's own evaluations")
+    # a league run keeps its last network whatever its evaluations say, so they only measure it:
+    # by default once at the start and once at the end, on enough games to tell them apart
+    epoch: int = option(0, "decisions between a training run's own evaluations (0: only at its start and end)")
     envs: int = option(TrainConfig.envs, "worker processes per training run")
-    trainEval: int = option(SHORT_RUN_EVAL_EPISODES, "games per evaluation inside a training run")
+    parallelRuns: int = option(2, "training runs at a time (the two mains, then the exploiters)")
+    trainEval: int = option(100, "games per evaluation inside a training run")
     evalGames: int = option(20, "games per evaluation match (the meta-game table)")
+    supportGames: int = option(
+        60, "games a pair plays in all once both players are in the Nash mix (the mix is solved on those pairs)"
+    )
     maxNetworks: int = option(
         20,
         "networks kept per side (bots, imports, the latest main and each exploiter's latest snapshot are never pruned)",

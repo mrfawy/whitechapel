@@ -5,7 +5,8 @@ from pathlib import Path
 
 from rl.side import Side
 from training import paths
-from training.curriculum.stages import STAGES
+from training.curriculum.curriculum import Curriculum
+from training.curriculum.stages import PLANS
 
 
 def warmupProgress(root: Path | None = None) -> list[str]:
@@ -14,9 +15,10 @@ def warmupProgress(root: Path | None = None) -> list[str]:
     root = paths.CURRICULA if root is None else Path(root)
     lines = []
     for folder in sorted(p for p in root.glob("*") if p.is_dir()) if root.exists() else []:
-        lines.append(f"warm-up {folder.name}:")
+        plan = Curriculum.planOf(folder)
+        lines.append(f"warm-up {folder.name} ({plan}):")
         for side in Side:
-            stages = STAGES[side]
+            stages = PLANS[plan][side]
             verdicts = [folder / side.value / f"{s.name}.txt" for s in stages]
             done = [v.read_text().strip() for v in verdicts if v.exists()]
             following = f", next: {stages[len(done)].name}" if len(done) < len(stages) else ""

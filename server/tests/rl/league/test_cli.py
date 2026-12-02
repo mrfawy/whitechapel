@@ -23,7 +23,7 @@ def test_cli_imports_take_several_checkpoints(tmp_path, monkeypatch):
     (config, generations), (plain, forever) = runs
     assert config.imports == ["a.pt", "b/best.pt"] and generations == 2
     assert config.maxNetworks == 5 and config.folder == tmp_path / "leagues" / "cli"
-    assert plain.imports == [] and forever == 0 and plain.trainEval == 40
+    assert plain.imports == [] and forever == 0 and plain.trainEval == 100
 
 
 def test_cli_sets_the_base_networks_roles_shares_and_thresholds(tmp_path, monkeypatch):
@@ -122,7 +122,7 @@ def test_a_look_at_a_league_that_hasnt_started_shows_its_warm_up_and_creates_not
     lines = capsys.readouterr().out.splitlines()
     assert lines[0].startswith("league waiting hasn't started")
     assert lines[1:4] == [
-        "warm-up warmup1:",
+        "warm-up warmup1 (reinforcement):",  # a folder from before plans follows the reinforcement one
         "  jack: 1 of 5 stages done, next: nights-random",
         "    fixed-night: PASSED, best 88% (pass at 80%, random 0%)",
     ]

@@ -97,16 +97,14 @@ def test_cli_status_prints_the_standings(tmp_path, monkeypatch, capsys):
 
 def test_cli_best_exports_the_pick(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
-    monkeypatch.setattr(paths, "DEPLOY", tmp_path / "deploy")
     lg = newLeague(tmp_path, score=networkVsBots, name="cli-best", location=tmp_path / "leagues" / "cli-best")
     lg.run(generations=1)
     lg.registry.close()
     cli.main(["--name", "cli-best", "--best"])
     out = capsys.readouterr().out
     assert "deployment pick" in out
-    assert (tmp_path / "deploy" / "cli-best" / "jack.pt").exists() and (
-        tmp_path / "deploy" / "cli-best" / "police.pt"
-    ).exists()
+    deploy = tmp_path / "leagues" / "cli-best" / "deploy"  # in the league's own folder
+    assert (deploy / "jack.pt").exists() and (deploy / "police.pt").exists() and (deploy / "pick.txt").exists()
 
 
 @pytest.mark.parametrize("look", ["--status", "--report", "--best"])

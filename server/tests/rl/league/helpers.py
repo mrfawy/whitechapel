@@ -99,6 +99,7 @@ def newLeague(
         "parallelRuns", 1
     )  # the fake trainer records its calls in this process; test_runs.py runs them side by side
     config.setdefault("supportGames", 0)  # one match per pair, as most tests count; test_generation.py tops up
+    config.setdefault("poolGames", 0)  # likewise; test_generation.py tops the mains up against their pool
     for side, option in ((Side.jack, "baseJack"), (Side.police, "basePolice")):
         if option not in config:
             base = tmp_path / "base" / f"{side.value}.pt"
@@ -194,8 +195,9 @@ def onlyShares(selfPlay: float = 0.0, nash: float = 0.0, verification: float = 0
 
 
 def baseOf(tmp_path: Path, side: Side) -> str:
-    """The side's base network as newLeague makes it, as the registry records paths."""
-    return portable(tmp_path / "base" / f"{side.value}.pt")
+    """The side's base network as the league uses it, its own copy of newLeague's
+    (base/<side>.pt in its folder), as the registry records paths."""
+    return portable(tmp_path / "league" / "base" / f"{side.value}.pt")
 
 
 def ratesByRole(main: float, exploiter: Callable[[int], float]) -> Callable[[int, Side, Role], float]:

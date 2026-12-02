@@ -25,6 +25,7 @@ from tests.rl.league.helpers import (
     isNetwork,
     laterChampionsAreStronger,
     mixOf,
+    networkVsBots,
     newLeague,
     onlyShares,
     penniesScore,
@@ -36,6 +37,7 @@ from training.league import matches
 from training.league.meta_game import MetaGame
 from training.league.mixes import MIN_WEIGHT, mainMix, verificationWeights
 from training.league.models import PlayerKind, Role
+from training.league.progress import pool, strengthPoints
 
 ROLES_IN_ORDER = [Role.main, Role.exploiter, Role.leagueExploiter]
 
@@ -176,7 +178,7 @@ def test_the_base_networks_shape_is_the_leagues(tmp_path):
 
 
 def test_the_trainer_gets_the_league_training_args(tmp_path):
-    lg = newLeague(tmp_path, name="args", budget=3000, epoch=5000, envs=3, trainEval=4, seed=40)
+    lg = newLeague(tmp_path, name="args", mainBudget=4000, budget=3000, epoch=5000, envs=3, trainEval=4, seed=40)
     lg.run(generations=2)
     # seed + 6 * generation, + 2 per role (main, main exploiter, league exploiter), + 1 for the police
     calls = lg.fakeTrainer.calls
@@ -187,7 +189,8 @@ def test_the_trainer_gets_the_league_training_args(tmp_path):
         assert c.side == call.side and c.episode == Episode.game
         assert c.opponentLabel == against[call.role]
         assert c.fullBudget  # a run trains for the whole budget
-        assert c.decisions == 3000 and c.epoch == 3000  # min(epoch, budget)
+        budget = 4000 if call.role == Role.main else 3000  # the main's own budget
+        assert c.decisions == budget and c.epoch == min(5000, budget)
         assert c.envs == 3 and c.evalEpisodes == 4
         side = 0 if call.side == Side.jack else 1
         assert c.seed == 40 + 6 * call.generation + 2 * ROLES_IN_ORDER.index(call.role) + side
@@ -197,9 +200,12 @@ def test_the_trainer_gets_the_league_training_args(tmp_path):
 
 
 def test_a_league_run_evaluates_only_at_its_start_and_end_by_default(tmp_path):
-    lg = newLeague(tmp_path, budget=3000)
+    lg = newLeague(tmp_path, mainBudget=9000, budget=3000)
     lg.run(generations=1)
-    assert {call.config.epoch for call in lg.fakeTrainer.calls} == {3000}
+    assert {(call.role == Role.main, call.config.epoch) for call in lg.fakeTrainer.calls} == {
+        (True, 9000),
+        (False, 3000),
+    }
     assert {call.config.evalEpisodes for call in lg.fakeTrainer.calls} == {100}
 
 
@@ -388,7 +394,8 @@ def test_the_snapshots_join_with_their_role_and_play_every_opponent(tmp_path, ca
     assert len(champions(r, 1)) == 6 and set(snapshots) == {(side, role) for side in Side for role in Role}
     for (side, role), snapshot in snapshots.items():
         assert (snapshot.kind, snapshot.name) == (PlayerKind.network, f"league-join-g1{role.runSuffix}-{side.value}")
-        assert snapshot.path == portable(tmp_path / "runs" / snapshot.name / "last.pt")  # the end of the run
+        # the end of the run, in the league's runs/
+        assert snapshot.path == portable(tmp_path / "league" / "runs" / snapshot.name / "last.pt")
         assert present(r.response(1, side, role)).championId == snapshot.id
         assert snapshot.games == 6 * len(r.players(side.opponent))
         assert f"generation 1: {side.value} {role.value} {snapshot.name} joins" in caplog.messages
@@ -418,3 +425,24 @@ def test_a_generation_stores_ratings_weights_and_its_value(tmp_path, caplog):
     assert generations[-1].value == pytest.approx(equilibrium.value)
     assert len(r.responses()) == 12 and all((b.lastRate, b.randomRate) == (0.75, 0.25) for b in r.responses())
     assert any("generation 2 done: Jack's equilibrium win rate" in line for line in caplog.messages)
+
+
+def test_the_mains_play_their_fixed_pool_on_more_games_and_the_exploiters_dont(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots, evalGames=10, poolGames=40)
+    lg.run(generations=2)
+    r = lg.registry
+    played: dict[tuple[int, int], int] = {}
+    for m in r.matches():
+        played[(m.jackId, m.policeId)] = played.get((m.jackId, m.policeId), 0) + m.games
+    for side in Side:
+        for player in (p for p in r.players(side) if p.kind == PlayerKind.network):
+            for opponent in pool(r, side):
+                pair = (player.id, opponent.id) if side == Side.jack else (opponent.id, player.id)
+                assert played[pair] == (40 if player.role == Role.main else 10)
+    extra = [m for m in r.matches() if m.games == 30]
+    assert extra and all(m.seed == matches.matchSeed(m.jackId, m.policeId) + 10 for m in extra)
+    # strength: the mains' 95% bands are about half as wide as the exploiters'
+    points = {p.playerId: p for p in strengthPoints(r, Side.jack)}
+    main = next(p for p in points.values() if p.role == Role.main)
+    exploiter = next(p for p in points.values() if p.role != Role.main)
+    assert main.interval[1] - main.interval[0] < 0.6 * (exploiter.interval[1] - exploiter.interval[0])

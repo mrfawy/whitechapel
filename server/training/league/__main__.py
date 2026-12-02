@@ -76,7 +76,7 @@ def main(argv: list[str] | None = None) -> None:
         if args.status:
             print(standings(registry))
         elif args.best:
-            print(export(registry, paths.DEPLOY / config.name))
+            print(export(registry, config.deployFolder))
         elif args.report:
             for path in writeReport(registry, config.folder / "report"):
                 print(path)

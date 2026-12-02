@@ -7,7 +7,7 @@ pytest.importorskip("tianshou")  # needs the train group
 from rl.side import Side
 from tests.present import present
 from tests.rl.league.fakes import FakeMatches, FakeTrainer, specOf
-from tests.rl.league.helpers import champions, generationOf, mixOf, networks, newLeague, penniesScore
+from tests.rl.league.helpers import baseOf, champions, generationOf, mixOf, networks, newLeague, penniesScore
 from training.league.models import Role
 
 
@@ -103,3 +103,19 @@ def test_resume_after_a_crash_in_the_matches_plays_only_the_missing_pairs(tmp_pa
     assert {(m.jackId, m.policeId) for m in r.matches()} == allPairs
     assert len(champions(r, 1)) == 4 and len(lg.fakeTrainer.calls) == 6  # no retraining, no duplicates
     assert [g.id for g in r.generations()] == [1] and r.generations()[0].finished is not None
+
+
+def test_a_league_keeps_its_own_base_networks_and_resumes_without_its_warm_up(tmp_path):
+    lg = newLeague(tmp_path, leagueResetChance=1.0)  # the league exploiters reset: they need the base again
+    lg.run(generations=1)
+    for side in Side:
+        assert (tmp_path / "league" / "base" / f"{side.value}.pt").read_bytes() == (
+            tmp_path / "base" / f"{side.value}.pt"
+        ).read_bytes()
+    lg.registry.close()
+    gone = str(tmp_path / "warm-up-deleted.pt")  # the warm-up it came from is gone
+    lg = newLeague(tmp_path, leagueResetChance=1.0, baseJack=gone, basePolice=gone)
+    lg.run(generations=1)
+    assert {c.config.init for c in lg.fakeTrainer.calls if c.role == Role.leagueExploiter} == {
+        baseOf(tmp_path, side) for side in Side
+    }

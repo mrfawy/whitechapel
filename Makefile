@@ -62,7 +62,7 @@ LEAGUE ?= default
 # code only: what training produces stays on the remote and is never deleted by a push
 PUSH_EXCLUDES := --exclude .git --exclude .pytest_cache --exclude __pycache__ \
 	--exclude server/.venv \
-	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues --exclude server/training/deploy --exclude server/training/curricula \
+	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues --exclude server/training/curricula \
 	--exclude client/node_modules --exclude client/build --exclude research
 
 remote-push: ## Copy the project's code to $(REMOTE):~/$(REMOTE_DIR)
@@ -73,7 +73,7 @@ remote-setup: ## Install the training dependencies on $(REMOTE) (uv, from the lo
 
 remote-league: ## Start (or resume) league LEAGUE on $(REMOTE) in tmux; TensorBoard on its LAN address, port 6006
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -C server league-tmux LEAGUE=$(LEAGUE) TB_HOST=0.0.0.0 \
-		$(if $(strip $(GENERATIONS)),GENERATIONS=$(GENERATIONS)) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) \
+		$(if $(strip $(GENERATIONS)),GENERATIONS=$(GENERATIONS)) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) $(if $(strip $(MAIN_BUDGET)),MAIN_BUDGET=$(MAIN_BUDGET)) \
 		$(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) $(if $(strip $(ENVS)),ENVS=$(ENVS)) \
 		$(if $(strip $(IMPORTS)),IMPORTS="$(IMPORTS)") $(if $(strip $(LEAGUE_ARGS)),LEAGUE_ARGS="$(LEAGUE_ARGS)") \
 		$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM)) $(if $(strip $(NET)),NET=$(NET)) \
@@ -93,15 +93,15 @@ remote-report: ## League LEAGUE's progress plots on $(REMOTE), copied to server/
 		echo "plots in server/training/leagues/$(LEAGUE)/report/"; \
 	fi
 
-remote-best: ## Pick league LEAGUE's deployment networks on $(REMOTE) and copy them to server/training/deploy/LEAGUE/
+remote-best: ## Pick league LEAGUE's deployment networks on $(REMOTE) and copy them to server/training/leagues/LEAGUE/deploy/
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-best LEAGUE=$(LEAGUE)'
-	mkdir -p server/training/deploy
-	rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/deploy/$(LEAGUE) server/training/deploy/
-	@cat server/training/deploy/$(LEAGUE)/pick.txt
+	mkdir -p server/training/leagues/$(LEAGUE)
+	rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/leagues/$(LEAGUE)/deploy server/training/leagues/$(LEAGUE)/
+	@cat server/training/leagues/$(LEAGUE)/deploy/pick.txt
 
-remote-pull: ## Copy the training results back from $(REMOTE): league registries, checkpoints, TensorBoard logs
-	rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/leagues $(REMOTE):$(REMOTE_DIR)/server/training/checkpoints \
-		$(REMOTE):$(REMOTE_DIR)/server/training/logs server/training/
+remote-pull: ## Copy the training results back from $(REMOTE): whole league folders, warm-ups, runs by hand, logs
+	rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/leagues $(REMOTE):$(REMOTE_DIR)/server/training/curricula \
+		$(REMOTE):$(REMOTE_DIR)/server/training/checkpoints $(REMOTE):$(REMOTE_DIR)/server/training/logs server/training/
 
 tunnel: ## Forward $(REMOTE)'s TensorBoard to http://localhost:$(TUNNEL_PORT)
 	@echo "TensorBoard of $(REMOTE): http://localhost:$(TUNNEL_PORT)  (Ctrl-C to close the tunnel)"

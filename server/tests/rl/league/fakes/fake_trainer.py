@@ -12,7 +12,8 @@ from training.train_result import TrainResult
 
 class FakeTrainer:
     """Stands in for training.train.run: the snapshot is a copy of the
-    checkpoint training starts from (init), saved as <root>/<run>/last.pt with
+    checkpoint training starts from (init), saved as <checkpoints>/<run>/last.pt
+    (the request's folder, else `root`) with
     run = "<runPrefix>-<side>", as a real run is named after its prefix and side.
 
     `rate`: the run's last evaluation rate, a number or `rate(generation, side,
@@ -44,7 +45,7 @@ class FakeTrainer:
         if config.init is None:
             raise ValueError("a league run starts from a checkpoint")
         run = f"{request.runPrefix}-{side.value}"
-        path = self.root / run / "last.pt"
+        path = (request.checkpoints or self.root) / run / "last.pt"
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(checkpointPath(config.init), path)
         rate = self.rate(generation, side, role) if callable(self.rate) else self.rate

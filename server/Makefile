@@ -33,7 +33,8 @@ HIDDEN ?=  # network width
 # comment above it: one on the same line would add trailing spaces to the value)
 LEAGUE ?= default
 GENERATIONS ?=  # how many to run (none: run forever; resumes where it stopped)
-BUDGET ?=  # decisions per best response
+BUDGET ?=  # decisions per exploiter's run
+MAIN_BUDGET ?=  # decisions per main's run
 IMPORTS ?=  # checkpoints that join a new league's population (space-separated)
 LEAGUE_ARGS ?=  # any other league options, e.g. --no-exploiters (see --help)
 CURRICULUM ?=  # train both sides up this curriculum first (training/curricula/<name>/) and start the mains from it
@@ -109,7 +110,7 @@ league: tensorboard ## Run the self-play league (forever by default; resumes aft
 		LAYERS=$(LAYERS) HIDDEN=$(HIDDEN))
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.league --name $(LEAGUE) \
 		$(call opt,--generations,$(GENERATIONS)) $(call opt,--envs,$(ENVS)) $(call opt,--budget,$(BUDGET)) \
-		$(call opt,--eval-games,$(EVAL_GAMES)) $(call opt,--imports,$(IMPORTS)) \
+		$(call opt,--main-budget,$(MAIN_BUDGET)) $(call opt,--eval-games,$(EVAL_GAMES)) $(call opt,--imports,$(IMPORTS)) \
 		$(call opt,--curriculum,$(CURRICULUM)) $(LEAGUE_ARGS) \
 		2>&1 | tee -a $(LOGS)/league-$(LEAGUE).log
 
@@ -119,7 +120,8 @@ league-tmux: ## Run the league in a detached tmux session (survives logout); sam
 	else \
 		tmux new-session -d -s league-$(LEAGUE) "PATH='$$PATH' make -C $(CURDIR) league LEAGUE=$(LEAGUE) \
 			$(if $(strip $(GENERATIONS)),GENERATIONS=$(GENERATIONS)) $(if $(strip $(ENVS)),ENVS=$(ENVS)) \
-			$(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) $(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) \
+			$(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) $(if $(strip $(MAIN_BUDGET)),MAIN_BUDGET=$(MAIN_BUDGET)) \
+			$(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) \
 			$(if $(strip $(IMPORTS)),IMPORTS='$(IMPORTS)') $(if $(strip $(LEAGUE_ARGS)),LEAGUE_ARGS='$(LEAGUE_ARGS)') \
 			$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM)) $(if $(strip $(NET)),NET=$(NET)) \
 			$(if $(strip $(LAYERS)),LAYERS=$(LAYERS)) $(if $(strip $(HIDDEN)),HIDDEN=$(HIDDEN)) \
@@ -141,7 +143,7 @@ league-stop: ## Stop the league in its tmux session (Ctrl-C); make league / leag
 	pkill -f "training[.]league --name $(LEAGUE) " 2>/dev/null; \
 	echo "league $(LEAGUE) stopped"
 
-league-best: ## Copy each side's deployment pick to training/deploy/<LEAGUE>/ (jack.pt, police.pt, pick.txt)
+league-best: ## Copy each side's deployment pick to training/leagues/<LEAGUE>/deploy/ (jack.pt, police.pt, pick.txt)
 	@uv run --group train python -m training.league --name $(LEAGUE) --best
 
 league-status: ## The league's players and ratings, best first
@@ -151,7 +153,7 @@ league-report: ## The league's progress plots as PNGs in training/leagues/<LEAGU
 	@uv run --group train python -m training.league --name $(LEAGUE) --report
 
 # play knobs: make play JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
-#             make play MODE=police SUGGEST=training/deploy/mx/police.pt
+#             make play MODE=police SUGGEST=training/leagues/fast1/deploy/police.pt
 # watch (JACK vs POLICE) | police (you play the police at a board) | jack (you play Jack)
 MODE ?= watch
 SUGGEST ?=  # assist modes: the policy that suggests your moves (a bot name or a checkpoint .pt)

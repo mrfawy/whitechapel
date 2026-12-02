@@ -23,7 +23,9 @@ class LeagueConfig:
 
     name: str = "default"  # its data: training/leagues/<name>/ unless `location` says otherwise
     location: Path | None = None
-    budget: int = option(50_000, "decisions per training run (each side and role, each generation)")
+    # the main is what gets deployed, so it gets most of the training
+    mainBudget: int = option(150_000, "decisions per main's training run (each side, each generation)")
+    budget: int = option(50_000, "decisions per exploiter's training run (each side and role, each generation)")
     # a league run keeps its last network whatever its evaluations say, so they only measure it:
     # by default once at the start and once at the end, on enough games to tell them apart
     epoch: int = option(0, "decisions between a training run's own evaluations (0: only at its start and end)")
@@ -33,6 +35,9 @@ class LeagueConfig:
     evalGames: int = option(20, "games per evaluation match (the meta-game table)")
     supportGames: int = option(
         60, "games a pair plays in all once both players are in the Nash mix (the mix is solved on those pairs)"
+    )
+    poolGames: int = option(
+        100, "games a main plays in all against each player of its fixed pool (the other side's bots and imports)"
     )
     maxNetworks: int = option(
         20,
@@ -67,11 +72,31 @@ class LeagueConfig:
 
     @property
     def folder(self) -> Path:
-        """Where the league's data lives: its registry."""
+        """Where everything the league uses and makes lives: its registry and
+        report, base/, imports/, runs/ and deploy/ (so a league is one folder)."""
         return self.location if self.location is not None else paths.LEAGUES / self.name
 
+    def basePath(self, side: Side) -> Path:
+        """The league's own copy of the side's base network (base/<side>.pt)."""
+        return self.folder / "base" / f"{side.value}.pt"
+
+    @property
+    def importsFolder(self) -> Path:
+        return self.folder / "imports"
+
+    @property
+    def runsFolder(self) -> Path:
+        """Its training runs' checkpoints, one folder per run."""
+        return self.folder / "runs"
+
+    @property
+    def deployFolder(self) -> Path:
+        """Its deployment pick: jack.pt, police.pt and pick.txt."""
+        return self.folder / "deploy"
+
     def base(self, side: Side) -> str:
-        """The side's base network: where its learners start and reset to (doc/rl-review.md R6.3)."""
+        """Where the side's base network comes from (the warm-up's, given on the
+        command line); the league copies it to `basePath` the first time."""
         base = self.baseJack if side == Side.jack else self.basePolice
         if base is None:
             raise ValueError(

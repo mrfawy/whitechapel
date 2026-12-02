@@ -1,5 +1,6 @@
 import logging
 import random
+import shutil
 from pathlib import Path
 
 from rl.checkpoint import Checkpoint
@@ -20,6 +21,7 @@ from training.league.meta_game import MetaGame
 from training.league.mixes import MIN_WEIGHT, curriculumWeights, exploiterMix, mainMix, verificationWeights
 from training.league.models import BestResponse, Generation, Player, PlayerKind, Role
 from training.league.policy_maker import PolicyMaker
+from training.league.progress import pool
 from training.league.pruning import pruned
 from training.league.registry import Registry
 from training.league.run_job import RunJob
@@ -108,7 +110,10 @@ class League:
             side = Checkpoint.load(path).side
             name = self._importName(path)
             if (side, name) not in known:
-                self.registry.addPlayer(side, PlayerKind.network, name, path=portable(path))
+                copy = self.config.importsFolder / f"{name}.pt"  # the league keeps its own
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, copy)
+                self.registry.addPlayer(side, PlayerKind.network, name, path=portable(copy))
         log.info("bootstrap: a match between every Jack and every police player")
         self._playMissing()
         self._solveAndStore()
@@ -160,6 +165,7 @@ class League:
                 else:
                     self._judgeLeagueExploiter(generation, side)
         self._playMissing()
+        self._playPool()
         self._playSupport(self._solveAndStore())
         for side in Side:
             self._prune(side, self._solveAndStore(), generation)
@@ -199,7 +205,7 @@ class League:
         against the other side's current main, its Nash mix, and the past mains
         and main exploiters it does worse against than against the mix."""
         parent = self.registry.latestChampion(side, Role.main)
-        init = self._pathOf(parent) if parent is not None else self.config.base(side)
+        init = self._pathOf(parent) if parent is not None else self._base(side)
         opponents = self.registry.players(side.opponent)
         otherMain = self.registry.latestChampion(side.opponent, Role.main)
         verification: dict[int, float] = {}
@@ -333,12 +339,21 @@ class League:
 
     # ---------- runs ----------
 
+    def _base(self, side: Side) -> str:
+        """The side's base network: the league's own copy (base/), made from the
+        warm-up's the first time, so a resumed league needs no warm-up."""
+        copy = self.config.basePath(side)
+        if not copy.exists():
+            copy.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(checkpointPath(self.config.base(side)), copy)
+        return portable(copy)
+
     def _exploiterStart(self, side: Side, role: Role) -> tuple[Player | None, str]:
         """Where an exploiter's next run starts: its last run's end, unless that
         run reset it (or it has none yet): then the base network."""
         last = self.registry.lastRun(side, role)
         if last is None or self.registry.resets(last):
-            return None, self.config.base(side)
+            return None, self._base(side)
         parent = self.registry.player(last.championId) if last.championId is not None else None
         return parent, self._pathOfRun(last)
 
@@ -381,6 +396,7 @@ class League:
             opponentSpecs=tuple(o.spec for o in members),
             weights=tuple(weights[o.id] for o in members),
             runPrefix=f"league-{self.config.name}-g{generation.id}{role.runSuffix}",
+            checkpoints=self.config.runsFolder,
             generation=generation.id,
             role=role,
         )
@@ -401,16 +417,17 @@ class League:
             )
 
     def _trainConfig(self, side: Side, role: Role, init: str, against: str, generation: int) -> TrainConfig:
-        """A league run: whole games, the whole budget, from `init`."""
+        """A league run: whole games, the whole budget (a main's own), from `init`."""
         c = self.config
         seed = c.seed + 6 * generation + 2 * list(Role).index(role) + _sideIndex(side)
+        budget = c.mainBudget if role == Role.main else c.budget
         return TrainConfig(
             side=side,
             opponentLabel=against,
             episode=Episode.game,
             fullBudget=True,
-            decisions=c.budget,
-            epoch=c.budget if c.epoch <= 0 else min(c.epoch, c.budget),
+            decisions=budget,
+            epoch=budget if c.epoch <= 0 else min(c.epoch, budget),
             envs=c.envs,
             evalEpisodes=c.trainEval,
             seed=seed,
@@ -444,22 +461,38 @@ class League:
         and a 20-game match leaves each of them ±20 points uncertain. The extra
         games continue the pair's first match's seeds. (A generation resumed in
         the middle of this tops up from the table as it then stands.)"""
-        played: dict[tuple[int, int], int] = {}
-        for m in self.registry.matches():
-            played[(m.jackId, m.policeId)] = played.get((m.jackId, m.policeId), 0) + m.games
         support = {
             side: [p for p in self.registry.players(side) if equilibrium.weights[side].get(p.id, 0.0) > MIN_WEIGHT]
             for side in Side
         }
+        pairs = [(jack, police) for jack in support[Side.jack] for police in support[Side.police]]
+        self._topUp(pairs, self.config.supportGames, "pairs in the Nash mix")
+
+    def _playPool(self):
+        """More games for every active main against each player of its fixed
+        pool (the other side's bots and imports), up to `poolGames` each: its
+        strength, the progress plots' main line, is measured on them."""
+        pairs = []
+        for side in Side:
+            for main in self.registry.players(side):
+                if main.role == Role.main:
+                    pairs += [(main, o) if side == Side.jack else (o, main) for o in pool(self.registry, side)]
+        self._topUp(pairs, self.config.poolGames, "mains against their fixed pool")
+
+    def _topUp(self, pairs: list[tuple[Player, Player]], games: int, what: str):
+        """Play each (Jack, police) pair up to `games` games in all, continuing
+        its first match's seeds."""
+        played: dict[tuple[int, int], int] = {}
+        for m in self.registry.matches():
+            played[(m.jackId, m.policeId)] = played.get((m.jackId, m.policeId), 0) + m.games
         jobs = {}
-        for jack in support[Side.jack]:
-            for police in support[Side.police]:
-                games = played.get((jack.id, police.id), 0)
-                if games < self.config.supportGames:
-                    seed = matches.matchSeed(jack.id, police.id) + games
-                    jobs[MatchJob(jack.spec, police.spec, self.config.supportGames - games, seed)] = (jack, police)
+        for jack, police in pairs:
+            done = played.get((jack.id, police.id), 0)
+            if done < games:
+                seed = matches.matchSeed(jack.id, police.id) + done
+                jobs[MatchJob(jack.spec, police.spec, games - done, seed)] = (jack, police)
         if jobs:
-            log.info(f"more games for the {len(jobs)} pairs in the Nash mix that need them")
+            log.info(f"more games for the {len(jobs)} {what} that need them")
         self._recordMatches(jobs)
 
     def _table(self) -> MetaGame:

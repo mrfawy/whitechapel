@@ -174,6 +174,20 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 
 **Why a league:** fixed opponents stop teaching once they're beaten, and a network trained against only its latest rival forgets how to beat the earlier ones (strategies go in circles). The league keeps every past player and trains each side against the whole population.
 
+**The words used below:**
+
+| | |
+|---|---|
+| **run** | one network training against fixed opponents for a set number of decisions (150k for a main, 50k for an exploiter), from a saved network; section 4 |
+| **snapshot** | the network at the end of a run; it joins the population as a new player, and the next run of the same learner continues from it |
+| **learner** | one of a side's three roles (main, main exploiter, league exploiter): a line of runs, each continuing from the last snapshot unless the learner resets |
+| **reset** | the learner's next run starts from the base network again, not from its last snapshot |
+| **base network** | the warm-up's network (section 5): where every learner starts and every reset returns |
+| **population** | every player of a side: the bots, the imports and the snapshots not pruned |
+| **generation** | one round of the league: six runs (per side a main and two exploiters), then matches between the new snapshots and the population, then the equilibrium solved again; the progress plots get one point per generation |
+
+So a main improves once per generation, through its one run: generation 7's main continues from generation 6's snapshot.
+
 **Why this kind of league:** it follows AlphaStar's league (Vinyals et al. 2019, Methods, "Populating the League"), with one change from PSRO (Lanctot et al. 2017).
 - **AlphaStar's roles:** each side has three learners.
   - The **main** is the network we deploy.
@@ -295,11 +309,26 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 
 **The warm-up:** each side's verdict: the copy's win rate next to its bot's, and how often it picks the bot's move.
 
+### A run: did its training help?
+
+**A run's gain** is how much better the network got during that one run: its win rate against the run's own opponents at the end of the run, minus the same at its start, each on 100 games.
+- **Where:** the league's log has both evaluations, e.g.
+  ```
+  [g7 jack main]       0 decisions  win rate 31%   the start of the run
+  [g7 jack main] 150,000 decisions  win rate 45%   its end: a gain of 14 points
+  ```
+  Each run's own TensorBoard run shows them as `eval/win_rate`, and the league's `train/<side>_<role>_rate` is the end of each run, one point per generation.
+- **Reading it:** two 100-game evaluations differ by up to about ±14 points by chance alone.
+  - **Gains above that, run after run:** the runs are long enough to learn.
+  - **Gains around 0, run after run:** the runs are too short to move the network (as `fast1`'s were at 20k decisions); a larger budget, before more generations.
+  - **Losses, run after run:** training undoes something, e.g. a network copied from a bot drifting from it in its first runs (section 5).
+- **Gain and strength answer different questions.** A run's gain says whether the run beat its *current* opponents better; strength (below) says whether the main beats a *fixed* yardstick better from one generation to the next. A main can gain in every run without getting stronger, if it only learns to counter the latest opponents; that is what the league's past players and the Nash mix are there to prevent.
+
 ### The league: is there still something to learn?
 
 The league runs for days, so the question that matters is whether it is still learning, or has stalled and can be stopped. Five plots answer it, after AlphaStar's league plots (Vinyals et al. 2019, Fig. 4) and PSRO's diagnostics (Lanctot et al. 2017).
 - **Where:** they are redrawn after every generation, in TensorBoard's Images tab (`progress/…`, with a slider through the generations), and as PNG files from `make league-report` (`make remote-report LEAGUE=<name>` on the training machine).
-- **What they are made from:** the matches the league plays anyway. No extra games, nothing from the game engine.
+- **What they are made from:** the league's own matches, including its extra games for the mains against their fixed pool and for the Nash mix's pairs (section 6). Nothing from the game engine.
 
 **1. Strength** (`progress/jack_strength`, `progress/police_strength`): is the main getting stronger?
 - **What it shows:** each snapshot's win rate against a **fixed pool**, by the generation it joined.

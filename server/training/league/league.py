@@ -5,10 +5,10 @@ from pathlib import Path
 from rl.checkpoint import Checkpoint
 from rl.episode import Episode
 from rl.paths import checkpointPath, portable
-from rl.policies import PolicyMix, make, names
+from rl.policies import make, names
 from rl.side import Side
 from training import paths, train
-from training.league import matches
+from training.league import matches, runs
 from training.league.equilibrium import Equilibrium
 from training.league.exploitation import exploited, struggling
 from training.league.league_config import LeagueConfig
@@ -22,6 +22,7 @@ from training.league.models import BestResponse, Generation, Player, PlayerKind,
 from training.league.policy_maker import PolicyMaker
 from training.league.pruning import pruned
 from training.league.registry import Registry
+from training.league.run_job import RunJob
 from training.league.standings import standings
 from training.train_config import TrainConfig
 from training.trainer import Trainer
@@ -58,6 +59,9 @@ class League:
          `maxNetworks` networks (only those outside the Nash mix for
          `pruneAfter` generations, lowest rated first; never the bots, the
          imports, the latest main or either exploiter's latest snapshot); solve again
+    The runs of a step don't depend on each other, so they train side by side
+    (`parallelRuns` at a time): the two mains, then all four exploiters, whose
+    probes come before their runs and check matches after.
     A snapshot is the network at the end of its training run. Every step is
     recorded in the registry (each run, probe, check and reset decision), so
     the league resumes after a crash and makes the same decisions.
@@ -124,20 +128,39 @@ class League:
         # The mains' snapshots join only once both mains are trained, so while a
         # main is left to train the table is the one the generation started with
         # (even after a crash).
-        for side in Side:
-            if not self._trained(generation, side, Role.main):
-                self._trainMain(generation, side, self._startMix(generation))
+        self._trainAll(
+            [
+                self._mainJob(generation, side, self._startMix(generation))
+                for side in Side
+                if not self._trained(generation, side, Role.main)
+            ]
+        )
         for side in Side:
             self._join(generation, side, Role.main)
         # the exploiters measure themselves against the new mains: their matches come first
         self._playMissing()
-        if self.config.mainExploiters:
+        roles = [
+            r
+            for r, on in (
+                (Role.exploiter, self.config.mainExploiters),
+                (Role.leagueExploiter, self.config.leagueExploiters),
+            )
+            if on
+        ]
+        jobs = []
+        for role in roles:
             for side in Side:
-                self._mainExploiter(generation, side)
-        if self.config.leagueExploiters:
+                if not self._trained(generation, side, role):
+                    jobs.append(self._exploiterJob(generation, side, role))
+        self._trainAll(jobs)
+        for role in roles:
             for side in Side:
-                self._leagueExploiter(generation, side)
+                if role == Role.exploiter:
+                    self._judgeMainExploiter(generation, side)
+                else:
+                    self._judgeLeagueExploiter(generation, side)
         self._playMissing()
+        self._playSupport(self._solveAndStore())
         for side in Side:
             self._prune(side, self._solveAndStore(), generation)
         equilibrium = self._solveAndStore()
@@ -171,7 +194,7 @@ class League:
 
     # ---------- the main ----------
 
-    def _trainMain(self, generation: Generation, side: Side, nash: dict[int, float]):
+    def _mainJob(self, generation: Generation, side: Side, nash: dict[int, float]) -> RunJob:
         """The side's main: from its latest snapshot (the base network at first),
         against the other side's current main, its Nash mix, and the past mains
         and main exploiters it does worse against than against the mix."""
@@ -195,16 +218,21 @@ class League:
             self.config,
         )
         response = self._start(generation, side, Role.main, parent, init, opponents, weights)
-        self._train(generation, response, opponents, weights, "league-mix")
+        return self._job(generation, response, opponents, weights, "league-mix")
 
     # ---------- the main exploiter ----------
 
-    def _mainExploiter(self, generation: Generation, side: Side):
-        """The side's main exploiter: trains against the other side's new main,
-        then a check match decides whether its snapshot joins (and it resets)."""
-        response = self.registry.response(generation.id, side, Role.exploiter)
-        if response is None or response.run is None:
-            response = self._trainMainExploiter(generation, side)
+    def _exploiterJob(self, generation: Generation, side: Side, role: Role) -> RunJob:
+        return (
+            self._mainExploiterJob(generation, side)
+            if role == Role.exploiter
+            else self._leagueExploiterJob(generation, side)
+        )
+
+    def _judgeMainExploiter(self, generation: Generation, side: Side):
+        """Once the side's main exploiter has trained against the other side's
+        new main, a check match decides whether its snapshot joins (and it resets)."""
+        response = self._response(generation, side, Role.exploiter)
         verdict = self.registry.verdict(response.id)
         if verdict is None or verdict.joins is None:
             self._checkMainExploiter(generation, side, response)
@@ -212,7 +240,7 @@ class League:
         if verdict is not None and verdict.joins:
             self._join(generation, side, Role.exploiter)
 
-    def _trainMainExploiter(self, generation: Generation, side: Side) -> BestResponse:
+    def _mainExploiterJob(self, generation: Generation, side: Side) -> RunJob:
         """Probe the target main from where the exploiter starts; while it
         struggles, part of its games go to past mains it has a chance against."""
         parent, init = self._exploiterStart(side, Role.exploiter)
@@ -235,7 +263,7 @@ class League:
         weights = exploiterMix(target.id, curriculum, self.config.curriculumShare)
         response = self._start(generation, side, Role.exploiter, parent, init, opponents, weights)
         self.registry.recordProbe(response.id, mixRate, probe, bool(curriculum))
-        return self._train(generation, response, opponents, weights, "main")
+        return self._job(generation, response, opponents, weights, "main")
 
     def _checkMainExploiter(self, generation: Generation, side: Side, response: BestResponse):
         """The check match against the target main: the snapshot joins if it has
@@ -279,17 +307,19 @@ class League:
 
     # ---------- the league exploiter ----------
 
-    def _leagueExploiter(self, generation: Generation, side: Side):
-        """The side's league exploiter: trains against the other side's Nash mix,
-        joins, then resets with `leagueResetChance` (a seeded draw, recorded)."""
-        response = self.registry.response(generation.id, side, Role.leagueExploiter)
-        if response is None or response.run is None:
-            parent, init = self._exploiterStart(side, Role.leagueExploiter)
-            nash = self._startMix(generation)
-            opponents = self.registry.players(side.opponent)
-            weights = {o.id: nash.get(o.id, 0.0) for o in opponents}
-            response = self._start(generation, side, Role.leagueExploiter, parent, init, opponents, weights)
-            response = self._train(generation, response, opponents, weights, "nash-mix")
+    def _leagueExploiterJob(self, generation: Generation, side: Side) -> RunJob:
+        """The side's league exploiter: trains against the other side's Nash mix."""
+        parent, init = self._exploiterStart(side, Role.leagueExploiter)
+        nash = self._startMix(generation)
+        opponents = self.registry.players(side.opponent)
+        weights = {o.id: nash.get(o.id, 0.0) for o in opponents}
+        response = self._start(generation, side, Role.leagueExploiter, parent, init, opponents, weights)
+        return self._job(generation, response, opponents, weights, "nash-mix")
+
+    def _judgeLeagueExploiter(self, generation: Generation, side: Side):
+        """Once trained, the league exploiter's snapshot joins, and the learner
+        resets with `leagueResetChance` (a seeded draw, recorded)."""
+        response = self._response(generation, side, Role.leagueExploiter)
         verdict = self.registry.verdict(response.id)
         if verdict is None or verdict.joins is None:
             draw = random.Random(self.config.seed * 1_000_003 + 2 * generation.id + _sideIndex(side)).random()
@@ -334,33 +364,41 @@ class League:
         )
         return self.registry.startResponse(generation.id, side, role, parent.id if parent else None, init)
 
-    def _train(
+    def _job(
         self,
         generation: Generation,
         response: BestResponse,
         opponents: list[Player],
         weights: dict[int, float],
         against: str,
-    ) -> BestResponse:
-        """The run itself: its learner against `opponents`, one drawn per game by weight."""
+    ) -> RunJob:
+        """The run to do: its learner against `opponents`, one drawn per game by weight."""
         side, role = response.side, response.role
         members = [o for o in opponents if weights.get(o.id, 0.0) > MIN_WEIGHT]
-        mix = PolicyMix([self.makePolicy(side.opponent, o.spec) for o in members], [weights[o.id] for o in members])
-        prefix = f"league-{self.config.name}-g{generation.id}{role.runSuffix}"
-        config = self._trainConfig(side, role, response.init, against, generation.id)
-        result = self.trainer(
-            LeagueTrainRequest(config=config, opponent=mix, runPrefix=prefix, generation=generation.id, role=role)
+        return RunJob(
+            responseId=response.id,
+            config=self._trainConfig(side, role, response.init, against, generation.id),
+            opponentSpecs=tuple(o.spec for o in members),
+            weights=tuple(weights[o.id] for o in members),
+            runPrefix=f"league-{self.config.name}-g{generation.id}{role.runSuffix}",
+            generation=generation.id,
+            role=role,
         )
-        # the snapshot is the network at the end of the run: the run's "best"
-        # checkpoint can be its untrained start (the first evaluation), and the
-        # best of several noisy evaluations favours a lucky one
-        self.registry.finishResponse(response.id, result.run, portable(result.last), result.lastRate, result.randomRate)
-        log.info(
-            f"generation {generation.id}: {side.value} {role.value} {result.run}: "
-            f"{result.lastRate:.0%} against its opponents at the end (best {result.bestRate:.0%}, "
-            f"random {result.randomRate:.0%})"
-        )
-        return response
+
+    def _trainAll(self, jobs: list[RunJob]):
+        """Train the runs side by side, recording each as it finishes."""
+        for job, result in runs.trainJobs(jobs, self.config.parallelRuns, self.trainer, self.makePolicy):
+            # the snapshot is the network at the end of the run: the run's "best"
+            # checkpoint can be its untrained start (the first evaluation), and the
+            # best of several noisy evaluations favours a lucky one
+            self.registry.finishResponse(
+                job.responseId, result.run, portable(result.last), result.lastRate, result.randomRate
+            )
+            log.info(
+                f"generation {job.generation}: {job.config.side.value} {job.role.value} {result.run}: "
+                f"{result.lastRate:.0%} against its opponents at the end (best {result.bestRate:.0%}, "
+                f"random {result.randomRate:.0%})"
+            )
 
     def _trainConfig(self, side: Side, role: Role, init: str, against: str, generation: int) -> TrainConfig:
         """A league run: whole games, the whole budget, from `init`."""
@@ -372,7 +410,7 @@ class League:
             episode=Episode.game,
             fullBudget=True,
             decisions=c.budget,
-            epoch=min(c.epoch, c.budget),
+            epoch=c.budget if c.epoch <= 0 else min(c.epoch, c.budget),
             envs=c.envs,
             evalEpisodes=c.trainEval,
             seed=seed,
@@ -391,10 +429,38 @@ class League:
                 if not self.registry.hasMatch(jack.id, police.id):
                     seed = matches.matchSeed(jack.id, police.id)
                     jobs[MatchJob(jack.spec, police.spec, self.config.evalGames, seed)] = (jack, police)
+        self._recordMatches(jobs)
+
+    def _recordMatches(self, jobs: dict[MatchJob, tuple[Player, Player]]):
+        """Play the matches in parallel, recording each as soon as it's played."""
         for job, res in self.playMatches(list(jobs), self.config.envs):
             jack, police = jobs[job]
             self.registry.addMatch(jack.id, police.id, res.games, res.jackWins, res.arrests, job.seed)
             log.info(f"  {jack.name} vs {police.name}: Jack won {res.jackWins}/{res.games}, {res.arrests} arrested")
+
+    def _playSupport(self, equilibrium: Equilibrium):
+        """More games for every pair of players in the Nash mix, up to
+        `supportGames` each: the mix and the ratings are solved on those cells,
+        and a 20-game match leaves each of them ±20 points uncertain. The extra
+        games continue the pair's first match's seeds. (A generation resumed in
+        the middle of this tops up from the table as it then stands.)"""
+        played: dict[tuple[int, int], int] = {}
+        for m in self.registry.matches():
+            played[(m.jackId, m.policeId)] = played.get((m.jackId, m.policeId), 0) + m.games
+        support = {
+            side: [p for p in self.registry.players(side) if equilibrium.weights[side].get(p.id, 0.0) > MIN_WEIGHT]
+            for side in Side
+        }
+        jobs = {}
+        for jack in support[Side.jack]:
+            for police in support[Side.police]:
+                games = played.get((jack.id, police.id), 0)
+                if games < self.config.supportGames:
+                    seed = matches.matchSeed(jack.id, police.id) + games
+                    jobs[MatchJob(jack.spec, police.spec, self.config.supportGames - games, seed)] = (jack, police)
+        if jobs:
+            log.info(f"more games for the {len(jobs)} pairs in the Nash mix that need them")
+        self._recordMatches(jobs)
 
     def _table(self) -> MetaGame:
         """The meta-game of the active population (every pair must have played)."""

@@ -23,7 +23,7 @@ def test_cli_imports_take_several_checkpoints(tmp_path, monkeypatch):
     (config, generations), (plain, forever) = runs
     assert config.imports == ["a.pt", "b/best.pt"] and generations == 2
     assert config.maxNetworks == 5 and config.folder == tmp_path / "leagues" / "cli"
-    assert plain.imports == [] and forever == 0 and plain.trainEval == 40
+    assert plain.imports == [] and forever == 0 and plain.trainEval == 100
 
 
 def test_cli_sets_the_base_networks_roles_shares_and_thresholds(tmp_path, monkeypatch):

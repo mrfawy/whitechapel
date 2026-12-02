@@ -60,7 +60,8 @@ def test_resume_after_a_crash_in_a_main_exploiters_training_trains_only_what_is_
     mains = {(p.side, p.role): p.id for p in champions(r, 1)}
     assert set(mains) == {(Side.jack, Role.main), (Side.police, Role.main)}  # the mains joined
     jackExploiter = present(r.response(1, Side.jack, Role.exploiter))
-    assert jackExploiter.run is not None and present(r.verdict(jackExploiter.id)).joins is False  # judged
+    # trained, and judged only once all the exploiters have trained
+    assert jackExploiter.run is not None and present(r.verdict(jackExploiter.id)).joins is None
     assert present(r.response(1, Side.police, Role.exploiter)).run is None and r.generations()[0].finished is None
     r.close()
 
@@ -78,6 +79,7 @@ def test_resume_after_a_crash_in_a_main_exploiters_training_trains_only_what_is_
     assert len(r.responses()) == 6 and len(champions(r, 1)) == 4  # no duplicate snapshots
     assert {(p.side, p.role): p.id for p in champions(r, 1) if p.role == Role.main} == mains
     assert present(r.response(1, Side.jack, Role.exploiter)).run == jackExploiter.run
+    assert present(r.verdict(jackExploiter.id)).joins is False  # judged on resume, not trained again
     assert [g.id for g in r.generations()] == [1] and r.generations()[0].finished is not None
 
 

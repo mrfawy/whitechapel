@@ -95,6 +95,10 @@ def newLeague(
     training, making each player's policy once; its registry is open."""
     config.setdefault("evalGames", 10)
     config.setdefault("progressPlots", False)  # drawing them is slow; test_progress.py turns them on
+    config.setdefault(
+        "parallelRuns", 1
+    )  # the fake trainer records its calls in this process; test_runs.py runs them side by side
+    config.setdefault("supportGames", 0)  # one match per pair, as most tests count; test_generation.py tops up
     for side, option in ((Side.jack, "baseJack"), (Side.police, "basePolice")):
         if option not in config:
             base = tmp_path / "base" / f"{side.value}.pt"

@@ -32,6 +32,7 @@ from tests.rl.league.helpers import (
     solveNow,
     weightsNow,
 )
+from training.league import matches
 from training.league.meta_game import MetaGame
 from training.league.mixes import MIN_WEIGHT, mainMix, verificationWeights
 from training.league.models import PlayerKind, Role
@@ -193,6 +194,35 @@ def test_the_trainer_gets_the_league_training_args(tmp_path):
         assert c.init == present(lg.registry.response(call.generation, call.side, call.role)).init
         assert c.network is None  # a run's network is its start checkpoint's
         assert call.runPrefix == f"league-args-g{call.generation}{call.role.runSuffix}"
+
+
+def test_a_league_run_evaluates_only_at_its_start_and_end_by_default(tmp_path):
+    lg = newLeague(tmp_path, budget=3000)
+    lg.run(generations=1)
+    assert {call.config.epoch for call in lg.fakeTrainer.calls} == {3000}
+    assert {call.config.evalEpisodes for call in lg.fakeTrainer.calls} == {100}
+
+
+# ---------- the Nash mix's pairs ----------
+
+
+def test_pairs_in_the_nash_mix_play_more_games_continuing_their_seeds(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), evalGames=10, supportGames=30)
+    lg.run(generations=1)
+    r = lg.registry
+    first = [m for m in r.matches() if m.games == 10]
+    extra = [m for m in r.matches() if m.games != 10]
+    # the support of the mix solved on the first matches alone
+    support = MetaGame.of(r.players(Side.jack), r.players(Side.police), first).solve().weights
+    inMix = {side: {i for i, w in support[side].items() if w > MIN_WEIGHT} for side in Side}
+    assert {(m.jackId, m.policeId) for m in extra} == {(j, p) for j in inMix[Side.jack] for p in inMix[Side.police]}
+    assert all(m.games == 20 and m.seed == matches.matchSeed(m.jackId, m.policeId) + 10 for m in extra)
+
+    lg.run(generations=1)  # pairs topped up once aren't again
+    played: dict[tuple[int, int], int] = {}
+    for m in lg.registry.matches():
+        played[(m.jackId, m.policeId)] = played.get((m.jackId, m.policeId), 0) + m.games
+    assert set(played.values()) <= {10, 30} and 30 in played.values()
     lg = newLeague(tmp_path / "small-epoch", budget=3000, epoch=1000)
     lg.run(generations=1)
     assert lg.fakeTrainer.calls[0].config.epoch == 1000

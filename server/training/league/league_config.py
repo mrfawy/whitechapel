@@ -56,6 +56,7 @@ class LeagueConfig:
     curriculumShare: float = option(0.5, "share of a struggling main exploiter's games against past mains")
     exploiterTimeout: int = option(2, "runs after which a main exploiter joins and resets anyway")
     leagueResetChance: float = option(0.25, "chance a league exploiter resets to the base network after it joins")
+    progressPlots: bool = option(True, "draw the progress plots in TensorBoard every generation")
 
     @property
     def folder(self) -> Path:

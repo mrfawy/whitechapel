@@ -6,6 +6,7 @@ import random
 from collections.abc import Callable
 
 import numpy as np
+import torch
 from tianshou.env import SubprocVectorEnv
 
 from rl.episode import Episode
@@ -36,8 +37,17 @@ def envFactory(
 def vectorEnv(makeEnv: EnvFactory, n: int) -> SubprocVectorEnv:
     """`n` envs in worker processes, started with spawn, not fork: a forked worker
     that runs PyTorch (a network opponent) can deadlock on locks copied from the
-    parent once the parent has used PyTorch itself."""
-    return SubprocVectorEnv([makeEnv for _ in range(n)], context="spawn")
+    parent once the parent has used PyTorch itself. Each worker runs PyTorch on
+    one thread (`inWorker`)."""
+    return SubprocVectorEnv([functools.partial(inWorker, makeEnv) for _ in range(n)], context="spawn")
+
+
+def inWorker(makeEnv: EnvFactory) -> SingleAgentEnv:
+    """A worker's env, with PyTorch on one thread: by default every worker's
+    opponent network would use a thread per core, and n workers on n cores
+    would fight over them (on the 8-core training machine, a load of 22)."""
+    torch.set_num_threads(1)
+    return makeEnv()
 
 
 def randomRate(makeEnv: EnvFactory, side: Side, metric: Metric, episodes: int, seed: int = 10_000) -> float:

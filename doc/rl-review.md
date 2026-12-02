@@ -82,7 +82,9 @@ He does **not** model what the police think. That would be a later refinement.
 
 Illegal actions are **masked** inside the network itself, so they get probability 0 whatever the training library does, and the game raises if one is ever played (R1).
 
-**Speed** (P1): the belief filter is most of the cost of a game. It is skipped when nobody reads it (Jack training against police bots that don't use it), which makes those games 12× faster. Vectorising the filter gained only 20%, so it stays readable, and training scales with more cores instead.
+**Speed** (P1): the belief filter is most of the cost of a game. It is skipped when nobody reads it (Jack training against police bots that don't use it), which makes those games 12× faster. Vectorising the filter gained only 20%, so it stays readable, and training scales with more cores instead:
+- **Training:** the games run in worker processes, one per core, each running PyTorch on a single thread. Left to its default, every worker's opponent network would start a thread per core, and the workers would fight over the cores.
+- **Matches:** the league's matches are independent and their seeds are fixed, so they also play in worker processes, one match per core at a time. A whole game against a network that reads the belief takes about a minute, so a generation's matches would take longer than its training if played one by one.
 
 ## 3. The networks (R3)
 
@@ -270,7 +272,7 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 
 **Unattended by design:** every step is recorded as it happens: each run, probe, check match and reset decision, each snapshot joining, each match. After a crash or reboot the league resumes where it stopped and never redoes finished work. It runs for days without anyone watching, until stopped.
 
-**Cost:** each generation has six training runs (per side a main and two exploiters), the main exploiters' probes and check matches, then the new snapshots' matches against the other side's population. Police training runs at the belief filter's speed, and so does Jack's whenever the opponent reads the belief.
+**Cost:** each generation has six training runs (per side a main and two exploiters), the main exploiters' probes and check matches, then the new snapshots' matches against the other side's population. Matches and probes play in parallel, one per core. Police training runs at the belief filter's speed, and so does Jack's whenever the opponent reads the belief.
 
 **Design first, then a big network:** the league's rules are settled with a small, fast network (a plain GNN, 2 layers) and short budgets, so a warm-up and several generations take hours. Only once the progress plots show a healthy league does the slower, larger network (GATv2) get its days-long run.
 
@@ -531,6 +533,7 @@ Where the ideas come from: the plain idea first, then the sources. ★ = start h
 
 The commands are listed by `make help` (in `server/` and at the top level). The essentials:
 - **Warm-up, then the league, on the training machine:** `make remote-push`, then `make remote-league LEAGUE=<name> CURRICULUM=<warm-up> NET=<kind> IMPORTS="<seed networks>"`. The same command resumes after a crash.
+- **A fast run, to check the pipeline** (section 6): a small network and short runs, e.g. `make remote-league LEAGUE=fast1 CURRICULUM=warmup-gnn2 NET=gnn LAYERS=2 HIDDEN=32 BUDGET=20000`. Judge it by the progress plots (`make remote-report LEAGUE=fast1`).
 - **Watch:** TensorBoard on the training machine (http://192.168.10.72:6006; the progress plots of section 7 are under Images), `make remote-status LEAGUE=<name>`, and `make remote-report LEAGUE=<name>` for the progress plots as PNG files (in `server/training/leagues/<name>/report/`).
 - **The result:** `make remote-best LEAGUE=<name>` pulls the two networks to deploy; `make remote-pull` brings back everything else.
 - **Compare versions:** `make showdown LEAGUES="<a> <b>"`.

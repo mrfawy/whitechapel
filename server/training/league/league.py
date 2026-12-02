@@ -14,6 +14,7 @@ from training.league.exploitation import exploited, struggling
 from training.league.league_config import LeagueConfig
 from training.league.league_curves import LeagueCurves
 from training.league.league_train_request import LeagueTrainRequest
+from training.league.match_job import MatchJob
 from training.league.match_player import MatchPlayer
 from training.league.meta_game import MetaGame
 from training.league.mixes import MIN_WEIGHT, curriculumWeights, exploiterMix, mainMix, verificationWeights
@@ -70,16 +71,16 @@ class League:
         config: LeagueConfig,
         registry: Registry,
         trainer: Trainer[LeagueTrainRequest] = train.run,
-        playMatch: MatchPlayer = matches.play,
+        playMatches: MatchPlayer = matches.playJobs,
         makePolicy: PolicyMaker = make,
     ):
         self.config, self.registry = config, registry
-        self.trainer, self.playMatch, self.makePolicy = trainer, playMatch, makePolicy
+        self.trainer, self.playMatches, self.makePolicy = trainer, playMatches, makePolicy
 
     def run(self, generations: int = 0):
         """Run `generations` generations (0: forever)."""
         self.bootstrap()
-        with LeagueCurves(paths.TB_LOGS / f"league-{self.config.name}") as curves:
+        with LeagueCurves(paths.TB_LOGS / f"league-{self.config.name}", self.config.progressPlots) as curves:
             done = 0
             while generations == 0 or done < generations:
                 self.generation(curves)
@@ -218,7 +219,7 @@ class League:
         target = self._newMain(generation, side.opponent)
         mixRate = self._mixRate(generation, side, target)
         opponents = self.registry.players(side.opponent)
-        probe = self._probe(generation, side, init, target)
+        probe = self._probes(generation, side, init, [target])[target.id]
         curriculum: dict[int, float] = {}
         if struggling(probe, mixRate, self.config.struggleShare):
             pastMains = [
@@ -226,7 +227,7 @@ class League:
                 for o in opponents
                 if o.kind == PlayerKind.network and o.role in (Role.main, None) and o.id != target.id
             ]
-            curriculum = curriculumWeights({o.id: self._probe(generation, side, init, o) for o in pastMains})
+            curriculum = curriculumWeights(self._probes(generation, side, init, pastMains))
         log.info(
             f"generation {generation.id}: {side.value} {Role.exploiter.value} probe: {probe:.0%} against "
             f"{target.name}, its side's mix {mixRate:.0%}" + (", with a curriculum" if curriculum else "")
@@ -244,7 +245,7 @@ class League:
         mixRate = verdict.mixRate if verdict is not None and verdict.mixRate is not None else None
         if mixRate is None:
             mixRate = self._mixRate(generation, side, target)
-        rate = self._probe(generation, side, self._pathOfRun(response), target)
+        rate = self._probes(generation, side, self._pathOfRun(response), [target])[target.id]
         hit = exploited(rate, mixRate, self.config.exploitGap)
         runs = self.registry.runsSinceReset(side, Role.exploiter, generation.id)
         joins = hit or runs >= self.config.exploiterTimeout
@@ -264,12 +265,17 @@ class League:
         jacks, police = (own, [target]) if side == Side.jack else ([target], own)
         return 1.0 - MetaGame.of(jacks, police, self.registry.matches()).payoff(target, mix)
 
-    def _probe(self, generation: Generation, side: Side, spec: str, opponent: Player) -> float:
-        """The win rate of `side`'s network `spec` against a league player, over an evaluation match."""
-        mine, theirs = self.makePolicy(side, spec), self.makePolicy(side.opponent, opponent.spec)
-        jack, police = (mine, theirs) if side == Side.jack else (theirs, mine)
-        res = self.playMatch(jack, police, self.config.evalGames, matches.probeSeed(generation.id, opponent.id))
-        return res.jackScore if side == Side.jack else 1.0 - res.jackScore
+    def _probes(self, generation: Generation, side: Side, spec: str, opponents: list[Player]) -> dict[int, float]:
+        """The win rates of `side`'s network `spec` against league players, by
+        player id, over an evaluation match each (played in parallel)."""
+        jobs = {}
+        for o in opponents:
+            jack, police = (spec, o.spec) if side == Side.jack else (o.spec, spec)
+            jobs[MatchJob(jack, police, self.config.evalGames, matches.probeSeed(generation.id, o.id))] = o.id
+        rates = {}
+        for job, res in self.playMatches(list(jobs), self.config.envs):
+            rates[jobs[job]] = res.jackScore if side == Side.jack else 1.0 - res.jackScore
+        return rates
 
     # ---------- the league exploiter ----------
 
@@ -377,17 +383,19 @@ class League:
     # ---------- matches, equilibrium, pruning ----------
 
     def _playMissing(self):
-        """A match for every active pair that hasn't met; each is recorded as soon
-        as it's played, so an interrupted round plays only what's left."""
+        """A match for every active pair that hasn't met, played in parallel;
+        each is recorded as soon as it's played, so an interrupted round plays
+        only what's left."""
+        jobs = {}
         for jack in self.registry.players(Side.jack):
             for police in self.registry.players(Side.police):
-                if self.registry.hasMatch(jack.id, police.id):
-                    continue
-                seed = matches.matchSeed(jack.id, police.id)
-                jackPolicy = self.makePolicy(Side.jack, jack.spec)
-                res = self.playMatch(jackPolicy, self.makePolicy(Side.police, police.spec), self.config.evalGames, seed)
-                self.registry.addMatch(jack.id, police.id, res.games, res.jackWins, res.arrests, seed)
-                log.info(f"  {jack.name} vs {police.name}: Jack won {res.jackWins}/{res.games}, {res.arrests} arrested")
+                if not self.registry.hasMatch(jack.id, police.id):
+                    seed = matches.matchSeed(jack.id, police.id)
+                    jobs[MatchJob(jack.spec, police.spec, self.config.evalGames, seed)] = (jack, police)
+        for job, res in self.playMatches(list(jobs), self.config.envs):
+            jack, police = jobs[job]
+            self.registry.addMatch(jack.id, police.id, res.games, res.jackWins, res.arrests, job.seed)
+            log.info(f"  {jack.name} vs {police.name}: Jack won {res.jackWins}/{res.games}, {res.arrests} arrested")
 
     def _table(self) -> MetaGame:
         """The meta-game of the active population (every pair must have played)."""

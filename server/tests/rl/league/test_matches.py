@@ -8,6 +8,7 @@ from rl.paths import SERVER, portable
 from rl.policies import make
 from rl.side import Side
 from training.league import matches
+from training.league.match_job import MatchJob
 
 
 def test_matches_are_reproducible():
@@ -30,3 +31,19 @@ def test_a_pairing_always_gets_the_same_seed():
 def test_a_match_is_a_jack_against_the_police():
     with pytest.raises(ValueError, match="a Jack against the police"):
         matches.play(make(Side.police, "random"), make(Side.jack, "random"), games=1, seed=1)
+
+
+def test_matches_in_worker_processes_give_the_same_results_as_one_by_one():
+    jobs = [
+        MatchJob("shortest_path", "random", games=2, seed=7),
+        MatchJob("evasive", "heuristic", games=2, seed=9),
+        MatchJob("wander", "random", games=1, seed=11),
+    ]
+    oneByOne = dict(matches.playJobs(jobs, workers=1))
+    parallel = dict(matches.playJobs(jobs, workers=3))
+    assert parallel == oneByOne and set(parallel) == set(jobs)
+    assert oneByOne[jobs[0]] == matches.play(make(Side.jack, "shortest_path"), make(Side.police, "random"), 2, 7)
+
+
+def test_a_probe_has_its_own_seeds():
+    assert matches.probeSeed(3, 12) == 50_030_012 != matches.matchSeed(3, 12)

@@ -89,7 +89,7 @@ def test_the_progress_figures_and_the_report(tmp_path):
 
 
 def test_tensorboard_shows_the_progress_plots_every_generation(tmp_path):
-    lg = newLeague(tmp_path, name="plots", score=networkVsBots)
+    lg = newLeague(tmp_path, name="plots", score=networkVsBots, progressPlots=True)
     lg.run(generations=2)
     events = tensorBoardEvents(tmp_path, "plots")
     assert set(events.Tags()["images"]) == {f"progress/{name}" for name in NAMES}

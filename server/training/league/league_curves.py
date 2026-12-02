@@ -15,8 +15,9 @@ class LeagueCurves:
     """The league's TensorBoard curves (training/logs/tb/league-<name>/), one
     point per generation. A context manager: the writer closes at the end."""
 
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, plots: bool = True):
         self.writer = SummaryWriter(str(folder))
+        self.plots = plots  # the progress plots as images, besides the scalars
 
     def __enter__(self) -> "LeagueCurves":
         return self
@@ -60,8 +61,9 @@ class LeagueCurves:
             self._exploiters(registry, g, side)
         if gains:
             w.add_scalar("psro/nash_conv", sum(gains.values()), g)  # NashConv: both sides' gains
-        for name, figure in progressFigures(registry).items():  # TensorBoard's images, a slider per generation
-            w.add_figure(f"progress/{name}", figure, g)
+        if self.plots:
+            for name, figure in progressFigures(registry).items():  # TensorBoard's images, a slider per generation
+                w.add_figure(f"progress/{name}", figure, g)
         w.flush()
 
     def _exploiters(self, registry: Registry, g: int, side: Side) -> None:

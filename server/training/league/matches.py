@@ -1,10 +1,17 @@
 """Evaluation matches: whole games between a Jack and a police policy, on fixed seeds."""
 
+import multiprocessing
+from collections.abc import Iterator
+from concurrent.futures import Future, ProcessPoolExecutor, as_completed
+
+import torch
+
 from rl.env import WhitechapelEnv
 from rl.outcome import Outcome
-from rl.policies import Policy
+from rl.policies import Policy, make
 from rl.side import Side
 from rl.whole_game import playWholeGame
+from training.league.match_job import MatchJob
 from training.league.match_result import MatchResult
 
 
@@ -34,3 +41,34 @@ def play(jack: Policy, police: Policy, games: int, seed: int) -> MatchResult:
         wins += game.outcome.jackWon
         arrests += game.outcome == Outcome.JACK_ARRESTED
     return MatchResult(games, wins, arrests)
+
+
+def playJob(job: MatchJob) -> MatchResult:
+    """One match, its policies made from the players' specs."""
+    return play(make(Side.jack, job.jackSpec), make(Side.police, job.policeSpec), job.games, job.seed)
+
+
+def playJobs(jobs: list[MatchJob], workers: int) -> Iterator[tuple[MatchJob, MatchResult]]:
+    """The matches, `workers` at a time in worker processes, each yielded as it
+    finishes (in any order). Games are the cost of a league round (about a
+    minute each against a network that reads the belief), and the matches are
+    independent, with fixed seeds, so they play in parallel with the same
+    results as one by one. Workers start with spawn (as the training workers
+    do) and run PyTorch on one thread each."""
+    if workers <= 1 or len(jobs) <= 1:
+        for job in jobs:
+            yield job, playJob(job)
+        return
+    context = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(min(workers, len(jobs)), mp_context=context, initializer=_oneThread) as pool:
+        futures: dict[Future[MatchResult], MatchJob] = {pool.submit(playJob, job): job for job in jobs}
+        try:
+            for future in as_completed(futures):
+                yield futures[future], future.result()
+        finally:
+            for future in futures:
+                future.cancel()
+
+
+def _oneThread():
+    torch.set_num_threads(1)

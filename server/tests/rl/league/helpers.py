@@ -94,6 +94,7 @@ def newLeague(
     """A league in tmp_path/league (or `location`) with scripted matches and
     training, making each player's policy once; its registry is open."""
     config.setdefault("evalGames", 10)
+    config.setdefault("progressPlots", False)  # drawing them is slow; test_progress.py turns them on
     for side, option in ((Side.jack, "baseJack"), (Side.police, "basePolice")):
         if option not in config:
             base = tmp_path / "base" / f"{side.value}.pt"

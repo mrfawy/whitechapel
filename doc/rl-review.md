@@ -19,7 +19,7 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 ## Where we are
 
 - **The design below is built and tested,** including the league's three roles (section 6) and its progress plots (section 7).
-- **On the training machine** (`srv`, no GPU): **the fast run `fast1`,** a whole pipeline from scratch, on a small network (a plain GNN, 2 layers, 32 wide) with 20k-decision runs:
+- **On the training machine** (`srv`, no GPU): **the fast run `fast1`,** a whole pipeline from scratch, on a small network (a plain GNN, 2 layers, 32 wide) with the default 50k-decision runs. A 20k budget proved too short in the league: the league exploiters gained nothing on the mix they trained against, and the mains' strength stayed flat. The warm-up's first task is learned in 20k decisions; a best response to a changing mix of opponents, over whole games, needs more.
   - first its warm-up `warmup-gnn2x32`;
   - then the league with the three roles, from the bots alone (no imports), until its progress plots say it has stopped learning (section 7).
 - **Next:**
@@ -271,7 +271,7 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 
 **Cost:** each generation has six training runs (per side a main and two exploiters), the main exploiters' probes and check matches, then the new snapshots' matches against the other side's population. Matches and probes play in parallel, one per core. Police training runs at the belief filter's speed, and so does Jack's whenever the opponent reads the belief.
 
-**Design first, then a big network:** the league's rules are settled with a small, fast network (a plain GNN, 2 layers) and short budgets, so a warm-up and several generations take hours. Only once the progress plots show a healthy league does the slower, larger network (GATv2) get its days-long run.
+**Design first, then a big network:** the league's rules are settled with a small, fast network (a plain GNN, 2 layers), so a warm-up and several generations take hours. Only once the progress plots show a healthy league does the slower, larger network (GATv2) get its days-long run.
 
 **Missing decision:** Jack doesn't yet choose where to kill or when (the murder spot and the Time of the Crime are random, G5). That is part of his strategy, since it starts his trail home, so it's a candidate for later.
 
@@ -309,7 +309,7 @@ The league runs for days, so the question that matters is whether it is still le
 - **How to read it:**
   - **Falling towards 0:** a best response finds less and less to exploit, so the league converges.
   - **High and flat:** the mix still has holes, but the league isn't closing them.
-  - It is a lower bound (a 20k-decision run is only an approximate best response), so its trend counts more than its level.
+  - It is a lower bound (a 50k-decision run is only an approximate best response), so its trend counts more than its level.
 
 **3. The Nash mix by kind of player** (`progress/jack_nash_by_role`, `progress/police_nash_by_role`): are our networks the strongest players yet?
 - **What it shows:** each generation's Nash mix (the mix a perfect player would use against this population), summed into bots, imports, mains, main exploiters and league exploiters, as stacked areas.
@@ -596,7 +596,7 @@ Where the ideas come from: the plain idea first, then the sources. ★ = start h
 
 The commands are listed by `make help` (in `server/` and at the top level). The essentials:
 - **Warm-up, then the league, on the training machine:** `make remote-push`, then `make remote-league LEAGUE=<name> CURRICULUM=<warm-up> NET=<kind> LAYERS=<n> HIDDEN=<width>`, with `IMPORTS="<checkpoints>"` to start the population with an earlier league's mains. The same command resumes after a crash.
-- **A fast run, to check the pipeline** (section 6): a small network and short runs, e.g. `make remote-league LEAGUE=fast1 CURRICULUM=warmup-gnn2x32 NET=gnn LAYERS=2 HIDDEN=32 BUDGET=20000`. Judge it by the progress plots (`make remote-report LEAGUE=fast1`).
+- **A fast run, to check the pipeline** (section 6): a small network and short runs, e.g. `make remote-league LEAGUE=fast1 CURRICULUM=warmup-gnn2x32 NET=gnn LAYERS=2 HIDDEN=32` (league runs train the default budget, 50k decisions). Judge it by the progress plots (`make remote-report LEAGUE=fast1`).
 - **Watch:** TensorBoard on the training machine (http://192.168.10.72:6006; the progress plots of section 7 are under Images), `make remote-status LEAGUE=<name>`, and `make remote-report LEAGUE=<name>` for the progress plots as PNG files (in `server/training/leagues/<name>/report/`).
 - **The result:** `make remote-best LEAGUE=<name>` pulls the two networks to deploy; `make remote-pull` brings back everything else.
 - **Compare versions:** `make showdown LEAGUES="<a> <b>"`.

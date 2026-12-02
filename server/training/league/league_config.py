@@ -29,7 +29,8 @@ class LeagueConfig:
     trainEval: int = option(SHORT_RUN_EVAL_EPISODES, "games per evaluation inside a training run")
     evalGames: int = option(20, "games per evaluation match (the meta-game table)")
     maxNetworks: int = option(
-        20, "networks kept per side (bots, the latest main and each exploiter's latest snapshot are never pruned)"
+        20,
+        "networks kept per side (bots, imports, the latest main and each exploiter's latest snapshot are never pruned)",
     )
     pruneAfter: int = option(
         3, "only a network outside the Nash mix now and at the start of this many generations is pruned"

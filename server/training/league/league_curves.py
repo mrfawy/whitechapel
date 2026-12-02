@@ -4,9 +4,11 @@ from torch.utils.tensorboard import SummaryWriter
 
 from rl.side import Side
 from training.league.equilibrium import Equilibrium
+from training.league.match_totals import MatchTotals
 from training.league.meta_game import MetaGame
 from training.league.mixes import MIN_WEIGHT
 from training.league.models import PlayerKind, Role
+from training.league.progress import exploitability, strength
 from training.league.progress_plots import progressFigures
 from training.league.registry import Registry
 
@@ -28,11 +30,16 @@ class LeagueCurves:
     def record(self, registry: Registry, generation: int, equilibrium: Equilibrium, table: MetaGame) -> None:
         """The curves at the end of `generation`, from its equilibrium and table."""
         g, w = generation, self.writer
-        # PSRO's exploitability estimate: how much each new main gains on the mix it trained against
+        # how much each new main gains on the mix it trained against (half its games)
         startMix = registry.startMix(g)
         gains = {}
         if startMix:
             gains = {side: table.gain(self._latest(registry, side, Role.main), startMix) for side in Side}
+        # PSRO's exploitability: how much each league exploiter, a pure best response, gains on that mix
+        exploits = dict(
+            zip(Side, next((r[1:] for r in exploitability(registry) if r[0] == g), (None, None)), strict=True)
+        )
+        totals = MatchTotals(registry.matches())
         w.add_scalar("league/value", equilibrium.value, g)
         for side in Side:
             members = registry.players(side)
@@ -58,9 +65,17 @@ class LeagueCurves:
                     w.add_scalar(f"yardstick/{side.value}_vs_{opponent.name}", table.winRate(main, opponent), g)
             if gains:
                 w.add_scalar(f"psro/{side.value}_main_gain", gains[side], g)
+            if exploits[side] is not None:
+                w.add_scalar(f"psro/{side.value}_exploitability", exploits[side], g)
+            point = strength(registry, totals, main)
+            if point.games:  # the fixed pool: the other side's bots and imports
+                w.add_scalar(f"strength/{side.value}_main", point.rate, g)
             self._exploiters(registry, g, side)
-        if gains:
-            w.add_scalar("psro/nash_conv", sum(gains.values()), g)  # NashConv: both sides' gains
+        found = [gain for gain in exploits.values() if gain is not None]
+        if len(found) == 2:  # NashConv: both best responses' gains (the mains' without league exploiters)
+            w.add_scalar("psro/nash_conv", sum(found), g)
+        elif gains:
+            w.add_scalar("psro/nash_conv", sum(gains.values()), g)
         if self.plots:
             for name, figure in progressFigures(registry).items():  # TensorBoard's images, a slider per generation
                 w.add_figure(f"progress/{name}", figure, g)

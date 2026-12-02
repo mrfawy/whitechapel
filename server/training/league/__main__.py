@@ -21,6 +21,7 @@ from training.curriculum.curriculum import Curriculum
 from training.league.deployment import export
 from training.league.league import League
 from training.league.league_config import LeagueConfig
+from training.league.progress import summary
 from training.league.progress_plots import writeReport
 from training.league.registry import Registry
 from training.league.standings import standings
@@ -75,6 +76,7 @@ def main(argv: list[str] | None = None) -> None:
         elif args.report:
             for path in writeReport(registry, config.folder / "report"):
                 print(path)
+            print(summary(registry))
         else:
             League(config, registry).run(args.generations)
 

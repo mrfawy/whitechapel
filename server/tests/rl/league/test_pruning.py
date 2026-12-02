@@ -65,12 +65,12 @@ def test_pruning_drops_only_networks_settled_outside_the_mix_lowest_rated_first(
     r = lg.registry
     latest = addChampion(r, Side.jack, "latest")
     bot = r.addPlayer(Side.jack, PlayerKind.bot, "evasive")
-    inLow = r.addPlayer(Side.jack, PlayerKind.network, "in-low", path="in-low.pt")
-    inHigh = r.addPlayer(Side.jack, PlayerKind.network, "in-high", path="in-high.pt")
-    outHigh = r.addPlayer(Side.jack, PlayerKind.network, "out-high", path="out-high.pt")
-    outLow = r.addPlayer(Side.jack, PlayerKind.network, "out-low", path="out-low.pt")
-    lately = r.addPlayer(Side.jack, PlayerKind.network, "lately-in", path="lately-in.pt")
-    newcomer = r.addPlayer(Side.jack, PlayerKind.network, "newcomer", path="newcomer.pt")
+    inLow = r.addPlayer(Side.jack, PlayerKind.network, "in-low", path="in-low.pt", role=Role.main)
+    inHigh = r.addPlayer(Side.jack, PlayerKind.network, "in-high", path="in-high.pt", role=Role.main)
+    outHigh = r.addPlayer(Side.jack, PlayerKind.network, "out-high", path="out-high.pt", role=Role.main)
+    outLow = r.addPlayer(Side.jack, PlayerKind.network, "out-low", path="out-low.pt", role=Role.main)
+    lately = r.addPlayer(Side.jack, PlayerKind.network, "lately-in", path="lately-in.pt", role=Role.main)
+    newcomer = r.addPlayer(Side.jack, PlayerKind.network, "newcomer", path="newcomer.pt", role=Role.main)
     old = {bot.id: 0.5, inLow.id: 0.3, inHigh.id: 0.2, outHigh.id: 0.0, outLow.id: 0.0, latest.id: 0.0}
     generation = startMixes(
         r,
@@ -131,7 +131,7 @@ def test_pruning_counts_only_networks(tmp_path):
     lg = newLeague(tmp_path, maxNetworks=2, pruneAfter=1)
     r = lg.registry
     bots = [r.addPlayer(Side.police, PlayerKind.bot, name) for name in names(Side.police)]
-    first = r.addPlayer(Side.police, PlayerKind.network, "first", path="first.pt")
+    first = r.addPlayer(Side.police, PlayerKind.network, "first", path="first.pt", role=Role.main)
     latest = addChampion(r, Side.police, "latest")
     jack = r.addPlayer(Side.jack, PlayerKind.network, "jack", path="jack.pt")
     everyone = bots + [first, latest]

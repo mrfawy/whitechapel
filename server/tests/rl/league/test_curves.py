@@ -12,6 +12,7 @@ from tests.rl.league.helpers import exploitersBeatTheMains, networkVsBots, newLe
 from training.league.meta_game import MetaGame
 from training.league.mixes import MIN_WEIGHT
 from training.league.models import PlayerKind, Role
+from training.league.progress import exploitability
 
 
 def test_tensorboard_records_the_league_curves(tmp_path):
@@ -32,6 +33,7 @@ def test_tensorboard_records_the_league_curves(tmp_path):
         expected |= {f"main/{side.value}_rating", f"main/{side.value}_worst_case"}
         expected |= {f"yardstick/{side.value}_vs_{name}" for name in names(side.opponent)}
         expected |= {f"psro/{side.value}_main_gain", f"exploit/{side.value}_league_exploiter_vs_mix"}
+        expected |= {f"psro/{side.value}_exploitability", f"strength/{side.value}_main"}
         expected |= {
             f"exploit/{side.value}_{name}"
             for name in ("main_exploiter_check", "mix_vs_main", "main_exploiter_probe")
@@ -71,9 +73,13 @@ def test_tensorboard_records_the_league_curves(tmp_path):
     table = MetaGame.of(r.players(Side.jack), r.players(Side.police), r.matches())
     gains = [table.gain(present(r.latestChampion(side)), r.startMix(2)) for side in Side]
     assert [last(f"psro/{side.value}_main_gain") for side in Side] == pytest.approx(gains, abs=1e-6)
-    assert last("psro/nash_conv") == pytest.approx(sum(gains), abs=1e-6)
     assert [e.step for e in events.Scalars("psro/nash_conv")] == [1, 2]
     assert all(last(f"yardstick/police_vs_{name}") == pytest.approx(0.8) for name in names(Side.jack))
+    # against the fixed pool (the other side's bots): Jack 80% and 30%, the police hold every Jack bot to 20%
+    assert last("strength/jack_main") == pytest.approx(0.55) and last("strength/police_main") == pytest.approx(0.8)
+    exploits = {g: (jack, police) for g, jack, police in exploitability(r)}
+    assert [last(f"psro/{side.value}_exploitability") for side in Side] == pytest.approx(list(exploits[2]))
+    assert last("psro/nash_conv") == pytest.approx(sum(exploits[2]), abs=1e-6)
 
 
 def test_tensorboard_without_exploiters_records_no_exploiter_curves(tmp_path):

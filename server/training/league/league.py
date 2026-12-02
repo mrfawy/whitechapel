@@ -57,7 +57,7 @@ class League:
       5. every pair that hasn't met plays a match; prune each side towards
          `maxNetworks` networks (only those outside the Nash mix for
          `pruneAfter` generations, lowest rated first; never the bots, the
-         latest main or either exploiter's latest snapshot); solve again
+         imports, the latest main or either exploiter's latest snapshot); solve again
     A snapshot is the network at the end of its training run. Every step is
     recorded in the registry (each run, probe, check and reset decision), so
     the league resumes after a crash and makes the same decisions.
@@ -416,11 +416,12 @@ class League:
     def _prune(self, side: Side, equilibrium: Equilibrium, generation: Generation):
         """Retire the networks `pruning.pruned` picks for the side: settled
         outside the equilibrium mix now and at the start of each of the last
-        `pruneAfter` generations; never a bot, the latest main or either
-        exploiter's latest snapshot."""
+        `pruneAfter` generations; never a bot, an import, the latest main or
+        either exploiter's latest snapshot."""
         networks = [p for p in self.registry.players(side) if p.kind == PlayerKind.network]
         latest = (self.registry.latestChampion(side, role) for role in Role)
-        protected = {p.id for p in latest if p is not None}
+        imports = (p for p in networks if p.role is None)  # with the bots, the fixed pool progress is measured against
+        protected = {p.id for p in latest if p is not None} | {p.id for p in imports}
         weights, ratings = equilibrium.weights[side], equilibrium.ratings[side]
         recent = [self.registry.startMix(g) for g in range(generation.id, generation.id - self.config.pruneAfter, -1)]
         for p in pruned(networks, protected, weights, ratings, recent, self.config.maxNetworks):

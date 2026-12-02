@@ -56,9 +56,16 @@ class Registry:
         path: str | None = None,
         parent: int | None = None,
         generation: int | None = None,
+        role: Role | None = None,
     ) -> Player:
         player = Player(
-            side=Side(side), kind=PlayerKind(kind), name=name, path=path, parentId=parent, generation=generation
+            side=Side(side),
+            kind=PlayerKind(kind),
+            name=name,
+            path=path,
+            parentId=parent,
+            generation=generation,
+            role=role,
         )
         self.session.add(player)
         self._commit()

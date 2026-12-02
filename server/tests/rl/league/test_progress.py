@@ -4,22 +4,44 @@ import pytest
 
 pytest.importorskip("tianshou")  # needs the train group
 
+from rl.policies import names
 from rl.side import Side
-from tests.present import present
 from tests.rl.league.helpers import (
     byStrength,
+    isLeagueExploiter,
+    isNetwork,
     laterChampionsAreStronger,
     networks,
     networkVsBots,
     newLeague,
+    penniesScore,
+    saveCheckpoint,
     tensorBoardEvents,
 )
-from training.league.meta_game import MetaGame
-from training.league.models import PlayerKind
-from training.league.progress import SENSIBLE_BOT, botReference, nashRows, ratingPoints, sensibleBot
+from training.league.models import Role
+from training.league.progress import (
+    CATEGORIES,
+    exploitability,
+    nashByCategory,
+    nashRows,
+    pool,
+    referenceStrength,
+    strengthPoints,
+    summary,
+)
 from training.league.progress_plots import progressFigures, writeReport
+from training.league.strength_point import StrengthPoint
 
-NAMES = [f"{side.value}_{plot}" for side in Side for plot in ("nash_mix", "ratings", "vs_bot")]
+NAMES = [
+    "jack_strength",
+    "police_strength",
+    "exploitability",
+    "jack_nash_by_role",
+    "police_nash_by_role",
+    "jack_nash_mix",
+    "police_nash_mix",
+    "payoff",
+]
 
 
 def test_the_nash_rows_are_the_mix_each_generation_ended_with_over_every_player_id(tmp_path):
@@ -45,36 +67,117 @@ def test_a_new_league_has_one_nash_row_from_its_bootstrap(tmp_path):
     lg.bootstrap()
     ids, rows = nashRows(lg.registry, Side.jack)
     assert len(ids) == 4 and [g for g, _ in rows] == [0] and sum(rows[0][1]) == pytest.approx(1.0)
+    ((generation, sums),) = nashByCategory(lg.registry, Side.jack)
+    assert generation == 0 and sums == pytest.approx({**dict.fromkeys(CATEGORIES, 0.0), "bots": 1.0})
 
 
-def test_rating_points_are_every_snapshot_with_its_rating_and_its_rate_against_the_sensible_bot(tmp_path):
-    lg = newLeague(tmp_path, score=networkVsBots, maxNetworks=1, pruneAfter=1)
+def test_the_nash_mix_by_role_sums_each_generations_weights_by_kind_of_player(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
     lg.run(generations=3)
-    r = lg.registry
-    table = MetaGame.of(r.players(Side.jack), r.players(Side.police), r.matches())
     for side in Side:
-        points = ratingPoints(r, side)
-        snapshots = [p for p in r.players(side, activeOnly=False) if p.role is not None]
-        assert [p.playerId for p in points] == [s.id for s in snapshots]
-        bot = r.player(present(sensibleBot(r, side.opponent)))
-        assert bot.name == SENSIBLE_BOT[side.opponent]
-        for point, snapshot in zip(points, snapshots, strict=True):
-            assert (point.generation, point.role, point.rating) == (snapshot.generation, snapshot.role, snapshot.rating)
-            assert point.active == snapshot.active
-            if snapshot.active:
-                assert point.vsBot == pytest.approx(table.winRate(snapshot, bot))
-        assert any(not p.active for p in points)  # pruned ones stay on the plot
-    assert all(p.vsBot == pytest.approx(0.3) for p in ratingPoints(r, Side.jack))  # Jack networks vs heuristic
-    assert all(p.vsBot == pytest.approx(0.8) for p in ratingPoints(r, Side.police))  # police networks vs evasive
+        rows = nashByCategory(lg.registry, side)
+        assert [g for g, _ in rows] == [0, 1, 2, 3]
+        assert all(list(sums) == CATEGORIES and sum(sums.values()) == pytest.approx(1.0) for _, sums in rows)
+        assert rows[0][1]["bots"] == pytest.approx(1.0) and rows[-1][1]["bots"] == pytest.approx(0.0)
 
 
-def test_the_reference_is_the_sides_sensible_bot(tmp_path):
-    lg = newLeague(tmp_path, score=networkVsBots)
+def test_the_fixed_pool_is_the_other_sides_bots_and_imports(tmp_path):
+    imported = saveCheckpoint(tmp_path / "seeds" / "old-police.pt", Side.police)
+    lg = newLeague(tmp_path, imports=[str(imported)])
     lg.run(generations=1)
     r = lg.registry
-    evasive = next(p for p in r.players(Side.jack) if p.kind == PlayerKind.bot and p.name == "evasive")
-    rating, vsHeuristic = botReference(r, Side.jack)
-    assert rating == pytest.approx(evasive.rating) and vsHeuristic == pytest.approx(0.3)  # pennies: evasive 30%
+    assert [p.name for p in pool(r, Side.jack)] == names(Side.police) + ["import-old-police"]
+    assert [p.name for p in pool(r, Side.police)] == names(Side.jack)
+
+
+def test_strength_is_each_snapshots_record_against_the_fixed_pool(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots)
+    lg.run(generations=2)
+    r = lg.registry
+    for side in Side:
+        points = strengthPoints(r, side)
+        assert [p.playerId for p in points] == [p.id for p in networks(r, side, activeOnly=False)]
+        assert {Role.main, Role.leagueExploiter} <= {p.role for p in points}
+        expected = 0.55 if side == Side.jack else 0.8  # Jack networks: 80% and 30% against the police bots
+        assert all(p.rate == pytest.approx(expected) and p.games == 10 * len(pool(r, side)) for p in points)
+        assert all(p.interval[0] < p.rate < p.interval[1] for p in points)
+    # the sensible bots against the same pools: evasive 90% and 30%; heuristic holds the Jack bots to 22.5%
+    assert referenceStrength(r, Side.jack) == pytest.approx(0.6)
+    assert referenceStrength(r, Side.police) == pytest.approx(0.775)
+
+
+def test_a_strength_interval_is_wilsons():
+    assert StrengthPoint(1, 1, Role.main, 0, 0, True).interval == (0.0, 1.0)
+    low, high = StrengthPoint(1, 1, Role.main, 0, 20, True).interval
+    assert low == 0.0 and high == pytest.approx(0.161, abs=0.001)
+    low, high = StrengthPoint(1, 1, Role.main, 10, 20, True).interval
+    assert (low, high) == (pytest.approx(0.299, abs=0.001), pytest.approx(0.701, abs=0.001))
+
+
+def leagueExploitersWin(jack: str, police: str) -> float:
+    """The bots play pennies; a league exploiter wins 90% of its games; other networks are even."""
+    if isLeagueExploiter(jack):
+        return 0.9
+    if isLeagueExploiter(police):
+        return 0.1
+    if isNetwork(jack) or isNetwork(police):
+        return 0.5
+    return penniesScore(jack, police)
+
+
+def test_exploitability_is_what_each_league_exploiter_gains_on_its_start_mix(tmp_path):
+    lg = newLeague(tmp_path, score=leagueExploitersWin)
+    lg.run(generations=1)
+    # generation 1 starts from the bots' pennies equilibrium, where Jack wins 48%: the Jack
+    # league exploiter wins 90% against the police mix, the police one 90% against Jack's
+    ((generation, jack, police),) = exploitability(lg.registry)
+    assert generation == 1
+    assert jack == pytest.approx(0.9 - 0.48) and police == pytest.approx(0.9 - 0.52)
+
+
+def test_without_league_exploiters_there_is_no_exploitability(tmp_path):
+    lg = newLeague(tmp_path, leagueExploiters=False)
+    lg.run(generations=1)
+    assert exploitability(lg.registry) == [(1, None, None)]
+
+
+def test_imports_are_never_pruned(tmp_path):  # they are part of the fixed pool
+    imported = saveCheckpoint(tmp_path / "seeds" / "old-jack.pt", Side.jack)
+    lg = newLeague(
+        tmp_path, score=byStrength(laterChampionsAreStronger), imports=[str(imported)], maxNetworks=0, pruneAfter=1
+    )
+    lg.run(generations=4)
+    r = lg.registry
+    assert next(p for p in networks(r, Side.jack, activeOnly=False) if p.role is None).active
+    assert len(networks(r, Side.jack)) < len(networks(r, Side.jack, activeOnly=False))  # others were pruned
+
+
+def test_the_summary_waits_for_enough_generations_then_says_whether_the_league_learns(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
+    lg.run(generations=2)
+    assert summary(lg.registry).splitlines()[-1] == "verdict: too early to tell (fewer than 4 generations)"
+    lg.run(generations=2)
+    text = summary(lg.registry)
+    assert text.splitlines()[0].startswith("jack: main against its fixed pool")
+    assert "of its Nash mix on the last 3 generations" in text
+    assert text.splitlines()[-1] == "verdict: still learning"  # the newest snapshots hold the Nash mix
+
+
+def networksNeverBeatTheBots(jack: str, police: str) -> float:
+    """The bots play pennies; every network loses to every bot and draws with networks."""
+    if isNetwork(jack) and isNetwork(police):
+        return 0.5
+    if isNetwork(jack):
+        return 0.0
+    if isNetwork(police):
+        return 1.0
+    return penniesScore(jack, police)
+
+
+def test_the_summary_calls_a_league_that_stopped_learning_stalling(tmp_path):
+    lg = newLeague(tmp_path, score=networksNeverBeatTheBots)
+    lg.run(generations=4)
+    assert summary(lg.registry).splitlines()[-1].startswith("verdict: stalling")
 
 
 def test_the_progress_figures_and_the_report(tmp_path):
@@ -84,8 +187,9 @@ def test_the_progress_figures_and_the_report(tmp_path):
     assert list(figures) == NAMES
     assert all(figure.axes for figure in figures.values())
     written = writeReport(lg.registry, tmp_path / "report")
-    assert [p.name for p in written] == [f"{name}.png" for name in NAMES]
-    assert all(p.stat().st_size > 1000 for p in written)
+    assert [p.name for p in written] == [f"{name}.png" for name in NAMES] + ["summary.txt"]
+    assert all(p.stat().st_size > 1000 for p in written[:-1])
+    assert written[-1].read_text() == summary(lg.registry) + "\n"
 
 
 def test_tensorboard_shows_the_progress_plots_every_generation(tmp_path):
@@ -93,5 +197,4 @@ def test_tensorboard_shows_the_progress_plots_every_generation(tmp_path):
     lg.run(generations=2)
     events = tensorBoardEvents(tmp_path, "plots")
     assert set(events.Tags()["images"]) == {f"progress/{name}" for name in NAMES}
-    assert [e.step for e in events.Images("progress/jack_nash_mix")] == [1, 2]
-    assert len(networks(lg.registry, Side.jack)) >= 2
+    assert [e.step for e in events.Images("progress/jack_strength")] == [1, 2]

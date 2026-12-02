@@ -77,7 +77,7 @@ def test_tensorboard_records_the_league_curves(tmp_path):
     assert all(last(f"yardstick/police_vs_{name}") == pytest.approx(0.8) for name in names(Side.jack))
     # against the fixed pool (the other side's bots): Jack 80% and 30%, the police hold every Jack bot to 20%
     assert last("strength/jack_main") == pytest.approx(0.55) and last("strength/police_main") == pytest.approx(0.8)
-    exploits = {g: (jack, police) for g, jack, police in exploitability(r)}
+    exploits = {g: (present(jack), present(police)) for g, jack, police in exploitability(r)}
     assert [last(f"psro/{side.value}_exploitability") for side in Side] == pytest.approx(list(exploits[2]))
     assert last("psro/nash_conv") == pytest.approx(sum(exploits[2]), abs=1e-6)
 

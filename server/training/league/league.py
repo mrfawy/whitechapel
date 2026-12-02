@@ -307,8 +307,7 @@ class League:
         """Where an exploiter's next run starts: its last run's end, unless that
         run reset it (or it has none yet): then the base network."""
         last = self.registry.lastRun(side, role)
-        verdict = self.registry.verdict(last.id) if last is not None else None
-        if last is None or verdict is None or verdict.resets is not False:
+        if last is None or self.registry.resets(last):
             return None, self.config.base(side)
         parent = self.registry.player(last.championId) if last.championId is not None else None
         return parent, self._pathOfRun(last)

@@ -63,7 +63,7 @@ How code in this repository is written. Every change follows them, so the code s
 
 ## Saved data
 
-- **Old files keep loading.** Checkpoints and league registries written by earlier code open with the current code. A format change reads the old form, with defaults for what is new.
+- **Runs in progress keep loading.** A format change to checkpoints or league registries must still open the files of a run that is going on, so it can resume on the new code. Once no run uses an old form, the code for it goes: there are no compatibility layers for finished runs.
 - **Checkpoints are read and written only through `rl/checkpoint.py`.**
 - **Databases go through the SQLAlchemy ORM**, one model per file. Raw SQL strings are not used.
 - **The web client's socket events are a contract**: their names and payload shapes change only together with the client.

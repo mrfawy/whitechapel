@@ -76,7 +76,8 @@ remote-league: ## Start (or resume) league LEAGUE on $(REMOTE) in tmux; TensorBo
 		$(if $(strip $(GENERATIONS)),GENERATIONS=$(GENERATIONS)) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) \
 		$(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) $(if $(strip $(ENVS)),ENVS=$(ENVS)) \
 		$(if $(strip $(IMPORTS)),IMPORTS="$(IMPORTS)") $(if $(strip $(LEAGUE_ARGS)),LEAGUE_ARGS="$(LEAGUE_ARGS)") \
-		$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM)) $(if $(strip $(NET)),NET=$(NET))'
+		$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM)) $(if $(strip $(NET)),NET=$(NET)) \
+		$(if $(strip $(LAYERS)),LAYERS=$(LAYERS)) $(if $(strip $(HIDDEN)),HIDDEN=$(HIDDEN))'
 
 remote-status: ## League LEAGUE's standings on $(REMOTE)
 	@ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-status LEAGUE=$(LEAGUE)'
@@ -86,8 +87,11 @@ remote-stop: ## Stop league LEAGUE on $(REMOTE) (it resumes with remote-league)
 
 remote-report: ## League LEAGUE's progress plots on $(REMOTE), copied to server/training/leagues/LEAGUE/report/
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-report LEAGUE=$(LEAGUE)'
-	mkdir -p server/training/leagues/$(LEAGUE)
-	rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/leagues/$(LEAGUE)/report server/training/leagues/$(LEAGUE)/
+	@if ssh $(REMOTE) test -d $(REMOTE_DIR)/server/training/leagues/$(LEAGUE)/report; then \
+		mkdir -p server/training/leagues/$(LEAGUE) && \
+		rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/leagues/$(LEAGUE)/report server/training/leagues/$(LEAGUE)/ && \
+		echo "plots in server/training/leagues/$(LEAGUE)/report/"; \
+	fi
 
 remote-best: ## Pick league LEAGUE's deployment networks on $(REMOTE) and copy them to server/training/deploy/LEAGUE/
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-best LEAGUE=$(LEAGUE)'

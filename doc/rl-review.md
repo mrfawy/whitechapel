@@ -19,15 +19,12 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 ## Where we are
 
 - **The design below is built and tested,** including the league's three roles (section 6) and its progress plots (section 7).
-- **On the training machine** (`srv`, no GPU):
-  - **The warm-up (Phase 1)** uses GATv2 networks: graph networks with attention, 3 layers, 64 wide.
-    - **Jack:** passed all five stages: 85%, 82%, 92%, 60%, 25%, against the plain GNN warm-up's 90%, 72%, 72%, 55%, 22% (40-game evaluations, ±15%).
-    - **Police:** passed all four stages: 98%, 45%, 75%, 88%.
-  - **League `gat1`** ran its first generation on those networks under the earlier league design, whose exploiters restarted from random weights; it was stopped.
-  - **Now: the fast run `fast1`,** proving the pipeline with a small network (a plain GNN, 2 layers, 32 wide) and 20k-decision runs: its warm-up `warmup-gnn2`, then the league with the three roles.
+- **On the training machine** (`srv`, no GPU): **the fast run `fast1`,** a whole pipeline from scratch, on a small network (a plain GNN, 2 layers, 32 wide) with 20k-decision runs:
+  - first its warm-up `warmup-gnn2x32`;
+  - then the league with the three roles, from the bots alone (no imports), until its progress plots say it has stopped learning (section 7).
 - **Next:**
-  1. Judge `fast1` by its progress plots (section 7) and adjust the league's settings if needed.
-  2. Then the GATv2 network gets its long run on the same pipeline, and the two networks to deploy are pulled back when the league stops learning (section 8).
+  1. Judge `fast1` by its progress plots, and adjust the league's settings if needed.
+  2. The larger, slower network (GATv2) gets its long run on the same pipeline, with `fast1`'s mains as imports: strong opponents from the start, and a fixed pool that stays informative for longer. Its deployment picks are pulled back when its league stops learning (section 8).
   3. Then the number of message-passing layers, 2 against 3, compared at equal experience (R3).
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
@@ -198,7 +195,7 @@ A single night is hard for the police: they must arrest Jack within it. Over who
 - **Generations instead of AlphaStar's asynchronous learners:** all learners train in turn, one run each per generation, so a run is reproducible and the league resumes exactly after a crash. One generation is one AlphaStar snapshot interval: a main's run is one interval of training.
 
 **The population:**
-- **Members:** each side's scripted bots, a few imported networks (the best of an earlier league), and every snapshot the league adds.
+- **Members:** each side's scripted bots, any imported networks (an earlier league's mains, e.g. a small network's league importing into a larger one's), and every snapshot the league adds.
 - **Frozen:** a snapshot never changes once it joins.
 - **Player ids** count up as members join, so a member's id says when it joined. The progress plots (section 7) use them as the time axis.
 
@@ -438,7 +435,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
     2. **The hurdle accepted almost everything,** and as an early stop it ended most runs at a fifth of their budget.
     3. **Over half the "new" networks were copies of their parents,** because a run's "best" network can be its untrained start.
     4. **Elo misled:** the Jack networks topped the ratings by beating weak police networks. By Nash averaging over the same matches, the best of them rated 36% against the evasive bot's 28%.
-  - **Hence** the Nash equilibrium for mixes and ratings, whole budgets, and last snapshots. Its best networks are kept and imported into new leagues as opponents.
+  - **Hence** the Nash equilibrium for mixes and ratings, whole budgets, and last snapshots.
 
 ## 11. Making a change
 
@@ -595,8 +592,8 @@ Where the ideas come from: the plain idea first, then the sources. ★ = start h
 ## Appendix D. Operating the runs
 
 The commands are listed by `make help` (in `server/` and at the top level). The essentials:
-- **Warm-up, then the league, on the training machine:** `make remote-push`, then `make remote-league LEAGUE=<name> CURRICULUM=<warm-up> NET=<kind> IMPORTS="<seed networks>"`. The same command resumes after a crash.
-- **A fast run, to check the pipeline** (section 6): a small network and short runs, e.g. `make remote-league LEAGUE=fast1 CURRICULUM=warmup-gnn2 NET=gnn LAYERS=2 HIDDEN=32 BUDGET=20000`. Judge it by the progress plots (`make remote-report LEAGUE=fast1`).
+- **Warm-up, then the league, on the training machine:** `make remote-push`, then `make remote-league LEAGUE=<name> CURRICULUM=<warm-up> NET=<kind> LAYERS=<n> HIDDEN=<width>`, with `IMPORTS="<checkpoints>"` to start the population with an earlier league's mains. The same command resumes after a crash.
+- **A fast run, to check the pipeline** (section 6): a small network and short runs, e.g. `make remote-league LEAGUE=fast1 CURRICULUM=warmup-gnn2x32 NET=gnn LAYERS=2 HIDDEN=32 BUDGET=20000`. Judge it by the progress plots (`make remote-report LEAGUE=fast1`).
 - **Watch:** TensorBoard on the training machine (http://192.168.10.72:6006; the progress plots of section 7 are under Images), `make remote-status LEAGUE=<name>`, and `make remote-report LEAGUE=<name>` for the progress plots as PNG files (in `server/training/leagues/<name>/report/`).
 - **The result:** `make remote-best LEAGUE=<name>` pulls the two networks to deploy; `make remote-pull` brings back everything else.
 - **Compare versions:** `make showdown LEAGUES="<a> <b>"`.
@@ -607,5 +604,5 @@ The commands are listed by `make help` (in `server/` and at the top level). The 
 - **Training** (`make docker-train TORCH=gpu` or `TORCH=cpu`): the training commands as the image's entry point, so `docker run --gpus all whitechapel-train:gpu league LEAGUE=… CURRICULUM=… NET=gat` does what `make league …` does.
   - `TORCH=gpu` installs the CUDA build of torch (the host needs only the NVIDIA driver and container toolkit); `TORCH=cpu` the CPU build used on this machine and `srv`.
   - The five result folders (checkpoints, logs, leagues, warm-ups, deployment picks) are volumes at their usual places, so a league's records stay valid when copied back. TensorBoard listens on port 6006.
-  - The seed networks come from the build folder (`training/seeds/` isn't in git), so build where they are.
+  - Imports are checkpoints in those folders (an earlier league's mains under `training/checkpoints/`).
 - **Training here in Docker:** `make docker-run ARGS="league LEAGUE=… CURRICULUM=… NET=gat"` (CPU image, results in `server/training/`, owned by you; `TB_PORT` if 6006 is taken).

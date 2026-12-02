@@ -19,7 +19,7 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 ## Where we are
 
 - **The design below is built and tested,** including the league's three roles (section 6) and its progress plots (section 7).
-- **On the training machine** (`srv`, no GPU): **the fast run `fast1`,** a whole pipeline from scratch, on a small network (a plain GNN, 2 layers, 32 wide) with 50k-decision runs:
+- **On the training machine** (`srv`, no GPU): **the fast run `fast1`,** a whole pipeline from scratch, on a small network (a plain GNN, 2 layers, 32 wide), its mains training 150k decisions a generation and its exploiters 50k:
   - first its warm-up `warmup-gnn2x32`, made by an earlier warm-up of training runs against the bots (section 10);
   - then the league with the three roles, from the bots alone (no imports), until its progress plots say it has stopped learning (section 7).
 - **Next:**
@@ -254,12 +254,15 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 ### One generation
 
 1. **The start mix** is solved and recorded: the Nash mix the generation starts from.
-2. **Mains:** both sides' mains train their whole budget (50k decisions of whole games), side by side. Both snapshots join, and play every opponent.
+2. **Mains:** both sides' mains train their whole budget (150k decisions of whole games), side by side. Both snapshots join, and play every opponent.
+   - **Why the main gets the most:** it is what gets deployed. With every run at 50k, a main got a third of its side's training, about 25 PPO updates a generation, and its strength didn't move in six generations. The exploiters' job, finding a weakness, takes less.
 3. **Exploiters,** all four side by side:
-   - each main exploiter first probes the new main, then trains its whole budget against it;
+   - each main exploiter first probes the new main, then trains its whole budget (50k decisions) against it;
    - each league exploiter trains its whole budget against the start mix;
    - once all four have trained, each main exploiter plays its check match and joins and resets, or keeps its weights for the next generation; each league exploiter joins, then resets or continues.
-4. **Matches:** every new pair plays its match (20 games). Then every pair of players in the Nash mix plays up to 60 games in all, continuing its first match's seeds: the mix and the ratings are solved on those cells, and 20 games leave each of them ±20% uncertain.
+4. **Matches:** every new pair plays its match (20 games). Then, continuing each pair's first match's seeds:
+   - every main plays up to 100 games in all against each player of its fixed pool (the other side's bots and imports): its strength (section 7) is measured on them;
+   - every pair of players in the Nash mix plays up to 60 games in all: the mix and the ratings are solved on those cells, and 20 games leave each of them ±20% uncertain.
 5. **Pruning:** each side is brought back towards 20 networks, so the matches stay affordable.
    - Only networks **settled outside the Nash mix** are removed: outside it now and at the start of the last 3 generations. A single solve of 20-game matches is noisy and can leave a useful player out once.
    - The lowest rated go first.
@@ -301,8 +304,8 @@ The league runs for days, so the question that matters is whether it is still le
 **1. Strength** (`progress/jack_strength`, `progress/police_strength`): is the main getting stronger?
 - **What it shows:** each snapshot's win rate against a **fixed pool**, by the generation it joined.
   - **The pool:** the other side's bots and imported networks. Both are never pruned, so the yardstick is the same in every generation.
-  - **The main** is a line with its 95% band; a 20-game match is uncertain by about ±20%.
-  - **The exploiters** are markers, hollow once pruned.
+  - **The main** is a line with its 95% band: 100 games against each pool player, so a few hundred in all, about ±6%.
+  - **The exploiters** are markers, hollow once pruned; they play the pool's 20-game matches only, so they are about twice as uncertain.
   - **The dashed line** is the side's sensible bot (the evasive Jack, the heuristic police) against the same pool. A network above it plays better than a sensible scripted player; the random bots are left out, since anything beats them.
 - **How to read it:**
   - **Rising:** the main is learning.
@@ -606,7 +609,7 @@ Where the ideas come from: the plain idea first, then the sources. ★ = start h
 The commands are listed by `make help` (in `server/` and at the top level). The essentials:
 - **Warm-up, then the league, on the training machine:** `make remote-push`, then `make remote-league LEAGUE=<name> CURRICULUM=<warm-up> NET=<kind> LAYERS=<n> HIDDEN=<width>`, with `IMPORTS="<checkpoints>"` to start the population with an earlier league's picks (e.g. `IMPORTS="training/leagues/fast1/deploy/jack.pt training/leagues/fast1/deploy/police.pt"`). The same command resumes after a crash.
 - **A warm-up made here, used there:** `make curriculum CURRICULUM=<name> NET=… LAYERS=… HIDDEN=…` here, then `rsync -a server/training/curricula/<name> srv:whitechapel/server/training/curricula/`; on the training machine the league finds both networks made and starts from them, e.g. `make remote-league LEAGUE=fast2 CURRICULUM=imitate-gnn2x32 NET=gnn LAYERS=2 HIDDEN=32 ENVS=3`. `ENVS=3` keeps two runs side by side within its 14 GB.
-- **A fast run, to check the pipeline** (section 6): a small network and short runs, e.g. `make remote-league LEAGUE=fast1 CURRICULUM=warmup-gnn2x32 NET=gnn LAYERS=2 HIDDEN=32` (league runs train the default budget, 50k decisions). Judge it by the progress plots (`make remote-report LEAGUE=fast1`).
+- **A fast run, to check the pipeline** (section 6): a small network and short runs, e.g. `make remote-league LEAGUE=fast1 CURRICULUM=warmup-gnn2x32 NET=gnn LAYERS=2 HIDDEN=32` (league runs train the default budgets: 150k decisions for mains, 50k for exploiters). Judge it by the progress plots (`make remote-report LEAGUE=fast1`).
 - **Watch:** TensorBoard on the training machine (http://192.168.10.72:6006; the progress plots of section 7 are under Images), `make remote-status LEAGUE=<name>`, and `make remote-report LEAGUE=<name>` for the progress plots as PNG files (in `server/training/leagues/<name>/report/`).
 - **The result:** `make remote-best LEAGUE=<name>` pulls the two networks to deploy (into `server/training/leagues/<name>/deploy/`); `make remote-pull` brings back everything else.
 - **Compare versions:** `make showdown LEAGUES="<a> <b>"`.

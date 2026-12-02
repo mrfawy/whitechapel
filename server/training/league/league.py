@@ -21,6 +21,7 @@ from training.league.meta_game import MetaGame
 from training.league.mixes import MIN_WEIGHT, curriculumWeights, exploiterMix, mainMix, verificationWeights
 from training.league.models import BestResponse, Generation, Player, PlayerKind, Role
 from training.league.policy_maker import PolicyMaker
+from training.league.progress import pool
 from training.league.pruning import pruned
 from training.league.registry import Registry
 from training.league.run_job import RunJob
@@ -164,6 +165,7 @@ class League:
                 else:
                     self._judgeLeagueExploiter(generation, side)
         self._playMissing()
+        self._playPool()
         self._playSupport(self._solveAndStore())
         for side in Side:
             self._prune(side, self._solveAndStore(), generation)
@@ -415,16 +417,17 @@ class League:
             )
 
     def _trainConfig(self, side: Side, role: Role, init: str, against: str, generation: int) -> TrainConfig:
-        """A league run: whole games, the whole budget, from `init`."""
+        """A league run: whole games, the whole budget (a main's own), from `init`."""
         c = self.config
         seed = c.seed + 6 * generation + 2 * list(Role).index(role) + _sideIndex(side)
+        budget = c.mainBudget if role == Role.main else c.budget
         return TrainConfig(
             side=side,
             opponentLabel=against,
             episode=Episode.game,
             fullBudget=True,
-            decisions=c.budget,
-            epoch=c.budget if c.epoch <= 0 else min(c.epoch, c.budget),
+            decisions=budget,
+            epoch=budget if c.epoch <= 0 else min(c.epoch, budget),
             envs=c.envs,
             evalEpisodes=c.trainEval,
             seed=seed,
@@ -458,22 +461,38 @@ class League:
         and a 20-game match leaves each of them ±20 points uncertain. The extra
         games continue the pair's first match's seeds. (A generation resumed in
         the middle of this tops up from the table as it then stands.)"""
-        played: dict[tuple[int, int], int] = {}
-        for m in self.registry.matches():
-            played[(m.jackId, m.policeId)] = played.get((m.jackId, m.policeId), 0) + m.games
         support = {
             side: [p for p in self.registry.players(side) if equilibrium.weights[side].get(p.id, 0.0) > MIN_WEIGHT]
             for side in Side
         }
+        pairs = [(jack, police) for jack in support[Side.jack] for police in support[Side.police]]
+        self._topUp(pairs, self.config.supportGames, "pairs in the Nash mix")
+
+    def _playPool(self):
+        """More games for every active main against each player of its fixed
+        pool (the other side's bots and imports), up to `poolGames` each: its
+        strength, the progress plots' main line, is measured on them."""
+        pairs = []
+        for side in Side:
+            for main in self.registry.players(side):
+                if main.role == Role.main:
+                    pairs += [(main, o) if side == Side.jack else (o, main) for o in pool(self.registry, side)]
+        self._topUp(pairs, self.config.poolGames, "mains against their fixed pool")
+
+    def _topUp(self, pairs: list[tuple[Player, Player]], games: int, what: str):
+        """Play each (Jack, police) pair up to `games` games in all, continuing
+        its first match's seeds."""
+        played: dict[tuple[int, int], int] = {}
+        for m in self.registry.matches():
+            played[(m.jackId, m.policeId)] = played.get((m.jackId, m.policeId), 0) + m.games
         jobs = {}
-        for jack in support[Side.jack]:
-            for police in support[Side.police]:
-                games = played.get((jack.id, police.id), 0)
-                if games < self.config.supportGames:
-                    seed = matches.matchSeed(jack.id, police.id) + games
-                    jobs[MatchJob(jack.spec, police.spec, self.config.supportGames - games, seed)] = (jack, police)
+        for jack, police in pairs:
+            done = played.get((jack.id, police.id), 0)
+            if done < games:
+                seed = matches.matchSeed(jack.id, police.id) + done
+                jobs[MatchJob(jack.spec, police.spec, games - done, seed)] = (jack, police)
         if jobs:
-            log.info(f"more games for the {len(jobs)} pairs in the Nash mix that need them")
+            log.info(f"more games for the {len(jobs)} {what} that need them")
         self._recordMatches(jobs)
 
     def _table(self) -> MetaGame:

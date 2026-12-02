@@ -17,9 +17,9 @@ def pruned(
     equilibrium mix go: outside it now (`weights`) and at the start of each of
     the recent generations (`recentMixes`, by player id; a player missing from a
     mix wasn't in the population yet), since one solve of noisy matches can
-    leave a useful player out once. Never a `protected` one (the latest main,
-    the current exploiter). While too few have settled out, the side keeps
-    more than maxNetworks."""
+    leave a useful player out once. Never a `protected` one (the imports, the
+    latest main, each exploiter's latest snapshot). While too few have settled
+    out, the side keeps more than maxNetworks."""
 
     def settledOut(p: Player) -> bool:
         return weights[p.id] <= MIN_WEIGHT and all(mix.get(p.id, 1.0) <= MIN_WEIGHT for mix in recentMixes)

@@ -6,7 +6,18 @@ from sqlalchemy.orm import Session
 
 from rl.side import Side
 from training.league.equilibrium import Equilibrium
-from training.league.models import Base, BestResponse, Flag, Generation, Match, Player, PlayerKind, Role, StartMix
+from training.league.models import (
+    Base,
+    BestResponse,
+    ExploiterVerdict,
+    Flag,
+    Generation,
+    Match,
+    Player,
+    PlayerKind,
+    Role,
+    StartMix,
+)
 
 
 class Registry:
@@ -45,9 +56,16 @@ class Registry:
         path: str | None = None,
         parent: int | None = None,
         generation: int | None = None,
+        role: Role | None = None,
     ) -> Player:
         player = Player(
-            side=Side(side), kind=PlayerKind(kind), name=name, path=path, parentId=parent, generation=generation
+            side=Side(side),
+            kind=PlayerKind(kind),
+            name=name,
+            path=path,
+            parentId=parent,
+            generation=generation,
+            role=role,
         )
         self.session.add(player)
         self._commit()
@@ -167,12 +185,23 @@ class Registry:
             query = query.where(BestResponse.role == Role(role))
         return list(self.session.scalars(query))
 
-    def exploiterRuns(self, side: Side) -> list[BestResponse]:
-        """The side's current exploiter: its finished runs since it last started
-        from scratch (a run without a parent), oldest first."""
-        runs = [r for r in self.responses(side, Role.exploiter) if r.championId is not None]
-        restarts = [i for i, r in enumerate(runs) if r.parentId is None]
-        return runs[restarts[-1] :] if restarts else []
+    def lastRun(self, side: Side, role: Role) -> BestResponse | None:
+        """The side's last finished run in that role."""
+        runs = [r for r in self.responses(side, role) if r.run is not None]
+        return runs[-1] if runs else None
+
+    def runsSinceReset(self, side: Side, role: Role, generation: int) -> int:
+        """How many runs the side's learner in that role has trained since it
+        last started from the base network, counting this generation's: a run
+        whose verdict didn't reset it (resets False) is continued by the next."""
+        runs = [r for r in self.responses(side, role) if r.run is not None and r.generationId < generation]
+        count = 1
+        for run in reversed(runs):
+            verdict = self.verdict(run.id)
+            if verdict is None or verdict.resets is not False:
+                break
+            count += 1
+        return count
 
     def startResponse(self, generation: int, side: Side, role: Role, parent: int | None, init: str) -> BestResponse:
         """A new training run for this generation, side and role; an interrupted one starts over."""
@@ -191,7 +220,7 @@ class Registry:
         self._commit()
 
     def addChampion(self, response: BestResponse) -> Player:
-        """The run's best checkpoint joins the population, in one transaction with
+        """The run's last checkpoint joins the population, in one transaction with
         the record that it did (so a resumed generation adds it only once)."""
         champion = Player(
             side=response.side,
@@ -207,6 +236,33 @@ class Registry:
         response.championId = champion.id
         self._commit()
         return champion
+
+    # ---------- exploiters' verdicts ----------
+
+    def verdict(self, responseId: int) -> ExploiterVerdict | None:
+        """What an exploiter's run found and decided; None before its probe (or for a main)."""
+        return self.session.get(ExploiterVerdict, responseId)
+
+    def recordProbe(self, responseId: int, mixRate: float, probeRate: float, curriculum: bool):
+        """A main exploiter's probe, before it trains; a run that starts over probes again."""
+        self.session.merge(
+            ExploiterVerdict(responseId=responseId, mixRate=mixRate, probeRate=probeRate, curriculum=curriculum)
+        )
+        self._commit()
+
+    def recordJudgement(
+        self,
+        responseId: int,
+        joins: bool,
+        resets: bool,
+        checkRate: float | None = None,
+        exploited: bool | None = None,
+    ):
+        """Whether the run's snapshot joins and the learner resets (a main exploiter's with its check)."""
+        verdict = self.verdict(responseId) or ExploiterVerdict(responseId=responseId)
+        verdict.checkRate, verdict.exploited, verdict.joins, verdict.resets = checkRate, exploited, joins, resets
+        self.session.add(verdict)
+        self._commit()
 
     # ---------- helpers ----------
 

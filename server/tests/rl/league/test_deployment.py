@@ -15,7 +15,7 @@ from training.league.standings import standings
 
 
 def test_deployment_scores_rate_every_active_main_against_every_opponent_it_played(tmp_path):
-    lg = newLeague(tmp_path, score=networkVsBots, exploiters=False)
+    lg = newLeague(tmp_path, score=networkVsBots, mainExploiters=False, leagueExploiters=False)
     lg.run(generations=2)
     r = lg.registry
     scores = deploymentScores(r, Side.jack)
@@ -54,7 +54,7 @@ def test_deployment_scores_put_the_best_worst_case_first(tmp_path):
             return 0.6 - 0.2 * generation  # generation 1 concedes 40%, generation 2 concedes 20%
         return networkVsBots(jack, police)
 
-    lg = newLeague(tmp_path, score=laterPoliceMainsHoldBetter, exploiters=False)
+    lg = newLeague(tmp_path, score=laterPoliceMainsHoldBetter, mainExploiters=False, leagueExploiters=False)
     lg.run(generations=2)
     scores = deploymentScores(lg.registry, Side.police)
     assert [s.player.generation for s in scores] == [2, 1]
@@ -83,7 +83,7 @@ def test_export_before_any_generation_says_so(tmp_path):
 
 
 def test_standings_list_the_deployment_pick(tmp_path):
-    lg = newLeague(tmp_path, score=networkVsBots, exploiters=False)
+    lg = newLeague(tmp_path, score=networkVsBots, mainExploiters=False, leagueExploiters=False)
     lg.run(generations=1)
     lines = standings(lg.registry).splitlines()
     header = next(i for i, line in enumerate(lines) if line.startswith("jack deployment pick"))

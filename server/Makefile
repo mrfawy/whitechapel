@@ -24,7 +24,7 @@ EVAL ?=  # games per evaluation
 FIXED_SEED ?=  # set to replay one fixed game every episode (pipeline check)
 INIT ?=  # start from this checkpoint (e.g. a warm-up stage's network)
 JACK_DISTANCE ?=  # weight of Jack's distance shaping
-NET ?=  # mlp, gnn or gat; also the network a curriculum and a league start new players with
+NET ?=  # mlp, gnn or gat; also the network a curriculum starts with (a league's base networks are its result)
 LAYERS ?=  # graph networks' message-passing layers (0 = the per-node head)
 HIDDEN ?=  # network width
 
@@ -47,7 +47,7 @@ LOGS := training/logs
 TB_LOGDIR := $(LOGS)/tb
 TB_URL := http://localhost:$(TB_PORT)
 
-.PHONY: help sync sync-train test test-fast lint format tensorboard tensorboard-stop train league league-status league-tmux league-attach league-stop league-best curriculum showdown play
+.PHONY: help sync sync-train test test-fast lint format tensorboard tensorboard-stop train league league-status league-report league-tmux league-attach league-stop league-best curriculum showdown play
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -104,12 +104,11 @@ curriculum: tensorboard ## Train Jack, then the police, up their curricula (CURR
 		$(call opt,--envs,$(ENVS)) $(call opt,--net,$(NET)) $(call opt,--layers,$(LAYERS)) $(call opt,--hidden,$(HIDDEN)) \
 		2>&1 | tee -a $(LOGS)/curriculum-$(CURRICULUM).log
 
-league: tensorboard ## Run the self-play league (forever by default; resumes after a crash); with CURRICULUM, both mains start from it
+league: tensorboard ## Run the self-play league (forever by default; resumes after a crash); CURRICULUM's networks are its base networks
 	$(if $(strip $(CURRICULUM)),$(MAKE) curriculum CURRICULUM=$(CURRICULUM) ENVS=$(ENVS) NET=$(NET) \
 		LAYERS=$(LAYERS) HIDDEN=$(HIDDEN) TB_HOST=$(TB_HOST))
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.league --name $(LEAGUE) \
-		$(call opt,--generations,$(GENERATIONS)) $(call opt,--envs,$(ENVS)) $(call opt,--net,$(NET)) \
-		$(call opt,--layers,$(LAYERS)) $(call opt,--hidden,$(HIDDEN)) $(call opt,--budget,$(BUDGET)) \
+		$(call opt,--generations,$(GENERATIONS)) $(call opt,--envs,$(ENVS)) $(call opt,--budget,$(BUDGET)) \
 		$(call opt,--eval-games,$(EVAL_GAMES)) $(call opt,--imports,$(IMPORTS)) \
 		$(call opt,--curriculum,$(CURRICULUM)) $(LEAGUE_ARGS) \
 		2>&1 | tee -a $(LOGS)/league-$(LEAGUE).log
@@ -147,6 +146,9 @@ league-best: ## Copy each side's deployment pick to training/deploy/<LEAGUE>/ (j
 
 league-status: ## The league's players and ratings, best first
 	@uv run --group train python -m training.league --name $(LEAGUE) --status
+
+league-report: ## The league's progress plots as PNGs in training/leagues/<LEAGUE>/report/, and a verdict: still learning or stalling
+	@uv run --group train python -m training.league --name $(LEAGUE) --report
 
 # play knobs: make play JACK=training/checkpoints/<run>/best.pt NIGHT=1 SEED=3
 #             make play MODE=police SUGGEST=training/deploy/mx/police.pt

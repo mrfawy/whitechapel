@@ -6,9 +6,10 @@ from training.league.models.base import Base
 
 
 class Generation(Base):
-    """One league iteration: per side, the main trains and joins the population,
-    then the exploiter trains against the other side's new main and joins too
-    (each run a `BestResponse`)."""
+    """One league iteration (doc/rl-review.md R6.3): per side, the main trains
+    and joins the population, then the main exploiter trains against the other
+    side's new main, then the league exploiter against the other side's Nash
+    mix (each run a `BestResponse`)."""
 
     __tablename__ = "generations"
 

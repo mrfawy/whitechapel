@@ -77,7 +77,7 @@ def test_registry_start_response_reuses_an_interrupted_response(tmp_path):
     r = Registry(paths.registryPath(tmp_path))
     parent = r.addPlayer(Side.jack, PlayerKind.network, "parent", path="parent.pt")
     generation = r.openGeneration()
-    started = r.startResponse(generation.id, Side.jack, Role.main, None, "plain-jack.pt")
+    started = r.startResponse(generation.id, Side.jack, Role.main, None, "base-jack.pt")
     again = r.startResponse(generation.id, Side.jack, Role.main, parent.id, "parent.pt")  # after a crash
     assert again.id == started.id and (again.parentId, again.init) == (parent.id, "parent.pt")
     police = r.startResponse(generation.id, Side.police, Role.main, None, "plain-police.pt")
@@ -92,8 +92,8 @@ def test_registry_start_response_reuses_an_interrupted_response(tmp_path):
 def test_registry_keeps_one_response_per_generation_side_and_role(tmp_path):
     r = Registry(paths.registryPath(tmp_path))
     generation = r.openGeneration()
-    main = r.startResponse(generation.id, Side.jack, Role.main, None, "plain-jack.pt")
-    exploiter = r.startResponse(generation.id, Side.jack, Role.exploiter, None, "plain-jack.pt")
+    main = r.startResponse(generation.id, Side.jack, Role.main, None, "base-jack.pt")
+    exploiter = r.startResponse(generation.id, Side.jack, Role.exploiter, None, "base-jack.pt")
     assert exploiter.id != main.id and (main.role, exploiter.role) == (Role.main, Role.exploiter)
     assert present(r.response(generation.id, Side.jack)).id == main.id  # the main by default
     assert present(r.response(generation.id, Side.jack, Role.exploiter)).id == exploiter.id
@@ -157,21 +157,61 @@ def test_registry_latest_champion_is_the_roles_snapshot_from_the_most_recent_gen
     assert present(r.latestChampion(Side.jack)).id == second.id
 
 
-def test_registry_exploiter_runs_are_the_lineage_since_the_last_start_from_scratch(tmp_path):
+def exploiterRun(r: Registry, run: str, resets: bool | None, side: Side = Side.jack) -> int:
+    """A finished main exploiter's run of a new generation, judged unless `resets` is None (an older league's)."""
+    generation = r.openGeneration()
+    response = r.startResponse(generation.id, side, Role.exploiter, None, "base.pt")
+    r.finishResponse(response.id, run, f"{run}/last.pt", 0.5, 0.1)
+    if resets is not None:
+        r.recordJudgement(response.id, joins=resets, resets=resets)
+    r.finishGeneration(generation.id, 0.5)
+    return generation.id
+
+
+def test_registry_counts_an_exploiters_runs_since_it_last_reset(tmp_path):
     r = Registry(paths.registryPath(tmp_path))
-    assert r.exploiterRuns(Side.jack) == []
-    first = addChampion(r, Side.jack, "x-1", role=Role.exploiter)  # from scratch
-    assert [b.run for b in r.exploiterRuns(Side.jack)] == ["x-1"]
-    addChampion(r, Side.jack, "x-2", role=Role.exploiter, parent=first)
-    third = addChampion(r, Side.jack, "x-3", role=Role.exploiter)  # from scratch again
-    addChampion(r, Side.jack, "main-4")  # mains and the other side don't count
-    addChampion(r, Side.police, "police-x-5", role=Role.exploiter)
-    fourth = addChampion(r, Side.jack, "x-6", role=Role.exploiter, parent=third)
-    addChampion(r, Side.jack, "x-7", role=Role.exploiter, parent=fourth)
+    assert r.runsSinceReset(Side.jack, Role.exploiter, 1) == 1 and r.lastRun(Side.jack, Role.exploiter) is None
+    exploiterRun(r, "x-1", resets=False)
+    assert r.runsSinceReset(Side.jack, Role.exploiter, 2) == 2  # this generation's run is the second
+    exploiterRun(r, "x-2", resets=True)
+    assert r.runsSinceReset(Side.jack, Role.exploiter, 3) == 1
+    exploiterRun(r, "police-x-3", resets=False, side=Side.police)  # the other side doesn't count
+    exploiterRun(r, "x-4", resets=False)
+    exploiterRun(r, "x-5", resets=False)
     unfinished = r.openGeneration()
-    r.startResponse(unfinished.id, Side.jack, Role.exploiter, None, "plain-jack.pt")  # not joined: not a run yet
-    assert [b.run for b in r.exploiterRuns(Side.jack)] == ["x-3", "x-6", "x-7"]  # oldest first
-    assert [b.run for b in r.exploiterRuns(Side.police)] == ["police-x-5"]
+    r.startResponse(unfinished.id, Side.jack, Role.exploiter, None, "base.pt")  # training: not a run yet
+    assert r.runsSinceReset(Side.jack, Role.exploiter, unfinished.id) == 3
+    assert present(r.lastRun(Side.jack, Role.exploiter)).run == "x-5"
+    assert r.runsSinceReset(Side.police, Role.exploiter, unfinished.id) == 2
+
+
+def test_registry_an_older_leagues_unjudged_run_counts_as_a_reset(tmp_path):
+    r = Registry(paths.registryPath(tmp_path))
+    exploiterRun(r, "x-1", resets=False)
+    exploiterRun(r, "x-2", resets=None)  # written before verdicts existed
+    assert r.runsSinceReset(Side.jack, Role.exploiter, 3) == 1
+
+
+def test_registry_keeps_a_main_exploiters_probe_and_judgement(tmp_path):
+    path = paths.registryPath(tmp_path)
+    r = Registry(path)
+    generation = r.openGeneration()
+    response = r.startResponse(generation.id, Side.police, Role.exploiter, None, "base.pt")
+    assert r.verdict(response.id) is None
+    r.recordProbe(response.id, mixRate=0.85, probeRate=0.2, curriculum=True)
+    r.recordProbe(response.id, mixRate=0.85, probeRate=0.3, curriculum=True)  # a run that starts over probes again
+    r.recordJudgement(response.id, joins=True, resets=True, checkRate=0.95, exploited=True)
+    r.close()
+    v = present(Registry(path).verdict(response.id))
+    assert (v.mixRate, v.probeRate, v.curriculum, v.checkRate, v.exploited, v.joins, v.resets) == (
+        0.85,
+        0.3,
+        True,
+        0.95,
+        True,
+        True,
+        True,
+    )
 
 
 def test_registry_set_equilibrium_stores_every_rating_and_weight(tmp_path):

@@ -20,9 +20,9 @@ def standings(registry: Registry) -> str:
         lines.append(f"{side.value}:   rating  weight   worst  role")
         for p in sorted(members, key=lambda p: (-p.rating, p.id)):
             worst = f"{table.worstCase(p):6.0%}" if table else "     -"
-            role = p.role.value if p.role else p.kind.value
+            role = p.role.tag if p.role else p.kind.value
             where = f"  {p.path}" if p.kind == PlayerKind.network else ""
-            lines.append(f"  {p.rating:12.0%}  {p.weight:6.0%}  {worst}  {role:9s} {p.name}{where}")
+            lines.append(f"  {p.rating:12.0%}  {p.weight:6.0%}  {worst}  {role:16s} {p.name}{where}")
     for side in Side:
         scores = deploymentScores(registry, side)
         if scores:

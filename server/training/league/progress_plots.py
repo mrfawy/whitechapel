@@ -1,0 +1,184 @@
+"""The league's progress plots (doc/rl-review.md R6.4): matplotlib figures for
+TensorBoard and `make league-report`, after AlphaStar's league plots and PSRO's
+diagnostics. Each answers one question about whether the league still learns.
+
+Figures are built with matplotlib's object API (no pyplot), so they need no
+display and leave no global state behind.
+"""
+
+from pathlib import Path
+
+from matplotlib.colors import TwoSlopeNorm
+from matplotlib.figure import Figure
+
+from rl.side import Side
+from training.league.meta_game import MetaGame
+from training.league.models import PlayerKind, Role
+from training.league.progress import (
+    CATEGORIES,
+    SENSIBLE_BOT,
+    exploitability,
+    nashByCategory,
+    nashRows,
+    referenceStrength,
+    strengthPoints,
+    summary,
+)
+from training.league.registry import Registry
+
+ROLE_STYLE = {Role.main: ("tab:blue", "o"), Role.exploiter: ("tab:red", "s"), Role.leagueExploiter: ("tab:orange", "^")}
+CATEGORY_COLORS = ["tab:gray", "tab:green", "tab:blue", "tab:red", "tab:orange"]
+
+
+def strengthFigure(registry: Registry, side: Side) -> Figure:
+    """Is the main getting stronger? Each snapshot's win rate against a fixed
+    pool (the other side's bots and imports), by the generation it joined: the
+    mains as a line with its 95% band, the exploiters as markers (hollow once
+    pruned), the side's sensible bot as the reference line."""
+    figure = Figure(figsize=(8.0, 4.5))
+    ax = figure.add_subplot()
+    points = strengthPoints(registry, side)
+    mains = [p for p in points if p.role == Role.main and p.games]
+    if mains:
+        x = [p.generation for p in mains]
+        ax.fill_between(x, [p.interval[0] for p in mains], [p.interval[1] for p in mains], color="tab:blue", alpha=0.2)
+        ax.plot(x, [p.rate for p in mains], color="tab:blue", marker="o", label="main (95% band)")
+    for role in (Role.exploiter, Role.leagueExploiter):
+        mine = [p for p in points if p.role == role and p.games]
+        color, marker = ROLE_STYLE[role]
+        for k, p in enumerate(mine):
+            face = color if p.active else "none"
+            label = role.value if k == 0 else None
+            ax.plot(p.generation, p.rate, marker=marker, color=color, markerfacecolor=face, linestyle="", label=label)
+    reference = referenceStrength(registry, side)
+    if reference is not None:
+        ax.axhline(reference, color="grey", linestyle="--", label=f"{SENSIBLE_BOT[side]} bot")
+    ax.set_title(f"{side.value}: win rate against the {side.opponent.value} bots and imports (rises while it learns)")
+    ax.set_xlabel("generation it joined")
+    ax.set_ylabel("win rate")
+    ax.set_ylim(-0.02, 1.02)
+    ax.grid(alpha=0.3)
+    ax.legend(loc="best", fontsize="small")
+    figure.tight_layout()
+    return figure
+
+
+def exploitabilityFigure(registry: Registry) -> Figure:
+    """Is there more to learn? How much each side's league exploiter (a best
+    response to the start mix) gains on it, and NashConv, their sum: it falls
+    towards 0 as the league converges."""
+    figure = Figure(figsize=(8.0, 4.5))
+    ax = figure.add_subplot()
+    rows = exploitability(registry)
+    for i, side in enumerate(Side):
+        points = [(g, gains[i]) for g, *gains in rows if gains[i] is not None]
+        if points:
+            ax.plot(*zip(*points, strict=True), marker="o", label=f"{side.value} best response's gain")
+    total = [(g, jack + police) for g, jack, police in rows if jack is not None and police is not None]
+    if total:
+        ax.plot(*zip(*total, strict=True), color="black", marker="o", linewidth=2, label="NashConv (both)")
+    ax.axhline(0.0, color="grey", linestyle="--")
+    ax.set_title("Exploitability: what a best response still gains on the Nash mix (falls towards 0)")
+    ax.set_xlabel("generation")
+    ax.set_ylabel("win rate gained")
+    ax.grid(alpha=0.3)
+    ax.legend(loc="best", fontsize="small")
+    figure.tight_layout()
+    return figure
+
+
+def nashByRoleFigure(registry: Registry, side: Side) -> Figure:
+    """Who carries the equilibrium? The side's Nash mix each generation ended
+    with, summed by bots, imports and each role: the networks should take over
+    from the bots and imports."""
+    figure = Figure(figsize=(8.0, 4.0))
+    ax = figure.add_subplot()
+    rows = nashByCategory(registry, side)
+    if rows:
+        x = [g for g, _ in rows]
+        ax.stackplot(x, *[[sums[c] for _, sums in rows] for c in CATEGORIES], labels=CATEGORIES, colors=CATEGORY_COLORS)
+        ax.legend(loc="upper left", fontsize="small")
+    ax.set_title(f"{side.value}: the Nash mix by kind of player")
+    ax.set_xlabel("generation")
+    ax.set_ylabel("weight in the Nash mix")
+    ax.set_ylim(0.0, 1.0)
+    figure.tight_layout()
+    return figure
+
+
+def nashMixFigure(registry: Registry, side: Side) -> Figure:
+    """Do newer players dominate older ones? One row per generation (the Nash
+    mix it ended with), one column per player id: the weight should move to
+    the right, onto the newest snapshots."""
+    ids, rows = nashRows(registry, side)
+    figure = Figure(figsize=(max(6.0, 0.18 * len(ids) + 2.0), max(3.0, 0.3 * len(rows) + 1.5)))
+    ax = figure.add_subplot()
+    if rows:
+        image = ax.imshow(
+            [weights for _, weights in rows], aspect="auto", origin="lower", cmap="viridis", vmin=0.0, vmax=1.0
+        )
+        figure.colorbar(image, ax=ax, label="weight in the Nash mix")
+        ax.set_yticks(range(len(rows)), [str(g) for g, _ in rows])
+        step = max(1, len(ids) // 30)
+        ax.set_xticks(range(0, len(ids), step), [str(i) for i in ids[::step]], rotation=90)
+    ax.set_xlabel("player id (order of joining)")
+    ax.set_ylabel("generation")
+    ax.set_title(f"{side.value}: the Nash mix each generation ended with")
+    figure.tight_layout()
+    return figure
+
+
+def payoffFigure(registry: Registry) -> Figure:
+    """Where are the counters and cycles? Jack's win rate for every pair of the
+    current population, coloured around the game's value: red cells favour
+    Jack more than the equilibrium does, blue ones the police."""
+    jacks, police = registry.players(Side.jack), registry.players(Side.police)
+    figure = Figure(figsize=(max(6.0, 0.3 * len(police) + 3.0), max(4.0, 0.3 * len(jacks) + 2.0)))
+    ax = figure.add_subplot()
+    if jacks and police and MetaGame.isComplete(jacks, police, registry.matches()):
+        table = MetaGame.of(jacks, police, registry.matches())
+        finished = registry.generations(finishedOnly=True)
+        value = finished[-1].value if finished and finished[-1].value is not None else float(table.wins.mean())
+        value = min(max(value, 0.01), 0.99)
+        image = ax.imshow(table.wins, cmap="coolwarm", norm=TwoSlopeNorm(value, 0.0, 1.0), aspect="auto")
+        figure.colorbar(image, ax=ax, label=f"Jack's win rate (centre: the game's value, {value:.0%})")
+        ax.set_yticks(range(len(jacks)), [_label(p) for p in jacks], fontsize="small")
+        ax.set_xticks(range(len(police)), [_label(p) for p in police], fontsize="small", rotation=90)
+    ax.set_xlabel("police")
+    ax.set_ylabel("Jack")
+    ax.set_title("The payoff table of the current population")
+    figure.tight_layout()
+    return figure
+
+
+def _label(player) -> str:
+    """A bot's name, or a network's id and kind (M main, E main exploiter, L league exploiter, I import)."""
+    if player.kind == PlayerKind.bot:
+        return player.name
+    short = {Role.main: "M", Role.exploiter: "E", Role.leagueExploiter: "L"}
+    return f"{player.id} {short[player.role] if player.role is not None else 'I'}"
+
+
+def progressFigures(registry: Registry) -> dict[str, Figure]:
+    """Every progress plot by name, the most telling first."""
+    figures = {f"{side.value}_strength": strengthFigure(registry, side) for side in Side}
+    figures["exploitability"] = exploitabilityFigure(registry)
+    figures |= {f"{side.value}_nash_by_role": nashByRoleFigure(registry, side) for side in Side}
+    figures |= {f"{side.value}_nash_mix": nashMixFigure(registry, side) for side in Side}
+    figures["payoff"] = payoffFigure(registry)
+    return figures
+
+
+def writeReport(registry: Registry, folder: Path) -> list[Path]:
+    """The progress plots as PNG files in `folder`, and the summary in
+    summary.txt; returns their paths."""
+    folder.mkdir(parents=True, exist_ok=True)
+    written = []
+    for name, figure in progressFigures(registry).items():
+        path = folder / f"{name}.png"
+        figure.savefig(path, dpi=120)
+        written.append(path)
+    text = folder / "summary.txt"
+    text.write_text(summary(registry) + "\n")
+    written.append(text)
+    return written

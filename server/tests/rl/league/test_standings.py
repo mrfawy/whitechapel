@@ -35,7 +35,7 @@ def test_standings_list_each_side_best_first_with_worst_case_role_and_path(tmp_p
         rows = standingsRows(text, side)
         assert len(rows) == len(ranked)
         for player, row in zip(ranked, rows, strict=False):
-            role = player.role.value if player.role else player.kind.value
+            role = player.role.tag if player.role else player.kind.value
             fields = [
                 f"{player.rating:.0%}",
                 f"{player.weight:.0%}",
@@ -44,7 +44,8 @@ def test_standings_list_each_side_best_first_with_worst_case_role_and_path(tmp_p
                 player.name,
             ]
             assert row == fields + ([player.path] if player.kind == PlayerKind.network else [])
-    assert {row[3] for row in standingsRows(text, Side.jack)} == {"bot", "network", "main", "exploiter"}
+    # the main exploiter hasn't exploited the main in one run, so only the league exploiter joined
+    assert {row[3] for row in standingsRows(text, Side.jack)} == {"bot", "network", "main", "league_exploiter"}
     value = r.generations()[0].value
     assert text.splitlines()[-1] == f"1 generations, Jack's equilibrium win rate {value:.0%}, {r.matchCount()} matches"
 

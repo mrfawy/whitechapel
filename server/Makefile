@@ -38,6 +38,8 @@ MAIN_BUDGET ?=  # decisions per main's run
 IMPORTS ?=  # checkpoints that join a new league's population (space-separated)
 LEAGUE_ARGS ?=  # any other league options, e.g. --no-exploiters (see --help)
 CURRICULUM ?=  # train both sides up this curriculum first (training/curricula/<name>/) and start the mains from it
+# whose network a curriculum makes: jack, police or both (a side may have its own shape)
+SIDE ?=
 EVAL_GAMES ?=  # games per evaluation match
 
 
@@ -94,20 +96,21 @@ train: tensorboard ## Train one side against a frozen opponent (watch it in Tens
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.train \
 		$(call opt,--side,$(SIDE)) $(call opt,--opponent,$(OPPONENT)) $(call opt,--episode,$(EPISODE)) \
 		$(call opt,--metric,$(METRIC)) $(call opt,--target,$(TARGET)) $(call opt,--pass-at,$(PASS_AT)) \
-		$(call opt,--decisions,$(DECISIONS)) $(call opt,--epoch,$(EPOCH)) $(call opt,--envs,$(ENVS)) \
+		$(call opt,--decisions,$(DECISIONS)) $(call opt,--epoch,$(EPOCH)) \
 		$(call opt,--eval-episodes,$(EVAL)) $(call opt,--fixed-seed,$(FIXED_SEED)) $(call opt,--init,$(INIT)) \
 		$(call opt,--jack-distance,$(JACK_DISTANCE)) $(call opt,--net,$(NET)) $(call opt,--layers,$(LAYERS)) \
 		$(call opt,--hidden,$(HIDDEN)) 2>&1 | tee $(LOGS)/train.log
 
-curriculum: ## The warm-up: Jack's, then the police's network copies its sensible bot (CURRICULUM=<name>; a side already done is kept)
+curriculum: ## The warm-up: Jack's, then the police's network copies its sensible bot or its IMPORTS (CURRICULUM=<name>; a side already done is kept)
 	@test -n "$(CURRICULUM)" || { echo "set CURRICULUM=<name>"; exit 1; }
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.curriculum --name $(CURRICULUM) \
 		$(call opt,--net,$(NET)) $(call opt,--layers,$(LAYERS)) $(call opt,--hidden,$(HIDDEN)) \
+		$(call opt,--side,$(SIDE)) $(call opt,--imports,$(IMPORTS)) \
 		2>&1 | tee -a $(LOGS)/curriculum-$(CURRICULUM).log
 
 league: tensorboard ## Run the self-play league (forever by default; resumes after a crash); CURRICULUM's networks are its base networks
 	$(if $(strip $(CURRICULUM)),$(MAKE) curriculum CURRICULUM=$(CURRICULUM) NET=$(NET) \
-		LAYERS=$(LAYERS) HIDDEN=$(HIDDEN))
+		LAYERS=$(LAYERS) HIDDEN=$(HIDDEN) IMPORTS='$(IMPORTS)')
 	PYTHONHASHSEED=0 uv run --group train python -u -m training.league --name $(LEAGUE) \
 		$(call opt,--generations,$(GENERATIONS)) $(call opt,--envs,$(ENVS)) $(call opt,--budget,$(BUDGET)) \
 		$(call opt,--main-budget,$(MAIN_BUDGET)) $(call opt,--eval-games,$(EVAL_GAMES)) $(call opt,--imports,$(IMPORTS)) \

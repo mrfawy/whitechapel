@@ -1,21 +1,18 @@
 """A new league: the bots, the imports and their first matches (League.bootstrap)."""
 
-from pathlib import Path
-
 import pytest
 
 pytest.importorskip("tianshou")  # needs the train group
 
 import torch
 
-from rl.paths import SERVER, portable
+from rl.paths import portable
 from rl.policies import make, names
 from rl.side import Side
 from tests.present import present
 from tests.rl.league.fakes import FakeMatches
 from tests.rl.league.helpers import networks, newLeague, penniesScore, saveCheckpoint, weightsNow
 from training.league import matches
-from training.league.league import League
 from training.league.models import PlayerKind
 
 
@@ -67,12 +64,6 @@ def test_bootstrap_copies_the_imports_into_the_league_with_their_side_and_name(t
     assert (imports / "import-jack-run-a.pt").read_bytes() == jackImport.read_bytes()
     assert r.hasMatch(jack.id, police.id) and r.matchCount() == 5 * 3
     assert (jack.spec, police.spec) in lg.fakeMatches.calls  # played from the league's copies
-
-
-def test_an_imports_name_is_its_run_folder_or_its_file_name():
-    assert League._importName(SERVER / "training" / "checkpoints" / "run-x" / "best.pt") == "import-run-x"
-    assert League._importName(Path("runs/run-y/last.pt")) == "import-run-y"
-    assert League._importName(Path("seeds/strong.pt")) == "import-strong"
 
 
 def test_bootstrap_twice_does_nothing(tmp_path):

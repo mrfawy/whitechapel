@@ -34,14 +34,21 @@ class ActionButtons:
         self.client = client
 
     def buttons(self) -> list[Button]:
+        return self.actions() + self.tools()
+
+    def tools(self) -> list[Button]:
+        """The buttons always shown, in a row of their own: undo, redo, the belief overlay."""
         c = self.client
-        belief = Button(f"Belief: {c.beliefView.value}", c.cycleBelief, key=pygame.K_b)
-        return self.actions() + [belief]
+        return [
+            Button("Undo", c.undo, enabled=c.session.canUndo, key=pygame.K_LEFT),
+            Button("Redo", c.redo, enabled=c.session.canRedo, key=pygame.K_RIGHT),
+            Button(f"Belief: {c.beliefView.value}", c.cycleBelief, key=pygame.K_b),
+        ]
 
     def actions(self) -> list[Button]:
         c = self.client
         if c.session.over:
-            return [Button("New game", c.newGame, tone=ButtonTone.primary)]
+            return [Button("New game", c.newGame, tone=ButtonTone.primary)]  # undo still steps back into it
         if c.draft is not None:
             return self.setup(c.draft)
         if c.watching:
@@ -82,7 +89,7 @@ class ActionButtons:
             for time in TIMES_OF_CRIME
         ]
         return times + [
-            Button("Undo", draft.undo, enabled=bool(draft.history), key=pygame.K_u),
+            Button("Undo choice", draft.undo, enabled=bool(draft.history), key=pygame.K_u),
             Button(
                 "Confirm setup",
                 self.client.confirmSetup,

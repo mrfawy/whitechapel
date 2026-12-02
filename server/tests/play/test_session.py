@@ -1,8 +1,11 @@
 """Play sessions (doc/rl-review.md R12): watch, assist the police, assist Jack."""
 
+import hashlib
 import logging
+import random
 from typing import TypeVar
 
+import numpy as np
 import pytest
 
 from commands.command import Command
@@ -21,6 +24,7 @@ from rl.outcome import Outcome
 from rl.policies.trained_policy import TrainedPolicy
 from rl.side import Side
 from tests.bounded import steps
+from tests.golden.replay import digest
 from tests.present import present
 
 C = TypeVar("C", bound=Command)
@@ -410,3 +414,134 @@ def test_the_session_keeps_the_running_log():
         "Jack takes a coach",
         "Jack takes a coach",
     ]
+
+
+# ---------- undo and redo ----------
+
+
+def position(s: Session) -> dict:
+    """Everything a session shows and a policy reads at this point of the game:
+    the board, the public record and the belief (through both sides'
+    observations), the belief itself, the log and the legal moves."""
+    facts = s.facts
+    seen = {
+        "phase": s.phase,
+        "status": s.status,
+        "night": facts.night,
+        "moveTrack": facts.moveTrack,
+        "actor": facts.actor,
+        "jack": facts.jackSpot.id if facts.jackSpot else None,
+        "hideout": facts.hideout.id if facts.hideout else None,
+        "police": {officer: loc.id for officer, loc in facts.policePositions.items()},
+        "log": [line.text for line in s.log.lines],
+        "options": [describe(c) for c in s.options()],
+    }
+    if s.sideToMove is not None:  # a night under way: the belief and what each side observes
+        seen["belief"] = (
+            np.round(facts.belief.locBeliefVector(), 9).tolist(),
+            np.round(facts.belief.hideoutBeliefVector(), 9).tolist(),
+        )
+        h = hashlib.sha256()
+        for side in Side:
+            if side == Side.police or s.jackKnown:
+                digest(s.view.observe(side), h)
+        seen["observations"] = h.hexdigest()
+    return seen
+
+
+@pytest.mark.parametrize("drawsBetweenMoves", [False, True])
+def test_undo_takes_moves_back_across_a_night_and_redo_plays_them_again(drawsBetweenMoves):
+    s = Session.watch("evasive", "heuristic", seed=1)  # Jack gets home with his first move
+    positions = [position(s)]
+
+    def step():
+        s.step()
+        positions.append(position(s))
+        if drawsBetweenMoves:  # whatever else draws from random doesn't change the next night's random setup
+            random.random()
+
+    for _ in steps():
+        if s.facts.night == 1:
+            break
+        step()
+    for _ in range(4):
+        step()
+    last = len(positions) - 1
+    for back in range(1, 7):
+        assert s.undo() is not None
+        assert position(s) == positions[last - back]
+    assert positions[last - 6]["night"] == 0  # the next night's random setup was taken back too
+    for forward in range(5, -1, -1):
+        assert s.redo() is not None
+        assert position(s) == positions[last - forward]
+    assert s.redo() is None and not s.canRedo
+
+
+def test_a_finished_game_is_stepped_back_into_and_ends_the_same_again():
+    s = Session.watch("evasive", "heuristic", seed=3)
+    s.advance()
+    end, outcome = position(s), s.outcome
+    assert s.undo() is not None and not s.over and s.canRedo
+    assert s.redo() is not None and s.over and s.outcome == outcome and position(s) == end
+
+
+def mirroredUpToASearch(seed: int) -> Session:
+    s = Session.assistPolice("heuristic", seed=seed)
+    s.setup(legalSetup(s))
+    s.play(ReportJackMove(MoveKind.normal))
+    for _ in steps():
+        if any(isinstance(c, PoliceSearch) for c in s.options()):
+            break
+        s.play(stayPut(s))
+    return s
+
+
+def test_a_mis_entered_result_is_corrected_as_if_it_was_never_played():
+    wrong = mirroredUpToASearch(7)
+    search = first(wrong, PoliceSearch)
+    search.clue = True
+    wrong.play(search)
+    clued = position(wrong)
+    search.clue = False  # changing the command afterwards doesn't change what was played
+    wrong.undo()
+    assert describe(present(wrong.redo())).endswith(": clue") and position(wrong) == clued
+    assert describe(present(wrong.undo())).endswith(": clue")
+    assert wrong.play(search) == [] and not wrong.canRedo  # the right result, and the wrong one is forgotten
+
+    right = mirroredUpToASearch(7)
+    direct = first(right, PoliceSearch)
+    direct.clue = False
+    right.play(direct)
+    assert position(wrong) == position(right)  # the board, the public record and the belief alike
+    assert position(wrong) != clued
+
+
+def test_undo_reaches_back_through_a_setup_without_a_seed():
+    s = Session.assistPolice()  # a seed is drawn: the belief replays the same
+    s.setup(legalSetup(s))
+    s.play(ReportJackMove(MoveKind.coach))
+    after = position(s)
+    assert describe(present(s.undo())) == "Jack took a coach"
+    assert isinstance(s.undo(), NightSetup) and s.inSetup and s.played == 0
+    assert s.undo() is None
+    s.redo()
+    s.redo()
+    assert position(s) == after and s.redo() is None
+
+
+def test_suggestions_follow_an_undo(tmp_path):
+    checkpoint = policeCheckpoint(tmp_path)
+
+    def upToOfficerTwo(firstMove: int) -> Session:
+        s = Session.assistPolice(checkpoint, seed=4)
+        s.setup(legalSetup(s))
+        s.play(ReportJackMove(MoveKind.normal))
+        s.play(moves(s)[firstMove])
+        return s
+
+    s = upToOfficerTwo(0)
+    s.suggestions()  # asked for officer 2 after officer 1's first move
+    s.undo()
+    s.play(moves(s)[1])
+    tips = [(t.label, t.probability) for t in s.suggestions()]
+    assert tips == [(t.label, t.probability) for t in upToOfficerTwo(1).suggestions()]

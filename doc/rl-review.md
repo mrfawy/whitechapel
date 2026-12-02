@@ -464,6 +464,9 @@ What a change means for training:
 - **Seats:** each side is played by a *policy*, the *person* at the tool, someone *mirrored* from the board, or later a *remote* player.
 - **One engine for everything:** the game engine can take the night's setup as input (the officers' crossings, the murder spot, the Time of the Crime, the hideout) instead of drawing it at random. It can also run with Jack's position unknown: then his moves are reported only by kind, and the results of searches and arrests are entered. Training, watching and both assist modes all use the same rules code.
 - **Suggestions:** a network's top three moves with their probabilities, or a bot's pick. The person takes one with a click or plays their own.
+- **Undo and redo:** any move can be taken back (a night's setup included) and played again, in every mode and once the game is over. It corrects a move mis-entered from the board, and steps back and forth through a game to study it. Playing another move instead forgets the moves taken back.
+  - **How it stays correct:** the game isn't reversed step by step. The session records each command with the state of Python's `random` before it. An undo builds a new game from the same seed and replays every command before the last. The board, the public record, the police belief and the log are then exactly those of a game that stopped there, because the same rules code built them. A whole game replays in about 0.2 s.
+  - **Watching:** an undo pauses a watched game; stepping or resuming plays the moves taken back first, then the policies move again.
 - **What the person sees:** spots by their printed numbers, never internal ids; crossings picked on the board; strong colours readable on the map; the police belief as an overlay on demand (off, Jack's location, his hideout), its strength following the probability.
 - **Order of work:**
   1. The play sessions (server): **built**.

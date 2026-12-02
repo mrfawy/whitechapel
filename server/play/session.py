@@ -1,3 +1,4 @@
+import copy
 import logging
 import random
 
@@ -18,6 +19,7 @@ from play.event_log import EventLog
 from play.game_facts import GameFacts
 from play.labels import describe, outcomeLabel, policyLabel, spot
 from play.phase import Phase
+from play.played_command import PlayedCommand
 from play.policy_view import PolicyView
 from play.seat import Seat
 from play.suggestion import Suggestion
@@ -54,6 +56,10 @@ class Session:
     as in training). singleNight: the session is over when the first night
     ends (Jack getting home wins), as in the first training stage.
 
+    Every command played is recorded (`history`), so a move can be taken back
+    (`undo`) and played again (`redo`): to correct a move mis-entered from the
+    board, or to step back and forth through a game to study it.
+
     The policies' decisions are logged (at INFO, the police's at DEBUG): a
     watched game's trace.
     """
@@ -76,15 +82,15 @@ class Session:
             if seat == Seat.mirrored and specs[side]:
                 raise ValueError(f"a mirrored seat is played outside the tool: no policy ({side.value})")
         mirrored = Seat.mirrored in self.seats.values()
-        options = GameOptions(setupEntered=mirrored, jackReported=self.seats[Side.jack] == Seat.mirrored)
-        if seed is not None:
-            random.seed(seed)  # the engine draws a random setup from Python's random
-        self.game = Game(seed=seed, options=options)
-        self.facts = GameFacts(self.game)
-        self.log = EventLog(self.game)
-        self.view = PolicyView(self.game, Encoding(self.game.graphFacade))
-        self.played = 0  # commands played so far (the setups included): one per decision
+        self.gameOptions = GameOptions(setupEntered=mirrored, jackReported=self.seats[Side.jack] == Seat.mirrored)
+        # a seed always, even when none is given: the belief tracker draws from it, and undo replays the game
+        self.seed = seed if seed is not None else random.randrange(2**31)
+        random.seed(self.seed)  # the engine draws a random setup from Python's random
+        self.startState = random.getstate()
+        self.history: list[PlayedCommand] = []  # the commands played, in order (the setups included)
+        self.undone: list[PlayedCommand] = []  # the commands taken back, the next to play again last
         self._suggestions: tuple[tuple[int, int], list[Suggestion]] | None = None  # (played, k), the suggestions
+        self._start()
         self.singleNight = singleNight
         self.rng = random.Random(seed)
         self.policies: dict[Side, Policy] = {
@@ -307,9 +313,70 @@ class Session:
             played.append(cmd)
         return played
 
+    # ---------- undo and redo ----------
+
+    @property
+    def played(self) -> int:
+        """Commands played so far (the setups included): one per decision."""
+        return len(self.history)
+
+    @property
+    def canUndo(self) -> bool:
+        return bool(self.history)
+
+    @property
+    def canRedo(self) -> bool:
+        return bool(self.undone)
+
+    def undo(self) -> Command | None:
+        """Take back the last command (a move, or a night's setup); returns it
+        (None: nothing to take back).
+
+        The game isn't reversed step by step: a new game replays every command
+        before it, from the same seed and random states. The board, the public
+        record, the police belief and the log are then exactly those of a game
+        that stopped there, since the same code built them."""
+        if not self.history:
+            return None
+        taken = self.history.pop()
+        self.undone.append(taken)
+        played = self.history
+        self.history = []
+        self._start()
+        for entry in played:
+            self._apply(entry)
+        return taken.command
+
+    def redo(self) -> Command | None:
+        """Play the last command taken back again, as it was first played; returns
+        it (None: nothing to play again). Playing any other command instead
+        forgets the commands taken back."""
+        if not self.undone:
+            return None
+        entry = self.undone.pop()
+        self._apply(entry)
+        return entry.command
+
     # ---------- helpers ----------
 
+    def _start(self):
+        """A new game, before any command: the engine draws the first night's
+        random setup from the session's first random state."""
+        random.setstate(self.startState)
+        self.game = Game(seed=self.seed, options=self.gameOptions)
+        self.facts = GameFacts(self.game)
+        self.log = EventLog(self.game)
+        self.view = PolicyView(self.game, Encoding(self.game.graphFacade))
+        self._suggestions = None
+
     def _process(self, cmd: Command):
+        """Play a new command: the commands taken back are forgotten. The command
+        is copied, so a caller changing it afterwards changes no replay."""
+        self.undone.clear()
+        self._apply(PlayedCommand(copy.copy(cmd), random.getstate()))
+
+    def _apply(self, entry: PlayedCommand):
+        random.setstate(entry.randomState)
         # a setup has no actor of its own (nobody is active before night 1's)
-        self.game.fsm.processCmd(cmd, Actor(actorType=self.actor or ActorType.jack))
-        self.played += 1
+        self.game.fsm.processCmd(entry.command, Actor(actorType=self.actor or ActorType.jack))
+        self.history.append(entry)

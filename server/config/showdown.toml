@@ -1,0 +1,6 @@
+# make showdown plays every league's deployment Jack against every league's
+# deployment police (training/leagues/<league>/deploy/, from make remote-best).
+# make showdown ARGS=--help lists the keys.
+
+leagues = ["fast1", "fast2"]
+games = 400

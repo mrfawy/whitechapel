@@ -1,0 +1,8 @@
+# make train runs the training run this file describes: one side against a
+# frozen opponent (doc/rl-review.md R6.1). A key left out takes its default; each
+# key is a flag of the training command without its dashes: make train ARGS=--help
+# lists them all, with the defaults.
+
+side = "jack"
+opponent = "heuristic"
+episode = "night"

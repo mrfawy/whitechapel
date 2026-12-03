@@ -28,21 +28,23 @@ The work of Richard Ernest Bellman, and Edsger W. Dijkstra stands out as foundat
 Python dependencies are managed with [uv](https://docs.astral.sh/uv/) (`server/pyproject.toml`, `server/uv.lock`, Python 3.11).
 
 ```bash
-make server-setup      # game server dependencies
-make test-server       # run the tests
+make setup             # game server and React client dependencies
+make test              # run the tests
 make run-server        # game server (with make run-client for the React client)
-make -C server sync-train   # training dependencies (CPU torch, Tianshou, TensorBoard, SQLAlchemy)
-make league            # the self-play league: trains Jack and police in turn, resumes after a crash
+make sync-train        # training dependencies (CPU torch, Tianshou, TensorBoard, SQLAlchemy)
+make league            # the warm-up, then the self-play league (server/config/league.toml); resumes after a crash
 make league-status     # the league's players and ratings, with checkpoint paths
 make league-report     # the league's progress plots and a verdict: still learning, or stalling?
-make train             # train one side against one opponent by hand (see doc/rl-review.md R6.1)
-make play              # watch a game on the pygame board (bots or checkpoints), or assist at a physical board
+make train             # train one side against one opponent by hand (server/config/train.toml)
+make play              # watch a game on the pygame board, or assist at a physical board (server/config/play.toml)
 make tensorboard       # training curves at http://localhost:6006
-make -C server help    # all server/training targets
+make help              # every task
 ```
 
+The training and play commands take no arguments: their settings are in `server/config/<command>.toml`, and `ARGS` adds a flag for one run (`make league ARGS="--envs 2"`; `ARGS=--help` lists them). This machine's settings (the training machine, TensorBoard's port) go in `.env` (see `.env.example`).
+
 ### Contributing
-Code follows [`doc/guidelines.md`](doc/guidelines.md): layout, naming, the engine's rules, tests, lint and saved data. `make -C server lint` and `make -C server test` pass before every push.
+Code follows [`doc/guidelines.md`](doc/guidelines.md): layout, naming, the engine's rules, tests, lint and saved data. `make lint` and `make test` pass before every push.
 
 ### Current AI work
 The training design, decisions and plan live in [`doc/rl-review.md`](doc/rl-review.md): start at "Where we are".

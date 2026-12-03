@@ -1,9 +1,7 @@
 """Train one side against a frozen opponent: the training run that the warm-up
-and the league are made of (doc/rl-review.md R6.1). By hand:
-
-    make train SIDE=jack OPPONENT=random EPISODE=night FIXED_SEED=3 PASS_AT=0.8   # a pipeline check
-    make train SIDE=police OPPONENT=evasive EPISODE=game PASS_AT=0.7 INIT=<checkpoint>
-    uv run --group train python -m training.train --help
+and the league are made of (doc/rl-review.md R6.1). By hand: `make train`
+runs the one config/train.toml describes (its log: training/logs/train.log), and
+`make train ARGS="--side police"` changes a flag for one run.
 
 The learner (masked PPO, GNN by default) plays `--side`; the opponent is any
 policy (rl/policies: a name or a checkpoint) and stays frozen. Belief tracking is
@@ -23,7 +21,7 @@ Each run has a name, e.g. jack-vs-heuristic-gnn3-night-<time>, used for:
                                  eval/<metric>_rate and eval/random_<metric>_rate,
                                  the run's config (PPO's settings too) as text
   training/checkpoints/<run>/    best.pt (best evaluation rate), last.pt
-The console gets one line per epoch. Watch a checkpoint play: make play JACK=… (or POLICE=…).
+The console gets one line per epoch. Watch a checkpoint play: jack (or police) in config/play.toml.
 """
 
 import argparse
@@ -38,6 +36,7 @@ from tianshou.trainer import OnPolicyTrainerParams
 from tianshou.utils import TensorboardLogger
 from torch.utils.tensorboard import SummaryWriter
 
+from cli.config_arguments import parseWithConfig
 from rl.checkpoint import Checkpoint
 from rl.episode import Episode
 from rl.networks import NetworkSpec
@@ -46,7 +45,7 @@ from rl.policies import make, names
 from rl.reward_config import RewardConfig
 from rl.side import Side
 from training import paths
-from training.console import logToConsole
+from training.console import logToConsole, logToFile
 from training.envs import envFactory, randomRate, vectorEnv
 from training.evaluation_tracker import EvaluationTracker
 from training.metric import Metric
@@ -64,7 +63,8 @@ def main(argv: list[str] | None = None) -> None:
     args = parseArgs(argv)
     try:
         config = configOf(args)
-        run(TrainRequest(config=config, opponent=make(config.side.opponent, args.opponent)))
+        with logToFile(paths.LOGS / "train.log"):
+            run(TrainRequest(config=config, opponent=make(config.side.opponent, args.opponent)))
     except ValueError as e:
         raise SystemExit(str(e)) from e
 
@@ -92,7 +92,8 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--pass-at", type=float, default=defaults.passAt, help="absolute rate to reach instead of --target")
     p.add_argument(
         "--full-budget",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=False,
         help="train for the whole budget instead of stopping once the run passes (the league)",
     )
     p.add_argument("--decisions", type=int, default=defaults.decisions, help="budget in learner decisions")
@@ -119,7 +120,7 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="start from this checkpoint (e.g. the previous warm-up stage's network); its network shape wins",
     )
-    return p.parse_args(argv)
+    return parseWithConfig(p, argv)
 
 
 def configOf(args: argparse.Namespace) -> TrainConfig:

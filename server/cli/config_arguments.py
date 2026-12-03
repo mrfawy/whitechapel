@@ -1,0 +1,63 @@
+"""A command's options read from a TOML file (server/config/<command>.toml), so
+that `make league` needs nothing typed: the file holds what differs from the
+defaults, and the defaults stay in the code that owns them.
+
+A key is a flag without its dashes (`main-budget = 200_000` is `--main-budget
+200000`; an underscore counts as a dash), and a [table] prefixes its keys (`net`
+under [jack] is `--jack-net`). true and false are `--flag` and `--no-flag`, and a
+list is the flag with every item. The file becomes command-line arguments that
+come before the ones typed, so a flag typed for one run wins over the file, and
+argparse checks the file's values as it checks typed ones."""
+
+import argparse
+import sys
+import tomllib
+from pathlib import Path
+from typing import Any
+
+CONFIG_HELP = (
+    "a TOML file of these options: each key is a flag without its dashes, a [table] prefixes its keys "
+    "(net under [jack] is --jack-net); a flag typed here wins over the file"
+)
+
+
+def parseWithConfig(parser: argparse.ArgumentParser, argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse `argv` with `parser`, after the options of the file named by --config."""
+    parser.add_argument("--config", type=Path, default=None, help=CONFIG_HELP)
+    typed = sys.argv[1:] if argv is None else list(argv)
+    finder = argparse.ArgumentParser(add_help=False)
+    finder.add_argument("--config", type=Path, default=None)
+    found, _ = finder.parse_known_args(typed)
+    if found.config is None:
+        return parser.parse_args(typed)
+    try:
+        fromFile = configArguments(tomllib.loads(found.config.read_text()))
+    except (OSError, tomllib.TOMLDecodeError, ValueError) as e:
+        parser.error(f"{found.config}: {e}")
+    _, unknown = parser.parse_known_args(fromFile)
+    keys = [argument.removeprefix("--").split("=")[0] for argument in unknown if argument.startswith("--")]
+    if unknown:
+        parser.error(f"{found.config}: no such option: {', '.join(keys) or ' '.join(unknown)} (see --help)")
+    return parser.parse_args(fromFile + typed)
+
+
+def configArguments(table: dict[str, Any], prefix: str = "") -> list[str]:
+    """The command-line arguments that a TOML table stands for."""
+    arguments: list[str] = []
+    for key, value in table.items():
+        name = prefix + key.replace("_", "-")
+        if isinstance(value, dict):
+            arguments += configArguments(value, name + "-")
+        elif isinstance(value, bool):  # before the numbers: a bool is an int
+            arguments.append(f"--{name}" if value else f"--no-{name}")
+        elif isinstance(value, list):
+            arguments += [f"--{name}", *(scalar(name, item) for item in value)]
+        else:
+            arguments.append(f"--{name}={scalar(name, value)}")  # with "=", a value may start with a dash
+    return arguments
+
+
+def scalar(name: str, value: Any) -> str:
+    if isinstance(value, bool) or not isinstance(value, str | int | float):
+        raise ValueError(f"{name}: {value!r} is not a string or a number")
+    return str(value)

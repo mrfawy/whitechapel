@@ -1,0 +1,9 @@
+# make play opens the game this file describes on the pygame board. Each key is a
+# flag of the client without its dashes: make play ARGS=--help lists them all.
+#   mode = "watch": jack and police play each other (bots or checkpoints)
+#   mode = "police" (or "jack"): you play that side at a physical board, and its
+#   policy (police, or jack), if set, suggests your moves
+
+mode = "watch"
+jack = "shortest_path"
+police = "heuristic"

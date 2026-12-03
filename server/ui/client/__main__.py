@@ -1,10 +1,7 @@
 """The pygame client (doc/rl-review.md R12).
 
-    make play                                                      # watch shortest_path Jack vs heuristic police
-    make play JACK=training/deploy/mx/jack.pt NIGHT=1 GREEDY=1 SEED=3
-    make play MODE=police SUGGEST=training/deploy/mx/police.pt     # assist the police at a board
-    make play MODE=jack SUGGEST=training/deploy/mx/jack.pt         # assist Jack at a board
-    uv run --group train --group ui python -m ui.client --help
+    make play                      # the game config/play.toml describes
+    make play ARGS="--seed 3"      # a flag for this game only, over the file's
 
 watch: two policies (bots or checkpoints) play each other on the board; pause,
 or step one move at a time. The console traces Jack's decisions and the result.
@@ -17,13 +14,19 @@ import argparse
 import logging
 from functools import partial
 
+from cli.config_arguments import parseWithConfig
 from play import Session
 from ui.client.client import Client
 
 
-def main(argv=None):
+def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--mode", choices=["watch", "police", "jack"], default="watch")
+    p.add_argument(
+        "--mode",
+        choices=["watch", "police", "jack"],
+        default="watch",
+        help="watch a game, or play the police (or Jack) at a physical board with --police (or --jack) suggesting",
+    )
     p.add_argument("--jack", default=None, help="Jack's policy, a bot name or a checkpoint .pt (watch: shortest_path)")
     p.add_argument(
         "--police",
@@ -32,9 +35,23 @@ def main(argv=None):
     )
     p.add_argument("--seed", type=int, default=None, help="game seed (watch: the random setup; drawn when not given)")
     p.add_argument("--delay", type=float, default=0.6, help="watch: seconds between moves")
-    p.add_argument("--greedy", action="store_true", help="watch: trained policies take their most likely action")
-    p.add_argument("--single-night", action="store_true", help="watch: stop after night 1 (as in stage 0)")
-    args = p.parse_args(argv)
+    p.add_argument(
+        "--greedy",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="watch: trained policies take their most likely action",
+    )
+    p.add_argument(
+        "--single-night",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="watch: stop after night 1 (as in stage 0)",
+    )
+    return parseWithConfig(p, argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parseArgs(argv)
     logging.basicConfig(format="%(message)s")
     logging.getLogger("play").setLevel(logging.INFO)  # a watched game's trace
 

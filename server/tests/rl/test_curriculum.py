@@ -12,6 +12,7 @@ from rl.networks import NetworkSpec
 from rl.side import Side
 from tests.rl.league.helpers import saveCheckpoint
 from training.curriculum import __main__ as cli
+from training.curriculum import warm_up
 from training.curriculum.curriculum import Curriculum
 from training.curriculum.progress import warmupProgress
 from training.curriculum.stages import WARM_UP
@@ -72,7 +73,7 @@ def test_the_warm_up_progress_says_which_sides_are_done(tmp_path):
 
 def test_the_command_line_makes_jacks_network_then_the_polices(monkeypatch):
     runs = []
-    monkeypatch.setattr(cli, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
+    monkeypatch.setattr(warm_up, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
     cli.main(["--name", "warm1", "--net", "gnn", "--layers", "2", "--hidden", "32"])
     assert [r[:3] for r in runs] == [("warm1", side, WARM_UP[side]) for side in Side]
     assert runs[0][3] == NetworkSpec(hidden=32, layers=2)
@@ -85,7 +86,7 @@ def test_the_command_line_hands_each_side_its_import_as_teacher(monkeypatch, tmp
     jack = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "jack.pt", Side.jack))
     police = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "police.pt", Side.police))
     runs = []
-    monkeypatch.setattr(cli, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
+    monkeypatch.setattr(warm_up, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
     cli.main(["--name", "w2", "--side", "police", "--imports", jack, police])
     [(_, side, stage, *_)] = runs
     assert side == Side.police and stage == WARM_UP[Side.police].withImports(

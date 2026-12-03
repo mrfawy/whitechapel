@@ -14,6 +14,7 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 from rl.checkpoint import Checkpoint
 from rl.episode import Episode
 from rl.networks import NetworkKind, NetworkSpec
+from rl.paths import SERVER
 from rl.policies import make
 from rl.reward_config import RewardConfig
 from rl.side import Side
@@ -78,9 +79,16 @@ def test_the_command_line_becomes_a_train_config():
     assert configOf(parseArgs(["--net", "mlp"])).network == NetworkSpec(NetworkKind.mlp, hidden=256)
 
 
+def test_the_repos_train_config_is_a_train_config_and_a_typed_flag_wins():
+    file = str(SERVER / "config" / "train.toml")
+    assert configOf(parseArgs(["--config", file])).opponentLabel == "heuristic"
+    assert configOf(parseArgs(["--config", file, "--opponent", "evasive"])).opponentLabel == "evasive"
+
+
 def test_full_budget_flag_disables_the_early_stop():
     assert configOf(parseArgs(["--full-budget"])).fullBudget
     assert not configOf(parseArgs([])).fullBudget
+    assert not configOf(parseArgs(["--full-budget", "--no-full-budget"])).fullBudget
 
 
 def test_a_run_starts_from_a_new_network_or_a_checkpoint_not_both():

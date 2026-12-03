@@ -1,0 +1,23 @@
+# make experiment (make remote-experiment on the training machine) runs the experiment
+# this file describes; make experiment-report prints its table. The same name resumes it.
+# Each key is a flag of the experiment command without its dashes (make experiment
+# ARGS=--help lists them, with the defaults). (doc/rl-review.md, "Where we are")
+
+# the smallest police network that learns, round 1: message-passing layers 0 to 3,
+# each with small heads and with heads 64, all 64 wide and averaging the neighbours
+name = "police-size-1"
+side = "police"
+networks = ["gnn0x64", "gnn0x64h64", "gnn1x64", "gnn1x64h64", "gnn2x64", "gnn2x64h64", "gnn3x64", "gnn3x64h64"]
+seeds = [0, 1, 2]
+# fast1's picks: the copies' teacher (its police) and an extra opponent of the copies (its Jack)
+imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
+opponent = "training/leagues/fast1/deploy/jack.pt"  # every run trains against fast1's Jack pick
+# measured against: fast1's Jack, a Jack it never trained against (fast2's best main), the Jack bots
+yardsticks = [
+    "training/leagues/fast1/deploy/jack.pt",
+    "training/leagues/fast2/runs/league-fast2-g3-jack-vs-league-mix-gnn2-game-init-20261203-115423/last.pt",
+    "evasive",
+    "shortest_path",
+    "wander",
+]
+envs = 6  # the training machine: 4 cores, 8 threads

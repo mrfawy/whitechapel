@@ -6,3 +6,5 @@
 side = "jack"
 opponent = "heuristic"
 episode = "night"
+# a new network's shape: net, layers, hidden and head (as in league.toml); init = "<.pt>"
+# starts from a checkpoint instead, with its shape. learning-rate is PPO's step size.

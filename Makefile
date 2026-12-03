@@ -10,7 +10,8 @@ TORCH ?= gpu
 IMAGE ?= whitechapel
 
 .PHONY: help setup run-server run-client docker-up docker-server docker-train docker-run \
-	remote-push remote-setup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel
+	remote-push remote-setup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel \
+	remote-experiment remote-experiment-stop remote-experiment-report
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) server/Makefile | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -47,7 +48,7 @@ TRAINING := $(REMOTE):$(REMOTE_DIR)/server/training
 # code only: what training produces stays there, and a push never deletes it
 PUSH_EXCLUDES := --exclude .git --exclude .env --exclude .pytest_cache --exclude __pycache__ --exclude server/.venv \
 	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues \
-	--exclude server/training/curricula --exclude client/node_modules --exclude client/build --exclude research
+	--exclude server/training/curricula --exclude server/training/experiments --exclude client/node_modules --exclude client/build --exclude research
 # each league's deploy/ and report/ folders, not its runs
 PULL_LOOKS := rsync -azm --include '*/' --include 'deploy/***' --include 'report/***' --exclude '*' \
 	$(TRAINING)/leagues server/training/
@@ -76,8 +77,20 @@ remote-best: ## The league's deployment picks there, copied to server/training/l
 	$(call on-remote,league-best)
 	$(PULL_LOOKS)
 
-remote-pull: ## Copy every training result back: whole league folders, warm-ups, runs by hand, logs
-	rsync -az $(TRAINING)/leagues $(TRAINING)/curricula $(TRAINING)/checkpoints $(TRAINING)/logs server/training/
+remote-experiment: ## Copy server/config/ there, then start (or resume) its experiment in tmux; TensorBoard on its LAN address
+	rsync -az server/config/ $(REMOTE):$(REMOTE_DIR)/server/config/
+	$(call on-remote,experiment-tmux TB_HOST=0.0.0.0)
+
+remote-experiment-stop: ## Stop the experiment there (remote-experiment resumes it)
+	$(call on-remote,experiment-stop)
+
+remote-experiment-report: ## The experiment's table there, its records copied to server/training/experiments/
+	@$(call on-remote,experiment-report)
+	@rsync -azm --include '*/' --include '*.json' --include '*.txt' --include '*.log' --exclude '*' \
+		$(TRAINING)/experiments server/training/
+
+remote-pull: ## Copy every training result back: whole league folders, warm-ups, experiments, runs by hand, logs
+	rsync -az $(TRAINING)/leagues $(TRAINING)/curricula $(TRAINING)/experiments $(TRAINING)/checkpoints $(TRAINING)/logs server/training/
 
 tunnel: ## The training machine's TensorBoard at http://localhost:TUNNEL_PORT (Ctrl-C closes it)
 	@echo "TensorBoard of $(REMOTE): http://localhost:$(TUNNEL_PORT)"

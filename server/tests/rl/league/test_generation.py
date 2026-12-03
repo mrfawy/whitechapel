@@ -38,6 +38,7 @@ from training.league.meta_game import MetaGame
 from training.league.mixes import MIN_WEIGHT, mainMix, verificationWeights
 from training.league.models import PlayerKind, Role
 from training.league.progress import pool, strengthPoints
+from training.ppo_config import PPOConfig
 
 ROLES_IN_ORDER = [Role.main, Role.exploiter, Role.leagueExploiter]
 
@@ -232,6 +233,10 @@ def test_pairs_in_the_nash_mix_play_more_games_continuing_their_seeds(tmp_path):
     lg = newLeague(tmp_path / "small-epoch", budget=3000, epoch=1000)
     lg.run(generations=1)
     assert lg.fakeTrainer.calls[0].config.epoch == 1000
+    assert lg.fakeTrainer.calls[0].config.ppo.learningRate == PPOConfig().learningRate
+    slower = newLeague(tmp_path / "slower", budget=3000, learningRate=1e-4)
+    slower.run(generations=1)
+    assert {call.config.ppo.learningRate for call in slower.fakeTrainer.calls} == {1e-4}
 
 
 # ---------- the main exploiter ----------

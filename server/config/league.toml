@@ -12,7 +12,9 @@ envs = 3  # two runs side by side within srv's 14 GB
 # fast1's picks: the warm-up's teachers, and players in the population
 imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
 
-# the warm-up's new networks, each side its own shape
+# the warm-up's new networks, each side its own shape: net (gnn, gat or mlp), layers
+# (message passing), hidden (width) and head (the heads' width, 0 or left out: the small
+# heads; doc/rl-review.md section 3)
 [jack]
 net = "gnn"
 layers = 2

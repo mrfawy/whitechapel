@@ -26,6 +26,7 @@ from training.league.pruning import pruned
 from training.league.registry import Registry
 from training.league.run_job import RunJob
 from training.league.standings import standings
+from training.ppo_config import PPOConfig
 from training.train_config import TrainConfig
 from training.trainer import Trainer
 
@@ -427,6 +428,7 @@ class League:
             evalEpisodes=c.trainEval,
             seed=seed,
             init=init,
+            ppo=PPOConfig(learningRate=c.learningRate),
         )
 
     # ---------- matches, equilibrium, pruning ----------

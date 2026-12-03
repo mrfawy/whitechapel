@@ -54,7 +54,7 @@ def test_the_command_line_becomes_a_train_config():
             ["--side", "police", "--opponent", "evasive", "--episode", "game", "--metric", "arrest", "--pass-at", "0.7"]
             + ["--decisions", "5000", "--epoch", "1000", "--envs", "2", "--eval-episodes", "8", "--seed", "4"]
             + ["--fixed-seed", "3", "--jack-distance", "0.5", "--police-distance", "0.25", "--net", "gat"]
-            + ["--layers", "2", "--hidden", "32", "--full-budget"]
+            + ["--layers", "2", "--hidden", "32", "--full-budget", "--learning-rate", "1e-4"]
         )
     )
     assert config == TrainConfig(
@@ -72,11 +72,15 @@ def test_the_command_line_becomes_a_train_config():
         fixedSeed=3,
         rewards=RewardConfig(jackDistance=0.5, policeDistance=0.25),
         network=NetworkSpec(NetworkKind.gat, hidden=32, layers=2),
+        ppo=PPOConfig(learningRate=1e-4),
     )
     defaults = configOf(parseArgs([]))
     assert defaults == TrainConfig(network=NetworkSpec())  # the flags' defaults are TrainConfig's
     assert defaults.network == NetworkSpec(NetworkKind.gnn, hidden=64, layers=3)  # the decided defaults
     assert configOf(parseArgs(["--net", "mlp"])).network == NetworkSpec(NetworkKind.mlp, hidden=256)
+    assert configOf(parseArgs(["--layers", "2", "--hidden", "32", "--head", "64"])).network == NetworkSpec(
+        NetworkKind.gnn, hidden=32, layers=2, head=64
+    )
 
 
 def test_the_repos_train_config_is_a_train_config_and_a_typed_flag_wins():
@@ -100,7 +104,7 @@ def test_a_run_starts_from_a_new_network_or_a_checkpoint_not_both():
 def test_a_config_records_plain_values():
     record = TrainConfig(network=NetworkSpec(NetworkKind.gat), init=None).record()
     assert record["side"] == "jack" and record["episode"] == "night" and record["metric"] == "win"
-    assert record["network"] == {"kind": "gat", "hidden": 64, "layers": 3}
+    assert record["network"] == {"kind": "gat", "hidden": 64, "layers": 3, "head": 0}
     assert record["ppo"] == {
         "learningRate": 3e-4,
         "gaeLambda": 0.95,
@@ -122,6 +126,8 @@ def test_run_names_say_what_is_trained():
     assert name.startswith("police-vs-jack-run-gnn2-game-")
     fixed = runName(TrainConfig(fixedSeed=3), NetworkSpec(NetworkKind.mlp))
     assert fixed.startswith("jack-vs-random-mlp-night-fixed3-")
+    slower = runName(TrainConfig(init="x.pt", ppo=PPOConfig(learningRate=1e-4)), NetworkSpec())
+    assert slower.startswith("jack-vs-random-gnn3-night-init-lr0.0001-")  # PPO's default rate is left out
 
 
 def test_init_takes_the_checkpoints_shape_and_side(tmp_path):
@@ -169,6 +175,7 @@ def test_an_evaluation_reads_the_test_envs_tallies_and_resets_them_before_the_ne
     assert writer.written == [("eval/win_rate", pytest.approx(0.6), 2048)] and tracker.decisions == 2048
     tracker.beforeTest(epoch=0, decisions=None)  # the evaluation before any training
     assert tracker.decisions == 0
+    assert tracker.curve == [(2048, pytest.approx(0.6))]  # every evaluation, for an experiment's records
 
 
 @pytest.mark.slow

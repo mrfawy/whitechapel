@@ -19,21 +19,23 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 ## Where we are
 
 - **The design below is built and tested,** including the league's three roles (section 6) and its progress plots (section 7).
-- **On the training machine** (`srv`, no GPU): **the fast run `fast1`,** a whole pipeline from scratch, on a small network (a plain GNN, 2 layers, 32 wide), its mains training 150k decisions a generation and its exploiters 50k:
-  - first its warm-up `warmup-gnn2x32`, made by an earlier warm-up of training runs against the bots (section 10);
-  - then the league with the three roles, from the bots alone (no imports), until its progress plots say it has stopped learning (section 7).
-  - **Jack is learning:** since its mains train 150k decisions a generation, Jack's main against its fixed pool rose from 38% to 53% in three generations, past the evasive bot's 45%.
-  - **The police can't be measured by the bots any more:** its main wins about 95% against the Jack bots (the heuristic bot 91%). The bots are too easy to tell whether it still improves, or whether its small network holds it back: it has the harder problem, five officers acting on clues where Jack sees every officer.
-- **Next:**
-  1. `fast1` runs about another day; then its deployment picks are pulled back (`make remote-best ARGS="--name fast1"`).
-  2. **`fast2`: is the small network what holds the police back?**
-     - **Networks:** a larger police (3 layers, 64 wide); Jack keeps the small one (2 layers, 32 wide), so the police's size is the one thing that changes.
-     - **Warm-up:** each side copies `fast1`'s pick instead of its bot (section 5), so both start where `fast1` ended.
-     - **Imports:** `fast1`'s picks join the population. `fast1`'s Jack pick, winning about half its games, is then in the police's fixed pool, a yardstick the bots no longer are.
-     - **Reading it:** if `fast2`'s police goes clearly past `fast1`'s pick, the small network was the limit. If it stalls at the same level, size isn't the problem and the reward or the training method is next.
-     - **Before it starts:** the larger police's speed and memory are measured on this machine; `srv` already uses 12 of its 14 GB.
-  3. The larger, slower network (GATv2) gets its long run on the same pipeline, with the best league's picks as imports and teachers. Its deployment picks are pulled back when its league stops learning (section 8).
-  4. If the larger police helps, which part does: 3 layers or 64 wide, compared at equal experience (R3).
+- **`fast1`** (on `srv`, no GPU): a whole pipeline from scratch on a small network (a plain GNN, 2 layers, 32 wide), its mains training 150k decisions a generation and its exploiters 50k, stopped after 9 generations. Its deployment picks are in `training/leagues/fast1/deploy/`.
+  - **Jack learned:** its main against its fixed pool rose from 38% to about 50% in three generations, past the evasive bot's 45%.
+  - **The police couldn't be measured by the bots any more:** its main won about 95% against the Jack bots (the heuristic bot 91%), so the bots couldn't tell whether it still improved or its small network held it back.
+- **`fast2`, stopped in its fourth generation: is the small network what holds the police back?**
+  - **Networks:** a larger police (3 layers, 64 wide); Jack keeps the small one (2 layers, 32 wide), so the police's size is the one thing that changes.
+  - **Warm-up:** each side copies `fast1`'s pick instead of its bot (section 5), so both start where `fast1` ended. Both copies win about what their teacher wins.
+  - **Imports:** `fast1`'s picks join the population, so `fast1`'s Jack pick is in the police's fixed pool, a yardstick the bots no longer are.
+  - **After three generations, size doesn't look like the limit:** the police main holds 88–90% against its fixed pool, and each of its runs ends a few points below where it started (69% to 65%, 66% to 57%, 69% to 65% against its opponents). Jack, on the small network, climbs (its main 51% to 63% against its fixed pool).
+- **Next: the smallest police network that learns** (`make remote-experiment`, Appendix D). Capacity grows only where an experiment shows it pays.
+  - **One protocol for every network:** a warm-up copy of `fast1`'s police pick (`fast1`'s picks are the imports of every experiment); then, per seed, a run of 150k decisions from the copy against `fast1`'s Jack pick, at PPO's default learning rate, evaluated every 20k decisions; then the run's last checkpoint measured on the same 200 games against each yardstick: `fast1`'s Jack, a Jack it never trained against (`fast2`'s best main) and the three Jack bots.
+  - **The copy is a screen:** a network that can't copy `fast1`'s police (the warm-up's pass check) can't hold what we have, and gets no runs.
+  - **Measured for each network** (the experiment's table): its weights; its copy next to the teacher; its start, its mean gain over the run (learning speed) and its last evaluation's gain; the runs that fell below their start (stability, over 3 seeds); its yardstick rates (strength, and generalisation through the Jack it never met); minutes a run (cost).
+  - **The choice:** the smallest network within 3 points (about the noise of 200 games over 3 seeds) of the best on the yardsticks, with no run that fell.
+  - **Round 1:** message-passing layers 0 to 3, each with the small heads and with heads 64, all 64 wide and averaging the neighbours (`server/config/experiment.toml`). Heads are tried at every depth: with no message passing a head is the only nonlinear step, so a head that helps there says little about deeper networks.
+  - **Then, on round 1's best:** heads 128 if heads 64 helped (and deeper heads only if 128 helps more), attention (GATv2) in place of averaging, and 32 wide in place of 64. Jack gets the same ladder after the police.
+  - If no network climbs, the police's reward or its view of the game is next.
+- **Then:** a league with the networks the experiments chose, `fast1`'s picks as its imports and teachers.
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
 
@@ -113,6 +115,15 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 - The choice between the two, and the number of layers, are settled by comparing trained networks at **equal experience** (R6.4), one change at a time: first attention with the same 3 layers, then 2 against 3 layers.
 
 **The output:** the same small scorer turns every node's vector into the scores of the actions at that node (move here, search here, arrest here). Then the mask, then the probabilities. It's the graph version of AlphaZero's per-square outputs and of pointer networks (Appendix C).
+
+**The heads** are what turns the node vectors into scores (the actor) and a value (the critic). By default they are small: each action's score is a linear function of its node's vector, and the critic averages all nodes into one vector and reads the value through one hidden layer. With a head width (`--head`), each head is two hidden layers of that width. That doesn't let a node see further across the board (only the message-passing layers do); it lets the network combine what it already sees in more complex ways. It matters most for the police critic, which judges where five officers stand against Jack's real position from that one averaged vector.
+
+| Police network | Weights | Update on 256 decisions |
+|---|---|---|
+| 2 layers, 32 wide | 23k | 243 ms |
+| 2 layers, 32 wide, heads 64 | 43k | 262 ms |
+| 2 layers, 32 wide, heads 128 | 90k | 398 ms |
+| 3 layers, 64 wide | 117k | 1032 ms |
 
 **Four networks:** Jack's actor (it plays) and critic (it judges positions, used only in training), and the police's actor and critic. The two sides share the architecture, not the weights.
 
@@ -654,13 +665,14 @@ Where the ideas come from: the plain idea first, then the sources. ★ = start h
 ## Appendix D. Operating the runs
 
 The commands are listed by `make help`. They take no arguments: each training and play command reads its settings from `server/config/<command>.toml` (a key is a flag without its dashes, a `[jack]` or `[police]` table prefixes its keys; `make league ARGS=--help` lists them with their defaults), and `ARGS` adds a flag for one run (`make league ARGS="--envs 2"`; `make remote-status ARGS="--name fast1"` looks at another league than the file's). This machine's settings (the training machine `REMOTE`, `TB_PORT`, `TB_HOST`) go in `.env` (see `.env.example`). The essentials:
-- **A league:** set it up in `server/config/league.toml`: its `name` (a new name starts a new league, the same name resumes it), its warm-up (`curriculum`), the warm-up's networks (`[jack]` and `[police]`: `net`, `layers`, `hidden`, each side its own shape), `imports` (an earlier league's picks: the warm-up's teachers and players in the population), and anything else that differs from the defaults (`envs`, `main-budget`, …). `make league` makes the warm-up if it isn't made, then runs the league; it keeps a copy of the file it started with and its log (`league.log`) in `training/leagues/<name>/`.
+- **A league:** set it up in `server/config/league.toml`: its `name` (a new name starts a new league, the same name resumes it), its warm-up (`curriculum`), the warm-up's networks (`[jack]` and `[police]`: `net`, `layers`, `hidden` and `head`, each side its own shape; section 3), `imports` (an earlier league's picks: the warm-up's teachers and players in the population), and anything else that differs from the defaults (`envs`, `main-budget`, `learning-rate`, …). `make league` makes the warm-up if it isn't made, then runs the league; it keeps a copy of the file it started with and its log (`league.log`) in `training/leagues/<name>/`.
 - **On the training machine:** `make remote-push` (the code; not while a league runs there), then `make remote-league`: it copies `server/config/` there and starts the league in tmux (or resumes it). `make remote-stop` stops it.
 - **A warm-up made here, used there:** `make warmup` here, then `rsync -a server/training/curricula/<name> srv:whitechapel/server/training/curricula/`; on the training machine the league finds both networks made and starts from them. `envs = 3` keeps two runs side by side within its 14 GB.
 - **A league that builds on an earlier one** (`fast2` on `fast1`, as `server/config/league.toml` has it): `make remote-best ARGS="--name fast1"` (its picks come back into `server/training/leagues/fast1/deploy/`), the earlier league's picks as `imports`, a new `curriculum` name, then `make warmup`, the rsync above, and `make remote-league`.
 - **A fast run, to check the pipeline** (section 6): a small network (e.g. `[jack]` and `[police]` with `net = "gnn"`, `layers = 2`, `hidden = 32`) and the default budgets (150k decisions for mains, 50k for exploiters). Judge it by the progress plots (`make remote-report`).
 - **Watch:** TensorBoard on the training machine (http://192.168.10.72:6006; the progress plots of section 7 are under Images), `make remote-status`, and `make remote-report` for the progress plots as PNG files (in `server/training/leagues/<name>/report/`).
 - **The result:** `make remote-best` pulls the two networks to deploy (into `server/training/leagues/<name>/deploy/`); `make remote-pull` brings back everything else.
+- **An experiment** (which network learns): set it up in `server/config/experiment.toml`: its `name`, `side`, the `networks` compared (by name: `gnn2x64` is 2 layers 64 wide, `gnn2x32h128` adds heads 128 wide, `gat3x64` attention), the `seeds`, the `imports` the copies learn from, the `opponent` every run trains against and the `yardsticks` every run is measured against. `make remote-experiment` copies `server/config/` to the training machine and starts it in tmux (or resumes it), `make remote-experiment-report` prints its table and brings its records back into `server/training/experiments/<name>/`, `make remote-experiment-stop` stops it. Run here, it's `make experiment`, `make experiment-report`.
 - **Compare versions:** `make showdown` (the leagues in `server/config/showdown.toml`).
 - **Watch or assist a game:** `make play`, as `server/config/play.toml` says: `mode = "watch"` (two policies on the board, with `single-night`, `greedy`, `seed`), or `mode = "police"` or `"jack"` to assist at a physical board.
 

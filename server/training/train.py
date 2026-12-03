@@ -51,6 +51,7 @@ from training.evaluation_tracker import EvaluationTracker
 from training.metric import Metric
 from training.network_arguments import addNetworkArguments, networkSpecOf
 from training.ppo import ppo
+from training.ppo_config import PPOConfig
 from training.train_config import TrainConfig
 from training.train_request import TrainRequest
 from training.train_result import TrainResult
@@ -70,7 +71,7 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
-    defaults, rewards = TrainConfig(), RewardConfig()
+    defaults, rewards, steps = TrainConfig(), RewardConfig(), PPOConfig()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--side", choices=[s.value for s in Side], default=defaults.side.value, help="the learner")
     p.add_argument(
@@ -114,6 +115,12 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
         default=rewards.policeDistance,
         help="weight of the police's nearest-officer-to-Jack shaping (R5)",
     )
+    p.add_argument(
+        "--learning-rate",
+        type=float,
+        default=steps.learningRate,
+        help="PPO's step size (Adam): how far each update moves the network",
+    )
     addNetworkArguments(p, "the new network's")
     p.add_argument(
         "--init",
@@ -142,11 +149,13 @@ def configOf(args: argparse.Namespace) -> TrainConfig:
         rewards=RewardConfig(jackDistance=args.jack_distance, policeDistance=args.police_distance),
         network=None if args.init else networkSpecOf(args),  # a checkpoint brings its own network
         init=args.init,
+        ppo=PPOConfig(learningRate=args.learning_rate),
     )
 
 
 def runName(config: TrainConfig, network: NetworkSpec) -> str:
-    """e.g. jack-vs-heuristic-gnn3-night-<time>; an opponent checkpoint by its run folder."""
+    """e.g. jack-vs-heuristic-gnn3-night-<time>; an opponent checkpoint by its run
+    folder, and a learning rate other than PPO's default after the shape."""
     label = config.opponentLabel
     against = Path(label).parent.name if label.endswith(".pt") else label
     name = f"{config.side.value}-vs-{against}-{network.label}-{config.episode.value}"
@@ -154,6 +163,8 @@ def runName(config: TrainConfig, network: NetworkSpec) -> str:
         name += f"-fixed{config.fixedSeed}"
     if config.init:
         name += "-init"
+    if config.ppo.learningRate != PPOConfig().learningRate:
+        name += f"-lr{config.ppo.learningRate:g}"
     return f"{name}-{datetime.now():%Y%m%d-%H%M%S}"
 
 
@@ -251,7 +262,8 @@ def run(request: TrainRequest) -> TrainResult:
         log.info(f"{verdict}: best {what} {best:.1%}, pass at {passAt:.1%} (random {baseline:.1%})")
         save("last.pt")
         log.info(f"saved {folder / 'best.pt'} and last.pt")
-    return TrainResult(runId, folder / "best.pt", folder / "last.pt", best, baseline, passAt, evaluation.lastRate)
+    checkpoints, curve = (folder / "best.pt", folder / "last.pt"), tuple(evaluation.curve)
+    return TrainResult(runId, *checkpoints, best, baseline, passAt, evaluation.lastRate, curve)
 
 
 if __name__ == "__main__":

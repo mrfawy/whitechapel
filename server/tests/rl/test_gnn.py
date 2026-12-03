@@ -178,6 +178,14 @@ def test_network_shapes_default_by_kind():
         NetworkSpec(NetworkKind.mlp, head=64)
 
 
+def test_a_network_name_says_its_whole_shape_and_reads_back():
+    shapes = [NetworkSpec(layers=2, hidden=32, head=128), NetworkSpec(NetworkKind.gat), NetworkSpec(NetworkKind.mlp)]
+    assert [s.name for s in shapes] == ["gnn2x32h128", "gat3x64", "mlp256"]
+    assert [NetworkSpec.parse(s.name) for s in shapes] == shapes
+    with pytest.raises(ValueError, match="not a network"):
+        NetworkSpec.parse("gnn2")
+
+
 def test_a_checkpoint_without_its_network_shape_fails_to_load(env, tmp_path):
     network = NetworkSpec(NetworkKind.mlp, hidden=8)
     actor, critic = network.build(Side.jack, env.observation_space(Side.jack), int(env.action_space(Side.jack).n))

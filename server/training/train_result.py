@@ -13,6 +13,7 @@ class TrainResult:
     randomRate: float  # a random learner's rate against the same opponent
     passAt: float  # the rate the run had to reach
     lastRate: float  # the learner's rate at the run's last evaluation (the `last` checkpoint)
+    curve: tuple[tuple[int, float], ...] = ()  # every evaluation: (decisions, rate)
 
     @property
     def passed(self) -> bool:

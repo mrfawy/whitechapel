@@ -42,19 +42,23 @@ class Prompts:
             return f"Night {s.facts.night + 1} setup: {c.draft.prompt()}"
         if c.watching:
             return "Paused" if c.paused else "Watching"
-        pending = c.turn.awaitingResult
+        pending = c.turn.awaitingResult or c.suggestedCheck()  # asked at the board
         if pending is not None:
-            what = "search" if isinstance(pending, PoliceSearch) else "arrest"
-            return f"What did the {what} at {spot(pending.at)} find?"
+            officer, at = officerName(pending.police.actorType), spot(pending.at)
+            question = f"what's at {at}?" if isinstance(pending, PoliceSearch) else f"is Jack at {at}?"
+            return f"{officer}: {question}"
         if c.turn.choices:
             return "Which move?"
-        check = c.suggestedCheck()
-        if check is not None:  # the suggested search or arrest, to ask about at the board
-            at = spot(check.at)
-            return f"What's at {at}?" if isinstance(check, PoliceSearch) else f"Is Jack at {at}?"
         if s.sideToMove == Side.jack:
             return self.jackPrompt()
         return self.officerPrompt()
+
+    def hint(self) -> str | None:
+        """A line under the prompt: how to arrest, while an officer can."""
+        c = self.client
+        if c.watching or c.draft is not None or c.turn.awaitingResult is not None or c.turn.choices:
+            return None
+        return "Right-click a spot to arrest there" if c.turn.canArrest() else None
 
     def jackPrompt(self) -> str:
         s = self.client.session
@@ -72,8 +76,8 @@ class Prompts:
             return ""
         officer = officerName(s.actor)
         clues = s.phase in (Phase.policeClues, Phase.policeSearching)
-        if s.seatToMove == Seat.mirrored:
-            return f"Enter {officer}'s {'search or arrest: click the spot' if clues else 'move: click the crossing'}"
+        if s.seatToMove == Seat.mirrored:  # an arrest is a right click (`hint`)
+            return f"{officer}: click the {'spot searched' if clues else 'crossing moved to'}"
         if clues:
-            return f"{officer}: click a spot to {'search' if s.phase == Phase.policeSearching else 'search or arrest'}"
+            return f"{officer}: click a spot to search"
         return f"{officer}: click a crossing to move to"

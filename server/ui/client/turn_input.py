@@ -8,8 +8,9 @@ class TurnInput:
     """Turns the session's legal commands into what the client offers: board
     targets to click (a crossing to move to, a spot to search, arrest or move
     to) and the commands without a target (Jack's reports, declaring). A target
-    that allows several commands asks which (`choices`); a search or arrest
-    against a mirrored Jack asks for its result (`awaitingResult`)."""
+    that allows several commands asks which (`choices`), except a spot to
+    search or arrest: a left click searches, a right click arrests. A search or
+    arrest against a mirrored Jack asks for its result (`awaitingResult`)."""
 
     def __init__(self, session: Session):
         self.session = session
@@ -39,13 +40,19 @@ class TurnInput:
     def untargeted(self) -> list[Command]:
         return [c for c in self.session.options() if self.target(c) is None]
 
-    def click(self, loc: BoardLocation) -> Command | None:
-        """A clicked target: its command, or None (then `choices` holds several)."""
+    def click(self, loc: BoardLocation, arrest: bool = False) -> Command | None:
+        """A clicked target: its command, or None (then `choices` holds several,
+        or there's none). A right click (`arrest`) only arrests."""
         cmds = self.byTarget().get(loc.id, [])
+        if arrest or any(isinstance(cmd, PoliceArrest) for cmd in cmds):
+            cmds = [cmd for cmd in cmds if isinstance(cmd, PoliceArrest if arrest else PoliceSearch)]
         if len(cmds) == 1:
             return self.choose(cmds[0])
         self.choices = cmds
         return None
+
+    def canArrest(self) -> bool:
+        return any(isinstance(cmd, PoliceArrest) for cmd in self.session.options())
 
     def choose(self, cmd: Command) -> Command | None:
         """A command to play, or None while its result is still needed."""

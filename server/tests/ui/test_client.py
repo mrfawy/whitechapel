@@ -13,7 +13,7 @@ from components.graph.board_loader import loadBoard
 from components.graph.jack_location import JackLocation
 from fsm.game_status import GameStatus
 from play import Seat, Session
-from play.labels import describe, outcomeLabel
+from play.labels import describe, officerName, outcomeLabel
 from rl.side import Side
 from tests.bounded import steps
 from tests.present import present
@@ -123,7 +123,7 @@ def test_the_police_assistant_from_setup_to_a_search_result():
     click(c, spot)
     if c.turn.choices:
         press(c, buttonWith(c, "searches"))
-    assert c.prompts.prompt() == f"What did the search at spot {spot.label} find?"  # the printed number
+    assert c.prompts.prompt() == f"Officer 1: what's at spot {spot.label}?"  # the printed number
     press(c, "Clue found")
     assert spot in c.session.facts.publicRecord.cluesTonight
 
@@ -145,7 +145,8 @@ def test_one_key_plays_the_suggested_search_with_what_the_board_found():
     enterSetup(c)
     suggestingACheck(c)
     check = present(c.suggestedCheck())
-    assert c.prompts.prompt() in (f"What's at spot {check.at.label}?", f"Is Jack at spot {check.at.label}?")
+    officer, at = officerName(check.police.actorType), check.at.label
+    assert c.prompts.prompt() in (f"{officer}: what's at spot {at}?", f"{officer}: is Jack at spot {at}?")
     asked, played = describe(check), c.session.played  # before playing it fills in the result
     c.onKey(c.keys.nothing)
     assert c.session.played == played + 1 and c.turn.awaitingResult is None
@@ -250,11 +251,12 @@ def test_the_jack_assistant_tells_what_to_answer_to_a_search():
         click(c, stayingPut(c))
     spot = c.turn.targets()[0]
     assert isinstance(spot, JackLocation)
-    click(c, spot)
-    if c.turn.choices:
-        press(c, buttonWith(c, "searches"))
+    click(c, spot)  # a left click searches
     found = spot in facts.publicRecord.cluesTonight
-    assert c.messages and c.messages[0].text == f"Tell them: {'a CLUE' if found else 'nothing'} at spot {spot.label}"
+    assert c.tell == f"Tell them: {'a CLUE' if found else 'nothing'} at spot {spot.label}"
+    c.draw()  # in the banner
+    press(c, "Undo")
+    assert c.tell is None
 
 
 # ---------- watching ----------
@@ -495,3 +497,88 @@ def test_a_rebound_key_presses_its_button(tmp_path):
     assert present(c.draft).officers
     c.onKey(pygame.K_z)
     assert not present(c.draft).officers
+
+
+# ---------- one key for the likely move, and what's asked at the board ----------
+
+
+def shownButton(c: Client, label: str):
+    c.draw()
+    return next(b for b in c.shown if b.label == label)
+
+
+def test_space_reports_jacks_normal_move_the_most_common_report():
+    c = client(lambda: Session.assistPolice("heuristic", seed=3))
+    enterSetup(c)
+    assert c.prompts.prompt() == "What did Jack do?"
+    normal = shownButton(c, "Jack made a normal move")
+    assert normal.key == c.keys.next and normal.tone.value == "primary"
+    c.onKey(c.keys.next)
+    assert c.session.sideToMove == Side.police and c.session.played == 2  # the setup and the move
+
+
+def test_the_suggested_declaration_is_its_own_button_on_space_with_no_play_suggested():
+    c = client(lambda: Session.assistJack("shortest_path", seed=5))
+    enterSetup(c)
+    for _ in steps(400):
+        if c.prompts.prompt() == "On your hideout: declare your escape?":
+            break
+        if c.session.sideToMove == Side.jack:
+            c.playSuggested()
+        else:
+            click(c, c.turn.targets()[-1])  # the police at the board: a crossing, or a spot searched
+        c.update()
+    suggested = describe(c.session.suggestions()[0].command)
+    c.draw()
+    assert "Play suggested" not in [b.label for b in c.shown]
+    assert shownButton(c, suggested).key == c.keys.next
+
+
+def test_the_setup_shows_the_time_of_the_crime_at_its_step_with_its_keys_and_space_confirms():
+    c = client(lambda: Session.assistPolice(seed=3))
+    d = present(c.draft)
+    assert not [b.label for b in c.shown if b.label in ("III", "Confirm setup")]  # nothing to pick yet
+    for _ in steps():
+        if d.step == SetupStep.time:
+            break
+        click(c, d.candidates()[0])
+    c.draw()
+    assert shownButton(c, "III").key == c.keys.times[2]
+    c.onKey(c.keys.next)  # Confirm is shown, but not enabled before a time is picked
+    assert c.draft is d
+    c.onKey(c.keys.times[2])
+    assert d.timeOfCrime == 3
+    c.onKey(c.keys.next)
+    c.update()
+    assert c.draft is None and not c.session.inSetup
+
+
+def test_a_left_click_searches_and_a_right_click_arrests_with_a_hint_while_arrests_are_allowed():
+    c = client(lambda: Session.assistPolice("heuristic", seed=3))
+    enterSetup(c)
+    press(c, "Jack made a normal move")
+    for _ in steps():
+        if c.turn.canArrest():
+            break
+        press(c, "Play suggested")
+    assert c.prompts.hint() == "Right-click a spot to arrest there"
+    spot = next(cmd.at for cmd in c.session.options() if isinstance(cmd, PoliceArrest))
+    c.onClick(xy(spot), arrest=True)
+    assert isinstance(c.turn.awaitingResult, PoliceArrest) and not c.turn.choices
+    c.onKey(c.keys.cancel)
+    c.onClick(xy(spot))
+    assert isinstance(c.turn.awaitingResult, PoliceSearch) and not c.turn.choices
+    c.onKey(c.keys.nothing)  # an empty search: the officer searches on, and can't arrest now
+    assert c.prompts.hint() is None
+    c.onClick(xy(c.turn.targets()[0]), arrest=True)  # a right click does nothing then
+    assert c.turn.awaitingResult is None
+
+
+def test_a_wrong_times_list_in_the_keys_file_is_refused(tmp_path):
+    file = tmp_path / "keys.toml"
+    file.write_text(KeyBindings.file().read_text().replace('times = ["1", "2", "3", "4", "5"]', 'times = ["1", "2"]'))
+    with pytest.raises(ValueError, match="a list of 5 keys"):
+        KeyBindings.load(file)
+    file.write_text(KeyBindings.file().read_text().replace('"5"]', '"u"]'))
+    with pytest.raises(ValueError, match=re.escape("times 5 and undo both use 'u'")):
+        KeyBindings.load(file)

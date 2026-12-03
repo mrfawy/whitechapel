@@ -32,13 +32,24 @@ def test_no_murder_on_a_prior_crime_scene(engine, gf, tf):  # "corpse on the sid
     assert tf.getJackLoc() in gf.getRedSpots() and tf.getJackLoc() not in priorKills
 
 
-def test_later_nights_start_some_officers_where_they_ended(engine, gf, tf):  # "alarm whistles"
-    yellow = gf.getYellowCrossings()
+def test_later_nights_keep_at_least_three_officers_where_they_ended_the_rest_on_free_yellow():
+    """Rulebook p. 11 (G7): five Patrol tokens go where the officers ended, two on
+    yellow crossings left free, and two of the seven are fake: the five officers
+    stand on five of those seven crossings, so at least three where they ended."""
+    yellow = GraphFacade().getYellowCrossings()
     assert len(yellow) == 7
-    priorPolice = random.sample([loc for loc in gf.getAllCrossings() if loc not in yellow], 5)
-    setUp(engine, priorPoliceLocations=tuple(priorPolice))
-    assert len(tf.getAllPoliceLocations()) == 5
-    assert any(loc in priorPolice for loc in tf.getAllPoliceLocations())
+    crossings = GraphFacade().getAllCrossings()
+    newOfficers = set()
+    for _ in range(50):
+        engine = Engine.new()
+        prior = random.sample(crossings, 5)  # where they ended: yellow crossings among them or not
+        setUp(engine, priorPoliceLocations=tuple(prior))
+        placed = engine.tf.getAllPoliceLocations()
+        assert len({loc.id for loc in placed}) == 5
+        moved = [loc for loc in placed if loc not in prior]
+        assert len(moved) <= 2 and all(loc in yellow for loc in moved)
+        newOfficers.add(len(moved))
+    assert {1, 2} <= newOfficers  # the draw does move officers (10 nights in 21 each)
 
 
 def test_later_night_police_never_share_a_crossing():  # G7

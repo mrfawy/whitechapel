@@ -9,6 +9,7 @@ import pygame
 import pytest
 
 from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
+from components.graph.board_loader import loadBoard
 from components.graph.jack_location import JackLocation
 from fsm.game_status import GameStatus
 from play import Seat, Session
@@ -16,6 +17,7 @@ from play.labels import describe, outcomeLabel
 from rl.side import Side
 from tests.bounded import steps
 from tests.present import present
+from ui import palette
 from ui.client.client import Client
 from ui.client.key_bindings import KeyBindings
 from ui.client.setup_draft import SetupDraft
@@ -170,6 +172,36 @@ def test_the_found_and_nothing_keys_answer_a_search_entered_by_hand():
     played = c.session.played
     c.onKey(c.keys.nothing)
     assert c.session.played == played + 1
+
+
+def test_a_clue_no_route_of_jack_fits_is_played_with_an_alert_that_undo_clears():
+    c = client(lambda: Session.assistPolice("heuristic", seed=3))
+    enterSetup(c)
+    press(c, "Jack made a normal move")  # tonight Jack has been on the crime scene and a spot next to it
+    crime = c.session.facts.publicRecord.crimeScenesTonight[0]
+    far = None
+    for _ in steps():
+        far = next(
+            (
+                cmd
+                for cmd in c.session.options()
+                if isinstance(cmd, PoliceSearch) and loadBoard().spotDistances[crime.idx, cmd.at.idx] >= 2
+            ),
+            None,
+        )
+        if far is not None or c.session.sideToMove == Side.jack:
+            break
+        press(c, "Play suggested")
+    search = present(far)
+    c.choose(search)
+    c.result(True)  # a clue where Jack can't have been yet: played, with an alert
+    assert search.at in c.session.facts.publicRecord.cluesTonight
+    assert c.messages[0].text == "Doesn't fit any route of Jack:" and c.messages[0].color == palette.ERROR
+    press(c, "Undo")
+    assert c.messages[0].text.startswith("Took back") and search.at not in c.session.facts.publicRecord.cluesTonight
+    c.choose(search)
+    c.result(False)  # nothing there fits
+    assert not c.messages
 
 
 def test_cancel_drops_a_pending_choice():

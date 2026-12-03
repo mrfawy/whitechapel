@@ -85,9 +85,12 @@ class Client:
     # ---------- actions ----------
 
     def play(self, cmd: Command):
+        misfits = self.session.facts.beliefMisfits
         errors = self.session.play(cmd)
         self.messages = [PanelLine(e, palette.ERROR) for e in errors]
         self.turn.reset()
+        if not errors and not self.session.jackKnown and self.session.facts.beliefMisfits > misfits:
+            self.messages = self.misfit(cmd)
         if errors or self.session.seats[Side.police] != Seat.mirrored:
             return
         if isinstance(cmd, PoliceSearch):
@@ -97,6 +100,16 @@ class Client:
             ]
         elif isinstance(cmd, PoliceArrest) and not self.session.answer(cmd):
             self.messages = [PanelLine(f"Tell them: nobody at {spot(cmd.at)}", palette.JACK)]
+
+    def misfit(self, cmd: Command) -> list[PanelLine]:
+        """An alert, not a refusal: what was entered (with its result) fits no
+        route of Jack the police belief knows, so it's likely a mistake; undo
+        takes it back."""
+        return [
+            PanelLine("Doesn't fit any route of Jack:", palette.ERROR),
+            PanelLine(f"  {describe(cmd)}", palette.ERROR),
+            PanelLine(f"Undo [{pygame.key.name(self.keys.undo)}] if it was entered wrong", palette.ERROR),
+        ]
 
     def choose(self, cmd: Command):
         ready = self.turn.choose(cmd)

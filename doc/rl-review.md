@@ -566,7 +566,7 @@ What a change means for training:
 
 ## Appendix A. Game rules as implemented (G1–G7)
 
-Checked against the rulebook (pp. 6, 10–21). The only deliberate simplification is the random setup (section 1).
+Checked against the rulebook (pp. 6, 9–23). What the engine leaves out of the rulebook is listed at the end, under "Not modelled".
 
 - **G1. Officers may stay put:** an officer moves 0, 1 or 2 crossings (p. 16).
   Officers ignore the numbered circles (p. 16): one step joins two crossings past any run of circles. On the board, two streets join two circles with no crossing between (26–28, 45–47), so a step can pass both circles, and no officer can block Jack between them.
@@ -574,7 +574,7 @@ Checked against the rulebook (pp. 6, 10–21). The only deliberate simplificatio
   - arrest at one adjacent spot, *or*
   - search adjacent spots in an order he chooses, stopping at the first clue.
 
-  After an empty search he may search another spot, not arrest. Officers act 1 → 5.
+  After an empty search he must search another adjacent spot, and can no longer arrest, until he finds a clue or none is left (p. 17). He can't stop early, and every officer acts. Officers act 1 → 5.
 - **G4. Special moves:** coach and alley tokens per night are 3/2, 2/2, 2/1, 1/1 (pp. 14, 19–21).
   - **Coach:** two moves in one, through police crossings allowed. Both spots count as visited, and it uses two spaces of the move track.
   - **Alley:** any spot on the same block, one space.
@@ -587,6 +587,14 @@ Checked against the rulebook (pp. 6, 10–21). The only deliberate simplificatio
   - No declaration after a special move.
   - If his last move is used and he hasn't declared, he loses.
 - **G7. Later nights' police placement** (pp. 10–11): from night 2, officers start on the five crossings where they ended plus two yellow crossings left free, never two on one crossing.
+  - The tokens "do not need to match the colors" of last night's pawns: any officer may start on any of those seven crossings, so officers can swap crossings.
+  - At most two officers start on the two new crossings, since five of the seven tokens go on last night's crossings and two tokens are fake.
+  - Night 1: the seven yellow crossings, the officers on any five of them.
+
+**Not modelled** (the rulebook's rules the engine leaves out):
+- **Before the murder** (pp. 9–13): Jack's Woman tokens (real and fake targets), the Wretched pawns, the face-down Police Patrol tokens with their two fake Patrols, and Jack revealing one patrol each time he waits. A night starts at the murder, with the five officers on the board and known to Jack, as after the Alarm Whistles (p. 14). So the police never bluff with fake patrols, and Jack never plays against unknown ones.
+- **Where and when Jack kills:** in the rulebook Jack picks a marked Woman's circle and decides each turn whether to wait (the Time of the Crime, I to V). Here the murder spot is any red spot without a prior murder, and the Time of the Crime is drawn at random in training (G5) or entered at a physical board.
+- **Optional rules:** Jack's Letters (p. 22) and False Clues (p. 23) aren't implemented.
 
 ## Appendix B. The original code and what was fixed
 

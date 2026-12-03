@@ -35,8 +35,8 @@ OFFICER_COLORS = {
 
 # what the board's marks mean, for the panel's legend: (draw as, colour, text)
 LEGEND = [
-    ("belief", LOCATION_BELIEF, "belief: Jack's location (B)"),
-    ("belief", HIDEOUT_BELIEF, "belief: hideout (B)"),
+    ("belief", LOCATION_BELIEF, "belief: Jack's location"),
+    ("belief", HIDEOUT_BELIEF, "belief: hideout"),
     ("marker", CRIME, "crime scene"),
     ("marker", CLUE, "clue"),
     ("ring", CLUE, "empty search"),

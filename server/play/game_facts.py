@@ -64,6 +64,13 @@ class GameFacts:
         return self._tf.publicRecord
 
     @property
+    def beliefMisfits(self) -> int:
+        """How many moves and search or arrest results the police belief found no
+        route of Jack to fit, and so left out: against a Jack mirrored from the
+        board, each is likely a mistake in what was entered."""
+        return self._tf.belief.depletions
+
+    @property
     def belief(self) -> BeliefTracker:
         """The police's belief about Jack's location and hideout."""
         return self._tf.belief

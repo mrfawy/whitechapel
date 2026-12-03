@@ -48,6 +48,10 @@ class Prompts:
             return f"What did the {what} at {spot(pending.at)} find?"
         if c.turn.choices:
             return "Which move?"
+        check = c.suggestedCheck()
+        if check is not None:  # the suggested search or arrest, to ask about at the board
+            at = spot(check.at)
+            return f"What's at {at}?" if isinstance(check, PoliceSearch) else f"Is Jack at {at}?"
         if s.sideToMove == Side.jack:
             return self.jackPrompt()
         return self.officerPrompt()

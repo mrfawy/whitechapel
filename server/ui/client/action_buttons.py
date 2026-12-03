@@ -4,7 +4,7 @@ from commands.command import Command
 from commands.jack_commands import DeclareEscape, ReportJackEscape, ReportJackMove, ReportJackStuck, SkipDeclare
 from commands.police_commands import PoliceSearch
 from components.track.move_track import TIMES_OF_CRIME
-from play.labels import describe, timeOfCrime
+from play.labels import describe, spot, timeOfCrime
 from ui.client.button import Button
 from ui.client.button_icon import ButtonIcon
 from ui.client.button_tone import ButtonTone
@@ -59,9 +59,31 @@ class ActionButtons:
         if c.turn.awaitingResult is not None:
             search = isinstance(c.turn.awaitingResult, PoliceSearch)
             return [
-                Button("Clue found" if search else "Caught Jack!", lambda: c.result(True), tone=ButtonTone.primary),
-                Button("Nothing" if search else "Nobody there", lambda: c.result(False)),
+                Button(
+                    "Clue found" if search else "Caught Jack!",
+                    lambda: c.result(True),
+                    tone=ButtonTone.primary,
+                    key=keys.found,
+                ),
+                Button("Nothing" if search else "Nobody there", lambda: c.result(False), key=keys.nothing),
                 cancel,
+            ]
+        check = c.suggestedCheck()
+        if check is not None:  # asked at the board, then answered with one key
+            at, search = spot(check.at), isinstance(check, PoliceSearch)
+            return [
+                Button(
+                    f"Clue at {at}" if search else f"Caught Jack at {at}",
+                    lambda: c.playSuggestedWith(True),
+                    tone=ButtonTone.primary,
+                    key=keys.found,
+                ),
+                Button(
+                    f"Nothing at {at}" if search else f"Nobody at {at}",
+                    lambda: c.playSuggestedWith(False),
+                    tone=ButtonTone.primary,
+                    key=keys.nothing,
+                ),
             ]
         if c.turn.choices:
             return [Button(describe(cmd), lambda cmd=cmd: c.choose(cmd)) for cmd in c.turn.choices] + [cancel]

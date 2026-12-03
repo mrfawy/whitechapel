@@ -12,7 +12,7 @@ from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from components.graph.jack_location import JackLocation
 from fsm.game_status import GameStatus
 from play import Seat, Session
-from play.labels import outcomeLabel
+from play.labels import describe, outcomeLabel
 from rl.side import Side
 from tests.bounded import steps
 from tests.present import present
@@ -124,6 +124,52 @@ def test_the_police_assistant_from_setup_to_a_search_result():
     assert c.prompts.prompt() == f"What did the search at spot {spot.label} find?"  # the printed number
     press(c, "Clue found")
     assert spot in c.session.facts.publicRecord.cluesTonight
+
+
+def suggestingACheck(c: Client):
+    """Play the police's suggestions (Jack moving normally) until one is a search or arrest."""
+    for _ in steps():
+        if c.suggestedCheck() is not None:
+            return
+        if c.session.sideToMove == Side.jack:
+            press(c, "Jack made a normal move")
+        else:
+            press(c, "Play suggested")
+    raise AssertionError("the police never suggested a search or arrest")
+
+
+def test_one_key_plays_the_suggested_search_with_what_the_board_found():
+    c = client(lambda: Session.assistPolice("heuristic", seed=3))
+    enterSetup(c)
+    suggestingACheck(c)
+    check = present(c.suggestedCheck())
+    assert c.prompts.prompt() in (f"What's at spot {check.at.label}?", f"Is Jack at spot {check.at.label}?")
+    asked, played = describe(check), c.session.played  # before playing it fills in the result
+    c.onKey(c.keys.nothing)
+    assert c.session.played == played + 1 and c.turn.awaitingResult is None
+    empty = ": nothing" if isinstance(check, PoliceSearch) else ": nobody"
+    assert describe(present(c.session.undo())) == asked + empty
+    c.update()
+    c.onKey(c.keys.found)
+    assert c.session.played == played + 1
+    if isinstance(check, PoliceSearch):
+        assert check.at in c.session.facts.publicRecord.cluesTonight
+    else:
+        assert c.session.over
+
+
+def test_the_found_and_nothing_keys_answer_a_search_entered_by_hand():
+    c = client(lambda: Session.assistPolice("heuristic", seed=3))
+    enterSetup(c)
+    suggestingACheck(c)
+    check = present(c.suggestedCheck())
+    click(c, check.at)
+    if c.turn.choices:
+        c.choose(next(cmd for cmd in c.turn.choices if type(cmd) is type(check)))
+    assert c.turn.awaitingResult is not None and c.suggestedCheck() is None
+    played = c.session.played
+    c.onKey(c.keys.nothing)
+    assert c.session.played == played + 1
 
 
 def test_cancel_drops_a_pending_choice():
@@ -323,8 +369,11 @@ def test_a_key_acts_only_while_its_button_is_enabled():
     assert c.turn.awaitingResult is pending and c.session.played == played
     c.onKey(c.keys.cancel)  # Cancel
     assert c.turn.awaitingResult is None
-    c.onKey(c.keys.next)  # Play suggested
-    assert c.turn.awaitingResult is not None or c.session.played == played + 1
+    assert c.suggestedCheck() is not None  # the suggestion is a search again: no Play suggested, so no space
+    c.onKey(c.keys.next)
+    assert c.session.played == played
+    c.onKey(c.keys.nothing)  # the suggested search, played with nothing found
+    assert c.session.played == played + 1
 
 
 # ---------- the belief overlay ----------

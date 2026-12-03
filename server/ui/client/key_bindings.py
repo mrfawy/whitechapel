@@ -18,6 +18,8 @@ class KeyBindings:
     pause: int
     belief: int  # cycles the police belief overlay
     cancel: int
+    found: int  # a search's clue, or an arrest's catch: the suggested one's, or the one entered
+    nothing: int  # an empty search, or an arrest of nobody
 
     @staticmethod
     def file() -> Path:

@@ -111,6 +111,22 @@ class Client:
         if tips:
             self.choose(tips[0].command)
 
+    def suggestedCheck(self) -> PoliceSearch | PoliceArrest | None:
+        """The top suggestion when it's a search or arrest whose result is told at
+        the board: then one key plays it with its result (`playSuggestedWith`)."""
+        if self.session.jackKnown or self.turn.awaitingResult is not None or self.turn.choices:
+            return None
+        tips = self.session.suggestions()
+        cmd = tips[0].command if tips else None
+        return cmd if isinstance(cmd, (PoliceSearch, PoliceArrest)) else None
+
+    def playSuggestedWith(self, found: bool):
+        """The suggested search or arrest, played with what the board found."""
+        cmd = self.suggestedCheck()
+        if cmd is not None:
+            self.choose(cmd)  # waits for its result
+            self.result(found)
+
     def confirmSetup(self):
         if self.draft is None:
             return

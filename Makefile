@@ -39,7 +39,7 @@ docker-train: ## Build the training image (TORCH=gpu or cpu)
 docker-run: ## A server task in the CPU training image (make docker-run ARGS=league); results in server/training/
 	HOST_UID=$$(id -u) HOST_GID=$$(id -g) docker compose run --rm --service-ports train $(ARGS)
 
-# The training machine (doc/rl-review.md, Appendix D): code goes there with
+# The training machine (doc/training-manual.md, section 2): code goes there with
 # rsync and results come back with rsync; it needs uv, not git.
 # $(call on-remote,<task>): a server task, run on the training machine, with ARGS
 # (make remote-best ARGS="--name fast1": another league than server/config/league.toml's)

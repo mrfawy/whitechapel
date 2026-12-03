@@ -3,7 +3,7 @@
 # league; the same name resumes it. A key left out takes its default. Each key is
 # a flag of the league command without its dashes, and a [table] prefixes its
 # keys (net under [jack] is --jack-net): make league ARGS=--help lists them all,
-# with the defaults. (doc/rl-review.md, Appendix D)
+# with the defaults. (doc/training-manual.md, section 3)
 
 # fast2: is the small network what holds the police back? (doc/rl-review.md, "Where we are")
 name = "fast2"

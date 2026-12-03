@@ -1,6 +1,7 @@
-# The keys of the pygame board (make play). Each action needs a key, named as
-# pygame names keys: a letter, "space", "escape", "return", "left", "f1", ...
-# A key presses the button it is shown on, and only while that button is enabled.
+# The keys of the pygame board (make play), read by key_bindings.py. Each action
+# needs a key, named as pygame names keys: a letter, "space", "escape", "return",
+# "left", "f1", ... A key presses the button it is shown on, and only while that
+# button is enabled.
 
 undo = "u"
 redo = "r"

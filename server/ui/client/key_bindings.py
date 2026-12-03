@@ -4,13 +4,11 @@ from pathlib import Path
 
 import pygame
 
-from rl import paths
-
 
 @dataclass(frozen=True)
 class KeyBindings:
     """The pygame client's keys, one per action, as pygame key codes. They're
-    read from a TOML file (`load`, server/config/keys.toml by default) that
+    read from a TOML file (`load`, keys.toml next to this file by default) that
     names every action's key as pygame names keys ("u", "space", "escape",
     "left"); a key presses the button it's shown on, while that button is enabled."""
 
@@ -23,7 +21,7 @@ class KeyBindings:
 
     @staticmethod
     def file() -> Path:
-        return paths.SERVER / "config" / "keys.toml"
+        return Path(__file__).with_name("keys.toml")  # a client setting, kept with the client
 
     @staticmethod
     def load(path: Path | None = None) -> "KeyBindings":

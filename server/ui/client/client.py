@@ -38,7 +38,7 @@ class Client:
     Click highlighted locations on the board; the panel has everything else
     (`ActionButtons`). A key presses the button that shows it, and only while
     that button is enabled; the keys are the person's (`KeyBindings`,
-    server/config/keys.toml).
+    server/ui/client/keys.toml).
 
     One Undo and one Redo, drawn as the usual curved arrows, serve everything. While a night's setup is being
     clicked in, Undo takes back its last choice (`SetupDraft`); with none

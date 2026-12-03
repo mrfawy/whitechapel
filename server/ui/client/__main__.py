@@ -53,7 +53,7 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
         "--keys",
         type=Path,
         default=None,
-        help="the keys file: a key name for each action (default: config/keys.toml)",
+        help="the keys file: a key name for each action (default: ui/client/keys.toml)",
     )
     return parseWithConfig(p, argv)
 

@@ -54,7 +54,7 @@ def test_the_command_line_becomes_a_train_config():
             ["--side", "police", "--opponent", "evasive", "--episode", "game", "--metric", "arrest", "--pass-at", "0.7"]
             + ["--decisions", "5000", "--epoch", "1000", "--envs", "2", "--eval-episodes", "8", "--seed", "4"]
             + ["--fixed-seed", "3", "--jack-distance", "0.5", "--police-distance", "0.25", "--net", "gat"]
-            + ["--layers", "2", "--hidden", "32", "--full-budget"]
+            + ["--layers", "2", "--hidden", "32", "--full-budget", "--learning-rate", "1e-4"]
         )
     )
     assert config == TrainConfig(
@@ -72,6 +72,7 @@ def test_the_command_line_becomes_a_train_config():
         fixedSeed=3,
         rewards=RewardConfig(jackDistance=0.5, policeDistance=0.25),
         network=NetworkSpec(NetworkKind.gat, hidden=32, layers=2),
+        ppo=PPOConfig(learningRate=1e-4),
     )
     defaults = configOf(parseArgs([]))
     assert defaults == TrainConfig(network=NetworkSpec())  # the flags' defaults are TrainConfig's
@@ -122,6 +123,8 @@ def test_run_names_say_what_is_trained():
     assert name.startswith("police-vs-jack-run-gnn2-game-")
     fixed = runName(TrainConfig(fixedSeed=3), NetworkSpec(NetworkKind.mlp))
     assert fixed.startswith("jack-vs-random-mlp-night-fixed3-")
+    slower = runName(TrainConfig(init="x.pt", ppo=PPOConfig(learningRate=1e-4)), NetworkSpec())
+    assert slower.startswith("jack-vs-random-gnn3-night-init-lr0.0001-")  # PPO's default rate is left out
 
 
 def test_init_takes_the_checkpoints_shape_and_side(tmp_path):

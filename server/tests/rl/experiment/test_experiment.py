@@ -58,15 +58,15 @@ class FakeMatches:
 
 
 def config(**overrides) -> ExperimentConfig:
-    settings = dict(
-        name="e",
-        side=Side.police,
-        networks=(NetworkSpec.parse("gnn0x8"), NetworkSpec.parse("gnn1x8h8")),
-        opponent="evasive",
-        yardsticks=("evasive", "wander"),
-        seeds=(0, 1),
-        yardstickGames=20,
-    )
+    settings = {
+        "name": "e",
+        "side": Side.police,
+        "networks": (NetworkSpec.parse("gnn0x8"), NetworkSpec.parse("gnn1x8h8")),
+        "opponent": "evasive",
+        "yardsticks": ("evasive", "wander"),
+        "seeds": (0, 1),
+        "yardstickGames": 20,
+    }
     return ExperimentConfig(**{**settings, **overrides})
 
 
@@ -83,7 +83,8 @@ def test_every_network_is_copied_first_then_trained_seed_by_seed_from_its_copy(t
     order = [(Path(r.config.init).stem, r.config.seed) for r in fakes.trainer.calls]
     assert order == [("gnn0x8", 0), ("gnn1x8h8", 0), ("gnn0x8", 1), ("gnn1x8h8", 1)]
     request = fakes.trainer.calls[0]
-    assert request.config.fullBudget and request.config.decisions == 150_000 and request.config.opponentLabel == "evasive"
+    assert request.config.fullBudget and request.config.decisions == 150_000
+    assert request.config.opponentLabel == "evasive"
     assert request.checkpoints == tmp_path / "e" / "runs" and request.runPrefix == "e-gnn0x8-s0"
     record = RunRecord.load(run.recordPath(NetworkSpec.parse("gnn1x8h8"), 1))
     assert record.curve == CURVE and record.yardsticks == {"evasive": 0.75, "wander": 0.75}  # the police's rate

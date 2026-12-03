@@ -262,9 +262,8 @@ def run(request: TrainRequest) -> TrainResult:
         log.info(f"{verdict}: best {what} {best:.1%}, pass at {passAt:.1%} (random {baseline:.1%})")
         save("last.pt")
         log.info(f"saved {folder / 'best.pt'} and last.pt")
-    return TrainResult(
-        runId, folder / "best.pt", folder / "last.pt", best, baseline, passAt, evaluation.lastRate, tuple(evaluation.curve)
-    )
+    checkpoints, curve = (folder / "best.pt", folder / "last.pt"), tuple(evaluation.curve)
+    return TrainResult(runId, *checkpoints, best, baseline, passAt, evaluation.lastRate, curve)
 
 
 if __name__ == "__main__":

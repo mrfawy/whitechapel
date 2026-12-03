@@ -4,6 +4,7 @@ from typing import Any
 
 from rl.side import Side
 from training import paths
+from training.ppo_config import PPOConfig
 from training.train_config import TrainConfig
 
 
@@ -32,6 +33,7 @@ class LeagueConfig:
     envs: int = option(TrainConfig.envs, "worker processes per training run")
     parallelRuns: int = option(2, "training runs at a time (the two mains, then the exploiters)")
     trainEval: int = option(100, "games per evaluation inside a training run")
+    learningRate: float = option(PPOConfig.learningRate, "PPO's step size in every training run")
     evalGames: int = option(20, "games per evaluation match (the meta-game table)")
     supportGames: int = option(
         60, "games a pair plays in all once both players are in the Nash mix (the mix is solved on those pairs)"

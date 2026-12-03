@@ -5,9 +5,11 @@
 
 undo = "u"
 redo = "r"
-next = "space"    # the next move: play the suggestion, or step a paused watched game
+next = "space"    # the next move: the suggested one (or Jack's normal move, reported), a step of a
+                  # paused watched game, or confirming a night's setup
 pause = "p"       # pause or resume a watched game
 belief = "b"      # the police belief overlay: off, Jack's location, his hideout
 cancel = "escape" # drop the move being entered
 found = "c"       # a search found a clue, or an arrest caught Jack (the suggested one, or the one entered)
 nothing = "n"     # a search found nothing, or an arrest found nobody
+times = ["1", "2", "3", "4", "5"]  # the Time of the Crime in a night's setup, I to V

@@ -24,6 +24,12 @@ def reportOrder(cmd: Command) -> int:
     return {ReportJackEscape: 3, DeclareEscape: 0, SkipDeclare: 1, ReportJackStuck: 9}.get(type(cmd), 5)
 
 
+def tone(cmd: Command, default: Command | None) -> ButtonTone:
+    if cmd == default:
+        return ButtonTone.primary
+    return ButtonTone.warn if isinstance(cmd, ReportJackStuck) else ButtonTone.normal
+
+
 class ActionButtons:
     """The panel's buttons: what the person can do now, each with its key if it
     has one. The client presses a button by click or by key alike, and only
@@ -87,27 +93,44 @@ class ActionButtons:
             ]
         if c.turn.choices:
             return [Button(describe(cmd), lambda cmd=cmd: c.choose(cmd)) for cmd in c.turn.choices] + [cancel]
+        untargeted = c.turn.untargeted()
+        tips = c.session.suggestions()
+        suggested = tips[0].command if tips else None
+        default = self.default(untargeted, suggested)
         buttons = [
             Button(
                 describe(cmd),
                 lambda cmd=cmd: c.choose(cmd),
-                tone=ButtonTone.warn if isinstance(cmd, ReportJackStuck) else ButtonTone.normal,
+                tone=tone(cmd, default),
+                key=keys.next if cmd == default else None,
             )
-            for cmd in sorted(c.turn.untargeted(), key=reportOrder)
+            for cmd in sorted(untargeted, key=lambda cmd: (cmd != default, reportOrder(cmd)))
         ]
-        if c.session.suggestions():
+        if suggested is not None and default is None:  # a move on the board: no button of its own
             buttons.insert(0, Button("Play suggested", c.playSuggested, tone=ButtonTone.primary, key=keys.next))
         return buttons
 
+    def default(self, untargeted: list[Command], suggested: Command | None) -> Command | None:
+        """The button that takes the next key: the suggested move when it's one of
+        the buttons, else a reported Jack's normal move, the most common report."""
+        if suggested is not None:
+            return suggested if suggested in untargeted else None
+        normal = [cmd for cmd in untargeted if isinstance(cmd, ReportJackMove) and cmd.kind.value == "normal"]
+        return normal[0] if normal else None
+
     def setup(self, draft: SetupDraft) -> list[Button]:
+        """The Time of the Crime and the confirmation, once the board's part of the setup is clicked in."""
+        if not draft.picksTime:
+            return []
+        keys = self.client.keys
         times = [
             Button(
                 timeOfCrime(time),
                 lambda time=time: draft.setTime(time),
                 tone=ButtonTone.chosen if draft.timeOfCrime == time else ButtonTone.normal,
-                enabled=draft.picksTime,
+                key=key,
             )
-            for time in TIMES_OF_CRIME
+            for time, key in zip(TIMES_OF_CRIME, keys.times, strict=True)
         ]
         return times + [
             Button(
@@ -115,5 +138,6 @@ class ActionButtons:
                 self.client.confirmSetup,
                 tone=ButtonTone.primary,
                 enabled=draft.step == SetupStep.confirm,
+                key=keys.next,
             ),
         ]

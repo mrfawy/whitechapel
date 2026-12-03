@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pygame
 
+from components.track.move_track import TIMES_OF_CRIME
+
 
 @dataclass(frozen=True)
 class KeyBindings:
@@ -20,6 +22,7 @@ class KeyBindings:
     cancel: int
     found: int  # a search's clue, or an arrest's catch: the suggested one's, or the one entered
     nothing: int  # an empty search, or an arrest of nobody
+    times: tuple[int, ...]  # the Time of the Crime in a night's setup, I to V
 
     @staticmethod
     def file() -> Path:
@@ -38,14 +41,20 @@ class KeyBindings:
         missing = [action for action in actions if action not in table]
         if unknown or missing:
             raise ValueError(f"{path}: unknown actions {unknown}, missing actions {missing}; the actions are {actions}")
+        names = table["times"]
+        if not isinstance(names, list) or len(names) != len(TIMES_OF_CRIME):
+            raise ValueError(f"{path}: times: a list of {len(TIMES_OF_CRIME)} keys, one per Time of the Crime (I to V)")
         pygame.init()  # the key names are looked up in pygame's keyboard tables; a second init does nothing
-        codes = {action: keyCode(path, action, table[action]) for action in actions}
+        codes = {action: keyCode(path, action, table[action]) for action in actions if action != "times"}
+        times = tuple(keyCode(path, "times", name) for name in names)
         taken: dict[int, str] = {}
-        for action, code in codes.items():
+        bound = [(action, code, table[action]) for action, code in codes.items()]
+        bound += [(f"times {i}", code, name) for i, (code, name) in enumerate(zip(times, names, strict=True), start=1)]
+        for action, code, name in bound:
             if code in taken:
-                raise ValueError(f"{path}: {action} and {taken[code]} both use {table[action]!r}")
+                raise ValueError(f"{path}: {action} and {taken[code]} both use {name!r}")
             taken[code] = action
-        return KeyBindings(**codes)
+        return KeyBindings(**codes, times=times)
 
 
 def keyCode(path: Path, action: str, name: object) -> int:

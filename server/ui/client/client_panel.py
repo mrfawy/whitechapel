@@ -34,7 +34,8 @@ class ClientPanel:
     def draw(
         self,
         header: Sequence[PanelLine],
-        prompt: str,
+        tell: str | None,
+        prompt: tuple[str, str | None],
         suggestions: list[Suggestion],
         buttons: list[Button],
         tools: list[Button],
@@ -46,7 +47,12 @@ class ClientPanel:
         for i, line in enumerate(header):  # the first line is the title
             y = self.text(y, line.text, line.color, 28 if i == 0 else 22, bold=i == 0)
         y += 6
-        y = self.text(y, prompt, palette.PROMPT, 24, bold=True)
+        if tell is not None:
+            y = self.banner(y, tell)
+        text, hint = prompt
+        y = self.text(y, text, palette.PROMPT, 24, bold=True)
+        if hint is not None:
+            y = self.text(y, hint, palette.DIM, 20)
         if suggestions:
             y = self.text(y, "Suggested:", palette.DIM, 20)
             for rank, s in enumerate(suggestions, start=1):  # the rank is on the board too
@@ -59,6 +65,14 @@ class ClientPanel:
             y = self.text(y, line.text, line.color, 20)
         y = self.legend(y + 4)
         self.history(y + 4, log)
+
+    def banner(self, y: int, text: str) -> int:
+        """What to answer the police at the board: the one line that can't be missed."""
+        sf = font(28, True).render(text, True, palette.WHITE)
+        box = pygame.Rect(self.x, y, self.w, sf.get_height() + 16)
+        pygame.draw.rect(self.screen, palette.BANNER, box, border_radius=6)
+        self.screen.blit(sf, sf.get_rect(center=box.center))
+        return box.bottom + 8
 
     def legend(self, y: int) -> int:
         """What the board's marks mean, two per row."""

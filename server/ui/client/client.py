@@ -74,6 +74,7 @@ class Client:
         self.turn = TurnInput(self.session)
         self.draft: SetupDraft | None = None
         self.messages: list[PanelLine] = []
+        self.tell: str | None = None  # what to answer the police at the board, in large
         self.paused = False
         self.nextStep = time.time() + self.delay
         self.shown: list[Button] = []  # the buttons last drawn: what a click can hit
@@ -86,6 +87,7 @@ class Client:
 
     def play(self, cmd: Command):
         misfits = self.session.facts.beliefMisfits
+        self.tell = None
         errors = self.session.play(cmd)
         self.messages = [PanelLine(e, palette.ERROR) for e in errors]
         self.turn.reset()
@@ -94,12 +96,9 @@ class Client:
         if errors or self.session.seats[Side.police] != Seat.mirrored:
             return
         if isinstance(cmd, PoliceSearch):
-            found = self.session.answer(cmd)
-            self.messages = [
-                PanelLine(f"Tell them: {'a CLUE' if found else 'nothing'} at {spot(cmd.at)}", palette.JACK)
-            ]
+            self.tell = f"Tell them: {'a CLUE' if self.session.answer(cmd) else 'nothing'} at {spot(cmd.at)}"
         elif isinstance(cmd, PoliceArrest) and not self.session.answer(cmd):
-            self.messages = [PanelLine(f"Tell them: nobody at {spot(cmd.at)}", palette.JACK)]
+            self.tell = f"Tell them: nobody at {spot(cmd.at)}"
 
     def misfit(self, cmd: Command) -> list[PanelLine]:
         """An alert, not a refusal: what was entered (with its result) fits no
@@ -182,6 +181,7 @@ class Client:
         position, and a watched game waits."""
         self.turn.reset()
         self.draft = None  # a setup the game waits for is drafted again (`update`)
+        self.tell = None
         self.messages = [PanelLine(message, palette.DIM)]
         self.paused = self.watching
 
@@ -201,14 +201,18 @@ class Client:
 
     # ---------- events ----------
 
-    def onClick(self, pos):
+    def onClick(self, pos, arrest: bool = False):
+        """A left click, or a right click (`arrest`): on the board, a right click
+        on a spot is an arrest there, a left click a search."""
         for b in self.shown:
-            if b.hit(pos):
+            if not arrest and b.hit(pos):
                 b.onClick()
                 return
         if pos[0] >= WIDTH:
             return
         if self.draft is not None:
+            if arrest:
+                return
             loc = nearest(pos, self.draft.candidates())
             if loc is not None:
                 self.draft.pick(loc)
@@ -217,7 +221,7 @@ class Client:
             return
         loc = nearest(pos, self.turn.targets())
         if loc is not None:
-            ready = self.turn.click(loc)
+            ready = self.turn.click(loc, arrest)
             if ready is not None:
                 self.play(ready)
 
@@ -250,7 +254,16 @@ class Client:
         actions, tools = self.actionButtons.actions(), self.actionButtons.tools()
         self.shown = actions + tools
         suggestions = [] if self.draft else s.suggestions()
-        self.panel.draw(self.prompts.header(), self.prompts.prompt(), suggestions, actions, tools, self.messages, s.log)
+        self.panel.draw(
+            self.prompts.header(),
+            self.tell,
+            (self.prompts.prompt(), self.prompts.hint()),
+            suggestions,
+            actions,
+            tools,
+            self.messages,
+            s.log,
+        )
 
     # ---------- the loop ----------
 
@@ -259,8 +272,8 @@ class Client:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return False
-            if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                self.onClick(event.pos)
+            if event.type == pygame.MOUSEBUTTONDOWN and event.button in (1, 3):  # left, right
+                self.onClick(event.pos, arrest=event.button == 3)
             if event.type == pygame.KEYDOWN:
                 self.onKey(event.key)
         self.update()

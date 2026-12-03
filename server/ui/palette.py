@@ -50,7 +50,8 @@ PANEL_BACKGROUND = (24, 24, 28)
 TEXT = (230, 230, 230)
 DIM = (150, 150, 160)  # secondary text, the legend, rules
 PROMPT = (255, 210, 90)  # gold: what to do now
-JACK = (255, 140, 0)  # Jack's lines in the header, what to tell the board
+JACK = (255, 140, 0)  # Jack's lines in the header
+BANNER = (190, 90, 0)  # behind what to tell the police at the board
 ERROR = (255, 120, 120)  # why a move was refused
 
 # the running log: Jack's lines, the night headers; officers in their OFFICER_COLORS

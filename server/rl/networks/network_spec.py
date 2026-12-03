@@ -13,6 +13,7 @@ from rl.side import Side
 GRAPH_HIDDEN = 64  # a graph network's width
 GRAPH_LAYERS = 3  # a graph network's message-passing layers (0: the plain per-node head)
 FLAT_HIDDEN = 256  # the flat network's width (it has no message-passing layers)
+GRAPH_HEAD = 0  # a graph network's head width (0: the small heads, see GraphActor and GraphCritic)
 
 
 @dataclass(frozen=True, init=False)
@@ -22,24 +23,42 @@ class NetworkSpec:
     so the network is swapped here and nowhere else.
 
     A width or layer count left out is the kind's default: graph networks 64
-    wide with 3 layers, the flat network 256 wide."""
+    wide with 3 layers, the flat network 256 wide.
+
+    head: a graph network's head width. Its heads turn the node embeddings
+    into move scores (actor) and a value (critic); with a width, each is two
+    hidden layers of it, so the network combines what the message-passing
+    layers gathered in more complex ways without seeing further across the
+    board. 0 is the small heads."""
 
     kind: NetworkKind
     hidden: int
     layers: int
+    head: int
 
-    def __init__(self, kind: NetworkKind = NetworkKind.gnn, hidden: int | None = None, layers: int | None = None):
+    def __init__(
+        self,
+        kind: NetworkKind = NetworkKind.gnn,
+        hidden: int | None = None,
+        layers: int | None = None,
+        head: int | None = None,
+    ):
         if not isinstance(kind, NetworkKind):
             raise TypeError(f"a network kind is a NetworkKind, not {kind!r}")
+        if head and not kind.isGraph:
+            raise ValueError(f"the flat network has no heads to widen (head {head})")
         defaultHidden, defaultLayers = (GRAPH_HIDDEN, GRAPH_LAYERS) if kind.isGraph else (FLAT_HIDDEN, 0)
         object.__setattr__(self, "kind", kind)
         object.__setattr__(self, "hidden", defaultHidden if hidden is None else hidden)
         object.__setattr__(self, "layers", defaultLayers if layers is None else layers)
+        object.__setattr__(self, "head", GRAPH_HEAD if head is None else head)
 
     @property
     def label(self) -> str:
-        """Short, for run names: "mlp", "gnn3", "gat2"."""
-        return self.kind.value + (str(self.layers) if self.kind.isGraph else "")
+        """Short, for run names: "mlp", "gnn3", "gat2", "gnn2h64"."""
+        if not self.kind.isGraph:
+            return self.kind.value
+        return f"{self.kind.value}{self.layers}" + (f"h{self.head}" if self.head else "")
 
     def build(self, side: Side, observationSpace: spaces.Dict, actions: int) -> tuple[nn.Module, nn.Module]:
         """A new (actor, critic) of this kind and shape, with random weights."""
@@ -47,6 +66,6 @@ class NetworkSpec:
             return MaskedActor(observationSpace, actions, self.hidden), Critic(observationSpace, self.hidden)
         aggregation = self.kind.aggregation
         return (
-            GraphActor(observationSpace, side, self.hidden, self.layers, aggregation),
-            GraphCritic(observationSpace, self.hidden, self.layers, aggregation),
+            GraphActor(observationSpace, side, self.hidden, self.layers, aggregation, self.head),
+            GraphCritic(observationSpace, self.hidden, self.layers, aggregation, self.head),
         )

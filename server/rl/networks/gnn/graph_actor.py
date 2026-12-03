@@ -7,6 +7,7 @@ from rl.encoding import JACK_MOVE_KINDS
 from rl.networks.gnn.aggregation import Aggregation
 from rl.networks.gnn.graph_net import GraphNet
 from rl.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
+from rl.networks.mlp import mlp
 from rl.networks.tensors import MASKED, asTensor
 from rl.side import Side
 
@@ -16,7 +17,11 @@ class GraphActor(nn.Module):
 
     One shared scorer per node type: Jack gets 3 scores per spot (normal, alley,
     coach) plus declare / stay silent from the pooled nodes; the police get 1 per
-    crossing (move) and 2 per spot (search, arrest)."""
+    crossing (move) and 2 per spot (search, arrest).
+
+    head 0: each node's scores are a linear function of its embedding (the
+    pooled scores through one hidden layer); a head width gives every scorer
+    two hidden layers of it."""
 
     def __init__(
         self,
@@ -25,17 +30,26 @@ class GraphActor(nn.Module):
         hidden: int = 64,
         layers: int = 0,
         aggregation: Aggregation = Aggregation.mean,
+        head: int = 0,
     ):
         super().__init__()
         self.side = Side(side)
         spot, crossing, glob = nodeSizes(observationSpace, privileged=False)
         self.net = GraphNet(spot, crossing, glob, hidden, layers, aggregation)
+
+        def nodeScorer(outputs: int) -> nn.Module:
+            return mlp(hidden, outputs, head) if head else nn.Linear(hidden, outputs)
+
         if self.side == Side.jack:
-            self.spotHead = nn.Linear(hidden, len(JACK_MOVE_KINDS))  # normal, alley, coach to this spot
-            self.globalHead = nn.Sequential(nn.Linear(2 * hidden + glob, hidden), nn.ReLU(), nn.Linear(hidden, 2))
+            self.spotHead = nodeScorer(len(JACK_MOVE_KINDS))  # normal, alley, coach to this spot
+            self.globalHead = (
+                mlp(2 * hidden + glob, 2, head)
+                if head
+                else nn.Sequential(nn.Linear(2 * hidden + glob, hidden), nn.ReLU(), nn.Linear(hidden, 2))
+            )
         else:
-            self.crossingHead = nn.Linear(hidden, 1)  # move to this crossing
-            self.spotHead = nn.Linear(hidden, 2)  # search, arrest at this spot (PoliceActionKind)
+            self.crossingHead = nodeScorer(1)  # move to this crossing
+            self.spotHead = nodeScorer(2)  # search, arrest at this spot (PoliceActionKind)
 
     def forward(self, obs, state: Any | None = None, info: Any | None = None):
         spots, crossings, globals_ = nodeInputs(obs, privileged=False)

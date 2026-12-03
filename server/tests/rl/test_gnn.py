@@ -173,6 +173,9 @@ def test_network_shapes_default_by_kind():
     assert NetworkSpec(NetworkKind.mlp) == NetworkSpec(NetworkKind.mlp, hidden=256, layers=0)
     assert NetworkSpec(NetworkKind.gnn, layers=0).hidden == 64 and NetworkSpec(hidden=8).layers == 3
     assert [NetworkSpec(k).label for k in NetworkKind] == ["mlp", "gnn3", "gat3"]
+    assert NetworkSpec().head == 0 and NetworkSpec(layers=2, head=64).label == "gnn2h64"
+    with pytest.raises(ValueError, match="no heads"):
+        NetworkSpec(NetworkKind.mlp, head=64)
 
 
 def test_a_checkpoint_without_its_network_shape_fails_to_load(env, tmp_path):
@@ -189,6 +192,34 @@ def test_a_checkpoint_file_keeps_its_keys(env, tmp_path):
     path = tmp_path / "ck.pt"
     Checkpoint.new(Side.police, NetworkSpec(NetworkKind.gat, hidden=8, layers=1), {"run": "r"}).save(path)
     saved = torch.load(path)
-    assert set(saved) == {"side", "net", "hidden", "layers", "actor", "critic", "meta"}
-    shape = (saved["side"], saved["net"], saved["hidden"], saved["layers"])
-    assert shape == ("police", "gat", 8, 1) and saved["meta"] == {"run": "r"}
+    assert set(saved) == {"side", "net", "hidden", "layers", "head", "actor", "critic", "meta"}
+    shape = (saved["side"], saved["net"], saved["hidden"], saved["layers"], saved["head"])
+    assert shape == ("police", "gat", 8, 1, 0) and saved["meta"] == {"run": "r"}
+
+
+@pytest.mark.parametrize("side", [Side.jack, Side.police])
+def test_wide_heads_act_legally_and_round_trip_a_checkpoint(env, side, tmp_path):
+    network = NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, head=24)
+    actor, critic = network.build(side, env.observation_space(side), int(env.action_space(side).n))
+    obs = observeTurn(env, side)
+    logits, _ = actor(batch(obs))
+    legal = obs["action_mask"] > 0
+    assert torch.isfinite(logits[0, legal]).all() and critic(batch(obs)).shape == (1, 1)
+    path = tmp_path / "best.pt"
+    Checkpoint.of(side, network, actor, critic, {}).save(path)
+    loaded = Checkpoint.load(path)
+    assert loaded.network == network and torch.allclose(logits, loaded.player()(batch(obs))[0])
+
+
+def test_the_small_heads_keep_their_weights_names_and_a_checkpoint_without_a_head_has_them(tmp_path):
+    # fast2's checkpoints, saved before the head width, load into the same modules
+    small = Checkpoint.new(Side.police, NetworkSpec(NetworkKind.gnn, hidden=8, layers=1), {})
+    assert {"crossingHead.weight", "spotHead.weight"} <= set(small.actor) and "value.0.weight" in small.critic
+    path = tmp_path / "old.pt"
+    small.save(path)
+    saved = torch.load(path)
+    del saved["head"]
+    torch.save(saved, path)
+    old = Checkpoint.load(path)
+    assert old.network.head == 0
+    old.networks()  # the saved weights fit the small heads

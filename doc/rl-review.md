@@ -29,9 +29,10 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   - **After three generations, size doesn't look like the limit:** the police main holds 88–90% against its fixed pool, and each of its runs ends a few points below where it started (69% to 65%, 66% to 57%, 69% to 65% against its opponents). Jack, on the small network, climbs (its main 51% to 63% against its fixed pool).
 - **Next:**
   1. **Does PPO undo the police's copy?** The police's PPO settings were tuned on the small network, and the larger one has five times the weights. Two police runs from `fast2`'s warm-up copy, against `fast1`'s Jack pick, 150k decisions each, side by side: PPO's default learning rate (3e-4) and a third of it (1e-4), evaluated every 20k decisions. If the default loses ground and the smaller rate holds or climbs, the step size is what holds the police back, and the league's police trains with the smaller one.
-  2. If neither climbs, the police's reward or its view of the game is next.
-  3. The larger, slower network (GATv2) gets its long run on the same pipeline, with the best league's picks as imports and teachers. Its deployment picks are pulled back when its league stops learning (section 8).
-  4. If the larger police helps, which part does: 3 layers or 64 wide, compared at equal experience (R3).
+  2. **Do wider heads help the police?** `fast2` grew the police's message-passing part; this keeps it small (2 layers, 32 wide) and gives it heads 128 wide (section 3): almost the 3×64 network's weights at 40% of its update cost. A warm-up copy of `fast1`'s police pick, then the same run as the check above (from the copy, against `fast1`'s Jack pick, 150k decisions, at the learning rate the check favours), next to the same run on a 2×32 copy with small heads. If the wide heads climb where the small ones don't, the heads were the limit.
+  3. If none climbs, the police's reward or its view of the game is next.
+  4. The larger, slower network (GATv2) gets its long run on the same pipeline, with the best league's picks as imports and teachers. Its deployment picks are pulled back when its league stops learning (section 8).
+  5. If a larger police helps, which part does: more layers, more width or wider heads, compared at equal experience (R3).
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
 
@@ -111,6 +112,15 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 - The choice between the two, and the number of layers, are settled by comparing trained networks at **equal experience** (R6.4), one change at a time: first attention with the same 3 layers, then 2 against 3 layers.
 
 **The output:** the same small scorer turns every node's vector into the scores of the actions at that node (move here, search here, arrest here). Then the mask, then the probabilities. It's the graph version of AlphaZero's per-square outputs and of pointer networks (Appendix C).
+
+**The heads** are what turns the node vectors into scores (the actor) and a value (the critic). By default they are small: each action's score is a linear function of its node's vector, and the critic averages all nodes into one vector and reads the value through one hidden layer. With a head width (`--head`), each head is two hidden layers of that width. That doesn't let a node see further across the board (only the message-passing layers do); it lets the network combine what it already sees in more complex ways. It matters most for the police critic, which judges where five officers stand against Jack's real position from that one averaged vector.
+
+| Police network | Weights | Update on 256 decisions |
+|---|---|---|
+| 2 layers, 32 wide | 23k | 243 ms |
+| 2 layers, 32 wide, heads 64 | 43k | 262 ms |
+| 2 layers, 32 wide, heads 128 | 90k | 398 ms |
+| 3 layers, 64 wide | 117k | 1032 ms |
 
 **Four networks:** Jack's actor (it plays) and critic (it judges positions, used only in training), and the police's actor and critic. The two sides share the architecture, not the weights.
 

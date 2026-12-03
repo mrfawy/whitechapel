@@ -78,6 +78,9 @@ def test_the_command_line_becomes_a_train_config():
     assert defaults == TrainConfig(network=NetworkSpec())  # the flags' defaults are TrainConfig's
     assert defaults.network == NetworkSpec(NetworkKind.gnn, hidden=64, layers=3)  # the decided defaults
     assert configOf(parseArgs(["--net", "mlp"])).network == NetworkSpec(NetworkKind.mlp, hidden=256)
+    assert configOf(parseArgs(["--layers", "2", "--hidden", "32", "--head", "64"])).network == NetworkSpec(
+        NetworkKind.gnn, hidden=32, layers=2, head=64
+    )
 
 
 def test_the_repos_train_config_is_a_train_config_and_a_typed_flag_wins():
@@ -101,7 +104,7 @@ def test_a_run_starts_from_a_new_network_or_a_checkpoint_not_both():
 def test_a_config_records_plain_values():
     record = TrainConfig(network=NetworkSpec(NetworkKind.gat), init=None).record()
     assert record["side"] == "jack" and record["episode"] == "night" and record["metric"] == "win"
-    assert record["network"] == {"kind": "gat", "hidden": 64, "layers": 3}
+    assert record["network"] == {"kind": "gat", "hidden": 64, "layers": 3, "head": 0}
     assert record["ppo"] == {
         "learningRate": 3e-4,
         "gaeLambda": 0.95,

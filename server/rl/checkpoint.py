@@ -49,7 +49,8 @@ class Checkpoint:
     @classmethod
     def load(cls, path: str | Path) -> "Checkpoint":
         saved = torch.load(path, map_location="cpu")
-        network = NetworkSpec(NetworkKind(saved["net"]), saved["hidden"], saved["layers"])
+        # "head" came after fast2's checkpoints, which have the small heads
+        network = NetworkSpec(NetworkKind(saved["net"]), saved["hidden"], saved["layers"], saved.get("head", 0))
         return cls(Side(saved["side"]), network, saved["actor"], saved["critic"], saved["meta"])
 
     def save(self, path: Path) -> None:
@@ -60,6 +61,7 @@ class Checkpoint:
                 "net": self.network.kind.value,
                 "hidden": self.network.hidden,
                 "layers": self.network.layers,
+                "head": self.network.head,
                 "actor": self.actor,
                 "critic": self.critic,
                 "meta": self.meta,

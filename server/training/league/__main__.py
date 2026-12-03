@@ -1,24 +1,34 @@
-"""Run the self-play league, or show its standings.
+"""Run the self-play league (doc/rl-review.md R6.3), or look at it.
 
-make league                         # run forever (resumes where it stopped)
-make league GENERATIONS=2 BUDGET=20000
-make league IMPORTS="training/checkpoints/<run>/last.pt …"   # an earlier league's mains join the population
-make league CURRICULUM=warmup1      # the warm-up first; its networks are the league's base networks
-make league-status
-make league-best                    # each side's deployment pick to training/deploy/<name>/
-make league-report                  # the progress plots as PNGs in training/leagues/<name>/report/
-uv run --group train python -m training.league --help
+`make league` runs the league that config/league.toml describes: first its
+warm-up, if it isn't made yet, then the league, forever by default. It resumes
+where it stopped. The other targets act on the same league:
+
+    make league                    # the warm-up if it isn't made, then the league
+    make warmup                    # only the warm-up (to make it here and copy it to the training machine)
+    make league-status             # its players and ratings, best first
+    make league-best               # each side's deployment pick to training/leagues/<name>/deploy/
+    make league-report             # the progress plots as PNGs in training/leagues/<name>/report/
+    make league ARGS="--envs 2"    # a flag for this run only, over the file's
+
+The league logs to training/leagues/<name>/league.log and keeps a copy of the
+file it started with there (league.toml).
 """
 
 import argparse
 import dataclasses
+import logging
 import re
+import shutil
+from pathlib import Path
 
+from cli.config_arguments import parseWithConfig
 from rl.side import Side
 from training import paths
-from training.console import logToConsole
+from training.console import logToConsole, logToFile
 from training.curriculum.curriculum import Curriculum
 from training.curriculum.progress import warmupProgress
+from training.curriculum.warm_up import warmUp
 from training.league.deployment import export
 from training.league.league import League
 from training.league.league_config import LeagueConfig
@@ -26,6 +36,9 @@ from training.league.progress import summary
 from training.league.progress_plots import writeReport
 from training.league.registry import Registry
 from training.league.standings import standings
+from training.network_arguments import addNetworkArguments, networkSpecOf
+
+log = logging.getLogger(__name__)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -39,19 +52,23 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument(
         "--best",
         action="store_true",
-        help="copy each side's deployment pick to training/deploy/<name>/ (jack.pt, police.pt, pick.txt) and exit",
+        help="copy each side's deployment pick to training/leagues/<name>/deploy/ (jack.pt, police.pt, pick.txt) "
+        "and exit",
     )
     p.add_argument(
         "--report",
         action="store_true",
         help="write the progress plots to training/leagues/<name>/report/ and exit",
     )
+    p.add_argument("--warm-up", action="store_true", help="make the warm-up (--curriculum) and exit")
     p.add_argument(
         "--curriculum",
         default=None,
-        help="the base networks are this curriculum's (training/curricula/<name>/), "
-        "instead of --base-jack and --base-police",
+        help="the warm-up (training/curricula/<name>/), made first if it isn't: its networks are the base "
+        "networks, instead of --base-jack and --base-police",
     )
+    for side in Side:
+        addNetworkArguments(p, f"the warm-up's new {side.value} network's", prefix=side.value)
     for f in options:
         flag = "--" + re.sub(r"([A-Z])", r"-\1", f.name).lower()  # evalGames -> --eval-games
         default, text = getattr(defaults, f.name), f.metadata["help"]
@@ -62,14 +79,38 @@ def main(argv: list[str] | None = None) -> None:
         else:
             valueType = str if default is None else type(default)  # a checkpoint, or none
             p.add_argument(flag, type=valueType, default=default, dest=f.name, help=text)
-    args = p.parse_args(argv)
+    args = parseWithConfig(p, argv)
     if args.curriculum is not None:
         if args.baseJack is not None or args.basePolice is not None:
             p.error("--curriculum names both base networks: leave out --base-jack and --base-police")
         args.baseJack, args.basePolice = (str(Curriculum.resultOf(args.curriculum, side)) for side in Side)
 
     config = LeagueConfig(name=args.name, **{f.name: getattr(args, f.name) for f in options})
-    if (args.status or args.best or args.report) and not paths.registryPath(config.folder).exists():
+    if args.status or args.best or args.report:
+        look(config, args)
+        return
+    networks = {side: networkSpecOf(args, side.value) for side in Side}
+    if args.warm_up:
+        if args.curriculum is None:
+            p.error("--warm-up makes the warm-up that --curriculum names")
+        warmUp(args.curriculum, networks, config.imports, config.seed)
+        return
+    with logToFile(config.folder / "league.log"):
+        try:
+            if args.curriculum is not None:
+                warmUp(args.curriculum, networks, config.imports, config.seed)
+            if args.config is not None:
+                keepConfig(args.config, config.folder)
+            with Registry(paths.registryPath(config.folder)) as registry:
+                League(config, registry).run(args.generations)
+        except Exception:
+            log.exception(f"league {config.name} stopped")
+            raise
+
+
+def look(config: LeagueConfig, args: argparse.Namespace) -> None:
+    """Print the league's standings, deployment pick or report, as `args` asks."""
+    if not paths.registryPath(config.folder).exists():
         print(notStarted(config.name))  # a look must not create the league
         return
     with Registry(paths.registryPath(config.folder)) as registry:
@@ -77,12 +118,18 @@ def main(argv: list[str] | None = None) -> None:
             print(standings(registry))
         elif args.best:
             print(export(registry, config.deployFolder))
-        elif args.report:
+        else:
             for path in writeReport(registry, config.folder / "report"):
                 print(path)
             print(summary(registry))
-        else:
-            League(config, registry).run(args.generations)
+
+
+def keepConfig(file: Path, folder: Path) -> None:
+    """A copy of the config file the league started with, in its folder."""
+    kept = folder / "league.toml"
+    if not kept.exists():
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(file, kept)
 
 
 def notStarted(name: str) -> str:

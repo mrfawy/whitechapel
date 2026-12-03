@@ -1,108 +1,90 @@
-server-setup:
-	cd server && uv sync --group server
-client-setup:
-	cd client && npm install
-
-setup: server-setup client-setup
-run-server: 
-	cd server && uv run --group server gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 100 app:app
-
-
-run-client: 
-	cd client && npm run start
-test-server:
-	cd server && uv run pytest
-
-# Docker images (server/Dockerfile): the game server, and training with CUDA
-# (TORCH=gpu, for a GPU machine) or CPU torch (TORCH=cpu)
-TORCH ?= gpu
-IMAGE ?= whitechapel
-docker-up:
-	docker compose up --build
-docker-server:
-	docker build --target server -t $(IMAGE)-server server/
-docker-train:
-	docker build --target train --build-arg TORCH=$(TORCH) -t $(IMAGE)-train:$(TORCH) server/
-# a training command in the CPU training image, its results in server/training/ and owned by you:
-# make docker-run ARGS="league LEAGUE=… CURRICULUM=… NET=gat"
-ARGS ?= help
-docker-run:
-	HOST_UID=$$(id -u) HOST_GID=$$(id -g) docker compose run --rm --service-ports train $(ARGS)
-
-# training (details and knobs: make -C server help)
-tensorboard:
-	$(MAKE) -C server tensorboard
-tensorboard-stop:
-	$(MAKE) -C server tensorboard-stop
-train:
-	$(MAKE) -C server train
-play:
-	$(MAKE) -C server play
-league:
-	$(MAKE) -C server league
-league-status:
-	$(MAKE) -C server league-status
-league-tmux:
-	$(MAKE) -C server league-tmux
-league-attach:
-	$(MAKE) -C server league-attach
-league-stop:
-	$(MAKE) -C server league-stop
-league-best:
-	$(MAKE) -C server league-best
-league-report:
-	$(MAKE) -C server league-report
-
-# the training machine (doc/rl-review.md, "How to run"): code goes there with
-# rsync, results come back with rsync; it needs uv, not git
+# The project's tasks; make help lists them, the server's too. Any server task
+# runs from here as well (make league is make -C server league). The training
+# and play commands read their settings from server/config/<command>.toml; this
+# machine's settings are in .env (see .env.example).
+-include .env
 REMOTE ?= srv
 REMOTE_DIR ?= whitechapel
 TUNNEL_PORT ?= 6007
-LEAGUE ?= default
-# code only: what training produces stays on the remote and is never deleted by a push
-PUSH_EXCLUDES := --exclude .git --exclude .pytest_cache --exclude __pycache__ \
-	--exclude server/.venv \
-	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues --exclude server/training/curricula \
-	--exclude client/node_modules --exclude client/build --exclude research
+TORCH ?= gpu
+IMAGE ?= whitechapel
 
-remote-push: ## Copy the project's code to $(REMOTE):~/$(REMOTE_DIR)
+.PHONY: help setup run-server run-client docker-up docker-server docker-train docker-run \
+	remote-push remote-setup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel
+
+help: ## Show this help
+	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) server/Makefile | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
+
+setup: ## Install the game server's and the React client's dependencies
+	$(MAKE) -C server sync
+	cd client && npm install
+
+run-server: ## The game server, on port 5000
+	cd server && uv run --group server gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 100 app:app
+
+run-client: ## The React client, on port 3000
+	cd client && npm run start
+
+# Docker (server/Dockerfile): the game server, and training with CUDA (TORCH=gpu) or CPU torch
+docker-up: ## The whole game (server and client) with docker compose
+	docker compose up --build
+
+docker-server: ## Build the game server's image
+	docker build --target server -t $(IMAGE)-server server/
+
+docker-train: ## Build the training image (TORCH=gpu or cpu)
+	docker build --target train --build-arg TORCH=$(TORCH) -t $(IMAGE)-train:$(TORCH) server/
+
+docker-run: ## A server task in the CPU training image (make docker-run ARGS=league); results in server/training/
+	HOST_UID=$$(id -u) HOST_GID=$$(id -g) docker compose run --rm --service-ports train $(ARGS)
+
+# The training machine (doc/rl-review.md, Appendix D): code goes there with
+# rsync and results come back with rsync; it needs uv, not git.
+# $(call on-remote,<task>): a server task, run on the training machine, with ARGS
+# (make remote-best ARGS="--name fast1": another league than server/config/league.toml's)
+on-remote = ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && make -s -C $(REMOTE_DIR)/server $(1) ARGS="$(ARGS)"'
+TRAINING := $(REMOTE):$(REMOTE_DIR)/server/training
+# code only: what training produces stays there, and a push never deletes it
+PUSH_EXCLUDES := --exclude .git --exclude .env --exclude .pytest_cache --exclude __pycache__ --exclude server/.venv \
+	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues \
+	--exclude server/training/curricula --exclude client/node_modules --exclude client/build --exclude research
+# each league's deploy/ and report/ folders, not its runs
+PULL_LOOKS := rsync -azm --include '*/' --include 'deploy/***' --include 'report/***' --exclude '*' \
+	$(TRAINING)/leagues server/training/
+
+remote-push: ## Copy the code to the training machine (not while a league runs there)
 	rsync -az --delete $(PUSH_EXCLUDES) ./ $(REMOTE):$(REMOTE_DIR)/
 
-remote-setup: ## Install the training dependencies on $(REMOTE) (uv, from the lockfile)
-	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -C server sync-train'
+remote-setup: ## Install the training dependencies there
+	$(call on-remote,sync-train)
 
-remote-league: ## Start (or resume) league LEAGUE on $(REMOTE) in tmux; TensorBoard on its LAN address, port 6006
-	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -C server league-tmux LEAGUE=$(LEAGUE) TB_HOST=0.0.0.0 \
-		$(if $(strip $(GENERATIONS)),GENERATIONS=$(GENERATIONS)) $(if $(strip $(BUDGET)),BUDGET=$(BUDGET)) $(if $(strip $(MAIN_BUDGET)),MAIN_BUDGET=$(MAIN_BUDGET)) \
-		$(if $(strip $(EVAL_GAMES)),EVAL_GAMES=$(EVAL_GAMES)) $(if $(strip $(ENVS)),ENVS=$(ENVS)) \
-		$(if $(strip $(IMPORTS)),IMPORTS="$(IMPORTS)") $(if $(strip $(LEAGUE_ARGS)),LEAGUE_ARGS="$(LEAGUE_ARGS)") \
-		$(if $(strip $(CURRICULUM)),CURRICULUM=$(CURRICULUM)) $(if $(strip $(NET)),NET=$(NET)) \
-		$(if $(strip $(LAYERS)),LAYERS=$(LAYERS)) $(if $(strip $(HIDDEN)),HIDDEN=$(HIDDEN))'
+remote-league: ## Copy server/config/ there, then start (or resume) its league in tmux; TensorBoard on its LAN address
+	rsync -az server/config/ $(REMOTE):$(REMOTE_DIR)/server/config/
+	$(call on-remote,league-tmux TB_HOST=0.0.0.0)
 
-remote-status: ## League LEAGUE's standings on $(REMOTE)
-	@ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-status LEAGUE=$(LEAGUE)'
+remote-status: ## The league's standings there
+	@$(call on-remote,league-status)
 
-remote-stop: ## Stop league LEAGUE on $(REMOTE) (it resumes with remote-league)
-	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -C server league-stop LEAGUE=$(LEAGUE)'
+remote-stop: ## Stop the league there (remote-league resumes it)
+	$(call on-remote,league-stop)
 
-remote-report: ## League LEAGUE's progress plots on $(REMOTE), copied to server/training/leagues/LEAGUE/report/
-	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-report LEAGUE=$(LEAGUE)'
-	@if ssh $(REMOTE) test -d $(REMOTE_DIR)/server/training/leagues/$(LEAGUE)/report; then \
-		mkdir -p server/training/leagues/$(LEAGUE) && \
-		rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/leagues/$(LEAGUE)/report server/training/leagues/$(LEAGUE)/ && \
-		echo "plots in server/training/leagues/$(LEAGUE)/report/"; \
-	fi
+remote-report: ## The league's progress plots there, copied to server/training/leagues/<name>/report/
+	$(call on-remote,league-report)
+	$(PULL_LOOKS)
 
-remote-best: ## Pick league LEAGUE's deployment networks on $(REMOTE) and copy them to server/training/leagues/LEAGUE/deploy/
-	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && make -s -C server league-best LEAGUE=$(LEAGUE)'
-	mkdir -p server/training/leagues/$(LEAGUE)
-	rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/leagues/$(LEAGUE)/deploy server/training/leagues/$(LEAGUE)/
-	@cat server/training/leagues/$(LEAGUE)/deploy/pick.txt
+remote-best: ## The league's deployment picks there, copied to server/training/leagues/<name>/deploy/
+	$(call on-remote,league-best)
+	$(PULL_LOOKS)
 
-remote-pull: ## Copy the training results back from $(REMOTE): whole league folders, warm-ups, runs by hand, logs
-	rsync -az $(REMOTE):$(REMOTE_DIR)/server/training/leagues $(REMOTE):$(REMOTE_DIR)/server/training/curricula \
-		$(REMOTE):$(REMOTE_DIR)/server/training/checkpoints $(REMOTE):$(REMOTE_DIR)/server/training/logs server/training/
+remote-pull: ## Copy every training result back: whole league folders, warm-ups, runs by hand, logs
+	rsync -az $(TRAINING)/leagues $(TRAINING)/curricula $(TRAINING)/checkpoints $(TRAINING)/logs server/training/
 
-tunnel: ## Forward $(REMOTE)'s TensorBoard to http://localhost:$(TUNNEL_PORT)
-	@echo "TensorBoard of $(REMOTE): http://localhost:$(TUNNEL_PORT)  (Ctrl-C to close the tunnel)"
+tunnel: ## The training machine's TensorBoard at http://localhost:TUNNEL_PORT (Ctrl-C closes it)
+	@echo "TensorBoard of $(REMOTE): http://localhost:$(TUNNEL_PORT)"
 	ssh -N -L $(TUNNEL_PORT):localhost:6006 $(REMOTE)
+
+# every other task is the server's
+%:
+	$(MAKE) -C server $@
+
+Makefile .env: ;

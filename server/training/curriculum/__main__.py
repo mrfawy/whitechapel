@@ -2,20 +2,19 @@
 side's sensible bot, or the side's import (an earlier league's best main), before
 the league. The other side's imports join the bots it plays against.
 
-make curriculum CURRICULUM=warmup1                # Jack's network, then the police's
-make curriculum CURRICULUM=w2 SIDE=police LAYERS=3 HIDDEN=64 \
-    IMPORTS="training/leagues/fast1/deploy/jack.pt training/leagues/fast1/deploy/police.pt"
-make league LEAGUE=… CURRICULUM=warmup1           # makes it first, then starts both mains from it
-uv run --group train python -m training.curriculum --help
+`make league` and `make warmup` make the warm-up config/league.toml names; this
+command makes one by hand:
+
+    uv run --group train python -m training.curriculum --name warmup1                     # Jack's, then the police's
+    uv run --group train python -m training.curriculum --name w2 --side police --layers 3 --hidden 64 \\
+        --imports training/leagues/fast1/deploy/jack.pt training/leagues/fast1/deploy/police.pt
 """
 
 import argparse
 
 from rl.side import Side
 from training.console import logToConsole
-from training.curriculum.curriculum import Curriculum
-from training.curriculum.stages import WARM_UP
-from training.imports import importsBySide
+from training.curriculum.warm_up import warmUp
 from training.network_arguments import addNetworkArguments, networkSpecOf
 
 
@@ -40,9 +39,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--seed", type=int, default=0)
     args = p.parse_args(argv)
     sides = list(Side) if args.side == "both" else [Side(args.side)]
-    imports = importsBySide(args.imports)
-    for side in sides:
-        Curriculum(args.name, side, WARM_UP[side].withImports(side, imports), networkSpecOf(args), args.seed).run()
+    warmUp(args.name, {side: networkSpecOf(args) for side in sides}, args.imports, args.seed)
 
 
 if __name__ == "__main__":

@@ -7,25 +7,30 @@ from rl.networks import NetworkKind, NetworkSpec
 from rl.networks.network_spec import FLAT_HIDDEN, GRAPH_HIDDEN, GRAPH_LAYERS
 
 
-def addNetworkArguments(parser: argparse.ArgumentParser, whose: str) -> None:
-    """--net, --hidden and --layers, for `whose` network (e.g. "the new network's")."""
+def addNetworkArguments(parser: argparse.ArgumentParser, whose: str, prefix: str = "") -> None:
+    """--net, --hidden and --layers, for `whose` network (e.g. "the new network's");
+    with a prefix, --<prefix>-net and so on (the league's --jack-net)."""
+    flag = f"--{prefix}-" if prefix else "--"
     parser.add_argument(
-        "--net",
+        f"{flag}net",
         choices=[k.value for k in NetworkKind],
         default=NetworkSpec().kind.value,
         help=f"{whose} kind: mlp (flat, B6), gnn (R3: neighbours averaged) or gat (R3: GATv2 attention)",
     )
     parser.add_argument(
-        "--hidden", type=int, default=None, help=f"{whose} width (default: {GRAPH_HIDDEN}, mlp {FLAT_HIDDEN})"
+        f"{flag}hidden", type=int, default=None, help=f"{whose} width (default: {GRAPH_HIDDEN}, mlp {FLAT_HIDDEN})"
     )
     parser.add_argument(
-        "--layers",
+        f"{flag}layers",
         type=int,
         default=None,
         help=f"{whose} message-passing layers (default: {GRAPH_LAYERS}; 0: the per-node head; mlp: none)",
     )
 
 
-def networkSpecOf(args: argparse.Namespace) -> NetworkSpec:
-    """The NetworkSpec the parsed --net, --hidden and --layers name."""
-    return NetworkSpec(NetworkKind(args.net), args.hidden, args.layers)
+def networkSpecOf(args: argparse.Namespace, prefix: str = "") -> NetworkSpec:
+    """The NetworkSpec the parsed --net, --hidden and --layers name (or those with `prefix`)."""
+    start = f"{prefix}_" if prefix else ""
+    return NetworkSpec(
+        NetworkKind(getattr(args, start + "net")), getattr(args, start + "hidden"), getattr(args, start + "layers")
+    )

@@ -13,7 +13,7 @@ and `readsBelief`. Scripted rules and trained networks are interchangeable:
       board.py              board facts the scripted policies share
 
 `make(side, spec)` turns a name ("evasive") or a checkpoint path ("…/best.pt")
-into a policy; that's what `--police`, `make play JACK=…` etc. accept.
+into a policy; that's what `--police`, `jack` in config/play.toml etc. accept.
 """
 
 from rl.paths import checkpointPath

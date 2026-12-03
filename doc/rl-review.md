@@ -25,7 +25,7 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   - **Jack is learning:** since its mains train 150k decisions a generation, Jack's main against its fixed pool rose from 38% to 53% in three generations, past the evasive bot's 45%.
   - **The police can't be measured by the bots any more:** its main wins about 95% against the Jack bots (the heuristic bot 91%). The bots are too easy to tell whether it still improves, or whether its small network holds it back: it has the harder problem, five officers acting on clues where Jack sees every officer.
 - **Next:**
-  1. `fast1` runs about another day; then its deployment picks are pulled back (`make remote-best`).
+  1. `fast1` runs about another day; then its deployment picks are pulled back (`make remote-best ARGS="--name fast1"`).
   2. **`fast2`: is the small network what holds the police back?**
      - **Networks:** a larger police (3 layers, 64 wide); Jack keeps the small one (2 layers, 32 wide), so the police's size is the one thing that changes.
      - **Warm-up:** each side copies `fast1`'s pick instead of its bot (section 5), so both start where `fast1` ended.
@@ -52,7 +52,7 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 
 **How it's framed:**
 - **Two learners, zero-sum:** a win for one side is a loss for the other. Each side has its own networks, because the two sides see and do different things.
-- **An episode is the whole game** (R8): what Jack does on night 1 decides how much the police learn about his hideout for the later nights. Single nights remain only for training runs by hand (`make train EPISODE=night`).
+- **An episode is the whole game** (R8): what Jack does on night 1 decides how much the police learn about his hideout for the later nights. Single nights remain only for training runs by hand (`episode = "night"` in `server/config/train.toml`).
 - **The setup is random** (the murder spot, the Time of the Crime, the police placement), so the networks learn to play well whatever the setup. At a physical board the setup is entered instead (R12).
 - **The police are one team** (R9): one network decides for all five officers, one after another, each decision seeing what the earlier officers just did. In the real game the detectives consult openly, so they are one player with a five-part move. Deciding officer by officer keeps each choice small (about 13 options instead of 13⁵ for all five at once), the way AlphaStar splits its actions.
 - **Self-play** is the only source of strong opponents: no expert games exist, and scripted bots stop being a challenge once a network beats them.
@@ -340,7 +340,7 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 ### The league: is there still something to learn?
 
 The league runs for days, so the question that matters is whether it is still learning, or has stalled and can be stopped. Five plots answer it, after AlphaStar's league plots (Vinyals et al. 2019, Fig. 4) and PSRO's diagnostics (Lanctot et al. 2017).
-- **Where:** they are redrawn after every generation, in TensorBoard's Images tab (`progress/…`, with a slider through the generations), and as PNG files from `make league-report` (`make remote-report LEAGUE=<name>` on the training machine).
+- **Where:** they are redrawn after every generation, in TensorBoard's Images tab (`progress/…`, with a slider through the generations), and as PNG files from `make league-report` (`make remote-report` on the training machine).
 - **What they are made from:** the league's own matches, including its extra games for the mains against their fixed pool and for the Nash mix's pairs (section 6). Nothing from the game engine.
 
 **1. Strength** (`progress/jack_strength`, `progress/police_strength`): is the main getting stronger?
@@ -436,7 +436,7 @@ The main exploiters needing their whole timeout points the same way. The league 
 - **The deployment pick:** per side, the main snapshot with the **highest worst case**: its lowest win rate against any opponent it ever played, every exploiter snapshot, bot and import included. Ties go to the best average.
   - **Why the worst case:** a person who adapts will find a network's weakest spot, so the network hardest to beat by *anything* the league produced is the safest to deploy. The best average would reward beating weak players.
   - Only current mains are candidates, because they have played the whole current population, so their worst cases compare fairly.
-  - `make remote-best LEAGUE=<name>` writes them to the league's `deploy/` and copies that folder off the training machine, which isn't needed after that.
+  - `make remote-best` writes them to the league's `deploy/` and copies that folder off the training machine, which isn't needed after that.
 - **Comparing two versions** (two kinds of network, two reward designs, …): both are trained on the same warm-up and for the same number of generations. Then every version's deployment Jack plays every version's deployment police on the same 400 games.
   - Against the same police, the better Jack wins more.
   - Against the same Jack, the better police let him win less.
@@ -653,23 +653,21 @@ Where the ideas come from: the plain idea first, then the sources. ★ = start h
 
 ## Appendix D. Operating the runs
 
-The commands are listed by `make help` (in `server/` and at the top level). The essentials:
-- **Warm-up, then the league, on the training machine:** `make remote-push`, then `make remote-league LEAGUE=<name> CURRICULUM=<warm-up> NET=<kind> LAYERS=<n> HIDDEN=<width>`, with `IMPORTS="<checkpoints>"` to start the population with an earlier league's picks (e.g. `IMPORTS="training/leagues/fast1/deploy/jack.pt training/leagues/fast1/deploy/police.pt"`). The same command resumes after a crash.
-- **A warm-up made here, used there:** `make curriculum CURRICULUM=<name> NET=… LAYERS=… HIDDEN=…` here, then `rsync -a server/training/curricula/<name> srv:whitechapel/server/training/curricula/`; on the training machine the league finds both networks made and starts from them. `ENVS=3` keeps two runs side by side within its 14 GB.
-- **A league that builds on an earlier one** (`fast2` on `fast1`), each side its own shape, copying the earlier league's picks:
-  - `make remote-best LEAGUE=fast1`, then here, with `PICKS="training/leagues/fast1/deploy/jack.pt training/leagues/fast1/deploy/police.pt"`:
-  - `make curriculum CURRICULUM=copy-fast1 SIDE=jack NET=gnn LAYERS=2 HIDDEN=32 IMPORTS="$PICKS"` and `make curriculum CURRICULUM=copy-fast1 SIDE=police NET=gnn LAYERS=3 HIDDEN=64 IMPORTS="$PICKS"`;
-  - the rsync above, then `make remote-league LEAGUE=fast2 CURRICULUM=copy-fast1 IMPORTS="$PICKS" ENVS=3`.
-- **A fast run, to check the pipeline** (section 6): a small network and short runs, e.g. `make remote-league LEAGUE=fast1 CURRICULUM=warmup-gnn2x32 NET=gnn LAYERS=2 HIDDEN=32` (league runs train the default budgets: 150k decisions for mains, 50k for exploiters). Judge it by the progress plots (`make remote-report LEAGUE=fast1`).
-- **Watch:** TensorBoard on the training machine (http://192.168.10.72:6006; the progress plots of section 7 are under Images), `make remote-status LEAGUE=<name>`, and `make remote-report LEAGUE=<name>` for the progress plots as PNG files (in `server/training/leagues/<name>/report/`).
-- **The result:** `make remote-best LEAGUE=<name>` pulls the two networks to deploy (into `server/training/leagues/<name>/deploy/`); `make remote-pull` brings back everything else.
-- **Compare versions:** `make showdown LEAGUES="<a> <b>"`.
-- **Watch or assist a game:** `make play` (`MODE=watch`, the default: two policies on the board, with `NIGHT=1`, `GREEDY=1`, `SEED`; `MODE=police` or `MODE=jack` to assist at a physical board).
+The commands are listed by `make help`. They take no arguments: each training and play command reads its settings from `server/config/<command>.toml` (a key is a flag without its dashes, a `[jack]` or `[police]` table prefixes its keys; `make league ARGS=--help` lists them with their defaults), and `ARGS` adds a flag for one run (`make league ARGS="--envs 2"`; `make remote-status ARGS="--name fast1"` looks at another league than the file's). This machine's settings (the training machine `REMOTE`, `TB_PORT`, `TB_HOST`) go in `.env` (see `.env.example`). The essentials:
+- **A league:** set it up in `server/config/league.toml`: its `name` (a new name starts a new league, the same name resumes it), its warm-up (`curriculum`), the warm-up's networks (`[jack]` and `[police]`: `net`, `layers`, `hidden`, each side its own shape), `imports` (an earlier league's picks: the warm-up's teachers and players in the population), and anything else that differs from the defaults (`envs`, `main-budget`, …). `make league` makes the warm-up if it isn't made, then runs the league; it keeps a copy of the file it started with and its log (`league.log`) in `training/leagues/<name>/`.
+- **On the training machine:** `make remote-push` (the code; not while a league runs there), then `make remote-league`: it copies `server/config/` there and starts the league in tmux (or resumes it). `make remote-stop` stops it.
+- **A warm-up made here, used there:** `make warmup` here, then `rsync -a server/training/curricula/<name> srv:whitechapel/server/training/curricula/`; on the training machine the league finds both networks made and starts from them. `envs = 3` keeps two runs side by side within its 14 GB.
+- **A league that builds on an earlier one** (`fast2` on `fast1`, as `server/config/league.toml` has it): `make remote-best ARGS="--name fast1"` (its picks come back into `server/training/leagues/fast1/deploy/`), the earlier league's picks as `imports`, a new `curriculum` name, then `make warmup`, the rsync above, and `make remote-league`.
+- **A fast run, to check the pipeline** (section 6): a small network (e.g. `[jack]` and `[police]` with `net = "gnn"`, `layers = 2`, `hidden = 32`) and the default budgets (150k decisions for mains, 50k for exploiters). Judge it by the progress plots (`make remote-report`).
+- **Watch:** TensorBoard on the training machine (http://192.168.10.72:6006; the progress plots of section 7 are under Images), `make remote-status`, and `make remote-report` for the progress plots as PNG files (in `server/training/leagues/<name>/report/`).
+- **The result:** `make remote-best` pulls the two networks to deploy (into `server/training/leagues/<name>/deploy/`); `make remote-pull` brings back everything else.
+- **Compare versions:** `make showdown` (the leagues in `server/config/showdown.toml`).
+- **Watch or assist a game:** `make play`, as `server/config/play.toml` says: `mode = "watch"` (two policies on the board, with `single-night`, `greedy`, `seed`), or `mode = "police"` or `"jack"` to assist at a physical board.
 
 **Docker** (`server/Dockerfile`): one file, two images, the same locked dependencies as everywhere else.
 - **The game server** (`make docker-server`): gunicorn with Flask-SocketIO in threading mode, one worker (the games live in its memory) with many threads. Each room's game is a play session (people at the web client play both sides) behind its own lock. `make docker-up` runs the whole game (server and client) with docker compose.
-- **Training** (`make docker-train TORCH=gpu` or `TORCH=cpu`): the training commands as the image's entry point, so `docker run --gpus all whitechapel-train:gpu league LEAGUE=… CURRICULUM=… NET=gat` does what `make league …` does.
+- **Training** (`make docker-train TORCH=gpu` or `TORCH=cpu`): the training commands as the image's entry point, so `docker run --gpus all whitechapel-train:gpu league` does what `make league` does (with `server/config/` mounted at `/app/config`).
   - `TORCH=gpu` installs the CUDA build of torch (the host needs only the NVIDIA driver and container toolkit); `TORCH=cpu` the CPU build used on this machine and `srv`.
   - The four result folders (leagues, warm-ups, logs, and checkpoints of runs by hand) are volumes at their usual places, so a league's records stay valid when copied back. TensorBoard listens on port 6006.
   - Imports are checkpoints in those folders (an earlier league's picks under `training/leagues/<name>/deploy/`).
-- **Training here in Docker:** `make docker-run ARGS="league LEAGUE=… CURRICULUM=… NET=gat"` (CPU image, results in `server/training/`, owned by you; `TB_PORT` if 6006 is taken).
+- **Training here in Docker:** `make docker-run ARGS=league` (CPU image, its settings from `server/config/`, results in `server/training/`, owned by you; `TB_PORT` in `.env` if 6006 is taken).

@@ -6,6 +6,7 @@ pytest.importorskip("torch")  # needs the train group
 
 from rl.checkpoint import Checkpoint
 from rl.networks import NetworkKind, NetworkSpec
+from rl.paths import SERVER
 from rl.side import Side
 from training import paths, showdown
 
@@ -33,5 +34,12 @@ def test_every_jack_plays_every_police_and_the_table_is_saved(tmp_path, monkeypa
 
 def test_a_league_without_picks_says_how_to_get_them(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
-    with pytest.raises(SystemExit, match="make remote-best LEAGUE=nowhere"):
+    with pytest.raises(SystemExit, match="make remote-best .* league nowhere"):
         showdown.main(["--leagues", "nowhere"])
+
+
+def test_the_repos_showdown_config_names_leagues_and_none_is_an_error():
+    args = showdown.parseArgs(["--config", str(SERVER / "config" / "showdown.toml")])
+    assert args.leagues and args.games > 0
+    with pytest.raises(SystemExit):
+        showdown.parseArgs([])

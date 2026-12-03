@@ -9,7 +9,7 @@ def standings(registry: Registry) -> str:
     """The population, best first per side: each player's rating (its win rate
     against the other side's equilibrium mix), its weight in its own side's mix,
     its worst case (lowest win rate against any opponent), its role, and the
-    checkpoint path (for `make play JACK=…`); then each side's best mains for
+    checkpoint path (for jack or police in config/play.toml); then each side's best mains for
     deployment (training/league/deployment.py)."""
     jacks, police = registry.players(Side.jack), registry.players(Side.police)
     matches = registry.matches()

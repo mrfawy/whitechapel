@@ -4,6 +4,8 @@ import pytest
 
 pytest.importorskip("tianshou")  # needs the train group
 
+from rl.networks import NetworkSpec
+from rl.paths import SERVER
 from rl.side import Side
 from tests.rl.league.helpers import networkVsBots, newLeague, recordLeagueRuns
 from training import paths
@@ -66,12 +68,22 @@ def test_cli_sets_the_base_networks_roles_shares_and_thresholds(tmp_path, monkey
     assert on.leagueExploiters
 
 
-def test_cli_takes_the_base_networks_from_a_curriculum(tmp_path, monkeypatch):
+def recordWarmUps(warmUps: list):
+    """Stands in for the warm-up in the CLI: records (name, networks, imports, seed)."""
+
+    def warmUp(name, networks, imports, seed):
+        warmUps.append((name, networks, imports, seed))
+
+    return warmUp
+
+
+def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_networks(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
-    runs = []
+    runs, warmUps = [], []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
-    cli.main(["--name", "warm", "--curriculum", "warmup1"])
+    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
+    cli.main(["--name", "warm", "--curriculum", "warmup1", "--imports", "a.pt", "--police-layers", "3"])
     ((config, _),) = runs
     assert (
         config.baseJack
@@ -80,8 +92,39 @@ def test_cli_takes_the_base_networks_from_a_curriculum(tmp_path, monkeypatch):
         == str(tmp_path / "curricula" / "warmup1" / "jack.pt")
     )
     assert config.basePolice == str(tmp_path / "curricula" / "warmup1" / "police.pt")
+    networks = {Side.jack: NetworkSpec(), Side.police: NetworkSpec(layers=3)}
+    assert warmUps == [("warmup1", networks, ["a.pt"], 0)]  # the warm-up before the league, with its imports
     with pytest.raises(SystemExit):
         cli.main(["--name", "warm", "--curriculum", "warmup1", "--base-jack", "seeds/jack.pt"])
+
+
+def test_cli_makes_only_the_warm_up_when_asked(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    runs, warmUps = [], []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
+    cli.main(["--name", "warm", "--curriculum", "warmup1", "--jack-hidden", "32", "--warm-up"])
+    [(name, networks, _, _)] = warmUps
+    assert name == "warmup1" and networks[Side.jack] == NetworkSpec(hidden=32)
+    assert not runs and not (tmp_path / "leagues" / "warm").exists()
+    with pytest.raises(SystemExit):
+        cli.main(["--name", "warm", "--warm-up"])  # no warm-up named
+
+
+def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    runs, warmUps = [], []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
+    file = SERVER / "config" / "league.toml"
+    cli.main(["--config", str(file), "--generations", "1"])
+    ((config, generations),) = runs
+    [(curriculum, networks, imports, _)] = warmUps
+    assert generations == 1 and curriculum and imports == config.imports
+    assert set(networks) == set(Side)
+    folder = tmp_path / "leagues" / config.name
+    assert (folder / "league.toml").read_text() == file.read_text()
+    assert (folder / "league.log").exists()
 
 
 def test_cli_status_prints_the_standings(tmp_path, monkeypatch, capsys):

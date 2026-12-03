@@ -22,3 +22,6 @@ server/training/curricula/
 
 # Claude Code personal settings
 .claude/settings.local.json
+
+# the machine's own settings (.env.example)
+.env

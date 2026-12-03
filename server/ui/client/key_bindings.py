@@ -38,6 +38,7 @@ class KeyBindings:
         missing = [action for action in actions if action not in table]
         if unknown or missing:
             raise ValueError(f"{path}: unknown actions {unknown}, missing actions {missing}; the actions are {actions}")
+        pygame.init()  # the key names are looked up in pygame's keyboard tables; a second init does nothing
         codes = {action: keyCode(path, action, table[action]) for action in actions}
         taken: dict[int, str] = {}
         for action, code in codes.items():

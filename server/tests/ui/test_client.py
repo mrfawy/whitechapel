@@ -2,6 +2,7 @@
 highlighted board locations and on panel buttons, under a headless display."""
 
 import re
+import warnings
 from functools import partial
 
 import pygame
@@ -381,6 +382,13 @@ def test_closing_the_window_ends_the_loop_and_returns():
 def test_the_repos_keys_file_binds_vim_like_keys():
     keys = KeyBindings.load()
     assert (keys.undo, keys.redo, keys.next, keys.cancel) == (pygame.K_u, pygame.K_r, pygame.K_SPACE, pygame.K_ESCAPE)
+
+
+def test_the_keys_load_before_the_window_opens_without_a_warning():
+    pygame.quit()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # pygame warns when it looks up a key name before pygame.init()
+        assert KeyBindings.load().undo == pygame.K_u
 
 
 def test_a_keys_file_with_a_wrong_action_key_or_a_key_used_twice_is_refused(tmp_path):

@@ -19,19 +19,17 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 ## Where we are
 
 - **The design below is built and tested,** including the league's three roles (section 6) and its progress plots (section 7).
-- **On the training machine** (`srv`, no GPU): **the fast run `fast1`,** a whole pipeline from scratch, on a small network (a plain GNN, 2 layers, 32 wide), its mains training 150k decisions a generation and its exploiters 50k:
-  - first its warm-up `warmup-gnn2x32`, made by an earlier warm-up of training runs against the bots (section 10);
-  - then the league with the three roles, from the bots alone (no imports), until its progress plots say it has stopped learning (section 7).
-  - **Jack is learning:** since its mains train 150k decisions a generation, Jack's main against its fixed pool rose from 38% to 53% in three generations, past the evasive bot's 45%.
-  - **The police can't be measured by the bots any more:** its main wins about 95% against the Jack bots (the heuristic bot 91%). The bots are too easy to tell whether it still improves, or whether its small network holds it back: it has the harder problem, five officers acting on clues where Jack sees every officer.
+- **`fast1`** (on `srv`, no GPU): a whole pipeline from scratch on a small network (a plain GNN, 2 layers, 32 wide), its mains training 150k decisions a generation and its exploiters 50k, stopped after 9 generations. Its deployment picks are in `training/leagues/fast1/deploy/`.
+  - **Jack learned:** its main against its fixed pool rose from 38% to about 50% in three generations, past the evasive bot's 45%.
+  - **The police couldn't be measured by the bots any more:** its main won about 95% against the Jack bots (the heuristic bot 91%), so the bots couldn't tell whether it still improved or its small network held it back.
+- **`fast2`, running on `srv`: is the small network what holds the police back?**
+  - **Networks:** a larger police (3 layers, 64 wide); Jack keeps the small one (2 layers, 32 wide), so the police's size is the one thing that changes.
+  - **Warm-up:** each side copies `fast1`'s pick instead of its bot (section 5), so both start where `fast1` ended. Both copies win about what their teacher wins.
+  - **Imports:** `fast1`'s picks join the population, so `fast1`'s Jack pick is in the police's fixed pool, a yardstick the bots no longer are.
+  - **After three generations, size doesn't look like the limit:** the police main holds 88–90% against its fixed pool, and each of its runs ends a few points below where it started (69% to 65%, 66% to 57%, 69% to 65% against its opponents). Jack, on the small network, climbs (its main 51% to 63% against its fixed pool).
 - **Next:**
-  1. `fast1` runs about another day; then its deployment picks are pulled back (`make remote-best ARGS="--name fast1"`).
-  2. **`fast2`: is the small network what holds the police back?**
-     - **Networks:** a larger police (3 layers, 64 wide); Jack keeps the small one (2 layers, 32 wide), so the police's size is the one thing that changes.
-     - **Warm-up:** each side copies `fast1`'s pick instead of its bot (section 5), so both start where `fast1` ended.
-     - **Imports:** `fast1`'s picks join the population. `fast1`'s Jack pick, winning about half its games, is then in the police's fixed pool, a yardstick the bots no longer are.
-     - **Reading it:** if `fast2`'s police goes clearly past `fast1`'s pick, the small network was the limit. If it stalls at the same level, size isn't the problem and the reward or the training method is next.
-     - **Before it starts:** the larger police's speed and memory are measured on this machine; `srv` already uses 12 of its 14 GB.
+  1. **Does PPO undo the police's copy?** The police's PPO settings were tuned on the small network, and the larger one has five times the weights. Two police runs from `fast2`'s warm-up copy, against `fast1`'s Jack pick, 150k decisions each, side by side: PPO's default learning rate (3e-4) and a third of it (1e-4), evaluated every 20k decisions. If the default loses ground and the smaller rate holds or climbs, the step size is what holds the police back, and the league's police trains with the smaller one.
+  2. If neither climbs, the police's reward or its view of the game is next.
   3. The larger, slower network (GATv2) gets its long run on the same pipeline, with the best league's picks as imports and teachers. Its deployment picks are pulled back when its league stops learning (section 8).
   4. If the larger police helps, which part does: 3 layers or 64 wide, compared at equal experience (R3).
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.

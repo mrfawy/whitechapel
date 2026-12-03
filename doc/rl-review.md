@@ -35,6 +35,9 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   - **Round 1:** message-passing layers 0 to 3, each with the small heads and with heads 64, all 64 wide and averaging the neighbours (`server/config/experiment.toml`). Heads are tried at every depth: with no message passing a head is the only nonlinear step, so a head that helps there says little about deeper networks.
   - **Then, on round 1's best:** heads 128 if heads 64 helped (and deeper heads only if 128 helps more), attention (GATv2) in place of averaging, and 32 wide in place of 64. Jack gets the same ladder after the police.
   - If no network climbs, the police's reward or its view of the game is next.
+- **The proposed police network, until the experiments choose: 2 layers, 64 wide, heads 64** (`fast3` in `server/config/league.toml`).
+  - **Round 1's copies:** with no message passing the copy fails (50% against `fast1`'s Jack pick and the bots, 58% with heads 64, where the teacher wins 84%); from one layer up every copy wins what its teacher wins (85–89%), with heads 64 or without.
+  - **Why this one:** it holds `fast1`'s police with room to spare, and the heads cost little (104k weights against 83k, and its copy took 62 minutes against 60). Round 1's runs say whether a smaller network learns as well.
 - **Then:** a league with the networks the experiments chose, `fast1`'s picks as its imports and teachers.
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).

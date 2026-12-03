@@ -54,7 +54,7 @@ class ClientPanel:
                 y = self.text(y, f"  {rank}.  {odds}{s.label}", palette.TEXT, 20)
         y += 4
         y = self.layout(buttons, y)
-        y = self.place(tools, y + 6, (self.w - 8 * (len(tools) - 1)) // len(tools))
+        y = self.toolRow(tools, y + 6)
         for line in messages:
             y = self.text(y, line.text, line.color, 20)
         y = self.legend(y + 4)
@@ -91,6 +91,19 @@ class ClientPanel:
         if row:
             y = self.place(row, y, col)
         return y
+
+    def toolRow(self, tools: list[Button], y: int) -> int:
+        """The tools in one row: an icon button square-ish, the others sharing what's left."""
+        iconW = BUTTON_H + 12
+        icons = sum(1 for b in tools if b.icon is not None)
+        others = len(tools) - icons
+        rest = self.w - icons * iconW - 8 * (len(tools) - 1)
+        x = self.x
+        for b in tools:
+            w = iconW if b.icon is not None or not others else rest // others
+            b.draw(self.screen, pygame.Rect(x, y, w, BUTTON_H))
+            x += w + 8
+        return y + BUTTON_H + 6
 
     def place(self, row: list[Button], y: int, col: int) -> int:
         """A row of buttons `col` wide."""

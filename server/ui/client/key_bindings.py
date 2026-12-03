@@ -1,0 +1,56 @@
+import tomllib
+from dataclasses import dataclass, fields
+from pathlib import Path
+
+import pygame
+
+from rl import paths
+
+
+@dataclass(frozen=True)
+class KeyBindings:
+    """The pygame client's keys, one per action, as pygame key codes. They're
+    read from a TOML file (`load`, server/config/keys.toml by default) that
+    names every action's key as pygame names keys ("u", "space", "escape",
+    "left"); a key presses the button it's shown on, while that button is enabled."""
+
+    undo: int
+    redo: int
+    next: int  # the next move: plays the suggestion, or steps a paused watched game
+    pause: int
+    belief: int  # cycles the police belief overlay
+    cancel: int
+
+    @staticmethod
+    def file() -> Path:
+        return paths.SERVER / "config" / "keys.toml"
+
+    @staticmethod
+    def load(path: Path | None = None) -> "KeyBindings":
+        """The bindings of a keys file; ValueError names what's wrong in it."""
+        path = path or KeyBindings.file()
+        try:
+            table = tomllib.loads(path.read_text())
+        except (OSError, tomllib.TOMLDecodeError) as e:
+            raise ValueError(f"{path}: {e}") from e
+        actions = [field.name for field in fields(KeyBindings)]
+        unknown = sorted(set(table) - set(actions))
+        missing = [action for action in actions if action not in table]
+        if unknown or missing:
+            raise ValueError(f"{path}: unknown actions {unknown}, missing actions {missing}; the actions are {actions}")
+        codes = {action: keyCode(path, action, table[action]) for action in actions}
+        taken: dict[int, str] = {}
+        for action, code in codes.items():
+            if code in taken:
+                raise ValueError(f"{path}: {action} and {taken[code]} both use {table[action]!r}")
+            taken[code] = action
+        return KeyBindings(**codes)
+
+
+def keyCode(path: Path, action: str, name: object) -> int:
+    if not isinstance(name, str):
+        raise ValueError(f"{path}: {action}: {name!r} is not a key name")
+    try:
+        return pygame.key.key_code(name)
+    except ValueError as e:
+        raise ValueError(f"{path}: {action}: no key named {name!r} (pygame's names: u, space, escape, left)") from e

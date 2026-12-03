@@ -1,7 +1,11 @@
 """The pygame client (doc/rl-review.md R12), driven like a person would: clicks on
 highlighted board locations and on panel buttons, under a headless display."""
 
+import re
+from functools import partial
+
 import pygame
+import pytest
 
 from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from components.graph.jack_location import JackLocation
@@ -12,13 +16,14 @@ from rl.side import Side
 from tests.bounded import steps
 from tests.present import present
 from ui.client.client import Client
+from ui.client.key_bindings import KeyBindings
 from ui.client.setup_draft import SetupDraft
 from ui.client.setup_step import SetupStep
 from ui.geometry import xy
 
 
 def client(makeSession) -> Client:
-    c = Client(makeSession, "test")
+    c = Client(makeSession, "test", KeyBindings.load())
     c.update()
     c.draw()
     return c
@@ -202,6 +207,43 @@ def test_undo_takes_back_a_mirrored_move_and_redo_plays_it_again():
     assert c.session.inSetup and c.draft is not None and not c.draft.history
 
 
+def test_the_one_undo_takes_back_setup_choices_then_the_move_before():
+    c = client(lambda: Session.assistPolice("heuristic", seed=3))
+    enterSetup(c)
+    press(c, "Jack made a normal move")
+    press(c, "Undo")
+    press(c, "Undo")  # the setup, drafted again
+    d = present(c.draft)
+    click(c, d.candidates()[0])
+    click(c, d.candidates()[0])
+    press(c, "Undo")
+    assert len(d.officers) == 1 and c.session.inSetup  # a choice of the draft, not a move
+    c.draw()
+    assert not next(b for b in c.shown if b.label == "Redo").enabled  # replaying the setup would drop the click
+    press(c, "Undo")
+    assert not d.officers and c.session.inSetup
+
+
+def test_redo_on_a_setup_not_yet_begun_plays_the_setup_taken_back():
+    c = client(lambda: Session.assistPolice("heuristic", seed=3))
+    enterSetup(c)
+    press(c, "Jack made a normal move")
+    press(c, "Undo")
+    press(c, "Undo")
+    assert c.session.inSetup and not present(c.draft).history
+    press(c, "Redo")
+    assert c.draft is None and not c.session.inSetup
+    press(c, "Redo")
+    assert c.session.sideToMove == Side.police
+
+
+def test_undo_and_redo_are_drawn_as_icons_and_setup_has_no_undo_of_its_own():
+    c = client(lambda: Session.assistPolice(seed=3))
+    labels = [b.label for b in c.shown]
+    assert labels.count("Undo") == 1 and not any("choice" in label for label in labels)
+    assert all(b.icon is not None for b in c.shown if b.label in ("Undo", "Redo"))
+
+
 def test_a_pending_search_is_dropped_by_an_undo():
     c = client(lambda: Session.assistPolice("heuristic", seed=3))
     enterSetup(c)
@@ -214,7 +256,7 @@ def test_a_pending_search_is_dropped_by_an_undo():
     if c.turn.choices:
         press(c, buttonWith(c, "searches"))
     assert c.turn.awaitingResult is not None
-    c.onKey(pygame.K_LEFT)
+    c.onKey(c.keys.undo)
     assert c.turn.awaitingResult is None and not c.turn.choices
 
 
@@ -225,8 +267,8 @@ def test_a_watched_game_pauses_on_undo_and_steps_through_the_moves_taken_back():
         press(c, "Step")
     lines = [line.text for line in c.session.log.lines]
     press(c, "Resume")
-    c.onKey(pygame.K_LEFT)
-    c.onKey(pygame.K_LEFT)
+    c.onKey(c.keys.undo)
+    c.onKey(c.keys.undo)
     assert c.paused and c.session.played == 3
     press(c, "Step")  # the moves taken back come first
     press(c, "Step")
@@ -249,22 +291,22 @@ def test_a_finished_game_can_be_stepped_back_into():
 def test_space_steps_a_watched_game_only_while_paused():
     c = client(lambda: Session.watch("evasive", "heuristic", seed=1))  # the next move is due in 0.6 s
     played = c.session.played
-    c.onKey(pygame.K_SPACE)  # running: Step is disabled, and so is its key
+    c.onKey(c.keys.next)  # running: Step is disabled, and so is its key
     assert c.session.played == played
-    c.onKey(pygame.K_p)
+    c.onKey(c.keys.pause)
     assert c.paused and next(b for b in c.actionButtons.buttons() if b.label == "Step").enabled
-    c.onKey(pygame.K_SPACE)
+    c.onKey(c.keys.next)
     assert c.session.played == played + 1
-    c.onKey(pygame.K_p)
+    c.onKey(c.keys.pause)
     assert not c.paused
 
 
 def test_a_key_acts_only_while_its_button_is_enabled():
     c = client(lambda: Session.assistPolice("heuristic", seed=3))
-    c.onKey(pygame.K_u)  # nothing to undo yet
-    assert c.draft is not None and not c.draft.history
+    c.onKey(c.keys.undo)  # nothing to undo yet
+    assert c.draft is not None and not c.draft.history and c.session.inSetup
     click(c, c.draft.candidates()[0])
-    c.onKey(pygame.K_u)
+    c.onKey(c.keys.undo)
     assert not c.draft.officers
     enterSetup(c)
     press(c, "Jack made a normal move")
@@ -276,11 +318,11 @@ def test_a_key_acts_only_while_its_button_is_enabled():
     if c.turn.choices:
         press(c, buttonWith(c, "searches"))
     pending, played = c.turn.awaitingResult, c.session.played
-    c.onKey(pygame.K_SPACE)  # waiting for the search's result: no Play suggested button, so no key
+    c.onKey(c.keys.next)  # waiting for the search's result: no Play suggested button, so no key
     assert c.turn.awaitingResult is pending and c.session.played == played
-    c.onKey(pygame.K_ESCAPE)  # Cancel
+    c.onKey(c.keys.cancel)  # Cancel
     assert c.turn.awaitingResult is None
-    c.onKey(pygame.K_SPACE)  # Play suggested
+    c.onKey(c.keys.next)  # Play suggested
     assert c.turn.awaitingResult is not None or c.session.played == played + 1
 
 
@@ -296,9 +338,9 @@ def test_the_belief_button_cycles_off_location_hideout_and_is_kept_for_a_new_gam
     assert c.beliefView == BeliefView.location
     press(c, "Belief: Jack's location")
     assert c.beliefView == BeliefView.hideout
-    c.onKey(pygame.K_b)
+    c.onKey(c.keys.belief)
     assert c.beliefView == BeliefView.off
-    c.onKey(pygame.K_b)
+    c.onKey(c.keys.belief)
     enterSetup(c)
     press(c, "Jack can't move")
     press(c, "New game")
@@ -315,7 +357,8 @@ def test_the_overlay_strength_follows_the_probability():
 
 
 def test_watching_a_single_greedy_night_to_its_end():
-    c = Client(lambda: Session.watch("evasive", "heuristic", seed=1, greedy=True, singleNight=True), "test", delay=0)
+    watch = partial(Session.watch, "evasive", "heuristic", seed=1, greedy=True, singleNight=True)
+    c = Client(watch, "test", KeyBindings.load(), delay=0)
     for _ in steps(1000):
         if c.session.over:
             break
@@ -330,3 +373,36 @@ def test_closing_the_window_ends_the_loop_and_returns():
     c = client(lambda: Session.assistJack(seed=4))
     pygame.event.post(pygame.event.Event(pygame.QUIT))
     c.run()  # returns: the program's main decides what comes next
+
+
+# ---------- the keys file ----------
+
+
+def test_the_repos_keys_file_binds_vim_like_keys():
+    keys = KeyBindings.load()
+    assert (keys.undo, keys.redo, keys.next, keys.cancel) == (pygame.K_u, pygame.K_r, pygame.K_SPACE, pygame.K_ESCAPE)
+
+
+def test_a_keys_file_with_a_wrong_action_key_or_a_key_used_twice_is_refused(tmp_path):
+    good = KeyBindings.file().read_text()
+    for wrong, reason in (
+        (good.replace('redo = "r"', 'redo = "nokey"'), "no key named 'nokey'"),
+        (good.replace('redo = "r"', 'redo = "u"'), "redo and undo both use 'u'"),
+        (good.replace("pause =", "paws ="), "unknown actions ['paws'], missing actions ['pause']"),
+    ):
+        file = tmp_path / "keys.toml"
+        file.write_text(wrong)
+        with pytest.raises(ValueError, match=re.escape(reason)):
+            KeyBindings.load(file)
+
+
+def test_a_rebound_key_presses_its_button(tmp_path):
+    file = tmp_path / "keys.toml"
+    file.write_text(KeyBindings.file().read_text().replace('undo = "u"', 'undo = "z"'))
+    c = Client(lambda: Session.assistPolice(seed=3), "test", KeyBindings.load(file))
+    c.update()
+    click(c, present(c.draft).candidates()[0])
+    c.onKey(pygame.K_u)
+    assert present(c.draft).officers
+    c.onKey(pygame.K_z)
+    assert not present(c.draft).officers

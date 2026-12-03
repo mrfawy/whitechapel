@@ -1,13 +1,12 @@
 from typing import TYPE_CHECKING
 
-import pygame
-
 from commands.command import Command
 from commands.jack_commands import DeclareEscape, ReportJackEscape, ReportJackMove, ReportJackStuck, SkipDeclare
 from commands.police_commands import PoliceSearch
 from components.track.move_track import TIMES_OF_CRIME
 from play.labels import describe, timeOfCrime
 from ui.client.button import Button
+from ui.client.button_icon import ButtonIcon
 from ui.client.button_tone import ButtonTone
 from ui.client.setup_draft import SetupDraft
 from ui.client.setup_step import SetupStep
@@ -37,26 +36,26 @@ class ActionButtons:
         return self.actions() + self.tools()
 
     def tools(self) -> list[Button]:
-        """The buttons always shown, in a row of their own: undo, redo, the belief overlay."""
-        c = self.client
+        """The buttons always shown, in a row of their own: undo and redo (as icons), the belief overlay."""
+        c, keys = self.client, self.client.keys
         return [
-            Button("Undo", c.undo, enabled=c.session.canUndo, key=pygame.K_LEFT),
-            Button("Redo", c.redo, enabled=c.session.canRedo, key=pygame.K_RIGHT),
-            Button(f"Belief: {c.beliefView.value}", c.cycleBelief, key=pygame.K_b),
+            Button("Undo", c.undo, enabled=c.canUndo, key=keys.undo, icon=ButtonIcon.undo),
+            Button("Redo", c.redo, enabled=c.canRedo, key=keys.redo, icon=ButtonIcon.redo),
+            Button(f"Belief: {c.beliefView.value}", c.cycleBelief, key=keys.belief),
         ]
 
     def actions(self) -> list[Button]:
-        c = self.client
+        c, keys = self.client, self.client.keys
         if c.session.over:
             return [Button("New game", c.newGame, tone=ButtonTone.primary)]  # undo still steps back into it
         if c.draft is not None:
             return self.setup(c.draft)
         if c.watching:
             return [
-                Button("Resume" if c.paused else "Pause", c.togglePause, key=pygame.K_p),
-                Button("Step", c.stepWatch, enabled=c.paused, key=pygame.K_SPACE),  # one move, while paused
+                Button("Resume" if c.paused else "Pause", c.togglePause, key=keys.pause),
+                Button("Step", c.stepWatch, enabled=c.paused, key=keys.next),  # one move, while paused
             ]
-        cancel = Button("Cancel", c.turn.reset, key=pygame.K_ESCAPE)
+        cancel = Button("Cancel", c.turn.reset, key=keys.cancel)
         if c.turn.awaitingResult is not None:
             search = isinstance(c.turn.awaitingResult, PoliceSearch)
             return [
@@ -75,7 +74,7 @@ class ActionButtons:
             for cmd in sorted(c.turn.untargeted(), key=reportOrder)
         ]
         if c.session.suggestions():
-            buttons.insert(0, Button("Play suggested", c.playSuggested, tone=ButtonTone.primary, key=pygame.K_SPACE))
+            buttons.insert(0, Button("Play suggested", c.playSuggested, tone=ButtonTone.primary, key=keys.next))
         return buttons
 
     def setup(self, draft: SetupDraft) -> list[Button]:
@@ -89,7 +88,6 @@ class ActionButtons:
             for time in TIMES_OF_CRIME
         ]
         return times + [
-            Button("Undo choice", draft.undo, enabled=bool(draft.history), key=pygame.K_u),
             Button(
                 "Confirm setup",
                 self.client.confirmSetup,

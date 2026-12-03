@@ -13,10 +13,12 @@ what the police do; the Jack policy (optional) suggests your moves.
 import argparse
 import logging
 from functools import partial
+from pathlib import Path
 
 from cli.config_arguments import parseWithConfig
 from play import Session
 from ui.client.client import Client
+from ui.client.key_bindings import KeyBindings
 
 
 def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
@@ -47,6 +49,12 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
         default=False,
         help="watch: stop after night 1 (as in stage 0)",
     )
+    p.add_argument(
+        "--keys",
+        type=Path,
+        default=None,
+        help="the keys file: a key name for each action (default: config/keys.toml)",
+    )
     return parseWithConfig(p, argv)
 
 
@@ -66,8 +74,8 @@ def main(argv: list[str] | None = None) -> None:
         makeSession = partial(Session.assistJack, args.jack, args.seed)
         title = "assist Jack" + (f" ({args.jack})" if args.jack else "")
     try:
-        client = Client(makeSession, title, args.delay)
-    except ValueError as e:  # an unknown policy, or a checkpoint of the other side
+        client = Client(makeSession, title, KeyBindings.load(args.keys), args.delay)
+    except ValueError as e:  # a wrong keys file, an unknown policy, or a checkpoint of the other side
         raise SystemExit(str(e)) from e
     client.run()
 

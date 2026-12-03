@@ -16,6 +16,7 @@ from ui.client.action_buttons import ActionButtons
 from ui.client.board_overlay import BoardOverlay
 from ui.client.button import Button
 from ui.client.client_panel import ClientPanel
+from ui.client.key_bindings import KeyBindings
 from ui.client.panel_line import PanelLine
 from ui.client.picking import nearest
 from ui.client.prompts import Prompts
@@ -36,13 +37,15 @@ class Client:
 
     Click highlighted locations on the board; the panel has everything else
     (`ActionButtons`). A key presses the button that shows it, and only while
-    that button is enabled: space plays the suggestion (or steps a paused
-    watched game), p pauses, u undoes a setup choice, b cycles the police
-    belief overlay (off, Jack's location, his hideout), Esc cancels.
+    that button is enabled; the keys are the person's (`KeyBindings`,
+    server/config/keys.toml).
 
-    Left takes the last move back (a night's setup included) and right plays it
-    again (`Session.undo`, `redo`), in every mode and once the game is over:
-    to correct a move mis-entered from the board, or to step through a game.
+    One Undo and one Redo, drawn as the usual curved arrows, serve everything. While a night's setup is being
+    clicked in, Undo takes back its last choice (`SetupDraft`); with none
+    made, Undo takes back the last move (a night's setup whole) and Redo plays
+    it again (`Session.undo`, `redo`), in every mode and once the game is
+    over: to correct a move mis-entered from the board, or to step through a
+    game.
     A watched game pauses when a move is taken back; stepping or resuming
     plays the moves taken back first, then the policies move again.
 
@@ -51,7 +54,7 @@ class Client:
     `Prompts`', the marks over the board `BoardOverlay`'s.
     """
 
-    def __init__(self, makeSession: Callable[[], Session], title: str, delay: float = 0.6):
+    def __init__(self, makeSession: Callable[[], Session], title: str, keys: KeyBindings, delay: float = 0.6):
         startPygame()
         self.screen = pygame.display.set_mode(size=(WIDTH + PANEL, HEIGHT))
         pygame.display.set_caption(f"Whitechapel: {title}")
@@ -60,6 +63,7 @@ class Client:
         self.overlay = BoardOverlay(self.screen)
         self.panel = ClientPanel(self.screen)
         self.prompts = Prompts(self)
+        self.keys = keys
         self.actionButtons = ActionButtons(self)
         self.makeSession, self.title, self.delay = makeSession, title, delay
         self.beliefView = BeliefView.off  # kept across games
@@ -115,12 +119,31 @@ class Client:
         if not errors:
             self.draft = None
 
+    @property
+    def setupChoices(self) -> bool:
+        """Whether a setup is being clicked in with a choice made."""
+        return self.draft is not None and bool(self.draft.history)
+
+    @property
+    def canUndo(self) -> bool:
+        return self.setupChoices or self.session.canUndo
+
+    @property
+    def canRedo(self) -> bool:
+        """Not while setup choices are made: playing the move again would drop them."""
+        return self.session.canRedo and not self.setupChoices
+
     def undo(self):
+        if self.draft is not None and self.draft.history:
+            self.draft.undo()
+            return
         taken = self.session.undo()
         if taken is not None:
             self.rewound(f"Took back: {describe(taken)}")
 
     def redo(self):
+        if not self.canRedo:
+            return
         again = self.session.redo()
         if again is not None:
             self.rewound(f"Played again: {describe(again)}")

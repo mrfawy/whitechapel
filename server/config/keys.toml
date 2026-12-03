@@ -1,0 +1,10 @@
+# The keys of the pygame board (make play). Each action needs a key, named as
+# pygame names keys: a letter, "space", "escape", "return", "left", "f1", ...
+# A key presses the button it is shown on, and only while that button is enabled.
+
+undo = "u"
+redo = "r"
+next = "space"    # the next move: play the suggestion, or step a paused watched game
+pause = "p"       # pause or resume a watched game
+belief = "b"      # the police belief overlay: off, Jack's location, his hideout
+cancel = "escape" # drop the move being entered

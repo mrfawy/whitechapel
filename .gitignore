@@ -14,7 +14,7 @@ server/log.log
 # the client's lockfile (npm install writes it)
 client/package-lock.json
 
-# what training produces (doc/rl-review.md, Appendix D)
+# what training produces (doc/training-manual.md)
 server/training/checkpoints/
 server/training/logs/
 server/training/leagues/

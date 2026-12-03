@@ -43,6 +43,8 @@ make help              # every task
 
 The training and play commands take no arguments: their settings are in `server/config/<command>.toml`, and `ARGS` adds a flag for one run (`make league ARGS="--envs 2"`; `ARGS=--help` lists them). This machine's settings (the training machine, TensorBoard's port) go in `.env` (see `.env.example`).
 
+Taking over the training? [`doc/training-manual.md`](doc/training-manual.md) walks through it: setting up a league (from an earlier league's picks too), running it on the training machine, following its progress, and taking its result.
+
 ### Contributing
 Code follows [`doc/guidelines.md`](doc/guidelines.md): layout, naming, the engine's rules, tests, lint and saved data. `make lint` and `make test` pass before every push.
 

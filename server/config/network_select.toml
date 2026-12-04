@@ -24,17 +24,17 @@ parallel = 2  # training runs at a time; the matches use envs x parallel workers
 # message passing, hidden the width; head-width 0 is the small heads, which have no layers).
 # 2 message-passing layers for both: in the police size experiment 3 did no better and
 # took a third longer.
-# Jack: fast1's shape (2 layers, 32 wide, small heads), and wider and with heads 64
+# Jack: 64 or 256 wide (32 is too small), with the small heads or heads 64
 [jack]
 net = "gnn"
 layers = 2
-hidden = [32, 64]
+hidden = [64, 256]
 head-width = [0, 64]
 
 # the police, whose task is harder: the size experiment's pick (64 wide, heads 64), and
-# wider graph layers and heads up to 128 and 256
+# graph layers and heads up to 256 wide
 [police]
 net = "gnn"
 layers = 2
-hidden = [64, 128]
+hidden = [64, 256]
 head-width = [64, 256]

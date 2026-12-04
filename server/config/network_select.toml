@@ -4,7 +4,7 @@
 # of the command without its dashes (make network-select ARGS=--help lists them, with the
 # defaults). (doc/rl-review.md, "Where we are"; doc/training-manual.md, section 8)
 
-name = "arch-2"
+name = "arch-3"
 # fast1's picks: each side's candidates copy its pick in the warm-up, against the other's
 imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
 seed = 0  # every other seed comes from it
@@ -24,17 +24,17 @@ parallel = 2  # training runs at a time; the matches use envs x parallel workers
 # message passing, hidden the width; head-width 0 is the small heads, which have no layers).
 # 2 message-passing layers for both: in the police size experiment 3 did no better and
 # took a third longer.
-# Jack: 64 or 256 wide (32 is too small), with the small heads or heads 64
+# Jack: 64 or 256 wide (32 is too small), with heads 64 or 128
 [jack]
 net = "gnn"
 layers = 2
 hidden = [64, 256]
-head-width = [0, 64]
+head-width = [64, 128]
 
 # the police, whose task is harder: the size experiment's pick (64 wide, heads 64), and
-# graph layers and heads up to 256 wide
+# graph layers up to 256 wide and heads up to 128
 [police]
 net = "gnn"
 layers = 2
 hidden = [64, 256]
-head-width = [64, 256]
+head-width = [64, 128]

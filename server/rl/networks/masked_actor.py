@@ -3,7 +3,7 @@ from typing import Any
 from torch import nn
 
 from rl.networks.mlp import mlp
-from rl.networks.tensors import MASKED, asTensor, flatten, inputSize
+from rl.networks.tensors import MASKED, asTensor, deviceOf, flatten, inputSize
 
 
 class MaskedActor(nn.Module):
@@ -14,6 +14,7 @@ class MaskedActor(nn.Module):
         self.net = mlp(inputSize(observationSpace), actions, hidden)
 
     def forward(self, obs, state: Any | None = None, info: Any | None = None):
-        logits = self.net(flatten(obs, privileged=False))
-        mask = asTensor(obs["action_mask"]) > 0
+        device = deviceOf(self)
+        logits = self.net(flatten(obs, privileged=False, device=device))
+        mask = asTensor(obs["action_mask"], device) > 0
         return logits.masked_fill(~mask, MASKED), state

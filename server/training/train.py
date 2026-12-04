@@ -47,6 +47,7 @@ from rl.reward_config import RewardConfig
 from rl.side import Side
 from training import paths
 from training.console import logToConsole, logToFile
+from training.device import trainingDevice
 from training.envs import envFactory, randomRate, vectorEnv
 from training.evaluation_tracker import EvaluationTracker
 from training.metric import Metric
@@ -208,6 +209,9 @@ def run(request: TrainRequest) -> TrainResult:
             actor.load_state_dict(init.actor)
             critic.load_state_dict(init.critic)
             log.info(f"starting from {config.init} ({init.meta.get('run', '?')})")
+        device = trainingDevice()
+        actor, critic = actor.to(device), critic.to(device)
+        log.info(f"the learner trains on {device}")
         algorithm = ppo(actor, critic, probe.observation_space, probe.action_space, config.ppo, rewards.gamma(side))
         envs = vectorEnv(makeEnv, config.envs)
         resources.callback(envs.close)

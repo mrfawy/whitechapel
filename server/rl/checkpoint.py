@@ -37,8 +37,9 @@ class Checkpoint:
 
     @classmethod
     def of(cls, side: Side, network: NetworkSpec, actor: nn.Module, critic: nn.Module, meta: dict[str, Any]):
-        """A checkpoint of these networks' current weights."""
-        return cls(side, network, actor.state_dict(), critic.state_dict(), meta)
+        """A checkpoint of these networks' current weights, copied to the CPU, so
+        that it loads on any machine, a GPU's or not."""
+        return cls(side, network, onCpu(actor.state_dict()), onCpu(critic.state_dict()), meta)
 
     @classmethod
     def new(cls, side: Side, network: NetworkSpec, meta: dict[str, Any]) -> "Checkpoint":
@@ -96,3 +97,7 @@ class Checkpoint:
     def _build(self, env: WhitechapelEnv | None) -> tuple[nn.Module, nn.Module]:
         env = env or WhitechapelEnv()
         return self.network.build(self.side, env.observation_space(self.side), int(env.action_space(self.side).n))
+
+
+def onCpu(weights: dict[str, Any]) -> dict[str, Any]:
+    return {name: value.cpu() if torch.is_tensor(value) else value for name, value in weights.items()}

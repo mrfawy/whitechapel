@@ -236,7 +236,7 @@ A cloud GPU machine takes only Docker images. One file, `server/Dockerfile`, mak
 - The result folders (leagues, warm-ups, logs, checkpoints of runs by hand) are volumes at their usual places, so a league's records stay valid when copied back. TensorBoard listens on port 6006.
 - Imports are checkpoints in those folders, e.g. an earlier league's picks under `training/leagues/<name>/deploy/`.
 - **Here, in the CPU image:** `make docker-run ARGS=league` (settings from `server/config/`, results in `server/training/`, owned by you; `TB_PORT` in `.env` if 6006 is taken).
-- The training code keeps the networks on the CPU for now; a GPU doesn't speed it up yet.
+- A learner trains on the GPU whenever the machine has one, and on the CPU otherwise; each run's log says which (`the learner trains on cuda`). The games and the opponents stay on the CPU, so more cores still help.
 
 ## 11. Commands at a glance
 

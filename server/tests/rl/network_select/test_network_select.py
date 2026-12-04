@@ -255,10 +255,10 @@ def test_a_selection_checks_its_settings():
 
 def test_the_repos_network_select_config_is_a_selection():
     loaded = configOf(parseArgs(["--config", str(SERVER / "config" / "network_select.toml")]))
-    assert len(loaded.of(Side.jack)) == len(loaded.of(Side.police)) == 36
+    assert len(loaded.of(Side.jack)) == len(loaded.of(Side.police)) == 4
     assert "gnn2x64h64" in [c.network.name for c in loaded.of(Side.police)]
     settings = (loaded.games, loaded.epsilon, loaded.finalists, loaded.dropAfter, loaded.stableRounds)
-    assert settings == (40, 0.2, 3, 2, 2)
+    assert settings == (100, 0.2, 2, 2, 2)
     assert len(loaded.imports) == 2
 
 

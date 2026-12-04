@@ -84,7 +84,7 @@ remote-experiment: ## Copy server/config/ there, then start (or resume) its expe
 remote-experiment-stop: ## Stop the experiment there (remote-experiment resumes it)
 	$(call on-remote,experiment-stop)
 
-remote-experiment-report: ## The experiment's table there, its records copied to server/training/experiments/
+remote-experiment-report: ## The experiment's report there, its records copied to server/training/experiments/
 	@$(call on-remote,experiment-report)
 	@rsync -azm --include '*/' --include '*.json' --include '*.txt' --include '*.log' --exclude '*' \
 		$(TRAINING)/experiments server/training/

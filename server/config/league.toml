@@ -13,8 +13,8 @@ envs = 3  # two runs side by side within srv's 14 GB
 imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
 
 # the warm-up's new networks, each side its own shape: net (gnn, gat or mlp), layers
-# (message passing), hidden (width) and head (the heads' width, 0 or left out: the small
-# heads; doc/rl-review.md section 3)
+# (message passing), hidden (width), head-width (0 or left out: the small heads) and
+# head-layers (a wide head's hidden layers, 2 left out; doc/rl-review.md section 3)
 [jack]
 net = "gnn"
 layers = 2
@@ -24,4 +24,4 @@ hidden = 32
 net = "gnn"
 layers = 2
 hidden = 64
-head = 64
+head-width = 64

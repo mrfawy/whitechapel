@@ -1,40 +1,70 @@
 from dataclasses import dataclass
 
-from rl.networks import NetworkSpec
 from rl.side import Side
+from training.experiment.candidate import Candidate
 from training.ppo_config import PPOConfig
+
+MATRIX_SEED = 90_000_000  # the payoff matrix's games: the same for every pairing in every round
 
 
 @dataclass(frozen=True)
 class ExperimentConfig:
-    """One experiment (training/experiment/): the networks it compares and the
-    protocol they share.
+    """One architecture experiment (training/experiment/): its candidates and
+    the protocol they share.
 
-    networks: the shapes compared (NetworkSpec.parse names); seeds: each
-    network's training runs; imports: the copies' teacher (the side's import)
-    and extra opponents (the other side's), as a league's warm-up takes them;
-    opponent: what every run trains against; yardsticks: what the last
-    checkpoint of every run is measured against, `yardstickGames` games each on
-    the same seeds."""
+    imports: earlier networks; a side's import is its candidates' teacher in
+    the warm-up (its bot without one), the other side's joins the teacher's
+    opponents, as in a league's warm-up. seed: the master seed every other seed
+    comes from. games: per pairing of the payoff matrix. budget: the decisions
+    every candidate still in trains each round, so that all have the same
+    experience whenever they are compared. epsilon: the share of each side's
+    opponent mix spread evenly over its candidates, so that the others keep
+    meeting the weaker ones. A candidate clearly behind its side's best for
+    `dropAfter` rounds in a row is dropped, while more than `finalists` are
+    left. The rounds stop after `maxRounds`, or once each side's Nash mix has
+    moved less than `stableBelow` (total variation) for `stableRounds` rounds in
+    a row. envs: worker processes per training run; parallel: runs at a time
+    (the matches use envs x parallel)."""
 
     name: str
-    side: Side
-    networks: tuple[NetworkSpec, ...]
-    opponent: str
-    yardsticks: tuple[str, ...]
+    candidates: tuple[Candidate, ...]
     imports: tuple[str, ...] = ()
-    seeds: tuple[int, ...] = (0, 1, 2)
-    yardstickGames: int = 200
-    decisions: int = 150_000  # a league main's run
-    epoch: int = 20_000  # decisions between the curve's evaluations
-    evalEpisodes: int = 100  # games per evaluation of the curve
-    envs: int = 6  # worker processes, for training and for the yardstick matches
+    seed: int = 0
+    games: int = 40
+    budget: int = 50_000
+    epsilon: float = 0.2
+    finalists: int = 3
+    dropAfter: int = 2
+    maxRounds: int = 10
+    stableBelow: float = 0.1
+    stableRounds: int = 2
+    envs: int = 3
+    parallel: int = 2
     learningRate: float = PPOConfig().learningRate
 
     def __post_init__(self):
-        if not self.networks or not self.seeds or not self.yardsticks:
-            raise ValueError("an experiment needs networks, seeds and yardsticks")
-        if len({network.name for network in self.networks}) != len(self.networks):
-            raise ValueError(f"a network is listed twice: {', '.join(network.name for network in self.networks)}")
-        if len(set(self.yardsticks)) != len(self.yardsticks):
-            raise ValueError(f"a yardstick is listed twice: {', '.join(self.yardsticks)}")
+        for side in Side:
+            if not self.of(side):
+                raise ValueError(f"an experiment needs {side.value} candidates")
+        ids = [candidate.id for candidate in self.candidates]
+        if len(set(ids)) != len(ids):
+            raise ValueError(f"a candidate id is used twice: {', '.join(ids)}")
+        if not 0.0 <= self.epsilon <= 1.0:
+            raise ValueError(f"epsilon is a share, from 0 to 1, not {self.epsilon}")
+        counts = (self.games, self.budget, self.finalists, self.dropAfter, self.stableRounds, self.envs, self.parallel)
+        if min(counts) < 1:
+            raise ValueError("games, budget, finalists, drop-after, stable rounds, envs and parallel are at least 1")
+        if self.maxRounds < 0 or self.stableBelow < 0:
+            raise ValueError("max rounds and stable-below are at least 0")
+
+    def of(self, side: Side) -> tuple[Candidate, ...]:
+        """The side's candidates, in their order."""
+        return tuple(candidate for candidate in self.candidates if candidate.side == side)
+
+    @property
+    def matrixSeed(self) -> int:
+        return MATRIX_SEED + 100_000 * self.seed
+
+    def trainSeed(self, number: int, candidate: Candidate) -> int:
+        """The seed of round `number`'s training run of `candidate`."""
+        return 1_000_000 * self.seed + 1_000 * number + self.candidates.index(candidate)

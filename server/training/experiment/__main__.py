@@ -1,6 +1,14 @@
-"""Run an experiment (training/experiment/): `make experiment` runs the one
-config/experiment.toml describes, `make experiment-report` prints its table.
-It resumes where it stopped.
+"""Run an architecture experiment (training/experiment/): `make experiment` runs
+the one config/experiment.toml describes, `make experiment-report` prints its
+report. It resumes where it stopped.
+
+Each side's candidates are every combination of the values its [jack] or
+[police] table lists (a single value is the same for every candidate):
+
+    [police]
+    layers = [2, 3]
+    hidden = [64, 128]
+    head-width = 64
 
     uv run --group train python -m training.experiment --config config/experiment.toml
     uv run --group train python -m training.experiment --config config/experiment.toml --report
@@ -9,10 +17,11 @@ It resumes where it stopped.
 import argparse
 
 from cli.config_arguments import parseWithConfig
-from rl.networks import NetworkSpec
+from rl.networks import NetworkKind, NetworkSpec
 from rl.side import Side
 from training import paths
 from training.console import logToConsole, logToFile
+from training.experiment.candidate_grid import candidateGrid
 from training.experiment.experiment import Experiment
 from training.experiment.experiment_config import ExperimentConfig
 
@@ -35,36 +44,69 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
     d = ExperimentConfig
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--name", required=True, help="its folder: training/experiments/<name>/")
-    p.add_argument("--side", choices=[s.value for s in Side], required=True, help="whose networks")
-    p.add_argument("--networks", nargs="+", required=True, help="the shapes compared, e.g. gnn2x64 gnn2x32h128")
-    p.add_argument("--opponent", required=True, help="what every run trains against: a bot or a checkpoint .pt")
-    p.add_argument("--yardsticks", nargs="+", required=True, help="what each run's last checkpoint is measured against")
-    p.add_argument("--imports", nargs="*", default=[], help="the copies' teacher (the side's import), extra opponents")
-    p.add_argument("--seeds", nargs="+", type=int, default=list(d.seeds), help="each network's runs")
-    p.add_argument("--yardstick-games", type=int, default=d.yardstickGames, help="games against each yardstick")
-    p.add_argument("--decisions", type=int, default=d.decisions, help="a run's budget, in decisions")
-    p.add_argument("--epoch", type=int, default=d.epoch, help="decisions between a run's evaluations")
-    p.add_argument("--eval-episodes", type=int, default=d.evalEpisodes, help="games per evaluation")
-    p.add_argument("--envs", type=int, default=d.envs, help="worker processes")
+    p.add_argument(
+        "--imports", nargs="*", default=[], help="earlier networks: a side's is its candidates' teacher (else its bot)"
+    )
+    p.add_argument("--seed", type=int, default=d.seed, help="the master seed, which every other seed comes from")
+    p.add_argument("--games", type=int, default=d.games, help="games per pairing of the payoff matrix")
+    p.add_argument("--budget", type=int, default=d.budget, help="decisions every candidate trains each round")
+    p.add_argument("--epsilon", type=float, default=d.epsilon, help="share of an opponent mix spread evenly")
+    p.add_argument("--finalists", type=int, default=d.finalists, help="the fewest candidates a side drops to")
+    p.add_argument("--drop-after", type=int, default=d.dropAfter, help="rounds in a row clearly behind before a drop")
+    p.add_argument("--max-rounds", type=int, default=d.maxRounds, help="the most rounds after the warm-up")
+    p.add_argument(
+        "--stable-below", type=float, default=d.stableBelow, help="stop once the Nash mixes move less than this ..."
+    )
+    p.add_argument("--stable-rounds", type=int, default=d.stableRounds, help="... for this many rounds in a row")
+    p.add_argument("--envs", type=int, default=d.envs, help="worker processes per training run")
+    p.add_argument("--parallel", type=int, default=d.parallel, help="training runs at a time")
     p.add_argument("--learning-rate", type=float, default=d.learningRate, help="PPO's step size")
-    p.add_argument("--report", action="store_true", help="print the table of the runs so far, and run nothing")
+    for side in Side:
+        whose = f"the {side.value} candidates'"
+        flag = f"--{side.value}-"
+        p.add_argument(
+            flag + "net",
+            nargs="+",
+            choices=[kind.value for kind in NetworkKind],
+            default=[NetworkSpec().kind.value],
+            help=f"{whose} kinds",
+        )
+        p.add_argument(flag + "layers", nargs="+", type=int, default=[None], help=f"{whose} message-passing layers")
+        p.add_argument(flag + "hidden", nargs="+", type=int, default=[None], help=f"{whose} widths")
+        p.add_argument(flag + "head-width", nargs="+", type=int, default=[None], help=f"{whose} head widths")
+        p.add_argument(flag + "head-layers", nargs="+", type=int, default=[None], help=f"{whose} head layers")
+    p.add_argument("--report", action="store_true", help="print the report so far, and run nothing")
     return parseWithConfig(p, argv)
 
 
 def configOf(args: argparse.Namespace) -> ExperimentConfig:
+    candidates = tuple(
+        candidate
+        for side in Side
+        for candidate in candidateGrid(
+            side,
+            getattr(args, f"{side.value}_net"),
+            getattr(args, f"{side.value}_layers"),
+            getattr(args, f"{side.value}_hidden"),
+            getattr(args, f"{side.value}_head_width"),
+            getattr(args, f"{side.value}_head_layers"),
+        )
+    )
     return ExperimentConfig(
         name=args.name,
-        side=Side(args.side),
-        networks=tuple(NetworkSpec.parse(name) for name in args.networks),
-        opponent=args.opponent,
-        yardsticks=tuple(args.yardsticks),
+        candidates=candidates,
         imports=tuple(args.imports),
-        seeds=tuple(args.seeds),
-        yardstickGames=args.yardstick_games,
-        decisions=args.decisions,
-        epoch=args.epoch,
-        evalEpisodes=args.eval_episodes,
+        seed=args.seed,
+        games=args.games,
+        budget=args.budget,
+        epsilon=args.epsilon,
+        finalists=args.finalists,
+        dropAfter=args.drop_after,
+        maxRounds=args.max_rounds,
+        stableBelow=args.stable_below,
+        stableRounds=args.stable_rounds,
         envs=args.envs,
+        parallel=args.parallel,
         learningRate=args.learning_rate,
     )
 

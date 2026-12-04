@@ -40,15 +40,25 @@ EVAL_SEED = 60_000_000  # the evaluation games' seeds, apart from the recorded g
 def run(stage: ImitationStage, side: Side, network: NetworkSpec, seed: int, out: Path) -> ImitationResult:
     """Record the teacher, train a new network on it, save it at `out`, and
     measure it against the stage's opponents next to the teacher."""
-    torch.manual_seed(seed)
-    gamma = RewardConfig().gamma(side)
+    return learn(stage, side, network, seed, out, record(stage, side, seed))
+
+
+def record(stage: ImitationStage, side: Side, seed: int) -> Demonstrations:
+    """The teacher's decisions in its games against the stage's opponents."""
     log.info(
         f"{stage.name}: recording {stage.decisions:,} decisions of {playerName(stage.teacher)} "
         f"against {', '.join(map(playerName, stage.opponents))}"
     )
-    demonstrations = Demonstrations.record(
-        side, stage.teacher, stage.opponents, stage.decisions, stage.keep, seed, gamma
-    )
+    gamma = RewardConfig().gamma(side)
+    return Demonstrations.record(side, stage.teacher, stage.opponents, stage.decisions, stage.keep, seed, gamma)
+
+
+def learn(
+    stage: ImitationStage, side: Side, network: NetworkSpec, seed: int, out: Path, demonstrations: Demonstrations
+) -> ImitationResult:
+    """Train a new network on the teacher's recorded decisions, save it at
+    `out`, and measure it against the stage's opponents next to the teacher."""
+    torch.manual_seed(seed)
     training, holdout = demonstrations.split(HOLDOUT, seed)
     checkpoint = Checkpoint.new(side, network, {})
     actor, critic = checkpoint.networks()

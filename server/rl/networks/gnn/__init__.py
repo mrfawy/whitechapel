@@ -21,8 +21,9 @@ GraphActor: one shared scorer per node type turns each node into the scores of
 the actions that point at it, then the mask:
   Jack    3 per spot (normal, alley, coach) + declare / stay silent (pooled)
   Police  1 per crossing (move) + 2 per spot (search, arrest)
-Both take a head width (NetworkSpec.head): 0 keeps the small heads, a width
-gives each scorer and the value two hidden layers of it.
+Both take a head width and depth (NetworkSpec.headWidth, headLayers): width 0
+keeps the small heads, a width gives each scorer and the value `headLayers`
+hidden layers of it.
 GraphCritic: pooled nodes + globals -> value. The police critic also gets the
 `privileged` truth (Jack's location and hideout) as extra spot features; the
 actor never reads it.

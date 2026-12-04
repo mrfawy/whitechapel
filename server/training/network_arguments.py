@@ -4,11 +4,11 @@ training, curriculum and league commands. Their defaults are NetworkSpec's."""
 import argparse
 
 from rl.networks import NetworkKind, NetworkSpec
-from rl.networks.network_spec import FLAT_HIDDEN, GRAPH_HEAD, GRAPH_HIDDEN, GRAPH_LAYERS
+from rl.networks.network_spec import FLAT_HIDDEN, GRAPH_HEAD_LAYERS, GRAPH_HEAD_WIDTH, GRAPH_HIDDEN, GRAPH_LAYERS
 
 
 def addNetworkArguments(parser: argparse.ArgumentParser, whose: str, prefix: str = "") -> None:
-    """--net, --hidden, --layers and --head, for `whose` network (e.g. "the new network's");
+    """--net, --hidden, --layers, --head-width and --head-layers, for `whose` network (e.g. "the new network's");
     with a prefix, --<prefix>-net and so on (the league's --jack-net)."""
     flag = f"--{prefix}-" if prefix else "--"
     parser.add_argument(
@@ -27,19 +27,26 @@ def addNetworkArguments(parser: argparse.ArgumentParser, whose: str, prefix: str
         help=f"{whose} message-passing layers (default: {GRAPH_LAYERS}; 0: the per-node head; mlp: none)",
     )
     parser.add_argument(
-        f"{flag}head",
+        f"{flag}head-width",
         type=int,
         default=None,
-        help=f"{whose} head width: two hidden layers of it after the graph layers (default: {GRAPH_HEAD}, small heads)",
+        help=f"{whose} head width: hidden layers of it after the graph layers (default: {GRAPH_HEAD_WIDTH}, small)",
+    )
+    parser.add_argument(
+        f"{flag}head-layers",
+        type=int,
+        default=None,
+        help=f"{whose} hidden layers in each head with a width (default: {GRAPH_HEAD_LAYERS})",
     )
 
 
 def networkSpecOf(args: argparse.Namespace, prefix: str = "") -> NetworkSpec:
-    """The NetworkSpec the parsed --net, --hidden, --layers and --head name (or those with `prefix`)."""
+    """The NetworkSpec the parsed network flags name (or those with `prefix`)."""
     start = f"{prefix}_" if prefix else ""
     return NetworkSpec(
         NetworkKind(getattr(args, start + "net")),
         getattr(args, start + "hidden"),
         getattr(args, start + "layers"),
-        getattr(args, start + "head"),
+        getattr(args, start + "head_width"),
+        getattr(args, start + "head_layers"),
     )

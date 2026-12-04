@@ -55,7 +55,8 @@ imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/depl
 net = "gnn"                 # gnn, gat or mlp (rl-review section 3)
 layers = 2                  # message-passing layers
 hidden = 32                 # width
-# head = 64                 # the heads' width (left out: the small heads)
+# head-width = 64           # the heads' width (left out: the small heads)
+# head-layers = 3            # a wide head's hidden layers (left out: 2)
 
 [police]
 net = "gnn"
@@ -195,14 +196,26 @@ That difference is the run's **gain**. Two 100-game evaluations differ by up to 
 3. **Watch the picks play:** `make play ARGS="--jack training/leagues/<name>/deploy/jack.pt --police training/leagues/<name>/deploy/police.pt"`, or set `jack` and `police` in `server/config/play.toml`. With `mode = "police"` or `"jack"`, the pick suggests moves at a physical board.
 4. **Compare leagues:** list them in `server/config/showdown.toml` (`leagues = ["fast1", "fast2"]`), then `make showdown`: every league's deployment Jack plays every league's deployment police on the same 400 games. Against the same police, the better Jack wins more; against the same Jack, the better police let him win less. Compare leagues trained on the same warm-up for the same number of generations (rl-review section 8).
 
-## 8. Experiments: which network learns
+## 8. Experiments: which architectures to play
 
-Separate from leagues: an experiment trains several network shapes on one fixed protocol and prints a table of how each learned (rl-review "Where we are"). It's described by `server/config/experiment.toml`: its `name`, the `side`, the `networks` compared (`gnn2x64` is 2 layers 64 wide, `gnn2x32h128` adds heads 128 wide, `gat3x64` uses attention), the `seeds`, the `imports` the copies learn from, the `opponent` every run trains against, and the `yardsticks` every run is measured against.
+Separate from leagues: an experiment compares candidate networks for both sides by playing them against each other, before a league commits to one (rl-review "Where we are"). It's described by `server/config/experiment.toml`:
+
+- `name`: its folder, `server/training/experiments/<name>/`. The same name resumes it; other candidates need a new name.
+- `[jack]` and `[police]`: the candidates, every combination of the values listed (`layers = [2, 3]` with `hidden = [64, 128]` is 4 candidates), with the keys of `league.toml`'s tables.
+- `imports`: a side's import is its candidates' teacher in the warm-up (its bot without one).
+- `games`: per pairing of the payoff matrix. `budget`: decisions every candidate still in trains each round. `epsilon`: the share of each side's opponent mix spread evenly over its candidates.
+- `finalists` and `drop-after`: a candidate clearly behind its side's best `drop-after` rounds in a row is dropped, down to `finalists` a side.
+- `max-rounds`, `stable-below` and `stable-rounds`: when the rounds end. `seed`: the master seed.
+- `envs` and `parallel`: worker processes per training run, and runs at a time (srv: 3 and 2).
+
+The cost grows with the candidates: each needs its warm-up copy (most of an hour on srv), round 0 plays every Jack against every police candidate, and every candidate trains in each round until it is dropped. List fewer values, or a smaller `budget`, to keep the first rounds short.
+
+Its folder holds `report.txt` (each candidate's win rate against the other side's Nash mix round by round, its Nash share or when it was dropped, its training so far), the payoff matrix and mixes of each round (`rounds/`), each training (`training/`), and every candidate's checkpoint after every round it trained (`checkpoints/`).
 
 | Command | What it does |
 |---|---|
 | `make remote-experiment` | copies `server/config/` there and starts (or resumes) the experiment in tmux, session `experiment` |
-| `make remote-experiment-report` | prints its table and copies its records into `server/training/experiments/<name>/` |
+| `make remote-experiment-report` | prints its report and copies its records into `server/training/experiments/<name>/` |
 | `make remote-experiment-stop` | stops it |
 
 On your machine: `make experiment`, `make experiment-report`.
@@ -243,4 +256,4 @@ A cloud GPU machine takes only Docker images. One file, `server/Dockerfile`, mak
 | Another league than `league.toml`'s | add `ARGS="--name <league>"` |
 | Watch picks play | `make play ARGS="--jack <jack.pt> --police <police.pt>"` |
 | Compare leagues | `make showdown` |
-| An experiment there / its table / stop | `make remote-experiment`, `make remote-experiment-report`, `make remote-experiment-stop` |
+| An experiment there / its report / stop | `make remote-experiment`, `make remote-experiment-report`, `make remote-experiment-stop` |

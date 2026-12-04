@@ -1,7 +1,8 @@
 """The checkpoint of a trained network: one `.pt` file holding the actor and
 critic weights plus what's needed to rebuild them:
-    {"side": "jack", "net": "gnn", "hidden": 64, "layers": 3,
+    {"side": "jack", "net": "gnn", "hidden": 64, "layers": 3, "head": 64, "headLayers": 2,
      "actor": ..., "critic": ..., "meta": {...}}
+("head" is the heads' width.)
 `meta` records the run (name, config, rate) for later reference.
 
 Training runs save to `training/checkpoints/<run>/` (`best.pt` = highest
@@ -49,8 +50,15 @@ class Checkpoint:
     @classmethod
     def load(cls, path: str | Path) -> "Checkpoint":
         saved = torch.load(path, map_location="cpu")
-        # "head" came after fast2's checkpoints, which have the small heads
-        network = NetworkSpec(NetworkKind(saved["net"]), saved["hidden"], saved["layers"], saved.get("head", 0))
+        # "head" (the heads' width) came after fast2's checkpoints, which have the small
+        # heads, and "headLayers" after the first experiment's, whose heads have 2 layers
+        network = NetworkSpec(
+            NetworkKind(saved["net"]),
+            saved["hidden"],
+            saved["layers"],
+            saved.get("head", 0),
+            saved.get("headLayers") if saved.get("head") else None,
+        )
         return cls(Side(saved["side"]), network, saved["actor"], saved["critic"], saved["meta"])
 
     def save(self, path: Path) -> None:
@@ -61,7 +69,8 @@ class Checkpoint:
                 "net": self.network.kind.value,
                 "hidden": self.network.hidden,
                 "layers": self.network.layers,
-                "head": self.network.head,
+                "head": self.network.headWidth,
+                "headLayers": self.network.headLayers,
                 "actor": self.actor,
                 "critic": self.critic,
                 "meta": self.meta,

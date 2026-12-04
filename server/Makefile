@@ -61,7 +61,7 @@ league-attach: ## Watch the league's tmux session (detach: Ctrl-b d)
 league-stop: ## Stop the league (make league or league-tmux resumes it)
 	@$(TRAIN) -m tasks.tmux_session stop league
 
-experiment: tensorboard ## Which network learns: copies, runs and measures (config/experiment.toml); resumes where it stopped
+experiment: tensorboard ## Which architectures to play: warm-ups, rounds of training, a payoff matrix (config/experiment.toml)
 	$(RUN) training.experiment --config config/experiment.toml $(ARGS)
 
 experiment-tmux: tensorboard ## The experiment in a detached tmux session, which survives logout
@@ -70,7 +70,7 @@ experiment-tmux: tensorboard ## The experiment in a detached tmux session, which
 experiment-stop: ## Stop the experiment (make experiment or experiment-tmux resumes it)
 	@$(TRAIN) -m tasks.tmux_session stop experiment
 
-experiment-report: ## The experiment's table so far (also training/experiments/<name>/report.txt)
+experiment-report: ## The experiment's report so far (also training/experiments/<name>/report.txt)
 	@$(TRAIN) -m training.experiment --config config/experiment.toml --report $(ARGS)
 
 league-status: ## The league's players and ratings, best first

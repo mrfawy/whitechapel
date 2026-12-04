@@ -5,7 +5,7 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class CopyRecord:
-    """A network's warm-up copy in an experiment: its size, how it plays next to
+    """A network's warm-up copy in a network selection: its size, how it plays next to
     its teacher (ImitationResult), and what it cost."""
 
     network: str  # NetworkSpec.name

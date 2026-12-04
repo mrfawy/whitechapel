@@ -1,22 +1,22 @@
-"""An architecture experiment's report: per side, each candidate's strength
+"""A network selection's report: per side, each candidate's strength
 round by round, its share of the Nash mix, and what its training cost."""
 
 from rl.side import Side
-from training.experiment.copy_record import CopyRecord
-from training.experiment.experiment_config import ExperimentConfig
-from training.experiment.round_record import RoundRecord
-from training.experiment.training_record import TrainingRecord
+from training.network_select.copy_record import CopyRecord
+from training.network_select.network_select_config import NetworkSelectConfig
+from training.network_select.round_record import RoundRecord
+from training.network_select.training_record import TrainingRecord
 
 
-def experimentReport(
-    config: ExperimentConfig,
+def networkSelectReport(
+    config: NetworkSelectConfig,
     copies: dict[str, CopyRecord],
     rounds: list[RoundRecord],
     trainings: list[TrainingRecord],
     reason: str | None,
 ) -> str:
     lines = [
-        f"experiment {config.name}: "
+        f"network selection {config.name}: "
         + (f"{len(rounds) - 1} rounds after the warm-up; " if rounds else "warming up; ")
         + (reason or "running"),
         f"each round: every candidate still in trains {config.budget:,} decisions against the other side's Nash mix "
@@ -48,7 +48,7 @@ def experimentReport(
 
 
 def sideTable(
-    config: ExperimentConfig,
+    config: NetworkSelectConfig,
     side: Side,
     copies: dict[str, CopyRecord],
     rounds: list[RoundRecord],

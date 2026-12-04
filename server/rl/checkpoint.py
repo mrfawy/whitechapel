@@ -51,7 +51,7 @@ class Checkpoint:
     def load(cls, path: str | Path) -> "Checkpoint":
         saved = torch.load(path, map_location="cpu")
         # "head" (the heads' width) came after fast2's checkpoints, which have the small
-        # heads, and "headLayers" after the first experiment's, whose heads have 2 layers
+        # heads, and "headLayers" after the police size experiment's, whose heads have 2 layers
         network = NetworkSpec(
             NetworkKind(saved["net"]),
             saved["hidden"],

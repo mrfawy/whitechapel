@@ -6,7 +6,7 @@ from rl.side import Side
 
 @dataclass(frozen=True)
 class Candidate:
-    """One architecture in an experiment: its stable id ("jack-1", "police-4"),
+    """One architecture in a network selection: its stable id ("jack-1", "police-4"),
     its side and its network."""
 
     id: str

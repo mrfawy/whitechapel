@@ -80,7 +80,7 @@ hidden = 64
 
 The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless an experiment calls for a change (rl-review sections 6 and 7).
 
-**On `srv`, use `envs = 3`.** The league trains two runs side by side, and one league with 7 workers per run takes about 11 of srv's 14 GB. srv runs one league or experiment at a time.
+**On `srv`, use `envs = 3`.** The league trains two runs side by side, and one league with 7 workers per run takes about 11 of srv's 14 GB. srv runs one league or network selection at a time.
 
 **A fast league, to check the pipeline:** small networks on both sides (`net = "gnn"`, `layers = 2`, `hidden = 32`) and the default budgets. The warm-up takes about 20 minutes a side on 8 cores; on srv a generation of the small networks takes about 2 hours.
 
@@ -196,11 +196,11 @@ That difference is the run's **gain**. Two 100-game evaluations differ by up to 
 3. **Watch the picks play:** `make play ARGS="--jack training/leagues/<name>/deploy/jack.pt --police training/leagues/<name>/deploy/police.pt"`, or set `jack` and `police` in `server/config/play.toml`. With `mode = "police"` or `"jack"`, the pick suggests moves at a physical board.
 4. **Compare leagues:** list them in `server/config/showdown.toml` (`leagues = ["fast1", "fast2"]`), then `make showdown`: every league's deployment Jack plays every league's deployment police on the same 400 games. Against the same police, the better Jack wins more; against the same Jack, the better police let him win less. Compare leagues trained on the same warm-up for the same number of generations (rl-review section 8).
 
-## 8. Experiments: which architectures to play
+## 8. Network selection: which networks to play
 
-Separate from leagues: an experiment compares candidate networks for both sides by playing them against each other, before a league commits to one (rl-review "Where we are"). It's described by `server/config/experiment.toml`:
+Separate from leagues: a network selection compares candidate networks for both sides by playing them against each other, before a league commits to one (rl-review "Where we are"). It's described by `server/config/network_select.toml`:
 
-- `name`: its folder, `server/training/experiments/<name>/`. The same name resumes it; other candidates need a new name.
+- `name`: its folder, `server/training/network_select/<name>/`. The same name resumes it; other candidates need a new name.
 - `[jack]` and `[police]`: the candidates, every combination of the values listed (`layers = [2, 3]` with `hidden = [64, 128]` is 4 candidates), with the keys of `league.toml`'s tables.
 - `imports`: a side's import is its candidates' teacher in the warm-up (its bot without one).
 - `games`: per pairing of the payoff matrix. `budget`: decisions every candidate still in trains each round. `epsilon`: the share of each side's opponent mix spread evenly over its candidates.
@@ -214,18 +214,17 @@ Its folder holds `report.txt` (each candidate's win rate against the other side'
 
 | Command | What it does |
 |---|---|
-| `make remote-experiment` | copies `server/config/` there and starts (or resumes) the experiment in tmux, session `experiment` |
-| `make remote-experiment-report` | prints its report and copies its records into `server/training/experiments/<name>/` |
-| `make remote-experiment-stop` | stops it |
+| `make network-select` | runs it here, or resumes it; `ARGS=--report` prints its report |
+| `make remote-network-select` | copies `server/config/` to the training machine and runs it there in tmux, session `network-select` |
 
-On your machine: `make experiment`, `make experiment-report`.
+Its report on the training machine: `server/training/network_select/<name>/report.txt` there (`make remote-pull` copies the folders back).
 
 ## 9. Pitfalls
 
 - **A warm-up is made once.** A side whose network exists in `curricula/<name>/` is never made again, even if `[jack]` or `[police]` changed. A new shape needs a new `curriculum` name.
 - **A league's name is its identity.** The same name resumes the league with the settings the file has now; a new name starts from nothing. Don't reuse a name for a different league.
 - **Don't `make remote-push` while a league runs there.** Stop it, push, then `make remote-league`.
-- **One league or experiment at a time on srv,** with `envs = 3`.
+- **One league or network selection at a time on srv,** with `envs = 3`.
 - **Imports must exist on the machine that runs the league,** at the paths `league.toml` names (relative to `server/`).
 - **A league can't start without its warm-up:** a network with random weights doesn't learn against the league's opponents (rl-review section 10).
 - **Compare at equal experience:** two leagues are compared after the same warm-up and the same number of generations, not after the same time.
@@ -256,4 +255,4 @@ A cloud GPU machine takes only Docker images. One file, `server/Dockerfile`, mak
 | Another league than `league.toml`'s | add `ARGS="--name <league>"` |
 | Watch picks play | `make play ARGS="--jack <jack.pt> --police <police.pt>"` |
 | Compare leagues | `make showdown` |
-| An experiment there / its report / stop | `make remote-experiment`, `make remote-experiment-report`, `make remote-experiment-stop` |
+| A network selection there | `make remote-network-select` |

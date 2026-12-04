@@ -1,4 +1,3 @@
-import re
 from dataclasses import dataclass
 
 from gymnasium import spaces
@@ -64,32 +63,11 @@ class NetworkSpec:
 
     @property
     def name(self) -> str:
-        """The whole shape, read back by `parse`: "gnn2x64", "gnn2x32h128" (heads 128 wide),
+        """The whole shape: "gnn2x64", "gnn2x32h128" (heads 128 wide),
         "gnn2x64h128x3" (heads of 3 layers), "gat3x64", "mlp256"."""
         if not self.kind.isGraph:
             return f"{self.kind.value}{self.hidden}"
         return f"{self.kind.value}{self.layers}x{self.hidden}{self._headName}"
-
-    @classmethod
-    def parse(cls, name: str) -> "NetworkSpec":
-        """The network a `name` stands for (an experiment's list of networks)."""
-        graph = re.fullmatch(r"(gnn|gat)(\d+)x(\d+)(?:h(\d+)(?:x(\d+))?)?", name)
-        if graph:
-            kind, layers, hidden, headWidth, headLayers = graph.groups()
-            return cls(
-                NetworkKind(kind),
-                int(hidden),
-                int(layers),
-                int(headWidth or 0),
-                int(headLayers) if headLayers else None,
-            )
-        flat = re.fullmatch(r"mlp(\d+)", name)
-        if flat:
-            return cls(NetworkKind.mlp, int(flat.group(1)))
-        raise ValueError(
-            f"{name!r} is not a network: e.g. gnn2x64 (layers x width), gnn2x32h128 (heads 128 wide), "
-            "gnn2x64h128x3 (heads of 3 layers), mlp256"
-        )
 
     @property
     def label(self) -> str:

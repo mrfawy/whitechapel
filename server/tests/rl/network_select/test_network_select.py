@@ -1,4 +1,4 @@
-"""An architecture experiment (training/experiment/): warm-ups, then rounds of
+"""A network selection (training/network_select/): warm-ups, then rounds of
 training on the meta-game's mixes and a payoff matrix played on fixed games."""
 
 import json
@@ -12,18 +12,17 @@ import pytest
 pytest.importorskip("tianshou")  # needs the train group
 
 from rl.checkpoint import Checkpoint
-from rl.networks import NetworkSpec
 from rl.paths import SERVER
 from rl.side import Side
 from tests.rl.fixed_policy import FixedPolicy
-from training.experiment.__main__ import configOf, parseArgs
-from training.experiment.candidate_grid import candidateGrid
-from training.experiment.experiment import Experiment
-from training.experiment.experiment_config import ExperimentConfig
-from training.experiment.round_record import RoundRecord
-from training.experiment.training_record import TrainingRecord
 from training.imitation.imitation_result import ImitationResult
 from training.league.match_result import MatchResult
+from training.network_select.__main__ import configOf, parseArgs
+from training.network_select.candidate_grid import candidateGrid
+from training.network_select.network_select import NetworkSelect
+from training.network_select.network_select_config import NetworkSelectConfig
+from training.network_select.round_record import RoundRecord
+from training.network_select.training_record import TrainingRecord
 from training.train_result import TrainResult
 
 
@@ -89,18 +88,18 @@ def candidates(jack=(1, 2, 3), police=(1, 2)):
     )
 
 
-def config(**overrides) -> ExperimentConfig:
+def config(**overrides) -> NetworkSelectConfig:
     settings = {"name": "e", "candidates": candidates(), "games": 20, "maxRounds": 2, "parallel": 1}
-    return ExperimentConfig(**{**settings, **overrides})
+    return NetworkSelectConfig(**{**settings, **overrides})
 
 
 def makePolicy(side, spec):
     return FixedPolicy(side, 0)
 
 
-def experiment(tmp_path, trainer=None, matches=None, **overrides):
+def selection(tmp_path, trainer=None, matches=None, **overrides):
     fakes = SimpleNamespace(imitator=FakeImitator(), trainer=trainer or FakeTrainer(), matches=matches or FakeMatches())
-    run = Experiment(config(**overrides), fakes.imitator, fakes.trainer, fakes.matches, makePolicy, root=tmp_path)
+    run = NetworkSelect(config(**overrides), fakes.imitator, fakes.trainer, fakes.matches, makePolicy, root=tmp_path)
     return run, fakes
 
 
@@ -115,7 +114,7 @@ def test_the_candidates_are_every_combination_numbered_in_order():
 
 
 def test_every_candidate_copies_its_sides_teacher_from_the_master_seed(tmp_path):
-    run, fakes = experiment(tmp_path, seed=7)
+    run, fakes = selection(tmp_path, seed=7)
     run.run()
     assert [(c.side, c.network.layers) for c in fakes.imitator.calls] == [
         (Side.jack, 1),
@@ -130,7 +129,7 @@ def test_every_candidate_copies_its_sides_teacher_from_the_master_seed(tmp_path)
 
 
 def test_round_0_plays_every_pairing_on_the_same_games_and_finds_the_nash_mixes(tmp_path):
-    run, fakes = experiment(tmp_path, maxRounds=0)
+    run, fakes = selection(tmp_path, maxRounds=0)
     assert run.run().startswith("stopped after 0 rounds")
     [jobs] = fakes.matches.jobs
     assert len(jobs) == 6 and {(j.games, j.seed) for j in jobs} == {(20, run.config.matrixSeed)}
@@ -142,7 +141,7 @@ def test_round_0_plays_every_pairing_on_the_same_games_and_finds_the_nash_mixes(
 
 
 def test_every_candidate_trains_the_same_budget_on_from_its_checkpoint_against_the_other_sides_mix(tmp_path):
-    run, fakes = experiment(tmp_path, maxRounds=2, budget=1_000)
+    run, fakes = selection(tmp_path, maxRounds=2, budget=1_000)
     run.run()
     first = RoundRecord.load(run.roundPath(0))
     roundOne = [r for r in fakes.trainer.calls if "-r1-" in r.runPrefix]
@@ -161,7 +160,7 @@ def test_every_candidate_trains_the_same_budget_on_from_its_checkpoint_against_t
 
 
 def test_a_candidate_clearly_behind_for_two_rounds_is_dropped_down_to_the_finalists(tmp_path):
-    run, fakes = experiment(tmp_path, maxRounds=3, games=200, finalists=2)
+    run, fakes = selection(tmp_path, maxRounds=3, games=200, finalists=2)
     run.run()
     zero, one = RoundRecord.load(run.roundPath(0)), RoundRecord.load(run.roundPath(1))
     assert zero.behind(Side.jack) == one.behind(Side.jack) == {"jack-1", "jack-3"}
@@ -182,57 +181,57 @@ def test_the_opponent_mix_keeps_every_candidate_in_play():
 
 
 def test_it_resumes_at_the_step_it_was_on(tmp_path):
-    broken, _ = experiment(tmp_path, trainer=FakeTrainer(failAfter=1))
+    broken, _ = selection(tmp_path, trainer=FakeTrainer(failAfter=1))
     with pytest.raises(RuntimeError):
         broken.run()
     assert len(list((tmp_path / "e" / "training").glob("*.json"))) == 1
-    resumed, fakes = experiment(tmp_path)
+    resumed, fakes = selection(tmp_path)
     resumed.run()
     assert fakes.imitator.calls == [] and len(fakes.matches.jobs) == 2  # round 0 isn't played again
     assert len(fakes.trainer.calls) == 4 + 5  # the rest of round 1, then round 2
-    whole, _ = experiment(tmp_path / "whole")
+    whole, _ = selection(tmp_path / "whole")
     whole.run()
     for number in (1, 2):
         resumedRound, wholeRound = (RoundRecord.load(e.roundPath(number)) for e in (resumed, whole))
         assert resumedRound.matrix == wholeRound.matrix
-    again, fakes = experiment(tmp_path)
+    again, fakes = selection(tmp_path)
     again.run()
     assert fakes.trainer.calls == [] and fakes.matches.jobs == []
 
 
 def test_a_round_whose_matches_stopped_plays_only_the_rest(tmp_path):
-    broken, _ = experiment(tmp_path, matches=FakeMatches(stopAfter=2), maxRounds=0)
+    broken, _ = selection(tmp_path, matches=FakeMatches(stopAfter=2), maxRounds=0)
     with pytest.raises(RuntimeError):
         broken.run()
     assert len(json.loads(broken.gamesPath(0).read_text())) == 2
-    resumed, fakes = experiment(tmp_path, maxRounds=0)
+    resumed, fakes = selection(tmp_path, maxRounds=0)
     resumed.run()
     assert len(fakes.matches.jobs[0]) == 4 and RoundRecord.load(resumed.roundPath(0)).matrix[1] == (0.7, 0.7)
     assert not resumed.gamesPath(0).exists()
 
 
 def test_it_stops_once_the_nash_mixes_hold_still(tmp_path):
-    run, _ = experiment(tmp_path, matches=FakeMatches(gain=0.0), maxRounds=10, stableRounds=2, stableBelow=0.05)
+    run, _ = selection(tmp_path, matches=FakeMatches(gain=0.0), maxRounds=10, stableRounds=2, stableBelow=0.05)
     assert run.run().startswith("stable after 2 rounds")
     assert not run.roundPath(3).exists()
 
 
-def test_a_resumed_experiment_keeps_its_candidates(tmp_path):
-    run, _ = experiment(tmp_path, maxRounds=0)
+def test_a_resumed_selection_keeps_its_candidates(tmp_path):
+    run, _ = selection(tmp_path, maxRounds=0)
     run.run()
-    other, _ = experiment(tmp_path, maxRounds=0, candidates=candidates(jack=(1, 2)))
+    other, _ = selection(tmp_path, maxRounds=0, candidates=candidates(jack=(1, 2)))
     with pytest.raises(ValueError, match="new name"):
         other.run()
 
 
 def test_the_report_ranks_each_sides_candidates_and_counts_their_training(tmp_path):
-    run, _ = experiment(tmp_path, maxRounds=2, budget=1_000)
+    run, _ = selection(tmp_path, maxRounds=2, budget=1_000)
     run.run()
     report = run.writeReport()
     jacks = report.split("jack candidates")[1].split("police candidates")[0]
     rows = [line.split() for line in jacks.splitlines() if line.startswith("jack-")]
     assert rows[0][0] == "jack-2" and rows[0][1] == "gnn2x8"  # the strongest first
-    assert "experiment e: 2 rounds after the warm-up; stopped after 2 rounds" in report
+    assert "network selection e: 2 rounds after the warm-up; stopped after 2 rounds" in report
     assert all("2,000" in row for row in rows)  # the same experience: two rounds of 1,000
 
 
@@ -243,7 +242,7 @@ def test_a_training_record_counts_its_speed(tmp_path):
     assert TrainingRecord.load(tmp_path / "t.json") == record
 
 
-def test_an_experiment_checks_its_settings():
+def test_a_selection_checks_its_settings():
     with pytest.raises(ValueError, match="police candidates"):
         config(candidates=candidateGrid(Side.jack, ["gnn"], [1], [8], [0], [None]))
     with pytest.raises(ValueError, match="epsilon"):
@@ -252,10 +251,10 @@ def test_an_experiment_checks_its_settings():
         config(finalists=0)
 
 
-def test_the_repos_experiment_config_is_an_experiment():
-    loaded = configOf(parseArgs(["--config", str(SERVER / "config" / "experiment.toml")]))
+def test_the_repos_network_select_config_is_a_selection():
+    loaded = configOf(parseArgs(["--config", str(SERVER / "config" / "network_select.toml")]))
     assert len(loaded.of(Side.jack)) == len(loaded.of(Side.police)) == 36
-    assert NetworkSpec.parse("gnn2x64h64") in [c.network for c in loaded.of(Side.police)]
+    assert "gnn2x64h64" in [c.network.name for c in loaded.of(Side.police)]
     settings = (loaded.games, loaded.epsilon, loaded.finalists, loaded.dropAfter, loaded.stableRounds)
     assert settings == (40, 0.2, 3, 2, 2)
     assert len(loaded.imports) == 2

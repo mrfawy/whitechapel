@@ -1,6 +1,6 @@
-"""Run an architecture experiment (training/experiment/): `make experiment` runs
-the one config/experiment.toml describes, `make experiment-report` prints its
-report. It resumes where it stopped.
+"""Run a network selection (training/network_select/): `make network-select` runs
+the one config/network_select.toml describes, `make network-select ARGS=--report`
+prints its report. It resumes where it stopped.
 
 Each side's candidates are every combination of the values its [jack] or
 [police] table lists (a single value is the same for every candidate):
@@ -10,8 +10,8 @@ Each side's candidates are every combination of the values its [jack] or
     hidden = [64, 128]
     head-width = 64
 
-    uv run --group train python -m training.experiment --config config/experiment.toml
-    uv run --group train python -m training.experiment --config config/experiment.toml --report
+    uv run --group train python -m training.network_select --config config/network_select.toml
+    uv run --group train python -m training.network_select --config config/network_select.toml --report
 """
 
 import argparse
@@ -21,29 +21,29 @@ from rl.networks import NetworkKind, NetworkSpec
 from rl.side import Side
 from training import paths
 from training.console import logToConsole, logToFile
-from training.experiment.candidate_grid import candidateGrid
-from training.experiment.experiment import Experiment
-from training.experiment.experiment_config import ExperimentConfig
+from training.network_select.candidate_grid import candidateGrid
+from training.network_select.network_select import NetworkSelect
+from training.network_select.network_select_config import NetworkSelectConfig
 
 
 def main(argv: list[str] | None = None) -> None:
     logToConsole()
     args = parseArgs(argv)
     try:
-        experiment = Experiment(configOf(args))
+        selection = NetworkSelect(configOf(args))
         if args.report:
-            print(experiment.writeReport())
+            print(selection.writeReport())
             return
-        with logToFile(paths.EXPERIMENTS / args.name / "experiment.log"):
-            experiment.run()
+        with logToFile(paths.NETWORK_SELECT / args.name / "network_select.log"):
+            selection.run()
     except ValueError as e:
         raise SystemExit(str(e)) from e
 
 
 def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
-    d = ExperimentConfig
+    d = NetworkSelectConfig
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--name", required=True, help="its folder: training/experiments/<name>/")
+    p.add_argument("--name", required=True, help="its folder: training/network_select/<name>/")
     p.add_argument(
         "--imports", nargs="*", default=[], help="earlier networks: a side's is its candidates' teacher (else its bot)"
     )
@@ -79,7 +79,7 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
     return parseWithConfig(p, argv)
 
 
-def configOf(args: argparse.Namespace) -> ExperimentConfig:
+def configOf(args: argparse.Namespace) -> NetworkSelectConfig:
     candidates = tuple(
         candidate
         for side in Side
@@ -92,7 +92,7 @@ def configOf(args: argparse.Namespace) -> ExperimentConfig:
             getattr(args, f"{side.value}_head_layers"),
         )
     )
-    return ExperimentConfig(
+    return NetworkSelectConfig(
         name=args.name,
         candidates=candidates,
         imports=tuple(args.imports),

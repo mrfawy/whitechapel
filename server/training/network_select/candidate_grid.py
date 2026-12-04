@@ -1,10 +1,10 @@
-"""An experiment's candidates: every combination of the shape values its config lists."""
+"""A network selection's candidates: every combination of the shape values its config lists."""
 
 from itertools import product
 
 from rl.networks import NetworkKind, NetworkSpec
 from rl.side import Side
-from training.experiment.candidate import Candidate
+from training.network_select.candidate import Candidate
 
 
 def candidateGrid(

@@ -1,8 +1,8 @@
-# make experiment (make remote-experiment on the training machine) runs the architecture
-# experiment this file describes; make experiment-report prints its report. The same name
-# resumes it; other candidates need a new name. Each key is a flag of the experiment
-# command without its dashes (make experiment ARGS=--help lists them, with the defaults).
-# (doc/rl-review.md, "Where we are"; doc/training-manual.md, section 8)
+# make network-select runs the network selection this file describes (make
+# remote-network-select on the training machine); make network-select ARGS=--report prints
+# its report. The same name resumes it; other candidates need a new name. Each key is a flag
+# of the command without its dashes (make network-select ARGS=--help lists them, with the
+# defaults). (doc/rl-review.md, "Where we are"; doc/training-manual.md, section 8)
 
 name = "arch-1"
 # fast1's picks: each side's candidates copy its pick in the warm-up, against the other's

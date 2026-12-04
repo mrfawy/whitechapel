@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from rl.side import Side
-from training.experiment.nash_mixes import moved, smoothed, strengths
+from training.network_select.nash_mixes import moved, smoothed, strengths
 
 
 @dataclass(frozen=True)

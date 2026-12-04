@@ -184,7 +184,7 @@ def test_network_shapes_default_by_kind():
         NetworkSpec(headWidth=64, headLayers=0)
 
 
-def test_a_network_name_says_its_whole_shape_and_reads_back():
+def test_a_network_name_says_its_whole_shape():
     shapes = [
         NetworkSpec(layers=2, hidden=32, headWidth=128),
         NetworkSpec(layers=2, hidden=64, headWidth=128, headLayers=3),
@@ -192,9 +192,6 @@ def test_a_network_name_says_its_whole_shape_and_reads_back():
         NetworkSpec(NetworkKind.mlp),
     ]
     assert [s.name for s in shapes] == ["gnn2x32h128", "gnn2x64h128x3", "gat3x64", "mlp256"]
-    assert [NetworkSpec.parse(s.name) for s in shapes] == shapes
-    with pytest.raises(ValueError, match="not a network"):
-        NetworkSpec.parse("gnn2")
 
 
 def test_a_checkpoint_without_its_network_shape_fails_to_load(env, tmp_path):
@@ -245,7 +242,7 @@ def test_the_small_heads_keep_their_weights_names_and_a_checkpoint_without_a_hea
 
 
 def test_a_checkpoint_with_wide_heads_and_no_head_layers_has_two(tmp_path):
-    # the first experiment's checkpoints, saved before the head layers
+    # the police size experiment's checkpoints, saved before the head layers
     wide = Checkpoint.new(Side.police, NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, headWidth=16), {})
     assert {"spotHead.4.weight", "value.4.weight"} <= {*wide.actor, *wide.critic}  # 2 hidden layers, then the output
     path = tmp_path / "old.pt"

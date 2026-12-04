@@ -13,12 +13,12 @@ from rl.policies import make
 from rl.side import Side
 from training import paths, train
 from training.curriculum.stages import WARM_UP
-from training.experiment.candidate import Candidate
-from training.experiment.copy_record import CopyRecord
-from training.experiment.experiment_config import ExperimentConfig
-from training.experiment.experiment_report import experimentReport
-from training.experiment.round_record import RoundRecord
-from training.experiment.training_record import TrainingRecord
+from training.network_select.candidate import Candidate
+from training.network_select.copy_record import CopyRecord
+from training.network_select.network_select_config import NetworkSelectConfig
+from training.network_select.network_select_report import networkSelectReport
+from training.network_select.round_record import RoundRecord
+from training.network_select.training_record import TrainingRecord
 from training.imitation.imitation_stage import ImitationStage
 from training.imitation.imitator import Imitator
 from training.imitation.shared_demonstrations import SharedDemonstrations
@@ -38,8 +38,8 @@ from training.trainer import Trainer
 log = logging.getLogger(__name__)
 
 
-class Experiment:
-    """Runs an ExperimentConfig in its folder (training/experiments/<name>/):
+class NetworkSelect:
+    """Runs a NetworkSelectConfig in its folder (training/network_select/<name>/):
 
     1. every candidate's warm-up copy, all of a side from the same recording;
     2. round 0: every Jack plays every police candidate, and the payoff
@@ -51,13 +51,13 @@ class Experiment:
        `dropAfter` rounds in a row is dropped, down to `finalists`;
     4. until the mixes are stable or the rounds run out.
 
-    Every step is saved as it ends, so a stopped experiment resumes at the step
+    Every step is saved as it ends, so a stopped selection resumes at the step
     it was on. The imitator, trainer, match player and policy maker are
     injected (tests pass fakes)."""
 
     def __init__(
         self,
-        config: ExperimentConfig,
+        config: NetworkSelectConfig,
         imitator: Imitator | None = None,
         trainer: Trainer[LeagueTrainRequest] = train.run,
         matches: MatchPlayer = playJobs,
@@ -67,7 +67,7 @@ class Experiment:
         self.config = config
         self.imitator = SharedDemonstrations() if imitator is None else imitator
         self.trainer, self.matches, self.makePolicy = trainer, matches, makePolicy
-        self.folder = (paths.EXPERIMENTS if root is None else Path(root)) / config.name
+        self.folder = (paths.NETWORK_SELECT if root is None else Path(root)) / config.name
 
     def warmUpPath(self, candidate: Candidate) -> Path:
         return self.folder / "warm-up" / f"{candidate.id}.pt"
@@ -86,7 +86,7 @@ class Experiment:
         return self.folder / "rounds" / f"r{number}-games.json"
 
     def run(self) -> str:
-        """The experiment to its end; returns why it ended."""
+        """The selection to its end; returns why it ended."""
         self.keepCandidates()
         bySide = importsBySide(list(self.config.imports))
         stages = {side: WARM_UP[side].withImports(side, bySide) for side in Side}
@@ -101,12 +101,12 @@ class Experiment:
             number = len(rounds)
             rounds.append(self.evaluate(number, self.train(number, rounds[-1]), rounds))
             self.writeReport()
-        log.info(f"experiment {self.config.name}: {reason}")
+        log.info(f"network selection {self.config.name}: {reason}")
         return reason
 
     def keepCandidates(self) -> None:
         """The candidates' ids and networks, kept at the start: a resumed
-        experiment must have the same, since its records use the ids."""
+        selection must have the same, since its records use the ids."""
         path = self.folder / "candidates.json"
         names = {candidate.id: candidate.network.name for candidate in self.config.candidates}
         if not path.exists():
@@ -114,7 +114,7 @@ class Experiment:
             path.write_text(json.dumps(names, indent=1) + "\n")
         elif json.loads(path.read_text()) != names:
             raise ValueError(
-                f"experiment {self.config.name} has other candidates ({path}): a new grid needs a new name"
+                f"network selection {self.config.name} has other candidates ({path}): a new grid needs a new name"
             )
 
     def warmUp(self, candidate: Candidate, stage: ImitationStage) -> CopyRecord:
@@ -310,7 +310,7 @@ class Experiment:
         """The report so far, also saved as report.txt."""
         rounds = self.rounds()
         reason = self.stopReason(rounds) if rounds else None
-        report = experimentReport(self.config, self.copies(), rounds, self.trainings(), reason)
+        report = networkSelectReport(self.config, self.copies(), rounds, self.trainings(), reason)
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / "report.txt").write_text(report + "\n")
         return report

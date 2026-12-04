@@ -1,15 +1,15 @@
 from dataclasses import dataclass
 
 from rl.side import Side
-from training.experiment.candidate import Candidate
+from training.network_select.candidate import Candidate
 from training.ppo_config import PPOConfig
 
 MATRIX_SEED = 90_000_000  # the payoff matrix's games: the same for every pairing in every round
 
 
 @dataclass(frozen=True)
-class ExperimentConfig:
-    """One architecture experiment (training/experiment/): its candidates and
+class NetworkSelectConfig:
+    """One network selection (training/network_select/): its candidates and
     the protocol they share.
 
     imports: earlier networks; a side's import is its candidates' teacher in
@@ -45,7 +45,7 @@ class ExperimentConfig:
     def __post_init__(self):
         for side in Side:
             if not self.of(side):
-                raise ValueError(f"an experiment needs {side.value} candidates")
+                raise ValueError(f"a network selection needs {side.value} candidates")
         ids = [candidate.id for candidate in self.candidates]
         if len(set(ids)) != len(ids):
             raise ValueError(f"a candidate id is used twice: {', '.join(ids)}")

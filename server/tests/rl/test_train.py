@@ -176,7 +176,7 @@ def test_an_evaluation_reads_the_test_envs_tallies_and_resets_them_before_the_ne
     assert writer.written == [("eval/win_rate", pytest.approx(0.6), 2048)] and tracker.decisions == 2048
     tracker.beforeTest(epoch=0, decisions=None)  # the evaluation before any training
     assert tracker.decisions == 0
-    assert tracker.curve == [(2048, pytest.approx(0.6))]  # every evaluation, for an experiment's records
+    assert tracker.curve == [(2048, pytest.approx(0.6))]  # every evaluation, for the run's records
 
 
 @pytest.mark.slow

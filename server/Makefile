@@ -11,7 +11,7 @@ ALL_GROUPS := --group train --group ui --group server
 
 .PHONY: help sync sync-train test test-fast lint format tensorboard tensorboard-stop train \
 	league warmup league-tmux league-attach league-stop league-status league-report league-best showdown play \
-	experiment experiment-tmux experiment-stop experiment-report
+	network-select
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -61,17 +61,8 @@ league-attach: ## Watch the league's tmux session (detach: Ctrl-b d)
 league-stop: ## Stop the league (make league or league-tmux resumes it)
 	@$(TRAIN) -m tasks.tmux_session stop league
 
-experiment: tensorboard ## Which architectures to play: warm-ups, rounds of training, a payoff matrix (config/experiment.toml)
-	$(RUN) training.experiment --config config/experiment.toml $(ARGS)
-
-experiment-tmux: tensorboard ## The experiment in a detached tmux session, which survives logout
-	@$(TRAIN) -m tasks.tmux_session start experiment make experiment ARGS="$(ARGS)"
-
-experiment-stop: ## Stop the experiment (make experiment or experiment-tmux resumes it)
-	@$(TRAIN) -m tasks.tmux_session stop experiment
-
-experiment-report: ## The experiment's report so far (also training/experiments/<name>/report.txt)
-	@$(TRAIN) -m training.experiment --config config/experiment.toml --report $(ARGS)
+network-select: tensorboard ## Which networks to play (config/network_select.toml); resumes; ARGS=--report prints its report
+	$(RUN) training.network_select --config config/network_select.toml $(ARGS)
 
 league-status: ## The league's players and ratings, best first
 	@$(TRAIN) -m training.league --config config/league.toml --status $(ARGS)

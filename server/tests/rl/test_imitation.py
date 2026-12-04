@@ -13,6 +13,7 @@ from training.imitation import imitate
 from training.imitation.demonstrations import Demonstrations, discountedReturns
 from training.imitation.imitation_result import ImitationResult
 from training.imitation.imitation_stage import ImitationStage
+from training.imitation.shared_demonstrations import SharedDemonstrations
 
 SMALL = NetworkSpec(hidden=8, layers=1)
 
@@ -73,3 +74,24 @@ def test_imitation_trains_a_new_network_towards_the_teachers_moves(tmp_path):
 def test_an_imitation_passes_at_its_share_of_the_teachers_rate():
     assert ImitationResult(rate=0.4, teacherRate=0.5, agreement=0.7, passShare=0.8).passed
     assert not ImitationResult(rate=0.39, teacherRate=0.5, agreement=0.9, passShare=0.8).passed
+
+
+def test_networks_compared_copy_the_same_recording_made_once(tmp_path):
+    recorded, learned = [], []
+
+    def record(stage, side, seed):
+        recorded.append((stage.name, side, seed))
+        return Demonstrations({}, np.zeros(0, dtype=np.int64), np.zeros(0))
+
+    def learn(stage, side, network, seed, out, demonstrations):
+        learned.append((network.name, demonstrations))
+        return ImitationResult(0.5, 0.5, 0.5, 0.8)
+
+    shared = SharedDemonstrations(record, learn)
+    jack, police = ImitationStage("a", "evasive", ("random",), 10), ImitationStage("b", "heuristic", ("wander",), 10)
+    for network in (NetworkSpec(layers=1), NetworkSpec(layers=2)):
+        shared(jack, Side.jack, network, 0, tmp_path / "x.pt")
+    shared(police, Side.police, NetworkSpec(layers=1), 0, tmp_path / "y.pt")
+    assert recorded == [("a", Side.jack, 0), ("b", Side.police, 0)]
+    assert [name for name, _ in learned] == ["gnn1x64", "gnn2x64", "gnn1x64"]
+    assert learned[0][1] is learned[1][1] and learned[2][1] is not learned[0][1]

@@ -26,6 +26,7 @@ The console gets one line per epoch. Watch a checkpoint play: jack (or police) i
 
 import argparse
 import logging
+import time
 from contextlib import ExitStack
 from datetime import datetime
 from pathlib import Path
@@ -182,6 +183,7 @@ def run(request: TrainRequest) -> TrainResult:
     """Train `config.side` against the request's frozen opponent; returns the
     run's checkpoints and rates. Every env, worker and writer it opens is
     closed when it ends, also on an error."""
+    started = time.time()
     config, opponent, side = request.config, request.opponent, request.config.side
     init = startCheckpoint(config)
     network = init.network if init is not None else config.network or NetworkSpec()
@@ -263,7 +265,8 @@ def run(request: TrainRequest) -> TrainResult:
         save("last.pt")
         log.info(f"saved {folder / 'best.pt'} and last.pt")
     checkpoints, curve = (folder / "best.pt", folder / "last.pt"), tuple(evaluation.curve)
-    return TrainResult(runId, *checkpoints, best, baseline, passAt, evaluation.lastRate, curve)
+    seconds = time.time() - started
+    return TrainResult(runId, *checkpoints, best, baseline, passAt, evaluation.lastRate, curve, seconds)
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ server/training/logs/
 server/training/leagues/
 server/training/curricula/
 server/training/experiments/
+server/training/network_select/
 
 # Claude Code personal settings
 .claude/settings.local.json

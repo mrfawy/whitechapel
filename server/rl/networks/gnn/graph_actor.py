@@ -19,9 +19,9 @@ class GraphActor(nn.Module):
     coach) plus declare / stay silent from the pooled nodes; the police get 1 per
     crossing (move) and 2 per spot (search, arrest).
 
-    head 0: each node's scores are a linear function of its embedding (the
-    pooled scores through one hidden layer); a head width gives every scorer
-    two hidden layers of it."""
+    head width 0: each node's scores are a linear function of its embedding
+    (the pooled scores through one hidden layer); a head width gives every
+    scorer `headLayers` hidden layers of it."""
 
     def __init__(
         self,
@@ -30,7 +30,8 @@ class GraphActor(nn.Module):
         hidden: int = 64,
         layers: int = 0,
         aggregation: Aggregation = Aggregation.mean,
-        head: int = 0,
+        headWidth: int = 0,
+        headLayers: int = 2,
     ):
         super().__init__()
         self.side = Side(side)
@@ -38,13 +39,13 @@ class GraphActor(nn.Module):
         self.net = GraphNet(spot, crossing, glob, hidden, layers, aggregation)
 
         def nodeScorer(outputs: int) -> nn.Module:
-            return mlp(hidden, outputs, head) if head else nn.Linear(hidden, outputs)
+            return mlp(hidden, outputs, headWidth, headLayers) if headWidth else nn.Linear(hidden, outputs)
 
         if self.side == Side.jack:
             self.spotHead = nodeScorer(len(JACK_MOVE_KINDS))  # normal, alley, coach to this spot
             self.globalHead = (
-                mlp(2 * hidden + glob, 2, head)
-                if head
+                mlp(2 * hidden + glob, 2, headWidth, headLayers)
+                if headWidth
                 else nn.Sequential(nn.Linear(2 * hidden + glob, hidden), nn.ReLU(), nn.Linear(hidden, 2))
             )
         else:

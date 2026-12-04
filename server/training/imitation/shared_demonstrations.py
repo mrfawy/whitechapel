@@ -1,0 +1,33 @@
+from collections.abc import Callable
+from pathlib import Path
+
+from rl.networks import NetworkSpec
+from rl.side import Side
+from training.imitation import imitate
+from training.imitation.demonstrations import Demonstrations
+from training.imitation.imitation_result import ImitationResult
+from training.imitation.imitation_stage import ImitationStage
+
+Recorder = Callable[[ImitationStage, Side, int], Demonstrations]
+Learner = Callable[[ImitationStage, Side, NetworkSpec, int, Path, Demonstrations], ImitationResult]
+
+
+class SharedDemonstrations:
+    """An Imitator that records the teacher once for every network that copies
+    it: networks compared with each other learn from the same decisions, and
+    the teacher's games, the slow part with the belief, are played once. It
+    keeps the last recording only (one stage and side at a time). The
+    recording and the learning are imitate's (tests pass fakes)."""
+
+    def __init__(self, record: Recorder = imitate.record, learn: Learner = imitate.learn):
+        self.record, self.learn = record, learn
+        self.key: tuple[ImitationStage, Side, int] | None = None
+        self.demonstrations: Demonstrations | None = None
+
+    def __call__(
+        self, stage: ImitationStage, side: Side, network: NetworkSpec, seed: int, out: Path
+    ) -> ImitationResult:
+        if self.demonstrations is None or self.key != (stage, side, seed):
+            self.key, self.demonstrations = (stage, side, seed), None  # the old recording goes before the new one
+            self.demonstrations = self.record(stage, side, seed)
+        return self.learn(stage, side, network, seed, out, self.demonstrations)

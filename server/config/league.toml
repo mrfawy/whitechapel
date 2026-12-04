@@ -5,16 +5,16 @@
 # keys (net under [jack] is --jack-net): make league ARGS=--help lists them all,
 # with the defaults. (doc/training-manual.md, section 3)
 
-# fast2: is the small network what holds the police back? (doc/rl-review.md, "Where we are")
-name = "fast2"
-curriculum = "copy-fast1"  # the warm-up: training/curricula/<name>/
+# fast3: fast1's picks go on, the police on the proposed network (doc/rl-review.md, "Where we are")
+name = "fast3"
+curriculum = "copy-fast1-police-gnn2x64h64"  # the warm-up: training/curricula/<name>/; a made one keeps its networks' shapes
 envs = 3  # two runs side by side within srv's 14 GB
 # fast1's picks: the warm-up's teachers, and players in the population
 imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
 
 # the warm-up's new networks, each side its own shape: net (gnn, gat or mlp), layers
-# (message passing), hidden (width) and head (the heads' width, 0 or left out: the small
-# heads; doc/rl-review.md section 3)
+# (message passing), hidden (width), head-width (0 or left out: the small heads) and
+# head-layers (a wide head's hidden layers, 2 left out; doc/rl-review.md section 3)
 [jack]
 net = "gnn"
 layers = 2
@@ -22,5 +22,6 @@ hidden = 32
 
 [police]
 net = "gnn"
-layers = 3
+layers = 2
 hidden = 64
+head-width = 64

@@ -173,17 +173,25 @@ def test_network_shapes_default_by_kind():
     assert NetworkSpec(NetworkKind.mlp) == NetworkSpec(NetworkKind.mlp, hidden=256, layers=0)
     assert NetworkSpec(NetworkKind.gnn, layers=0).hidden == 64 and NetworkSpec(hidden=8).layers == 3
     assert [NetworkSpec(k).label for k in NetworkKind] == ["mlp", "gnn3", "gat3"]
-    assert NetworkSpec().head == 0 and NetworkSpec(layers=2, head=64).label == "gnn2h64"
+    assert NetworkSpec().headWidth == 0 and NetworkSpec(layers=2, headWidth=64).label == "gnn2h64"
+    assert NetworkSpec(headWidth=64).headLayers == 2
+    assert NetworkSpec(layers=2, headWidth=64, headLayers=3).label == "gnn2h64x3"
     with pytest.raises(ValueError, match="no heads"):
-        NetworkSpec(NetworkKind.mlp, head=64)
+        NetworkSpec(NetworkKind.mlp, headWidth=64)
+    with pytest.raises(ValueError, match="need a head width"):
+        NetworkSpec(headLayers=3)
+    with pytest.raises(ValueError, match="at least one"):
+        NetworkSpec(headWidth=64, headLayers=0)
 
 
-def test_a_network_name_says_its_whole_shape_and_reads_back():
-    shapes = [NetworkSpec(layers=2, hidden=32, head=128), NetworkSpec(NetworkKind.gat), NetworkSpec(NetworkKind.mlp)]
-    assert [s.name for s in shapes] == ["gnn2x32h128", "gat3x64", "mlp256"]
-    assert [NetworkSpec.parse(s.name) for s in shapes] == shapes
-    with pytest.raises(ValueError, match="not a network"):
-        NetworkSpec.parse("gnn2")
+def test_a_network_name_says_its_whole_shape():
+    shapes = [
+        NetworkSpec(layers=2, hidden=32, headWidth=128),
+        NetworkSpec(layers=2, hidden=64, headWidth=128, headLayers=3),
+        NetworkSpec(NetworkKind.gat),
+        NetworkSpec(NetworkKind.mlp),
+    ]
+    assert [s.name for s in shapes] == ["gnn2x32h128", "gnn2x64h128x3", "gat3x64", "mlp256"]
 
 
 def test_a_checkpoint_without_its_network_shape_fails_to_load(env, tmp_path):
@@ -200,14 +208,14 @@ def test_a_checkpoint_file_keeps_its_keys(env, tmp_path):
     path = tmp_path / "ck.pt"
     Checkpoint.new(Side.police, NetworkSpec(NetworkKind.gat, hidden=8, layers=1), {"run": "r"}).save(path)
     saved = torch.load(path)
-    assert set(saved) == {"side", "net", "hidden", "layers", "head", "actor", "critic", "meta"}
-    shape = (saved["side"], saved["net"], saved["hidden"], saved["layers"], saved["head"])
-    assert shape == ("police", "gat", 8, 1, 0) and saved["meta"] == {"run": "r"}
+    assert set(saved) == {"side", "net", "hidden", "layers", "head", "headLayers", "actor", "critic", "meta"}
+    shape = (saved["side"], saved["net"], saved["hidden"], saved["layers"], saved["head"], saved["headLayers"])
+    assert shape == ("police", "gat", 8, 1, 0, 2) and saved["meta"] == {"run": "r"}
 
 
-@pytest.mark.parametrize("side", [Side.jack, Side.police])
-def test_wide_heads_act_legally_and_round_trip_a_checkpoint(env, side, tmp_path):
-    network = NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, head=24)
+@pytest.mark.parametrize(("side", "headLayers"), [(Side.jack, 2), (Side.police, 2), (Side.jack, 3), (Side.police, 3)])
+def test_wide_heads_act_legally_and_round_trip_a_checkpoint(env, side, headLayers, tmp_path):
+    network = NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, headWidth=24, headLayers=headLayers)
     actor, critic = network.build(side, env.observation_space(side), int(env.action_space(side).n))
     obs = observeTurn(env, side)
     logits, _ = actor(batch(obs))
@@ -226,8 +234,28 @@ def test_the_small_heads_keep_their_weights_names_and_a_checkpoint_without_a_hea
     path = tmp_path / "old.pt"
     small.save(path)
     saved = torch.load(path)
-    del saved["head"]
+    del saved["head"], saved["headLayers"]
     torch.save(saved, path)
     old = Checkpoint.load(path)
-    assert old.network.head == 0
+    assert old.network.headWidth == 0
     old.networks()  # the saved weights fit the small heads
+
+
+def test_a_checkpoint_with_wide_heads_and_no_head_layers_has_two(tmp_path):
+    # the police size experiment's checkpoints, saved before the head layers
+    wide = Checkpoint.new(Side.police, NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, headWidth=16), {})
+    assert {"spotHead.4.weight", "value.4.weight"} <= {*wide.actor, *wide.critic}  # 2 hidden layers, then the output
+    path = tmp_path / "old.pt"
+    wide.save(path)
+    saved = torch.load(path)
+    del saved["headLayers"]
+    torch.save(saved, path)
+    old = Checkpoint.load(path)
+    assert old.network == NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, headWidth=16, headLayers=2)
+    old.networks()
+
+
+def test_a_head_has_as_many_hidden_layers_as_it_says():
+    deep = Checkpoint.new(Side.jack, NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, headWidth=16, headLayers=3), {})
+    hidden = [key for key in deep.actor if key.startswith("spotHead.") and key.endswith(".weight")]
+    assert len(hidden) == 4  # 3 hidden layers and the output

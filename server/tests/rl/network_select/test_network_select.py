@@ -15,8 +15,10 @@ from rl.checkpoint import Checkpoint
 from rl.paths import SERVER
 from rl.side import Side
 from tests.rl.fixed_policy import FixedPolicy
+from training import paths
 from training.imitation.imitation_result import ImitationResult
 from training.league.match_result import MatchResult
+from training.network_select import network_select
 from training.network_select.__main__ import configOf, parseArgs
 from training.network_select.candidate_grid import candidateGrid
 from training.network_select.network_select import NetworkSelect
@@ -258,3 +260,10 @@ def test_the_repos_network_select_config_is_a_selection():
     settings = (loaded.games, loaded.epsilon, loaded.finalists, loaded.dropAfter, loaded.stableRounds)
     assert settings == (40, 0.2, 3, 2, 2)
     assert len(loaded.imports) == 2
+
+
+def test_the_selections_results_are_kept_apart_from_its_code():
+    # results in the package's folder would be left out of every push, the code with them
+    code = Path(network_select.__file__).parent
+    assert paths.NETWORK_SELECTIONS.resolve() != code.resolve()
+    assert not paths.NETWORK_SELECTIONS.resolve().is_relative_to(code.resolve())

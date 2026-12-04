@@ -259,3 +259,20 @@ def test_a_head_has_as_many_hidden_layers_as_it_says():
     deep = Checkpoint.new(Side.jack, NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, headWidth=16, headLayers=3), {})
     hidden = [key for key in deep.actor if key.startswith("spotHead.") and key.endswith(".weight")]
     assert len(hidden) == 4  # 3 hidden layers and the output
+
+
+@pytest.mark.parametrize("side", [Side.jack, Side.police])
+@pytest.mark.parametrize(
+    "network",
+    [
+        NetworkSpec(NetworkKind.gnn, hidden=8, layers=0, headWidth=8),  # the sparse mean has no meta version
+        NetworkSpec(NetworkKind.gat, hidden=8, layers=1),
+        NetworkSpec(NetworkKind.mlp, hidden=8),
+    ],
+)
+def test_a_network_makes_its_inputs_where_its_weights_are(env, side, network):
+    # PyTorch's meta device stands in for a GPU: an input left on the CPU fails
+    actor, critic = network.build(side, env.observation_space(side), int(env.action_space(side).n))
+    obs = batch(observeTurn(env, side))
+    logits, _ = actor.to("meta")(obs)
+    assert logits.device.type == "meta" and critic.to("meta")(obs).device.type == "meta"

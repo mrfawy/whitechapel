@@ -1,7 +1,7 @@
 from torch import nn
 
 from rl.networks.mlp import mlp
-from rl.networks.tensors import flatten, inputSize
+from rl.networks.tensors import deviceOf, flatten, inputSize
 
 
 class Critic(nn.Module):
@@ -13,4 +13,4 @@ class Critic(nn.Module):
         self.net = mlp(inputSize(observationSpace, privileged=True), 1, hidden)
 
     def forward(self, obs, **kwargs):
-        return self.net(flatten(obs, privileged=True))
+        return self.net(flatten(obs, privileged=True, device=deviceOf(self)))

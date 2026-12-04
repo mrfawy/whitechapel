@@ -5,6 +5,7 @@ from rl.networks.gnn.aggregation import Aggregation
 from rl.networks.gnn.graph_net import GraphNet
 from rl.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
 from rl.networks.mlp import mlp
+from rl.networks.tensors import deviceOf
 
 
 class GraphCritic(nn.Module):
@@ -32,6 +33,6 @@ class GraphCritic(nn.Module):
         )
 
     def forward(self, obs, **kwargs):
-        spots, crossings, globals_ = nodeInputs(obs, privileged=True)
+        spots, crossings, globals_ = nodeInputs(obs, privileged=True, device=deviceOf(self))
         h = self.net(spots, crossings, globals_)
         return self.value(torch.cat([pool(h), globals_], dim=1))

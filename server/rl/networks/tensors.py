@@ -6,9 +6,14 @@ import torch
 MASKED = -1e9  # logit for illegal actions: probability ~0, no NaN in the entropy
 
 
-def asTensor(x) -> torch.Tensor:
-    """A float tensor from a numpy array, a tensor or a list."""
-    return torch.as_tensor(np.asarray(x) if not torch.is_tensor(x) else x, dtype=torch.float32)
+def asTensor(x, device: torch.device | None = None) -> torch.Tensor:
+    """A float tensor from a numpy array, a tensor or a list, on `device` (the CPU by default)."""
+    return torch.as_tensor(np.asarray(x) if not torch.is_tensor(x) else x, dtype=torch.float32, device=device)
+
+
+def deviceOf(module: torch.nn.Module) -> torch.device:
+    """Where a network's weights are: its inputs are made there."""
+    return next(module.parameters()).device
 
 
 def batch(obs):
@@ -18,15 +23,15 @@ def batch(obs):
     return np.asarray(obs)[None]
 
 
-def flatten(obs, privileged: bool = False) -> torch.Tensor:
-    """Per-node tables and globals -> one vector per sample."""
+def flatten(obs, privileged: bool = False, device: torch.device | None = None) -> torch.Tensor:
+    """Per-node tables and globals -> one vector per sample, on `device`."""
     o = obs["observation"]
-    parts = [asTensor(o["spots"]).flatten(1), asTensor(o["crossings"]).flatten(1), asTensor(o["globals"])]
+    parts = [asTensor(o[k], device).flatten(1) for k in ("spots", "crossings")] + [asTensor(o["globals"], device)]
     if privileged and "privileged" in o:
         p = o["privileged"]
         # sorted keys, gymnasium's Dict order; nodeInputs takes PRIVILEGED's order
         # instead. Both orders are baked into trained weights: keep each as it is.
-        parts += [asTensor(p[k]) for k in sorted(p)]
+        parts += [asTensor(p[k], device) for k in sorted(p)]
     return torch.cat(parts, dim=1)
 
 

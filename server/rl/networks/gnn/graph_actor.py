@@ -8,7 +8,7 @@ from rl.networks.gnn.aggregation import Aggregation
 from rl.networks.gnn.graph_net import GraphNet
 from rl.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
 from rl.networks.mlp import mlp
-from rl.networks.tensors import MASKED, asTensor
+from rl.networks.tensors import MASKED, asTensor, deviceOf
 from rl.side import Side
 
 
@@ -53,7 +53,8 @@ class GraphActor(nn.Module):
             self.spotHead = nodeScorer(2)  # search, arrest at this spot (PoliceActionKind)
 
     def forward(self, obs, state: Any | None = None, info: Any | None = None):
-        spots, crossings, globals_ = nodeInputs(obs, privileged=False)
+        device = deviceOf(self)
+        spots, crossings, globals_ = nodeInputs(obs, privileged=False, device=device)
         h = self.net(spots, crossings, globals_)
         S = self.net.S
         hs, hc = h[:, :S], h[:, S:]
@@ -62,5 +63,5 @@ class GraphActor(nn.Module):
             logits = torch.cat([perSpot, self.globalHead(torch.cat([pool(h), globals_], dim=1))], dim=1)
         else:
             logits = torch.cat([self.crossingHead(hc).squeeze(2), perSpot], dim=1)
-        mask = asTensor(obs["action_mask"]) > 0
+        mask = asTensor(obs["action_mask"], device) > 0
         return logits.masked_fill(~mask, MASKED), state

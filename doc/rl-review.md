@@ -560,7 +560,7 @@ What a change means for training:
 ## 13. Later
 
 - **Layers:** 2 against 3 message-passing layers, at equal experience (R3).
-- **Training on a GPU:** a cloud machine with a GPU takes only Docker images. The training image can carry the CUDA build of torch ([training manual](training-manual.md) section 10), but the training still runs the networks on the CPU; moving the networks and their inputs to the GPU comes next. The game itself (and the police belief) stays on the CPU, so the GPU speeds up the learning updates, which dominate with attention networks.
+- **Training on a GPU:** a cloud machine with a GPU takes only Docker images; the training image carries the CUDA build of torch ([training manual](training-manual.md) section 10). A learner trains on the GPU whenever the machine has one (PPO and imitation alike): its networks are moved there, and each network makes its inputs where its weights are. The game itself (and the police belief) and the players in the env workers stay on the CPU, so the GPU speeds up the learning updates, which dominate with wide or attention networks. Checkpoints are saved from the CPU, so they load anywhere.
 - **Jack's own setup choices:** where and when to kill (section 6, "Missing decision").
 - **Learning the belief:** a network that reads the game's events and learns its own belief, instead of being given the filter's (R3, option B). Harder to train; only if the given belief limits the police.
 - **Recurrent networks,** to notice an opponent's habits within a game.

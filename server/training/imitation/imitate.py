@@ -20,6 +20,7 @@ from rl.checkpoint import Checkpoint
 from rl.networks import NetworkSpec
 from rl.reward_config import RewardConfig
 from rl.side import Side
+from training.device import trainingDevice
 from training.imitation.demonstrations import Demonstrations
 from training.imitation.imitation_result import ImitationResult
 from training.imitation.imitation_stage import ImitationStage
@@ -61,7 +62,9 @@ def learn(
     torch.manual_seed(seed)
     training, holdout = demonstrations.split(HOLDOUT, seed)
     checkpoint = Checkpoint.new(side, network, {})
+    device = trainingDevice()
     actor, critic = checkpoint.networks()
+    actor, critic = actor.to(device), critic.to(device)
     optimizer = torch.optim.Adam([*actor.parameters(), *critic.parameters()], lr=LEARNING_RATE)
     rng = np.random.default_rng(seed)
     agreed = 0.0
@@ -72,8 +75,8 @@ def learn(
         for observations, actions, returns in training.batches(BATCH, rng):
             logits, _ = actor(observations)
             values = critic(observations).squeeze(-1)
-            move = functional.cross_entropy(logits, torch.as_tensor(actions))
-            value = functional.mse_loss(values, torch.as_tensor(returns))
+            move = functional.cross_entropy(logits, torch.as_tensor(actions, device=device))
+            value = functional.mse_loss(values, torch.as_tensor(returns, device=device))
             optimizer.zero_grad()
             (move + VALUE_WEIGHT * value).backward()
             optimizer.step()
@@ -103,7 +106,7 @@ def agreement(actor: torch.nn.Module, holdout: Demonstrations) -> float:
     with torch.no_grad():
         for observations, actions, _ in holdout.batches(BATCH):
             logits, _ = actor(observations)
-            same += int((logits.argmax(dim=1).numpy() == actions).sum())
+            same += int((logits.argmax(dim=1).cpu().numpy() == actions).sum())
     return same / max(1, len(holdout))
 
 

@@ -11,17 +11,17 @@ def pool(h: torch.Tensor) -> torch.Tensor:
     return torch.cat([h.mean(dim=1), h.max(dim=1).values], dim=1)
 
 
-def nodeInputs(obs, privileged: bool):
-    """(spots, crossings, globals) tensors; with `privileged`, the hidden truth
-    (rl.encoding.PRIVILEGED: Jack's true spot, his hideout and the distances to
-    them) becomes extra spot features (critic only)."""
+def nodeInputs(obs, privileged: bool, device: torch.device | None = None):
+    """(spots, crossings, globals) tensors on `device`; with `privileged`, the
+    hidden truth (rl.encoding.PRIVILEGED: Jack's true spot, his hideout and the
+    distances to them) becomes extra spot features (critic only)."""
     o = obs["observation"]
-    spots, crossings, globals_ = asTensor(o["spots"]), asTensor(o["crossings"]), asTensor(o["globals"])
+    spots, crossings, globals_ = (asTensor(o[k], device) for k in ("spots", "crossings", "globals"))
     if privileged and "privileged" in o:
         p = o["privileged"]
         # PRIVILEGED's order (tensors.flatten sorts the keys instead); both orders
         # are baked into trained weights: keep each as it is
-        spots = torch.cat([spots] + [asTensor(p[k])[..., None] for k in PRIVILEGED], dim=2)
+        spots = torch.cat([spots] + [asTensor(p[k], device)[..., None] for k in PRIVILEGED], dim=2)
     return spots, crossings, globals_
 
 

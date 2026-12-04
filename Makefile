@@ -48,7 +48,7 @@ TRAINING := $(REMOTE):$(REMOTE_DIR)/server/training
 # code only: what training produces stays there, and a push never deletes it
 PUSH_EXCLUDES := --exclude .git --exclude .env --exclude .pytest_cache --exclude __pycache__ --exclude server/.venv \
 	--exclude server/training/logs --exclude server/training/checkpoints --exclude server/training/leagues \
-	--exclude server/training/curricula --exclude server/training/experiments --exclude server/training/network_select --exclude client/node_modules --exclude client/build --exclude research
+	--exclude server/training/curricula --exclude server/training/experiments --exclude server/training/network_selections --exclude client/node_modules --exclude client/build --exclude research
 # each league's deploy/ and report/ folders, not its runs
 PULL_LOOKS := rsync -azm --include '*/' --include 'deploy/***' --include 'report/***' --exclude '*' \
 	$(TRAINING)/leagues server/training/
@@ -83,7 +83,7 @@ remote-network-select: ## Copy server/config/ there, then run (or resume) make n
 		uv run --group train python -m tasks.tmux_session start network-select make network-select TB_HOST=0.0.0.0'
 
 remote-pull: ## Copy every training result back: whole league folders, warm-ups, network selections, runs by hand, logs
-	rsync -az $(TRAINING)/leagues $(TRAINING)/curricula $(TRAINING)/network_select $(TRAINING)/checkpoints $(TRAINING)/logs server/training/
+	rsync -az $(TRAINING)/leagues $(TRAINING)/curricula $(TRAINING)/network_selections $(TRAINING)/checkpoints $(TRAINING)/logs server/training/
 
 tunnel: ## The training machine's TensorBoard at http://localhost:TUNNEL_PORT (Ctrl-C closes it)
 	@echo "TensorBoard of $(REMOTE): http://localhost:$(TUNNEL_PORT)"

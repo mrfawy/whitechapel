@@ -13,12 +13,6 @@ from rl.policies import make
 from rl.side import Side
 from training import paths, train
 from training.curriculum.stages import WARM_UP
-from training.network_select.candidate import Candidate
-from training.network_select.copy_record import CopyRecord
-from training.network_select.network_select_config import NetworkSelectConfig
-from training.network_select.network_select_report import networkSelectReport
-from training.network_select.round_record import RoundRecord
-from training.network_select.training_record import TrainingRecord
 from training.imitation.imitation_stage import ImitationStage
 from training.imitation.imitator import Imitator
 from training.imitation.shared_demonstrations import SharedDemonstrations
@@ -31,6 +25,12 @@ from training.league.matches import playJobs
 from training.league.models import Role
 from training.league.policy_maker import PolicyMaker
 from training.league.run_job import RunJob
+from training.network_select.candidate import Candidate
+from training.network_select.copy_record import CopyRecord
+from training.network_select.network_select_config import NetworkSelectConfig
+from training.network_select.network_select_report import networkSelectReport
+from training.network_select.round_record import RoundRecord
+from training.network_select.training_record import TrainingRecord
 from training.ppo_config import PPOConfig
 from training.train_config import TrainConfig
 from training.trainer import Trainer
@@ -39,7 +39,7 @@ log = logging.getLogger(__name__)
 
 
 class NetworkSelect:
-    """Runs a NetworkSelectConfig in its folder (training/network_select/<name>/):
+    """Runs a NetworkSelectConfig in its folder (training/network_selections/<name>/):
 
     1. every candidate's warm-up copy, all of a side from the same recording;
     2. round 0: every Jack plays every police candidate, and the payoff
@@ -67,7 +67,7 @@ class NetworkSelect:
         self.config = config
         self.imitator = SharedDemonstrations() if imitator is None else imitator
         self.trainer, self.matches, self.makePolicy = trainer, matches, makePolicy
-        self.folder = (paths.NETWORK_SELECT if root is None else Path(root)) / config.name
+        self.folder = (paths.NETWORK_SELECTIONS if root is None else Path(root)) / config.name
 
     def warmUpPath(self, candidate: Candidate) -> Path:
         return self.folder / "warm-up" / f"{candidate.id}.pt"

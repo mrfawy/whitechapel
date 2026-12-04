@@ -34,7 +34,7 @@ def main(argv: list[str] | None = None) -> None:
         if args.report:
             print(selection.writeReport())
             return
-        with logToFile(paths.NETWORK_SELECT / args.name / "network_select.log"):
+        with logToFile(paths.NETWORK_SELECTIONS / args.name / "network_select.log"):
             selection.run()
     except ValueError as e:
         raise SystemExit(str(e)) from e
@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> None:
 def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
     d = NetworkSelectConfig
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--name", required=True, help="its folder: training/network_select/<name>/")
+    p.add_argument("--name", required=True, help="its folder: training/network_selections/<name>/")
     p.add_argument(
         "--imports", nargs="*", default=[], help="earlier networks: a side's is its candidates' teacher (else its bot)"
     )

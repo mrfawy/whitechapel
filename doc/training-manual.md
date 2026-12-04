@@ -200,7 +200,7 @@ That difference is the run's **gain**. Two 100-game evaluations differ by up to 
 
 Separate from leagues: a network selection compares candidate networks for both sides by playing them against each other, before a league commits to one (rl-review "Where we are"). It's described by `server/config/network_select.toml`:
 
-- `name`: its folder, `server/training/network_select/<name>/`. The same name resumes it; other candidates need a new name.
+- `name`: its folder, `server/training/network_selections/<name>/`. The same name resumes it; other candidates need a new name.
 - `[jack]` and `[police]`: the candidates, every combination of the values listed (`layers = [2, 3]` with `hidden = [64, 128]` is 4 candidates), with the keys of `league.toml`'s tables.
 - `imports`: a side's import is its candidates' teacher in the warm-up (its bot without one).
 - `games`: per pairing of the payoff matrix. `budget`: decisions every candidate still in trains each round. `epsilon`: the share of each side's opponent mix spread evenly over its candidates.
@@ -217,7 +217,7 @@ Its folder holds `report.txt` (each candidate's win rate against the other side'
 | `make network-select` | runs it here, or resumes it; `ARGS=--report` prints its report |
 | `make remote-network-select` | copies `server/config/` to the training machine and runs it there in tmux, session `network-select` |
 
-Its report on the training machine: `server/training/network_select/<name>/report.txt` there (`make remote-pull` copies the folders back).
+Its report on the training machine: `server/training/network_selections/<name>/report.txt` there (`make remote-pull` copies the folders back).
 
 ## 9. Pitfalls
 

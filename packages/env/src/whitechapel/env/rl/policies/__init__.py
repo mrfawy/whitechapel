@@ -12,7 +12,7 @@ and `reads`. Scripted rules and trained networks are interchangeable:
 
 `make(side, name)` turns a scripted policy's name ("evasive") into a policy. A
 trained network is a policy too (agents/trained_policy.py): `agents.makePolicy`
-takes a name or a checkpoint path, as `--police`, `jack` in config/play.toml etc. do.
+takes a name or a checkpoint path, as `--police`, `jack` in packages/ui/config/play.toml etc. do.
 """
 
 from whitechapel.env.rl.policies.base import Policy

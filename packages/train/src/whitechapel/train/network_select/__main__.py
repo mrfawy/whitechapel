@@ -1,5 +1,5 @@
 """Run a network selection (train/network_select/): `make network-select` runs
-the one config/network_select.toml describes, `make network-select ARGS=--report`
+the one packages/train/config/network_select.toml describes, `make network-select ARGS=--report`
 prints its report. It resumes where it stopped.
 
 Each side's candidates are every combination of the values its table ([jack]
@@ -11,8 +11,8 @@ for every candidate):
     hidden = [64, 128]
     head-width = 64
 
-    uv run --all-packages python -m whitechapel.train.network_select --config config/network_select.toml
-    uv run --all-packages python -m whitechapel.train.network_select --config config/network_select.toml --report
+    make network-select                  # packages/train/config/network_select.toml
+    make network-select ARGS=--report
 
 (the config file names the game: game = "whitechapel")
 """

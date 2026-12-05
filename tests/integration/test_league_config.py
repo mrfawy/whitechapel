@@ -1,4 +1,4 @@
-"""The repository's league config (config/league.toml): the league
+"""The repository's league config (packages/train/config/league.toml): the league
 command reads it as it is, on the game it names (Whitechapel)."""
 
 from pathlib import Path
@@ -14,7 +14,7 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     runs, warmUps = [], []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
-    file = Path(__file__).resolve().parents[2] / "config" / "league.toml"
+    file = Path(__file__).resolve().parents[2] / "packages" / "train" / "config" / "league.toml"
     cli.main(["--config", str(file), "--generations", "1"])  # the file names the game, as in make league
     ((config, generations),) = runs
     [(curriculum, networks, imports, _)] = warmUps

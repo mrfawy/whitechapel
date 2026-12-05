@@ -2,7 +2,7 @@
 side's sensible bot, or the side's import (an earlier league's best main), before
 the league. The other side's imports join the bots it plays against.
 
-`make league` and `make warmup` make the warm-up config/league.toml names; this
+`make league` and `make warmup` make the warm-up packages/train/config/league.toml names; this
 command makes one by hand:
 
     uv run --all-packages python -m whitechapel.train.curriculum --game whitechapel \\

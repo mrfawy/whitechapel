@@ -20,7 +20,7 @@ from whitechapel.train.train_request import TrainRequest
 
 GAME = WhitechapelGame()
 GAME_OPTION = ["--game", "whitechapel"]
-CONFIG = Path(__file__).resolve().parents[2] / "config"  # the repository's config files
+CONFIG = Path(__file__).resolve().parents[2] / "packages" / "train" / "config"  # the trainer's config files
 
 
 def config(name: str) -> str:

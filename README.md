@@ -39,22 +39,22 @@ The Python code is a [uv](https://docs.astral.sh/uv/) workspace (`pyproject.toml
 | `packages/toy` (`whitechapel.toy`) | a toy game for the trainer's tests |
 | `packages/web` | the React client (npm) |
 
-The settings of the commands are in `config/`; what training produces goes to `training/`.
+Each package keeps the settings of its commands in its own `config/` (the trainer's in `packages/train/config/`, the pygame board's in `packages/ui/config/`); what training produces goes to `training/`.
 
 ```bash
 make setup             # every package (CPU torch included) and the React client's dependencies
 make test              # run the tests
 make run-server        # game server (with make run-client for the React client)
-make league            # the warm-up, then the self-play league (config/league.toml); resumes after a crash
+make league            # the warm-up, then the self-play league (packages/train/config/league.toml); resumes after a crash
 make league-status     # the league's players and ratings, with checkpoint paths
 make league-report     # the league's progress plots and a verdict: still learning, or stalling?
-make train             # train one side against one opponent by hand (config/train.toml)
-make play              # watch a game on the pygame board, or assist at a physical board (config/play.toml)
+make train             # train one side against one opponent by hand (packages/train/config/train.toml)
+make play              # watch a game on the pygame board, or assist at a physical board (packages/ui/config/play.toml)
 make tensorboard       # training curves at http://localhost:6006
 make help              # every task
 ```
 
-The training and play commands take no arguments: their settings are in `config/<command>.toml`, and `ARGS` adds a flag for one run (`make league ARGS="--envs 2"`; `ARGS=--help` lists them). This machine's settings (the training machine, TensorBoard's port) go in `.env` (see `.env.example`).
+The training and play commands take no arguments: their settings are in their package's `config/<command>.toml`, and `ARGS` adds a flag for one run (`make league ARGS="--envs 2"`; `ARGS=--help` lists them). This machine's settings (the training machine, TensorBoard's port) go in `.env` (see `.env.example`).
 
 Taking over the training? [`doc/training-manual.md`](doc/training-manual.md) walks through it: setting up a league (from an earlier league's picks too), running it on the training machine, following its progress, and taking its result.
 

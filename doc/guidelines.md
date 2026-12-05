@@ -11,7 +11,7 @@ How code in this repository is written. Every change follows them, so the code s
 
 ## Layout
 
-- **A uv workspace of small packages, one job each**, under `packages/<name>/`: its `pyproject.toml`, its code in `src/whitechapel/<name>/`, its tests in `tests/`. They share one namespace, `whitechapel` (no `src/whitechapel/__init__.py`), one lock and one configuration (the root `pyproject.toml`).
+- **A uv workspace of small packages, one job each**, under `packages/<name>/`: its `pyproject.toml`, its code in `src/whitechapel/<name>/`, its tests in `tests/`, and the settings of its commands in `config/<command>.toml` (only its own: nothing collects every package's settings in one place). They share one namespace, `whitechapel` (no `src/whitechapel/__init__.py`), one lock and one configuration (the root `pyproject.toml`).
 
   | Package | Its job |
   |---|---|

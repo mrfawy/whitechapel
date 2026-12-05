@@ -1,6 +1,6 @@
 """The pygame client (doc/rl-review.md R12).
 
-    make play                      # the game config/play.toml describes
+    make play                      # the game packages/ui/config/play.toml describes
     make play ARGS="--seed 3"      # a flag for this game only, over the file's
 
 watch: two policies (bots or checkpoints) play each other on the board; pause,

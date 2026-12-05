@@ -5,7 +5,7 @@ Every league's first side (Whitechapel: Jack) plays every league's second side
 rate. Read it by column: against the same second side, the better first side
 wins more; by row: against the same first side, the better second side lets it
 win less. The picks come from `make remote-best` (training/leagues/<league>/deploy/).
-`make showdown` plays the leagues config/showdown.toml names.
+`make showdown` plays the leagues packages/train/config/showdown.toml names.
 """
 
 import argparse
@@ -37,7 +37,7 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--seed", type=int, default=0, help="the first game's seed; every pair plays the same games")
     args = parseWithConfig(p, argv)
     if not args.leagues:
-        p.error("no leagues: name them in config/showdown.toml (leagues = [...]) or with --leagues")
+        p.error("no leagues: name them in packages/train/config/showdown.toml (leagues = [...]) or with --leagues")
     return args
 
 

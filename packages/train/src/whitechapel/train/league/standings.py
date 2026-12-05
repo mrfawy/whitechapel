@@ -9,7 +9,7 @@ def standings(registry: Registry, sides: tuple[Side, Side]) -> str:
     """The population, best first per side: each player's rating (its win rate
     against the other side's equilibrium mix), its weight in its own side's mix,
     its worst case (lowest win rate against any opponent), its role, and the
-    checkpoint path (to play it, e.g. in config/play.toml); then each side's best
+    checkpoint path (to play it, e.g. in packages/ui/config/play.toml); then each side's best
     mains for deployment (train/league/deployment.py)."""
     first, second = sides
     firsts, seconds = registry.players(first), registry.players(second)

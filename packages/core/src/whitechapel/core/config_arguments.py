@@ -1,4 +1,4 @@
-"""A command's options read from a TOML file (config/<command>.toml), so
+"""A command's options read from a TOML file (its package's config/<command>.toml), so
 that `make league` needs nothing typed: the file holds what differs from the
 defaults, and the defaults stay in the code that owns them.
 

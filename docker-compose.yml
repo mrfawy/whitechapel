@@ -1,5 +1,5 @@
 # The game: docker compose up (server, client).
-# Training on this machine: make docker-run ARGS=league (its settings: config/league.toml)
+# Training on this machine: make docker-run ARGS=league (its settings: packages/train/config/league.toml)
 # (CPU torch; for a GPU machine build the image with make docker-train TORCH=gpu, doc/training-manual.md section 10)
 
 services:
@@ -35,7 +35,7 @@ services:
     ports:
       - "${TB_PORT:-6006}:6006"  # TensorBoard, on this machine at port TB_PORT
     volumes:  # the settings, live; what training produces lands where it does outside Docker
-      - ./config:/app/config
+      - ./packages/train/config:/app/packages/train/config
       - ./training/checkpoints:/app/training/checkpoints
       - ./training/logs:/app/training/logs
       - ./training/leagues:/app/training/leagues

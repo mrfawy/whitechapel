@@ -1,6 +1,6 @@
 """Run the self-play league (doc/rl-review.md R6.3), or look at it.
 
-`make league` runs the league that config/league.toml describes: first its
+`make league` runs the league that packages/train/config/league.toml describes: first its
 warm-up, if it isn't made yet, then the league, forever by default. It resumes
 where it stopped. The other targets act on the same league:
 

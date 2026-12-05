@@ -35,7 +35,7 @@ CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "100",
 
 
 # ---------- training: the warm-up and the league ----------
-# Run it like make at the repository's root: docker run whitechapel-train league (its settings: config/league.toml)
+# Run it like make at the repository's root: docker run whitechapel-train league (its settings: packages/train/config/league.toml)
 FROM base AS train
 # TORCH=gpu: the CUDA build (the host needs the NVIDIA driver and container toolkit; docker run --gpus all)
 # TORCH=cpu: the CPU build, as on this machine and srv

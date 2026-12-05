@@ -2,7 +2,7 @@
 name = "whitechapel-api"
 version = "0.1.0"
 description = "The game server for the web client: Flask-SocketIO rooms that play sessions"
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.11"
 dependencies = [
     "whitechapel-env",
     "whitechapel-play",

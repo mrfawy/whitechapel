@@ -3,13 +3,13 @@ name = "whitechapel-train"
 version = "0.1.0"
 description = "The trainer: PPO runs, the warm-up curriculum, imitation, the self-play league, network selection"
 readme = "README.md"
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.11"
 dependencies = [
     "whitechapel-agents",
     "whitechapel-core",
     "gymnasium>=0.28",
     "matplotlib>=3.8",  # the league's progress plots
-    "numpy>=1.26,<2",
+    "numpy>=1.26",
     "scipy>=1.11",  # the league's Nash solver
     "sqlalchemy>=2.0",
     "tensorboard>=2.16",

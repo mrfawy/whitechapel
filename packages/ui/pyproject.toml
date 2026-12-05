@@ -2,7 +2,7 @@
 name = "whitechapel-ui"
 version = "0.1.0"
 description = "The pygame board: watch a game, or get suggestions at a physical board"
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.11"
 dependencies = [
     "whitechapel-agents",
     "whitechapel-core",

@@ -6,7 +6,8 @@ How code in this repository is written. Every change follows them, so the code s
 
 - `make lint` gives 0 errors and 0 warnings (ruff lint and format, pyright).
 - `make test` passes (`make test-fast` while working; CI runs both lint and tests on every pull request).
-- `make test-env` passes when a change touches `core` or `env`: they install alone in other projects, without torch, with the newest dependencies they allow (CI runs it on Python 3.11 to 3.13). Their `pyproject.toml` pins only what is known to break.
+- `make test-env` passes when a change touches `core` or `env`: they install alone in other projects, without torch, with the newest dependencies they allow (CI runs it on Python 3.11 to 3.13).
+- **One set of dependency ranges.** Every package declares the same Python and dependency ranges, with no upper bound unless something is known to break; the one `uv.lock` fixes the versions every package and machine uses.
 - Work happens on a feature branch, merged into `dev` through a pull request.
 
 ## Layout

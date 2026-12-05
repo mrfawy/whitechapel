@@ -5,7 +5,7 @@
 name = "whitechapel"
 version = "0.1.0"
 description = "Letters from Whitechapel: rules engine, AI training, game server and clients"
-requires-python = ">=3.11,<3.12"
+requires-python = ">=3.11"
 dependencies = []
 
 [dependency-groups]

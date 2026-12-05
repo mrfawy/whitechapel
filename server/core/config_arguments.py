@@ -25,19 +25,14 @@ def parseWithConfig(parser: argparse.ArgumentParser, argv: list[str] | None = No
     """Parse `argv` with `parser`, after the options of the file named by --config."""
     parser.add_argument("--config", type=Path, default=None, help=CONFIG_HELP)
     typed = sys.argv[1:] if argv is None else list(argv)
-    finder = argparse.ArgumentParser(add_help=False)
-    finder.add_argument("--config", type=Path, default=None)
-    found, _ = finder.parse_known_args(typed)
-    if found.config is None:
-        return parser.parse_args(typed)
-    try:
-        fromFile = configArguments(tomllib.loads(found.config.read_text()))
-    except (OSError, tomllib.TOMLDecodeError, ValueError) as e:
-        parser.error(f"{found.config}: {e}")
-    _, unknown = parser.parse_known_args(fromFile)
+    config, fromFile = _fromFile(parser, typed)
+    # the file's options are checked with the typed ones: an option the command
+    # requires may be typed instead of in the file
+    _, unknown = parser.parse_known_args(fromFile + typed)
+    unknown = [argument for argument in unknown if argument in fromFile]
     keys = [argument.removeprefix("--").split("=")[0] for argument in unknown if argument.startswith("--")]
     if unknown:
-        parser.error(f"{found.config}: no such option: {', '.join(keys) or ' '.join(unknown)} (see --help)")
+        parser.error(f"{config}: no such option: {', '.join(keys) or ' '.join(unknown)} (see --help)")
     return parser.parse_args(fromFile + typed)
 
 
@@ -48,15 +43,24 @@ def knownWithConfig(parser: argparse.ArgumentParser, argv: list[str] | None = No
     sides and settings become options)."""
     typed = sys.argv[1:] if argv is None else list(argv)
     parser.add_argument("--config", type=Path, default=None)
-    found, _ = parser.parse_known_args(typed)
-    fromFile: list[str] = []
-    if found.config is not None:
-        try:
-            fromFile = configArguments(tomllib.loads(found.config.read_text()))
-        except (OSError, tomllib.TOMLDecodeError, ValueError) as e:
-            parser.error(f"{found.config}: {e}")
+    _, fromFile = _fromFile(parser, typed)
     known, _ = parser.parse_known_args(fromFile + typed)
     return known
+
+
+def _fromFile(parser: argparse.ArgumentParser, typed: list[str]) -> tuple[Path | None, list[str]]:
+    """The file --config names, and the arguments its options stand for. The
+    file is found with a parser of its own: an option `parser` requires may be
+    in the file."""
+    finder = argparse.ArgumentParser(add_help=False)
+    finder.add_argument("--config", type=Path, default=None)
+    found, _ = finder.parse_known_args(typed)
+    if found.config is None:
+        return None, []
+    try:
+        return found.config, configArguments(tomllib.loads(found.config.read_text()))
+    except (OSError, tomllib.TOMLDecodeError, ValueError) as e:
+        parser.error(f"{found.config}: {e}")
 
 
 def configArguments(table: dict[str, Any], prefix: str = "") -> list[str]:

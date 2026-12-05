@@ -84,9 +84,17 @@ def test_the_known_options_come_from_the_file_and_the_typed_ones_win(tmp_path):
     assert (known.name, known.envs) == ("fast2", 2)  # the rest is left for the command's whole parser
 
 
-def test_a_required_known_option_may_come_from_the_file_alone(tmp_path):
-    # `make train` names only the config file; the game is in it
-    config = write(tmp_path, 'game = "a.module:Game"\n')
-    finder = argparse.ArgumentParser(add_help=False)
-    finder.add_argument("--game", required=True)
-    assert knownWithConfig(finder, ["--config", str(config)]).game == "a.module:Game"
+def test_an_option_the_command_requires_may_be_in_the_file_or_typed(tmp_path):
+    # make train passes only --config: the game is in the file (and found before the full parse)
+    def requiring() -> argparse.ArgumentParser:
+        p = argparse.ArgumentParser(add_help=False)
+        p.add_argument("--game", required=True)
+        p.add_argument("--envs", type=int, default=4)
+        return p
+
+    inFile = write(tmp_path, 'game = "a:B"\nenvs = 2\n')
+    assert knownWithConfig(requiring(), ["--config", str(inFile)]).game == "a:B"
+    assert parseWithConfig(requiring(), ["--config", str(inFile)]).game == "a:B"
+    without = tmp_path / "other.toml"
+    without.write_text("envs = 2\n")
+    assert parseWithConfig(requiring(), ["--config", str(without), "--game", "c:D"]).game == "c:D"

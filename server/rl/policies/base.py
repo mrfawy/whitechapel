@@ -20,7 +20,7 @@ class Policy(ABC):
     location, his hideout, the board; police: the public board and their belief).
     """
 
-    readsBelief: bool = False  # True if it reads the police belief: the env must track it
+    reads: frozenset[str] = frozenset()  # what of the env it reads (rl/reads.py): the env must run it
 
     def __init__(self, side: Side):
         self.side = Side(side)

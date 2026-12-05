@@ -1,7 +1,7 @@
 """A network selection's report: per side, each candidate's strength
 round by round, its share of the Nash mix, and what its training cost."""
 
-from rl.side import Side
+from core.side import Side
 from training.network_select.copy_record import CopyRecord
 from training.network_select.network_select_config import NetworkSelectConfig
 from training.network_select.round_record import RoundRecord
@@ -24,7 +24,10 @@ def networkSelectReport(
         f"clearly behind its side's best {config.dropAfter} rounds in a row is dropped, down to {config.finalists}",
     ]
     if rounds:
-        lines.append("Nash value (Jack's win rate, both sides at their mix): " + roundCells(r.value for r in rounds))
+        first = config.sides[0]
+        lines.append(
+            f"Nash value ({first.value}'s win rate, both sides at their mix): " + roundCells(r.value for r in rounds)
+        )
         moves = [rounds[i].movedFrom(rounds[i - 1]) for i in range(1, len(rounds))]
         if moves:
             lines.append(
@@ -32,7 +35,7 @@ def networkSelectReport(
                 + "  ".join(f"r{i} {m:.2f}" for i, m in enumerate(moves, start=1))
                 + f" (stable under {config.stableBelow} for {config.stableRounds} rounds)"
             )
-    for side in Side:
+    for side in config.sides:
         lines += ["", *sideTable(config, side, copies, rounds, trainings)]
     if rounds and rounds[-1].dropped:
         lines += ["", "dropped: " + ", ".join(f"{name} after r{n}" for name, n in rounds[-1].dropped.items())]

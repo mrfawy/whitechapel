@@ -2,8 +2,6 @@
 
 import numpy as np
 
-from rl.side import Side
-
 MARGIN = 1.96  # a 95% interval
 
 
@@ -14,16 +12,17 @@ def smoothed(mix: np.ndarray, epsilon: float) -> np.ndarray:
 
 
 def strengths(
-    wins: np.ndarray, jackNash: np.ndarray, policeNash: np.ndarray, games: int
-) -> dict[Side, tuple[np.ndarray, np.ndarray]]:
+    wins: np.ndarray, firstNash: np.ndarray, secondNash: np.ndarray, games: int
+) -> tuple[tuple[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]:
     """Each candidate's win rate against the other side's Nash mix, and the
-    95% margin of that rate from the games played (`wins[j, p]` is Jack j's
-    rate against police p, over `games` each)."""
+    95% margin of that rate from the games played: the first side's, then the
+    second's (`wins[r, c]` is the first side's candidate r's rate against the
+    second side's c, over `games` each)."""
     variance = wins * (1.0 - wins) / games
-    return {
-        Side.jack: (wins @ policeNash, MARGIN * np.sqrt(variance @ policeNash**2)),
-        Side.police: ((1.0 - wins).T @ jackNash, MARGIN * np.sqrt(variance.T @ jackNash**2)),
-    }
+    return (
+        (wins @ secondNash, MARGIN * np.sqrt(variance @ secondNash**2)),
+        ((1.0 - wins).T @ firstNash, MARGIN * np.sqrt(variance.T @ firstNash**2)),
+    )
 
 
 def moved(before: np.ndarray, after: np.ndarray) -> float:

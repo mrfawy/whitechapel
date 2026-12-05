@@ -6,6 +6,7 @@ from rl.police_action_kind import PoliceActionKind
 from rl.policies import board
 from rl.policies.base import Policy
 from rl.policies.game_view import GameView
+from rl.reads import BELIEF
 from rl.side import Side
 
 
@@ -18,7 +19,7 @@ class HeuristicPolice(Policy):
     is >= `arrestAt`; otherwise search where Jack most likely passed
     (BeliefTracker.visitedShare)."""
 
-    readsBelief = True
+    reads = frozenset({BELIEF})
     arrestAt = 0.3
 
     def __init__(self):

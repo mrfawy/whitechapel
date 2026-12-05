@@ -4,10 +4,10 @@ from rl.policies import Policy
 class FixedPolicy(Policy):
     """A policy that always plays one action and counts its episodes."""
 
-    def __init__(self, side, action, readsBelief=False):
+    def __init__(self, side, action, reads: frozenset[str] = frozenset()):
         super().__init__(side)
         self.action = action
-        self.readsBelief = readsBelief
+        self.reads = reads
         self.episodes = 0
 
     def startEpisode(self, rng):

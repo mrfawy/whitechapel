@@ -4,6 +4,7 @@
 # of the command without its dashes (make network-select ARGS=--help lists them, with the
 # defaults). (doc/rl-review.md, "Where we are"; doc/training-manual.md, section 8)
 
+game = "rl.whitechapel_game:WhitechapelGame"  # the game to train: <module>:<class> (core/game.py)
 name = "arch-3"
 # fast1's picks: each side's candidates copy its pick in the warm-up, against the other's
 imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]

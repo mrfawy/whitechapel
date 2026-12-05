@@ -1,3 +1,4 @@
+import functools
 import json
 import logging
 import shutil
@@ -9,10 +10,10 @@ import numpy as np
 
 import agents
 from agents.checkpoint import Checkpoint
-from rl.episode import Episode
-from rl.side import Side
+from core.game import Game
+from core.metrics import WIN
 from training import paths, train
-from training.curriculum.stages import WARM_UP
+from training.curriculum.stages import warmUpStage
 from training.imitation.imitation_stage import ImitationStage
 from training.imitation.imitator import Imitator
 from training.imitation.shared_demonstrations import SharedDemonstrations
@@ -42,8 +43,8 @@ class NetworkSelect:
     """Runs a NetworkSelectConfig in its folder (training/network_selections/<name>/):
 
     1. every candidate's warm-up copy, all of a side from the same recording;
-    2. round 0: every Jack plays every police candidate, and the payoff
-       matrix gives each side's Nash mix;
+    2. round 0: every candidate of the game's first side plays every one of
+       its second, and the payoff matrix gives each side's Nash mix;
     3. each round: every candidate still in trains on from its checkpoint, the
        same budget, against the other side's Nash mix (frozen at the round's
        start, with a share spread evenly); then the pairings are played again
@@ -53,20 +54,25 @@ class NetworkSelect:
 
     Every step is saved as it ends, so a stopped selection resumes at the step
     it was on. The imitator, trainer, match player and policy maker are
-    injected (tests pass fakes)."""
+    injected (tests pass fakes); the real policy maker is agents.makePolicy
+    for `game`."""
 
     def __init__(
         self,
         config: NetworkSelectConfig,
+        game: Game,
         imitator: Imitator | None = None,
         trainer: Trainer[LeagueTrainRequest] = train.run,
         matches: MatchPlayer = playJobs,
-        makePolicy: PolicyMaker = agents.makePolicy,
+        makePolicy: PolicyMaker | None = None,
         root: Path | None = None,
     ):
-        self.config = config
+        if config.sides != game.sides:
+            raise ValueError(f"network selection {config.name} is not between {game.name}'s sides")
+        self.config, self.game = config, game
         self.imitator = SharedDemonstrations() if imitator is None else imitator
-        self.trainer, self.matches, self.makePolicy = trainer, matches, makePolicy
+        self.trainer, self.matches = trainer, matches
+        self.makePolicy: PolicyMaker = makePolicy or functools.partial(agents.makePolicy, game)
         self.folder = (paths.NETWORK_SELECTIONS if root is None else Path(root)) / config.name
 
     def warmUpPath(self, candidate: Candidate) -> Path:
@@ -88,8 +94,8 @@ class NetworkSelect:
     def run(self) -> str:
         """The selection to its end; returns why it ended."""
         self.keepCandidates()
-        bySide = importsBySide(list(self.config.imports))
-        stages = {side: WARM_UP[side].withImports(side, bySide) for side in Side}
+        bySide = importsBySide(self.game, list(self.config.imports))
+        stages = {side: warmUpStage(self.game, side).withImports(side, bySide) for side in self.game.sides}
         for candidate in self.config.candidates:
             self.warmUp(candidate, stages[candidate.side])
         rounds = self.rounds()
@@ -125,7 +131,7 @@ class NetworkSelect:
             return CopyRecord.load(record)
         log.info(f"{candidate.id} ({candidate.network.name}): the warm-up copy")
         started = time.time()
-        result = self.imitator(stage, candidate.side, candidate.network, self.config.seed, out)
+        result = self.imitator(self.game, stage, candidate.side, candidate.network, self.config.seed, out)
         checkpoint = Checkpoint.load(out)
         weights = sum(t.numel() for t in [*checkpoint.actor.values(), *checkpoint.critic.values()])
         copied = CopyRecord(
@@ -148,7 +154,7 @@ class NetworkSelect:
         checkpoints = dict(last.checkpoints)
         jobs: list[RunJob] = []
         training: dict[str, Candidate] = {}
-        for side in Side:
+        for side in self.game.sides:
             opponents = config.of(side.opponent)
             weights = last.opponentMix(side.opponent, config.epsilon)
             playing = [k for k, weight in enumerate(weights) if weight > 0]
@@ -174,7 +180,7 @@ class NetworkSelect:
                     )
                 )
         log.info(f"round {number}: {len(jobs)} candidates to train, {config.budget:,} decisions each")
-        for job, result in runs.trainJobs(jobs, config.parallel, self.trainer, self.makePolicy):
+        for job, result in runs.trainJobs(self.game, jobs, config.parallel, self.trainer, self.makePolicy):
             candidate = training[job.runPrefix]
             out = self.checkpointPath(candidate, number)
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -192,13 +198,14 @@ class NetworkSelect:
         return TrainConfig(
             side=candidate.side,
             opponentLabel="nash-mix",
-            episode=Episode.game,
+            episode=self.game.episodes[-1],
             fullBudget=True,
             decisions=config.budget,
             epoch=config.budget,
             envs=config.envs,
             evalEpisodes=config.games,
             seed=config.trainSeed(number, candidate),
+            rewards=self.game.defaultRewards(),  # on the run's record
             init=last.checkpoints[candidate.id],
             ppo=PPOConfig(learningRate=config.learningRate),
         )
@@ -209,46 +216,48 @@ class NetworkSelect:
         still in, one of them trained this round, are played again."""
         config = self.config
         previous = history[-1] if history else None
-        jackIds, policeIds = (tuple(c.id for c in config.of(side)) for side in Side)
+        first, second = self.game.sides
+        firstIds, secondIds = (tuple(c.id for c in config.of(side)) for side in self.game.sides)
         dropped = dict(previous.dropped) if previous is not None else {}
         changed = (
             set(checkpoints)
             if previous is None
             else {name for name, path in checkpoints.items() if path != previous.checkpoints[name]}
         )
-        wins = np.zeros((len(jackIds), len(policeIds))) if previous is None else np.array(previous.matrix)
+        wins = np.zeros((len(firstIds), len(secondIds))) if previous is None else np.array(previous.matrix)
         played: dict[str, float] = {}
         if self.gamesPath(number).exists():
             played = json.loads(self.gamesPath(number).read_text())
         jobs: dict[MatchJob, tuple[int, int, str]] = {}
-        for j, jackId in enumerate(jackIds):
-            for p, policeId in enumerate(policeIds):
-                pairing = f"{jackId} {policeId}"
+        for r, firstId in enumerate(firstIds):
+            for c, secondId in enumerate(secondIds):
+                pairing = f"{firstId} {secondId}"
                 if pairing in played:
-                    wins[j, p] = played[pairing]
-                elif jackId not in dropped and policeId not in dropped and (jackId in changed or policeId in changed):
-                    job = MatchJob(checkpoints[jackId], checkpoints[policeId], config.games, config.matrixSeed)
-                    jobs[job] = (j, p, pairing)
+                    wins[r, c] = played[pairing]
+                elif firstId not in dropped and secondId not in dropped and (firstId in changed or secondId in changed):
+                    job = MatchJob(checkpoints[firstId], checkpoints[secondId], config.games, config.matrixSeed)
+                    jobs[job] = (r, c, pairing)
         log.info(f"round {number}: {len(jobs)} pairings to play, {config.games} games each")
-        for job, result in self.matches(list(jobs), config.envs * config.parallel):
-            j, p, pairing = jobs[job]
-            wins[j, p] = played[pairing] = result.jackScore
+        for job, result in self.matches(self.game, list(jobs), config.envs * config.parallel):
+            r, c, pairing = jobs[job]
+            wins[r, c] = played[pairing] = result.rate(WIN, first)
             self.gamesPath(number).parent.mkdir(parents=True, exist_ok=True)
             self.gamesPath(number).write_text(json.dumps(played) + "\n")
-        jackIn = [j for j, name in enumerate(jackIds) if name not in dropped]
-        policeIn = [p for p, name in enumerate(policeIds) if name not in dropped]
-        jackMix, policeMix, value = nash.solve(wins[np.ix_(jackIn, policeIn)])
-        jackNash, policeNash = np.zeros(len(jackIds)), np.zeros(len(policeIds))
-        jackNash[jackIn], policeNash[policeIn] = jackMix, policeMix
+        firstIn = [r for r, name in enumerate(firstIds) if name not in dropped]
+        secondIn = [c for c, name in enumerate(secondIds) if name not in dropped]
+        firstMix, secondMix, value = nash.solve(wins[np.ix_(firstIn, secondIn)])
+        firstNash, secondNash = np.zeros(len(firstIds)), np.zeros(len(secondIds))
+        firstNash[firstIn], secondNash[secondIn] = firstMix, secondMix
         record = RoundRecord(
+            (first, second),
             number,
             config.games,
-            jackIds,
-            policeIds,
+            firstIds,
+            secondIds,
             checkpoints,
             tuple(tuple(row) for row in wins.tolist()),
-            tuple(jackNash.tolist()),
-            tuple(policeNash.tolist()),
+            tuple(firstNash.tolist()),
+            tuple(secondNash.tolist()),
             min(1.0, max(0.0, value)),  # the solver's 0 can come out as -0
             dropped,
         )
@@ -267,7 +276,7 @@ class NetworkSelect:
         if len(recent) < config.dropAfter:
             return record
         dropped = dict(record.dropped)
-        for side in Side:
+        for side in self.game.sides:
             behind = set.intersection(*(r.behind(side) for r in recent))
             rates = dict(zip(record.ids(side), record.strengths()[side][0], strict=True))
             room = len(record.alive(side)) - config.finalists
@@ -293,7 +302,7 @@ class NetworkSelect:
         """The rounds done, in order."""
         rounds = []
         while self.roundPath(len(rounds)).exists():
-            rounds.append(RoundRecord.load(self.roundPath(len(rounds))))
+            rounds.append(RoundRecord.load(self.roundPath(len(rounds)), self.game.sides))
         return rounds
 
     def copies(self) -> dict[str, CopyRecord]:

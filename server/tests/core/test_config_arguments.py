@@ -1,11 +1,11 @@
-"""A command's options from a TOML file (cli/config_arguments.py)."""
+"""A command's options from a TOML file (core/config_arguments.py)."""
 
 import argparse
 import datetime
 
 import pytest
 
-from cli.config_arguments import configArguments, parseWithConfig
+from core.config_arguments import configArguments, knownWithConfig, parseWithConfig
 
 
 def parser() -> argparse.ArgumentParser:
@@ -73,3 +73,12 @@ def test_a_missing_file_says_so(tmp_path, capsys):
     with pytest.raises(SystemExit):
         parseWithConfig(parser(), ["--config", str(tmp_path / "none.toml")])
     assert "none.toml" in capsys.readouterr().err
+
+
+def test_the_known_options_come_from_the_file_and_the_typed_ones_win(tmp_path):
+    config = write(tmp_path, 'name = "fast2"\nenvs = 7\nunknown = 1\n')
+    finder = argparse.ArgumentParser(add_help=False)
+    finder.add_argument("--name")
+    finder.add_argument("--envs", type=int)
+    known = knownWithConfig(finder, ["--config", str(config), "--envs", "2", "--other", "x"])
+    assert (known.name, known.envs) == ("fast2", 2)  # the rest is left for the command's whole parser

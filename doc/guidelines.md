@@ -13,6 +13,7 @@ How code in this repository is written. Every change follows them, so the code s
 - **One class per file**, the file named after the class in snake_case (`IllegalCommandError` lives in `fsm/illegal_command_error.py`). Dataclasses, enums, protocols and config classes count as classes. The exception: the engine's catalog files (`events/*_events.py`, `commands/*_commands.py`) group their many small events and commands.
 - **Small packages with one job each.** When a file grows a second responsibility, split it.
 - **The engine stands alone.** Nothing under `components/`, `events/`, `commands/`, `fsm/`, `rl/` or `game.py` imports `agents`, `ui`, `play`, `web`, `app` or `training`, so the game and its environment run without torch. `agents/` (networks, checkpoints, trained policies) imports none of `play`, `ui`, `web` or `training`; `play` takes its policies ready made. Presentation (JSON for the web client, colours, labels) lives in the layer that presents; what every client shows alike (the officers' colours, the labels) is in `play`.
+- **The trainer knows no game.** `training/` reaches a game only through the protocols in `core/` (`Game`, `Side`, `Policy`, `RewardSettings`); Whitechapel's implementation is `rl/whitechapel_game.py`, and every training command names its game (`--game`, the `game` key of its config). A Whitechapel fact the trainer needs (a bot's name, the warm-up's teachers, a metric) is a `Game` method, not a literal in `training/`. `core/` imports nothing of the project.
 - **Tests mirror the source layout** (`components/graph/board.py` is tested in `tests/components/graph/`).
 - **No programs embedded in strings** (no Python source passed to `python -c`, no SQL text). A script is its own file (tests run theirs from `tests/rl/scripts/`).
 
@@ -50,7 +51,7 @@ How code in this repository is written. Every change follows them, so the code s
 
 ## Dependencies and tests
 
-- **Inject collaborators through protocols** (`Trainer`, `MatchPlayer`, `PolicyMaker`, `EnvTallies`, `ScalarWriter`) so that tests pass fakes instead of patching the code under test. Monkeypatching is kept for process-level seams: redirecting `paths` to a temporary folder, or replacing a CLI's entry point.
+- **Inject collaborators through protocols** (`Game`, `Trainer`, `MatchPlayer`, `PolicyMaker`, `EnvTallies`, `ScalarWriter`) so that tests pass fakes instead of patching the code under test. Monkeypatching is kept for process-level seams: redirecting `paths` to a temporary folder, or replacing a CLI's entry point.
 - **Every bug fix comes with a test** that fails without it. Every game rule has a test; the rulebook (`doc/Letters_From_whitechapel_rulebook.pdf`) is the reference, cited by page.
 - **Engine tests are deterministic**: `random` is seeded, and loops are bounded (`tests/bounded.py`). Shared fixtures live in `tests/engine.py` and `tests/conftest.py`. Statistical tests that play many games carry the `slow` marker.
 - **The golden games (`tests/golden/games.json`) are never re-recorded.** They pin whole games. If a change alters them, the change is wrong, or it changes the rules and needs an explicit decision.

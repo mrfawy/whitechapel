@@ -17,6 +17,7 @@ from agents.networks.gnn import AttentionLayer, GraphActor, GraphCritic, GraphNe
 from rl.encoding import JACK_MOVE_KINDS
 from rl.env import WhitechapelEnv
 from rl.side import Side
+from tests.rl.whitechapel import GAME
 
 
 @pytest.fixture(scope="module")
@@ -93,7 +94,7 @@ def test_gnn_checkpoint_round_trip(env, tmp_path):
     loaded = Checkpoint.load(path)
     obs = observeTurn(env, Side.jack)
     assert loaded.side == Side.jack and loaded.network == network and loaded.meta == {"run": "t"}
-    assert torch.allclose(actor(batch(obs))[0], loaded.player()(batch(obs))[0])
+    assert torch.allclose(actor(batch(obs))[0], loaded.player(GAME)(batch(obs))[0])
 
 
 def test_sparse_links_compute_the_same_as_the_dense_matrices():
@@ -151,7 +152,7 @@ def test_gat_networks_act_legally_and_round_trip_a_checkpoint(env, side, tmp_pat
     path = tmp_path / "gat.pt"
     Checkpoint.of(side, network, actor, critic, {"run": "t"}).save(path)
     loaded = Checkpoint.load(path)
-    assert loaded.side == side and torch.allclose(logits, loaded.player()(obs)[0])
+    assert loaded.side == side and torch.allclose(logits, loaded.player(GAME)(obs)[0])
 
 
 def test_a_network_spec_builds_its_kind_and_refuses_an_unknown_one():
@@ -206,7 +207,7 @@ def test_a_checkpoint_without_its_network_shape_fails_to_load(env, tmp_path):
 
 def test_a_checkpoint_file_keeps_its_keys(env, tmp_path):
     path = tmp_path / "ck.pt"
-    Checkpoint.new(Side.police, NetworkSpec(NetworkKind.gat, hidden=8, layers=1), {"run": "r"}).save(path)
+    Checkpoint.new(GAME, Side.police, NetworkSpec(NetworkKind.gat, hidden=8, layers=1), {"run": "r"}).save(path)
     saved = torch.load(path)
     assert set(saved) == {"side", "net", "hidden", "layers", "head", "headLayers", "actor", "critic", "meta"}
     shape = (saved["side"], saved["net"], saved["hidden"], saved["layers"], saved["head"], saved["headLayers"])
@@ -224,12 +225,12 @@ def test_wide_heads_act_legally_and_round_trip_a_checkpoint(env, side, headLayer
     path = tmp_path / "best.pt"
     Checkpoint.of(side, network, actor, critic, {}).save(path)
     loaded = Checkpoint.load(path)
-    assert loaded.network == network and torch.allclose(logits, loaded.player()(batch(obs))[0])
+    assert loaded.network == network and torch.allclose(logits, loaded.player(GAME)(batch(obs))[0])
 
 
 def test_the_small_heads_keep_their_weights_names_and_a_checkpoint_without_a_head_has_them(tmp_path):
     # fast2's checkpoints, saved before the head width, load into the same modules
-    small = Checkpoint.new(Side.police, NetworkSpec(NetworkKind.gnn, hidden=8, layers=1), {})
+    small = Checkpoint.new(GAME, Side.police, NetworkSpec(NetworkKind.gnn, hidden=8, layers=1), {})
     assert {"crossingHead.weight", "spotHead.weight"} <= set(small.actor) and "value.0.weight" in small.critic
     path = tmp_path / "old.pt"
     small.save(path)
@@ -238,12 +239,12 @@ def test_the_small_heads_keep_their_weights_names_and_a_checkpoint_without_a_hea
     torch.save(saved, path)
     old = Checkpoint.load(path)
     assert old.network.headWidth == 0
-    old.networks()  # the saved weights fit the small heads
+    old.networks(GAME)  # the saved weights fit the small heads
 
 
 def test_a_checkpoint_with_wide_heads_and_no_head_layers_has_two(tmp_path):
     # the police size experiment's checkpoints, saved before the head layers
-    wide = Checkpoint.new(Side.police, NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, headWidth=16), {})
+    wide = Checkpoint.new(GAME, Side.police, NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, headWidth=16), {})
     assert {"spotHead.4.weight", "value.4.weight"} <= {*wide.actor, *wide.critic}  # 2 hidden layers, then the output
     path = tmp_path / "old.pt"
     wide.save(path)
@@ -252,11 +253,13 @@ def test_a_checkpoint_with_wide_heads_and_no_head_layers_has_two(tmp_path):
     torch.save(saved, path)
     old = Checkpoint.load(path)
     assert old.network == NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, headWidth=16, headLayers=2)
-    old.networks()
+    old.networks(GAME)
 
 
 def test_a_head_has_as_many_hidden_layers_as_it_says():
-    deep = Checkpoint.new(Side.jack, NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, headWidth=16, headLayers=3), {})
+    deep = Checkpoint.new(
+        GAME, Side.jack, NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, headWidth=16, headLayers=3), {}
+    )
     hidden = [key for key in deep.actor if key.startswith("spotHead.") and key.endswith(".weight")]
     assert len(hidden) == 4  # 3 hidden layers and the output
 

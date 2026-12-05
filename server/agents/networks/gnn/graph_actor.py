@@ -8,6 +8,7 @@ from agents.networks.gnn.graph_net import GraphNet
 from agents.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
 from agents.networks.mlp import mlp
 from agents.networks.tensors import MASKED, asTensor, deviceOf
+from core.side import Side as AnySide
 from rl.encoding import JACK_MOVE_KINDS
 from rl.side import Side
 
@@ -26,7 +27,7 @@ class GraphActor(nn.Module):
     def __init__(
         self,
         observationSpace,
-        side: Side,
+        side: AnySide,
         hidden: int = 64,
         layers: int = 0,
         aggregation: Aggregation = Aggregation.mean,
@@ -34,7 +35,7 @@ class GraphActor(nn.Module):
         headLayers: int = 2,
     ):
         super().__init__()
-        self.side = Side(side)
+        self.side = Side(side.value)  # the graph heads are still Whitechapel's (packages step 2b)
         spot, crossing, glob = nodeSizes(observationSpace, privileged=False)
         self.net = GraphNet(spot, crossing, glob, hidden, layers, aggregation)
 

@@ -1,8 +1,10 @@
-from collections.abc import Callable
+import functools
 
 import agents
-from rl.policies import Policy
-from rl.side import Side
+from core.policy import Policy
+from core.side import Side
+from rl.whitechapel_game import WhitechapelGame
+from training.league.policy_maker import PolicyMaker
 
 
 class CachedPolicies:
@@ -13,13 +15,13 @@ class CachedPolicies:
 
     `made` counts the policies actually made."""
 
-    def __init__(self, makePolicy: Callable[[Side, str], Policy] = agents.makePolicy):
-        self.makePolicy = makePolicy
-        self.cache: dict[tuple[Side, str], Policy] = {}
+    def __init__(self, makePolicy: PolicyMaker | None = None):
+        self.makePolicy: PolicyMaker = makePolicy or functools.partial(agents.makePolicy, WhitechapelGame())
+        self.cache: dict[tuple[str, str], Policy] = {}
         self.made = 0
 
     def __call__(self, side: Side, spec: str) -> Policy:
-        key = (Side(side), spec)
+        key = (side.value, spec)
         if key not in self.cache:
             self.cache[key] = self.makePolicy(side, spec)
             self.made += 1

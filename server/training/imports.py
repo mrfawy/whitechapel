@@ -6,7 +6,8 @@ from pathlib import Path
 
 from agents.checkpoint import Checkpoint
 from agents.paths import checkpointPath
-from rl.side import Side
+from core.game import Game
+from core.side import Side
 
 
 def importName(path: str | Path) -> str:
@@ -24,9 +25,9 @@ def playerName(spec: str) -> str:
     return importName(spec) if spec.endswith(".pt") else spec
 
 
-def importsBySide(specs: list[str]) -> dict[Side, list[str]]:
-    """The imports, by the side each checkpoint plays."""
-    bySide: dict[Side, list[str]] = {side: [] for side in Side}
+def importsBySide(game: Game, specs: list[str]) -> dict[Side, list[str]]:
+    """The imports, by the side of `game` each checkpoint plays."""
+    bySide: dict[Side, list[str]] = {side: [] for side in game.sides}
     for spec in specs:
-        bySide[Checkpoint.load(checkpointPath(spec)).side].append(spec)
+        bySide[game.side(Checkpoint.load(checkpointPath(spec)).side)].append(spec)
     return bySide

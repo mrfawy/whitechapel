@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from rl.side import Side
+from core.side import Side
 from training.network_select.candidate import Candidate
 from training.ppo_config import PPOConfig
 
@@ -9,8 +9,8 @@ MATRIX_SEED = 90_000_000  # the payoff matrix's games: the same for every pairin
 
 @dataclass(frozen=True)
 class NetworkSelectConfig:
-    """One network selection (training/network_select/): its candidates and
-    the protocol they share.
+    """One network selection (training/network_select/): the game's sides, its
+    candidates and the protocol they share.
 
     imports: earlier networks; a side's import is its candidates' teacher in
     the warm-up (its bot without one), the other side's joins the teacher's
@@ -27,6 +27,7 @@ class NetworkSelectConfig:
     (the matches use envs x parallel)."""
 
     name: str
+    sides: tuple[Side, Side]  # the game's, in its order
     candidates: tuple[Candidate, ...]
     imports: tuple[str, ...] = ()
     seed: int = 0
@@ -43,9 +44,12 @@ class NetworkSelectConfig:
     learningRate: float = PPOConfig().learningRate
 
     def __post_init__(self):
-        for side in Side:
+        for side in self.sides:
             if not self.of(side):
                 raise ValueError(f"a network selection needs {side.value} candidates")
+        strangers = [candidate.id for candidate in self.candidates if candidate.side not in self.sides]
+        if strangers:
+            raise ValueError(f"these candidates play no side of the game: {', '.join(strangers)}")
         ids = [candidate.id for candidate in self.candidates]
         if len(set(ids)) != len(ids):
             raise ValueError(f"a candidate id is used twice: {', '.join(ids)}")

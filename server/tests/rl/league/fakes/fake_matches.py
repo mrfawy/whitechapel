@@ -1,13 +1,17 @@
 from collections.abc import Callable, Iterator
 
+from core.episode_end import EpisodeEnd
+from core.game import Game
+from rl.whitechapel_game import ARREST
 from training.league.match_job import MatchJob
-from training.league.match_result import MatchResult
+from training.tally import Tally
 
 
 class FakeMatches:
-    """Stands in for training.league.matches.playJobs: Jack's share of the games
-    is scripted from the two players' specs, `score(jackSpec, policeSpec)`, and
-    the matches are played one by one, in order.
+    """Stands in for training.league.matches.playJobs: the first side's (Jack's)
+    share of the games is scripted from the two players' specs,
+    `score(jackSpec, policeSpec)`, and the matches are played one by one, in
+    order; the games Jack loses are arrests.
 
     `failAt(jackSpec, policeSpec, played)` (optional) says when to crash, with
     `played` the number of matches played so far. `calls` lists the pairs played."""
@@ -17,10 +21,14 @@ class FakeMatches:
         self.failAt = failAt
         self.calls: list[tuple[str, str]] = []
 
-    def __call__(self, jobs: list[MatchJob], workers: int) -> Iterator[tuple[MatchJob, MatchResult]]:
+    def __call__(self, game: Game, jobs: list[MatchJob], workers: int) -> Iterator[tuple[MatchJob, Tally]]:
+        first, second = game.sides
         for job in jobs:
-            if self.failAt is not None and self.failAt(job.jackSpec, job.policeSpec, len(self.calls)):
+            if self.failAt is not None and self.failAt(job.firstSpec, job.secondSpec, len(self.calls)):
                 raise RuntimeError("match crashed")
-            self.calls.append((job.jackSpec, job.policeSpec))
-            wins = round(job.games * self.score(job.jackSpec, job.policeSpec))
-            yield job, MatchResult(job.games, wins, job.games - wins)
+            self.calls.append((job.firstSpec, job.secondSpec))
+            wins = round(job.games * self.score(job.firstSpec, job.secondSpec))
+            tally = Tally()
+            for g in range(job.games):
+                tally.add(EpisodeEnd(first) if g < wins else EpisodeEnd(second, frozenset({ARREST})))
+            yield job, tally

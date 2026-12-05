@@ -3,13 +3,16 @@
 from typing import Any, cast
 
 import pytest
+from sqlalchemy import create_engine, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 pytest.importorskip("tianshou")  # needs the train group
 
 from rl.side import Side
 from tests.present import present
 from tests.rl.league.helpers import addChampion
+from tests.rl.league.old_models import OldBase, OldMatch, OldPlayer
 from training import paths
 from training.league.equilibrium import Equilibrium
 from training.league.models import BestResponse, PlayerKind, Role
@@ -30,13 +33,13 @@ def test_registry_players_are_unique_per_side_and_a_failed_insert_rolls_back(tmp
 def test_registry_adds_and_gets_players(tmp_path):
     r = Registry(paths.registryPath(tmp_path))
     bot = r.addPlayer(Side.jack, PlayerKind.bot, "evasive")
-    # the enums' values, not the members: addPlayer coerces them
-    net = r.addPlayer(cast(Any, "police"), cast(Any, "network"), "run-1", path="run-1/best.pt")
+    # the kind's value, not the member: addPlayer coerces it
+    net = r.addPlayer(Side.police, cast(Any, "network"), "run-1", path="run-1/best.pt")
     child = r.addPlayer(Side.police, PlayerKind.network, "run-2", path="run-2/best.pt", parent=net.id, generation=3)
-    assert r.player(bot.id) is bot and bot.side == Side.jack and bot.kind == PlayerKind.bot
+    assert r.player(bot.id) is bot and bot.side == "jack" and bot.kind == PlayerKind.bot
     assert (bot.games, bot.active, bot.path, bot.parentId, bot.generation) == (0, True, None, None, None)
     assert (bot.rating, bot.weight) == (0.0, 0.0)
-    assert net.side == Side.police and child.parentId == net.id and child.generation == 3
+    assert net.side == "police" and child.parentId == net.id and child.generation == 3
     assert bot.spec == "evasive" and child.spec == "run-2/best.pt"
     assert [p.id for p in r.players()] == [bot.id, net.id, child.id]
     assert [p.id for p in r.players(Side.police)] == [net.id, child.id]
@@ -48,10 +51,10 @@ def test_registry_add_match_adds_the_games_to_both_players(tmp_path):
     police = r.addPlayer(Side.police, PlayerKind.bot, "heuristic")
     other = r.addPlayer(Side.police, PlayerKind.bot, "random")
     assert r.matchCount() == 0 and not r.hasMatch(jack.id, police.id)
-    r.addMatch(jack.id, police.id, games=10, jackWins=7, arrests=2, seed=123)
-    r.addMatch(jack.id, police.id, games=4, jackWins=0, arrests=4, seed=124)
+    r.addMatch(jack.id, police.id, games=10, firstWins=7, metricHits=2, seed=123)
+    r.addMatch(jack.id, police.id, games=4, firstWins=0, metricHits=4, seed=124)
     assert r.matchCount() == 2 and r.hasMatch(jack.id, police.id) and not r.hasMatch(jack.id, other.id)
-    assert [(m.jackId, m.policeId, m.games, m.jackWins, m.arrests, m.seed) for m in r.matches()] == [
+    assert [(m.firstId, m.secondId, m.games, m.firstWins, m.metricHits, m.seed) for m in r.matches()] == [
         (jack.id, police.id, 10, 7, 2, 123),
         (jack.id, police.id, 4, 0, 4, 124),
     ]
@@ -267,3 +270,34 @@ def test_registry_persists_across_reopening(tmp_path):
     assert present(r.latestChampion(Side.jack)).id == champion.id and r.flag("bootstrapped")
     assert [g.finished is None for g in r.generations()] == [False, True]
     assert r.openGeneration().id == unfinished.id
+
+
+def test_a_registry_written_by_the_old_models_opens_and_reads_the_same(tmp_path):
+    """A running league's registry has the players' side as an enum and the
+    matches' columns named after Jack and the police: it must resume on the new models."""
+    path = paths.registryPath(tmp_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    engine = create_engine(f"sqlite:///{path}")
+    OldBase.metadata.create_all(engine)
+    with Session(engine) as session:
+        jack = OldPlayer(side=Side.jack, kind=PlayerKind.bot, name="evasive", games=10)
+        police = OldPlayer(side=Side.police, kind=PlayerKind.network, name="run-1", path="run-1/last.pt", games=10)
+        session.add_all([jack, police])
+        session.flush()
+        session.add(OldMatch(jackId=jack.id, policeId=police.id, games=10, jackWins=7, arrests=2, seed=101_002))
+        session.commit()
+        ids = (jack.id, police.id)
+    engine.dispose()
+    with Registry(path) as r:
+        assert [(p.side, p.name) for p in r.players(Side.jack)] == [("jack", "evasive")]
+        assert [(p.side, p.spec) for p in r.players(Side.police)] == [("police", "run-1/last.pt")]
+        [match] = r.matches()
+        assert (match.firstId, match.secondId, match.games, match.firstWins, match.metricHits) == (*ids, 10, 7, 2)
+        assert r.hasMatch(*ids) and match.seed == 101_002
+        r.addMatch(*ids, games=4, firstWins=1, metricHits=3, seed=101_012)  # the league goes on writing
+        assert r.player(ids[0]).games == 14
+    engine = create_engine(f"sqlite:///{path}")
+    with Session(engine) as session:
+        old = session.scalars(select(OldMatch).order_by(OldMatch.id)).all()
+        assert [(m.jackWins, m.arrests) for m in old] == [(7, 2), (1, 3)]  # in the old columns
+    engine.dispose()

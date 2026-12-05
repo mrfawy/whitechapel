@@ -4,7 +4,7 @@ from pathlib import Path
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
-from rl.side import Side
+from core.side import Side
 from training.league.equilibrium import Equilibrium
 from training.league.models import (
     Base,
@@ -59,7 +59,7 @@ class Registry:
         role: Role | None = None,
     ) -> Player:
         player = Player(
-            side=Side(side),
+            side=side.value,
             kind=PlayerKind(kind),
             name=name,
             path=path,
@@ -77,7 +77,7 @@ class Registry:
     def players(self, side: Side | None = None, activeOnly: bool = True) -> list[Player]:
         query = select(Player).order_by(Player.id)
         if side is not None:
-            query = query.where(Player.side == Side(side))
+            query = query.where(Player.side == side.value)
         if activeOnly:
             query = query.where(Player.active)
         return list(self.session.scalars(query))
@@ -87,7 +87,7 @@ class Registry:
         query = (
             select(Player)
             .join(BestResponse, BestResponse.championId == Player.id)
-            .where(BestResponse.side == Side(side), BestResponse.role == Role(role))
+            .where(BestResponse.side == side.value, BestResponse.role == Role(role))
             .order_by(BestResponse.generationId.desc())
             .limit(1)
         )
@@ -95,8 +95,8 @@ class Registry:
 
     def setEquilibrium(self, equilibrium: Equilibrium):
         """Every active player's rating and weight, in one transaction."""
-        for side in Side:
-            for playerId, weight in equilibrium.weights[side].items():
+        for side, weights in equilibrium.weights.items():
+            for playerId, weight in weights.items():
                 player = self.player(playerId)
                 player.weight, player.rating = weight, equilibrium.ratings[side][playerId]
         self._commit()
@@ -107,11 +107,14 @@ class Registry:
 
     # ---------- matches ----------
 
-    def addMatch(self, jack: int, police: int, games: int, jackWins: int, arrests: int, seed: int) -> Match:
-        """A match and the games it adds to both players, in one transaction."""
-        match = Match(jackId=jack, policeId=police, games=games, jackWins=jackWins, arrests=arrests, seed=seed)
+    def addMatch(self, first: int, second: int, games: int, firstWins: int, metricHits: int, seed: int) -> Match:
+        """A match (a first-side player against a second-side one) and the games
+        it adds to both players, in one transaction."""
+        match = Match(
+            firstId=first, secondId=second, games=games, firstWins=firstWins, metricHits=metricHits, seed=seed
+        )
         self.session.add(match)
-        for playerId in (jack, police):
+        for playerId in (first, second):
             self.player(playerId).games += games
         self._commit()
         return match
@@ -122,8 +125,8 @@ class Registry:
     def matchCount(self) -> int:
         return self.session.scalar(select(func.count()).select_from(Match)) or 0
 
-    def hasMatch(self, jack: int, police: int) -> bool:
-        query = select(Match.id).where(Match.jackId == jack, Match.policeId == police).limit(1)
+    def hasMatch(self, first: int, second: int) -> bool:
+        query = select(Match.id).where(Match.firstId == first, Match.secondId == second).limit(1)
         return self.session.scalar(query) is not None
 
     # ---------- flags ----------
@@ -173,14 +176,14 @@ class Registry:
 
     def response(self, generation: int, side: Side, role: Role = Role.main) -> BestResponse | None:
         query = select(BestResponse).where(
-            BestResponse.generationId == generation, BestResponse.side == Side(side), BestResponse.role == Role(role)
+            BestResponse.generationId == generation, BestResponse.side == side.value, BestResponse.role == Role(role)
         )
         return self.session.scalars(query).first()
 
     def responses(self, side: Side | None = None, role: Role | None = None) -> list[BestResponse]:
         query = select(BestResponse).order_by(BestResponse.generationId, BestResponse.side, BestResponse.role)
         if side is not None:
-            query = query.where(BestResponse.side == Side(side))
+            query = query.where(BestResponse.side == side.value)
         if role is not None:
             query = query.where(BestResponse.role == Role(role))
         return list(self.session.scalars(query))
@@ -213,7 +216,7 @@ class Registry:
         """A new training run for this generation, side and role; an interrupted one starts over."""
         response = self.response(generation, side, role)
         if response is None:
-            response = BestResponse(generationId=generation, side=Side(side), role=Role(role))
+            response = BestResponse(generationId=generation, side=side.value, role=Role(role))
             self.session.add(response)
         response.parentId, response.init, response.started = parent, init, datetime.now()
         self._commit()

@@ -9,13 +9,13 @@ the registry's records alone: does the league still learn, or has it stalled?
 - The payoff table of the current population.
 """
 
-from rl.side import Side
+from core.game import Game
+from core.side import Side
 from training.league.match_totals import MatchTotals
 from training.league.models import Player, PlayerKind, Role
 from training.league.registry import Registry
 from training.league.strength_point import StrengthPoint
 
-SENSIBLE_BOT = {Side.jack: "evasive", Side.police: "heuristic"}  # the reference players
 CATEGORIES = ["bots", "imports", Role.main.value, Role.exploiter.value, Role.leagueExploiter.value]
 
 
@@ -31,36 +31,38 @@ def pool(registry: Registry, side: Side) -> list[Player]:
     return [p for p in registry.players(side.opponent, activeOnly=False) if category(p) in ("bots", "imports")]
 
 
-def strength(registry: Registry, totals: MatchTotals, player: Player) -> StrengthPoint:
+def strength(game: Game, registry: Registry, totals: MatchTotals, player: Player) -> StrengthPoint:
     """`player`'s results against its fixed pool."""
     wins = games = 0
-    for opponent in pool(registry, player.side):
+    for opponent in pool(registry, game.side(player.side)):
         won, played = totals.record(player, opponent.id)
         wins, games = wins + won, games + played
     return StrengthPoint(player.id, player.generation or 0, player.role or Role.main, wins, games, player.active)
 
 
-def strengthPoints(registry: Registry, side: Side) -> list[StrengthPoint]:
+def strengthPoints(game: Game, registry: Registry, side: Side) -> list[StrengthPoint]:
     """Every snapshot of the side against its fixed pool, oldest first."""
     totals = MatchTotals(registry.matches())
     return [
-        strength(registry, totals, p)
+        strength(game, registry, totals, p)
         for p in registry.players(side, activeOnly=False)
         if p.role is not None and p.generation is not None
     ]
 
 
-def referenceStrength(registry: Registry, side: Side) -> float | None:
-    """The side's sensible bot against the same pool: the line a network should clear."""
-    bot = next((p for p in registry.players(side) if p.kind == PlayerKind.bot and p.name == SENSIBLE_BOT[side]), None)
+def referenceStrength(game: Game, registry: Registry, side: Side) -> float | None:
+    """The side's sensible bot (`Game.referenceBot`) against the same pool: the line a network should clear."""
+    reference = game.referenceBot(side)
+    bot = next((p for p in registry.players(side) if p.kind == PlayerKind.bot and p.name == reference), None)
     if bot is None:
         return None
-    point = strength(registry, MatchTotals(registry.matches()), bot)
+    point = strength(game, registry, MatchTotals(registry.matches()), bot)
     return point.rate if point.games else None
 
 
-def exploitability(registry: Registry) -> list[tuple[int, float | None, float | None]]:
-    """Per finished generation: how much each side's league exploiter beats the
+def exploitability(game: Game, registry: Registry) -> list[tuple[int, float | None, float | None]]:
+    """Per finished generation: how much each side's league exploiter (the
+    game's first side's, then its second's) beats the
     other side's part of the start mix it trained against, beyond what its own
     side's part of that mix does (PSRO's NashConv term; None without a league
     exploiter). A true best response would gain at least this much: it is a
@@ -70,14 +72,14 @@ def exploitability(registry: Registry) -> list[tuple[int, float | None, float | 
     for generation in registry.generations(finishedOnly=True):
         mix = registry.startMix(generation.id)
         gains: list[float | None] = []
-        for side in Side:
+        for side in game.sides:
             response = registry.response(generation.id, side, Role.leagueExploiter)
             if not mix or response is None or response.championId is None:
                 gains.append(None)
                 continue
             exploiter = registry.player(response.championId)
-            own = {i: w for i, w in mix.items() if w > 0 and registry.player(i).side == side}
-            theirs = {i: w for i, w in mix.items() if w > 0 and registry.player(i).side != side}
+            own = {i: w for i, w in mix.items() if w > 0 and registry.player(i).side == side.value}
+            theirs = {i: w for i, w in mix.items() if w > 0 and registry.player(i).side != side.value}
             value = _payoff(totals, registry, own, theirs)
             gains.append(_payoff(totals, registry, {exploiter.id: 1.0}, theirs) - value)
         rows.append((generation.id, gains[0], gains[1]))
@@ -132,7 +134,7 @@ def newWeight(registry: Registry, side: Side, generations: int) -> float:
     return sum(p.weight for p in registry.players(side) if p.generation is not None and p.generation > since)
 
 
-def summary(registry: Registry, window: int = 3) -> str:
+def summary(game: Game, registry: Registry, window: int = 3) -> str:
     """Is the league still learning? Per side, the latest main against its fixed
     pool now and `window` generations earlier, its exploitability, and how much
     of the Nash mix is on snapshots of the last `window` generations; then a
@@ -140,9 +142,9 @@ def summary(registry: Registry, window: int = 3) -> str:
     lines = []
     improving = []
     finished = registry.generations(finishedOnly=True)
-    gains = {g: (jack, police) for g, jack, police in exploitability(registry)}
-    for i, side in enumerate(Side):
-        mains = [p for p in strengthPoints(registry, side) if p.role == Role.main]
+    gains = {g: (first, second) for g, first, second in exploitability(game, registry)}
+    for i, side in enumerate(game.sides):
+        mains = [p for p in strengthPoints(game, registry, side) if p.role == Role.main]
         if not mains:
             lines.append(f"{side.value}: no main yet")
             continue
@@ -159,7 +161,7 @@ def summary(registry: Registry, window: int = 3) -> str:
             + (f"; exploitability {gain:+.0%}" if gain is not None else "")
             + f"; {newWeight(registry, side, window):.0%} of its Nash mix on the last {window} generations"
         )
-    fresh = any(newWeight(registry, side, window) >= 0.5 for side in Side)
+    fresh = any(newWeight(registry, side, window) >= 0.5 for side in game.sides)
     if len(finished) <= window or not improving:
         verdict = f"too early to tell (fewer than {window + 1} generations)"
     elif any(improving) or fresh:

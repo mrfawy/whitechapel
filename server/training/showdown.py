@@ -1,8 +1,9 @@
 """Leagues' deployment picks against each other (doc/rl-review.md R3).
 
-Every league's Jack plays every league's police, the same games for each pair;
-the table gives Jack's win rate. Read it by column: against the same police, the
-better Jack wins more; by row: against the same Jack, the better police lets him
+Every league's first side (Whitechapel: Jack) plays every league's second side
+(the police), the same games for each pair; the table gives the first side's win
+rate. Read it by column: against the same second side, the better first side
+wins more; by row: against the same first side, the better second side lets it
 win less. The picks come from `make remote-best` (training/leagues/<league>/deploy/).
 `make showdown` plays the leagues config/showdown.toml names.
 """
@@ -11,9 +12,11 @@ import argparse
 import math
 
 from agents import makePolicy
-from cli.config_arguments import parseWithConfig
-from rl.side import Side
+from core.config_arguments import parseWithConfig
+from core.metrics import WIN
+from core.side import Side
 from training import paths
+from training.game_option import addGameOption, gameOf
 from training.league import matches
 
 
@@ -26,6 +29,7 @@ def pick(league: str, side: Side) -> str:
 
 def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    addGameOption(p)
     p.add_argument(
         "--leagues", nargs="*", default=[], help="leagues whose picks play (training/leagues/<league>/deploy/)"
     )
@@ -38,22 +42,26 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> None:
+    game = gameOf(argv, __doc__)
     args = parseArgs(argv)
+    first, second = game.sides
     width = max(len(name) for name in args.leagues) + 14
     lines = [
-        f"Jack's win rate (± 95%), {args.games} games per pair; rows: whose Jack, columns: whose police",
-        " " * width + "".join(f"{name + ' police':>{width}}" for name in args.leagues),
+        f"{first.value}'s win rate (± 95%), {args.games} games per pair; "
+        f"rows: whose {first.value}, columns: whose {second.value}",
+        " " * width + "".join(f"{name + ' ' + second.value:>{width}}" for name in args.leagues),
     ]
-    for jackLeague in args.leagues:
-        row = f"{jackLeague + ' Jack':<{width}}"
-        for policeLeague in args.leagues:
+    for firstLeague in args.leagues:
+        row = f"{firstLeague + ' ' + first.value:<{width}}"
+        for secondLeague in args.leagues:
             result = matches.play(
-                makePolicy(Side.jack, pick(jackLeague, Side.jack)),
-                makePolicy(Side.police, pick(policeLeague, Side.police)),
+                game,
+                makePolicy(game, first, pick(firstLeague, first)),
+                makePolicy(game, second, pick(secondLeague, second)),
                 args.games,
                 args.seed,
             )
-            rate = result.jackScore
+            rate = result.rate(WIN, first)
             margin = 1.96 * math.sqrt(rate * (1 - rate) / result.games)
             row += f"{f'{rate:.0%} ± {margin:.0%}':>{width}}"
         lines.append(row)

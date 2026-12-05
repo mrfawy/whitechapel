@@ -9,17 +9,21 @@ pytest.importorskip("tianshou")  # needs the train group
 
 from agents.checkpoint import Checkpoint
 from agents.networks import NetworkSpec
+from core.side import Side as AnySide
 from rl.side import Side
+from rl.whitechapel_game import WhitechapelGame
 from tests.rl.league.helpers import saveCheckpoint
+from tests.rl.whitechapel import GAME, GAME_OPTION
 from training.curriculum import __main__ as cli
 from training.curriculum import warm_up
 from training.curriculum.curriculum import Curriculum
 from training.curriculum.progress import warmupProgress
-from training.curriculum.stages import WARM_UP
+from training.curriculum.stages import warmUpStage
 from training.imitation.imitation_result import ImitationResult
 from training.imitation.imitation_stage import ImitationStage
 
 SMALL = NetworkSpec(hidden=8, layers=1)
+WARM_UP = {side: warmUpStage(GAME, side) for side in GAME.sides}
 
 
 class FakeImitator:
@@ -27,16 +31,16 @@ class FakeImitator:
 
     def __init__(self, rate: float = 0.5, teacherRate: float = 0.5):
         self.rate, self.teacherRate = rate, teacherRate
-        self.calls: list[tuple[str, Side, NetworkSpec, int]] = []
+        self.calls: list[tuple[str, AnySide, NetworkSpec, int]] = []
 
-    def __call__(self, stage: ImitationStage, side: Side, network: NetworkSpec, seed: int, out: Path):
+    def __call__(self, game, stage: ImitationStage, side: AnySide, network: NetworkSpec, seed: int, out: Path):
         self.calls.append((stage.name, side, network, seed))
-        Checkpoint.new(side, network, {"stage": stage.name}).save(out)
+        Checkpoint.new(game, side, network, {"stage": stage.name}).save(out)
         return ImitationResult(self.rate, self.teacherRate, 0.75, stage.passShare)
 
 
 def warmUp(tmp_path: Path, imitator: FakeImitator, side: Side = Side.jack) -> Curriculum:
-    return Curriculum("warm", side, WARM_UP[side], SMALL, seed=4, imitator=imitator, root=tmp_path / "curricula")
+    return Curriculum(GAME, "warm", side, WARM_UP[side], SMALL, seed=4, imitator=imitator, root=tmp_path / "curricula")
 
 
 def test_the_warm_up_leaves_the_copy_and_its_verdict_for_the_league(tmp_path):
@@ -59,14 +63,14 @@ def test_a_side_whose_network_is_there_is_never_trained_again(tmp_path):
     assert len(imitator.calls) == 1
     # a running league's warm-up, whatever made it, keeps its base networks
     earlier = tmp_path / "curricula" / "warm" / "police.pt"
-    Checkpoint.new(Side.police, SMALL, {"run": "an earlier warm-up"}).save(earlier)
+    Checkpoint.new(GAME, Side.police, SMALL, {"run": "an earlier warm-up"}).save(earlier)
     warmUp(tmp_path, imitator, Side.police).run()
     assert len(imitator.calls) == 1 and Checkpoint.load(earlier).meta["run"] == "an earlier warm-up"
 
 
 def test_the_warm_up_progress_says_which_sides_are_done(tmp_path):
     warmUp(tmp_path, FakeImitator(rate=0.5, teacherRate=0.5)).run()
-    lines = warmupProgress(tmp_path / "curricula")
+    lines = warmupProgress(GAME.sides, tmp_path / "curricula")
     assert lines[:2] == ["warm-up warm:", "  jack: done"] and lines[2].startswith("    imitate-evasive: PASSED")
     assert lines[3:] == ["  police: not yet"]
 
@@ -74,12 +78,13 @@ def test_the_warm_up_progress_says_which_sides_are_done(tmp_path):
 def test_the_command_line_makes_jacks_network_then_the_polices(monkeypatch):
     runs = []
     monkeypatch.setattr(warm_up, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
-    cli.main(["--name", "warm1", "--net", "gnn", "--layers", "2", "--hidden", "32"])
-    assert [r[:3] for r in runs] == [("warm1", side, WARM_UP[side]) for side in Side]
-    assert runs[0][3] == NetworkSpec(hidden=32, layers=2)
+    cli.main([*GAME_OPTION, "--name", "warm1", "--net", "gnn", "--layers", "2", "--hidden", "32"])
+    assert all(isinstance(r[0], WhitechapelGame) for r in runs)  # the game --game names
+    assert [r[1:4] for r in runs] == [("warm1", side, WARM_UP[side]) for side in Side]
+    assert runs[0][4] == NetworkSpec(hidden=32, layers=2)
     runs.clear()
-    cli.main(["--name", "p", "--side", "police"])
-    assert [r[1] for r in runs] == [Side.police]
+    cli.main([*GAME_OPTION, "--name", "p", "--side", "police"])
+    assert [r[2] for r in runs] == [Side.police]
 
 
 def test_the_command_line_hands_each_side_its_import_as_teacher(monkeypatch, tmp_path):
@@ -87,15 +92,18 @@ def test_the_command_line_hands_each_side_its_import_as_teacher(monkeypatch, tmp
     police = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "police.pt", Side.police))
     runs = []
     monkeypatch.setattr(warm_up, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
-    cli.main(["--name", "w2", "--side", "police", "--imports", jack, police])
-    [(_, side, stage, *_)] = runs
+    cli.main([*GAME_OPTION, "--name", "w2", "--side", "police", "--imports", jack, police])
+    [(_, _, side, stage, *_)] = runs
     assert side == Side.police and stage == WARM_UP[Side.police].withImports(
         Side.police, {Side.jack: [jack], Side.police: [police]}
     )
 
 
 def test_a_sides_import_is_its_teacher_and_the_other_sides_imports_its_opponents():
-    imports = {Side.jack: ["training/leagues/fast1/deploy/jack.pt"], Side.police: ["fast1/deploy/police.pt"]}
+    imports: dict[AnySide, list[str]] = {
+        Side.jack: ["training/leagues/fast1/deploy/jack.pt"],
+        Side.police: ["fast1/deploy/police.pt"],
+    }
     police = WARM_UP[Side.police].withImports(Side.police, imports)
     assert (police.name, police.teacher) == ("imitate-import-fast1-police", "fast1/deploy/police.pt")
     assert police.opponents == (*WARM_UP[Side.police].opponents, "training/leagues/fast1/deploy/jack.pt")
@@ -116,7 +124,7 @@ def test_a_side_has_at_most_one_teacher():
 
 def test_the_verdict_names_an_imported_teacher_by_its_league(tmp_path):
     stage = WARM_UP[Side.police].withImports(Side.police, {Side.police: ["training/leagues/fast1/deploy/police.pt"]})
-    c = Curriculum("w2", Side.police, stage, SMALL, imitator=FakeImitator(0.9, 0.95), root=tmp_path / "curricula")
+    c = Curriculum(GAME, "w2", Side.police, stage, SMALL, imitator=FakeImitator(0.9, 0.95), root=tmp_path / "curricula")
     c.run()
     assert c.verdictPath().read_text() == (
         "imitate-import-fast1-police: PASSED, 90% against evasive, shortest_path, wander "
@@ -124,6 +132,9 @@ def test_the_verdict_names_an_imported_teacher_by_its_league(tmp_path):
     )
 
 
-def test_each_side_copies_its_sensible_bot():
-    assert WARM_UP[Side.jack].teacher == "evasive" and WARM_UP[Side.police].teacher == "heuristic"
-    assert "heuristic" in WARM_UP[Side.jack].opponents and "evasive" in WARM_UP[Side.police].opponents
+def test_each_side_copies_the_teacher_its_game_names():
+    for side in GAME.sides:
+        warmUp = GAME.warmUp(side)
+        stage = WARM_UP[side]
+        assert (stage.name, stage.teacher) == (f"imitate-{warmUp.teacher}", warmUp.teacher)
+        assert (stage.opponents, stage.decisions, stage.keep) == (warmUp.opponents, warmUp.decisions, warmUp.keep)

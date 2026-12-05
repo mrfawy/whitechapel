@@ -1,9 +1,10 @@
 """The Nash equilibrium of a two-player zero-sum matrix game, by linear programming.
 
-`wins[j, p]` is Jack j's win rate against police p: Jack (the rows) wants it
-high, the police (the columns) want it low. Each side's equilibrium mix is the
-solution of one small linear program (von Neumann's minimax theorem); both give
-the same value, Jack's win rate when both sides play their mix.
+`wins[r, c]` is the first side's player r's win rate against the second side's
+player c: the rows want it high, the columns want it low. Each side's
+equilibrium mix is the solution of one small linear program (von Neumann's
+minimax theorem); both give the same value, the rows' win rate when both sides
+play their mix.
 """
 
 import numpy as np
@@ -12,11 +13,11 @@ from scipy.optimize import linprog
 
 
 def solve(wins: ArrayLike) -> tuple[np.ndarray, np.ndarray, float]:
-    """(Jack's mix, the police's mix, the game's value)."""
+    """(the rows' mix, the columns' mix, the game's value)."""
     wins = np.asarray(wins, dtype=float)
-    jack, value = _maximinMix(wins)
-    police, _ = _maximinMix(1.0 - wins.T)  # the police maximise their own win rate
-    return jack, police, value
+    rows, value = _maximinMix(wins)
+    columns, _ = _maximinMix(1.0 - wins.T)  # the columns maximise their own win rate
+    return rows, columns, value
 
 
 def _maximinMix(payoff: np.ndarray) -> tuple[np.ndarray, float]:

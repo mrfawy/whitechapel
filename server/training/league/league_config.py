@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from rl.side import Side
+from core.side import Side
 from training import paths
 from training.ppo_config import PPOConfig
 from training.train_config import TrainConfig
@@ -52,9 +52,9 @@ class LeagueConfig:
     imports: list[str] = option(
         None, "checkpoints that join the population when the league starts (any shape)", factory=list
     )
-    # every learner starts from its side's base network and every reset returns to it
-    baseJack: str | None = option(None, "Jack's base network: the warm-up's (required unless --curriculum)")
-    basePolice: str | None = option(None, "the police's base network: the warm-up's (required unless --curriculum)")
+    # every learner starts from its side's base network and every reset returns to it: the
+    # warm-up's, by side value (the command line's --base-<side>, one option per side of the game)
+    bases: dict[str, str] = field(default_factory=dict)
     # a main's opponents: shares of games (a group with nobody in it gives its share to the others)
     selfPlayShare: float = option(0.35, "share of a main's games against the other side's current main")
     nashShare: float = option(0.5, "... against the other side's Nash mix at the start of the generation")
@@ -93,16 +93,16 @@ class LeagueConfig:
 
     @property
     def deployFolder(self) -> Path:
-        """Its deployment pick: jack.pt, police.pt and pick.txt."""
+        """Its deployment pick: <side>.pt for each side and pick.txt."""
         return self.folder / "deploy"
 
     def base(self, side: Side) -> str:
         """Where the side's base network comes from (the warm-up's, given on the
         command line); the league copies it to `basePath` the first time."""
-        base = self.baseJack if side == Side.jack else self.basePolice
+        base = self.bases.get(side.value)
         if base is None:
             raise ValueError(
                 f"the league starts from the warm-up's networks: no {side.value} base network "
-                "(--curriculum NAME, or --base-jack and --base-police)"
+                f"(--curriculum NAME, or --base-{side.value})"
             )
         return base

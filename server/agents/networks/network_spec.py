@@ -7,7 +7,7 @@ from agents.networks.critic import Critic
 from agents.networks.gnn import GraphActor, GraphCritic
 from agents.networks.masked_actor import MaskedActor
 from agents.networks.network_kind import NetworkKind
-from rl.side import Side
+from core.side import Side
 
 # The network-shape defaults, here and nowhere else (doc/guidelines.md, one source of truth):
 GRAPH_HIDDEN = 64  # a graph network's width

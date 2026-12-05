@@ -8,7 +8,7 @@ pytest.importorskip("tianshou")  # needs the train group
 
 from rl.side import Side
 from tests.present import present
-from tests.rl.league.helpers import generationOf, networkVsBots, newLeague
+from tests.rl.league.helpers import GAME, generationOf, networkVsBots, newLeague
 from training.league.deployment import deploymentScores, export
 from training.league.models import Role
 from training.league.standings import standings
@@ -21,7 +21,7 @@ def test_deployment_scores_rate_every_active_main_against_every_opponent_it_play
     scores = deploymentScores(r, Side.jack)
     assert {s.player.id for s in scores} == {p.id for p in r.players(Side.jack) if p.role == Role.main}
     for score in scores:  # random police 80%, heuristic 30%, police networks 50%
-        played = {m.policeId for m in r.matches() if m.jackId == score.player.id}
+        played = {m.secondId for m in r.matches() if m.firstId == score.player.id}
         assert score.opponents == len(played)
         assert score.worstCase == pytest.approx(0.3)
         assert 0.3 < score.average < 0.8
@@ -32,7 +32,7 @@ def test_deployment_scores_count_opponents_since_pruned(tmp_path):
     lg.run(generations=3)
     r = lg.registry
     for score in deploymentScores(r, Side.police):
-        played = {m.jackId for m in r.matches() if m.policeId == score.player.id}
+        played = {m.firstId for m in r.matches() if m.secondId == score.player.id}
         assert score.opponents == len(played) > len(r.players(Side.jack))  # some opponents were pruned since
 
 
@@ -65,7 +65,7 @@ def test_export_copies_each_sides_pick_with_a_summary(tmp_path):
     lg = newLeague(tmp_path, score=networkVsBots)
     lg.run(generations=2)
     r = lg.registry
-    summary = export(r, tmp_path / "deploy")
+    summary = export(r, GAME.sides, tmp_path / "deploy")
     for side in Side:
         pick = deploymentScores(r, side)[0]
         copied = tmp_path / "deploy" / f"{side.value}.pt"
@@ -77,7 +77,7 @@ def test_export_copies_each_sides_pick_with_a_summary(tmp_path):
 def test_export_before_any_generation_says_so(tmp_path):
     lg = newLeague(tmp_path)
     lg.bootstrap()
-    summary = export(lg.registry, tmp_path / "deploy")
+    summary = export(lg.registry, GAME.sides, tmp_path / "deploy")
     assert "jack: no main yet" in summary and "police: no main yet" in summary
     assert not (tmp_path / "deploy" / "jack.pt").exists()
 
@@ -85,7 +85,7 @@ def test_export_before_any_generation_says_so(tmp_path):
 def test_standings_list_the_deployment_pick(tmp_path):
     lg = newLeague(tmp_path, score=networkVsBots, mainExploiters=False, leagueExploiters=False)
     lg.run(generations=1)
-    lines = standings(lg.registry).splitlines()
+    lines = standings(lg.registry, GAME.sides).splitlines()
     header = next(i for i, line in enumerate(lines) if line.startswith("jack deployment pick"))
     main = present(lg.registry.latestChampion(Side.jack))
     worst, average, opponents, name, path = lines[header + 1].split()

@@ -3,7 +3,6 @@ from datetime import datetime
 from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from rl.side import Side
 from training.league.models.base import Base
 from training.league.models.player_kind import PlayerKind
 from training.league.models.role import Role
@@ -21,7 +20,7 @@ class Player(Base):
     __table_args__ = (UniqueConstraint("side", "name"),)  # "random" plays both sides
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    side: Mapped[Side]
+    side: Mapped[str]  # its side's value (core.side.Side)
     kind: Mapped[PlayerKind]
     name: Mapped[str]  # a bot's policy name, or the training run
     path: Mapped[str | None]  # checkpoint (networks only)
@@ -36,7 +35,7 @@ class Player(Base):
 
     @property
     def spec(self) -> str:
-        """What rl.policies.make takes: a bot name or a checkpoint path."""
+        """What agents.makePolicy takes: a bot name or a checkpoint path."""
         if self.kind == PlayerKind.bot:
             return self.name
         if self.path is None:

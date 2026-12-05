@@ -2,7 +2,8 @@ import logging
 from pathlib import Path
 
 from agents.networks import NetworkSpec
-from rl.side import Side
+from core.game import Game
+from core.side import Side
 from training import paths
 from training.imitation import imitate
 from training.imitation.imitation_stage import ImitationStage
@@ -14,7 +15,7 @@ log = logging.getLogger(__name__)
 
 class Curriculum:
     """A side's warm-up (doc/rl-review.md R6.6): a new network of `network`
-    copies the side's sensible bot, or the league's import of the side
+    copies the side's sensible bot in `game`, or the league's import of the side
     (`stage`). Its folder,
     training/curricula/<name>/, holds the result (<side>.pt, the league's base
     network) and its verdict (<side>.txt). A side whose network is there is
@@ -23,6 +24,7 @@ class Curriculum:
 
     def __init__(
         self,
+        game: Game,
         name: str,
         side: Side,
         stage: ImitationStage,
@@ -31,7 +33,7 @@ class Curriculum:
         imitator: Imitator = imitate.run,
         root: Path | None = None,
     ):
-        self.name, self.side, self.stage = name, Side(side), stage
+        self.game, self.name, self.side, self.stage = game, name, side, stage
         self.network, self.seed = network, seed
         self.imitator = imitator  # injectable for tests
         self.dir = (paths.CURRICULA if root is None else Path(root)) / name
@@ -53,7 +55,7 @@ class Curriculum:
             return self.result()
         stage = self.stage
         log.info(f"warm-up {self.name}: a new {self.side.value} network copies {playerName(stage.teacher)}")
-        result = self.imitator(stage, self.side, self.network, self.seed, self.result())
+        result = self.imitator(self.game, stage, self.side, self.network, self.seed, self.result())
         verdict = "PASSED" if result.passed else "not passed"
         line = (
             f"{stage.name}: {verdict}, {result.rate:.0%} against {', '.join(map(playerName, stage.opponents))} "

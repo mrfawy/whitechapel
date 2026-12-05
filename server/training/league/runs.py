@@ -14,20 +14,22 @@ from concurrent.futures import Future, ProcessPoolExecutor, as_completed
 
 import torch
 
-from rl.policies import PolicyMix
+from core.game import Game
 from training.console import logToConsole
 from training.league.league_train_request import LeagueTrainRequest
 from training.league.policy_maker import PolicyMaker
+from training.league.policy_mix import PolicyMix
 from training.league.run_job import RunJob
 from training.train_result import TrainResult
 from training.trainer import Trainer
 
 
-def request(job: RunJob, makePolicy: PolicyMaker) -> LeagueTrainRequest:
-    """The trainer's request for a job: its opponents made into one mix."""
+def request(game: Game, job: RunJob, makePolicy: PolicyMaker) -> LeagueTrainRequest:
+    """The trainer's request for a job of `game`: its opponents made into one mix."""
     side = job.config.side.opponent
     mix = PolicyMix([makePolicy(side, spec) for spec in job.opponentSpecs], list(job.weights))
     return LeagueTrainRequest(
+        game=game,
         config=job.config,
         opponent=mix,
         runPrefix=job.runPrefix,
@@ -37,12 +39,12 @@ def request(job: RunJob, makePolicy: PolicyMaker) -> LeagueTrainRequest:
     )
 
 
-def trainJob(job: RunJob, trainer: Trainer[LeagueTrainRequest], makePolicy: PolicyMaker) -> TrainResult:
-    return trainer(request(job, makePolicy))
+def trainJob(game: Game, job: RunJob, trainer: Trainer[LeagueTrainRequest], makePolicy: PolicyMaker) -> TrainResult:
+    return trainer(request(game, job, makePolicy))
 
 
 def trainJobs(
-    jobs: list[RunJob], parallel: int, trainer: Trainer[LeagueTrainRequest], makePolicy: PolicyMaker
+    game: Game, jobs: list[RunJob], parallel: int, trainer: Trainer[LeagueTrainRequest], makePolicy: PolicyMaker
 ) -> Iterator[tuple[RunJob, TrainResult]]:
     """The runs, `parallel` at a time, each yielded as it finishes (so the league
     records it at once). If a run fails, the runs already training finish and
@@ -54,13 +56,13 @@ def trainJobs(
     run's name in front, since the runs share one console."""
     if parallel <= 1 or len(jobs) <= 1:
         for job in jobs:
-            yield job, trainJob(job, trainer, makePolicy)
+            yield job, trainJob(game, job, trainer, makePolicy)
         return
     workers = min(parallel, len(jobs))
     context = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(workers, mp_context=context, initializer=_worker, initargs=(workers,)) as pool:
         futures: dict[Future[TrainResult], RunJob] = {
-            pool.submit(_trainLogged, job, trainer, makePolicy): job for job in jobs
+            pool.submit(_trainLogged, game, job, trainer, makePolicy): job for job in jobs
         }
         failure: BaseException | None = None
         for future in as_completed(futures):
@@ -82,8 +84,8 @@ def _worker(workers: int):
     torch.set_num_threads(max(1, (os.cpu_count() or 1) // workers))
 
 
-def _trainLogged(job: RunJob, trainer: Trainer[LeagueTrainRequest], makePolicy: PolicyMaker) -> TrainResult:
+def _trainLogged(game: Game, job: RunJob, trainer: Trainer[LeagueTrainRequest], makePolicy: PolicyMaker) -> TrainResult:
     tag = f"[g{job.generation} {job.config.side.value} {job.role.value}] "
     for handler in logging.getLogger().handlers:
         handler.setFormatter(logging.Formatter(tag + "%(message)s"))
-    return trainJob(job, trainer, makePolicy)
+    return trainJob(game, job, trainer, makePolicy)

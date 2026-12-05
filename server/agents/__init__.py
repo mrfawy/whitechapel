@@ -7,7 +7,6 @@ environment and scripted policies (rl/) need none of it.
       checkpoint.py      a saved network and its meta: the only reader and writer of .pt files
       trained_policy.py  TrainedPolicy: a checkpoint as a Policy
       make_policy.py     makePolicy: a policy from a scripted name or a checkpoint path
-      metric.py          the rate a run measures its learner by, as its checkpoints record it
       paths.py           where checkpoints are found
 """
 

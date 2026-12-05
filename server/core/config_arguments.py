@@ -41,6 +41,24 @@ def parseWithConfig(parser: argparse.ArgumentParser, argv: list[str] | None = No
     return parser.parse_args(fromFile + typed)
 
 
+def knownWithConfig(parser: argparse.ArgumentParser, argv: list[str] | None = None) -> argparse.Namespace:
+    """The options `parser` knows, from `argv` and the file named by --config;
+    the others are left for the command's whole parser. A command reads what
+    its other options depend on this way first (training: the game, whose
+    sides and settings become options)."""
+    typed = sys.argv[1:] if argv is None else list(argv)
+    parser.add_argument("--config", type=Path, default=None)
+    found, _ = parser.parse_known_args(typed)
+    fromFile: list[str] = []
+    if found.config is not None:
+        try:
+            fromFile = configArguments(tomllib.loads(found.config.read_text()))
+        except (OSError, tomllib.TOMLDecodeError, ValueError) as e:
+            parser.error(f"{found.config}: {e}")
+    known, _ = parser.parse_known_args(fromFile + typed)
+    return known
+
+
 def configArguments(table: dict[str, Any], prefix: str = "") -> list[str]:
     """The command-line arguments that a TOML table stands for."""
     arguments: list[str] = []

@@ -2,27 +2,28 @@ from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from typing import Any
 
-from agents.metric import Metric
 from agents.networks import NetworkSpec
-from rl.episode import Episode
-from rl.reward_config import RewardConfig
-from rl.side import Side
+from core.metrics import WIN
+from core.reward_settings import RewardSettings
+from core.side import Side
 from training.ppo_config import PPOConfig
 
 
 @dataclass(frozen=True)
 class TrainConfig:
     """One training run (training/train.py): who learns, how long, how it is
-    evaluated and when it passes, and the network it starts from. The opponent
-    policy itself comes with the run's TrainRequest."""
+    evaluated and when it passes, and the network it starts from. The game and
+    the opponent policy come with the run's TrainRequest; the episode, the
+    metric and the rewards are the game's (`Game.episodes`, `Game.metrics`,
+    `Game.rewardsFrom`)."""
 
-    side: Side = Side.jack  # the learner
+    side: Side  # the learner
     # the opponent in the run's name and record: a policy name or checkpoint on
     # the command line, a stage's opponent in a curriculum, "league-mix" or
     # "main" in the league
     opponentLabel: str = "random"
-    episode: Episode = Episode.night
-    metric: Metric = Metric.win
+    episode: str | None = None  # None: the game's shortest
+    metric: str = WIN
     target: float = 0.20  # pass: beat a random learner of the same side by this much ...
     passAt: float | None = None  # ... or reach this rate instead
     fullBudget: bool = False  # train the whole budget even once the run passes (the league)
@@ -32,7 +33,7 @@ class TrainConfig:
     evalEpisodes: int = 100  # games per evaluation
     seed: int = 0
     fixedSeed: int | None = None  # a pipeline check: replay this one game every episode
-    rewards: RewardConfig = RewardConfig()
+    rewards: RewardSettings | None = None  # None: the game's defaults
     network: NetworkSpec | None = None  # a new network of this spec (None: NetworkSpec's defaults) ...
     init: str | None = None  # ... or this checkpoint's network and weights
     ppo: PPOConfig = PPOConfig()

@@ -7,6 +7,7 @@ pytest.importorskip("tianshou")  # needs the train group
 from rl.policies import names
 from rl.side import Side
 from tests.rl.league.helpers import (
+    GAME,
     byStrength,
     isLeagueExploiter,
     isNetwork,
@@ -95,15 +96,15 @@ def test_strength_is_each_snapshots_record_against_the_fixed_pool(tmp_path):
     lg.run(generations=2)
     r = lg.registry
     for side in Side:
-        points = strengthPoints(r, side)
+        points = strengthPoints(GAME, r, side)
         assert [p.playerId for p in points] == [p.id for p in networks(r, side, activeOnly=False)]
         assert {Role.main, Role.leagueExploiter} <= {p.role for p in points}
         expected = 0.55 if side == Side.jack else 0.8  # Jack networks: 80% and 30% against the police bots
         assert all(p.rate == pytest.approx(expected) and p.games == 10 * len(pool(r, side)) for p in points)
         assert all(p.interval[0] < p.rate < p.interval[1] for p in points)
     # the sensible bots against the same pools: evasive 90% and 30%; heuristic holds the Jack bots to 22.5%
-    assert referenceStrength(r, Side.jack) == pytest.approx(0.6)
-    assert referenceStrength(r, Side.police) == pytest.approx(0.775)
+    assert referenceStrength(GAME, r, Side.jack) == pytest.approx(0.6)
+    assert referenceStrength(GAME, r, Side.police) == pytest.approx(0.775)
 
 
 def test_a_strength_interval_is_wilsons():
@@ -130,7 +131,7 @@ def test_exploitability_is_what_each_league_exploiter_gains_on_its_start_mix(tmp
     lg.run(generations=1)
     # generation 1 starts from the bots' pennies equilibrium, where Jack wins 48%: the Jack
     # league exploiter wins 90% against the police mix, the police one 90% against Jack's
-    ((generation, jack, police),) = exploitability(lg.registry)
+    ((generation, jack, police),) = exploitability(GAME, lg.registry)
     assert generation == 1
     assert jack == pytest.approx(0.9 - 0.48) and police == pytest.approx(0.9 - 0.52)
 
@@ -138,7 +139,7 @@ def test_exploitability_is_what_each_league_exploiter_gains_on_its_start_mix(tmp
 def test_without_league_exploiters_there_is_no_exploitability(tmp_path):
     lg = newLeague(tmp_path, leagueExploiters=False)
     lg.run(generations=1)
-    assert exploitability(lg.registry) == [(1, None, None)]
+    assert exploitability(GAME, lg.registry) == [(1, None, None)]
 
 
 def test_imports_are_never_pruned(tmp_path):  # they are part of the fixed pool
@@ -155,9 +156,9 @@ def test_imports_are_never_pruned(tmp_path):  # they are part of the fixed pool
 def test_the_summary_waits_for_enough_generations_then_says_whether_the_league_learns(tmp_path):
     lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
     lg.run(generations=2)
-    assert summary(lg.registry).splitlines()[-1] == "verdict: too early to tell (fewer than 4 generations)"
+    assert summary(GAME, lg.registry).splitlines()[-1] == "verdict: too early to tell (fewer than 4 generations)"
     lg.run(generations=2)
-    text = summary(lg.registry)
+    text = summary(GAME, lg.registry)
     assert text.splitlines()[0].startswith("jack: main against its fixed pool")
     assert "of its Nash mix on the last 3 generations" in text
     assert text.splitlines()[-1] == "verdict: still learning"  # the newest snapshots hold the Nash mix
@@ -177,19 +178,19 @@ def networksNeverBeatTheBots(jack: str, police: str) -> float:
 def test_the_summary_calls_a_league_that_stopped_learning_stalling(tmp_path):
     lg = newLeague(tmp_path, score=networksNeverBeatTheBots)
     lg.run(generations=4)
-    assert summary(lg.registry).splitlines()[-1].startswith("verdict: stalling")
+    assert summary(GAME, lg.registry).splitlines()[-1].startswith("verdict: stalling")
 
 
 def test_the_progress_figures_and_the_report(tmp_path):
     lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
     lg.run(generations=2)
-    figures = progressFigures(lg.registry)
+    figures = progressFigures(GAME, lg.registry)
     assert list(figures) == NAMES
     assert all(figure.axes for figure in figures.values())
-    written = writeReport(lg.registry, tmp_path / "report")
+    written = writeReport(GAME, lg.registry, tmp_path / "report")
     assert [p.name for p in written] == [f"{name}.png" for name in NAMES] + ["summary.txt"]
     assert all(p.stat().st_size > 1000 for p in written[:-1])
-    assert written[-1].read_text() == summary(lg.registry) + "\n"
+    assert written[-1].read_text() == summary(GAME, lg.registry) + "\n"
 
 
 def test_tensorboard_shows_the_progress_plots_every_generation(tmp_path):

@@ -15,6 +15,7 @@ from rl.side import Side
 from tests.present import present
 from tests.rl.league.fakes import FakeTrainer, specOf
 from tests.rl.league.helpers import (
+    GAME,
     baseOf,
     byStrength,
     callsOf,
@@ -146,12 +147,14 @@ def test_the_first_generations_learners_all_start_from_the_base_networks(tmp_pat
         assert call.config.init == baseOf(tmp_path, call.side)
         response = present(r.response(1, call.side, call.role))
         assert (response.parentId, response.init) == (None, baseOf(tmp_path, call.side))
-    assert all(p.path != baseOf(tmp_path, p.side) for p in r.players(activeOnly=False))  # the base isn't a player
+    assert all(
+        p.path != baseOf(tmp_path, GAME.side(p.side)) for p in r.players(activeOnly=False)
+    )  # the base isn't a player
     assert not (tmp_path / "league" / "plain-jack.pt").exists()
 
 
 def test_a_league_without_base_networks_refuses_to_run(tmp_path):
-    lg = newLeague(tmp_path, baseJack=None)
+    lg = newLeague(tmp_path, bases={"jack": None})
     with pytest.raises(ValueError, match="warm-up's networks"):
         lg.run(generations=1)
 
@@ -171,7 +174,7 @@ def test_later_generations_mains_continue_from_the_sides_latest_main(tmp_path):
 
 def test_the_base_networks_shape_is_the_leagues(tmp_path):
     base = saveCheckpoint(tmp_path / "warmup" / "jack.pt", Side.jack, hidden=8, layers=1)
-    lg = newLeague(tmp_path, baseJack=str(base))
+    lg = newLeague(tmp_path, bases={"jack": str(base)})
     lg.run(generations=1)
     for role in ROLES_IN_ORDER:
         run = present(lg.registry.response(1, Side.jack, role))
@@ -222,13 +225,13 @@ def test_pairs_in_the_nash_mix_play_more_games_continuing_their_seeds(tmp_path):
     # the support of the mix solved on the first matches alone
     support = MetaGame.of(r.players(Side.jack), r.players(Side.police), first).solve().weights
     inMix = {side: {i for i, w in support[side].items() if w > MIN_WEIGHT} for side in Side}
-    assert {(m.jackId, m.policeId) for m in extra} == {(j, p) for j in inMix[Side.jack] for p in inMix[Side.police]}
-    assert all(m.games == 20 and m.seed == matches.matchSeed(m.jackId, m.policeId) + 10 for m in extra)
+    assert {(m.firstId, m.secondId) for m in extra} == {(j, p) for j in inMix[Side.jack] for p in inMix[Side.police]}
+    assert all(m.games == 20 and m.seed == matches.matchSeed(m.firstId, m.secondId) + 10 for m in extra)
 
     lg.run(generations=1)  # pairs topped up once aren't again
     played: dict[tuple[int, int], int] = {}
     for m in lg.registry.matches():
-        played[(m.jackId, m.policeId)] = played.get((m.jackId, m.policeId), 0) + m.games
+        played[(m.firstId, m.secondId)] = played.get((m.firstId, m.secondId), 0) + m.games
     assert set(played.values()) <= {10, 30} and 30 in played.values()
     lg = newLeague(tmp_path / "small-epoch", budget=3000, epoch=1000)
     lg.run(generations=1)
@@ -392,10 +395,10 @@ def test_the_snapshots_join_with_their_role_and_play_every_opponent(tmp_path, ca
     lg = newLeague(tmp_path, name="join", evalGames=6, score=exploitersBeatTheMains)
     lg.bootstrap()
     r = lg.registry
-    before = {(m.jackId, m.policeId) for m in r.matches()}
+    before = {(m.firstId, m.secondId) for m in r.matches()}
     seen = r.matches()[-1].id
     lg.run(generations=1)
-    snapshots = {(p.side, present(p.role)): p for p in champions(r, 1)}
+    snapshots = {(GAME.side(p.side), present(p.role)): p for p in champions(r, 1)}
     assert len(champions(r, 1)) == 6 and set(snapshots) == {(side, role) for side in Side for role in Role}
     for (side, role), snapshot in snapshots.items():
         assert (snapshot.kind, snapshot.name) == (PlayerKind.network, f"league-join-g1{role.runSuffix}-{side.value}")
@@ -405,7 +408,7 @@ def test_the_snapshots_join_with_their_role_and_play_every_opponent(tmp_path, ca
         assert snapshot.games == 6 * len(r.players(side.opponent))
         assert f"generation 1: {side.value} {role.value} {snapshot.name} joins" in caplog.messages
     assert all(p.role is None for p in r.players() if p.kind == PlayerKind.bot)
-    new = [(m.jackId, m.policeId) for m in (m for m in r.matches() if m.id > seen)]
+    new = [(m.firstId, m.secondId) for m in (m for m in r.matches() if m.id > seen)]
     allPairs = {(j.id, p.id) for j in r.players(Side.jack) for p in r.players(Side.police)}
     assert sorted(new) == sorted(allPairs - before)  # every new pair once; probes and checks aren't table matches
     assert all(m.games == 6 for m in (m for m in r.matches() if m.id > seen))
@@ -429,7 +432,7 @@ def test_a_generation_stores_ratings_weights_and_its_value(tmp_path, caplog):
     assert [g.id for g in generations] == [1, 2] and all(g.finished is not None for g in generations)
     assert generations[-1].value == pytest.approx(equilibrium.value)
     assert len(r.responses()) == 12 and all((b.lastRate, b.randomRate) == (0.75, 0.25) for b in r.responses())
-    assert any("generation 2 done: Jack's equilibrium win rate" in line for line in caplog.messages)
+    assert any("generation 2 done: jack's equilibrium win rate" in line for line in caplog.messages)
 
 
 def test_the_mains_play_their_fixed_pool_on_more_games_and_the_exploiters_dont(tmp_path):
@@ -438,16 +441,16 @@ def test_the_mains_play_their_fixed_pool_on_more_games_and_the_exploiters_dont(t
     r = lg.registry
     played: dict[tuple[int, int], int] = {}
     for m in r.matches():
-        played[(m.jackId, m.policeId)] = played.get((m.jackId, m.policeId), 0) + m.games
+        played[(m.firstId, m.secondId)] = played.get((m.firstId, m.secondId), 0) + m.games
     for side in Side:
         for player in (p for p in r.players(side) if p.kind == PlayerKind.network):
             for opponent in pool(r, side):
                 pair = (player.id, opponent.id) if side == Side.jack else (opponent.id, player.id)
                 assert played[pair] == (40 if player.role == Role.main else 10)
     extra = [m for m in r.matches() if m.games == 30]
-    assert extra and all(m.seed == matches.matchSeed(m.jackId, m.policeId) + 10 for m in extra)
+    assert extra and all(m.seed == matches.matchSeed(m.firstId, m.secondId) + 10 for m in extra)
     # strength: the mains' 95% bands are about half as wide as the exploiters'
-    points = {p.playerId: p for p in strengthPoints(r, Side.jack)}
+    points = {p.playerId: p for p in strengthPoints(GAME, r, Side.jack)}
     main = next(p for p in points.values() if p.role == Role.main)
     exploiter = next(p for p in points.values() if p.role != Role.main)
     assert main.interval[1] - main.interval[0] < 0.6 * (exploiter.interval[1] - exploiter.interval[0])

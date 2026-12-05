@@ -15,12 +15,12 @@ from training.league.models import Match
 def test_meta_game_aggregates_every_match_of_a_pair():
     jacks, police = transientPlayers(Side.jack, 1, 1), transientPlayers(Side.police, 2, 10)
     played = [
-        Match(jackId=1, policeId=10, games=10, jackWins=7, arrests=0, seed=1),
-        Match(jackId=1, policeId=10, games=4, jackWins=0, arrests=4, seed=2),
-        Match(jackId=1, policeId=11, games=5, jackWins=5, arrests=0, seed=3),
+        Match(firstId=1, secondId=10, games=10, firstWins=7, metricHits=0, seed=1),
+        Match(firstId=1, secondId=10, games=4, firstWins=0, metricHits=4, seed=2),
+        Match(firstId=1, secondId=11, games=5, firstWins=5, metricHits=0, seed=3),
     ]
     table = MetaGame.of(jacks, police, played)
-    assert table.jacks == jacks and table.police == police
+    assert table.rows == jacks and table.columns == police
     assert table.wins == pytest.approx(np.array([[7 / 14, 1.0]]))
 
 
@@ -44,15 +44,15 @@ def test_a_new_best_response_gains_what_it_wins_beyond_its_sides_mix():
 def test_meta_game_ignores_matches_of_players_outside_it():
     jacks, police = transientPlayers(Side.jack, 1, 1), transientPlayers(Side.police, 1, 10)
     played = [
-        Match(jackId=1, policeId=10, games=10, jackWins=3, arrests=0, seed=1),
-        Match(jackId=1, policeId=99, games=10, jackWins=10, arrests=0, seed=2),
+        Match(firstId=1, secondId=10, games=10, firstWins=3, metricHits=0, seed=1),
+        Match(firstId=1, secondId=99, games=10, firstWins=10, metricHits=0, seed=2),
     ]  # a retired player
     assert MetaGame.of(jacks, police, played).wins.tolist() == [[0.3]]
 
 
 def test_meta_game_needs_every_pair_to_have_played():
     jacks, police = transientPlayers(Side.jack, 2, 1), transientPlayers(Side.police, 1, 10)
-    played = [Match(jackId=1, policeId=10, games=10, jackWins=3, arrests=0, seed=1)]
+    played = [Match(firstId=1, secondId=10, games=10, firstWins=3, metricHits=0, seed=1)]
     with pytest.raises(ValueError, match="jack-1 and police-0 haven't played"):
         MetaGame.of(jacks, police, played)
 
@@ -95,7 +95,7 @@ def test_meta_game_ratings_ignore_copies_of_a_weak_police_player():
 
 def test_meta_game_win_rate_is_the_players_own_share_on_either_side():
     table = metaGameOf(PENNIES_TABLE)
-    [evasive, wander], [randomPolice, heuristicPolice] = table.jacks, table.police
+    [evasive, wander], [randomPolice, heuristicPolice] = table.rows, table.columns
     assert table.winRate(evasive, randomPolice) == pytest.approx(0.9)
     assert table.winRate(wander, heuristicPolice) == pytest.approx(0.6)
     assert table.winRate(randomPolice, evasive) == pytest.approx(0.1)  # the police's share: 1 - Jack's
@@ -105,7 +105,7 @@ def test_meta_game_win_rate_is_the_players_own_share_on_either_side():
 
 def test_meta_game_worst_case_is_the_lowest_win_rate_against_any_opponent():
     table = metaGameOf(PENNIES_TABLE)
-    [evasive, wander], [randomPolice, heuristicPolice] = table.jacks, table.police
+    [evasive, wander], [randomPolice, heuristicPolice] = table.rows, table.columns
     assert table.worstCase(evasive) == pytest.approx(0.3)  # against the heuristic police
     assert table.worstCase(wander) == pytest.approx(0.2)  # against the random police
     assert table.worstCase(randomPolice) == pytest.approx(0.1)  # against evasive

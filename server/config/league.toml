@@ -6,6 +6,7 @@
 # with the defaults. (doc/training-manual.md, section 3)
 
 # fast3: fast1's picks go on, the police on the proposed network (doc/rl-review.md, "Where we are")
+game = "rl.whitechapel_game:WhitechapelGame"  # the game to train: <module>:<class> (core/game.py)
 name = "fast3"
 curriculum = "copy-fast1-police-gnn2x64h64"  # the warm-up: training/curricula/<name>/; a made one keeps its networks' shapes
 envs = 3  # two runs side by side within srv's 14 GB

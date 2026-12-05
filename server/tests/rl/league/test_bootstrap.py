@@ -12,7 +12,7 @@ from rl.policies import names
 from rl.side import Side
 from tests.present import present
 from tests.rl.league.fakes import FakeMatches
-from tests.rl.league.helpers import networks, newLeague, penniesScore, saveCheckpoint, weightsNow
+from tests.rl.league.helpers import GAME, networks, newLeague, penniesScore, saveCheckpoint, weightsNow
 from training.league import matches
 from training.league.models import PlayerKind
 
@@ -98,7 +98,7 @@ def test_bootstrap_resumes_after_a_crashed_match(tmp_path):
 def test_imports_of_another_network_shape_play_alongside_the_leagues_networks(tmp_path):
     twoLayers = saveCheckpoint(tmp_path / "seeds" / "old-jack" / "best.pt", Side.jack, hidden=8, layers=2)
     basePolice = saveCheckpoint(tmp_path / "warmup" / "police.pt", Side.police, hidden=8, layers=3)
-    lg = newLeague(tmp_path, imports=[str(twoLayers)], basePolice=str(basePolice))
+    lg = newLeague(tmp_path, imports=[str(twoLayers)], bases={"police": str(basePolice)})
     lg.run(generations=1)
     r = lg.registry
     imported = next(p for p in networks(r, Side.jack) if p.name == "import-old-jack")
@@ -108,6 +108,6 @@ def test_imports_of_another_network_shape_play_alongside_the_leagues_networks(tm
     assert r.hasMatch(imported.id, policeMain.id)
     # the league's matches were scripted: one real game between the two shapes
     result = matches.play(
-        makePolicy(Side.jack, imported.spec), makePolicy(Side.police, policeMain.spec), games=1, seed=3
+        GAME, makePolicy(GAME, Side.jack, imported.spec), makePolicy(GAME, Side.police, policeMain.spec), 1, 3
     )
     assert result.games == 1

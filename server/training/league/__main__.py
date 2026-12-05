@@ -22,13 +22,15 @@ import re
 import shutil
 from pathlib import Path
 
-from cli.config_arguments import parseWithConfig
-from rl.side import Side
+from core.config_arguments import parseWithConfig
+from core.game import Game
+from core.side import Side
 from training import paths
 from training.console import logToConsole, logToFile
 from training.curriculum.curriculum import Curriculum
 from training.curriculum.progress import warmupProgress
 from training.curriculum.warm_up import warmUp
+from training.game_option import addGameOption, gameOf
 from training.league.deployment import export
 from training.league.league import League
 from training.league.league_config import LeagueConfig
@@ -43,17 +45,19 @@ log = logging.getLogger(__name__)
 
 def main(argv: list[str] | None = None) -> None:
     logToConsole()
+    game = gameOf(argv, __doc__)
     defaults = LeagueConfig()
     options = [f for f in dataclasses.fields(LeagueConfig) if "help" in f.metadata]
+    baseFlags = " and ".join(f"--base-{side.value}" for side in game.sides)
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    addGameOption(p)
     p.add_argument("--name", default=defaults.name, help="league name: its data is in training/leagues/<name>/")
     p.add_argument("--generations", type=int, default=0, help="how many to run (0: forever)")
     p.add_argument("--status", action="store_true", help="print the standings and exit")
     p.add_argument(
         "--best",
         action="store_true",
-        help="copy each side's deployment pick to training/leagues/<name>/deploy/ (jack.pt, police.pt, pick.txt) "
-        "and exit",
+        help="copy each side's deployment pick to training/leagues/<name>/deploy/ (<side>.pt, pick.txt) and exit",
     )
     p.add_argument(
         "--report",
@@ -65,9 +69,16 @@ def main(argv: list[str] | None = None) -> None:
         "--curriculum",
         default=None,
         help="the warm-up (training/curricula/<name>/), made first if it isn't: its networks are the base "
-        "networks, instead of --base-jack and --base-police",
+        f"networks, instead of {baseFlags}",
     )
-    for side in Side:
+    for side in game.sides:
+        p.add_argument(
+            f"--base-{side.value}",
+            default=None,
+            dest=baseDest(side),
+            help=f"{side.value}'s base network: the warm-up's (required unless --curriculum)",
+        )
+    for side in game.sides:
         addNetworkArguments(p, f"the warm-up's new {side.value} network's", prefix=side.value)
     for f in options:
         flag = "--" + re.sub(r"([A-Z])", r"-\1", f.name).lower()  # evalGames -> --eval-games
@@ -80,48 +91,58 @@ def main(argv: list[str] | None = None) -> None:
             valueType = str if default is None else type(default)  # a checkpoint, or none
             p.add_argument(flag, type=valueType, default=default, dest=f.name, help=text)
     args = parseWithConfig(p, argv)
+    bases = {side.value: getattr(args, baseDest(side)) for side in game.sides}
     if args.curriculum is not None:
-        if args.baseJack is not None or args.basePolice is not None:
-            p.error("--curriculum names both base networks: leave out --base-jack and --base-police")
-        args.baseJack, args.basePolice = (str(Curriculum.resultOf(args.curriculum, side)) for side in Side)
+        if any(base is not None for base in bases.values()):
+            p.error(f"--curriculum names both base networks: leave out {baseFlags}")
+        bases = {side.value: str(Curriculum.resultOf(args.curriculum, side)) for side in game.sides}
 
-    config = LeagueConfig(name=args.name, **{f.name: getattr(args, f.name) for f in options})
+    config = LeagueConfig(
+        name=args.name,
+        bases={value: base for value, base in bases.items() if base is not None},
+        **{f.name: getattr(args, f.name) for f in options},
+    )
     if args.status or args.best or args.report:
-        look(config, args)
+        look(game, config, args)
         return
-    networks = {side: networkSpecOf(args, side.value) for side in Side}
+    networks = {side: networkSpecOf(args, side.value) for side in game.sides}
     if args.warm_up:
         if args.curriculum is None:
             p.error("--warm-up makes the warm-up that --curriculum names")
-        warmUp(args.curriculum, networks, config.imports, config.seed)
+        warmUp(game, args.curriculum, networks, config.imports, config.seed)
         return
     with logToFile(config.folder / "league.log"):
         try:
             if args.curriculum is not None:
-                warmUp(args.curriculum, networks, config.imports, config.seed)
+                warmUp(game, args.curriculum, networks, config.imports, config.seed)
             if args.config is not None:
                 keepConfig(args.config, config.folder)
             with Registry(paths.registryPath(config.folder)) as registry:
-                League(config, registry).run(args.generations)
+                League(config, registry, game).run(args.generations)
         except Exception:
             log.exception(f"league {config.name} stopped")
             raise
 
 
-def look(config: LeagueConfig, args: argparse.Namespace) -> None:
+def baseDest(side: Side) -> str:
+    """Where argparse keeps --base-<side>."""
+    return f"base_{side.value}"
+
+
+def look(game: Game, config: LeagueConfig, args: argparse.Namespace) -> None:
     """Print the league's standings, deployment pick or report, as `args` asks."""
     if not paths.registryPath(config.folder).exists():
-        print(notStarted(config.name))  # a look must not create the league
+        print(notStarted(config.name, game.sides))  # a look must not create the league
         return
     with Registry(paths.registryPath(config.folder)) as registry:
         if args.status:
-            print(standings(registry))
+            print(standings(registry, game.sides))
         elif args.best:
-            print(export(registry, config.deployFolder))
+            print(export(registry, game.sides, config.deployFolder))
         else:
-            for path in writeReport(registry, config.folder / "report"):
+            for path in writeReport(game, registry, config.folder / "report"):
                 print(path)
-            print(summary(registry))
+            print(summary(game, registry))
 
 
 def keepConfig(file: Path, folder: Path) -> None:
@@ -132,10 +153,10 @@ def keepConfig(file: Path, folder: Path) -> None:
         shutil.copyfile(file, kept)
 
 
-def notStarted(name: str) -> str:
+def notStarted(name: str, sides: tuple[Side, Side]) -> str:
     """What the status shows before league `name` has records: the warm-ups' progress."""
     lines = [f"league {name} hasn't started: no records yet (a league starts once its warm-up is done)"]
-    return "\n".join(lines + (warmupProgress() or ["no warm-ups on this machine"]))
+    return "\n".join(lines + (warmupProgress(sides) or ["no warm-ups on this machine"]))
 
 
 if __name__ == "__main__":

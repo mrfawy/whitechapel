@@ -1,5 +1,6 @@
 from dataclasses import dataclass, replace
 
+from core.side import Side as AnySide
 from rl.side import Side
 
 
@@ -16,8 +17,8 @@ class RewardConfig:
     gammaPolice: float = 0.997
     eps: float = 1e-3
 
-    def gamma(self, agent: Side) -> float:
-        return self.gammaJack if agent == Side.jack else self.gammaPolice
+    def gamma(self, side: AnySide) -> float:
+        return self.gammaJack if Side(side.value) == Side.jack else self.gammaPolice
 
     def withoutBelief(self) -> "RewardConfig":
         """The same rewards without the shaping that reads the police belief: for

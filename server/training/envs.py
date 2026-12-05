@@ -9,29 +9,20 @@ import numpy as np
 import torch
 from tianshou.env import SubprocVectorEnv
 
-from agents.metric import Metric
-from rl.episode import Episode
-from rl.policies import Policy
-from rl.reward_config import RewardConfig
-from rl.side import Side
-from rl.single_agent import SingleAgentEnv
+from core.game import Game
+from core.policy import Policy
+from core.reward_settings import RewardSettings
+from core.side import Side
+from training.single_agent_env import SingleAgentEnv
 
 EnvFactory = Callable[[], SingleAgentEnv]
 
 
 def envFactory(
-    side: Side, opponent: Policy, episode: Episode, fixedSeed: int | None, rewards: RewardConfig, belief: bool
+    game: Game, side: Side, opponent: Policy, episode: str, fixedSeed: int | None, rewards: RewardSettings | None
 ) -> EnvFactory:
     """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
-    return functools.partial(
-        SingleAgentEnv,
-        side,
-        opponent=opponent,
-        fixedSeed=fixedSeed,
-        singleNight=episode.singleNight,
-        rewardConfig=rewards,
-        policeBelief=belief,
-    )
+    return functools.partial(SingleAgentEnv, game, side, opponent, episode, fixedSeed, rewards)
 
 
 def vectorEnv(makeEnv: EnvFactory, n: int) -> SubprocVectorEnv:
@@ -50,7 +41,7 @@ def inWorker(makeEnv: EnvFactory) -> SingleAgentEnv:
     return makeEnv()
 
 
-def randomRate(makeEnv: EnvFactory, side: Side, metric: Metric, episodes: int, seed: int = 10_000) -> float:
+def randomRate(makeEnv: EnvFactory, side: Side, metric: str, episodes: int, seed: int = 10_000) -> float:
     """The metric for a random learner against the same opponent: the baseline."""
     env = makeEnv()
     rng = random.Random(seed)
@@ -60,4 +51,4 @@ def randomRate(makeEnv: EnvFactory, side: Side, metric: Metric, episodes: int, s
         while not done:
             obs, _, done, _, _ = env.step(rng.choice(np.flatnonzero(obs["action_mask"])))
     env.close()
-    return metric.rate(side, env.finishedEpisodes, env.jackWins, env.arrests)
+    return env.tally.rate(metric, side)

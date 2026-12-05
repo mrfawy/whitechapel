@@ -18,8 +18,9 @@ from torch.nn import functional
 
 from agents.checkpoint import Checkpoint
 from agents.networks import NetworkSpec
-from rl.reward_config import RewardConfig
-from rl.side import Side
+from core.game import Game
+from core.metrics import WIN
+from core.side import Side
 from training.device import trainingDevice
 from training.imitation.demonstrations import Demonstrations
 from training.imitation.imitation_result import ImitationResult
@@ -38,32 +39,38 @@ HOLDOUT = 0.1  # share of the decisions kept out of training, to measure the agr
 EVAL_SEED = 60_000_000  # the evaluation games' seeds, apart from the recorded games'
 
 
-def run(stage: ImitationStage, side: Side, network: NetworkSpec, seed: int, out: Path) -> ImitationResult:
+def run(game: Game, stage: ImitationStage, side: Side, network: NetworkSpec, seed: int, out: Path) -> ImitationResult:
     """Record the teacher, train a new network on it, save it at `out`, and
     measure it against the stage's opponents next to the teacher."""
-    return learn(stage, side, network, seed, out, record(stage, side, seed))
+    return learn(game, stage, side, network, seed, out, record(game, stage, side, seed))
 
 
-def record(stage: ImitationStage, side: Side, seed: int) -> Demonstrations:
+def record(game: Game, stage: ImitationStage, side: Side, seed: int) -> Demonstrations:
     """The teacher's decisions in its games against the stage's opponents."""
     log.info(
         f"{stage.name}: recording {stage.decisions:,} decisions of {playerName(stage.teacher)} "
         f"against {', '.join(map(playerName, stage.opponents))}"
     )
-    gamma = RewardConfig().gamma(side)
-    return Demonstrations.record(side, stage.teacher, stage.opponents, stage.decisions, stage.keep, seed, gamma)
+    gamma = game.defaultRewards().gamma(side)
+    return Demonstrations.record(game, side, stage.teacher, stage.opponents, stage.decisions, stage.keep, seed, gamma)
 
 
 def learn(
-    stage: ImitationStage, side: Side, network: NetworkSpec, seed: int, out: Path, demonstrations: Demonstrations
+    game: Game,
+    stage: ImitationStage,
+    side: Side,
+    network: NetworkSpec,
+    seed: int,
+    out: Path,
+    demonstrations: Demonstrations,
 ) -> ImitationResult:
     """Train a new network on the teacher's recorded decisions, save it at
     `out`, and measure it against the stage's opponents next to the teacher."""
     torch.manual_seed(seed)
     training, holdout = demonstrations.split(HOLDOUT, seed)
-    checkpoint = Checkpoint.new(side, network, {})
+    checkpoint = Checkpoint.new(game, side, network, {})
     device = trainingDevice()
-    actor, critic = checkpoint.networks()
+    actor, critic = checkpoint.networks(game)
     actor, critic = actor.to(device), critic.to(device)
     optimizer = torch.optim.Adam([*actor.parameters(), *critic.parameters()], lr=LEARNING_RATE)
     rng = np.random.default_rng(seed)
@@ -90,7 +97,7 @@ def learn(
         )
     meta = {"run": stage.name, "stage": stage.name, "decisions": len(demonstrations)}
     Checkpoint.of(side, network, actor, critic, meta).save(out)
-    rate, teacherRate = _rates(stage, side, out)
+    rate, teacherRate = _rates(game, stage, side, out)
     result = ImitationResult(rate, teacherRate, agreed, stage.passShare)
     log.info(
         f"{stage.name}: the network wins {rate:.0%} against {', '.join(map(playerName, stage.opponents))}, "
@@ -110,17 +117,18 @@ def agreement(actor: torch.nn.Module, holdout: Demonstrations) -> float:
     return same / max(1, len(holdout))
 
 
-def _rates(stage: ImitationStage, side: Side, network: Path) -> tuple[float, float]:
+def _rates(game: Game, stage: ImitationStage, side: Side, network: Path) -> tuple[float, float]:
     """The network's and the teacher's win rates against the stage's opponents
     (an even share of games each), on the same games, played in parallel."""
     jobs = {}
+    first = game.sides[0]
     for i, opponent in enumerate(stage.opponents):
         seed = EVAL_SEED + 10_000 * i
         for player in (str(network), stage.teacher):
-            jack, police = (player, opponent) if side == Side.jack else (opponent, player)
-            jobs[MatchJob(jack, police, stage.evalGames, seed)] = player
+            firstSpec, secondSpec = (player, opponent) if side == first else (opponent, player)
+            jobs[MatchJob(firstSpec, secondSpec, stage.evalGames, seed)] = player
     won = {str(network): 0.0, stage.teacher: 0.0}
-    for job, result in matches.playJobs(list(jobs), TrainConfig.envs):
-        jackRate = result.jackWins / result.games
-        won[jobs[job]] += (jackRate if side == Side.jack else 1.0 - jackRate) / len(stage.opponents)
+    for job, result in matches.playJobs(game, list(jobs), TrainConfig.envs):
+        firstRate = result.rate(WIN, first)
+        won[jobs[job]] += (firstRate if side == first else 1.0 - firstRate) / len(stage.opponents)
     return won[str(network)], won[stage.teacher]

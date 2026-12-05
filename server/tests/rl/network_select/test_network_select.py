@@ -15,9 +15,9 @@ from agents.checkpoint import Checkpoint
 from agents.paths import SERVER
 from rl.side import Side
 from tests.rl.fixed_policy import FixedPolicy
+from tests.rl.whitechapel import GAME, GAME_OPTION
 from training import paths
 from training.imitation.imitation_result import ImitationResult
-from training.league.match_result import MatchResult
 from training.network_select import network_select
 from training.network_select.__main__ import configOf, parseArgs
 from training.network_select.candidate_grid import candidateGrid
@@ -25,6 +25,7 @@ from training.network_select.network_select import NetworkSelect
 from training.network_select.network_select_config import NetworkSelectConfig
 from training.network_select.round_record import RoundRecord
 from training.network_select.training_record import TrainingRecord
+from training.tally import Tally
 from training.train_result import TrainResult
 
 
@@ -34,9 +35,9 @@ class FakeImitator:
     def __init__(self):
         self.calls = []
 
-    def __call__(self, stage, side, network, seed, out):
+    def __call__(self, game, stage, side, network, seed, out):
         self.calls.append(SimpleNamespace(stage=stage, side=side, network=network, seed=seed))
-        Checkpoint.new(side, network, {}).save(out)
+        Checkpoint.new(game, side, network, {}).save(out)
         return ImitationResult(rate=0.8, teacherRate=0.85, agreement=0.55, passShare=0.8)
 
 
@@ -67,16 +68,17 @@ class FakeMatches:
     def __init__(self, gain=0.05, stopAfter: int | None = None):
         self.jobs, self.gain, self.stopAfter, self.played = [], gain, stopAfter, 0
 
-    def __call__(self, jobs, workers):
+    def __call__(self, game, jobs, workers):
         self.jobs.append(list(jobs))
         for job in jobs:
             if self.stopAfter is not None and self.played >= self.stopAfter:
                 raise RuntimeError("the machine went down")
             self.played += 1
-            rate = (0.7 if jackId(job.jackSpec) == "jack-2" else 0.4) + self.gain * (
-                trainedRounds(job.jackSpec) - trainedRounds(job.policeSpec)
+            rate = (0.7 if jackId(job.firstSpec) == "jack-2" else 0.4) + self.gain * (
+                trainedRounds(job.firstSpec) - trainedRounds(job.secondSpec)
             )
-            yield job, MatchResult(job.games, round(rate * job.games), 0)
+            wins = round(rate * job.games)
+            yield job, Tally(job.games, {"jack": wins, "police": job.games - wins})
 
 
 def trainedRounds(spec: str) -> int:
@@ -91,7 +93,14 @@ def candidates(jack=(1, 2, 3), police=(1, 2)):
 
 
 def config(**overrides) -> NetworkSelectConfig:
-    settings = {"name": "e", "candidates": candidates(), "games": 20, "maxRounds": 2, "parallel": 1}
+    settings = {
+        "name": "e",
+        "sides": GAME.sides,
+        "candidates": candidates(),
+        "games": 20,
+        "maxRounds": 2,
+        "parallel": 1,
+    }
     return NetworkSelectConfig(**{**settings, **overrides})
 
 
@@ -101,7 +110,9 @@ def makePolicy(side, spec):
 
 def selection(tmp_path, trainer=None, matches=None, **overrides):
     fakes = SimpleNamespace(imitator=FakeImitator(), trainer=trainer or FakeTrainer(), matches=matches or FakeMatches())
-    run = NetworkSelect(config(**overrides), fakes.imitator, fakes.trainer, fakes.matches, makePolicy, root=tmp_path)
+    run = NetworkSelect(
+        config(**overrides), GAME, fakes.imitator, fakes.trainer, fakes.matches, makePolicy, root=tmp_path
+    )
     return run, fakes
 
 
@@ -135,7 +146,7 @@ def test_round_0_plays_every_pairing_on_the_same_games_and_finds_the_nash_mixes(
     assert run.run().startswith("stopped after 0 rounds")
     [jobs] = fakes.matches.jobs
     assert len(jobs) == 6 and {(j.games, j.seed) for j in jobs} == {(20, run.config.matrixSeed)}
-    first = RoundRecord.load(run.roundPath(0))
+    first = RoundRecord.load(run.roundPath(0), GAME.sides)
     assert first.matrix[1] == (0.7, 0.7) and first.matrix[0] == (0.4, 0.4)
     assert list(first.nash(Side.jack)) == [0.0, 1.0, 0.0]  # Jack 2 dominates
     rates, margins = first.strengths()[Side.jack]
@@ -145,7 +156,7 @@ def test_round_0_plays_every_pairing_on_the_same_games_and_finds_the_nash_mixes(
 def test_every_candidate_trains_the_same_budget_on_from_its_checkpoint_against_the_other_sides_mix(tmp_path):
     run, fakes = selection(tmp_path, maxRounds=2, budget=1_000)
     run.run()
-    first = RoundRecord.load(run.roundPath(0))
+    first = RoundRecord.load(run.roundPath(0), GAME.sides)
     roundOne = [r for r in fakes.trainer.calls if "-r1-" in r.runPrefix]
     names = sorted(r.runPrefix.split("-r1-")[1] for r in roundOne)
     assert names == ["jack-1", "jack-2", "jack-3", "police-1", "police-2"]
@@ -156,7 +167,7 @@ def test_every_candidate_trains_the_same_budget_on_from_its_checkpoint_against_t
         opponents = Side.police if name.startswith("jack") else Side.jack
         assert request.opponent.weights == pytest.approx(list(first.opponentMix(opponents, 0.2)))
     later = [r for r in fakes.trainer.calls if "-r2-" in r.runPrefix]
-    after = RoundRecord.load(run.roundPath(1))
+    after = RoundRecord.load(run.roundPath(1), GAME.sides)
     assert all(r.config.init == after.checkpoints[r.runPrefix.split("-r2-")[1]] for r in later)
     assert len(fakes.matches.jobs[1]) == 6  # every pairing again: every candidate trained
 
@@ -164,22 +175,49 @@ def test_every_candidate_trains_the_same_budget_on_from_its_checkpoint_against_t
 def test_a_candidate_clearly_behind_for_two_rounds_is_dropped_down_to_the_finalists(tmp_path):
     run, fakes = selection(tmp_path, maxRounds=3, games=200, finalists=2)
     run.run()
-    zero, one = RoundRecord.load(run.roundPath(0)), RoundRecord.load(run.roundPath(1))
+    zero, one = RoundRecord.load(run.roundPath(0), GAME.sides), RoundRecord.load(run.roundPath(1), GAME.sides)
     assert zero.behind(Side.jack) == one.behind(Side.jack) == {"jack-1", "jack-3"}
     assert zero.dropped == {} and one.dropped == {"jack-1": 1}  # the weaker by name of two equals; two stay
     assert zero.behind(Side.police) == set()  # the police are even
     roundTwo = {r.runPrefix.split("-r2-")[1] for r in fakes.trainer.calls if "-r2-" in r.runPrefix}
     assert "jack-1" not in roundTwo and {"jack-2", "jack-3"} <= roundTwo
-    assert all(jackId(j.jackSpec) != "jack-1" for j in fakes.matches.jobs[2])  # its pairings aren't played
-    two = RoundRecord.load(run.roundPath(2))
+    assert all(jackId(j.firstSpec) != "jack-1" for j in fakes.matches.jobs[2])  # its pairings aren't played
+    two = RoundRecord.load(run.roundPath(2), GAME.sides)
     assert two.nash(Side.jack)[0] == 0.0 and two.inPlay(Side.jack) == ("jack-2", "jack-3")
     assert list(two.opponentMix(Side.jack, 0.2)) == pytest.approx([0.0, 0.9, 0.1])
     assert "dropped: jack-1 after r1" in run.writeReport()
 
 
 def test_the_opponent_mix_keeps_every_candidate_in_play():
-    record = RoundRecord(0, 20, ("jack-1", "jack-2"), ("police-1",), {}, ((0.4,), (0.7,)), (0.0, 1.0), (1.0,), 0.7, {})
+    record = RoundRecord(
+        GAME.sides, 0, 20, ("jack-1", "jack-2"), ("police-1",), {}, ((0.4,), (0.7,)), (0.0, 1.0), (1.0,), 0.7, {}
+    )
     assert list(record.opponentMix(Side.jack, 0.2)) == pytest.approx([0.1, 0.9])
+
+
+def test_a_round_is_saved_with_the_keys_of_the_selections_in_progress(tmp_path):
+    # a selection running on the training machine resumes from its saved rounds: their keys stay
+    record = RoundRecord(
+        GAME.sides,
+        1,
+        20,
+        ("jack-1",),
+        ("police-1", "police-2"),
+        {"jack-1": "j.pt"},
+        ((0.4, 0.6),),
+        (1.0,),
+        (0.5, 0.5),
+        0.5,
+        {},
+    )
+    record.save(tmp_path / "r1.json")
+    saved = json.loads((tmp_path / "r1.json").read_text())
+    assert list(saved) == ["round", "games", "jackIds", "policeIds", "checkpoints", "matrix", "jackNash"] + [
+        "policeNash",
+        "value",
+        "dropped",
+    ]
+    assert RoundRecord.load(tmp_path / "r1.json", GAME.sides) == record
 
 
 def test_it_resumes_at_the_step_it_was_on(tmp_path):
@@ -194,7 +232,7 @@ def test_it_resumes_at_the_step_it_was_on(tmp_path):
     whole, _ = selection(tmp_path / "whole")
     whole.run()
     for number in (1, 2):
-        resumedRound, wholeRound = (RoundRecord.load(e.roundPath(number)) for e in (resumed, whole))
+        resumedRound, wholeRound = (RoundRecord.load(e.roundPath(number), GAME.sides) for e in (resumed, whole))
         assert resumedRound.matrix == wholeRound.matrix
     again, fakes = selection(tmp_path)
     again.run()
@@ -208,7 +246,10 @@ def test_a_round_whose_matches_stopped_plays_only_the_rest(tmp_path):
     assert len(json.loads(broken.gamesPath(0).read_text())) == 2
     resumed, fakes = selection(tmp_path, maxRounds=0)
     resumed.run()
-    assert len(fakes.matches.jobs[0]) == 4 and RoundRecord.load(resumed.roundPath(0)).matrix[1] == (0.7, 0.7)
+    assert len(fakes.matches.jobs[0]) == 4 and RoundRecord.load(resumed.roundPath(0), GAME.sides).matrix[1] == (
+        0.7,
+        0.7,
+    )
     assert not resumed.gamesPath(0).exists()
 
 
@@ -254,7 +295,7 @@ def test_a_selection_checks_its_settings():
 
 
 def test_the_repos_network_select_config_is_a_selection():
-    loaded = configOf(parseArgs(["--config", str(SERVER / "config" / "network_select.toml")]))
+    loaded = configOf(GAME, parseArgs(GAME, [*GAME_OPTION, "--config", str(SERVER / "config" / "network_select.toml")]))
     assert len(loaded.of(Side.jack)) == len(loaded.of(Side.police)) == 4
     assert "gnn2x64h64" in [c.network.name for c in loaded.of(Side.police)]
     settings = (loaded.games, loaded.epsilon, loaded.finalists, loaded.dropAfter, loaded.stableRounds)

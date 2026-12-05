@@ -4,8 +4,8 @@ from collections.abc import Iterator
 import numpy as np
 
 from agents import makePolicy
-from rl.env import WhitechapelEnv
-from rl.side import Side
+from core.game import Game
+from core.side import Side
 
 Leaf = tuple[str, ...]  # a key path into a nested observation
 
@@ -31,6 +31,7 @@ class Demonstrations:
     @classmethod
     def record(
         cls,
+        game: Game,
         side: Side,
         teacher: str,
         opponents: tuple[str, ...],
@@ -39,29 +40,36 @@ class Demonstrations:
         seed: int,
         gamma: float,
     ) -> "Demonstrations":
-        """Whole games of the teacher against each opponent in turn (game g on
-        seed `seed + g`), until `decisions` of its decisions are recorded, each
-        kept with probability `keep`."""
-        env = WhitechapelEnv(policeBelief=True)
+        """Whole games of `game` between the teacher and each opponent in turn
+        (game g on seed `seed + g`), until `decisions` of its decisions are
+        recorded, each kept with probability `keep`. The env runs what either
+        side's observation reads (the critic's privileged part included) and what
+        the players read."""
+        player = makePolicy(game, side, teacher)  # made once: a network teacher loads its checkpoint once
+        others = [makePolicy(game, side.opponent, opponent) for opponent in opponents]
+        reads = frozenset().union(
+            *(game.observationReads(s) for s in game.sides), *(p.reads for p in [player, *others])
+        )
+        env = game.env(game.episodes[-1], reads)
         keeper = random.Random(seed)
         rows: dict[Leaf, list[np.ndarray]] = {}
         actions: list[int] = []
         returns: list[float] = []
-        game = 0
-        player = makePolicy(side, teacher)  # made once: a network teacher loads its checkpoint once
-        others = [makePolicy(side.opponent, opponent) for opponent in opponents]
+        played = 0
         while len(actions) < decisions:
-            gameSeed = seed + game
-            players = {side: player, side.opponent: others[game % len(others)]}
+            gameSeed = seed + played
+            players = {side: player, side.opponent: others[played % len(others)]}
             env.reset(seed=gameSeed)
             rng = random.Random(gameSeed)
-            for s in Side:  # Jack's episode starts first, as in every played game
+            for s in game.sides:  # the first side's episode starts first, as in every played game
                 players[s].startEpisode(rng)
             taken: list[tuple[dict | None, int]] = []
             rewards: list[float] = []
             while not all(env.terminations.values()):
                 mover = env.agent_selection
                 observation = env.observe(mover) if mover == side and keeper.random() < keep else None
+                if observation is not None and not isinstance(observation, dict):
+                    raise TypeError(f"{game.name}'s observations are dicts, not {type(observation).__name__}")
                 action = players[mover].act(env, rng)
                 if mover == side:
                     taken.append((observation, action))
@@ -76,7 +84,7 @@ class Demonstrations:
                     rows.setdefault(leaf, []).append(array)
                 actions.append(action)
                 returns.append(value)
-            game += 1
+            played += 1
         leaves = {leaf: _float16(leaf, np.stack(arrays[:decisions])) for leaf, arrays in rows.items()}
         return cls(leaves, np.asarray(actions[:decisions]), np.asarray(returns[:decisions], dtype=np.float32))
 

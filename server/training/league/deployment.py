@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from agents.paths import checkpointPath
-from rl.side import Side
+from core.side import Side
 from training.league.deployment_score import DeploymentScore
 from training.league.models import Role
 from training.league.registry import Registry
@@ -25,7 +25,9 @@ def deploymentScores(registry: Registry, side: Side) -> list[DeploymentScore]:
     results: dict[int, dict[int, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
     for m in registry.matches():
         main, opponent, won = (
-            (m.jackId, m.policeId, m.jackWins) if side == Side.jack else (m.policeId, m.jackId, m.games - m.jackWins)
+            (m.firstId, m.secondId, m.firstWins)
+            if m.firstId in mains
+            else (m.secondId, m.firstId, m.games - m.firstWins)
         )
         if main in mains:
             results[main][opponent][0] += m.games
@@ -38,15 +40,15 @@ def deploymentScores(registry: Registry, side: Side) -> list[DeploymentScore]:
     return sorted(scores, key=lambda s: (-s.worstCase, -s.average, s.player.id))
 
 
-def export(registry: Registry, dest: Path) -> str:
-    """Copy each side's pick to `dest` as jack.pt and police.pt, with a summary
-    in pick.txt; returns the summary."""
+def export(registry: Registry, sides: tuple[Side, Side], dest: Path) -> str:
+    """Copy each side's pick to `dest` as <side>.pt (jack.pt and police.pt), with
+    a summary in pick.txt; returns the summary."""
     dest.mkdir(parents=True, exist_ok=True)
     lines = [
         f"deployment pick, {datetime.now():%Y-%m-%d %H:%M}: per side, the active main with the highest "
         f"worst case against every opponent it has played"
     ]
-    for side in Side:
+    for side in sides:
         scores = deploymentScores(registry, side)
         if not scores:
             lines.append(f"{side.value}: no main yet")

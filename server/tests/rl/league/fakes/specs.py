@@ -10,4 +10,4 @@ def specOf(policy) -> str:
     """A network's checkpoint path, or a bot's name as rl.policies.make takes it."""
     if hasattr(policy, "path"):
         return str(policy.path)
-    return BOT_SPECS[(policy.side, policy.name)]
+    return BOT_SPECS[(Side(policy.side.value), policy.name)]

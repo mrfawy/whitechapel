@@ -3,6 +3,7 @@
 # key is a flag of the training command without its dashes: make train ARGS=--help
 # lists them all, with the defaults.
 
+game = "rl.whitechapel_game:WhitechapelGame"  # the game to train: <module>:<class> (core/game.py)
 side = "jack"
 opponent = "heuristic"
 episode = "night"

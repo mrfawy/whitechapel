@@ -9,6 +9,7 @@ pytest.importorskip("tianshou")  # needs the train group
 from agents.paths import SERVER
 from rl.side import Side
 from tests.rl.league.helpers import saveCheckpoint
+from tests.rl.whitechapel import GAME
 from training.imports import importName, importsBySide, playerName
 
 
@@ -27,5 +28,5 @@ def test_a_players_name_is_a_bots_name_or_an_imports():
 def test_imports_are_sorted_by_the_side_their_checkpoint_plays(tmp_path):
     jack = str(saveCheckpoint(tmp_path / "a" / "deploy" / "jack.pt", Side.jack))
     police = str(saveCheckpoint(tmp_path / "a" / "deploy" / "police.pt", Side.police))
-    assert importsBySide([police, jack]) == {Side.jack: [jack], Side.police: [police]}
-    assert importsBySide([]) == {Side.jack: [], Side.police: []}
+    assert importsBySide(GAME, [police, jack]) == {Side.jack: [jack], Side.police: [police]}
+    assert importsBySide(GAME, []) == {Side.jack: [], Side.police: []}

@@ -16,9 +16,10 @@ from functools import partial
 from pathlib import Path
 
 from agents import makePolicy
-from cli.config_arguments import parseWithConfig
+from core.config_arguments import parseWithConfig
 from play import Session
 from rl.side import Side
+from rl.whitechapel_game import WhitechapelGame
 from ui.client.client import Client
 from ui.client.key_bindings import KeyBindings
 
@@ -65,8 +66,9 @@ def newSession(
 ) -> Session:
     """A new game of `mode`, its policies made afresh (a trained one samples from its
     own generator, so each game starts it anew, as the same seed replays the same game)."""
-    jackPolicy = makePolicy(Side.jack, jack, greedy=greedy) if jack else None
-    policePolicy = makePolicy(Side.police, police, greedy=greedy) if police else None
+    game = WhitechapelGame()
+    jackPolicy = makePolicy(game, Side.jack, jack, greedy=greedy) if jack else None
+    policePolicy = makePolicy(game, Side.police, police, greedy=greedy) if police else None
     if mode == "watch":
         if jackPolicy is None or policePolicy is None:
             raise ValueError("watching a game needs a policy for each side")

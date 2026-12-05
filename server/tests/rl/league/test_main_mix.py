@@ -54,7 +54,7 @@ def test_a_mains_mix_is_a_distribution(seed):
 
 def test_copies_of_a_weak_player_get_no_nash_share():
     table = metaGameOf(PENNIES_TABLE + [[0.1, 0.1], [0.1, 0.1]])  # a weak Jack and its copy
-    evasive, wander, weak, copy = table.jacks
+    evasive, wander, weak, copy = table.rows
     weights = mainMix(None, table.solve().weights[Side.jack], {}, LeagueConfig())
     assert weights.get(weak.id, 0.0) == pytest.approx(0.0) and weights.get(copy.id, 0.0) == pytest.approx(0.0)
     assert weights[evasive.id] == pytest.approx(0.4) and weights[wander.id] == pytest.approx(0.6)

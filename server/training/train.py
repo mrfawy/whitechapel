@@ -3,12 +3,12 @@ and the league are made of (doc/rl-review.md R6.1). By hand: `make train`
 runs the one config/train.toml describes (its log: training/logs/train.log), and
 `make train ARGS="--side police"` changes a flag for one run.
 
-The learner (masked PPO, GNN by default) plays `--side`; the opponent is any
-policy (rl/policies: a name or a checkpoint) and stays frozen. Belief tracking is
-on when the police learn or the opponent reads it, and off otherwise (~12x
-faster).
+The learner (masked PPO, GNN by default) plays `--side` of `--game`; the
+opponent is any policy (the game's bots by name, or a checkpoint) and stays
+frozen. The game's env runs what the learner's observation and the opponent
+read, and no more (Whitechapel's police belief: ~12x slower).
 
-Pass check, on `--metric` (the learner's win rate, or the arrest rate):
+Pass check, on `--metric` (the learner's win rate, or one of the game's own rates):
   default     beat a random learner of the same side, against the same
               opponent, by `--target` points
   --pass-at   reach an absolute rate instead (e.g. a scripted bot's rate)
@@ -39,19 +39,17 @@ from torch.utils.tensorboard import SummaryWriter
 
 from agents import makePolicy
 from agents.checkpoint import Checkpoint
-from agents.metric import Metric
 from agents.networks import NetworkSpec
 from agents.paths import checkpointPath
-from cli.config_arguments import parseWithConfig
-from rl.episode import Episode
-from rl.policies import names
-from rl.reward_config import RewardConfig
-from rl.side import Side
+from core.config_arguments import parseWithConfig
+from core.game import Game
+from core.metrics import WIN, rateKey
 from training import paths
 from training.console import logToConsole, logToFile
 from training.device import trainingDevice
 from training.envs import envFactory, randomRate, vectorEnv
 from training.evaluation_tracker import EvaluationTracker
+from training.game_option import addGameOption, gameOf
 from training.network_arguments import addNetworkArguments, networkSpecOf
 from training.ppo import ppo
 from training.ppo_config import PPOConfig
@@ -64,34 +62,33 @@ log = logging.getLogger(__name__)
 
 def main(argv: list[str] | None = None) -> None:
     logToConsole()
-    args = parseArgs(argv)
+    game = gameOf(argv, __doc__)
+    args = parseArgs(game, argv)
     try:
-        config = configOf(args)
+        config = configOf(game, args)
+        opponent = makePolicy(game, config.side.opponent, args.opponent)
         with logToFile(paths.LOGS / "train.log"):
-            run(TrainRequest(config=config, opponent=makePolicy(config.side.opponent, args.opponent)))
+            run(TrainRequest(game=game, config=config, opponent=opponent))
     except ValueError as e:
         raise SystemExit(str(e)) from e
 
 
-def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
-    defaults, rewards, steps = TrainConfig(), RewardConfig(), PPOConfig()
+def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
+    defaults, steps = TrainConfig, PPOConfig()
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--side", choices=[s.value for s in Side], default=defaults.side.value, help="the learner")
+    addGameOption(p)
+    sides = [s.value for s in game.sides]
+    p.add_argument("--side", choices=sides, default=sides[0], help="the learner")
+    bots = "; ".join(f"{side.value}: {', '.join(game.bots(side))}" for side in game.sides)
     p.add_argument(
         "--opponent",
         default=defaults.opponentLabel,
-        help=f"the other side's policy: a name (jack: {', '.join(names(Side.jack))}; "
-        f"police: {', '.join(names(Side.police))}) or a checkpoint .pt",
+        help=f"the other side's policy: a name ({bots}) or a checkpoint .pt",
     )
     p.add_argument(
-        "--episode",
-        choices=[e.value for e in Episode],
-        default=defaults.episode.value,
-        help="one night or the whole game",
+        "--episode", choices=game.episodes, default=game.episodes[0], help="what an episode is, shortest first"
     )
-    p.add_argument(
-        "--metric", choices=[m.value for m in Metric], default=defaults.metric.value, help="win rate or arrest rate"
-    )
+    p.add_argument("--metric", choices=game.metrics, default=WIN, help="the rate the learner is measured by")
     p.add_argument("--target", type=float, default=defaults.target, help="required gain over a random learner")
     p.add_argument("--pass-at", type=float, default=defaults.passAt, help="absolute rate to reach instead of --target")
     p.add_argument(
@@ -106,18 +103,7 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--eval-episodes", type=int, default=defaults.evalEpisodes, help="games per evaluation")
     p.add_argument("--seed", type=int, default=defaults.seed)
     p.add_argument("--fixed-seed", type=int, default=None, help="pipeline check: replay this one game every episode")
-    p.add_argument(
-        "--jack-distance",
-        type=float,
-        default=rewards.jackDistance,
-        help="weight of Jack's distance-to-hideout shaping (R5)",
-    )
-    p.add_argument(
-        "--police-distance",
-        type=float,
-        default=rewards.policeDistance,
-        help="weight of the police's nearest-officer-to-Jack shaping (R5)",
-    )
+    game.addRewardArguments(p)
     p.add_argument(
         "--learning-rate",
         type=float,
@@ -133,13 +119,13 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
     return parseWithConfig(p, argv)
 
 
-def configOf(args: argparse.Namespace) -> TrainConfig:
+def configOf(game: Game, args: argparse.Namespace) -> TrainConfig:
     """The TrainConfig the command line asks for."""
     return TrainConfig(
-        side=Side(args.side),
+        side=game.side(args.side),
         opponentLabel=args.opponent,
-        episode=Episode(args.episode),
-        metric=Metric(args.metric),
+        episode=args.episode,
+        metric=args.metric,
         target=args.target,
         passAt=args.pass_at,
         fullBudget=args.full_budget,
@@ -149,19 +135,19 @@ def configOf(args: argparse.Namespace) -> TrainConfig:
         evalEpisodes=args.eval_episodes,
         seed=args.seed,
         fixedSeed=args.fixed_seed,
-        rewards=RewardConfig(jackDistance=args.jack_distance, policeDistance=args.police_distance),
+        rewards=game.rewardsFrom(args),
         network=None if args.init else networkSpecOf(args),  # a checkpoint brings its own network
         init=args.init,
         ppo=PPOConfig(learningRate=args.learning_rate),
     )
 
 
-def runName(config: TrainConfig, network: NetworkSpec) -> str:
+def runName(config: TrainConfig, network: NetworkSpec, episode: str) -> str:
     """e.g. jack-vs-heuristic-gnn3-night-<time>; an opponent checkpoint by its run
     folder, and a learning rate other than PPO's default after the shape."""
     label = config.opponentLabel
     against = Path(label).parent.name if label.endswith(".pt") else label
-    name = f"{config.side.value}-vs-{against}-{network.label}-{config.episode.value}"
+    name = f"{config.side.value}-vs-{against}-{network.label}-{episode}"
     if config.fixedSeed is not None:
         name += f"-fixed{config.fixedSeed}"
     if config.init:
@@ -176,8 +162,8 @@ def startCheckpoint(config: TrainConfig) -> Checkpoint | None:
     if not config.init:
         return None
     checkpoint = Checkpoint.load(checkpointPath(config.init))
-    if checkpoint.side != config.side:
-        raise ValueError(f"{config.init} is a {checkpoint.side.value} checkpoint; this run trains {config.side.value}")
+    if checkpoint.side != config.side.value:
+        raise ValueError(f"{config.init} is a {checkpoint.side} checkpoint; this run trains {config.side.value}")
     return checkpoint
 
 
@@ -186,20 +172,24 @@ def run(request: TrainRequest) -> TrainResult:
     run's checkpoints and rates. Every env, worker and writer it opens is
     closed when it ends, also on an error."""
     started = time.time()
-    config, opponent, side = request.config, request.opponent, request.config.side
+    game, config, opponent, side = request.game, request.config, request.opponent, request.config.side
+    episode = config.episode or game.episodes[0]
+    if episode not in game.episodes or config.metric not in game.metrics:
+        raise ValueError(
+            f"{game.name} has the episodes {', '.join(game.episodes)} and the metrics {', '.join(game.metrics)}, "
+            f"not {episode!r} and {config.metric!r}"
+        )
     init = startCheckpoint(config)
     network = init.network if init is not None else config.network or NetworkSpec()
-    belief = side == Side.police or opponent.readsBelief
-    rewards = config.rewards if belief else config.rewards.withoutBelief()  # no belief to shape with
-    makeEnv = envFactory(side, opponent, config.episode, config.fixedSeed, rewards, belief)
+    makeEnv = envFactory(game, side, opponent, episode, config.fixedSeed, config.rewards)
 
     torch.manual_seed(config.seed)
     baseline = randomRate(makeEnv, side, config.metric, config.evalEpisodes)
     passAt = config.passAt if config.passAt is not None else baseline + config.target
-    what = f"{config.metric.value} rate"
+    what = f"{config.metric} rate"
     log.info(
         f"a random {side.value} has a {what} of {baseline:.1%} against {opponent.name} "
-        f"({config.episode.value}); pass at {passAt:.1%}"
+        f"({episode}); pass at {passAt:.1%}"
     )
 
     with ExitStack() as resources:
@@ -213,7 +203,8 @@ def run(request: TrainRequest) -> TrainResult:
         device = trainingDevice()
         actor, critic = actor.to(device), critic.to(device)
         log.info(f"the learner trains on {device}")
-        algorithm = ppo(actor, critic, probe.observation_space, probe.action_space, config.ppo, rewards.gamma(side))
+        gamma = (config.rewards or game.defaultRewards()).gamma(side)
+        algorithm = ppo(actor, critic, probe.observation_space, probe.action_space, config.ppo, gamma)
         envs = vectorEnv(makeEnv, config.envs)
         resources.callback(envs.close)
         envs.seed(config.seed)
@@ -223,12 +214,12 @@ def run(request: TrainRequest) -> TrainResult:
         collector = Collector(algorithm, envs, VectorReplayBuffer(config.ppo.buffer, config.envs))
         testCollector = Collector(algorithm, testEnvs)
 
-        runId = (request.runPrefix + "-" if request.runPrefix else "") + runName(config, network)
+        runId = (request.runPrefix + "-" if request.runPrefix else "") + runName(config, network, episode)
         folder = (request.checkpoints or paths.CHECKPOINTS) / runId
         writer = SummaryWriter(str(paths.TB_LOGS / runId))
         resources.callback(writer.close)
         writer.add_text("config", str(config.record()))
-        writer.add_scalar(f"eval/random_{config.metric.rateKey}", baseline, 0)
+        writer.add_scalar(f"eval/random_{rateKey(config.metric)}", baseline, 0)
         log.info(f"run {runId}: TensorBoard (make tensorboard) and {folder}")
         evaluation = EvaluationTracker(testEnvs, writer, side, config.metric, baseline, passAt)
 
@@ -236,8 +227,8 @@ def run(request: TrainRequest) -> TrainResult:
             meta = {
                 "run": runId,
                 "decisions": evaluation.decisions,
-                config.metric.rateKey: evaluation.lastRate,
-                "metric": config.metric.value,
+                rateKey(config.metric): evaluation.lastRate,
+                "metric": config.metric,
                 "opponent": config.opponentLabel,
                 "init": config.init,
                 "config": config.record(),

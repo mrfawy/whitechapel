@@ -3,18 +3,19 @@
 
 from pathlib import Path
 
-from rl.side import Side
+from core.side import Side
 from training import paths
 
 
-def warmupProgress(root: Path | None = None) -> list[str]:
-    """Per warm-up (curriculum folder), per side: done (with its verdict, when
-    there is one) or not yet. Jack's network is made first, then the police's."""
+def warmupProgress(sides: tuple[Side, Side], root: Path | None = None) -> list[str]:
+    """Per warm-up (curriculum folder), per side of `sides`: done (with its
+    verdict, when there is one) or not yet. The first side's network is made
+    first, then the second's."""
     root = paths.CURRICULA if root is None else Path(root)
     lines = []
     for folder in sorted(p for p in root.glob("*") if p.is_dir()) if root.exists() else []:
         lines.append(f"warm-up {folder.name}:")
-        for side in Side:
+        for side in sides:
             network, verdict = folder / f"{side.value}.pt", folder / f"{side.value}.txt"
             lines.append(f"  {side.value}: " + ("done" if network.exists() else "not yet"))
             if verdict.exists():

@@ -3,7 +3,6 @@ from datetime import datetime
 from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
-from rl.side import Side
 from training.league.models.base import Base
 from training.league.models.role import Role
 
@@ -18,7 +17,7 @@ class BestResponse(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     generationId: Mapped[int] = mapped_column(ForeignKey("generations.id"))
-    side: Mapped[Side]
+    side: Mapped[str]  # its side's value (core.side.Side)
     role: Mapped[Role]
     # the snapshot it continued from; None: the base network, or an exploiter's run that didn't join (see init)
     parentId: Mapped[int | None] = mapped_column(ForeignKey("players.id"))

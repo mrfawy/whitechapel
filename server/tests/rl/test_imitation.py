@@ -9,6 +9,7 @@ from agents.checkpoint import Checkpoint
 from agents.networks import NetworkSpec
 from rl.side import Side
 from tests.rl.league.helpers import saveCheckpoint
+from tests.rl.whitechapel import GAME
 from training.imitation import imitate
 from training.imitation.demonstrations import Demonstrations, discountedReturns
 from training.imitation.imitation_result import ImitationResult
@@ -24,32 +25,32 @@ def test_a_decisions_return_is_its_reward_and_the_discounted_ones_after_it():
 
 
 def test_the_recording_holds_the_teachers_legal_moves_and_is_the_same_for_a_seed():
-    demos = Demonstrations.record(Side.police, "heuristic", ("shortest_path",), 60, keep=0.5, seed=1, gamma=0.997)
+    demos = Demonstrations.record(GAME, Side.police, "heuristic", ("shortest_path",), 60, 0.5, 1, 0.997)
     assert len(demos) == 60
     masks = demos.leaves[("action_mask",)]
     assert all(masks[i, a] == 1 for i, a in enumerate(demos.actions))  # every recorded move was legal
     assert any(leaf[:2] == ("observation", "privileged") for leaf in demos.leaves)  # the critic's hidden truth
     assert all(array.dtype == np.float16 for array in demos.leaves.values())
-    again = Demonstrations.record(Side.police, "heuristic", ("shortest_path",), 60, keep=0.5, seed=1, gamma=0.997)
+    again = Demonstrations.record(GAME, Side.police, "heuristic", ("shortest_path",), 60, 0.5, 1, 0.997)
     assert np.array_equal(demos.actions, again.actions) and np.array_equal(demos.returns, again.returns)
 
 
 def test_an_imported_network_can_be_the_teacher_and_an_opponent(tmp_path):
     teacher = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "police.pt", Side.police))
     opponent = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "jack.pt", Side.jack))
-    demos = Demonstrations.record(Side.police, teacher, ("evasive", opponent), 40, keep=0.5, seed=2, gamma=0.997)
+    demos = Demonstrations.record(GAME, Side.police, teacher, ("evasive", opponent), 40, keep=0.5, seed=2, gamma=0.997)
     masks = demos.leaves[("action_mask",)]
     assert len(demos) == 40 and all(masks[i, a] == 1 for i, a in enumerate(demos.actions))
 
 
 def test_a_winning_teachers_moves_carry_the_win_in_their_returns():
     # the shortest-path Jack gets home against random police: every move's return holds the discounted +1
-    demos = Demonstrations.record(Side.jack, "shortest_path", ("random",), 8, keep=1.0, seed=3, gamma=0.99)
+    demos = Demonstrations.record(GAME, Side.jack, "shortest_path", ("random",), 8, keep=1.0, seed=3, gamma=0.99)
     assert all(r > 0.5 for r in demos.returns)
 
 
 def test_split_and_batches_cover_every_decision_once():
-    demos = Demonstrations.record(Side.jack, "evasive", ("random",), 40, keep=1.0, seed=2, gamma=0.99)
+    demos = Demonstrations.record(GAME, Side.jack, "evasive", ("random",), 40, keep=1.0, seed=2, gamma=0.99)
     training, holdout = demos.split(0.25, seed=0)
     assert (len(training), len(holdout)) == (30, 10)
     seen = [len(actions) for _, actions, _ in training.batches(8, np.random.default_rng(0))]
@@ -62,12 +63,12 @@ def test_imitation_trains_a_new_network_towards_the_teachers_moves(tmp_path):
     stage = ImitationStage("imitate-shortest", "shortest_path", ("heuristic",), decisions=600, epochs=4, evalGames=2)
     out = tmp_path / "jack" / "imitate-shortest.pt"
     network = NetworkSpec(hidden=32, layers=2)  # the fast run's: smaller ones can't find the way home
-    result = imitate.run(stage, Side.jack, network, seed=5, out=out)
+    result = imitate.run(GAME, stage, Side.jack, network, seed=5, out=out)
     trained = Checkpoint.load(out)
-    assert trained.side == Side.jack and trained.network == network and trained.meta["stage"] == "imitate-shortest"
-    fresh = Demonstrations.record(Side.jack, "shortest_path", ("heuristic",), 200, keep=1.0, seed=777, gamma=0.99)
-    untrained = Checkpoint.new(Side.jack, network, {}).player()
-    assert imitate.agreement(trained.player(), fresh) > imitate.agreement(untrained, fresh) + 0.2
+    assert trained.side == "jack" and trained.network == network and trained.meta["stage"] == "imitate-shortest"
+    fresh = Demonstrations.record(GAME, Side.jack, "shortest_path", ("heuristic",), 200, 1.0, 777, 0.99)
+    untrained = Checkpoint.new(GAME, Side.jack, network, {}).player(GAME)
+    assert imitate.agreement(trained.player(GAME), fresh) > imitate.agreement(untrained, fresh) + 0.2
     assert 0.0 <= result.rate <= 1.0 and 0.0 <= result.teacherRate <= 1.0 and result.agreement > 0.3
 
 
@@ -79,19 +80,19 @@ def test_an_imitation_passes_at_its_share_of_the_teachers_rate():
 def test_networks_compared_copy_the_same_recording_made_once(tmp_path):
     recorded, learned = [], []
 
-    def record(stage, side, seed):
+    def record(game, stage, side, seed):
         recorded.append((stage.name, side, seed))
         return Demonstrations({}, np.zeros(0, dtype=np.int64), np.zeros(0))
 
-    def learn(stage, side, network, seed, out, demonstrations):
+    def learn(game, stage, side, network, seed, out, demonstrations):
         learned.append((network.name, demonstrations))
         return ImitationResult(0.5, 0.5, 0.5, 0.8)
 
     shared = SharedDemonstrations(record, learn)
     jack, police = ImitationStage("a", "evasive", ("random",), 10), ImitationStage("b", "heuristic", ("wander",), 10)
     for network in (NetworkSpec(layers=1), NetworkSpec(layers=2)):
-        shared(jack, Side.jack, network, 0, tmp_path / "x.pt")
-    shared(police, Side.police, NetworkSpec(layers=1), 0, tmp_path / "y.pt")
+        shared(GAME, jack, Side.jack, network, 0, tmp_path / "x.pt")
+    shared(GAME, police, Side.police, NetworkSpec(layers=1), 0, tmp_path / "y.pt")
     assert recorded == [("a", Side.jack, 0), ("b", Side.police, 0)]
     assert [name for name, _ in learned] == ["gnn1x64", "gnn2x64", "gnn1x64"]
     assert learned[0][1] is learned[1][1] and learned[2][1] is not learned[0][1]

@@ -4,7 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from agents.paths import checkpointPath
-from rl.side import Side
+from core.side import Side
 from training.league.league_train_request import LeagueTrainRequest
 from training.league.models import Role
 from training.train_result import TrainResult

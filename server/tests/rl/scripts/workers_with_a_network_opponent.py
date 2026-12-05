@@ -22,8 +22,9 @@ from agents.checkpoint import Checkpoint
 from agents.networks import NetworkKind, NetworkSpec, batch
 from rl.env import WhitechapelEnv
 from rl.side import Side
-from rl.single_agent import SingleAgentEnv
-from training.train import vectorEnv
+from rl.whitechapel_game import WhitechapelGame
+from training.envs import vectorEnv
+from training.single_agent_env import SingleAgentEnv
 
 
 def main(checkpoint: Path):
@@ -36,8 +37,9 @@ def main(checkpoint: Path):
         actor(batch(env.observe(Side.police)))
     Checkpoint.of(Side.police, network, actor, critic, {}).save(checkpoint)
 
+    game = WhitechapelGame()
     makeEnv = functools.partial(
-        SingleAgentEnv, Side.jack, opponent=makePolicy(Side.police, str(checkpoint)), singleNight=True
+        SingleAgentEnv, game, Side.jack, makePolicy(game, Side.police, str(checkpoint)), "night"
     )
     envs = vectorEnv(makeEnv, 2)
     obs, _ = envs.reset()

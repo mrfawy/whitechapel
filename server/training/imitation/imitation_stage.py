@@ -1,6 +1,6 @@
 from dataclasses import dataclass, replace
 
-from rl.side import Side
+from core.side import Side
 from training.imports import importName
 
 

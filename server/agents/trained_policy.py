@@ -5,8 +5,10 @@ import numpy as np
 import torch
 
 from agents.checkpoint import Checkpoint
-from agents.metric import Metric
 from agents.networks import batch
+from core.game import Game
+from core.metrics import WIN, rateKey
+from core.side import Side as AnySide
 from rl.policies.base import Policy
 from rl.policies.game_view import GameView
 from rl.side import Side
@@ -21,12 +23,14 @@ class TrainedPolicy(Policy):
     `rng` alone, so the opponent's random choices don't depend on this policy.
     """
 
-    def __init__(self, path: str | Path, greedy: bool = False, seed: int = 0):
+    def __init__(self, game: Game, path: str | Path, side: AnySide, greedy: bool = False, seed: int = 0):
         self.path = Path(path)
         checkpoint = Checkpoint.load(self.path)
-        self.actor, self.meta = checkpoint.player(), checkpoint.meta
-        super().__init__(checkpoint.side)
-        self.readsBelief = self.side == Side.police  # police networks observe the belief
+        if checkpoint.side != side.value:
+            raise ValueError(f"{path} plays {checkpoint.side}, not {side.value}")
+        self.actor, self.meta = checkpoint.player(game), checkpoint.meta
+        super().__init__(Side(side.value))
+        self.reads = game.observationReads(side)  # what its observation needs the env to run
         self.greedy = greedy
         self.rng = np.random.default_rng(seed)  # picklable, unlike a torch generator
 
@@ -39,8 +43,8 @@ class TrainedPolicy(Policy):
         """Its name, run, and the rate it was saved at."""
         if not self.meta:
             return self.name
-        metric = Metric(self.meta.get("metric", Metric.win.value))
-        return f"{self.name} (run {self.meta.get('run')}, {metric.value} rate {self.meta.get(metric.rateKey, 0):.0%})"
+        metric = self.meta.get("metric", WIN)
+        return f"{self.name} (run {self.meta.get('run')}, {metric} rate {self.meta.get(rateKey(metric), 0):.0%})"
 
     def probabilities(self, env: GameView) -> np.ndarray:
         """The network's probability for every action (illegal ones ~0)."""

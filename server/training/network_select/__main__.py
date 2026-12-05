@@ -2,8 +2,9 @@
 the one config/network_select.toml describes, `make network-select ARGS=--report`
 prints its report. It resumes where it stopped.
 
-Each side's candidates are every combination of the values its [jack] or
-[police] table lists (a single value is the same for every candidate):
+Each side's candidates are every combination of the values its table ([jack]
+or [police] in Whitechapel: the side's value) lists (a single value is the same
+for every candidate):
 
     [police]
     layers = [2, 3]
@@ -12,15 +13,18 @@ Each side's candidates are every combination of the values its [jack] or
 
     uv run --group train python -m training.network_select --config config/network_select.toml
     uv run --group train python -m training.network_select --config config/network_select.toml --report
+
+(the config file names the game: game = "rl.whitechapel_game:WhitechapelGame")
 """
 
 import argparse
 
 from agents.networks import NetworkKind, NetworkSpec
-from cli.config_arguments import parseWithConfig
-from rl.side import Side
+from core.config_arguments import parseWithConfig
+from core.game import Game
 from training import paths
 from training.console import logToConsole, logToFile
+from training.game_option import addGameOption, gameOf
 from training.network_select.candidate_grid import candidateGrid
 from training.network_select.network_select import NetworkSelect
 from training.network_select.network_select_config import NetworkSelectConfig
@@ -28,9 +32,10 @@ from training.network_select.network_select_config import NetworkSelectConfig
 
 def main(argv: list[str] | None = None) -> None:
     logToConsole()
-    args = parseArgs(argv)
+    game = gameOf(argv, __doc__)
+    args = parseArgs(game, argv)
     try:
-        selection = NetworkSelect(configOf(args))
+        selection = NetworkSelect(configOf(game, args), game)
         if args.report:
             print(selection.writeReport())
             return
@@ -40,9 +45,10 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(str(e)) from e
 
 
-def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
+def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
     d = NetworkSelectConfig
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    addGameOption(p)
     p.add_argument("--name", required=True, help="its folder: training/network_selections/<name>/")
     p.add_argument(
         "--imports", nargs="*", default=[], help="earlier networks: a side's is its candidates' teacher (else its bot)"
@@ -61,7 +67,7 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--envs", type=int, default=d.envs, help="worker processes per training run")
     p.add_argument("--parallel", type=int, default=d.parallel, help="training runs at a time")
     p.add_argument("--learning-rate", type=float, default=d.learningRate, help="PPO's step size")
-    for side in Side:
+    for side in game.sides:
         whose = f"the {side.value} candidates'"
         flag = f"--{side.value}-"
         p.add_argument(
@@ -79,10 +85,10 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
     return parseWithConfig(p, argv)
 
 
-def configOf(args: argparse.Namespace) -> NetworkSelectConfig:
+def configOf(game: Game, args: argparse.Namespace) -> NetworkSelectConfig:
     candidates = tuple(
         candidate
-        for side in Side
+        for side in game.sides
         for candidate in candidateGrid(
             side,
             getattr(args, f"{side.value}_net"),
@@ -94,6 +100,7 @@ def configOf(args: argparse.Namespace) -> NetworkSelectConfig:
     )
     return NetworkSelectConfig(
         name=args.name,
+        sides=game.sides,
         candidates=candidates,
         imports=tuple(args.imports),
         seed=args.seed,

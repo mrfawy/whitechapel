@@ -7,6 +7,7 @@ from commands.game_commands import NightSetup
 from commands.police_commands import PoliceArrest, PoliceSearch
 from components.track.actor import Actor
 from components.track.actor_type import ActorType
+from core.policy import Policy
 from fsm.clues_and_suspicion import CluesAndSuspicion
 from fsm.escape_the_night import EscapeTheNight
 from fsm.game_end_state import GameEndState
@@ -26,7 +27,6 @@ from play.suggestion import Suggestion
 from rl.encoding import Encoding
 from rl.env import OUTCOMES
 from rl.outcome import Outcome
-from rl.policies import Policy
 from rl.side import Side
 
 log = logging.getLogger(__name__)

@@ -12,9 +12,11 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 from agents.checkpoint import Checkpoint
 from agents.networks import NetworkKind, NetworkSpec
 from agents.paths import portable
+from core.side import Side as AnySide
 from rl.side import Side
 from tests.present import present
 from tests.rl.league.fakes import FakeMatches, FakeTrainer, ScriptedLeague, specOf
+from tests.rl.whitechapel import GAME
 from training import paths
 from training.league.equilibrium import Equilibrium
 from training.league.league_config import LeagueConfig
@@ -100,10 +102,12 @@ def newLeague(
     )  # the fake trainer records its calls in this process; test_runs.py runs them side by side
     config.setdefault("supportGames", 0)  # one match per pair, as most tests count; test_generation.py tops up
     config.setdefault("poolGames", 0)  # likewise; test_generation.py tops the mains up against their pool
-    for side, option in ((Side.jack, "baseJack"), (Side.police, "basePolice")):
-        if option not in config:
+    bases = dict(config.pop("bases", {}))
+    for side in Side:
+        if side.value not in bases:
             base = tmp_path / "base" / f"{side.value}.pt"
-            config[option] = str(base if base.exists() else saveCheckpoint(base, side))
+            bases[side.value] = str(base if base.exists() else saveCheckpoint(base, side))
+    config["bases"] = {value: base for value, base in bases.items() if base is not None}  # None: no base network
     leagueConfig = LeagueConfig(name=name, location=location or tmp_path / "league", **config)
     registry = Registry(paths.registryPath(leagueConfig.folder))
     return ScriptedLeague(leagueConfig, registry, play or FakeMatches(score), trainer or FakeTrainer(tmp_path / "runs"))
@@ -111,7 +115,7 @@ def newLeague(
 
 def saveCheckpoint(path: Path, side: Side, hidden: int = 8, layers: int = 2) -> Path:
     """A GNN checkpoint with random weights, as a training run would save it."""
-    Checkpoint.new(side, NetworkSpec(NetworkKind.gnn, hidden, layers), {"run": path.parent.name}).save(path)
+    Checkpoint.new(GAME, side, NetworkSpec(NetworkKind.gnn, hidden, layers), {"run": path.parent.name}).save(path)
     return path
 
 
@@ -165,13 +169,15 @@ def addChampion(
 
 def transientPlayers(side: Side, count: int, firstId: int) -> list[Player]:
     """Players outside any database: MetaGame only needs their ids."""
-    return [Player(id=firstId + i, side=side, kind=PlayerKind.bot, name=f"{side.value}-{i}") for i in range(count)]
+    return [
+        Player(id=firstId + i, side=side.value, kind=PlayerKind.bot, name=f"{side.value}-{i}") for i in range(count)
+    ]
 
 
 def matchesOf(jacks: list[Player], police: list[Player], wins, games: int = 100) -> list[Match]:
     """One match per pair with Jack's share of the games from `wins[j][p]`."""
     return [
-        Match(jackId=jack.id, policeId=cop.id, games=games, jackWins=round(wins[j][p] * games), arrests=0, seed=0)
+        Match(firstId=jack.id, secondId=cop.id, games=games, firstWins=round(wins[j][p] * games), metricHits=0, seed=0)
         for j, jack in enumerate(jacks)
         for p, cop in enumerate(police)
     ]
@@ -200,10 +206,10 @@ def baseOf(tmp_path: Path, side: Side) -> str:
     return portable(tmp_path / "league" / "base" / f"{side.value}.pt")
 
 
-def ratesByRole(main: float, exploiter: Callable[[int], float]) -> Callable[[int, Side, Role], float]:
+def ratesByRole(main: float, exploiter: Callable[[int], float]) -> Callable[[int, AnySide, Role], float]:
     """A FakeTrainer rate: every main's `main`, an exploiter's by generation."""
 
-    def rate(generation: int, side: Side, role: Role) -> float:
+    def rate(generation: int, side: AnySide, role: Role) -> float:
         return main if role == Role.main else exploiter(generation)
 
     return rate
@@ -263,7 +269,7 @@ def tensorBoardEvents(tmp_path: Path, name: str):
 def recordLeagueRuns(runs: list) -> Callable:
     """Stands in for League in the CLI: records (config, generations) instead of running."""
 
-    def makeLeague(config, registry):
+    def makeLeague(config, registry, game):
         def run(generations):
             runs.append((config, generations))
 

@@ -7,7 +7,6 @@ How code in this repository is written. Every change follows them, so the code s
 - `make lint` gives 0 errors and 0 warnings (ruff lint and format, pyright).
 - `make test` passes (`make test-fast` while working; CI runs both lint and tests on every pull request).
 - `make test-env` passes when a change touches `core` or `env`: they install alone in other projects, without torch, with the newest dependencies they allow (CI runs it on Python 3.11 to 3.13).
-- **One set of dependency ranges.** Every package declares the same Python and dependency ranges, with no upper bound unless something is known to break; the one `uv.lock` fixes the versions every package and machine uses.
 - Work happens on a feature branch, merged into `dev` through a pull request.
 
 ## Layout
@@ -72,6 +71,7 @@ How code in this repository is written. Every change follows them, so the code s
 
 ## Dependencies and tests
 
+- **One set of dependency ranges.** Every package declares the same Python and dependency ranges, with no upper bound unless something is known to break; the one `uv.lock` fixes the versions every package and machine uses.
 - **Inject collaborators through protocols** (`Game`, `Trainer`, `MatchPlayer`, `PolicyMaker`, `EnvTallies`, `ScalarWriter`) so that tests pass fakes instead of patching the code under test. Monkeypatching is kept for process-level seams: redirecting `paths` to a temporary folder, or replacing a CLI's entry point.
 - **Every bug fix comes with a test** that fails without it. Every game rule has a test; the rulebook (`doc/Letters_From_whitechapel_rulebook.pdf`) is the reference, cited by page.
 - **Tests run from the root** (`make test`), with pytest's importlib import mode, so test files of the same name in different packages don't clash. Test directories have no `__init__.py`; only a folder of helpers that re-exports them has one (`packages/train/tests/league/fakes/`). A test imports the helpers of its own package's tests as `packages.<name>.tests.<module>` (the root is on pytest's path), and helpers that several packages' tests use from an installed package, never from another package's `tests/`: `whitechapel.core.testing` (`steps()`, `present()`), `whitechapel.env.testing` (`activeActor()`, `actingActor()`, the golden replay), `whitechapel.train.testing` (the league CLI's stand-ins).

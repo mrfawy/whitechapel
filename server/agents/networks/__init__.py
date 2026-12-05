@@ -6,7 +6,7 @@ so no library has to support masking. The police critic also reads the
 Inputs may be numpy arrays, torch tensors or a Tianshou `Batch` with the same
 nested keys; the first dimension is the batch.
 
-    tensors.py        input helpers (asTensor, batch, flatten, inputSize, MASKED)
+    tensors.py        input helpers (asTensor, batch, flatKeys, flatten, inputSize, MASKED)
     mlp.py            the feed-forward layer stack
     masked_actor.py   MaskedActor: the flat MLP actor
     critic.py         Critic: the flat MLP critic
@@ -19,7 +19,7 @@ from agents.networks.critic import Critic
 from agents.networks.masked_actor import MaskedActor
 from agents.networks.network_kind import NetworkKind
 from agents.networks.network_spec import NetworkSpec
-from agents.networks.tensors import MASKED, asTensor, batch, flatten, inputSize
+from agents.networks.tensors import MASKED, asTensor, batch, flatKeys, flatten, inputSize
 
 __all__ = [
     "Critic",
@@ -29,6 +29,7 @@ __all__ = [
     "NetworkSpec",
     "asTensor",
     "batch",
+    "flatKeys",
     "flatten",
     "inputSize",
 ]

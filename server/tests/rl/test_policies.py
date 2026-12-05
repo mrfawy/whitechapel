@@ -5,7 +5,6 @@ import random
 import numpy as np
 import pytest
 
-import agents
 from core.policy import Policy as AnyPolicy
 from rl.env import WhitechapelEnv
 from rl.outcome import Outcome
@@ -16,8 +15,8 @@ from rl.whole_game import playWholeGame
 from tests.rl.whitechapel import GAME
 
 
-def makePolicy(side: Side, spec: str) -> AnyPolicy:
-    return agents.makePolicy(GAME, side, spec)
+def makePolicy(side: Side, name: str) -> AnyPolicy:
+    return GAME.bot(side, name)
 
 
 def play(jack, police, seed, singleNight=True, onJackTurn=None) -> WhitechapelEnv:

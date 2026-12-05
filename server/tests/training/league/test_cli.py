@@ -1,0 +1,159 @@
+"""The league's command line (training/league/__main__.py)."""
+
+import pytest
+
+pytest.importorskip("tianshou")  # needs the train group
+
+from agents.networks import NetworkSpec
+from tests.toy.toy import GAME_OPTION
+from tests.toy.toy_side import ToySide
+from tests.training.league.helpers import GAME, networkVsBots, newLeague, recordLeagueRuns, recordWarmUps
+from training import paths
+from training.curriculum.curriculum import Curriculum
+from training.league import __main__ as cli
+from training.league.models import PlayerKind
+from training.league.registry import Registry
+from training.league.standings import standings
+
+
+def main(argv: list[str]) -> None:
+    """The league's command on the toy game."""
+    cli.main([*GAME_OPTION, *argv])
+
+
+def test_cli_imports_take_several_checkpoints(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    runs = []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    main(["--name", "cli", "--generations", "2", "--imports", "a.pt", "b/best.pt", "--max-networks", "5"])
+    main(["--name", "plain"])
+    (config, generations), (plain, forever) = runs
+    assert config.imports == ["a.pt", "b/best.pt"] and generations == 2
+    assert config.maxNetworks == 5 and config.folder == tmp_path / "leagues" / "cli"
+    assert plain.imports == [] and forever == 0 and plain.trainEval == 100
+
+
+def test_cli_sets_the_base_networks_roles_shares_and_thresholds(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    runs = []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    main(
+        [
+            "--name",
+            "roles",
+            "--no-main-exploiters",
+            "--base-runner",
+            "seeds/runner.pt",
+            "--base-chaser",
+            "seeds/chaser.pt",
+            "--exploit-gap",
+            "0.5",
+            "--exploiter-timeout",
+            "3",
+            "--league-reset-chance",
+            "0.5",
+            "--nash-share",
+            "0.6",
+            "--verification-share",
+            "0",
+        ]
+    )
+    main(["--name", "defaults"])
+    main(["--name", "on", "--no-league-exploiters", "--league-exploiters"])  # the last one counts
+    (config, _), (defaults, _), (on, _) = runs
+    assert not config.mainExploiters and config.leagueExploiters
+    assert config.bases == {"runner": "seeds/runner.pt", "chaser": "seeds/chaser.pt"}
+    assert (config.exploitGap, config.exploiterTimeout, config.leagueResetChance) == (0.5, 3, 0.5)
+    assert (config.selfPlayShare, config.nashShare, config.verificationShare) == (0.35, 0.6, 0.0)
+    assert defaults.mainExploiters and defaults.leagueExploiters
+    assert defaults.bases == {}
+    assert (defaults.selfPlayShare, defaults.nashShare, defaults.verificationShare) == (0.35, 0.5, 0.15)
+    assert (defaults.exploitGap, defaults.struggleShare, defaults.curriculumShare) == (0.4, 0.4, 0.5)
+    assert (defaults.exploiterTimeout, defaults.leagueResetChance) == (2, 0.25)
+    assert on.leagueExploiters
+
+
+def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_networks(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
+    runs, warmUps = [], []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
+    main(["--name", "warm", "--curriculum", "warmup1", "--imports", "a.pt", "--chaser-layers", "3"])
+    ((config, _),) = runs
+    assert (
+        config.bases["runner"]
+        == config.base(ToySide.runner)
+        == str(Curriculum.resultOf("warmup1", ToySide.runner))
+        == str(tmp_path / "curricula" / "warmup1" / "runner.pt")
+    )
+    assert config.bases["chaser"] == str(tmp_path / "curricula" / "warmup1" / "chaser.pt")
+    networks = {ToySide.runner: NetworkSpec(), ToySide.chaser: NetworkSpec(layers=3)}
+    assert warmUps == [("warmup1", networks, ["a.pt"], 0)]  # the warm-up before the league, with its imports
+    with pytest.raises(SystemExit):
+        main(["--name", "warm", "--curriculum", "warmup1", "--base-runner", "seeds/runner.pt"])
+
+
+def test_cli_makes_only_the_warm_up_when_asked(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    runs, warmUps = [], []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
+    main(["--name", "warm", "--curriculum", "warmup1", "--runner-hidden", "32", "--warm-up"])
+    [(name, networks, _, _)] = warmUps
+    assert name == "warmup1" and networks[ToySide.runner] == NetworkSpec(hidden=32)
+    assert not runs and not (tmp_path / "leagues" / "warm").exists()
+    with pytest.raises(SystemExit):
+        main(["--name", "warm", "--warm-up"])  # no warm-up named
+
+
+def test_cli_status_prints_the_standings(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    r = Registry(paths.registryPath(tmp_path / "leagues" / "shown"))
+    r.addPlayer(ToySide.runner, PlayerKind.bot, "greedy")
+    r.addPlayer(ToySide.chaser, PlayerKind.network, "run-1", path="run-1/best.pt")
+    main(["--name", "shown", "--status"])
+    printed = capsys.readouterr().out
+    assert printed == standings(r, GAME.sides) + "\n"
+    assert "greedy" in printed and "run-1/best.pt" in printed
+
+
+def test_cli_best_exports_the_pick(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    lg = newLeague(tmp_path, score=networkVsBots, name="cli-best", location=tmp_path / "leagues" / "cli-best")
+    lg.run(generations=1)
+    lg.registry.close()
+    main(["--name", "cli-best", "--best"])
+    out = capsys.readouterr().out
+    assert "deployment pick" in out
+    deploy = tmp_path / "leagues" / "cli-best" / "deploy"  # in the league's own folder
+    assert (deploy / "runner.pt").exists() and (deploy / "chaser.pt").exists() and (deploy / "pick.txt").exists()
+
+
+@pytest.mark.parametrize("look", ["--status", "--report", "--best"])
+def test_a_look_at_a_league_that_hasnt_started_shows_its_warm_up_and_creates_nothing(
+    tmp_path, monkeypatch, capsys, look
+):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
+    warm = tmp_path / "curricula" / "warmup1"
+    warm.mkdir(parents=True)
+    (warm / "runner.pt").write_bytes(b"")  # the runner's copy is made; the chaser's isn't yet
+    (warm / "runner.txt").write_text("imitate-greedy: PASSED, 40% against greedy, random\n")
+    main(["--name", "waiting", look])
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("league waiting hasn't started")
+    assert lines[1:] == [
+        "warm-up warmup1:",
+        "  runner: done",
+        "    imitate-greedy: PASSED, 40% against greedy, random",
+        "  chaser: not yet",
+    ]
+    assert not (tmp_path / "leagues" / "waiting").exists()  # no empty league left behind
+
+
+def test_a_look_without_any_warm_up_says_so(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
+    main(["--name", "none", "--status"])
+    assert capsys.readouterr().out.splitlines()[1:] == ["no warm-ups on this machine"]

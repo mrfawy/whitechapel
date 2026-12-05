@@ -6,13 +6,14 @@ import pickle
 import pytest
 
 from core.episode_end import EpisodeEnd
+from core.load_game import loadGame
 from core.metrics import WIN
 from core.warm_up import WarmUp
 from rl.outcome import Outcome
 from rl.reads import BELIEF
 from rl.reward_config import RewardConfig
 from rl.side import Side
-from rl.whitechapel_game import ARREST
+from rl.whitechapel_game import ARREST, WhitechapelGame
 from tests.rl.whitechapel import GAME
 
 
@@ -56,3 +57,7 @@ def test_the_reward_options_become_the_games_rewards():
     assert GAME.rewardsFrom(parser.parse_args([])) == GAME.defaultRewards() == RewardConfig()
     rewards = GAME.rewardsFrom(parser.parse_args(["--jack-distance", "0.5"]))
     assert rewards == RewardConfig(jackDistance=0.5) and rewards.gamma(Side.police) == RewardConfig().gammaPolice
+
+
+def test_the_config_files_name_load_the_game():
+    assert isinstance(loadGame("rl.whitechapel_game:WhitechapelGame"), WhitechapelGame)

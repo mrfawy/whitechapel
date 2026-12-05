@@ -82,3 +82,11 @@ def test_the_known_options_come_from_the_file_and_the_typed_ones_win(tmp_path):
     finder.add_argument("--envs", type=int)
     known = knownWithConfig(finder, ["--config", str(config), "--envs", "2", "--other", "x"])
     assert (known.name, known.envs) == ("fast2", 2)  # the rest is left for the command's whole parser
+
+
+def test_a_required_known_option_may_come_from_the_file_alone(tmp_path):
+    # `make train` names only the config file; the game is in it
+    config = write(tmp_path, 'game = "a.module:Game"\n')
+    finder = argparse.ArgumentParser(add_help=False)
+    finder.add_argument("--game", required=True)
+    assert knownWithConfig(finder, ["--config", str(config)]).game == "a.module:Game"

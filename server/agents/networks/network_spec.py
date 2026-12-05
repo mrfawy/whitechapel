@@ -7,6 +7,7 @@ from agents.networks.critic import Critic
 from agents.networks.gnn import GraphActor, GraphCritic
 from agents.networks.masked_actor import MaskedActor
 from agents.networks.network_kind import NetworkKind
+from agents.networks.tensors import flatKeys
 from core.graph_spec import GraphSpec
 
 # The network-shape defaults, here and nowhere else (doc/guidelines.md, one source of truth):
@@ -88,7 +89,9 @@ class NetworkSpec:
         """A new (actor, critic) of this kind and shape, with random weights. A
         graph network reads the side's observation as `graph` (`Game.graph`)."""
         if not self.kind.isGraph:
-            return MaskedActor(observationSpace, actions, self.hidden), Critic(observationSpace, self.hidden)
+            keys = flatKeys(observationSpace, graph)  # a graph's order, when the game has one
+            actor = MaskedActor(observationSpace, actions, self.hidden, keys)
+            return actor, Critic(observationSpace, self.hidden, keys)
         if graph is None:
             raise ValueError(f"a {self.name} network needs the game's observations as a graph")
         aggregation, width, depth = self.kind.aggregation, self.headWidth, self.headLayers

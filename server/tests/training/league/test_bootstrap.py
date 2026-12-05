@@ -1,0 +1,108 @@
+"""A new league: the bots, the imports and their first matches (League.bootstrap)."""
+
+import pytest
+
+pytest.importorskip("tianshou")  # needs the train group
+
+import torch
+
+from agents import makePolicy
+from agents.paths import portable
+from tests.present import present
+from tests.toy.toy_side import ToySide
+from tests.training.league.fakes import FakeMatches
+from tests.training.league.helpers import GAME, networks, newLeague, penniesScore, saveCheckpoint, weightsNow
+from training.league import matches
+from training.league.models import PlayerKind
+
+
+def test_bootstrap_adds_every_bot_of_both_sides(tmp_path):
+    lg = newLeague(tmp_path)
+    lg.bootstrap()
+    r = lg.registry
+    for side in ToySide:
+        assert [p.name for p in r.players(side)] == GAME.bots(side)
+        assert all(p.kind == PlayerKind.bot and p.path is None for p in r.players(side))
+    assert r.flag("bootstrapped")
+
+
+def test_bootstrap_plays_every_pair_once_and_solves(tmp_path):
+    lg = newLeague(tmp_path, evalGames=10)
+    lg.bootstrap()
+    r = lg.registry
+    runners, chasers = r.players(ToySide.runner), r.players(ToySide.chaser)
+    assert len(lg.fakeMatches.calls) == r.matchCount() == len(runners) * len(chasers) == 6
+    assert sorted(lg.fakeMatches.calls) == sorted((a.spec, b.spec) for a in runners for b in chasers)
+    assert len({m.seed for m in r.matches()}) == r.matchCount()  # every pairing its own games
+    assert all(a.games == 10 * len(chasers) for a in runners) and all(b.games == 10 * len(runners) for b in chasers)
+    # the pennies equilibrium, stored as weights and ratings
+    assert weightsNow(r, ToySide.runner) == pytest.approx({"greedy": 0.4, "random": 0.6})
+    assert weightsNow(r, ToySide.chaser) == pytest.approx({"greedy": 0.7, "random": 0.3, "tracker": 0.0})
+    assert {p.name: p.rating for p in runners} == pytest.approx({"greedy": 0.48, "random": 0.48})
+    assert {p.name: p.rating for p in chasers} == pytest.approx({"greedy": 0.52, "random": 0.52, "tracker": 0.0})
+
+
+def test_bootstrap_copies_the_imports_into_the_league_with_their_side_and_name(tmp_path):
+    runnerImport = saveCheckpoint(tmp_path / "seeds" / "runner-run-a" / "best.pt", ToySide.runner)
+    chaserImport = saveCheckpoint(tmp_path / "seeds" / "chaser-seed.pt", ToySide.chaser)
+    lg = newLeague(tmp_path, imports=[str(runnerImport), str(chaserImport)])
+    lg.bootstrap()
+    r = lg.registry
+    [runner] = networks(r, ToySide.runner)
+    [chaser] = networks(r, ToySide.chaser)
+    imports = tmp_path / "league" / "imports"
+    assert (runner.name, runner.path, runner.generation) == (
+        "import-runner-run-a",
+        portable(imports / "import-runner-run-a.pt"),
+        None,
+    )
+    assert (chaser.name, chaser.path) == ("import-chaser-seed", portable(imports / "import-chaser-seed.pt"))
+    assert (imports / "import-runner-run-a.pt").read_bytes() == runnerImport.read_bytes()
+    assert r.hasMatch(runner.id, chaser.id) and r.matchCount() == 3 * 4
+    assert (runner.spec, chaser.spec) in lg.fakeMatches.calls  # played from the league's copies
+
+
+def test_bootstrap_twice_does_nothing(tmp_path):
+    lg = newLeague(tmp_path)
+    lg.bootstrap()
+    before = [(p.id, p.name, p.rating, p.weight, p.games) for p in lg.registry.players(activeOnly=False)]
+    lg.bootstrap()
+    lg.registry.close()
+    again = newLeague(tmp_path, play=lg.fakeMatches)
+    again.bootstrap()
+    after = [(p.id, p.name, p.rating, p.weight, p.games) for p in again.registry.players(activeOnly=False)]
+    assert after == before and again.registry.matchCount() == len(lg.fakeMatches.calls) == 6
+
+
+def test_bootstrap_resumes_after_a_crashed_match(tmp_path):
+    crashing = FakeMatches(penniesScore, failAt=lambda runner, chaser, played: played == 4)
+    lg = newLeague(tmp_path, play=crashing)
+    with pytest.raises(RuntimeError, match="match crashed"):
+        lg.bootstrap()
+    assert lg.registry.matchCount() == 4 and not lg.registry.flag("bootstrapped")
+    lg.registry.close()
+
+    lg = newLeague(tmp_path)
+    lg.bootstrap()
+    r = lg.registry
+    assert len(lg.fakeMatches.calls) == 2  # only the pairs that hadn't met
+    assert r.matchCount() == 6 and len(r.players(activeOnly=False)) == 5  # no bot added twice
+    assert r.flag("bootstrapped")
+
+
+def test_imports_of_another_network_shape_play_alongside_the_leagues_networks(tmp_path):
+    twoLayers = saveCheckpoint(tmp_path / "seeds" / "old-runner" / "best.pt", ToySide.runner, hidden=8, layers=2)
+    baseChaser = saveCheckpoint(tmp_path / "warmup" / "chaser.pt", ToySide.chaser, hidden=8, layers=3)
+    lg = newLeague(tmp_path, imports=[str(twoLayers)], bases={"chaser": str(baseChaser)})
+    lg.run(generations=1)
+    r = lg.registry
+    imported = next(p for p in networks(r, ToySide.runner) if p.name == "import-old-runner")
+    chaserMain = present(r.latestChampion(ToySide.chaser))
+    assert torch.load(present(imported.path))["layers"] == 2
+    assert torch.load(present(chaserMain.path))["layers"] == 3  # a copy of the chaser base network
+    assert r.hasMatch(imported.id, chaserMain.id)
+    # the league's matches were scripted: one real game between the two shapes
+    result = matches.play(
+        GAME, makePolicy(GAME, ToySide.runner, imported.spec), makePolicy(GAME, ToySide.chaser, chaserMain.spec), 1, 3
+    )
+    assert result.games == 1

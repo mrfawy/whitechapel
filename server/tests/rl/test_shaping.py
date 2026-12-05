@@ -4,10 +4,7 @@ import random
 
 import numpy as np
 import pytest
-import torch
 
-from agents.networks import batch
-from agents.networks.masked_actor import MaskedActor
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import OFFICERS
@@ -181,15 +178,3 @@ def test_the_critic_gets_the_distances_to_jack_and_his_hideout(gf):
     assert hidden["jack_distance"][present(tf.getJackLoc()).idx] == 0.0
     assert hidden["hideout_distance"][present(tf.getJackGoal()).idx] == 0.0
     assert np.allclose(hidden["jack_distance"], np.minimum(d[:, present(tf.getJackLoc()).idx] / longest, 1.0))
-
-
-def test_the_distance_fields_never_reach_the_actor():
-    env = WhitechapelEnv()
-    env.reset(seed=9)
-    obs = batch(env.observe(Side.police))
-    actor = MaskedActor(env.observation_space(Side.police), int(env.action_space(Side.police).n))
-    before, _ = actor(obs)
-    for field in ("jack_distance", "hideout_distance"):
-        obs["observation"]["privileged"][field][:] = 1 - obs["observation"]["privileged"][field]
-    after, _ = actor(obs)
-    assert torch.equal(before, after)

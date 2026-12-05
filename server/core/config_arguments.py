@@ -48,7 +48,10 @@ def knownWithConfig(parser: argparse.ArgumentParser, argv: list[str] | None = No
     sides and settings become options)."""
     typed = sys.argv[1:] if argv is None else list(argv)
     parser.add_argument("--config", type=Path, default=None)
-    found, _ = parser.parse_known_args(typed)
+    # the file is found with a parser of its own: an option `parser` requires may be in it
+    finder = argparse.ArgumentParser(add_help=False)
+    finder.add_argument("--config", type=Path, default=None)
+    found, _ = finder.parse_known_args(typed)
     fromFile: list[str] = []
     if found.config is not None:
         try:

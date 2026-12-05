@@ -15,7 +15,8 @@ How code in this repository is written. Every change follows them, so the code s
 - **The engine stands alone.** Nothing under `components/`, `events/`, `commands/`, `fsm/`, `rl/` or `game.py` imports `agents`, `ui`, `play`, `web`, `app` or `training`, so the game and its environment run without torch. `agents/` (networks, checkpoints, trained policies) imports none of `play`, `ui`, `web` or `training`; `play` takes its policies ready made. Presentation (JSON for the web client, colours, labels) lives in the layer that presents; what every client shows alike (the officers' colours, the labels) is in `play`.
 - **The trainer and the networks know no game.** `training/` and `agents/` reach a game only through the protocols in `core/` (`Game`, `Side`, `Policy`, `RewardSettings`, and `GraphSpec` for graph networks: Whitechapel's graph is `rl/graph.py`); Whitechapel's implementation is `rl/whitechapel_game.py`, and every training command names its game (`--game`, the `game` key of its config). A Whitechapel fact the trainer needs (a bot's name, the warm-up's teachers, a metric) is a `Game` method, not a literal in `training/`. `core/` imports nothing of the project.
 - **Tests mirror the source layout** (`components/graph/board.py` is tested in `tests/components/graph/`).
-- **No programs embedded in strings** (no Python source passed to `python -c`, no SQL text). A script is its own file (tests run theirs from `tests/rl/scripts/`).
+- **The trainer's and the networks' tests play the toy game** (`tests/toy/`, a small `core.game.Game`), never Whitechapel, and Whitechapel's tests use neither `training` nor `agents`; the few tests that check them together are in `tests/integration/`.
+- **No programs embedded in strings** (no Python source passed to `python -c`, no SQL text). A script is its own file (tests run theirs from `tests/training/scripts/`).
 
 ## Naming
 

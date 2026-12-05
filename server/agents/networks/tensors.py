@@ -3,6 +3,8 @@
 import numpy as np
 import torch
 
+from core.graph_spec import GraphSpec
+
 MASKED = -1e9  # logit for illegal actions: probability ~0, no NaN in the entropy
 
 
@@ -23,10 +25,20 @@ def batch(obs):
     return np.asarray(obs)[None]
 
 
-def flatten(obs, privileged: bool = False, device: torch.device | None = None) -> torch.Tensor:
-    """Per-node tables and globals -> one vector per sample, on `device`."""
+def flatKeys(observationSpace, graph: GraphSpec | None) -> tuple[str, ...]:
+    """The observation's parts the flat networks read, in their vector's order:
+    with a graph, its node tables, then its globals (Whitechapel's spots,
+    crossings, globals: trained weights have that order); without one, every
+    part but the privileged one, in the space's order."""
+    if graph is not None:
+        return (*(t.key for t in graph.nodeTypes), graph.globalsKey)
+    return tuple(k for k in observationSpace["observation"].spaces if k != "privileged")
+
+
+def flatten(obs, keys: tuple[str, ...], privileged: bool = False, device: torch.device | None = None) -> torch.Tensor:
+    """The observation's parts `keys` (`flatKeys`) -> one vector per sample, on `device`."""
     o = obs["observation"]
-    parts = [asTensor(o[k], device).flatten(1) for k in ("spots", "crossings")] + [asTensor(o["globals"], device)]
+    parts = [asTensor(o[k], device).flatten(1) for k in keys]
     if privileged and "privileged" in o:
         p = o["privileged"]
         # sorted keys, gymnasium's Dict order; nodeInputs takes PRIVILEGED's order
@@ -35,10 +47,10 @@ def flatten(obs, privileged: bool = False, device: torch.device | None = None) -
     return torch.cat(parts, dim=1)
 
 
-def inputSize(observationSpace, privileged: bool = False) -> int:
+def inputSize(observationSpace, keys: tuple[str, ...], privileged: bool = False) -> int:
     """The length of `flatten`'s vector for an observation space."""
     o = observationSpace["observation"]
-    n = int(np.prod(o["spots"].shape) + np.prod(o["crossings"].shape) + o["globals"].shape[0])
+    n = sum(int(np.prod(o[k].shape)) for k in keys)
     if privileged and "privileged" in o.spaces:
         n += sum(int(np.prod(s.shape)) for s in o["privileged"].spaces.values())
     return n

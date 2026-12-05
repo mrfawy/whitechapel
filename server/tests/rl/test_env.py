@@ -233,3 +233,12 @@ def test_every_legal_command_encodes_to_the_action_that_decodes_to_it():
                 where = cmd.to if isinstance(cmd, MovePolice) else cmd.at
                 assert enc.policeTarget(action) == where.idx
         env.step(env.legalActions()[0])
+
+
+def test_the_env_draws_nothing():
+    with pytest.raises(ValueError, match="draws nothing"):
+        WhitechapelEnv(render_mode="human")  # a game is watched with make play
+    env = WhitechapelEnv(singleNight=True)
+    env.reset(seed=1)
+    assert env.render_mode is None and env.render() is None
+    env.close()

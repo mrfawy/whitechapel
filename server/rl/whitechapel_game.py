@@ -2,6 +2,7 @@ import argparse
 from typing import Any
 
 from core.episode_end import EpisodeEnd
+from core.graph_spec import GraphSpec
 from core.metrics import WIN
 from core.policy import Policy
 from core.reward_settings import RewardSettings
@@ -9,6 +10,7 @@ from core.side import Side as AnySide
 from core.warm_up import WarmUp
 from rl.env import WhitechapelEnv
 from rl.episode import Episode
+from rl.graph import graphSpec
 from rl.outcome import Outcome
 from rl.policies import make, names
 from rl.reads import BELIEF
@@ -55,6 +57,9 @@ class WhitechapelGame:
 
     def observationReads(self, side: AnySide) -> frozenset[str]:
         return frozenset({BELIEF}) if Side(side.value) == Side.police else frozenset()
+
+    def graph(self, side: AnySide) -> GraphSpec:
+        return graphSpec(Side(side.value))
 
     def defaultRewards(self) -> RewardConfig:
         return RewardConfig()

@@ -195,7 +195,7 @@ def run(request: TrainRequest) -> TrainResult:
     with ExitStack() as resources:
         probe = makeEnv()
         resources.callback(probe.close)
-        actor, critic = network.build(side, probe.observation_space, int(probe.action_space.n))
+        actor, critic = network.build(probe.observation_space, int(probe.action_space.n), game.graph(side))
         if init is not None:
             actor.load_state_dict(init.actor)
             critic.load_state_dict(init.critic)

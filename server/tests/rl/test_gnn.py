@@ -1,4 +1,4 @@
-"""Graph networks (rl/gnn.py, doc/rl-review.md R3)."""
+"""Graph networks (agents/networks/gnn, over Whitechapel's graph rl/graph.py; doc/rl-review.md R3)."""
 
 import random
 from typing import Any, cast
@@ -14,10 +14,28 @@ from torch_geometric.nn import GATv2Conv
 from agents.checkpoint import Checkpoint
 from agents.networks import NetworkKind, NetworkSpec, batch
 from agents.networks.gnn import AttentionLayer, GraphActor, GraphCritic, GraphNet, adjacency, edges, neighbourMean
+from components.graph.graph_facade import GraphFacade
 from rl.encoding import JACK_MOVE_KINDS
 from rl.env import WhitechapelEnv
+from rl.graph import graphSpec
 from rl.side import Side
 from tests.rl.whitechapel import GAME
+
+
+def board():
+    """(spots, crossings, A): the node counts and the links' averaging matrices."""
+    gf = GraphFacade()
+    S, C = len(gf.getAllSpots()), len(gf.getAllCrossings())
+    return S, C, adjacency(graphSpec(Side.jack), S + C)
+
+
+def boardEdges():
+    S, C, _ = board()
+    return edges(graphSpec(Side.jack), S + C)
+
+
+def actorOf(env, side, **kwargs) -> GraphActor:
+    return GraphActor(env.observation_space(side), graphSpec(side), int(env.action_space(side).n), **kwargs)
 
 
 @pytest.fixture(scope="module")
@@ -38,7 +56,7 @@ def observeTurn(env, side, seed=3):
 @pytest.mark.parametrize("layers", [0, 2])
 def test_logits_cover_the_action_space_and_respect_the_mask(env, side, layers):
     obs = observeTurn(env, side)
-    actor = GraphActor(env.observation_space(side), side, hidden=16, layers=layers)
+    actor = actorOf(env, side, hidden=16, layers=layers)
     logits, _ = actor(batch(obs))
     assert logits.shape == (1, env.action_space(side).n)
     probs = torch.softmax(logits, dim=1)[0].detach().numpy()
@@ -50,7 +68,7 @@ def test_logits_cover_the_action_space_and_respect_the_mask(env, side, layers):
 def test_per_node_head_scores_each_spot_from_its_own_features(env):
     # layers=0: changing spot j's features changes only the actions pointing at j
     obs = observeTurn(env, Side.jack)
-    actor = GraphActor(env.observation_space(Side.jack), Side.jack, hidden=16, layers=0)
+    actor = actorOf(env, Side.jack, hidden=16, layers=0)
     unmasked = {**obs, "action_mask": np.ones_like(obs["action_mask"])}
     before, _ = actor(batch(unmasked))
     j, enc = 17, env.encoding
@@ -63,7 +81,7 @@ def test_per_node_head_scores_each_spot_from_its_own_features(env):
 
 
 def test_messages_travel_only_along_links():
-    S, C, A = adjacency()
+    S, C, A = board()
     assert A.shape == (3, S + C, S + C)
     rows = A.sum(dim=2)
     assert torch.all((rows == 0) | torch.isclose(rows, torch.ones(1)))  # averages
@@ -74,7 +92,10 @@ def test_messages_travel_only_along_links():
 def test_police_actor_ignores_the_truth_and_critic_uses_it(env):
     obs = observeTurn(env, Side.police)
     space = env.observation_space(Side.police)
-    actor, critic = GraphActor(space, Side.police, hidden=16, layers=1), GraphCritic(space, hidden=16, layers=1)
+    actor, critic = (
+        actorOf(env, Side.police, hidden=16, layers=1),
+        GraphCritic(space, graphSpec(Side.police), hidden=16, layers=1),
+    )
     other = {
         **obs,
         "observation": {
@@ -88,7 +109,9 @@ def test_police_actor_ignores_the_truth_and_critic_uses_it(env):
 
 def test_gnn_checkpoint_round_trip(env, tmp_path):
     network = NetworkSpec(NetworkKind.gnn, hidden=16, layers=2)
-    actor, critic = network.build(Side.jack, env.observation_space(Side.jack), int(env.action_space(Side.jack).n))
+    actor, critic = network.build(
+        env.observation_space(Side.jack), int(env.action_space(Side.jack).n), graphSpec(Side.jack)
+    )
     path = tmp_path / "best.pt"
     Checkpoint.of(Side.jack, network, actor, critic, {"run": "t"}).save(path)
     loaded = Checkpoint.load(path)
@@ -98,8 +121,8 @@ def test_gnn_checkpoint_round_trip(env, tmp_path):
 
 
 def test_sparse_links_compute_the_same_as_the_dense_matrices():
-    S, C, A = adjacency()
-    net = GraphNet(4, 4, 2, hidden=8, layers=1)
+    S, C, A = board()
+    net = GraphNet(graphSpec(Side.jack), [4, 4], [S, C], 2, hidden=8, layers=1)
     h = torch.randn(3, S + C, 8)
     for r in range(A.shape[0]):
         sparse = getattr(net, f"A{r}")
@@ -110,8 +133,8 @@ def test_sparse_links_compute_the_same_as_the_dense_matrices():
 
 
 def test_edge_lists_hold_exactly_the_links():
-    _, _, A = adjacency()
-    for r, index in enumerate(edges()):
+    _, _, A = board()
+    for r, index in enumerate(boardEdges()):
         src, dst = index
         assert index.shape[1] == int((A[r] > 0).sum())
         assert torch.all(A[r][dst, src] > 0)  # a link from src into dst
@@ -119,32 +142,32 @@ def test_edge_lists_hold_exactly_the_links():
 
 def test_attention_without_a_preference_is_the_mean_of_the_neighbours():
     # GATv2 with a zero attention vector weighs every neighbour the same
-    S, C, A = adjacency()
-    layer = AttentionLayer(16, heads=4)
+    S, C, A = board()
+    layer = AttentionLayer(16, 3, heads=4)
     h = torch.randn(3, S + C, 16)
     for r, module in enumerate(layer.links):
         conv = cast(GATv2Conv, module)
         torch.nn.init.zeros_(conv.att)
         expected = neighbourMean(A[r].to_sparse(), conv.lin_l(h)) + conv.bias
-        assert torch.allclose(AttentionLayer.attend(conv, h, edges()[r]), expected, atol=1e-5)
+        assert torch.allclose(AttentionLayer.attend(conv, h, boardEdges()[r]), expected, atol=1e-5)
 
 
 def test_a_batch_is_attended_board_by_board():
-    S, C, _ = adjacency()
-    layer = AttentionLayer(8, heads=2)
+    S, C, _ = board()
+    layer = AttentionLayer(8, 3, heads=2)
     h = torch.randn(4, S + C, 8)
     conv = cast(GATv2Conv, layer.links[1])
-    together = AttentionLayer.attend(conv, h, edges()[1])
-    alone = torch.cat([AttentionLayer.attend(conv, h[i : i + 1], edges()[1]) for i in range(4)])
+    together = AttentionLayer.attend(conv, h, boardEdges()[1])
+    alone = torch.cat([AttentionLayer.attend(conv, h[i : i + 1], boardEdges()[1]) for i in range(4)])
     assert torch.allclose(together, alone, atol=1e-6)
-    layer(h, edges()).sum().backward()
+    layer(h, boardEdges()).sum().backward()
     assert all(conv.att.grad is not None for conv in layer.links)
 
 
 @pytest.mark.parametrize("side", [Side.jack, Side.police])
 def test_gat_networks_act_legally_and_round_trip_a_checkpoint(env, side, tmp_path):
     network = NetworkSpec(NetworkKind.gat, hidden=16, layers=2)
-    actor, critic = network.build(side, env.observation_space(side), int(env.action_space(side).n))
+    actor, critic = network.build(env.observation_space(side), int(env.action_space(side).n), graphSpec(side))
     obs = batch(observeTurn(env, side))
     logits, _ = actor(obs)
     mask = torch.as_tensor(obs["action_mask"]) > 0
@@ -158,7 +181,7 @@ def test_gat_networks_act_legally_and_round_trip_a_checkpoint(env, side, tmp_pat
 def test_a_network_spec_builds_its_kind_and_refuses_an_unknown_one():
     env = WhitechapelEnv()
     actor, _ = NetworkSpec(NetworkKind.gat, hidden=8, layers=1).build(
-        Side.jack, env.observation_space(Side.jack), int(env.action_space(Side.jack).n)
+        env.observation_space(Side.jack), int(env.action_space(Side.jack).n), graphSpec(Side.jack)
     )
     assert any(isinstance(m, AttentionLayer) for m in actor.modules())
     with pytest.raises(ValueError, match="not a valid NetworkKind"):
@@ -197,7 +220,9 @@ def test_a_network_name_says_its_whole_shape():
 
 def test_a_checkpoint_without_its_network_shape_fails_to_load(env, tmp_path):
     network = NetworkSpec(NetworkKind.mlp, hidden=8)
-    actor, critic = network.build(Side.jack, env.observation_space(Side.jack), int(env.action_space(Side.jack).n))
+    actor, critic = network.build(
+        env.observation_space(Side.jack), int(env.action_space(Side.jack).n), graphSpec(Side.jack)
+    )
     path = tmp_path / "incomplete.pt"
     saved = {"side": "jack", "hidden": 8, "actor": actor.state_dict(), "critic": critic.state_dict(), "meta": {}}
     torch.save(saved, path)
@@ -217,7 +242,7 @@ def test_a_checkpoint_file_keeps_its_keys(env, tmp_path):
 @pytest.mark.parametrize(("side", "headLayers"), [(Side.jack, 2), (Side.police, 2), (Side.jack, 3), (Side.police, 3)])
 def test_wide_heads_act_legally_and_round_trip_a_checkpoint(env, side, headLayers, tmp_path):
     network = NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, headWidth=24, headLayers=headLayers)
-    actor, critic = network.build(side, env.observation_space(side), int(env.action_space(side).n))
+    actor, critic = network.build(env.observation_space(side), int(env.action_space(side).n), graphSpec(side))
     obs = observeTurn(env, side)
     logits, _ = actor(batch(obs))
     legal = obs["action_mask"] > 0
@@ -275,7 +300,28 @@ def test_a_head_has_as_many_hidden_layers_as_it_says():
 )
 def test_a_network_makes_its_inputs_where_its_weights_are(env, side, network):
     # PyTorch's meta device stands in for a GPU: an input left on the CPU fails
-    actor, critic = network.build(side, env.observation_space(side), int(env.action_space(side).n))
+    actor, critic = network.build(env.observation_space(side), int(env.action_space(side).n), graphSpec(side))
     obs = batch(observeTurn(env, side))
     logits, _ = actor.to("meta")(obs)
     assert logits.device.type == "meta" and critic.to("meta")(obs).device.type == "meta"
+
+
+def test_the_parts_keep_the_names_trained_weights_carry():
+    # fast1's and every later checkpoint name their weights so: the graph spec's node
+    # type names make them, and a renamed part would no longer load
+    env = WhitechapelEnv()
+    jack, police = (set(actorOf(env, side, hidden=8, layers=1).state_dict()) for side in (Side.jack, Side.police))
+    for parts, names in (
+        (jack, ("net.spotIn", "net.crossingIn", "spotHead", "globalHead")),
+        (police, ("crossingHead", "spotHead")),
+    ):
+        assert all(any(key.startswith(name + ".") for key in parts) for name in names)
+    assert not any(key.startswith("globalHead.") for key in police)
+
+
+def test_a_graph_that_scores_another_number_of_actions_is_refused():
+    env = WhitechapelEnv()
+    with pytest.raises(ValueError, match="score"):
+        GraphActor(env.observation_space(Side.police), graphSpec(Side.jack), int(env.action_space(Side.police).n))
+    with pytest.raises(ValueError, match="graph"):
+        NetworkSpec(NetworkKind.gnn).build(env.observation_space(Side.jack), int(env.action_space(Side.jack).n), None)

@@ -4,8 +4,6 @@ import torch
 from torch import nn
 from torch_geometric.nn import GATv2Conv
 
-from agents.networks.gnn.adjacency import RELATIONS
-
 
 class AttentionLayer(nn.Module):
     """One round of message passing with GATv2 attention (Brody et al., "How
@@ -15,13 +13,13 @@ class AttentionLayer(nn.Module):
     messages, in `heads` heads. Then, as in MessageLayer: own state plus the
     messages of each kind of link, residual and layer norm."""
 
-    def __init__(self, hidden: int, heads: int = 4):
+    def __init__(self, hidden: int, relations: int, heads: int = 4):
         super().__init__()
         if hidden % heads:
             raise ValueError(f"hidden ({hidden}) must be a multiple of heads ({heads})")
         self.own = nn.Linear(hidden, hidden)
         self.links = nn.ModuleList(
-            GATv2Conv(hidden, hidden // heads, heads=heads, add_self_loops=False) for _ in RELATIONS
+            GATv2Conv(hidden, hidden // heads, heads=heads, add_self_loops=False) for _ in range(relations)
         )
         self.norm = nn.LayerNorm(hidden)
 

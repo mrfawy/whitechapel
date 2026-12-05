@@ -8,6 +8,7 @@ Nothing here imports the game, torch or the trainer.
       policy.py            Policy: whatever chooses a side's actions
       reward_settings.py   RewardSettings: a game's reward weights and discounts
       episode_end.py       EpisodeEnd: who won an episode, and what else it met
+      graph_spec.py        GraphSpec (NodeType, GraphHead): a side's observation as a graph
       warm_up.py           WarmUp: what a side's new network copies before the league
       metrics.py           the rates learners are measured by
       play_episode.py      playEpisode: one episode between two policies

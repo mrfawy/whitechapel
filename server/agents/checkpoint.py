@@ -102,7 +102,7 @@ def _build(game: Game, side: Side, network: NetworkSpec) -> tuple[nn.Module, nn.
     observations, actions = env.observation_space(side), env.action_space(side)
     if not isinstance(observations, spaces.Dict) or not isinstance(actions, spaces.Discrete):
         raise ValueError(f"{game.name}'s networks need dict observations and discrete actions")
-    return network.build(side, observations, int(actions.n))
+    return network.build(observations, int(actions.n), game.graph(side))
 
 
 def onCpu(weights: dict[str, Any]) -> dict[str, Any]:

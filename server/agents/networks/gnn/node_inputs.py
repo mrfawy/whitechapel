@@ -3,7 +3,7 @@
 import torch
 
 from agents.networks.tensors import asTensor
-from rl.encoding import PRIVILEGED
+from core.graph_spec import GraphSpec
 
 
 def pool(h: torch.Tensor) -> torch.Tensor:
@@ -11,22 +11,28 @@ def pool(h: torch.Tensor) -> torch.Tensor:
     return torch.cat([h.mean(dim=1), h.max(dim=1).values], dim=1)
 
 
-def nodeInputs(obs, privileged: bool, device: torch.device | None = None):
-    """(spots, crossings, globals) tensors on `device`; with `privileged`, the
-    hidden truth (rl.encoding.PRIVILEGED: Jack's true spot, his hideout and the
-    distances to them) becomes extra spot features (critic only)."""
+def nodeInputs(
+    obs, graph: GraphSpec, privileged: bool, device: torch.device | None = None
+) -> tuple[list[torch.Tensor], torch.Tensor]:
+    """(each node type's table, globals) as tensors on `device`; with
+    `privileged`, the hidden truth (GraphSpec.privileged) becomes extra
+    features of the first node type (critic only)."""
     o = obs["observation"]
-    spots, crossings, globals_ = (asTensor(o[k], device) for k in ("spots", "crossings", "globals"))
+    nodes = [asTensor(o[t.key], device) for t in graph.nodeTypes]
+    globals_ = asTensor(o[graph.globalsKey], device)
     if privileged and "privileged" in o:
         p = o["privileged"]
-        # PRIVILEGED's order (tensors.flatten sorts the keys instead); both orders
+        # the spec's order (tensors.flatten sorts the keys instead); both orders
         # are baked into trained weights: keep each as it is
-        spots = torch.cat([spots] + [asTensor(p[k], device)[..., None] for k in PRIVILEGED], dim=2)
-    return spots, crossings, globals_
+        nodes[0] = torch.cat([nodes[0]] + [asTensor(p[k], device)[..., None] for k in graph.privileged], dim=2)
+    return nodes, globals_
 
 
-def nodeSizes(observationSpace, privileged: bool):
-    """Feature counts per spot, per crossing, and global."""
+def nodeSizes(observationSpace, graph: GraphSpec, privileged: bool) -> tuple[list[int], list[int], int]:
+    """Per node type, its feature count and its node count; then the global feature count."""
     o = observationSpace["observation"]
-    spot = o["spots"].shape[1] + (len(PRIVILEGED) if privileged and "privileged" in o.spaces else 0)
-    return spot, o["crossings"].shape[1], o["globals"].shape[0]
+    features = [o[t.key].shape[1] for t in graph.nodeTypes]
+    if privileged and "privileged" in o.spaces:
+        features[0] += len(graph.privileged)
+    counts = [o[t.key].shape[0] for t in graph.nodeTypes]
+    return features, counts, o[graph.globalsKey].shape[0]

@@ -21,6 +21,7 @@ from agents import makePolicy
 from agents.checkpoint import Checkpoint
 from agents.networks import NetworkKind, NetworkSpec, batch
 from rl.env import WhitechapelEnv
+from rl.graph import graphSpec
 from rl.side import Side
 from rl.whitechapel_game import WhitechapelGame
 from training.envs import vectorEnv
@@ -31,7 +32,9 @@ def main(checkpoint: Path):
     logging.disable(logging.WARNING)
     env = WhitechapelEnv()
     network = NetworkSpec(NetworkKind.gnn, hidden=16, layers=2)
-    actor, critic = network.build(Side.police, env.observation_space(Side.police), int(env.action_space(Side.police).n))
+    actor, critic = network.build(
+        env.observation_space(Side.police), int(env.action_space(Side.police).n), graphSpec(Side.police)
+    )
     env.reset(seed=1)
     for _ in range(3):  # the parent uses PyTorch first
         actor(batch(env.observe(Side.police)))

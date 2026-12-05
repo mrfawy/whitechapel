@@ -4,9 +4,9 @@ tests play them."""
 from collections.abc import Callable
 
 from core.play_episode import playEpisode
+from core.policy import Policy
 from rl.env import WhitechapelEnv
 from rl.played_game import PlayedGame
-from rl.policies import Policy
 from rl.side import Side
 
 

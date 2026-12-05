@@ -4,6 +4,7 @@ from typing import Any, Protocol
 from pettingzoo import AECEnv
 
 from core.episode_end import EpisodeEnd
+from core.graph_spec import GraphSpec
 from core.policy import Policy
 from core.reward_settings import RewardSettings
 from core.side import Side
@@ -62,6 +63,11 @@ class Game(Protocol):
 
     def observationReads(self, side: Side) -> frozenset[str]:
         """What a policy playing from the side's observation reads (`Policy.reads`)."""
+        ...
+
+    def graph(self, side: Side) -> GraphSpec | None:
+        """The side's observation as a graph, for graph networks; None: the game's
+        observations aren't graphs, and its players get flat networks."""
         ...
 
     def defaultRewards(self) -> RewardSettings: ...

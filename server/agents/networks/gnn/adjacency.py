@@ -1,32 +1,23 @@
-"""The board's links, for message passing."""
+"""A graph's links (core.graph_spec.GraphSpec.relations), for message passing."""
 
-from functools import lru_cache
+from functools import cache
 
 import numpy as np
 import torch
 
-from components.graph.graph_facade import GraphFacade
-
-RELATIONS = ("board", "jack", "police")
+from core.graph_spec import GraphSpec
 
 
-@lru_cache(maxsize=1)
-def adjacency() -> tuple[int, int, torch.Tensor]:
-    """(S, C, A) with A: (relations, N, N), each row averaging over the neighbours.
-    Spot idx i is node i, crossing idx j is node S + j."""
-    gf = GraphFacade()
-    S, C = len(gf.getAllSpots()), len(gf.getAllCrossings())
-    node = {s.id: s.idx for s in gf.getAllSpots()}
-    node.update({c.id: S + c.idx for c in gf.getAllCrossings()})
-    graphs = {"board": gf.boardGraph(), "jack": gf.jackGraph(), "police": gf.policeGraph()}
-    A = np.zeros((len(RELATIONS), S + C, S + C), np.float32)
-    for r, name in enumerate(RELATIONS):
-        for u, v in graphs[name].edges:
-            if u != v:  # self-loops: a node's own state has its own weights
-                A[r, node[u], node[v]] = A[r, node[v], node[u]] = 1
-        deg = A[r].sum(axis=1, keepdims=True)
-        A[r] /= np.maximum(deg, 1)
-    return S, C, torch.from_numpy(A)
+@cache
+def adjacency(graph: GraphSpec, nodes: int) -> torch.Tensor:
+    """A: (relations, nodes, nodes), both directions of every link, each row
+    averaging over the neighbours. Self-links are left out: a node's own state
+    has its own weights. Cached per graph (a game gives each side's once)."""
+    A = np.zeros((len(graph.relations), nodes, nodes), np.float32)
+    for r, (sources, targets) in enumerate(graph.relations):
+        A[r, sources, targets] = A[r, targets, sources] = 1
+        A[r] /= np.maximum(A[r].sum(axis=1, keepdims=True), 1)
+    return torch.from_numpy(A)
 
 
 def neighbourMean(A: torch.Tensor, h: torch.Tensor) -> torch.Tensor:
@@ -37,9 +28,9 @@ def neighbourMean(A: torch.Tensor, h: torch.Tensor) -> torch.Tensor:
     return torch.sparse.mm(A, x).reshape(N, B, H).transpose(0, 1)
 
 
-@lru_cache(maxsize=1)
-def edges() -> tuple[torch.Tensor, ...]:
+@cache
+def edges(graph: GraphSpec, nodes: int) -> tuple[torch.Tensor, ...]:
     """Per relation, the links as a (2, E) index tensor (source row 0, target
     row 1), both directions, no self-loops: what attention layers walk."""
-    _, _, A = adjacency()
-    return tuple(torch.nonzero(A[r].t() > 0).t().contiguous() for r in range(len(RELATIONS)))
+    A = adjacency(graph, nodes)
+    return tuple(torch.nonzero(A[r].t() > 0).t().contiguous() for r in range(len(graph.relations)))

@@ -1,0 +1,201 @@
+"""The league's progress plots and the data behind them (progress.py, progress_plots.py)."""
+
+import pytest
+
+from packages.train.tests.league.helpers import (
+    GAME,
+    byStrength,
+    isLeagueExploiter,
+    isNetwork,
+    laterChampionsAreStronger,
+    networks,
+    networkVsBots,
+    newLeague,
+    penniesScore,
+    saveCheckpoint,
+    tensorBoardEvents,
+)
+from whitechapel.toy.toy_side import ToySide
+from whitechapel.train.league.models import Role
+from whitechapel.train.league.progress import (
+    CATEGORIES,
+    exploitability,
+    nashByCategory,
+    nashRows,
+    pool,
+    referenceStrength,
+    strengthPoints,
+    summary,
+)
+from whitechapel.train.league.progress_plots import progressFigures, writeReport
+from whitechapel.train.league.strength_point import StrengthPoint
+
+NAMES = [
+    "runner_strength",
+    "chaser_strength",
+    "exploitability",
+    "runner_nash_by_role",
+    "chaser_nash_by_role",
+    "runner_nash_mix",
+    "chaser_nash_mix",
+    "payoff",
+]
+
+
+def test_the_nash_rows_are_the_mix_each_generation_ended_with_over_every_player_id(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
+    lg.run(generations=2)
+    r = lg.registry
+    for side in ToySide:
+        ids, rows = nashRows(r, side)
+        assert ids == [p.id for p in r.players(side, activeOnly=False)]  # in the order they joined
+        assert [g for g, _ in rows] == [0, 1, 2]
+        for g, weights in rows:
+            assert sum(weights) == pytest.approx(1.0)
+            if g < 2:  # the mix a generation ended with is the next one's start
+                assert weights == pytest.approx([r.startMix(g + 1).get(i, 0.0) for i in ids])
+        assert rows[-1][1] == pytest.approx([r.player(i).weight if r.player(i).active else 0.0 for i in ids])
+        # later players are stronger: the last mix is all on the newest snapshots
+        newest = max(i for i, w in zip(ids, rows[-1][1], strict=True) if w > 0.5)
+        assert r.player(newest).generation == 2
+
+
+def test_a_new_league_has_one_nash_row_from_its_bootstrap(tmp_path):
+    lg = newLeague(tmp_path)
+    lg.bootstrap()
+    ids, rows = nashRows(lg.registry, ToySide.runner)
+    assert len(ids) == 2 and [g for g, _ in rows] == [0] and sum(rows[0][1]) == pytest.approx(1.0)
+    ((generation, sums),) = nashByCategory(lg.registry, ToySide.runner)
+    assert generation == 0 and sums == pytest.approx({**dict.fromkeys(CATEGORIES, 0.0), "bots": 1.0})
+
+
+def test_the_nash_mix_by_role_sums_each_generations_weights_by_kind_of_player(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
+    lg.run(generations=3)
+    for side in ToySide:
+        rows = nashByCategory(lg.registry, side)
+        assert [g for g, _ in rows] == [0, 1, 2, 3]
+        assert all(list(sums) == CATEGORIES and sum(sums.values()) == pytest.approx(1.0) for _, sums in rows)
+        assert rows[0][1]["bots"] == pytest.approx(1.0) and rows[-1][1]["bots"] == pytest.approx(0.0)
+
+
+def test_the_fixed_pool_is_the_other_sides_bots_and_imports(tmp_path):
+    imported = saveCheckpoint(tmp_path / "seeds" / "old-chaser.pt", ToySide.chaser)
+    lg = newLeague(tmp_path, imports=[str(imported)])
+    lg.run(generations=1)
+    r = lg.registry
+    assert [p.name for p in pool(r, ToySide.runner)] == GAME.bots(ToySide.chaser) + ["import-old-chaser"]
+    assert [p.name for p in pool(r, ToySide.chaser)] == GAME.bots(ToySide.runner)
+
+
+def test_strength_is_each_snapshots_record_against_the_fixed_pool(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots)
+    lg.run(generations=2)
+    r = lg.registry
+    for side in ToySide:
+        points = strengthPoints(GAME, r, side)
+        assert [p.playerId for p in points] == [p.id for p in networks(r, side, activeOnly=False)]
+        assert {Role.main, Role.leagueExploiter} <= {p.role for p in points}
+        expected = (
+            1.4 / 3 if side == ToySide.runner else 0.8
+        )  # the runner networks: 30%, 80%, 30% against the chaser bots
+        assert all(p.rate == pytest.approx(expected) and p.games == 10 * len(pool(r, side)) for p in points)
+        assert all(p.interval[0] < p.rate < p.interval[1] for p in points)
+    # the sensible bots against the same pools: the greedy runner 30%, 90%, 100%; the greedy chaser holds the
+    # runner bots to 45%
+    assert referenceStrength(GAME, r, ToySide.runner) == pytest.approx(2.2 / 3)
+    assert referenceStrength(GAME, r, ToySide.chaser) == pytest.approx(0.55)
+
+
+def test_a_strength_interval_is_wilsons():
+    assert StrengthPoint(1, 1, Role.main, 0, 0, True).interval == (0.0, 1.0)
+    low, high = StrengthPoint(1, 1, Role.main, 0, 20, True).interval
+    assert low == 0.0 and high == pytest.approx(0.161, abs=0.001)
+    low, high = StrengthPoint(1, 1, Role.main, 10, 20, True).interval
+    assert (low, high) == (pytest.approx(0.299, abs=0.001), pytest.approx(0.701, abs=0.001))
+
+
+def leagueExploitersWin(runner: str, chaser: str) -> float:
+    """The bots play pennies; a league exploiter wins 90% of its games; other networks are even."""
+    if isLeagueExploiter(runner):
+        return 0.9
+    if isLeagueExploiter(chaser):
+        return 0.1
+    if isNetwork(runner) or isNetwork(chaser):
+        return 0.5
+    return penniesScore(runner, chaser)
+
+
+def test_exploitability_is_what_each_league_exploiter_gains_on_its_start_mix(tmp_path):
+    lg = newLeague(tmp_path, score=leagueExploitersWin)
+    lg.run(generations=1)
+    # generation 1 starts from the bots' pennies equilibrium, where the runner wins 48%: the runner
+    # league exploiter wins 90% against the chaser mix, the chaser one 90% against the runner's
+    ((generation, runner, chaser),) = exploitability(GAME, lg.registry)
+    assert generation == 1
+    assert runner == pytest.approx(0.9 - 0.48) and chaser == pytest.approx(0.9 - 0.52)
+
+
+def test_without_league_exploiters_there_is_no_exploitability(tmp_path):
+    lg = newLeague(tmp_path, leagueExploiters=False)
+    lg.run(generations=1)
+    assert exploitability(GAME, lg.registry) == [(1, None, None)]
+
+
+def test_imports_are_never_pruned(tmp_path):  # they are part of the fixed pool
+    imported = saveCheckpoint(tmp_path / "seeds" / "old-runner.pt", ToySide.runner)
+    lg = newLeague(
+        tmp_path, score=byStrength(laterChampionsAreStronger), imports=[str(imported)], maxNetworks=0, pruneAfter=1
+    )
+    lg.run(generations=4)
+    r = lg.registry
+    assert next(p for p in networks(r, ToySide.runner, activeOnly=False) if p.role is None).active
+    assert len(networks(r, ToySide.runner)) < len(networks(r, ToySide.runner, activeOnly=False))  # others were pruned
+
+
+def test_the_summary_waits_for_enough_generations_then_says_whether_the_league_learns(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
+    lg.run(generations=2)
+    assert summary(GAME, lg.registry).splitlines()[-1] == "verdict: too early to tell (fewer than 4 generations)"
+    lg.run(generations=2)
+    text = summary(GAME, lg.registry)
+    assert text.splitlines()[0].startswith("runner: main against its fixed pool")
+    assert "of its Nash mix on the last 3 generations" in text
+    assert text.splitlines()[-1] == "verdict: still learning"  # the newest snapshots hold the Nash mix
+
+
+def networksNeverBeatTheBots(runner: str, chaser: str) -> float:
+    """The bots play pennies; every network loses to every bot and draws with networks."""
+    if isNetwork(runner) and isNetwork(chaser):
+        return 0.5
+    if isNetwork(runner):
+        return 0.0
+    if isNetwork(chaser):
+        return 1.0
+    return penniesScore(runner, chaser)
+
+
+def test_the_summary_calls_a_league_that_stopped_learning_stalling(tmp_path):
+    lg = newLeague(tmp_path, score=networksNeverBeatTheBots)
+    lg.run(generations=4)
+    assert summary(GAME, lg.registry).splitlines()[-1].startswith("verdict: stalling")
+
+
+def test_the_progress_figures_and_the_report(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
+    lg.run(generations=2)
+    figures = progressFigures(GAME, lg.registry)
+    assert list(figures) == NAMES
+    assert all(figure.axes for figure in figures.values())
+    written = writeReport(GAME, lg.registry, tmp_path / "report")
+    assert [p.name for p in written] == [f"{name}.png" for name in NAMES] + ["summary.txt"]
+    assert all(p.stat().st_size > 1000 for p in written[:-1])
+    assert written[-1].read_text() == summary(GAME, lg.registry) + "\n"
+
+
+def test_tensorboard_shows_the_progress_plots_every_generation(tmp_path):
+    lg = newLeague(tmp_path, name="plots", score=networkVsBots, progressPlots=True)
+    lg.run(generations=2)
+    events = tensorBoardEvents(tmp_path, "plots")
+    assert set(events.Tags()["images"]) == {f"progress/{name}" for name in NAMES}
+    assert [e.step for e in events.Images("progress/runner_strength")] == [1, 2]

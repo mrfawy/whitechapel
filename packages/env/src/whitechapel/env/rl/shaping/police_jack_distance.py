@@ -1,0 +1,27 @@
+from whitechapel.env.components.graph.graph_facade import GraphFacade
+from whitechapel.env.components.track.actor import Actor
+from whitechapel.env.components.track.actor_type import OFFICERS
+from whitechapel.env.game import Game
+from whitechapel.env.rl.game_facts import jackSpot
+from whitechapel.env.rl.shaping.shaper import Shaper
+from whitechapel.env.rl.side import Side
+
+
+class PoliceJackDistance(Shaper):
+    """Police: phi = -dist(nearest officer, Jack's true spot) / longest path.
+
+    The police never see Jack, so the only way to collect this reward is to move
+    towards where the belief says he probably is."""
+
+    side = Side.police
+
+    def __init__(self, weight: float, gf: GraphFacade):
+        super().__init__(weight)
+        self.dist = gf.board.crossingDistances
+        self.maxDist = float(gf.board.longestPath)
+
+    def potential(self, game: Game) -> float:
+        jack = jackSpot(game)
+        officers = [game.trackingFacade.getPoliceLocation(Actor(actorType=a)) for a in OFFICERS]
+        nearest = min(self.dist[o.idx, jack] for o in officers if o is not None)
+        return -min(nearest / self.maxDist, 1.0)

@@ -1,0 +1,100 @@
+# The workspace: one package per job under packages/ (doc/guidelines.md, Layout),
+# one lock, and the configuration every package shares (lint, tests, torch's build).
+# Development installs every package: uv sync --all-packages (make sync).
+[project]
+name = "whitechapel"
+version = "0.1.0"
+description = "Letters from Whitechapel: rules engine, AI training, game server and clients"
+requires-python = ">=3.11,<3.12"
+dependencies = []
+
+[dependency-groups]
+# which torch build the learning packages use: exactly one of these. cpu is a default
+# group (this machine, srv); the GPU image syncs --no-default-groups --group gpu
+cpu = ["torch>=2.2"]
+gpu = ["torch>=2.2"]
+dev = [
+    "pytest>=8",
+]
+# code checks: make lint (doc/guidelines.md)
+lint = [
+    "ruff>=0.17",
+    "pyright>=1.1.400",
+]
+
+[tool.uv]
+package = false # the workspace's root, not a package
+default-groups = ["dev", "cpu"]
+conflicts = [[{ group = "cpu" }, { group = "gpu" }]]
+
+[tool.uv.workspace]
+members = ["packages/*"]
+exclude = ["packages/web"] # the React client: npm, not Python
+
+[tool.pytest.ini_options]
+testpaths = ["packages/*/tests", "tests"]
+# test files of the same name in several packages' tests/ don't clash; a test imports
+# its own package's helpers as packages.<name>.tests.<module> (the root is on the path)
+addopts = ["--import-mode=importlib"]
+pythonpath = ["."]
+markers = ["slow: statistical tests that play many games (deselect with -m 'not slow')"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+src = ["packages/*/src", "."]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle
+    "F",       # pyflakes: unused imports and variables, undefined names
+    "I",       # import order
+    "B",       # bugbear: likely bugs
+    "UP",      # modern syntax for Python 3.11
+    "SIM",     # simpler forms
+    "RET",     # return statements
+    "PIE",     # unnecessary code
+    "C4",      # comprehensions
+    "N",       # naming
+]
+# The project's naming convention (doc/guidelines.md): camelCase functions, methods,
+# variables and fields; PascalCase classes; snake_case files.
+ignore = [
+    "N802", "N803", "N806", "N812", "N815", "N816",
+    # `class X(str, Enum)` stays: StrEnum changes what str() of a member returns
+    "UP042",
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# frozen dataclasses: safe as default arguments
+extend-immutable-calls = [
+    "whitechapel.env.fsm.game_options.GameOptions",
+    "whitechapel.agents.networks.network_spec.NetworkSpec",
+    "whitechapel.agents.networks.NetworkSpec",
+]
+
+[tool.pyright]
+include = ["packages", "tests"]
+exclude = ["**/__pycache__", "**/node_modules", ".venv"]
+pythonVersion = "3.11"
+typeCheckingMode = "basic"
+# every rule at basic mode's own severity, none downgraded, and no inline ignores
+# (doc/guidelines.md, Lint configuration)
+
+# torch from PyTorch's own indexes: the CPU build, or the CUDA build for the GPU
+# image (the wheels bring their CUDA libraries; the host needs only the NVIDIA driver)
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", group = "cpu" },
+    { index = "pytorch-cuda", group = "gpu" },
+]

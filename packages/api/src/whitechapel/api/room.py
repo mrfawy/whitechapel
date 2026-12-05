@@ -1,0 +1,46 @@
+import threading
+from collections.abc import Callable
+
+from whitechapel.api.command_json import commandAsJson
+from whitechapel.api.game_state_json import getGameState
+from whitechapel.env.commands.command import Command
+from whitechapel.play.session import Session
+
+
+class Room:
+    """A room's web game: a play session with both sides played at the client
+    (`Session.hotseat`), and the lock that keeps the server's threads (one per
+    socket event) from reading or changing it at the same time. Every method
+    takes the lock."""
+
+    def __init__(self, id: str):
+        self.id = id
+        self.lock = threading.Lock()
+        self._session = Session.hotseat()
+
+    def newGame(self):
+        """Start the room's game afresh."""
+        session = Session.hotseat()
+        with self.lock:
+            self._session = session
+
+    def state(self) -> dict:
+        """The game's state, the `gameState` reply."""
+        with self.lock:
+            return getGameState(self._session.game, self.id)
+
+    def commands(self) -> list[dict[str, str]]:
+        """The legal commands of whoever acts now, as the `play` event takes them."""
+        with self.lock:
+            return [commandAsJson(cmd) for cmd in self._session.options()]
+
+    def play(self, command: Callable[[Session], Command | None]) -> list[str] | None:
+        """Play the command `command` builds from the session, with nothing moving
+        in between. None: it built none (not its phase); otherwise why the
+        session refused it (empty: played). A ValueError from `command` (an
+        unknown spot, say) is the caller's."""
+        with self.lock:
+            cmd = command(self._session)
+            if cmd is None:
+                return None
+            return self._session.play(cmd)

@@ -25,23 +25,36 @@ The work of Richard Ernest Bellman, and Edsger W. Dijkstra stands out as foundat
 - Graph editor : https://www.yworks.com/products/yed
 
 ### Getting started
-Python dependencies are managed with [uv](https://docs.astral.sh/uv/) (`server/pyproject.toml`, `server/uv.lock`, Python 3.11).
+The Python code is a [uv](https://docs.astral.sh/uv/) workspace (`pyproject.toml`, one `uv.lock`, Python 3.11): one package per job under `packages/`, all in the `whitechapel` namespace.
+
+| Package | What it is |
+|---|---|
+| `packages/core` (`whitechapel.core`) | the protocols the game, the trained players and the trainer share |
+| `packages/env` (`whitechapel.env`) | the game: rules engine, board, belief tracker, PettingZoo environment |
+| `packages/agents` (`whitechapel.agents`) | the networks, their checkpoints, a checkpoint as a policy |
+| `packages/play` (`whitechapel.play`) | play sessions: a game with a seat per side, which every client drives |
+| `packages/ui` (`whitechapel.ui`) | the pygame board |
+| `packages/api` (`whitechapel.api`) | the game server (Flask-SocketIO) for the web client |
+| `packages/train` (`whitechapel.train`) | the trainer: PPO runs, warm-ups, the league, network selection |
+| `packages/toy` (`whitechapel.toy`) | a toy game for the trainer's tests |
+| `packages/web` | the React client (npm) |
+
+The settings of the commands are in `config/`; what training produces goes to `training/`.
 
 ```bash
-make setup             # game server and React client dependencies
+make setup             # every package (CPU torch included) and the React client's dependencies
 make test              # run the tests
 make run-server        # game server (with make run-client for the React client)
-make sync-train        # training dependencies (CPU torch, Tianshou, TensorBoard, SQLAlchemy)
-make league            # the warm-up, then the self-play league (server/config/league.toml); resumes after a crash
+make league            # the warm-up, then the self-play league (config/league.toml); resumes after a crash
 make league-status     # the league's players and ratings, with checkpoint paths
 make league-report     # the league's progress plots and a verdict: still learning, or stalling?
-make train             # train one side against one opponent by hand (server/config/train.toml)
-make play              # watch a game on the pygame board, or assist at a physical board (server/config/play.toml)
+make train             # train one side against one opponent by hand (config/train.toml)
+make play              # watch a game on the pygame board, or assist at a physical board (config/play.toml)
 make tensorboard       # training curves at http://localhost:6006
 make help              # every task
 ```
 
-The training and play commands take no arguments: their settings are in `server/config/<command>.toml`, and `ARGS` adds a flag for one run (`make league ARGS="--envs 2"`; `ARGS=--help` lists them). This machine's settings (the training machine, TensorBoard's port) go in `.env` (see `.env.example`).
+The training and play commands take no arguments: their settings are in `config/<command>.toml`, and `ARGS` adds a flag for one run (`make league ARGS="--envs 2"`; `ARGS=--help` lists them). This machine's settings (the training machine, TensorBoard's port) go in `.env` (see `.env.example`).
 
 Taking over the training? [`doc/training-manual.md`](doc/training-manual.md) walks through it: setting up a league (from an earlier league's picks too), running it on the training machine, following its progress, and taking its result.
 

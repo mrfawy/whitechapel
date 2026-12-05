@@ -1,0 +1,25 @@
+[project]
+name = "whitechapel-toy"
+version = "0.1.0"
+description = "A toy chase that implements the game protocol in full, for the tests of the trainer and the networks"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "whitechapel-core",
+    "gymnasium>=0.28",
+    "numpy>=1.26,<2",
+    "pettingzoo>=1.24",
+]
+
+# the game, by name, for the trainer's tests (core/load_game.py)
+[project.entry-points."whitechapel.games"]
+toy = "whitechapel.toy.toy_game:ToyGame"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "whitechapel.toy"
+
+[tool.uv.sources]
+whitechapel-core = { workspace = true }

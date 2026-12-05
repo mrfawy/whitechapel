@@ -1,0 +1,272 @@
+"""Shared helpers of the league's tests: scripted scores, a league with fakes, registry records."""
+
+import math
+import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+
+from packages.train.tests.league.fakes import FakeMatches, FakeTrainer, ScriptedLeague, specOf
+from whitechapel.agents.checkpoint import Checkpoint
+from whitechapel.agents.networks import NetworkKind, NetworkSpec
+from whitechapel.agents.paths import portable
+from whitechapel.core.side import Side as AnySide
+from whitechapel.core.testing.present import present
+from whitechapel.toy.toy import GAME
+from whitechapel.toy.toy_side import ToySide
+from whitechapel.train import paths
+from whitechapel.train.league.equilibrium import Equilibrium
+from whitechapel.train.league.league_config import LeagueConfig
+from whitechapel.train.league.meta_game import MetaGame
+from whitechapel.train.league.models import Generation, Match, Player, PlayerKind, Role
+from whitechapel.train.league.registry import Registry
+
+
+def isNetwork(spec: str) -> bool:
+    return spec.endswith(".pt")
+
+
+def generationOf(spec: str) -> int | None:
+    """The generation whose (fake) training produced this checkpoint; None: not a run's."""
+    found = re.search(r"-g(\d+)(-league)?(-exploiter)?-(runner|chaser)/last\.pt$", spec)
+    return int(found.group(1)) if found else None
+
+
+def isExploiter(spec: str) -> bool:
+    """Whether this checkpoint is a main exploiter's run (fake training)."""
+    return re.search(r"-g\d+-exploiter-(runner|chaser)/last\.pt$", spec) is not None
+
+
+def isLeagueExploiter(spec: str) -> bool:
+    """Whether this checkpoint is a league exploiter's run (fake training)."""
+    return re.search(r"-g\d+-league-exploiter-(runner|chaser)/last\.pt$", spec) is not None
+
+
+def evenScore(runner: str, chaser: str) -> float:
+    return 0.5
+
+
+# Matching pennies between the two runner bots and two of the chaser bots; the
+# tracker never catches anyone. Its equilibrium (unique): runner greedy 40%,
+# random 60%; chaser random 30%, greedy 70%, tracker 0%; the runner wins 48%.
+PENNIES = {
+    ("greedy", "random"): 0.9,
+    ("greedy", "greedy"): 0.3,
+    ("random", "random"): 0.2,
+    ("random", "greedy"): 0.6,
+}
+
+
+def penniesScore(runner: str, chaser: str) -> float:
+    """Matching pennies among the bots; anything with a network is even."""
+    if isNetwork(runner) or isNetwork(chaser):
+        return 0.5
+    return PENNIES.get((runner, chaser), 1.0)
+
+
+def byStrength(strength: Callable[[str], float]) -> Callable[[str, str], float]:
+    """A score from hidden strengths: the runner's share is logistic in the difference."""
+
+    def score(runner: str, chaser: str) -> float:
+        return 1.0 / (1.0 + math.exp(strength(chaser) - strength(runner)))
+
+    return score
+
+
+def laterChampionsAreStronger(spec: str) -> float:
+    """A hidden strength: bots 0, imports 0.5, a snapshot its generation."""
+    generation = generationOf(spec)
+    if generation is not None:
+        return float(generation)
+    return 0.5 if isNetwork(spec) else 0.0
+
+
+def newLeague(
+    tmp_path: Path,
+    score=penniesScore,
+    play: FakeMatches | None = None,
+    trainer: FakeTrainer | None = None,
+    name: str = "test",
+    location: Path | None = None,
+    **config,
+) -> ScriptedLeague:
+    """A league in tmp_path/league (or `location`) with scripted matches and
+    training, making each player's policy once; its registry is open."""
+    config.setdefault("evalGames", 10)
+    config.setdefault("progressPlots", False)  # drawing them is slow; test_progress.py turns them on
+    config.setdefault(
+        "parallelRuns", 1
+    )  # the fake trainer records its calls in this process; test_runs.py runs them side by side
+    config.setdefault("supportGames", 0)  # one match per pair, as most tests count; test_generation.py tops up
+    config.setdefault("poolGames", 0)  # likewise; test_generation.py tops the mains up against their pool
+    bases = dict(config.pop("bases", {}))
+    for side in ToySide:
+        if side.value not in bases:
+            base = tmp_path / "base" / f"{side.value}.pt"
+            bases[side.value] = str(base if base.exists() else saveCheckpoint(base, side))
+    config["bases"] = {value: base for value, base in bases.items() if base is not None}  # None: no base network
+    leagueConfig = LeagueConfig(name=name, location=location or tmp_path / "league", **config)
+    registry = Registry(paths.registryPath(leagueConfig.folder))
+    return ScriptedLeague(leagueConfig, registry, play or FakeMatches(score), trainer or FakeTrainer(tmp_path / "runs"))
+
+
+def saveCheckpoint(path: Path, side: ToySide, hidden: int = 8, layers: int = 2) -> Path:
+    """A GNN checkpoint with random weights, as a training run would save it."""
+    Checkpoint.new(GAME, side, NetworkSpec(NetworkKind.gnn, hidden, layers), {"run": path.parent.name}).save(path)
+    return path
+
+
+def networks(registry: Registry, side: ToySide, activeOnly: bool = True) -> list[Player]:
+    return [p for p in registry.players(side, activeOnly=activeOnly) if p.kind == PlayerKind.network]
+
+
+def champions(registry: Registry, generation: int) -> list[Player]:
+    """Every snapshot a generation added (mains and exploiters)."""
+    return [p for p in registry.players(activeOnly=False) if p.generation == generation]
+
+
+def callsOf(trainer: FakeTrainer, role: Role) -> list:
+    return [c for c in trainer.calls if c.role == role]
+
+
+def mixOf(call) -> dict:
+    """A training call's opponent mix, by spec."""
+    return dict(zip((specOf(m) for m in call.mix.members), call.mix.weights, strict=False))
+
+
+def weightsNow(registry: Registry, side: ToySide) -> dict:
+    """The stored weights of a side's active players, by spec (values, not live objects)."""
+    return {p.spec: p.weight for p in registry.players(side)}
+
+
+def solveNow(registry: Registry) -> Equilibrium:
+    return MetaGame.of(registry.players(ToySide.runner), registry.players(ToySide.chaser), registry.matches()).solve()
+
+
+def addSnapshot(
+    registry: Registry, generation: int, side: ToySide, role: Role, run: str, parent: Player | None = None
+) -> Player:
+    """A finished training run of a generation that joined the population, as the league records one."""
+    response = registry.startResponse(
+        generation, side, role, parent.id if parent else None, present(parent.path) if parent else "base.pt"
+    )
+    registry.finishResponse(response.id, run, f"{run}/last.pt", 0.5, 0.1)
+    return registry.addChampion(present(registry.response(generation, side, role)))
+
+
+def addChampion(
+    registry: Registry, side: ToySide, run: str, role: Role = Role.main, parent: Player | None = None
+) -> Player:
+    """A snapshot of a new generation (one finished generation per call)."""
+    generation = registry.openGeneration()
+    champion = addSnapshot(registry, generation.id, side, role, run, parent)
+    registry.finishGeneration(generation.id, 0.5)
+    return champion
+
+
+def transientPlayers(side: ToySide, count: int, firstId: int) -> list[Player]:
+    """Players outside any database: MetaGame only needs their ids."""
+    return [
+        Player(id=firstId + i, side=side.value, kind=PlayerKind.bot, name=f"{side.value}-{i}") for i in range(count)
+    ]
+
+
+def matchesOf(runners: list[Player], chasers: list[Player], wins, games: int = 100) -> list[Match]:
+    """One match per pair with the runner's share of the games from `wins[r][c]`."""
+    return [
+        Match(
+            firstId=runner.id,
+            secondId=chaser.id,
+            games=games,
+            firstWins=round(wins[r][c] * games),
+            metricHits=0,
+            seed=0,
+        )
+        for r, runner in enumerate(runners)
+        for c, chaser in enumerate(chasers)
+    ]
+
+
+def metaGameOf(wins) -> MetaGame:
+    runners = transientPlayers(ToySide.runner, len(wins), firstId=1)
+    chasers = transientPlayers(ToySide.chaser, len(wins[0]), firstId=100)
+    return MetaGame.of(runners, chasers, matchesOf(runners, chasers, wins))
+
+
+ROCK_PAPER_SCISSORS = [[0.5, 1.0, 0.0], [0.0, 0.5, 1.0], [1.0, 0.0, 0.5]]
+
+
+PENNIES_TABLE = [[0.9, 0.3], [0.2, 0.6]]
+
+
+def onlyShares(selfPlay: float = 0.0, nash: float = 0.0, verification: float = 0.0) -> dict[str, Any]:
+    """A main's opponent-mix shares (LeagueConfig's), every one not given 0."""
+    return {"selfPlayShare": selfPlay, "nashShare": nash, "verificationShare": verification}
+
+
+def baseOf(tmp_path: Path, side: ToySide) -> str:
+    """The side's base network as the league uses it, its own copy of newLeague's
+    (base/<side>.pt in its folder), as the registry records paths."""
+    return portable(tmp_path / "league" / "base" / f"{side.value}.pt")
+
+
+def ratesByRole(main: float, exploiter: Callable[[int], float]) -> Callable[[int, AnySide, Role], float]:
+    """A FakeTrainer rate: every main's `main`, an exploiter's by generation."""
+
+    def rate(generation: int, side: AnySide, role: Role) -> float:
+        return main if role == Role.main else exploiter(generation)
+
+    return rate
+
+
+def startMixes(r: Registry, mixes: list[dict[int, float]]) -> Generation:
+    """A generation per mix, each starting from it (weights by player id); the
+    last one is left open: it's the generation that prunes."""
+    for k, mix in enumerate(mixes):
+        generation = r.openGeneration()
+        r.recordStartMix(generation.id, mix)
+        if k < len(mixes) - 1:
+            r.finishGeneration(generation.id, 0.5)
+    return generation
+
+
+def standingsRows(text: str, side: ToySide) -> list[list[str]]:
+    """A side's rows of the standings, split into their fields."""
+    lines = text.splitlines()
+    start = lines.index(f"{side.value}:   rating  weight   worst  role") + 1
+    end = next(i for i in range(start, len(lines)) if not lines[i].startswith("  "))
+    return [line.split() for line in lines[start:end]]
+
+
+def isMain(spec: str) -> bool:
+    """Whether this checkpoint is a main's snapshot (fake training)."""
+    return generationOf(spec) is not None and not isExploiter(spec) and not isLeagueExploiter(spec)
+
+
+def networkVsBots(runner: str, chaser: str) -> float:
+    """Runner networks win 80% against the random chaser and 30% against the
+    others; chaser networks hold the runner bots to 20%; bots play pennies."""
+    if isNetwork(runner) and isNetwork(chaser):
+        return 0.5
+    if isNetwork(runner):
+        return 0.8 if chaser == "random" else 0.3
+    if isNetwork(chaser):
+        return 0.2
+    return penniesScore(runner, chaser)
+
+
+def exploitersBeatTheMains(runner: str, chaser: str) -> float:
+    """networkVsBots, except that an exploiter wins 90% of its games against the other side's mains."""
+    if isExploiter(runner) and isMain(chaser):
+        return 0.9
+    if isMain(runner) and isExploiter(chaser):
+        return 0.1
+    return networkVsBots(runner, chaser)
+
+
+def tensorBoardEvents(tmp_path: Path, name: str):
+    events = EventAccumulator(str(tmp_path / "tb" / f"league-{name}"))
+    events.Reload()
+    return events

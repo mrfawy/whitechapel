@@ -1,0 +1,21 @@
+# environments and caches
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.idea
+.git
+dist
+
+# the React client: an image of its own (packages/web/Dockerfile)
+packages/web
+
+# what training produces (the training image keeps it on volumes), the kept networks,
+# the documents and the papers
+training
+models
+research
+doc
+
+Dockerfile
+.dockerignore

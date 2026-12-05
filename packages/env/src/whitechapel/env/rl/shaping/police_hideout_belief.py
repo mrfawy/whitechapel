@@ -1,0 +1,21 @@
+import numpy as np
+
+from whitechapel.env.game import Game
+from whitechapel.env.rl.game_facts import hideoutSpot
+from whitechapel.env.rl.shaping.shaper import Shaper
+from whitechapel.env.rl.side import Side
+
+
+class PoliceHideoutBelief(Shaper):
+    """Police: phi = log(hideout belief at Jack's true hideout + eps): rewards
+    evidence that narrows the hideout belief."""
+
+    side = Side.police
+    readsBelief = True
+
+    def __init__(self, weight: float, eps: float):
+        super().__init__(weight)
+        self.eps = eps
+
+    def potential(self, game: Game) -> float:
+        return float(np.log(game.trackingFacade.belief.hideoutBeliefVector()[hideoutSpot(game)] + self.eps))

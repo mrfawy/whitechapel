@@ -1,26 +1,23 @@
 # editors
 .idea/
-server/board/board.webp-autosave.kra
+doc/board/board.webp-autosave.kra
 
 # Python
 __pycache__/
 .pytest_cache/
 .ruff_cache/
-server/.venv/
+/.venv/
+# uv build
+dist/
 
-# the game's log (game.py)
-server/log.log
+# the React client: what npm install and npm run build write
+packages/web/node_modules/
+packages/web/build/
+packages/web/package-lock.json
 
-# the client's lockfile (npm install writes it)
-client/package-lock.json
-
-# what training produces (doc/training-manual.md)
-server/training/checkpoints/
-server/training/logs/
-server/training/leagues/
-server/training/curricula/
-server/training/experiments/
-server/training/network_selections/
+# what training produces (doc/training-manual.md), and the networks kept from it
+/training/
+/models/
 
 # Claude Code personal settings
 .claude/settings.local.json

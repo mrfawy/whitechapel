@@ -1,21 +1,21 @@
 # The game: docker compose up (server, client).
-# Training on this machine: make docker-run ARGS=league (its settings: server/config/league.toml)
+# Training on this machine: make docker-run ARGS=league (its settings: config/league.toml)
 # (CPU torch; for a GPU machine build the image with make docker-train TORCH=gpu, doc/training-manual.md section 10)
 
 services:
   server:
     image: whitechapel-server
     build:
-      context: ./server
+      context: .
       target: server
     ports:
       - "5000:5000"
     volumes:
-      - ./server:/app  # the code, live; the virtualenv stays in the image (/opt/venv)
+      - .:/app  # the code, live; the virtualenv stays in the image (/opt/venv)
 
   client:
     image: whitechapel-client
-    build: ./client
+    build: ./packages/web
     ports:
       - "3000:3000"
     depends_on:
@@ -25,7 +25,7 @@ services:
     profiles: ["train"]  # only with docker compose run train …
     image: whitechapel-train:cpu
     build:
-      context: ./server
+      context: .
       target: train
       args:
         TORCH: cpu
@@ -35,11 +35,11 @@ services:
     ports:
       - "${TB_PORT:-6006}:6006"  # TensorBoard, on this machine at port TB_PORT
     volumes:  # the settings, live; what training produces lands where it does outside Docker
-      - ./server/config:/app/config
-      - ./server/training/checkpoints:/app/training/checkpoints
-      - ./server/training/logs:/app/training/logs
-      - ./server/training/leagues:/app/training/leagues
-      - ./server/training/curricula:/app/training/curricula
+      - ./config:/app/config
+      - ./training/checkpoints:/app/training/checkpoints
+      - ./training/logs:/app/training/logs
+      - ./training/leagues:/app/training/leagues
+      - ./training/curricula:/app/training/curricula
 
 # a separate network: the default one conflicts with the VPN
 networks:

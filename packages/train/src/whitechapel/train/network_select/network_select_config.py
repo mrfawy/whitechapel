@@ -1,0 +1,74 @@
+from dataclasses import dataclass
+
+from whitechapel.core.side import Side
+from whitechapel.train.network_select.candidate import Candidate
+from whitechapel.train.ppo_config import PPOConfig
+
+MATRIX_SEED = 90_000_000  # the payoff matrix's games: the same for every pairing in every round
+
+
+@dataclass(frozen=True)
+class NetworkSelectConfig:
+    """One network selection (train/network_select/): the game's sides, its
+    candidates and the protocol they share.
+
+    imports: earlier networks; a side's import is its candidates' teacher in
+    the warm-up (its bot without one), the other side's joins the teacher's
+    opponents, as in a league's warm-up. seed: the master seed every other seed
+    comes from. games: per pairing of the payoff matrix. budget: the decisions
+    every candidate still in trains each round, so that all have the same
+    experience whenever they are compared. epsilon: the share of each side's
+    opponent mix spread evenly over its candidates, so that the others keep
+    meeting the weaker ones. A candidate clearly behind its side's best for
+    `dropAfter` rounds in a row is dropped, while more than `finalists` are
+    left. The rounds stop after `maxRounds`, or once each side's Nash mix has
+    moved less than `stableBelow` (total variation) for `stableRounds` rounds in
+    a row. envs: worker processes per training run; parallel: runs at a time
+    (the matches use envs x parallel)."""
+
+    name: str
+    sides: tuple[Side, Side]  # the game's, in its order
+    candidates: tuple[Candidate, ...]
+    imports: tuple[str, ...] = ()
+    seed: int = 0
+    games: int = 40
+    budget: int = 50_000
+    epsilon: float = 0.2
+    finalists: int = 3
+    dropAfter: int = 2
+    maxRounds: int = 10
+    stableBelow: float = 0.1
+    stableRounds: int = 2
+    envs: int = 3
+    parallel: int = 2
+    learningRate: float = PPOConfig().learningRate
+
+    def __post_init__(self):
+        for side in self.sides:
+            if not self.of(side):
+                raise ValueError(f"a network selection needs {side.value} candidates")
+        strangers = [candidate.id for candidate in self.candidates if candidate.side not in self.sides]
+        if strangers:
+            raise ValueError(f"these candidates play no side of the game: {', '.join(strangers)}")
+        ids = [candidate.id for candidate in self.candidates]
+        if len(set(ids)) != len(ids):
+            raise ValueError(f"a candidate id is used twice: {', '.join(ids)}")
+        if not 0.0 <= self.epsilon <= 1.0:
+            raise ValueError(f"epsilon is a share, from 0 to 1, not {self.epsilon}")
+        counts = (self.games, self.budget, self.finalists, self.dropAfter, self.stableRounds, self.envs, self.parallel)
+        if min(counts) < 1:
+            raise ValueError("games, budget, finalists, drop-after, stable rounds, envs and parallel are at least 1")
+        if self.maxRounds < 0 or self.stableBelow < 0:
+            raise ValueError("max rounds and stable-below are at least 0")
+
+    def of(self, side: Side) -> tuple[Candidate, ...]:
+        """The side's candidates, in their order."""
+        return tuple(candidate for candidate in self.candidates if candidate.side == side)
+
+    @property
+    def matrixSeed(self) -> int:
+        return MATRIX_SEED + 100_000 * self.seed
+
+    def trainSeed(self, number: int, candidate: Candidate) -> int:
+        """The seed of round `number`'s training run of `candidate`."""
+        return 1_000_000 * self.seed + 1_000 * number + self.candidates.index(candidate)

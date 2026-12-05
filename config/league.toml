@@ -1,0 +1,28 @@
+# make league (and make remote-league) runs the league this file describes: its
+# warm-up first if that isn't made yet, then the league. A new name starts a new
+# league; the same name resumes it. A key left out takes its default. Each key is
+# a flag of the league command without its dashes, and a [table] prefixes its
+# keys (net under [jack] is --jack-net): make league ARGS=--help lists them all,
+# with the defaults. (doc/training-manual.md, section 3)
+
+# fast3: fast1's picks go on, the police on the proposed network (doc/rl-review.md, "Where we are")
+game = "whitechapel"  # the game to train: a registered name or <module>:<class> (core/load_game.py)
+name = "fast3"
+curriculum = "copy-fast1-police-gnn2x64h64"  # the warm-up: training/curricula/<name>/; a made one keeps its networks' shapes
+envs = 3  # two runs side by side within srv's 14 GB
+# fast1's picks: the warm-up's teachers, and players in the population
+imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
+
+# the warm-up's new networks, each side its own shape: net (gnn, gat or mlp), layers
+# (message passing), hidden (width), head-width (0 or left out: the small heads) and
+# head-layers (a wide head's hidden layers, 2 left out; doc/rl-review.md section 3)
+[jack]
+net = "gnn"
+layers = 2
+hidden = 32
+
+[police]
+net = "gnn"
+layers = 2
+hidden = 64
+head-width = 64

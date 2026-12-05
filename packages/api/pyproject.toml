@@ -1,0 +1,25 @@
+[project]
+name = "whitechapel-api"
+version = "0.1.0"
+description = "The game server for the web client: Flask-SocketIO rooms that play sessions"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "whitechapel-env",
+    "whitechapel-play",
+    "flask>=3.0",
+    "flask-socketio>=5.3",
+    "networkx>=3.2",
+    "simple-websocket>=1.0",  # WebSockets for Flask-SocketIO's threading mode, under gunicorn's threads
+    "gunicorn>=22",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "whitechapel.api"
+
+[tool.uv.sources]
+whitechapel-env = { workspace = true }
+whitechapel-play = { workspace = true }

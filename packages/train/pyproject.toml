@@ -2,6 +2,7 @@
 name = "whitechapel-train"
 version = "0.1.0"
 description = "The trainer: PPO runs, the warm-up curriculum, imitation, the self-play league, network selection"
+readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
     "whitechapel-agents",

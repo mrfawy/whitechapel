@@ -58,6 +58,14 @@ The training and play commands take no arguments: their settings are in `config/
 
 Taking over the training? [`doc/training-manual.md`](doc/training-manual.md) walks through it: setting up a league (from an earlier league's picks too), running it on the training machine, following its progress, and taking its result.
 
+### Using the game or the trainer in another project
+The packages install on their own from this repository (uv's `git` sources with a `subdirectory`, e.g. `packages/env`; a package needs the `whitechapel-*` packages it depends on from the same commit):
+- **the game alone**: `whitechapel-env` with `whitechapel-core`; no torch, Python 3.11 or later. `whitechapel.env.rl.env.WhitechapelEnv` is a PettingZoo AEC environment ([`packages/env/README.md`](packages/env/README.md)).
+- **the trainer on another game**: `whitechapel-train` trains any game that implements `whitechapel.core.game.Game` (`--game <module>:<class>`, or a name registered under the `whitechapel.games` entry points) ([`packages/train/README.md`](packages/train/README.md)).
+- **the trained players**: `whitechapel-agents` loads a checkpoint as a policy of its game ([`packages/agents/README.md`](packages/agents/README.md)).
+
+`make test-env` tests core and the game the way another project gets them: alone, without torch, with the newest dependencies they allow (CI runs it on Python 3.11 to 3.13).
+
 ### Contributing
 Code follows [`doc/guidelines.md`](doc/guidelines.md): layout, naming, the engine's rules, tests, lint and saved data. `make lint` and `make test` pass before every push.
 

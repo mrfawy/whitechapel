@@ -2,9 +2,10 @@
 name = "whitechapel-core"
 version = "0.1.0"
 description = "What the game, the trained players and the trainer share: protocols and helpers with no game in them"
-requires-python = ">=3.11,<3.12"
+readme = "README.md"
+requires-python = ">=3.11"
 dependencies = [
-    "numpy>=1.26,<2",
+    "numpy>=1.26",
     "pettingzoo>=1.24",
 ]
 

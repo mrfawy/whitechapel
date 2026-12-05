@@ -11,13 +11,15 @@ REMOTE_DIR ?= whitechapel
 TUNNEL_PORT ?= 6007
 TORCH ?= gpu
 IMAGE ?= whitechapel
+# make test-env: the Python version to test on
+PY ?= 3.11
 
 # every workspace package installed (uv sync --all-packages), CPU torch by default
 UV := uv run --all-packages
 TRAIN := $(UV) python
 RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
 
-.PHONY: help setup sync test test-fast lint format run-server run-client play \
+.PHONY: help setup sync test test-fast test-env lint format run-server run-client play \
 	tensorboard tensorboard-stop train league warmup league-tmux league-attach league-stop \
 	league-status league-report league-best showdown network-select \
 	docker-up docker-server docker-train docker-run \
@@ -38,6 +40,13 @@ test: ## Run the tests
 
 test-fast: ## The tests without the slow statistical ones
 	$(UV) pytest -q -m "not slow"
+
+# The packages other projects install, alone: no torch, the newest dependencies their
+# pyproject.toml allows, on Python PY (CI runs it on every version they support)
+ALONE := core env toy
+test-env: ## The game and core alone, as another project gets them (PY=3.13 for another Python)
+	uv run --isolated --no-project --python $(PY) $(foreach p,$(ALONE),--with ./packages/$(p)) --with pytest \
+		pytest -q -p no:cacheprovider $(foreach p,$(ALONE),packages/$(p)/tests)
 
 lint: ## Check the code (ruff and pyright); run before pushing
 	$(UV) --group lint ruff check .

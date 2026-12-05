@@ -2,7 +2,7 @@
 
 from itertools import product
 
-from rl.networks import NetworkKind, NetworkSpec
+from agents.networks import NetworkKind, NetworkSpec
 from rl.side import Side
 from training.network_select.candidate import Candidate
 

@@ -2,10 +2,8 @@
 
 The map is mostly brown and yellow, so markers are strong, saturated colours
 drawn with a dark or white outline (ui.shapes.marker, ui.shapes.ring), never
-flat orange or green. Plain data: the engine reads the officers' colours too
-(the web client gets them in the game state)."""
-
-from components.track.actor_type import ActorType
+flat orange or green. The officers' colours are every client's
+(play/officer_colors.py)."""
 
 OUTLINE_DARK = (20, 16, 24)
 OUTLINE_LIGHT = (250, 250, 250)
@@ -24,14 +22,6 @@ LOCATION_BELIEF = (230, 30, 60)  # see-through: where the police think Jack is
 HIDEOUT_BELIEF = (0, 190, 170)  # see-through teal: where they think his hideout is
 LABEL_BOX = OUTLINE_DARK  # behind a number on the board (a belief's probability, a suggestion's rank)
 
-# each officer in its own colour, on the board and in the log
-OFFICER_COLORS = {
-    ActorType.police_1: "red",
-    ActorType.police_2: "blue",
-    ActorType.police_3: "yellow",
-    ActorType.police_4: "green",
-    ActorType.police_5: "maroon",
-}
 
 # what the board's marks mean, for the panel's legend: (draw as, colour, text)
 LEGEND = [

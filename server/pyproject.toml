@@ -90,7 +90,7 @@ ignore = [
 
 [tool.ruff.lint.flake8-bugbear]
 # frozen dataclasses: safe as default arguments
-extend-immutable-calls = ["fsm.game_options.GameOptions", "rl.networks.network_spec.NetworkSpec", "rl.networks.NetworkSpec"]
+extend-immutable-calls = ["fsm.game_options.GameOptions", "agents.networks.network_spec.NetworkSpec", "agents.networks.NetworkSpec"]
 
 [tool.pyright]
 include = ["."]

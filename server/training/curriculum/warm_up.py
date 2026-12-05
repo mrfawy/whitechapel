@@ -1,4 +1,4 @@
-from rl.networks import NetworkSpec
+from agents.networks import NetworkSpec
 from rl.side import Side
 from training.curriculum.curriculum import Curriculum
 from training.curriculum.stages import WARM_UP

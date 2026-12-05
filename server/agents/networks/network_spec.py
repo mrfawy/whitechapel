@@ -3,10 +3,10 @@ from dataclasses import dataclass
 from gymnasium import spaces
 from torch import nn
 
-from rl.networks.critic import Critic
-from rl.networks.gnn import GraphActor, GraphCritic
-from rl.networks.masked_actor import MaskedActor
-from rl.networks.network_kind import NetworkKind
+from agents.networks.critic import Critic
+from agents.networks.gnn import GraphActor, GraphCritic
+from agents.networks.masked_actor import MaskedActor
+from agents.networks.network_kind import NetworkKind
 from rl.side import Side
 
 # The network-shape defaults, here and nowhere else (doc/guidelines.md, one source of truth):

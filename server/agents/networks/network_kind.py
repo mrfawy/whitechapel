@@ -1,6 +1,6 @@
 from enum import Enum
 
-from rl.networks.gnn.aggregation import Aggregation
+from agents.networks.gnn.aggregation import Aggregation
 
 
 class NetworkKind(str, Enum):

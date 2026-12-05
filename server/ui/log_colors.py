@@ -4,6 +4,7 @@ import pygame
 
 from components.track.actor_type import ActorType
 from play.log_line import LogLine
+from play.officer_colors import OFFICER_COLORS
 from ui import palette
 
 
@@ -19,5 +20,5 @@ def lineColor(line: LogLine) -> pygame.Color:
     elif line.actor is None:
         color = palette.LOG_NIGHT
     else:
-        color = palette.OFFICER_COLORS[line.actor]
+        color = OFFICER_COLORS[line.actor]
     return readable(color)

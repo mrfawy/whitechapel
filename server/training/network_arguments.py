@@ -3,8 +3,8 @@ training, curriculum and league commands. Their defaults are NetworkSpec's."""
 
 import argparse
 
-from rl.networks import NetworkKind, NetworkSpec
-from rl.networks.network_spec import FLAT_HIDDEN, GRAPH_HEAD_LAYERS, GRAPH_HEAD_WIDTH, GRAPH_HIDDEN, GRAPH_LAYERS
+from agents.networks import NetworkKind, NetworkSpec
+from agents.networks.network_spec import FLAT_HIDDEN, GRAPH_HEAD_LAYERS, GRAPH_HEAD_WIDTH, GRAPH_HIDDEN, GRAPH_LAYERS
 
 
 def addNetworkArguments(parser: argparse.ArgumentParser, whose: str, prefix: str = "") -> None:

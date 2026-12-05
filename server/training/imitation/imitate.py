@@ -16,8 +16,8 @@ import numpy as np
 import torch
 from torch.nn import functional
 
-from rl.checkpoint import Checkpoint
-from rl.networks import NetworkSpec
+from agents.checkpoint import Checkpoint
+from agents.networks import NetworkSpec
 from rl.reward_config import RewardConfig
 from rl.side import Side
 from training.device import trainingDevice

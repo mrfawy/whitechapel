@@ -8,6 +8,10 @@ from typing import TypeVar
 import numpy as np
 import pytest
 
+from agents import makePolicy
+from agents.checkpoint import Checkpoint
+from agents.networks import NetworkKind, NetworkSpec
+from agents.trained_policy import TrainedPolicy
 from commands.command import Command
 from commands.game_commands import NightSetup
 from commands.jack_commands import MoveJackCoach, MoveJackNormal, ReportJackEscape, ReportJackMove, ReportJackStuck
@@ -18,10 +22,7 @@ from components.track.move_kind import MoveKind
 from fsm.game_status import GameStatus
 from play import Phase, Seat, Session
 from play.labels import describe, outcomeLabel
-from rl.checkpoint import Checkpoint
-from rl.networks import NetworkKind, NetworkSpec
 from rl.outcome import Outcome
-from rl.policies.trained_policy import TrainedPolicy
 from rl.side import Side
 from tests.bounded import steps
 from tests.golden.replay import digest
@@ -89,11 +90,15 @@ def test_a_policy_seat_needs_a_policy_and_a_mirrored_one_has_none():
     with pytest.raises(ValueError, match="needs a policy"):
         Session(Seat.policy, Seat.human)
     with pytest.raises(ValueError, match="outside the tool"):
-        Session(Seat.mirrored, Seat.human, jackPolicy="evasive")
+        Session(Seat.mirrored, Seat.human, jackPolicy=makePolicy(Side.jack, "evasive"))
+    with pytest.raises(ValueError, match="doesn't play jack"):
+        Session(Seat.human, Seat.human, jackPolicy=makePolicy(Side.police, "random"))
 
 
 def test_the_seats_choose_how_the_engine_runs():
-    assert not Session.watch("evasive", "heuristic", seed=1).game.options.setupEntered
+    assert not Session.watch(
+        makePolicy(Side.jack, "evasive"), makePolicy(Side.police, "heuristic"), seed=1
+    ).game.options.setupEntered
     police = Session.assistPolice()
     assert police.game.options.setupEntered and police.game.options.jackReported and not police.jackKnown
     jack = Session.assistJack()
@@ -104,7 +109,7 @@ def test_the_seats_choose_how_the_engine_runs():
 
 
 def test_watch_plays_a_whole_game_by_itself():
-    s = Session.watch("evasive", "heuristic", seed=1)
+    s = Session.watch(makePolicy(Side.jack, "evasive"), makePolicy(Side.police, "heuristic"), seed=1)
     assert not s.inSetup and s.seatToMove == Seat.policy
     played = s.advance()
     assert s.over and played and s.step() is None
@@ -112,22 +117,29 @@ def test_watch_plays_a_whole_game_by_itself():
 
 def test_watch_is_reproducible_for_a_seed():
     def moves(seed):
-        return [describe(c) for c in Session.watch("evasive", "heuristic", seed=seed).advance()]
+        return [
+            describe(c)
+            for c in Session.watch(
+                makePolicy(Side.jack, "evasive"), makePolicy(Side.police, "heuristic"), seed=seed
+            ).advance()
+        ]
 
     assert moves(5) == moves(5)
 
 
 def test_step_plays_one_move_of_a_policy_seat_only():
-    s = Session.watch("shortest_path", "random", seed=2)
+    s = Session.watch(makePolicy(Side.jack, "shortest_path"), makePolicy(Side.police, "random"), seed=2)
     before = s.game.trackingFacade.movesLeft()
     assert isinstance(s.step(), Command) and s.game.trackingFacade.movesLeft() < before
-    human = Session.assistPolice("heuristic")
+    human = Session.assistPolice(makePolicy(Side.police, "heuristic"))
     assert human.step() is None and human.advance() == []
 
 
 def test_a_single_night_watch_ends_with_the_first_night():
     for seed in range(4):
-        s = Session.watch("shortest_path", "random", seed=seed, singleNight=True)
+        s = Session.watch(
+            makePolicy(Side.jack, "shortest_path"), makePolicy(Side.police, "random"), seed=seed, singleNight=True
+        )
         s.advance()
         assert s.over and s.step() is None and s.phase == Phase.over
         assert s.facts.night <= 1  # night 2 never starts to be played
@@ -139,9 +151,9 @@ def test_a_single_night_watch_ends_with_the_first_night():
 
 def test_greedy_trained_policies_take_their_likeliest_move(tmp_path):
     checkpoint = policeCheckpoint(tmp_path)
-    sampling = Session.watch("evasive", checkpoint, seed=3).policies[Side.police]
+    sampling = makePolicy(Side.police, checkpoint)
     assert isinstance(sampling, TrainedPolicy) and not sampling.greedy
-    s = Session.watch("evasive", checkpoint, seed=3, greedy=True)
+    s = Session.watch(makePolicy(Side.jack, "evasive"), makePolicy(Side.police, checkpoint, greedy=True), seed=3)
     police = s.policies[Side.police]
     assert isinstance(police, TrainedPolicy) and police.greedy
     s.step()  # Jack's move
@@ -153,7 +165,9 @@ def test_greedy_trained_policies_take_their_likeliest_move(tmp_path):
 
 def test_a_watched_game_traces_jacks_decisions_and_the_result(caplog):
     caplog.set_level(logging.INFO, logger="play")
-    s = Session.watch("shortest_path", "random", seed=3, singleNight=True)
+    s = Session.watch(
+        makePolicy(Side.jack, "shortest_path"), makePolicy(Side.police, "random"), seed=3, singleNight=True
+    )
     s.advance()
     lines = [r.getMessage() for r in caplog.records if r.name == "play.session"]
     assert lines[:2] == ["jack: ShortestPathJack", "police: RandomPolicy"]
@@ -163,7 +177,7 @@ def test_a_watched_game_traces_jacks_decisions_and_the_result(caplog):
     assert not any("Officer" in line for line in lines)  # the police's decisions only at DEBUG
 
     caplog.clear()
-    Session.watch("shortest_path", "random")
+    Session.watch(makePolicy(Side.jack, "shortest_path"), makePolicy(Side.police, "random"))
     drawn = [r.getMessage() for r in caplog.records if r.getMessage().startswith("seed ")]
     assert len(drawn) == 1  # no seed given: one is drawn and logged, to watch the game again
 
@@ -172,7 +186,7 @@ def test_a_watched_game_traces_jacks_decisions_and_the_result(caplog):
 
 
 def test_assisting_the_police_starts_with_the_setup():
-    s = Session.assistPolice("heuristic")
+    s = Session.assistPolice(makePolicy(Side.police, "heuristic"))
     assert s.inSetup and s.sideToMove is None and s.options() == []
     assert s.play(ReportJackMove(MoveKind.normal)) == ["nobody moves now: enter the night's setup"]
     rules = present(s.setupRules())
@@ -184,7 +198,7 @@ def test_assisting_the_police_starts_with_the_setup():
 
 
 def test_a_mirrored_jacks_moves_are_entered_as_reports():
-    s = Session.assistPolice("heuristic")
+    s = Session.assistPolice(makePolicy(Side.police, "heuristic"))
     s.setup(legalSetup(s))
     assert s.sideToMove == Side.jack and s.seatToMove == Seat.mirrored and s.suggest() == []
     assert {type(c).__name__ for c in s.options()} == {"ReportJackMove", "ReportJackEscape", "ReportJackStuck"}
@@ -193,7 +207,7 @@ def test_a_mirrored_jacks_moves_are_entered_as_reports():
 
 
 def test_searches_against_a_mirrored_jack_need_their_result():
-    s = Session.assistPolice("heuristic")
+    s = Session.assistPolice(makePolicy(Side.police, "heuristic"))
     s.setup(legalSetup(s))
     s.play(ReportJackMove(MoveKind.normal))
     for _ in steps():
@@ -208,7 +222,7 @@ def test_searches_against_a_mirrored_jack_need_their_result():
 
 
 def test_illegal_moves_are_refused_with_a_reason():
-    s = Session.assistPolice("heuristic")
+    s = Session.assistPolice(makePolicy(Side.police, "heuristic"))
     s.setup(legalSetup(s))
     s.play(ReportJackMove(MoveKind.normal))
     move = first(s, MovePolice)
@@ -217,13 +231,13 @@ def test_illegal_moves_are_refused_with_a_reason():
 
 
 def test_a_bot_suggests_one_move_and_a_network_its_top_moves(tmp_path):
-    bot = Session.assistPolice("heuristic")
+    bot = Session.assistPolice(makePolicy(Side.police, "heuristic"))
     bot.setup(legalSetup(bot))
     bot.play(ReportJackMove(MoveKind.normal))
     (tip,) = bot.suggest()
     assert tip.probability is None and tip.command in bot.options()
 
-    net = Session.assistPolice(policeCheckpoint(tmp_path))
+    net = Session.assistPolice(makePolicy(Side.police, policeCheckpoint(tmp_path)))
     net.setup(legalSetup(net))
     net.play(ReportJackMove(MoveKind.normal))
     tips = net.suggest(k=3)
@@ -234,7 +248,7 @@ def test_a_bot_suggests_one_move_and_a_network_its_top_moves(tmp_path):
 
 
 def test_an_assisted_police_game_runs_to_jacks_escape():
-    s = Session.assistPolice("heuristic")
+    s = Session.assistPolice(makePolicy(Side.police, "heuristic"))
     for night in range(4):
         assert s.setup(legalSetup(s)) == []
         if night == 2:  # the double event: the police act first
@@ -262,7 +276,7 @@ def test_a_reported_arrest_wins_for_the_police():
 
 
 def test_assisting_jack_enters_his_hideout_with_the_first_setup():
-    s = Session.assistJack("evasive")
+    s = Session.assistJack(makePolicy(Side.jack, "evasive"))
     rules = present(s.setupRules())
     assert rules.needsHideout()
     setup = legalSetup(s)
@@ -271,7 +285,7 @@ def test_assisting_jack_enters_his_hideout_with_the_first_setup():
 
 
 def test_jack_gets_real_moves_and_suggestions_the_mirrored_police_are_entered():
-    s = Session.assistJack("evasive")
+    s = Session.assistJack(makePolicy(Side.jack, "evasive"))
     s.setup(legalSetup(s))
     assert s.seatToMove == Seat.human and all(hasattr(c, "to") for c in s.options())
     (tip,) = s.suggest()
@@ -394,7 +408,7 @@ def test_the_facts_on_the_table():
 
 
 def test_suggestions_are_asked_once_per_decision():
-    s = Session.assistPolice("random")
+    s = Session.assistPolice(makePolicy(Side.police, "random"))
     s.setup(legalSetup(s))
     assert s.suggestions() == []  # a mirrored Jack to enter: nothing to suggest
     s.play(ReportJackMove(MoveKind.normal))
@@ -402,7 +416,10 @@ def test_suggestions_are_asked_once_per_decision():
     assert len(tips) == 1 and s.suggestions() is tips  # a random bot's pick stays put
     s.play(tips[0].command)
     assert s.suggestions() is not tips
-    assert Session.watch("evasive", "heuristic", seed=1).suggestions() == []  # policies play by themselves
+    assert (
+        Session.watch(makePolicy(Side.jack, "evasive"), makePolicy(Side.police, "heuristic"), seed=1).suggestions()
+        == []
+    )  # policies play by themselves
 
 
 def test_the_session_keeps_the_running_log():
@@ -451,7 +468,9 @@ def position(s: Session) -> dict:
 
 @pytest.mark.parametrize("drawsBetweenMoves", [False, True])
 def test_undo_takes_moves_back_across_a_night_and_redo_plays_them_again(drawsBetweenMoves):
-    s = Session.watch("evasive", "heuristic", seed=1)  # Jack gets home with his first move
+    s = Session.watch(
+        makePolicy(Side.jack, "evasive"), makePolicy(Side.police, "heuristic"), seed=1
+    )  # Jack gets home with his first move
     positions = [position(s)]
 
     def step():
@@ -478,7 +497,7 @@ def test_undo_takes_moves_back_across_a_night_and_redo_plays_them_again(drawsBet
 
 
 def test_a_finished_game_is_stepped_back_into_and_ends_the_same_again():
-    s = Session.watch("evasive", "heuristic", seed=3)
+    s = Session.watch(makePolicy(Side.jack, "evasive"), makePolicy(Side.police, "heuristic"), seed=3)
     s.advance()
     end, outcome = position(s), s.outcome
     assert s.undo() is not None and not s.over and s.canRedo
@@ -486,7 +505,7 @@ def test_a_finished_game_is_stepped_back_into_and_ends_the_same_again():
 
 
 def mirroredUpToASearch(seed: int) -> Session:
-    s = Session.assistPolice("heuristic", seed=seed)
+    s = Session.assistPolice(makePolicy(Side.police, "heuristic"), seed=seed)
     s.setup(legalSetup(s))
     s.play(ReportJackMove(MoveKind.normal))
     for _ in steps():
@@ -533,7 +552,7 @@ def test_suggestions_follow_an_undo(tmp_path):
     checkpoint = policeCheckpoint(tmp_path)
 
     def upToOfficerTwo(firstMove: int) -> Session:
-        s = Session.assistPolice(checkpoint, seed=4)
+        s = Session.assistPolice(makePolicy(Side.police, checkpoint), seed=4)
         s.setup(legalSetup(s))
         s.play(ReportJackMove(MoveKind.normal))
         s.play(moves(s)[firstMove])

@@ -33,9 +33,20 @@ class Policy(ABC):
         """Called before each episode (game) the policy plays; nothing by default."""
         return
 
+    @property
+    def label(self) -> str:
+        """The policy for people: its name (a trained one adds where it comes from)."""
+        return self.name
+
     @abstractmethod
     def act(self, env: GameView, rng: random.Random) -> int:
         """A legal action for `self.side`, whose turn it is in `env`."""
+
+    def topActions(self, env: GameView, k: int, rng: random.Random) -> list[tuple[int, float | None]]:
+        """Up to `k` actions it would take, the likeliest first, each with its
+        probability when the policy knows one. A scripted policy picks one action,
+        with no probability, drawing from its own generator seeded from `rng`."""
+        return [(self.act(env, random.Random(rng.random())), None)]
 
     def __repr__(self) -> str:
         return f"{self.name}({self.side.value})"

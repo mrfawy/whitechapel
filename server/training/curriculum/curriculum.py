@@ -1,7 +1,7 @@
 import logging
 from pathlib import Path
 
-from rl.networks import NetworkSpec
+from agents.networks import NetworkSpec
 from rl.side import Side
 from training import paths
 from training.imitation import imitate

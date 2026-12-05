@@ -11,17 +11,17 @@ pytest.importorskip("tianshou")  # needs the train group
 
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
-from rl.checkpoint import Checkpoint
+from agents import makePolicy
+from agents.checkpoint import Checkpoint
+from agents.metric import Metric
+from agents.networks import NetworkKind, NetworkSpec
+from agents.paths import SERVER
 from rl.episode import Episode
-from rl.networks import NetworkKind, NetworkSpec
-from rl.paths import SERVER
-from rl.policies import make
 from rl.reward_config import RewardConfig
 from rl.side import Side
 from training import paths, train
 from training.envs import envFactory, randomRate
 from training.evaluation_tracker import EvaluationTracker
-from training.metric import Metric
 from training.ppo_config import PPOConfig
 from training.train import configOf, parseArgs, runName, startCheckpoint
 from training.train_config import TrainConfig
@@ -38,11 +38,13 @@ def test_rate_is_the_learners_win_rate_or_the_arrest_rate():
 
 def test_random_baseline_counts_real_outcomes():
     noPoliceShaping = RewardConfig().withoutBelief()
-    makeEnv = envFactory(Side.jack, make(Side.police, "random"), Episode.night, None, noPoliceShaping, belief=False)
+    makeEnv = envFactory(
+        Side.jack, makePolicy(Side.police, "random"), Episode.night, None, noPoliceShaping, belief=False
+    )
     r = randomRate(makeEnv, Side.jack, Metric.win, episodes=5)
     assert 0.0 <= r <= 1.0
     # the police learn with belief on; the arrests counter sees every arrest
-    shortestPath = make(Side.jack, "shortest_path")
+    shortestPath = makePolicy(Side.jack, "shortest_path")
     makeEnv = envFactory(Side.police, shortestPath, Episode.night, None, RewardConfig(), belief=True)
     arrestRate = randomRate(makeEnv, Side.police, Metric.arrest, episodes=5)
     assert 0.0 <= arrestRate <= 1.0
@@ -217,11 +219,11 @@ def test_a_short_run_trains_evaluates_and_saves_both_networks(tmp_path, monkeypa
         evalEpisodes=2,
         network=NetworkSpec(NetworkKind.mlp, hidden=8),
     )
-    result = train.run(TrainRequest(config=config, opponent=make(Side.police, "random"), runPrefix="smoke"))
+    result = train.run(TrainRequest(config=config, opponent=makePolicy(Side.police, "random"), runPrefix="smoke"))
     assert result.run.startswith("smoke-jack-vs-random-mlp-night-fixed3-")
     assert result.best.parent == result.last.parent == tmp_path / "checkpoints" / result.run
     for path in (result.best, result.last):
-        assert make(Side.jack, str(path)).side == Side.jack  # both load and play Jack
+        assert makePolicy(Side.jack, str(path)).side == Side.jack  # both load and play Jack
     assert 0.0 <= result.lastRate <= 1.0 and result.randomRate == 0.0  # a random Jack never escapes
     events = EventAccumulator(str(tmp_path / "tb" / result.run))
     events.Reload()

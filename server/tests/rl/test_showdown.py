@@ -4,9 +4,9 @@ import pytest
 
 pytest.importorskip("torch")  # needs the train group
 
-from rl.checkpoint import Checkpoint
-from rl.networks import NetworkKind, NetworkSpec
-from rl.paths import SERVER
+from agents.checkpoint import Checkpoint
+from agents.networks import NetworkKind, NetworkSpec
+from agents.paths import SERVER
 from rl.side import Side
 from training import paths, showdown
 

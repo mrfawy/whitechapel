@@ -2,8 +2,8 @@
 
 import torch
 
+from agents.networks.tensors import asTensor
 from rl.encoding import PRIVILEGED
-from rl.networks.tensors import asTensor
 
 
 def pool(h: torch.Tensor) -> torch.Tensor:

@@ -16,8 +16,8 @@ Each side's candidates are every combination of the values its [jack] or
 
 import argparse
 
+from agents.networks import NetworkKind, NetworkSpec
 from cli.config_arguments import parseWithConfig
-from rl.networks import NetworkKind, NetworkSpec
 from rl.side import Side
 from training import paths
 from training.console import logToConsole, logToFile

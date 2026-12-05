@@ -7,9 +7,9 @@ from pathlib import Path
 
 import numpy as np
 
-from rl.checkpoint import Checkpoint
+import agents
+from agents.checkpoint import Checkpoint
 from rl.episode import Episode
-from rl.policies import make
 from rl.side import Side
 from training import paths, train
 from training.curriculum.stages import WARM_UP
@@ -61,7 +61,7 @@ class NetworkSelect:
         imitator: Imitator | None = None,
         trainer: Trainer[LeagueTrainRequest] = train.run,
         matches: MatchPlayer = playJobs,
-        makePolicy: PolicyMaker = make,
+        makePolicy: PolicyMaker = agents.makePolicy,
         root: Path | None = None,
     ):
         self.config = config

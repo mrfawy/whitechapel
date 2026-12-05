@@ -2,10 +2,11 @@ import logging
 import random
 import shutil
 
-from rl.checkpoint import Checkpoint
+import agents
+from agents.checkpoint import Checkpoint
+from agents.paths import checkpointPath, portable
 from rl.episode import Episode
-from rl.paths import checkpointPath, portable
-from rl.policies import make, names
+from rl.policies import names
 from rl.side import Side
 from training import paths, train
 from training.imports import importName
@@ -79,7 +80,7 @@ class League:
         registry: Registry,
         trainer: Trainer[LeagueTrainRequest] = train.run,
         playMatches: MatchPlayer = matches.playJobs,
-        makePolicy: PolicyMaker = make,
+        makePolicy: PolicyMaker = agents.makePolicy,
     ):
         self.config, self.registry = config, registry
         self.trainer, self.playMatches, self.makePolicy = trainer, playMatches, makePolicy

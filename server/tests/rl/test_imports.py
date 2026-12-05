@@ -6,7 +6,7 @@ import pytest
 
 pytest.importorskip("tianshou")  # needs the train group
 
-from rl.paths import SERVER
+from agents.paths import SERVER
 from rl.side import Side
 from tests.rl.league.helpers import saveCheckpoint
 from training.imports import importName, importsBySide, playerName

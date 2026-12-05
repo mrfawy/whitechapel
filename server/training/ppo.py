@@ -25,7 +25,7 @@ def ppo(
     """The actor's logits (illegal actions masked inside it) as a categorical
     policy, trained by PPO with the critic."""
     policy = ProbabilisticActorPolicy(
-        # Tianshou types its actors as its own classes; ours (rl/networks) are plain
+        # Tianshou types its actors as its own classes; ours (agents/networks) are plain
         # torch modules with the same call (obs -> (logits, state)), so typed as its base
         actor=cast(ActionReprNet, actor),
         dist_fn=lambda logits: Categorical(logits=logits),

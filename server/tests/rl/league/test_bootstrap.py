@@ -6,8 +6,9 @@ pytest.importorskip("tianshou")  # needs the train group
 
 import torch
 
-from rl.paths import portable
-from rl.policies import make, names
+from agents import makePolicy
+from agents.paths import portable
+from rl.policies import names
 from rl.side import Side
 from tests.present import present
 from tests.rl.league.fakes import FakeMatches
@@ -106,5 +107,7 @@ def test_imports_of_another_network_shape_play_alongside_the_leagues_networks(tm
     assert torch.load(present(policeMain.path))["layers"] == 3  # a copy of the police base network
     assert r.hasMatch(imported.id, policeMain.id)
     # the league's matches were scripted: one real game between the two shapes
-    result = matches.play(make(Side.jack, imported.spec), make(Side.police, policeMain.spec), games=1, seed=3)
+    result = matches.play(
+        makePolicy(Side.jack, imported.spec), makePolicy(Side.police, policeMain.spec), games=1, seed=3
+    )
     assert result.games == 1

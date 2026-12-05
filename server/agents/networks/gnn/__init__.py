@@ -29,13 +29,13 @@ GraphCritic: pooled nodes + globals -> value. The police critic also gets the
 actor never reads it.
 """
 
-from rl.networks.gnn.adjacency import RELATIONS, adjacency, edges, neighbourMean
-from rl.networks.gnn.aggregation import Aggregation
-from rl.networks.gnn.attention_layer import AttentionLayer
-from rl.networks.gnn.graph_actor import GraphActor
-from rl.networks.gnn.graph_critic import GraphCritic
-from rl.networks.gnn.graph_net import GraphNet
-from rl.networks.gnn.message_layer import MessageLayer
+from agents.networks.gnn.adjacency import RELATIONS, adjacency, edges, neighbourMean
+from agents.networks.gnn.aggregation import Aggregation
+from agents.networks.gnn.attention_layer import AttentionLayer
+from agents.networks.gnn.graph_actor import GraphActor
+from agents.networks.gnn.graph_critic import GraphCritic
+from agents.networks.gnn.graph_net import GraphNet
+from agents.networks.gnn.message_layer import MessageLayer
 
 __all__ = [
     "RELATIONS",

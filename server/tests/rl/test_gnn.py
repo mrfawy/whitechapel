@@ -11,11 +11,11 @@ pytest.importorskip("torch")  # needs the train group
 import torch
 from torch_geometric.nn import GATv2Conv
 
-from rl.checkpoint import Checkpoint
+from agents.checkpoint import Checkpoint
+from agents.networks import NetworkKind, NetworkSpec, batch
+from agents.networks.gnn import AttentionLayer, GraphActor, GraphCritic, GraphNet, adjacency, edges, neighbourMean
 from rl.encoding import JACK_MOVE_KINDS
 from rl.env import WhitechapelEnv
-from rl.networks import NetworkKind, NetworkSpec, batch
-from rl.networks.gnn import AttentionLayer, GraphActor, GraphCritic, GraphNet, adjacency, edges, neighbourMean
 from rl.side import Side
 
 

@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from rl.networks import NetworkSpec
+from agents.networks import NetworkSpec
 from rl.side import Side
 from training.imitation import imitate
 from training.imitation.demonstrations import Demonstrations

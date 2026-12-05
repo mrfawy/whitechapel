@@ -15,8 +15,10 @@ import logging
 from functools import partial
 from pathlib import Path
 
+from agents import makePolicy
 from cli.config_arguments import parseWithConfig
 from play import Session
+from rl.side import Side
 from ui.client.client import Client
 from ui.client.key_bindings import KeyBindings
 
@@ -58,6 +60,22 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
     return parseWithConfig(p, argv)
 
 
+def newSession(
+    mode: str, jack: str | None, police: str | None, seed: int | None, greedy: bool, singleNight: bool
+) -> Session:
+    """A new game of `mode`, its policies made afresh (a trained one samples from its
+    own generator, so each game starts it anew, as the same seed replays the same game)."""
+    jackPolicy = makePolicy(Side.jack, jack, greedy=greedy) if jack else None
+    policePolicy = makePolicy(Side.police, police, greedy=greedy) if police else None
+    if mode == "watch":
+        if jackPolicy is None or policePolicy is None:
+            raise ValueError("watching a game needs a policy for each side")
+        return Session.watch(jackPolicy, policePolicy, seed, singleNight=singleNight)
+    if mode == "police":
+        return Session.assistPolice(policePolicy, seed)
+    return Session.assistJack(jackPolicy, seed)
+
+
 def main(argv: list[str] | None = None) -> None:
     args = parseArgs(argv)
     logging.basicConfig(format="%(message)s")
@@ -65,14 +83,14 @@ def main(argv: list[str] | None = None) -> None:
 
     if args.mode == "watch":
         jack, police = args.jack or "shortest_path", args.police or "heuristic"
-        makeSession = partial(Session.watch, jack, police, args.seed, greedy=args.greedy, singleNight=args.single_night)
         title = f"watch: {jack} vs {police}"
     elif args.mode == "police":
-        makeSession = partial(Session.assistPolice, args.police, args.seed)
-        title = "assist the police" + (f" ({args.police})" if args.police else "")
+        jack, police = None, args.police
+        title = "assist the police" + (f" ({police})" if police else "")
     else:
-        makeSession = partial(Session.assistJack, args.jack, args.seed)
-        title = "assist Jack" + (f" ({args.jack})" if args.jack else "")
+        jack, police = args.jack, None
+        title = "assist Jack" + (f" ({jack})" if jack else "")
+    makeSession = partial(newSession, args.mode, jack, police, args.seed, args.greedy, args.single_night)
     try:
         client = Client(makeSession, title, KeyBindings.load(args.keys), args.delay)
     except ValueError as e:  # a wrong keys file, an unknown policy, or a checkpoint of the other side

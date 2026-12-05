@@ -17,7 +17,7 @@ from fsm.hunting_the_monster import HuntingTheMonster
 from game import Game
 from play.event_log import EventLog
 from play.game_facts import GameFacts
-from play.labels import describe, outcomeLabel, policyLabel, spot
+from play.labels import describe, outcomeLabel, spot
 from play.phase import Phase
 from play.played_command import PlayedCommand
 from play.policy_view import PolicyView
@@ -26,7 +26,7 @@ from play.suggestion import Suggestion
 from rl.encoding import Encoding
 from rl.env import OUTCOMES
 from rl.outcome import Outcome
-from rl.policies import Policy, make
+from rl.policies import Policy
 from rl.side import Side
 
 log = logging.getLogger(__name__)
@@ -52,8 +52,8 @@ class Session:
     `sideToMove`, `actor`), the facts on the table (`facts`), the running log
     (`log`), and what the policy suggests (`suggestions`).
 
-    greedy: trained policies take their most likely action (sampled otherwise,
-    as in training). singleNight: the session is over when the first night
+    The policies are made by the caller (`agents.makePolicy`: a bot by name, or
+    a checkpoint), so a session needs no torch of its own. singleNight: the session is over when the first night
     ends (Jack getting home wins), as in the first training stage.
 
     Every command played is recorded (`history`), so a move can be taken back
@@ -68,19 +68,21 @@ class Session:
         self,
         jack: Seat,
         police: Seat,
-        jackPolicy: str | None = None,
-        policePolicy: str | None = None,
+        jackPolicy: Policy | None = None,
+        policePolicy: Policy | None = None,
         seed: int | None = None,
-        greedy: bool = False,
         singleNight: bool = False,
     ):
         self.seats: dict[Side, Seat] = {Side.jack: Seat(jack), Side.police: Seat(police)}
-        specs = {Side.jack: jackPolicy, Side.police: policePolicy}
+        given = {Side.jack: jackPolicy, Side.police: policePolicy}
         for side, seat in self.seats.items():
-            if seat == Seat.policy and not specs[side]:
+            policy = given[side]
+            if seat == Seat.policy and policy is None:
                 raise ValueError(f"a policy seat needs a policy ({side.value})")
-            if seat == Seat.mirrored and specs[side]:
+            if seat == Seat.mirrored and policy is not None:
                 raise ValueError(f"a mirrored seat is played outside the tool: no policy ({side.value})")
+            if policy is not None and policy.side != side:
+                raise ValueError(f"{policy} doesn't play {side.value}")
         mirrored = Seat.mirrored in self.seats.values()
         self.gameOptions = GameOptions(setupEntered=mirrored, jackReported=self.seats[Side.jack] == Seat.mirrored)
         # a seed always, even when none is given: the belief tracker draws from it, and undo replays the game
@@ -93,9 +95,7 @@ class Session:
         self._start()
         self.singleNight = singleNight
         self.rng = random.Random(seed)
-        self.policies: dict[Side, Policy] = {
-            side: make(side, spec, greedy=greedy) for side, spec in specs.items() if spec
-        }
+        self.policies: dict[Side, Policy] = {side: policy for side, policy in given.items() if policy is not None}
         for policy in self.policies.values():
             policy.startEpisode(self.rng)
 
@@ -104,31 +104,30 @@ class Session:
     @classmethod
     def watch(
         cls,
-        jackPolicy: str,
-        policePolicy: str,
+        jackPolicy: Policy,
+        policePolicy: Policy,
         seed: int | None = None,
-        greedy: bool = False,
         singleNight: bool = False,
     ) -> "Session":
         """Two policies play each other; the setup is random. Without a seed, one
         is drawn and logged, so the game can be watched again."""
         if seed is None:
             seed = random.randrange(10_000)
-        session = cls(Seat.policy, Seat.policy, jackPolicy, policePolicy, seed, greedy, singleNight)
+        session = cls(Seat.policy, Seat.policy, jackPolicy, policePolicy, seed, singleNight)
         for side, policy in session.policies.items():
-            log.info("%s: %s", side.value, policyLabel(policy))
+            log.info("%s: %s", side.value, policy.label)
         hideout, crime = session.facts.hideout, session.facts.jackSpot
         if hideout is not None and crime is not None:
             log.info("seed %d: hideout %s, crime scene %s", seed, spot(hideout), spot(crime))
         return session
 
     @classmethod
-    def assistPolice(cls, policePolicy: str | None = None, seed: int | None = None) -> "Session":
+    def assistPolice(cls, policePolicy: Policy | None = None, seed: int | None = None) -> "Session":
         """The person plays the police at a physical board; Jack is mirrored."""
         return cls(Seat.mirrored, Seat.human, None, policePolicy, seed)
 
     @classmethod
-    def assistJack(cls, jackPolicy: str | None = None, seed: int | None = None) -> "Session":
+    def assistJack(cls, jackPolicy: Policy | None = None, seed: int | None = None) -> "Session":
         """The person plays Jack at a physical board; the police are mirrored."""
         return cls(Seat.human, Seat.mirrored, jackPolicy, None, seed)
 
@@ -275,17 +274,9 @@ class Session:
         side = self.sideToMove
         if side is None or side not in self.policies or self.seats[side] != Seat.human:
             return []
-        # torch only once a policy suggests: the web server plays without it
-        from rl.policies.trained_policy import TrainedPolicy
-
         legal = self.view.legalCommands()
-        policy = self.policies[side]
-        if isinstance(policy, TrainedPolicy):
-            probs = policy.probabilities(self.view)
-            best = sorted(legal, key=lambda a: -probs[a])[:k]
-            return [Suggestion(legal[a], float(probs[a]), describe(legal[a])) for a in best]
-        action = policy.act(self.view, random.Random(self.rng.random()))  # a bot picks one
-        return [Suggestion(legal[action], None, describe(legal[action]))]
+        ranked = self.policies[side].topActions(self.view, k, self.rng)
+        return [Suggestion(legal[action], probability, describe(legal[action])) for action, probability in ranked]
 
     def step(self) -> Command | None:
         """One move by the policy seat to move; None if it isn't a policy's turn."""

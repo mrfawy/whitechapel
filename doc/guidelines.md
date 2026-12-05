@@ -12,7 +12,7 @@ How code in this repository is written. Every change follows them, so the code s
 
 - **One class per file**, the file named after the class in snake_case (`IllegalCommandError` lives in `fsm/illegal_command_error.py`). Dataclasses, enums, protocols and config classes count as classes. The exception: the engine's catalog files (`events/*_events.py`, `commands/*_commands.py`) group their many small events and commands.
 - **Small packages with one job each.** When a file grows a second responsibility, split it.
-- **The engine stands alone.** Nothing under `components/`, `events/`, `commands/`, `fsm/`, `rl/` or `game.py` imports `ui`, `play`, `web`, `app` or `training`. Presentation (JSON for the web client, colours, labels) lives in the layer that presents.
+- **The engine stands alone.** Nothing under `components/`, `events/`, `commands/`, `fsm/`, `rl/` or `game.py` imports `agents`, `ui`, `play`, `web`, `app` or `training`, so the game and its environment run without torch. `agents/` (networks, checkpoints, trained policies) imports none of `play`, `ui`, `web` or `training`; `play` takes its policies ready made. Presentation (JSON for the web client, colours, labels) lives in the layer that presents; what every client shows alike (the officers' colours, the labels) is in `play`.
 - **Tests mirror the source layout** (`components/graph/board.py` is tested in `tests/components/graph/`).
 - **No programs embedded in strings** (no Python source passed to `python -c`, no SQL text). A script is its own file (tests run theirs from `tests/rl/scripts/`).
 
@@ -33,7 +33,7 @@ How code in this repository is written. Every change follows them, so the code s
 
 - **Each game fact lives in one place.** The board and everything derived from it is `components/graph/board.py` (one cached `Board`). The officers are next to `ActorType`, the move track is `components/track/move_track.py`, and the nights are `components/track/nights.py`. A new rule that the engine and the belief tracker both need goes on `Board`, not into either of them.
 - **Each default lives in one place.** Network shapes are in `NetworkSpec`, a run's settings in `TrainConfig`, and the evaluation rhythm is defined once. The Makefile passes a knob only when it is set; it never repeats a default.
-- **Paths are defined once**: `rl/paths.py`, `training/paths.py`.
+- **Paths are defined once**: `agents/paths.py`, `training/paths.py`.
 
 ## The engine
 
@@ -64,7 +64,7 @@ How code in this repository is written. Every change follows them, so the code s
 ## Saved data
 
 - **Runs in progress keep loading.** A format change to checkpoints or league registries must still open the files of a run that is going on, so it can resume on the new code. Once no run uses an old form, the code for it goes: there are no compatibility layers for finished runs.
-- **Checkpoints are read and written only through `rl/checkpoint.py`.**
+- **Checkpoints are read and written only through `agents/checkpoint.py`.**
 - **Databases go through the SQLAlchemy ORM**, one model per file. Raw SQL strings are not used.
 - **The web client's socket events are a contract**: their names and payload shapes change only together with the client.
 

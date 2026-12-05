@@ -9,8 +9,8 @@ pytest.importorskip("tianshou")  # needs the train group
 
 import torch
 
+from agents.paths import portable
 from rl.episode import Episode
-from rl.paths import portable
 from rl.side import Side
 from tests.present import present
 from tests.rl.league.fakes import FakeTrainer, specOf

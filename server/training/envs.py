@@ -9,12 +9,12 @@ import numpy as np
 import torch
 from tianshou.env import SubprocVectorEnv
 
+from agents.metric import Metric
 from rl.episode import Episode
 from rl.policies import Policy
 from rl.reward_config import RewardConfig
 from rl.side import Side
 from rl.single_agent import SingleAgentEnv
-from training.metric import Metric
 
 EnvFactory = Callable[[], SingleAgentEnv]
 

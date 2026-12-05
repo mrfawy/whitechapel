@@ -10,8 +10,8 @@ win less. The picks come from `make remote-best` (training/leagues/<league>/depl
 import argparse
 import math
 
+from agents import makePolicy
 from cli.config_arguments import parseWithConfig
-from rl.policies import make
 from rl.side import Side
 from training import paths
 from training.league import matches
@@ -48,8 +48,8 @@ def main(argv: list[str] | None = None) -> None:
         row = f"{jackLeague + ' Jack':<{width}}"
         for policeLeague in args.leagues:
             result = matches.play(
-                make(Side.jack, pick(jackLeague, Side.jack)),
-                make(Side.police, pick(policeLeague, Side.police)),
+                makePolicy(Side.jack, pick(jackLeague, Side.jack)),
+                makePolicy(Side.police, pick(policeLeague, Side.police)),
                 args.games,
                 args.seed,
             )

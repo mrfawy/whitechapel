@@ -1,12 +1,12 @@
 """The training runs' folders, all under server/training/ (doc/training-manual.md,
 section 1), and the league registry's file name. The game-side paths
-(server/, the repo, checkpoint specs) are in rl/paths.py.
+(server/, the repo, checkpoint specs) are in agents/paths.py.
 
 Read these as module attributes (`paths.TB_LOGS`), so a test can move them."""
 
 from pathlib import Path
 
-from rl.paths import SERVER
+from agents.paths import SERVER
 
 TRAINING = SERVER / "training"
 LOGS = TRAINING / "logs"  # console logs, showdown tables

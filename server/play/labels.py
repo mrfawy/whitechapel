@@ -20,8 +20,6 @@ from commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from components.graph.jack_location import JackLocation
 from components.track.actor_type import ActorType
 from rl.outcome import Outcome
-from rl.policies import Policy
-from training.metric import Metric
 
 
 def spot(loc: JackLocation) -> str:
@@ -90,12 +88,3 @@ OUTCOMES = {
 def outcomeLabel(outcome: Outcome) -> str:
     """How a game ended, and who won."""
     return OUTCOMES[outcome]
-
-
-def policyLabel(policy: Policy) -> str:
-    """A policy's name; a trained one's also its run and the rate it was saved at."""
-    meta = getattr(policy, "meta", None)
-    if not meta:
-        return policy.name
-    metric = Metric(meta.get("metric", Metric.win.value))
-    return f"{policy.name} (run {meta.get('run')}, {metric.value} rate {meta.get(metric.rateKey, 0):.0%})"

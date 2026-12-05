@@ -37,12 +37,14 @@ from tianshou.trainer import OnPolicyTrainerParams
 from tianshou.utils import TensorboardLogger
 from torch.utils.tensorboard import SummaryWriter
 
+from agents import makePolicy
+from agents.checkpoint import Checkpoint
+from agents.metric import Metric
+from agents.networks import NetworkSpec
+from agents.paths import checkpointPath
 from cli.config_arguments import parseWithConfig
-from rl.checkpoint import Checkpoint
 from rl.episode import Episode
-from rl.networks import NetworkSpec
-from rl.paths import checkpointPath
-from rl.policies import make, names
+from rl.policies import names
 from rl.reward_config import RewardConfig
 from rl.side import Side
 from training import paths
@@ -50,7 +52,6 @@ from training.console import logToConsole, logToFile
 from training.device import trainingDevice
 from training.envs import envFactory, randomRate, vectorEnv
 from training.evaluation_tracker import EvaluationTracker
-from training.metric import Metric
 from training.network_arguments import addNetworkArguments, networkSpecOf
 from training.ppo import ppo
 from training.ppo_config import PPOConfig
@@ -67,7 +68,7 @@ def main(argv: list[str] | None = None) -> None:
     try:
         config = configOf(args)
         with logToFile(paths.LOGS / "train.log"):
-            run(TrainRequest(config=config, opponent=make(config.side.opponent, args.opponent)))
+            run(TrainRequest(config=config, opponent=makePolicy(config.side.opponent, args.opponent)))
     except ValueError as e:
         raise SystemExit(str(e)) from e
 

@@ -2,6 +2,7 @@ import pygame
 
 from components.track.actor_type import OFFICERS
 from play.labels import officerNumber
+from play.officer_colors import OFFICER_COLORS
 from play.suggestion import Suggestion
 from ui import palette
 from ui.assets import font
@@ -44,7 +45,7 @@ class BoardOverlay:
         for loc in draft.candidates():
             ring(self.screen, palette.CLICKABLE, xy(loc), 13)
         for officer, loc in zip(OFFICERS, draft.officers, strict=False):
-            color = pygame.Color(palette.OFFICER_COLORS[officer])
+            color = pygame.Color(OFFICER_COLORS[officer])
             circleAlpha(self.screen, (color.r, color.g, color.b, 230), xy(loc), 12)
             num = font(20, True).render(officerNumber(officer), True, palette.WHITE)
             self.screen.blit(num, num.get_rect(center=xy(loc)))

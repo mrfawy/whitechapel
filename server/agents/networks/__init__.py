@@ -15,11 +15,11 @@ nested keys; the first dimension is the batch.
     network_spec.py   NetworkSpec: a network's kind and shape (the defaults), and build()
 """
 
-from rl.networks.critic import Critic
-from rl.networks.masked_actor import MaskedActor
-from rl.networks.network_kind import NetworkKind
-from rl.networks.network_spec import NetworkSpec
-from rl.networks.tensors import MASKED, asTensor, batch, flatten, inputSize
+from agents.networks.critic import Critic
+from agents.networks.masked_actor import MaskedActor
+from agents.networks.network_kind import NetworkKind
+from agents.networks.network_spec import NetworkSpec
+from agents.networks.tensors import MASKED, asTensor, batch, flatten, inputSize
 
 __all__ = [
     "Critic",

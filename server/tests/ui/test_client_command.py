@@ -1,6 +1,6 @@
 """The pygame client's command line (ui/client/__main__.py)."""
 
-from rl.paths import SERVER
+from agents.paths import SERVER
 from ui.client.__main__ import parseArgs
 
 

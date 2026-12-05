@@ -4,8 +4,8 @@ them as fixed opponents, and its warm-up copies them as teachers."""
 
 from pathlib import Path
 
-from rl.checkpoint import Checkpoint
-from rl.paths import checkpointPath
+from agents.checkpoint import Checkpoint
+from agents.paths import checkpointPath
 from rl.side import Side
 
 

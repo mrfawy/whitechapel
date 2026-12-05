@@ -1,11 +1,11 @@
 import torch
 from torch import nn
 
-from rl.networks.gnn.aggregation import Aggregation
-from rl.networks.gnn.graph_net import GraphNet
-from rl.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
-from rl.networks.mlp import mlp
-from rl.networks.tensors import deviceOf
+from agents.networks.gnn.aggregation import Aggregation
+from agents.networks.gnn.graph_net import GraphNet
+from agents.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
+from agents.networks.mlp import mlp
+from agents.networks.tensors import deviceOf
 
 
 class GraphCritic(nn.Module):

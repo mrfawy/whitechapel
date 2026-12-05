@@ -9,9 +9,9 @@ from typing import Any
 
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
-from rl.checkpoint import Checkpoint
-from rl.networks import NetworkKind, NetworkSpec
-from rl.paths import portable
+from agents.checkpoint import Checkpoint
+from agents.networks import NetworkKind, NetworkSpec
+from agents.paths import portable
 from rl.side import Side
 from tests.present import present
 from tests.rl.league.fakes import FakeMatches, FakeTrainer, ScriptedLeague, specOf

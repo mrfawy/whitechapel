@@ -17,10 +17,10 @@ from pathlib import Path
 
 import numpy as np
 
-from rl.checkpoint import Checkpoint
+from agents import makePolicy
+from agents.checkpoint import Checkpoint
+from agents.networks import NetworkKind, NetworkSpec, batch
 from rl.env import WhitechapelEnv
-from rl.networks import NetworkKind, NetworkSpec, batch
-from rl.policies import make
 from rl.side import Side
 from rl.single_agent import SingleAgentEnv
 from training.train import vectorEnv
@@ -37,7 +37,7 @@ def main(checkpoint: Path):
     Checkpoint.of(Side.police, network, actor, critic, {}).save(checkpoint)
 
     makeEnv = functools.partial(
-        SingleAgentEnv, Side.jack, opponent=make(Side.police, str(checkpoint)), singleNight=True
+        SingleAgentEnv, Side.jack, opponent=makePolicy(Side.police, str(checkpoint)), singleNight=True
     )
     envs = vectorEnv(makeEnv, 2)
     obs, _ = envs.reset()

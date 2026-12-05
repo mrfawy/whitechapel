@@ -16,7 +16,7 @@ network (flatten) or a graph network (one row per node). All values are in [0, 1
 The feature-name lists below only size the observation spaces and name the
 columns for readers; the real column order is the order the observation methods
 stack them in (`np.stack`, `np.concatenate`), kept equal to the lists. That
-order, the action order and both privileged orders (rl/networks: `flatten` sorts
+order, the action order and both privileged orders (agents/networks: `flatten` sorts
 the privileged keys, `nodeInputs` takes them in PRIVILEGED's order) are baked
 into every trained network's weights: never reorder them.
 """

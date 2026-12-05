@@ -9,12 +9,12 @@ pytest.importorskip("torch")  # needs the train group: uv sync --group train
 
 import torch
 
-from rl.checkpoint import Checkpoint
+from agents import makePolicy
+from agents.checkpoint import Checkpoint
+from agents.networks import Critic, MaskedActor, NetworkKind, NetworkSpec, batch, flatten, inputSize
+from agents.trained_policy import TrainedPolicy
 from rl.encoding import PRIVILEGED
 from rl.env import WhitechapelEnv
-from rl.networks import Critic, MaskedActor, NetworkKind, NetworkSpec, batch, flatten, inputSize
-from rl.policies import make
-from rl.policies.trained_policy import TrainedPolicy
 from rl.side import Side
 from rl.single_agent import SingleAgentEnv
 from rl.whole_game import playWholeGame
@@ -94,11 +94,11 @@ def test_checkpoint_round_trip_plays_legal_moves(tmp_path):
 
     loaded = Checkpoint.load(path)
     assert loaded.side == Side.jack and loaded.meta["win_rate"] == 0.5
-    jack = make(Side.jack, str(path), greedy=True)
+    jack = makePolicy(Side.jack, str(path), greedy=True)
     assert isinstance(jack, TrainedPolicy) and not jack.readsBelief
     with pytest.raises(ValueError, match="plays jack"):
-        make(Side.police, str(path))
-    game = playWholeGame(env, jack, make(Side.police, "random"), seed=4)  # the env refuses an illegal action
+        makePolicy(Side.police, str(path))
+    game = playWholeGame(env, jack, makePolicy(Side.police, "random"), seed=4)  # the env refuses an illegal action
     assert game.actions and game.winner in Side
 
 
@@ -114,13 +114,13 @@ def test_the_env_draws_nothing():
 def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
 
     with pytest.raises(ValueError, match="reads the police belief"):
-        SingleAgentEnv(Side.jack, opponent=make(Side.police, "heuristic"), policeBelief=False)
+        SingleAgentEnv(Side.jack, opponent=makePolicy(Side.police, "heuristic"), policeBelief=False)
     with pytest.raises(ValueError, match="doesn't play police"):
-        SingleAgentEnv(Side.jack, opponent=make(Side.jack, "evasive"))
+        SingleAgentEnv(Side.jack, opponent=makePolicy(Side.jack, "evasive"))
 
     path = tmp_path / "jack.pt"
     Checkpoint.new(Side.jack, NetworkSpec(NetworkKind.mlp, hidden=8), {}).save(path)
-    jack = pickle.loads(pickle.dumps(make(Side.jack, str(path))))  # SubprocVectorEnv pickles opponents
+    jack = pickle.loads(pickle.dumps(makePolicy(Side.jack, str(path))))  # SubprocVectorEnv pickles opponents
     obs, _ = SingleAgentEnv(Side.police, opponent=jack).reset(seed=2)
     assert obs["action_mask"].sum() > 0
 
@@ -142,7 +142,7 @@ def test_an_episode_the_opponent_ends_before_the_learners_first_turn_is_counted_
     # steps home and declares before the police ever decide. The learner gets a
     # game it can play; the lost one still counts in the evaluation tallies.
 
-    env = SingleAgentEnv(Side.police, make(Side.jack, "shortest_path"), singleNight=True)
+    env = SingleAgentEnv(Side.police, makePolicy(Side.jack, "shortest_path"), singleNight=True)
     obs, _ = env.reset(seed=jackHomeInOneStep())
     assert not env.env.terminations[Side.police] and obs["action_mask"].any()
     assert env.finishedEpisodes == 1 and env.jackWins == 1
@@ -151,6 +151,8 @@ def test_an_episode_the_opponent_ends_before_the_learners_first_turn_is_counted_
 
 def test_a_fixed_game_that_ends_before_the_learners_first_turn_is_an_error():
 
-    env = SingleAgentEnv(Side.police, make(Side.jack, "shortest_path"), fixedSeed=jackHomeInOneStep(), singleNight=True)
+    env = SingleAgentEnv(
+        Side.police, makePolicy(Side.jack, "shortest_path"), fixedSeed=jackHomeInOneStep(), singleNight=True
+    )
     with pytest.raises(RuntimeError, match="before the learner's first decision"):
         env.reset()

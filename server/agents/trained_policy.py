@@ -4,15 +4,16 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from rl.checkpoint import Checkpoint
-from rl.networks import batch
+from agents.checkpoint import Checkpoint
+from agents.metric import Metric
+from agents.networks import batch
 from rl.policies.base import Policy
 from rl.policies.game_view import GameView
 from rl.side import Side
 
 
 class TrainedPolicy(Policy):
-    """A trained network (a checkpoint, rl/checkpoint.py) as a policy. It plays
+    """A trained network (a checkpoint, agents/checkpoint.py) as a policy. It plays
     from its side's observation, as in training.
 
     greedy: always the most likely action; otherwise sample, as in training.
@@ -33,12 +34,26 @@ class TrainedPolicy(Policy):
     def name(self) -> str:
         return f"{self.path.parent.name}/{self.path.name}"
 
+    @property
+    def label(self) -> str:
+        """Its name, run, and the rate it was saved at."""
+        if not self.meta:
+            return self.name
+        metric = Metric(self.meta.get("metric", Metric.win.value))
+        return f"{self.name} (run {self.meta.get('run')}, {metric.value} rate {self.meta.get(metric.rateKey, 0):.0%})"
+
     def probabilities(self, env: GameView) -> np.ndarray:
         """The network's probability for every action (illegal ones ~0)."""
         with torch.no_grad():
             logits, _ = self.actor(batch(env.observe(self.side)))
         probs = torch.softmax(logits[0].double(), dim=0).numpy()
         return probs / probs.sum()
+
+    def topActions(self, env: GameView, k: int, rng: random.Random) -> list[tuple[int, float | None]]:
+        """The `k` legal actions the network finds likeliest, with their probabilities."""
+        probs = self.probabilities(env)
+        best = sorted(env.legalActions(), key=lambda action: -probs[action])[:k]
+        return [(int(action), float(probs[action])) for action in best]
 
     def act(self, env: GameView, rng: random.Random) -> int:
         probs = self.probabilities(env)

@@ -3,12 +3,12 @@ from typing import Any
 import torch
 from torch import nn
 
+from agents.networks.gnn.aggregation import Aggregation
+from agents.networks.gnn.graph_net import GraphNet
+from agents.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
+from agents.networks.mlp import mlp
+from agents.networks.tensors import MASKED, asTensor, deviceOf
 from rl.encoding import JACK_MOVE_KINDS
-from rl.networks.gnn.aggregation import Aggregation
-from rl.networks.gnn.graph_net import GraphNet
-from rl.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
-from rl.networks.mlp import mlp
-from rl.networks.tensors import MASKED, asTensor, deviceOf
 from rl.side import Side
 
 

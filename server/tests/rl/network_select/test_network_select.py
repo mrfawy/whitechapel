@@ -11,8 +11,8 @@ import pytest
 
 pytest.importorskip("tianshou")  # needs the train group
 
-from rl.checkpoint import Checkpoint
-from rl.paths import SERVER
+from agents.checkpoint import Checkpoint
+from agents.paths import SERVER
 from rl.side import Side
 from tests.rl.fixed_policy import FixedPolicy
 from training import paths

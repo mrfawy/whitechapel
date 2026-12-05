@@ -2,11 +2,11 @@ from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
 from typing import Any
 
+from agents.metric import Metric
+from agents.networks import NetworkSpec
 from rl.episode import Episode
-from rl.networks import NetworkSpec
 from rl.reward_config import RewardConfig
 from rl.side import Side
-from training.metric import Metric
 from training.ppo_config import PPOConfig
 
 

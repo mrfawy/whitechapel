@@ -2,6 +2,7 @@ import pygame
 
 from play.game_facts import GameFacts
 from play.labels import officerNumber
+from play.officer_colors import OFFICER_COLORS
 from ui import palette
 from ui.assets import font, image
 from ui.geometry import xy
@@ -20,7 +21,7 @@ class UIPolice:
         r = int(self.screen.get_rect().height * 0.016)
         for officer, loc in self.facts.policePositions.items():
             center = xy(loc)
-            color = pygame.Color(palette.OFFICER_COLORS[officer])
+            color = pygame.Color(OFFICER_COLORS[officer])
             circleAlpha(self.screen, (color.r, color.g, color.b, 220), center, r)
             helmet = image("police-helmet.png", r, r)
             self.screen.blit(helmet, helmet.get_rect(center=(center[0], center[1] - 2)))

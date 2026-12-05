@@ -6,13 +6,13 @@ import numpy as np
 import pytest
 import torch
 
+from agents.networks import batch
+from agents.networks.masked_actor import MaskedActor
 from components.graph.graph_facade import GraphFacade
 from components.track.actor import Actor
 from components.track.actor_type import OFFICERS
 from rl.encoding import PRIVILEGED
 from rl.env import WhitechapelEnv
-from rl.networks import batch
-from rl.networks.masked_actor import MaskedActor
 from rl.policies import make
 from rl.potentials import Potentials
 from rl.reward_config import RewardConfig

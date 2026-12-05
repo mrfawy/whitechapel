@@ -3,8 +3,8 @@ from collections.abc import Iterator
 
 import numpy as np
 
+from agents import makePolicy
 from rl.env import WhitechapelEnv
-from rl.policies import make
 from rl.side import Side
 
 Leaf = tuple[str, ...]  # a key path into a nested observation
@@ -48,8 +48,8 @@ class Demonstrations:
         actions: list[int] = []
         returns: list[float] = []
         game = 0
-        player = make(side, teacher)  # made once: a network teacher loads its checkpoint once
-        others = [make(side.opponent, opponent) for opponent in opponents]
+        player = makePolicy(side, teacher)  # made once: a network teacher loads its checkpoint once
+        others = [makePolicy(side.opponent, opponent) for opponent in opponents]
         while len(actions) < decisions:
             gameSeed = seed + game
             players = {side: player, side.opponent: others[game % len(others)]}

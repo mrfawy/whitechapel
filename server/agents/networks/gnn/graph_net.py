@@ -1,10 +1,10 @@
 import torch
 from torch import nn
 
-from rl.networks.gnn.adjacency import RELATIONS, adjacency, edges
-from rl.networks.gnn.aggregation import Aggregation
-from rl.networks.gnn.attention_layer import AttentionLayer
-from rl.networks.gnn.message_layer import MessageLayer
+from agents.networks.gnn.adjacency import RELATIONS, adjacency, edges
+from agents.networks.gnn.aggregation import Aggregation
+from agents.networks.gnn.attention_layer import AttentionLayer
+from agents.networks.gnn.message_layer import MessageLayer
 
 LAYERS = {Aggregation.mean: MessageLayer, Aggregation.attention: AttentionLayer}
 

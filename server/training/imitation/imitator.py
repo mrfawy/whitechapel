@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Protocol
 
-from rl.networks import NetworkSpec
+from agents.networks import NetworkSpec
 from rl.side import Side
 from training.imitation.imitation_result import ImitationResult
 from training.imitation.imitation_stage import ImitationStage

@@ -2,7 +2,7 @@
 
 from fsm.game_status import GameStatus
 from game import Game
-from ui.palette import OFFICER_COLORS
+from play.officer_colors import OFFICER_COLORS
 from web.graph_json import getGraphAsJson
 
 

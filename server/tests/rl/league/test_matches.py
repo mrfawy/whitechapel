@@ -4,7 +4,7 @@ import pytest
 
 pytest.importorskip("tianshou")  # needs the train group
 
-from rl.paths import SERVER, portable
+from agents.paths import SERVER, portable
 from rl.policies import make
 from rl.side import Side
 from training.league import matches

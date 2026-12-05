@@ -1,7 +1,7 @@
 from torch import nn
 
-from rl.networks.mlp import mlp
-from rl.networks.tensors import deviceOf, flatten, inputSize
+from agents.networks.mlp import mlp
+from agents.networks.tensors import deviceOf, flatten, inputSize
 
 
 class Critic(nn.Module):

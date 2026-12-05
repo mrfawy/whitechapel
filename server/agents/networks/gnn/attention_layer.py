@@ -4,7 +4,7 @@ import torch
 from torch import nn
 from torch_geometric.nn import GATv2Conv
 
-from rl.networks.gnn.adjacency import RELATIONS
+from agents.networks.gnn.adjacency import RELATIONS
 
 
 class AttentionLayer(nn.Module):

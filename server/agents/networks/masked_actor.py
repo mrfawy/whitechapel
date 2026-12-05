@@ -2,8 +2,8 @@ from typing import Any
 
 from torch import nn
 
-from rl.networks.mlp import mlp
-from rl.networks.tensors import MASKED, asTensor, deviceOf, flatten, inputSize
+from agents.networks.mlp import mlp
+from agents.networks.tensors import MASKED, asTensor, deviceOf, flatten, inputSize
 
 
 class MaskedActor(nn.Module):

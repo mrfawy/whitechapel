@@ -6,9 +6,10 @@ from concurrent.futures import Future, ProcessPoolExecutor, as_completed
 
 import torch
 
+from agents import makePolicy
 from rl.env import WhitechapelEnv
 from rl.outcome import Outcome
-from rl.policies import Policy, make
+from rl.policies import Policy
 from rl.side import Side
 from rl.whole_game import playWholeGame
 from training.league.match_job import MatchJob
@@ -45,7 +46,7 @@ def play(jack: Policy, police: Policy, games: int, seed: int) -> MatchResult:
 
 def playJob(job: MatchJob) -> MatchResult:
     """One match, its policies made from the players' specs."""
-    return play(make(Side.jack, job.jackSpec), make(Side.police, job.policeSpec), job.games, job.seed)
+    return play(makePolicy(Side.jack, job.jackSpec), makePolicy(Side.police, job.policeSpec), job.games, job.seed)
 
 
 def playJobs(jobs: list[MatchJob], workers: int) -> Iterator[tuple[MatchJob, MatchResult]]:

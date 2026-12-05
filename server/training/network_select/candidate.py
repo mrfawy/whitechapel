@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from rl.networks import NetworkSpec
+from agents.networks import NetworkSpec
 from rl.side import Side
 
 

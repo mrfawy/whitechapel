@@ -4,7 +4,7 @@ import random
 
 from fsm.game_options import GameOptions
 from game import Game
-from ui.palette import OFFICER_COLORS
+from play.officer_colors import OFFICER_COLORS
 from web.game_state_json import getGameState
 
 

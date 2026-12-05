@@ -5,8 +5,8 @@ import pytest
 
 pytest.importorskip("tianshou")  # needs the train group
 
-from rl.checkpoint import Checkpoint
-from rl.networks import NetworkSpec
+from agents.checkpoint import Checkpoint
+from agents.networks import NetworkSpec
 from rl.side import Side
 from tests.rl.league.helpers import saveCheckpoint
 from training.imitation import imitate

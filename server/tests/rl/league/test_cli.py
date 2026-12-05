@@ -4,8 +4,8 @@ import pytest
 
 pytest.importorskip("tianshou")  # needs the train group
 
-from rl.networks import NetworkSpec
-from rl.paths import SERVER
+from agents.networks import NetworkSpec
+from agents.paths import SERVER
 from rl.side import Side
 from tests.rl.league.helpers import networkVsBots, newLeague, recordLeagueRuns
 from training import paths

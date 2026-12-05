@@ -1,10 +1,10 @@
 import logging
 import time
 
+from agents.metric import Metric
 from rl.side import Side
 from rl.single_agent import SingleAgentEnv
 from training.env_tallies import EnvTallies
-from training.metric import Metric
 from training.scalar_writer import ScalarWriter
 
 log = logging.getLogger(__name__)

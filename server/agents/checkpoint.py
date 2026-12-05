@@ -8,7 +8,7 @@ critic weights plus what's needed to rebuild them:
 Training runs save to `training/checkpoints/<run>/` (`best.pt` = highest
 evaluation rate, `last.pt` = end of the run), next to the TensorBoard run of the
 same name. To play a checkpoint, make it a policy:
-`rl.policies.make(side, "path/to/best.pt")` (rl/policies/trained_policy.py).
+`rl.policies.make(side, "path/to/best.pt")` (agents/trained_policy.py).
 """
 
 from dataclasses import dataclass, field
@@ -18,8 +18,8 @@ from typing import Any
 import torch
 from torch import nn
 
+from agents.networks import NetworkKind, NetworkSpec
 from rl.env import WhitechapelEnv
-from rl.networks import NetworkKind, NetworkSpec
 from rl.side import Side
 
 

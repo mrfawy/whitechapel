@@ -17,8 +17,10 @@ drop-after = 2  # ... each once clearly behind its side's best this many rounds 
 max-rounds = 10
 stable-below = 0.1  # stop once both Nash mixes move less than this (total variation) ...
 stable-rounds = 2  # ... this many rounds in a row
-envs = 3  # worker processes per training run
-parallel = 2  # training runs at a time; the matches use envs x parallel workers
+envs = 6  # worker processes per training run
+# training runs at a time (the matches use envs x parallel workers): one, since a 256-wide
+# police learner takes 5.4 GB and two of them ran srv's 14 GB out of memory
+parallel = 1
 
 # the candidates: every combination of the values listed (net is gnn or gat; layers are
 # message passing, hidden the width; head-width 0 is the small heads, which have no layers).

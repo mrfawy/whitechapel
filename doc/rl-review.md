@@ -39,7 +39,7 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   - **The rankings changed every round.** A single round's ±10 margin was larger than the differences, so nothing was dropped and the Nash mixes never settled.
   - **Width doesn't pay:** a 256-wide network took 3 (Jack) to 4 (police) times as long to train as a 64-wide one, for at most 2 points.
   - **The selection's report now says this itself:** per side, the candidates level with the best on their mean, and the cheapest of them.
-- **Next: `fast3`** (`packages/train/config/league.toml`, `make remote-league`): `fast1`'s picks as its imports and teachers, both sides' actors and critics `gnn2x64h64`, 10 generations. The one command makes the warm-up, runs the generations and stops. After every generation it rewrites the league's `report/` (the verdict, the standings, the plots) and `deploy/` (the picks so far).
+- **Next: `fast3`** (`packages/train/config/league.toml`, `make remote-league`): `fast1`'s picks as its imports and teachers, both sides' actors and critics twice `arch-3`'s choice (`gnn2x128h128`), one run at a time on srv, 10 generations. The one command makes the warm-up, runs the generations and stops. After every generation it rewrites the league's `report/` (the verdict, the standings, the plots) and `deploy/` (the picks so far).
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
 

@@ -48,15 +48,16 @@ A league is described by `packages/train/config/league.toml`, and **one command 
 ```toml
 name = "fast3"              # the league's folder: training/leagues/fast3/
 generations = 10            # then it stops
-curriculum = "copy-fast1-gnn2x64h64"   # the warm-up: training/curricula/<name>/
-envs = 3                    # worker processes per training run (srv: 3, see below)
+curriculum = "copy-fast1-gnn2x128h128"  # the warm-up: training/curricula/<name>/
+parallel-runs = 1           # training runs at a time (srv: see below)
+envs = 5                    # worker processes per training run (srv: see below)
 imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
 
 [jack.actor]                # the warm-up's new Jack: the network that plays
 net = "gnn"                 # gnn, gat or mlp (rl-review section 3)
 layers = 2                  # message-passing layers
-hidden = 64                 # width
-head-width = 64             # the heads' width (left out: the small heads)
+hidden = 128                # width
+head-width = 128            # the heads' width (left out: the small heads)
 # head-layers = 3           # a wide head's hidden layers (left out: 2)
 
 [jack.critic]               # the network that judges positions while PPO trains
@@ -65,8 +66,8 @@ head-width = 64             # the heads' width (left out: the small heads)
 [police.actor]
 net = "gnn"
 layers = 2
-hidden = 64
-head-width = 64
+hidden = 128
+head-width = 128
 
 [police.critic]
 ```
@@ -90,7 +91,7 @@ head-width = 64
 
 The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless an experiment calls for a change (rl-review sections 6 and 7).
 
-**On `srv`, use `envs = 3`.** The league trains two runs side by side: two 64-wide learners (`gnn2x64h64`) with 3 workers each peak at 12 of srv's 15 GB. Wider networks need fewer runs at a time (`parallel-runs = 1`); a 256-wide police learner alone takes up to 6.4 GB. srv runs one league or network selection at a time.
+**On `srv`, fit the runs to its 15 GB** with `parallel-runs` (runs at a time) and `envs` (each run's workers, about 0.5 GB each, plus as many again for its evaluation games). Two 64-wide learners (`gnn2x64h64`) with 3 workers each peak at 12 GB; one 128-wide police learner (`gnn2x128h128`) with 6 workers peaks at 10.9 GB, so a 128-wide league trains one run at a time with 5. A 256-wide police learner alone takes up to 6.4 GB. srv runs one league or network selection at a time.
 
 **A fast league, to check the pipeline:** small networks on both sides (`net = "gnn"`, `layers = 2`, `hidden = 32`) and the default budgets. The warm-up takes about 20 minutes a side on 8 cores; on srv a generation of the small networks takes about 2 hours.
 

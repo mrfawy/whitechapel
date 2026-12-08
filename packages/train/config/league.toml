@@ -8,13 +8,14 @@
 # under [jack.actor] is --jack-actor-net): make league ARGS=--help lists them
 # all, with the defaults. (doc/training-manual.md, section 3)
 
-# fast3: fast1's picks go on, both sides on the network the selection arch-3 chose
+# fast3: fast1's picks go on, both sides on twice the network the selection arch-3 chose
 # (doc/rl-review.md, "Where we are")
 game = "whitechapel"  # the game to train: a registered name or <module>:<class> (core/load_game.py)
 name = "fast3"
 generations = 10  # then it stops; fast1 learned for 9
-curriculum = "copy-fast1-gnn2x64h64"  # the warm-up: training/curricula/<name>/; a made one keeps its networks' shapes
-envs = 3  # two runs side by side: two 64-wide learners peak at 12 of srv's 15 GB
+curriculum = "copy-fast1-gnn2x128h128"  # the warm-up: training/curricula/<name>/; a made one keeps its networks' shapes
+parallel-runs = 1  # one run at a time: a 128-wide learner needs most of srv's 15 GB
+envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room for the league itself
 # fast1's picks: the warm-up's teachers, and players in the population
 imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
 
@@ -26,15 +27,15 @@ imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/depl
 [jack.actor]
 net = "gnn"
 layers = 2
-hidden = 64
-head-width = 64
+hidden = 128
+head-width = 128
 
 [jack.critic]
 
 [police.actor]
 net = "gnn"
 layers = 2
-hidden = 64
-head-width = 64
+hidden = 128
+head-width = 128
 
 [police.critic]

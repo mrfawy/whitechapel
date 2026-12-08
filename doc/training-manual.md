@@ -80,7 +80,7 @@ hidden = 64
 
 The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless an experiment calls for a change (rl-review sections 6 and 7).
 
-**On `srv`, use `envs = 3`.** The league trains two runs side by side, and one league with 7 workers per run takes about 11 of srv's 14 GB. srv runs one league or network selection at a time.
+**On `srv`, use `envs = 3`.** The league trains two runs side by side: two 64-wide learners (`gnn2x64h64`) with 3 workers each peak at 12 of srv's 15 GB. Wider networks need fewer runs at a time (`parallel-runs = 1`); a 256-wide police learner alone takes up to 6.4 GB. srv runs one league or network selection at a time.
 
 **A fast league, to check the pipeline:** small networks on both sides (`net = "gnn"`, `layers = 2`, `hidden = 32`) and the default budgets. The warm-up takes about 20 minutes a side on 8 cores; on srv a generation of the small networks takes about 2 hours.
 
@@ -206,7 +206,7 @@ Separate from leagues: a network selection compares candidate networks for both 
 - `games`: per pairing of the payoff matrix. `budget`: decisions every candidate still in trains each round. `epsilon`: the share of each side's opponent mix spread evenly over its candidates.
 - `finalists` and `drop-after`: a candidate clearly behind its side's best `drop-after` rounds in a row is dropped, down to `finalists` a side.
 - `max-rounds`, `stable-below` and `stable-rounds`: when the rounds end. `seed`: the master seed.
-- `envs` and `parallel`: worker processes per training run, and runs at a time (srv: 3 and 2).
+- `envs` and `parallel`: worker processes per training run, and runs at a time. On srv, 4 and 1: a 256-wide police learner takes up to 6.4 GB, and two of them side by side ran srv's 14 GB out.
 
 The cost grows with the candidates: each needs its warm-up copy (most of an hour on srv), round 0 plays every Jack against every police candidate, and every candidate trains in each round until it is dropped. List fewer values, or a smaller `budget`, to keep the first rounds short.
 
@@ -224,7 +224,7 @@ Its report on the training machine: `training/network_selections/<name>/report.t
 - **A warm-up is made once.** A side whose network exists in `curricula/<name>/` is never made again, even if `[jack]` or `[police]` changed. A new shape needs a new `curriculum` name.
 - **A league's name is its identity.** The same name resumes the league with the settings the file has now; a new name starts from nothing. Don't reuse a name for a different league.
 - **Don't `make remote-push` while a league runs there.** Stop it, push, then `make remote-league`.
-- **One league or network selection at a time on srv,** with `envs = 3`.
+- **One league or network selection at a time on srv,** a league with `envs = 3`, a network selection with `envs = 4` and `parallel = 1`.
 - **Imports must exist on the machine that runs the league,** at the paths `league.toml` names (relative to the repository's root, where the commands run).
 - **A league can't start without its warm-up:** a network with random weights doesn't learn against the league's opponents (rl-review section 10).
 - **Compare at equal experience:** two leagues are compared after the same warm-up and the same number of generations, not after the same time.

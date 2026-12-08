@@ -52,6 +52,8 @@ def test_the_repos_network_select_config_is_a_selection():
     settings = (loaded.games, loaded.epsilon, loaded.finalists, loaded.dropAfter, loaded.stableRounds)
     assert settings == (100, 0.2, 2, 2, 2)
     assert len(loaded.imports) == 2
+    # srv's memory: one run at a time, since two 256-wide police learners ran it out
+    assert (loaded.parallel, loaded.envs) == (1, 4)
 
 
 @pytest.mark.slow

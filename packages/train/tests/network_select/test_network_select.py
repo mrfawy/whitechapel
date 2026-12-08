@@ -20,6 +20,7 @@ from whitechapel.train.network_select.__main__ import configOf, parseArgs
 from whitechapel.train.network_select.candidate_grid import candidateGrid
 from whitechapel.train.network_select.network_select import NetworkSelect
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
+from whitechapel.train.network_select.network_select_report import meanOf
 from whitechapel.train.network_select.round_record import RoundRecord
 from whitechapel.train.network_select.training_record import TrainingRecord
 from whitechapel.train.tally import Tally
@@ -83,8 +84,14 @@ def trainedRounds(spec: str) -> int:
     return int(stem.split("-r")[1]) if "-r" in stem else 0
 
 
+def grid(side, kinds, layers, hidden, headWidths, headLayers, critic=None):
+    """The grid of these actor values; the critic's given by field (the actor's when left out)."""
+    actor = {"net": kinds, "layers": layers, "hidden": hidden, "head_width": headWidths, "head_layers": headLayers}
+    return candidateGrid(side, actor, {field: (critic or {}).get(field, [None]) for field in actor})
+
+
 def candidates(runner=(1, 2, 3), chaser=(1, 2)):
-    return candidateGrid(ToySide.runner, ["gnn"], list(runner), [8], [0], [None]) + candidateGrid(
+    return grid(ToySide.runner, ["gnn"], list(runner), [8], [0], [None]) + grid(
         ToySide.chaser, ["gnn"], list(chaser), [8], [0], [None]
     )
 
@@ -114,13 +121,26 @@ def selection(tmp_path, trainer=None, matches=None, **overrides):
 
 
 def test_the_candidates_are_every_combination_numbered_in_order():
-    grid = candidateGrid(ToySide.chaser, ["gnn"], [2, 3], [64, 128], [64], [2, 3])
-    assert [c.id for c in grid] == [f"chaser-{i}" for i in range(1, 9)]
-    assert [c.network.name for c in grid[:3]] == ["gnn2x64h64", "gnn2x64h64x3", "gnn2x128h64"]
+    made = grid(ToySide.chaser, ["gnn"], [2, 3], [64, 128], [64], [2, 3])
+    assert [c.id for c in made] == [f"chaser-{i}" for i in range(1, 9)]
+    assert [c.network.name for c in made[:3]] == ["gnn2x64h64", "gnn2x64h64x3", "gnn2x128h64"]
     with pytest.raises(ValueError, match="need a head width"):
-        candidateGrid(ToySide.runner, ["gnn"], [2], [64], [0, 64], [2, 3])
+        grid(ToySide.runner, ["gnn"], [2], [64], [0, 64], [2, 3])
     with pytest.raises(ValueError, match="more than once"):
-        candidateGrid(ToySide.runner, ["gnn"], [2, 2], [64], [0], [None])
+        grid(ToySide.runner, ["gnn"], [2, 2], [64], [0], [None])
+
+
+def test_a_critic_left_out_has_each_candidates_actor_shape_and_its_own_values_multiply_the_grid():
+    same = grid(ToySide.chaser, ["gnn"], [2], [64, 128], [64], [None])
+    assert [c.network.name for c in same] == ["gnn2x64h64", "gnn2x128h64"]
+    assert all(c.network.critic is None for c in same)
+    own = grid(ToySide.chaser, ["gnn"], [2], [64, 128], [64], [None], critic={"hidden": [32, 64], "head_width": [0]})
+    assert [c.network.name for c in own] == [
+        "gnn2x64h64+gnn2x32",
+        "gnn2x64h64+gnn2x64",
+        "gnn2x128h64+gnn2x32",
+        "gnn2x128h64+gnn2x64",
+    ]
 
 
 def test_every_candidate_copies_its_sides_teacher_from_the_master_seed(tmp_path):
@@ -264,6 +284,17 @@ def test_a_resumed_selection_keeps_its_candidates(tmp_path):
         other.run()
 
 
+def test_the_report_names_the_candidates_level_with_the_best_and_the_cheapest_of_them(tmp_path):
+    run, _ = selection(tmp_path, maxRounds=2, budget=1_000)
+    run.run()
+    report = run.writeReport()
+    # runner 2 is clearly the best; the chasers can't be told apart
+    assert "runner: level with the best (runner-2) on the mean of 2 rounds: runner-2; the cheapest" in report
+    assert "chaser: level with the best" in report and "chaser-1, chaser-2; the cheapest of them: chaser-" in report
+    # a mean of rounds is surer than any one of them
+    assert meanOf([(0.4, 0.1), (0.6, 0.1)]) == pytest.approx((0.5, 0.1 / 2**0.5))
+
+
 def test_the_report_ranks_each_sides_candidates_and_counts_their_training(tmp_path):
     run, _ = selection(tmp_path, maxRounds=2, budget=1_000)
     run.run()
@@ -284,7 +315,7 @@ def test_a_training_record_counts_its_speed(tmp_path):
 
 def test_a_selection_checks_its_settings():
     with pytest.raises(ValueError, match="chaser candidates"):
-        config(candidates=candidateGrid(ToySide.runner, ["gnn"], [1], [8], [0], [None]))
+        config(candidates=grid(ToySide.runner, ["gnn"], [1], [8], [0], [None]))
     with pytest.raises(ValueError, match="epsilon"):
         config(epsilon=1.5)
     with pytest.raises(ValueError, match="at least 1"):
@@ -295,12 +326,13 @@ def test_a_config_file_is_a_selection(tmp_path):
     file = tmp_path / "network_select.toml"
     file.write_text(
         f'game = "{GAME_OPTION[1]}"\nname = "toy"\ngames = 100\nfinalists = 2\n'
-        '[runner]\nnet = "gnn"\nlayers = 2\nhidden = [64, 256]\nhead-width = [64, 128]\n'
-        '[chaser]\nnet = "gnn"\nlayers = 2\nhidden = 64\nhead-width = 64\n'
+        '[runner.actor]\nnet = "gnn"\nlayers = 2\nhidden = [64, 256]\nhead-width = [64, 128]\n'
+        '[chaser.actor]\nnet = "gnn"\nlayers = 2\nhidden = 64\nhead-width = 64\n'
+        "[chaser.critic]\nhidden = 32\n"
     )
     loaded = configOf(GAME, parseArgs(GAME, [*GAME_OPTION, "--config", str(file)]))
     assert len(loaded.of(ToySide.runner)) == 4 and len(loaded.of(ToySide.chaser)) == 1
-    assert [c.network.name for c in loaded.of(ToySide.chaser)] == ["gnn2x64h64"]
+    assert [c.network.name for c in loaded.of(ToySide.chaser)] == ["gnn2x64h64+gnn2x32h64"]
     assert (loaded.name, loaded.games, loaded.finalists, loaded.imports) == ("toy", 100, 2, ())
 
 

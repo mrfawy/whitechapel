@@ -25,12 +25,14 @@ envs = 4
 # police learners ran srv out of memory
 parallel = 1
 
-# the candidates: every combination of the values listed (net is gnn or gat; layers are
-# message passing, hidden the width; head-width 0 is the small heads, which have no layers).
+# the candidates: every combination of the values listed for the actor (net is gnn or gat;
+# layers are message passing, hidden the width; head-width 0 is the small heads, which have
+# no layers) and for the critic, whose keys left out take each candidate's actor value
+# ([jack.critic] lists none here: every critic has its actor's shape).
 # 2 message-passing layers for both: in the police size experiment 3 did no better and
 # took a third longer.
 # Jack: 64 or 256 wide (32 is too small), with heads 64 or 128
-[jack]
+[jack.actor]
 net = "gnn"
 layers = 2
 hidden = [64, 256]
@@ -38,7 +40,7 @@ head-width = [64, 128]
 
 # the police, whose task is harder: the size experiment's pick (64 wide, heads 64), and
 # graph layers up to 256 wide and heads up to 128
-[police]
+[police.actor]
 net = "gnn"
 layers = 2
 hidden = [64, 256]

@@ -11,8 +11,8 @@ Geometric's GATv2Conv.
 
 GraphNet: per-node-type encoder (own features + the global features) followed
 by `layers` message-passing layers (residual + layer norm), by `Aggregation`:
-MessageLayer (the neighbours averaged, `--net gnn`) or AttentionLayer (GATv2,
-`--net gat`). layers=0 is the plain per-node head: each node is scored from its
+MessageLayer (the neighbours averaged, kind `gnn`) or AttentionLayer (GATv2,
+kind `gat`). layers=0 is the plain per-node head: each node is scored from its
 own features only.
 
 GraphActor: one shared scorer per head turns each node into the scores of the

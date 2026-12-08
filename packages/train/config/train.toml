@@ -7,5 +7,6 @@ game = "whitechapel"  # the game to train: a registered name or <module>:<class>
 side = "jack"
 opponent = "heuristic"
 episode = "night"
-# a new network's shape: net, layers, hidden, head-width and head-layers (as in league.toml); init = "<.pt>"
-# starts from a checkpoint instead, with its shape. learning-rate is PPO's step size.
+# a new network's shapes, in the [actor] and [critic] tables: net, layers, hidden, head-width
+# and head-layers (as in league.toml; a critic key left out takes the actor's value);
+# init = "<.pt>" starts from a checkpoint instead, with its shapes. learning-rate is PPO's step size.

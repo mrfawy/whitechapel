@@ -1,8 +1,11 @@
 """A network selection's report: per side, each candidate's strength
-round by round, its share of the Nash mix, and what its training cost."""
+round by round and on average, its share of the Nash mix, what its training
+cost, and which candidates the rounds can't tell from the best (the cheapest of
+them is the pick when nobody is clearly better)."""
 
 from whitechapel.core.side import Side
 from whitechapel.train.network_select.copy_record import CopyRecord
+from whitechapel.train.network_select.nash_mixes import MARGIN
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
 from whitechapel.train.network_select.round_record import RoundRecord
 from whitechapel.train.network_select.training_record import TrainingRecord
@@ -43,8 +46,9 @@ def networkSelectReport(
         "",
         "copy: the warm-up copy's win rate next to its teacher's (failed: under the warm-up's pass share)",
         "r0, r1, ...: win rate against the other side's Nash mix after each round; ±: the last one's 95% margin",
+        "mean, ±: the mean of the rounds after training (r1 on) and its 95% margin; a single round is noisy",
         "nash: share of the side's Nash mix after the last round (out: dropped after that round); "
-        "decisions, minutes, dec/s: its training so far",
+        "decisions, minutes, dec/s: its training so far; min/round: its minutes per round of training",
         "gain/100k: points gained since r0 for each 100k decisions trained",
     ]
     return "\n".join(lines)
@@ -59,28 +63,73 @@ def sideTable(
 ) -> list[str]:
     candidates = config.of(side)
     byRound = [record.strengths()[side] for record in rounds]
+    trained = byRound[1:]  # the rounds after some training: r0 is the warm-up copies
     header = ["id", "network", "weights", "copy", *(f"r{r.round}" for r in rounds)]
-    header += ["±", "nash", "decisions", "minutes", "dec/s", "gain/100k"] if rounds else []
-    rows = []
+    header += ["±", "mean", "±"] if trained else ["±"] if rounds else []
+    header += ["nash", "decisions", "minutes", "min/round", "dec/s", "gain/100k"] if rounds else []
+    rows, keys, means, costs = [], [], {}, {}
     for i, candidate in enumerate(candidates):
         copy = copies.get(candidate.id)
         row = [candidate.id, candidate.network.name]
         row += [f"{copy.weights:,}", copyCell(copy)] if copy else ["", "not copied yet"]
+        dropped = rounds[-1].dropped.get(candidate.id) if rounds else None
+        rate = 0.0
         if rounds:
-            rates = [rate[i] for rate, _ in byRound]
+            rates = [strengths[i] for strengths, _ in byRound]
             own = [t for t in trainings if t.candidate == candidate.id]
             decisions, minutes = sum(t.decisions for t in own), sum(t.minutes for t in own)
-            row += [f"{rate:.0%}" for rate in rates]
-            dropped = rounds[-1].dropped.get(candidate.id)
+            row += [f"{each:.0%}" for each in rates] + [f"{byRound[-1][1][i]:.0%}"]
+            rate = rates[-1]
+            if trained:
+                rate, margin = meanOf([(strengths[i], margins[i]) for strengths, margins in trained])
+                row += [f"{rate:.0%}", f"{margin:.0%}"]
+                if dropped is None:
+                    means[candidate.id] = (rate, margin)
             share = f"out r{dropped}" if dropped is not None else f"{rounds[-1].nash(side)[i]:.2f}"
-            row += [f"{byRound[-1][1][i]:.0%}", share, f"{decisions:,}", f"{minutes:.0f}"]
+            perRound = minutes / len({t.round for t in own}) if own else 0.0
+            costs[candidate.id] = perRound
+            row += [share, f"{decisions:,}", f"{minutes:.0f}", f"{perRound:.0f}" if own else "-"]
             row += [f"{decisions / (60 * minutes):.0f}" if minutes else "-"]
             row += [f"{100 * (rates[-1] - rates[0]) / (decisions / 100_000):+.1f}" if decisions else "-"]
         rows.append(row)
-    if rounds:  # those still in first, then the last round's rate
-        rows.sort(key=lambda row: (row[5 + len(rounds)].startswith("out"), -float(row[3 + len(rounds)].rstrip("%"))))
-    title = f"{side.value} candidates" + (", strongest after the last round first" if rounds else "")
-    return [title, *table([header, *rows])]
+        keys.append((dropped is not None, -rate))
+    if rounds:  # those still in first, then by the mean after training (the last round's rate before)
+        rows = [row for _, row in sorted(zip(keys, rows, strict=True), key=lambda pair: pair[0])]
+    by = "mean after training" if trained else "last round"
+    title = f"{side.value} candidates" + (f", strongest on the {by} first" if rounds else "")
+    lines = [title, *table([header, *rows])]
+    if len(means) > 1:
+        lines.append(level(side, candidates, means, costs, len(trained)))
+    return lines
+
+
+def meanOf(rounds: list[tuple[float, float]]) -> tuple[float, float]:
+    """The mean of rates with their 95% margins, and its own margin (the rounds'
+    games are independent)."""
+    count = len(rounds)
+    mean = sum(rate for rate, _ in rounds) / count
+    variance = sum((margin / MARGIN) ** 2 for _, margin in rounds) / count**2
+    return mean, MARGIN * variance**0.5
+
+
+def level(side: Side, candidates, means: dict[str, tuple[float, float]], costs: dict[str, float], rounds: int) -> str:
+    """The candidates still in that the rounds can't tell from the side's best
+    (their means differ by less than the difference's 95% margin), and the
+    cheapest of them to train: when nobody is clearly better, the cheapest is
+    the pick."""
+    best = max(means, key=lambda name: means[name][0])
+    bestRate, bestMargin = means[best]
+    tied = [
+        name
+        for name, (rate, margin) in means.items()
+        if bestRate - rate <= MARGIN * ((bestMargin / MARGIN) ** 2 + (margin / MARGIN) ** 2) ** 0.5
+    ]
+    cheapest = min(tied, key=lambda name: (costs[name], name))
+    network = next(c.network.name for c in candidates if c.id == cheapest)
+    return (
+        f"{side.value}: level with the best ({best}) on the mean of {rounds} rounds: {', '.join(sorted(tied))}; "
+        f"the cheapest of them: {cheapest} ({network}, {costs[cheapest]:.0f} minutes a round)"
+    )
 
 
 def copyCell(copy: CopyRecord) -> str:

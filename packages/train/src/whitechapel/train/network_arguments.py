@@ -1,5 +1,9 @@
-"""The command-line options for a network's kind and shape, shared by the
-training, curriculum and league commands. Their defaults are NetworkSpec's."""
+"""The command-line options for a player's networks, the actor's and the
+critic's, shared by the training, curriculum and league commands. Their
+defaults are NetworkSpec's, and a critic option left out takes the actor's
+value, so the critic has the actor's shape unless its options say otherwise.
+In a config file they are the [actor] and [critic] tables ([jack.actor] in the
+league's)."""
 
 import argparse
 
@@ -12,47 +16,68 @@ from whitechapel.agents.networks.network_spec import (
     GRAPH_LAYERS,
 )
 
+ROLES = ("actor", "critic")
+FIELDS = ("net", "hidden", "layers", "head_width", "head_layers")
+
 
 def addNetworkArguments(parser: argparse.ArgumentParser, whose: str, prefix: str = "") -> None:
-    """--net, --hidden, --layers, --head-width and --head-layers, for `whose` network (e.g. "the new network's");
-    with a prefix, --<prefix>-net and so on (the league's --jack-net)."""
-    flag = f"--{prefix}-" if prefix else "--"
-    parser.add_argument(
-        f"{flag}net",
-        choices=[k.value for k in NetworkKind],
-        default=NetworkSpec().kind.value,
-        help=f"{whose} kind: mlp (flat, B6), gnn (R3: neighbours averaged) or gat (R3: GATv2 attention)",
-    )
-    parser.add_argument(
-        f"{flag}hidden", type=int, default=None, help=f"{whose} width (default: {GRAPH_HIDDEN}, mlp {FLAT_HIDDEN})"
-    )
-    parser.add_argument(
-        f"{flag}layers",
-        type=int,
-        default=None,
-        help=f"{whose} message-passing layers (default: {GRAPH_LAYERS}; 0: the per-node head; mlp: none)",
-    )
-    parser.add_argument(
-        f"{flag}head-width",
-        type=int,
-        default=None,
-        help=f"{whose} head width: hidden layers of it after the graph layers (default: {GRAPH_HEAD_WIDTH}, small)",
-    )
-    parser.add_argument(
-        f"{flag}head-layers",
-        type=int,
-        default=None,
-        help=f"{whose} hidden layers in each head with a width (default: {GRAPH_HEAD_LAYERS})",
-    )
+    """--actor-net, --actor-hidden, --actor-layers, --actor-head-width and
+    --actor-head-layers for `whose` actor (e.g. "the new player's"), and the
+    same --critic- options for its critic; with a prefix, --<prefix>-actor-net
+    and so on (the league's --jack-actor-net)."""
+    for role in ROLES:
+        flag = f"--{prefix}-{role}-" if prefix else f"--{role}-"
+        same = " (default: the actor's)" if role == "critic" else ""
+        parser.add_argument(
+            f"{flag}net",
+            choices=[k.value for k in NetworkKind],
+            default=NetworkSpec().kind.value if role == "actor" else None,
+            help=f"{whose} {role}'s kind: mlp (flat, B6), gnn (R3: neighbours averaged) or gat (R3: GATv2 attention)"
+            + same,
+        )
+        parser.add_argument(
+            f"{flag}hidden",
+            type=int,
+            default=None,
+            help=f"{whose} {role}'s width (default: {GRAPH_HIDDEN}, mlp {FLAT_HIDDEN})" + same,
+        )
+        parser.add_argument(
+            f"{flag}layers",
+            type=int,
+            default=None,
+            help=f"{whose} {role}'s message-passing layers (default: {GRAPH_LAYERS}; 0: the per-node head; mlp: none)"
+            + same,
+        )
+        parser.add_argument(
+            f"{flag}head-width",
+            type=int,
+            default=None,
+            help=f"{whose} {role}'s head width: hidden layers of it after the graph layers "
+            f"(default: {GRAPH_HEAD_WIDTH}, small)" + same,
+        )
+        parser.add_argument(
+            f"{flag}head-layers",
+            type=int,
+            default=None,
+            help=f"{whose} {role}'s hidden layers in each head with a width (default: {GRAPH_HEAD_LAYERS})" + same,
+        )
 
 
 def networkSpecOf(args: argparse.Namespace, prefix: str = "") -> NetworkSpec:
-    """The NetworkSpec the parsed network flags name (or those with `prefix`)."""
+    """The NetworkSpec the parsed network options name (or those with `prefix`)."""
     start = f"{prefix}_" if prefix else ""
-    return NetworkSpec(
-        NetworkKind(getattr(args, start + "net")),
-        getattr(args, start + "hidden"),
-        getattr(args, start + "layers"),
-        getattr(args, start + "head_width"),
-        getattr(args, start + "head_layers"),
-    )
+    actor = [getattr(args, f"{start}actor_{field}") for field in FIELDS]
+    critic = [getattr(args, f"{start}critic_{field}") for field in FIELDS]
+    return specOf(actor, critic)
+
+
+def specOf(actor: list, critic: list) -> NetworkSpec:
+    """The spec of an actor's options and a critic's, in FIELDS' order; a critic
+    option that is None takes the actor's value."""
+    own = [mine if mine is not None else theirs for mine, theirs in zip(critic, actor, strict=True)]
+    return _shape(actor, critic=_shape(own))
+
+
+def _shape(values: list, critic: NetworkSpec | None = None) -> NetworkSpec:
+    kind, hidden, layers, headWidth, headLayers = values
+    return NetworkSpec(NetworkKind(kind), hidden, layers, headWidth, headLayers, critic)

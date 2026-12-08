@@ -31,17 +31,15 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   - **The copies:** with no message passing the copy fails (50%, and 58% with heads 64, where the teacher wins 84%); from one layer up every copy wins what its teacher wins (85–89%), with heads or without.
   - **The runs:** at 2 and 3 layers, every run with heads 64 did better than every run without (its evaluations' mean 69–72% against 63–67%), and only those without drifted down, as `fast2`'s police (3 layers, no heads) did. At 1 layer the heads change nothing. The police learn little in a run either way: the best gain a few points and hold them.
   - **The pick:** 2 layers, 64 wide, heads 64; 3 layers is as strong and takes a third longer.
-- **The proposed police network: 2 layers, 64 wide, heads 64** (`fast3` in `packages/train/config/league.toml`), until the network selection chooses.
-- **Next: the network selection** (`arch-3`, `make remote-network-select`, [training manual](training-manual.md) section 8): both sides' networks chosen together, against each other, before the next league.
-  - **Candidates:** every combination of the shape values `packages/train/config/network_select.toml` lists for a side. `arch-3` keeps it to four a side, all with 2 message-passing layers (3 did no better for the police): each side 64 or 256 wide with heads 64 or 128 (the size experiment's police pick is 64 wide with heads 64).
-  - **Warm-up:** each candidate copies its side's import (`fast1`'s pick; its bot without one), every candidate of a side from the same recording of the teacher.
-  - **Round 0:** every Jack candidate plays every police candidate, the same games for every pairing. The Nash equilibrium of this payoff matrix gives each side's mix: the architectures that matter against the other side's.
-  - **Each round:** every candidate still in trains on from its own checkpoint, the same budget, against the other side's Nash mix, frozen for the round, with a share of it spread evenly so that the weaker candidates are still met. Then the pairings are played again and the mixes recomputed. Every candidate has the same experience whenever they are compared: a candidate that trained more would look better for the training, not for its architecture.
-  - **Drops:** a candidate whose win rate is clearly behind its side's best (its 95% interval wholly under the best one's) two rounds in a row is dropped, down to two a side. One poor round doesn't drop a candidate; the drops keep the cost of the later rounds down.
-  - **The end:** once both mixes hold still (they move less than a set distance for two rounds in a row), or after a set number of rounds.
-  - **Measured for each candidate** (the selection's report): its win rate against the other side's Nash mix after each round, with its margin; its share of the mix, or the round it was dropped after; its training so far (decisions, minutes, decisions a second) and its gain for each 100k decisions trained.
-  - **The choice:** a strong architecture at the least cost: not the best possible network, but one that learns well for what it costs to train and to play.
-- **Then:** a league with the networks the selection chose, `fast1`'s picks as its imports and teachers.
+- **The network selection `arch-3` (on `srv`): no network was clearly better, so both sides take the cheapest, 2 layers, 64 wide, heads 64 (`gnn2x64h64`).** How a selection runs is in the [training manual](training-manual.md), section 8.
+  - **Candidates:** four a side, all with 2 message-passing layers: each side 64 or 256 wide, with heads 64 or 128. Each candidate copied its side's `fast1` pick, then trained 50k decisions a round against the other side's Nash mix, the same for all, and every pairing played 100 games after each round.
+  - **After four rounds** (stopped there), the mean win rate against the other side's mix over rounds 1–4 (each mean within about ±5):
+    - Jack: 256h128 39%, 64h64 37%, 64h128 37%, 256h64 32%.
+    - Police: 256h64 57%, 256h128 57%, 64h64 56%, 64h128 52%.
+  - **The rankings changed every round.** A single round's ±10 margin was larger than the differences, so nothing was dropped and the Nash mixes never settled.
+  - **Width doesn't pay:** a 256-wide network took 3 (Jack) to 4 (police) times as long to train as a 64-wide one, for at most 2 points.
+  - **The selection's report now says this itself:** per side, the candidates level with the best on their mean, and the cheapest of them.
+- **Next: `fast3`** (`packages/train/config/league.toml`, `make remote-league`): `fast1`'s picks as its imports and teachers, both sides' actors and critics `gnn2x64h64`, 10 generations. The one command makes the warm-up, runs the generations and stops. After every generation it rewrites the league's `report/` (the verdict, the standings, the plots) and `deploy/` (the picks so far).
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
 
@@ -131,11 +129,11 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 | 2 layers, 32 wide, heads 128 | 90k | 398 ms |
 | 3 layers, 64 wide | 117k | 1032 ms |
 
-**Four networks:** Jack's actor (it plays) and critic (it judges positions, used only in training), and the police's actor and critic. The two sides share the architecture, not the weights.
+**Four networks:** Jack's actor (it plays) and critic (it judges positions, used only in training), and the police's actor and critic. The two sides share the architecture, not the weights. Each side's critic has its actor's shape unless the config gives it its own (`[jack.critic]`): the critic's job, a value for the whole position, differs from the actor's, so its size may well differ too.
 
 **The police critic sees the hidden truth** (R5): Jack's real position and hideout, and every spot's distance to each. This is the asymmetric actor-critic idea: the critic exists only in training, so it may see more to judge positions better, while the actor that plays sees only the police's information (tested). Jack's critic needs nothing extra: Jack already sees the truth.
 
-**Swappable:** which network every new player gets (kind, width, layers) is one setting handed to both training phases. A saved network records its own kind and shape, so networks of different shapes play each other in one league.
+**Swappable:** which networks every new player gets (the actor's kind, width, layers and heads, and the critic's) is one setting handed to both training phases. A saved network records its own shapes, so networks of different shapes play each other in one league.
 
 ## 4. How a network learns (R1, R5, R6.1)
 

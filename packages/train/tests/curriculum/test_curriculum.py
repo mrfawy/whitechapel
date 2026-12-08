@@ -77,7 +77,7 @@ def test_the_warm_up_progress_says_which_sides_are_done(tmp_path):
 def test_the_command_line_makes_the_runners_network_then_the_chasers(monkeypatch):
     runs = []
     monkeypatch.setattr(warm_up, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
-    cli.main([*GAME_OPTION, "--name", "warm1", "--net", "gnn", "--layers", "2", "--hidden", "32"])
+    cli.main([*GAME_OPTION, "--name", "warm1", "--actor-net", "gnn", "--actor-layers", "2", "--actor-hidden", "32"])
     assert all(isinstance(r[0], ToyGame) for r in runs)  # the game --game names
     assert [r[1:4] for r in runs] == [("warm1", side, WARM_UP[side]) for side in ToySide]
     assert runs[0][4] == NetworkSpec(hidden=32, layers=2)

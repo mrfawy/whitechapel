@@ -28,6 +28,7 @@ from whitechapel.train.league.progress import (
     summary,
 )
 from whitechapel.train.league.progress_plots import progressFigures, writeReport
+from whitechapel.train.league.standings import standings
 from whitechapel.train.league.strength_point import StrengthPoint
 
 NAMES = [
@@ -190,7 +191,9 @@ def test_the_progress_figures_and_the_report(tmp_path):
     written = writeReport(GAME, lg.registry, tmp_path / "report")
     assert [p.name for p in written] == [f"{name}.png" for name in NAMES] + ["summary.txt"]
     assert all(p.stat().st_size > 1000 for p in written[:-1])
-    assert written[-1].read_text() == summary(GAME, lg.registry) + "\n"
+    text = written[-1].read_text()
+    assert text.startswith(f"after 2 generations\n{summary(GAME, lg.registry)}\n")
+    assert standings(lg.registry, GAME.sides) in text  # who is in the league, best first
 
 
 def test_tensorboard_shows_the_progress_plots_every_generation(tmp_path):

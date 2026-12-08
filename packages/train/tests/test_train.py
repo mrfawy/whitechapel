@@ -57,8 +57,8 @@ def test_the_command_line_becomes_a_train_config():
     config = configOf(
         *["--side", "chaser", "--opponent", "greedy", "--episode", "full", "--metric", "catch", "--pass-at", "0.7"],
         *["--decisions", "5000", "--epoch", "1000", "--envs", "2", "--eval-episodes", "8", "--seed", "4"],
-        *["--fixed-seed", "3", "--runner-distance", "0.5", "--net", "gat"],
-        *["--layers", "2", "--hidden", "32", "--full-budget", "--learning-rate", "1e-4"],
+        *["--fixed-seed", "3", "--runner-distance", "0.5", "--actor-net", "gat"],
+        *["--actor-layers", "2", "--actor-hidden", "32", "--full-budget", "--learning-rate", "1e-4"],
     )
     assert config == TrainConfig(
         side=ToySide.chaser,
@@ -81,8 +81,8 @@ def test_the_command_line_becomes_a_train_config():
     # the flags' defaults are TrainConfig's, the game's first side, shortest episode and default rewards
     assert defaults == TrainConfig(side=ToySide.runner, episode="short", rewards=ToyRewards(), network=NetworkSpec())
     assert defaults.network == NetworkSpec(NetworkKind.gnn, hidden=64, layers=3)  # the decided defaults
-    assert configOf("--net", "mlp").network == NetworkSpec(NetworkKind.mlp, hidden=256)
-    flags = ["--layers", "2", "--hidden", "32", "--head-width", "64", "--head-layers", "3"]
+    assert configOf("--actor-net", "mlp").network == NetworkSpec(NetworkKind.mlp, hidden=256)
+    flags = ["--actor-layers", "2", "--actor-hidden", "32", "--actor-head-width", "64", "--actor-head-layers", "3"]
     assert configOf(*flags).network == NetworkSpec(NetworkKind.gnn, hidden=32, layers=2, headWidth=64, headLayers=3)
 
 
@@ -100,8 +100,14 @@ def test_full_budget_flag_disables_the_early_stop():
     assert not configOf("--full-budget", "--no-full-budget").fullBudget
 
 
+def test_the_critic_options_take_the_actors_values_unless_set():
+    assert configOf("--actor-hidden", "32").network == NetworkSpec(hidden=32)  # no critic of its own
+    network = configOf("--actor-hidden", "32", "--actor-head-width", "64", "--critic-layers", "1").network
+    assert network == NetworkSpec(hidden=32, headWidth=64, critic=NetworkSpec(hidden=32, layers=1, headWidth=64))
+
+
 def test_a_run_starts_from_a_new_network_or_a_checkpoint_not_both():
-    assert configOf("--init", "x.pt", "--net", "mlp").network is None  # the checkpoint's network wins
+    assert configOf("--init", "x.pt", "--actor-net", "mlp").network is None  # the checkpoint's network wins
     with pytest.raises(ValueError, match="not both"):
         TrainConfig(side=ToySide.runner, network=NetworkSpec(), init="x.pt")
 
@@ -118,7 +124,8 @@ def test_a_config_records_plain_values():
     )
     record = config.record()
     assert record["side"] == "runner" and record["episode"] == "short" and record["metric"] == "win"
-    assert record["network"] == {"kind": "gat", "hidden": 64, "layers": 3, "headWidth": 0, "headLayers": 2}
+    network = {"kind": "gat", "hidden": 64, "layers": 3, "headWidth": 0, "headLayers": 2}
+    assert record["network"] == {**network, "critic": None}  # None: the critic has the actor's shape
     assert record["ppo"] == {
         "learningRate": 3e-4,
         "gaeLambda": 0.95,
@@ -150,7 +157,7 @@ def test_init_takes_the_checkpoints_shape_and_side(tmp_path):
     path = tmp_path / "runner.pt"
     Checkpoint.new(GAME, ToySide.runner, NetworkSpec(NetworkKind.gnn, hidden=16, layers=1), {"run": "r0"}).save(path)
 
-    config = configOf("--init", str(path), "--layers", "3", "--hidden", "64")
+    config = configOf("--init", str(path), "--actor-layers", "3", "--actor-hidden", "64")
     ck = startCheckpoint(config)
     assert ck is not None and ck.network == NetworkSpec(NetworkKind.gnn, 16, 1) and ck.meta["run"] == "r0"
     assert "-init-" in runName(config, ck.network, "short")

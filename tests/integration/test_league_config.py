@@ -20,6 +20,8 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     [(curriculum, networks, imports, _)] = warmUps
     assert generations == 1 and curriculum and imports == config.imports
     assert set(networks) == set(Side)
+    # the network arch-3 chose, for the actor and the critic of both sides
+    assert {network.name for network in networks.values()} == {"gnn2x64h64"}
     folder = tmp_path / "leagues" / config.name
     assert (folder / "league.toml").read_text() == file.read_text()
     assert (folder / "league.log").exists()

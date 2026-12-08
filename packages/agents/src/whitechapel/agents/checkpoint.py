@@ -2,7 +2,9 @@
 critic weights plus what's needed to rebuild them:
     {"side": "jack", "net": "gnn", "hidden": 64, "layers": 3, "head": 64, "headLayers": 2,
      "actor": ..., "critic": ..., "meta": {...}}
-("head" is the heads' width.)
+("head" is the heads' width.) The shape keys are the actor's, and the critic's
+too unless "criticNet" holds the critic's own, in the same keys:
+    "criticNet": {"net": "gnn", "hidden": 32, "layers": 2, "head": 0, "headLayers": 2}
 `meta` records the run (name, config, rate) for later reference.
 
 Training runs save to `training/checkpoints/<run>/` (`best.pt` = highest
@@ -52,15 +54,8 @@ class Checkpoint:
     @classmethod
     def load(cls, path: str | Path) -> "Checkpoint":
         saved = torch.load(path, map_location="cpu")
-        # "head" (the heads' width) came after fast2's checkpoints, which have the small
-        # heads, and "headLayers" after the police size experiment's, whose heads have 2 layers
-        network = NetworkSpec(
-            NetworkKind(saved["net"]),
-            saved["hidden"],
-            saved["layers"],
-            saved.get("head", 0),
-            saved.get("headLayers") if saved.get("head") else None,
-        )
+        critic = saved.get("criticNet")
+        network = _shapeOf(saved, None if critic is None else _shapeOf(critic, None))
         return cls(saved["side"], network, saved["actor"], saved["critic"], saved["meta"])
 
     def save(self, path: Path) -> None:
@@ -68,11 +63,8 @@ class Checkpoint:
         torch.save(
             {
                 "side": self.side,
-                "net": self.network.kind.value,
-                "hidden": self.network.hidden,
-                "layers": self.network.layers,
-                "head": self.network.headWidth,
-                "headLayers": self.network.headLayers,
+                **_shapeKeys(self.network),
+                **({} if self.network.critic is None else {"criticNet": _shapeKeys(self.network.critic)}),
                 "actor": self.actor,
                 "critic": self.critic,
                 "meta": self.meta,
@@ -103,6 +95,32 @@ def _build(game: Game, side: Side, network: NetworkSpec) -> tuple[nn.Module, nn.
     if not isinstance(observations, spaces.Dict) or not isinstance(actions, spaces.Discrete):
         raise ValueError(f"{game.name}'s networks need dict observations and discrete actions")
     return network.build(observations, int(actions.n), game.graph(side))
+
+
+def _shapeKeys(network: NetworkSpec) -> dict[str, Any]:
+    """One network's shape as the file keeps it."""
+    return {
+        "net": network.kind.value,
+        "hidden": network.hidden,
+        "layers": network.layers,
+        "head": network.headWidth,
+        "headLayers": network.headLayers,
+    }
+
+
+def _shapeOf(keys: dict[str, Any], critic: NetworkSpec | None) -> NetworkSpec:
+    """The shape `_shapeKeys` saved. "head" (the heads' width) came after fast2's
+    checkpoints, which have the small heads, and "headLayers" after the police size
+    experiment's, whose heads have 2 layers; fast1's picks, every league's import,
+    are of that age."""
+    return NetworkSpec(
+        NetworkKind(keys["net"]),
+        keys["hidden"],
+        keys["layers"],
+        keys.get("head", 0),
+        keys.get("headLayers") if keys.get("head") else None,
+        critic,
+    )
 
 
 def onCpu(weights: dict[str, Any]) -> dict[str, Any]:

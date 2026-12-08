@@ -12,7 +12,7 @@ nested keys; the first dimension is the batch.
     critic.py         Critic: the flat MLP critic
     gnn/              the graph networks (R3)
     network_kind.py   NetworkKind: mlp, gnn or gat
-    network_spec.py   NetworkSpec: a network's kind and shape (the defaults), and build()
+    network_spec.py   NetworkSpec: the actor's kind and shape and the critic's (the defaults), and build()
 """
 
 from whitechapel.agents.networks.critic import Critic

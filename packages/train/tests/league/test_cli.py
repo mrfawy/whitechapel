@@ -78,7 +78,7 @@ def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_ne
     runs, warmUps = [], []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
-    main(["--name", "warm", "--curriculum", "warmup1", "--imports", "a.pt", "--chaser-layers", "3"])
+    main(["--name", "warm", "--curriculum", "warmup1", "--imports", "a.pt", "--chaser-actor-layers", "3"])
     ((config, _),) = runs
     assert (
         config.bases["runner"]
@@ -98,7 +98,7 @@ def test_cli_makes_only_the_warm_up_when_asked(tmp_path, monkeypatch):
     runs, warmUps = [], []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
-    main(["--name", "warm", "--curriculum", "warmup1", "--runner-hidden", "32", "--warm-up"])
+    main(["--name", "warm", "--curriculum", "warmup1", "--runner-actor-hidden", "32", "--warm-up"])
     [(name, networks, _, _)] = warmUps
     assert name == "warmup1" and networks[ToySide.runner] == NetworkSpec(hidden=32)
     assert not runs and not (tmp_path / "leagues" / "warm").exists()
@@ -156,3 +156,21 @@ def test_a_look_without_any_warm_up_says_so(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
     main(["--name", "none", "--status"])
     assert capsys.readouterr().out.splitlines()[1:] == ["no warm-ups on this machine"]
+
+
+def test_a_league_runs_until_it_has_its_generations(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots)
+    lg.run(generations=2)
+    assert cli.remaining(lg.registry, 3) == 1  # a resumed league runs only what it lacks
+    assert cli.remaining(lg.registry, 2) is None  # done: nothing to run
+    assert cli.remaining(lg.registry, 0) == 0  # no length: forever
+
+
+def test_every_generation_leaves_the_pick_and_the_report_for_a_person_to_look_at(tmp_path):
+    lg = newLeague(tmp_path, score=networkVsBots, progressPlots=True)
+    lg.run(generations=1)
+    pick = (lg.config.deployFolder / "pick.txt").read_text()
+    assert all(f"{side.value}: " in pick for side in GAME.sides)
+    summary = (lg.config.reportFolder / "summary.txt").read_text()
+    assert summary.startswith("after 1 generations") and "verdict:" in summary
+    assert (lg.config.reportFolder / "payoff.png").exists()

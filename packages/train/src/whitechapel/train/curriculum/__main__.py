@@ -33,7 +33,7 @@ def main(argv: list[str] | None = None) -> None:
         default="both",
         help=f"whose network (both: {first.value}'s, then {second.value}'s)",
     )
-    addNetworkArguments(p, "the new network's")
+    addNetworkArguments(p, "the new player's")
     p.add_argument(
         "--imports",
         nargs="*",

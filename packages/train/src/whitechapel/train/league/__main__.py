@@ -1,8 +1,12 @@
 """Run the self-play league (doc/rl-review.md R6.3), or look at it.
 
-`make league` runs the league that packages/train/config/league.toml describes: first its
-warm-up, if it isn't made yet, then the league, forever by default. It resumes
-where it stopped. The other targets act on the same league:
+`make league` runs the league that packages/train/config/league.toml describes from
+start to end: first its warm-up (imitation, then training against the bots), if
+it isn't made yet, then the league's generations until `generations` are done
+(0: forever). It resumes where it stopped. After every generation it rewrites
+training/leagues/<name>/deploy/ (each side's pick, pick.txt) and report/ (the
+progress plots, and summary.txt: the verdict and the standings). The other
+targets act on the same league:
 
     make league                    # the warm-up if it isn't made, then the league
     make warmup                    # only the warm-up (to make it here and copy it to the training machine)
@@ -52,7 +56,9 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
     p.add_argument("--name", default=defaults.name, help="league name: its data is in training/leagues/<name>/")
-    p.add_argument("--generations", type=int, default=0, help="how many to run (0: forever)")
+    p.add_argument(
+        "--generations", type=int, default=0, help="the league's length: it stops once this many are done (0: never)"
+    )
     p.add_argument("--status", action="store_true", help="print the standings and exit")
     p.add_argument(
         "--best",
@@ -79,7 +85,7 @@ def main(argv: list[str] | None = None) -> None:
             help=f"{side.value}'s base network: the warm-up's (required unless --curriculum)",
         )
     for side in game.sides:
-        addNetworkArguments(p, f"the warm-up's new {side.value} network's", prefix=side.value)
+        addNetworkArguments(p, f"the warm-up's new {side.value} player's", prefix=side.value)
     for f in options:
         flag = "--" + re.sub(r"([A-Z])", r"-\1", f.name).lower()  # evalGames -> --eval-games
         default, text = getattr(defaults, f.name), f.metadata["help"]
@@ -118,10 +124,25 @@ def main(argv: list[str] | None = None) -> None:
             if args.config is not None:
                 keepConfig(args.config, config.folder)
             with Registry(paths.registryPath(config.folder)) as registry:
-                League(config, registry, game).run(args.generations)
+                left = remaining(registry, args.generations)
+                if left is not None:
+                    League(config, registry, game).run(left)
+            log.info(
+                f"league {config.name}: {args.generations} generations done; its pick is in "
+                f"{config.deployFolder}, its report in {config.reportFolder}"
+            )
         except Exception:
             log.exception(f"league {config.name} stopped")
             raise
+
+
+def remaining(registry: Registry, generations: int) -> int | None:
+    """How many generations League.run still has to run for the league to have
+    `generations` (0: forever); None once it has them all."""
+    if generations == 0:
+        return 0
+    left = generations - len(registry.generations(finishedOnly=True))
+    return left if left > 0 else None
 
 
 def baseDest(side: Side) -> str:

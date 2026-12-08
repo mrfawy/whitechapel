@@ -1,6 +1,7 @@
 """The league's progress plots (doc/rl-review.md R6.4): matplotlib figures for
-TensorBoard and `make league-report`, after AlphaStar's league plots and PSRO's
-diagnostics. Each answers one question about whether the league still learns.
+TensorBoard and the league's report/ (every generation, and `make
+league-report`), after AlphaStar's league plots and PSRO's diagnostics. Each
+answers one question about whether the league still learns.
 
 Figures are built with matplotlib's object API (no pyplot), so they need no
 display and leave no global state behind.
@@ -25,6 +26,7 @@ from whitechapel.train.league.progress import (
     summary,
 )
 from whitechapel.train.league.registry import Registry
+from whitechapel.train.league.standings import standings
 
 ROLE_STYLE = {Role.main: ("tab:blue", "o"), Role.exploiter: ("tab:red", "s"), Role.leagueExploiter: ("tab:orange", "^")}
 CATEGORY_COLORS = ["tab:gray", "tab:green", "tab:blue", "tab:red", "tab:orange"]
@@ -171,8 +173,9 @@ def progressFigures(game: Game, registry: Registry) -> dict[str, Figure]:
 
 
 def writeReport(game: Game, registry: Registry, folder: Path) -> list[Path]:
-    """The progress plots as PNG files in `folder`, and the summary in
-    summary.txt; returns their paths."""
+    """The progress plots as PNG files in `folder`, and in summary.txt the
+    summary with its verdict and the standings; returns their paths. The
+    league rewrites it every generation."""
     folder.mkdir(parents=True, exist_ok=True)
     written = []
     for name, figure in progressFigures(game, registry).items():
@@ -180,6 +183,7 @@ def writeReport(game: Game, registry: Registry, folder: Path) -> list[Path]:
         figure.savefig(path, dpi=120)
         written.append(path)
     text = folder / "summary.txt"
-    text.write_text(summary(game, registry) + "\n")
+    finished = len(registry.generations(finishedOnly=True))
+    text.write_text(f"after {finished} generations\n{summary(game, registry)}\n\n{standings(registry, game.sides)}\n")
     written.append(text)
     return written

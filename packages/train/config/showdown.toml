@@ -1,0 +1,7 @@
+# make showdown plays every league's deployment Jack against every league's
+# deployment police (training/leagues/<league>/deploy/, from make remote-best).
+# make showdown ARGS=--help lists the keys.
+
+game = "whitechapel"  # the game to train: a registered name or <module>:<class> (core/load_game.py)
+leagues = ["fast1", "fast2"]
+games = 400

@@ -1,0 +1,41 @@
+# make network-select runs the network selection this file describes (make
+# remote-network-select on the training machine); make network-select ARGS=--report prints
+# its report. The same name resumes it; other candidates need a new name. Each key is a flag
+# of the command without its dashes (make network-select ARGS=--help lists them, with the
+# defaults). (doc/rl-review.md, "Where we are"; doc/training-manual.md, section 8)
+
+game = "whitechapel"  # the game to train: a registered name or <module>:<class> (core/load_game.py)
+name = "arch-3"
+# fast1's picks: each side's candidates copy its pick in the warm-up, against the other's
+imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
+seed = 0  # every other seed comes from it
+
+games = 100  # per pairing of the payoff matrix: a pairing's rate within about ±10 points, a strength within ±5
+budget = 50_000  # decisions every candidate still in trains each round: all compared at the same experience
+epsilon = 0.2  # of each side's opponent mix spread evenly over its candidates still in
+finalists = 2  # a side drops candidates down to this many ...
+drop-after = 2  # ... each once clearly behind its side's best this many rounds in a row
+max-rounds = 10
+stable-below = 0.1  # stop once both Nash mixes move less than this (total variation) ...
+stable-rounds = 2  # ... this many rounds in a row
+envs = 3  # worker processes per training run
+parallel = 2  # training runs at a time; the matches use envs x parallel workers
+
+# the candidates: every combination of the values listed (net is gnn or gat; layers are
+# message passing, hidden the width; head-width 0 is the small heads, which have no layers).
+# 2 message-passing layers for both: in the police size experiment 3 did no better and
+# took a third longer.
+# Jack: 64 or 256 wide (32 is too small), with heads 64 or 128
+[jack]
+net = "gnn"
+layers = 2
+hidden = [64, 256]
+head-width = [64, 128]
+
+# the police, whose task is harder: the size experiment's pick (64 wide, heads 64), and
+# graph layers up to 256 wide and heads up to 128
+[police]
+net = "gnn"
+layers = 2
+hidden = [64, 256]
+head-width = [64, 128]

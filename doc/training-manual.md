@@ -13,7 +13,7 @@ warm-up  ──►  league  ──►  deployment picks
 (curriculum)  (generations)   (deploy/jack.pt, deploy/police.pt)
 ```
 
-| Word | What it is | Where it lives (under `server/training/`) |
+| Word | What it is | Where it lives (under `training/`) |
 |---|---|---|
 | **warm-up** (also *curriculum*) | each side's first network, made by copying a teacher's moves: the side's scripted bot, or an earlier league's pick (rl-review section 5) | `curricula/<name>/jack.pt`, `police.pt`, and a verdict per side (`jack.txt`, `police.txt`) |
 | **league** | self-play: each side's networks train against the other side's whole population, one *generation* after another (rl-review section 6) | `leagues/<name>/` |
@@ -28,7 +28,7 @@ A league is one folder: everything it uses and makes is in `leagues/<name>/`, so
 
 **On your machine** (once):
 1. Install [uv](https://docs.astral.sh/uv/), make, rsync and ssh.
-2. `make setup`, then `make sync-train` (the training dependencies: CPU torch, Tianshou, TensorBoard).
+2. `make setup`: every package of the workspace (CPU torch, Tianshou, TensorBoard included) and the React client's dependencies.
 3. Copy `.env.example` to `.env` and set what differs here. The keys:
    - `REMOTE`: the training machine's ssh host (default `srv`); `REMOTE_DIR`: the project's folder in its home (default `whitechapel`).
    - `TB_PORT`, `TB_HOST`: TensorBoard's port (default 6006) and host.
@@ -37,13 +37,13 @@ A league is one folder: everything it uses and makes is in `leagues/<name>/`, so
 
 **The training machine** (`srv`: 4 cores, 8 threads, 14 GB, no GPU) needs uv in `~/.local/bin` and tmux, not git: the code goes there with rsync.
 1. `make remote-push`: copies the code there.
-2. `make remote-setup`: installs the training dependencies there.
+2. `make remote-setup`: installs the packages there.
 
 Long runs go on the training machine. Your own machine is for short checks, warm-ups, reading results and watching games.
 
 ## 3. Setting up a league
 
-A league is described by `server/config/league.toml`. Each key is a flag of the league command without its dashes, and `[jack]` and `[police]` tables prefix their keys (`net` under `[jack]` is `--jack-net`). A key left out takes its default. `make league ARGS=--help` lists every key with its default.
+A league is described by `packages/train/config/league.toml`. Each key is a flag of the league command without its dashes, and `[jack]` and `[police]` tables prefix their keys (`net` under `[jack]` is `--jack-net`). A key left out takes its default. `make league ARGS=--help` lists every key with its default.
 
 ```toml
 name = "fast3"              # the league's folder: training/leagues/fast3/
@@ -97,25 +97,25 @@ This is how a new league builds on what an old one learned: the old league's dep
    ```bash
    make remote-best ARGS="--name fast1"
    ```
-   This picks each side's deployment network on the training machine and copies them into `server/training/leagues/fast1/deploy/` (`jack.pt`, `police.pt`, and `pick.txt`, which says which runs they are and their worst cases). If the old league's folder is on your machine, `make league-best ARGS="--name fast1"` does it here.
-2. **Write `server/config/league.toml`:**
+   This picks each side's deployment network on the training machine and copies them into `training/leagues/fast1/deploy/` (`jack.pt`, `police.pt`, and `pick.txt`, which says which runs they are and their worst cases). If the old league's folder is on your machine, `make league-best ARGS="--name fast1"` does it here.
+2. **Write `packages/train/config/league.toml`:**
    - a new `name`;
    - a **new `curriculum` name** (a warm-up already made is never made again, see section 9);
-   - `imports` = the two picks: `["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]` (paths are relative to `server/`);
+   - `imports` = the two picks: `["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]` (paths are relative to the repository's root);
    - the new networks' shapes under `[jack]` and `[police]`.
 3. **Make the warm-up here** (optional, but it's faster here than on srv):
    ```bash
    make warmup
-   rsync -a server/training/curricula/<curriculum> srv:whitechapel/server/training/curricula/
+   rsync -a training/curricula/<curriculum> srv:whitechapel/training/curricula/
    ```
    The training machine then finds both networks made and starts the league from them. Skip this step and the league makes its warm-up there first.
 4. **Copy the picks the imports name** to the training machine, if they aren't there already (they are when the old league ran there):
    ```bash
-   rsync -a server/training/leagues/fast1/deploy srv:whitechapel/server/training/leagues/fast1/
+   rsync -a training/leagues/fast1/deploy srv:whitechapel/training/leagues/fast1/
    ```
 5. **Start it:** section 5.
 
-**Check the warm-up's verdict** before the league gets far: `server/training/curricula/<curriculum>/police.txt` (and `jack.txt`), e.g.
+**Check the warm-up's verdict** before the league gets far: `training/curricula/<curriculum>/police.txt` (and `jack.txt`), e.g.
 ```
 imitate-import-fast1-police: PASSED, 85% against evasive, shortest_path, wander, import-fast1-jack (import-fast1-police 84%, pass at 80% of it), its moves 55% of the time
 ```
@@ -128,19 +128,19 @@ A copy passes at 80% of its teacher's win rate. A copy that fails isn't a good b
 | Command | What it does |
 |---|---|
 | `make remote-push` | copies the code there. **Not while a league runs there:** the running league would load the new code midway. |
-| `make remote-league` | copies `server/config/` there, then starts the league in a tmux session called `league` (its warm-up first, if it isn't made). If the league exists, it resumes it. |
+| `make remote-league` | copies `packages/train/config/` there, then starts the league in a tmux session called `league` (its warm-up first, if it isn't made). If the league exists, it resumes it. |
 | `make remote-stop` | stops it. `make remote-league` resumes it later. |
 | `ssh -t srv tmux attach -t league` | watch it live; Ctrl-b d leaves it running |
 
 **After a crash or a reboot,** `make remote-league` again: the league records every step as it happens, resumes where it stopped and never redoes finished work.
 
-**Taking over a league that is running or stopped:** keep its `name` and run `make remote-league`. It resumes with the settings in `server/config/league.toml` as they are now, so make the file match the one the league started with: the league keeps that copy in `training/leagues/<name>/league.toml` on the training machine. To see which leagues exist there: `ssh srv ls whitechapel/server/training/leagues`.
+**Taking over a league that is running or stopped:** keep its `name` and run `make remote-league`. It resumes with the settings in `packages/train/config/league.toml` as they are now, so make the file match the one the league started with: the league keeps that copy in `training/leagues/<name>/league.toml` on the training machine. To see which leagues exist there: `ssh srv ls whitechapel/training/leagues`.
 
 **A flag for one run only:** `ARGS`, e.g. `make remote-league ARGS="--generations 3"`. A flag typed wins over the file.
 
 **On your machine** (short runs): `make league` runs the league in the foreground (it starts TensorBoard too), `make league-tmux` in a tmux session, `make league-stop` stops it.
 
-**One run by hand** (one side against one fixed opponent, outside a league): `server/config/train.toml`, then `make train`. Its checkpoints go to `training/checkpoints/<run>/`.
+**One run by hand** (one side against one fixed opponent, outside a league): `packages/train/config/train.toml`, then `make train`. Its checkpoints go to `training/checkpoints/<run>/`.
 
 ## 6. Checking progress
 
@@ -158,7 +158,7 @@ jack:   rating  weight   worst  role
 - **worst:** its lowest win rate against any opponent it has played. The deployment pick is the main with the highest one.
 - **role:** main, main_exploiter, league_exploiter, import or bot. Jack's numbers are Jack's win rates; the police's are the police's.
 
-**2. The report:** `make remote-report` draws the progress plots on the training machine and copies them into `server/training/leagues/<name>/report/` (`make league-report` for a league here). It prints a summary, also saved as `report/summary.txt`:
+**2. The report:** `make remote-report` draws the progress plots on the training machine and copies them into `training/leagues/<name>/report/` (`make league-report` for a league here). It prints a summary, also saved as `report/summary.txt`:
 ```
 jack: main against its fixed pool 49% [42%, 56%] in generation 9, 38% in generation 6 (risen beyond noise); exploitability -18%; 100% of its Nash mix on the last 3 generations
 police: main against its fixed pool 96% [93%, 97%] in generation 9, 92% in generation 6 (risen beyond noise); exploitability -9%; 100% of its Nash mix on the last 3 generations
@@ -178,9 +178,9 @@ How to read each plot, and the table of what they mean together, is rl-review se
 
 **3. TensorBoard:** the same plots after every generation (Images tab, `progress/…`, with a slider through the generations) and the scalars behind them (Scalars tab: `strength/<side>_main`, `psro/nash_conv`, `main/<side>_worst_case`, `train/<side>_<role>_rate`, …).
 - **The training machine's:** `make remote-league` starts it on srv's LAN address: http://192.168.10.72:6006. From outside the LAN, `make tunnel`, then http://localhost:6007.
-- **Your machine's:** `make tensorboard` (http://localhost:6006), `make tensorboard-stop`. Its records are in `server/training/logs/tb/`: one folder per training run, one per league (`league-<name>`).
+- **Your machine's:** `make tensorboard` (http://localhost:6006), `make tensorboard-stop`. Its records are in `training/logs/tb/`: one folder per training run, one per league (`league-<name>`).
 
-**4. The log:** `training/leagues/<name>/league.log`, e.g. `ssh srv tail -f whitechapel/server/training/leagues/<name>/league.log`. Each run logs its win rate at its start and end:
+**4. The log:** `training/leagues/<name>/league.log`, e.g. `ssh srv tail -f whitechapel/training/leagues/<name>/league.log`. Each run logs its win rate at its start and end:
 ```
 [g7 jack main]       0 decisions  win rate 31%
 [g7 jack main] 150,000 decisions  win rate 45%
@@ -191,16 +191,16 @@ That difference is the run's **gain**. Two 100-game evaluations differ by up to 
 
 ## 7. Taking the result
 
-1. **The picks:** `make remote-best` writes each side's deployment pick to the league's `deploy/` on the training machine and copies it here, into `server/training/leagues/<name>/deploy/`. The picks are valid at any time, so this works while the league runs.
+1. **The picks:** `make remote-best` writes each side's deployment pick to the league's `deploy/` on the training machine and copies it here, into `training/leagues/<name>/deploy/`. The picks are valid at any time, so this works while the league runs.
 2. **Everything else** (all runs, warm-ups, logs; large): `make remote-pull`.
-3. **Watch the picks play:** `make play ARGS="--jack training/leagues/<name>/deploy/jack.pt --police training/leagues/<name>/deploy/police.pt"`, or set `jack` and `police` in `server/config/play.toml`. With `mode = "police"` or `"jack"`, the pick suggests moves at a physical board.
-4. **Compare leagues:** list them in `server/config/showdown.toml` (`leagues = ["fast1", "fast2"]`), then `make showdown`: every league's deployment Jack plays every league's deployment police on the same 400 games. Against the same police, the better Jack wins more; against the same Jack, the better police let him win less. Compare leagues trained on the same warm-up for the same number of generations (rl-review section 8).
+3. **Watch the picks play:** `make play ARGS="--jack training/leagues/<name>/deploy/jack.pt --police training/leagues/<name>/deploy/police.pt"`, or set `jack` and `police` in `packages/ui/config/play.toml`. With `mode = "police"` or `"jack"`, the pick suggests moves at a physical board.
+4. **Compare leagues:** list them in `packages/train/config/showdown.toml` (`leagues = ["fast1", "fast2"]`), then `make showdown`: every league's deployment Jack plays every league's deployment police on the same 400 games. Against the same police, the better Jack wins more; against the same Jack, the better police let him win less. Compare leagues trained on the same warm-up for the same number of generations (rl-review section 8).
 
 ## 8. Network selection: which networks to play
 
-Separate from leagues: a network selection compares candidate networks for both sides by playing them against each other, before a league commits to one (rl-review "Where we are"). It's described by `server/config/network_select.toml`:
+Separate from leagues: a network selection compares candidate networks for both sides by playing them against each other, before a league commits to one (rl-review "Where we are"). It's described by `packages/train/config/network_select.toml`:
 
-- `name`: its folder, `server/training/network_selections/<name>/`. The same name resumes it; other candidates need a new name.
+- `name`: its folder, `training/network_selections/<name>/`. The same name resumes it; other candidates need a new name.
 - `[jack]` and `[police]`: the candidates, every combination of the values listed (`layers = [2, 3]` with `hidden = [64, 128]` is 4 candidates), with the keys of `league.toml`'s tables.
 - `imports`: a side's import is its candidates' teacher in the warm-up (its bot without one).
 - `games`: per pairing of the payoff matrix. `budget`: decisions every candidate still in trains each round. `epsilon`: the share of each side's opponent mix spread evenly over its candidates.
@@ -215,9 +215,9 @@ Its folder holds `report.txt` (each candidate's win rate against the other side'
 | Command | What it does |
 |---|---|
 | `make network-select` | runs it here, or resumes it; `ARGS=--report` prints its report |
-| `make remote-network-select` | copies `server/config/` to the training machine and runs it there in tmux, session `network-select` |
+| `make remote-network-select` | copies `packages/train/config/` to the training machine and runs it there in tmux, session `network-select` |
 
-Its report on the training machine: `server/training/network_selections/<name>/report.txt` there (`make remote-pull` copies the folders back).
+Its report on the training machine: `training/network_selections/<name>/report.txt` there (`make remote-pull` copies the folders back).
 
 ## 9. Pitfalls
 
@@ -225,17 +225,17 @@ Its report on the training machine: `server/training/network_selections/<name>/r
 - **A league's name is its identity.** The same name resumes the league with the settings the file has now; a new name starts from nothing. Don't reuse a name for a different league.
 - **Don't `make remote-push` while a league runs there.** Stop it, push, then `make remote-league`.
 - **One league or network selection at a time on srv,** with `envs = 3`.
-- **Imports must exist on the machine that runs the league,** at the paths `league.toml` names (relative to `server/`).
+- **Imports must exist on the machine that runs the league,** at the paths `league.toml` names (relative to the repository's root, where the commands run).
 - **A league can't start without its warm-up:** a network with random weights doesn't learn against the league's opponents (rl-review section 10).
 - **Compare at equal experience:** two leagues are compared after the same warm-up and the same number of generations, not after the same time.
 
 ## 10. Training in Docker (a GPU machine)
 
-A cloud GPU machine takes only Docker images. One file, `server/Dockerfile`, makes them, with the same locked dependencies as everywhere else.
-- `make docker-train TORCH=gpu` (or `TORCH=cpu`) builds the training image. Its entry point is the training commands, so `docker run --gpus all whitechapel-train:gpu league` does what `make league` does, with `server/config/` mounted at `/app/config`.
+A cloud GPU machine takes only Docker images. One file, `Dockerfile`, makes them, with the same locked dependencies as everywhere else.
+- `make docker-train TORCH=gpu` (or `TORCH=cpu`) builds the training image. Its entry point is the training commands, so `docker run --gpus all whitechapel-train:gpu league` does what `make league` does, with `config/` mounted at `/app/config`.
 - The result folders (leagues, warm-ups, logs, checkpoints of runs by hand) are volumes at their usual places, so a league's records stay valid when copied back. TensorBoard listens on port 6006.
 - Imports are checkpoints in those folders, e.g. an earlier league's picks under `training/leagues/<name>/deploy/`.
-- **Here, in the CPU image:** `make docker-run ARGS=league` (settings from `server/config/`, results in `server/training/`, owned by you; `TB_PORT` in `.env` if 6006 is taken).
+- **Here, in the CPU image:** `make docker-run ARGS=league` (settings from `packages/train/config/`, results in `training/`, owned by you; `TB_PORT` in `.env` if 6006 is taken).
 - A learner trains on the GPU whenever the machine has one, and on the CPU otherwise; each run's log says which (`the learner trains on cuda`). The games and the opponents stay on the CPU, so more cores still help.
 
 ## 11. Commands at a glance

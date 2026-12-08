@@ -1,0 +1,25 @@
+[project]
+name = "whitechapel-ui"
+version = "0.1.0"
+description = "The pygame board: watch a game, or get suggestions at a physical board"
+requires-python = ">=3.11"
+dependencies = [
+    "whitechapel-agents",
+    "whitechapel-core",
+    "whitechapel-env",
+    "whitechapel-play",
+    "pygame>=2.5",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "whitechapel.ui"
+
+[tool.uv.sources]
+whitechapel-agents = { workspace = true }
+whitechapel-core = { workspace = true }
+whitechapel-env = { workspace = true }
+whitechapel-play = { workspace = true }

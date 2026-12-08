@@ -1,0 +1,28 @@
+[project]
+name = "whitechapel-env"
+version = "0.1.0"
+description = "Letters from Whitechapel: the rules engine, the board, the belief tracker and its PettingZoo environment"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "whitechapel-core",
+    "gymnasium>=0.28",
+    "networkx>=3.2",
+    "numpy>=1.26",
+    "pettingzoo>=1.24",
+    "pymitter>=1.0",
+]
+
+# the game, by the name the commands' configs give it (core/load_game.py)
+[project.entry-points."whitechapel.games"]
+whitechapel = "whitechapel.env.rl.whitechapel_game:WhitechapelGame"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "whitechapel.env"
+
+[tool.uv.sources]
+whitechapel-core = { workspace = true }

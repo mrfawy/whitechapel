@@ -1,0 +1,29 @@
+[project]
+name = "whitechapel-train"
+version = "0.1.0"
+description = "The trainer: PPO runs, the warm-up curriculum, imitation, the self-play league, network selection"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "whitechapel-agents",
+    "whitechapel-core",
+    "gymnasium>=0.28",
+    "matplotlib>=3.8",  # the league's progress plots
+    "numpy>=1.26",
+    "scipy>=1.11",  # the league's Nash solver
+    "sqlalchemy>=2.0",
+    "tensorboard>=2.16",
+    "tianshou>=2.0",
+    "torch>=2.2",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "whitechapel.train"
+
+[tool.uv.sources]
+whitechapel-agents = { workspace = true }
+whitechapel-core = { workspace = true }

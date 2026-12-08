@@ -1,0 +1,17 @@
+[project]
+name = "whitechapel-core"
+version = "0.1.0"
+description = "What the game, the trained players and the trainer share: protocols and helpers with no game in them"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=1.26",
+    "pettingzoo>=1.24",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "whitechapel.core"

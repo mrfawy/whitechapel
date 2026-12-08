@@ -1,0 +1,18 @@
+import random
+
+from whitechapel.toy.greedy_bot import towards
+from whitechapel.toy.toy_bot import ToyBot
+from whitechapel.toy.toy_env import TRAIL, ToyEnv
+from whitechapel.toy.toy_side import ToySide
+
+
+class TrackerBot(ToyBot):
+    """A chaser that follows the runner's trail (where it just was): the bot
+    that reads an optional part of the env."""
+
+    botName = "tracker"
+    reads = frozenset({TRAIL})
+
+    def act(self, env: ToyEnv, rng: random.Random) -> int:
+        trail = env.trailNodes()
+        return towards(env, trail[0] if trail else env.positions[ToySide.runner], rng)

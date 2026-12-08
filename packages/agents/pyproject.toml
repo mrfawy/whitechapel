@@ -1,0 +1,23 @@
+[project]
+name = "whitechapel-agents"
+version = "0.1.0"
+description = "The trained players: actor and critic networks, their checkpoints, a checkpoint as a policy"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "whitechapel-core",
+    "gymnasium>=0.28",
+    "numpy>=1.26",
+    "torch>=2.2",
+    "torch-geometric>=2.5",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "whitechapel.agents"
+
+[tool.uv.sources]
+whitechapel-core = { workspace = true }

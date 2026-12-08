@@ -1,0 +1,38 @@
+# Lint and test the Python packages (packages/*, tests/integration/) on every pull
+# request and on pushes to dev and main (doc/guidelines.md).
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: "0.13.7"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Lint
+        run: make lint
+      - name: Test
+        run: make test
+
+  # core and the game as another project installs them: alone, without torch, with the
+  # newest dependencies they allow, on every Python version they support
+  alone:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          version: "0.13.7"
+      - name: Test core and the game alone
+        run: make test-env PY=${{ matrix.python }}

@@ -31,9 +31,9 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   - **The copies:** with no message passing the copy fails (50%, and 58% with heads 64, where the teacher wins 84%); from one layer up every copy wins what its teacher wins (85–89%), with heads or without.
   - **The runs:** at 2 and 3 layers, every run with heads 64 did better than every run without (its evaluations' mean 69–72% against 63–67%), and only those without drifted down, as `fast2`'s police (3 layers, no heads) did. At 1 layer the heads change nothing. The police learn little in a run either way: the best gain a few points and hold them.
   - **The pick:** 2 layers, 64 wide, heads 64; 3 layers is as strong and takes a third longer.
-- **The proposed police network: 2 layers, 64 wide, heads 64** (`fast3` in `server/config/league.toml`), until the network selection chooses.
+- **The proposed police network: 2 layers, 64 wide, heads 64** (`fast3` in `packages/train/config/league.toml`), until the network selection chooses.
 - **Next: the network selection** (`arch-3`, `make remote-network-select`, [training manual](training-manual.md) section 8): both sides' networks chosen together, against each other, before the next league.
-  - **Candidates:** every combination of the shape values `server/config/network_select.toml` lists for a side. `arch-3` keeps it to four a side, all with 2 message-passing layers (3 did no better for the police): each side 64 or 256 wide with heads 64 or 128 (the size experiment's police pick is 64 wide with heads 64).
+  - **Candidates:** every combination of the shape values `packages/train/config/network_select.toml` lists for a side. `arch-3` keeps it to four a side, all with 2 message-passing layers (3 did no better for the police): each side 64 or 256 wide with heads 64 or 128 (the size experiment's police pick is 64 wide with heads 64).
   - **Warm-up:** each candidate copies its side's import (`fast1`'s pick; its bot without one), every candidate of a side from the same recording of the teacher.
   - **Round 0:** every Jack candidate plays every police candidate, the same games for every pairing. The Nash equilibrium of this payoff matrix gives each side's mix: the architectures that matter against the other side's.
   - **Each round:** every candidate still in trains on from its own checkpoint, the same budget, against the other side's Nash mix, frozen for the round, with a share of it spread evenly so that the weaker candidates are still met. Then the pairings are played again and the mixes recomputed. Every candidate has the same experience whenever they are compared: a candidate that trained more would look better for the training, not for its architecture.
@@ -60,7 +60,7 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 
 **How it's framed:**
 - **Two learners, zero-sum:** a win for one side is a loss for the other. Each side has its own networks, because the two sides see and do different things.
-- **An episode is the whole game** (R8): what Jack does on night 1 decides how much the police learn about his hideout for the later nights. Single nights remain only for training runs by hand (`episode = "night"` in `server/config/train.toml`).
+- **An episode is the whole game** (R8): what Jack does on night 1 decides how much the police learn about his hideout for the later nights. Single nights remain only for training runs by hand (`episode = "night"` in `packages/train/config/train.toml`).
 - **The setup is random** (the murder spot, the Time of the Crime, the police placement), so the networks learn to play well whatever the setup. At a physical board the setup is entered instead (R12).
 - **The police are one team** (R9): one network decides for all five officers, one after another, each decision seeing what the earlier officers just did. In the real game the detectives consult openly, so they are one player with a five-part move. Deciding officer by officer keeps each choice small (about 13 options instead of 13⁵ for all five at once), the way AlphaStar splits its actions.
 - **Self-play** is the only source of strong opponents: no expert games exist, and scripted bots stop being a challenge once a network beats them.
@@ -542,7 +542,7 @@ What a change means for training:
 - **Suggestions:** a network's top three moves with their probabilities, or a bot's pick. The person takes one with a click or plays their own.
 - **Undo and redo:** any move can be taken back (a night's setup included) and played again, in every mode and once the game is over. It corrects a move mis-entered from the board, and steps back and forth through a game to study it. Playing another move instead forgets the moves taken back.
   - **One pair of buttons:** the desktop client has one Undo and one Redo, drawn as the usual curved arrows. While a night's setup is being clicked in, Undo takes back its choices one at a time; with none made, Undo and Redo reach the moves, a night's setup being one move.
-  - **Keys:** each button's key is set in `server/ui/client/keys.toml`: u undo, r redo, space the next move, p pause, b the belief overlay, escape cancel, c and n a search's or arrest's result (a clue or a catch, or nothing), 1 to 5 the Time of the Crime.
+  - **Keys:** each button's key is set in `ui/client/keys.toml`: u undo, r redo, space the next move, p pause, b the belief overlay, escape cancel, c and n a search's or arrest's result (a clue or a catch, or nothing), 1 to 5 the Time of the Crime.
   - **Space is the likely next move:** the suggested move (its own button when it is one, such as declaring the escape), Jack's normal move when he is reported from the board (the most common report), a step of a paused watched game, or confirming a night's setup. A whole police round can be entered from the keyboard.
   - **Search or arrest by click:** a left click on a spot searches it and a right click arrests there, said under the prompt while an arrest is allowed: searches are far more common, so they take no extra choice.
   - **What to tell the police:** when the police are mirrored, a search's or arrest's answer ("Tell them: nothing at spot 68") is shown large at the top of the panel until the next entry.
@@ -554,7 +554,7 @@ What a change means for training:
 - **Order of work:**
   1. The play sessions (server): **built**.
   2. The desktop client: **built**; to tune with the user.
-  3. The web client, brought up to the current rules: coach and alley moves, declaring, the search and arrest flow. Its server side is **built**: one session per room, a `play` event taking any legal move and a `commands` list of them (`server/app.py`, `server/web/`).
+  3. The web client, brought up to the current rules: coach and alley moves, declaring, the search and arrest flow. Its server side is **built**: one session per room, a `play` event taking any legal move and a `commands` list of them (`api/app.py`, `api/`).
   4. Online play.
 
 ## 13. Later
@@ -685,6 +685,6 @@ Where the ideas come from: the plain idea first, then the sources. ★ = start h
 
 ## Appendix D. Operating the runs
 
-How to run, follow and continue the training is in the [training manual](training-manual.md): the commands and `server/config/`, the training machine, a league built on an earlier one's picks, the progress reports, TensorBoard, experiments, and Docker.
+How to run, follow and continue the training is in the [training manual](training-manual.md): the commands and their config files, the training machine, a league built on an earlier one's picks, the progress reports, TensorBoard, experiments, and Docker.
 
-**The game server in Docker** (`make docker-server`, from the same `server/Dockerfile` as the training image): gunicorn with Flask-SocketIO in threading mode, one worker (the games live in its memory) with many threads. Each room's game is a play session (people at the web client play both sides) behind its own lock. `make docker-up` runs the whole game (server and client) with docker compose.
+**The game server in Docker** (`make docker-server`, from the same `Dockerfile` as the training image): gunicorn with Flask-SocketIO in threading mode, one worker (the games live in its memory) with many threads. Each room's game is a play session (people at the web client play both sides) behind its own lock. `make docker-up` runs the whole game (server and client) with docker compose.

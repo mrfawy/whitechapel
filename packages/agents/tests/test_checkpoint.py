@@ -33,6 +33,17 @@ def test_a_checkpoint_file_keeps_its_keys(tmp_path):
     assert shape == ("chaser", "gat", 8, 1, 0, 2) and saved["meta"] == {"run": "r"}
 
 
+def test_a_critic_of_its_own_shape_is_saved_apart_and_loads_back(tmp_path):
+    path = tmp_path / "ck.pt"
+    network = NetworkSpec(NetworkKind.gnn, hidden=8, layers=1, critic=NetworkSpec(NetworkKind.mlp, hidden=16))
+    Checkpoint.new(GAME, ToySide.runner, network, {}).save(path)
+    saved = torch.load(path)
+    assert saved["criticNet"] == {"net": "mlp", "hidden": 16, "layers": 0, "head": 0, "headLayers": 2}
+    loaded = Checkpoint.load(path)
+    assert loaded.network == network
+    loaded.networks(GAME)  # the weights fit the shapes they load into
+
+
 def test_the_small_heads_keep_their_weights_names_and_a_checkpoint_without_a_head_has_them(tmp_path):
     # checkpoints saved before the head width (Whitechapel's fast2) load into the same modules
     small = Checkpoint.new(GAME, ToySide.chaser, NetworkSpec(NetworkKind.gnn, hidden=8, layers=1), {})

@@ -70,12 +70,14 @@ class LeagueConfig:
     curriculumShare: float = option(0.5, "share of a struggling main exploiter's games against past mains")
     exploiterTimeout: int = option(2, "runs after which a main exploiter joins and resets anyway")
     leagueResetChance: float = option(0.25, "chance a league exploiter resets to the base network after it joins")
-    progressPlots: bool = option(True, "draw the progress plots in TensorBoard every generation")
+    progressPlots: bool = option(
+        True, "draw the progress plots every generation: in TensorBoard, and the report in report/"
+    )
 
     @property
     def folder(self) -> Path:
-        """Where everything the league uses and makes lives: its registry and
-        report, base/, imports/, runs/ and deploy/ (so a league is one folder)."""
+        """Where everything the league uses and makes lives: its registry,
+        base/, imports/, runs/, report/ and deploy/ (so a league is one folder)."""
         return self.location if self.location is not None else paths.LEAGUES / self.name
 
     def basePath(self, side: Side) -> Path:
@@ -90,6 +92,11 @@ class LeagueConfig:
     def runsFolder(self) -> Path:
         """Its training runs' checkpoints, one folder per run."""
         return self.folder / "runs"
+
+    @property
+    def reportFolder(self) -> Path:
+        """Its report, rewritten every generation: the progress plots, summary.txt."""
+        return self.folder / "report"
 
     @property
     def deployFolder(self) -> Path:

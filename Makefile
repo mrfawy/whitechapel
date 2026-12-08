@@ -75,7 +75,7 @@ tensorboard-stop: ## Stop the background TensorBoard
 train: tensorboard ## One side against a frozen opponent (packages/train/config/train.toml)
 	$(RUN) whitechapel.train.train --config packages/train/config/train.toml $(ARGS)
 
-league: tensorboard ## The warm-up if it isn't made, then the league (packages/train/config/league.toml); resumes where it stopped
+league: tensorboard ## The whole league (packages/train/config/league.toml): its warm-up if it isn't made, then its generations; resumes where it stopped
 	$(RUN) whitechapel.train.league --config packages/train/config/league.toml $(ARGS)
 
 warmup: ## Only the league's warm-up (packages/train/config/league.toml)

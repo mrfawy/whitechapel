@@ -2,14 +2,18 @@
 the one packages/train/config/network_select.toml describes, `make network-select ARGS=--report`
 prints its report. It resumes where it stopped.
 
-Each side's candidates are every combination of the values its table ([jack]
-or [police] in Whitechapel: the side's value) lists (a single value is the same
-for every candidate):
+Each side's candidates are every combination of the values its tables list
+([jack.actor] and [jack.critic] in Whitechapel: the side's value, then the
+network). A single value is the same for every candidate, and a critic key left
+out takes each candidate's actor value:
 
-    [police]
+    [police.actor]
     layers = [2, 3]
     hidden = [64, 128]
     head-width = 64
+
+    [police.critic]
+    hidden = 32        # every candidate's critic 32 wide, its other keys the actor's
 
     make network-select                  # packages/train/config/network_select.toml
     make network-select ARGS=--report
@@ -25,6 +29,7 @@ from whitechapel.core.game import Game
 from whitechapel.train import paths
 from whitechapel.train.console import logToConsole, logToFile
 from whitechapel.train.game_option import addGameOption, gameOf
+from whitechapel.train.network_arguments import FIELDS, ROLES
 from whitechapel.train.network_select.candidate_grid import candidateGrid
 from whitechapel.train.network_select.network_select import NetworkSelect
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
@@ -68,19 +73,30 @@ def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--parallel", type=int, default=d.parallel, help="training runs at a time")
     p.add_argument("--learning-rate", type=float, default=d.learningRate, help="PPO's step size")
     for side in game.sides:
-        whose = f"the {side.value} candidates'"
-        flag = f"--{side.value}-"
-        p.add_argument(
-            flag + "net",
-            nargs="+",
-            choices=[kind.value for kind in NetworkKind],
-            default=[NetworkSpec().kind.value],
-            help=f"{whose} kinds",
-        )
-        p.add_argument(flag + "layers", nargs="+", type=int, default=[None], help=f"{whose} message-passing layers")
-        p.add_argument(flag + "hidden", nargs="+", type=int, default=[None], help=f"{whose} widths")
-        p.add_argument(flag + "head-width", nargs="+", type=int, default=[None], help=f"{whose} head widths")
-        p.add_argument(flag + "head-layers", nargs="+", type=int, default=[None], help=f"{whose} head layers")
+        for role in ROLES:
+            whose = f"the {side.value} candidates' {role}s'"
+            flag = f"--{side.value}-{role}-"
+            actor = role == "actor"
+            p.add_argument(
+                flag + "net",
+                nargs="+",
+                choices=[kind.value for kind in NetworkKind],
+                default=[NetworkSpec().kind.value] if actor else [None],
+                help=f"{whose} kinds",
+            )
+            for name, text in (
+                ("layers", "message-passing layers"),
+                ("hidden", "widths"),
+                ("head-width", "head widths"),
+                ("head-layers", "head layers"),
+            ):
+                p.add_argument(
+                    flag + name,
+                    nargs="+",
+                    type=int,
+                    default=[None],
+                    help=f"{whose} {text}" + ("" if actor else " (default: the actor's)"),
+                )
     p.add_argument("--report", action="store_true", help="print the report so far, and run nothing")
     return parseWithConfig(p, argv)
 
@@ -90,12 +106,7 @@ def configOf(game: Game, args: argparse.Namespace) -> NetworkSelectConfig:
         candidate
         for side in game.sides
         for candidate in candidateGrid(
-            side,
-            getattr(args, f"{side.value}_net"),
-            getattr(args, f"{side.value}_layers"),
-            getattr(args, f"{side.value}_hidden"),
-            getattr(args, f"{side.value}_head_width"),
-            getattr(args, f"{side.value}_head_layers"),
+            side, *({field: getattr(args, f"{side.value}_{role}_{field}") for field in FIELDS} for role in ROLES)
         )
     )
     return NetworkSelectConfig(

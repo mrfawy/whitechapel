@@ -43,26 +43,36 @@ Long runs go on the training machine. Your own machine is for short checks, warm
 
 ## 3. Setting up a league
 
-A league is described by `packages/train/config/league.toml`. Each key is a flag of the league command without its dashes, and `[jack]` and `[police]` tables prefix their keys (`net` under `[jack]` is `--jack-net`). A key left out takes its default. `make league ARGS=--help` lists every key with its default.
+A league is described by `packages/train/config/league.toml`, and **one command runs all of it**: `make league` (here) or `make remote-league` (on the training machine) makes the warm-up if it isn't made (imitation, then training against the bots), then runs the league's `generations` and stops. Each key is a flag of the league command without its dashes, and a table prefixes its keys (`net` under `[jack.actor]` is `--jack-actor-net`). A key left out takes its default. `make league ARGS=--help` lists every key with its default.
 
 ```toml
 name = "fast3"              # the league's folder: training/leagues/fast3/
-curriculum = "copy-fast1"   # the warm-up: training/curricula/copy-fast1/
-envs = 3                    # worker processes per training run (srv: 3, see below)
+generations = 10            # then it stops
+curriculum = "copy-fast1-gnn2x128h128"  # the warm-up: training/curricula/<name>/
+parallel-runs = 1           # training runs at a time (srv: see below)
+envs = 5                    # worker processes per training run (srv: see below)
 imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
 
-[jack]                      # the warm-up's new Jack network
+[jack.actor]                # the warm-up's new Jack: the network that plays
 net = "gnn"                 # gnn, gat or mlp (rl-review section 3)
 layers = 2                  # message-passing layers
-hidden = 32                 # width
-# head-width = 64           # the heads' width (left out: the small heads)
-# head-layers = 3            # a wide head's hidden layers (left out: 2)
+hidden = 128                # width
+head-width = 128            # the heads' width (left out: the small heads)
+# head-layers = 3           # a wide head's hidden layers (left out: 2)
 
-[police]
+[jack.critic]               # the network that judges positions while PPO trains
+# hidden = 32               # a key left out takes the actor's value
+
+[police.actor]
 net = "gnn"
-layers = 3
-hidden = 64
+layers = 2
+hidden = 128
+head-width = 128
+
+[police.critic]
 ```
+
+**Actor and critic:** PPO trains two networks per side. The actor chooses the moves, and it is the network that plays once training ends. The critic estimates how good a position is, and PPO uses it only to judge the actor's moves while training. Each has its own `[<side>.actor]` or `[<side>.critic]` table with the same keys. The critic takes the actor's shape unless its table says otherwise, so an empty `[<side>.critic]` means "the same as the actor". A checkpoint records both shapes, so a league, a showdown or the board loads it whatever the shapes are.
 
 **The keys you'll set most:**
 
@@ -70,17 +80,18 @@ hidden = 64
 |---|---|---|
 | `name` | | the league. A **new name starts a new league; the same name resumes it.** |
 | `curriculum` | | the warm-up the league starts from, made first if it isn't yet |
-| `[jack]`, `[police]` | gnn, 3 layers, 64 wide | the warm-up's new networks, each side its own shape |
+| `[jack.actor]`, `[police.actor]` | gnn, 3 layers, 64 wide | the warm-up's new actors, each side its own shape |
+| `[jack.critic]`, `[police.critic]` | the actor's | the warm-up's new critics |
 | `imports` | none | checkpoints that join the league (section 4 below) |
 | `envs` | 7 | worker processes per training run |
-| `generations` | 0 (forever) | how many generations to run before stopping |
+| `generations` | 0 (forever) | the league's length: it stops once this many are done, and a resumed league runs only the ones it lacks |
 | `main-budget` | 150,000 | decisions per main's training run |
 | `budget` | 50,000 | decisions per exploiter's training run |
 | `learning-rate` | 3e-4 | PPO's step size in every run |
 
 The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless an experiment calls for a change (rl-review sections 6 and 7).
 
-**On `srv`, use `envs = 3`.** The league trains two runs side by side, and one league with 7 workers per run takes about 11 of srv's 14 GB. srv runs one league or network selection at a time.
+**On `srv`, fit the runs to its 15 GB** with `parallel-runs` (runs at a time) and `envs` (each run's workers, about 0.5 GB each, plus as many again for its evaluation games). Two 64-wide learners (`gnn2x64h64`) with 3 workers each peak at 12 GB; one 128-wide police learner (`gnn2x128h128`) with 6 workers peaks at 10.9 GB, so a 128-wide league trains one run at a time with 5. A 256-wide police learner alone takes up to 6.4 GB. srv runs one league or network selection at a time.
 
 **A fast league, to check the pipeline:** small networks on both sides (`net = "gnn"`, `layers = 2`, `hidden = 32`) and the default budgets. The warm-up takes about 20 minutes a side on 8 cores; on srv a generation of the small networks takes about 2 hours.
 
@@ -102,7 +113,8 @@ This is how a new league builds on what an old one learned: the old league's dep
    - a new `name`;
    - a **new `curriculum` name** (a warm-up already made is never made again, see section 9);
    - `imports` = the two picks: `["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]` (paths are relative to the repository's root);
-   - the new networks' shapes under `[jack]` and `[police]`.
+   - the new networks' shapes under `[jack.actor]` and `[police.actor]` (and `[jack.critic]`, `[police.critic]` for a critic of another shape);
+   - `generations`, the league's length.
 3. **Make the warm-up here** (optional, but it's faster here than on srv):
    ```bash
    make warmup
@@ -122,6 +134,12 @@ imitate-import-fast1-police: PASSED, 85% against evasive, shortest_path, wander,
 A copy passes at 80% of its teacher's win rate. A copy that fails isn't a good base network: the league would start below where the old one ended.
 
 ## 5. Running it
+
+**One command, start to end:** set `packages/train/config/league.toml`, then run `make remote-league` (or `make league` here). It makes the warm-up, runs the generations and stops. While it runs, after every generation, it rewrites two folders in `training/leagues/<name>/`:
+- `report/`: `summary.txt` (the verdict and the standings) and the progress plots (section 6);
+- `deploy/`: each side's pick so far (`jack.pt`, `police.pt` and `pick.txt`), ready to play (section 7).
+
+At the end, the log's last line says where the pick and the report are.
 
 **On the training machine:**
 
@@ -158,8 +176,9 @@ jack:   rating  weight   worst  role
 - **worst:** its lowest win rate against any opponent it has played. The deployment pick is the main with the highest one.
 - **role:** main, main_exploiter, league_exploiter, import or bot. Jack's numbers are Jack's win rates; the police's are the police's.
 
-**2. The report:** `make remote-report` draws the progress plots on the training machine and copies them into `training/leagues/<name>/report/` (`make league-report` for a league here). It prints a summary, also saved as `report/summary.txt`:
+**2. The report:** the league rewrites `training/leagues/<name>/report/` after every generation: the progress plots, and `summary.txt` with the summary, the verdict and the standings. `make remote-report` copies it (and `deploy/`) from the training machine into the same folder here; `make league-report` redraws it for a league here. The summary:
 ```
+after 9 generations
 jack: main against its fixed pool 49% [42%, 56%] in generation 9, 38% in generation 6 (risen beyond noise); exploitability -18%; 100% of its Nash mix on the last 3 generations
 police: main against its fixed pool 96% [93%, 97%] in generation 9, 92% in generation 6 (risen beyond noise); exploitability -9%; 100% of its Nash mix on the last 3 generations
 verdict: still learning
@@ -201,16 +220,25 @@ That difference is the run's **gain**. Two 100-game evaluations differ by up to 
 Separate from leagues: a network selection compares candidate networks for both sides by playing them against each other, before a league commits to one (rl-review "Where we are"). It's described by `packages/train/config/network_select.toml`:
 
 - `name`: its folder, `training/network_selections/<name>/`. The same name resumes it; other candidates need a new name.
-- `[jack]` and `[police]`: the candidates, every combination of the values listed (`layers = [2, 3]` with `hidden = [64, 128]` is 4 candidates), with the keys of `league.toml`'s tables.
+- `[jack.actor]` and `[police.actor]`: the candidates, every combination of the values listed (`layers = [2, 3]` with `hidden = [64, 128]` is 4 candidates), with the keys of `league.toml`'s tables. `[jack.critic]` and `[police.critic]` list critic values the same way and multiply the candidates; a critic key left out takes each candidate's actor value.
 - `imports`: a side's import is its candidates' teacher in the warm-up (its bot without one).
 - `games`: per pairing of the payoff matrix. `budget`: decisions every candidate still in trains each round. `epsilon`: the share of each side's opponent mix spread evenly over its candidates.
 - `finalists` and `drop-after`: a candidate clearly behind its side's best `drop-after` rounds in a row is dropped, down to `finalists` a side.
 - `max-rounds`, `stable-below` and `stable-rounds`: when the rounds end. `seed`: the master seed.
-- `envs` and `parallel`: worker processes per training run, and runs at a time (srv: 3 and 2).
+- `envs` and `parallel`: worker processes per training run, and runs at a time. On srv, 4 and 1: a 256-wide police learner takes up to 6.4 GB, and two of them side by side ran srv's 14 GB out.
 
 The cost grows with the candidates: each needs its warm-up copy (most of an hour on srv), round 0 plays every Jack against every police candidate, and every candidate trains in each round until it is dropped. List fewer values, or a smaller `budget`, to keep the first rounds short.
 
-Its folder holds `report.txt` (each candidate's win rate against the other side's Nash mix round by round, its Nash share or when it was dropped, its training so far), the payoff matrix and mixes of each round (`rounds/`), each training (`training/`), and every candidate's checkpoint after every round it trained (`checkpoints/`).
+Its folder holds `report.txt`, the payoff matrix and mixes of each round (`rounds/`), each training (`training/`), and every candidate's checkpoint after every round it trained (`checkpoints/`). The report gives, per candidate:
+- its win rate against the other side's Nash mix, round by round;
+- the mean over the rounds after training, with its margin. A single round is noisy, so the candidates are ranked by this mean;
+- its Nash share, or when it was dropped;
+- its training so far, and its minutes per round.
+
+Under each side's table, one line answers the selection's question: which candidates the rounds can't tell from the best, and the cheapest of them to train. When nobody is clearly better, that cheapest one is the pick, e.g.
+```
+police: level with the best (police-3) on the mean of 4 rounds: police-1, police-2, police-3, police-4; the cheapest of them: police-1 (gnn2x64h64, 42 minutes a round)
+```
 
 | Command | What it does |
 |---|---|
@@ -221,10 +249,10 @@ Its report on the training machine: `training/network_selections/<name>/report.t
 
 ## 9. Pitfalls
 
-- **A warm-up is made once.** A side whose network exists in `curricula/<name>/` is never made again, even if `[jack]` or `[police]` changed. A new shape needs a new `curriculum` name.
+- **A warm-up is made once.** A side whose network exists in `curricula/<name>/` is never made again, even if its `[<side>.actor]` or `[<side>.critic]` changed. A new shape needs a new `curriculum` name.
 - **A league's name is its identity.** The same name resumes the league with the settings the file has now; a new name starts from nothing. Don't reuse a name for a different league.
 - **Don't `make remote-push` while a league runs there.** Stop it, push, then `make remote-league`.
-- **One league or network selection at a time on srv,** with `envs = 3`.
+- **One league or network selection at a time on srv,** a league with `envs = 3`, a network selection with `envs = 4` and `parallel = 1`.
 - **Imports must exist on the machine that runs the league,** at the paths `league.toml` names (relative to the repository's root, where the commands run).
 - **A league can't start without its warm-up:** a network with random weights doesn't learn against the league's opponents (rl-review section 10).
 - **Compare at equal experience:** two leagues are compared after the same warm-up and the same number of generations, not after the same time.

@@ -12,6 +12,7 @@ from whitechapel.core.side import Side
 from whitechapel.train import paths, train
 from whitechapel.train.imports import importName
 from whitechapel.train.league import matches, runs
+from whitechapel.train.league.deployment import export
 from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.exploitation import exploited, struggling
 from whitechapel.train.league.league_config import LeagueConfig
@@ -24,6 +25,7 @@ from whitechapel.train.league.mixes import MIN_WEIGHT, curriculumWeights, exploi
 from whitechapel.train.league.models import BestResponse, Generation, Player, PlayerKind, Role
 from whitechapel.train.league.policy_maker import PolicyMaker
 from whitechapel.train.league.progress import pool
+from whitechapel.train.league.progress_plots import writeReport
 from whitechapel.train.league.pruning import pruned
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.run_job import RunJob
@@ -64,6 +66,8 @@ class League:
          `maxNetworks` networks (only those outside the Nash mix for
          `pruneAfter` generations, lowest rated first; never the bots, the
          imports, the latest main or either exploiter's latest snapshot); solve again
+      6. the results so far: the deployment pick to deploy/ and, with
+         `progressPlots`, the report (plots, summary and standings) to report/
     The runs of a step don't depend on each other, so they train side by side
     (`parallelRuns` at a time): the two mains, then all four exploiters, whose
     probes come before their runs and check matches after.
@@ -177,6 +181,15 @@ class League:
         log.info(f"generation {generation.id} done: {self.first.value}'s equilibrium win rate {equilibrium.value:.0%}")
         log.info(standings(self.registry, self.game.sides))
         curves.record(self.registry, generation.id, equilibrium, self._table())
+        self._results()
+
+    def _results(self):
+        """What a person looks at while the league runs: each side's deployment
+        pick, and the report, rewritten every generation."""
+        log.info(export(self.registry, self.game.sides, self.config.deployFolder))
+        if self.config.progressPlots:
+            writeReport(self.game, self.registry, self.config.reportFolder)
+            log.info(f"report: {self.config.reportFolder}")
 
     def _trained(self, generation: Generation, side: Side, role: Role) -> bool:
         response = self.registry.response(generation.id, side, role)

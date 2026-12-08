@@ -19,7 +19,10 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     ((config, generations),) = runs
     [(curriculum, networks, imports, _)] = warmUps
     assert generations == 1 and curriculum and imports == config.imports
+    assert (config.parallelRuns, config.envs) == (1, 5)  # one 128-wide run at a time fits srv
     assert set(networks) == set(Side)
+    # twice the network arch-3 chose, for the actor and the critic of both sides
+    assert {network.name for network in networks.values()} == {"gnn2x128h128"}
     folder = tmp_path / "leagues" / config.name
     assert (folder / "league.toml").read_text() == file.read_text()
     assert (folder / "league.log").exists()

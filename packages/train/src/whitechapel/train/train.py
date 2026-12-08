@@ -110,7 +110,7 @@ def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
         default=steps.learningRate,
         help="PPO's step size (Adam): how far each update moves the network",
     )
-    addNetworkArguments(p, "the new network's")
+    addNetworkArguments(p, "the new player's")
     p.add_argument(
         "--init",
         default=None,

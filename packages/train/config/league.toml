@@ -17,6 +17,9 @@ curriculum = "copy-fast1-gnn2x128h128"  # the warm-up: training/curricula/<name>
 parallel-runs = 1  # one run at a time: a 128-wide learner needs most of srv's 15 GB
 envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room for the league itself
 budget = 100_000  # each exploiter's run: fast1's 50k exploiters seldom beat the mains, and these networks are 4 times as wide
+# from the rest of generation 6 on: after 5 generations Jack learned and the police didn't, so only the police
+# trains, against Jack's players as they are (doc/rl-review.md, "Where we are")
+skip-side = "jack"
 # fast1's picks: the warm-up's teachers, and players in the population
 imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
 

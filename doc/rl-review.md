@@ -39,7 +39,12 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   - **The rankings changed every round.** A single round's ±10 margin was larger than the differences, so nothing was dropped and the Nash mixes never settled.
   - **Width doesn't pay:** a 256-wide network took 3 (Jack) to 4 (police) times as long to train as a 64-wide one, for at most 2 points.
   - **The selection's report now says this itself:** per side, the candidates level with the best on their mean, and the cheapest of them.
-- **Next: `fast3`** (`packages/train/config/league.toml`, `make remote-league`): `fast1`'s picks as its imports and teachers, both sides' actors and critics twice `arch-3`'s choice (`gnn2x128h128`), one run at a time on srv, exploiters trained 100k decisions a run, 10 generations. The one command makes the warm-up, runs the generations and stops. After every generation it rewrites the league's `report/` (the verdict, the standings, the plots) and `deploy/` (the picks so far).
+- **`fast3`: Jack learned, the police didn't, over 5 generations.** Both sides' actors and critics twice `arch-3`'s choice (`gnn2x128h128`), `fast1`'s picks as imports and teachers, exploiters trained 100k decisions a run, one run at a time on srv (`packages/train/config/league.toml`).
+  - **Jack:** its equilibrium win rate was 27% after generation 1 and 40–43% from generation 2 on; its mains of generations 2–5 rate 42% against the police's Nash mix.
+  - **The police:** its mains rate 50–58% against Jack's Nash mix, no better than its generation-1 main or the heuristic bot (both 58%). Its exploiters gained in every run, while its mains held or lost ground within theirs (generation 4's: 61% to 49% against its opponents).
+  - **The verdict after generation 5 was stalling:** on both sides the best of the last 3 generations rates level with the best older player (Jack 42%, police 58%).
+  - **The picks then** (a copy in `models/fast3/deploy/`): Jack, generation 4's main (worst case 30%); the police, generation 1's main (worst case 53%).
+- **Next: `fast3` goes on with Jack skipped** (`skip-side = "jack"`, `make remote-league`): does the police learn once Jack's players hold still? From the rest of generation 6 to generation 10 only the police trains (a main and two exploiters a generation, about 8–9 hours), against Jack's population as generation 6 left it. The report's verdict and the police main against its fixed pool (the Jack bots and `fast1`'s Jack) answer it.
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
 
@@ -315,6 +320,13 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 **Generation 1:** all six learners start from their side's base network; the population starts with the bots and the imports.
 
 **Why whole budgets and last snapshots:** the first league stopped runs as soon as they cleared a low hurdle. Most trained a fifth of their budget, and over half its "new" networks were copies of their parents (section 10).
+
+**Training one side (`skipSide`):** a league can skip one side's turns, as if that side trained with a budget of zero. The league's rules stay the same; what follows from the zero budget:
+- **It trains no main and no exploiter,** and its players neither join nor are pruned: a run that hands back the network it started from would only add copies of it. The other side trains against a population that holds still, while matches, the Nash mix, ratings, the report and the picks go on as usual.
+- **Its main is its deployment pick.** The other side's main plays the skipped side's main in self-play, and the other side's main exploiter targets it. With no new main, the newest is no better than the others, so its main is the one hardest to beat: the deployment pick, chosen again after every generation. The learner chases it for as many generations as it takes, and if it catches it, the pick and the target move on.
+- **The Nash mix is still re-solved every generation,** so the skipped side's mix shifts towards whichever of its players still trouble the learner.
+
+It tests whether a side that stalls in self-play learns when its opponents stop moving.
 
 **Unattended by design:** every step is recorded as it happens: each run, probe, check match and reset decision, each snapshot joining, each match. After a crash or reboot the league resumes where it stopped and never redoes finished work. It runs for days without anyone watching, until stopped.
 

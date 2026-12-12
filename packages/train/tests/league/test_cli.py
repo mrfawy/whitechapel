@@ -72,6 +72,19 @@ def test_cli_sets_the_base_networks_roles_shares_and_thresholds(tmp_path, monkey
     assert on.leagueExploiters
 
 
+def test_cli_skips_one_side_of_the_game_and_refuses_another_name(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    runs = []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    main(["--name", "chasers", "--skip-side", "runner"])
+    main(["--name", "both"])
+    (skipping, _), (both, _) = runs
+    assert skipping.skipSide == "runner" and both.skipSide is None  # by default both sides train
+    with pytest.raises(SystemExit):
+        main(["--name", "neither", "--skip-side", "jack"])
+    assert "--skip-side jack: not a side of toy; choose one of runner, chaser" in capsys.readouterr().err
+
+
 def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_networks(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")

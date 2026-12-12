@@ -97,6 +97,9 @@ def main(argv: list[str] | None = None) -> None:
             valueType = str if default is None else type(default)  # a checkpoint, or none
             p.add_argument(flag, type=valueType, default=default, dest=f.name, help=text)
     args = parseWithConfig(p, argv)
+    sides = [side.value for side in game.sides]
+    if args.skipSide is not None and args.skipSide not in sides:
+        p.error(f"--skip-side {args.skipSide}: not a side of {game.name}; choose one of {', '.join(sides)}")
     bases = {side.value: getattr(args, baseDest(side)) for side in game.sides}
     if args.curriculum is not None:
         if any(base is not None for base in bases.values()):

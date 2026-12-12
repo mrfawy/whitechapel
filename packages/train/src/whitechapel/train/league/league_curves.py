@@ -33,11 +33,16 @@ class LeagueCurves:
     def record(self, registry: Registry, generation: int, equilibrium: Equilibrium, table: MetaGame) -> None:
         """The curves at the end of `generation`, from its equilibrium and table."""
         g, w, sides = generation, self.writer, self.game.sides
-        # how much each new main gains on the mix it trained against (half its games)
+        mains = {side: registry.latestChampion(side, Role.main) for side in sides}
+        # how much each new main gains on the mix it trained against (half its games); a skipped side has no new main
         startMix = registry.startMix(g)
         gains = {}
         if startMix:
-            gains = {side: table.gain(self._latest(registry, side, Role.main), startMix) for side in sides}
+            gains = {
+                side: table.gain(main, startMix)
+                for side, main in mains.items()
+                if main is not None and main.generation == g
+            }
         # PSRO's exploitability: how much each league exploiter, a pure best response, gains on that mix
         exploits = dict(
             zip(
@@ -64,24 +69,25 @@ class LeagueCurves:
                 if response is not None and response.run is not None:
                     w.add_scalar(f"train/{side.value}_{role.tag}_rate", response.lastRate, g)
                     w.add_scalar(f"train/{side.value}_{role.tag}_random_rate", response.randomRate, g)
-            main = self._latest(registry, side, Role.main)
-            w.add_scalar(f"main/{side.value}_rating", equilibrium.ratings[side.value][main.id], g)
-            w.add_scalar(f"main/{side.value}_worst_case", table.worstCase(main), g)
-            for opponent in table.opponents(main):
-                if opponent.kind == PlayerKind.bot:  # the yardstick: comparable whatever the population holds
-                    w.add_scalar(f"yardstick/{side.value}_vs_{opponent.name}", table.winRate(main, opponent), g)
-            if gains:
+            main = mains[side]
+            if main is not None:  # a skipped side may never have had one
+                w.add_scalar(f"main/{side.value}_rating", equilibrium.ratings[side.value][main.id], g)
+                w.add_scalar(f"main/{side.value}_worst_case", table.worstCase(main), g)
+                for opponent in table.opponents(main):
+                    if opponent.kind == PlayerKind.bot:  # the yardstick: comparable whatever the population holds
+                        w.add_scalar(f"yardstick/{side.value}_vs_{opponent.name}", table.winRate(main, opponent), g)
+                point = strength(self.game, registry, totals, main)
+                if point.games:  # the fixed pool: the other side's bots and imports
+                    w.add_scalar(f"strength/{side.value}_main", point.rate, g)
+            if side in gains:
                 w.add_scalar(f"psro/{side.value}_main_gain", gains[side], g)
             if exploits[side] is not None:
                 w.add_scalar(f"psro/{side.value}_exploitability", exploits[side], g)
-            point = strength(self.game, registry, totals, main)
-            if point.games:  # the fixed pool: the other side's bots and imports
-                w.add_scalar(f"strength/{side.value}_main", point.rate, g)
             self._exploiters(registry, g, side)
         found = [gain for gain in exploits.values() if gain is not None]
         if len(found) == 2:  # NashConv: both best responses' gains (the mains' without league exploiters)
             w.add_scalar("psro/nash_conv", sum(found), g)
-        elif gains:
+        elif len(gains) == 2:
             w.add_scalar("psro/nash_conv", sum(gains.values()), g)
         if self.plots:
             for name, figure in progressFigures(
@@ -109,10 +115,3 @@ class LeagueCurves:
         league = registry.response(g, side, Role.leagueExploiter)
         if league is not None and league.lastRate is not None:
             w.add_scalar(f"exploit/{side.value}_league_exploiter_vs_mix", league.lastRate, g)
-
-    @staticmethod
-    def _latest(registry: Registry, side: Side, role: Role):
-        champion = registry.latestChampion(side, role)
-        if champion is None:
-            raise ValueError(f"no {side.value} {role.value} has joined yet")
-        return champion

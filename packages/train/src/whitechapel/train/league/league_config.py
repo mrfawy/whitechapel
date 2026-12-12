@@ -61,6 +61,9 @@ class LeagueConfig:
     verificationShare: float = option(
         0.15, "... against the other side's past mains and main exploiters it does worse against than the mix"
     )
+    skipSide: str | None = option(
+        None, "a side that doesn't train: its turns are skipped and its players stay as they are (none: both train)"
+    )
     mainExploiters: bool = option(True, "train a main exploiter per side every generation")
     leagueExploiters: bool = option(True, "train a league exploiter per side every generation")
     exploitGap: float = option(

@@ -12,7 +12,7 @@ from whitechapel.core.side import Side
 from whitechapel.train import paths, train
 from whitechapel.train.imports import importName
 from whitechapel.train.league import matches, runs
-from whitechapel.train.league.deployment import export
+from whitechapel.train.league.deployment import deploymentScores, export
 from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.exploitation import exploited, struggling
 from whitechapel.train.league.league_config import LeagueConfig
@@ -68,6 +68,13 @@ class League:
          imports, the latest main or either exploiter's latest snapshot); solve again
       6. the results so far: the deployment pick to deploy/ and, with
          `progressPlots`, the report (plots, summary and standings) to report/
+    With `skipSide`, that side's turns are skipped: it trains no main and no
+    exploiter, and none of its players joins or is pruned, so the other side
+    trains against a population that holds still. Its main, which the other
+    side's main plays in self-play and its main exploiter targets, is then its
+    deployment pick: with no new main, the latest is no better than the others,
+    and the pick is the one hardest to beat. Matches, the Nash mix and the
+    results go on as usual.
     The runs of a step don't depend on each other, so they train side by side
     (`parallelRuns` at a time): the two mains, then all four exploiters, whose
     probes come before their runs and check matches after.
@@ -94,10 +101,15 @@ class League:
         self.first, self.second = game.sides
         self.trainer, self.playMatches = trainer, playMatches
         self.makePolicy: PolicyMaker = makePolicy or functools.partial(agents.makePolicy, game)
+        skipped = game.side(config.skipSide) if config.skipSide is not None else None
+        self.training: list[Side] = [side for side in game.sides if side != skipped]  # the sides that take turns
 
     def run(self, generations: int = 0):
         """Run `generations` generations (0: forever)."""
         self.bootstrap()
+        if len(self.training) < len(self.game.sides):
+            skipped = ", ".join(s.value for s in self.game.sides if s not in self.training)
+            log.info(f"{skipped} is skipped: its players stay as they are")
         with LeagueCurves(self.game, paths.TB_LOGS / f"league-{self.config.name}", self.config.progressPlots) as curves:
             done = 0
             while generations == 0 or done < generations:
@@ -143,11 +155,11 @@ class League:
         self._trainAll(
             [
                 self._mainJob(generation, side, self._startMix(generation))
-                for side in self.game.sides
+                for side in self.training
                 if not self._trained(generation, side, Role.main)
             ]
         )
-        for side in self.game.sides:
+        for side in self.training:
             self._join(generation, side, Role.main)
         # the exploiters measure themselves against the new mains: their matches come first
         self._playMissing()
@@ -161,12 +173,12 @@ class League:
         ]
         jobs = []
         for role in roles:
-            for side in self.game.sides:
+            for side in self.training:
                 if not self._trained(generation, side, role):
                     jobs.append(self._exploiterJob(generation, side, role))
         self._trainAll(jobs)
         for role in roles:
-            for side in self.game.sides:
+            for side in self.training:
                 if role == Role.exploiter:
                     self._judgeMainExploiter(generation, side)
                 else:
@@ -174,7 +186,7 @@ class League:
         self._playMissing()
         self._playPool()
         self._playSupport(self._solveAndStore())
-        for side in self.game.sides:
+        for side in self.training:
             self._prune(side, self._solveAndStore(), generation)
         equilibrium = self._solveAndStore()
         self.registry.finishGeneration(generation.id, equilibrium.value)
@@ -223,7 +235,7 @@ class League:
         parent = self.registry.latestChampion(side, Role.main)
         init = self._pathOf(parent) if parent is not None else self._base(side)
         opponents = self.registry.players(side.opponent)
-        otherMain = self.registry.latestChampion(side.opponent, Role.main)
+        otherMain = self._currentMain(side.opponent)
         verification: dict[int, float] = {}
         if parent is not None:
             table = self._table()
@@ -375,8 +387,24 @@ class League:
         return parent, self._pathOfRun(last)
 
     def _newMain(self, generation: Generation, side: Side) -> Player:
-        """The side's main snapshot from this generation."""
-        return self.registry.player(self._championId(self._response(generation, side, Role.main)))
+        """The side's main snapshot from this generation; a skipped side's current main, as it trains none."""
+        if side in self.training:
+            return self.registry.player(self._championId(self._response(generation, side, Role.main)))
+        current = self._currentMain(side)
+        if current is None:
+            raise ValueError(
+                f"a main exploiter targets the other side's main, and the skipped {side.value} has none: "
+                "train without main exploiters (--no-main-exploiters)"
+            )
+        return current
+
+    def _currentMain(self, side: Side) -> Player | None:
+        """The main the other side's learners target: the side's latest, or a skipped
+        side's deployment pick (none is new, so the hardest to beat of its old ones)."""
+        if side in self.training:
+            return self.registry.latestChampion(side, Role.main)
+        scores = deploymentScores(self.registry, side)
+        return scores[0].player if scores else None
 
     def _start(
         self,

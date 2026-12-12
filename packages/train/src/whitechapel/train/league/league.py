@@ -68,6 +68,9 @@ class League:
          imports, the latest main or either exploiter's latest snapshot); solve again
       6. the results so far: the deployment pick to deploy/ and, with
          `progressPlots`, the report (plots, summary and standings) to report/
+    Each side has its own budgets, a main's and an exploiter's run: a side
+    whose task is harder can get more, and a budget of 0 freezes a side (its
+    runs happen and are evaluated as every run is, but its weights never change).
     The runs of a step don't depend on each other, so they train side by side
     (`parallelRuns` at a time): the two mains, then all four exploiters, whose
     probes come before their runs and check matches after.
@@ -437,7 +440,7 @@ class League:
         """A league run: whole games, the whole budget (a main's own), from `init`."""
         c = self.config
         seed = c.seed + 6 * generation + 2 * list(Role).index(role) + self._sideIndex(side)
-        budget = c.mainBudget if role == Role.main else c.budget
+        budget = c.mainBudget(side) if role == Role.main else c.exploiterBudget(side)
         return TrainConfig(
             side=side,
             opponentLabel=against,

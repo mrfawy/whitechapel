@@ -2,8 +2,8 @@
 that `make league` needs nothing typed: the file holds what differs from the
 defaults, and the defaults stay in the code that owns them.
 
-A key is a flag without its dashes (`main-budget = 200_000` is `--main-budget
-200000`; an underscore counts as a dash), and a [table] prefixes its keys (`net`
+A key is a flag without its dashes (`eval-games = 40` is `--eval-games
+40`; an underscore counts as a dash), and a [table] prefixes its keys (`net`
 under [jack.actor] is `--jack-actor-net`). true and false are `--flag` and `--no-flag`, and a
 list is the flag with every item. The file becomes command-line arguments that
 come before the ones typed, so a flag typed for one run wins over the file, and

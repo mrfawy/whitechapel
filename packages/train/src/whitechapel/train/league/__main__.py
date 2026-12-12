@@ -37,7 +37,7 @@ from whitechapel.train.curriculum.warm_up import warmUp
 from whitechapel.train.game_option import addGameOption, gameOf
 from whitechapel.train.league.deployment import export
 from whitechapel.train.league.league import League
-from whitechapel.train.league.league_config import LeagueConfig
+from whitechapel.train.league.league_config import EXPLOITER_BUDGET, MAIN_BUDGET, LeagueConfig
 from whitechapel.train.league.progress import summary
 from whitechapel.train.league.progress_plots import writeReport
 from whitechapel.train.league.registry import Registry
@@ -85,6 +85,21 @@ def main(argv: list[str] | None = None) -> None:
             help=f"{side.value}'s base network: the warm-up's (required unless --curriculum)",
         )
     for side in game.sides:
+        p.add_argument(
+            f"--{side.value}-main-budget",
+            type=int,
+            default=MAIN_BUDGET,
+            dest=budgetDest(side, "main"),
+            help=f"decisions per {side.value} main's training run, each generation (0: its weights never change)",
+        )
+        p.add_argument(
+            f"--{side.value}-exploiter-budget",
+            type=int,
+            default=EXPLOITER_BUDGET,
+            dest=budgetDest(side, "exploiter"),
+            help=f"decisions per {side.value} exploiter's training run, each role and generation (0: never changes)",
+        )
+    for side in game.sides:
         addNetworkArguments(p, f"the warm-up's new {side.value} player's", prefix=side.value)
     for f in options:
         flag = "--" + re.sub(r"([A-Z])", r"-\1", f.name).lower()  # evalGames -> --eval-games
@@ -106,6 +121,8 @@ def main(argv: list[str] | None = None) -> None:
     config = LeagueConfig(
         name=args.name,
         bases={value: base for value, base in bases.items() if base is not None},
+        mainBudgets={side.value: getattr(args, budgetDest(side, "main")) for side in game.sides},
+        exploiterBudgets={side.value: getattr(args, budgetDest(side, "exploiter")) for side in game.sides},
         **{f.name: getattr(args, f.name) for f in options},
     )
     if args.status or args.best or args.report:
@@ -143,6 +160,11 @@ def remaining(registry: Registry, generations: int) -> int | None:
         return 0
     left = generations - len(registry.generations(finishedOnly=True))
     return left if left > 0 else None
+
+
+def budgetDest(side: Side, kind: str) -> str:
+    """Where argparse keeps --<side>-main-budget (kind main) and --<side>-exploiter-budget."""
+    return f"{side.value}_{kind}_budget"
 
 
 def baseDest(side: Side) -> str:

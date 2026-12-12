@@ -9,6 +9,7 @@ from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths
 from whitechapel.train.curriculum.curriculum import Curriculum
 from whitechapel.train.league import __main__ as cli
+from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.models import PlayerKind
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.standings import standings
@@ -70,6 +71,23 @@ def test_cli_sets_the_base_networks_roles_shares_and_thresholds(tmp_path, monkey
     assert (defaults.exploitGap, defaults.struggleShare, defaults.curriculumShare) == (0.4, 0.4, 0.5)
     assert (defaults.exploiterTimeout, defaults.leagueResetChance) == (2, 0.25)
     assert on.leagueExploiters
+
+
+def test_cli_sets_each_sides_budgets_and_defaults_them_to_the_same(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    runs = []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    main(["--name", "chasers", "--runner-main-budget", "0", "--runner-exploiter-budget", "0"])
+    main(["--name", "even"])
+    (chasers, _), (even, _) = runs
+    chaserOnly = [(chasers.mainBudget(side), chasers.exploiterBudget(side)) for side in ToySide]
+    assert chaserOnly == [(0, 0), (150_000, 50_000)]
+    assert [(even.mainBudget(side), even.exploiterBudget(side)) for side in ToySide] == [(150_000, 50_000)] * 2
+
+
+def test_a_budget_is_never_negative():
+    with pytest.raises(ValueError, match="0 or more"):
+        LeagueConfig(mainBudgets={"runner": -1})
 
 
 def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_networks(tmp_path, monkeypatch):

@@ -7,6 +7,9 @@ from whitechapel.train import paths
 from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.train_config import TrainConfig
 
+MAIN_BUDGET = 150_000  # decisions per main's run: the main is what gets deployed, so it gets most of the training
+EXPLOITER_BUDGET = 50_000  # decisions per exploiter's run
+
 
 def option(default: Any, helpText: str, factory: Any = None) -> Any:
     """A field that is also a command-line option (train/league/__main__.py), with its help."""
@@ -24,9 +27,6 @@ class LeagueConfig:
 
     name: str = "default"  # its data: training/leagues/<name>/ unless `location` says otherwise
     location: Path | None = None
-    # the main is what gets deployed, so it gets most of the training
-    mainBudget: int = option(150_000, "decisions per main's training run (each side, each generation)")
-    budget: int = option(50_000, "decisions per exploiter's training run (each side and role, each generation)")
     # a league run keeps its last network whatever its evaluations say, so they only measure it:
     # by default once at the start and once at the end, on enough games to tell them apart
     epoch: int = option(0, "decisions between a training run's own evaluations (0: only at its start and end)")
@@ -52,6 +52,11 @@ class LeagueConfig:
     imports: list[str] = option(
         None, "checkpoints that join the population when the league starts (any shape)", factory=list
     )
+    # decisions per training run, by side value: a main's and an exploiter's (the command line's
+    # --<side>-main-budget and --<side>-exploiter-budget, a pair per side of the game). 0 trains
+    # nothing: the side's runs, evaluations and snapshots go on, its weights never change
+    mainBudgets: dict[str, int] = field(default_factory=dict)
+    exploiterBudgets: dict[str, int] = field(default_factory=dict)
     # every learner starts from its side's base network and every reset returns to it: the
     # warm-up's, by side value (the command line's --base-<side>, one option per side of the game)
     bases: dict[str, str] = field(default_factory=dict)
@@ -73,6 +78,20 @@ class LeagueConfig:
     progressPlots: bool = option(
         True, "draw the progress plots every generation: in TensorBoard, and the report in report/"
     )
+
+    def __post_init__(self):
+        kinds = (("main", self.mainBudgets), ("exploiter", self.exploiterBudgets))
+        negative = {f"{side} {kind}": b for kind, budgets in kinds for side, b in budgets.items() if b < 0}
+        if negative:
+            raise ValueError(f"a budget is a number of decisions, 0 or more: {negative}")
+
+    def mainBudget(self, side: Side) -> int:
+        """Decisions per main's training run of the side (each generation)."""
+        return self.mainBudgets.get(side.value, MAIN_BUDGET)
+
+    def exploiterBudget(self, side: Side) -> int:
+        """Decisions per exploiter's training run of the side (each role, each generation)."""
+        return self.exploiterBudgets.get(side.value, EXPLOITER_BUDGET)
 
     @property
     def folder(self) -> Path:

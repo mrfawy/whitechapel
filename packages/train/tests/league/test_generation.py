@@ -10,6 +10,7 @@ from packages.train.tests.league.fakes import FakeTrainer, specOf
 from packages.train.tests.league.helpers import (
     GAME,
     baseOf,
+    budgets,
     byStrength,
     callsOf,
     champions,
@@ -74,8 +75,13 @@ def test_either_kind_of_exploiter_can_be_left_out(tmp_path, option, kept):
     assert {c.role for c in lg.fakeTrainer.calls} == {Role.main, kept}
 
 
-def test_a_skipped_sides_runs_have_a_budget_of_zero_and_the_league_goes_on_as_usual(tmp_path):
-    lg = newLeague(tmp_path, skipSide="runner", mainBudget=300, budget=100)
+def test_each_side_has_its_own_budgets_and_a_budget_of_zero_freezes_a_side(tmp_path):
+    # the runner's runs train nothing (its weights never change), and the league goes on as usual
+    sides: dict[str, Any] = {
+        "mainBudgets": {"runner": 0, "chaser": 300},
+        "exploiterBudgets": {"runner": 0, "chaser": 100},
+    }
+    lg = newLeague(tmp_path, **sides)
     lg.run(generations=2)
     calls = lg.fakeTrainer.calls
     assert [(c.generation, c.side, c.role) for c in calls] == [
@@ -195,7 +201,7 @@ def test_the_base_networks_shape_is_the_leagues(tmp_path):
 
 
 def test_the_trainer_gets_the_league_training_args(tmp_path):
-    lg = newLeague(tmp_path, name="args", mainBudget=4000, budget=3000, epoch=5000, envs=3, trainEval=4, seed=40)
+    lg = newLeague(tmp_path, name="args", **budgets(4000, 3000), epoch=5000, envs=3, trainEval=4, seed=40)
     lg.run(generations=2)
     # seed + 6 * generation, + 2 per role (main, main exploiter, league exploiter), + 1 for the chaser
     calls = lg.fakeTrainer.calls
@@ -217,7 +223,7 @@ def test_the_trainer_gets_the_league_training_args(tmp_path):
 
 
 def test_a_league_run_evaluates_only_at_its_start_and_end_by_default(tmp_path):
-    lg = newLeague(tmp_path, mainBudget=9000, budget=3000)
+    lg = newLeague(tmp_path, **budgets(9000, 3000))
     lg.run(generations=1)
     assert {(call.role == Role.main, call.config.epoch) for call in lg.fakeTrainer.calls} == {
         (True, 9000),
@@ -248,11 +254,11 @@ def test_pairs_in_the_nash_mix_play_more_games_continuing_their_seeds(tmp_path):
     for m in lg.registry.matches():
         played[(m.firstId, m.secondId)] = played.get((m.firstId, m.secondId), 0) + m.games
     assert set(played.values()) <= {10, 30} and 30 in played.values()
-    lg = newLeague(tmp_path / "small-epoch", budget=3000, epoch=1000)
+    lg = newLeague(tmp_path / "small-epoch", **budgets(3000, 3000), epoch=1000)
     lg.run(generations=1)
     assert lg.fakeTrainer.calls[0].config.epoch == 1000
     assert lg.fakeTrainer.calls[0].config.ppo.learningRate == PPOConfig().learningRate
-    slower = newLeague(tmp_path / "slower", budget=3000, learningRate=1e-4)
+    slower = newLeague(tmp_path / "slower", **budgets(3000, 3000), learningRate=1e-4)
     slower.run(generations=1)
     assert {call.config.ppo.learningRate for call in slower.fakeTrainer.calls} == {1e-4}
 

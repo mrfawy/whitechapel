@@ -85,12 +85,11 @@ head-width = 128
 | `imports` | none | checkpoints that join the league (section 4 below) |
 | `envs` | 7 | worker processes per training run |
 | `generations` | 0 (forever) | the league's length: it stops once this many are done, and a resumed league runs only the ones it lacks |
-| `main-budget` | 150,000 | decisions per main's training run |
-| `budget` | 50,000 | decisions per exploiter's training run |
+| `[jack]`, `[police]`: `main-budget` | 150,000 | decisions per main's training run, each side its own |
+| `[jack]`, `[police]`: `exploiter-budget` | 50,000 | decisions per exploiter's training run, each side its own |
 | `learning-rate` | 3e-4 | PPO's step size in every run |
-| `skip-side` | none (both train) | a side whose runs have a budget of zero: the league goes on as usual, but that side's weights never change |
 
-**Training one side:** `skip-side = "jack"` trains only the police. Jack's runs still happen, with a budget of zero: each is evaluated and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
+**Each side's budgets:** both sides get the same by default. A side whose task is harder can get more. A budget of 0 freezes a side: `[jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
 
 The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless an experiment calls for a change (rl-review sections 6 and 7).
 

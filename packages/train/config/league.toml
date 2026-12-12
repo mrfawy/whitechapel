@@ -16,12 +16,21 @@ generations = 10  # then it stops; fast1 learned for 9
 curriculum = "copy-fast1-gnn2x128h128"  # the warm-up: training/curricula/<name>/; a made one keeps its networks' shapes
 parallel-runs = 1  # one run at a time: a 128-wide learner needs most of srv's 15 GB
 envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room for the league itself
-budget = 100_000  # each exploiter's run: fast1's 50k exploiters seldom beat the mains, and these networks are 4 times as wide
-# from the rest of generation 6 on: after 5 generations Jack learned and the police didn't, so Jack's
-# runs have a budget of zero and only the police learns (doc/rl-review.md, "Where we are")
-skip-side = "jack"
 # fast1's picks: the warm-up's teachers, and players in the population
 imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
+
+# each side's budgets, in decisions per training run: a main's, and an exploiter's (each role).
+# From the rest of generation 6 on, Jack's are 0: after 5 generations Jack learned and the police
+# didn't, so Jack's runs train nothing and only the police learns (doc/rl-review.md, "Where we are").
+# The police's exploiters train 100k: fast1's 50k exploiters seldom beat the mains, and these networks
+# are 4 times as wide.
+[jack]
+main-budget = 0
+exploiter-budget = 0
+
+[police]
+main-budget = 150_000
+exploiter-budget = 100_000
 
 # the warm-up's new networks, per side its actor (which plays) and its critic (which
 # judges positions while PPO trains): net (gnn, gat or mlp), layers (message passing),

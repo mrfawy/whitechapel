@@ -44,7 +44,7 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   - **The police:** its mains rate 50–58% against Jack's Nash mix, no better than its generation-1 main or the heuristic bot (both 58%). Its exploiters gained in every run, while its mains held or lost ground within theirs (generation 4's: 61% to 49% against its opponents).
   - **The verdict after generation 5 was stalling:** on both sides the best of the last 3 generations rates level with the best older player (Jack 42%, police 58%).
   - **The picks then** (a copy in `models/fast3/deploy/`): Jack, generation 4's main (worst case 30%); the police, generation 1's main (worst case 53%).
-- **Next: `fast3` goes on with Jack's budget at zero** (`skip-side = "jack"`, `make remote-league`): does the police learn once Jack's networks hold still? From the rest of generation 6 to generation 10 the league runs as before, but Jack's runs train nothing, so only the police learns. The report's verdict and the police main against its fixed pool (the Jack bots and `fast1`'s Jack) answer it.
+- **Next: `fast3` goes on with Jack's budget at zero** (Jack's `main-budget` and `exploiter-budget` at 0, `make remote-league`): does the police learn once Jack's networks hold still? From the rest of generation 6 to generation 10 the league runs as before, but Jack's runs train nothing, so only the police learns. The report's verdict and the police main against its fixed pool (the Jack bots and `fast1`'s Jack) answer it.
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
 
@@ -321,7 +321,7 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 
 **Why whole budgets and last snapshots:** the first league stopped runs as soon as they cleared a low hurdle. Most trained a fifth of their budget, and over half its "new" networks were copies of their parents (section 10).
 
-**Training one side (`skipSide`):** a league can give one side's runs a budget of zero. Everything else is the league as described: those runs happen and are evaluated, their snapshots join and play their matches, the Nash mix is solved and the picks are made, but that side's weights never change, so the other side trains against networks that hold still. It tests whether a side that stalls in self-play learns when its opponents stop moving.
+**Each side's budgets:** each side has its own budgets, a main's run and an exploiter's run, the same for both sides by default. A side whose task is harder can get more. A budget of 0 freezes a side; everything else is the league as described: its runs happen and are evaluated, their snapshots join and play their matches, the Nash mix is solved and the picks are made, but its weights never change, so the other side trains against networks that hold still. That tests whether a side that stalls in self-play learns when its opponents stop moving.
 
 **Unattended by design:** every step is recorded as it happens: each run, probe, check match and reset decision, each snapshot joining, each match. After a crash or reboot the league resumes where it stopped and never redoes finished work. It runs for days without anyone watching, until stopped.
 

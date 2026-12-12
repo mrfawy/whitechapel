@@ -83,6 +83,14 @@ def laterChampionsAreStronger(spec: str) -> float:
     return 0.5 if isNetwork(spec) else 0.0
 
 
+def budgets(main: int, exploiter: int) -> dict[str, Any]:
+    """The same budgets for both sides, as newLeague's config (its keyword arguments)."""
+    return {
+        "mainBudgets": {side.value: main for side in ToySide},
+        "exploiterBudgets": {side.value: exploiter for side in ToySide},
+    }
+
+
 def newLeague(
     tmp_path: Path,
     score=penniesScore,

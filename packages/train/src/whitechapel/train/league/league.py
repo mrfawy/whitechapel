@@ -392,10 +392,7 @@ class League:
             return self.registry.player(self._championId(self._response(generation, side, Role.main)))
         current = self._currentMain(side)
         if current is None:
-            raise ValueError(
-                f"a main exploiter targets the other side's main, and the skipped {side.value} has none: "
-                "train without main exploiters (--no-main-exploiters)"
-            )
+            raise ValueError(f"no {side.value} main has joined yet")
         return current
 
     def _currentMain(self, side: Side) -> Player | None:

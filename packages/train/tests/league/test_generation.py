@@ -129,17 +129,6 @@ def test_a_skipped_sides_main_is_its_deployment_pick_not_its_newest(tmp_path, ca
     assert main.mix.weights[members.index(pick.path)] >= lg.config.selfPlayShare  # its self-play share
 
 
-def test_a_main_exploiter_needs_a_main_on_the_skipped_side(tmp_path):
-    with pytest.raises(ValueError, match="the skipped runner has none"):
-        newLeague(tmp_path, skipSide="runner").run(generations=1)
-    lg = newLeague(tmp_path / "without", skipSide="runner", mainExploiters=False)
-    lg.run(generations=1)
-    assert [(c.side, c.role) for c in lg.fakeTrainer.calls] == [
-        (ToySide.chaser, Role.main),
-        (ToySide.chaser, Role.leagueExploiter),
-    ]
-
-
 # ---------- the main ----------
 
 

@@ -90,7 +90,7 @@ head-width = 128
 | `learning-rate` | 3e-4 | PPO's step size in every run |
 | `skip-side` | none (both train) | a side that doesn't train, as if with a budget of zero: no main or exploiter, and its players stay as they are (none join, none is pruned), while the other side trains against them |
 
-**Training one side:** `skip-side = "jack"` trains only the police. Set on a league that has run, it resumes with Jack's players frozen; matches, the Nash mix, the report and the picks go on as before. Jack's main, which the police main plays in self-play and the police main exploiter targets, is then Jack's deployment pick (the hardest to beat of its mains, chosen again every generation), not its newest. A league that skips a side from its start has no main on that side, so it trains without main exploiters (`main-exploiters = false`).
+**Training one side:** `skip-side = "jack"` trains only the police. Set on a league that has run, it resumes with Jack's players frozen; matches, the Nash mix, the report and the picks go on as before. Jack's main, which the police main plays in self-play and the police main exploiter targets, is then Jack's deployment pick (the hardest to beat of its mains, chosen again every generation), not its newest.
 
 The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless an experiment calls for a change (rl-review sections 6 and 7).
 

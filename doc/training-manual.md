@@ -178,12 +178,12 @@ jack:   rating  weight   worst  role
 
 **2. The report:** the league rewrites `training/leagues/<name>/report/` after every generation: the progress plots, and `summary.txt` with the summary, the verdict and the standings. `make remote-report` copies it (and `deploy/`) from the training machine into the same folder here; `make league-report` redraws it for a league here. The summary:
 ```
-after 9 generations
-jack: main against its fixed pool 49% [42%, 56%] in generation 9, 38% in generation 6 (risen beyond noise); exploitability -18%; 100% of its Nash mix on the last 3 generations
-police: main against its fixed pool 96% [93%, 97%] in generation 9, 92% in generation 6 (risen beyond noise); exploitability -9%; 100% of its Nash mix on the last 3 generations
-verdict: still learning
+after 5 generations
+jack: main against its fixed pool 53% [47%, 58%] in generation 5, 57% in generation 2 (no rise beyond noise); exploitability +2%; best of the last 3 generations 42% against police's Nash mix, best older player 42% (level with it)
+police: main against its fixed pool 86% [83%, 89%] in generation 5, 89% in generation 2 (no rise beyond noise); exploitability +3%; best of the last 3 generations 58% against jack's Nash mix, best older player 58% (level with it)
+verdict: stalling: no main rose beyond noise, and no side's last 3 generations rate above its older players
 ```
-The verdict is **too early to tell** (fewer than 4 generations), **still learning** or **stalling**. **Stop the league when the report says "stalling" several times in a row.** The plots beside it:
+The verdict is **too early to tell** (fewer than 4 generations), **still learning** (a main rose beyond noise, or a side's players of the last 3 generations rate above its older ones beyond noise; a tie is not progress) or **stalling**. **Stop the league when the report says "stalling" several times in a row.** The plots beside it:
 
 | File | Question it answers |
 |---|---|

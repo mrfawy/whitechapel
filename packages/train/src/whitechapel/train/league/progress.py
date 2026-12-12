@@ -125,22 +125,50 @@ def nashByCategory(registry: Registry, side: Side) -> list[tuple[int, dict[str, 
     return result
 
 
-def newWeight(registry: Registry, side: Side, generations: int) -> float:
-    """The weight the side's current Nash mix puts on snapshots from its last `generations` generations."""
+def newestLead(registry: Registry, side: Side, generations: int) -> tuple[float, float, bool] | None:
+    """The side's best rating (win rate against the other side's Nash mix) among
+    its snapshots of the last `generations` generations, the best among its
+    older players (earlier snapshots, imports, bots), and whether the first is
+    ahead beyond noise; None without both. Holding the Nash mix is not enough:
+    every player in an equilibrium's mix rates the game's value, so newer
+    players that merely tie older ones share the mix too. The side has got
+    stronger only when its older players fall below the newest."""
     finished = registry.generations(finishedOnly=True)
     if not finished:
-        return 0.0
+        return None
     since = finished[-1].id - generations
-    return sum(p.weight for p in registry.players(side) if p.generation is not None and p.generation > since)
+    players = registry.players(side)
+    newest = [p for p in players if p.generation is not None and p.generation > since]
+    older = [p for p in players if p.generation is None or p.generation <= since]
+    if not newest or not older:
+        return None
+    totals = MatchTotals(registry.matches())
+    mix = {p.id: p.weight for p in registry.players(side.opponent) if p.weight > 0}
+    best = max(newest, key=lambda p: p.rating)
+    rival = max(older, key=lambda p: p.rating)
+    noise = 2 * (_ratingVariance(totals, best, mix) + _ratingVariance(totals, rival, mix)) ** 0.5
+    return best.rating, rival.rating, best.rating - rival.rating > noise
+
+
+def _ratingVariance(totals: MatchTotals, player: Player, mix: dict[int, float]) -> float:
+    """The variance of `player`'s rating, its win rates against the mix's players weighted by the mix."""
+    variance = 0.0
+    for opponentId, weight in mix.items():
+        won, games = totals.record(player, opponentId)
+        if games:
+            rate = won / games
+            variance += weight**2 * rate * (1 - rate) / games
+    return variance
 
 
 def summary(game: Game, registry: Registry, window: int = 3) -> str:
     """Is the league still learning? Per side, the latest main against its fixed
-    pool now and `window` generations earlier, its exploitability, and how much
-    of the Nash mix is on snapshots of the last `window` generations; then a
-    verdict by the rule of doc/rl-review.md R6.4."""
+    pool now and `window` generations earlier, its exploitability, and whether
+    its snapshots of the last `window` generations rate above its older players;
+    then a verdict by the rule of doc/rl-review.md R6.4."""
     lines = []
     improving = []
+    ahead = []
     finished = registry.generations(finishedOnly=True)
     gains = {g: (first, second) for g, first, second in exploitability(game, registry)}
     for i, side in enumerate(game.sides):
@@ -154,22 +182,37 @@ def summary(game: Game, registry: Registry, window: int = 3) -> str:
         rose = now.rate - then.rate > _noise(now, then)
         improving.append(rose)
         gain = gains.get(finished[-1].id, (None, None))[i] if finished else None
+        lead = newestLead(registry, side, window)
+        if lead is not None:
+            ahead.append(lead[2])
         lines.append(
             f"{side.value}: main against its fixed pool {now.rate:.0%} [{low:.0%}, {high:.0%}] in generation "
             f"{now.generation}, {then.rate:.0%} in generation {then.generation}"
             + (" (risen beyond noise)" if rose else " (no rise beyond noise)")
             + (f"; exploitability {gain:+.0%}" if gain is not None else "")
-            + f"; {newWeight(registry, side, window):.0%} of its Nash mix on the last {window} generations"
+            + newestCell(side, window, lead)
         )
-    fresh = any(newWeight(registry, side, window) >= 0.5 for side in game.sides)
     if len(finished) <= window or not improving:
         verdict = f"too early to tell (fewer than {window + 1} generations)"
-    elif any(improving) or fresh:
+    elif any(improving) or any(ahead):
         verdict = "still learning"
     else:
-        verdict = f"stalling: no main rose beyond noise and older players hold the Nash mix over {window} generations"
+        verdict = (
+            f"stalling: no main rose beyond noise, and no side's last {window} generations rate above its older players"
+        )
     lines.append(f"verdict: {verdict}")
     return "\n".join(lines)
+
+
+def newestCell(side: Side, window: int, lead: tuple[float, float, bool] | None) -> str:
+    """The summary's words on the side's newest players against its older ones (newestLead)."""
+    if lead is None:
+        return ""
+    new, old, leads = lead
+    return (
+        f"; best of the last {window} generations {new:.0%} against {side.opponent.value}'s Nash mix, "
+        f"best older player {old:.0%}" + (" (ahead beyond noise)" if leads else " (level with it)")
+    )
 
 
 def _noise(a: StrengthPoint, b: StrengthPoint) -> float:

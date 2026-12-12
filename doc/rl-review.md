@@ -414,17 +414,17 @@ The league runs for days, so the question that matters is whether it is still le
 **The summary,** for the stop decision without reading every plot: `make league-report` prints it and writes it as `summary.txt` beside the plots. Per side, it gives:
 - the latest main against its fixed pool now and 3 generations earlier;
 - its exploitability;
-- the share of its Nash mix on the last 3 generations' snapshots.
+- its best snapshot of the last 3 generations against the other side's Nash mix, next to its best older player (earlier snapshots, imports, bots).
 
 It ends with a verdict:
 - **Too early to tell:** fewer than 4 generations.
-- **Still learning:** a main's strength rose beyond noise (more than twice the standard error of the difference), or the newest snapshots hold at least half of a side's Nash mix.
+- **Still learning:** a main's strength rose beyond noise (more than twice the standard error of the difference), or a side's best snapshot of the last 3 generations rates above its best older player beyond noise. Holding the Nash mix is not enough: every player in an equilibrium's mix rates the game's value, so newer players that only tie older ones share the mix too.
 - **Stalling:** neither of these.
 
 **When to stop:** when the summary says "stalling" in several reports in a row, which means:
 - the mains' strength is flat within its band;
 - NashConv has stopped falling, ideally near 0;
-- older players hold the Nash mix.
+- the newest players rate no higher than older ones against the other side's Nash mix.
 
 The main exploiters needing their whole timeout points the same way. The league can also be stopped at any chosen time, since the deployment pick is valid at every point.
 

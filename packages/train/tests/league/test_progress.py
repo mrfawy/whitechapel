@@ -5,6 +5,7 @@ import pytest
 from packages.train.tests.league.helpers import (
     GAME,
     byStrength,
+    generationOf,
     isLeagueExploiter,
     isNetwork,
     laterChampionsAreStronger,
@@ -161,8 +162,8 @@ def test_the_summary_waits_for_enough_generations_then_says_whether_the_league_l
     lg.run(generations=2)
     text = summary(GAME, lg.registry)
     assert text.splitlines()[0].startswith("runner: main against its fixed pool")
-    assert "of its Nash mix on the last 3 generations" in text
-    assert text.splitlines()[-1] == "verdict: still learning"  # the newest snapshots hold the Nash mix
+    assert "best of the last 3 generations" in text and "(ahead beyond noise)" in text
+    assert text.splitlines()[-1] == "verdict: still learning"  # the newest rate above the older players
 
 
 def networksNeverBeatTheBots(runner: str, chaser: str) -> float:
@@ -180,6 +181,26 @@ def test_the_summary_calls_a_league_that_stopped_learning_stalling(tmp_path):
     lg = newLeague(tmp_path, score=networksNeverBeatTheBots)
     lg.run(generations=4)
     assert summary(GAME, lg.registry).splitlines()[-1].startswith("verdict: stalling")
+
+
+def laterChampionsAreBarelyStronger(spec: str) -> float:
+    """A hidden strength: networks above the bots, each generation a little (within noise) above the last."""
+    generation = generationOf(spec)
+    return 1.0 + 0.2 * (generation or 0) if isNetwork(spec) else 0.0
+
+
+def test_newest_snapshots_that_only_tie_the_older_ones_are_not_learning(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreBarelyStronger))
+    lg.run(generations=4)
+    since = lg.registry.generations(finishedOnly=True)[-1].id - 3
+    recent = {
+        side: sum(p.weight for p in lg.registry.players(side) if p.generation is not None and p.generation > since)
+        for side in GAME.sides
+    }
+    assert max(recent.values()) >= 0.5  # the newest hold the Nash mix, as equals do
+    text = summary(GAME, lg.registry)
+    assert "(level with it)" in text
+    assert text.splitlines()[-1].startswith("verdict: stalling")
 
 
 def test_the_progress_figures_and_the_report(tmp_path):

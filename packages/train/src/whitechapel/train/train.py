@@ -5,7 +5,8 @@ runs the one packages/train/config/train.toml describes (its log: training/logs/
 
 The learner (masked PPO, GNN by default) plays `--side` of `--game`; the
 opponent is any policy (the game's bots by name, or a checkpoint) and stays
-frozen. The game's env runs what the learner's observation and the opponent
+frozen. Several opponents make a pool: each episode draws one, by `--weights`
+(equal shares without them). The game's env runs what the learner's observation and the opponent
 read, and no more (Whitechapel's police belief: ~12x slower).
 
 Pass check, on `--metric` (the learner's win rate, or one of the game's own rates):
@@ -16,15 +17,22 @@ Pass check, on `--metric` (the learner's win rate, or one of the game's own rate
 `--init <checkpoint>` starts from a saved network's actor and critic (and takes
 the network shape from it), as each warm-up stage starts from the previous one.
 
+At the end, the network the run started from and the one it ended with play the
+same `--eval-episodes` whole games against each training opponent and each
+`--fixed-pool` opponent, and the run's summary.txt says against which the end
+network is better or worse beyond noise (train/end_check.py).
+
 Each run has a name, e.g. jack-vs-heuristic-gnn3-night-<time>, used for:
   training/logs/tb/<run>/        TensorBoard: Tianshou's train/test/update curves,
                                  eval/<metric>_rate and eval/random_<metric>_rate,
                                  the run's config (PPO's settings too) as text
-  training/checkpoints/<run>/    best.pt (best evaluation rate), last.pt
+  training/checkpoints/<run>/    start.pt (before any training), best.pt (best
+                                 evaluation rate), last.pt, summary.txt
 The console gets one line per epoch. Watch a checkpoint play: jack (or police) in packages/ui/config/play.toml.
 """
 
 import argparse
+import functools
 import logging
 import time
 from contextlib import ExitStack
@@ -47,10 +55,12 @@ from whitechapel.core.metrics import WIN, rateKey
 from whitechapel.train import paths
 from whitechapel.train.console import logToConsole, logToFile
 from whitechapel.train.device import trainingDevice
+from whitechapel.train.end_check import endCheck
 from whitechapel.train.envs import envFactory, randomRate, vectorEnv
 from whitechapel.train.evaluation_tracker import EvaluationTracker
 from whitechapel.train.game_option import addGameOption, gameOf
 from whitechapel.train.network_arguments import addNetworkArguments, networkSpecOf
+from whitechapel.train.opponent_pool import OpponentPool
 from whitechapel.train.ppo import ppo
 from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.train_config import TrainConfig
@@ -66,9 +76,14 @@ def main(argv: list[str] | None = None) -> None:
     args = parseArgs(game, argv)
     try:
         config = configOf(game, args)
-        opponent = makePolicy(game, config.side.opponent, args.opponent)
+        pool = OpponentPool.of(args.opponent, args.weights)
+        opponent = pool.policy(functools.partial(makePolicy, game), config.side.opponent)
         with logToFile(paths.LOGS / "train.log"):
-            run(TrainRequest(game=game, config=config, opponent=opponent))
+            log.info(f"{config.side.value} trains against {pool.describe()}")
+            result = run(TrainRequest(game=game, config=config, opponent=opponent))
+            summary = endCheck(game, config, pool, args.fixed_pool, result)
+            (result.last.parent / "summary.txt").write_text(summary + "\n")
+            log.info(summary)
     except ValueError as e:
         raise SystemExit(str(e)) from e
 
@@ -82,8 +97,22 @@ def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
     bots = "; ".join(f"{side.value}: {', '.join(game.bots(side))}" for side in game.sides)
     p.add_argument(
         "--opponent",
-        default=defaults.opponentLabel,
-        help=f"the other side's policy: a name ({bots}) or a checkpoint .pt",
+        nargs="+",
+        default=[defaults.opponentLabel],
+        help=f"the other side's policy: a name ({bots}) or a checkpoint .pt; several make a pool",
+    )
+    p.add_argument(
+        "--weights",
+        type=float,
+        nargs="*",
+        default=[],
+        help="each opponent's share of the episodes, in --opponent's order (equal shares without them)",
+    )
+    p.add_argument(
+        "--fixed-pool",
+        nargs="*",
+        default=[],
+        help="opponents the end check also plays (names or .pt), to see whether the run forgot how to beat them",
     )
     p.add_argument(
         "--episode", choices=game.episodes, default=game.episodes[0], help="what an episode is, shortest first"
@@ -100,7 +129,9 @@ def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--decisions", type=int, default=defaults.decisions, help="budget in learner decisions")
     p.add_argument("--epoch", type=int, default=defaults.epoch, help="decisions between evaluations")
     p.add_argument("--envs", type=int, default=defaults.envs, help="worker processes")
-    p.add_argument("--eval-episodes", type=int, default=defaults.evalEpisodes, help="games per evaluation")
+    p.add_argument(
+        "--eval-episodes", type=int, default=defaults.evalEpisodes, help="games per evaluation and per end-check match"
+    )
     p.add_argument("--seed", type=int, default=defaults.seed)
     p.add_argument("--fixed-seed", type=int, default=None, help="pipeline check: replay this one game every episode")
     game.addRewardArguments(p)
@@ -123,7 +154,7 @@ def configOf(game: Game, args: argparse.Namespace) -> TrainConfig:
     """The TrainConfig the command line asks for."""
     return TrainConfig(
         side=game.side(args.side),
-        opponentLabel=args.opponent,
+        opponentLabel=OpponentPool.of(args.opponent, args.weights).label,
         episode=args.episode,
         metric=args.metric,
         target=args.target,
@@ -223,18 +254,21 @@ def run(request: TrainRequest) -> TrainResult:
         log.info(f"run {runId}: TensorBoard (make tensorboard) and {folder}")
         evaluation = EvaluationTracker(testEnvs, writer, side, config.metric, baseline, passAt)
 
-        def save(fileName: str) -> None:
+        def save(fileName: str, evaluated: bool = True) -> None:
+            """The network as it is now; saved before any evaluation, it has no rate."""
             meta = {
                 "run": runId,
                 "decisions": evaluation.decisions,
-                rateKey(config.metric): evaluation.lastRate,
                 "metric": config.metric,
                 "opponent": config.opponentLabel,
                 "init": config.init,
                 "config": config.record(),
             }
+            if evaluated:
+                meta[rateKey(config.metric)] = evaluation.lastRate
             Checkpoint.of(side, network, actor, critic, meta).save(folder / fileName)
 
+        save("start.pt", evaluated=False)  # the end check plays it
         result = algorithm.run_training(
             OnPolicyTrainerParams(
                 training_collector=collector,
@@ -262,7 +296,9 @@ def run(request: TrainRequest) -> TrainResult:
         log.info(f"saved {folder / 'best.pt'} and last.pt")
     checkpoints, curve = (folder / "best.pt", folder / "last.pt"), tuple(evaluation.curve)
     seconds = time.time() - started
-    return TrainResult(runId, *checkpoints, best, baseline, passAt, evaluation.lastRate, curve, seconds)
+    return TrainResult(
+        runId, *checkpoints, best, baseline, passAt, evaluation.lastRate, curve, seconds, start=folder / "start.pt"
+    )
 
 
 if __name__ == "__main__":

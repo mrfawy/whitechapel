@@ -1,12 +1,30 @@
-# make train runs the training run this file describes: one side against a
-# frozen opponent (doc/rl-review.md R6.1). A key left out takes its default; each
-# key is a flag of the training command without its dashes: make train ARGS=--help
-# lists them all, with the defaults.
+# make train runs the training run this file describes: one side against
+# frozen opponents (doc/rl-review.md R6.1); make remote-train runs it on the
+# training machine. A key left out takes its default; each key is a flag of the
+# training command without its dashes: make train ARGS=--help lists them all, with the defaults.
 
 game = "whitechapel"  # the game to train: a registered name or <module>:<class> (core/load_game.py)
-side = "jack"
-opponent = "heuristic"
-episode = "night"
 # a new network's shapes, in the [actor] and [critic] tables: net, layers, hidden, head-width
 # and head-layers (as in league.toml; a critic key left out takes the actor's value);
 # init = "<.pt>" starts from a checkpoint instead, with its shapes. learning-rate is PPO's step size.
+
+# Does the police learn against a fixed mix of Jacks, without a league moving
+# under it? fast3's police pick trains against Jack's Nash mix after fast3's
+# generation 5 (its players at their weights), and its end check also plays the
+# Jack bots and fast1's Jack, to see whether it forgot how to beat them.
+side = "police"
+init = "training/leagues/fast3/runs/league-fast3-g1-police-vs-league-mix-gnn2h128-game-init-20261208-193322/last.pt"
+episode = "game"
+opponent = [
+    "training/leagues/fast3/runs/league-fast3-g4-jack-vs-league-mix-gnn2h128-game-init-20261210-191037/last.pt",
+    "training/leagues/fast3/runs/league-fast3-g5-jack-vs-league-mix-gnn2h128-game-init-20261211-124216/last.pt",
+    "training/leagues/fast3/runs/league-fast3-g3-jack-vs-league-mix-gnn2h128-game-init-20261210-014340/last.pt",
+    "training/leagues/fast3/runs/league-fast3-g2-jack-vs-league-mix-gnn2h128-game-init-20261209-082505/last.pt",
+    "training/leagues/fast3/runs/league-fast3-g2-exploiter-jack-vs-main-gnn2h128-game-init-20261209-155133/last.pt",
+    "training/leagues/fast3/runs/league-fast3-g3-league-exploiter-jack-vs-nash-mix-gnn2h128-game-init-20261210-140651/last.pt",
+]
+weights = [0.31, 0.25, 0.21, 0.10, 0.09, 0.04]  # their shares of the Nash mix, in the same order
+fixed-pool = ["evasive", "random", "shortest_path", "wander", "training/leagues/fast3/imports/import-fast1-jack.pt"]
+decisions = 600_000
+full-budget = true  # train the whole budget: the end check, not a pass mark, says what it learned
+envs = 5  # a 128-wide police learner with 6 workers peaked at 10.9 GB of srv's 15

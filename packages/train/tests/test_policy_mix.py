@@ -1,4 +1,4 @@
-"""The league's opponent mix (train/league/policy_mix.py): one of several
+"""The opponent mix (train/policy_mix.py): one of several
 policies of a side per episode, drawn by weight."""
 
 import functools
@@ -17,7 +17,7 @@ from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_env import TRAIL, ToyEnv
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.league import matches
-from whitechapel.train.league.policy_mix import PolicyMix
+from whitechapel.train.policy_mix import PolicyMix
 
 # the mix hands the game on to its member; a FixedPolicy never reads it
 NO_GAME = cast(ToyEnv, None)

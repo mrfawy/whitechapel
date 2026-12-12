@@ -8,8 +8,8 @@ from whitechapel.core.side import Side
 
 class PolicyMix:
     """Several policies of one side, one of them per episode, drawn by weight:
-    the self-play league's opponent mix (doc/rl-review.md R6.3). It reads what
-    any member reads."""
+    the opponent mix a league main trains against (doc/rl-review.md R6.3), or
+    a training run's pool (train/opponent_pool.py). It reads what any member reads."""
 
     def __init__(self, members: Sequence[Policy], weights: Sequence[float]):
         if not members or len(members) != len(weights):

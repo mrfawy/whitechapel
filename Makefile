@@ -24,7 +24,7 @@ RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
 	league-status league-report league-best showdown network-select \
 	docker-up docker-server docker-train docker-run \
 	remote-push remote-setup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel \
-	remote-network-select
+	remote-network-select remote-train
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -163,6 +163,11 @@ remote-network-select: ## Copy packages/train/config/ there, then run (or resume
 	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && \
 		$(TRAIN) -m whitechapel.train.tasks.tmux_session start network-select make network-select TB_HOST=0.0.0.0'
+
+remote-train: ## Copy packages/train/config/ there, then run make train there in tmux session train; make remote-pull brings it back
+	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
+	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && \
+		$(TRAIN) -m whitechapel.train.tasks.tmux_session start train make train TB_HOST=0.0.0.0'
 
 remote-pull: ## Copy every training result back: whole league folders, warm-ups, network selections, runs by hand, logs
 	mkdir -p training

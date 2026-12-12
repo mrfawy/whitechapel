@@ -18,8 +18,8 @@ from whitechapel.core.game import Game
 from whitechapel.train.console import logToConsole
 from whitechapel.train.league.league_train_request import LeagueTrainRequest
 from whitechapel.train.league.policy_maker import PolicyMaker
-from whitechapel.train.league.policy_mix import PolicyMix
 from whitechapel.train.league.run_job import RunJob
+from whitechapel.train.policy_mix import PolicyMix
 from whitechapel.train.train_result import TrainResult
 from whitechapel.train.trainer import Trainer
 

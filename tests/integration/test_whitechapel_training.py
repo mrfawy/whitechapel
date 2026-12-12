@@ -31,8 +31,12 @@ def test_the_repos_train_config_is_a_train_config_and_a_typed_flag_wins():
     def configOf(*flags: str) -> TrainConfig:
         return train.configOf(GAME, train.parseArgs(GAME, [*GAME_OPTION, *flags]))
 
-    assert configOf("--config", config("train.toml")).opponentLabel == "heuristic"
-    assert configOf("--config", config("train.toml"), "--opponent", "evasive").opponentLabel == "evasive"
+    loaded = configOf("--config", config("train.toml"))
+    assert loaded.side == Side.police and loaded.opponentLabel == "mix-of-6" and loaded.fullBudget
+    args = train.parseArgs(GAME, ["--config", config("train.toml")])
+    assert len(args.weights) == len(args.opponent) and "evasive" in args.fixed_pool
+    # a typed opponent replaces the file's pool, and its weights go with it
+    assert configOf("--config", config("train.toml"), "--opponent", "evasive", "--weights").opponentLabel == "evasive"
     assert train.parseArgs(GAME, ["--config", config("train.toml")]).game == GAME_OPTION[1]  # the file names the game
 
 

@@ -15,6 +15,7 @@ class TrainResult:
     lastRate: float  # the learner's rate at the run's last evaluation (the `last` checkpoint)
     curve: tuple[tuple[int, float], ...] = ()  # every evaluation: (decisions, rate)
     seconds: float = 0.0  # the run's wall-clock time
+    start: Path | None = None  # the network before any training (start.pt), for make train's end check
 
     @property
     def passed(self) -> bool:

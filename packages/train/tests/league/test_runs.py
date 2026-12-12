@@ -11,8 +11,8 @@ from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.league import runs
 from whitechapel.train.league.league_train_request import LeagueTrainRequest
 from whitechapel.train.league.models import Role
-from whitechapel.train.league.policy_mix import PolicyMix
 from whitechapel.train.league.run_job import RunJob
+from whitechapel.train.policy_mix import PolicyMix
 from whitechapel.train.train_config import TrainConfig
 from whitechapel.train.train_result import TrainResult
 

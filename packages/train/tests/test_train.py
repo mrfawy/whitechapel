@@ -13,6 +13,7 @@ from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkKind, NetworkSpec
 from whitechapel.core.metrics import WIN, rateKey
 from whitechapel.core.policy import Policy
+from whitechapel.core.testing.present import present
 from whitechapel.toy.toy import GAME, GAME_OPTION
 from whitechapel.toy.toy_game import CATCH
 from whitechapel.toy.toy_rewards import ToyRewards
@@ -92,6 +93,15 @@ def test_a_config_file_is_a_train_config_and_a_typed_flag_wins(tmp_path):
     assert configOf("--config", str(file)).opponentLabel == "greedy"
     assert configOf("--config", str(file)).side == ToySide.chaser
     assert configOf("--config", str(file), "--opponent", "random").opponentLabel == "random"
+
+
+def test_several_opponents_make_a_pool_named_by_its_size(tmp_path):
+    assert configOf("--opponent", "greedy", "random", "--weights", "3", "1").opponentLabel == "mix-of-2"
+    file = tmp_path / "train.toml"
+    file.write_text(f'game = "{GAME_OPTION[1]}"\nopponent = ["greedy", "random", "tracker"]\n')
+    assert configOf("--config", str(file), "--side", "runner").opponentLabel == "mix-of-3"
+    with pytest.raises(ValueError, match="one weight each"):
+        configOf("--opponent", "greedy", "random", "--weights", "1")
 
 
 def test_full_budget_flag_disables_the_early_stop():
@@ -251,3 +261,24 @@ def test_a_short_run_trains_evaluates_and_saves_both_networks(tmp_path, monkeypa
     meta = Checkpoint.load(result.last).meta
     assert meta["run"] == result.run and meta["win_rate"] == result.lastRate and meta["metric"] == "win"
     assert meta["config"] == config.record() and meta["decisions"] >= 2048
+    assert result.start == result.last.parent / "start.pt"  # the network before any training: no rate yet
+    start = Checkpoint.load(present(result.start)).meta
+    assert start["decisions"] == 0 and "win_rate" not in start
+
+
+@pytest.mark.slow
+def test_the_command_trains_against_a_pool_and_writes_the_end_checks_summary(tmp_path, monkeypatch):
+    for name in ("CHECKPOINTS", "TB_LOGS", "LOGS"):
+        monkeypatch.setattr(paths, name, tmp_path / name.lower())
+    (tmp_path / "logs").mkdir()
+    train.main(
+        [*GAME_OPTION, *["--side", "runner", "--opponent", "random", "greedy", "--weights", "3", "1"]]
+        + ["--fixed-pool", "tracker", "--decisions", "2048", "--epoch", "2048", "--envs", "1"]
+        + ["--eval-episodes", "4", "--fixed-seed", "3", "--full-budget", "--actor-net", "mlp", "--actor-hidden", "8"]
+    )
+    (folder,) = (tmp_path / "checkpoints").iterdir()
+    assert folder.name.startswith("runner-vs-mix-of-2-mlp-short-fixed3-")
+    lines = (folder / "summary.txt").read_text().splitlines()
+    assert lines[0] == f"run {folder.name}: runner against random 75%, greedy 25%, from a new network"
+    assert [line.split()[0] for line in lines[4:6]] == ["training", "tracker"]
+    assert lines[-1].startswith("verdict: ")

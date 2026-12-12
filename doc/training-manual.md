@@ -158,7 +158,23 @@ At the end, the log's last line says where the pick and the report are.
 
 **On your machine** (short runs): `make league` runs the league in the foreground (it starts TensorBoard too), `make league-tmux` in a tmux session, `make league-stop` stops it.
 
-**One run by hand** (one side against one fixed opponent, outside a league): `packages/train/config/train.toml`, then `make train`. Its checkpoints go to `training/checkpoints/<run>/`.
+**One run by hand** (one side against frozen opponents, outside a league): `packages/train/config/train.toml`, then `make train` here, or `make remote-train` on the training machine (tmux session `train`; `ssh -t srv tmux attach -t train` to watch it, `make remote-pull` to bring it back).
+- **Its opponents:** `opponent` is a bot name or a checkpoint, or a list of them, a pool: each episode draws one, by `weights` (equal shares without them). A typed `--opponent` replaces the file's pool, so type `--weights` with it.
+- **Its folder,** `training/checkpoints/<run>/`: `start.pt` (the network before any training), `best.pt`, `last.pt` and `summary.txt`.
+- **Its end check:** `start.pt` and `last.pt` play the same `eval-episodes` whole games against each training opponent and each `fixed-pool` opponent, and `summary.txt` says what the run learned, e.g.
+```
+run police-vs-mix-of-6-gnn2h128-game-init-...: police against league-fast3-g4-jack-... 31%, ..., from training/leagues/fast3/runs/.../last.pt
+training curve, 100 games an evaluation: 54% at the start, best 61% at 340000 decisions, last 58% at 600000 decisions
+end check, 100 whole games per opponent, the same games for the start network and the end one (police's win rate):
+                              start    end
+  training opponents            55%    63%   better beyond noise
+  evasive                       93%    94%   level
+  import-fast1-jack             84%    76%   worse beyond noise
+verdict: better against its training opponents beyond noise; worse beyond noise against import-fast1-jack
+```
+  - **Against the training opponents,** the rate is each one's rate weighed by its share, as the league rates a player against a mix.
+  - **Better (worse) beyond noise:** the end network's rate is above (below) the start network's by more than twice the standard error of the difference; **level** otherwise.
+  - **The verdict** says whether the run got better against its training opponents, and against which fixed-pool opponents it got worse.
 
 ## 6. Checking progress
 
@@ -252,7 +268,7 @@ Its report on the training machine: `training/network_selections/<name>/report.t
 - **A warm-up is made once.** A side whose network exists in `curricula/<name>/` is never made again, even if its `[<side>.actor]` or `[<side>.critic]` changed. A new shape needs a new `curriculum` name.
 - **A league's name is its identity.** The same name resumes the league with the settings the file has now; a new name starts from nothing. Don't reuse a name for a different league.
 - **Don't `make remote-push` while a league runs there.** Stop it, push, then `make remote-league`.
-- **One league or network selection at a time on srv,** a league with `envs = 3`, a network selection with `envs = 4` and `parallel = 1`.
+- **One job at a time on srv** (a league, a network selection or a run by hand), each with the workers its file sets for srv's memory.
 - **Imports must exist on the machine that runs the league,** at the paths `league.toml` names (relative to the repository's root, where the commands run).
 - **A league can't start without its warm-up:** a network with random weights doesn't learn against the league's opponents (rl-review section 10).
 - **Compare at equal experience:** two leagues are compared after the same warm-up and the same number of generations, not after the same time.
@@ -284,3 +300,4 @@ A cloud GPU machine takes only Docker images. One file, `Dockerfile`, makes them
 | Watch picks play | `make play ARGS="--jack <jack.pt> --police <police.pt>"` |
 | Compare leagues | `make showdown` |
 | A network selection there | `make remote-network-select` |
+| A run by hand there / watch it | `make remote-train`, `ssh -t srv tmux attach -t train` |

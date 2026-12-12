@@ -39,7 +39,12 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   - **The rankings changed every round.** A single round's ±10 margin was larger than the differences, so nothing was dropped and the Nash mixes never settled.
   - **Width doesn't pay:** a 256-wide network took 3 (Jack) to 4 (police) times as long to train as a 64-wide one, for at most 2 points.
   - **The selection's report now says this itself:** per side, the candidates level with the best on their mean, and the cheapest of them.
-- **Next: `fast3`** (`packages/train/config/league.toml`, `make remote-league`): `fast1`'s picks as its imports and teachers, both sides' actors and critics twice `arch-3`'s choice (`gnn2x128h128`), one run at a time on srv, exploiters trained 100k decisions a run, 10 generations. The one command makes the warm-up, runs the generations and stops. After every generation it rewrites the league's `report/` (the verdict, the standings, the plots) and `deploy/` (the picks so far).
+- **`fast3`, stopped in its sixth generation: Jack learned, the police didn't.** Both sides' actors and critics twice `arch-3`'s choice (`gnn2x128h128`), `fast1`'s picks as imports and teachers, exploiters trained 100k decisions a run, one run at a time on srv.
+  - **Jack:** its equilibrium win rate was 27% after generation 1 and 40–43% from generation 2 on; its mains of generations 2–5 rate 42% against the police's Nash mix.
+  - **The police:** its mains rate 50–58% against Jack's Nash mix, no better than its generation-1 main or the heuristic bot (both 58%). Its exploiters gained in every run, while its mains held or lost ground within theirs (generation 4's: 61% to 49% against its opponents).
+  - **The verdict after generation 5 was stalling:** on both sides the best of the last 3 generations rates level with the best older player (Jack 42%, police 58%).
+  - **The picks** (`training/leagues/fast3/deploy/`): Jack, generation 4's main (worst case 30%); the police, generation 1's main (worst case 53%).
+- **Next: does the police learn against a fixed mix of Jacks?** (`packages/train/config/train.toml`, `make remote-train`). In the league, the police trains against a Jack mix that moves every generation. This run holds it still: the police pick trains 600k decisions against Jack's Nash mix after `fast3`'s generation 5 (its 6 players at their weights). Its end check plays the start and the end network on the same games against that mix, the Jack bots and `fast1`'s Jack, and says whether the police got better beyond noise and whether it forgot how to beat any of them.
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
 
@@ -158,14 +163,15 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 - **Win rates come from the real game outcomes**, never from reward sums, so shaping can't make a loss look like a win.
 
 **A training run (R6.1)**, the building block of both phases:
-- One side learns against a **frozen opponent**: a scripted bot, a saved network, or a mix of several with one drawn per game.
+- One side learns against a **frozen opponent**: a scripted bot, a saved network, or a mix of several with one drawn per game, by weight.
 - **Evaluation:** every so many decisions the learner plays a batch of games against the same opponent, and its win rate is logged. So is a random learner's, as the baseline.
   - Warm-up runs evaluate every 10k decisions on 40 games: a stage stops at its first pass.
   - League runs evaluate only at their start and end, on 100 games each (±10%): the last network is kept whatever the evaluations say, so they only measure how much the run learned.
 - **Pass mark:** a run passes when an evaluation reaches it. Warm-up runs stop at their first pass; league runs always train their whole budget.
-- **Two networks are kept:** the best evaluation's and the last.
+- **Three networks are kept:** the one it started from, the best evaluation's and the last.
   - The best is not trustworthy as "the result": the first evaluation, before any learning, counts too, and the best of several noisy evaluations favours a lucky one.
   - So the league always keeps the **last** one (R6.3).
+- **A run by hand checks itself** (`make train`): its start and end networks play the same games against its opponents and a fixed pool, and its `summary.txt` says whether it got better beyond noise, and against which fixed opponent it got worse ([training manual](training-manual.md), section 5).
 
 ## 5. Phase 1: the warm-up (R6.6)
 

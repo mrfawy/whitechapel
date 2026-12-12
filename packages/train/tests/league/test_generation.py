@@ -15,7 +15,6 @@ from packages.train.tests.league.helpers import (
     champions,
     evenScore,
     exploitersBeatTheMains,
-    generationOf,
     isMain,
     isNetwork,
     laterChampionsAreStronger,
@@ -32,12 +31,10 @@ from whitechapel.agents.paths import portable
 from whitechapel.core.testing.present import present
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.league import matches
-from whitechapel.train.league.deployment import deploymentScores
 from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.mixes import MIN_WEIGHT, mainMix, verificationWeights
 from whitechapel.train.league.models import PlayerKind, Role
 from whitechapel.train.league.progress import pool, strengthPoints
-from whitechapel.train.league.progress_plots import writeReport
 from whitechapel.train.ppo_config import PPOConfig
 
 ROLES_IN_ORDER = [Role.main, Role.exploiter, Role.leagueExploiter]
@@ -77,56 +74,21 @@ def test_either_kind_of_exploiter_can_be_left_out(tmp_path, option, kept):
     assert {c.role for c in lg.fakeTrainer.calls} == {Role.main, kept}
 
 
-def test_a_skipped_side_trains_nothing_and_keeps_its_players_while_the_other_side_trains(tmp_path, caplog):
-    # a league that trained both sides, then resumed with the runner skipped; pruning would retire
-    # every network outside the Nash mix after one generation
-    prune: dict[str, Any] = {"maxNetworks": 0, "pruneAfter": 1}
-    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), **prune)
-    lg.run(generations=1)
-    runners = [(p.id, p.active) for p in lg.registry.players(ToySide.runner, activeOnly=False)]
-    lg.registry.close()
-
-    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), skipSide="runner", **prune)
+def test_a_skipped_sides_runs_have_a_budget_of_zero_and_the_league_goes_on_as_usual(tmp_path):
+    lg = newLeague(tmp_path, skipSide="runner", mainBudget=300, budget=100)
     lg.run(generations=2)
-    r = lg.registry
-    assert [(c.generation, c.side, c.role) for c in lg.fakeTrainer.calls] == [
-        (g, ToySide.chaser, role) for g in (2, 3) for role in ROLES_IN_ORDER
+    calls = lg.fakeTrainer.calls
+    assert [(c.generation, c.side, c.role) for c in calls] == [
+        (g, side, role) for g in (1, 2) for role in ROLES_IN_ORDER for side in ToySide
     ]
-    assert [(p.id, p.active) for p in r.players(ToySide.runner, activeOnly=False)] == runners  # as they were
-    assert {p.generation for p in champions(r, 3)} == {3} and {p.side for p in champions(r, 3)} == {"chaser"}
-    assert [g.finished is not None for g in r.generations()] == [True, True, True]  # matches and mixes go on
-    assert "runner is skipped: its players stay as they are" in caplog.messages
-    assert len(writeReport(GAME, r, tmp_path / "report")) > 1  # the report draws a side with no new players
-
-
-def theFirstRunnerMainIsTheStrongest(spec: str) -> float:
-    """A hidden strength: generation 1's runner main above the runner's later networks; chasers by generation."""
-    generation = generationOf(spec)
-    if generation is None:
-        return 0.5 if isNetwork(spec) else 0.0
-    if spec.endswith("-runner/last.pt"):
-        return 3.0 if generation == 1 and isMain(spec) else 0.5
-    return float(generation)
-
-
-def test_a_skipped_sides_main_is_its_deployment_pick_not_its_newest(tmp_path, caplog):
-    # the chaser's main plays it in self-play and the chaser's main exploiter targets it
-    lg = newLeague(tmp_path, score=byStrength(theFirstRunnerMainIsTheStrongest))
-    lg.run(generations=2)
-    lg.registry.close()
-    lg = newLeague(tmp_path, score=byStrength(theFirstRunnerMainIsTheStrongest), skipSide="runner")
-    caplog.clear()
-    lg.run(generations=1)
-    r = lg.registry
-    pick = deploymentScores(r, ToySide.runner)[0].player
-    newest = present(r.latestChampion(ToySide.runner, Role.main))
-    assert (pick.generation, newest.generation) == (1, 2)
-    probes = [line for line in caplog.messages if "generation 3: chaser main exploiter probe" in line]
-    assert len(probes) == 1 and f"against {pick.name}," in probes[0]
-    (main,) = [c for c in lg.fakeTrainer.calls if c.role == Role.main]
-    members = [specOf(m) for m in main.mix.members]
-    assert pick.path in members
-    assert main.mix.weights[members.index(pick.path)] >= lg.config.selfPlayShare  # its self-play share
+    budgets = {(c.side, c.role): c.config.decisions for c in calls}
+    assert budgets == {
+        **{(ToySide.runner, role): 0 for role in ROLES_IN_ORDER},
+        (ToySide.chaser, Role.main): 300,
+        (ToySide.chaser, Role.exploiter): 100,
+        (ToySide.chaser, Role.leagueExploiter): 100,
+    }
+    assert {p.side for p in champions(lg.registry, 2) if p.role == Role.main} == {"runner", "chaser"}
 
 
 # ---------- the main ----------

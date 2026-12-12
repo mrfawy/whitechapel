@@ -244,7 +244,8 @@ def run(request: TrainRequest) -> TrainResult:
                 compute_score_fn=evaluation.evaluate,
                 save_best_fn=lambda _: save("best.pt"),
                 stop_fn=None if config.fullBudget else (lambda rate: rate >= passAt),
-                max_epochs=max(1, config.decisions // config.epoch),
+                # a budget of 0 trains nothing: the run's first evaluation, of its start network, is its only one
+                max_epochs=max(1, config.decisions // config.epoch) if config.decisions > 0 else 0,
                 epoch_num_steps=config.epoch,
                 collection_step_num_env_steps=config.ppo.collectSteps,
                 update_step_num_repetitions=config.ppo.repetitions,

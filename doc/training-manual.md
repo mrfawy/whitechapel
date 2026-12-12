@@ -88,9 +88,9 @@ head-width = 128
 | `main-budget` | 150,000 | decisions per main's training run |
 | `budget` | 50,000 | decisions per exploiter's training run |
 | `learning-rate` | 3e-4 | PPO's step size in every run |
-| `skip-side` | none (both train) | a side that doesn't train, as if with a budget of zero: no main or exploiter, and its players stay as they are (none join, none is pruned), while the other side trains against them |
+| `skip-side` | none (both train) | a side whose runs have a budget of zero: the league goes on as usual, but that side's weights never change |
 
-**Training one side:** `skip-side = "jack"` trains only the police. Set on a league that has run, it resumes with Jack's players frozen; matches, the Nash mix, the report and the picks go on as before. Jack's main, which the police main plays in self-play and the police main exploiter targets, is then Jack's deployment pick (the hardest to beat of its mains, chosen again every generation), not its newest.
+**Training one side:** `skip-side = "jack"` trains only the police. Jack's runs still happen, with a budget of zero: each is evaluated and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
 
 The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless an experiment calls for a change (rl-review sections 6 and 7).
 

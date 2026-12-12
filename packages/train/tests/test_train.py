@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import torch
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
 from packages.train.tests.toy_learner import toyEnv
@@ -251,3 +252,28 @@ def test_a_short_run_trains_evaluates_and_saves_both_networks(tmp_path, monkeypa
     meta = Checkpoint.load(result.last).meta
     assert meta["run"] == result.run and meta["win_rate"] == result.lastRate and meta["metric"] == "win"
     assert meta["config"] == config.record() and meta["decisions"] >= 2048
+
+
+@pytest.mark.slow
+def test_a_budget_of_zero_evaluates_the_start_network_and_saves_it_unchanged(tmp_path, monkeypatch):
+    # a league's skipped side: its runs happen and are evaluated, its weights never change
+    monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
+    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
+    start = tmp_path / "start.pt"
+    Checkpoint.new(GAME, ToySide.runner, NetworkSpec(NetworkKind.mlp, hidden=8), {"run": "r0"}).save(start)
+    config = TrainConfig(
+        side=ToySide.runner,
+        episode="short",
+        fullBudget=True,
+        decisions=0,
+        epoch=0,
+        envs=1,
+        evalEpisodes=2,
+        init=str(start),
+    )
+    result = train.run(TrainRequest(game=GAME, config=config, opponent=makePolicy(ToySide.chaser, "random")))
+    assert [decisions for decisions, _ in result.curve] == [0]  # the evaluation of the start network, only
+    before, after = Checkpoint.load(start), Checkpoint.load(result.last)
+    assert all(torch.equal(before.actor[k], after.actor[k]) for k in before.actor)
+    assert all(torch.equal(before.critic[k], after.critic[k]) for k in before.critic)
+    assert Checkpoint.load(result.last).meta["decisions"] == 0

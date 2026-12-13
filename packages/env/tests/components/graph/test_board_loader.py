@@ -6,7 +6,7 @@ import networkx as nx
 import numpy as np
 import pytest
 
-from whitechapel.env.components.graph.board_loader import calcJackGraph, loadBoard, loadGraph
+from whitechapel.env.components.graph.board_loader import jackGraph, labelIds, loadBoard, loadGraph
 from whitechapel.env.components.graph.board_topology import isCrossing
 from whitechapel.env.components.graph.node_type import NodeType
 
@@ -58,7 +58,8 @@ def test_one_police_move_goes_up_to_two_crossings_along_the_streets():  # rulebo
 
 
 def spotIds(*labels: str) -> list[str]:
-    return [board.g.graph["label_id"][s] for s in labels]
+    ids = labelIds(board.g)
+    return [ids[s] for s in labels]
 
 
 def test_two_streets_join_two_circles_with_no_crossing_between():  # the board: 26-28 and 45-47
@@ -96,7 +97,7 @@ def test_a_board_whose_spots_are_not_all_joined_is_refused():
     g.add_node("a", type=NodeType.spot)
     g.add_node("b", type=NodeType.spot)
     with pytest.raises(ValueError, match="not all joined"):
-        calcJackGraph(g)
+        jackGraph(g)
 
 
 def test_jacks_graph_joins_spots_some_street_joins():
@@ -116,3 +117,16 @@ def test_an_alley_naming_an_unknown_spot_fails_at_load_time(tmp_path):
     alleys.write_text(json.dumps({"alleys": [["1", "no-such-spot"]]}))
     with pytest.raises(ValueError, match="no-such-spot"):
         loadGraph(alleyPath=alleys)
+
+
+def test_the_loader_keeps_only_what_the_board_uses():
+    g = board.g
+    assert not {"label_id", "id_label"} & set(g.graph)  # the labels are mapped where they are read
+    edge = next(iter(g.edges.values()))
+    assert "capacity" not in edge and all(set(point) == {"x", "y"} for point in edge["points"])
+    assert all("points" in e and not e["points"] for e in board.gJack.graph.edges.values())  # moves aren't drawn
+
+
+def test_a_marked_node_loses_its_prefix():  # red spots and yellow crossings: an x or y before the label
+    marked = [node for node in board.g.nodes.values() if node["marked"]]
+    assert marked and not any(node["label"].startswith(("x", "y")) for node in marked)

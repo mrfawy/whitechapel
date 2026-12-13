@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from whitechapel.core.policy_registry import POLICIES
+from whitechapel.core.testing.bounded import steps
 from whitechapel.core.testing.present import present
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
@@ -178,16 +179,18 @@ def test_by_default_a_game_the_police_lose_totals_negative_for_them():
             first["phi"] = env.potentials(Side.police, env.game)
 
     assert RewardConfig().gamma(Side.police) == 1.0 and RewardConfig().policeDistance == 0.0
-    outcomes = []
-    for seed in (3, 4):  # the heuristic police lose the first and win the second
+    totals = {}
+    for seed in steps(20):  # the heuristic police against an evasive Jack: both a loss and a win come up soon
         first.clear()
         env = WhitechapelEnv(singleNight=False)
         jack, police = POLICIES.make(Side.jack, "evasive"), POLICIES.make(Side.police, "heuristic")
         game = playWholeGame(env, jack, police, seed, recordFirstPolicePotential)
         outcome = 1.0 if game.winner == Side.police else -1.0
         assert game.rewards[Side.police] == pytest.approx(outcome - first["phi"], abs=1e-6)
-        outcomes.append((outcome, game.rewards[Side.police]))
-    assert [(outcome, total > 0) for outcome, total in outcomes] == [(-1.0, False), (1.0, True)]
+        totals[outcome] = game.rewards[Side.police]
+        if len(totals) == 2:
+            break
+    assert totals[-1.0] < 0 < totals[1.0]
 
 
 # ---------- the critic's distance fields ----------

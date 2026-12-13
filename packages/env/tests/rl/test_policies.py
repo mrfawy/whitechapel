@@ -8,11 +8,11 @@ import pytest
 from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.core.policy import Policy as AnyPolicy
 from whitechapel.core.policy_registry import registeredNames, registeredPolicy, registerPolicy
+from whitechapel.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.game_facts import jackSpot
 from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
-from whitechapel.env.rl.policies import Policy
 from whitechapel.env.rl.policies.police.heuristic import HeuristicPolice
 from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.side import Side
@@ -38,7 +38,7 @@ def play(jack, police, seed, singleNight=True, onJackTurn=None) -> WhitechapelEn
 @pytest.mark.parametrize("side,name", [(s, n) for s in Side for n in registeredNames(s)])
 def test_every_policy_implements_the_interface_and_plays_legal_whole_games(side, name):
     policy = makePolicy(side, name)
-    assert isinstance(policy, Policy) and policy.side == side
+    assert isinstance(policy, ScriptedPolicy) and policy.side == side
     other = side.opponent
     for seed in range(3):
         mine, theirs = makePolicy(side, name), makePolicy(other, "random")

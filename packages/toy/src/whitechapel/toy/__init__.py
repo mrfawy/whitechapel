@@ -16,7 +16,6 @@ optional part of the env that one of its bots also reads.
     toy_rewards.py     ToyRewards: the outcome, the runner's shaping, the discounts
     toy_env.py         ToyEnv: the PettingZoo AEC environment
     toy_game.py        ToyGame: the game as the trainer sees it
-    toy_bot.py         ToyBot: the scripted policies' base
     random_bot.py, greedy_bot.py, tracker_bot.py   the bots; oracle_bot.py, a stand-in benchmark
     fixed_policy.py    FixedPolicy: one action always (for tests)
     toy.py             GAME and GAME_OPTION, as the tests use them

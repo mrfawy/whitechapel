@@ -1,10 +1,11 @@
 """Policies: whatever chooses a side's actions (doc/rl-review.md R6.2).
 
-Every policy implements `Policy` (base.py): `side`, `act(env, rng) -> action`
-and `reads`. Scripted rules and trained networks are interchangeable:
+Every scripted policy is a `ScriptedPolicy` (core/scripted_policy.py) reading a
+`GameView` (game_view.py): `side`, `act(env, rng) -> action` and `reads`.
+Scripted rules and trained networks are interchangeable:
 
     env/rl/policies/
-      base.py               the Policy interface
+      game_view.py          what a policy reads: the RL env, or a play session's TurnView
       random_policy.py      RandomPolicy (either side)
       jack/                 ShortestPathJack, WanderJack, EvasiveJack
       police/               HeuristicPolice; CheaterPolice, which knows Jack's spot and hideout
@@ -17,6 +18,5 @@ league plays, copies or measures against is in its config.
 """
 
 from whitechapel.env.rl.policies import jack, police, random_policy
-from whitechapel.env.rl.policies.base import Policy
 
-__all__ = ["Policy", "jack", "police", "random_policy"]
+__all__ = ["jack", "police", "random_policy"]

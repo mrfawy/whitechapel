@@ -1,17 +1,17 @@
 import random
 
 from whitechapel.core.policy_registry import registerPolicy
+from whitechapel.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.rl.game_facts import activeActor
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
 from whitechapel.env.rl.policies import board
-from whitechapel.env.rl.policies.base import Policy
 from whitechapel.env.rl.policies.game_view import GameView
 from whitechapel.env.rl.side import Side
 
 
 @registerPolicy(Side.police, "cheater")
-class CheaterPolice(Policy):
+class CheaterPolice(ScriptedPolicy[GameView]):
     """A benchmark, never a player: police that know what the police can't,
     Jack's spot and his hideout. A league names it as the police's benchmark
     (never in their pool): the upper line its police are measured against, how

@@ -26,6 +26,7 @@ from whitechapel.core.side import Side
 Maker = TypeVar("Maker", bound=Callable[..., Policy])  # a policy class, made with its side
 
 _POLICIES: dict[tuple[str, str], Callable[..., Policy]] = {}
+_NAMES: dict[Callable[..., Policy], str] = {}  # each registered class's name (core/scripted_policy.py reads it)
 
 
 def registerPolicy(side: Side, name: str) -> Callable[[Maker], Maker]:
@@ -36,7 +37,10 @@ def registerPolicy(side: Side, name: str) -> Callable[[Maker], Maker]:
         key = (side.value, name)
         if key in _POLICIES:
             raise ValueError(f"a {side.value} policy is already registered as {name!r}")
+        if _NAMES.get(cls, name) != name:
+            raise ValueError(f"{cls} is registered as {_NAMES[cls]!r}: one policy, one name")
         _POLICIES[key] = cls
+        _NAMES[cls] = name
         return cls
 
     return register
@@ -49,6 +53,11 @@ def registeredPolicy(side: Side, name: str) -> Policy:
         known = ", ".join(registeredNames(side)) or "none"
         raise ValueError(f"no {side.value} policy {name!r}; the registered ones are {known}, or give a checkpoint .pt")
     return make(side)
+
+
+def registeredName(cls: Callable[..., Policy]) -> str | None:
+    """The name a policy class is registered under; None if it isn't."""
+    return _NAMES.get(cls)
 
 
 def registeredNames(side: Side) -> list[str]:

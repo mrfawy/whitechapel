@@ -184,7 +184,7 @@ def test_a_watched_game_traces_jacks_decisions_and_the_result(caplog):
     )
     s.advance()
     lines = [r.getMessage() for r in caplog.records if r.name == "whitechapel.play.session"]
-    assert lines[:2] == ["jack: ShortestPathJack", "police: RandomPolicy"]
+    assert lines[:2] == ["jack: shortest_path", "police: random"]  # the names they are registered under
     assert lines[2].startswith("seed 3: hideout spot ") and ", crime scene spot " in lines[2]
     assert lines[3].startswith("night 1, ") and " moves left: Jack " in lines[3]
     assert lines[-1] == f"result: {outcomeLabel(present(s.outcome))}"

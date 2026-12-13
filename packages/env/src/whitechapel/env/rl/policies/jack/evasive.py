@@ -1,16 +1,16 @@
 import random
 
 from whitechapel.core.policy_registry import registerPolicy
+from whitechapel.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.rl.game_facts import hideoutSpot, jackSpot
 from whitechapel.env.rl.policies import board
-from whitechapel.env.rl.policies.base import Policy
 from whitechapel.env.rl.policies.game_view import GameView
 from whitechapel.env.rl.side import Side
 
 
 @registerPolicy(Side.jack, "evasive")
-class EvasiveJack(Policy):
+class EvasiveJack(ScriptedPolicy[GameView]):
     """Only moves that keep his hideout reachable in time. Among those he keeps
     away from officers and tonight's clues, and heads home harder as his spare
     moves run out; coach/alley only with an officer next to him. Declares on

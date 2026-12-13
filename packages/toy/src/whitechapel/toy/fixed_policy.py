@@ -1,13 +1,12 @@
 import random
 
-from whitechapel.toy.toy_bot import ToyBot
+from whitechapel.core.scripted_policy import ScriptedPolicy
+from whitechapel.toy.toy_env import ToyEnv
 from whitechapel.toy.toy_side import ToySide
 
 
-class FixedPolicy(ToyBot):
+class FixedPolicy(ScriptedPolicy[ToyEnv]):
     """A policy that always plays one action and counts its episodes."""
-
-    botName = "fixed"
 
     def __init__(self, side: ToySide, action: int, reads: frozenset[str] = frozenset()):
         super().__init__(side)

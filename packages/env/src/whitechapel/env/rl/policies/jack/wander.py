@@ -1,17 +1,17 @@
 import random
 
 from whitechapel.core.policy_registry import registerPolicy
+from whitechapel.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.rl.game_facts import hideoutSpot, jackSpot
 from whitechapel.env.rl.policies import board
-from whitechapel.env.rl.policies.base import Policy
 from whitechapel.env.rl.policies.game_view import GameView
 from whitechapel.env.rl.policies.jack.shortest_path import ShortestPathJack, homeward
 from whitechapel.env.rl.side import Side
 
 
 @registerPolicy(Side.jack, "wander")
-class WanderJack(Policy):
+class WanderJack(ScriptedPolicy[GameView]):
     """Random normal moves while he has moves to spare, then straight home: a Jack
     who hides where he's going. `slack`: spare moves he keeps in reserve."""
 

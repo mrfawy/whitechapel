@@ -1,18 +1,18 @@
 import random
 
 from whitechapel.core.policy_registry import registerPolicy
+from whitechapel.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.rl.game_facts import activeActor, officerCrossing
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
 from whitechapel.env.rl.policies import board
-from whitechapel.env.rl.policies.base import Policy
 from whitechapel.env.rl.policies.game_view import GameView
 from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.side import Side
 
 
 @registerPolicy(Side.police, "heuristic")
-class HeuristicPolice(Policy):
+class HeuristicPolice(ScriptedPolicy[GameView]):
     """Plays from the belief, as the police may.
 
     Move: officers in order, each to the legal crossing with the most location

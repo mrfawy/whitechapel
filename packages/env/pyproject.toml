@@ -13,7 +13,7 @@ dependencies = [
     "pymitter>=1.0",
 ]
 
-# the game, by the name the commands' configs give it (core/load_game.py)
+# the game, by the name the commands' configs give it (core/game_registry.py)
 # a plugin: importing whitechapel.env.rl registers the game and its scripted policies (core/plugins.py)
 [project.entry-points."whitechapel.plugins"]
 whitechapel = "whitechapel.env.rl"

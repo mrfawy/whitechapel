@@ -4,7 +4,7 @@
 
 import pytest
 
-from whitechapel.agents.networks import FlatFamily, FlatShape, NetworkSpec, networkKinds, registerNetwork
+from whitechapel.agents.networks import NETWORKS, FlatFamily, FlatShape, NetworkSpec
 from whitechapel.agents.networks.gnn import GraphShape
 from whitechapel.toy.toy_env import ToyEnv
 from whitechapel.toy.toy_graph import graphSpec
@@ -12,11 +12,11 @@ from whitechapel.toy.toy_side import ToySide
 
 
 def test_the_kinds_are_registered_by_name_and_an_unknown_one_is_refused():
-    assert networkKinds() == ["gat", "gnn", "mlp"]
+    assert NETWORKS.kinds() == ["gat", "gnn", "mlp"]
     with pytest.raises(ValueError, match="no network 'gcn'; the registered ones are gat, gnn, mlp"):
         NetworkSpec("gcn")
     with pytest.raises(ValueError, match="a network is already registered as 'gnn'"):
-        registerNetwork("gnn")(FlatFamily)  # a name answers to one kind
+        NETWORKS.register("gnn")(FlatFamily)  # a name answers to one kind
 
 
 def test_a_kind_takes_its_own_shape():
@@ -33,7 +33,7 @@ def test_network_shapes_default_by_kind():
     assert NetworkSpec.of("gat") == NetworkSpec.of("gat", hidden=64, layers=3)
     assert NetworkSpec.of("mlp") == NetworkSpec.of("mlp", hidden=256)
     assert NetworkSpec.of("gnn", layers=0).shape.hidden == 64 and NetworkSpec.of(hidden=8).shape.layers == 3
-    assert [NetworkSpec(k).label for k in networkKinds()] == ["gat3", "gnn3", "mlp"]
+    assert [NetworkSpec(k).label for k in NETWORKS.kinds()] == ["gat3", "gnn3", "mlp"]
     assert NetworkSpec().shape.headWidth == 0 and NetworkSpec.of(layers=2, headWidth=64).label == "gnn2h64"
     assert NetworkSpec.of(headWidth=64).shape.headLayers == 2
     assert NetworkSpec.of(layers=2, headWidth=64, headLayers=3).label == "gnn2h64x3"

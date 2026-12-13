@@ -1,4 +1,4 @@
-from collections.abc import Callable, Hashable
+from collections.abc import Hashable
 from typing import Generic, TypeVar
 
 from whitechapel.core.plugins import loadPlugins
@@ -8,31 +8,25 @@ T = TypeVar("T")
 
 
 class Registry(Generic[K, T]):
-    """The plugins of one kind (games, policies, ...), each registered under a
-    key by a decorator on its class, so its name lives on it:
-
-        GAMES = Registry[str, Callable[[], Game]]("game")
-
-        @GAMES.register("whitechapel")
-        class WhitechapelGame: ...
+    """What every registry of plugins shares (games: core/game_registry.py,
+    scripted policies: core/policy_registry.py, kinds of network:
+    agents/networks/network_registry.py): items by key, a key taken once, and
+    lookups that see every installed plugin. Each registry is a subclass with
+    its own decorator (`register`, whose arguments are its own) and its own
+    lookups, and one instance its plugins register with.
 
     A lookup first imports every installed plugin package (core/plugins.py), so
     whatever they register is there, whichever was imported before."""
 
     def __init__(self, kind: str):
-        self.kind = kind
+        self.kind = kind  # what it holds, for its messages: "game", "policy", "network"
         self._items: dict[K, T] = {}
 
-    def register(self, key: K) -> Callable[[T], T]:
-        """A decorator: the class is the `kind` registered under `key`; a key taken is an error."""
-
-        def register(item: T) -> T:
-            if key in self._items:
-                raise ValueError(f"a {self.kind} is already registered as {key!r}")
-            self._items[key] = item
-            return item
-
-        return register
+    def add(self, key: K, item: T) -> None:
+        """`item` under `key`; a key taken is an error."""
+        if key in self._items:
+            raise ValueError(f"a {self.kind} is already registered as {key!r}")
+        self._items[key] = item
 
     def get(self, key: K) -> T:
         """What is registered under `key`; ValueError naming the registered keys if nothing is."""

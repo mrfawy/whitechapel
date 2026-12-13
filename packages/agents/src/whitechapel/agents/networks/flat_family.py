@@ -6,12 +6,12 @@ from torch import nn
 from whitechapel.agents.networks.critic import Critic
 from whitechapel.agents.networks.flat_shape import FlatShape
 from whitechapel.agents.networks.masked_actor import MaskedActor
-from whitechapel.agents.networks.network_registry import registerNetwork
+from whitechapel.agents.networks.network_registry import NETWORKS
 from whitechapel.agents.networks.tensors import flatKeys
 from whitechapel.core.graph_spec import GraphSpec
 
 
-@registerNetwork("mlp")
+@NETWORKS.register("mlp")
 class FlatFamily:
     """The flat networks (doc/rl-review.md B6): MaskedActor and Critic. They read
     the observation's parts in the game's graph order when it has one."""

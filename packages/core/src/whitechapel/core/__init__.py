@@ -10,13 +10,13 @@ Nothing here imports the game, torch or the trainer.
       episode_end.py       EpisodeEnd: who won an episode, and what else it met
       graph_spec.py        GraphSpec (NodeType, GraphHead): a side's observation as a graph
       warm_up.py           WarmUp: how a side's warm-up records its teacher
-      policy_registry.py   registerPolicy: the scripted policies of every game, by side and name
+      policy_registry.py   PolicyRegistry, POLICIES: the scripted policies of every game, by side and name
       metrics.py           the rates learners are measured by
       turn_based_env.py    TurnBasedEnv: every game's environment, the rules left to the game
       observation_keys.py  the keys an observation and an episode's end are read by
       play_episode.py      playEpisode: one episode between two policies
-      registry.py          Registry: plugins of one kind, registered by a decorator
+      registry.py          Registry: the common code of every registry of plugins
       plugins.py           loadPlugins: the installed plugin packages, imported once
-      load_game.py         registerGame, loadGame: games by name
+      game_registry.py     GameRegistry, GAMES: the games by name
       config_arguments.py  a command's options read from a TOML file
 """

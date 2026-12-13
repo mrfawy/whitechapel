@@ -7,7 +7,7 @@ import pytest
 
 from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.core.policy import Policy as AnyPolicy
-from whitechapel.core.policy_registry import registeredNames, registeredPolicy, registerPolicy
+from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.game_facts import jackSpot
@@ -20,7 +20,7 @@ from whitechapel.env.rl.whole_game import playWholeGame
 
 
 def makePolicy(side: Side, name: str) -> AnyPolicy:
-    return registeredPolicy(side, name)
+    return POLICIES.make(side, name)
 
 
 def play(jack, police, seed, singleNight=True, onJackTurn=None) -> WhitechapelEnv:
@@ -35,7 +35,7 @@ def play(jack, police, seed, singleNight=True, onJackTurn=None) -> WhitechapelEn
     return env
 
 
-@pytest.mark.parametrize("side,name", [(s, n) for s in Side for n in registeredNames(s)])
+@pytest.mark.parametrize("side,name", [(s, n) for s in Side for n in POLICIES.names(s)])
 def test_every_policy_implements_the_interface_and_plays_legal_whole_games(side, name):
     policy = makePolicy(side, name)
     assert isinstance(policy, ScriptedPolicy) and policy.side == side
@@ -54,7 +54,7 @@ def test_unknown_policy_names_the_choices():
 
 def test_only_policies_that_read_the_belief_say_so():
     assert makePolicy(Side.police, "heuristic").reads == {BELIEF}
-    others = [(s, n) for s in Side for n in registeredNames(s) if (s, n) != (Side.police, "heuristic")]
+    others = [(s, n) for s in Side for n in POLICIES.names(s) if (s, n) != (Side.police, "heuristic")]
     assert not any(makePolicy(s, n).reads for s, n in others)
 
 
@@ -154,10 +154,10 @@ def test_heuristic_police_catch_more_than_random_police():
 
 
 def test_every_scripted_policy_registers_by_side_and_name():
-    assert registeredNames(Side.jack) == ["evasive", "random", "shortest_path", "wander"]
-    assert registeredNames(Side.police) == ["cheater", "heuristic", "random"]
+    assert POLICIES.names(Side.jack) == ["evasive", "random", "shortest_path", "wander"]
+    assert POLICIES.names(Side.police) == ["cheater", "heuristic", "random"]
     with pytest.raises(ValueError, match="already registered"):
-        registerPolicy(Side.police, "heuristic")(HeuristicPolice)  # a name answers to one policy
+        POLICIES.register(Side.police, "heuristic")(HeuristicPolice)  # a name answers to one policy
 
 
 def test_the_cheater_plays_legal_whole_games_and_never_arrests_an_empty_spot():

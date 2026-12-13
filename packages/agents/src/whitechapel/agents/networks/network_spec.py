@@ -4,7 +4,7 @@ from typing import Any
 from gymnasium import spaces
 from torch import nn
 
-from whitechapel.agents.networks.network_registry import networkFamily
+from whitechapel.agents.networks.network_registry import NETWORKS
 from whitechapel.core.graph_spec import GraphSpec
 
 DEFAULT_KIND = "gnn"  # a player's network unless its options name another (doc/rl-review.md R3)
@@ -28,7 +28,7 @@ class NetworkSpec:
     critic: "NetworkSpec | None" = None
 
     def __post_init__(self):
-        family = networkFamily(self.kind)
+        family = NETWORKS.family(self.kind)
         if self.shape is None:
             object.__setattr__(self, "shape", family.shape())
         elif not isinstance(self.shape, family.shape):
@@ -44,7 +44,7 @@ class NetworkSpec:
     def of(cls, kind: str = DEFAULT_KIND, critic: "NetworkSpec | None" = None, **values: Any) -> "NetworkSpec":
         """The spec of a `kind` network whose shape has these values (the rest
         its defaults); a value its shape has no field for is an error."""
-        shape = networkFamily(kind).shape
+        shape = NETWORKS.family(kind).shape
         names = [f.name for f in fields(shape)]
         unknown = sorted(set(values) - set(names))
         if unknown:
@@ -68,7 +68,7 @@ class NetworkSpec:
         own shape follows the actor's after a "+": "gnn2x64h64+gnn2x32"."""
         if self.critic is not None:
             return f"{self.actor.name}+{self.critic.name}"
-        return self.kind + networkFamily(self.kind).shapeName(self.shape)
+        return self.kind + NETWORKS.family(self.kind).shapeName(self.shape)
 
     @property
     def label(self) -> str:
@@ -76,7 +76,7 @@ class NetworkSpec:
         "gnn2h64+gnn2" with a critic of its own shape."""
         if self.critic is not None:
             return f"{self.actor.label}+{self.critic.label}"
-        return self.kind + networkFamily(self.kind).shapeLabel(self.shape)
+        return self.kind + NETWORKS.family(self.kind).shapeLabel(self.shape)
 
     def build(
         self, observationSpace: spaces.Dict, actions: int, graph: GraphSpec | None
@@ -85,6 +85,6 @@ class NetworkSpec:
         graph network reads the side's observation as `graph` (`Game.graph`)."""
         critic = self.criticShape
         return (
-            networkFamily(self.kind).actor(self.shape, observationSpace, actions, graph),
-            networkFamily(critic.kind).critic(critic.shape, observationSpace, graph),
+            NETWORKS.family(self.kind).actor(self.shape, observationSpace, actions, graph),
+            NETWORKS.family(critic.kind).critic(critic.shape, observationSpace, graph),
         )

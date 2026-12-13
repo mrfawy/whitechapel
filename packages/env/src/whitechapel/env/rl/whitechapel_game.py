@@ -1,5 +1,5 @@
+from whitechapel.core.game_registry import GAMES
 from whitechapel.core.graph_spec import GraphSpec
-from whitechapel.core.load_game import registerGame
 from whitechapel.core.metrics import WIN
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side as AnySide
@@ -18,7 +18,7 @@ WARM_UPS = {
 }
 
 
-@registerGame
+@GAMES.register
 class WhitechapelGame:
     """Letters from Whitechapel as the trainer sees it (core.game.Game).
 

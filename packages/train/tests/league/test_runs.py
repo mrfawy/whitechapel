@@ -7,7 +7,7 @@ import pytest
 
 from packages.train.tests.league.fakes import FakeTrainer
 from packages.train.tests.league.helpers import GAME, newLeague
-from whitechapel.core.policy_registry import registeredPolicy
+from whitechapel.core.policy_registry import POLICIES
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.league import runs
 from whitechapel.train.league.league_train_request import LeagueTrainRequest
@@ -58,7 +58,7 @@ def test_a_crashed_run_lets_the_run_beside_it_finish_then_is_raised(tmp_path):
     jobs = [job(1, Role.leagueExploiter, tmp_path), job(2, Role.exploiter, tmp_path)]
     finished = []
     with pytest.raises(RuntimeError, match="training crashed"):
-        for done, result in runs.trainJobs(GAME, jobs, 2, slowOrCrashing, registeredPolicy):
+        for done, result in runs.trainJobs(GAME, jobs, 2, slowOrCrashing, POLICIES.make):
             finished.append((done.responseId, result.run))
     assert finished == [(2, "run-2")]  # recorded, so a resumed league doesn't train it again
 
@@ -66,7 +66,7 @@ def test_a_crashed_run_lets_the_run_beside_it_finish_then_is_raised(tmp_path):
 def test_a_job_becomes_the_trainers_request_with_its_opponents_mixed():
     config = TrainConfig(side=ToySide.chaser, init="base.pt")
     job = RunJob(7, config, ("greedy", "random"), (0.75, 0.25), "p", Path("league/runs"), 3, Role.main)
-    request = runs.request(GAME, job, registeredPolicy)
+    request = runs.request(GAME, job, POLICIES.make)
     assert request.game is GAME
     assert (request.config, request.runPrefix, request.generation, request.role) == (config, "p", 3, Role.main)
     assert request.checkpoints == Path("league/runs")

@@ -8,7 +8,7 @@ import random
 
 import numpy as np
 
-from whitechapel.core.policy_registry import registeredPolicy
+from whitechapel.core.policy_registry import POLICIES
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.side import Side
 
@@ -31,7 +31,7 @@ def digest(value, h) -> None:
 
 
 def replay(seed: int, jack: str, police: str) -> dict:
-    jackPolicy, policePolicy = registeredPolicy(Side.jack, jack), registeredPolicy(Side.police, police)
+    jackPolicy, policePolicy = POLICIES.make(Side.jack, jack), POLICIES.make(Side.police, police)
     env = WhitechapelEnv(policeBelief=True)
     env.reset(seed=seed)
     rng = random.Random(seed)

@@ -1,6 +1,6 @@
 import random
 
-from whitechapel.core.policy_registry import registerPolicy
+from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.rl.game_facts import activeActor, officerCrossing
@@ -11,7 +11,7 @@ from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.side import Side
 
 
-@registerPolicy(Side.police, "heuristic")
+@POLICIES.register(Side.police, "heuristic")
 class HeuristicPolice(ScriptedPolicy[GameView]):
     """Plays from the belief, as the police may.
 

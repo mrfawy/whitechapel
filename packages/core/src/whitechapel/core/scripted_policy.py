@@ -2,7 +2,7 @@ import random
 from abc import ABC, abstractmethod
 from typing import Generic, TypeVar
 
-from whitechapel.core.policy_registry import registeredName
+from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.side import Side
 
 ViewT = TypeVar("ViewT")  # what the game's scripted policies read (Whitechapel's GameView, the toy's env)
@@ -26,7 +26,7 @@ class ScriptedPolicy(ABC, Generic[ViewT]):
     @property
     def name(self) -> str:
         """The name it is registered under (a test's own rules: its class's)."""
-        return registeredName(type(self)) or type(self).__name__
+        return POLICIES.nameOf(type(self)) or type(self).__name__
 
     @property
     def label(self) -> str:

@@ -11,7 +11,7 @@ Scripted rules and trained networks are interchangeable:
       police/               HeuristicPolice; CheaterPolice, which knows Jack's spot and hideout
       board.py              board facts the scripted policies share
 
-Each scripted policy registers itself by side and name (`@registerPolicy`,
+Each scripted policy registers itself by side and name (`@POLICIES.register`,
 core/policy_registry.py), and importing this package registers them all.
 `agents.makePolicy` makes one by name, or loads a checkpoint; which of them a
 league plays, copies or measures against is in its config.

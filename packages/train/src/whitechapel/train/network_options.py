@@ -13,7 +13,7 @@ from dataclasses import fields, make_dataclass
 from functools import cache
 from typing import Any, get_type_hints
 
-from whitechapel.agents.networks import DEFAULT_KIND, NetworkSpec, networkFamily, networkKinds
+from whitechapel.agents.networks import DEFAULT_KIND, NETWORKS, NetworkSpec
 from whitechapel.core.config_options import addOptions, optionFields, optionsOf
 from whitechapel.core.option import HELP, option
 
@@ -27,10 +27,10 @@ def networkOptions() -> type:
     the registered kinds' shape fields (in the kinds' order, each once), every one
     None when left out."""
     options: dict[str, tuple[Any, Any]] = {
-        NET: (str | None, option(default=None, helpText="{whose} {role}'s kind: " + ", ".join(networkKinds())))
+        NET: (str | None, option(default=None, helpText="{whose} {role}'s kind: " + ", ".join(NETWORKS.kinds())))
     }
-    for kind in networkKinds():
-        shape = networkFamily(kind).shape
+    for kind in NETWORKS.kinds():
+        shape = NETWORKS.family(kind).shape
         hints = get_type_hints(shape)
         for f in optionFields(shape):
             options.setdefault(f.name, (hints[f.name] | None, option(default=None, helpText=f.metadata[HELP])))
@@ -41,7 +41,7 @@ def networkSpec(actor: dict[str, Any], critic: dict[str, Any]) -> NetworkSpec:
     """The spec of an actor's options and its critic's, by option name. A critic's
     kind left out is the actor's, and so is each of its shape values its kind has."""
     criticKind = critic[NET] or actor[NET] or DEFAULT_KIND
-    shared = {f.name for f in fields(networkFamily(criticKind).shape)}
+    shared = {f.name for f in fields(NETWORKS.family(criticKind).shape)}
     own = {
         name: actor[name] if value is None and name in shared else value
         for name, value in critic.items()

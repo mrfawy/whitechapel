@@ -5,7 +5,7 @@ import random
 import numpy as np
 import pytest
 
-from whitechapel.core.policy_registry import registeredPolicy
+from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.testing.present import present
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
@@ -31,7 +31,7 @@ def gf():
 
 def playRandomly(env, seed: int, onDecision=None) -> dict:
     """A whole game with random legal actions; the total reward per side."""
-    random = (registeredPolicy(Side.jack, "random"), registeredPolicy(Side.police, "random"))
+    random = (POLICIES.make(Side.jack, "random"), POLICIES.make(Side.police, "random"))
     game = playWholeGame(env, *random, seed, onTurn=lambda env, side: onDecision and onDecision(side))
     return game.rewards
 
@@ -182,7 +182,7 @@ def test_by_default_a_game_the_police_lose_totals_negative_for_them():
     for seed in (3, 4):  # the heuristic police lose the first and win the second
         first.clear()
         env = WhitechapelEnv(singleNight=False)
-        jack, police = registeredPolicy(Side.jack, "evasive"), registeredPolicy(Side.police, "heuristic")
+        jack, police = POLICIES.make(Side.jack, "evasive"), POLICIES.make(Side.police, "heuristic")
         game = playWholeGame(env, jack, police, seed, recordFirstPolicePotential)
         outcome = 1.0 if game.winner == Side.police else -1.0
         assert game.rewards[Side.police] == pytest.approx(outcome - first["phi"], abs=1e-6)

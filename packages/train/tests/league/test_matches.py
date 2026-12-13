@@ -4,7 +4,7 @@ import pytest
 
 from whitechapel.agents.paths import ROOT, portable
 from whitechapel.core.metrics import WIN
-from whitechapel.core.policy_registry import registeredPolicy
+from whitechapel.core.policy_registry import POLICIES
 from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_game import CATCH
 from whitechapel.toy.toy_side import ToySide
@@ -13,7 +13,7 @@ from whitechapel.train.league.match_job import MatchJob
 
 
 def test_matches_are_reproducible():
-    runner, chaser = registeredPolicy(ToySide.runner, "greedy"), registeredPolicy(ToySide.chaser, "random")
+    runner, chaser = POLICIES.make(ToySide.runner, "greedy"), POLICIES.make(ToySide.chaser, "random")
     a = matches.play(GAME, runner, chaser, games=3, seed=7)
     b = matches.play(GAME, runner, chaser, games=3, seed=7)
     assert a == b and a.games == 3 and 0 <= a.winsOf(ToySide.runner) <= 3
@@ -33,7 +33,7 @@ def test_a_pairing_always_gets_the_same_seed():
 
 
 def test_a_match_is_the_games_first_side_against_its_second():
-    chaser, runner = registeredPolicy(ToySide.chaser, "random"), registeredPolicy(ToySide.runner, "random")
+    chaser, runner = POLICIES.make(ToySide.chaser, "random"), POLICIES.make(ToySide.runner, "random")
     with pytest.raises(ValueError, match="a match is runner against chaser"):
         matches.play(GAME, chaser, runner, games=1, seed=1)
 
@@ -47,7 +47,7 @@ def test_matches_in_worker_processes_give_the_same_results_as_one_by_one():
     oneByOne = dict(matches.playJobs(GAME, jobs, workers=1))
     parallel = dict(matches.playJobs(GAME, jobs, workers=3))
     assert parallel == oneByOne and set(parallel) == set(jobs)
-    runner, chaser = registeredPolicy(ToySide.runner, "greedy"), registeredPolicy(ToySide.chaser, "random")
+    runner, chaser = POLICIES.make(ToySide.runner, "greedy"), POLICIES.make(ToySide.chaser, "random")
     expected = matches.play(GAME, runner, chaser, 2, 7)
     assert oneByOne[jobs[0]] == expected
 

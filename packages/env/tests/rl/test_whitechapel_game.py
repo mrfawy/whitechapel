@@ -9,10 +9,10 @@ import pytest
 from packages.env.tests.rl.whitechapel import GAME
 from whitechapel.core.config_options import addOptions, optionFields, optionsOf
 from whitechapel.core.episode_end import EpisodeEnd
-from whitechapel.core.load_game import loadGame
+from whitechapel.core.game_registry import GAMES
 from whitechapel.core.metrics import WIN
 from whitechapel.core.observation_keys import EPISODE_END
-from whitechapel.core.policy_registry import registeredPolicy
+from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.testing.bounded import steps
 from whitechapel.core.warm_up import WarmUp
 from whitechapel.env.rl.env import WhitechapelEnv
@@ -48,7 +48,7 @@ def test_an_episode_ends_with_its_winner_and_whether_jack_was_arrested():
     seen = {}
     for seed in steps(40):  # random police against a Jack heading straight home: both endings come up soon
         env = WhitechapelEnv()
-        jack, police = registeredPolicy(Side.jack, "shortest_path"), registeredPolicy(Side.police, "random")
+        jack, police = POLICIES.make(Side.jack, "shortest_path"), POLICIES.make(Side.police, "random")
         playWholeGame(env, jack, police, seed)
         info = env.infos[Side.jack]
         seen[info["outcome"]] = info[EPISODE_END]
@@ -68,4 +68,4 @@ def test_every_reward_weight_and_discount_is_an_option():
 
 
 def test_the_config_files_name_loads_the_game():
-    assert isinstance(loadGame("whitechapel"), WhitechapelGame)
+    assert isinstance(GAMES.load("whitechapel"), WhitechapelGame)

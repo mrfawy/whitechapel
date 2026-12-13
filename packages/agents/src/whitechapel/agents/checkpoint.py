@@ -24,7 +24,7 @@ import torch
 from gymnasium import spaces
 from torch import nn
 
-from whitechapel.agents.networks import NetworkSpec, networkFamily
+from whitechapel.agents.networks import NETWORKS, NetworkSpec
 from whitechapel.core.game import Game
 from whitechapel.core.side import Side
 
@@ -102,12 +102,12 @@ def _build(game: Game, side: Side, network: NetworkSpec) -> tuple[nn.Module, nn.
 
 def _shapeKeys(network: NetworkSpec) -> dict[str, Any]:
     """One network's kind and shape as the file keeps it."""
-    return {"net": network.kind, **networkFamily(network.kind).record(network.shape)}
+    return {"net": network.kind, **NETWORKS.family(network.kind).record(network.shape)}
 
 
 def _shapeOf(keys: dict[str, Any], critic: NetworkSpec | None) -> NetworkSpec:
     """The kind and shape `_shapeKeys` saved, read back by that kind."""
-    return NetworkSpec(keys["net"], networkFamily(keys["net"]).shapeFrom(keys), critic)
+    return NetworkSpec(keys["net"], NETWORKS.family(keys["net"]).shapeFrom(keys), critic)
 
 
 def onCpu(weights: dict[str, Any]) -> dict[str, Any]:

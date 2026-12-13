@@ -4,7 +4,7 @@
 # of the command without its dashes (make network-select ARGS=--help lists them, with the
 # defaults). (doc/rl-review.md, "Where we are"; doc/training-manual.md, section 8)
 
-game = "whitechapel"  # the game to train, by the name it registers (core/load_game.py)
+game = "whitechapel"  # the game to train, by the name it registers (core/game_registry.py)
 name = "arch-3"
 seed = 0  # every other seed comes from it
 

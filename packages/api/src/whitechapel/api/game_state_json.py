@@ -1,7 +1,6 @@
 """A game's state as JSON, the `gameState` reply the web client draws from."""
 
 from whitechapel.api.graph_json import getGraphAsJson
-from whitechapel.env.fsm.game_status import GameStatus
 from whitechapel.env.game import Game
 from whitechapel.play.officer_colors import OFFICER_COLORS
 
@@ -17,7 +16,7 @@ def getGameState(game: Game, gameId: str) -> dict:
         "id": gameId,
         "state": type(game.fsm.currentState).__name__,
         "turn": actor.actorType if actor else None,
-        "gameOver": game.getStatus() != GameStatus.IN_PROGRESS,
+        "gameOver": game.end() is not None,
         "hideouts": [g.id for g in [tf.getJackGoal()] if g is not None],
         "navGraph": getGraphAsJson(tf.belief.navGraph()) if belief else None,
         "night": {

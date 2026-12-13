@@ -16,8 +16,8 @@ from whitechapel.env.events.emit import emit
 from whitechapel.env.events.jack_events import JackMoved
 from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
+from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_options import GameOptions
-from whitechapel.env.fsm.game_status import GameStatus
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
@@ -247,7 +247,7 @@ def test_a_reported_arrest_ends_the_game():
     arrest = next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if isinstance(c, PoliceArrest))
     arrest.arrested = True
     act(game, arrest)
-    assert game.getStatus() == GameStatus.JACK_LOST
+    assert game.end() is GameEnd.jackArrested
 
 
 def test_a_reported_escape_ends_the_night_and_waits_for_the_next_setup():
@@ -266,14 +266,14 @@ def test_a_whole_reported_game_reaches_jacks_win():
         act(game, ReportJackMove(MoveKind.normal))
         playPoliceTurn(game)
         act(game, ReportJackEscape())
-    assert game.getStatus() == GameStatus.JACK_WON
+    assert game.end() is GameEnd.jackEscaped
 
 
 def test_a_stuck_reported_jack_loses():
     game = Game(options=REPORTED)
     act(game, setupFor(game, hideout=False))
     act(game, ReportJackStuck())
-    assert game.getStatus() == GameStatus.JACK_LOST
+    assert game.end() is GameEnd.jackStuck
 
 
 def test_the_police_observation_works_without_knowing_jack():

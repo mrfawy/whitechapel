@@ -36,12 +36,9 @@ from gymnasium import spaces
 
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.turn_based_env import TurnBasedEnv
-from whitechapel.env.fsm.game_end_state import GameEndState
-from whitechapel.env.fsm.game_status import GameStatus
-from whitechapel.env.fsm.game_status_reason import GameStatusReason
 from whitechapel.env.game import Game
 from whitechapel.env.rl.encoding import Encoding
-from whitechapel.env.rl.game_facts import activeActor, currentState
+from whitechapel.env.rl.game_facts import activeActor
 from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.potentials import Potentials
 from whitechapel.env.rl.reward_config import RewardConfig
@@ -51,12 +48,6 @@ from whitechapel.env.rl.turn_view import TurnView
 
 ARREST = "arrest"  # the game's own metric: the share of games that end in Jack's arrest
 MAX_STEPS = 3000  # a full game needs at most ~1,600 steps
-
-OUTCOMES = {
-    GameStatusReason.JackArrivedHideout: Outcome.JACK_ESCAPED,
-    GameStatusReason.JackArrested: Outcome.JACK_ARRESTED,
-    GameStatusReason.JackHasNoValidMoves: Outcome.JACK_OUT_OF_MOVES,
-}
 
 
 class WhitechapelEnv(TurnBasedEnv[Side]):
@@ -140,15 +131,7 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         single night ends when Jack gets home (S4)."""
         if not self._over():
             return None
-        state = currentState(self.game)
-        if self.game.getStatus() == GameStatus.IN_PROGRESS:  # single night: Jack got home
-            outcome = Outcome.JACK_ESCAPED_NIGHT
-        elif isinstance(state, GameEndState):
-            outcome = OUTCOMES[state.reason]
-        else:
-            raise RuntimeError(f"bug: the game ended in {type(state).__name__}, not its end state")
-        if outcome.jackWon != (self.game.getStatus() != GameStatus.JACK_LOST):
-            raise RuntimeError(f"bug: outcome {outcome.name} contradicts {self.game.getStatus()}")
+        outcome = Outcome.of(self.game.end())
         winner = Side.jack if outcome.jackWon else Side.police
         hits = frozenset({ARREST}) if outcome == Outcome.JACK_ARRESTED else frozenset()
         return EpisodeEnd(winner, hits), {"outcome": outcome}
@@ -165,6 +148,6 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
     # ---------- helpers ----------
 
     def _over(self) -> bool:
-        if self.game.getStatus() != GameStatus.IN_PROGRESS:
+        if self.game.end() is not None:
             return True
         return self.singleNight and self.game.trackingFacade.getNight() > 0

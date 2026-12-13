@@ -15,6 +15,7 @@ from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.testing.bounded import steps
 from whitechapel.core.warm_up import WarmUp
+from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.reads import BELIEF
@@ -56,6 +57,27 @@ def test_an_episode_ends_with_its_winner_and_whether_jack_was_arrested():
             break
     assert seen[Outcome.JACK_ARRESTED] == EpisodeEnd(Side.police, frozenset({ARREST}))
     assert seen[Outcome.JACK_ESCAPED] == EpisodeEnd(Side.jack)
+
+
+@pytest.mark.parametrize(
+    ("end", "outcome", "winner", "hits"),
+    [
+        (GameEnd.jackEscaped, Outcome.JACK_ESCAPED, Side.jack, frozenset()),
+        (GameEnd.jackArrested, Outcome.JACK_ARRESTED, Side.police, frozenset({ARREST})),
+        (GameEnd.jackStuck, Outcome.JACK_OUT_OF_MOVES, Side.police, frozenset()),
+    ],
+)
+def test_each_ending_has_one_outcome_and_one_winner(end, outcome, winner, hits):
+    # the one table from the game's end to the reward: the winner gets +outcome, the loser -outcome
+    env = WhitechapelEnv()
+    env.reset(seed=0)
+    env.game.fsm.switchToState(env.game.fsm.gameEnd(end))
+    assert env.ended() == (EpisodeEnd(winner, hits), {"outcome": outcome})
+    assert Outcome.of(end) is outcome and outcome.jackWon == end.jackWon
+
+
+def test_a_single_night_jack_got_home_from_is_his_win():
+    assert Outcome.of(None) is Outcome.JACK_ESCAPED_NIGHT and Outcome.JACK_ESCAPED_NIGHT.jackWon
 
 
 def test_every_reward_weight_and_discount_is_an_option():

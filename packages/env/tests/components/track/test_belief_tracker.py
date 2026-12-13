@@ -171,7 +171,6 @@ def test_nav_graph_follows_particle_paths(gf):
 
 def play_games(n, seed):
     """Full games through the FSM: greedy Jack (shortest path home), random police."""
-    from whitechapel.env.fsm.game_status import GameStatus
     from whitechapel.env.game import Game
 
     random.seed(seed)  # the test's own choices
@@ -186,7 +185,7 @@ def play_games(n, seed):
             ),
         )
         turns = []
-        while g.getStatus() == GameStatus.IN_PROGRESS:
+        while g.end() is None:
             actor = activeActor(tf)
             cmds = g.fsm.getAvailableCommands(actor)  # a pure query (S1)
             if actor.actorType == ActorType.jack:

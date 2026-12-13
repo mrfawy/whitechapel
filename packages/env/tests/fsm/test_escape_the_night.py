@@ -9,8 +9,8 @@ from whitechapel.env.events.emit import emit
 from whitechapel.env.events.game_events import ActorActivated
 from whitechapel.env.events.jack_events import JackPlaced, JackSelectedHideout
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
+from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_end_state import GameEndState
-from whitechapel.env.fsm.game_status_reason import GameStatusReason
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.level_config import LevelConfig
 
@@ -49,7 +49,7 @@ def test_declaring_escape_starts_the_next_night_until_the_last(engine, ee, gf, t
             expected = HuntingTheMonster if night + 1 == 2 else EscapeTheNight
             assert isinstance(fsm.currentState, expected)
         else:
-            assert isinstance(fsm.currentState, GameEndState) and fsm.currentState.jackWon
+            assert isinstance(fsm.currentState, GameEndState) and fsm.currentState.end.jackWon
 
 
 def test_legal_move_query_never_changes_the_game(engine, ee, gf, fsm, everyCrossingHeld):  # S1
@@ -67,4 +67,4 @@ def test_no_legal_move_at_turn_start_ends_the_game(engine, ee, gf, fsm, everyCro
     emit(ee, JackPlaced(gf.spot("n71")))
     fsm.switchToState(escape(engine))
     assert isinstance(fsm.currentState, GameEndState)
-    assert fsm.currentState.reason == GameStatusReason.JackHasNoValidMoves
+    assert fsm.currentState.end is GameEnd.jackStuck

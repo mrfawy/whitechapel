@@ -13,7 +13,7 @@ from whitechapel.core.testing.present import present
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.graph.jack_location import JackLocation
-from whitechapel.env.fsm.game_status import GameStatus
+from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.play import Seat, Session
@@ -234,7 +234,7 @@ def test_jack_cant_move_ends_the_game_and_offers_a_new_one():
     c = client(lambda: Session.assistPolice(seed=3))
     enterSetup(c)
     press(c, "Jack can't move")
-    assert c.session.status == GameStatus.JACK_LOST and "police win" in c.prompts.prompt()
+    assert c.session.end is GameEnd.jackStuck and "police win" in c.prompts.prompt()
     press(c, "New game")
     assert c.draft is not None and not c.session.over
 

@@ -7,8 +7,8 @@ from packages.env.tests.jack_moves import JackMove
 from whitechapel.env.commands.jack_commands import DeclareEscape, MoveJackCoach, MoveJackNormal, SkipDeclare
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
+from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_end_state import GameEndState
-from whitechapel.env.fsm.game_status_reason import GameStatusReason
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 
 START = "n71"
@@ -77,7 +77,7 @@ def test_out_of_moves_without_declaring_loses_at_once():
     stepOnto(s, h)
     s.processCmd(SkipDeclare(), JACK)
     assert isinstance(s.currentState, GameEndState)  # no police turn first
-    assert s.currentState.reason == GameStatusReason.JackHasNoValidMoves
+    assert s.currentState.end is GameEnd.jackStuck
     _, gf, tf, s = jackTurn(start=START, hideout="n1", killAt=18)
     away = next(c for c in s.getAvailableCommands(JACK) if type(c) is MoveJackNormal)
     s.processCmd(away, JACK)

@@ -10,14 +10,12 @@ from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
-from whitechapel.env.fsm.game_end_state import GameEndState
+from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_options import GameOptions
-from whitechapel.env.fsm.game_status import GameStatus
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.game import Game
 from whitechapel.env.rl.encoding import Encoding
-from whitechapel.env.rl.env import OUTCOMES
 from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.turn_view import TurnView
@@ -137,7 +135,7 @@ class Session:
 
     @property
     def over(self) -> bool:
-        if self.game.getStatus() != GameStatus.IN_PROGRESS:
+        if self.game.end() is not None:
             return True
         return self.singleNight and self.facts.night > 0
 
@@ -146,10 +144,7 @@ class Session:
         """How the game ended (None while it goes on)."""
         if not self.over:
             return None
-        state = self.game.fsm.currentState
-        if isinstance(state, GameEndState):
-            return OUTCOMES[state.reason]
-        return Outcome.JACK_ESCAPED_NIGHT  # a single night, and Jack got home
+        return Outcome.of(self.game.end())
 
     @property
     def winner(self) -> Side | None:
@@ -159,8 +154,9 @@ class Session:
         return Side.jack if outcome.jackWon else Side.police
 
     @property
-    def status(self) -> GameStatus:
-        return self.game.getStatus()
+    def end(self) -> GameEnd | None:
+        """How the game ended; None while it goes on (or a single night is all that is over)."""
+        return self.game.end()
 
     @property
     def jackKnown(self) -> bool:
@@ -256,7 +252,7 @@ class Session:
             raise ValueError("the engine doesn't know where Jack is: the board tells the result")
         if isinstance(cmd, PoliceSearch):
             return cmd.at in self.facts.publicRecord.cluesTonight
-        return self.status == GameStatus.JACK_LOST
+        return self.end is GameEnd.jackArrested
 
     def suggestions(self, k: int = 3) -> list[Suggestion]:
         """`suggest`, asked once per decision: asked again before the next move, it

@@ -28,7 +28,7 @@ from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.components.track.move_kind import MoveKind
-from whitechapel.env.fsm.game_status import GameStatus
+from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
@@ -156,7 +156,7 @@ def test_a_single_night_watch_ends_with_the_first_night():
         s.advance()
         assert s.over and s.step() is None and s.phase == Phase.over
         assert s.facts.night <= 1  # night 2 never starts to be played
-        if s.status == GameStatus.IN_PROGRESS:  # Jack got home
+        if s.end is None:  # Jack got home
             assert s.outcome == Outcome.JACK_ESCAPED_NIGHT and s.winner == Side.jack
         else:
             assert s.outcome in (Outcome.JACK_ARRESTED, Outcome.JACK_OUT_OF_MOVES) and s.winner == Side.police
@@ -271,7 +271,7 @@ def test_an_assisted_police_game_runs_to_jacks_escape():
         s.play(ReportJackMove(MoveKind.normal))
         playPoliceTurn(s)
         s.play(ReportJackEscape())
-    assert s.over and s.status == GameStatus.JACK_WON
+    assert s.over and s.end is GameEnd.jackEscaped
 
 
 def test_a_reported_arrest_wins_for_the_police():
@@ -284,7 +284,7 @@ def test_a_reported_arrest_wins_for_the_police():
         s.play(stayPut(s))
     arrest = first(s, PoliceArrest)
     arrest.arrested = True
-    assert s.play(arrest) == [] and s.status == GameStatus.JACK_LOST
+    assert s.play(arrest) == [] and s.end is GameEnd.jackArrested
 
 
 # ---------- assist Jack ----------
@@ -456,7 +456,7 @@ def position(s: Session) -> dict:
     facts = s.facts
     seen = {
         "phase": s.phase,
-        "status": s.status,
+        "end": s.end,
         "night": facts.night,
         "moveTrack": facts.moveTrack,
         "actor": facts.actor,

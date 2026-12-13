@@ -6,11 +6,10 @@ from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.tracking_facade import TrackingFacade
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.game_events import GameReset
+from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_end_state import GameEndState
 from whitechapel.env.fsm.game_fsm import GameFSM
 from whitechapel.env.fsm.game_options import GameOptions
-from whitechapel.env.fsm.game_status import GameStatus
-from whitechapel.env.fsm.game_status_reason import GameStatusReason
 
 
 class Game:
@@ -26,13 +25,10 @@ class Game:
         emit(self.ee, GameReset())
         self.fsm.start()
 
-    def getStatus(self):
-        end = self.fsm.currentState
-        if isinstance(end, GameEndState):
-            if end.reason == GameStatusReason.JackArrivedHideout:
-                return GameStatus.JACK_WON
-            return GameStatus.JACK_LOST
-        return GameStatus.IN_PROGRESS
+    def end(self) -> GameEnd | None:
+        """How the game ended; None while it goes on."""
+        state = self.fsm.currentState
+        return state.end if isinstance(state, GameEndState) else None
 
     def __init__(self, seed=None, belief: bool = True, options: GameOptions = GameOptions()):
         """seed: seeds the game's draws (`rng`: the nights' random setups) and the

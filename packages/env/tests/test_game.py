@@ -6,9 +6,8 @@ from whitechapel.core.testing.bounded import steps
 from whitechapel.env.commands.jack_commands import DeclareEscape, SkipDeclare
 from whitechapel.env.commands.police_commands import MovePolice, PoliceSearch
 from whitechapel.env.components.track.actor_type import ActorType
+from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_end_state import GameEndState
-from whitechapel.env.fsm.game_status import GameStatus
-from whitechapel.env.fsm.game_status_reason import GameStatusReason
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.game import Game
 from whitechapel.env.testing.actors import activeActor
@@ -22,7 +21,7 @@ def play(game: Game, jackPolicy):
     tf = game.trackingFacade
     movesPerNight = {}
     for _ in steps(2000):
-        if game.getStatus() != GameStatus.IN_PROGRESS:
+        if game.end() is not None:
             break
         actor = activeActor(tf)
         cmds = game.fsm.getAvailableCommands(actor)
@@ -59,9 +58,7 @@ def test_jack_runs_out_of_moves():
     tf = game.trackingFacade
     movesAllowed = tf.movesLeft()  # 15 when killing at I
     moves = play(game, avoidHideout)
-    assert game.getStatus() == GameStatus.JACK_LOST
-    end = game.fsm.currentState
-    assert isinstance(end, GameEndState) and end.reason == GameStatusReason.JackHasNoValidMoves
+    assert game.end() is GameEnd.jackStuck and isinstance(game.fsm.currentState, GameEndState)
     assert moves == {0: movesAllowed}  # exactly the moves the track allows (G5)
     assert 15 <= movesAllowed <= 19
 
@@ -78,7 +75,7 @@ def test_jack_gets_home_every_night():
         return headHome(game, cmds)
 
     moves = play(game, headHomeNotingTheHideout)
-    assert game.getStatus() == GameStatus.JACK_WON
+    assert game.end() is GameEnd.jackEscaped
     assert len(hideouts) == 1  # one hideout for the whole game (rulebook p. 12)
     assert sorted(moves) == [0, 1, 2, 3]
     assert all(1 <= m <= 19 for m in moves.values())

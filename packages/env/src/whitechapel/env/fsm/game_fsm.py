@@ -9,9 +9,9 @@ from whitechapel.env.components.track.tracking_facade import TrackingFacade
 from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.fsm import FSM
+from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_end_state import GameEndState
 from whitechapel.env.fsm.game_options import GameOptions
-from whitechapel.env.fsm.game_status_reason import GameStatusReason
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.level_config import LevelConfig
@@ -20,10 +20,10 @@ from whitechapel.env.fsm.night_start import NightStart
 from whitechapel.env.fsm.state import State
 from whitechapel.env.fsm.transition import Transition
 
-# how the game ends: whether Jack won, and why
-GAME_ENDS: dict[Transition, tuple[bool, GameStatusReason]] = {
-    Transition.jackArrested: (False, GameStatusReason.JackArrested),
-    Transition.jackStuck: (False, GameStatusReason.JackHasNoValidMoves),
+# the transitions that end the game, and how (the last night's end is the third ending)
+GAME_ENDS: dict[Transition, GameEnd] = {
+    Transition.jackArrested: GameEnd.jackArrested,
+    Transition.jackStuck: GameEnd.jackStuck,
 }
 
 
@@ -64,10 +64,10 @@ class GameFSM(FSM):
     def nextState(self, transition: Transition) -> State:
         if transition == Transition.nightOver:
             if self.trackingFacade.isLastNight():
-                return self.gameEnd(True, GameStatusReason.JackArrivedHideout)
+                return self.gameEnd(GameEnd.jackEscaped)
             return self.nightStart(self.trackingFacade.getNight() + 1)
         if transition in GAME_ENDS:
-            return self.gameEnd(*GAME_ENDS[transition])
+            return self.gameEnd(GAME_ENDS[transition])
         night = self.currentState
         if not isinstance(night, NightPhase):
             raise RuntimeError(f"{transition.value} asked from {type(night).__name__}, not a phase of a night")
@@ -76,5 +76,5 @@ class GameFSM(FSM):
     def nightStart(self, night: int) -> NightStart:
         return NightStart(self.ee, self.trackingFacade, self.graphFacade, night, self.options)
 
-    def gameEnd(self, jackWon: bool, reason: GameStatusReason) -> GameEndState:
-        return GameEndState(self.ee, self.trackingFacade, self.graphFacade, jackWon=jackWon, reason=reason)
+    def gameEnd(self, end: GameEnd) -> GameEndState:
+        return GameEndState(self.ee, self.trackingFacade, self.graphFacade, end)

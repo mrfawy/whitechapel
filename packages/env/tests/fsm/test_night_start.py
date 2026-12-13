@@ -8,9 +8,9 @@ from whitechapel.core.testing.bounded import steps
 from whitechapel.env.components.track.nights import NIGHTS
 from whitechapel.env.events.jack_events import JackSelectedHideout
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
+from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_end_state import GameEndState
 from whitechapel.env.fsm.game_options import GameOptions
-from whitechapel.env.fsm.game_status_reason import GameStatusReason
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.night_phase import NightPhase
@@ -80,8 +80,8 @@ def test_the_nights_follow_one_another_and_jack_wins_after_the_last():
         jackGoesHome(game)
     state = game.fsm.currentState  # this seeded game (packages/env/tests/fsm/conftest.py) goes the distance
     assert seen == [0, 1, 2, 3]
-    assert isinstance(state, GameEndState) and state.jackWon
-    assert state.reason == GameStatusReason.JackArrivedHideout
+    assert isinstance(state, GameEndState) and state.end.jackWon
+    assert state.end is GameEnd.jackEscaped
 
 
 def test_the_double_event_has_two_crime_scenes():
@@ -96,7 +96,7 @@ def test_the_double_event_has_two_crime_scenes():
 
 def test_nothing_comes_after_the_end():
     game = Game(seed=0)
-    end = game.fsm.gameEnd(False, GameStatusReason.JackArrested)
+    end = game.fsm.gameEnd(GameEnd.jackArrested)
     game.fsm.switchToState(end)
     with pytest.raises(RuntimeError, match="the game is over"):
         game.fsm.switchToState(NightStart(game.ee, game.trackingFacade, game.graphFacade, 1, GameOptions()))

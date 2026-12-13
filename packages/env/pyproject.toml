@@ -14,9 +14,12 @@ dependencies = [
 ]
 
 # the game, by the name the commands' configs give it (core/game_registry.py)
-# a plugin: importing whitechapel.env.rl registers the game and its scripted policies (core/plugins.py)
-[project.entry-points."whitechapel.plugins"]
-whitechapel = "whitechapel.env.rl"
+# the modules whose import registers the game and its scripted policies (core/registry.py)
+[project.entry-points."whitechapel.games"]
+whitechapel = "whitechapel.env.rl.whitechapel_game"
+
+[project.entry-points."whitechapel.policies"]
+whitechapel = "whitechapel.env.rl.policies"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]

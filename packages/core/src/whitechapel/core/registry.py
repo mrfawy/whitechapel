@@ -1,7 +1,7 @@
+import importlib
 from collections.abc import Hashable
+from importlib.metadata import entry_points
 from typing import Generic, TypeVar
-
-from whitechapel.core.plugins import loadPlugins
 
 K = TypeVar("K", bound=Hashable)
 T = TypeVar("T")
@@ -15,12 +15,23 @@ class Registry(Generic[K, T]):
     its own decorator (`register`, whose arguments are its own) and its own
     lookups, and one instance its plugins register with.
 
-    A lookup first imports every installed plugin package (core/plugins.py), so
-    whatever they register is there, whichever was imported before."""
+    Its plugins are found through `group`, an entry-point group: each installed
+    package that has items of this kind names, in its pyproject.toml, the
+    module whose import registers them,
 
-    def __init__(self, kind: str):
+        [project.entry-points."whitechapel.games"]
+        toy = "whitechapel.toy.toy_game"
+
+    and the registry imports those modules at its first lookup, once, so
+    whatever they register is there, whichever was imported before. A registry
+    imports only its own group's modules: finding a kind of network imports no
+    game."""
+
+    def __init__(self, kind: str, group: str):
         self.kind = kind  # what it holds, for its messages: "game", "policy", "network"
+        self.group = group
         self._items: dict[K, T] = {}
+        self._scanned = False  # its group's modules imported: the installed packages don't change while it runs
 
     def add(self, key: K, item: T) -> None:
         """`item` under `key`; a key taken is an error."""
@@ -30,7 +41,7 @@ class Registry(Generic[K, T]):
 
     def get(self, key: K) -> T:
         """What is registered under `key`; ValueError naming the registered keys if nothing is."""
-        loadPlugins()
+        self._scan()
         if key not in self._items:
             known = ", ".join(sorted(map(str, self._items))) or "none"
             raise ValueError(f"no {self.kind} {key!r}; the registered ones are {known}")
@@ -38,5 +49,13 @@ class Registry(Generic[K, T]):
 
     def registeredKeys(self) -> list[K]:
         """Every key registered, in the order they were."""
-        loadPlugins()
+        self._scan()
         return list(self._items)
+
+    def _scan(self) -> None:
+        """Import the modules the installed packages name in its group, the first time."""
+        if self._scanned:
+            return
+        for entry in entry_points(group=self.group):
+            importlib.import_module(entry.value)
+        self._scanned = True

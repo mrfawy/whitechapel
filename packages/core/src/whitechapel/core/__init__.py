@@ -16,7 +16,6 @@ Nothing here imports the game, torch or the trainer.
       observation_keys.py  the keys an observation and an episode's end are read by
       play_episode.py      playEpisode: one episode between two policies
       registry.py          Registry: the common code of every registry of plugins
-      plugins.py           loadPlugins: the installed plugin packages, imported once
       game_registry.py     GameRegistry, GAMES: the games by name
       config_arguments.py  a command's options read from a TOML file
 """

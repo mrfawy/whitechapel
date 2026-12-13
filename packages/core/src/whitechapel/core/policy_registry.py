@@ -13,7 +13,8 @@ it (a checkpoint, a `.pt`, is loaded instead):
 
     police = POLICIES.make(Side.police, "heuristic")
 
-The registry is filled as the installed plugins are imported (core/plugins.py).
+A package names the module that registers its policies in the
+"whitechapel.policies" entry points (core/registry.py).
 Being registered says only that a policy can be made; which ones a league plays,
 copies or measures against is in its config (each side's teacher, pool and
 benchmark). A registered class is made with its side as its one argument, and is
@@ -29,12 +30,15 @@ from whitechapel.core.side import Side
 PolicyClass = TypeVar("PolicyClass", bound=Callable[..., Policy])  # made with its side
 
 
+POLICIES_GROUP = "whitechapel.policies"
+
+
 class PolicyRegistry(Registry[tuple[str, str], Callable[..., Policy]]):
     """The scripted policies, each under its side's value and its name. One
     class has one name, whatever sides it plays."""
 
     def __init__(self):
-        super().__init__("policy")
+        super().__init__("policy", POLICIES_GROUP)
         self._names: dict[Callable[..., Policy], str] = {}
 
     def register(self, side: Side, name: str) -> Callable[[PolicyClass], PolicyClass]:

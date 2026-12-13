@@ -1,4 +1,4 @@
-"""The games by name (core/game_registry.py), from the installed plugins (core/plugins.py)."""
+"""The games by name (core/game_registry.py), from their packages' "whitechapel.games" entry points."""
 
 import pytest
 

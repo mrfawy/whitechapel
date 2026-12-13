@@ -1,6 +1,6 @@
 """A toy game for the tests of the trainer (train/) and the networks
 (agents/): small and fast, so that their tests need no Whitechapel. It
-implements core.game.Game in full, and registers it as "toy" for --game.
+implements core.game.Game in full, registered as "toy" for --game.
 Only the tests use it: a development member of the workspace, which no
 other package depends on.
 
@@ -17,12 +17,8 @@ optional part of the env that one of its bots also reads.
     toy_env.py         ToyEnv: the PettingZoo AEC environment
     toy_game.py        ToyGame: the game as the trainer sees it
     random_bot.py, greedy_bot.py, tracker_bot.py   the bots; oracle_bot.py, a stand-in benchmark
+    bots.py            registers them (the toy's "whitechapel.policies" entry point)
     fixed_policy.py    FixedPolicy: one action always (for tests)
     toy.py             GAME and GAME_OPTION, as the tests use them
     turns.py           observeTurn: an observation at a side's turn
 """
-
-# the toy's plugin (core/plugins.py): importing it registers the game and its bots by name
-from whitechapel.toy import greedy_bot, oracle_bot, random_bot, toy_game, tracker_bot
-
-__all__ = ["greedy_bot", "oracle_bot", "random_bot", "toy_game", "tracker_bot"]

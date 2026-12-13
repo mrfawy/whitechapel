@@ -7,8 +7,9 @@ itself, and a NetworkSpec names its kind:
     family = NETWORKS.family("gnn")
 
 The name is what a checkpoint records as its "net" and what --actor-net takes,
-so a registered name never changes. This package's kinds (mlp, gnn, gat)
-register when it is imported; a plugin package (core/plugins.py) may add its
+so a registered name never changes. A package names the module that registers
+its kinds in the "whitechapel.networks" entry points (core/registry.py): this
+one, whitechapel.agents.networks (mlp, gnn, gat); another package may add its
 own."""
 
 from collections.abc import Callable
@@ -20,11 +21,14 @@ from whitechapel.core.registry import Registry
 FamilyClass = TypeVar("FamilyClass", bound=Callable[[], NetworkFamily])
 
 
+NETWORKS_GROUP = "whitechapel.networks"
+
+
 class NetworkRegistry(Registry[str, Callable[[], NetworkFamily]]):
     """The kinds of network, each a NetworkFamily class under its name."""
 
     def __init__(self):
-        super().__init__("network")
+        super().__init__("network", NETWORKS_GROUP)
 
     def register(self, name: str) -> Callable[[FamilyClass], FamilyClass]:
         """A class decorator: the family is the kind of network called `name`."""

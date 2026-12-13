@@ -10,9 +10,12 @@ dependencies = [
     "pettingzoo>=1.24",
 ]
 
-# the game, by name, for the trainer's tests (core/game_registry.py)
-[project.entry-points."whitechapel.plugins"]
-toy = "whitechapel.toy"
+# the modules whose import registers the game and its bots, for the trainer's tests (core/registry.py)
+[project.entry-points."whitechapel.games"]
+toy = "whitechapel.toy.toy_game"
+
+[project.entry-points."whitechapel.policies"]
+toy = "whitechapel.toy.bots"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]

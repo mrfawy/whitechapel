@@ -109,7 +109,8 @@ def newLeague(
     training, making each player's policy once; its registry is open. Its side
     tables (LeagueSide) come from these keywords, each by side value:
     - `roles` (default: the side's POOLS, and the `imports`, checkpoints, that
-      play the side; `benchmarks` gives sides a benchmark);
+      play the side);
+    - `benchmarks` (default: none);
     - `bases` (default: a saved network per side; None: no base network);
     - `mainBudgets`, `exploiterBudgets` (default: the league's)."""
     config.setdefault("evalGames", 10)
@@ -128,10 +129,7 @@ def newLeague(
     roles = config.pop(
         "roles",
         {
-            side.value: SideRoles(
-                pool=(*POOLS[side], *(i for i in imports if Checkpoint.load(i).side == side.value)),
-                benchmark=benchmarks.get(side.value),
-            )
+            side.value: SideRoles(pool=(*POOLS[side], *(i for i in imports if Checkpoint.load(i).side == side.value)))
             for side in ToySide
         },
     )
@@ -145,7 +143,12 @@ def newLeague(
         for side in ToySide
     }
     config["sides"] = {
-        side.value: LeagueSide(roles=roles.get(side.value, SideRoles()), base=bases[side.value], **budgets[side.value])
+        side.value: LeagueSide(
+            roles=roles.get(side.value, SideRoles()),
+            benchmark=benchmarks.get(side.value),
+            base=bases[side.value],
+            **budgets[side.value],
+        )
         for side in ToySide
     }
     leagueConfig = LeagueConfig(name=name, location=location or tmp_path / "league", **config)

@@ -526,7 +526,7 @@ class League:
         if self.config.poolGames <= 0:
             return
         for side in self.game.sides:
-            name = self.config.side(side).roles.benchmark
+            name = self.config.side(side).benchmark
             if name is None:
                 continue
             met = {m.opponentId for m in self.registry.benchmarkMatches(side, name)}

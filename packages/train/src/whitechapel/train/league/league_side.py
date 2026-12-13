@@ -10,12 +10,18 @@ EXPLOITER_BUDGET = 50_000  # decisions per exploiter's run
 @dataclass(frozen=True)
 class LeagueSide:
     """One side's table of a league (`[<side>]` in league.toml, one per side the
-    game declares): its roles, its budgets and its base network. A budget of 0
+    game declares): its roles (teacher, pool), its benchmark, its budgets and its
+    base network. The benchmark is what the side is measured against and never
+    plays: the upper line of its bounds plot (Whitechapel's police: the cheater,
+    which knows where Jack is); None for none. A budget of 0
     trains nothing: the side's runs, evaluations and snapshots go on, and its
     weights never change. Every learner of the side starts from its base network
     and every reset returns to it: the warm-up's, unless given here."""
 
     roles: SideRoles = SideRoles()
+    benchmark: str | None = option(
+        default=None, helpText="what {side} is measured against and never plays (the bounds plot's upper line)"
+    )
     mainBudget: int = option(
         default=MAIN_BUDGET, helpText="decisions per {side} main's training run, each generation (0: frozen)"
     )

@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from whitechapel.agents.checkpoint import Checkpoint
+from whitechapel.agents.networks import NetworkKind
 from whitechapel.toy.fixed_policy import FixedPolicy
 from whitechapel.toy.toy import GAME, GAME_OPTION
 from whitechapel.toy.toy_side import ToySide
@@ -87,7 +88,8 @@ def trainedRounds(spec: str) -> int:
 
 def grid(side, kinds, layers, hidden, headWidths, headLayers, critic=None):
     """The grid of these actor values; the critic's given by field (the actor's when left out)."""
-    actor = {"net": kinds, "layers": layers, "hidden": hidden, "head_width": headWidths, "head_layers": headLayers}
+    nets = [NetworkKind(kind) for kind in kinds]
+    actor = {"net": nets, "layers": layers, "hidden": hidden, "headWidth": headWidths, "headLayers": headLayers}
     return candidateGrid(side, actor, {field: (critic or {}).get(field, [None]) for field in actor})
 
 
@@ -137,7 +139,7 @@ def test_a_critic_left_out_has_each_candidates_actor_shape_and_its_own_values_mu
     same = grid(ToySide.chaser, ["gnn"], [2], [64, 128], [64], [None])
     assert [c.network.name for c in same] == ["gnn2x64h64", "gnn2x128h64"]
     assert all(c.network.critic is None for c in same)
-    own = grid(ToySide.chaser, ["gnn"], [2], [64, 128], [64], [None], critic={"hidden": [32, 64], "head_width": [0]})
+    own = grid(ToySide.chaser, ["gnn"], [2], [64, 128], [64], [None], critic={"hidden": [32, 64], "headWidth": [0]})
     assert [c.network.name for c in own] == [
         "gnn2x64h64+gnn2x32",
         "gnn2x64h64+gnn2x64",

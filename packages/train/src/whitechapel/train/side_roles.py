@@ -16,9 +16,8 @@ class SideRoles:
       never pruned: the other side's first opponents, the yardstick the other
       side's mains are measured against, and the lower line of the side's bounds
       plot. The other side's teacher plays them while it is copied.
-    benchmark: what the side is measured against and never plays: the upper line
-      of its bounds plot (Whitechapel's police: the cheater, which knows where
-      Jack is); None for none."""
+    A league's side also has a benchmark (LeagueSide), which only a league
+    measures against."""
 
     teacher: str | None = option(
         default=None, helpText="what a new {side} network copies in the warm-up: a policy name or a checkpoint .pt"
@@ -27,7 +26,4 @@ class SideRoles:
         default=(),
         helpText="{side}'s fixed pool: policy names or checkpoints, in a league from its start and never pruned; "
         "the {opponent} teacher plays them",
-    )
-    benchmark: str | None = option(
-        default=None, helpText="what {side} is measured against and never plays (the bounds plot's upper line)"
     )

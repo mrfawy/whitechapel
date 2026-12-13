@@ -31,9 +31,9 @@ def test_cli_sets_each_sides_teacher_pool_and_benchmark(tmp_path, monkeypatch):
     main(["--name", "cli", "--generations", "2", *roles, "--max-networks", "5"])
     main(["--name", "plain"])
     (config, generations), (plain, forever) = runs
-    runner, chaser = config.side(ToySide.runner).roles, config.side(ToySide.chaser).roles
-    assert runner == SideRoles(teacher="a.pt", pool=("greedy", "a.pt")) and generations == 2
-    assert chaser == SideRoles(benchmark="oracle")
+    runner, chaser = config.side(ToySide.runner), config.side(ToySide.chaser)
+    assert runner.roles == SideRoles(teacher="a.pt", pool=("greedy", "a.pt")) and generations == 2
+    assert (chaser.roles, chaser.benchmark, runner.benchmark) == (SideRoles(), "oracle", None)
     assert config.maxNetworks == 5 and config.folder == tmp_path / "leagues" / "cli"
     assert all(plain.side(side).roles == SideRoles() for side in ToySide)  # nothing unless the config says
     assert forever == 0 and plain.trainEval == 100

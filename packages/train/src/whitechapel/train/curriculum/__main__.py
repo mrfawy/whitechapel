@@ -13,11 +13,13 @@ command makes one by hand:
 
 import argparse
 
+from whitechapel.core.config_arguments import parseWithConfig
+from whitechapel.core.config_options import addOptions, optionsOf
 from whitechapel.train.console import logToConsole
 from whitechapel.train.curriculum.warm_up import warmUp
 from whitechapel.train.game_option import addGameOption, gameOf
-from whitechapel.train.network_arguments import addNetworkArguments, networkSpecOf
-from whitechapel.train.role_arguments import addRoleArguments, rolesOf
+from whitechapel.train.network_options import addNetworkOptions, networkSpecOf
+from whitechapel.train.side_roles import SideRoles
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -33,12 +35,14 @@ def main(argv: list[str] | None = None) -> None:
         default="both",
         help=f"whose network (both: {first.value}'s, then {second.value}'s)",
     )
-    addNetworkArguments(p, "the new player's")
-    addRoleArguments(p, game, benchmark=False)
     p.add_argument("--seed", type=int, default=0)
-    args = p.parse_args(argv)
+    addNetworkOptions(p, "the new player's")
+    for side in game.sides:
+        addOptions(p, SideRoles, prefix=side.value, side=side.value, opponent=side.opponent.value)
+    args = parseWithConfig(p, argv)
     sides = list(game.sides) if args.side == "both" else [game.side(args.side)]
-    warmUp(game, args.name, {side: networkSpecOf(args) for side in sides}, rolesOf(args, game), args.seed)
+    roles = {side.value: SideRoles(**optionsOf(SideRoles, args, prefix=side.value)) for side in game.sides}
+    warmUp(game, args.name, {side: networkSpecOf(args) for side in sides}, roles, args.seed)
 
 
 if __name__ == "__main__":

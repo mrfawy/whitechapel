@@ -24,7 +24,7 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     assert (jack.teacher, police.teacher) == tuple(f"training/leagues/fast1/deploy/{s}.pt" for s in ("jack", "police"))
     assert jack.pool == ("evasive", "random", "shortest_path", "wander", jack.teacher)
     assert police.pool == ("heuristic", "random", police.teacher)
-    assert (jack.benchmark, police.benchmark) == (None, "cheater")
+    assert (config.side(Side.jack).benchmark, config.side(Side.police).benchmark) == (None, "cheater")
     assert (config.parallelRuns, config.envs) == (1, 5)  # one 128-wide run at a time fits srv
     # only the police trains: Jack's budgets are 0, so its weights never change
     budgets = {side: (config.side(side).mainBudget, config.side(side).exploiterBudget) for side in Side}

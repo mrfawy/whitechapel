@@ -53,7 +53,7 @@ from whitechapel.train.device import trainingDevice
 from whitechapel.train.envs import envFactory, randomRate, vectorEnv
 from whitechapel.train.evaluation_tracker import EvaluationTracker
 from whitechapel.train.game_option import addGameOption, gameOf
-from whitechapel.train.network_arguments import addNetworkArguments, networkSpecOf
+from whitechapel.train.network_options import addNetworkOptions, networkSpecOf
 from whitechapel.train.ppo import ppo
 from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.train_config import TrainConfig
@@ -97,7 +97,7 @@ def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
     addOptions(p, TrainConfig)
     addOptions(p, PPOConfig)
     addOptions(p, type(game.defaultRewards()))
-    addNetworkArguments(p, "the new player's")
+    addNetworkOptions(p, "the new player's")
     return parseWithConfig(p, argv)
 
 

@@ -3,6 +3,7 @@ once on the fields, added to a parser, read back as the config's values."""
 
 import argparse
 from dataclasses import dataclass, replace
+from enum import Enum
 
 import pytest
 
@@ -60,3 +61,30 @@ def test_an_option_needs_a_default():
     with pytest.raises(ValueError, match="option games has no default"):
         addOptions(argparse.ArgumentParser(), Required)
     assert replace(Settings(name="s"), evalGames=1).evalGames == 1  # still a plain dataclass
+
+
+class Kind(str, Enum):
+    flat = "flat"
+    graph = "graph"
+
+
+@dataclass(frozen=True)
+class Shape:
+    kind: Kind | None = option(default=None, helpText="the {role}'s kind")
+    width: int = option(default=64, helpText="the {role}'s width")
+
+
+def test_an_enum_option_offers_its_values_and_gives_the_enum():
+    parser = argparse.ArgumentParser()
+    addOptions(parser, Shape, prefix="actor", role="actor")
+    assert optionsOf(Shape, parser.parse_args(["--actor-kind", "graph"]), prefix="actor")["kind"] is Kind.graph
+    assert "{flat,graph}" in parser.format_help()
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--actor-kind", "tree"])
+
+
+def test_many_values_per_option_make_a_grid():
+    parser = argparse.ArgumentParser()
+    addOptions(parser, Shape, prefix="critic", many=True, role="critic")
+    args = parser.parse_args(["--critic-width", "64", "256"])
+    assert optionsOf(Shape, args, prefix="critic", many=True) == {"kind": [None], "width": [64, 256]}

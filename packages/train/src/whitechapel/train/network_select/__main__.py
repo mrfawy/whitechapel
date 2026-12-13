@@ -23,17 +23,19 @@ out takes each candidate's actor value:
 
 import argparse
 
-from whitechapel.agents.networks import NetworkKind, NetworkSpec
 from whitechapel.core.config_arguments import parseWithConfig
+from whitechapel.core.config_options import addOptions, optionsOf
 from whitechapel.core.game import Game
+from whitechapel.core.side import Side
 from whitechapel.train import paths
 from whitechapel.train.console import logToConsole, logToFile
 from whitechapel.train.game_option import addGameOption, gameOf
-from whitechapel.train.network_arguments import FIELDS, ROLES
+from whitechapel.train.network_options import NetworkOptions, addNetworkOptions, rolePrefix
+from whitechapel.train.network_select.candidate import Candidate
 from whitechapel.train.network_select.candidate_grid import candidateGrid
 from whitechapel.train.network_select.network_select import NetworkSelect
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
-from whitechapel.train.role_arguments import addRoleArguments, rolesOf
+from whitechapel.train.side_roles import SideRoles
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -52,80 +54,39 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
-    d = NetworkSelectConfig
+    """The selection's options: its settings, and per side the game declares its
+    roles and the grid of its candidates' shapes (every combination of the
+    values listed)."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
     p.add_argument("--name", required=True, help="its folder: training/network_selections/<name>/")
-    addRoleArguments(p, game, benchmark=False)
-    p.add_argument("--seed", type=int, default=d.seed, help="the master seed, which every other seed comes from")
-    p.add_argument("--games", type=int, default=d.games, help="games per pairing of the payoff matrix")
-    p.add_argument("--budget", type=int, default=d.budget, help="decisions every candidate trains each round")
-    p.add_argument("--epsilon", type=float, default=d.epsilon, help="share of an opponent mix spread evenly")
-    p.add_argument("--finalists", type=int, default=d.finalists, help="the fewest candidates a side drops to")
-    p.add_argument("--drop-after", type=int, default=d.dropAfter, help="rounds in a row clearly behind before a drop")
-    p.add_argument("--max-rounds", type=int, default=d.maxRounds, help="the most rounds after the warm-up")
-    p.add_argument(
-        "--stable-below", type=float, default=d.stableBelow, help="stop once the Nash mixes move less than this ..."
-    )
-    p.add_argument("--stable-rounds", type=int, default=d.stableRounds, help="... for this many rounds in a row")
-    p.add_argument("--envs", type=int, default=d.envs, help="worker processes per training run")
-    p.add_argument("--parallel", type=int, default=d.parallel, help="training runs at a time")
-    p.add_argument("--learning-rate", type=float, default=d.learningRate, help="PPO's step size")
-    for side in game.sides:
-        for role in ROLES:
-            whose = f"the {side.value} candidates' {role}s'"
-            flag = f"--{side.value}-{role}-"
-            actor = role == "actor"
-            p.add_argument(
-                flag + "net",
-                nargs="+",
-                choices=[kind.value for kind in NetworkKind],
-                default=[NetworkSpec().kind.value] if actor else [None],
-                help=f"{whose} kinds",
-            )
-            for name, text in (
-                ("layers", "message-passing layers"),
-                ("hidden", "widths"),
-                ("head-width", "head widths"),
-                ("head-layers", "head layers"),
-            ):
-                p.add_argument(
-                    flag + name,
-                    nargs="+",
-                    type=int,
-                    default=[None],
-                    help=f"{whose} {text}" + ("" if actor else " (default: the actor's)"),
-                )
     p.add_argument("--report", action="store_true", help="print the report so far, and run nothing")
+    addOptions(p, NetworkSelectConfig)
+    for side in game.sides:
+        addOptions(p, SideRoles, prefix=side.value, side=side.value, opponent=side.opponent.value)
+        addNetworkOptions(p, f"the {side.value} candidates'", prefix=side.value, many=True)
     return parseWithConfig(p, argv)
 
 
 def configOf(game: Game, args: argparse.Namespace) -> NetworkSelectConfig:
-    candidates = tuple(
-        candidate
-        for side in game.sides
-        for candidate in candidateGrid(
-            side, *({field: getattr(args, f"{side.value}_{role}_{field}") for field in FIELDS} for role in ROLES)
-        )
-    )
+    """The selection the options describe."""
+    candidates = tuple(candidate for side in game.sides for candidate in candidatesOf(args, side))
+    roles = {side.value: SideRoles(**optionsOf(SideRoles, args, prefix=side.value)) for side in game.sides}
     return NetworkSelectConfig(
         name=args.name,
         sides=game.sides,
         candidates=candidates,
-        roles=rolesOf(args, game),
-        seed=args.seed,
-        games=args.games,
-        budget=args.budget,
-        epsilon=args.epsilon,
-        finalists=args.finalists,
-        dropAfter=args.drop_after,
-        maxRounds=args.max_rounds,
-        stableBelow=args.stable_below,
-        stableRounds=args.stable_rounds,
-        envs=args.envs,
-        parallel=args.parallel,
-        learningRate=args.learning_rate,
+        roles=roles,
+        **optionsOf(NetworkSelectConfig, args),
     )
+
+
+def candidatesOf(args: argparse.Namespace, side: Side) -> tuple[Candidate, ...]:
+    """The side's candidates: every combination of its actor's and critic's listed shape values."""
+    actor, critic = (
+        optionsOf(NetworkOptions, args, prefix=rolePrefix(side.value, role), many=True) for role in ("actor", "critic")
+    )
+    return candidateGrid(side, actor, critic)
 
 
 if __name__ == "__main__":

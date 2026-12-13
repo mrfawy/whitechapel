@@ -44,7 +44,7 @@ from whitechapel.train.league.progress import summary
 from whitechapel.train.league.progress_plots import writeReport
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.standings import standings
-from whitechapel.train.network_arguments import addNetworkArguments, networkSpecOf
+from whitechapel.train.network_options import addNetworkOptions, networkSpecOf
 from whitechapel.train.side_roles import SideRoles
 
 log = logging.getLogger(__name__)
@@ -95,10 +95,9 @@ def commandParser(game: Game) -> argparse.ArgumentParser:
     )
     addOptions(p, LeagueConfig)
     for side in game.sides:
-        names = {"side": side.value, "opponent": side.opponent.value}
-        addOptions(p, LeagueSide, prefix=side.value, **names)
-        addOptions(p, SideRoles, prefix=side.value, **names)
-        addNetworkArguments(p, f"the warm-up's new {side.value} player's", prefix=side.value)
+        addOptions(p, LeagueSide, prefix=side.value, side=side.value, opponent=side.opponent.value)
+        addOptions(p, SideRoles, prefix=side.value, side=side.value, opponent=side.opponent.value)
+        addNetworkOptions(p, f"the warm-up's new {side.value} player's", prefix=side.value)
     return p
 
 

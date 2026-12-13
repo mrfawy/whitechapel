@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 
+from whitechapel.core.option import option
 from whitechapel.core.side import Side
 from whitechapel.train.network_select.candidate import Candidate
 from whitechapel.train.ppo_config import PPOConfig
@@ -31,18 +32,18 @@ class NetworkSelectConfig:
     sides: tuple[Side, Side]  # the game's, in its order
     candidates: tuple[Candidate, ...]
     roles: dict[str, SideRoles] = field(default_factory=dict)
-    seed: int = 0
-    games: int = 40
-    budget: int = 50_000
-    epsilon: float = 0.2
-    finalists: int = 3
-    dropAfter: int = 2
-    maxRounds: int = 10
-    stableBelow: float = 0.1
-    stableRounds: int = 2
-    envs: int = 3
-    parallel: int = 2
-    learningRate: float = PPOConfig().learningRate
+    seed: int = option(default=0, helpText="the master seed, which every other seed comes from")
+    games: int = option(default=40, helpText="games per pairing of the payoff matrix")
+    budget: int = option(default=50_000, helpText="decisions every candidate trains each round")
+    epsilon: float = option(default=0.2, helpText="share of an opponent mix spread evenly")
+    finalists: int = option(default=3, helpText="the fewest candidates a side drops to")
+    dropAfter: int = option(default=2, helpText="rounds in a row clearly behind before a drop")
+    maxRounds: int = option(default=10, helpText="the most rounds after the warm-up")
+    stableBelow: float = option(default=0.1, helpText="stop once the Nash mixes move less than this ...")
+    stableRounds: int = option(default=2, helpText="... for this many rounds in a row")
+    envs: int = option(default=3, helpText="worker processes per training run")
+    parallel: int = option(default=2, helpText="training runs at a time")
+    learningRate: float = option(default=PPOConfig().learningRate, helpText="PPO's step size")
 
     def __post_init__(self):
         for side in self.sides:

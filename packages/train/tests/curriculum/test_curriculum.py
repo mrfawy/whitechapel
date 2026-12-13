@@ -92,6 +92,19 @@ def test_the_command_line_makes_the_runners_network_then_the_chasers(monkeypatch
     assert [r[2] for r in runs] == [ToySide.chaser]
 
 
+def test_the_command_reads_a_config_file_as_the_other_commands_do(monkeypatch, tmp_path):
+    runs = []
+    monkeypatch.setattr(warm_up, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
+    file = tmp_path / "warm_up.toml"
+    file.write_text(
+        f'game = "{GAME_OPTION[1]}"\nname = "w"\nside = "chaser"\n'
+        '[chaser]\nteacher = "greedy"\n[runner]\npool = ["greedy", "random"]\n[actor]\nhidden = 32\n'
+    )
+    cli.main(["--config", str(file)])
+    [(_, name, side, stage, network, _)] = runs
+    assert (name, side, stage, network) == ("w", ToySide.chaser, WARM_UP[ToySide.chaser], NetworkSpec(hidden=32))
+
+
 def test_the_command_line_hands_each_side_its_teacher_and_the_other_sides_pool(monkeypatch, tmp_path):
     runner = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "runner.pt", ToySide.runner))
     chaser = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "chaser.pt", ToySide.chaser))

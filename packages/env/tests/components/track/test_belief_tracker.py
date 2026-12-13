@@ -174,9 +174,9 @@ def play_games(n, seed):
     from whitechapel.env.fsm.game_status import GameStatus
     from whitechapel.env.game import Game
 
-    random.seed(seed)
-    for _ in range(n):
-        g = Game()
+    random.seed(seed)  # the test's own choices
+    for game in range(n):
+        g = Game(seed=seed + game)
         tf = g.trackingFacade
         nightEnds = []
         g.ee.on(

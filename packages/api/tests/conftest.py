@@ -18,7 +18,7 @@ def server(monkeypatch):
 @pytest.fixture
 def connect(server):
     """Connect a socket; with a room id, it starts a game there (seeded: the
-    setup is drawn from Python's random)."""
+    session draws its game's seed from Python's random)."""
     players: list[SocketPlayer] = []
 
     def connect(roomId: str | None = None, seed: int = 3) -> SocketPlayer:

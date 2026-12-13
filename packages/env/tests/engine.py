@@ -1,6 +1,7 @@
 """The engine's parts for a test, wired as Game wires them (packages/env/tests/conftest.py
 hands them out as fixtures)."""
 
+import random
 from dataclasses import dataclass
 
 from pymitter import EventEmitter
@@ -18,19 +19,23 @@ from whitechapel.env.fsm.game_options import GameOptions
 
 @dataclass
 class Engine:
-    """An event bus, the board, the trackers and the game FSM, no game started:
-    a test puts the pieces where it needs them and enters a state itself."""
+    """An event bus, the board, the trackers, the game's generator and the game
+    FSM, no game started: a test puts the pieces where it needs them and enters
+    a state itself."""
 
     ee: EventEmitter
     gf: GraphFacade
     tf: TrackingFacade
+    rng: random.Random
     fsm: GameFSM
 
     @classmethod
-    def new(cls, options: GameOptions = GameOptions()) -> "Engine":
-        ee, gf = EventEmitter(), GraphFacade()
+    def new(cls, options: GameOptions = GameOptions(), seed: int = 0) -> "Engine":
+        """The pieces of a fresh game; `seed` seeds its generator (a test drawing
+        several setups gives each its own)."""
+        ee, gf, rng = EventEmitter(), GraphFacade(), random.Random(seed)
         tf = TrackingFacade(ee, gf)
-        return cls(ee, gf, tf, GameFSM(ee, tf, gf, options))
+        return cls(ee, gf, tf, rng, GameFSM(ee, tf, gf, options, rng))
 
     def placeOfficers(self, crossings: list[PoliceLocation]):
         """Officers 1, 2, ... on these crossings, in order."""

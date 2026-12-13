@@ -1,7 +1,5 @@
 """The game's state as the web client reads it (api/game_state_json.py)."""
 
-import random
-
 from whitechapel.api.game_state_json import getGameState
 from whitechapel.env.fsm.game_options import GameOptions
 from whitechapel.env.game import Game
@@ -9,8 +7,7 @@ from whitechapel.play.officer_colors import OFFICER_COLORS
 
 
 def test_the_state_names_the_game_and_where_it_is():
-    random.seed(3)
-    game = Game()
+    game = Game(seed=3)
     state = getGameState(game, "room-1")
     jack = game.trackingFacade.getJackLoc()
     assert jack is not None

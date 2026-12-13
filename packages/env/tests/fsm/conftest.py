@@ -1,5 +1,6 @@
-"""The engine draws its setup and the tests pick moves with Python's `random`: seed
-it before every test, so each run replays the same games and a failure reproduces."""
+"""The tests pick moves with Python's `random` (the engine draws from its own,
+seeded generator): seed it before every test, so each run replays the same games
+and a failure reproduces."""
 
 import random
 

@@ -1,3 +1,5 @@
+import random
+
 from pymitter import EventEmitter
 
 from whitechapel.env.components.graph.graph_facade import GraphFacade
@@ -19,7 +21,8 @@ class Game:
         self.trackingFacade = TrackingFacade(self.ee, self.graphFacade, seed=seed, belief=belief)
 
         self.options = options
-        self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade, options)
+        self.rng = random.Random(seed)  # the game's own draws: the nights' setups (Hell)
+        self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade, options, self.rng)
         emit(self.ee, GameReset())
         self.fsm.start()
 
@@ -32,7 +35,8 @@ class Game:
         return GameStatus.IN_PROGRESS
 
     def __init__(self, seed=None, belief: bool = True, options: GameOptions = GameOptions()):
-        """seed: seeds the belief tracker; seed Python's `random` yourself for the game.
+        """seed: seeds the game's draws (`rng`: the nights' random setups) and the
+        belief tracker; None draws a seed from the OS.
         belief=False: no police belief tracking (faster; see BeliefTracker).
         options: how the game is driven (env/fsm/game_options.py); the default is the
         training simulation."""

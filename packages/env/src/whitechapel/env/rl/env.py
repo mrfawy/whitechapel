@@ -76,6 +76,8 @@ class WhitechapelEnv(AECEnv):
         self.rewardConfig = rewardConfig
         self.possible_agents = [Side.jack, Side.police]
         self._game: Game | None = None  # the game in play, from the first reset on
+        # each game's seed when a reset gives none: drawn from the stream the last seeded reset started
+        self.seeds = random.Random()
         probe = Game()  # only to size the spaces from the board
         self.encoding = Encoding(probe.graphFacade)
         self.potentials = (
@@ -103,8 +105,9 @@ class WhitechapelEnv(AECEnv):
 
     def reset(self, seed: int | None = None, options: dict | None = None):
         if seed is not None:
-            random.seed(seed)  # the game FSM draws from Python's random
-        self._game = Game(seed=seed, belief=self.policeBelief)
+            self.seeds.seed(seed)
+        gameSeed = seed if seed is not None else self.seeds.randrange(2**31)
+        self._game = Game(seed=gameSeed, belief=self.policeBelief)
         self.agents = self.possible_agents[:]
         self.rewards = dict.fromkeys(self.agents, 0.0)
         self._cumulative_rewards = dict.fromkeys(self.agents, 0.0)

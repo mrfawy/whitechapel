@@ -4,12 +4,10 @@ from pathlib import Path
 from whitechapel.core.option import option
 from whitechapel.core.side import Side
 from whitechapel.train import paths
+from whitechapel.train.league.league_side import LeagueSide
 from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.side_roles import SideRoles
 from whitechapel.train.train_config import TrainConfig
-
-MAIN_BUDGET = 150_000  # decisions per main's run: the main is what gets deployed, so it gets most of the training
-EXPLOITER_BUDGET = 50_000  # decisions per exploiter's run
 
 
 @dataclass
@@ -19,7 +17,9 @@ class LeagueConfig:
     and thresholds are AlphaStar's, measured against the Nash mix where the
     game is lopsided."""
 
-    name: str = "default"  # its data: training/leagues/<name>/ unless `location` says otherwise
+    name: str = option(
+        default="default", helpText="league name: its data is in training/leagues/<name>/ (unless `location`)"
+    )
     location: Path | None = None
     # a league run keeps its last network whatever its evaluations say, so they only measure it:
     # by default once at the start and once at the end, on enough games to tell them apart
@@ -37,29 +37,21 @@ class LeagueConfig:
     )
     poolGames: int = option(
         default=100,
-        helpText="games a main plays in all against each player of its fixed pool (the other side's pool), and the side's "
-        "benchmark against each player of the other side",
+        helpText="games a main plays in all against each player of its fixed pool (the other side's pool), "
+        "and the side's benchmark against each player of the other side",
     )
     maxNetworks: int = option(
         default=20,
-        helpText="networks kept per side (the pool, the latest main and each exploiter's latest snapshot are never pruned)",
+        helpText="networks kept per side (the pool, the latest main and each exploiter's latest snapshot "
+        "are never pruned)",
     )
     pruneAfter: int = option(
         default=3,
         helpText="only a network outside the Nash mix now and at the start of this many generations is pruned",
     )
     seed: int = option(default=0, helpText="base seed")
-    # decisions per training run, by side value: a main's and an exploiter's (the command line's
-    # --<side>-main-budget and --<side>-exploiter-budget, a pair per side of the game). 0 trains
-    # nothing: the side's runs, evaluations and snapshots go on, its weights never change
-    mainBudgets: dict[str, int] = field(default_factory=dict)
-    exploiterBudgets: dict[str, int] = field(default_factory=dict)
-    # each side's teacher, pool and benchmark, by side value (train/side_roles.py; the command
-    # line's --<side>-teacher, --<side>-pool and --<side>-benchmark, the [<side>] table of the file)
-    roles: dict[str, SideRoles] = field(default_factory=dict)
-    # every learner starts from its side's base network and every reset returns to it: the
-    # warm-up's, by side value (the command line's --base-<side>, one option per side of the game)
-    bases: dict[str, str] = field(default_factory=dict)
+    # each side's table, by side value: its roles, budgets and base network (train/league/league_side.py)
+    sides: dict[str, LeagueSide] = field(default_factory=dict)
     # a main's opponents: shares of games (a group with nobody in it gives its share to the others)
     selfPlayShare: float = option(
         default=0.35, helpText="share of a main's games against the other side's current main"
@@ -91,19 +83,14 @@ class LeagueConfig:
         default=True, helpText="draw the progress plots every generation: in TensorBoard, and the report in report/"
     )
 
-    def __post_init__(self):
-        kinds = (("main", self.mainBudgets), ("exploiter", self.exploiterBudgets))
-        negative = {f"{side} {kind}": b for kind, budgets in kinds for side, b in budgets.items() if b < 0}
-        if negative:
-            raise ValueError(f"a budget is a number of decisions, 0 or more: {negative}")
+    def side(self, side: Side) -> LeagueSide:
+        """The side's table (none given: the defaults)."""
+        return self.sides.get(side.value, LeagueSide())
 
-    def mainBudget(self, side: Side) -> int:
-        """Decisions per main's training run of the side (each generation)."""
-        return self.mainBudgets.get(side.value, MAIN_BUDGET)
-
-    def exploiterBudget(self, side: Side) -> int:
-        """Decisions per exploiter's training run of the side (each role, each generation)."""
-        return self.exploiterBudgets.get(side.value, EXPLOITER_BUDGET)
+    @property
+    def roles(self) -> dict[str, SideRoles]:
+        """Each side's roles, by side value: what the warm-up copies and plays."""
+        return {value: table.roles for value, table in self.sides.items()}
 
     @property
     def folder(self) -> Path:
@@ -114,10 +101,6 @@ class LeagueConfig:
     def basePath(self, side: Side) -> Path:
         """The league's own copy of the side's base network (base/<side>.pt)."""
         return self.folder / "base" / f"{side.value}.pt"
-
-    def role(self, side: Side) -> SideRoles:
-        """The side's teacher, pool and benchmark (none set: none)."""
-        return self.roles.get(side.value, SideRoles())
 
     @property
     def importsFolder(self) -> Path:
@@ -140,12 +123,12 @@ class LeagueConfig:
         return self.folder / "deploy"
 
     def base(self, side: Side) -> str:
-        """Where the side's base network comes from (the warm-up's, given on the
-        command line); the league copies it to `basePath` the first time."""
-        base = self.bases.get(side.value)
+        """Where the side's base network comes from (the warm-up's, or its
+        table's `base`); the league copies it to `basePath` the first time."""
+        base = self.side(side).base
         if base is None:
             raise ValueError(
                 f"the league starts from the warm-up's networks: no {side.value} base network "
-                f"(--curriculum NAME, or --base-{side.value})"
+                f"(--curriculum NAME, or --{side.value}-base)"
             )
         return base

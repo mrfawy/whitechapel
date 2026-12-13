@@ -97,6 +97,7 @@ head-width = 128
 | `[jack]`, `[police]`: `teacher` | none | what the side's new network copies in the warm-up; a league that makes its warm-up needs both |
 | `[jack]`, `[police]`: `pool` | none | the side's fixed pool, in the population from the league's start |
 | `[jack]`, `[police]`: `benchmark` | none | what the side is measured against and never plays |
+| `[jack]`, `[police]`: `base` | the warm-up's | the side's base network, where every learner starts; set only without a `curriculum` |
 | `envs` | 7 | worker processes per training run |
 | `generations` | 0 (forever) | the league's length: it stops once this many are done, and a resumed league runs only the ones it lacks |
 | `[jack]`, `[police]`: `main-budget` | 150,000 | decisions per main's training run, each side its own |

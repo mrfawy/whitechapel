@@ -19,6 +19,7 @@ from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths
 from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.league_config import LeagueConfig
+from whitechapel.train.league.league_side import LeagueSide
 from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.models import Generation, Match, Player, PlayerKind, Role
 from whitechapel.train.league.registry import Registry
@@ -105,9 +106,12 @@ def newLeague(
     **config,
 ) -> ScriptedLeague:
     """A league in tmp_path/league (or `location`) with scripted matches and
-    training, making each player's policy once; its registry is open. Each
-    side's pool is its POOLS and the `imports` (checkpoints) that play it;
-    `benchmarks` gives sides a benchmark, by side value."""
+    training, making each player's policy once; its registry is open. Its side
+    tables (LeagueSide) come from these keywords, each by side value:
+    - `roles` (default: the side's POOLS, and the `imports`, checkpoints, that
+      play the side; `benchmarks` gives sides a benchmark);
+    - `bases` (default: a saved network per side; None: no base network);
+    - `mainBudgets`, `exploiterBudgets` (default: the league's)."""
     config.setdefault("evalGames", 10)
     config.setdefault("progressPlots", False)  # drawing them is slow; test_progress.py turns them on
     config.setdefault(
@@ -120,9 +124,8 @@ def newLeague(
         if side.value not in bases:
             base = tmp_path / "base" / f"{side.value}.pt"
             bases[side.value] = str(base if base.exists() else saveCheckpoint(base, side))
-    config["bases"] = {value: base for value, base in bases.items() if base is not None}  # None: no base network
     imports, benchmarks = config.pop("imports", []), config.pop("benchmarks", {})
-    config.setdefault(
+    roles = config.pop(
         "roles",
         {
             side.value: SideRoles(
@@ -132,6 +135,19 @@ def newLeague(
             for side in ToySide
         },
     )
+    mains, exploiters = config.pop("mainBudgets", {}), config.pop("exploiterBudgets", {})
+    budgets = {
+        side.value: {
+            key: value
+            for key, value in (("mainBudget", mains.get(side.value)), ("exploiterBudget", exploiters.get(side.value)))
+            if value is not None
+        }
+        for side in ToySide
+    }
+    config["sides"] = {
+        side.value: LeagueSide(roles=roles.get(side.value, SideRoles()), base=bases[side.value], **budgets[side.value])
+        for side in ToySide
+    }
     leagueConfig = LeagueConfig(name=name, location=location or tmp_path / "league", **config)
     registry = Registry(paths.registryPath(leagueConfig.folder))
     return ScriptedLeague(leagueConfig, registry, play or FakeMatches(score), trainer or FakeTrainer(tmp_path / "runs"))

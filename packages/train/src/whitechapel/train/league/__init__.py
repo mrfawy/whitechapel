@@ -2,6 +2,7 @@
 
 league.py               League: bootstrap, then generation after generation
 league_config.py        LeagueConfig: how a league runs (the command line's options)
+league_side.py          LeagueSide: one side's table (its roles, budgets and base network)
 registry.py, models/    the league's records in sqlite (SQLAlchemy ORM)
 meta_game.py, nash.py   the table of match results and its Nash equilibrium
 mixes.py                the opponent mix a main trains against

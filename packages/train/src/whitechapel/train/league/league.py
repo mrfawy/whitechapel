@@ -122,7 +122,7 @@ class League:
             return
         known = {(p.side, p.name) for p in self.registry.players(activeOnly=False)}
         for side in self.game.sides:
-            for spec in self.config.role(side).pool:
+            for spec in self.config.side(side).roles.pool:
                 if not spec.endswith(".pt"):
                     self.makePolicy(side, spec)  # a name nothing registered fails here, not in a match
                     if (side.value, spec) not in known:
@@ -450,7 +450,8 @@ class League:
         """A league run: whole games, the whole budget (a main's own), from `init`."""
         c = self.config
         seed = c.seed + 6 * generation + 2 * list(Role).index(role) + self._sideIndex(side)
-        budget = c.mainBudget(side) if role == Role.main else c.exploiterBudget(side)
+        table = c.side(side)
+        budget = table.mainBudget if role == Role.main else table.exploiterBudget
         return TrainConfig(
             side=side,
             opponentLabel=against,
@@ -525,7 +526,7 @@ class League:
         if self.config.poolGames <= 0:
             return
         for side in self.game.sides:
-            name = self.config.role(side).benchmark
+            name = self.config.side(side).roles.benchmark
             if name is None:
                 continue
             met = {m.opponentId for m in self.registry.benchmarkMatches(side, name)}

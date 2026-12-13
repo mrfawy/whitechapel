@@ -51,7 +51,7 @@ def test_a_night_start_goes_straight_on_to_the_setup(ee, gf, tf, fsm):
 
 def test_only_the_first_night_chooses_the_hideout():
     hideouts = []
-    game = Game()
+    game = Game(seed=0)
     game.ee.on(JackSelectedHideout.id, hideouts.append)
     first = game.trackingFacade.getJackGoal()
     assert first is not None
@@ -61,7 +61,7 @@ def test_only_the_first_night_chooses_the_hideout():
 
 
 def test_the_nights_follow_one_another_and_jack_wins_after_the_last():
-    game = Game()
+    game = Game(seed=0)
     tf = game.trackingFacade
     seen = []
     for _ in range(4):
@@ -85,7 +85,7 @@ def test_the_nights_follow_one_another_and_jack_wins_after_the_last():
 
 
 def test_the_double_event_has_two_crime_scenes():
-    game = Game()
+    game = Game(seed=0)
     for _ in range(2):
         jackGoesHome(game)
     tf = game.trackingFacade
@@ -95,7 +95,7 @@ def test_the_double_event_has_two_crime_scenes():
 
 
 def test_nothing_comes_after_the_end():
-    game = Game()
+    game = Game(seed=0)
     end = game.fsm.gameEnd(False, GameStatusReason.JackArrested)
     game.fsm.switchToState(end)
     with pytest.raises(RuntimeError, match="the game is over"):

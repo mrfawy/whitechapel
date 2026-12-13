@@ -13,7 +13,8 @@ from whitechapel.env.fsm.level_config import LevelConfig
 
 def setUp(engine, **night) -> Hell:
     """Enter the night's setup with these rules; the random setup applies at once."""
-    hell = Hell(engine.ee, engine.tf, engine.gf, LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, **night))
+    rules = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, **night)
+    hell = Hell(engine.ee, engine.tf, engine.gf, rules, engine.rng)
     engine.fsm.switchToState(hell)
     return hell
 
@@ -40,8 +41,8 @@ def test_later_nights_keep_at_least_three_officers_where_they_ended_the_rest_on_
     assert len(yellow) == 7
     crossings = GraphFacade().getAllCrossings()
     newOfficers = set()
-    for _ in range(50):
-        engine = Engine.new()
+    for seed in range(50):
+        engine = Engine.new(seed=seed)
         prior = random.sample(crossings, 5)  # where they ended: yellow crossings among them or not
         setUp(engine, priorPoliceLocations=tuple(prior))
         placed = engine.tf.getAllPoliceLocations()
@@ -54,8 +55,8 @@ def test_later_nights_keep_at_least_three_officers_where_they_ended_the_rest_on_
 
 def test_later_night_police_never_share_a_crossing():  # G7
     yellow = GraphFacade().getYellowCrossings()
-    for _ in range(50):
-        engine = Engine.new()
+    for seed in range(50):
+        engine = Engine.new(seed=seed)
         prior = random.sample(yellow, 5)  # officers ended last night on 5 yellow crossings
         setUp(engine, priorPoliceLocations=tuple(prior))
         locs = [loc.id for loc in engine.tf.getAllPoliceLocations()]

@@ -111,7 +111,7 @@ def test_double_event_two_crime_scenes_police_first(ee, gf, tf, fsm):
     emit(ee, NightAdvanced(2))
     emit(ee, JackSelectedHideout(at=gf.spot("n1")))
     lx = LevelConfig(availableCoachMoves=2, availableAlleyMoves=1, doubleEvent=True, timeOfCrimeWeights=(1, 0, 0, 0, 0))
-    s.switchToState(Hell(ee, tf, gf, lx))
+    s.switchToState(Hell(ee, tf, gf, lx, random.Random(4)))
     first, second = tf.publicRecord.crimeScenesTonight
     assert first != second and tf.getJackLoc() == second
     assert tf.isClue(first) and tf.isClue(second)  # both are on Jack's sheet tonight

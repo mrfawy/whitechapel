@@ -243,3 +243,18 @@ def test_the_env_draws_nothing():
     env.reset(seed=1)
     assert env.render_mode is None and env.render() is None
     env.close()
+
+
+def test_resets_without_a_seed_draw_games_from_the_last_seeded_reset():
+    # a training run seeds its envs once: every later game still replays the same
+    def goals(env: WhitechapelEnv) -> list:
+        env.reset(seed=3)
+        seen = [env.game.trackingFacade.getJackGoal()]
+        for _ in range(3):
+            env.reset()
+            seen.append(env.game.trackingFacade.getJackGoal())
+        return seen
+
+    first = goals(WhitechapelEnv(policeBelief=False))
+    assert goals(WhitechapelEnv(policeBelief=False)) == first
+    assert len(set(first[1:])) > 1  # each reset a new game

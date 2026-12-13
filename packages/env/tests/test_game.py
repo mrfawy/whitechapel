@@ -54,8 +54,8 @@ def headHome(game, cmds):
 
 
 def test_jack_runs_out_of_moves():
-    random.seed(7)
-    game = Game()
+    random.seed(7)  # the test's own choices
+    game = Game(seed=7)
     tf = game.trackingFacade
     movesAllowed = tf.movesLeft()  # 15 when killing at I
     moves = play(game, avoidHideout)
@@ -69,8 +69,8 @@ def test_jack_runs_out_of_moves():
 def test_jack_gets_home_every_night():
     # Greedy Jack ignores police when measuring distance, so police standing still
     # can block him; this seed gives a board where he gets home every night.
-    random.seed(3)
-    game = Game()
+    random.seed(3)  # the test's own choices
+    game = Game(seed=3)
     hideouts = set()
 
     def headHomeNotingTheHideout(game, cmds):
@@ -82,3 +82,21 @@ def test_jack_gets_home_every_night():
     assert len(hideouts) == 1  # one hideout for the whole game (rulebook p. 12)
     assert sorted(moves) == [0, 1, 2, 3]
     assert all(1 <= m <= 19 for m in moves.values())
+
+
+def setupOf(game: Game) -> tuple:
+    """What a game's first night drew: the hideout, Jack's spot, the officers."""
+    tf = game.trackingFacade
+    return tf.getJackGoal(), tf.getJackLoc(), tuple(tf.getAllPoliceLocations())
+
+
+def test_a_game_draws_from_its_own_generator_never_from_pythons():
+    # games side by side (the game server's rooms, each on its own thread) can't change
+    # each other's draws: a game's seed alone decides them, and Python's random is untouched
+    random.seed(1)
+    first = setupOf(Game(seed=5))
+    random.seed(2)
+    before = random.getstate()
+    assert setupOf(Game(seed=5)) == first
+    assert random.getstate() == before
+    assert setupOf(Game(seed=6)) != first

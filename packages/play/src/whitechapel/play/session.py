@@ -24,7 +24,6 @@ from whitechapel.play.event_log import EventLog
 from whitechapel.play.game_facts import GameFacts
 from whitechapel.play.labels import describe, outcomeLabel, spot
 from whitechapel.play.phase import Phase
-from whitechapel.play.played_command import PlayedCommand
 from whitechapel.play.policy_view import PolicyView
 from whitechapel.play.seat import Seat
 from whitechapel.play.suggestion import Suggestion
@@ -87,10 +86,8 @@ class Session:
         self.gameOptions = GameOptions(setupEntered=mirrored, jackReported=self.seats[Side.jack] == Seat.mirrored)
         # a seed always, even when none is given: the belief tracker draws from it, and undo replays the game
         self.seed = seed if seed is not None else random.randrange(2**31)
-        random.seed(self.seed)  # the engine draws a random setup from Python's random
-        self.startState = random.getstate()
-        self.history: list[PlayedCommand] = []  # the commands played, in order (the setups included)
-        self.undone: list[PlayedCommand] = []  # the commands taken back, the next to play again last
+        self.history: list[Command] = []  # the commands played, in order (the setups included)
+        self.undone: list[Command] = []  # the commands taken back, the next to play again last
         self._suggestions: tuple[tuple[int, int], list[Suggestion]] | None = None  # (played, k), the suggestions
         self._start()
         self.singleNight = singleNight
@@ -323,10 +320,11 @@ class Session:
         """Take back the last command (a move, or a night's setup); returns it
         (None: nothing to take back).
 
-        The game isn't reversed step by step: a new game replays every command
-        before it, from the same seed and random states. The board, the public
-        record, the police belief and the log are then exactly those of a game
-        that stopped there, since the same code built them."""
+        The game isn't reversed step by step: a new game from the same seed
+        replays every command before it. The game draws only from its own
+        generator, in an order the commands decide, so the board, the public
+        record, the police belief and the log are exactly those of a game that
+        stopped there."""
         if not self.history:
             return None
         taken = self.history.pop()
@@ -334,9 +332,9 @@ class Session:
         played = self.history
         self.history = []
         self._start()
-        for entry in played:
-            self._apply(entry)
-        return taken.command
+        for command in played:
+            self._apply(command)
+        return taken
 
     def redo(self) -> Command | None:
         """Play the last command taken back again, as it was first played; returns
@@ -344,16 +342,14 @@ class Session:
         forgets the commands taken back."""
         if not self.undone:
             return None
-        entry = self.undone.pop()
-        self._apply(entry)
-        return entry.command
+        command = self.undone.pop()
+        self._apply(command)
+        return command
 
     # ---------- helpers ----------
 
     def _start(self):
-        """A new game, before any command: the engine draws the first night's
-        random setup from the session's first random state."""
-        random.setstate(self.startState)
+        """A new game from the session's seed, before any command."""
         self.game = Game(seed=self.seed, options=self.gameOptions)
         self.facts = GameFacts(self.game)
         self.log = EventLog(self.game)
@@ -364,10 +360,9 @@ class Session:
         """Play a new command: the commands taken back are forgotten. The command
         is copied, so a caller changing it afterwards changes no replay."""
         self.undone.clear()
-        self._apply(PlayedCommand(copy.copy(cmd), random.getstate()))
+        self._apply(copy.copy(cmd))
 
-    def _apply(self, entry: PlayedCommand):
-        random.setstate(entry.randomState)
+    def _apply(self, command: Command):
         # a setup has no actor of its own (nobody is active before night 1's)
-        self.game.fsm.processCmd(entry.command, Actor(actorType=self.actor or ActorType.jack))
-        self.history.append(entry)
+        self.game.fsm.processCmd(command, Actor(actorType=self.actor or ActorType.jack))
+        self.history.append(command)

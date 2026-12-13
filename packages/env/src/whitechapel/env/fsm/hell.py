@@ -1,18 +1,23 @@
 import logging
 import random
 
+from pymitter import EventEmitter
+
 from whitechapel.env.commands.command import Command
 from whitechapel.env.commands.game_commands import NightSetup
+from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.graph.jack_location import JackLocation
 from whitechapel.env.components.graph.police_location import PoliceLocation
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.components.track.move_track import TIMES_OF_CRIME, startIndex
+from whitechapel.env.components.track.tracking_facade import TrackingFacade
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.jack_events import JackKilled, JackPlaced, JackSelectedHideout, MoveAdvanced
 from whitechapel.env.events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from whitechapel.env.events.police_events import PolicePlaced
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
+from whitechapel.env.fsm.level_config import LevelConfig
 from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.transition import Transition
 
@@ -23,11 +28,23 @@ class Hell(NightPhase):
     """A night's setup: the tokens, the Time of the Crime, the murder(s) and the
     officers' crossings (rulebook pp. 10-12, 21).
 
-    For training it's drawn at random (G5, G7). With an entered setup
+    For training it's drawn at random from the game's own generator (G5, G7),
+    Jack's hideout included on night 1. With an entered setup
     (`GameOptions.setupEntered`, a physical board mirrored) the state waits for a
     `NightSetup` command, checked against the same rules (`setupErrors`). Both
-    end in `apply`, which emits the setup's events in the same order.
+    are a `NightSetup`, and both end in `apply`, which emits its events.
     """
+
+    def __init__(
+        self,
+        ee: EventEmitter,
+        trackingFacade: TrackingFacade,
+        graphFacade: GraphFacade,
+        levelConfig: LevelConfig,
+        rng: random.Random,
+    ):
+        super().__init__(ee, trackingFacade, graphFacade, levelConfig)
+        self.rng = rng  # the game's draws (Game.rng): this state is the one that draws
 
     def onEntry(self) -> Transition | None:
         log.info("the night's setup")
@@ -101,20 +118,22 @@ class Hell(NightPhase):
     # ---------- the random setup (training) ----------
 
     def randomSetup(self) -> NightSetup:
-        """The setup drawn at random, in the order the draws were always made, so
-        seeded games stay the same (the hideout is drawn earlier, in NightStart)."""
+        """The setup drawn from the game's generator: the hideout (on night 1), the
+        Time of the Crime, the murders, then the officers, in that order, so a
+        seeded game always draws the same."""
+        hideout = self.rng.choice(self.hideouts()) if self.needsHideout() else None
         # Time of the Crime (G5): I to V with the configured weights
-        timeOfCrime = random.choices(TIMES_OF_CRIME, weights=self.levelConfig.timeOfCrimeWeights)[0]
+        timeOfCrime = self.rng.choices(TIMES_OF_CRIME, weights=self.levelConfig.timeOfCrimeWeights)[0]
         spots = self.murderSpots()
-        murders = random.sample(spots, 2) if self.levelConfig.doubleEvent else [random.choice(spots)]
+        murders = self.rng.sample(spots, 2) if self.levelConfig.doubleEvent else [self.rng.choice(spots)]
         prior = self.priorPolice()
         if not prior:
             candidates = self.graphFacade.getYellowCrossings()
         else:
             free = [y for y in self.graphFacade.getYellowCrossings() if y not in prior]
-            candidates = random.sample(free, 2) + prior
-        police = random.sample(candidates, 5)
-        return NightSetup(police=tuple(police), murders=tuple(murders), timeOfCrime=timeOfCrime)
+            candidates = self.rng.sample(free, 2) + prior
+        police = self.rng.sample(candidates, 5)
+        return NightSetup(police=tuple(police), murders=tuple(murders), timeOfCrime=timeOfCrime, hideout=hideout)
 
     # ---------- applying a setup ----------
 

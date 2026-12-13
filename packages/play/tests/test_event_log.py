@@ -1,7 +1,5 @@
 """The event log reads the game's own events, in the order they happen."""
 
-import random
-
 from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.commands.jack_commands import ReportJackEscape
 from whitechapel.env.components.track.actor_type import ActorType
@@ -26,8 +24,7 @@ def test_jacks_escape_is_logged_before_the_next_night():
 
 
 def test_each_line_says_whose_it_is():
-    random.seed(1)
-    game = Game()  # a random setup: the crime scene is already on the board
+    game = Game(seed=1)  # a random setup: the crime scene is already on the board
     log = EventLog(game)
     assert log.lines[0] == LogLine("--- night 1 ---")
     assert log.lines[1].actor == ActorType.jack and log.lines[1].text.startswith("Crime scene at spot ")

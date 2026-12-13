@@ -12,6 +12,7 @@ the registry's records alone: does the league still learn, or has it stalled?
 from whitechapel.core.game import Game
 from whitechapel.core.side import Side
 from whitechapel.train.league.match_totals import MatchTotals
+from whitechapel.train.league.mixes import MIN_WEIGHT
 from whitechapel.train.league.models import Player, PlayerKind, Role
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.strength_point import StrengthPoint
@@ -191,6 +192,7 @@ def summary(game: Game, registry: Registry, window: int = 3) -> str:
             + (" (risen beyond noise)" if rose else " (no rise beyond noise)")
             + (f"; exploitability {gain:+.0%}" if gain is not None else "")
             + newestCell(side, window, lead)
+            + benchmarkCell(side, benchmarkRate(game, registry, side))
         )
     if len(finished) <= window or not improving:
         verdict = f"too early to tell (fewer than {window + 1} generations)"
@@ -202,6 +204,32 @@ def summary(game: Game, registry: Registry, window: int = 3) -> str:
         )
     lines.append(f"verdict: {verdict}")
     return "\n".join(lines)
+
+
+def benchmarkRate(game: Game, registry: Registry, side: Side) -> tuple[str, float] | None:
+    """The side's benchmark (`Game.benchmarkBot`) and its win rate against the other
+    side's Nash mix now: its rate against each player of the mix, weighed by the
+    mix. None without a benchmark, or before it has met the whole mix."""
+    name = game.benchmarkBot(side)
+    if name is None:
+        return None
+    mix = {p.id: p.weight for p in registry.players(side.opponent) if p.weight > MIN_WEIGHT}
+    played: dict[int, tuple[int, int]] = {}
+    for m in registry.benchmarkMatches(side, name):
+        games, wins = played.get(m.opponentId, (0, 0))
+        played[m.opponentId] = (games + m.games, wins + m.wins)
+    if not mix or any(not played.get(i, (0, 0))[0] for i in mix):
+        return None
+    rate = sum(w * played[i][1] / played[i][0] for i, w in mix.items()) / sum(mix.values())
+    return name, rate
+
+
+def benchmarkCell(side: Side, benchmark: tuple[str, float] | None) -> str:
+    """The summary's words on the side's benchmark: the ceiling its players are measured against."""
+    if benchmark is None:
+        return ""
+    name, rate = benchmark
+    return f"; the {name} bot, which knows what {side.value} can't, {rate:.0%} against {side.opponent.value}'s Nash mix"
 
 
 def newestCell(side: Side, window: int, lead: tuple[float, float, bool] | None) -> str:

@@ -8,6 +8,7 @@ from whitechapel.core.side import Side
 from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.models import (
     Base,
+    BenchmarkMatch,
     BestResponse,
     ExploiterVerdict,
     Flag,
@@ -118,6 +119,17 @@ class Registry:
             self.player(playerId).games += games
         self._commit()
         return match
+
+    def addBenchmarkMatch(self, side: Side, name: str, opponent: int, games: int, wins: int, seed: int):
+        """A match of the side's benchmark (`Game.benchmarkBot`) against a player of the other side."""
+        match = BenchmarkMatch(side=side.value, name=name, opponentId=opponent, games=games, wins=wins, seed=seed)
+        self.session.add(match)
+        self.session.commit()
+
+    def benchmarkMatches(self, side: Side, name: str) -> list[BenchmarkMatch]:
+        """The matches of the side's benchmark `name`, oldest first."""
+        query = select(BenchmarkMatch).where(BenchmarkMatch.side == side.value, BenchmarkMatch.name == name)
+        return list(self.session.scalars(query.order_by(BenchmarkMatch.id)))
 
     def matches(self) -> list[Match]:
         return list(self.session.scalars(select(Match).order_by(Match.id)))

@@ -101,6 +101,12 @@ def test_the_runner_never_steps_onto_the_chaser_and_staying_is_legal():
         env.step(rng.choice(legal))
 
 
+def test_the_chasers_benchmark_is_a_bot_but_never_a_player():
+    assert GAME.benchmarkBot(ToySide.chaser) == "oracle" and GAME.benchmarkBot(ToySide.runner) is None
+    assert "oracle" not in GAME.bots(ToySide.chaser)  # never in a league
+    assert GAME.bot(ToySide.chaser, "oracle").side == ToySide.chaser
+
+
 def test_greedy_bots_beat_random_ones():
     def runnerRate(runner: str, chaser: str) -> float:
         env = GAME.env("full", frozenset({TRAIL}))

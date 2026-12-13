@@ -185,6 +185,8 @@ jack: main against its fixed pool 53% [47%, 58%] in generation 5, 57% in generat
 police: main against its fixed pool 86% [83%, 89%] in generation 5, 89% in generation 2 (no rise beyond noise); exploitability +3%; best of the last 3 generations 58% against jack's Nash mix, best older player 58% (level with it)
 verdict: stalling: no main rose beyond noise, and no side's last 3 generations rate above its older players
 ```
+When a side has a benchmark (the police: the cheater, which knows where Jack is and never plays in the league), its line ends with the benchmark's rate against the other side's Nash mix, e.g. `; the cheater bot, which knows what police can't, 97% against jack's Nash mix`: the ceiling the side's players are measured against.
+
 The verdict is **too early to tell** (fewer than 4 generations), **still learning** (a main rose beyond noise, or a side's players of the last 3 generations rate above its older ones beyond noise; a tie is not progress) or **stalling**. **Stop the league when the report says "stalling" several times in a row.** The plots beside it:
 
 | File | Question it answers |

@@ -22,14 +22,15 @@ imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/depl
 # each side's budgets, in decisions per training run: a main's, and an exploiter's (each role).
 # From the rest of generation 6 on, Jack's are 0: after 5 generations Jack learned and the police
 # didn't, so Jack's runs train nothing and only the police learns (doc/rl-review.md, "Where we are").
-# The police's exploiters train 100k: fast1's 50k exploiters seldom beat the mains, and these networks
-# are 4 times as wide.
+# The police's main trains 450k: a police game is about 290 decisions to Jack's 33, so 150k gave it
+# about 520 games a run to Jack's 4,600. Its exploiters train 100k: fast1's 50k exploiters seldom beat
+# the mains, and these networks are 4 times as wide.
 [jack]
 main-budget = 0
 exploiter-budget = 0
 
 [police]
-main-budget = 150_000
+main-budget = 450_000
 exploiter-budget = 100_000
 
 # the warm-up's new networks, per side its actor (which plays) and its critic (which

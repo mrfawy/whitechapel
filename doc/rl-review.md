@@ -44,7 +44,8 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   - **The police:** its mains rate 50–58% against Jack's Nash mix, no better than its generation-1 main or the heuristic bot (both 58%). Its exploiters gained in every run, while its mains held or lost ground within theirs (generation 4's: 61% to 49% against its opponents).
   - **The verdict after generation 5 was stalling:** on both sides the best of the last 3 generations rates level with the best older player (Jack 42%, police 58%).
   - **The picks then** (a copy in `models/fast3/deploy/`): Jack, generation 4's main (worst case 30%); the police, generation 1's main (worst case 53%).
-- **Next: `fast3` goes on with Jack's budget at zero** (Jack's `main-budget` and `exploiter-budget` at 0, `make remote-league`): does the police learn once Jack's networks hold still? From the rest of generation 6 to generation 10 the league runs as before, but Jack's runs train nothing, so only the police learns. The report's verdict and the police main against its fixed pool (the Jack bots and `fast1`'s Jack) answer it.
+- **`fast3` with Jack's budget at zero (generations 6–8): the police still didn't learn.** Against Jacks that no longer change, its runs ended where they started (59% to 53%, 62% to 52%, 47% to 47%, 58% to 58%, 61% to 66% against their opponents, ±10), and no police player rated above 58%, the heuristic bot's rating. A police game is about 290 decisions and a Jack game about 33, so a 150k-decision run gives the police about 520 games to Jack's 4,600, and at γ 0.997 its shaping outweighed the outcome: every game it lost still added up positive.
+- **Next: `fast3` resumes with the police's learning changed** (`make remote-league`): the police main trains 450k decisions a run (about 1,500 games), the police's γ is 1 and its distance shaping is off, so the outcome leads (section 4), and the report measures the police against the cheater, a benchmark that knows where Jack is (section 9).
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
 
@@ -146,7 +147,7 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 - PettingZoo's turn-based multi-agent interface is the core. It's the standard for turn-based games, and it asks only the side to move.
 - Not chosen: RLlib (its API churn broke the original code), SB3 (masking only in one algorithm).
 - **Settings:** learning rate 3e-4, GAE λ 0.95, clip 0.2, entropy bonus 0.01; 7 games in parallel; updates every 2048 decisions.
-- **Discount:** γ is 0.99 for Jack and 0.997 for the police, who make many more decisions per game, so a reward at the end still reaches their early moves.
+- **Discount:** γ is 0.99 for Jack and 1 for the police. A police game is about 290 decisions and a Jack game about 33; at 0.997 the police's outcome was worth 0.42 by its first decision, less than the shaping, and lost games added up positive. At 1 the outcome counts in full, and a game's shaping adds up to minus the potential at its first decision.
 
 **Rewards (R5):**
 - **The outcome:** +1 to the winner, −1 to the loser, at the end of the game.
@@ -155,7 +156,7 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
   | Side | Potential Φ | Weight | Why |
   |---|---|---|---|
   | Jack | closer to his hideout | 1.0 | his goal; at 0.1 it was too weak to guide him |
-  | police | the nearest officer closer to Jack's true position | 1.0 | the police never see Jack, so they can only earn this by following the belief, which is what good police do |
+  | police | the nearest officer closer to Jack's true position | 0 (off) | the police can reach Jack's spot only by luck, and the privileged critic already sees the distance; at 1.0 it outweighed the outcome |
   | police | more belief on Jack's true spot | 0.1 | rewards searches that tell them something, without making clue counts the goal (a clue bonus can be farmed) |
   | police | more belief on his true hideout | 0.05 | the same, for the hideout across nights |
 
@@ -421,7 +422,8 @@ The league runs for days, so the question that matters is whether it is still le
 **The summary,** for the stop decision without reading every plot: `make league-report` prints it and writes it as `summary.txt` beside the plots. Per side, it gives:
 - the latest main against its fixed pool now and 3 generations earlier;
 - its exploitability;
-- its best snapshot of the last 3 generations against the other side's Nash mix, next to its best older player (earlier snapshots, imports, bots).
+- its best snapshot of the last 3 generations against the other side's Nash mix, next to its best older player (earlier snapshots, imports, bots);
+- its benchmark's win rate against the other side's Nash mix, when the side has one (the police: the cheater, section 9). The benchmark knows what the side can't, so it is the ceiling: the side's players sit between their sensible bot and it.
 
 It ends with a verdict:
 - **Too early to tell:** fewer than 4 generations.
@@ -488,6 +490,8 @@ The bots are hand-written players. They are the first opponents, the baselines t
 | heuristic | 0% (23%) | 13% (87%) | 10% (67%) | 17% (83%) |
 
 Over whole games the heuristic police's hideout belief narrows night after night, so even the evasive Jack escapes only 17% of the time.
+
+**The police's benchmark, the cheater, is never a player.** It knows Jack's spot and his hideout, which the police can't. Officers in order move towards posts on Jack's shortest way home, the first at Jack and the last at his hideout, so they close in and cut him off. It searches next to Jack and arrests only when an officer is next to him, so it never wastes an arrest. Over 30 whole games it arrested every Jack bot every time. It isn't among the bots a league plays (`Game.benchmarkBot`, not `Game.bots`): in the population it would dominate the police's Nash mix and turn every Jack's rating into a rating against a cheater. Instead it plays every Jack in Jack's Nash mix once (`poolGames` games each), and the report gives its rate against the mix (section 7).
 
 ## 10. Lessons that shaped this design
 

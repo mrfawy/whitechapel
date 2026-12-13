@@ -9,6 +9,7 @@ from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
 from whitechapel.core.warm_up import WarmUp
 from whitechapel.toy.greedy_bot import GreedyBot
+from whitechapel.toy.oracle_bot import OracleBot
 from whitechapel.toy.random_bot import RandomBot
 from whitechapel.toy.toy_board import ROUNDS
 from whitechapel.toy.toy_bot import ToyBot
@@ -24,6 +25,9 @@ BOTS: dict[ToySide, dict[str, type[ToyBot]]] = {
     ToySide.runner: {"greedy": GreedyBot, "random": RandomBot},
     ToySide.chaser: {"greedy": GreedyBot, "random": RandomBot, "tracker": TrackerBot},
 }
+
+# benchmarks: by name for `bot`, never players (never in `bots`)
+BENCHMARKS: dict[ToySide, dict[str, type[ToyBot]]] = {ToySide.runner: {}, ToySide.chaser: {"oracle": OracleBot}}
 
 WARM_UPS = {
     ToySide.runner: WarmUp("greedy", ("greedy", "random"), decisions=300),
@@ -49,13 +53,16 @@ class ToyGame:
         return sorted(BOTS[ToySide(side.value)])
 
     def bot(self, side: Side, name: str) -> Policy:
-        mine = BOTS[ToySide(side.value)]
+        mine = {**BOTS[ToySide(side.value)], **BENCHMARKS[ToySide(side.value)]}
         if name not in mine:
             raise ValueError(f"no {side.value} bot {name!r}; choose from {sorted(mine)} or a checkpoint .pt")
         return mine[name](ToySide(side.value))
 
     def referenceBot(self, side: Side) -> str:
         return "greedy"
+
+    def benchmarkBot(self, side: Side) -> str | None:
+        return next(iter(BENCHMARKS[ToySide(side.value)]), None)
 
     def warmUp(self, side: Side) -> WarmUp:
         return WARM_UPS[ToySide(side.value)]

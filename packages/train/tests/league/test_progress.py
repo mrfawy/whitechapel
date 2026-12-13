@@ -17,6 +17,7 @@ from packages.train.tests.league.helpers import (
     tensorBoardEvents,
 )
 from whitechapel.toy.toy_side import ToySide
+from whitechapel.train.league.mixes import MIN_WEIGHT
 from whitechapel.train.league.models import Role
 from whitechapel.train.league.progress import (
     CATEGORIES,
@@ -201,6 +202,32 @@ def test_newest_snapshots_that_only_tie_the_older_ones_are_not_learning(tmp_path
     text = summary(GAME, lg.registry)
     assert "(level with it)" in text
     assert text.splitlines()[-1].startswith("verdict: stalling")
+
+
+def theOracleWinsMostGames(runner: str, chaser: str) -> float:
+    """The bots play pennies, networks are even, and the chaser's benchmark wins 80% of its games."""
+    return 0.2 if chaser == "oracle" else penniesScore(runner, chaser)
+
+
+def test_a_sides_benchmark_plays_the_other_sides_nash_mix_once_each_and_the_summary_gives_its_rate(tmp_path):
+    lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=10)
+    lg.run(generations=2)
+    r = lg.registry
+    played = [m.opponentId for m in r.benchmarkMatches(ToySide.chaser, "oracle")]
+    assert len(played) == len(set(played))  # a player of the mix is met once, whatever generation
+    assert {p.id for p in r.players(ToySide.runner) if p.weight > MIN_WEIGHT} <= set(played)
+    assert all(m.games == 10 and m.wins == 8 for m in r.benchmarkMatches(ToySide.chaser, "oracle"))
+    assert r.benchmarkMatches(ToySide.runner, "oracle") == []  # the runner has no benchmark
+    lines = summary(GAME, r).splitlines()
+    assert lines[1].endswith("; the oracle bot, which knows what chaser can't, 80% against runner's Nash mix")
+    assert "oracle" not in lines[0]
+
+
+def test_without_pool_games_no_benchmark_plays(tmp_path):
+    lg = newLeague(tmp_path, score=theOracleWinsMostGames)  # poolGames 0, as most league tests
+    lg.run(generations=1)
+    assert lg.registry.benchmarkMatches(ToySide.chaser, "oracle") == []
+    assert "oracle" not in summary(GAME, lg.registry)
 
 
 def test_the_progress_figures_and_the_report(tmp_path):

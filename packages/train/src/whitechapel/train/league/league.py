@@ -66,7 +66,10 @@ class League:
          `maxNetworks` networks (only those outside the Nash mix for
          `pruneAfter` generations, lowest rated first; never the bots, the
          imports, the latest main or either exploiter's latest snapshot); solve again
-      6. the results so far: the deployment pick to deploy/ and, with
+      6. each side's benchmark (`Game.benchmarkBot`, a bot that knows what its
+         side can't, never a player) plays the other side's players in the Nash
+         mix it hasn't met, `poolGames` each: the report's ceiling
+      7. the results so far: the deployment pick to deploy/ and, with
          `progressPlots`, the report (plots, summary and standings) to report/
     Each side has its own budgets, a main's and an exploiter's run: a side
     whose task is harder can get more, and a budget of 0 freezes a side (its
@@ -180,6 +183,7 @@ class League:
         for side in self.game.sides:
             self._prune(side, self._solveAndStore(), generation)
         equilibrium = self._solveAndStore()
+        self._playBenchmarks(equilibrium)
         self.registry.finishGeneration(generation.id, equilibrium.value)
         log.info(f"generation {generation.id} done: {self.first.value}'s equilibrium win rate {equilibrium.value:.0%}")
         log.info(standings(self.registry, self.game.sides))
@@ -507,6 +511,30 @@ class League:
                 if main.role == Role.main:
                     pairs += [(main, o) if side == self.first else (o, main) for o in pool(self.registry, side)]
         self._topUp(pairs, self.config.poolGames, "mains against their fixed pool")
+
+    def _playBenchmarks(self, equilibrium: Equilibrium):
+        """Each side's benchmark against every player of the other side's Nash mix
+        it hasn't met, `poolGames` games each, recorded as each is played."""
+        if self.config.poolGames <= 0:
+            return
+        for side in self.game.sides:
+            name = self.game.benchmarkBot(side)
+            if name is None:
+                continue
+            met = {m.opponentId for m in self.registry.benchmarkMatches(side, name)}
+            weights = equilibrium.weights[side.opponent.value]
+            jobs = {}
+            for o in self.registry.players(side.opponent):
+                if weights.get(o.id, 0.0) > MIN_WEIGHT and o.id not in met:
+                    specs = (name, o.spec) if side == self.first else (o.spec, name)
+                    jobs[MatchJob(*specs, self.config.poolGames, matches.benchmarkSeed(o.id))] = o
+            if jobs:
+                log.info(f"the {side.value} benchmark {name} against {len(jobs)} of the {side.opponent.value} Nash mix")
+            for job, res in self.playMatches(self.game, list(jobs), self.config.envs):
+                opponent = jobs[job]
+                wins = res.winsOf(side)
+                self.registry.addBenchmarkMatch(side, name, opponent.id, res.games, wins, job.seed)
+                log.info(f"  {name} vs {opponent.name}: {side.value} won {wins}/{res.games}")
 
     def _topUp(self, pairs: list[tuple[Player, Player]], games: int, what: str):
         """Play each (first side, second side) pair up to `games` games in all,

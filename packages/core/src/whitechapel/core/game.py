@@ -56,6 +56,13 @@ class Game(Protocol):
         in the league's progress plots."""
         ...
 
+    def benchmarkBot(self, side: Side) -> str | None:
+        """A scripted policy of the side that knows what the side can't (Whitechapel's
+        police: Jack's spot and hideout), by name for `bot`; never one of `bots`, so
+        never a player. The league's report measures the side against it, a ceiling;
+        None if the side has none."""
+        ...
+
     def warmUp(self, side: Side) -> WarmUp:
         """What the side's new network copies before the league: a sensible bot,
         against some of the other side's."""

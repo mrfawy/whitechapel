@@ -10,11 +10,15 @@ class RewardConfig:
 
     outcome: float = 1.0
     jackDistance: float = 1.0  # 0.1 was too weak to guide exploration (stage 0)
-    policeDistance: float = 1.0  # nearest officer to Jack's true spot, like jackDistance
+    # nearest officer to Jack's true spot: off, as the police can reach Jack's spot only by
+    # luck and its privileged critic already sees the distance (doc/rl-review.md R5)
+    policeDistance: float = 0.0
     policeLocation: float = 0.1
     policeHideout: float = 0.05
     gammaJack: float = 0.99
-    gammaPolice: float = 0.997
+    # 1: the outcome counts in full from the police's first decision of a ~290-decision game
+    # (0.997 left 0.42 of it), and a game's shaping adds up to -phi(first decision), so a loss is negative
+    gammaPolice: float = 1.0
     eps: float = 1e-3
 
     def gamma(self, side: AnySide) -> float:

@@ -12,7 +12,7 @@ from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.graph import graphSpec
 from whitechapel.env.rl.outcome import Outcome
-from whitechapel.env.rl.policies import make, names
+from whitechapel.env.rl.policies import benchmark, make, names
 from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
@@ -51,6 +51,9 @@ class WhitechapelGame:
 
     def referenceBot(self, side: AnySide) -> str:
         return "evasive" if Side(side.value) == Side.jack else "heuristic"
+
+    def benchmarkBot(self, side: AnySide) -> str | None:
+        return benchmark(Side(side.value))
 
     def warmUp(self, side: AnySide) -> WarmUp:
         return WARM_UPS[Side(side.value)]

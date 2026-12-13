@@ -29,6 +29,12 @@ def probeSeed(generation: int, opponentId: int) -> int:
     return 50_000_000 + 10_000 * generation + opponentId
 
 
+def benchmarkSeed(opponentId: int) -> int:
+    """The first game's seed of a benchmark's match against a league player: the
+    same opponent always gets the same games, apart from the table's and the probes'."""
+    return 200_000_000 + opponentId
+
+
 def play(game: Game, first: Policy, second: Policy, games: int, seed: int) -> Tally:
     """`games` whole games, seeds seed, seed+1, …; the same seeds give the same setups."""
     if first.side != game.sides[0] or second.side != game.sides[1]:

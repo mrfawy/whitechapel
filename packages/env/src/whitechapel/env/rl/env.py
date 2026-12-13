@@ -36,8 +36,6 @@ from gymnasium import spaces
 
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.turn_based_env import TurnBasedEnv
-from whitechapel.env.commands.command import Command
-from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.fsm.game_end_state import GameEndState
 from whitechapel.env.fsm.game_status import GameStatus
 from whitechapel.env.fsm.game_status_reason import GameStatusReason
@@ -49,6 +47,7 @@ from whitechapel.env.rl.potentials import Potentials
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.shaping import Shaper
 from whitechapel.env.rl.side import Side
+from whitechapel.env.rl.turn_view import TurnView
 
 ARREST = "arrest"  # the game's own metric: the share of games that end in Jack's arrest
 MAX_STEPS = 3000  # a full game needs at most ~1,600 steps
@@ -79,7 +78,7 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         self.rewardConfig = rewardConfig
         self.policeBelief = policeBelief
         self.singleNight = singleNight
-        self._game: Game | None = None  # the game in play, from the first reset on
+        self._view: TurnView | None = None  # the game in play and its reading, from the first reset on
         # each game's seed when a reset gives none: drawn from the stream the last seeded reset started
         self.seeds = random.Random()
         self.steps = 0
@@ -100,11 +99,16 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         return self._actSpaces[agent]
 
     @property
+    def view(self) -> TurnView:
+        """The game in play, as its players read it."""
+        if self._view is None:
+            raise RuntimeError("no game yet: reset the env first")
+        return self._view
+
+    @property
     def game(self) -> Game:
         """The game in play."""
-        if self._game is None:
-            raise RuntimeError("no game yet: reset the env first")
-        return self._game
+        return self.view.game
 
     # ---------- the rules (TurnBasedEnv): the game FSM's ----------
 
@@ -112,18 +116,18 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         if seed is not None:
             self.seeds.seed(seed)
         gameSeed = seed if seed is not None else self.seeds.randrange(2**31)
-        self._game = Game(seed=gameSeed, belief=self.policeBelief)
+        self._view = TurnView(Game(seed=gameSeed, belief=self.policeBelief), self.encoding)
         self.steps = 0
 
     def sideToMove(self) -> Side:
-        return Side.jack if activeActor(self.game).actorType == ActorType.jack else Side.police
+        return self.view.sideToMove()
 
     def legalActions(self) -> list[int]:
         """Legal actions of the side to move, without building an observation."""
-        return sorted(self._legal())
+        return self.view.legalActions()
 
     def apply(self, action: int) -> None:
-        cmd = self._legal().get(action)
+        cmd = self.view.legalCommands().get(action)
         if cmd is None:
             raise ValueError(f"illegal action {action} for {self.agent_selection}")
         self.game.fsm.processCmd(cmd, activeActor(self.game))
@@ -150,9 +154,7 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         return EpisodeEnd(winner, hits), {"outcome": outcome}
 
     def observation(self, side: Side) -> dict:
-        if side == Side.jack:
-            return self.encoding.jackObservation(self.game)
-        return self.encoding.policeObservation(self.game)
+        return self.view.observation(side)
 
     def mask(self, side: Side, legal: list[int]) -> np.ndarray:
         return self.encoding.mask(side, legal)
@@ -161,10 +163,6 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         return self.potentials(side, self.game)
 
     # ---------- helpers ----------
-
-    def _legal(self) -> dict[int, Command]:
-        cmds = currentState(self.game).getAvailableCommands(activeActor(self.game))
-        return self.encoding.legalActions(self.sideToMove(), cmds)
 
     def _over(self) -> bool:
         if self.game.getStatus() != GameStatus.IN_PROGRESS:

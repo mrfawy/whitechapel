@@ -20,11 +20,11 @@ from whitechapel.env.rl.encoding import Encoding
 from whitechapel.env.rl.env import OUTCOMES
 from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.side import Side
+from whitechapel.env.rl.turn_view import TurnView
 from whitechapel.play.event_log import EventLog
 from whitechapel.play.game_facts import GameFacts
 from whitechapel.play.labels import describe, outcomeLabel, spot
 from whitechapel.play.phase import Phase
-from whitechapel.play.policy_view import PolicyView
 from whitechapel.play.seat import Seat
 from whitechapel.play.suggestion import Suggestion
 
@@ -193,7 +193,7 @@ class Session:
     def sideToMove(self) -> Side | None:
         if self.over or self.inSetup:
             return None
-        return self.view.agent_selection
+        return self.view.sideToMove()
 
     @property
     def seatToMove(self) -> Seat | None:
@@ -353,7 +353,7 @@ class Session:
         self.game = Game(seed=self.seed, options=self.gameOptions)
         self.facts = GameFacts(self.game)
         self.log = EventLog(self.game)
-        self.view = PolicyView(self.game, Encoding(self.game.graphFacade))
+        self.view = TurnView(self.game, Encoding(self.game.graphFacade))
         self._suggestions = None
 
     def _process(self, cmd: Command):

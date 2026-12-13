@@ -7,8 +7,8 @@ from whitechapel.env.rl.side import Side
 
 class GameView(Protocol):
     """What a policy reads of a game: the RL env (`WhitechapelEnv`), or a play
-    session's `PolicyView` over its own game, so policies play the same in
-    training and at the client."""
+    session's `TurnView` over its own game (env/rl/turn_view.py, which the env
+    reads through too), so policies play the same in training and at the client."""
 
     @property
     def game(self) -> Game: ...

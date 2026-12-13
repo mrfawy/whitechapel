@@ -20,13 +20,12 @@ file it started with there (league.toml).
 """
 
 import argparse
-import dataclasses
 import logging
-import re
 import shutil
 from pathlib import Path
 
 from whitechapel.core.config_arguments import parseWithConfig
+from whitechapel.core.config_options import addOptions, optionsOf
 from whitechapel.core.game import Game
 from whitechapel.core.side import Side
 from whitechapel.train import paths
@@ -52,7 +51,6 @@ def main(argv: list[str] | None = None) -> None:
     logToConsole()
     game = gameOf(argv, __doc__)
     defaults = LeagueConfig()
-    options = [f for f in dataclasses.fields(LeagueConfig) if "help" in f.metadata]
     baseFlags = " and ".join(f"--base-{side.value}" for side in game.sides)
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
@@ -103,16 +101,7 @@ def main(argv: list[str] | None = None) -> None:
     addRoleArguments(p, game)
     for side in game.sides:
         addNetworkArguments(p, f"the warm-up's new {side.value} player's", prefix=side.value)
-    for f in options:
-        flag = "--" + re.sub(r"([A-Z])", r"-\1", f.name).lower()  # evalGames -> --eval-games
-        default, text = getattr(defaults, f.name), f.metadata["help"]
-        if isinstance(default, list):
-            p.add_argument(flag, nargs="*", default=default, dest=f.name, help=text)
-        elif isinstance(default, bool):
-            p.add_argument(flag, action=argparse.BooleanOptionalAction, default=default, dest=f.name, help=text)
-        else:
-            valueType = str if default is None else type(default)  # a checkpoint, or none
-            p.add_argument(flag, type=valueType, default=default, dest=f.name, help=text)
+    addOptions(p, LeagueConfig)
     args = parseWithConfig(p, argv)
     bases = {side.value: getattr(args, baseDest(side)) for side in game.sides}
     if args.curriculum is not None:
@@ -126,7 +115,7 @@ def main(argv: list[str] | None = None) -> None:
         roles=rolesOf(args, game),
         mainBudgets={side.value: getattr(args, budgetDest(side, "main")) for side in game.sides},
         exploiterBudgets={side.value: getattr(args, budgetDest(side, "exploiter")) for side in game.sides},
-        **{f.name: getattr(args, f.name) for f in options},
+        **optionsOf(LeagueConfig, args),
     )
     if args.status or args.best or args.report:
         look(game, config, args)

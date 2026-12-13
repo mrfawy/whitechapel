@@ -9,4 +9,6 @@ opponent = "heuristic"
 episode = "night"
 # a new network's shapes, in the [actor] and [critic] tables: net, layers, hidden, head-width
 # and head-layers (as in league.toml; a critic key left out takes the actor's value);
-# init = "<.pt>" starts from a checkpoint instead, with its shapes. learning-rate is PPO's step size.
+# init = "<.pt>" starts from a checkpoint instead, with its shapes. PPO's settings (learning-rate,
+# gae-lambda, clip, entropy, ...) and the game's reward weights and discounts (jack-distance,
+# police-location, gamma-police, ...) are keys too.

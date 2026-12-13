@@ -28,6 +28,7 @@ import argparse
 import logging
 import time
 from contextlib import ExitStack
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -42,6 +43,7 @@ from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.agents.paths import checkpointPath
 from whitechapel.core.config_arguments import parseWithConfig
+from whitechapel.core.config_options import addOptions, optionsOf
 from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN, rateKey
 from whitechapel.core.policy_registry import registeredNames
@@ -75,7 +77,9 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
-    defaults, steps = TrainConfig, PPOConfig()
+    """The training command's options: the game's choices (side, opponent,
+    episode, metric), then the options of TrainConfig, PPO's settings, the
+    game's rewards and the new network."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
     sides = [s.value for s in game.sides]
@@ -83,63 +87,32 @@ def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
     bots = "; ".join(f"{side.value}: {', '.join(registeredNames(side))}" for side in game.sides)
     p.add_argument(
         "--opponent",
-        default=defaults.opponentLabel,
+        default=TrainConfig.opponentLabel,
         help=f"the other side's policy: a name ({bots}) or a checkpoint .pt",
     )
     p.add_argument(
         "--episode", choices=game.episodes, default=game.episodes[0], help="what an episode is, shortest first"
     )
     p.add_argument("--metric", choices=game.metrics, default=WIN, help="the rate the learner is measured by")
-    p.add_argument("--target", type=float, default=defaults.target, help="required gain over a random learner")
-    p.add_argument("--pass-at", type=float, default=defaults.passAt, help="absolute rate to reach instead of --target")
-    p.add_argument(
-        "--full-budget",
-        action=argparse.BooleanOptionalAction,
-        default=False,
-        help="train for the whole budget instead of stopping once the run passes (the league)",
-    )
-    p.add_argument("--decisions", type=int, default=defaults.decisions, help="budget in learner decisions")
-    p.add_argument("--epoch", type=int, default=defaults.epoch, help="decisions between evaluations")
-    p.add_argument("--envs", type=int, default=defaults.envs, help="worker processes")
-    p.add_argument("--eval-episodes", type=int, default=defaults.evalEpisodes, help="games per evaluation")
-    p.add_argument("--seed", type=int, default=defaults.seed)
-    p.add_argument("--fixed-seed", type=int, default=None, help="pipeline check: replay this one game every episode")
-    game.addRewardArguments(p)
-    p.add_argument(
-        "--learning-rate",
-        type=float,
-        default=steps.learningRate,
-        help="PPO's step size (Adam): how far each update moves the network",
-    )
+    addOptions(p, TrainConfig)
+    addOptions(p, PPOConfig)
+    addOptions(p, type(game.defaultRewards()))
     addNetworkArguments(p, "the new player's")
-    p.add_argument(
-        "--init",
-        default=None,
-        help="start from this checkpoint (e.g. the previous warm-up stage's network); its network shape wins",
-    )
     return parseWithConfig(p, argv)
 
 
 def configOf(game: Game, args: argparse.Namespace) -> TrainConfig:
     """The TrainConfig the command line asks for."""
+    rewards = game.defaultRewards()
     return TrainConfig(
         side=game.side(args.side),
         opponentLabel=args.opponent,
         episode=args.episode,
         metric=args.metric,
-        target=args.target,
-        passAt=args.pass_at,
-        fullBudget=args.full_budget,
-        decisions=args.decisions,
-        epoch=args.epoch,
-        envs=args.envs,
-        evalEpisodes=args.eval_episodes,
-        seed=args.seed,
-        fixedSeed=args.fixed_seed,
-        rewards=game.rewardsFrom(args),
+        rewards=replace(rewards, **optionsOf(type(rewards), args)),
         network=None if args.init else networkSpecOf(args),  # a checkpoint brings its own network
-        init=args.init,
-        ppo=PPOConfig(learningRate=args.learning_rate),
+        ppo=PPOConfig(**optionsOf(PPOConfig, args)),
+        **optionsOf(TrainConfig, args),
     )
 
 

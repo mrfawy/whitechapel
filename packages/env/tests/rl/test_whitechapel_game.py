@@ -2,10 +2,12 @@
 
 import argparse
 import pickle
+from dataclasses import fields, replace
 
 import pytest
 
 from packages.env.tests.rl.whitechapel import GAME
+from whitechapel.core.config_options import addOptions, optionFields, optionsOf
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.load_game import loadGame
 from whitechapel.core.metrics import WIN
@@ -43,12 +45,13 @@ def test_an_episode_ends_with_its_winner_and_whether_jack_was_arrested():
     assert GAME.episodeEnd({"winner": Side.jack, "outcome": Outcome.JACK_ESCAPED}) == EpisodeEnd(Side.jack)
 
 
-def test_the_reward_options_become_the_games_rewards():
+def test_every_reward_weight_and_discount_is_an_option():
+    assert optionFields(RewardConfig) == list(fields(RewardConfig)) and GAME.defaultRewards() == RewardConfig()
     parser = argparse.ArgumentParser()
-    GAME.addRewardArguments(parser)
-    assert GAME.rewardsFrom(parser.parse_args([])) == GAME.defaultRewards() == RewardConfig()
-    rewards = GAME.rewardsFrom(parser.parse_args(["--jack-distance", "0.5"]))
-    assert rewards == RewardConfig(jackDistance=0.5) and rewards.gamma(Side.police) == RewardConfig().gammaPolice
+    addOptions(parser, RewardConfig)
+    args = parser.parse_args(["--jack-distance", "0.5", "--gamma-police", "0.99"])
+    rewards = replace(GAME.defaultRewards(), **optionsOf(RewardConfig, args))
+    assert rewards == RewardConfig(jackDistance=0.5, gammaPolice=0.99) and rewards.gamma(Side.police) == 0.99
 
 
 def test_the_config_files_name_loads_the_game():

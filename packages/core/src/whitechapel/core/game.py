@@ -1,4 +1,3 @@
-import argparse
 from typing import Any, Protocol
 
 from pettingzoo import AECEnv
@@ -58,14 +57,9 @@ class Game(Protocol):
         observations aren't graphs, and its players get flat networks."""
         ...
 
-    def defaultRewards(self) -> RewardSettings: ...
-
-    def addRewardArguments(self, parser: argparse.ArgumentParser) -> None:
-        """The reward settings a training command may change, as options."""
-        ...
-
-    def rewardsFrom(self, args: argparse.Namespace) -> RewardSettings:
-        """The reward settings the options of `addRewardArguments` ask for."""
+    def defaultRewards(self) -> RewardSettings:
+        """The game's reward settings: a dataclass whose tunable weights are
+        options (core/option.py), which a training command offers and fills in."""
         ...
 
     def env(self, episode: str, reads: frozenset[str], rewards: RewardSettings | None = None) -> AECEnv:

@@ -3,11 +3,13 @@
 import argparse
 import pickle
 import random
+from dataclasses import fields, replace
 from typing import Any, cast
 
 import pytest
 from pettingzoo.test import api_test
 
+from whitechapel.core.config_options import addOptions, optionFields, optionsOf
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.metrics import WIN
 from whitechapel.core.play_episode import playEpisode
@@ -61,11 +63,11 @@ def test_an_episode_ends_with_its_winner_and_whether_the_runner_was_caught():
     assert GAME.episodeEnd({"winner": ToySide.runner, "caught": False}) == EpisodeEnd(ToySide.runner)
 
 
-def test_the_reward_options_become_the_games_rewards():
+def test_every_reward_weight_and_discount_is_an_option():
+    assert optionFields(ToyRewards) == list(fields(ToyRewards)) and GAME.defaultRewards() == ToyRewards()
     parser = argparse.ArgumentParser()
-    GAME.addRewardArguments(parser)
-    assert GAME.rewardsFrom(parser.parse_args([])) == GAME.defaultRewards() == ToyRewards()
-    rewards = GAME.rewardsFrom(parser.parse_args(["--runner-distance", "0.5"]))
+    addOptions(parser, ToyRewards)
+    rewards = replace(GAME.defaultRewards(), **optionsOf(ToyRewards, parser.parse_args(["--runner-distance", "0.5"])))
     assert rewards == ToyRewards(runnerDistance=0.5) and rewards.gamma(ToySide.chaser) == ToyRewards().gammaChaser
     with pytest.raises(TypeError, match="ToyRewards"):
         GAME.env("short", frozenset(), rewards=cast(Any, object()))  # not a game's rewards, on purpose

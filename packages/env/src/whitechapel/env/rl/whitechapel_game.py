@@ -1,4 +1,3 @@
-import argparse
 from typing import Any
 
 from whitechapel.core.episode_end import EpisodeEnd
@@ -50,24 +49,6 @@ class WhitechapelGame:
 
     def defaultRewards(self) -> RewardConfig:
         return RewardConfig()
-
-    def addRewardArguments(self, parser: argparse.ArgumentParser) -> None:
-        rewards = RewardConfig()
-        parser.add_argument(
-            "--jack-distance",
-            type=float,
-            default=rewards.jackDistance,
-            help="weight of Jack's distance-to-hideout shaping (R5)",
-        )
-        parser.add_argument(
-            "--police-distance",
-            type=float,
-            default=rewards.policeDistance,
-            help="weight of the police's nearest-officer-to-Jack shaping (R5)",
-        )
-
-    def rewardsFrom(self, args: argparse.Namespace) -> RewardConfig:
-        return RewardConfig(jackDistance=args.jack_distance, policeDistance=args.police_distance)
 
     def env(self, episode: str, reads: frozenset[str], rewards: RewardSettings | None = None) -> WhitechapelEnv:
         if rewards is not None and not isinstance(rewards, RewardConfig):

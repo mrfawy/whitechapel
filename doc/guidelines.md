@@ -117,6 +117,7 @@ Code here is read far more often than it is written, so it is written for its ne
 
 - **Each game fact lives in one place.** The board and everything derived from it is `env/components/graph/board.py` (one cached `Board`). The officers are next to `ActorType`, the move track is `env/components/track/move_track.py`, and the nights are `env/components/track/nights.py`. A new rule that the engine and the belief tracker both need goes on `Board`, not into either of them.
 - **Each default lives in one place.** Network shapes are in `NetworkSpec`, a run's settings in `TrainConfig`, and the evaluation rhythm is defined once. The Makefile passes a knob only when it is set; it never repeats a default.
+- **A setting is declared once, on its config's field.** A tunable field is made with `option(default, help)` (`core/option.py`), and a command adds those fields as its options and reads them back (`addOptions`, `optionsOf` in `core/config_options.py`); a per-side table is the same config added under the side's prefix. Commands write by hand only the options a game decides (its sides, episodes, metrics).
 - **Paths are defined once**: `agents/paths.py` (the root, the working directory the commands run from), `train/paths.py` (the run outputs under `training/`).
 
 ## The engine

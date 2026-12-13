@@ -87,6 +87,12 @@ def test_the_command_line_becomes_a_train_config():
     assert configOf(*flags).network == NetworkSpec(NetworkKind.gnn, hidden=32, layers=2, headWidth=64, headLayers=3)
 
 
+def test_every_ppo_setting_and_reward_weight_is_an_option():
+    config = configOf("--gae-lambda", "0.98", "--batch-size", "128", "--gamma-chaser", "0.9", "--outcome", "2")
+    assert config.ppo == PPOConfig(gaeLambda=0.98, batchSize=128)
+    assert config.rewards == ToyRewards(gammaChaser=0.9, outcome=2.0)
+
+
 def test_a_config_file_is_a_train_config_and_a_typed_flag_wins(tmp_path):
     file = tmp_path / "train.toml"
     file.write_text(f'game = "{GAME_OPTION[1]}"\nside = "chaser"\nopponent = "greedy"\nepisode = "full"\n')

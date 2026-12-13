@@ -1,4 +1,3 @@
-import argparse
 from typing import Any
 
 from whitechapel.core.episode_end import EpisodeEnd
@@ -46,17 +45,6 @@ class ToyGame:
 
     def defaultRewards(self) -> ToyRewards:
         return ToyRewards()
-
-    def addRewardArguments(self, parser: argparse.ArgumentParser) -> None:
-        parser.add_argument(
-            "--runner-distance",
-            type=float,
-            default=ToyRewards().runnerDistance,
-            help="weight of the runner's distance-home shaping",
-        )
-
-    def rewardsFrom(self, args: argparse.Namespace) -> ToyRewards:
-        return ToyRewards(runnerDistance=args.runner_distance)
 
     def env(self, episode: str, reads: frozenset[str], rewards: RewardSettings | None = None) -> ToyEnv:
         if rewards is not None and not isinstance(rewards, ToyRewards):

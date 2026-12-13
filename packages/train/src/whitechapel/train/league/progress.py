@@ -2,7 +2,9 @@
 the registry's records alone: does the league still learn, or has it stalled?
 
 - Strength: each snapshot's win rate against a fixed pool, the other side's
-  bots and imports, which are never pruned, so the yardstick never moves.
+  pool (its config's), which is never pruned, so the yardstick never moves.
+- Bounds: per generation, the side's main against the other side's Nash mix,
+  between the best of its own pool (below) and its benchmark (above).
 - Exploitability: how much the league exploiter (PSRO's best response) gains
   on the Nash mix it trained against; NashConv is both sides' gains.
 - The Nash mix per generation, by player id and by role.
@@ -17,19 +19,21 @@ from whitechapel.train.league.models import Player, PlayerKind, Role
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.strength_point import StrengthPoint
 
-CATEGORIES = ["bots", "imports", Role.main.value, Role.exploiter.value, Role.leagueExploiter.value]
+# the pool's bots and checkpoints, then the snapshots by role
+CATEGORIES = ["bots", "checkpoints", Role.main.value, Role.exploiter.value, Role.leagueExploiter.value]
 
 
 def category(player: Player) -> str:
-    """Bots, imports, or the snapshot's role."""
+    """The pool's bots or checkpoints, or the snapshot's role."""
     if player.kind == PlayerKind.bot:
         return "bots"
-    return player.role.value if player.role is not None else "imports"
+    return player.role.value if player.role is not None else "checkpoints"
 
 
 def pool(registry: Registry, side: Side) -> list[Player]:
-    """The fixed pool `side`'s players are measured against: the other side's bots and imports."""
-    return [p for p in registry.players(side.opponent, activeOnly=False) if category(p) in ("bots", "imports")]
+    """The fixed pool `side`'s players are measured against: the other side's pool
+    (bots, by name, and checkpoints, its config's when the league started)."""
+    return [p for p in registry.players(side.opponent, activeOnly=False) if category(p) in ("bots", "checkpoints")]
 
 
 def strength(game: Game, registry: Registry, totals: MatchTotals, player: Player) -> StrengthPoint:
@@ -49,16 +53,6 @@ def strengthPoints(game: Game, registry: Registry, side: Side) -> list[StrengthP
         for p in registry.players(side, activeOnly=False)
         if p.role is not None and p.generation is not None
     ]
-
-
-def referenceStrength(game: Game, registry: Registry, side: Side) -> float | None:
-    """The side's sensible bot (`Game.referenceBot`) against the same pool: the line a network should clear."""
-    reference = game.referenceBot(side)
-    bot = next((p for p in registry.players(side) if p.kind == PlayerKind.bot and p.name == reference), None)
-    if bot is None:
-        return None
-    point = strength(game, registry, MatchTotals(registry.matches()), bot)
-    return point.rate if point.games else None
 
 
 def exploitability(game: Game, registry: Registry) -> list[tuple[int, float | None, float | None]]:
@@ -114,7 +108,7 @@ def nashRows(registry: Registry, side: Side) -> tuple[list[int], list[tuple[int,
 
 
 def nashByCategory(registry: Registry, side: Side) -> list[tuple[int, dict[str, float]]]:
-    """Per generation, the side's Nash mix summed by category (bots, imports, each role)."""
+    """Per generation, the side's Nash mix summed by category (the pool's bots and checkpoints, each role)."""
     ids, rows = nashRows(registry, side)
     categories = [category(registry.player(i)) for i in ids]
     result = []
@@ -129,7 +123,7 @@ def nashByCategory(registry: Registry, side: Side) -> list[tuple[int, dict[str, 
 def newestLead(registry: Registry, side: Side, generations: int) -> tuple[float, float, bool] | None:
     """The side's best rating (win rate against the other side's Nash mix) among
     its snapshots of the last `generations` generations, the best among its
-    older players (earlier snapshots, imports, bots), and whether the first is
+    older players (earlier snapshots, its pool), and whether the first is
     ahead beyond noise; None without both. Holding the Nash mix is not enough:
     every player in an equilibrium's mix rates the game's value, so newer
     players that merely tie older ones share the mix too. The side has got
@@ -192,7 +186,7 @@ def summary(game: Game, registry: Registry, window: int = 3) -> str:
             + (" (risen beyond noise)" if rose else " (no rise beyond noise)")
             + (f"; exploitability {gain:+.0%}" if gain is not None else "")
             + newestCell(side, window, lead)
-            + benchmarkCell(side, benchmarkRate(game, registry, side))
+            + benchmarkCell(side, benchmarkRate(registry, side))
         )
     if len(finished) <= window or not improving:
         verdict = f"too early to tell (fewer than {window + 1} generations)"
@@ -206,22 +200,64 @@ def summary(game: Game, registry: Registry, window: int = 3) -> str:
     return "\n".join(lines)
 
 
-def benchmarkRate(game: Game, registry: Registry, side: Side) -> tuple[str, float] | None:
-    """The side's benchmark (`Game.benchmarkBot`) and its win rate against the other
-    side's Nash mix now: its rate against each player of the mix, weighed by the
-    mix. None without a benchmark, or before it has met the whole mix."""
-    name = game.benchmarkBot(side)
+def benchmarkRate(registry: Registry, side: Side) -> tuple[str, float] | None:
+    """The side's benchmark (the one that played last) and its win rate against
+    the other side's Nash mix now; None without one, or before it has met the
+    whole mix."""
+    name, played = _benchmarkRecord(registry, side)
     if name is None:
         return None
-    mix = {p.id: p.weight for p in registry.players(side.opponent) if p.weight > MIN_WEIGHT}
+    rate = _benchmarkAgainst(played, {p.id: p.weight for p in registry.players(side.opponent)})
+    return (name, rate) if rate is not None else None
+
+
+def boundsRows(registry: Registry, side: Side) -> list[tuple[int, float | None, float | None, float | None]]:
+    """Per generation, three win rates against the other side's Nash mix that the
+    generation ended with (generation 0: the bootstrap's): the side's main of that
+    generation, the best of the side's pool (the lower line) and the side's
+    benchmark (the upper line). None where there is none, or it hasn't met the
+    whole mix."""
+    totals = MatchTotals(registry.matches())
+    ids, rows = nashRows(registry, side.opponent)
+    mains = {p.generation: p for p in registry.players(side, activeOnly=False) if p.role == Role.main}
+    ownPool = pool(registry, side.opponent)
+    _, played = _benchmarkRecord(registry, side)
+    result = []
+    for g, weights in rows:
+        mix = dict(zip(ids, weights, strict=True))
+        main = mains.get(g)
+        mainRate = _rateAgainst(totals, main, mix) if main is not None else None
+        best = max((r for p in ownPool if (r := _rateAgainst(totals, p, mix)) is not None), default=None)
+        result.append((g, mainRate, best, _benchmarkAgainst(played, mix)))
+    return result
+
+
+def _rateAgainst(totals: MatchTotals, player: Player, mix: dict[int, float]) -> float | None:
+    """`player`'s win rate against a Nash mix of the other side, weighed by it; None
+    unless it has met every player of the mix."""
+    inMix = {j: w for j, w in mix.items() if w > MIN_WEIGHT}
+    rates = {j: totals.rate(player, j) for j in inMix}
+    if not inMix or any(r is None for r in rates.values()):
+        return None
+    return sum(w * (rates[j] or 0.0) for j, w in inMix.items()) / sum(inMix.values())
+
+
+def _benchmarkRecord(registry: Registry, side: Side) -> tuple[str | None, dict[int, tuple[int, int]]]:
+    """The side's benchmark that played last, and its games and wins by opponent id."""
+    name = registry.latestBenchmark(side)
     played: dict[int, tuple[int, int]] = {}
-    for m in registry.benchmarkMatches(side, name):
+    for m in registry.benchmarkMatches(side, name) if name is not None else []:
         games, wins = played.get(m.opponentId, (0, 0))
         played[m.opponentId] = (games + m.games, wins + m.wins)
-    if not mix or any(not played.get(i, (0, 0))[0] for i in mix):
+    return name, played
+
+
+def _benchmarkAgainst(played: dict[int, tuple[int, int]], mix: dict[int, float]) -> float | None:
+    """The benchmark's win rate against a Nash mix, weighed by it; None unless it has met all of it."""
+    inMix = {j: w for j, w in mix.items() if w > MIN_WEIGHT}
+    if not inMix or any(not played.get(j, (0, 0))[0] for j in inMix):
         return None
-    rate = sum(w * played[i][1] / played[i][0] for i, w in mix.items()) / sum(mix.values())
-    return name, rate
+    return sum(w * played[j][1] / played[j][0] for j, w in inMix.items()) / sum(inMix.values())
 
 
 def benchmarkCell(side: Side, benchmark: tuple[str, float] | None) -> str:

@@ -33,6 +33,7 @@ from whitechapel.train.network_arguments import FIELDS, ROLES
 from whitechapel.train.network_select.candidate_grid import candidateGrid
 from whitechapel.train.network_select.network_select import NetworkSelect
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
+from whitechapel.train.role_arguments import addRoleArguments, rolesOf
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -55,9 +56,7 @@ def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
     p.add_argument("--name", required=True, help="its folder: training/network_selections/<name>/")
-    p.add_argument(
-        "--imports", nargs="*", default=[], help="earlier networks: a side's is its candidates' teacher (else its bot)"
-    )
+    addRoleArguments(p, game, benchmark=False)
     p.add_argument("--seed", type=int, default=d.seed, help="the master seed, which every other seed comes from")
     p.add_argument("--games", type=int, default=d.games, help="games per pairing of the payoff matrix")
     p.add_argument("--budget", type=int, default=d.budget, help="decisions every candidate trains each round")
@@ -113,7 +112,7 @@ def configOf(game: Game, args: argparse.Namespace) -> NetworkSelectConfig:
         name=args.name,
         sides=game.sides,
         candidates=candidates,
-        imports=tuple(args.imports),
+        roles=rolesOf(args, game),
         seed=args.seed,
         games=args.games,
         budget=args.budget,

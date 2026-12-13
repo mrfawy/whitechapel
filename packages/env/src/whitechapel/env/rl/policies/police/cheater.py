@@ -1,5 +1,6 @@
 import random
 
+from whitechapel.core.policy_registry import registerPolicy
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.rl.game_facts import activeActor
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
@@ -9,12 +10,14 @@ from whitechapel.env.rl.policies.game_view import GameView
 from whitechapel.env.rl.side import Side
 
 
+@registerPolicy(Side.police, "cheater")
 class CheaterPolice(Policy):
     """A benchmark, never a player: police that know what the police can't,
-    Jack's spot and his hideout. It is the line the league measures its police
-    against (`Game.benchmarkBot`): how far play from the belief is from play
-    with perfect knowledge. It breaks the rule that a policy reads only what its
-    side knows, so it is kept out of the bots a league plays (policies/BENCHMARKS).
+    Jack's spot and his hideout. A league names it as the police's benchmark
+    (never in their pool): the upper line its police are measured against, how
+    far play from the belief is from play with near-perfect knowledge. It breaks
+    the rule that a policy reads only what its side knows, which is why it only
+    measures.
 
     Move: officers in order, each to the legal crossing nearest its post on
     Jack's shortest way home: the first officer's post is Jack's spot, the last
@@ -22,8 +25,8 @@ class CheaterPolice(Policy):
     cut him off. Clues: arrest Jack when an officer is next to him, never an
     empty spot; otherwise search the adjacent spot nearest to him."""
 
-    def __init__(self):
-        super().__init__(Side.police)
+    def __init__(self, side: Side = Side.police):
+        super().__init__(side)
 
     def act(self, env: GameView, rng: random.Random) -> int:
         legal = env.legalActions()

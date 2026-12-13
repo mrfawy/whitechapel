@@ -17,7 +17,6 @@ from whitechapel.train.curriculum.stages import warmUpStage
 from whitechapel.train.imitation.imitation_stage import ImitationStage
 from whitechapel.train.imitation.imitator import Imitator
 from whitechapel.train.imitation.shared_demonstrations import SharedDemonstrations
-from whitechapel.train.imports import importsBySide
 from whitechapel.train.league import nash, runs
 from whitechapel.train.league.league_train_request import LeagueTrainRequest
 from whitechapel.train.league.match_job import MatchJob
@@ -94,8 +93,7 @@ class NetworkSelect:
     def run(self) -> str:
         """The selection to its end; returns why it ended."""
         self.keepCandidates()
-        bySide = importsBySide(self.game, list(self.config.imports))
-        stages = {side: warmUpStage(self.game, side).withImports(side, bySide) for side in self.game.sides}
+        stages = {side: warmUpStage(self.game, side, self.config.roles) for side in self.game.sides}
         for candidate in self.config.candidates:
             self.warmUp(candidate, stages[candidate.side])
         rounds = self.rounds()

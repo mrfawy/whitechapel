@@ -44,6 +44,7 @@ from whitechapel.agents.paths import checkpointPath
 from whitechapel.core.config_arguments import parseWithConfig
 from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN, rateKey
+from whitechapel.core.policy_registry import registeredNames
 from whitechapel.train import paths
 from whitechapel.train.console import logToConsole, logToFile
 from whitechapel.train.device import trainingDevice
@@ -79,7 +80,7 @@ def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
     addGameOption(p)
     sides = [s.value for s in game.sides]
     p.add_argument("--side", choices=sides, default=sides[0], help="the learner")
-    bots = "; ".join(f"{side.value}: {', '.join(game.bots(side))}" for side in game.sides)
+    bots = "; ".join(f"{side.value}: {', '.join(registeredNames(side))}" for side in game.sides)
     p.add_argument(
         "--opponent",
         default=defaults.opponentLabel,

@@ -1,5 +1,6 @@
 import random
 
+from whitechapel.core.policy_registry import registerPolicy
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.rl.game_facts import hideoutSpot, jackSpot
 from whitechapel.env.rl.policies import board
@@ -8,6 +9,7 @@ from whitechapel.env.rl.policies.game_view import GameView
 from whitechapel.env.rl.side import Side
 
 
+@registerPolicy(Side.jack, "evasive")
 class EvasiveJack(Policy):
     """Only moves that keep his hideout reachable in time. Among those he keeps
     away from officers and tonight's clues, and heads home harder as his spare
@@ -18,8 +20,8 @@ class EvasiveJack(Policy):
     cluePenalty = 0.5  # avoid revealed clues
     tokenPenalty = 0.2  # save coach/alley tokens
 
-    def __init__(self):
-        super().__init__(Side.jack)
+    def __init__(self, side: Side = Side.jack):
+        super().__init__(side)
 
     def act(self, env: GameView, rng: random.Random) -> int:
         legal = env.legalActions()

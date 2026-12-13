@@ -1,5 +1,6 @@
 import random
 
+from whitechapel.core.policy_registry import registerPolicy
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.rl.game_facts import activeActor, officerCrossing
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
@@ -10,6 +11,7 @@ from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.side import Side
 
 
+@registerPolicy(Side.police, "heuristic")
 class HeuristicPolice(Policy):
     """Plays from the belief, as the police may.
 
@@ -22,8 +24,8 @@ class HeuristicPolice(Policy):
     reads = frozenset({BELIEF})
     arrestAt = 0.3
 
-    def __init__(self):
-        super().__init__(Side.police)
+    def __init__(self, side: Side = Side.police):
+        super().__init__(side)
 
     def act(self, env: GameView, rng: random.Random) -> int:
         legal = env.legalActions()

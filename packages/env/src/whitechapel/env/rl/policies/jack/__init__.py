@@ -1,16 +1,5 @@
-"""Jack's scripted policies, by the name used on the command line."""
+"""Jack's scripted policies; importing them registers each by name (core/policy_registry.py)."""
 
-from functools import partial
+from whitechapel.env.rl.policies.jack import evasive, shortest_path, wander
 
-from whitechapel.env.rl.policies.jack.evasive import EvasiveJack
-from whitechapel.env.rl.policies.jack.shortest_path import ShortestPathJack
-from whitechapel.env.rl.policies.jack.wander import WanderJack
-from whitechapel.env.rl.policies.random_policy import RandomPolicy
-from whitechapel.env.rl.side import Side
-
-JACK_POLICIES = {
-    "random": partial(RandomPolicy, Side.jack),
-    "shortest_path": ShortestPathJack,
-    "wander": WanderJack,
-    "evasive": EvasiveJack,
-}
+__all__ = ["evasive", "shortest_path", "wander"]

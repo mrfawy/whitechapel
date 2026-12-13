@@ -11,6 +11,8 @@ from pettingzoo.test import api_test
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.metrics import WIN
 from whitechapel.core.play_episode import playEpisode
+from whitechapel.core.policy_registry import registeredNames, registeredPolicy
+from whitechapel.core.warm_up import WarmUp
 from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_board import DISTANCES, LONGEST, NODES, ROUNDS
 from whitechapel.toy.toy_env import TRAIL, ToyEnv
@@ -31,21 +33,20 @@ def test_the_env_keeps_the_pettingzoo_api():
     api_test(ToyEnv(trail=True), num_cycles=50)
 
 
-def test_the_bots_warm_ups_and_reference_bots():
-    assert GAME.bots(ToySide.runner) == ["greedy", "random"]
-    assert GAME.bots(ToySide.chaser) == ["greedy", "random", "tracker"]
+def test_the_bots_register_by_side_and_name_and_the_warm_ups_record_as_the_game_says():
+    assert registeredNames(ToySide.runner) == ["greedy", "random"]
+    assert registeredNames(ToySide.chaser) == ["greedy", "oracle", "random", "tracker"]  # oracle: a benchmark
     for side in GAME.sides:
-        warmUp = GAME.warmUp(side)
-        assert GAME.referenceBot(side) == warmUp.teacher == "greedy"
-        assert set(warmUp.opponents) <= set(GAME.bots(side.opponent))
-        assert all(GAME.bot(side, name).side == side for name in GAME.bots(side))
+        assert all(registeredPolicy(side, name).side == side for name in registeredNames(side))
+    assert (GAME.warmUp(ToySide.runner), GAME.warmUp(ToySide.chaser)) == (WarmUp(300), WarmUp(200, keep=0.5))
     with pytest.raises(ValueError, match="greedy"):
-        GAME.bot(ToySide.runner, "tracker")
+        registeredPolicy(ToySide.runner, "tracker")
 
 
 def test_only_the_chaser_observes_the_trail_and_the_env_keeps_it_only_when_read():
     assert GAME.observationReads(ToySide.chaser) == {TRAIL} and not GAME.observationReads(ToySide.runner)
-    assert [GAME.bot(ToySide.chaser, name).reads for name in GAME.bots(ToySide.chaser)] == [set(), set(), {TRAIL}]
+    reads = [registeredPolicy(ToySide.chaser, name).reads for name in registeredNames(ToySide.chaser)]
+    assert reads == [set(), set(), set(), {TRAIL}]
     plain = GAME.env("short", frozenset())
     plain.reset(seed=1)
     plain.observe(ToySide.runner)
@@ -75,8 +76,8 @@ def test_games_are_legal_end_within_their_rounds_and_replay_from_their_seed(epis
     env = GAME.env(episode, frozenset({TRAIL}))
     for seed in range(30):
         players = {
-            ToySide.runner: GAME.bot(ToySide.runner, "random"),
-            ToySide.chaser: GAME.bot(ToySide.chaser, "tracker"),
+            ToySide.runner: registeredPolicy(ToySide.runner, "random"),
+            ToySide.chaser: registeredPolicy(ToySide.chaser, "tracker"),
         }
         played = playEpisode(env, players, seed)
         assert len(played.actions) <= 2 * ROUNDS[episode] and env.round <= ROUNDS[episode]
@@ -101,16 +102,11 @@ def test_the_runner_never_steps_onto_the_chaser_and_staying_is_legal():
         env.step(rng.choice(legal))
 
 
-def test_the_chasers_benchmark_is_a_bot_but_never_a_player():
-    assert GAME.benchmarkBot(ToySide.chaser) == "oracle" and GAME.benchmarkBot(ToySide.runner) is None
-    assert "oracle" not in GAME.bots(ToySide.chaser)  # never in a league
-    assert GAME.bot(ToySide.chaser, "oracle").side == ToySide.chaser
-
-
 def test_greedy_bots_beat_random_ones():
     def runnerRate(runner: str, chaser: str) -> float:
         env = GAME.env("full", frozenset({TRAIL}))
-        players = {ToySide.runner: GAME.bot(ToySide.runner, runner), ToySide.chaser: GAME.bot(ToySide.chaser, chaser)}
+        names = ((ToySide.runner, runner), (ToySide.chaser, chaser))
+        players = {side: registeredPolicy(side, name) for side, name in names}
         wins = 0
         for seed in range(100):
             playEpisode(env, players, seed)
@@ -127,8 +123,8 @@ def test_the_runners_shaping_telescopes_to_its_distance_home_at_the_start():
     env = ToyEnv(rewards=ToyRewards(runnerDistance=1.0, gammaRunner=1.0))
     plain = ToyEnv()
     for seed in range(20):
-        shaped = playEpisode(env, {s: GAME.bot(s, "greedy") for s in GAME.sides}, seed)
-        unshaped = playEpisode(plain, {s: GAME.bot(s, "greedy") for s in GAME.sides}, seed)
+        shaped = playEpisode(env, {s: registeredPolicy(s, "greedy") for s in GAME.sides}, seed)
+        unshaped = playEpisode(plain, {s: registeredPolicy(s, "greedy") for s in GAME.sides}, seed)
         assert shaped.actions == unshaped.actions
         assert shaped.rewards[ToySide.chaser] == unshaped.rewards[ToySide.chaser]  # only the runner is shaped
         plain.reset(seed=seed)

@@ -2,7 +2,7 @@
 
 The pick, per side, is the active main snapshot with the highest worst case: its
 lowest win rate against any opponent it has ever played, so every exploiter the
-league produced, the bots and the imports count. It's the network that's hardest
+league produced and the pools count. It's the network that's hardest
 to beat by anything in the league. Only active mains are candidates: they have
 played the whole current population, so their worst cases compare fairly.
 """

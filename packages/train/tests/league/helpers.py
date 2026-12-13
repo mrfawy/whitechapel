@@ -22,6 +22,10 @@ from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.models import Generation, Match, Player, PlayerKind, Role
 from whitechapel.train.league.registry import Registry
+from whitechapel.train.side_roles import SideRoles
+
+# each side's pool in the tests' leagues: the toy's bots, as a league.toml would list them
+POOLS = {ToySide.runner: ["greedy", "random"], ToySide.chaser: ["greedy", "random", "tracker"]}
 
 
 def isNetwork(spec: str) -> bool:
@@ -101,7 +105,9 @@ def newLeague(
     **config,
 ) -> ScriptedLeague:
     """A league in tmp_path/league (or `location`) with scripted matches and
-    training, making each player's policy once; its registry is open."""
+    training, making each player's policy once; its registry is open. Each
+    side's pool is its POOLS and the `imports` (checkpoints) that play it;
+    `benchmarks` gives sides a benchmark, by side value."""
     config.setdefault("evalGames", 10)
     config.setdefault("progressPlots", False)  # drawing them is slow; test_progress.py turns them on
     config.setdefault(
@@ -115,6 +121,17 @@ def newLeague(
             base = tmp_path / "base" / f"{side.value}.pt"
             bases[side.value] = str(base if base.exists() else saveCheckpoint(base, side))
     config["bases"] = {value: base for value, base in bases.items() if base is not None}  # None: no base network
+    imports, benchmarks = config.pop("imports", []), config.pop("benchmarks", {})
+    config.setdefault(
+        "roles",
+        {
+            side.value: SideRoles(
+                pool=(*POOLS[side], *(i for i in imports if Checkpoint.load(i).side == side.value)),
+                benchmark=benchmarks.get(side.value),
+            )
+            for side in ToySide
+        },
+    )
     leagueConfig = LeagueConfig(name=name, location=location or tmp_path / "league", **config)
     registry = Registry(paths.registryPath(leagueConfig.folder))
     return ScriptedLeague(leagueConfig, registry, play or FakeMatches(score), trainer or FakeTrainer(tmp_path / "runs"))

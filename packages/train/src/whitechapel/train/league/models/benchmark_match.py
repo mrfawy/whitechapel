@@ -7,11 +7,11 @@ from whitechapel.train.league.models.base import Base
 
 
 class BenchmarkMatch(Base):
-    """A match between a side's benchmark (`Game.benchmarkBot`: a bot that knows
-    what its side can't, never a player) and a player of the other side. The
-    report weighs these by the other side's Nash mix: the benchmark's win rate
-    against it, the ceiling the side is measured against. `wins` are the
-    benchmark's."""
+    """A match between a side's benchmark (its config's: measured against, never a
+    player) and a player of the other side. Weighed by any generation's Nash mix
+    of the other side, they give the benchmark's win rate against it: the upper
+    line the side is measured against. `wins` are the benchmark's; `name` is its
+    spec (a policy name or a checkpoint)."""
 
     __tablename__ = "benchmark_matches"
 

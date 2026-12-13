@@ -121,10 +121,16 @@ class Registry:
         return match
 
     def addBenchmarkMatch(self, side: Side, name: str, opponent: int, games: int, wins: int, seed: int):
-        """A match of the side's benchmark (`Game.benchmarkBot`) against a player of the other side."""
+        """A match of the side's benchmark (its config's) against a player of the other side."""
         match = BenchmarkMatch(side=side.value, name=name, opponentId=opponent, games=games, wins=wins, seed=seed)
         self.session.add(match)
         self.session.commit()
+
+    def latestBenchmark(self, side: Side) -> str | None:
+        """The side's benchmark that played last (the config's now, once it has
+        played); None if none has."""
+        query = select(BenchmarkMatch.name).where(BenchmarkMatch.side == side.value)
+        return self.session.scalar(query.order_by(BenchmarkMatch.id.desc()).limit(1))
 
     def benchmarkMatches(self, side: Side, name: str) -> list[BenchmarkMatch]:
         """The matches of the side's benchmark `name`, oldest first."""

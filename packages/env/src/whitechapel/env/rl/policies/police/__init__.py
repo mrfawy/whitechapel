@@ -1,16 +1,7 @@
-"""The police's scripted policies, by the name used on the command line."""
+"""The police's scripted policies; importing them registers each by name
+(core/policy_registry.py). The cheater knows what the police can't: a benchmark,
+which a league measures against and never plays."""
 
-from functools import partial
+from whitechapel.env.rl.policies.police import cheater, heuristic
 
-from whitechapel.env.rl.policies.police.cheater import CheaterPolice
-from whitechapel.env.rl.policies.police.heuristic import HeuristicPolice
-from whitechapel.env.rl.policies.random_policy import RandomPolicy
-from whitechapel.env.rl.side import Side
-
-POLICE_POLICIES = {
-    "random": partial(RandomPolicy, Side.police),
-    "heuristic": HeuristicPolice,
-}
-
-# benchmarks: they know what the police can't, so they never play in a league
-POLICE_BENCHMARKS = {"cheater": CheaterPolice}
+__all__ = ["cheater", "heuristic"]

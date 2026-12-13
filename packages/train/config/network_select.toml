@@ -6,8 +6,6 @@
 
 game = "whitechapel"  # the game to train: a registered name or <module>:<class> (core/load_game.py)
 name = "arch-3"
-# fast1's picks: each side's candidates copy its pick in the warm-up, against the other's
-imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
 seed = 0  # every other seed comes from it
 
 games = 100  # per pairing of the payoff matrix: a pairing's rate within about ±10 points, a strength within ±5
@@ -45,3 +43,14 @@ net = "gnn"
 layers = 2
 hidden = [64, 256]
 head-width = [64, 128]
+
+# each side's roles (as in league.toml): a side's candidates copy its teacher in the warm-up, from
+# the teacher's games against the other side's pool. arch-3's: fast1's picks teach; each pool is what
+# the other side's teacher was copied against, the side's bots and its own fast1 pick.
+[jack]
+teacher = "training/leagues/fast1/deploy/jack.pt"
+pool = ["evasive", "shortest_path", "wander", "training/leagues/fast1/deploy/jack.pt"]
+
+[police]
+teacher = "training/leagues/fast1/deploy/police.pt"
+pool = ["heuristic", "random", "training/leagues/fast1/deploy/police.pt"]

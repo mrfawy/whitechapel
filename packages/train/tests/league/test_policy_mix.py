@@ -9,6 +9,7 @@ from typing import cast
 
 import pytest
 
+from packages.train.tests.league.helpers import POOLS
 from whitechapel import agents
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
@@ -91,7 +92,7 @@ def test_policy_mix_reads_what_its_members_read(tmp_path):
         TRAIL
     }
     assert not PolicyMix(
-        [makePolicy(ToySide.runner, n) for n in GAME.bots(ToySide.runner)], [1] * len(GAME.bots(ToySide.runner))
+        [makePolicy(ToySide.runner, n) for n in POOLS[ToySide.runner]], [1] * len(POOLS[ToySide.runner])
     ).reads
     chaser = makePolicy(ToySide.chaser, str(plainNetwork(tmp_path, ToySide.chaser)))
     runner = makePolicy(ToySide.runner, str(plainNetwork(tmp_path, ToySide.runner)))

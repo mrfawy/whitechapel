@@ -237,7 +237,7 @@
    581
   ],
   "outcome": "JACK_ARRESTED",
-  "digest": "066112d2f04e23ed803c0077347bb7e44b6b1004cbb8efda24dd3eb29775128e"
+  "digest": "390375c938ce797e1be518da66512d4cb1c91e01aeec61040e8dda08060dc803"
  },
  {
   "seed": 2,
@@ -355,7 +355,7 @@
    549
   ],
   "outcome": "JACK_ARRESTED",
-  "digest": "1066a2250c2d1df65f7355cb5b38e6aa3d0fc29ac225952634bace8fb3ef4bb3"
+  "digest": "1fa6ede0bb78aac6e72b149ef4f50cc9ab4353ba43235e735c56391c4c9e248e"
  },
  {
   "seed": 3,
@@ -1091,7 +1091,7 @@
    585
   ],
   "outcome": "JACK_ESCAPED",
-  "digest": "3286842b5a8b18fabc69728c46899cd3bb84dd634696b465e24291607e1f3a6a"
+  "digest": "c007a42b7c0b7945b1c24710d8e743d78ae9419f1294515e7b4b479afdb67a11"
  },
  {
   "seed": 4,
@@ -1261,6 +1261,6 @@
    83
   ],
   "outcome": "JACK_OUT_OF_MOVES",
-  "digest": "bd1740f36d37ec68ed40348c0f7435bf1e205347cfc1bbdab273dbdea99c4475"
+  "digest": "24caff1cea9613be91ecd14cfc01ccb7ebf2bc5033ce89c5486c55a519bfb83f"
  }
 ]

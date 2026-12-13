@@ -23,6 +23,7 @@ from whitechapel.train.network_select.network_select_config import NetworkSelect
 from whitechapel.train.network_select.network_select_report import meanOf
 from whitechapel.train.network_select.round_record import RoundRecord
 from whitechapel.train.network_select.training_record import TrainingRecord
+from whitechapel.train.side_roles import SideRoles
 from whitechapel.train.tally import Tally
 from whitechapel.train.train_result import TrainResult
 
@@ -104,6 +105,8 @@ def config(**overrides) -> NetworkSelectConfig:
         "games": 20,
         "maxRounds": 2,
         "parallel": 1,
+        # each side's candidates copy its greedy bot, from its games against the other side's pool
+        "roles": {side.value: SideRoles(teacher="greedy", pool=("greedy", "random")) for side in GAME.sides},
     }
     return NetworkSelectConfig(**{**settings, **overrides})
 
@@ -155,7 +158,7 @@ def test_every_candidate_copies_its_sides_teacher_from_the_master_seed(tmp_path)
     ]
     assert {c.seed for c in fakes.imitator.calls} == {7}
     teachers = [c.stage.teacher for c in fakes.imitator.calls]
-    assert teachers == ["greedy"] * 5  # no imports: the bots
+    assert teachers == ["greedy"] * 5  # each side's teacher
 
 
 def test_round_0_plays_every_pairing_on_the_same_games_and_finds_the_nash_mixes(tmp_path):
@@ -329,11 +332,14 @@ def test_a_config_file_is_a_selection(tmp_path):
         '[runner.actor]\nnet = "gnn"\nlayers = 2\nhidden = [64, 256]\nhead-width = [64, 128]\n'
         '[chaser.actor]\nnet = "gnn"\nlayers = 2\nhidden = 64\nhead-width = 64\n'
         "[chaser.critic]\nhidden = 32\n"
+        '[runner]\nteacher = "greedy"\npool = ["greedy", "random"]\n'
     )
     loaded = configOf(GAME, parseArgs(GAME, [*GAME_OPTION, "--config", str(file)]))
     assert len(loaded.of(ToySide.runner)) == 4 and len(loaded.of(ToySide.chaser)) == 1
     assert [c.network.name for c in loaded.of(ToySide.chaser)] == ["gnn2x64h64+gnn2x32h64"]
-    assert (loaded.name, loaded.games, loaded.finalists, loaded.imports) == ("toy", 100, 2, ())
+    assert (loaded.name, loaded.games, loaded.finalists) == ("toy", 100, 2)
+    assert loaded.roles["runner"] == SideRoles(teacher="greedy", pool=("greedy", "random"))
+    assert loaded.roles["chaser"] == SideRoles()
 
 
 def test_the_selections_results_are_kept_apart_from_its_code():

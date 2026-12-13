@@ -7,7 +7,7 @@ from whitechapel.train.league.models import Role
 @dataclass(frozen=True)
 class StrengthPoint:
     """A snapshot's strength (doc/rl-review.md R6.4): its wins over its games
-    against the fixed pool (the other side's bots and imports), by the
+    against the fixed pool (the other side's pool), by the
     generation it joined."""
 
     playerId: int

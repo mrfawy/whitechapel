@@ -4,6 +4,7 @@ import pytest
 
 from packages.train.tests.league.helpers import (
     GAME,
+    POOLS,
     byStrength,
     generationOf,
     isLeagueExploiter,
@@ -17,15 +18,14 @@ from packages.train.tests.league.helpers import (
     tensorBoardEvents,
 )
 from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league.mixes import MIN_WEIGHT
 from whitechapel.train.league.models import Role
 from whitechapel.train.league.progress import (
     CATEGORIES,
+    boundsRows,
     exploitability,
     nashByCategory,
     nashRows,
     pool,
-    referenceStrength,
     strengthPoints,
     summary,
 )
@@ -34,6 +34,8 @@ from whitechapel.train.league.standings import standings
 from whitechapel.train.league.strength_point import StrengthPoint
 
 NAMES = [
+    "runner_bounds",
+    "chaser_bounds",
     "runner_strength",
     "chaser_strength",
     "exploitability",
@@ -82,13 +84,13 @@ def test_the_nash_mix_by_role_sums_each_generations_weights_by_kind_of_player(tm
         assert rows[0][1]["bots"] == pytest.approx(1.0) and rows[-1][1]["bots"] == pytest.approx(0.0)
 
 
-def test_the_fixed_pool_is_the_other_sides_bots_and_imports(tmp_path):
+def test_the_fixed_pool_is_the_other_sides_pool_its_bots_and_checkpoints(tmp_path):
     imported = saveCheckpoint(tmp_path / "seeds" / "old-chaser.pt", ToySide.chaser)
     lg = newLeague(tmp_path, imports=[str(imported)])
     lg.run(generations=1)
     r = lg.registry
-    assert [p.name for p in pool(r, ToySide.runner)] == GAME.bots(ToySide.chaser) + ["import-old-chaser"]
-    assert [p.name for p in pool(r, ToySide.chaser)] == GAME.bots(ToySide.runner)
+    assert [p.name for p in pool(r, ToySide.runner)] == POOLS[ToySide.chaser] + ["import-old-chaser"]
+    assert [p.name for p in pool(r, ToySide.chaser)] == POOLS[ToySide.runner]
 
 
 def test_strength_is_each_snapshots_record_against_the_fixed_pool(tmp_path):
@@ -104,10 +106,6 @@ def test_strength_is_each_snapshots_record_against_the_fixed_pool(tmp_path):
         )  # the runner networks: 30%, 80%, 30% against the chaser bots
         assert all(p.rate == pytest.approx(expected) and p.games == 10 * len(pool(r, side)) for p in points)
         assert all(p.interval[0] < p.rate < p.interval[1] for p in points)
-    # the sensible bots against the same pools: the greedy runner 30%, 90%, 100%; the greedy chaser holds the
-    # runner bots to 45%
-    assert referenceStrength(GAME, r, ToySide.runner) == pytest.approx(2.2 / 3)
-    assert referenceStrength(GAME, r, ToySide.chaser) == pytest.approx(0.55)
 
 
 def test_a_strength_interval_is_wilsons():
@@ -209,22 +207,33 @@ def theOracleWinsMostGames(runner: str, chaser: str) -> float:
     return 0.2 if chaser == "oracle" else penniesScore(runner, chaser)
 
 
-def test_a_sides_benchmark_plays_the_other_sides_nash_mix_once_each_and_the_summary_gives_its_rate(tmp_path):
-    lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=10)
+def test_a_sides_benchmark_plays_every_player_of_the_other_side_once_and_the_summary_gives_its_rate(tmp_path):
+    lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=10, benchmarks={"chaser": "oracle"})
     lg.run(generations=2)
     r = lg.registry
     played = [m.opponentId for m in r.benchmarkMatches(ToySide.chaser, "oracle")]
-    assert len(played) == len(set(played))  # a player of the mix is met once, whatever generation
-    assert {p.id for p in r.players(ToySide.runner) if p.weight > MIN_WEIGHT} <= set(played)
+    assert sorted(played) == sorted(p.id for p in r.players(ToySide.runner))  # each once, whatever generation
     assert all(m.games == 10 and m.wins == 8 for m in r.benchmarkMatches(ToySide.chaser, "oracle"))
-    assert r.benchmarkMatches(ToySide.runner, "oracle") == []  # the runner has no benchmark
+    assert r.latestBenchmark(ToySide.runner) is None  # the runner has no benchmark
+    assert "oracle" not in [p.name for p in r.players(ToySide.chaser)]  # never a player
     lines = summary(GAME, r).splitlines()
     assert lines[1].endswith("; the oracle bot, which knows what chaser can't, 80% against runner's Nash mix")
     assert "oracle" not in lines[0]
 
 
+def test_the_bounds_are_the_main_between_the_best_of_its_pool_and_its_benchmark(tmp_path):
+    lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=10, benchmarks={"chaser": "oracle"})
+    lg.run(generations=2)
+    rows = boundsRows(lg.registry, ToySide.chaser)
+    assert [g for g, *_ in rows] == [0, 1, 2]
+    assert rows[0][1] is None and all(main is not None for _, main, _, _ in rows[1:])  # no main before generation 1
+    assert all(benchmark == pytest.approx(0.8) for *_, benchmark in rows)  # the upper line
+    assert all(best is not None and best <= 0.8 for _, _, best, _ in rows)  # the lower line: the best bot
+    assert all(benchmark is None for *_, benchmark in boundsRows(lg.registry, ToySide.runner))  # none to draw
+
+
 def test_without_pool_games_no_benchmark_plays(tmp_path):
-    lg = newLeague(tmp_path, score=theOracleWinsMostGames)  # poolGames 0, as most league tests
+    lg = newLeague(tmp_path, score=theOracleWinsMostGames, benchmarks={"chaser": "oracle"})  # poolGames 0
     lg.run(generations=1)
     assert lg.registry.benchmarkMatches(ToySide.chaser, "oracle") == []
     assert "oracle" not in summary(GAME, lg.registry)

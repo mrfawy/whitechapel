@@ -13,6 +13,7 @@ from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.models import PlayerKind
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.standings import standings
+from whitechapel.train.side_roles import SideRoles
 from whitechapel.train.testing.league_cli import recordLeagueRuns, recordWarmUps
 
 
@@ -21,16 +22,19 @@ def main(argv: list[str]) -> None:
     cli.main([*GAME_OPTION, *argv])
 
 
-def test_cli_imports_take_several_checkpoints(tmp_path, monkeypatch):
+def test_cli_sets_each_sides_teacher_pool_and_benchmark(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
-    main(["--name", "cli", "--generations", "2", "--imports", "a.pt", "b/best.pt", "--max-networks", "5"])
+    roles = ["--runner-teacher", "a.pt", "--runner-pool", "greedy", "a.pt", "--chaser-benchmark", "oracle"]
+    main(["--name", "cli", "--generations", "2", *roles, "--max-networks", "5"])
     main(["--name", "plain"])
     (config, generations), (plain, forever) = runs
-    assert config.imports == ["a.pt", "b/best.pt"] and generations == 2
+    assert config.role(ToySide.runner) == SideRoles(teacher="a.pt", pool=("greedy", "a.pt")) and generations == 2
+    assert config.role(ToySide.chaser) == SideRoles(benchmark="oracle")
     assert config.maxNetworks == 5 and config.folder == tmp_path / "leagues" / "cli"
-    assert plain.imports == [] and forever == 0 and plain.trainEval == 100
+    assert plain.role(ToySide.runner) == plain.role(ToySide.chaser) == SideRoles()  # nothing unless the config says
+    assert forever == 0 and plain.trainEval == 100
 
 
 def test_cli_sets_the_base_networks_roles_shares_and_thresholds(tmp_path, monkeypatch):
@@ -96,7 +100,7 @@ def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_ne
     runs, warmUps = [], []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
-    main(["--name", "warm", "--curriculum", "warmup1", "--imports", "a.pt", "--chaser-actor-layers", "3"])
+    main(["--name", "warm", "--curriculum", "warmup1", "--chaser-teacher", "a.pt", "--chaser-actor-layers", "3"])
     ((config, _),) = runs
     assert (
         config.bases["runner"]
@@ -106,7 +110,8 @@ def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_ne
     )
     assert config.bases["chaser"] == str(tmp_path / "curricula" / "warmup1" / "chaser.pt")
     networks = {ToySide.runner: NetworkSpec(), ToySide.chaser: NetworkSpec(layers=3)}
-    assert warmUps == [("warmup1", networks, ["a.pt"], 0)]  # the warm-up before the league, with its imports
+    assert warmUps == [("warmup1", networks, config.roles, 0)]  # the warm-up before the league, with its roles
+    assert config.role(ToySide.chaser).teacher == "a.pt"
     with pytest.raises(SystemExit):
         main(["--name", "warm", "--curriculum", "warmup1", "--base-runner", "seeds/runner.pt"])
 

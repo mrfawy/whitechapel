@@ -4,7 +4,6 @@ from typing import Any
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.graph_spec import GraphSpec
 from whitechapel.core.metrics import WIN
-from whitechapel.core.policy import Policy
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side as AnySide
 from whitechapel.core.warm_up import WarmUp
@@ -12,7 +11,6 @@ from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.graph import graphSpec
 from whitechapel.env.rl.outcome import Outcome
-from whitechapel.env.rl.policies import benchmark, make, names
 from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
@@ -20,11 +18,9 @@ from whitechapel.env.rl.side import Side
 ARREST = "arrest"  # the share of games that end in Jack's arrest
 
 WARM_UPS = {
-    # the evasive Jack, against police who hunt with the belief and police who don't
-    Side.jack: WarmUp("evasive", ("heuristic", "random"), decisions=40_000),
-    # the heuristic police, against a Jack who evades, one who heads straight home
-    # and one who wanders; they make ~200 decisions a game, each much like the last
-    Side.police: WarmUp("heuristic", ("evasive", "shortest_path", "wander"), decisions=60_000, keep=0.25),
+    Side.jack: WarmUp(decisions=40_000),
+    # the police make ~290 decisions a game, each much like the last
+    Side.police: WarmUp(decisions=60_000, keep=0.25),
 }
 
 
@@ -42,18 +38,6 @@ class WhitechapelGame:
 
     def side(self, name: str) -> Side:
         return Side(name)
-
-    def bots(self, side: AnySide) -> list[str]:
-        return names(Side(side.value))
-
-    def bot(self, side: AnySide, name: str) -> Policy:
-        return make(Side(side.value), name)
-
-    def referenceBot(self, side: AnySide) -> str:
-        return "evasive" if Side(side.value) == Side.jack else "heuristic"
-
-    def benchmarkBot(self, side: AnySide) -> str | None:
-        return benchmark(Side(side.value))
 
     def warmUp(self, side: AnySide) -> WarmUp:
         return WARM_UPS[Side(side.value)]

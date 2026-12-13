@@ -15,11 +15,13 @@ warm-up  ──►  league  ──►  deployment picks
 
 | Word | What it is | Where it lives (under `training/`) |
 |---|---|---|
-| **warm-up** (also *curriculum*) | each side's first network, made by copying a teacher's moves: the side's scripted bot, or an earlier league's pick (rl-review section 5) | `curricula/<name>/jack.pt`, `police.pt`, and a verdict per side (`jack.txt`, `police.txt`) |
+| **warm-up** (also *curriculum*) | each side's first network, made by copying its teacher's moves (rl-review section 5) | `curricula/<name>/jack.pt`, `police.pt`, and a verdict per side (`jack.txt`, `police.txt`) |
 | **league** | self-play: each side's networks train against the other side's whole population, one *generation* after another (rl-review section 6) | `leagues/<name>/` |
 | **generation** | one round of the league: per side a main and two exploiters each train one run, then everyone plays the new players | rows in `leagues/<name>/league.sqlite` |
 | **main** | the network each side would deploy; the exploiters look for its weaknesses | `leagues/<name>/runs/<run>/last.pt` |
-| **import** | a checkpoint from elsewhere (usually an earlier league's pick) that joins the league: it teaches the warm-up and stays in the population as a fixed opponent | `leagues/<name>/imports/` (copied in when the league starts) |
+| **teacher** | what a side's new network copies in the warm-up: a scripted policy by name, or a checkpoint (usually an earlier league's pick) | named in the config's `[jack]`, `[police]` tables |
+| **pool** | a side's fixed pool: scripted policies and checkpoints in the population from the league's start, never pruned; the yardstick the other side is measured against | the config's tables; checkpoints copied to `leagues/<name>/imports/` |
+| **benchmark** | what a side is measured against and never plays: the upper line of its bounds plot (the police: the cheater, which knows where Jack is) | the config's tables |
 | **deployment pick** | per side, the main hardest to beat by anything the league produced (rl-review section 8) | `leagues/<name>/deploy/` |
 
 A league is one folder: everything it uses and makes is in `leagues/<name>/`, so it can be copied, archived or deleted as a whole.
@@ -51,7 +53,17 @@ generations = 10            # then it stops
 curriculum = "copy-fast1-gnn2x128h128"  # the warm-up: training/curricula/<name>/
 parallel-runs = 1           # training runs at a time (srv: see below)
 envs = 5                    # worker processes per training run (srv: see below)
-imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
+
+[jack]                      # Jack's roles (each a policy name or a checkpoint .pt) and budgets
+teacher = "training/leagues/fast1/deploy/jack.pt"   # what the warm-up copies
+pool = ["evasive", "random", "shortest_path", "wander", "training/leagues/fast1/deploy/jack.pt"]
+main-budget = 150_000       # decisions per main's run
+exploiter-budget = 100_000  # decisions per exploiter's run
+
+[police]
+teacher = "training/leagues/fast1/deploy/police.pt"
+pool = ["heuristic", "random", "training/leagues/fast1/deploy/police.pt"]
+benchmark = "cheater"       # measured against, never a player
 
 [jack.actor]                # the warm-up's new Jack: the network that plays
 net = "gnn"                 # gnn, gat or mlp (rl-review section 3)
@@ -82,12 +94,19 @@ head-width = 128
 | `curriculum` | | the warm-up the league starts from, made first if it isn't yet |
 | `[jack.actor]`, `[police.actor]` | gnn, 3 layers, 64 wide | the warm-up's new actors, each side its own shape |
 | `[jack.critic]`, `[police.critic]` | the actor's | the warm-up's new critics |
-| `imports` | none | checkpoints that join the league (section 4 below) |
+| `[jack]`, `[police]`: `teacher` | none | what the side's new network copies in the warm-up; a league that makes its warm-up needs both |
+| `[jack]`, `[police]`: `pool` | none | the side's fixed pool, in the population from the league's start |
+| `[jack]`, `[police]`: `benchmark` | none | what the side is measured against and never plays |
 | `envs` | 7 | worker processes per training run |
 | `generations` | 0 (forever) | the league's length: it stops once this many are done, and a resumed league runs only the ones it lacks |
 | `[jack]`, `[police]`: `main-budget` | 150,000 | decisions per main's training run, each side its own |
 | `[jack]`, `[police]`: `exploiter-budget` | 50,000 | decisions per exploiter's training run, each side its own |
 | `learning-rate` | 3e-4 | PPO's step size in every run |
+
+**Each side's roles:** every role names policies the same way: a scripted policy by the name it is registered under (`make train ARGS=--help` lists them; registered doesn't mean used, as with the random bots), or a checkpoint `.pt`.
+- **`teacher`:** the warm-up copies it, from its games against the other side's pool. A warm-up is made once: a teacher changed later changes nothing, so a new teacher needs a new `curriculum` name.
+- **`pool`:** in the population when the league starts, and never pruned. It is the other side's first opponents, the yardstick the other side's mains are measured against (the strength plots), and the lower line of the side's bounds plot. A running league keeps the population it started with.
+- **`benchmark`:** never a player, so it can know what the side can't. It plays every player of the other side once (`pool-games` games each), and is the upper line of the side's bounds plot. It can be set or changed at any time.
 
 **Each side's budgets:** both sides get the same by default. A side whose task is harder can get more. A budget of 0 freezes a side: `[jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
 
@@ -99,10 +118,10 @@ The other keys (shares of opponents, pruning, evaluation games) are the league's
 
 ## 4. Starting from an earlier league
 
-This is how a new league builds on what an old one learned: the old league's deployment picks become the new league's **imports**.
-- **They teach the warm-up:** each side's new network copies its import instead of its bot, so it starts where the old league ended, even when the new network has another shape.
-- **They stay in the population** as fixed opponents, never pruned: the yardstick the new league's strength plots measure against (rl-review section 7).
-- **One import per side:** it is the side's only teacher, since copying two would blend their moves (a second one stops the warm-up with an error). A side without an import copies its bot. Imports can be any shape.
+This is how a new league builds on what an old one learned: the old league's deployment picks become the new league's **teachers**, and join its **pools**.
+- **They teach the warm-up:** each side's new network copies its pick, so it starts where the old league ended, even when the new network has another shape.
+- **In the pools, they stay in the population** as fixed opponents, never pruned: the yardstick the new league's strength plots measure against (rl-review section 7).
+- **One teacher per side,** since copying two would blend their moves. Checkpoints can be any shape.
 
 **Steps** (with `fast1` as the old league):
 
@@ -114,7 +133,7 @@ This is how a new league builds on what an old one learned: the old league's dep
 2. **Write `packages/train/config/league.toml`:**
    - a new `name`;
    - a **new `curriculum` name** (a warm-up already made is never made again, see section 9);
-   - `imports` = the two picks: `["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]` (paths are relative to the repository's root);
+   - under `[jack]` and `[police]`, each side's pick as its `teacher` and in its `pool`, e.g. `teacher = "training/leagues/fast1/deploy/police.pt"` (paths are relative to the repository's root);
    - the new networks' shapes under `[jack.actor]` and `[police.actor]` (and `[jack.critic]`, `[police.critic]` for a critic of another shape);
    - `generations`, the league's length.
 3. **Make the warm-up here** (optional, but it's faster here than on srv):
@@ -123,7 +142,7 @@ This is how a new league builds on what an old one learned: the old league's dep
    rsync -a training/curricula/<curriculum> srv:whitechapel/training/curricula/
    ```
    The training machine then finds both networks made and starts the league from them. Skip this step and the league makes its warm-up there first.
-4. **Copy the picks the imports name** to the training machine, if they aren't there already (they are when the old league ran there):
+4. **Copy the picks the config names** to the training machine, if they aren't there already (they are when the old league ran there):
    ```bash
    rsync -a training/leagues/fast1/deploy srv:whitechapel/training/leagues/fast1/
    ```
@@ -191,9 +210,10 @@ The verdict is **too early to tell** (fewer than 4 generations), **still learnin
 
 | File | Question it answers |
 |---|---|
-| `jack_strength.png`, `police_strength.png` | is the main getting stronger against a fixed pool (the other side's bots and imports)? |
+| `jack_bounds.png`, `police_bounds.png` | how close is the main to the best it could play? Its win rate against the other side's Nash mix, between the best of its pool (the lower line) and its benchmark (the upper line) |
+| `jack_strength.png`, `police_strength.png` | is the main getting stronger against a fixed pool (the other side's pool)? |
 | `exploitability.png` | how much is left to learn (falling towards 0 is good) |
-| `jack_nash_by_role.png`, `police_nash_by_role.png` | do the league's networks, not the bots and imports, hold the Nash mix? |
+| `jack_nash_by_role.png`, `police_nash_by_role.png` | do the league's networks, not the pool, hold the Nash mix? |
 | `jack_nash_mix.png`, `police_nash_mix.png` | do newer players beat older ones (a diagonal is healthy)? |
 | `payoff.png` | Jack's win rate for every pair: where the counters and cycles are |
 
@@ -225,7 +245,7 @@ Separate from leagues: a network selection compares candidate networks for both 
 
 - `name`: its folder, `training/network_selections/<name>/`. The same name resumes it; other candidates need a new name.
 - `[jack.actor]` and `[police.actor]`: the candidates, every combination of the values listed (`layers = [2, 3]` with `hidden = [64, 128]` is 4 candidates), with the keys of `league.toml`'s tables. `[jack.critic]` and `[police.critic]` list critic values the same way and multiply the candidates; a critic key left out takes each candidate's actor value.
-- `imports`: a side's import is its candidates' teacher in the warm-up (its bot without one).
+- `[jack]`, `[police]`: each side's `teacher`, which its candidates copy in the warm-up, and its `pool`, which the other side's teacher plays while it is copied (as in a league).
 - `games`: per pairing of the payoff matrix. `budget`: decisions every candidate still in trains each round. `epsilon`: the share of each side's opponent mix spread evenly over its candidates.
 - `finalists` and `drop-after`: a candidate clearly behind its side's best `drop-after` rounds in a row is dropped, down to `finalists` a side.
 - `max-rounds`, `stable-below` and `stable-rounds`: when the rounds end. `seed`: the master seed.

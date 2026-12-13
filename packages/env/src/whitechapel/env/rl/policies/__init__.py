@@ -7,41 +7,16 @@ and `reads`. Scripted rules and trained networks are interchangeable:
       base.py               the Policy interface
       random_policy.py      RandomPolicy (either side)
       jack/                 ShortestPathJack, WanderJack, EvasiveJack
-      police/               HeuristicPolice; CheaterPolice, a benchmark that knows Jack's spot and hideout
+      police/               HeuristicPolice; CheaterPolice, which knows Jack's spot and hideout
       board.py              board facts the scripted policies share
 
-`make(side, name)` turns a scripted policy's name ("evasive") into a policy;
-`names(side)` lists the players, and `benchmark(side)` names the side's
-benchmark, which knows what its side can't and so is never a player. A
-trained network is a policy too (agents/trained_policy.py): `agents.makePolicy`
-takes a name or a checkpoint path, as `--police`, `jack` in packages/ui/config/play.toml etc. do.
+Each scripted policy registers itself by side and name (`@registerPolicy`,
+core/policy_registry.py), and importing this package registers them all.
+`agents.makePolicy` makes one by name, or loads a checkpoint; which of them a
+league plays, copies or measures against is in its config.
 """
 
+from whitechapel.env.rl.policies import jack, police, random_policy
 from whitechapel.env.rl.policies.base import Policy
-from whitechapel.env.rl.policies.jack import JACK_POLICIES
-from whitechapel.env.rl.policies.police import POLICE_BENCHMARKS, POLICE_POLICIES
-from whitechapel.env.rl.side import Side
 
-REGISTRY = {Side.jack: JACK_POLICIES, Side.police: POLICE_POLICIES}
-BENCHMARKS = {Side.jack: {}, Side.police: POLICE_BENCHMARKS}
-
-__all__ = ["BENCHMARKS", "REGISTRY", "Policy", "benchmark", "make", "names"]
-
-
-def names(side: Side) -> list[str]:
-    """The scripted policies of a side, by name."""
-    return sorted(REGISTRY[Side(side)])
-
-
-def benchmark(side: Side) -> str | None:
-    """The side's benchmark, by name; None if it has none."""
-    return next(iter(BENCHMARKS[Side(side)]), None)
-
-
-def make(side: Side, name: str) -> Policy:
-    """A scripted policy for `side`, by name: a player or the side's benchmark."""
-    side = Side(side)
-    known = {**REGISTRY[side], **BENCHMARKS[side]}
-    if name not in known:
-        raise ValueError(f"no {side.value} policy {name!r}; choose from {sorted(known)} or a checkpoint .pt")
-    return known[name]()
+__all__ = ["Policy", "jack", "police", "random_policy"]

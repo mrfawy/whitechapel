@@ -8,9 +8,8 @@ import random
 
 import numpy as np
 
+from whitechapel.core.policy_registry import registeredPolicy
 from whitechapel.env.rl.env import WhitechapelEnv
-from whitechapel.env.rl.policies import make
-from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
 
 GAMES = [  # (seed, Jack, police): whole games, the belief on where the police read it
@@ -19,11 +18,6 @@ GAMES = [  # (seed, Jack, police): whole games, the belief on where the police r
     (3, "wander", "random"),
     (4, "random", "heuristic"),
 ]
-
-
-# the rewards the games were recorded with, every shaper on: the digest pins how each
-# reward is computed, whatever weights training uses now (RewardConfig's defaults)
-RECORDED_REWARDS = RewardConfig(policeDistance=1.0, gammaPolice=0.997)
 
 
 def digest(value, h) -> None:
@@ -37,8 +31,8 @@ def digest(value, h) -> None:
 
 
 def replay(seed: int, jack: str, police: str) -> dict:
-    jackPolicy, policePolicy = make(Side.jack, jack), make(Side.police, police)
-    env = WhitechapelEnv(policeBelief=True, rewardConfig=RECORDED_REWARDS)
+    jackPolicy, policePolicy = registeredPolicy(Side.jack, jack), registeredPolicy(Side.police, police)
+    env = WhitechapelEnv(policeBelief=True)
     env.reset(seed=seed)
     rng = random.Random(seed)
     for p in (jackPolicy, policePolicy):

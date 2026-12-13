@@ -43,6 +43,7 @@ from whitechapel.train.league.progress_plots import writeReport
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.standings import standings
 from whitechapel.train.network_arguments import addNetworkArguments, networkSpecOf
+from whitechapel.train.role_arguments import addRoleArguments, rolesOf
 
 log = logging.getLogger(__name__)
 
@@ -99,6 +100,7 @@ def main(argv: list[str] | None = None) -> None:
             dest=budgetDest(side, "exploiter"),
             help=f"decisions per {side.value} exploiter's training run, each role and generation (0: never changes)",
         )
+    addRoleArguments(p, game)
     for side in game.sides:
         addNetworkArguments(p, f"the warm-up's new {side.value} player's", prefix=side.value)
     for f in options:
@@ -121,6 +123,7 @@ def main(argv: list[str] | None = None) -> None:
     config = LeagueConfig(
         name=args.name,
         bases={value: base for value, base in bases.items() if base is not None},
+        roles=rolesOf(args, game),
         mainBudgets={side.value: getattr(args, budgetDest(side, "main")) for side in game.sides},
         exploiterBudgets={side.value: getattr(args, budgetDest(side, "exploiter")) for side in game.sides},
         **{f.name: getattr(args, f.name) for f in options},
@@ -132,12 +135,12 @@ def main(argv: list[str] | None = None) -> None:
     if args.warm_up:
         if args.curriculum is None:
             p.error("--warm-up makes the warm-up that --curriculum names")
-        warmUp(game, args.curriculum, networks, config.imports, config.seed)
+        warmUp(game, args.curriculum, networks, config.roles, config.seed)
         return
     with logToFile(config.folder / "league.log"):
         try:
             if args.curriculum is not None:
-                warmUp(game, args.curriculum, networks, config.imports, config.seed)
+                warmUp(game, args.curriculum, networks, config.roles, config.seed)
             if args.config is not None:
                 keepConfig(args.config, config.folder)
             with Registry(paths.registryPath(config.folder)) as registry:

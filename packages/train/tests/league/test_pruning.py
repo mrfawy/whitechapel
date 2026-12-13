@@ -3,6 +3,7 @@
 import pytest
 
 from packages.train.tests.league.helpers import (
+    POOLS,
     addChampion,
     byStrength,
     laterChampionsAreStronger,
@@ -12,7 +13,6 @@ from packages.train.tests.league.helpers import (
     transientPlayers,
 )
 from whitechapel.core.testing.present import present
-from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.mixes import MIN_WEIGHT
@@ -51,7 +51,7 @@ def test_pruning_lets_a_side_exceed_max_networks_only_by_networks_not_yet_settle
             for role in Role:  # each role's latest snapshot stays
                 latest = r.latestChampion(side, role)
                 assert latest is None or latest.id in active
-            assert [p.name for p in r.players(side) if p.kind == PlayerKind.bot] == GAME.bots(side)
+            assert [p.name for p in r.players(side) if p.kind == PlayerKind.bot] == POOLS[side]
             # beyond the three kept, only the last two generations' snapshots: not settled out yet
             recent = [p for p in networks(r, side) if present(p.generation) > generation - 2]
             assert len(active) <= 3 + len(recent)
@@ -132,7 +132,7 @@ def test_pruning_never_drops_the_latest_main_or_the_current_exploiter(tmp_path):
 def test_pruning_counts_only_networks(tmp_path):
     lg = newLeague(tmp_path, maxNetworks=2, pruneAfter=1)
     r = lg.registry
-    bots = [r.addPlayer(ToySide.chaser, PlayerKind.bot, name) for name in GAME.bots(ToySide.chaser)]
+    bots = [r.addPlayer(ToySide.chaser, PlayerKind.bot, name) for name in POOLS[ToySide.chaser]]
     first = r.addPlayer(ToySide.chaser, PlayerKind.network, "first", path="first.pt", role=Role.main)
     latest = addChampion(r, ToySide.chaser, "latest")
     runner = r.addPlayer(ToySide.runner, PlayerKind.network, "runner", path="runner.pt")
@@ -147,7 +147,7 @@ def test_pruning_counts_only_networks(tmp_path):
     assert len(r.players(ToySide.chaser)) == 5  # two networks and three bots: nothing to prune
     lg.config.maxNetworks = 1
     lg._prune(ToySide.chaser, equilibrium, generation)
-    assert [p.name for p in r.players(ToySide.chaser)] == GAME.bots(ToySide.chaser) + ["latest"]
+    assert [p.name for p in r.players(ToySide.chaser)] == POOLS[ToySide.chaser] + ["latest"]
     assert r.player(runner.id).active  # the other side is left alone
 
 
@@ -178,4 +178,4 @@ def test_pruning_never_drops_a_bot_the_latest_main_or_either_exploiters_latest_s
         kept = {present(r.latestChampion(side, role)).id for role in Role}
         active = {p.id for p in networks(r, side)}
         assert kept <= active and len(active) < len(networks(r, side, activeOnly=False))  # some were pruned
-        assert [p.name for p in r.players(side) if p.kind == PlayerKind.bot] == GAME.bots(side)
+        assert [p.name for p in r.players(side) if p.kind == PlayerKind.bot] == POOLS[side]

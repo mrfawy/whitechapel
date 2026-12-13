@@ -4,7 +4,7 @@ import pytest
 
 from whitechapel import agents
 from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkKind, NetworkSpec
+from whitechapel.agents.networks import NetworkSpec
 from whitechapel.agents.trained_policy import TrainedPolicy
 from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.core.play_episode import playEpisode
@@ -16,7 +16,7 @@ from whitechapel.toy.toy_side import ToySide
 def test_checkpoint_round_trip_plays_legal_moves(tmp_path):
     env = GAME.env("short", frozenset())
     path = tmp_path / "run" / "best.pt"
-    spec = NetworkSpec(NetworkKind.mlp, hidden=32)
+    spec = NetworkSpec.of("mlp", hidden=32)
     Checkpoint.new(GAME, ToySide.runner, spec, {"run": "test", "win_rate": 0.5}).save(path)
 
     loaded = Checkpoint.load(path)

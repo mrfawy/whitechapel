@@ -30,7 +30,7 @@ from whitechapel.core.side import Side
 from whitechapel.train import paths
 from whitechapel.train.console import logToConsole, logToFile
 from whitechapel.train.game_option import addGameOption, gameOf
-from whitechapel.train.network_options import NetworkOptions, addNetworkOptions, rolePrefix
+from whitechapel.train.network_options import addNetworkOptions, networkOptions, rolePrefix
 from whitechapel.train.network_select.candidate import Candidate
 from whitechapel.train.network_select.candidate_grid import candidateGrid
 from whitechapel.train.network_select.network_select import NetworkSelect
@@ -84,7 +84,8 @@ def configOf(game: Game, args: argparse.Namespace) -> NetworkSelectConfig:
 def candidatesOf(args: argparse.Namespace, side: Side) -> tuple[Candidate, ...]:
     """The side's candidates: every combination of its actor's and critic's listed shape values."""
     actor, critic = (
-        optionsOf(NetworkOptions, args, prefix=rolePrefix(side.value, role), many=True) for role in ("actor", "critic")
+        optionsOf(networkOptions(), args, prefix=rolePrefix(side.value, role), many=True)
+        for role in ("actor", "critic")
     )
     return candidateGrid(side, actor, critic)
 

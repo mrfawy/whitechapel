@@ -113,7 +113,7 @@ def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_ne
         == str(tmp_path / "curricula" / "warmup1" / "runner.pt")
     )
     assert config.base(ToySide.chaser) == str(tmp_path / "curricula" / "warmup1" / "chaser.pt")
-    networks = {ToySide.runner: NetworkSpec(), ToySide.chaser: NetworkSpec(layers=3)}
+    networks = {ToySide.runner: NetworkSpec(), ToySide.chaser: NetworkSpec.of(layers=3)}
     assert warmUps == [("warmup1", networks, config.roles, 0)]  # the warm-up before the league, with its roles
     assert config.side(ToySide.chaser).roles.teacher == "a.pt"
     with pytest.raises(SystemExit):
@@ -127,7 +127,7 @@ def test_cli_makes_only_the_warm_up_when_asked(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
     main(["--name", "warm", "--curriculum", "warmup1", "--runner-actor-hidden", "32", "--warm-up"])
     [(name, networks, _, _)] = warmUps
-    assert name == "warmup1" and networks[ToySide.runner] == NetworkSpec(hidden=32)
+    assert name == "warmup1" and networks[ToySide.runner] == NetworkSpec.of(hidden=32)
     assert not runs and not (tmp_path / "leagues" / "warm").exists()
     with pytest.raises(SystemExit):
         main(["--name", "warm", "--warm-up"])  # no warm-up named

@@ -29,7 +29,7 @@ makePolicy = functools.partial(agents.makePolicy, GAME)
 def plainNetwork(folder: Path, side: ToySide) -> Path:
     """A small network with random weights, saved as a checkpoint."""
     path = folder / f"plain-{side.value}.pt"
-    Checkpoint.new(GAME, side, NetworkSpec(hidden=8), {"run": path.stem}).save(path)
+    Checkpoint.new(GAME, side, NetworkSpec.of(hidden=8), {"run": path.stem}).save(path)
     return path
 
 

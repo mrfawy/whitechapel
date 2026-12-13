@@ -10,7 +10,7 @@ import pytest
 
 from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkKind, NetworkSpec
+from whitechapel.agents.networks import NetworkSpec
 from whitechapel.agents.trained_policy import TrainedPolicy
 from whitechapel.core.testing.bounded import steps
 from whitechapel.core.testing.present import present
@@ -88,7 +88,7 @@ def playPoliceTurn(session: Session, clue: bool = False):
 
 def policeCheckpoint(tmp_path) -> str:
     path = tmp_path / "police" / "last.pt"
-    Checkpoint.new(GAME, Side.police, NetworkSpec(NetworkKind.gnn, 8, 1), {"run": "police"}).save(path)
+    Checkpoint.new(GAME, Side.police, NetworkSpec.of("gnn", hidden=8, layers=1), {"run": "police"}).save(path)
     return str(path)
 
 

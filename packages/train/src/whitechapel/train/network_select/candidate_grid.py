@@ -1,27 +1,27 @@
 """A network selection's candidates: every combination of the shape values its config lists."""
 
+from dataclasses import fields
 from itertools import product
 
 from whitechapel.core.side import Side
-from whitechapel.train.network_options import NetworkOptions
+from whitechapel.train.network_options import networkOptions, networkSpec
 from whitechapel.train.network_select.candidate import Candidate
-
-# the order the combinations are numbered in: kind, then depth, then width, then heads
-NUMBERING = ("net", "layers", "hidden", "headWidth", "headLayers")
 
 
 def candidateGrid(side: Side, actor: dict[str, list], critic: dict[str, list]) -> tuple[Candidate, ...]:
     """One candidate per combination of the actor's values and the critic's
-    (each by NetworkOptions field), numbered in that order from 1: the actor's
-    first, by NUMBERING. A critic value of None takes the actor's, so a critic
+    (by network option, network_options.py), numbered in that order from 1: the
+    actor's first, in the options' order (the kind, then a graph network's depth,
+    width and heads). A critic value of None takes the actor's, so a critic
     that lists nothing has each candidate's actor shape. A combination that
     names no new network (head layers with no head width) is an error, not a
     duplicate."""
-    lists = [actor[field] for field in NUMBERING] + [critic[field] for field in NUMBERING]
-    count = len(NUMBERING)
+    numbering = [f.name for f in fields(networkOptions())]
+    count = len(numbering)
+    lists = [actor[name] for name in numbering] + [critic[name] for name in numbering]
     networks = [
-        NetworkOptions(**dict(zip(NUMBERING, values[:count], strict=True))).spec(
-            NetworkOptions(**dict(zip(NUMBERING, values[count:], strict=True)))
+        networkSpec(
+            dict(zip(numbering, values[:count], strict=True)), dict(zip(numbering, values[count:], strict=True))
         )
         for values in product(*lists)
     ]

@@ -3,7 +3,7 @@
 import pytest
 
 from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkKind, NetworkSpec
+from whitechapel.agents.networks import NetworkSpec
 from whitechapel.toy.toy import GAME, GAME_OPTION
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths, showdown
@@ -21,8 +21,8 @@ def test_every_runner_plays_every_chaser_and_the_table_is_saved(tmp_path, monkey
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     monkeypatch.setattr(paths, "LOGS", tmp_path / "logs")
     (tmp_path / "logs").mkdir()
-    deployed(tmp_path / "leagues", "plain", NetworkSpec(NetworkKind.gnn, hidden=8, layers=1))
-    deployed(tmp_path / "leagues", "attn", NetworkSpec(NetworkKind.gat, hidden=8, layers=1))
+    deployed(tmp_path / "leagues", "plain", NetworkSpec.of("gnn", hidden=8, layers=1))
+    deployed(tmp_path / "leagues", "attn", NetworkSpec.of("gat", hidden=8, layers=1))
     showdown.main([*GAME_OPTION, "--leagues", "plain", "attn", "--games", "2"])
     table = (tmp_path / "logs" / "showdown-plain-attn.txt").read_text().splitlines()
     assert table[0].startswith("runner's win rate") and "rows: whose runner, columns: whose chaser" in table[0]

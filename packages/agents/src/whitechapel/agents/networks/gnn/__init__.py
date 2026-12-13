@@ -17,20 +17,26 @@ own features only.
 
 GraphActor: one shared scorer per head turns each node into the scores of the
 actions that point at it, the global actions come from the pooled nodes, then
-the mask. Both take a head width and depth (NetworkSpec.headWidth, headLayers):
-width 0 keeps the small heads, a width gives each scorer and the value
-`headLayers` hidden layers of it.
+the mask. Both take a GraphShape, whose head width and depth (headWidth,
+headLayers) shape the heads: width 0 keeps the small heads, a width gives each
+scorer and the value `headLayers` hidden layers of it.
 GraphCritic: pooled nodes + globals -> value; it also gets the `privileged`
 truth, where the side's observation has it, as extra features of the first
 node type; the actor never reads it.
+
+GraphFamily: the two as kinds of network (registered as gnn, the mean, and gat,
+attention: gnn_family.py, gat_family.py; agents/networks/network_registry.py).
 """
 
 from whitechapel.agents.networks.gnn.adjacency import adjacency, edges, neighbourMean
 from whitechapel.agents.networks.gnn.aggregation import Aggregation
 from whitechapel.agents.networks.gnn.attention_layer import AttentionLayer
+from whitechapel.agents.networks.gnn.gat_family import GatFamily
+from whitechapel.agents.networks.gnn.gnn_family import GnnFamily
 from whitechapel.agents.networks.gnn.graph_actor import GraphActor
 from whitechapel.agents.networks.gnn.graph_critic import GraphCritic
 from whitechapel.agents.networks.gnn.graph_net import GraphNet
+from whitechapel.agents.networks.gnn.graph_shape import GraphShape
 from whitechapel.agents.networks.gnn.message_layer import MessageLayer
 
 __all__ = [
@@ -39,8 +45,11 @@ __all__ = [
     "neighbourMean",
     "Aggregation",
     "AttentionLayer",
+    "GatFamily",
+    "GnnFamily",
     "GraphActor",
     "GraphCritic",
     "GraphNet",
+    "GraphShape",
     "MessageLayer",
 ]

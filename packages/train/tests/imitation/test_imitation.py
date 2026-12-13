@@ -14,7 +14,7 @@ from whitechapel.train.imitation.imitation_result import ImitationResult
 from whitechapel.train.imitation.imitation_stage import ImitationStage
 from whitechapel.train.imitation.shared_demonstrations import SharedDemonstrations
 
-SMALL = NetworkSpec(hidden=8, layers=1)
+SMALL = NetworkSpec.of(hidden=8, layers=1)
 
 
 def test_a_decisions_return_is_its_reward_and_the_discounted_ones_after_it():
@@ -60,7 +60,7 @@ def test_split_and_batches_cover_every_decision_once():
 def test_imitation_trains_a_new_network_towards_the_teachers_moves(tmp_path):
     stage = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=600, epochs=12, evalGames=2)
     out = tmp_path / "runner" / "imitate-greedy.pt"
-    network = NetworkSpec(hidden=32, layers=2)
+    network = NetworkSpec.of(hidden=32, layers=2)
     result = imitate.run(GAME, stage, ToySide.runner, network, seed=5, out=out)
     trained = Checkpoint.load(out)
     assert trained.side == "runner" and trained.network == network and trained.meta["stage"] == "imitate-greedy"
@@ -88,9 +88,9 @@ def test_networks_compared_copy_the_same_recording_made_once(tmp_path):
 
     shared = SharedDemonstrations(record, learn)
     runner, chaser = ImitationStage("a", "greedy", ("random",), 10), ImitationStage("b", "greedy", ("random",), 10)
-    for network in (NetworkSpec(layers=1), NetworkSpec(layers=2)):
+    for network in (NetworkSpec.of(layers=1), NetworkSpec.of(layers=2)):
         shared(GAME, runner, ToySide.runner, network, 0, tmp_path / "x.pt")
-    shared(GAME, chaser, ToySide.chaser, NetworkSpec(layers=1), 0, tmp_path / "y.pt")
+    shared(GAME, chaser, ToySide.chaser, NetworkSpec.of(layers=1), 0, tmp_path / "y.pt")
     assert recorded == [("a", ToySide.runner, 0), ("b", ToySide.chaser, 0)]
     assert [name for name, _ in learned] == ["gnn1x64", "gnn2x64", "gnn1x64"]
     assert learned[0][1] is learned[1][1] and learned[2][1] is not learned[0][1]

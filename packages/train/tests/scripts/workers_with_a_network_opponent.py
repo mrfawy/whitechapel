@@ -18,7 +18,7 @@ import numpy as np
 
 from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkKind, NetworkSpec, batch
+from whitechapel.agents.networks import NetworkSpec, batch
 from whitechapel.toy.toy_env import ToyEnv
 from whitechapel.toy.toy_game import ToyGame
 from whitechapel.toy.toy_side import ToySide
@@ -30,7 +30,7 @@ def main(checkpoint: Path):
     logging.disable(logging.WARNING)
     game = ToyGame()
     env = ToyEnv(trail=True)
-    network = NetworkSpec(NetworkKind.gnn, hidden=16, layers=2)
+    network = NetworkSpec.of("gnn", hidden=16, layers=2)
     actor, critic = network.build(
         env.observation_space(ToySide.chaser), int(env.action_space(ToySide.chaser).n), game.graph(ToySide.chaser)
     )

@@ -5,6 +5,7 @@ from torch import nn
 
 from whitechapel.agents.networks.gnn.aggregation import Aggregation
 from whitechapel.agents.networks.gnn.graph_net import GraphNet
+from whitechapel.agents.networks.gnn.graph_shape import GraphShape
 from whitechapel.agents.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
 from whitechapel.agents.networks.mlp import mlp
 from whitechapel.agents.networks.tensors import MASKED, asTensor, deviceOf
@@ -30,20 +31,19 @@ class GraphActor(nn.Module):
         observationSpace,
         graph: GraphSpec,
         actions: int,
-        hidden: int = 64,
-        layers: int = 0,
+        shape: GraphShape = GraphShape(),
         aggregation: Aggregation = Aggregation.mean,
-        headWidth: int = 0,
-        headLayers: int = 2,
     ):
         super().__init__()
         self.graph = graph
-        features, counts, glob = nodeSizes(observationSpace, graph, privileged=False)
+        sizes = nodeSizes(observationSpace, graph, privileged=False)
+        _, counts, glob = sizes
         nodes = dict(zip((t.name for t in graph.nodeTypes), counts, strict=True))
         scored = sum(head.actions * nodes[head.nodeType] for head in graph.heads) + graph.globalActions
         if scored != actions:
             raise ValueError(f"the graph's heads score {scored} actions; the side has {actions}")
-        self.net = GraphNet(graph, features, counts, glob, hidden, layers, aggregation)
+        self.net = GraphNet(graph, sizes, shape.hidden, shape.layers, aggregation)
+        hidden, headWidth, headLayers = shape.hidden, shape.headWidth, shape.headLayers
 
         def nodeScorer(outputs: int) -> nn.Module:
             return mlp(hidden, outputs, headWidth, headLayers) if headWidth else nn.Linear(hidden, outputs)

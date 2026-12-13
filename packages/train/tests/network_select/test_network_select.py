@@ -10,7 +10,6 @@ import numpy as np
 import pytest
 
 from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkKind
 from whitechapel.toy.fixed_policy import FixedPolicy
 from whitechapel.toy.toy import GAME, GAME_OPTION
 from whitechapel.toy.toy_side import ToySide
@@ -88,8 +87,7 @@ def trainedRounds(spec: str) -> int:
 
 def grid(side, kinds, layers, hidden, headWidths, headLayers, critic=None):
     """The grid of these actor values; the critic's given by field (the actor's when left out)."""
-    nets = [NetworkKind(kind) for kind in kinds]
-    actor = {"net": nets, "layers": layers, "hidden": hidden, "headWidth": headWidths, "headLayers": headLayers}
+    actor = {"net": kinds, "layers": layers, "hidden": hidden, "headWidth": headWidths, "headLayers": headLayers}
     return candidateGrid(side, actor, {field: (critic or {}).get(field, [None]) for field in actor})
 
 
@@ -151,7 +149,7 @@ def test_a_critic_left_out_has_each_candidates_actor_shape_and_its_own_values_mu
 def test_every_candidate_copies_its_sides_teacher_from_the_master_seed(tmp_path):
     run, fakes = selection(tmp_path, seed=7)
     run.run()
-    assert [(c.side, c.network.layers) for c in fakes.imitator.calls] == [
+    assert [(c.side, c.network.shape.layers) for c in fakes.imitator.calls] == [
         (ToySide.runner, 1),
         (ToySide.runner, 2),
         (ToySide.runner, 3),

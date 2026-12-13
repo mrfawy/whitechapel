@@ -88,7 +88,7 @@ Code here is read far more often than it is written, so it is written for its ne
 ### A config key, a registry or an if-chain
 
 - **A value someone tunes between runs is a config key**, its default in its one config class (One source of truth), so trying a new value is an edit to a `.toml`, not to the code.
-- **Interchangeable implementations chosen by name are a registry** (`core/registry.py`): a class registers itself with a decorator, so its name lives on it (`@registerGame`, `@registerPolicy`), and a plugin package's entry point says only which module to import (`core/plugins.py`). Adding one is adding a file, and the code that uses them never lists them.
+- **Interchangeable implementations chosen by name are a registry** (`core/registry.py`): a class registers itself with a decorator, so its name lives on it (`@registerGame`, `@registerPolicy`, `@registerNetwork`), and a plugin package's entry point says only which module to import (`core/plugins.py`). Adding one is adding a file, and the code that uses them never lists them.
 - **Behaviour that differs by kind belongs to the kind**: a method on each class, or a table keyed by the enum, not an `if` or `match` on the type repeated in every caller (Fowler's Replace Conditional with Polymorphism).
 - **An if-chain is for a closed, local decision**: a few cases decided in one place that change only with the rules (`GameFSM.nextState`). A second chain over the same cases elsewhere is the sign it is a kind or a registry.
 
@@ -116,7 +116,7 @@ Code here is read far more often than it is written, so it is written for its ne
 ## One source of truth
 
 - **Each game fact lives in one place.** The board and everything derived from it is `env/components/graph/board.py` (one cached `Board`). The officers are next to `ActorType`, the move track is `env/components/track/move_track.py`, and the nights are `env/components/track/nights.py`. A new rule that the engine and the belief tracker both need goes on `Board`, not into either of them.
-- **Each default lives in one place.** Network shapes are in `NetworkSpec`, a run's settings in `TrainConfig`, and the evaluation rhythm is defined once. The Makefile passes a knob only when it is set; it never repeats a default.
+- **Each default lives in one place.** A kind of network's shape defaults are on its shape class (`GraphShape`, `FlatShape`), a run's settings in `TrainConfig`, and the evaluation rhythm is defined once. The Makefile passes a knob only when it is set; it never repeats a default.
 - **A setting is declared once, on its config's field.** A tunable field is made with `option(default, help)` (`core/option.py`), and a command adds those fields as its options and reads them back (`addOptions`, `optionsOf` in `core/config_options.py`); a per-side table is the same config added under the side's prefix. Commands write by hand only the options a game decides (its sides, episodes, metrics).
 - **Paths are defined once**: `agents/paths.py` (the root, the working directory the commands run from), `train/paths.py` (the run outputs under `training/`).
 

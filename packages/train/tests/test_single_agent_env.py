@@ -8,7 +8,7 @@ import pytest
 from packages.train.tests.toy_learner import toyEnv
 from whitechapel import agents
 from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkKind, NetworkSpec
+from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.metrics import WIN
 from whitechapel.core.policy import Policy
 from whitechapel.toy.fixed_policy import FixedPolicy
@@ -69,7 +69,7 @@ def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
         SingleAgentEnv(GAME, ToySide.runner, makePolicy(ToySide.runner, "greedy"), "full")
 
     path = tmp_path / "runner.pt"
-    Checkpoint.new(GAME, ToySide.runner, NetworkSpec(NetworkKind.mlp, hidden=8), {}).save(path)
+    Checkpoint.new(GAME, ToySide.runner, NetworkSpec.of("mlp", hidden=8), {}).save(path)
     runner = pickle.loads(pickle.dumps(makePolicy(ToySide.runner, str(path))))  # SubprocVectorEnv pickles opponents
     env = SingleAgentEnv(GAME, ToySide.chaser, runner, "full")
     obs, _ = pickle.loads(pickle.dumps(env)).reset(seed=2)  # and the env itself, with its game

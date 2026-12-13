@@ -10,7 +10,7 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 
 from packages.train.tests.league.fakes import FakeMatches, FakeTrainer, ScriptedLeague, specOf
 from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkKind, NetworkSpec
+from whitechapel.agents.networks import NetworkSpec
 from whitechapel.agents.paths import portable
 from whitechapel.core.side import Side as AnySide
 from whitechapel.core.testing.present import present
@@ -158,7 +158,9 @@ def newLeague(
 
 def saveCheckpoint(path: Path, side: ToySide, hidden: int = 8, layers: int = 2) -> Path:
     """A GNN checkpoint with random weights, as a training run would save it."""
-    Checkpoint.new(GAME, side, NetworkSpec(NetworkKind.gnn, hidden, layers), {"run": path.parent.name}).save(path)
+    Checkpoint.new(GAME, side, NetworkSpec.of("gnn", hidden=hidden, layers=layers), {"run": path.parent.name}).save(
+        path
+    )
     return path
 
 

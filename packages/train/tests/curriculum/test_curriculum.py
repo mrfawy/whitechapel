@@ -21,7 +21,7 @@ from whitechapel.train.imitation.imitation_result import ImitationResult
 from whitechapel.train.imitation.imitation_stage import ImitationStage
 from whitechapel.train.side_roles import SideRoles
 
-SMALL = NetworkSpec(hidden=8, layers=1)
+SMALL = NetworkSpec.of(hidden=8, layers=1)
 # each side copies its greedy bot, from its games against the other side's pool
 ROLES = {side.value: SideRoles(teacher="greedy", pool=("greedy", "random")) for side in GAME.sides}
 WARM_UP = {side: warmUpStage(GAME, side, ROLES) for side in GAME.sides}
@@ -86,7 +86,7 @@ def test_the_command_line_makes_the_runners_network_then_the_chasers(monkeypatch
     cli.main([*GAME_OPTION, "--name", "warm1", *network, *given])
     assert all(isinstance(r[0], ToyGame) for r in runs)  # the game --game names
     assert [r[1:4] for r in runs] == [("warm1", side, WARM_UP[side]) for side in ToySide]
-    assert runs[0][4] == NetworkSpec(hidden=32, layers=2)
+    assert runs[0][4] == NetworkSpec.of(hidden=32, layers=2)
     runs.clear()
     cli.main([*GAME_OPTION, "--name", "p", "--side", "chaser", *given])
     assert [r[2] for r in runs] == [ToySide.chaser]
@@ -102,7 +102,7 @@ def test_the_command_reads_a_config_file_as_the_other_commands_do(monkeypatch, t
     )
     cli.main(["--config", str(file)])
     [(_, name, side, stage, network, _)] = runs
-    assert (name, side, stage, network) == ("w", ToySide.chaser, WARM_UP[ToySide.chaser], NetworkSpec(hidden=32))
+    assert (name, side, stage, network) == ("w", ToySide.chaser, WARM_UP[ToySide.chaser], NetworkSpec.of(hidden=32))
 
 
 def test_the_command_line_hands_each_side_its_teacher_and_the_other_sides_pool(monkeypatch, tmp_path):

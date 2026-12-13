@@ -8,16 +8,15 @@ policies and other plugins when imported (core/registry.py):
 Installing a package is all a new game needs; its names are on its classes."""
 
 import importlib
+from functools import cache
 from importlib.metadata import entry_points
 
 PLUGINS_GROUP = "whitechapel.plugins"
 
-_loaded: list[str] = []  # the plugin modules imported so far
 
-
+@cache
 def loadPlugins() -> None:
-    """Import every installed plugin module, once each."""
+    """Import every installed plugin module, once a process: a registry's every
+    lookup asks for them, and the installed packages don't change while it runs."""
     for entry in entry_points(group=PLUGINS_GROUP):
-        if entry.value not in _loaded:
-            importlib.import_module(entry.value)
-            _loaded.append(entry.value)
+        importlib.import_module(entry.value)

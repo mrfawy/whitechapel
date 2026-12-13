@@ -16,19 +16,19 @@ class GraphNet(nn.Module):
 
     Each node type has its own encoder, `<name>In` (the name is in trained
     weights). aggregation: how a node combines its neighbours (Aggregation: the
-    mean, or GATv2 attention)."""
+    mean, or GATv2 attention). sizes: per node type its features and its nodes,
+    then the global features (node_inputs.py's nodeSizes)."""
 
     def __init__(
         self,
         graph: GraphSpec,
-        features: list[int],
-        counts: list[int],
-        globalFeatures: int,
+        sizes: tuple[list[int], list[int], int],
         hidden: int,
         layers: int,
         aggregation: Aggregation = Aggregation.mean,
     ):
         super().__init__()
+        features, counts, globalFeatures = sizes
         self.names = [t.name for t in graph.nodeTypes]
         self.counts = counts  # each node type's nodes, to split the embeddings by type
         nodes = sum(counts)

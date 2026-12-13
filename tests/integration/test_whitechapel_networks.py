@@ -9,14 +9,16 @@ import torch
 
 from whitechapel.agents.networks import MaskedActor, batch, flatKeys, inputSize
 from whitechapel.agents.networks.gnn import GraphActor
+from whitechapel.agents.networks.gnn.graph_shape import GraphShape
 from whitechapel.env.rl.encoding import JACK_MOVE_KINDS
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.graph import graphSpec
 from whitechapel.env.rl.side import Side
 
 
-def actorOf(env, side, **kwargs) -> GraphActor:
-    return GraphActor(env.observation_space(side), graphSpec(side), int(env.action_space(side).n), **kwargs)
+def actorOf(env, side, **shape) -> GraphActor:
+    """A mean-aggregating actor of this shape (GraphShape's fields) for `side`."""
+    return GraphActor(env.observation_space(side), graphSpec(side), int(env.action_space(side).n), GraphShape(**shape))
 
 
 @pytest.fixture(scope="module")

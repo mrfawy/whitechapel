@@ -2,9 +2,12 @@
 critic weights plus what's needed to rebuild them:
     {"side": "jack", "net": "gnn", "hidden": 64, "layers": 3, "head": 64, "headLayers": 2,
      "actor": ..., "critic": ..., "meta": {...}}
-("head" is the heads' width.) The shape keys are the actor's, and the critic's
-too unless "criticNet" holds the critic's own, in the same keys:
-    "criticNet": {"net": "gnn", "hidden": 32, "layers": 2, "head": 0, "headLayers": 2}
+"net" is the kind of network (agents/networks/network_registry.py), and the
+keys after it its shape, as that kind keeps it (a graph network's above: "head"
+is the heads' width; the flat network's: {"net": "mlp", "hidden": 256}). The
+shape keys are the actor's, and the critic's too unless "criticNet" holds the
+critic's own, in the same keys:
+    "criticNet": {"net": "mlp", "hidden": 32}
 `meta` records the run (name, config, rate) for later reference.
 
 Training runs save to `training/checkpoints/<run>/` (`best.pt` = highest
@@ -21,7 +24,7 @@ import torch
 from gymnasium import spaces
 from torch import nn
 
-from whitechapel.agents.networks import NetworkKind, NetworkSpec
+from whitechapel.agents.networks import NetworkSpec, networkFamily
 from whitechapel.core.game import Game
 from whitechapel.core.side import Side
 
@@ -98,29 +101,13 @@ def _build(game: Game, side: Side, network: NetworkSpec) -> tuple[nn.Module, nn.
 
 
 def _shapeKeys(network: NetworkSpec) -> dict[str, Any]:
-    """One network's shape as the file keeps it."""
-    return {
-        "net": network.kind.value,
-        "hidden": network.hidden,
-        "layers": network.layers,
-        "head": network.headWidth,
-        "headLayers": network.headLayers,
-    }
+    """One network's kind and shape as the file keeps it."""
+    return {"net": network.kind, **networkFamily(network.kind).record(network.shape)}
 
 
 def _shapeOf(keys: dict[str, Any], critic: NetworkSpec | None) -> NetworkSpec:
-    """The shape `_shapeKeys` saved. "head" (the heads' width) came after fast2's
-    checkpoints, which have the small heads, and "headLayers" after the police size
-    experiment's, whose heads have 2 layers; fast1's picks, every league's import,
-    are of that age."""
-    return NetworkSpec(
-        NetworkKind(keys["net"]),
-        keys["hidden"],
-        keys["layers"],
-        keys.get("head", 0),
-        keys.get("headLayers") if keys.get("head") else None,
-        critic,
-    )
+    """The kind and shape `_shapeKeys` saved, read back by that kind."""
+    return NetworkSpec(keys["net"], networkFamily(keys["net"]).shapeFrom(keys), critic)
 
 
 def onCpu(weights: dict[str, Any]) -> dict[str, Any]:

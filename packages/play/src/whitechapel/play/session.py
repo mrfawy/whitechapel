@@ -91,7 +91,7 @@ class Session:
         self._suggestions: tuple[tuple[int, int], list[Suggestion]] | None = None  # (played, k), the suggestions
         self._start()
         self.singleNight = singleNight
-        self.rng = random.Random(seed)
+        self.rng = random.Random(self.seed)  # the policies draw from the session's seed too
         self.policies: dict[Side, Policy] = {side: policy for side, policy in given.items() if policy is not None}
         for policy in self.policies.values():
             policy.startEpisode(self.rng)

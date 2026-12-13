@@ -25,6 +25,15 @@ def test_registry_players_are_unique_per_side_and_a_failed_insert_rolls_back(tmp
     assert [p.name for p in r.players(ToySide.runner)] == ["random", "greedy"]
 
 
+def test_a_failed_benchmark_match_rolls_back_and_the_registry_stays_usable(tmp_path):
+    r = Registry(paths.registryPath(tmp_path))
+    opponent = r.addPlayer(ToySide.runner, PlayerKind.bot, "greedy")
+    with pytest.raises(IntegrityError):  # a benchmark needs a name
+        r.addBenchmarkMatch(ToySide.chaser, cast(Any, None), opponent.id, games=10, wins=8, seed=1)
+    r.addBenchmarkMatch(ToySide.chaser, "oracle", opponent.id, games=10, wins=8, seed=1)  # still usable
+    assert [(m.name, m.wins) for m in r.benchmarkMatches(ToySide.chaser, "oracle")] == [("oracle", 8)]
+
+
 def test_registry_adds_and_gets_players(tmp_path):
     r = Registry(paths.registryPath(tmp_path))
     bot = r.addPlayer(ToySide.runner, PlayerKind.bot, "greedy")

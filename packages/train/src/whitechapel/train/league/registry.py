@@ -124,7 +124,7 @@ class Registry:
         """A match of the side's benchmark (its config's) against a player of the other side."""
         match = BenchmarkMatch(side=side.value, name=name, opponentId=opponent, games=games, wins=wins, seed=seed)
         self.session.add(match)
-        self.session.commit()
+        self._commit()
 
     def latestBenchmark(self, side: Side) -> str | None:
         """The side's benchmark that played last (the config's now, once it has

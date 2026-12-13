@@ -580,3 +580,14 @@ def test_suggestions_follow_an_undo(tmp_path):
     s.play(moves(s)[1])
     tips = [(t.label, t.probability) for t in s.suggestions()]
     assert tips == [(t.label, t.probability) for t in upToOfficerTwo(1).suggestions()]
+
+
+def test_a_session_without_a_seed_replays_from_the_seed_it_reports():
+    # its policies draw from that seed too, so a game watched without one can be played again
+    def watched(seed: int | None) -> tuple[Session, list[Command]]:
+        jack, police = makePolicy(GAME, Side.jack, "evasive"), makePolicy(GAME, Side.police, "heuristic")
+        session = Session(Seat.policy, Seat.policy, jack, police, seed)
+        return session, session.advance(limit=60)
+
+    first, moves = watched(None)
+    assert watched(first.seed)[1] == moves

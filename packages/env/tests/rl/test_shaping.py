@@ -5,13 +5,13 @@ import random
 import numpy as np
 import pytest
 
+from whitechapel.core.policy_registry import registeredPolicy
 from whitechapel.core.testing.present import present
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.rl.encoding import PRIVILEGED
 from whitechapel.env.rl.env import WhitechapelEnv
-from whitechapel.env.rl.policies import make
 from whitechapel.env.rl.potentials import Potentials
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.shaping import (
@@ -31,7 +31,7 @@ def gf():
 
 def playRandomly(env, seed: int, onDecision=None) -> dict:
     """A whole game with random legal actions; the total reward per side."""
-    random = (make(Side.jack, "random"), make(Side.police, "random"))
+    random = (registeredPolicy(Side.jack, "random"), registeredPolicy(Side.police, "random"))
     game = playWholeGame(env, *random, seed, onTurn=lambda env, side: onDecision and onDecision(side))
     return game.rewards
 
@@ -167,6 +167,27 @@ def test_police_distance_shaping_telescopes(gf):  # R5: with gamma=1, total shap
     total = playRandomly(env, seed=7, onDecision=recordFirstPolicePotential)
     assert total[Side.police] == pytest.approx(-first["phi"], abs=1e-6)
     assert total[Side.jack] == 0.0
+
+
+def test_by_default_a_game_the_police_lose_totals_negative_for_them():
+    # R5: gamma 1 for the police, so a game's shaping adds up to -phi(first decision), above -1 in practice
+    first = {}
+
+    def recordFirstPolicePotential(env, side):
+        if side == Side.police and "phi" not in first:
+            first["phi"] = env.potentials(Side.police, env.game)
+
+    assert RewardConfig().gamma(Side.police) == 1.0 and RewardConfig().policeDistance == 0.0
+    outcomes = []
+    for seed in (3, 4):  # the heuristic police lose the first and win the second
+        first.clear()
+        env = WhitechapelEnv(singleNight=False)
+        jack, police = registeredPolicy(Side.jack, "evasive"), registeredPolicy(Side.police, "heuristic")
+        game = playWholeGame(env, jack, police, seed, recordFirstPolicePotential)
+        outcome = 1.0 if game.winner == Side.police else -1.0
+        assert game.rewards[Side.police] == pytest.approx(outcome - first["phi"], abs=1e-6)
+        outcomes.append((outcome, game.rewards[Side.police]))
+    assert [(outcome, total > 0) for outcome, total in outcomes] == [(-1.0, False), (1.0, True)]
 
 
 # ---------- the critic's distance fields ----------

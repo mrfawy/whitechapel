@@ -4,6 +4,7 @@ import pytest
 
 from whitechapel.agents.paths import ROOT, portable
 from whitechapel.core.metrics import WIN
+from whitechapel.core.policy_registry import registeredPolicy
 from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_game import CATCH
 from whitechapel.toy.toy_side import ToySide
@@ -12,8 +13,9 @@ from whitechapel.train.league.match_job import MatchJob
 
 
 def test_matches_are_reproducible():
-    a = matches.play(GAME, GAME.bot(ToySide.runner, "greedy"), GAME.bot(ToySide.chaser, "random"), games=3, seed=7)
-    b = matches.play(GAME, GAME.bot(ToySide.runner, "greedy"), GAME.bot(ToySide.chaser, "random"), games=3, seed=7)
+    runner, chaser = registeredPolicy(ToySide.runner, "greedy"), registeredPolicy(ToySide.chaser, "random")
+    a = matches.play(GAME, runner, chaser, games=3, seed=7)
+    b = matches.play(GAME, runner, chaser, games=3, seed=7)
     assert a == b and a.games == 3 and 0 <= a.winsOf(ToySide.runner) <= 3
     assert a.winsOf(ToySide.runner) + a.winsOf(ToySide.chaser) == 3 and a.hits.get(CATCH, 0) <= a.winsOf(ToySide.chaser)
     assert a.rate(WIN, ToySide.runner) == a.winsOf(ToySide.runner) / 3
@@ -31,8 +33,9 @@ def test_a_pairing_always_gets_the_same_seed():
 
 
 def test_a_match_is_the_games_first_side_against_its_second():
+    chaser, runner = registeredPolicy(ToySide.chaser, "random"), registeredPolicy(ToySide.runner, "random")
     with pytest.raises(ValueError, match="a match is runner against chaser"):
-        matches.play(GAME, GAME.bot(ToySide.chaser, "random"), GAME.bot(ToySide.runner, "random"), games=1, seed=1)
+        matches.play(GAME, chaser, runner, games=1, seed=1)
 
 
 def test_matches_in_worker_processes_give_the_same_results_as_one_by_one():
@@ -44,7 +47,8 @@ def test_matches_in_worker_processes_give_the_same_results_as_one_by_one():
     oneByOne = dict(matches.playJobs(GAME, jobs, workers=1))
     parallel = dict(matches.playJobs(GAME, jobs, workers=3))
     assert parallel == oneByOne and set(parallel) == set(jobs)
-    expected = matches.play(GAME, GAME.bot(ToySide.runner, "greedy"), GAME.bot(ToySide.chaser, "random"), 2, 7)
+    runner, chaser = registeredPolicy(ToySide.runner, "greedy"), registeredPolicy(ToySide.chaser, "random")
+    expected = matches.play(GAME, runner, chaser, 2, 7)
     assert oneByOne[jobs[0]] == expected
 
 

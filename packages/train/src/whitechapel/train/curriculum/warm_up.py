@@ -3,13 +3,14 @@ from whitechapel.core.game import Game
 from whitechapel.core.side import Side
 from whitechapel.train.curriculum.curriculum import Curriculum
 from whitechapel.train.curriculum.stages import warmUpStage
-from whitechapel.train.imports import importsBySide
+from whitechapel.train.side_roles import SideRoles
 
 
-def warmUp(game: Game, name: str, networks: dict[Side, NetworkSpec], imports: list[str], seed: int = 0) -> None:
+def warmUp(
+    game: Game, name: str, networks: dict[Side, NetworkSpec], roles: dict[str, SideRoles], seed: int = 0
+) -> None:
     """Warm-up `name` (doc/rl-review.md R6.6) for each side in `networks`, in
-    their order: a new network of that shape copies the side's import, or its
-    sensible bot without one. A side done before is kept."""
-    bySide = importsBySide(game, imports)
+    their order: a new network of that shape copies the side's teacher, against
+    the other side's pool. A side done before is kept."""
     for side, network in networks.items():
-        Curriculum(game, name, side, warmUpStage(game, side).withImports(side, bySide), network, seed).run()
+        Curriculum(game, name, side, warmUpStage(game, side, roles), network, seed).run()

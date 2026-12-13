@@ -6,6 +6,7 @@ from pettingzoo.test import api_test
 
 from packages.env.tests.jack_moves import JackMove
 from packages.env.tests.rl.scripted_policy import ScriptedPolicy
+from whitechapel.core.policy_registry import registeredPolicy
 from whitechapel.core.testing.present import present
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from whitechapel.env.components.track.move_kind import MoveKind
@@ -13,7 +14,6 @@ from whitechapel.env.rl.encoding import JACK_MOVE_KINDS, JACK_SPOT_FEATURES
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
-from whitechapel.env.rl.policies import make
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whole_game import playWholeGame
@@ -28,8 +28,8 @@ def env():
 def play(env, seed, jack=None, police=None):
     """Play one episode; a side's policy is random unless given as a rule (env, legal) -> action.
     The game's (actions, total rewards, outcome and winner)."""
-    jackPolicy = ScriptedPolicy(Side.jack, jack) if jack else make(Side.jack, "random")
-    policePolicy = ScriptedPolicy(Side.police, police) if police else make(Side.police, "random")
+    jackPolicy = ScriptedPolicy(Side.jack, jack) if jack else registeredPolicy(Side.jack, "random")
+    policePolicy = ScriptedPolicy(Side.police, police) if police else registeredPolicy(Side.police, "random")
     return playWholeGame(env, jackPolicy, policePolicy, seed)
 
 

@@ -18,10 +18,10 @@ from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.models import PlayerKind, Role
 from whitechapel.train.league.progress import (
     CATEGORIES,
+    boundsRows,
     exploitability,
     nashByCategory,
     nashRows,
-    referenceStrength,
     strengthPoints,
     summary,
 )
@@ -34,9 +34,8 @@ CATEGORY_COLORS = ["tab:gray", "tab:green", "tab:blue", "tab:red", "tab:orange"]
 
 def strengthFigure(game: Game, registry: Registry, side: Side) -> Figure:
     """Is the main getting stronger? Each snapshot's win rate against a fixed
-    pool (the other side's bots and imports), by the generation it joined: the
-    mains as a line with its 95% band, the exploiters as markers (hollow once
-    pruned), the side's sensible bot as the reference line."""
+    pool (the other side's pool), by the generation it joined: the mains as a
+    line with its 95% band, the exploiters as markers (hollow once pruned)."""
     figure = Figure(figsize=(8.0, 4.5))
     ax = figure.add_subplot()
     points = strengthPoints(game, registry, side)
@@ -52,15 +51,46 @@ def strengthFigure(game: Game, registry: Registry, side: Side) -> Figure:
             face = color if p.active else "none"
             label = role.value if k == 0 else None
             ax.plot(p.generation, p.rate, marker=marker, color=color, markerfacecolor=face, linestyle="", label=label)
-    reference = referenceStrength(game, registry, side)
-    if reference is not None:
-        ax.axhline(reference, color="grey", linestyle="--", label=f"{game.referenceBot(side)} bot")
-    ax.set_title(f"{side.value}: win rate against the {side.opponent.value} bots and imports (rises while it learns)")
+    ax.set_title(f"{side.value}: win rate against the {side.opponent.value} pool (rises while it learns)")
     ax.set_xlabel("generation it joined")
     ax.set_ylabel("win rate")
     ax.set_ylim(-0.02, 1.02)
     ax.grid(alpha=0.3)
     ax.legend(loc="best", fontsize="small")
+    figure.tight_layout()
+    return figure
+
+
+def boundsFigure(registry: Registry, side: Side) -> Figure:
+    """How close is the side to the best it could play? Per generation, its main
+    against the other side's Nash mix, between the best of its own pool (the
+    lower line: what its sensible scripted players and earlier picks reach) and
+    its benchmark (the upper line: a player that knows what the side can't, so
+    very strong, though not perfect)."""
+    figure = Figure(figsize=(8.0, 4.5))
+    ax = figure.add_subplot()
+    rows = boundsRows(registry, side)
+
+    def line(rates: list[tuple[int, float | None]]) -> tuple[list[int], list[float]]:
+        points = [(g, r) for g, r in rates if r is not None]
+        return [g for g, _ in points], [r for _, r in points]
+
+    x, y = line([(g, main) for g, main, _, _ in rows])
+    if x:
+        ax.plot(x, y, color="tab:blue", marker="o", label="main")
+    x, y = line([(g, best) for g, _, best, _ in rows])
+    if x:
+        ax.plot(x, y, color="grey", linestyle="--", label="best of its pool (lower line)")
+    x, y = line([(g, benchmark) for g, _, _, benchmark in rows])
+    if x:
+        ax.plot(x, y, color="black", linestyle="--", label="benchmark (upper line)")
+    ax.set_title(f"{side.value}: against the {side.opponent.value} Nash mix, between its pool and its benchmark")
+    ax.set_xlabel("generation")
+    ax.set_ylabel("win rate")
+    ax.set_ylim(-0.02, 1.02)
+    ax.grid(alpha=0.3)
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(loc="best", fontsize="small")
     figure.tight_layout()
     return figure
 
@@ -91,8 +121,8 @@ def exploitabilityFigure(game: Game, registry: Registry) -> Figure:
 
 def nashByRoleFigure(registry: Registry, side: Side) -> Figure:
     """Who carries the equilibrium? The side's Nash mix each generation ended
-    with, summed by bots, imports and each role: the networks should take over
-    from the bots and imports."""
+    with, summed by the pool's bots and checkpoints and each role: the networks
+    should take over from the pool."""
     figure = Figure(figsize=(8.0, 4.0))
     ax = figure.add_subplot()
     rows = nashByCategory(registry, side)
@@ -164,7 +194,8 @@ def _label(player) -> str:
 
 def progressFigures(game: Game, registry: Registry) -> dict[str, Figure]:
     """Every progress plot by name, the most telling first."""
-    figures = {f"{side.value}_strength": strengthFigure(game, registry, side) for side in game.sides}
+    figures = {f"{side.value}_bounds": boundsFigure(registry, side) for side in game.sides}
+    figures |= {f"{side.value}_strength": strengthFigure(game, registry, side) for side in game.sides}
     figures["exploitability"] = exploitabilityFigure(game, registry)
     figures |= {f"{side.value}_nash_by_role": nashByRoleFigure(registry, side) for side in game.sides}
     figures |= {f"{side.value}_nash_mix": nashMixFigure(registry, side) for side in game.sides}

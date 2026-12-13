@@ -75,7 +75,7 @@ class LeagueCurves:
             if exploits[side] is not None:
                 w.add_scalar(f"psro/{side.value}_exploitability", exploits[side], g)
             point = strength(self.game, registry, totals, main)
-            if point.games:  # the fixed pool: the other side's bots and imports
+            if point.games:  # the fixed pool: the other side's pool
                 w.add_scalar(f"strength/{side.value}_main", point.rate, g)
             self._exploiters(registry, g, side)
         found = [gain for gain in exploits.values() if gain is not None]

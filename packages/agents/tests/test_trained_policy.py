@@ -7,6 +7,7 @@ from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkKind, NetworkSpec
 from whitechapel.agents.trained_policy import TrainedPolicy
 from whitechapel.core.play_episode import playEpisode
+from whitechapel.core.policy_registry import registeredPolicy
 from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_side import ToySide
 
@@ -23,6 +24,6 @@ def test_checkpoint_round_trip_plays_legal_moves(tmp_path):
     assert isinstance(runner, TrainedPolicy) and not runner.reads
     with pytest.raises(ValueError, match="plays runner"):
         agents.makePolicy(GAME, ToySide.chaser, str(path))
-    chaser = GAME.bot(ToySide.chaser, "random")
+    chaser = registeredPolicy(ToySide.chaser, "random")
     episode = playEpisode(env, {ToySide.runner: runner, ToySide.chaser: chaser}, seed=4)  # the env refuses illegal ones
     assert episode.actions and GAME.episodeEnd(env.infos[ToySide.runner]).winner in ToySide

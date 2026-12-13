@@ -17,7 +17,7 @@ def pruned(
     equilibrium mix go: outside it now (`weights`) and at the start of each of
     the recent generations (`recentMixes`, by player id; a player missing from a
     mix wasn't in the population yet), since one solve of noisy matches can
-    leave a useful player out once. Never a `protected` one (the imports, the
+    leave a useful player out once. Never a `protected` one (the pool's checkpoints, the
     latest main, each exploiter's latest snapshot). While too few have settled
     out, the side keeps more than maxNetworks."""
 

@@ -51,7 +51,7 @@ def test_the_repos_network_select_config_is_a_selection():
     assert "gnn2x64h64" in [c.network.name for c in loaded.of(Side.police)]
     settings = (loaded.games, loaded.epsilon, loaded.finalists, loaded.dropAfter, loaded.stableRounds)
     assert settings == (100, 0.2, 2, 2, 2)
-    assert len(loaded.imports) == 2
+    assert all(loaded.roles[side.value].teacher and loaded.roles[side.value].pool for side in GAME.sides)
     # srv's memory: one run at a time, since two 256-wide police learners ran it out
     assert (loaded.parallel, loaded.envs) == (1, 4)
 

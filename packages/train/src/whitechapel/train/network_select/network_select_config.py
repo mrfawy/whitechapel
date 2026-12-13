@@ -1,8 +1,9 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from whitechapel.core.side import Side
 from whitechapel.train.network_select.candidate import Candidate
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.side_roles import SideRoles
 
 MATRIX_SEED = 90_000_000  # the payoff matrix's games: the same for every pairing in every round
 
@@ -12,9 +13,9 @@ class NetworkSelectConfig:
     """One network selection (train/network_select/): the game's sides, its
     candidates and the protocol they share.
 
-    imports: earlier networks; a side's import is its candidates' teacher in
-    the warm-up (its bot without one), the other side's joins the teacher's
-    opponents, as in a league's warm-up. seed: the master seed every other seed
+    roles: each side's teacher and pool, by side value (train/side_roles.py):
+    a side's candidates copy its teacher in the warm-up, from the teacher's
+    games against the other side's pool, as in a league's warm-up. seed: the master seed every other seed
     comes from. games: per pairing of the payoff matrix. budget: the decisions
     every candidate still in trains each round, so that all have the same
     experience whenever they are compared. epsilon: the share of each side's
@@ -29,7 +30,7 @@ class NetworkSelectConfig:
     name: str
     sides: tuple[Side, Side]  # the game's, in its order
     candidates: tuple[Candidate, ...]
-    imports: tuple[str, ...] = ()
+    roles: dict[str, SideRoles] = field(default_factory=dict)
     seed: int = 0
     games: int = 40
     budget: int = 50_000

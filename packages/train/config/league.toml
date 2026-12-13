@@ -16,20 +16,40 @@ generations = 10  # then it stops; fast1 learned for 9
 curriculum = "copy-fast1-gnn2x128h128"  # the warm-up: training/curricula/<name>/; a made one keeps its networks' shapes
 parallel-runs = 1  # one run at a time: a 128-wide learner needs most of srv's 15 GB
 envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room for the league itself
-# fast1's picks: the warm-up's teachers, and players in the population
-imports = ["training/leagues/fast1/deploy/jack.pt", "training/leagues/fast1/deploy/police.pt"]
-
-# each side's budgets, in decisions per training run: a main's, and an exploiter's (each role).
-# From the rest of generation 6 on, Jack's are 0: after 5 generations Jack learned and the police
-# didn't, so Jack's runs train nothing and only the police learns (doc/rl-review.md, "Where we are").
-# The police's exploiters train 100k: fast1's 50k exploiters seldom beat the mains, and these networks
-# are 4 times as wide.
+# Each side's table, [jack] and [police]: its roles and its budgets.
+#
+# The roles name policies: a registered scripted policy by name (evasive, heuristic, random, ...;
+# make train ARGS=--help lists them), or a checkpoint .pt.
+#   teacher    what the side's new network copies in the warm-up, from the teacher's games against
+#              the other side's pool. Used when the warm-up is made; a made warm-up is kept.
+#   pool       the side's fixed pool: in the population from the league's start and never pruned.
+#              The other side's first opponents, the yardstick its mains are measured against (the
+#              strength plots), and the lower line of this side's bounds plot. Set when the league
+#              starts: a running league keeps its population.
+#   benchmark  what the side is measured against and never plays: it meets every player of the
+#              other side once, and is the upper line of this side's bounds plot. Any time.
+# The budgets are decisions per training run: a main's (main-budget), and each exploiter's
+# (exploiter-budget). 0 trains nothing: the side's runs, evaluations and snapshots go on, its
+# weights never change.
+#
+# fast3's teachers and pools as it started: fast1's picks teach, and join the bots in the pools.
+# From the rest of generation 6 on, Jack's budgets are 0: after 5 generations Jack learned and the
+# police didn't, so only the police learns (doc/rl-review.md, "Where we are"). The police's main
+# trains 450k: a police game is about 290 decisions to Jack's 33, so 150k gave it about 520 games a
+# run to Jack's 4,600. Its exploiters train 100k: fast1's 50k exploiters seldom beat the mains, and
+# these networks are 4 times as wide. The police's benchmark is the cheater, which knows where Jack
+# is and hides: the ceiling the police is measured against.
 [jack]
+teacher = "training/leagues/fast1/deploy/jack.pt"
+pool = ["evasive", "random", "shortest_path", "wander", "training/leagues/fast1/deploy/jack.pt"]
 main-budget = 0
 exploiter-budget = 0
 
 [police]
-main-budget = 150_000
+teacher = "training/leagues/fast1/deploy/police.pt"
+pool = ["heuristic", "random", "training/leagues/fast1/deploy/police.pt"]
+benchmark = "cheater"
+main-budget = 450_000
 exploiter-budget = 100_000
 
 # the warm-up's new networks, per side its actor (which plays) and its critic (which

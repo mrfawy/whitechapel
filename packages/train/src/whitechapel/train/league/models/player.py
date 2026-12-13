@@ -25,8 +25,8 @@ class Player(Base):
     name: Mapped[str]  # a bot's policy name, or the training run
     path: Mapped[str | None]  # checkpoint (networks only)
     parentId: Mapped[int | None] = mapped_column(ForeignKey("players.id"))  # trained from
-    generation: Mapped[int | None]  # the generation that produced it (bots and imports: none)
-    role: Mapped[Role | None]  # main, main exploiter or league exploiter (bots and imports: none)
+    generation: Mapped[int | None]  # the generation that produced it (the pool: none)
+    role: Mapped[Role | None]  # main, main exploiter or league exploiter (the pool: none)
     rating: Mapped[float] = mapped_column(default=0.0)
     weight: Mapped[float] = mapped_column(default=0.0)
     games: Mapped[int] = mapped_column(default=0)

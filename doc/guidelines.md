@@ -6,7 +6,7 @@ How code in this repository is written. Every change follows them, so the code s
 
 - `make lint` gives 0 errors and 0 warnings (ruff lint and format, pyright).
 - `make test` passes (`make test-fast` while working; CI runs both lint and tests on every pull request).
-- `make test-env` passes when a change touches `core` or `env`: they install alone in other projects, without torch, with the newest dependencies they allow (CI runs it on Python 3.11 to 3.13).
+- `make test-env` passes when a change touches `core` or `env`: each runs with only its own dependencies, without torch or the trainer (CI runs it on Python 3.11 to 3.13).
 - Work happens on a feature branch, merged into `dev` through a pull request.
 
 ## Layout
@@ -32,7 +32,7 @@ How code in this repository is written. Every change follows them, so the code s
   - **The engine stands alone:** `env` depends on `core` only, so the game and its environment run without torch, a client or the trainer.
   - `agents` depends on `core` only; `play` on `env` and `core`, and takes its policies ready made.
   - `ui` and `api` present: `ui` depends on `play`, `env`, `agents` and `core`; `api` on `play` and `env`. Presentation (JSON for the web client, colours, labels) lives in the package that presents; what every client shows alike (the officers' colours, the labels) is in `play`.
-- **The trainer and the networks know no game.** `train` depends on `agents` and `core`, and like `agents` reaches a game only through the protocols in `core` (`Game`, `Side`, `Policy`, `RewardSettings`, and `GraphSpec` for graph networks: Whitechapel's graph is `env/rl/graph.py`). A game registers itself by name in the `whitechapel.games` entry-point group of its `pyproject.toml` (`whitechapel`, `toy`), and every training command names its game (`--game`, the `game` key of its config; `<module>:<class>` works too). A Whitechapel fact the trainer needs (a bot's name, the warm-up's teachers, a metric) is a `Game` method, not a literal in `train`.
+- **The trainer and the networks know no game.** `train` depends on `agents` and `core`, and like `agents` reaches a game only through the protocols in `core` (`Game`, `Side`, `Policy`, `RewardSettings`, and `GraphSpec` for graph networks: Whitechapel's graph is `env/rl/graph.py`). A game registers itself by name in the `whitechapel.games` entry-point group of its `pyproject.toml` (`whitechapel`, `toy`), and every training command names its game (`--game`, the `game` key of its config; `<module>:<class>` works too). A Whitechapel fact the trainer needs (a metric, how its warm-up records) is a `Game` method, not a literal in `train`. Scripted policies register themselves by side and name (`core/policy_registry.py`), and which ones a league copies, plays or measures against is in its config (each side's teacher, pool and benchmark), never in `train`.
 - **Tests mirror the source layout** (`env/components/graph/board.py` is tested in `packages/env/tests/components/graph/`).
 - **The trainer's and the networks' tests play the toy game** (`whitechapel.toy`), never Whitechapel, and Whitechapel's tests use neither `train` nor `agents`; the few tests that check them together are in `tests/integration/` at the root.
 - **No programs embedded in strings** (no Python source passed to `python -c`, no SQL text). A script is its own file (tests run theirs from `packages/train/tests/scripts/`).

@@ -1,5 +1,6 @@
 import random
 
+from whitechapel.core.policy_registry import registerPolicy
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.rl.game_facts import hideoutSpot, jackSpot
 from whitechapel.env.rl.policies import board
@@ -9,12 +10,13 @@ from whitechapel.env.rl.policies.jack.shortest_path import ShortestPathJack, hom
 from whitechapel.env.rl.side import Side
 
 
+@registerPolicy(Side.jack, "wander")
 class WanderJack(Policy):
     """Random normal moves while he has moves to spare, then straight home: a Jack
     who hides where he's going. `slack`: spare moves he keeps in reserve."""
 
-    def __init__(self, slack: int = 0):
-        super().__init__(Side.jack)
+    def __init__(self, side: Side = Side.jack, slack: int = 0):
+        super().__init__(side)
         self.slack = slack
 
     def act(self, env: GameView, rng: random.Random) -> int:

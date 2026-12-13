@@ -1,5 +1,5 @@
 """The warm-up (train/curriculum/, doc/rl-review.md R6.6): per side, a new
-network copies the side's sensible bot."""
+network copies the side's teacher, from its games against the other side's pool."""
 
 from pathlib import Path
 
@@ -19,9 +19,12 @@ from whitechapel.train.curriculum.progress import warmupProgress
 from whitechapel.train.curriculum.stages import warmUpStage
 from whitechapel.train.imitation.imitation_result import ImitationResult
 from whitechapel.train.imitation.imitation_stage import ImitationStage
+from whitechapel.train.side_roles import SideRoles
 
 SMALL = NetworkSpec(hidden=8, layers=1)
-WARM_UP = {side: warmUpStage(GAME, side) for side in GAME.sides}
+# each side copies its greedy bot, from its games against the other side's pool
+ROLES = {side.value: SideRoles(teacher="greedy", pool=("greedy", "random")) for side in GAME.sides}
+WARM_UP = {side: warmUpStage(GAME, side, ROLES) for side in GAME.sides}
 
 
 class FakeImitator:
@@ -77,53 +80,51 @@ def test_the_warm_up_progress_says_which_sides_are_done(tmp_path):
 def test_the_command_line_makes_the_runners_network_then_the_chasers(monkeypatch):
     runs = []
     monkeypatch.setattr(warm_up, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
-    cli.main([*GAME_OPTION, "--name", "warm1", "--actor-net", "gnn", "--actor-layers", "2", "--actor-hidden", "32"])
+    roles = [f"--{side.value}-{role}" for side in ToySide for role in ("teacher", "pool")]
+    given = [arg for flag in roles for arg in (flag, "greedy", *(("random",) if flag.endswith("pool") else ()))]
+    network = ["--actor-net", "gnn", "--actor-layers", "2", "--actor-hidden", "32"]
+    cli.main([*GAME_OPTION, "--name", "warm1", *network, *given])
     assert all(isinstance(r[0], ToyGame) for r in runs)  # the game --game names
     assert [r[1:4] for r in runs] == [("warm1", side, WARM_UP[side]) for side in ToySide]
     assert runs[0][4] == NetworkSpec(hidden=32, layers=2)
     runs.clear()
-    cli.main([*GAME_OPTION, "--name", "p", "--side", "chaser"])
+    cli.main([*GAME_OPTION, "--name", "p", "--side", "chaser", *given])
     assert [r[2] for r in runs] == [ToySide.chaser]
 
 
-def test_the_command_line_hands_each_side_its_import_as_teacher(monkeypatch, tmp_path):
+def test_the_command_line_hands_each_side_its_teacher_and_the_other_sides_pool(monkeypatch, tmp_path):
     runner = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "runner.pt", ToySide.runner))
     chaser = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "chaser.pt", ToySide.chaser))
     runs = []
     monkeypatch.setattr(warm_up, "Curriculum", lambda *a, **k: type("Run", (), {"run": lambda self: runs.append(a)})())
-    cli.main([*GAME_OPTION, "--name", "w2", "--side", "chaser", "--imports", runner, chaser])
+    roles = ["--chaser-teacher", chaser, "--runner-pool", "greedy", runner]
+    cli.main([*GAME_OPTION, "--name", "w2", "--side", "chaser", *roles])
     [(_, _, side, stage, *_)] = runs
-    assert side == ToySide.chaser and stage == WARM_UP[ToySide.chaser].withImports(
-        ToySide.chaser, {ToySide.runner: [runner], ToySide.chaser: [chaser]}
-    )
+    assert side == ToySide.chaser and (stage.teacher, stage.opponents) == (chaser, ("greedy", runner))
 
 
-def test_a_sides_import_is_its_teacher_and_the_other_sides_imports_its_opponents():
-    imports: dict[AnySide, list[str]] = {
-        ToySide.runner: ["training/leagues/fast1/deploy/runner.pt"],
-        ToySide.chaser: ["fast1/deploy/chaser.pt"],
+def test_a_side_copies_its_teacher_from_its_games_against_the_other_sides_pool():
+    roles = {
+        "runner": SideRoles(pool=("greedy", "training/leagues/fast1/deploy/runner.pt")),
+        "chaser": SideRoles(teacher="fast1/deploy/chaser.pt"),
     }
-    chaser = WARM_UP[ToySide.chaser].withImports(ToySide.chaser, imports)
+    chaser = warmUpStage(GAME, ToySide.chaser, roles)
     assert (chaser.name, chaser.teacher) == ("imitate-import-fast1-chaser", "fast1/deploy/chaser.pt")
-    assert chaser.opponents == (*WARM_UP[ToySide.chaser].opponents, "training/leagues/fast1/deploy/runner.pt")
-    assert (chaser.decisions, chaser.keep) == (WARM_UP[ToySide.chaser].decisions, WARM_UP[ToySide.chaser].keep)
+    assert chaser.opponents == ("greedy", "training/leagues/fast1/deploy/runner.pt")
+    recording = GAME.warmUp(ToySide.chaser)  # how much the game says to record
+    assert (chaser.decisions, chaser.keep) == (recording.decisions, recording.keep)
 
 
-def test_without_an_import_of_its_side_the_bot_stays_the_teacher():
-    runner = WARM_UP[ToySide.runner].withImports(ToySide.runner, {ToySide.runner: [], ToySide.chaser: ["c.pt"]})
-    assert (runner.name, runner.teacher) == ("imitate-greedy", "greedy")
-    assert runner.opponents == ("greedy", "random", "c.pt")
-    assert WARM_UP[ToySide.runner].withImports(ToySide.runner, {}) == WARM_UP[ToySide.runner]
-
-
-def test_a_side_has_at_most_one_teacher():
-    with pytest.raises(ValueError, match="one chaser import can be the teacher, not 2"):
-        WARM_UP[ToySide.chaser].withImports(ToySide.chaser, {ToySide.chaser: ["a.pt", "b.pt"]})
+def test_a_warm_up_needs_the_sides_teacher_and_the_other_sides_pool():
+    with pytest.raises(ValueError, match=r"needs a chaser teacher: set teacher in the \[chaser\] table"):
+        warmUpStage(GAME, ToySide.chaser, {"runner": SideRoles(pool=("greedy",))})
+    with pytest.raises(ValueError, match=r"set pool in the \[runner\] table"):
+        warmUpStage(GAME, ToySide.chaser, {"chaser": SideRoles(teacher="greedy")})
 
 
 def test_the_verdict_names_an_imported_teacher_by_its_league(tmp_path):
-    imports: dict[AnySide, list[str]] = {ToySide.chaser: ["training/leagues/fast1/deploy/chaser.pt"]}
-    stage = WARM_UP[ToySide.chaser].withImports(ToySide.chaser, imports)
+    roles = {**ROLES, "chaser": SideRoles(teacher="training/leagues/fast1/deploy/chaser.pt")}
+    stage = warmUpStage(GAME, ToySide.chaser, roles)
     imitator = FakeImitator(0.9, 0.95)
     c = Curriculum(GAME, "w2", ToySide.chaser, stage, SMALL, imitator=imitator, root=tmp_path / "curricula")
     c.run()
@@ -131,11 +132,3 @@ def test_the_verdict_names_an_imported_teacher_by_its_league(tmp_path):
         "imitate-import-fast1-chaser: PASSED, 90% against greedy, random "
         "(import-fast1-chaser 95%, pass at 80% of it), its moves 75% of the time\n"
     )
-
-
-def test_each_side_copies_the_teacher_its_game_names():
-    for side in GAME.sides:
-        warmUp = GAME.warmUp(side)
-        stage = WARM_UP[side]
-        assert (stage.name, stage.teacher) == (f"imitate-{warmUp.teacher}", warmUp.teacher)
-        assert (stage.opponents, stage.decisions, stage.keep) == (warmUp.opponents, warmUp.decisions, warmUp.keep)

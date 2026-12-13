@@ -5,6 +5,7 @@ import pytest
 from packages.train.tests.league.fakes import FakeTrainer
 from packages.train.tests.league.helpers import (
     GAME,
+    POOLS,
     exploitersBeatTheMains,
     networkVsBots,
     newLeague,
@@ -32,10 +33,10 @@ def test_tensorboard_records_the_league_curves(tmp_path):
     expected = {"league/value"}
     for side in ToySide:
         expected |= {f"league/{side.value}_population", f"league/{side.value}_support"}
-        expected |= {f"bots/{side.value}_{name}_rating" for name in GAME.bots(side)}
+        expected |= {f"bots/{side.value}_{name}_rating" for name in POOLS[side]}
         expected |= {f"train/{side.value}_{role.tag}_{rate}" for role in Role for rate in ("rate", "random_rate")}
         expected |= {f"main/{side.value}_rating", f"main/{side.value}_worst_case"}
-        expected |= {f"yardstick/{side.value}_vs_{name}" for name in GAME.bots(side.opponent)}
+        expected |= {f"yardstick/{side.value}_vs_{name}" for name in POOLS[side.opponent]}
         expected |= {f"psro/{side.value}_main_gain", f"exploit/{side.value}_league_exploiter_vs_mix"}
         expected |= {f"psro/{side.value}_exploitability", f"strength/{side.value}_main"}
         expected |= {
@@ -78,7 +79,7 @@ def test_tensorboard_records_the_league_curves(tmp_path):
     gains = [table.gain(present(r.latestChampion(side)), r.startMix(2)) for side in ToySide]
     assert [last(f"psro/{side.value}_main_gain") for side in ToySide] == pytest.approx(gains, abs=1e-6)
     assert [e.step for e in events.Scalars("psro/nash_conv")] == [1, 2]
-    assert all(last(f"yardstick/chaser_vs_{name}") == pytest.approx(0.8) for name in GAME.bots(ToySide.runner))
+    assert all(last(f"yardstick/chaser_vs_{name}") == pytest.approx(0.8) for name in POOLS[ToySide.runner])
     # against the fixed pool (the other side's bots): the runner 80%, 30% and 30%; the chaser holds every runner
     # bot to 20%
     assert last("strength/runner_main") == pytest.approx(1.4 / 3) and last("strength/chaser_main") == pytest.approx(0.8)

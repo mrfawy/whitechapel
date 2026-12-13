@@ -5,18 +5,21 @@ import random
 import numpy as np
 import pytest
 
-from packages.env.tests.rl.whitechapel import GAME
 from whitechapel.core.policy import Policy as AnyPolicy
+from whitechapel.core.policy_registry import registeredNames, registeredPolicy, registerPolicy
 from whitechapel.env.rl.env import WhitechapelEnv
+from whitechapel.env.rl.game_facts import jackSpot
 from whitechapel.env.rl.outcome import Outcome
-from whitechapel.env.rl.policies import REGISTRY, Policy, names
+from whitechapel.env.rl.police_action_kind import PoliceActionKind
+from whitechapel.env.rl.policies import Policy
+from whitechapel.env.rl.policies.police.heuristic import HeuristicPolice
 from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whole_game import playWholeGame
 
 
 def makePolicy(side: Side, name: str) -> AnyPolicy:
-    return GAME.bot(side, name)
+    return registeredPolicy(side, name)
 
 
 def play(jack, police, seed, singleNight=True, onJackTurn=None) -> WhitechapelEnv:
@@ -31,7 +34,7 @@ def play(jack, police, seed, singleNight=True, onJackTurn=None) -> WhitechapelEn
     return env
 
 
-@pytest.mark.parametrize("side,name", [(s, n) for s in REGISTRY for n in names(s)])
+@pytest.mark.parametrize("side,name", [(s, n) for s in Side for n in registeredNames(s)])
 def test_every_policy_implements_the_interface_and_plays_legal_whole_games(side, name):
     policy = makePolicy(side, name)
     assert isinstance(policy, Policy) and policy.side == side
@@ -50,7 +53,8 @@ def test_unknown_policy_names_the_choices():
 
 def test_only_policies_that_read_the_belief_say_so():
     assert makePolicy(Side.police, "heuristic").reads == {BELIEF}
-    assert not any(makePolicy(s, n).reads for s in REGISTRY for n in names(s) if (s, n) != (Side.police, "heuristic"))
+    others = [(s, n) for s in Side for n in registeredNames(s) if (s, n) != (Side.police, "heuristic")]
+    assert not any(makePolicy(s, n).reads for s, n in others)
 
 
 def test_shortest_path_jack_never_moves_away_from_home():
@@ -143,3 +147,41 @@ def test_heuristic_police_catch_more_than_random_police():
 
     # whole games: the heuristic police's hideout belief narrows night after night
     assert arrests("heuristic") > arrests("random") + 0.3
+
+
+# ---------- the cheating police: a benchmark, never a player ----------
+
+
+def test_every_scripted_policy_registers_by_side_and_name():
+    assert registeredNames(Side.jack) == ["evasive", "random", "shortest_path", "wander"]
+    assert registeredNames(Side.police) == ["cheater", "heuristic", "random"]
+    with pytest.raises(ValueError, match="already registered"):
+        registerPolicy(Side.police, "heuristic")(HeuristicPolice)  # a name answers to one policy
+
+
+def test_the_cheater_plays_legal_whole_games_and_never_arrests_an_empty_spot():
+    arrests = []
+
+    def checkArrests(env, side):
+        if side != Side.police:
+            return
+        action = cheater.act(env, random.Random(0))  # its choice here, as it will make it
+        if env.encoding.policeActionKind(action) == PoliceActionKind.arrest:
+            arrests.append(env.encoding.policeTarget(action) == jackSpot(env.game))
+
+    cheater = makePolicy(Side.police, "cheater")
+    for seed in range(3):  # the env refuses an illegal action
+        env = WhitechapelEnv(singleNight=False)
+        game = playWholeGame(env, makePolicy(Side.jack, "evasive"), cheater, seed, checkArrests)
+        assert game.winner in (Side.jack, Side.police)
+    assert arrests and all(arrests)  # every arrest it makes is of Jack
+
+
+@pytest.mark.slow
+def test_the_cheater_beats_the_heuristic_police():
+    def policeWins(police):
+        jack = makePolicy(Side.jack, "evasive")
+        envs = [play(jack, makePolicy(Side.police, police), 500 + s, singleNight=False) for s in range(20)]
+        return np.mean([e.infos[Side.jack]["winner"] == Side.police for e in envs])
+
+    assert policeWins("cheater") > policeWins("heuristic") + 0.1

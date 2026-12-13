@@ -64,9 +64,12 @@ class League:
          the snapshot joins, and the learner resets with `leagueResetChance`
       5. every pair that hasn't met plays a match; prune each side towards
          `maxNetworks` networks (only those outside the Nash mix for
-         `pruneAfter` generations, lowest rated first; never the bots, the
-         imports, the latest main or either exploiter's latest snapshot); solve again
-      6. the results so far: the deployment pick to deploy/ and, with
+         `pruneAfter` generations, lowest rated first; never the pools,
+         the latest main or either exploiter's latest snapshot); solve again
+      6. each side's benchmark (its config's, measured against and never a
+         player) plays every player of the other side it hasn't met, `poolGames`
+         games each: the bounds plot's upper line, for every generation
+      7. the results so far: the deployment pick to deploy/ and, with
          `progressPlots`, the report (plots, summary and standings) to report/
     Each side has its own budgets, a main's and an exploiter's run: a side
     whose task is harder can get more, and a budget of 0 freezes a side (its
@@ -110,25 +113,31 @@ class League:
     # ---------- bootstrap ----------
 
     def bootstrap(self):
-        """Fill a new registry: the bots, the imported networks, and a match
-        between every pair. Resumable: an interrupted bootstrap adds what's
-        missing and plays only the pairs that haven't met."""
+        """Fill a new registry: each side's pool (scripted policies by name, and
+        checkpoints, which the league copies), and a match between every pair.
+        Resumable: an interrupted bootstrap adds what's missing and plays only
+        the pairs that haven't met. A started league keeps its population: a
+        pool changed later doesn't change it."""
         if self.registry.flag("bootstrapped"):
             return
         known = {(p.side, p.name) for p in self.registry.players(activeOnly=False)}
         for side in self.game.sides:
-            for name in self.game.bots(side):
+            for spec in self.config.role(side).pool:
+                if not spec.endswith(".pt"):
+                    self.makePolicy(side, spec)  # a name nothing registered fails here, not in a match
+                    if (side.value, spec) not in known:
+                        self.registry.addPlayer(side, PlayerKind.bot, spec)
+                    continue
+                path = checkpointPath(spec)
+                plays = Checkpoint.load(path).side
+                if plays != side.value:
+                    raise ValueError(f"{spec} plays {plays}, not {side.value}: it can't be in the {side.value} pool")
+                name = importName(path)
                 if (side.value, name) not in known:
-                    self.registry.addPlayer(side, PlayerKind.bot, name)
-        for spec in self.config.imports:
-            path = checkpointPath(spec)
-            side = self.game.side(Checkpoint.load(path).side)
-            name = importName(path)
-            if (side.value, name) not in known:
-                copy = self.config.importsFolder / f"{name}.pt"  # the league keeps its own
-                copy.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(path, copy)
-                self.registry.addPlayer(side, PlayerKind.network, name, path=portable(copy))
+                    copy = self.config.importsFolder / f"{name}.pt"  # the league keeps its own
+                    copy.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(path, copy)
+                    self.registry.addPlayer(side, PlayerKind.network, name, path=portable(copy))
         log.info(f"bootstrap: a match between every {self.first.value} and every {self.second.value} player")
         self._playMissing()
         self._solveAndStore()
@@ -180,6 +189,7 @@ class League:
         for side in self.game.sides:
             self._prune(side, self._solveAndStore(), generation)
         equilibrium = self._solveAndStore()
+        self._playBenchmarks()
         self.registry.finishGeneration(generation.id, equilibrium.value)
         log.info(f"generation {generation.id} done: {self.first.value}'s equilibrium win rate {equilibrium.value:.0%}")
         log.info(standings(self.registry, self.game.sides))
@@ -499,7 +509,7 @@ class League:
 
     def _playPool(self):
         """More games for every active main against each player of its fixed
-        pool (the other side's bots and imports), up to `poolGames` each: its
+        pool (the other side's pool), up to `poolGames` each: its
         strength, the progress plots' main line, is measured on them."""
         pairs = []
         for side in self.game.sides:
@@ -507,6 +517,30 @@ class League:
                 if main.role == Role.main:
                     pairs += [(main, o) if side == self.first else (o, main) for o in pool(self.registry, side)]
         self._topUp(pairs, self.config.poolGames, "mains against their fixed pool")
+
+    def _playBenchmarks(self):
+        """Each side's benchmark against every active player of the other side it
+        hasn't met, `poolGames` games each, recorded as each is played: its rate
+        against any generation's Nash mix comes from these."""
+        if self.config.poolGames <= 0:
+            return
+        for side in self.game.sides:
+            name = self.config.role(side).benchmark
+            if name is None:
+                continue
+            met = {m.opponentId for m in self.registry.benchmarkMatches(side, name)}
+            jobs = {}
+            for o in self.registry.players(side.opponent):
+                if o.id not in met:
+                    specs = (name, o.spec) if side == self.first else (o.spec, name)
+                    jobs[MatchJob(*specs, self.config.poolGames, matches.benchmarkSeed(o.id))] = o
+            if jobs:
+                log.info(f"the {side.value} benchmark {name} against {len(jobs)} {side.opponent.value} players")
+            for job, res in self.playMatches(self.game, list(jobs), self.config.envs):
+                opponent = jobs[job]
+                wins = res.winsOf(side)
+                self.registry.addBenchmarkMatch(side, name, opponent.id, res.games, wins, job.seed)
+                log.info(f"  {name} vs {opponent.name}: {side.value} won {wins}/{res.games}")
 
     def _topUp(self, pairs: list[tuple[Player, Player]], games: int, what: str):
         """Play each (first side, second side) pair up to `games` games in all,
@@ -547,8 +581,8 @@ class League:
         either exploiter's latest snapshot."""
         networks = [p for p in self.registry.players(side) if p.kind == PlayerKind.network]
         latest = (self.registry.latestChampion(side, role) for role in Role)
-        imports = (p for p in networks if p.role is None)  # with the bots, the fixed pool progress is measured against
-        protected = {p.id for p in latest if p is not None} | {p.id for p in imports}
+        poolNetworks = (p for p in networks if p.role is None)  # the pool's checkpoints: never pruned
+        protected = {p.id for p in latest if p is not None} | {p.id for p in poolNetworks}
         weights, ratings = equilibrium.weights[side.value], equilibrium.ratings[side.value]
         recent = [self.registry.startMix(g) for g in range(generation.id, generation.id - self.config.pruneAfter, -1)]
         for p in pruned(networks, protected, weights, ratings, recent, self.config.maxNetworks):

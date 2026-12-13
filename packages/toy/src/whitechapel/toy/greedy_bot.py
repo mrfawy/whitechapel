@@ -1,11 +1,14 @@
 import random
 
+from whitechapel.core.policy_registry import registerPolicy
 from whitechapel.toy.toy_board import DISTANCES
 from whitechapel.toy.toy_bot import ToyBot
 from whitechapel.toy.toy_env import ToyEnv
 from whitechapel.toy.toy_side import ToySide
 
 
+@registerPolicy(ToySide.runner, "greedy")
+@registerPolicy(ToySide.chaser, "greedy")
 class GreedyBot(ToyBot):
     """A shortest path: the runner's home, the chaser's runner; ties drawn from `rng`."""
 

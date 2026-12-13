@@ -5,6 +5,7 @@ from typing import Any
 from whitechapel.core.side import Side
 from whitechapel.train import paths
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.side_roles import SideRoles
 from whitechapel.train.train_config import TrainConfig
 
 MAIN_BUDGET = 150_000  # decisions per main's run: the main is what gets deployed, so it gets most of the training
@@ -39,24 +40,26 @@ class LeagueConfig:
         60, "games a pair plays in all once both players are in the Nash mix (the mix is solved on those pairs)"
     )
     poolGames: int = option(
-        100, "games a main plays in all against each player of its fixed pool (the other side's bots and imports)"
+        100,
+        "games a main plays in all against each player of its fixed pool (the other side's pool), and the side's "
+        "benchmark against each player of the other side",
     )
     maxNetworks: int = option(
         20,
-        "networks kept per side (bots, imports, the latest main and each exploiter's latest snapshot are never pruned)",
+        "networks kept per side (the pool, the latest main and each exploiter's latest snapshot are never pruned)",
     )
     pruneAfter: int = option(
         3, "only a network outside the Nash mix now and at the start of this many generations is pruned"
     )
     seed: int = option(0, "base seed")
-    imports: list[str] = option(
-        None, "checkpoints that join the population when the league starts (any shape)", factory=list
-    )
     # decisions per training run, by side value: a main's and an exploiter's (the command line's
     # --<side>-main-budget and --<side>-exploiter-budget, a pair per side of the game). 0 trains
     # nothing: the side's runs, evaluations and snapshots go on, its weights never change
     mainBudgets: dict[str, int] = field(default_factory=dict)
     exploiterBudgets: dict[str, int] = field(default_factory=dict)
+    # each side's teacher, pool and benchmark, by side value (train/side_roles.py; the command
+    # line's --<side>-teacher, --<side>-pool and --<side>-benchmark, the [<side>] table of the file)
+    roles: dict[str, SideRoles] = field(default_factory=dict)
     # every learner starts from its side's base network and every reset returns to it: the
     # warm-up's, by side value (the command line's --base-<side>, one option per side of the game)
     bases: dict[str, str] = field(default_factory=dict)
@@ -103,8 +106,13 @@ class LeagueConfig:
         """The league's own copy of the side's base network (base/<side>.pt)."""
         return self.folder / "base" / f"{side.value}.pt"
 
+    def role(self, side: Side) -> SideRoles:
+        """The side's teacher, pool and benchmark (none set: none)."""
+        return self.roles.get(side.value, SideRoles())
+
     @property
     def importsFolder(self) -> Path:
+        """The league's own copies of the checkpoints in the sides' pools."""
         return self.folder / "imports"
 
     @property

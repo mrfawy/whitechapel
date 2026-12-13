@@ -1,26 +1,51 @@
-"""A new league: the bots, the imports and their first matches (League.bootstrap)."""
+"""A new league: each side's pool (bots by name, checkpoints) and their first matches (League.bootstrap)."""
 
 import pytest
 import torch
 
 from packages.train.tests.league.fakes import FakeMatches
-from packages.train.tests.league.helpers import GAME, networks, newLeague, penniesScore, saveCheckpoint, weightsNow
+from packages.train.tests.league.helpers import (
+    GAME,
+    POOLS,
+    networks,
+    newLeague,
+    penniesScore,
+    saveCheckpoint,
+    weightsNow,
+)
 from whitechapel.agents import makePolicy
 from whitechapel.agents.paths import portable
 from whitechapel.core.testing.present import present
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.league import matches
 from whitechapel.train.league.models import PlayerKind
+from whitechapel.train.side_roles import SideRoles
 
 
-def test_bootstrap_adds_every_bot_of_both_sides(tmp_path):
+def test_bootstrap_adds_each_sides_pool_and_only_it(tmp_path):
     lg = newLeague(tmp_path)
     lg.bootstrap()
     r = lg.registry
     for side in ToySide:
-        assert [p.name for p in r.players(side)] == GAME.bots(side)
+        assert [p.name for p in r.players(side)] == POOLS[side]
         assert all(p.kind == PlayerKind.bot and p.path is None for p in r.players(side))
     assert r.flag("bootstrapped")
+
+
+def test_a_pool_is_the_configs_registered_but_unlisted_policies_stay_out(tmp_path):
+    roles = {"runner": SideRoles(pool=("greedy",)), "chaser": SideRoles(pool=("tracker", "random"))}
+    lg = newLeague(tmp_path, roles=roles)
+    lg.bootstrap()
+    assert [p.name for p in lg.registry.players(ToySide.runner)] == ["greedy"]  # random is registered, not listed
+    assert [p.name for p in lg.registry.players(ToySide.chaser)] == ["tracker", "random"]
+
+
+def test_a_pool_refuses_a_name_nothing_registered_and_a_checkpoint_of_the_other_side(tmp_path):
+    with pytest.raises(ValueError, match="no runner policy 'nope'"):
+        newLeague(tmp_path / "a", roles={"runner": SideRoles(pool=("nope",))}).bootstrap()
+    chaser = str(saveCheckpoint(tmp_path / "seeds" / "chaser.pt", ToySide.chaser))
+    with pytest.raises(ValueError, match="plays chaser, not runner"):
+        newLeague(tmp_path / "b", roles={"runner": SideRoles(pool=(chaser,))}).bootstrap()
 
 
 def test_bootstrap_plays_every_pair_once_and_solves(tmp_path):

@@ -8,8 +8,8 @@ import random
 
 import numpy as np
 
+from whitechapel.core.policy_registry import registeredPolicy
 from whitechapel.env.rl.env import WhitechapelEnv
-from whitechapel.env.rl.policies import make
 from whitechapel.env.rl.side import Side
 
 GAMES = [  # (seed, Jack, police): whole games, the belief on where the police read it
@@ -31,7 +31,7 @@ def digest(value, h) -> None:
 
 
 def replay(seed: int, jack: str, police: str) -> dict:
-    jackPolicy, policePolicy = make(Side.jack, jack), make(Side.police, police)
+    jackPolicy, policePolicy = registeredPolicy(Side.jack, jack), registeredPolicy(Side.police, police)
     env = WhitechapelEnv(policeBelief=True)
     env.reset(seed=seed)
     rng = random.Random(seed)

@@ -1,4 +1,5 @@
 from whitechapel.core.graph_spec import GraphSpec
+from whitechapel.core.load_game import registerGame
 from whitechapel.core.metrics import WIN
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
@@ -15,6 +16,7 @@ WARM_UPS = {
 }
 
 
+@registerGame
 class ToyGame:
     """The toy chase as the trainer sees it (core.game.Game): episodes "short"
     and "full", learners measured by their win rate or the catch rate. The

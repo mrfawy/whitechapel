@@ -22,7 +22,7 @@ optional part of the env that one of its bots also reads.
     turns.py           observeTurn: an observation at a side's turn
 """
 
-# importing the toy registers its bots by name (core/policy_registry.py)
-from whitechapel.toy import greedy_bot, oracle_bot, random_bot, tracker_bot
+# the toy's plugin (core/plugins.py): importing it registers the game and its bots by name
+from whitechapel.toy import greedy_bot, oracle_bot, random_bot, toy_game, tracker_bot
 
-__all__ = ["greedy_bot", "oracle_bot", "random_bot", "tracker_bot"]
+__all__ = ["greedy_bot", "oracle_bot", "random_bot", "toy_game", "tracker_bot"]

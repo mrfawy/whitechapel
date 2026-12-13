@@ -4,7 +4,7 @@ from whitechapel.core.config_arguments import knownWithConfig
 from whitechapel.core.game import Game
 from whitechapel.core.load_game import loadGame
 
-GAME_HELP = 'the game to train: a registered name ("whitechapel", "toy") or "<module>:<class>"'
+GAME_HELP = "the game to train, by the name its plugin registers it under (e.g. whitechapel)"
 
 
 def gameOf(argv: list[str] | None, description: str | None = None) -> Game:

@@ -15,6 +15,8 @@ Nothing here imports the game, torch or the trainer.
       turn_based_env.py    TurnBasedEnv: every game's environment, the rules left to the game
       observation_keys.py  the keys an observation and an episode's end are read by
       play_episode.py      playEpisode: one episode between two policies
-      load_game.py         loadGame: a game named in a config file
+      registry.py          Registry: plugins of one kind, registered by a decorator
+      plugins.py           loadPlugins: the installed plugin packages, imported once
+      load_game.py         registerGame, loadGame: games by name
       config_arguments.py  a command's options read from a TOML file
 """

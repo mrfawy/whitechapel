@@ -1,38 +1,24 @@
-import importlib
-from importlib.metadata import entry_points
+"""Games by name: a game class registers itself under its `name`
+(`@registerGame` on the class), and a command names it (--game, a config
+file's `game` key). The game's package is a plugin (core/plugins.py)."""
+
+from collections.abc import Callable
+from typing import TypeVar
 
 from whitechapel.core.game import Game
+from whitechapel.core.registry import Registry
 
-GAMES_GROUP = "whitechapel.games"  # the entry-point group a package registers its games in
+GAMES: Registry[str, Callable[[], Game]] = Registry("game")
 
-
-def loadGame(spec: str) -> Game:
-    """The game a command trains (config files' `game` key): a name a package
-    registers in the "whitechapel.games" entry-point group ("whitechapel", "toy"),
-    or "<module>:<class>" for a game no package registers. The class is imported
-    and made with no arguments."""
-    module, _, name = spec.partition(":")
-    if not name:
-        return loadRegistered(spec)
-    if not module:
-        raise ValueError(f"a game is a registered name or <module>:<class>, not {spec!r}")
-    try:
-        found = getattr(importlib.import_module(module), name)
-    except (ImportError, AttributeError) as e:
-        raise ValueError(f"no game {spec!r}: {e}") from e
-    return found()
+GameClass = TypeVar("GameClass", bound=type)
 
 
-def loadRegistered(name: str) -> Game:
-    """The game a package registers under this name."""
-    registered = entry_points(group=GAMES_GROUP, name=name)
-    if not registered:
-        known = sorted(e.name for e in entry_points(group=GAMES_GROUP))
-        raise ValueError(f"no game {name!r}: the registered games are {known}")
-    if len(registered) > 1:
-        raise ValueError(f"game {name!r} is registered by several packages: {[e.value for e in registered]}")
-    try:
-        found = next(iter(registered)).load()
-    except (ImportError, AttributeError) as e:
-        raise ValueError(f"no game {name!r}: {e}") from e
-    return found()
+def registerGame(cls: GameClass) -> GameClass:
+    """A class decorator: the game is registered under its `name` (and made with no arguments)."""
+    GAMES.register(cls.name)(cls)
+    return cls
+
+
+def loadGame(name: str) -> Game:
+    """The game registered as `name`, made new."""
+    return GAMES.get(name)()

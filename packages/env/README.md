@@ -13,4 +13,4 @@ observation = env.observe(side)  # {"observation": node tables and globals, "act
 
 The two agents are Jack and the police (one agent for the five officers, in turn). Illegal actions raise. The options (rewards and shaping, the belief tracker) are in the module's docstring; the design is in the repository's `doc/rl-review.md`.
 
-The scripted policies are in `whitechapel.env.rl.policies`. For the trainer (`whitechapel-train`), the game is `whitechapel.env.rl.whitechapel_game.WhitechapelGame`, registered as `whitechapel` in the `whitechapel.games` entry points.
+The scripted policies are in `whitechapel.env.rl.policies`. For the trainer (`whitechapel-train`), the package is a plugin (`whitechapel.env.rl` in the `whitechapel.plugins` entry points): importing it registers the game, `WhitechapelGame`, as `whitechapel`, and its scripted policies by name.

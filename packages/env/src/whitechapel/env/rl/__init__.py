@@ -1,6 +1,7 @@
-"""The game as a learning environment (PettingZoo). Importing it registers the
-game's scripted policies by name (env/rl/policies/, core/policy_registry.py)."""
+"""The game as a learning environment (PettingZoo), and Whitechapel's plugin
+(core/plugins.py): importing it registers the game (whitechapel_game.py) and its
+scripted policies (policies/) by name."""
 
-from whitechapel.env.rl import policies
+from whitechapel.env.rl import policies, whitechapel_game
 
-__all__ = ["policies"]
+__all__ = ["policies", "whitechapel_game"]

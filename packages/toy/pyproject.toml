@@ -11,8 +11,8 @@ dependencies = [
 ]
 
 # the game, by name, for the trainer's tests (core/load_game.py)
-[project.entry-points."whitechapel.games"]
-toy = "whitechapel.toy.toy_game:ToyGame"
+[project.entry-points."whitechapel.plugins"]
+toy = "whitechapel.toy"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]

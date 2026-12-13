@@ -10,7 +10,7 @@
 
 # fast3: fast1's picks go on, both sides on twice the network the selection arch-3 chose
 # (doc/rl-review.md, "Where we are")
-game = "whitechapel"  # the game to train: a registered name or <module>:<class> (core/load_game.py)
+game = "whitechapel"  # the game to train, by the name it registers (core/load_game.py)
 name = "fast3"
 generations = 10  # then it stops; fast1 learned for 9
 curriculum = "copy-fast1-gnn2x128h128"  # the warm-up: training/curricula/<name>/; a made one keeps its networks' shapes

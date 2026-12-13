@@ -69,7 +69,3 @@ def test_every_reward_weight_and_discount_is_an_option():
 
 def test_the_config_files_name_loads_the_game():
     assert isinstance(loadGame("whitechapel"), WhitechapelGame)
-
-
-def test_its_module_and_class_load_the_game():
-    assert isinstance(loadGame("whitechapel.env.rl.whitechapel_game:WhitechapelGame"), WhitechapelGame)

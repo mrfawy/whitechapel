@@ -7,6 +7,8 @@ FSM (`Game`); this module only translates between the FSM and RL:
   - rewards: the outcome, plus shaping from `env/rl/potentials.py` and its shapers in `env/rl/shaping/`
     (R5), weighted by `env/rl/reward_config.py`; the outcome and shaping parts are in `infos[agent]`
   - illegal actions raise ValueError (fail loudly, never silently)
+  - the PettingZoo bookkeeping, the outcome reward and the shaping between a
+    side's own decisions are TurnBasedEnv's (core/turn_based_env.py)
   - a game longer than MAX_STEPS raises RuntimeError: it can't happen under the
     rules, so it would be a bug (S3)
 
@@ -27,10 +29,13 @@ Options:
 
 import random
 from collections.abc import Sequence
+from typing import Any
 
+import numpy as np
 from gymnasium import spaces
-from pettingzoo import AECEnv
 
+from whitechapel.core.episode_end import EpisodeEnd
+from whitechapel.core.turn_based_env import TurnBasedEnv
 from whitechapel.env.commands.command import Command
 from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.fsm.game_end_state import GameEndState
@@ -45,6 +50,7 @@ from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.shaping import Shaper
 from whitechapel.env.rl.side import Side
 
+ARREST = "arrest"  # the game's own metric: the share of games that end in Jack's arrest
 MAX_STEPS = 3000  # a full game needs at most ~1,600 steps
 
 OUTCOMES = {
@@ -54,8 +60,8 @@ OUTCOMES = {
 }
 
 
-class WhitechapelEnv(AECEnv):
-    metadata = {"name": "whitechapel_v0", "render_modes": [], "is_parallelizable": False}
+class WhitechapelEnv(TurnBasedEnv[Side]):
+    metadata = {**TurnBasedEnv.metadata, "name": "whitechapel_v0"}
 
     def __init__(
         self,
@@ -65,19 +71,18 @@ class WhitechapelEnv(AECEnv):
         policeBelief: bool = True,
         shapers: Sequence[Shaper] | None = None,
     ):
-        super().__init__()
         if render_mode is not None:
             raise ValueError(f"render_mode {render_mode!r}: the env draws nothing (None); watch a game with make play")
-        self.render_mode = render_mode
-        self.policeBelief = policeBelief
         if rewardConfig is None:
             rewardConfig = RewardConfig() if policeBelief else RewardConfig().withoutBelief()
-        self.singleNight = singleNight
+        super().__init__((Side.jack, Side.police), rewardConfig)
         self.rewardConfig = rewardConfig
-        self.possible_agents = [Side.jack, Side.police]
+        self.policeBelief = policeBelief
+        self.singleNight = singleNight
         self._game: Game | None = None  # the game in play, from the first reset on
         # each game's seed when a reset gives none: drawn from the stream the last seeded reset started
         self.seeds = random.Random()
+        self.steps = 0
         probe = Game()  # only to size the spaces from the board
         self.encoding = Encoding(probe.graphFacade)
         self.potentials = (
@@ -101,90 +106,36 @@ class WhitechapelEnv(AECEnv):
             raise RuntimeError("no game yet: reset the env first")
         return self._game
 
-    # ---------- AEC API ----------
+    # ---------- the rules (TurnBasedEnv): the game FSM's ----------
 
-    def reset(self, seed: int | None = None, options: dict | None = None):
+    def newGame(self, seed: int | None) -> None:
         if seed is not None:
             self.seeds.seed(seed)
         gameSeed = seed if seed is not None else self.seeds.randrange(2**31)
         self._game = Game(seed=gameSeed, belief=self.policeBelief)
-        self.agents = self.possible_agents[:]
-        self.rewards = dict.fromkeys(self.agents, 0.0)
-        self._cumulative_rewards = dict.fromkeys(self.agents, 0.0)
-        self.terminations = dict.fromkeys(self.agents, False)
-        self.truncations = dict.fromkeys(self.agents, False)
-        self.infos = {a: {} for a in self.agents}
         self.steps = 0
-        self.lastPhi: dict[str, float] = {}  # potential at each agent's last decision
-        self.agent_selection = self._sideToMove()
 
-    def observe(self, agent: Side):
-        obs = (
-            self.encoding.jackObservation(self.game)
-            if agent == Side.jack
-            else self.encoding.policeObservation(self.game)
-        )
-        legal = self._legal() if agent == self.agent_selection and not self._over() else {}
-        return {"observation": obs, "action_mask": self.encoding.mask(agent, legal)}
+    def sideToMove(self) -> Side:
+        return Side.jack if activeActor(self.game).actorType == ActorType.jack else Side.police
 
-    def step(self, action):
-        agent = self.agent_selection
-        if self.terminations[agent] or self.truncations[agent]:
-            self._was_dead_step(action)
-            return
-        self._cumulative_rewards[agent] = 0.0
-        cmd = self._legal().get(int(action))
+    def legalActions(self) -> list[int]:
+        """Legal actions of the side to move, without building an observation."""
+        return sorted(self._legal())
+
+    def apply(self, action: int) -> None:
+        cmd = self._legal().get(action)
         if cmd is None:
-            raise ValueError(f"illegal action {action} for {agent}")
-
-        self.lastPhi[agent] = self.potentials(agent, self.game)
+            raise ValueError(f"illegal action {action} for {self.agent_selection}")
         self.game.fsm.processCmd(cmd, activeActor(self.game))
         self.steps += 1
         if self.steps > MAX_STEPS:
             raise RuntimeError(f"bug: game still running after {MAX_STEPS} steps")
 
-        self._clear_rewards()
-        self.infos = {a: {} for a in self.agents}
-        if self._over():
-            self._finish()
-        else:
-            nxt = self._sideToMove()
-            self._shape(nxt, self.rewardConfig.gamma(nxt) * self.potentials(nxt, self.game))
-            self.agent_selection = nxt
-        self._accumulate_rewards()
-
-    def render(self) -> None:
-        """Nothing to draw (render_mode is None)."""
-
-    def close(self):
-        """Nothing to release: the env has no window."""
-
-    def legalActions(self):
-        """Legal actions of the side to move, without building an observation."""
-        return sorted(self._legal())
-
-    # ---------- helpers ----------
-
-    def _sideToMove(self) -> Side:
-        return Side.jack if activeActor(self.game).actorType == ActorType.jack else Side.police
-
-    def _legal(self) -> dict[int, Command]:
-        cmds = currentState(self.game).getAvailableCommands(activeActor(self.game))
-        return self.encoding.legalActions(self.agent_selection, cmds)
-
-    def _over(self) -> bool:
-        if self.game.getStatus() != GameStatus.IN_PROGRESS:
-            return True
-        return self.singleNight and self.game.trackingFacade.getNight() > 0
-
-    def _shape(self, agent: Side, phiNow: float):
-        """Potential-based shaping between this agent's consecutive decisions."""
-        if agent in self.lastPhi:
-            shaping = phiNow - self.lastPhi[agent]
-            self.rewards[agent] += shaping
-            self.infos[agent]["shaping"] = shaping
-
-    def _finish(self):
+    def ended(self) -> tuple[EpisodeEnd, dict[str, Any]] | None:
+        """How the game ended, with its `Outcome` in the info ("outcome"); a
+        single night ends when Jack gets home (S4)."""
+        if not self._over():
+            return None
         state = currentState(self.game)
         if self.game.getStatus() == GameStatus.IN_PROGRESS:  # single night: Jack got home
             outcome = Outcome.JACK_ESCAPED_NIGHT
@@ -195,11 +146,27 @@ class WhitechapelEnv(AECEnv):
         if outcome.jackWon != (self.game.getStatus() != GameStatus.JACK_LOST):
             raise RuntimeError(f"bug: outcome {outcome.name} contradicts {self.game.getStatus()}")
         winner = Side.jack if outcome.jackWon else Side.police
-        for a in self.agents:
-            win = a == winner
-            self.rewards[a] = self.rewardConfig.outcome * (1.0 if win else -1.0)
-            self.infos[a]["outcome_reward"] = self.rewards[a]
-            self._shape(a, 0.0)  # potentials are 0 at the end
-            self.infos[a]["outcome"] = outcome
-            self.infos[a]["winner"] = winner
-            self.terminations[a] = True
+        hits = frozenset({ARREST}) if outcome == Outcome.JACK_ARRESTED else frozenset()
+        return EpisodeEnd(winner, hits), {"outcome": outcome}
+
+    def observation(self, side: Side) -> dict:
+        if side == Side.jack:
+            return self.encoding.jackObservation(self.game)
+        return self.encoding.policeObservation(self.game)
+
+    def mask(self, side: Side, legal: list[int]) -> np.ndarray:
+        return self.encoding.mask(side, legal)
+
+    def potential(self, side: Side) -> float:
+        return self.potentials(side, self.game)
+
+    # ---------- helpers ----------
+
+    def _legal(self) -> dict[int, Command]:
+        cmds = currentState(self.game).getAvailableCommands(activeActor(self.game))
+        return self.encoding.legalActions(self.sideToMove(), cmds)
+
+    def _over(self) -> bool:
+        if self.game.getStatus() != GameStatus.IN_PROGRESS:
+            return True
+        return self.singleNight and self.game.trackingFacade.getNight() > 0

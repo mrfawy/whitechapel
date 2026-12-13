@@ -5,6 +5,7 @@ import random
 import numpy as np
 import pytest
 
+from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.core.policy import Policy as AnyPolicy
 from whitechapel.core.policy_registry import registeredNames, registeredPolicy, registerPolicy
 from whitechapel.env.rl.env import WhitechapelEnv
@@ -43,7 +44,7 @@ def test_every_policy_implements_the_interface_and_plays_legal_whole_games(side,
         mine, theirs = makePolicy(side, name), makePolicy(other, "random")
         jack, police = (mine, theirs) if side == Side.jack else (theirs, mine)
         env = play(jack, police, seed, singleNight=False)
-        assert env.infos[Side.jack]["winner"] in (Side.jack, Side.police)
+        assert env.infos[Side.jack][EPISODE_END].winner in (Side.jack, Side.police)
 
 
 def test_unknown_policy_names_the_choices():
@@ -76,7 +77,7 @@ def test_scripted_jacks_beat_random_jack():
     wins = {}
     for name in ("random", "shortest_path"):
         envs = [play(makePolicy(Side.jack, name), makePolicy(Side.police, "random"), s) for s in range(20)]
-        wins[name] = np.mean([e.infos[Side.jack]["winner"] == Side.jack for e in envs])
+        wins[name] = np.mean([e.infos[Side.jack][EPISODE_END].winner == Side.jack for e in envs])
     assert wins["shortest_path"] > wins["random"] + 0.3
 
 
@@ -182,6 +183,6 @@ def test_the_cheater_beats_the_heuristic_police():
     def policeWins(police):
         jack = makePolicy(Side.jack, "evasive")
         envs = [play(jack, makePolicy(Side.police, police), 500 + s, singleNight=False) for s in range(20)]
-        return np.mean([e.infos[Side.jack]["winner"] == Side.police for e in envs])
+        return np.mean([e.infos[Side.jack][EPISODE_END].winner == Side.police for e in envs])
 
     assert policeWins("cheater") > policeWins("heuristic") + 0.1

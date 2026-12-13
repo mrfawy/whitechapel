@@ -12,6 +12,11 @@ class RewardSettings(Protocol):
 
     __dataclass_fields__: ClassVar[dict[str, Field[Any]]]  # a dataclass: its options are its fields
 
+    @property
+    def outcome(self) -> float:
+        """+- this to the winner and the loser at the end of an episode."""
+        ...
+
     def gamma(self, side: Side) -> float:
         """The side's discount, for its returns."""
         ...

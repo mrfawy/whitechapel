@@ -3,6 +3,7 @@ tests play them."""
 
 from collections.abc import Callable
 
+from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.core.play_episode import playEpisode
 from whitechapel.core.policy import Policy
 from whitechapel.env.rl.env import WhitechapelEnv
@@ -23,4 +24,4 @@ def playWholeGame(
     `onTurn(env, side)` runs before each decision, e.g. to inspect the game."""
     played = playEpisode(env, {Side.jack: jack, Side.police: police}, seed, onTurn)
     end = env.infos[Side.jack]
-    return PlayedGame(played.actions, played.rewards, end["outcome"], end["winner"])
+    return PlayedGame(played.actions, played.rewards, end["outcome"], end[EPISODE_END].winner)

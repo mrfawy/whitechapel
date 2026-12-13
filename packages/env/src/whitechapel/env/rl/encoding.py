@@ -17,13 +17,16 @@ The feature-name lists below only size the observation spaces and name the
 columns for readers; the real column order is the order the observation methods
 stack them in (`np.stack`, `np.concatenate`), kept equal to the lists. That
 order, the action order and both privileged orders (agents/networks: `flatten` sorts
-the privileged keys, `nodeInputs` takes them in PRIVILEGED's order) are baked
+the privileged keys, `nodeInputs` takes them in PRIVILEGED_FIELDS' order) are baked
 into every trained network's weights: never reorder them.
 """
+
+from collections.abc import Collection
 
 import numpy as np
 from gymnasium import spaces
 
+from whitechapel.core.observation_keys import ACTION_MASK, OBSERVATION, PRIVILEGED
 from whitechapel.env.commands.command import Command
 from whitechapel.env.commands.jack_commands import (
     DeclareEscape,
@@ -97,7 +100,7 @@ POLICE_GLOBALS = (
     + [f"jack_last_move_{k.value}" for k in MoveKind]
 )
 # the police critic's hidden truth, one value per spot (R5): never the actor's input
-PRIVILEGED = [
+PRIVILEGED_FIELDS = [
     "jack_location",
     "hideout",
     "jack_distance",
@@ -190,7 +193,7 @@ class Encoding:
         encode = self.jackAction if agent == Side.jack else self.policeAction
         return {encode(c): c for c in cmds}
 
-    def mask(self, agent: Side, legal: dict[int, Command]) -> np.ndarray:
+    def mask(self, agent: Side, legal: Collection[int]) -> np.ndarray:
         m = np.zeros(self.nJack if agent == Side.jack else self.nPolice, np.int8)
         m[list(legal)] = 1
         return m
@@ -214,13 +217,13 @@ class Encoding:
                 "spots": box(self.S, len(POLICE_SPOT_FEATURES)),
                 "crossings": box(self.C, len(POLICE_CROSSING_FEATURES)),
                 "globals": box(len(POLICE_GLOBALS)),
-                "privileged": spaces.Dict({k: box(self.S) for k in PRIVILEGED}),
+                PRIVILEGED: spaces.Dict({k: box(self.S) for k in PRIVILEGED_FIELDS}),
             }
             n = self.nPolice
         return spaces.Dict(
             {
-                "observation": spaces.Dict(obs),
-                "action_mask": spaces.Box(0, 1, (n,), np.int8),
+                OBSERVATION: spaces.Dict(obs),
+                ACTION_MASK: spaces.Box(0, 1, (n,), np.int8),
             }
         )
 
@@ -305,7 +308,7 @@ class Encoding:
                 [night, resources, self._phase(state), self._oneHot(active, len(OFFICERS)), self._lastMove(tf)]
             ),
             # hidden truth, for the police critic only (R5); never the actor's input
-            "privileged": self._privileged(tf),
+            PRIVILEGED: self._privileged(tf),
         }
 
     @staticmethod

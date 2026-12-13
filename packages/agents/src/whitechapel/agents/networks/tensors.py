@@ -4,6 +4,7 @@ import numpy as np
 import torch
 
 from whitechapel.core.graph_spec import GraphSpec
+from whitechapel.core.observation_keys import OBSERVATION, PRIVILEGED
 
 MASKED = -1e9  # logit for illegal actions: probability ~0, no NaN in the entropy
 
@@ -32,15 +33,15 @@ def flatKeys(observationSpace, graph: GraphSpec | None) -> tuple[str, ...]:
     part but the privileged one, in the space's order."""
     if graph is not None:
         return (*(t.key for t in graph.nodeTypes), graph.globalsKey)
-    return tuple(k for k in observationSpace["observation"].spaces if k != "privileged")
+    return tuple(k for k in observationSpace[OBSERVATION].spaces if k != PRIVILEGED)
 
 
 def flatten(obs, keys: tuple[str, ...], privileged: bool = False, device: torch.device | None = None) -> torch.Tensor:
     """The observation's parts `keys` (`flatKeys`) -> one vector per sample, on `device`."""
-    o = obs["observation"]
+    o = obs[OBSERVATION]
     parts = [asTensor(o[k], device).flatten(1) for k in keys]
-    if privileged and "privileged" in o:
-        p = o["privileged"]
+    if privileged and PRIVILEGED in o:
+        p = o[PRIVILEGED]
         # sorted keys, gymnasium's Dict order; nodeInputs takes PRIVILEGED's order
         # instead. Both orders are baked into trained weights: keep each as it is.
         parts += [asTensor(p[k], device) for k in sorted(p)]
@@ -49,8 +50,8 @@ def flatten(obs, keys: tuple[str, ...], privileged: bool = False, device: torch.
 
 def inputSize(observationSpace, keys: tuple[str, ...], privileged: bool = False) -> int:
     """The length of `flatten`'s vector for an observation space."""
-    o = observationSpace["observation"]
+    o = observationSpace[OBSERVATION]
     n = sum(int(np.prod(o[k].shape)) for k in keys)
-    if privileged and "privileged" in o.spaces:
-        n += sum(int(np.prod(s.shape)) for s in o["privileged"].spaces.values())
+    if privileged and PRIVILEGED in o.spaces:
+        n += sum(int(np.prod(s.shape)) for s in o[PRIVILEGED].spaces.values())
     return n

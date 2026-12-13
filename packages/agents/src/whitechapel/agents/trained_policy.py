@@ -9,6 +9,7 @@ from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import batch
 from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN, rateKey
+from whitechapel.core.observation_keys import ACTION_MASK
 from whitechapel.core.side import Side
 
 
@@ -57,7 +58,7 @@ class TrainedPolicy:
         """The `k` legal actions the network finds likeliest, with their probabilities."""
         observation = env.observe(self.side)
         probs = self._probabilities(observation)
-        legal = np.flatnonzero(observation["action_mask"])
+        legal = np.flatnonzero(observation[ACTION_MASK])
         best = sorted(legal, key=lambda action: -probs[action])[:k]
         return [(int(action), float(probs[action])) for action in best]
 

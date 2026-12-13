@@ -10,6 +10,7 @@ import torch
 from tianshou.env import SubprocVectorEnv
 
 from whitechapel.core.game import Game
+from whitechapel.core.observation_keys import ACTION_MASK
 from whitechapel.core.policy import Policy
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
@@ -49,6 +50,6 @@ def randomRate(makeEnv: EnvFactory, side: Side, metric: str, episodes: int, seed
         obs, _ = env.reset(seed=seed + episode)
         done = False
         while not done:
-            obs, _, done, _, _ = env.step(rng.choice(np.flatnonzero(obs["action_mask"])))
+            obs, _, done, _, _ = env.step(rng.choice(np.flatnonzero(obs[ACTION_MASK])))
     env.close()
     return env.tally.rate(metric, side)

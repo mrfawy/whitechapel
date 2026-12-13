@@ -8,6 +8,7 @@ import torch
 
 from whitechapel.agents import makePolicy
 from whitechapel.core.game import Game
+from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.core.play_episode import playEpisode
 from whitechapel.core.policy import Policy
 from whitechapel.train.league.match_job import MatchJob
@@ -45,7 +46,7 @@ def play(game: Game, first: Policy, second: Policy, games: int, seed: int) -> Ta
     tally = Tally()
     for g in range(games):
         playEpisode(env, {first.side: first, second.side: second}, seed + g)
-        tally.add(game.episodeEnd(env.infos[first.side]))
+        tally.add(env.infos[first.side][EPISODE_END])
     return tally
 
 

@@ -1,11 +1,9 @@
-from typing import Any, Protocol
+from typing import Protocol
 
-from pettingzoo import AECEnv
-
-from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.graph_spec import GraphSpec
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
+from whitechapel.core.turn_based_env import TurnBasedEnv
 from whitechapel.core.warm_up import WarmUp
 
 
@@ -62,12 +60,9 @@ class Game(Protocol):
         options (core/option.py), which a training command offers and fills in."""
         ...
 
-    def env(self, episode: str, reads: frozenset[str], rewards: RewardSettings | None = None) -> AECEnv:
+    def env(self, episode: str, reads: frozenset[str], rewards: RewardSettings | None = None) -> TurnBasedEnv:
         """A new environment whose episodes are `episode`, running what `reads`
         names (and no more: an optional part costs time), with `rewards`
-        (None: `defaultRewards`)."""
-        ...
-
-    def episodeEnd(self, info: dict[str, Any]) -> EpisodeEnd:
-        """How an episode ended, from a side's info once it is over."""
+        (None: `defaultRewards`). Once an episode is over, each side's info holds
+        its EpisodeEnd (core/observation_keys.py EPISODE_END)."""
         ...

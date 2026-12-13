@@ -4,6 +4,7 @@ from torch import nn
 
 from whitechapel.agents.networks.mlp import mlp
 from whitechapel.agents.networks.tensors import MASKED, asTensor, deviceOf, flatKeys, flatten, inputSize
+from whitechapel.core.observation_keys import ACTION_MASK
 
 
 class MaskedActor(nn.Module):
@@ -18,5 +19,5 @@ class MaskedActor(nn.Module):
     def forward(self, obs, state: Any | None = None, info: Any | None = None):
         device = deviceOf(self)
         logits = self.net(flatten(obs, self.keys, privileged=False, device=device))
-        mask = asTensor(obs["action_mask"], device) > 0
+        mask = asTensor(obs[ACTION_MASK], device) > 0
         return logits.masked_fill(~mask, MASKED), state

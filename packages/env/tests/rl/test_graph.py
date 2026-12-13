@@ -4,7 +4,7 @@ nodes, the kinds of link and the actions scored where they point."""
 import numpy as np
 
 from whitechapel.env.components.graph.graph_facade import GraphFacade
-from whitechapel.env.rl.encoding import JACK_MOVE_KINDS, PRIVILEGED
+from whitechapel.env.rl.encoding import JACK_MOVE_KINDS, PRIVILEGED_FIELDS
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.graph import graphSpec, links
 from whitechapel.env.rl.side import Side
@@ -24,7 +24,7 @@ def test_every_spot_and_crossing_is_a_node_and_every_action_is_scored():
     assert [(h.nodeType, h.actions) for h in graphSpec(Side.jack).heads] == [("spot", len(JACK_MOVE_KINDS))]
     assert graphSpec(Side.jack).globalActions == 2  # declare, stay silent
     assert [(h.nodeType, h.actions) for h in graphSpec(Side.police).heads] == [("crossing", 1), ("spot", 2)]
-    assert graphSpec(Side.police).privileged == tuple(PRIVILEGED)  # the critic's truth, never reordered
+    assert graphSpec(Side.police).privileged == tuple(PRIVILEGED_FIELDS)  # the critic's truth, never reordered
 
 
 def test_a_sides_graph_is_the_same_object_every_time():

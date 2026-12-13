@@ -20,7 +20,7 @@ from whitechapel.core.graph_head import GraphHead
 from whitechapel.core.graph_spec import GraphSpec
 from whitechapel.core.node_type import NodeType
 from whitechapel.env.components.graph.graph_facade import GraphFacade
-from whitechapel.env.rl.encoding import JACK_MOVE_KINDS, PRIVILEGED
+from whitechapel.env.rl.encoding import JACK_MOVE_KINDS, PRIVILEGED_FIELDS
 from whitechapel.env.rl.side import Side
 
 # the names are in trained weights (spotIn, crossingHead, ...): never renamed
@@ -35,7 +35,7 @@ GLOBAL_ACTIONS = {Side.jack: 2, Side.police: 0}  # Jack declares or stays silent
 @cache
 def graphSpec(side: Side) -> GraphSpec:
     """The side's graph; the same object every time (the networks cache by it)."""
-    return GraphSpec(NODE_TYPES, links(), HEADS[side], GLOBAL_ACTIONS[side], tuple(PRIVILEGED))
+    return GraphSpec(NODE_TYPES, links(), HEADS[side], GLOBAL_ACTIONS[side], tuple(PRIVILEGED_FIELDS))
 
 
 @cache

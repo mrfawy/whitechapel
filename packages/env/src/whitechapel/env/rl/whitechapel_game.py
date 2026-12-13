@@ -1,20 +1,14 @@
-from typing import Any
-
-from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.graph_spec import GraphSpec
 from whitechapel.core.metrics import WIN
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side as AnySide
 from whitechapel.core.warm_up import WarmUp
-from whitechapel.env.rl.env import WhitechapelEnv
+from whitechapel.env.rl.env import ARREST, WhitechapelEnv
 from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.graph import graphSpec
-from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
-
-ARREST = "arrest"  # the share of games that end in Jack's arrest
 
 WARM_UPS = {
     Side.jack: WarmUp(decisions=40_000),
@@ -60,7 +54,3 @@ class WhitechapelGame:
             rewardConfig=config if belief else config.withoutBelief(),  # no belief to shape with
             policeBelief=belief,
         )
-
-    def episodeEnd(self, info: dict[str, Any]) -> EpisodeEnd:
-        hits = frozenset({ARREST}) if info["outcome"] == Outcome.JACK_ARRESTED else frozenset()
-        return EpisodeEnd(info["winner"], hits)

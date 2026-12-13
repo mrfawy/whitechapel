@@ -10,7 +10,7 @@ from whitechapel.core.testing.present import present
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import OFFICERS
-from whitechapel.env.rl.encoding import PRIVILEGED
+from whitechapel.env.rl.encoding import PRIVILEGED_FIELDS
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.potentials import Potentials
 from whitechapel.env.rl.reward_config import RewardConfig
@@ -198,7 +198,7 @@ def test_the_critic_gets_the_distances_to_jack_and_his_hideout(gf):
     env.reset(seed=8)
     tf = env.game.trackingFacade
     hidden = env.observe(Side.police)["observation"]["privileged"]
-    assert sorted(hidden) == sorted(PRIVILEGED)
+    assert sorted(hidden) == sorted(PRIVILEGED_FIELDS)
     d = gf.board.spotDistances
     longest = gf.board.longestPath
     assert hidden["jack_distance"][present(tf.getJackLoc()).idx] == 0.0

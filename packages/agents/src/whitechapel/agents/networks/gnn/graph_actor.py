@@ -9,6 +9,7 @@ from whitechapel.agents.networks.gnn.node_inputs import nodeInputs, nodeSizes, p
 from whitechapel.agents.networks.mlp import mlp
 from whitechapel.agents.networks.tensors import MASKED, asTensor, deviceOf
 from whitechapel.core.graph_spec import GraphSpec
+from whitechapel.core.observation_keys import ACTION_MASK
 
 
 class GraphActor(nn.Module):
@@ -71,5 +72,5 @@ class GraphActor(nn.Module):
         if self.graph.globalActions:
             scores.append(self.globalHead(torch.cat([pool(h), globals_], dim=1)))
         logits = torch.cat(scores, dim=1)
-        mask = asTensor(obs["action_mask"], device) > 0
+        mask = asTensor(obs[ACTION_MASK], device) > 0
         return logits.masked_fill(~mask, MASKED), state

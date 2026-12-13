@@ -12,6 +12,8 @@ Nothing here imports the game, torch or the trainer.
       warm_up.py           WarmUp: how a side's warm-up records its teacher
       policy_registry.py   registerPolicy: the scripted policies of every game, by side and name
       metrics.py           the rates learners are measured by
+      turn_based_env.py    TurnBasedEnv: every game's environment, the rules left to the game
+      observation_keys.py  the keys an observation and an episode's end are read by
       play_episode.py      playEpisode: one episode between two policies
       load_game.py         loadGame: a game named in a config file
       config_arguments.py  a command's options read from a TOML file

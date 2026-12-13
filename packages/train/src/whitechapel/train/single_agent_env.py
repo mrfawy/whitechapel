@@ -10,7 +10,9 @@ import random
 import gymnasium
 from gymnasium import spaces
 
+from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.game import Game
+from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.core.policy import Policy
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
@@ -65,7 +67,7 @@ class SingleAgentEnv(gymnasium.Env):
         while self.env.terminations[self.side]:
             if self.fixedSeed is not None:
                 raise RuntimeError(f"fixed game {self.fixedSeed} ends before the learner's first decision")
-            self._record(self.env.infos[self.side])
+            self._record(self.env.infos[self.side][EPISODE_END])
             self._start(self.rng.randrange(2**31))
         return self._observation(), self._info()
 
@@ -74,11 +76,10 @@ class SingleAgentEnv(gymnasium.Env):
         self.opponent.startEpisode(self.rng)
         self._opponentPlays()
 
-    def _record(self, end: dict) -> dict:
+    def _record(self, end: EpisodeEnd) -> dict:
         """Count a finished episode; its info for the training library."""
-        episodeEnd = self.game.episodeEnd(end)
-        self.tally.add(episodeEnd)
-        return self._info(won=episodeEnd.winner == self.side)
+        self.tally.add(end)
+        return self._info(won=end.winner == self.side)
 
     @staticmethod
     def _info(won: bool = False) -> dict:
@@ -90,9 +91,9 @@ class SingleAgentEnv(gymnasium.Env):
     def step(self, action):
         self.env.step(int(action))
         self._opponentPlays()
-        reward = self.env._cumulative_rewards[self.side]
+        reward = self.env.rewardSinceLastTurn(self.side)
         done = self.env.terminations[self.side]
-        info = self._record(self.env.infos[self.side]) if done else self._info()
+        info = self._record(self.env.infos[self.side][EPISODE_END]) if done else self._info()
         return self._observation(), reward, done, False, info
 
     def _observation(self) -> dict:

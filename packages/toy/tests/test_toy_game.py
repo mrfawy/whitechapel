@@ -12,6 +12,7 @@ from pettingzoo.test import api_test
 from whitechapel.core.config_options import addOptions, optionFields, optionsOf
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.metrics import WIN
+from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.core.play_episode import playEpisode
 from whitechapel.core.policy_registry import registeredNames, registeredPolicy
 from whitechapel.core.warm_up import WarmUp
@@ -58,9 +59,16 @@ def test_only_the_chaser_observes_the_trail_and_the_env_keeps_it_only_when_read(
 
 
 def test_an_episode_ends_with_its_winner_and_whether_the_runner_was_caught():
-    assert GAME.episodeEnd({"winner": ToySide.chaser, "caught": True}) == EpisodeEnd(ToySide.chaser, frozenset({CATCH}))
-    assert GAME.episodeEnd({"winner": ToySide.chaser, "caught": False}) == EpisodeEnd(ToySide.chaser)
-    assert GAME.episodeEnd({"winner": ToySide.runner, "caught": False}) == EpisodeEnd(ToySide.runner)
+    env = ToyEnv(rounds=2)
+    env.reset(seed=1)
+    assert env.ended() is None
+    env.positions[ToySide.runner] = env.home
+    assert env.ended() == (EpisodeEnd(ToySide.runner), {"caught": False})
+    env.positions[ToySide.runner] = env.positions[ToySide.chaser]
+    assert env.ended() == (EpisodeEnd(ToySide.chaser, frozenset({CATCH})), {"caught": True})
+    env.reset(seed=1)
+    env.round = 2  # the runner ran out of rounds
+    assert env.ended() == (EpisodeEnd(ToySide.chaser), {"caught": False})
 
 
 def test_every_reward_weight_and_discount_is_an_option():
@@ -83,7 +91,7 @@ def test_games_are_legal_end_within_their_rounds_and_replay_from_their_seed(epis
         }
         played = playEpisode(env, players, seed)
         assert len(played.actions) <= 2 * ROUNDS[episode] and env.round <= ROUNDS[episode]
-        end = GAME.episodeEnd(env.infos[ToySide.runner])
+        end = env.infos[ToySide.runner][EPISODE_END]
         assert played.rewards[end.winner] == 1.0 and played.rewards[end.winner.opponent] == -1.0
         assert playEpisode(env, players, seed) == played
 
@@ -112,7 +120,7 @@ def test_greedy_bots_beat_random_ones():
         wins = 0
         for seed in range(100):
             playEpisode(env, players, seed)
-            wins += GAME.episodeEnd(env.infos[ToySide.runner]).winner == ToySide.runner
+            wins += env.infos[ToySide.runner][EPISODE_END].winner == ToySide.runner
         return wins / 100
 
     assert runnerRate("greedy", "random") > runnerRate("random", "random") + 0.3

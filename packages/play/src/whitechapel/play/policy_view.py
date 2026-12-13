@@ -1,3 +1,4 @@
+from whitechapel.core.observation_keys import ACTION_MASK, OBSERVATION
 from whitechapel.env.commands.command import Command
 from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.game import Game
@@ -34,4 +35,4 @@ class PolicyView:
             else self.encoding.policeObservation(self.game)
         )
         legal = self.legalCommands() if side == self.agent_selection else {}
-        return {"observation": obs, "action_mask": self.encoding.mask(side, legal)}
+        return {OBSERVATION: obs, ACTION_MASK: self.encoding.mask(side, legal)}

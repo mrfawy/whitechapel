@@ -18,11 +18,6 @@ toy = "whitechapel.toy.toy_game:ToyGame"
 requires = ["uv_build>=0.13.7,<0.14"]
 build-backend = "uv_build"
 
-# make test-env installs this package as another project does: rebuild it when its code changes,
-# not only its pyproject.toml (uv's default), or the test runs the last build
-[tool.uv]
-cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.py" }]
-
 [tool.uv.build-backend]
 module-name = "whitechapel.toy"
 

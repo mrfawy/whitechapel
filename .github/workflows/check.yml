@@ -22,8 +22,8 @@ jobs:
       - name: Test
         run: make test
 
-  # core and the game as another project installs them: alone, without torch, with the
-  # newest dependencies they allow, on every Python version they support
+  # core and the game alone: each workspace member with only its own dependencies (no
+  # torch, no trainer), on every Python version they support
   alone:
     runs-on: ubuntu-latest
     strategy:

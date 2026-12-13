@@ -4,7 +4,7 @@ How code in this repository is written. Every change follows them, so the code s
 
 ## Before pushing
 
-- `make lint` gives 0 errors and 0 warnings (ruff lint and format, pyright).
+- `make lint` gives 0 errors and 0 warnings (ruff lint and format, pyright, xenon).
 - `make test` passes (`make test-fast` while working; CI runs both lint and tests on every pull request).
 - `make test-env` passes when a change touches `core` or `env`: each runs with only its own dependencies, without torch or the trainer (CI runs it on Python 3.11 to 3.13).
 - Work happens on a feature branch, merged into `dev` through a pull request.
@@ -41,7 +41,70 @@ How code in this repository is written. Every change follows them, so the code s
 
 - camelCase for functions, methods, variables and dataclass/config fields; PascalCase for classes; UPPER_CASE for module constants; **snake_case for every file and module name**.
 - Names a library dictates stay as they are: the PettingZoo/gymnasium API, the SQLAlchemy columns of existing registries, checkpoint keys.
-- Names are words, not abbreviations: no one-letter variables or module aliases outside short loops and comprehensions.
+- Names are words, not abbreviations: no one-letter variables or module aliases outside short loops and comprehensions (`belief`, `encoding`, not `bt`, `enc`): a reader shouldn't have to look up what a name stands for.
+- **A function that answers is named for its answer** (`standings()`, `pruned()`, `registeredPolicy()`), **one that acts for its act** (`writeReport()`, `export()`), and a predicate reads as a statement (`exploited()`, `isLastNight()`): the call then reads as what it gives or does.
+- **A boolean says what is true** (`activeOnly`, `singleNight`), never its negation (`notDone`), so a condition never reads as a double negative.
+
+## Readability and maintainability
+
+Code here is read far more often than it is written, so it is written for its next reader: a function's flow visible at a glance, every name saying what it holds, nothing to decode ("Readability counts", PEP 20).
+
+### Limits
+
+- **Every function and class stays within these limits, checked by `make lint`.** A limit is a ceiling, not a target: most functions here have a complexity of 5 or less.
+
+  | What | Limit | Checked by | Why |
+  |---|---|---|---|
+  | cyclomatic complexity of a function | 10 | xenon (`--max-absolute B`) | McCabe's limit: above it a function has more paths than a reader keeps in mind or a test covers |
+  | statements in a function | 30 | ruff `PLR0915` | about 40 lines, the length at which Google's guide says to split a function |
+  | arguments (`self` not counted) | 5 | ruff `PLR0913` | values that travel together are a type: a frozen dataclass |
+  | local variables | 15 | ruff `PLR0914` | each one is state to keep in mind; more is a function with several steps |
+  | return statements | 6 | ruff `PLR0911` | more exits are a dispatch: a table, or a method per case |
+  | nested blocks in a function | 3 | ruff `PLR1702` | "flat is better than nested" (PEP 20): guard clauses and helpers instead |
+  | operands of one `and`/`or` condition | 3 | ruff `PLR0916` | a longer condition is a named predicate |
+  | public methods of a class | 20 | ruff `PLR0904` | more is a class with several jobs |
+
+- **Complexity counts every decision**: each `if`, loop, `except`, `and`/`or`, conditional expression and comprehension clause adds one (radon's count, which xenon checks). A line of nested comprehensions and conditional expressions is as complex as the `if`s it replaces; ruff's mccabe rule (`C901`) counts none of those, so it isn't selected, and neither is `PLR0912` (branches), which counts a subset. `assert`s don't count (`--no-assert`): a test's checks aren't decisions.
+- **No grade for modules or averages**: a module is held to its functions' limit, and an average hides the one complex function among many small ones. Radon's maintainability index is not checked either: its formula was fitted to 1990s code and averages the same way.
+
+### Function shape
+
+- **A function does one thing, at one level of detail.** Its body reads as steps of the same size; a step that needs a comment to say what it does is a function named after the comment (Fowler's Extract Function).
+- **Split by meaning, not to pass a limit.** Helpers that hand the same group of values to each other show a missing dataclass or class; `_part1()` and `_part2()` aren't a split.
+- **Guard clauses first**: the cases that end the work return early, and the main path runs unindented.
+- **Expressions stay simple**: a comprehension has one `for` and at most one `if`, a conditional expression never holds another, and a lambda is one short expression (a `key=`). Anything more is a named function or a loop (Google's guide, 2.7 and 2.10).
+- **Flags are keyword-only** (ruff `FBT`): `players(activeOnly=False)` says at the call what `players(False)` hides.
+
+### Shortcuts not taken
+
+- **No special case for one caller.** A condition on a particular name, game, side or run (`if name == "fast3"`, `if side is Side.jack` in code that serves both sides) is a fact in the wrong place: it becomes data, a config key, a `Game` method or a field of the thing it describes ("Special cases aren't special enough to break the rules", PEP 20).
+- **No flag that switches a function's job.** A boolean that picks between two behaviours makes two functions; a boolean that tunes one behaviour is fine, and keyword-only.
+- **No duplicated logic.** Within a package, a second copy becomes one function or one table. Across packages, the shared piece moves down to a package both may import (often `core`); when none fits the layout, the copy stays, because a dependency against the layout costs more than a copy.
+- **No magic numbers.** A number or string with a meaning has a name: a module constant, a class attribute next to what it tunes (`HeuristicPolice.arrestAt`), or a config field when a run may change it. 0, 1 and a test's expected values aren't magic (checked in review: ruff's `PLR2004` would flag every expected value in the tests).
+- **No temporary code.** No `TODO`, `FIXME` or `HACK` (ruff `FIX`) and no commented-out code (ruff `ERA`): what's unfinished is an issue, and what's removed is in git. A workaround that stays is part of the design, and its comment says why.
+- **No hidden coupling.** Two places that must change together share one definition (One source of truth); an order of calls that matters is enforced by the code (a state machine, a context manager), not by a comment; no module or test reads another class's private names (ruff `SLF001`): what a caller needs is a public method.
+- **No mutable module state** beyond the registries that fill at import (`core/policy_registry.py`); no `global` statement (ruff `PLW0603`): state lives in objects that are passed in, so a test sets it up instead of resetting a module.
+
+### A config key, a registry or an if-chain
+
+- **A value someone tunes between runs is a config key**, its default in its one config class (One source of truth), so trying a new value is an edit to a `.toml`, not to the code.
+- **Interchangeable implementations chosen by name are a registry**: the policies' decorator (`core/policy_registry.py`), the games' `whitechapel.games` entry points. Adding one is adding a file, and the code that uses them never lists them.
+- **Behaviour that differs by kind belongs to the kind**: a method on each class, or a table keyed by the enum, not an `if` or `match` on the type repeated in every caller (Fowler's Replace Conditional with Polymorphism).
+- **An if-chain is for a closed, local decision**: a few cases decided in one place that change only with the rules (`GameFSM.nextState`). A second chain over the same cases elsewhere is the sign it is a kind or a registry.
+
+### Sources
+
+- PEP 8, Style Guide for Python Code: https://peps.python.org/pep-0008/
+- PEP 20, The Zen of Python: https://peps.python.org/pep-0020/
+- Google Python Style Guide (2.4 exceptions, 2.5 global state, 2.7 comprehensions, 2.10 lambdas, 3.16 naming, 3.18 function length): https://google.github.io/styleguide/pyguide.html
+- T. J. McCabe, "A Complexity Measure", IEEE Transactions on Software Engineering, 1976; A. H. Watson and T. J. McCabe, Structured Testing, NIST SP 500-235, 1996 (the limit of 10): https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication500-235.pdf
+- Radon, what it counts and its ranks: https://radon.readthedocs.io/en/latest/intro.html, https://radon.readthedocs.io/en/latest/commandline.html
+- Xenon: https://github.com/rubik/xenon
+- Ruff's rules (`C901`, `PLR0904` to `PLR1702`, `FBT`, `FIX`, `ERA`, `BLE`, `SLF001`): https://docs.astral.sh/ruff/rules/
+- A. van Deursen, "Think Twice Before Using the Maintainability Index", 2014: https://avandeursen.com/2014/08/29/think-twice-before-using-the-maintainability-index/
+- Linux kernel coding style (3 levels of indentation, 5 to 10 local variables): https://www.kernel.org/doc/html/latest/process/coding-style.html
+- M. Fowler, Refactoring, 2nd ed. (Extract Function, Remove Flag Argument, Replace Conditional with Polymorphism): https://refactoring.com/catalog/
+- Google Testing Blog, "Test Behavior, Not Implementation", 2013: https://testing.googleblog.com/2013/08/testing-on-toilet-test-behavior-not.html
 
 ## Types and data
 
@@ -66,6 +129,7 @@ How code in this repository is written. Every change follows them, so the code s
 ## Errors, logging and resources
 
 - **Library code raises exceptions** (`ValueError` for bad input, found at load time where possible). It does not use `assert` for checks or call `SystemExit`; command-line `main()`s turn exceptions into exit messages.
+- **A handler catches what it can handle**: a named exception, never `except Exception` or a bare `except` (ruff `BLE`), so an error nobody expected surfaces where it happened ("Errors should never pass silently", PEP 20).
 - **Module loggers** (`logging.getLogger(__name__)`), with per-move detail at DEBUG. `print` is for command-line output only.
 - **Resources close themselves**: context managers, and an `ExitStack` when a function opens several.
 
@@ -73,6 +137,7 @@ How code in this repository is written. Every change follows them, so the code s
 
 - **One set of dependency ranges.** Every package declares the same Python and dependency ranges, with no upper bound unless something is known to break; the one `uv.lock` fixes the versions every package and machine uses.
 - **Inject collaborators through protocols** (`Game`, `Trainer`, `MatchPlayer`, `PolicyMaker`, `EnvTallies`, `ScalarWriter`) so that tests pass fakes instead of patching the code under test. Monkeypatching is kept for process-level seams: redirecting `paths` to a temporary folder, or replacing a CLI's entry point.
+- **Tests pin behaviour, not implementation.** A test drives the code through what its callers use (public methods, commands, events, saved files) and checks what they see, never a private field or the order of internal calls, so a refactor that keeps the behaviour keeps every test passing. One behaviour per test, its name a sentence saying it (`test_a_wrong_name_says_so`).
 - **Every bug fix comes with a test** that fails without it. Every game rule has a test; the rulebook (`doc/Letters_From_whitechapel_rulebook.pdf`) is the reference, cited by page.
 - **Tests run from the root** (`make test`), with pytest's importlib import mode, so test files of the same name in different packages don't clash. Test directories have no `__init__.py`; only a folder of helpers that re-exports them has one (`packages/train/tests/league/fakes/`). A test imports the helpers of its own package's tests as `packages.<name>.tests.<module>` (the root is on pytest's path), and helpers that several packages' tests use from an installed package, never from another package's `tests/`: `whitechapel.core.testing` (`steps()`, `present()`), `whitechapel.env.testing` (`activeActor()`, `actingActor()`, the golden replay), `whitechapel.train.testing` (the league CLI's stand-ins).
 - **Engine tests are deterministic**: `random` is seeded, and loops are bounded (`whitechapel.core.testing.bounded`). The engine's fixtures live in `packages/env/tests/engine.py` and `packages/env/tests/conftest.py`. Statistical tests that play many games carry the `slow` marker.
@@ -82,7 +147,7 @@ How code in this repository is written. Every change follows them, so the code s
 ## Lint configuration
 
 - **No filters.** No per-file ignores, no rules downgraded to warnings, no inline `# noqa`, `# type: ignore` or `# pyright: ignore`. When a rule fires, change the code, not the configuration.
-- The configuration stays global, in the root `pyproject.toml`. That means ruff's rule selection, the naming ignores that allow camelCase, `UP042` (`class X(str, Enum)` stays), and bugbear's list of immutable classes (the frozen dataclasses used as defaults). Pyright runs in basic mode at its own severities.
+- The configuration stays global, in the root `pyproject.toml`. That means ruff's rule selection, the naming ignores that allow camelCase, `UP042` (`class X(str, Enum)` stays), bugbear's list of immutable classes (the frozen dataclasses used as defaults), and the size limits (`[tool.ruff.lint.pylint]`). The preview rules among the limits are named one by one (`explicit-preview-rules`), so no other preview rule comes with them. Pyright runs in basic mode at its own severities. Xenon reads no configuration file: its one setting, the highest rank a function may have, is on its line in the Makefile's `lint`.
 
 ## Saved data
 

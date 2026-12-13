@@ -20,6 +20,7 @@ dev = [
 lint = [
     "ruff>=0.17",
     "pyright>=1.1.400",
+    "xenon>=0.9.3",
 ]
 
 [tool.uv]
@@ -56,7 +57,20 @@ select = [
     "PIE",     # unnecessary code
     "C4",      # comprehensions
     "N",       # naming
+    "FBT",     # boolean flags: keyword-only, so a call says what True means
+    "FIX",     # no TODO, FIXME, XXX or HACK left in the code
+    "ERA",     # no commented-out code
+    "BLE",     # no blind `except Exception`
+    "PLW0603", # no `global` statement
+    "SLF001",  # no reading another object's private names: a facade answers instead
+    # a function's and a class's size (doc/guidelines.md, Readability; limits in
+    # [tool.ruff.lint.pylint]); complexity is xenon's, in make lint
+    "PLR0904", "PLR0911", "PLR0913", "PLR0914", "PLR0915", "PLR0916", "PLR1702",
 ]
+# PLR0904, PLR0914, PLR0916 and PLR1702 are preview rules: each is named in full above,
+# and no other preview rule or behaviour comes with them
+preview = true
+explicit-preview-rules = true
 # The project's naming convention (doc/guidelines.md): camelCase functions, methods,
 # variables and fields; PascalCase classes; snake_case files.
 ignore = [
@@ -72,6 +86,16 @@ extend-immutable-calls = [
     "whitechapel.agents.networks.network_spec.NetworkSpec",
     "whitechapel.agents.networks.NetworkSpec",
 ]
+
+[tool.ruff.lint.pylint]
+# the limits of doc/guidelines.md (Readability), each stated here, where it is enforced
+max-args = 5            # PLR0913, self not counted
+max-returns = 6         # PLR0911
+max-statements = 30     # PLR0915
+max-locals = 15         # PLR0914
+max-bool-expr = 3       # PLR0916
+max-nested-blocks = 3   # PLR1702
+max-public-methods = 20 # PLR0904
 
 [tool.pyright]
 include = ["packages", "tests"]

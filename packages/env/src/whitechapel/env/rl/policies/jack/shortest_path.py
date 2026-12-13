@@ -2,9 +2,9 @@ import random
 
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.scripted_policy import ScriptedPolicy
+from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.rl.encoding import JACK_MOVE_KINDS
 from whitechapel.env.rl.game_facts import hideoutSpot
-from whitechapel.env.rl.policies import board
 from whitechapel.env.rl.policies.game_view import GameView
 from whitechapel.env.rl.side import Side
 
@@ -12,7 +12,7 @@ from whitechapel.env.rl.side import Side
 def homeward(env: GameView, rng: random.Random, legal: list[int]) -> int:
     """The legal move whose destination is closest to the hideout; among equals a
     normal move, then an alley, then a coach (tokens are saved), then random."""
-    enc, dist = env.encoding, board.distances(env)
+    enc, dist = env.encoding, loadBoard().spotDistances
     home = hideoutSpot(env.game)
     moves = [a for a in legal if enc.isJackMove(a)]
     rng.shuffle(moves)

@@ -19,4 +19,4 @@ def headHome(gf: GraphFacade, cmds: list[Command], hideout: JackLocation | None)
     if declare:
         return declare[0]
     assert hideout is not None
-    return min(jackMoves(cmds), key=lambda c: gf.dist(c.to, hideout))
+    return min(jackMoves(cmds), key=lambda c: gf.spotDistance(c.to, hideout))

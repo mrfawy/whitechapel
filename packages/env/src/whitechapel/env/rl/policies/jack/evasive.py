@@ -2,6 +2,7 @@ import random
 
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.scripted_policy import ScriptedPolicy
+from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.rl.game_facts import hideoutSpot, jackSpot
 from whitechapel.env.rl.policies import board
@@ -31,7 +32,7 @@ class EvasiveJack(ScriptedPolicy[GameView]):
         moves = [a for a in legal if enc.isJackMove(a)]
         if not moves:
             return rng.choice(legal)
-        dist = board.distances(env)
+        dist = loadBoard().spotDistances
         here, home = jackSpot(env.game), hideoutSpot(env.game)
         left = board.movesLeftAfterThis(env)
         near = board.officerSpots(env)

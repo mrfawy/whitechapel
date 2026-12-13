@@ -1,3 +1,4 @@
+from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import OFFICERS
@@ -17,8 +18,8 @@ class PoliceJackDistance(Shaper):
 
     def __init__(self, weight: float, gf: GraphFacade):
         super().__init__(weight)
-        self.dist = gf.board.crossingDistances
-        self.maxDist = float(gf.board.longestPath)
+        self.dist = loadBoard().crossingDistances
+        self.maxDist = float(loadBoard().longestPath)
 
     def potential(self, game: Game) -> float:
         jack = jackSpot(game)

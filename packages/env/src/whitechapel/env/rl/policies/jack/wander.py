@@ -2,6 +2,7 @@ import random
 
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.scripted_policy import ScriptedPolicy
+from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.rl.game_facts import hideoutSpot, jackSpot
 from whitechapel.env.rl.policies import board
@@ -28,6 +29,6 @@ class WanderJack(ScriptedPolicy[GameView]):
         if not normal:
             return ShortestPathJack().act(env, rng)
         here, home = jackSpot(env.game), hideoutSpot(env.game)
-        if board.movesLeftAfterThis(env) > board.distances(env)[here, home] + self.slack:
+        if board.movesLeftAfterThis(env) > loadBoard().spotDistances[here, home] + self.slack:
             return rng.choice(normal)
         return homeward(env, rng, legal)

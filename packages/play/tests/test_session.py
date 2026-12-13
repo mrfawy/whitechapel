@@ -24,6 +24,7 @@ from whitechapel.env.commands.jack_commands import (
     ReportJackStuck,
 )
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
+from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.components.track.move_kind import MoveKind
@@ -382,11 +383,7 @@ def test_jacks_phases_coach_and_declaring():
         s = Session.assistJack()
         setup = legalSetup(s)
         home = next(
-            (
-                h
-                for h in present(s.setupRules()).hideouts()
-                if s.game.graphFacade.board.spotDistances[murder.idx][h.idx] == 1
-            ),
+            (h for h in present(s.setupRules()).hideouts() if loadBoard().spotDistances[murder.idx][h.idx] == 1),
             None,
         )
         if home is None:

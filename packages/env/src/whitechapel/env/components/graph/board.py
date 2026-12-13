@@ -3,7 +3,6 @@ from functools import cached_property
 import networkx as nx
 import numpy as np
 
-from whitechapel.env.components.graph.board_graph import BoardGraph
 from whitechapel.env.components.graph.board_topology import findAlleyAdjacentSpots, isCrossing
 from whitechapel.env.components.graph.jack_graph import JackGraph
 from whitechapel.env.components.graph.police_graph import PoliceGraph
@@ -14,13 +13,17 @@ class Board:
     per process (board_loader.loadBoard) and shared by every game; each derived
     fact is computed on first use, then kept.
 
-    g: the whole board, spots and crossings. gBoard, gPolice, gJack: the board,
-    the police's graph (crossings) and Jack's graph (spots).
+    It is the one source of the board's facts, by spot and crossing idx: the
+    rules and clients ask GraphFacade, which answers from it by location, and
+    index-level code (the belief tracker, the RL encoding, shaping and policies)
+    reads it directly.
+
+    g: the whole board, spots and crossings. gPolice, gJack: the police's graph
+    (crossings) and Jack's graph (spots).
     """
 
     def __init__(self, g: nx.Graph, gPolice: nx.Graph, gJack: nx.Graph):
         self.g = g
-        self.gBoard = BoardGraph(g)
         self.gPolice = PoliceGraph(gPolice)
         self.gJack = JackGraph(gJack)
 
@@ -88,7 +91,10 @@ class Board:
     def crossingSpots(self) -> list[list[int]]:
         """Per crossing idx, the idx of the spots next to it."""
         spots = self.gJack.locations
-        return [[spots[s].idx for s in self.gBoard.adjSpotsIds(c)] for c in self.gPolice.getAllLocations()]
+        return [
+            [spots[s].idx for s in nx.neighbors(self.g, c.id) if not isCrossing(self.g, s)]
+            for c in self.gPolice.getAllLocations()
+        ]
 
     @cached_property
     def crossingDistances(self) -> np.ndarray:

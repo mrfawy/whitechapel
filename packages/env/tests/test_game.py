@@ -50,7 +50,7 @@ def headHome(game, cmds):
     if any(isinstance(c, DeclareEscape) for c in cmds):
         return next(c for c in cmds if isinstance(c, DeclareEscape))
     goal = game.trackingFacade.getJackGoal()
-    return min(cmds, key=lambda c: game.graphFacade.dist(c.to, goal))
+    return min(cmds, key=lambda c: game.graphFacade.spotDistance(c.to, goal))
 
 
 def test_jack_runs_out_of_moves():

@@ -1,3 +1,7 @@
+import networkx as nx
+
+from whitechapel.env.components.graph.board_loader import loadBoard
+from whitechapel.env.components.graph.board_topology import isCrossing
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 
 
@@ -102,10 +106,22 @@ def test_dist():
     gf = GraphFacade()
     p1 = gf.spot("n83")
     p2 = gf.spot("n40")
-    assert gf.dist(p1, p2) == 2
+    assert gf.spotDistance(p1, p2) == 2
 
 
 def test_every_game_shares_one_board_loaded_once():
     a, b = GraphFacade(), GraphFacade()
-    assert a.board is b.board and a.jackGraph() is b.jackGraph()
-    assert a.board.spotDistances is b.board.spotDistances  # derived once, then kept
+    assert loadBoard() is loadBoard() and a.jackGraph() is b.jackGraph()
+    assert loadBoard().spotDistances is loadBoard().spotDistances  # derived once, then kept
+
+
+def test_the_facade_answers_from_the_board_in_the_graphs_order():
+    # one source: the Board's facts by idx, the same as walking Jack's graph and the board itself
+    gf, jack, board = GraphFacade(), GraphFacade().jackGraph(), GraphFacade().boardGraph()
+    for spot in gf.getAllSpots()[::20]:
+        assert [s.id for s in gf.getAdjSpots(spot)] == list(jack.neighbors(spot.id))
+        lengths = nx.single_source_shortest_path_length(jack, spot.id)
+        assert all(gf.spotDistance(spot, other) == lengths[other.id] for other in gf.getAllSpots())
+    for crossing in gf.getAllCrossings()[::20]:
+        expected = [n for n in board.neighbors(crossing.id) if not isCrossing(board, n)]
+        assert [s.id for s in gf.adjSpots(crossing)] == expected

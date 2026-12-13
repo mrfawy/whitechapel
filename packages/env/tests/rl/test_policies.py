@@ -9,6 +9,7 @@ from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.core.policy import Policy as AnyPolicy
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.scripted_policy import ScriptedPolicy
+from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.game_facts import jackSpot
 from whitechapel.env.rl.outcome import Outcome
@@ -63,7 +64,7 @@ def test_shortest_path_jack_never_moves_away_from_home():
 
     def check(env):
         tf = env.game.trackingFacade
-        gaps.append(env.game.graphFacade.board.spotDistances[tf.getJackLoc().idx, tf.getJackGoal().idx])
+        gaps.append(loadBoard().spotDistances[tf.getJackLoc().idx, tf.getJackGoal().idx])
 
     for seed in range(5):
         gaps.clear()
@@ -123,7 +124,7 @@ def test_evasive_jack_keeps_his_hideout_reachable():
     def check(env):
         nonlocal dist
         tf, enc = env.game.trackingFacade, env.encoding
-        dist = dist if dist is not None else env.game.graphFacade.board.spotDistances
+        dist = dist if dist is not None else loadBoard().spotDistances
         legal = [a for a in env.legalActions() if enc.isJackMove(a)]
         a = makePolicy(Side.jack, "evasive").act(env, random.Random(0))
         if not enc.isJackMove(a) or not legal:

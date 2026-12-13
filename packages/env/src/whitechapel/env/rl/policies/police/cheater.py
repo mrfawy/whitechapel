@@ -2,10 +2,10 @@ import random
 
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.scripted_policy import ScriptedPolicy
+from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.rl.game_facts import activeActor
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
-from whitechapel.env.rl.policies import board
 from whitechapel.env.rl.policies.game_view import GameView
 from whitechapel.env.rl.side import Side
 
@@ -36,7 +36,7 @@ class CheaterPolice(ScriptedPolicy[GameView]):
         if jackLoc is None or goal is None:  # before Jack has chosen: no knowledge to use
             return next((a for a in legal if enc.policeActionKind(a) != PoliceActionKind.arrest), legal[0])
         jack, home = jackLoc.idx, goal.idx
-        dist = board.distances(env)
+        dist = loadBoard().spotDistances
 
         def ofKind(kind: PoliceActionKind) -> list[int]:
             return [a for a in legal if enc.policeActionKind(a) == kind]
@@ -44,7 +44,7 @@ class CheaterPolice(ScriptedPolicy[GameView]):
         moves = ofKind(PoliceActionKind.move)
         if moves:
             post = self._post(env, jack, home)
-            toSpot = env.game.graphFacade.board.crossingDistances
+            toSpot = loadBoard().crossingDistances
             return min(moves, key=lambda a: toSpot[enc.policeTarget(a), post])
         arrests = [a for a in ofKind(PoliceActionKind.arrest) if enc.policeTarget(a) == jack]
         if arrests:
@@ -58,7 +58,7 @@ class CheaterPolice(ScriptedPolicy[GameView]):
     def _post(env: GameView, jack: int, home: int) -> int:
         """The active officer's post: a spot on Jack's shortest way home, the
         first officer's at Jack, the last one's at the hideout."""
-        dist = board.distances(env)
+        dist = loadBoard().spotDistances
         way = sorted(
             (s for s in range(len(dist)) if dist[jack, s] + dist[s, home] == dist[jack, home]),
             key=lambda s: (dist[jack, s], s),

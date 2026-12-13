@@ -32,7 +32,7 @@ def headHome(state: dict, commands: Commands) -> dict[str, str]:
     if named(commands, "DeclareEscape"):
         return first(commands, "DeclareEscape")
     hideout = board.spot(state["hideouts"][0])
-    return min(commands, key=lambda c: board.dist(board.spot(c["to"]), hideout))
+    return min(commands, key=lambda c: board.spotDistance(board.spot(c["to"]), hideout))
 
 
 def stayAndSearch(state: dict, commands: Commands) -> dict[str, str]:

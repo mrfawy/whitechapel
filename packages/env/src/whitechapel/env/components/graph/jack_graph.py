@@ -42,9 +42,3 @@ class JackGraph:
         if id not in self.locations:
             raise ValueError(f"invalid id:{id}")
         return self.locations[id]
-
-    def getAdj(self, src: JackLocation) -> list[JackLocation]:
-        return [self.spot(n) for n in nx.neighbors(self.graph, src.id)]
-
-    def dist(self, src: JackLocation, dst: JackLocation) -> int:
-        return int(nx.shortest_path_length(self.graph, src.id, dst.id))

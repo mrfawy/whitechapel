@@ -47,6 +47,7 @@ import networkx as nx
 import numpy as np
 from pymitter import EventEmitter
 
+from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.graph.jack_location import JackLocation
 from whitechapel.env.components.track.belief.evidence import Evidence
@@ -104,7 +105,7 @@ class BeliefTracker:
 
         self.spots: list[JackLocation] = gf.getAllSpots()  # index == spot idx
         self.S = len(self.spots)
-        self.board = gf.board
+        self.board = loadBoard()
         self.dist = self.board.spotDistances
 
         self.hideoutBelief = np.zeros(self.S)

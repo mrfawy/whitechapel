@@ -36,6 +36,7 @@ from whitechapel.env.commands.jack_commands import (
     SkipDeclare,
 )
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
+from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import OFFICERS
@@ -123,8 +124,8 @@ class Encoding:
         self.red[[s.idx for s in gf.getRedSpots()]] = 1
         self.yellow = np.zeros(self.C, np.float32)
         self.yellow[[c.idx for c in gf.getYellowCrossings()]] = 1
-        d = gf.board.spotDistances.astype(np.float32)  # spot-to-spot path lengths
-        self.distance = d / gf.board.longestPath  # in [0, 1]
+        d = loadBoard().spotDistances.astype(np.float32)  # spot-to-spot path lengths
+        self.distance = d / loadBoard().longestPath  # in [0, 1]
 
     # ---------- actions ----------
 

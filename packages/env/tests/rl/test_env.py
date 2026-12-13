@@ -9,6 +9,7 @@ from packages.env.tests.rl.rule_policy import RulePolicy
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.testing.present import present
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
+from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.rl.encoding import JACK_MOVE_KINDS, JACK_SPOT_FEATURES
 from whitechapel.env.rl.env import WhitechapelEnv
@@ -99,7 +100,7 @@ def headHome(env, legal):
     if enc.DECLARE in legal:
         return enc.DECLARE
     goal = tf.getJackGoal().idx
-    d = env.game.graphFacade.board.spotDistances
+    d = loadBoard().spotDistances
     return int(min(legal, key=lambda a: d[enc.jackMoveSpot(a), goal] if enc.isJackMove(a) else 99))
 
 

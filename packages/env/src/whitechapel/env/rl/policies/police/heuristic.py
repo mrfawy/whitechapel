@@ -2,10 +2,10 @@ import random
 
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.scripted_policy import ScriptedPolicy
+from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.rl.game_facts import activeActor, officerCrossing
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
-from whitechapel.env.rl.policies import board
 from whitechapel.env.rl.policies.game_view import GameView
 from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.side import Side
@@ -32,7 +32,7 @@ class HeuristicPolice(ScriptedPolicy[GameView]):
         enc, tf = env.encoding, env.game.trackingFacade
         bt = tf.belief
         belief = bt.locBeliefVector()
-        cs = board.crossingSpots(env)
+        cs = loadBoard().crossingSpots
         rng.shuffle(legal)  # random among equals
 
         def ofKind(kind: PoliceActionKind) -> list[int]:

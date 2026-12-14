@@ -22,6 +22,8 @@ from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.game import Game
+from whitechapel.env.rl.encoding import Encoding
+from whitechapel.env.rl.side import Side
 from whitechapel.env.testing.actors import actingActor, activeActor
 
 ENTERED = GameMode.enteredSetup
@@ -279,12 +281,10 @@ def test_a_stuck_reported_jack_loses():
 
 
 def test_the_police_observation_works_without_knowing_jack():
-    from whitechapel.env.rl.encoding import Encoding
-
     game = Game(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
     act(game, ReportJackMove(MoveKind.normal))
-    obs = Encoding(game.graphFacade).policeObservation(game)
+    obs = Encoding(game.graphFacade).observe(Side.police, game)
     assert not obs["privileged"]["jack_location"].any() and not obs["privileged"]["jack_distance"].any()
     spots = obs["spots"]
     assert isinstance(spots, np.ndarray) and spots[:, 0].sum() == pytest.approx(1.0, abs=1e-3)  # the location belief

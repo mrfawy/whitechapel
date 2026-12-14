@@ -22,7 +22,7 @@ from whitechapel.core.node_type import NodeType
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.rl.actions.jack_actions import JACK_DECISIONS, JACK_MOVE_KINDS
 from whitechapel.env.rl.actions.police_actions import POLICE_SPOT_ACTIONS
-from whitechapel.env.rl.encoding import PRIVILEGED_FIELDS
+from whitechapel.env.rl.observations.police_observation import PRIVILEGED_FIELDS
 from whitechapel.env.rl.side import Side
 
 # the names are in trained weights (spotIn, crossingHead, ...): never renamed

@@ -12,8 +12,8 @@ from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, P
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.rl.actions.jack_actions import JACK_MOVE_KINDS
-from whitechapel.env.rl.encoding import JACK_SPOT_FEATURES
 from whitechapel.env.rl.env import WhitechapelEnv
+from whitechapel.env.rl.observations.jack_observation import JACK_SPOT_FEATURES
 from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
 from whitechapel.env.rl.reward_config import RewardConfig
@@ -175,7 +175,7 @@ def test_without_police_belief_nothing_may_read_it():
     env = WhitechapelEnv(belief=None)
     env.reset(seed=1)
     with pytest.raises(RuntimeError, match="doesn't track the police belief"):
-        env.encoding.policeObservation(env.game)
+        env.encoding.observe(Side.police, env.game)
     with pytest.raises(ValueError, match="reads the police belief"):
         WhitechapelEnv(belief=None, rewardConfig=RewardConfig())
 
@@ -195,7 +195,7 @@ def test_jack_sees_the_distance_to_his_hideout():
 def test_action_decoders_invert_the_encoders(env):
     enc = env.encoding
     for kind in JACK_MOVE_KINDS:
-        for spot in (0, 17, enc.S - 1):
+        for spot in (0, 17, enc.board.spotCount - 1):
             a = enc.jack.move(kind, spot)
             assert enc.jack.isMove(a) and (enc.jack.moveKind(a), enc.jack.moveSpot(a)) == (kind, spot)
     assert (
@@ -204,19 +204,19 @@ def test_action_decoders_invert_the_encoders(env):
         and enc.jack.size - 1 == enc.jack.skip
     )
     for encode, kind, target in (
-        (enc.police.move, PoliceActionKind.move, enc.C - 1),
+        (enc.police.move, PoliceActionKind.move, enc.board.crossingCount - 1),
         (enc.police.search, PoliceActionKind.search, 0),
-        (enc.police.arrest, PoliceActionKind.arrest, enc.S - 1),
+        (enc.police.arrest, PoliceActionKind.arrest, enc.board.spotCount - 1),
     ):
         a = encode(target)
         assert (enc.police.kind(a), enc.police.target(a)) == (kind, target)
-    assert enc.police.arrest(enc.S - 1) == enc.police.size - 1
+    assert enc.police.arrest(enc.board.spotCount - 1) == enc.police.size - 1
 
 
 def test_the_action_layout_is_the_one_the_trained_networks_learnt(env):
     # indices fixed by the trained weights: Jack's kinds in blocks of S, the police's moves first
     enc = env.encoding
-    assert (enc.S, enc.C) == (195, 234)
+    assert (enc.board.spotCount, enc.board.crossingCount) == (195, 234)
     assert [enc.jack.move(k, 5) for k in (MoveKind.normal, MoveKind.alley, MoveKind.coach)] == [5, 200, 395]
     assert (enc.jack.declare, enc.jack.skip) == (585, 586)
     assert (enc.police.move(7), enc.police.search(7), enc.police.arrest(7)) == (7, 241, 436)

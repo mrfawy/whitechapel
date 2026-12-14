@@ -12,8 +12,8 @@ from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import OFFICERS
-from whitechapel.env.rl.encoding import PRIVILEGED_FIELDS
 from whitechapel.env.rl.env import WhitechapelEnv
+from whitechapel.env.rl.observations.police_observation import PRIVILEGED_FIELDS
 from whitechapel.env.rl.potentials import Potentials
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.shaping import (

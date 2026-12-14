@@ -115,7 +115,7 @@ def test_visited_share_is_the_share_of_particles_through_each_spot():
     for _ in range(40):
         env.step(rng.choice(env.legalActions()))
     share = env.game.trackingFacade.belief.visitedShare()
-    assert share.shape == (env.encoding.S,) and share.min() >= 0 and share.max() <= 1
+    assert share.shape == (env.encoding.board.spotCount,) and share.min() >= 0 and share.max() <= 1
     for loc in env.game.trackingFacade.publicRecord.crimeScenesTonight:
         assert share[loc.idx] == 1  # every imaginary Jack started there
 

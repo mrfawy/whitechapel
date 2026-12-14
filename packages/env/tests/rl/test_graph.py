@@ -5,9 +5,9 @@ import numpy as np
 
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.rl.actions.jack_actions import JACK_MOVE_KINDS
-from whitechapel.env.rl.encoding import PRIVILEGED_FIELDS
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.graph import graphSpec, links
+from whitechapel.env.rl.observations.police_observation import PRIVILEGED_FIELDS
 from whitechapel.env.rl.side import Side
 
 

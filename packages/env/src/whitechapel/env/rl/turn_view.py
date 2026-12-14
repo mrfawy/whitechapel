@@ -30,9 +30,7 @@ class TurnView:
 
     def observation(self, side: Side) -> dict:
         """The side's observation (the network's input), without the action mask."""
-        if side == Side.jack:
-            return self.encoding.jackObservation(self.game)
-        return self.encoding.policeObservation(self.game)
+        return self.encoding.observe(side, self.game)
 
     def observe(self, side: Side) -> dict:
         """The side's observation and action mask: the legal actions if it's the side to move."""

@@ -4,23 +4,24 @@ from collections.abc import Callable
 from whitechapel.api.command_json import commandAsJson
 from whitechapel.api.game_state_json import getGameState
 from whitechapel.env.commands.command import Command
+from whitechapel.play.seating import Seating
 from whitechapel.play.session import Session
 
 
 class Room:
     """A room's web game: a play session with both sides played at the client
-    (`Session.hotseat`), and the lock that keeps the server's threads (one per
+    (`Seating.hotseat`), and the lock that keeps the server's threads (one per
     socket event) from reading or changing it at the same time. Every method
     takes the lock."""
 
     def __init__(self, id: str):
         self.id = id
         self.lock = threading.Lock()
-        self._session = Session.hotseat()
+        self._session = Session(Seating.hotseat())
 
     def newGame(self):
         """Start the room's game afresh."""
-        session = Session.hotseat()
+        session = Session(Seating.hotseat())
         with self.lock:
             self._session = session
 

@@ -13,3 +13,13 @@ class TurnPhase(str, Enum):
     policeClues = "policeClues"  # an officer searches or arrests
     policeSearching = "policeSearching"  # an officer searches on after an empty search (no arrest now)
     over = "over"  # the game is over (a play session's single night, too)
+
+    @property
+    def jackActs(self) -> bool:
+        """Jack's turn: he moves, takes his coach's second leg, or declares."""
+        return self in (TurnPhase.jackMoves, TurnPhase.jackCoach, TurnPhase.jackDeclares)
+
+    @property
+    def officerChecks(self) -> bool:
+        """An officer looks for clues: a search or an arrest (only searches after an empty one)."""
+        return self in (TurnPhase.policeClues, TurnPhase.policeSearching)

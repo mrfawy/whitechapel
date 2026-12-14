@@ -19,7 +19,7 @@ from whitechapel.agents import makePolicy
 from whitechapel.core.config_arguments import parseWithConfig
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
-from whitechapel.play import Session
+from whitechapel.play import Seating, Session
 from whitechapel.ui.client.client import Client
 from whitechapel.ui.client.key_bindings import KeyBindings
 
@@ -72,10 +72,10 @@ def newSession(
     if mode == "watch":
         if jackPolicy is None or policePolicy is None:
             raise ValueError("watching a game needs a policy for each side")
-        return Session.watch(jackPolicy, policePolicy, seed, singleNight=singleNight)
+        return Session(Seating.watch(jackPolicy, policePolicy), seed, singleNight=singleNight)
     if mode == "police":
-        return Session.assistPolice(policePolicy, seed)
-    return Session.assistJack(jackPolicy, seed)
+        return Session(Seating.assistPolice(policePolicy), seed)
+    return Session(Seating.assistJack(jackPolicy), seed)
 
 
 def main(argv: list[str] | None = None) -> None:

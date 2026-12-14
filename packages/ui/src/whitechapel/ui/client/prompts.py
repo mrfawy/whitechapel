@@ -75,7 +75,7 @@ class Prompts:
         if s.actor is None:
             return ""
         officer = officerName(s.actor)
-        clues = s.phase in (TurnPhase.policeClues, TurnPhase.policeSearching)
+        clues = s.phase.officerChecks
         if s.seatToMove == Seat.mirrored:  # an arrest is a right click (`hint`)
             return f"{officer}: click the {'spot searched' if clues else 'crossing moved to'}"
         if clues:

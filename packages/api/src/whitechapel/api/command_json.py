@@ -8,7 +8,7 @@ A command is an object naming its class, with its arguments:
     {"command": "PoliceSearch", "officer": "Police-1", "at": "<spot id>"}   also PoliceArrest
 
 These are the moves of a web game: Jack and the police both played at the
-client, the setup drawn at random (`Session.hotseat`).
+client, the setup drawn at random (`Seating.hotseat`).
 """
 
 from typing import Any

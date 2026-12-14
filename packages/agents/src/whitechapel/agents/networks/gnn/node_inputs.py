@@ -13,7 +13,7 @@ def pool(h: torch.Tensor) -> torch.Tensor:
 
 
 def nodeInputs(
-    obs, graph: GraphSpec, privileged: bool, device: torch.device | None = None
+    obs, graph: GraphSpec, *, privileged: bool, device: torch.device | None = None
 ) -> tuple[list[torch.Tensor], torch.Tensor]:
     """(each node type's table, globals) as tensors on `device`; with
     `privileged`, the hidden truth (GraphSpec.privileged) becomes extra
@@ -29,7 +29,7 @@ def nodeInputs(
     return nodes, globals_
 
 
-def nodeSizes(observationSpace, graph: GraphSpec, privileged: bool) -> tuple[list[int], list[int], int]:
+def nodeSizes(observationSpace, graph: GraphSpec, *, privileged: bool) -> tuple[list[int], list[int], int]:
     """Per node type, its feature count and its node count; then the global feature count."""
     o = observationSpace[OBSERVATION]
     features = [o[t.key].shape[1] for t in graph.nodeTypes]

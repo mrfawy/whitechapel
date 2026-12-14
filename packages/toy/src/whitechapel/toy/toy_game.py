@@ -48,4 +48,4 @@ class ToyGame:
             raise TypeError(f"the toy game's rewards are ToyRewards, not {type(rewards).__name__}")
         if episode not in ROUNDS:
             raise ValueError(f"no episode {episode!r}; choose from {', '.join(ROUNDS)}")
-        return ToyEnv(ROUNDS[episode], TRAIL in reads, rewards)
+        return ToyEnv(ROUNDS[episode], trail=TRAIL in reads, rewards=rewards)

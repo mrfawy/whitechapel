@@ -26,20 +26,21 @@ from gymnasium import spaces
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.observation_keys import ACTION_MASK, OBSERVATION, PRIVILEGED
 from whitechapel.core.turn_based_env import TurnBasedEnv
+from whitechapel.toy.cell_feature import CellFeature
 from whitechapel.toy.toy_board import DISTANCES, HOMES, LONGEST, NODES, ROUNDS, neighbours
 from whitechapel.toy.toy_rewards import ToyRewards
 from whitechapel.toy.toy_side import ToySide
 
 TRAIL = "trail"  # the optional part: the runner's last nodes
 TRAIL_LENGTH = 3
-FEATURES = 4
+FEATURES = len(CellFeature)
 CATCH = "catch"  # the share of games the chaser ends by landing on the runner
 
 
 class ToyEnv(TurnBasedEnv[ToySide]):
     metadata = {**TurnBasedEnv.metadata, "name": "toy_chase_v0"}
 
-    def __init__(self, rounds: int = ROUNDS["full"], trail: bool = False, rewards: ToyRewards | None = None):
+    def __init__(self, rounds: int = ROUNDS["full"], *, trail: bool = False, rewards: ToyRewards | None = None):
         self.rewardConfig = rewards or ToyRewards()
         super().__init__((ToySide.runner, ToySide.chaser), self.rewardConfig)
         self.rounds = rounds
@@ -104,14 +105,14 @@ class ToyEnv(TurnBasedEnv[ToySide]):
 
     def observation(self, side: ToySide) -> dict:
         cells = np.zeros((NODES, FEATURES), np.float32)
-        cells[self.positions[side], 0] = 1
-        cells[self.positions[side.opponent], 1] = 1
+        cells[self.positions[side], CellFeature.own] = 1
+        cells[self.positions[side.opponent], CellFeature.other] = 1
         observation: dict = {"cells": cells, "globals": self._globals()}
         if side == ToySide.runner:
-            cells[self.home, 2] = 1
+            cells[self.home, CellFeature.home] = 1
         else:
             for age, node in enumerate(self.trailNodes()):
-                cells[node, 3] = 1 - age / TRAIL_LENGTH
+                cells[node, CellFeature.trail] = 1 - age / TRAIL_LENGTH
             home = np.zeros(NODES, np.float32)
             home[self.home] = 1
             observation[PRIVILEGED] = {"home": home}

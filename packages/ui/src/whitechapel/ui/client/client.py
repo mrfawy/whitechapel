@@ -81,7 +81,7 @@ class Client:
 
     @property
     def watching(self) -> bool:
-        return all(seat == Seat.policy for seat in self.session.seats.values())
+        return self.session.seating.watching
 
     # ---------- actions ----------
 
@@ -91,9 +91,9 @@ class Client:
         errors = self.session.play(command)
         self.messages = [PanelLine(e, palette.ERROR) for e in errors]
         self.turn.reset()
-        if not errors and not self.session.jackKnown and self.session.facts.beliefMisfits > misfits:
+        if not errors and not self.session.seating.jackKnown and self.session.facts.beliefMisfits > misfits:
             self.messages = self.misfit(command)
-        if errors or self.session.seats[Side.police] != Seat.mirrored:
+        if errors or self.session.seating.seat(Side.police) != Seat.mirrored:
             return
         if isinstance(command, PoliceSearch):
             self.tell = f"Tell them: {'a CLUE' if self.session.answer(command) else 'nothing'} at {spot(command.at)}"
@@ -126,7 +126,7 @@ class Client:
     def suggestedCheck(self) -> PoliceSearch | PoliceArrest | None:
         """The top suggestion when it's a search or arrest whose result is told at
         the board: then one key plays it with its result (`playSuggestedWith`)."""
-        if self.session.jackKnown or self.turn.awaitingResult is not None or self.turn.choices:
+        if self.session.seating.jackKnown or self.turn.awaitingResult is not None or self.turn.choices:
             return None
         tips = self.session.suggestions()
         command = tips[0].command if tips else None

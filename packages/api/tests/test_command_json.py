@@ -9,6 +9,7 @@ from whitechapel.api.command_json import commandAsJson, commandFromJson
 from whitechapel.core.testing.bounded import steps
 from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.components.graph.graph_facade import GraphFacade
+from whitechapel.play.seating import Seating
 from whitechapel.play.session import Session
 
 graphFacade = GraphFacade()
@@ -16,7 +17,7 @@ graphFacade = GraphFacade()
 
 def test_every_legal_command_of_a_game_reads_back_as_itself():
     random.seed(3)
-    session = Session.hotseat()
+    session = Session(Seating.hotseat())
     rng = random.Random(1)
     kinds = set()
     for _ in steps(5000):

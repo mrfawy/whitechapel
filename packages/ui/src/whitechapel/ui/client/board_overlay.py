@@ -1,7 +1,6 @@
 import pygame
 
 from whitechapel.env.components.track.actor_type import OFFICERS
-from whitechapel.play.labels import officerNumber
 from whitechapel.play.officer_colors import OFFICER_COLORS
 from whitechapel.play.suggestion import Suggestion
 from whitechapel.ui import palette
@@ -47,7 +46,7 @@ class BoardOverlay:
         for officer, loc in zip(OFFICERS, draft.officers, strict=False):
             color = pygame.Color(OFFICER_COLORS[officer])
             circleAlpha(self.screen, (color.r, color.g, color.b, 230), xy(loc), 12)
-            num = font(20, True).render(officerNumber(officer), True, palette.WHITE)
+            num = font(20, True).render(str(officer.number), True, palette.WHITE)
             self.screen.blit(num, num.get_rect(center=xy(loc)))
         for loc in draft.murders:
             marker(self.screen, palette.CRIME, xy(loc), 11, outline=palette.OUTLINE_LIGHT)

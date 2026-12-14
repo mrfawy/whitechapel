@@ -24,7 +24,7 @@ class TrainedPolicy:
     `rng` alone, so the opponent's random choices don't depend on this policy.
     """
 
-    def __init__(self, game: Game, path: str | Path, side: Side, greedy: bool = False, seed: int = 0):
+    def __init__(self, game: Game, path: str | Path, side: Side, *, greedy: bool = False, seed: int = 0):
         self.path = Path(path)
         checkpoint = Checkpoint.load(self.path)
         if checkpoint.side != side.value:

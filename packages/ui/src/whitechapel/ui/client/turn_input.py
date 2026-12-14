@@ -59,7 +59,7 @@ class TurnInput:
     def choose(self, command: Command) -> Command | None:
         """A command to play, or None while its result is still needed."""
         self.choices = []
-        if not self.session.jackKnown and isinstance(command, (PoliceSearch, PoliceArrest)):
+        if not self.session.seating.jackKnown and isinstance(command, (PoliceSearch, PoliceArrest)):
             self.awaitingResult = command
             return None
         return command

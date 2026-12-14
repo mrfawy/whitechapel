@@ -1,7 +1,6 @@
 import pygame
 
 from whitechapel.play.game_facts import GameFacts
-from whitechapel.play.labels import officerNumber
 from whitechapel.play.officer_colors import OFFICER_COLORS
 from whitechapel.ui import palette
 from whitechapel.ui.assets import font, image
@@ -25,7 +24,7 @@ class UIPolice:
             circleAlpha(self.screen, (color.r, color.g, color.b, 220), center, r)
             helmet = image("police-helmet.png", r, r)
             self.screen.blit(helmet, helmet.get_rect(center=(center[0], center[1] - 2)))
-            num = font(20, True).render(officerNumber(officer), True, palette.WHITE)
+            num = font(20, True).render(str(officer.number), True, palette.WHITE)
             self.screen.blit(num, (center[0] + r - 4, center[1] - r - 4))
             if officer == active:
                 circleAlpha(self.screen, (*palette.WHITE, 255), center, r + 6, width=3)

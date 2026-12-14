@@ -36,7 +36,9 @@ def flatKeys(observationSpace, graph: GraphSpec | None) -> tuple[str, ...]:
     return tuple(k for k in observationSpace[OBSERVATION].spaces if k != PRIVILEGED)
 
 
-def flatten(obs, keys: tuple[str, ...], privileged: bool = False, device: torch.device | None = None) -> torch.Tensor:
+def flatten(
+    obs, keys: tuple[str, ...], *, privileged: bool = False, device: torch.device | None = None
+) -> torch.Tensor:
     """The observation's parts `keys` (`flatKeys`) -> one vector per sample, on `device`."""
     o = obs[OBSERVATION]
     parts = [asTensor(o[k], device).flatten(1) for k in keys]
@@ -48,7 +50,7 @@ def flatten(obs, keys: tuple[str, ...], privileged: bool = False, device: torch.
     return torch.cat(parts, dim=1)
 
 
-def inputSize(observationSpace, keys: tuple[str, ...], privileged: bool = False) -> int:
+def inputSize(observationSpace, keys: tuple[str, ...], *, privileged: bool = False) -> int:
     """The length of `flatten`'s vector for an observation space."""
     o = observationSpace[OBSERVATION]
     n = sum(int(np.prod(o[k].shape)) for k in keys)

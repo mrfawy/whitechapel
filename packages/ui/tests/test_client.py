@@ -13,10 +13,10 @@ from whitechapel.core.testing.present import present
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.graph.jack_location import JackLocation
-from whitechapel.env.fsm.game_end import GameEnd
+from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
-from whitechapel.play import Seat, Session
+from whitechapel.play import Seat, Seating, Session, TurnPhase
 from whitechapel.play.labels import describe, officerName, outcomeLabel
 from whitechapel.ui import palette
 from whitechapel.ui.client.client import Client
@@ -74,7 +74,7 @@ def enterSetup(c: Client, time: str = "III"):
 
 
 def test_the_setup_draft_goes_officers_murder_time_then_confirm():
-    s = Session.assistPolice()
+    s = Session(Seating.assistPolice())
     d = SetupDraft(present(s.setupRules()))
     assert d.step == SetupStep.officers and d.prompt() == "Click officer 1's crossing"
     for _ in range(5):
@@ -87,7 +87,7 @@ def test_the_setup_draft_goes_officers_murder_time_then_confirm():
 
 
 def test_undo_takes_back_the_last_choice():
-    d = SetupDraft(present(Session.assistJack().setupRules()))
+    d = SetupDraft(present(Session(Seating.assistJack()).setupRules()))
     for _ in range(5):
         d.pick(d.candidates()[0])
     d.pick(d.candidates()[0])
@@ -101,7 +101,7 @@ def test_undo_takes_back_the_last_choice():
 
 
 def test_officers_already_placed_are_not_offered_again():
-    d = SetupDraft(present(Session.assistPolice().setupRules()))
+    d = SetupDraft(present(Session(Seating.assistPolice()).setupRules()))
     first = d.candidates()[0]
     d.pick(first)
     assert first not in d.candidates() and not d.pick(first)
@@ -111,7 +111,7 @@ def test_officers_already_placed_are_not_offered_again():
 
 
 def test_the_police_assistant_from_setup_to_a_search_result():
-    c = client(lambda: Session.assistPolice(makePolicy(GAME, Side.police, "heuristic"), seed=3))
+    c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     assert c.draft is not None and c.prompts.prompt().startswith("Night 1 setup")
     enterSetup(c)
     assert c.draft is None and c.prompts.prompt() == "What did Jack do?"
@@ -144,7 +144,7 @@ def suggestingACheck(c: Client):
 
 
 def test_one_key_plays_the_suggested_search_with_what_the_board_found():
-    c = client(lambda: Session.assistPolice(makePolicy(GAME, Side.police, "heuristic"), seed=3))
+    c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     enterSetup(c)
     suggestingACheck(c)
     check = present(c.suggestedCheck())
@@ -165,7 +165,7 @@ def test_one_key_plays_the_suggested_search_with_what_the_board_found():
 
 
 def test_the_found_and_nothing_keys_answer_a_search_entered_by_hand():
-    c = client(lambda: Session.assistPolice(makePolicy(GAME, Side.police, "heuristic"), seed=3))
+    c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     enterSetup(c)
     suggestingACheck(c)
     check = present(c.suggestedCheck())
@@ -179,7 +179,7 @@ def test_the_found_and_nothing_keys_answer_a_search_entered_by_hand():
 
 
 def test_a_clue_no_route_of_jack_fits_is_played_with_an_alert_that_undo_clears():
-    c = client(lambda: Session.assistPolice(makePolicy(GAME, Side.police, "heuristic"), seed=3))
+    c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     enterSetup(c)
     press(c, "Jack made a normal move")  # tonight Jack has been on the crime scene and a spot next to it
     crime = c.session.facts.publicRecord.crimeScenesTonight[0]
@@ -209,7 +209,7 @@ def test_a_clue_no_route_of_jack_fits_is_played_with_an_alert_that_undo_clears()
 
 
 def test_cancel_drops_a_pending_choice():
-    c = client(lambda: Session.assistPolice(seed=3))
+    c = client(lambda: Session(Seating.assistPolice(), seed=3))
     enterSetup(c)
     press(c, "Jack made a normal move")
     for _ in steps():
@@ -224,17 +224,17 @@ def test_cancel_drops_a_pending_choice():
 
 
 def test_a_reported_escape_moves_on_to_the_next_nights_setup():
-    c = client(lambda: Session.assistPolice(seed=3))
+    c = client(lambda: Session(Seating.assistPolice(), seed=3))
     enterSetup(c)
     press(c, "Jack moved and declared his escape")
     assert c.draft is not None and c.session.facts.night == 1
 
 
 def test_jack_cant_move_ends_the_game_and_offers_a_new_one():
-    c = client(lambda: Session.assistPolice(seed=3))
+    c = client(lambda: Session(Seating.assistPolice(), seed=3))
     enterSetup(c)
     press(c, "Jack can't move")
-    assert c.session.end is GameEnd.jackStuck and "police win" in c.prompts.prompt()
+    assert c.session.outcome == Outcome.JACK_OUT_OF_MOVES and "police win" in c.prompts.prompt()
     press(c, "New game")
     assert c.draft is not None and not c.session.over
 
@@ -243,7 +243,7 @@ def test_jack_cant_move_ends_the_game_and_offers_a_new_one():
 
 
 def test_the_jack_assistant_tells_what_to_answer_to_a_search():
-    c = client(lambda: Session.assistJack(makePolicy(GAME, Side.jack, "evasive"), seed=4))
+    c = client(lambda: Session(Seating.assistJack(makePolicy(GAME, Side.jack, "evasive")), seed=4))
     enterSetup(c)
     assert c.session.seatToMove == Seat.human and c.session.suggestions()
     press(c, "Play suggested")
@@ -267,8 +267,8 @@ def test_the_jack_assistant_tells_what_to_answer_to_a_search():
 
 def test_watching_steps_when_paused():
     c = client(
-        lambda: Session.watch(
-            makePolicy(GAME, Side.jack, "evasive"), makePolicy(GAME, Side.police, "heuristic"), seed=1
+        lambda: Session(
+            Seating.watch(makePolicy(GAME, Side.jack, "evasive"), makePolicy(GAME, Side.police, "heuristic")), seed=1
         )
     )
     press(c, "Pause")
@@ -281,7 +281,7 @@ def test_watching_steps_when_paused():
 
 
 def test_undo_takes_back_a_mirrored_move_and_redo_plays_it_again():
-    c = client(lambda: Session.assistPolice(makePolicy(GAME, Side.police, "heuristic"), seed=3))
+    c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     assert not next(b for b in c.shown if b.label == "Undo").enabled  # nothing played yet
     enterSetup(c)
     press(c, "Jack made a normal move")
@@ -292,11 +292,11 @@ def test_undo_takes_back_a_mirrored_move_and_redo_plays_it_again():
     assert c.session.sideToMove == Side.police and c.messages[0].text == "Played again: Jack made a normal move"
     press(c, "Undo")
     press(c, "Undo")  # the night's setup too: it's drafted again
-    assert c.session.inSetup and c.draft is not None and not c.draft.history
+    assert c.session.phase == TurnPhase.setup and c.draft is not None and not c.draft.history
 
 
 def test_the_one_undo_takes_back_setup_choices_then_the_move_before():
-    c = client(lambda: Session.assistPolice(makePolicy(GAME, Side.police, "heuristic"), seed=3))
+    c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     enterSetup(c)
     press(c, "Jack made a normal move")
     press(c, "Undo")
@@ -305,35 +305,35 @@ def test_the_one_undo_takes_back_setup_choices_then_the_move_before():
     click(c, d.candidates()[0])
     click(c, d.candidates()[0])
     press(c, "Undo")
-    assert len(d.officers) == 1 and c.session.inSetup  # a choice of the draft, not a move
+    assert len(d.officers) == 1 and c.session.phase == TurnPhase.setup  # a choice of the draft, not a move
     c.draw()
     assert not next(b for b in c.shown if b.label == "Redo").enabled  # replaying the setup would drop the click
     press(c, "Undo")
-    assert not d.officers and c.session.inSetup
+    assert not d.officers and c.session.phase == TurnPhase.setup
 
 
 def test_redo_on_a_setup_not_yet_begun_plays_the_setup_taken_back():
-    c = client(lambda: Session.assistPolice(makePolicy(GAME, Side.police, "heuristic"), seed=3))
+    c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     enterSetup(c)
     press(c, "Jack made a normal move")
     press(c, "Undo")
     press(c, "Undo")
-    assert c.session.inSetup and not present(c.draft).history
+    assert c.session.phase == TurnPhase.setup and not present(c.draft).history
     press(c, "Redo")
-    assert c.draft is None and not c.session.inSetup
+    assert c.draft is None and c.session.phase != TurnPhase.setup
     press(c, "Redo")
     assert c.session.sideToMove == Side.police
 
 
 def test_undo_and_redo_are_drawn_as_icons_and_setup_has_no_undo_of_its_own():
-    c = client(lambda: Session.assistPolice(seed=3))
+    c = client(lambda: Session(Seating.assistPolice(), seed=3))
     labels = [b.label for b in c.shown]
     assert labels.count("Undo") == 1 and not any("choice" in label for label in labels)
     assert all(b.icon is not None for b in c.shown if b.label in ("Undo", "Redo"))
 
 
 def test_a_pending_search_is_dropped_by_an_undo():
-    c = client(lambda: Session.assistPolice(makePolicy(GAME, Side.police, "heuristic"), seed=3))
+    c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     enterSetup(c)
     press(c, "Jack made a normal move")
     for _ in steps():
@@ -350,8 +350,8 @@ def test_a_pending_search_is_dropped_by_an_undo():
 
 def test_a_watched_game_pauses_on_undo_and_steps_through_the_moves_taken_back():
     c = client(
-        lambda: Session.watch(
-            makePolicy(GAME, Side.jack, "evasive"), makePolicy(GAME, Side.police, "heuristic"), seed=1
+        lambda: Session(
+            Seating.watch(makePolicy(GAME, Side.jack, "evasive"), makePolicy(GAME, Side.police, "heuristic")), seed=1
         )
     )
     press(c, "Pause")
@@ -369,7 +369,7 @@ def test_a_watched_game_pauses_on_undo_and_steps_through_the_moves_taken_back():
 
 
 def test_a_finished_game_can_be_stepped_back_into():
-    c = client(lambda: Session.assistPolice(seed=3))
+    c = client(lambda: Session(Seating.assistPolice(), seed=3))
     enterSetup(c)
     press(c, "Jack can't move")
     assert c.session.over
@@ -382,8 +382,8 @@ def test_a_finished_game_can_be_stepped_back_into():
 
 def test_space_steps_a_watched_game_only_while_paused():
     c = client(
-        lambda: Session.watch(
-            makePolicy(GAME, Side.jack, "evasive"), makePolicy(GAME, Side.police, "heuristic"), seed=1
+        lambda: Session(
+            Seating.watch(makePolicy(GAME, Side.jack, "evasive"), makePolicy(GAME, Side.police, "heuristic")), seed=1
         )
     )  # the next move is due in 0.6 s
     played = c.session.played
@@ -398,9 +398,9 @@ def test_space_steps_a_watched_game_only_while_paused():
 
 
 def test_a_key_acts_only_while_its_button_is_enabled():
-    c = client(lambda: Session.assistPolice(makePolicy(GAME, Side.police, "heuristic"), seed=3))
+    c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     c.onKey(c.keys.undo)  # nothing to undo yet
-    assert c.draft is not None and not c.draft.history and c.session.inSetup
+    assert c.draft is not None and not c.draft.history and c.session.phase == TurnPhase.setup
     click(c, c.draft.candidates()[0])
     c.onKey(c.keys.undo)
     assert not c.draft.officers
@@ -431,7 +431,7 @@ def test_a_key_acts_only_while_its_button_is_enabled():
 def test_the_belief_button_cycles_off_location_hideout_and_is_kept_for_a_new_game():
     from whitechapel.ui.belief_view import BeliefView
 
-    c = client(lambda: Session.assistPolice(seed=3))
+    c = client(lambda: Session(Seating.assistPolice(), seed=3))
     assert c.beliefView == BeliefView.off
     press(c, "Belief: off")
     assert c.beliefView == BeliefView.location
@@ -457,8 +457,10 @@ def test_the_overlay_strength_follows_the_probability():
 
 def test_watching_a_single_night_to_its_end():
     def watch() -> Session:
-        return Session.watch(
-            makePolicy(GAME, Side.jack, "evasive"), makePolicy(GAME, Side.police, "heuristic"), 1, singleNight=True
+        return Session(
+            Seating.watch(makePolicy(GAME, Side.jack, "evasive"), makePolicy(GAME, Side.police, "heuristic")),
+            1,
+            singleNight=True,
         )
 
     c = Client(watch, "test", KeyBindings.load(), delay=0)
@@ -473,7 +475,7 @@ def test_watching_a_single_night_to_its_end():
 
 
 def test_closing_the_window_ends_the_loop_and_returns():
-    c = client(lambda: Session.assistJack(seed=4))
+    c = client(lambda: Session(Seating.assistJack(), seed=4))
     pygame.event.post(pygame.event.Event(pygame.QUIT))
     c.run()  # returns: the program's main decides what comes next
 
@@ -509,7 +511,7 @@ def test_a_keys_file_with_a_wrong_action_key_or_a_key_used_twice_is_refused(tmp_
 def test_a_rebound_key_presses_its_button(tmp_path):
     file = tmp_path / "keys.toml"
     file.write_text(KeyBindings.file().read_text().replace('undo = "u"', 'undo = "z"'))
-    c = Client(lambda: Session.assistPolice(seed=3), "test", KeyBindings.load(file))
+    c = Client(lambda: Session(Seating.assistPolice(), seed=3), "test", KeyBindings.load(file))
     c.update()
     click(c, present(c.draft).candidates()[0])
     c.onKey(pygame.K_u)
@@ -527,7 +529,7 @@ def shownButton(c: Client, label: str):
 
 
 def test_space_reports_jacks_normal_move_the_most_common_report():
-    c = client(lambda: Session.assistPolice(makePolicy(GAME, Side.police, "heuristic"), seed=3))
+    c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     enterSetup(c)
     assert c.prompts.prompt() == "What did Jack do?"
     normal = shownButton(c, "Jack made a normal move")
@@ -537,7 +539,7 @@ def test_space_reports_jacks_normal_move_the_most_common_report():
 
 
 def test_the_suggested_declaration_is_its_own_button_on_space_with_no_play_suggested():
-    c = client(lambda: Session.assistJack(makePolicy(GAME, Side.jack, "shortest_path"), seed=5))
+    c = client(lambda: Session(Seating.assistJack(makePolicy(GAME, Side.jack, "shortest_path")), seed=5))
     enterSetup(c)
     for _ in steps(400):
         if c.prompts.prompt() == "On your hideout: declare your escape?":
@@ -554,7 +556,7 @@ def test_the_suggested_declaration_is_its_own_button_on_space_with_no_play_sugge
 
 
 def test_the_setup_shows_the_time_of_the_crime_at_its_step_with_its_keys_and_space_confirms():
-    c = client(lambda: Session.assistPolice(seed=3))
+    c = client(lambda: Session(Seating.assistPolice(), seed=3))
     d = present(c.draft)
     assert not [b.label for b in c.shown if b.label in ("III", "Confirm setup")]  # nothing to pick yet
     for _ in steps():
@@ -569,11 +571,11 @@ def test_the_setup_shows_the_time_of_the_crime_at_its_step_with_its_keys_and_spa
     assert d.timeOfCrime == 3
     c.onKey(c.keys.next)
     c.update()
-    assert c.draft is None and not c.session.inSetup
+    assert c.draft is None and c.session.phase != TurnPhase.setup
 
 
 def test_a_left_click_searches_and_a_right_click_arrests_with_a_hint_while_arrests_are_allowed():
-    c = client(lambda: Session.assistPolice(makePolicy(GAME, Side.police, "heuristic"), seed=3))
+    c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     enterSetup(c)
     press(c, "Jack made a normal move")
     for _ in steps():

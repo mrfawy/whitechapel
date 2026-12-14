@@ -177,7 +177,7 @@ def _sideSummary(
     rose = now.record.estimate().clearlyAbove(then.record.estimate())
     lead = newestLead(registry, side, window)
     line = (
-        mainCell(side, now, then, rose)
+        mainCell(side, now, then, rose=rose)
         + (f"; exploitability {gain:+.0%}" if gain is not None else "")
         + newestCell(side, window, lead)
         + benchmarkCell(side, benchmarkRate(registry, side))
@@ -195,7 +195,7 @@ def verdict(finished: int, window: int, improving: list[bool], ahead: list[bool]
     return f"stalling: no main rose beyond noise, and no side's last {window} generations rate above its older players"
 
 
-def mainCell(side: Side, now: StrengthPoint, then: StrengthPoint, rose: bool) -> str:
+def mainCell(side: Side, now: StrengthPoint, then: StrengthPoint, *, rose: bool) -> str:
     """The summary's words on the side's latest main against its fixed pool, now and `window` generations earlier."""
     low, high = now.interval
     return (

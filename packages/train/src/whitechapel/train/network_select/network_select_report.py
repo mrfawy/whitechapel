@@ -45,8 +45,10 @@ def networkSelectReport(
     lines += [
         "",
         "copy: the warm-up copy's win rate next to its teacher's (failed: under the warm-up's pass share)",
-        "r0, r1, ...: win rate against the other side's Nash mix after each round; ±: the last one's margin of two standard errors",
-        "mean, ±: the mean of the rounds after training (r1 on) and its margin of two standard errors; a single round is noisy",
+        "r0, r1, ...: win rate against the other side's Nash mix after each round; "
+        "±: the last one's margin of two standard errors",
+        "mean, ±: the mean of the rounds after training (r1 on) and its margin of two standard errors; "
+        "a single round is noisy",
         "nash: share of the side's Nash mix after the last round (out: dropped after that round); "
         "decisions, minutes, dec/s: its training so far; min/round: its minutes per round of training",
         "gain/100k: points gained since r0 for each 100k decisions trained",

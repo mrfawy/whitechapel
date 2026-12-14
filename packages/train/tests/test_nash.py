@@ -1,4 +1,4 @@
-"""The Nash equilibrium of the meta-game (train/league/nash.py)."""
+"""The Nash equilibrium of the meta-game (train/nash.py)."""
 
 import numpy as np
 import pytest

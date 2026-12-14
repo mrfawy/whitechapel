@@ -28,7 +28,7 @@ def jackLoc(state: dict) -> str:
 
 def headHome(state: dict, commands: Commands) -> dict[str, str]:
     """Jack declares when he can; otherwise the move closest to his hideout
-    (as packages/env/tests/test_game.py's headHome)."""
+    (as packages/env/tests/test_engine.py's headHome)."""
     if named(commands, "DeclareEscape"):
         return first(commands, "DeclareEscape")
     hideout = board.spot(state["hideouts"][0])

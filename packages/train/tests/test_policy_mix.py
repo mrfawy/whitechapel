@@ -1,4 +1,4 @@
-"""The league's opponent mix (train/league/policy_mix.py): one of several
+"""The league's opponent mix (train/policy_mix.py): one of several
 policies of a side per episode, drawn by weight."""
 
 import functools

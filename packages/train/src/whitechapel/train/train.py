@@ -147,11 +147,12 @@ def run(request: TrainRequest) -> TrainResult:
     run's checkpoints and rates. Every env, worker and writer it opens is
     closed when it ends, also on an error."""
     started = time.time()
-    game, config, side = request.game, request.config, request.config.side
-    episode = _checkedEpisode(game, config)
+    config = request.config
+    episode = _checkedEpisode(request.game, config)
     init = startCheckpoint(config)
     network = init.network if init is not None else config.network or NetworkSpec()
-    makeEnv = envFactory(game, side, request.opponent, EnvSettings(episode, config.fixedSeed, config.rewards))
+    settings = EnvSettings(episode, config.fixedSeed, config.rewards)
+    makeEnv = envFactory(request.game, config.side, request.opponent, settings)
     torch.manual_seed(config.seed)
     bar = _passBar(makeEnv, request, episode)
     with ExitStack() as resources:
@@ -159,7 +160,7 @@ def run(request: TrainRequest) -> TrainResult:
         runId = (request.runPrefix + "-" if request.runPrefix else "") + runName(config, network, episode)
         outputs = RunOutputs.open(resources, request, network, runId)
         outputs.recordBaseline(bar)
-        evaluation = EvaluationTracker(learner.testEnvs, outputs.writer, side, bar)
+        evaluation = EvaluationTracker(learner.testEnvs, outputs.writer, config.side, bar)
         bestRate = learner.algorithm.run_training(_trainerParams(learner, evaluation, outputs, bar)).best_score
         log.info(
             f"{'PASS' if bar.passed(bestRate) else 'FAIL'}: best {config.metric} rate {bestRate:.1%}, "
@@ -167,9 +168,17 @@ def run(request: TrainRequest) -> TrainResult:
         )
         outputs.save(LAST, learner, evaluation)
         log.info(f"saved {outputs.folder / BEST} and {LAST}")
-    best, last, seconds = outputs.folder / BEST, outputs.folder / LAST, time.time() - started
-    curve = tuple(evaluation.curve)
-    return TrainResult(runId, best, last, bestRate, bar.baseline, bar.passAt, evaluation.lastRate, curve, seconds)
+    return TrainResult(
+        runId,
+        outputs.folder / BEST,
+        outputs.folder / LAST,
+        bestRate,
+        bar.baseline,
+        bar.passAt,
+        evaluation.lastRate,
+        tuple(evaluation.curve),
+        time.time() - started,
+    )
 
 
 def _checkedEpisode(game: Game, config: TrainConfig) -> str:

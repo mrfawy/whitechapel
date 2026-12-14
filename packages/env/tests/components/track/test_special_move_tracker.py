@@ -3,6 +3,7 @@
 from pymitter import EventEmitter
 
 from whitechapel.env.components.graph.graph_facade import GraphFacade
+from whitechapel.env.components.track.jack_tokens import JackTokens
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.components.track.special_move_tracker import SpecialMoveTracker
 from whitechapel.env.events.emit import emit
@@ -54,3 +55,10 @@ def test_a_new_night_clears_the_last_move_and_an_unfinished_coach():
     emit(ee, JackMoved(SPOT, MoveKind.coach))
     emit(ee, NightAdvanced(1))
     assert not sm.coachInProgress and sm.lastMoveKind is None
+
+
+def test_a_coach_needs_a_token_and_moves_for_both_legs():  # rulebook p. 19
+    assert JackTokens(coach=1, alley=0, movesLeft=2).canTakeCoach
+    assert not JackTokens(coach=1, alley=0, movesLeft=1).canTakeCoach  # one move left: no second leg
+    assert not JackTokens(coach=0, alley=1, movesLeft=9).canTakeCoach
+    assert JackTokens(coach=0, alley=1, movesLeft=1).canTakeAlley and not JackTokens(0, 0, 9).canTakeAlley

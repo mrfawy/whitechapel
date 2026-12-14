@@ -16,6 +16,7 @@ from typing import Any
 from whitechapel.env.commands.command import Command
 from whitechapel.env.commands.jack_commands import (
     DeclareEscape,
+    JackMove,
     MoveJackAlley,
     MoveJackCoach,
     MoveJackNormal,
@@ -34,7 +35,7 @@ POLICE_ACTIONS = {cls.__name__: cls for cls in (PoliceSearch, PoliceArrest)}
 def commandAsJson(cmd: Command) -> dict[str, str]:
     """The command as the web API names it."""
     name = type(cmd).__name__
-    if isinstance(cmd, MoveJackNormal | MoveJackAlley | MoveJackCoach):
+    if isinstance(cmd, JackMove):
         return {"command": name, "to": cmd.to.id}
     if isinstance(cmd, DeclareEscape | SkipDeclare):
         return {"command": name}

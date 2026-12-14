@@ -31,11 +31,11 @@ class GameFacts:
 
     @property
     def coachLeft(self) -> int:
-        return self._tf.coachLeft()
+        return self._tf.tokens().coach
 
     @property
     def alleyLeft(self) -> int:
-        return self._tf.alleyLeft()
+        return self._tf.tokens().alley
 
     @property
     def actor(self) -> ActorType | None:

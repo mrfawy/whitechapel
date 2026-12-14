@@ -30,9 +30,7 @@ from whitechapel.core.observation_keys import ACTION_MASK, OBSERVATION, PRIVILEG
 from whitechapel.env.commands.command import Command
 from whitechapel.env.commands.jack_commands import (
     DeclareEscape,
-    MoveJackAlley,
-    MoveJackCoach,
-    MoveJackNormal,
+    JackMove,
     SkipDeclare,
 )
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
@@ -53,7 +51,6 @@ from whitechapel.env.rl.side import Side
 
 # Jack's move actions: one block of S per kind, in this order
 JACK_MOVE_KINDS = (MoveKind.normal, MoveKind.alley, MoveKind.coach)
-JACK_MOVE_COMMANDS = {MoveJackNormal: MoveKind.normal, MoveJackAlley: MoveKind.alley, MoveJackCoach: MoveKind.coach}
 # the police's turn: moving the officers, then each officer's first clue action, then searching on
 POLICE_PHASES = ("move", "choose_action", "continue_search")
 
@@ -135,8 +132,8 @@ class Encoding:
             return self.DECLARE
         if isinstance(cmd, SkipDeclare):
             return self.SKIP
-        if isinstance(cmd, MoveJackNormal | MoveJackAlley | MoveJackCoach):
-            return self.jackMove(JACK_MOVE_COMMANDS[type(cmd)], cmd.to.idx)
+        if isinstance(cmd, JackMove):
+            return self.jackMove(cmd.kind, cmd.to.idx)
         raise ValueError(f"{cmd} is not one of Jack's commands")
 
     def policeAction(self, cmd: Command) -> int:
@@ -250,8 +247,8 @@ class Encoding:
         resources = np.array(
             [
                 tf.movesLeft() / MOST_MOVES,
-                min(tf.coachLeft(), MOST_COACH_MOVES) / MOST_COACH_MOVES,
-                min(tf.alleyLeft(), MOST_ALLEY_MOVES) / MOST_ALLEY_MOVES,
+                min(tf.tokens().coach, MOST_COACH_MOVES) / MOST_COACH_MOVES,
+                min(tf.tokens().alley, MOST_ALLEY_MOVES) / MOST_ALLEY_MOVES,
             ],
             np.float32,
         )

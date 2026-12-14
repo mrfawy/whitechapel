@@ -5,6 +5,7 @@ from pymitter import EventEmitter
 from whitechapel.env.commands.command import Command
 from whitechapel.env.commands.jack_commands import (
     DeclareEscape,
+    JackMove,
     MoveJackAlley,
     MoveJackCoach,
     MoveJackNormal,
@@ -28,9 +29,6 @@ from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.transition import Transition
 
 log = logging.getLogger(__name__)
-
-JackMove = MoveJackNormal | MoveJackAlley | MoveJackCoach
-KIND = {MoveJackNormal: MoveKind.normal, MoveJackAlley: MoveKind.alley, MoveJackCoach: MoveKind.coach}
 
 
 class EscapeTheNight(NightPhase):
@@ -62,7 +60,7 @@ class EscapeTheNight(NightPhase):
         levelConfig: LevelConfig,
     ):
         super().__init__(ee, trackingFacade, graphFacade, levelConfig)
-        self.coachStart: JackLocation | None = None
+        self.coachStart: JackLocation | None = None  # where a coach ride began, until its second leg
         self.declarePending = False  # just made a normal move onto the hideout
 
     def onEntry(self) -> Transition | None:
@@ -90,21 +88,23 @@ class EscapeTheNight(NightPhase):
             return []
         if self.levelConfig.options.jackReported:
             return self.reports()
-        tf, gf = self.trackingFacade, self.graphFacade
-        loc = tf.getJackLoc()
-
         if self.declarePending:
             return [DeclareEscape(), SkipDeclare()]
+        loc = self.trackingFacade.getJackLoc()
         if loc is None:  # no murder yet tonight: Jack isn't on the board
             return []
+        if self.coachStart is not None:  # the coach's second leg, the same turn
+            return [MoveJackCoach(v) for v in self.graphFacade.coachSecondLegs(loc, self.coachStart)]
+        return self.moves(loc)
 
-        if tf.coachInProgress():  # second coach leg; the first one left coachStart
-            return [MoveJackCoach(v) for v in gf.coachSecondLegs(loc, self.coachStart or loc)]
-
+    def moves(self, loc: JackLocation) -> list[Command]:
+        """Jack's moves from loc at the start of his turn: normal moves, then
+        alleys, then a coach's first legs, as his tokens allow."""
+        tf, gf = self.trackingFacade, self.graphFacade
         cmds: list[Command] = [MoveJackNormal(v) for v in gf.getPossibleNormalMoves(loc, tf.getAllPoliceLocations())]
-        if tf.alleyLeft() > 0:
+        if tf.tokens().canTakeAlley:
             cmds += [MoveJackAlley(v) for v in gf.getAlleyDestinations(loc)]
-        if tf.coachLeft() > 0 and tf.movesLeft() >= 2:
+        if tf.tokens().canTakeCoach:
             cmds += [MoveJackCoach(v) for v in gf.coachFirstLegs(loc)]
         return cmds
 
@@ -112,9 +112,9 @@ class EscapeTheNight(NightPhase):
         """What a reported Jack can be seen doing this turn."""
         tf = self.trackingFacade
         cmds: list[Command] = [ReportJackMove(MoveKind.normal), ReportJackEscape()]
-        if tf.alleyLeft() > 0:
+        if tf.tokens().canTakeAlley:
             cmds.append(ReportJackMove(MoveKind.alley))
-        if tf.coachLeft() > 0 and tf.movesLeft() >= 2:
+        if tf.tokens().canTakeCoach:
             cmds.append(ReportJackMove(MoveKind.coach))
         return cmds + [ReportJackStuck()]
 
@@ -153,16 +153,15 @@ class EscapeTheNight(NightPhase):
             case SkipDeclare():
                 self.declarePending = False
                 return self.endTurn()
-            case MoveJackNormal() | MoveJackAlley() | MoveJackCoach():
+            case JackMove():
                 return self.jackMoves(cmd, actor)
         return None
 
     def jackMoves(self, cmd: JackMove, actor: Actor) -> Transition | None:
-        kind = KIND[type(cmd)]
-        secondCoachLeg = kind == MoveKind.coach and self.trackingFacade.coachInProgress()
+        kind = cmd.kind
+        secondCoachLeg = kind == MoveKind.coach and self.coachStart is not None
         firstCoachLeg = kind == MoveKind.coach and not secondCoachLeg
-        if firstCoachLeg:
-            self.coachStart = self.trackingFacade.getJackLoc()
+        self.coachStart = self.trackingFacade.getJackLoc() if firstCoachLeg else None
 
         self.move(cmd.to, kind, secondCoachLeg=secondCoachLeg)
 

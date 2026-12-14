@@ -1,11 +1,9 @@
 """Jack's moves among the legal commands, for the tests that play him."""
 
 from whitechapel.env.commands.command import Command
-from whitechapel.env.commands.jack_commands import DeclareEscape, MoveJackAlley, MoveJackCoach, MoveJackNormal
+from whitechapel.env.commands.jack_commands import DeclareEscape, JackMove
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.graph.jack_location import JackLocation
-
-JackMove = MoveJackNormal | MoveJackAlley | MoveJackCoach
 
 
 def jackMoves(cmds: list[Command]) -> list[JackMove]:

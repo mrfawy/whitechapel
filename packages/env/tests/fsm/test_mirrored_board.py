@@ -192,9 +192,9 @@ def test_a_reported_coach_is_two_legs_and_one_token():
     game = Game(options=REPORTED)
     act(game, setupFor(game, hideout=False))
     tf = game.trackingFacade
-    left, coaches = tf.movesLeft(), tf.coachLeft()
+    left, coaches = tf.movesLeft(), tf.tokens().coach
     act(game, ReportJackMove(MoveKind.coach))
-    assert tf.movesLeft() == left - 2 and tf.coachLeft() == coaches - 1
+    assert tf.movesLeft() == left - 2 and tf.tokens().coach == coaches - 1
     assert not tf.coachInProgress()
 
 

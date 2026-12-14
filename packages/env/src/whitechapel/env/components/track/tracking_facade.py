@@ -13,6 +13,7 @@ from whitechapel.env.components.track.belief.police_belief import PoliceBelief
 from whitechapel.env.components.track.belief.untracked_belief import UntrackedBelief
 from whitechapel.env.components.track.belief_tracker import BeliefTracker
 from whitechapel.env.components.track.game_move_context import GameMoveContext
+from whitechapel.env.components.track.jack_tokens import JackTokens
 from whitechapel.env.components.track.jack_tracker import JackTracker
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.components.track.move_tracker import MoveTracker
@@ -84,11 +85,9 @@ class TrackingFacade:
     def movesLeft(self) -> int:
         return self._moveTracker.getMovesLeft()
 
-    def coachLeft(self) -> int:
-        return self._specialMoves.coachLeft
-
-    def alleyLeft(self) -> int:
-        return self._specialMoves.alleyLeft
+    def tokens(self) -> JackTokens:
+        """Jack's coach and alley tokens left tonight, with his moves left."""
+        return JackTokens(self._specialMoves.coachLeft, self._specialMoves.alleyLeft, self.movesLeft())
 
     def coachInProgress(self) -> bool:
         """The first leg of a coach is done; the second comes next."""

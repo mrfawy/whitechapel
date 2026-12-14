@@ -62,7 +62,7 @@ def test_coach_passes_police_takes_two_legs_and_one_token(everyCrossingHeld):
     move0 = tf.getMove()
     s.processCmd(legs1[0], JACK)
     assert isinstance(s.currentState, EscapeTheNight)  # still Jack's turn
-    assert tf.coachLeft() == 0
+    assert tf.tokens().coach == 0
     cmds = s.getAvailableCommands(JACK)
     legs2 = of(cmds, MoveJackCoach)
     assert legs2 and len(legs2) == len(cmds)
@@ -88,7 +88,7 @@ def test_alley_goes_to_another_circle_on_the_block():
     alleys = of(s.getAvailableCommands(JACK), MoveJackAlley)
     assert sorted(c.to.id for c in alleys) == sorted(d.id for d in gf.getAlleyDestinations(start))
     s.processCmd(alleys[0], JACK)
-    assert tf.alleyLeft() == 0
+    assert tf.tokens().alley == 0
     assert tf.getJackLoc() == alleys[0].to
     assert isinstance(s.currentState, HuntingTheMonster)
     _, _, _, s = jackTurn(start=start.id, alley=0)

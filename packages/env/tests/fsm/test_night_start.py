@@ -73,7 +73,7 @@ def test_the_nights_follow_one_another_and_jack_wins_after_the_last():
         state = game.fsm.currentState
         assert isinstance(state, NightPhase)
         rules = state.levelConfig
-        assert (tf.coachLeft(), tf.alleyLeft()) == (NIGHTS[night].coachMoves, NIGHTS[night].alleyMoves)
+        assert (tf.tokens().coach, tf.tokens().alley) == (NIGHTS[night].coachMoves, NIGHTS[night].alleyMoves)
         assert rules.priorKillLocations == tuple(tf.priorKills()[: -1 - rules.doubleEvent])
         expected = HuntingTheMonster if NIGHTS[night].doubleEvent else EscapeTheNight
         assert isinstance(game.fsm.currentState, expected)

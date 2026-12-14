@@ -3,8 +3,7 @@
 import numpy as np
 
 from packages.env.tests.fsm.test_special_moves import JACK, jackTurn
-from packages.env.tests.jack_moves import JackMove
-from whitechapel.env.commands.jack_commands import DeclareEscape, MoveJackCoach, MoveJackNormal, SkipDeclare
+from whitechapel.env.commands.jack_commands import DeclareEscape, JackMove, MoveJackCoach, MoveJackNormal, SkipDeclare
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.game_end import GameEnd

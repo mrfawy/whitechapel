@@ -5,7 +5,7 @@ import pytest
 
 from packages.train.tests.league.helpers import PENNIES_TABLE, matchesOf, metaGameOf, transientPlayers
 from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league import nash
+from whitechapel.train import nash
 from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.mixes import MIN_WEIGHT, inMix
 from whitechapel.train.league.models import Match

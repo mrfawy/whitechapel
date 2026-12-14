@@ -4,7 +4,7 @@ from whitechapel import agents
 from whitechapel.core.policy import Policy
 from whitechapel.core.side import Side
 from whitechapel.toy.toy import GAME
-from whitechapel.train.league.policy_maker import PolicyMaker
+from whitechapel.train.policy_maker import PolicyMaker
 
 
 class CachedPolicies:

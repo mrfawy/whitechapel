@@ -8,8 +8,9 @@ from whitechapel.core.policy_registry import POLICIES
 from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_game import CATCH
 from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league import matches
-from whitechapel.train.league.match_job import MatchJob
+from whitechapel.train.league import match_seeds
+from whitechapel.train.matches import matches
+from whitechapel.train.matches.match_job import MatchJob
 
 
 def test_matches_are_reproducible():
@@ -29,7 +30,7 @@ def test_checkpoint_paths_inside_the_root_are_recorded_relative(tmp_path):
 
 def test_a_pairing_always_gets_the_same_seed():
     # the formula decides which games every pair of league players has played: never change it
-    assert matches.matchSeed(1, 2) == 101_002 and matches.matchSeed(7, 31) == 107_031
+    assert match_seeds.matchSeed(1, 2) == 101_002 and match_seeds.matchSeed(7, 31) == 107_031
 
 
 def test_a_match_is_the_games_first_side_against_its_second():
@@ -53,4 +54,4 @@ def test_matches_in_worker_processes_give_the_same_results_as_one_by_one():
 
 
 def test_a_probe_has_its_own_seeds():
-    assert matches.probeSeed(3, 12) == 50_030_012 != matches.matchSeed(3, 12)
+    assert match_seeds.probeSeed(3, 12) == 50_030_012 != match_seeds.matchSeed(3, 12)

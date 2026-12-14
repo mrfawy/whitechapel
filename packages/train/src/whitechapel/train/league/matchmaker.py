@@ -3,18 +3,18 @@ import logging
 from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN
 from whitechapel.core.side import Side
-from whitechapel.train.league import matches
+from whitechapel.train.league import match_seeds
 from whitechapel.train.league.benchmark_result import BenchmarkResult
 from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.league_config import LeagueConfig
-from whitechapel.train.league.match_job import MatchJob, inOrder
-from whitechapel.train.league.match_player import MatchPlayer
 from whitechapel.train.league.match_result import MatchResult
 from whitechapel.train.league.match_totals import MatchTotals
 from whitechapel.train.league.mixes import inMix
 from whitechapel.train.league.models import Player, Role
 from whitechapel.train.league.progress import pool
 from whitechapel.train.league.registry import Registry
+from whitechapel.train.matches.match_job import MatchJob, inOrder
+from whitechapel.train.matches.match_player import MatchPlayer
 
 log = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ class Matchmaker:
         for first in self.registry.population.players(self.first):
             for second in self.registry.population.players(self.second):
                 if not self.registry.matches.has(first.id, second.id):
-                    seed = matches.matchSeed(first.id, second.id)
+                    seed = match_seeds.matchSeed(first.id, second.id)
                     jobs[MatchJob(first.spec, second.spec, self.config.evalGames, seed)] = (first, second)
         self._record(jobs)
 
@@ -91,7 +91,7 @@ class Matchmaker:
         jobs = {}
         for o in opponents:
             specs = inOrder(side, self.first, spec, o.spec)
-            jobs[MatchJob(*specs, self.config.evalGames, matches.probeSeed(generation, o.id))] = o.id
+            jobs[MatchJob(*specs, self.config.evalGames, match_seeds.probeSeed(generation, o.id))] = o.id
         return {
             jobs[job]: res.rate(WIN, side) for job, res in self.playMatches(self.game, list(jobs), self.config.envs)
         }
@@ -100,7 +100,9 @@ class Matchmaker:
         """The benchmark's matches against the other side's active players it hasn't met."""
         met = {m.opponentId for m in self.registry.benchmarks.of(side, name)}
         return {
-            MatchJob(*inOrder(side, self.first, name, o.spec), self.config.poolGames, matches.benchmarkSeed(o.id)): o
+            MatchJob(
+                *inOrder(side, self.first, name, o.spec), self.config.poolGames, match_seeds.benchmarkSeed(o.id)
+            ): o
             for o in self.registry.population.players(side.opponent)
             if o.id not in met
         }
@@ -113,7 +115,7 @@ class Matchmaker:
         for first, second in pairs:
             done = totals.record(first.id, second.id).games
             if done < games:
-                seed = matches.matchSeed(first.id, second.id) + done
+                seed = match_seeds.matchSeed(first.id, second.id) + done
                 jobs[MatchJob(first.spec, second.spec, games - done, seed)] = (first, second)
         if jobs:
             log.info(f"more games for the {len(jobs)} {what} that need them")

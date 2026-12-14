@@ -12,9 +12,9 @@ from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.learner_slot import LearnerSlot
 from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.models import BestResponse, PlayerKind, Role
-from whitechapel.train.league.policy_maker import PolicyMaker
 from whitechapel.train.league.pruning import pruned
 from whitechapel.train.league.registry import Registry
+from whitechapel.train.policy_maker import PolicyMaker
 
 log = logging.getLogger(__name__)
 

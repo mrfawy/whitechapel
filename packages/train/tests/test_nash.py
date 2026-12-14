@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from packages.train.tests.league.helpers import PENNIES_TABLE, ROCK_PAPER_SCISSORS
-from whitechapel.train.league import nash
+from whitechapel.train import nash
 
 
 def test_nash_of_rock_paper_scissors_is_uniform_with_value_one_half():

@@ -1,4 +1,4 @@
-"""The league's training runs side by side (runs.py), in worker processes."""
+"""Training runs side by side (train/parallel_runs.py), in worker processes."""
 
 import time
 from pathlib import Path
@@ -9,12 +9,14 @@ from packages.train.tests.league.fakes import FakeTrainer
 from packages.train.tests.league.helpers import GAME, newLeague
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league import runs
+from whitechapel.train import parallel_runs
+from whitechapel.train.league.league_run_job import LeagueRunJob
 from whitechapel.train.league.league_train_request import LeagueTrainRequest
 from whitechapel.train.league.models import Role
-from whitechapel.train.league.policy_mix import PolicyMix
-from whitechapel.train.league.run_job import RunJob
+from whitechapel.train.policy_mix import PolicyMix
+from whitechapel.train.run_job import RunJob
 from whitechapel.train.train_config import TrainConfig
+from whitechapel.train.train_request import TrainRequest
 from whitechapel.train.train_result import TrainResult
 
 
@@ -49,26 +51,28 @@ def slowOrCrashing(request: LeagueTrainRequest) -> TrainResult:
     return TrainResult(request.runPrefix, best=path, last=path, bestRate=0.5, randomRate=0.1, passAt=0.0, lastRate=0.5)
 
 
-def job(responseId: int, role: Role, tmp_path: Path) -> RunJob:
+def job(responseId: int, role: Role, tmp_path: Path) -> LeagueRunJob:
     config = TrainConfig(side=ToySide.runner, init=str(tmp_path))
-    return RunJob(responseId, config, ("random",), (1.0,), f"run-{responseId}", tmp_path / "runs", 1, role)
+    return LeagueRunJob(config, ("random",), (1.0,), f"run-{responseId}", tmp_path / "runs", responseId, 1, role)
 
 
 def test_a_crashed_run_lets_the_run_beside_it_finish_then_is_raised(tmp_path):
     jobs = [job(1, Role.leagueExploiter, tmp_path), job(2, Role.exploiter, tmp_path)]
     finished = []
     with pytest.raises(RuntimeError, match="training crashed"):
-        for done, result in runs.trainJobs(GAME, jobs, 2, slowOrCrashing, POLICIES.make):
+        for done, result in parallel_runs.trainJobs(GAME, jobs, 2, slowOrCrashing, POLICIES.make):
             finished.append((done.responseId, result.run))
     assert finished == [(2, "run-2")]  # recorded, so a resumed league doesn't train it again
 
 
 def test_a_job_becomes_the_trainers_request_with_its_opponents_mixed():
     config = TrainConfig(side=ToySide.chaser, init="base.pt")
-    job = RunJob(7, config, ("greedy", "random"), (0.75, 0.25), "p", Path("league/runs"), 3, Role.main)
-    request = runs.request(GAME, job, POLICIES.make)
-    assert request.game is GAME
+    job = LeagueRunJob(config, ("greedy", "random"), (0.75, 0.25), "p", Path("league/runs"), 7, 3, Role.main)
+    request = parallel_runs.request(GAME, job, POLICIES.make)
+    assert request.game is GAME and isinstance(request, LeagueTrainRequest)  # a league's job asks as a league's run
     assert (request.config, request.runPrefix, request.generation, request.role) == (config, "p", 3, Role.main)
+    plain = RunJob(config, ("greedy",), (1.0,), "p", Path("selection/runs"))
+    assert type(parallel_runs.request(GAME, plain, POLICIES.make)) is TrainRequest
     assert request.checkpoints == Path("league/runs")
     mix = request.opponent
     assert isinstance(mix, PolicyMix)

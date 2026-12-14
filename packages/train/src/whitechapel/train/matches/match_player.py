@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from typing import Protocol
 
 from whitechapel.core.game import Game
-from whitechapel.train.league.match_job import MatchJob
+from whitechapel.train.matches.match_job import MatchJob
 from whitechapel.train.tally import Tally
 
 

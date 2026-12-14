@@ -6,13 +6,13 @@ from whitechapel import agents
 from whitechapel.agents.paths import portable
 from whitechapel.core.game import Game
 from whitechapel.core.side import Side
-from whitechapel.train import paths
-from whitechapel.train.league import runs
+from whitechapel.train import parallel_runs, paths
 from whitechapel.train.league.deployment import export
 from whitechapel.train.league.exploitation import exploited, struggling
 from whitechapel.train.league.finished_run import FinishedRun
 from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.league_curves import LeagueCurves
+from whitechapel.train.league.league_run_job import LeagueRunJob
 from whitechapel.train.league.league_workers import LeagueWorkers
 from whitechapel.train.league.learner_slot import LearnerSlot
 from whitechapel.train.league.matchmaker import Matchmaker
@@ -20,12 +20,11 @@ from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.mixes import curriculumWeights, exploiterMix, inMix, mainMix, verificationWeights
 from whitechapel.train.league.models import BestResponse, Generation, Milestone, Player, PlayerKind, Role
 from whitechapel.train.league.opponent_mix import OpponentMix
-from whitechapel.train.league.policy_maker import PolicyMaker
 from whitechapel.train.league.population import Population
 from whitechapel.train.league.progress_plots import writeReport
 from whitechapel.train.league.registry import Registry
-from whitechapel.train.league.run_job import RunJob
 from whitechapel.train.league.standings import standings
+from whitechapel.train.policy_maker import PolicyMaker
 from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.train_config import TrainConfig
 
@@ -180,7 +179,7 @@ class League:
 
     # ---------- the main ----------
 
-    def _mainJob(self, slot: LearnerSlot, nash: dict[int, float]) -> RunJob:
+    def _mainJob(self, slot: LearnerSlot, nash: dict[int, float]) -> LeagueRunJob:
         """The side's main: from its latest snapshot (the base network at first),
         against the other side's current main, its Nash mix, and the past mains
         and main exploiters it does worse against than against the mix."""
@@ -212,7 +211,7 @@ class League:
 
     # ---------- the exploiters ----------
 
-    def _exploiterJob(self, slot: LearnerSlot) -> RunJob:
+    def _exploiterJob(self, slot: LearnerSlot) -> LeagueRunJob:
         return self._mainExploiterJob(slot) if slot.role == Role.exploiter else self._leagueExploiterJob(slot)
 
     def _judge(self, slot: LearnerSlot):
@@ -232,7 +231,7 @@ class League:
         if verdict is not None and verdict.joins:
             self.population.join(slot)
 
-    def _mainExploiterJob(self, slot: LearnerSlot) -> RunJob:
+    def _mainExploiterJob(self, slot: LearnerSlot) -> LeagueRunJob:
         """Probe the target main from where the exploiter starts; while it
         struggles, part of its games go to past mains it has a chance against."""
         side = slot.side
@@ -289,7 +288,7 @@ class League:
         rows, columns = (own, [target]) if side == self.first else ([target], own)
         return 1.0 - MetaGame.of(rows, columns, self.registry.matches.all()).payoff(target, mix)
 
-    def _leagueExploiterJob(self, slot: LearnerSlot) -> RunJob:
+    def _leagueExploiterJob(self, slot: LearnerSlot) -> LeagueRunJob:
         """The side's league exploiter: trains against the other side's Nash mix."""
         side = slot.side
         parent, init = self._exploiterStart(side, Role.leagueExploiter)
@@ -339,11 +338,11 @@ class League:
             LearnerSlot(slot.generation, slot.side, slot.role), parent.id if parent else None, init
         )
 
-    def _job(self, response: BestResponse, mix: OpponentMix, against: str) -> RunJob:
+    def _job(self, response: BestResponse, mix: OpponentMix, against: str) -> LeagueRunJob:
         """The run to do: its learner against the mix's members, one drawn per game by weight."""
         side, role, generation = self.game.side(response.side), response.role, response.generationId
         members = mix.members()
-        return RunJob(
+        return LeagueRunJob(
             responseId=response.id,
             config=self._trainConfig(LearnerSlot(generation, side, role), response.init, against),
             opponentSpecs=tuple(o.spec for o in members),
@@ -354,9 +353,10 @@ class League:
             role=role,
         )
 
-    def _trainAll(self, jobs: list[RunJob]):
+    def _trainAll(self, jobs: list[LeagueRunJob]):
         """Train the runs side by side, recording each as it finishes."""
-        for job, result in runs.trainJobs(self.game, jobs, self.config.parallelRuns, self.trainer, self.makePolicy):
+        trained = parallel_runs.trainJobs(self.game, jobs, self.config.parallelRuns, self.trainer, self.makePolicy)
+        for job, result in trained:
             # the snapshot is the network at the end of the run: the run's "best"
             # checkpoint can be its untrained start (the first evaluation), and the
             # best of several noisy evaluations favours a lucky one

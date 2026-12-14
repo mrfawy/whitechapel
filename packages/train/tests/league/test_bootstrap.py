@@ -17,8 +17,8 @@ from whitechapel.agents import makePolicy
 from whitechapel.agents.paths import portable
 from whitechapel.core.testing.present import present
 from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league import matches
 from whitechapel.train.league.models import Milestone, PlayerKind
+from whitechapel.train.matches import matches
 from whitechapel.train.side_roles import SideRoles
 
 

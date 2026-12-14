@@ -12,27 +12,25 @@ from whitechapel import agents
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN
-from whitechapel.train import paths, train
+from whitechapel.train import nash, parallel_runs, paths, train
 from whitechapel.train.curriculum.stages import warmUpStage
 from whitechapel.train.imitation.imitation_stage import ImitationStage
 from whitechapel.train.imitation.imitator import Imitator
 from whitechapel.train.imitation.shared_demonstrations import SharedDemonstrations
-from whitechapel.train.league import nash, runs
-from whitechapel.train.league.league_train_request import LeagueTrainRequest
-from whitechapel.train.league.match_job import MatchJob
-from whitechapel.train.league.match_player import MatchPlayer
-from whitechapel.train.league.matches import playJobs
-from whitechapel.train.league.models import Role
-from whitechapel.train.league.policy_maker import PolicyMaker
-from whitechapel.train.league.run_job import RunJob
+from whitechapel.train.matches.match_job import MatchJob
+from whitechapel.train.matches.match_player import MatchPlayer
+from whitechapel.train.matches.matches import playJobs
 from whitechapel.train.network_select.candidate import Candidate
 from whitechapel.train.network_select.copy_record import CopyRecord
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
 from whitechapel.train.network_select.network_select_report import networkSelectReport
 from whitechapel.train.network_select.round_record import RoundRecord
 from whitechapel.train.network_select.training_record import TrainingRecord
+from whitechapel.train.policy_maker import PolicyMaker
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.run_job import RunJob
 from whitechapel.train.train_config import TrainConfig
+from whitechapel.train.train_request import TrainRequest
 from whitechapel.train.trainer import Trainer
 
 log = logging.getLogger(__name__)
@@ -61,7 +59,7 @@ class NetworkSelect:
         config: NetworkSelectConfig,
         game: Game,
         imitator: Imitator | None = None,
-        trainer: Trainer[LeagueTrainRequest] = train.run,
+        trainer: Trainer[TrainRequest] = train.run,
         matches: MatchPlayer = playJobs,
         makePolicy: PolicyMaker | None = None,
         root: Path | None = None,
@@ -167,18 +165,15 @@ class NetworkSelect:
                 training[prefix] = candidate
                 jobs.append(
                     RunJob(
-                        responseId=config.candidates.index(candidate),
                         config=self.trainConfig(number, candidate, last),
                         opponentSpecs=tuple(last.checkpoints[opponents[k].id] for k in playing),
                         weights=tuple(float(weights[k]) for k in playing),
                         runPrefix=prefix,
                         checkpoints=self.folder / "runs",
-                        generation=number,
-                        role=Role.main,  # a lineage trained on against the other side's Nash mix
                     )
                 )
         log.info(f"round {number}: {len(jobs)} candidates to train, {config.budget:,} decisions each")
-        for job, result in runs.trainJobs(self.game, jobs, config.parallel, self.trainer, self.makePolicy):
+        for job, result in parallel_runs.trainJobs(self.game, jobs, config.parallel, self.trainer, self.makePolicy):
             candidate = training[job.runPrefix]
             out = self.checkpointPath(candidate, number)
             out.parent.mkdir(parents=True, exist_ok=True)

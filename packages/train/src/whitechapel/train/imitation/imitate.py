@@ -26,8 +26,8 @@ from whitechapel.train.imitation.demonstrations import Demonstrations
 from whitechapel.train.imitation.imitation_result import ImitationResult
 from whitechapel.train.imitation.imitation_stage import ImitationStage
 from whitechapel.train.imports import playerName
-from whitechapel.train.league import matches
-from whitechapel.train.league.match_job import MatchJob, inOrder
+from whitechapel.train.matches import matches
+from whitechapel.train.matches.match_job import MatchJob, inOrder
 from whitechapel.train.train_config import TrainConfig
 
 log = logging.getLogger(__name__)

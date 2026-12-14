@@ -31,7 +31,7 @@ from packages.train.tests.league.helpers import (
 from whitechapel.agents.paths import portable
 from whitechapel.core.testing.present import present
 from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league import matches
+from whitechapel.train.league import match_seeds
 from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.mixes import MIN_WEIGHT, mainMix, verificationWeights
 from whitechapel.train.league.models import PlayerKind, Role
@@ -258,7 +258,7 @@ def test_pairs_in_the_nash_mix_play_more_games_continuing_their_seeds(tmp_path):
     assert {(m.firstId, m.secondId) for m in extra} == {
         (j, p) for j in inMix[ToySide.runner] for p in inMix[ToySide.chaser]
     }
-    assert all(m.games == 20 and m.seed == matches.matchSeed(m.firstId, m.secondId) + 10 for m in extra)
+    assert all(m.games == 20 and m.seed == match_seeds.matchSeed(m.firstId, m.secondId) + 10 for m in extra)
 
     lg.run(generations=1)  # pairs topped up once aren't again
     played: dict[tuple[int, int], int] = {}
@@ -496,7 +496,7 @@ def test_the_mains_play_their_fixed_pool_on_more_games_and_the_exploiters_dont(t
                 pair = (player.id, opponent.id) if side == ToySide.runner else (opponent.id, player.id)
                 assert played[pair] == (40 if player.role == Role.main else 10)
     extra = [m for m in r.matches.all() if m.games == 30]
-    assert extra and all(m.seed == matches.matchSeed(m.firstId, m.secondId) + 10 for m in extra)
+    assert extra and all(m.seed == match_seeds.matchSeed(m.firstId, m.secondId) + 10 for m in extra)
     # strength: the mains' 95% bands are about half as wide as the exploiters'
     points = {p.playerId: p for p in strengthPoints(GAME, r, ToySide.runner)}
     main = next(p for p in points.values() if p.role == Role.main)

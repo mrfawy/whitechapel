@@ -16,7 +16,7 @@ from whitechapel.core.metrics import WIN
 from whitechapel.core.side import Side
 from whitechapel.train import paths
 from whitechapel.train.game_option import addGameOption, gameOf
-from whitechapel.train.league import matches
+from whitechapel.train.matches import matches
 from whitechapel.train.win_record import WinRecord
 
 

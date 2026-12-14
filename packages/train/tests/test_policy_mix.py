@@ -17,8 +17,8 @@ from whitechapel.toy.fixed_policy import FixedPolicy
 from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_env import TRAIL, ToyEnv
 from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league import matches
-from whitechapel.train.league.policy_mix import PolicyMix
+from whitechapel.train.matches import matches
+from whitechapel.train.policy_mix import PolicyMix
 
 # the mix hands the game on to its member; a FixedPolicy never reads it
 NO_GAME = cast(ToyEnv, None)

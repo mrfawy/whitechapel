@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from whitechapel.train.league import nash
+from whitechapel.train import nash
 from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.match_totals import MatchTotals
 from whitechapel.train.league.mixes import inMix

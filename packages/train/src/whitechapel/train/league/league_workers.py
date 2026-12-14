@@ -1,10 +1,10 @@
 from dataclasses import dataclass
 
 from whitechapel.train import train
-from whitechapel.train.league import matches
 from whitechapel.train.league.league_train_request import LeagueTrainRequest
-from whitechapel.train.league.match_player import MatchPlayer
-from whitechapel.train.league.policy_maker import PolicyMaker
+from whitechapel.train.matches import matches
+from whitechapel.train.matches.match_player import MatchPlayer
+from whitechapel.train.policy_maker import PolicyMaker
 from whitechapel.train.trainer import Trainer
 
 

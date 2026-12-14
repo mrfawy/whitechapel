@@ -18,4 +18,4 @@ class PoliceHideoutBelief(Shaper):
         self.eps = eps
 
     def potential(self, game: Game) -> float:
-        return float(np.log(game.trackingFacade.belief.hideoutBeliefVector()[hideoutSpot(game)] + self.eps))
+        return float(np.log(game.trackingFacade.belief.hideoutBelief()[hideoutSpot(game)] + self.eps))

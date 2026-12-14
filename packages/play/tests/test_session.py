@@ -468,8 +468,8 @@ def position(s: Session) -> dict:
     }
     if s.sideToMove is not None:  # a night under way: the belief and what each side observes
         seen["belief"] = (
-            np.round(facts.belief.locBeliefVector(), 9).tolist(),
-            np.round(facts.belief.hideoutBeliefVector(), 9).tolist(),
+            np.round(facts.belief.locationBelief(), 9).tolist(),
+            np.round(facts.belief.hideoutBelief(), 9).tolist(),
         )
         h = hashlib.sha256()
         for side in Side:

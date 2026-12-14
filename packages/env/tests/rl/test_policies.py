@@ -10,6 +10,7 @@ from whitechapel.core.policy import Policy as AnyPolicy
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.components.graph.board_loader import loadBoard
+from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.game_facts import jackSpot
 from whitechapel.env.rl.outcome import Outcome
@@ -24,9 +25,9 @@ def makePolicy(side: Side, name: str) -> AnyPolicy:
     return POLICIES.make(side, name)
 
 
-def play(jack, police, seed, singleNight=True, onJackTurn=None) -> WhitechapelEnv:
+def play(jack, police, seed, singleNight=True, onJackTurn=None, belief=BeliefSettings()) -> WhitechapelEnv:
     """A game between two policies (the env refuses an illegal action); the env at its end."""
-    env = WhitechapelEnv(singleNight=singleNight)
+    env = WhitechapelEnv(singleNight=singleNight, belief=belief)
 
     def onTurn(env, side):
         if side == Side.jack and onJackTurn:
@@ -88,13 +89,14 @@ def beliefLogScore(wanderMix, games=30):
 
     def check(env):
         tf = env.game.trackingFacade
-        bt = tf.belief
-        bt.wanderMix = wanderMix
-        if bt.p is not None and tf.getMove() > 0:
-            scores.append(np.log(bt.locBeliefVector()[tf.getJackLoc().idx]))
+        if tf.belief.locationBelief().any() and tf.getMove() > 0:
+            scores.append(np.log(tf.belief.locationBelief()[tf.getJackLoc().idx]))
 
+    settings = BeliefSettings(wanderMix=wanderMix)
     for seed in range(games):
-        play(makePolicy(Side.jack, "wander"), makePolicy(Side.police, "random"), seed, onJackTurn=check)
+        play(
+            makePolicy(Side.jack, "wander"), makePolicy(Side.police, "random"), seed, onJackTurn=check, belief=settings
+        )
     return float(np.mean(scores))
 
 

@@ -1,7 +1,7 @@
 from whitechapel.env.components.graph.jack_location import JackLocation
 from whitechapel.env.components.graph.police_location import PoliceLocation
 from whitechapel.env.components.track.actor_type import ActorType
-from whitechapel.env.components.track.belief_tracker import BeliefTracker
+from whitechapel.env.components.track.belief.police_belief import PoliceBelief
 from whitechapel.env.components.track.public_record_tracker import PublicRecordTracker
 from whitechapel.env.game import Game
 
@@ -68,9 +68,9 @@ class GameFacts:
         """How many moves and search or arrest results the police belief found no
         route of Jack to fit, and so left out: against a Jack mirrored from the
         board, each is likely a mistake in what was entered."""
-        return self._tf.belief.depletions
+        return self._tf.belief.depletions()
 
     @property
-    def belief(self) -> BeliefTracker:
+    def belief(self) -> PoliceBelief:
         """The police's belief about Jack's location and hideout."""
         return self._tf.belief

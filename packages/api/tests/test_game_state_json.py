@@ -35,7 +35,7 @@ def test_the_state_serialises_the_nav_graph():
 
 
 def test_the_state_works_without_the_belief_and_before_the_first_setup():
-    state = getGameState(Game(belief=False), "room-1")
+    state = getGameState(Game(belief=None), "room-1")
     assert state["navGraph"] is None and state["candidate"] == []
     waiting = getGameState(Game(options=GameOptions(setupEntered=True)), "room-1")  # nothing placed yet
     assert waiting["turn"] is None  # nobody acts yet

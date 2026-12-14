@@ -40,9 +40,9 @@ def test_each_sides_warm_up_records_as_many_decisions_as_its_games_need():
 
 def test_only_the_police_observe_the_belief_and_the_env_runs_it_only_when_read():
     assert GAME.observationReads(Side.police) == {BELIEF} and not GAME.observationReads(Side.jack)
-    assert GAME.env("game", frozenset({BELIEF})).policeBelief
+    assert GAME.env("game", frozenset({BELIEF})).belief is not None
     plain = GAME.env("night", frozenset())
-    assert not plain.policeBelief and plain.rewardConfig == RewardConfig().withoutBelief()  # nothing to shape with
+    assert plain.belief is None and plain.rewardConfig == RewardConfig().withoutBelief()  # nothing to shape with
 
 
 def test_an_episode_ends_with_its_winner_and_whether_jack_was_arrested():

@@ -86,6 +86,7 @@ extend-immutable-calls = [
     "whitechapel.agents.networks.network_spec.NetworkSpec",
     "whitechapel.agents.networks.NetworkSpec",
     "whitechapel.agents.networks.gnn.graph_shape.GraphShape",
+    "whitechapel.env.components.track.belief.belief_settings.BeliefSettings",
 ]
 
 [tool.ruff.lint.pylint]

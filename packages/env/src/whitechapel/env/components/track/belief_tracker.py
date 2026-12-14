@@ -48,17 +48,16 @@ import numpy as np
 from pymitter import EventEmitter
 
 from whitechapel.env.components.graph.board_loader import loadBoard
-from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.graph.jack_location import JackLocation
+from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.components.track.belief.evidence import Evidence
 from whitechapel.env.components.track.belief.evidence_kind import EvidenceKind
 from whitechapel.env.components.track.belief.log_math import logsumexp
+from whitechapel.env.components.track.belief.move_context import MoveContext
 from whitechapel.env.components.track.belief.move_obs import MoveObs
 from whitechapel.env.components.track.belief.particle_step import ParticleStep
 from whitechapel.env.components.track.belief.particles import Particles
 from whitechapel.env.components.track.move_kind import MoveKind
-from whitechapel.env.components.track.move_tracker import MoveTracker
-from whitechapel.env.components.track.police_tracker import PoliceTracker
 from whitechapel.env.events.game_events import NightAdvanced
 from whitechapel.env.events.jack_events import ClueFound, EmptyFound, JackArrivedHideout, JackKilled, JackMoved
 from whitechapel.env.events.police_events import ArrestFailed
@@ -69,56 +68,31 @@ log = logging.getLogger(__name__)
 
 
 class BeliefTracker:
-    def __init__(
-        self,
-        ee: EventEmitter,
-        policeTracker: PoliceTracker,
-        moveTracker: MoveTracker,
-        gf: GraphFacade,
-        numParticles: int = 2000,
-        goalBias: float = 2.0,  # how purposefully Jack is assumed to head home
-        infeasibleWeight: float = 0.05,
-        wanderMix: float = 0.3,  # share of steps assumed uniformly random
-        supportMix: float = 0.02,
-        hideoutFloor: float = 0.01,
-        replayFactor: int = 10,
-        replayAttempts: int = 3,
-        seed: int | None = None,
-        enabled: bool = True,
-    ):
-        """enabled=False: track nothing (no event listeners, no cost). For runs where
-        nobody reads the belief, e.g. Jack training against belief-free bots; any
-        belief query then raises instead of returning a wrong answer."""
-        self.ee = ee
-        self.policeTracker = policeTracker
-        self.moveTracker = moveTracker
-        self.gf = gf
-        self.N = numParticles
-        self.goalBias = goalBias
-        self.infeasibleWeight = infeasibleWeight
-        self.wanderMix = wanderMix
-        self.supportMix = supportMix
-        self.hideoutFloor = hideoutFloor
-        self.replayFactor = replayFactor
-        self.replayAttempts = replayAttempts
+    """The police belief, tracked (a PoliceBelief, police_belief.py): the filter
+    above, fed by the game's events."""
+
+    tracked = True
+
+    def __init__(self, ee: EventEmitter, context: MoveContext, settings: BeliefSettings, seed: int | None):
+        self.context = context
+        self.settings = settings
         self.rng = np.random.default_rng(seed)
-
-        self.spots: list[JackLocation] = gf.getAllSpots()  # index == spot idx
-        self.S = len(self.spots)
         self.board = loadBoard()
+        self.spots: list[JackLocation] = self.board.gJack.getAllLocations()  # index == spot idx
+        self.S = len(self.spots)
         self.dist = self.board.spotDistances
-
-        self.hideoutBelief = np.zeros(self.S)
-        for h in gf.getPossibleHideouts():
-            self.hideoutBelief[h.idx] = 1.0
-        self.hideoutBelief /= self.hideoutBelief.sum()
-
-        self.depletions = 0  # filters skipped because nothing consistent was left
-        self.enabled = enabled
+        self._hideout = self._uniformHideouts()
+        self._depletions = 0  # filters skipped because nothing consistent was left
         self.resetNight()
+        self._subscribe(ee)
 
-        if not enabled:
-            return
+    def _uniformHideouts(self) -> np.ndarray:
+        """Every possible hideout alike: the belief before any night has ended."""
+        belief = np.zeros(self.S)
+        belief[[h.idx for h in self.board.gJack.getPossibleHideouts()]] = 1.0
+        return belief / belief.sum()
+
+    def _subscribe(self, ee: EventEmitter) -> None:
         ee.on(NightAdvanced.id, self.onNightAdvanced)
         ee.on(JackKilled.id, self.onJackKilled)
         ee.on(JackMoved.id, self.onJackMoved)
@@ -127,40 +101,29 @@ class BeliefTracker:
         ee.on(ArrestFailed.id, self.onArrestFailed)
         ee.on(JackArrivedHideout.id, self.onJackArrivedHideout)
 
-    # ---------- public API ----------
+    # ---------- the belief (PoliceBelief) ----------
 
-    def _requireEnabled(self):
-        if not self.enabled:
-            raise RuntimeError("belief tracking is off for this game (policeBelief=False)")
-
-    def locBeliefVector(self) -> np.ndarray:
-        self._requireEnabled()
+    def locationBelief(self) -> np.ndarray:
         if self.p is None:
             return np.zeros(self.S)
         uniform = self.support / self.support.sum()
         particles = np.bincount(self.p.loc, minlength=self.S) / len(self.p)
-        return (1 - self.supportMix) * particles + self.supportMix * uniform
+        return (1 - self.settings.supportMix) * particles + self.settings.supportMix * uniform
 
-    def calcBelief(self) -> dict[JackLocation, float]:
-        return {spot: float(p) for spot, p in zip(self.spots, self.locBeliefVector(), strict=False)}
-
-    def hideoutBeliefVector(self) -> np.ndarray:
-        self._requireEnabled()
-        return self.hideoutBelief.copy()
+    def hideoutBelief(self) -> np.ndarray:
+        return self._hideout.copy()
 
     def visitedShare(self) -> np.ndarray:
         """Per spot, the share of particles that visited it tonight: how likely
         Jack has been there (e.g. where a search is most likely to find a clue)."""
-        self._requireEnabled()
         if self.p is None:
             return np.zeros(self.S)
         return self.p.visited.mean(axis=0)
 
-    def calcHideoutBelief(self) -> dict[JackLocation, float]:
-        return {spot: float(p) for spot, p in zip(self.spots, self.hideoutBeliefVector(), strict=False)}
+    def depletions(self) -> int:
+        return self._depletions
 
     def navGraph(self) -> nx.DiGraph:
-        self._requireEnabled()
         """Paths Jack may have taken tonight, for the UI.
 
         Nodes: spots on any surviving particle path, with `prob` = current location
@@ -170,8 +133,8 @@ class BeliefTracker:
         g = nx.DiGraph()
         if self.p is None:
             return g
-        attrs = self.gf.jackGraph().nodes
-        belief = self.locBeliefVector()
+        attrs = self.board.gJack.graph.nodes
+        belief = self.locationBelief()
         for i in np.unique(self.p.path):
             sid = self.spots[int(i)].id
             g.add_node(sid, **attrs[sid], prob=float(belief[i]))
@@ -203,14 +166,13 @@ class BeliefTracker:
             self.resetNight()
         self.starts.append(ev.at.idx)
         self.support[ev.at.idx] = True
-        self.p = self._initParticles(self.N)
+        self.p = self._initParticles(self.settings.particles)
 
     def onJackMoved(self, ev: JackMoved):
         if self.p is None:
             return
-        police = frozenset(loc.id for loc in self.policeTracker.getAllPoliceLocations())
-        # the move track advances after JackMoved (MoveAdvanced, EscapeTheNight.move)
-        movesLeftAfter = self.moveTracker.getMovesLeft() - 1
+        police = self.context.policeCrossings()
+        movesLeftAfter = self.context.movesLeftAfterMove()
         if ev.kind == MoveKind.coach:
             step = ParticleStep.COACH_SECOND if self.coachLegDone else ParticleStep.COACH_FIRST
             self.coachLegDone = not self.coachLegDone
@@ -239,7 +201,7 @@ class BeliefTracker:
         # silent then, or got there by a special move (G6).
         if self.p is None:
             return
-        p, prior = self.p, self.hideoutBelief
+        p, prior = self.p, self._hideout
         with np.errstate(divide="ignore"):
             logPrior = np.log(prior)
         # log q(path): how likely each path was under the sampling mixture over hyps
@@ -248,9 +210,11 @@ class BeliefTracker:
         post = prior * np.bincount(p.loc, weights=w, minlength=self.S)
         floor = prior * self.support
         if post.sum() > 0 and floor.sum() > 0:
-            self.hideoutBelief = (1 - self.hideoutFloor) * post / post.sum() + (self.hideoutFloor * floor / floor.sum())
+            self._hideout = (1 - self.settings.hideoutFloor) * post / post.sum() + (
+                self.settings.hideoutFloor * floor / floor.sum()
+            )
         elif floor.sum() > 0:
-            self.hideoutBelief = floor / floor.sum()
+            self._hideout = floor / floor.sum()
 
     # ---------- particle machinery ----------
 
@@ -258,18 +222,18 @@ class BeliefTracker:
         loc = self.rng.choice(np.array(self.starts, dtype=np.int64), size=n)
         visited = np.zeros((n, self.S), dtype=bool)
         visited[:, self.starts] = True  # double event: both crime scenes are on his sheet
-        hyp = self.rng.choice(self.S, size=n, p=self.hideoutBelief)
+        hyp = self.rng.choice(self.S, size=n, p=self._hideout)
         return Particles(loc, visited, hyp, np.zeros((n, self.S), dtype=np.float32), loc[:, None])
 
     def _apply(self, obs: Observation):
         if self.p is None:
             return
         self.log.append(obs)
-        res = self._step(self.p, obs, self.N)
+        res = self._step(self.p, obs, self.settings.particles)
         if res is None:
             res = self._replay()
         if res is None:
-            self.depletions += 1
+            self._depletions += 1
             log.warning("belief: no particle consistent with %s, skipping it", obs)
             return
         self.p = res
@@ -307,15 +271,17 @@ class BeliefTracker:
                 continue  # no legal move: Jack would have lost, particle dies
             # move log-probabilities under every hideout h: (moves, S)
             d = self.dist[legal]
-            logw = self.goalBias * (self.dist[u][None, :] - d)  # +1 closer, -1 further
-            logw = logw + np.where(d <= movesLeftAfter, 0.0, np.log(self.infeasibleWeight))
+            logw = self.settings.goalBias * (self.dist[u][None, :] - d)  # +1 closer, -1 further
+            logw = logw + np.where(d <= movesLeftAfter, 0.0, np.log(self.settings.infeasibleWeight))
             logp = logw - logsumexp(logw, axis=0)[None, :]
             # sample with each particle's own hypothesis (Gumbel-max trick)
             g = self.rng.gumbel(size=(len(legal), len(members)))
             choice = np.argmax(logw[:, p.hyp[members]] + g, axis=0)
-            if self.wanderMix > 0:  # sometimes a uniformly random legal step
-                logp = np.logaddexp(np.log1p(-self.wanderMix) + logp, np.log(self.wanderMix / len(legal)))
-                wander = self.rng.random(len(members)) < self.wanderMix
+            if self.settings.wanderMix > 0:  # sometimes a uniformly random legal step
+                logp = np.logaddexp(
+                    np.log1p(-self.settings.wanderMix) + logp, np.log(self.settings.wanderMix / len(legal))
+                )
+                wander = self.rng.random(len(members)) < self.settings.wanderMix
                 choice[wander] = self.rng.integers(0, len(legal), size=int(wander.sum()))
             newLoc[members] = legal[choice]
             ll[members] += logp[choice]
@@ -341,13 +307,13 @@ class BeliefTracker:
 
     def _replay(self) -> Particles | None:
         """Rebuild tonight's particles from the log with more particles."""
-        for _ in range(self.replayAttempts):
-            n = self.N * self.replayFactor
+        for _ in range(self.settings.replayAttempts):
+            n = self.settings.particles * self.settings.replayFactor
             p = self._initParticles(n)
             for obs in self.log:
                 p = self._step(p, obs, n)
                 if p is None:
                     break
             if p is not None:
-                return p.take(self.rng.integers(0, len(p), size=self.N))
+                return p.take(self.rng.integers(0, len(p), size=self.settings.particles))
         return None

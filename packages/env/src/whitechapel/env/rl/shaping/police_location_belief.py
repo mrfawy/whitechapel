@@ -18,4 +18,4 @@ class PoliceLocationBelief(Shaper):
         self.eps = eps
 
     def potential(self, game: Game) -> float:
-        return float(np.log(game.trackingFacade.belief.locBeliefVector()[jackSpot(game)] + self.eps))
+        return float(np.log(game.trackingFacade.belief.locationBelief()[jackSpot(game)] + self.eps))

@@ -10,7 +10,7 @@ def getGameState(game: Game, gameId: str) -> dict:
     the client (its room). Works with the belief off (no `navGraph`, no
     `candidate`) and before the first setup (nobody acts, nothing is placed)."""
     tf = game.trackingFacade
-    belief = tf.belief.enabled
+    belief = tf.belief.tracked
     actor = tf.getActiveActor()  # nobody before the first setup is entered
     return {
         "id": gameId,

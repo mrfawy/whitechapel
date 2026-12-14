@@ -295,7 +295,7 @@ class Encoding:
         choosable, searched = self._clueSpots(state)
         bt = tf.belief
         spots = np.stack(  # the columns of POLICE_SPOT_FEATURES
-            [bt.locBeliefVector().astype(np.float32), bt.hideoutBeliefVector().astype(np.float32)]
+            [bt.locationBelief().astype(np.float32), bt.hideoutBelief().astype(np.float32)]
             + public
             + [choosable, searched, self.red],
             axis=1,

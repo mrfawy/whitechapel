@@ -4,6 +4,7 @@ from whitechapel.core.metrics import WIN
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side as AnySide
 from whitechapel.core.warm_up import WarmUp
+from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.rl.env import ARREST, WhitechapelEnv
 from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.graph import graphSpec
@@ -49,10 +50,10 @@ class WhitechapelGame:
     def env(self, episode: str, reads: frozenset[str], rewards: RewardSettings | None = None) -> WhitechapelEnv:
         if rewards is not None and not isinstance(rewards, RewardConfig):
             raise TypeError(f"Whitechapel's rewards are a RewardConfig, not {type(rewards).__name__}")
-        belief = BELIEF in reads
+        tracked = BELIEF in reads
         config = rewards or RewardConfig()
         return WhitechapelEnv(
             singleNight=Episode(episode).singleNight,
-            rewardConfig=config if belief else config.withoutBelief(),  # no belief to shape with
-            policeBelief=belief,
+            rewardConfig=config if tracked else config.withoutBelief(),  # no belief to shape with
+            belief=BeliefSettings() if tracked else None,
         )

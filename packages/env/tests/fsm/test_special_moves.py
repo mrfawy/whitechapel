@@ -118,5 +118,5 @@ def test_double_event_two_crime_scenes_police_first(ee, gf, tf, fsm):
     assert tf.getMove() == 5  # killed at I and I+1: his first move is used up
     assert isinstance(s.currentState, HuntingTheMonster)  # the detectives act first
     bt = tf.belief
-    assert set(np.flatnonzero(bt.locBeliefVector())) == {first.idx, second.idx}
+    assert set(np.flatnonzero(bt.locationBelief())) == {first.idx, second.idx}
     assert bt.p.visited[:, [first.idx, second.idx]].all()

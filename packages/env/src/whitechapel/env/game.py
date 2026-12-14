@@ -3,6 +3,7 @@ import random
 from pymitter import EventEmitter
 
 from whitechapel.env.components.graph.graph_facade import GraphFacade
+from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.components.track.tracking_facade import TrackingFacade
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.game_events import GameReset
@@ -13,7 +14,7 @@ from whitechapel.env.fsm.game_options import GameOptions
 
 
 class Game:
-    def reset(self, seed=None, belief: bool = True, options: GameOptions = GameOptions()):
+    def reset(self, seed: int | None, belief: BeliefSettings | None, options: GameOptions):
         self.ee = EventEmitter()
         self.graphFacade = GraphFacade()
 
@@ -30,10 +31,15 @@ class Game:
         state = self.fsm.currentState
         return state.end if isinstance(state, GameEndState) else None
 
-    def __init__(self, seed=None, belief: bool = True, options: GameOptions = GameOptions()):
+    def __init__(
+        self,
+        seed: int | None = None,
+        belief: BeliefSettings | None = BeliefSettings(),
+        options: GameOptions = GameOptions(),
+    ):
         """seed: seeds the game's draws (`rng`: the nights' random setups) and the
         belief tracker; None draws a seed from the OS.
-        belief=False: no police belief tracking (faster; see BeliefTracker).
+        belief: the police belief's settings; None tracks none (faster; UntrackedBelief).
         options: how the game is driven (env/fsm/game_options.py); the default is the
         training simulation."""
         if options.jackReported and not options.setupEntered:

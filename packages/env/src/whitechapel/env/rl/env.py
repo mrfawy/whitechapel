@@ -19,7 +19,7 @@ Options:
                 the belief, its `withoutBelief()`).
   render_mode:  None only: the env draws nothing (gymnasium's API asks for the
                 option). A game is watched on the board with `make play`.
-  policeBelief: False switches the police belief tracker off, which makes the
+  belief:       the police belief's settings; None tracks none, which makes the
                 env ~12x faster. Only for runs where nobody reads the belief (Jack
                 learning against belief-free bots): police observations then raise,
                 and the shapers that read the belief must be off (the default here).
@@ -36,6 +36,7 @@ from gymnasium import spaces
 
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.turn_based_env import TurnBasedEnv
+from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.game import Game
 from whitechapel.env.rl.encoding import Encoding
 from whitechapel.env.rl.game_facts import activeActor
@@ -58,16 +59,16 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         singleNight: bool = False,
         rewardConfig: RewardConfig | None = None,
         render_mode: str | None = None,
-        policeBelief: bool = True,
+        belief: BeliefSettings | None = BeliefSettings(),
         shapers: Sequence[Shaper] | None = None,
     ):
         if render_mode is not None:
             raise ValueError(f"render_mode {render_mode!r}: the env draws nothing (None); watch a game with make play")
         if rewardConfig is None:
-            rewardConfig = RewardConfig() if policeBelief else RewardConfig().withoutBelief()
+            rewardConfig = RewardConfig() if belief is not None else RewardConfig().withoutBelief()
         super().__init__((Side.jack, Side.police), rewardConfig)
         self.rewardConfig = rewardConfig
-        self.policeBelief = policeBelief
+        self.belief = belief
         self.singleNight = singleNight
         self._view: TurnView | None = None  # the game in play and its reading, from the first reset on
         # each game's seed when a reset gives none: drawn from the stream the last seeded reset started
@@ -78,8 +79,8 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         self.potentials = (
             Potentials(shapers) if shapers is not None else Potentials.fromConfig(self.rewardConfig, probe.graphFacade)
         )
-        if not policeBelief and self.potentials.readsBelief:
-            raise ValueError("a reward shaper reads the police belief: set its weight to 0 or keep policeBelief=True")
+        if belief is None and self.potentials.readsBelief:
+            raise ValueError("a reward shaper reads the police belief: set its weight to 0 or track the belief")
         self._obsSpaces = {a: self.encoding.observationSpace(a) for a in self.possible_agents}
         self._actSpaces = {a: self.encoding.actionSpace(a) for a in self.possible_agents}
 
@@ -107,7 +108,7 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         if seed is not None:
             self.seeds.seed(seed)
         gameSeed = seed if seed is not None else self.seeds.randrange(2**31)
-        self._view = TurnView(Game(seed=gameSeed, belief=self.policeBelief), self.encoding)
+        self._view = TurnView(Game(seed=gameSeed, belief=self.belief), self.encoding)
         self.steps = 0
 
     def sideToMove(self) -> Side:

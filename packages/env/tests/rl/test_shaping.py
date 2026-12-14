@@ -114,10 +114,10 @@ def test_the_belief_shapers_are_logs_of_the_belief_at_the_truth():
     tf = env.game.trackingFacade
     bt = tf.belief
     assert PoliceLocationBelief(1.0, 1e-3).potential(env.game) == pytest.approx(
-        np.log(bt.locBeliefVector()[present(tf.getJackLoc()).idx] + 1e-3)
+        np.log(bt.locationBelief()[present(tf.getJackLoc()).idx] + 1e-3)
     )
     assert PoliceHideoutBelief(1.0, 1e-3).potential(env.game) == pytest.approx(
-        np.log(bt.hideoutBeliefVector()[present(tf.getJackGoal()).idx] + 1e-3)
+        np.log(bt.hideoutBelief()[present(tf.getJackGoal()).idx] + 1e-3)
     )
 
 
@@ -154,8 +154,8 @@ def test_the_env_uses_the_shapers_it_is_given(gf):
 
 def test_without_the_belief_a_belief_shaper_is_refused(gf):
     with pytest.raises(ValueError, match="reads the police belief"):
-        WhitechapelEnv(policeBelief=False, shapers=[PoliceLocationBelief(0.1, 1e-3)])
-    WhitechapelEnv(policeBelief=False, shapers=[PoliceJackDistance(1.0, gf)])  # needs no belief
+        WhitechapelEnv(belief=None, shapers=[PoliceLocationBelief(0.1, 1e-3)])
+    WhitechapelEnv(belief=None, shapers=[PoliceJackDistance(1.0, gf)])  # needs no belief
 
 
 def test_police_distance_shaping_telescopes(gf):  # R5: with gamma=1, total shaping = -phi(first decision)

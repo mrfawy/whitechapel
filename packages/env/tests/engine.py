@@ -10,6 +10,7 @@ from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.graph.police_location import PoliceLocation
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import OFFICERS
+from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.components.track.tracking_facade import TrackingFacade
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.police_events import PolicePlaced
@@ -34,7 +35,7 @@ class Engine:
         """The pieces of a fresh game; `seed` seeds its generator (a test drawing
         several setups gives each its own)."""
         ee, gf, rng = EventEmitter(), GraphFacade(), random.Random(seed)
-        tf = TrackingFacade(ee, gf)
+        tf = TrackingFacade(ee, gf, seed=None, belief=BeliefSettings())
         return cls(ee, gf, tf, rng, GameFSM(ee, tf, gf, options, rng))
 
     def placeOfficers(self, crossings: list[PoliceLocation]):

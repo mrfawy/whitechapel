@@ -14,7 +14,7 @@ def test_every_spot_and_crossing_is_a_node_and_every_action_is_scored():
     gf = GraphFacade()
     spots, crossings = len(gf.getAllSpots()), len(gf.getAllCrossings())
     assert (spots, crossings) == (195, 234)
-    env = WhitechapelEnv(policeBelief=False)
+    env = WhitechapelEnv(belief=None)
     counts = {"spot": spots, "crossing": crossings}
     for side in Side:
         graph = graphSpec(side)

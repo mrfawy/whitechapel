@@ -1,7 +1,8 @@
 import pygame
 
+from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.graph.jack_location import JackLocation
-from whitechapel.env.components.track.belief_tracker import BeliefTracker
+from whitechapel.env.components.track.belief.police_belief import PoliceBelief
 from whitechapel.ui import palette
 from whitechapel.ui.assets import font
 from whitechapel.ui.belief_view import BeliefView
@@ -19,9 +20,10 @@ class UIBelief:
     LABELLED = 3  # how many of the likeliest spots show their probability ...
     LABEL_FROM = 0.05  # ... if at least this likely
 
-    def __init__(self, screen: pygame.Surface, beliefTracker: BeliefTracker):
+    def __init__(self, screen: pygame.Surface, belief: PoliceBelief):
         self.screen = screen
-        self.beliefTracker = beliefTracker
+        self.belief = belief
+        self.spots = GraphFacade().getAllSpots()  # index == spot idx
 
     @classmethod
     def strength(cls, p: float) -> float:
@@ -29,12 +31,15 @@ class UIBelief:
         return min(1.0, (p / cls.FULL) ** 0.5)
 
     def draw(self, view: BeliefView):
-        if view == BeliefView.off or not self.beliefTracker.enabled:
+        if view == BeliefView.off or not self.belief.tracked:
             return
         if view == BeliefView.location:
-            self.overlay(self.beliefTracker.calcBelief(), palette.LOCATION_BELIEF)
+            self.overlay(self._bySpot(self.belief.locationBelief()), palette.LOCATION_BELIEF)
         else:
-            self.overlay(self.beliefTracker.calcHideoutBelief(), palette.HIDEOUT_BELIEF)
+            self.overlay(self._bySpot(self.belief.hideoutBelief()), palette.HIDEOUT_BELIEF)
+
+    def _bySpot(self, belief) -> dict[JackLocation, float]:
+        return dict(zip(self.spots, map(float, belief), strict=True))
 
     def overlay(self, belief: dict[JackLocation, float], color):
         spots = sorted(((p, loc) for loc, p in belief.items() if p > 0), key=lambda t: t[0])

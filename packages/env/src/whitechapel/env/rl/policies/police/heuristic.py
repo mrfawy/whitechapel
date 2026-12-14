@@ -19,7 +19,7 @@ class HeuristicPolice(ScriptedPolicy[GameView]):
     belief on its adjacent spots, not counting spots covered by officers who moved
     before it this turn. Clues: arrest the most likely adjacent spot if its belief
     is >= `arrestAt`; otherwise search where Jack most likely passed
-    (BeliefTracker.visitedShare)."""
+    (PoliceBelief.visitedShare)."""
 
     reads = frozenset({BELIEF})
     arrestAt = 0.3
@@ -31,7 +31,7 @@ class HeuristicPolice(ScriptedPolicy[GameView]):
         legal = env.legalActions()
         enc, tf = env.encoding, env.game.trackingFacade
         bt = tf.belief
-        belief = bt.locBeliefVector()
+        belief = bt.locationBelief()
         cs = loadBoard().crossingSpots
         rng.shuffle(legal)  # random among equals
 

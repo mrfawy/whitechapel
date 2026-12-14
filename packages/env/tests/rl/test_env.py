@@ -164,19 +164,19 @@ def test_single_night_mode_ends_after_night_one():
 
 
 def test_without_police_belief_the_game_is_the_same():
-    # policeBelief=False only skips the belief tracker; the game itself must not change
+    # belief=None only skips the belief tracker; the game itself must not change
     withBelief = play(WhitechapelEnv(rewardConfig=RewardConfig().withoutBelief()), 8)
-    without = play(WhitechapelEnv(policeBelief=False), 8)
+    without = play(WhitechapelEnv(belief=None), 8)
     assert (withBelief.actions, withBelief.outcome) == (without.actions, without.outcome)
 
 
 def test_without_police_belief_nothing_may_read_it():
-    env = WhitechapelEnv(policeBelief=False)
+    env = WhitechapelEnv(belief=None)
     env.reset(seed=1)
-    with pytest.raises(RuntimeError, match="belief tracking is off"):
+    with pytest.raises(RuntimeError, match="doesn't track the police belief"):
         env.encoding.policeObservation(env.game)
     with pytest.raises(ValueError, match="reads the police belief"):
-        WhitechapelEnv(policeBelief=False, rewardConfig=RewardConfig())
+        WhitechapelEnv(belief=None, rewardConfig=RewardConfig())
 
 
 def test_jack_sees_the_distance_to_his_hideout():
@@ -256,6 +256,6 @@ def test_resets_without_a_seed_draw_games_from_the_last_seeded_reset():
             seen.append(env.game.trackingFacade.getJackGoal())
         return seen
 
-    first = goals(WhitechapelEnv(policeBelief=False))
-    assert goals(WhitechapelEnv(policeBelief=False)) == first
+    first = goals(WhitechapelEnv(belief=None))
+    assert goals(WhitechapelEnv(belief=None)) == first
     assert len(set(first[1:])) > 1  # each reset a new game

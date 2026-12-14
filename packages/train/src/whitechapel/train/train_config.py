@@ -4,6 +4,7 @@ from typing import Any
 
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.metrics import WIN
+from whitechapel.core.option import option
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
 from whitechapel.train.ppo_config import PPOConfig
@@ -13,9 +14,10 @@ from whitechapel.train.ppo_config import PPOConfig
 class TrainConfig:
     """One training run (train/train.py): who learns, how long, how it is
     evaluated and when it passes, and the network it starts from. The game and
-    the opponent policy come with the run's TrainRequest; the episode, the
-    metric and the rewards are the game's (`Game.episodes`, `Game.metrics`,
-    `Game.rewardsFrom`)."""
+    the opponent policy come with the run's TrainRequest; the episode and the
+    metric are the game's (`Game.episodes`, `Game.metrics`), and so are the
+    rewards (`Game.defaultRewards`). The fields made with `option` are the
+    training command's options (core/config_options.py)."""
 
     side: Side  # the learner
     # the opponent in the run's name and record: a policy name or checkpoint on
@@ -24,18 +26,18 @@ class TrainConfig:
     opponentLabel: str = "random"
     episode: str | None = None  # None: the game's shortest
     metric: str = WIN
-    target: float = 0.20  # pass: beat a random learner of the same side by this much ...
-    passAt: float | None = None  # ... or reach this rate instead
-    fullBudget: bool = False  # train the whole budget even once the run passes (the league)
-    decisions: int = 300_000  # the budget, in learner decisions
-    epoch: int = 20_000  # decisions between evaluations
-    envs: int = 7  # worker processes, for training and again for evaluation
-    evalEpisodes: int = 100  # games per evaluation
-    seed: int = 0
-    fixedSeed: int | None = None  # a pipeline check: replay this one game every episode
+    target: float = option(default=0.20, helpText="pass: beat a random learner of the same side by this much ...")
+    passAt: float | None = option(default=None, helpText="... or reach this rate instead")
+    fullBudget: bool = option(default=False, helpText="train the whole budget even once the run passes (the league)")
+    decisions: int = option(default=300_000, helpText="the budget, in learner decisions")
+    epoch: int = option(default=20_000, helpText="decisions between evaluations")
+    envs: int = option(default=7, helpText="worker processes, for training and again for evaluation")
+    evalEpisodes: int = option(default=100, helpText="games per evaluation")
+    seed: int = option(default=0, helpText="the run's seed")
+    fixedSeed: int | None = option(default=None, helpText="a pipeline check: replay this one game every episode")
     rewards: RewardSettings | None = None  # None: the game's defaults
     network: NetworkSpec | None = None  # a new network of this spec (None: NetworkSpec's defaults) ...
-    init: str | None = None  # ... or this checkpoint's network and weights
+    init: str | None = option(default=None, helpText="... or this checkpoint's network and weights (its shape wins)")
     ppo: PPOConfig = PPOConfig()
 
     def __post_init__(self):

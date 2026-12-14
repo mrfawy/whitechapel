@@ -7,7 +7,7 @@ from whitechapel.env.components.graph.police_location import PoliceLocation
 
 @dataclass
 class NightSetup(Command):
-    """A night's setup, as entered at a physical board (GameOptions.setupEntered).
+    """A night's setup, as entered at a physical board (GameMode.setupEntered).
 
     police: the five officers' crossings, officer 1 first.
     murders: the murder spot (two on night 3, the double event; Jack escapes

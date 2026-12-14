@@ -5,20 +5,26 @@ import random
 import pytest
 
 from packages.api.tests.socket_player import SocketPlayer
-from whitechapel.api import app
 from whitechapel.api.rooms import Rooms
+from whitechapel.api.web_server import WebServer
 
 
 @pytest.fixture
-def server(monkeypatch):
-    monkeypatch.setattr(app, "rooms", Rooms())  # no games left from another test
-    return app
+def rooms() -> Rooms:
+    """The server's rooms (a test module may give its own)."""
+    return Rooms()
+
+
+@pytest.fixture
+def server(rooms: Rooms) -> WebServer:
+    """A server of its own: no games left from another test."""
+    return WebServer.create(rooms)
 
 
 @pytest.fixture
 def connect(server):
     """Connect a socket; with a room id, it starts a game there (seeded: the
-    setup is drawn from Python's random)."""
+    session draws its game's seed from Python's random)."""
     players: list[SocketPlayer] = []
 
     def connect(roomId: str | None = None, seed: int = 3) -> SocketPlayer:

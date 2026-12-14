@@ -4,30 +4,29 @@ from collections import deque
 
 import networkx as nx
 
-from whitechapel.env.components.graph.node_type import NodeType
+from whitechapel.env.components.graph.board_node_kind import BoardNodeKind
 
 
 def isCrossing(g: nx.Graph, nodeId: str) -> bool:
-    return g.nodes[nodeId]["type"] == NodeType.crossing
+    return g.nodes[nodeId]["type"] == BoardNodeKind.crossing
 
 
 def findAdjacentSpots(g: nx.Graph, nodeId: str) -> list[str]:
-    """The spots reachable from a node through crossings only."""
-    q = deque()
-    q.extend(list(nx.neighbors(g, nodeId)))
-    visited = [nodeId]
-    res = []
-    while q:
-        x = q.popleft()
-        visited.append(x)
-        if isCrossing(g, x):
-            adj = list(nx.neighbors(g, x))
-            for v in adj:
-                if v not in visited:
-                    q.append(v)
-        else:
-            res.append(x)
-    return res
+    """The spots reachable from a node through crossings only, each once, in the
+    order a breadth-first walk reaches them."""
+    seen = {nodeId}
+    queue = deque([nodeId])
+    spots = []
+    while queue:
+        for v in nx.neighbors(g, queue.popleft()):
+            if v in seen:
+                continue
+            seen.add(v)
+            if isCrossing(g, v):
+                queue.append(v)
+            else:
+                spots.append(v)
+    return spots
 
 
 def findAlleyAdjacentSpots(g: nx.Graph, nodeId: str) -> list[str]:

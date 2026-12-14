@@ -17,7 +17,6 @@ import torch
 from torch.nn import functional
 
 from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN
 from whitechapel.core.side import Side
@@ -25,9 +24,10 @@ from whitechapel.train.device import trainingDevice
 from whitechapel.train.imitation.demonstrations import Demonstrations
 from whitechapel.train.imitation.imitation_result import ImitationResult
 from whitechapel.train.imitation.imitation_stage import ImitationStage
+from whitechapel.train.imitation.imitation_task import ImitationTask
 from whitechapel.train.imports import playerName
-from whitechapel.train.league import matches
-from whitechapel.train.league.match_job import MatchJob
+from whitechapel.train.matches import matches
+from whitechapel.train.matches.match_job import MatchJob, inOrder
 from whitechapel.train.train_config import TrainConfig
 
 log = logging.getLogger(__name__)
@@ -39,10 +39,10 @@ HOLDOUT = 0.1  # share of the decisions kept out of training, to measure the agr
 EVAL_SEED = 60_000_000  # the evaluation games' seeds, apart from the recorded games'
 
 
-def run(game: Game, stage: ImitationStage, side: Side, network: NetworkSpec, seed: int, out: Path) -> ImitationResult:
+def run(game: Game, task: ImitationTask, out: Path) -> ImitationResult:
     """Record the teacher, train a new network on it, save it at `out`, and
     measure it against the stage's opponents next to the teacher."""
-    return learn(game, stage, side, network, seed, out, record(game, stage, side, seed))
+    return learn(game, task, out, record(game, task.stage, task.side, task.seed))
 
 
 def record(game: Game, stage: ImitationStage, side: Side, seed: int) -> Demonstrations:
@@ -52,43 +52,23 @@ def record(game: Game, stage: ImitationStage, side: Side, seed: int) -> Demonstr
         f"against {', '.join(map(playerName, stage.opponents))}"
     )
     gamma = game.defaultRewards().gamma(side)
-    return Demonstrations.record(game, side, stage.teacher, stage.opponents, stage.decisions, stage.keep, seed, gamma)
+    return Demonstrations.record(game, side, stage, seed, gamma)
 
 
-def learn(
-    game: Game,
-    stage: ImitationStage,
-    side: Side,
-    network: NetworkSpec,
-    seed: int,
-    out: Path,
-    demonstrations: Demonstrations,
-) -> ImitationResult:
+def learn(game: Game, task: ImitationTask, out: Path, demonstrations: Demonstrations) -> ImitationResult:
     """Train a new network on the teacher's recorded decisions, save it at
     `out`, and measure it against the stage's opponents next to the teacher."""
-    torch.manual_seed(seed)
-    training, holdout = demonstrations.split(HOLDOUT, seed)
-    checkpoint = Checkpoint.new(game, side, network, {})
+    stage, side = task.stage, task.side
+    torch.manual_seed(task.seed)
+    training, holdout = demonstrations.split(HOLDOUT, task.seed)
     device = trainingDevice()
-    actor, critic = checkpoint.networks(game)
+    actor, critic = Checkpoint.new(game, side, task.network, {}).networks(game)
     actor, critic = actor.to(device), critic.to(device)
     optimizer = torch.optim.Adam([*actor.parameters(), *critic.parameters()], lr=LEARNING_RATE)
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(task.seed)
     agreed = 0.0
     for epoch in range(1, stage.epochs + 1):
-        actor.train()
-        critic.train()
-        moveLoss = valueLoss = 0.0
-        for observations, actions, returns in training.batches(BATCH, rng):
-            logits, _ = actor(observations)
-            values = critic(observations).squeeze(-1)
-            move = functional.cross_entropy(logits, torch.as_tensor(actions, device=device))
-            value = functional.mse_loss(values, torch.as_tensor(returns, device=device))
-            optimizer.zero_grad()
-            (move + VALUE_WEIGHT * value).backward()
-            optimizer.step()
-            moveLoss += move.item() * len(actions)
-            valueLoss += value.item() * len(actions)
+        moveLoss, valueLoss = _trainEpoch(actor, critic, optimizer, training, rng)
         agreed = agreement(actor, holdout)
         log.info(
             f"{stage.name} epoch {epoch}/{stage.epochs}: move loss {moveLoss / len(training):.3f}, "
@@ -96,14 +76,39 @@ def learn(
             "of the held-out moves"
         )
     meta = {"run": stage.name, "stage": stage.name, "decisions": len(demonstrations)}
-    Checkpoint.of(side, network, actor, critic, meta).save(out)
+    Checkpoint.of(side, task.network, actor, critic, meta).save(out)
     rate, teacherRate = _rates(game, stage, side, out)
-    result = ImitationResult(rate, teacherRate, agreed, stage.passShare)
     log.info(
         f"{stage.name}: the network wins {rate:.0%} against {', '.join(map(playerName, stage.opponents))}, "
         f"{playerName(stage.teacher)} {teacherRate:.0%} ({stage.evalGames} games each)"
     )
-    return result
+    return ImitationResult(rate, teacherRate, agreed, stage.passShare)
+
+
+def _trainEpoch(
+    actor: torch.nn.Module,
+    critic: torch.nn.Module,
+    optimizer: torch.optim.Optimizer,
+    training: Demonstrations,
+    rng: np.random.Generator,
+) -> tuple[float, float]:
+    """One pass over the recording: the actor learns the teacher's moves, the
+    critic the returns that followed. Returns the summed move and value losses."""
+    actor.train()
+    critic.train()
+    device = next(actor.parameters()).device
+    moveLoss = valueLoss = 0.0
+    for observations, actions, returns in training.batches(BATCH, rng):
+        logits, _ = actor(observations)
+        values = critic(observations).squeeze(-1)
+        move = functional.cross_entropy(logits, torch.as_tensor(actions, device=device))
+        value = functional.mse_loss(values, torch.as_tensor(returns, device=device))
+        optimizer.zero_grad()
+        (move + VALUE_WEIGHT * value).backward()
+        optimizer.step()
+        moveLoss += move.item() * len(actions)
+        valueLoss += value.item() * len(actions)
+    return moveLoss, valueLoss
 
 
 def agreement(actor: torch.nn.Module, holdout: Demonstrations) -> float:
@@ -121,14 +126,11 @@ def _rates(game: Game, stage: ImitationStage, side: Side, network: Path) -> tupl
     """The network's and the teacher's win rates against the stage's opponents
     (an even share of games each), on the same games, played in parallel."""
     jobs = {}
-    first = game.sides[0]
     for i, opponent in enumerate(stage.opponents):
         seed = EVAL_SEED + 10_000 * i
         for player in (str(network), stage.teacher):
-            firstSpec, secondSpec = (player, opponent) if side == first else (opponent, player)
-            jobs[MatchJob(firstSpec, secondSpec, stage.evalGames, seed)] = player
+            jobs[MatchJob(*inOrder(side, game.sides[0], player, opponent), stage.evalGames, seed)] = player
     won = {str(network): 0.0, stage.teacher: 0.0}
     for job, result in matches.playJobs(game, list(jobs), TrainConfig.envs):
-        firstRate = result.rate(WIN, first)
-        won[jobs[job]] += (firstRate if side == first else 1.0 - firstRate) / len(stage.opponents)
+        won[jobs[job]] += result.rate(WIN, side) / len(stage.opponents)
     return won[str(network)], won[stage.teacher]

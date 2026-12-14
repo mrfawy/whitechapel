@@ -31,7 +31,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY . .
 EXPOSE 5000
 # Flask-SocketIO in threading mode: one worker (the game state lives in it), many threads
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "100", "whitechapel.api.app:app"]
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "100", "whitechapel.api.app:createApp()"]
 
 
 # ---------- training: the warm-up and the league ----------

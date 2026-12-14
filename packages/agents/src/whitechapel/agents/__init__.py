@@ -7,9 +7,11 @@ environment and scripted policies (env/rl/) need none of it.
       checkpoint.py      a saved network and its meta: the only reader and writer of .pt files
       trained_policy.py  TrainedPolicy: a checkpoint as a Policy
       make_policy.py     makePolicy: a policy from a scripted name or a checkpoint path
+      spec.py            isCheckpoint: whether a spec names a checkpoint
       paths.py           where checkpoints are found
 """
 
 from whitechapel.agents.make_policy import makePolicy
+from whitechapel.agents.spec import isCheckpoint
 
-__all__ = ["makePolicy"]
+__all__ = ["isCheckpoint", "makePolicy"]

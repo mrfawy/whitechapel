@@ -9,6 +9,7 @@ from packages.train.tests.league.helpers import (
     laterChampionsAreStronger,
     networks,
     newLeague,
+    snapshotPlayer,
     startMixes,
     transientPlayers,
 )
@@ -18,6 +19,7 @@ from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.mixes import MIN_WEIGHT
 from whitechapel.train.league.models import PlayerKind, Role
 from whitechapel.train.league.pruning import pruned
+from whitechapel.train.league.side_equilibrium import SideEquilibrium
 
 
 def test_pruned_are_the_lowest_rated_of_the_networks_settled_outside_the_mix():
@@ -25,10 +27,13 @@ def test_pruned_are_the_lowest_rated_of_the_networks_settled_outside_the_mix():
     weights = {a.id: 0.0, b.id: 0.0, c.id: 0.0, d.id: 1.0}  # d is in the mix now
     ratings = {a.id: 0.5, b.id: 0.1, c.id: 0.3, d.id: 0.9}
     out = {p.id: 0.0 for p in networks}
-    assert pruned(networks, set(), weights, ratings, [out, out], maxNetworks=2) == [b, c]
-    assert pruned(networks, set(), weights, ratings, [out], maxNetworks=1) == [b, c, a]
-    assert pruned(networks, {b.id}, weights, ratings, [out], maxNetworks=2) == [c, a]  # protected: never
-    assert pruned(networks, set(), weights, ratings, [out], maxNetworks=4) == []
+    assert pruned(networks, set(), SideEquilibrium(weights, ratings), [out, out], maxNetworks=2) == [b, c]
+    assert pruned(networks, set(), SideEquilibrium(weights, ratings), [out], maxNetworks=1) == [b, c, a]
+    assert pruned(networks, {b.id}, SideEquilibrium(weights, ratings), [out], maxNetworks=2) == [
+        c,
+        a,
+    ]  # protected: never
+    assert pruned(networks, set(), SideEquilibrium(weights, ratings), [out], maxNetworks=4) == []
 
 
 def test_pruned_networks_were_outside_the_mix_at_the_start_of_every_recent_generation():
@@ -37,8 +42,12 @@ def test_pruned_networks_were_outside_the_mix_at_the_start_of_every_recent_gener
     ratings = {a.id: 0.1, b.id: 0.2, c.id: 0.3}
     earlier = {a.id: 0.0, b.id: 0.3, c.id: 0.0}  # b was in the mix a generation ago
     newcomer = {a.id: 0.0, b.id: 0.0}  # c wasn't in the population yet: not settled out
-    assert pruned(networks, set(), now, ratings, [newcomer, earlier], maxNetworks=0) == [a]
-    assert pruned(networks, set(), now, ratings, [], maxNetworks=0) == [a, b, c]  # no history to wait for
+    assert pruned(networks, set(), SideEquilibrium(now, ratings), [newcomer, earlier], maxNetworks=0) == [a]
+    assert pruned(networks, set(), SideEquilibrium(now, ratings), [], maxNetworks=0) == [
+        a,
+        b,
+        c,
+    ]  # no history to wait for
 
 
 def test_pruning_lets_a_side_exceed_max_networks_only_by_networks_not_yet_settled_out(tmp_path):
@@ -49,9 +58,9 @@ def test_pruning_lets_a_side_exceed_max_networks_only_by_networks_not_yet_settle
         for side in ToySide:
             active = [p.id for p in networks(r, side)]
             for role in Role:  # each role's latest snapshot stays
-                latest = r.latestChampion(side, role)
+                latest = r.population.latestChampion(side, role)
                 assert latest is None or latest.id in active
-            assert [p.name for p in r.players(side) if p.kind == PlayerKind.bot] == POOLS[side]
+            assert [p.name for p in r.population.players(side) if p.kind == PlayerKind.bot] == POOLS[side]
             # beyond the three kept, only the last two generations' snapshots: not settled out yet
             recent = [p for p in networks(r, side) if present(p.generation) > generation - 2]
             assert len(active) <= 3 + len(recent)
@@ -64,43 +73,33 @@ def test_pruning_drops_only_networks_settled_outside_the_mix_lowest_rated_first(
     lg = newLeague(tmp_path, maxNetworks=2, pruneAfter=3)
     r = lg.registry
     latest = addChampion(r, ToySide.runner, "latest")
-    bot = r.addPlayer(ToySide.runner, PlayerKind.bot, "greedy")
-    inLow = r.addPlayer(ToySide.runner, PlayerKind.network, "in-low", path="in-low.pt", role=Role.main)
-    inHigh = r.addPlayer(ToySide.runner, PlayerKind.network, "in-high", path="in-high.pt", role=Role.main)
-    outHigh = r.addPlayer(ToySide.runner, PlayerKind.network, "out-high", path="out-high.pt", role=Role.main)
-    outLow = r.addPlayer(ToySide.runner, PlayerKind.network, "out-low", path="out-low.pt", role=Role.main)
-    lately = r.addPlayer(ToySide.runner, PlayerKind.network, "lately-in", path="lately-in.pt", role=Role.main)
-    newcomer = r.addPlayer(ToySide.runner, PlayerKind.network, "newcomer", path="newcomer.pt", role=Role.main)
-    old = {bot.id: 0.5, inLow.id: 0.3, inHigh.id: 0.2, outHigh.id: 0.0, outLow.id: 0.0, latest.id: 0.0}
+    bot = r.population.add(ToySide.runner, PlayerKind.bot, "greedy")
+    names = ("in-low", "in-high", "out-high", "out-low", "lately-in", "newcomer")
+    ids = {"latest": latest.id, "greedy": bot.id} | {n: snapshotPlayer(r, ToySide.runner, n).id for n in names}
+    old = {ids[n]: w for n, w in [("greedy", 0.5), ("in-low", 0.3), ("in-high", 0.2)]} | {
+        ids[n]: 0.0 for n in ("out-high", "out-low", "latest")
+    }
+    lately, newcomer = ids["lately-in"], ids["newcomer"]
     generation = startMixes(
         r,
         [
-            {**old, lately.id: 0.0},
-            {**old, lately.id: 0.1},  # in the mix two generations ago
-            {**old, lately.id: 0.0, newcomer.id: 0.0},
+            {**old, lately: 0.0},
+            {**old, lately: 0.1},  # in the mix two generations ago
+            {**old, lately: 0.0, newcomer: 0.0},  # out, but only for one generation
         ],
-    )  # out, but only for one generation
-    everyone = [bot, inLow, inHigh, outHigh, outLow, lately, newcomer, latest]
-    weights = {**old, lately.id: 0.0, newcomer.id: MIN_WEIGHT / 2}
-    ratings = {
-        bot.id: 0.05,
-        inLow.id: 0.2,
-        inHigh.id: 0.6,
-        outHigh.id: 0.9,
-        outLow.id: 0.1,
-        lately.id: 0.0,
-        newcomer.id: 0.0,
-        latest.id: 0.0,
-    }
+    )
+    weights = {**old, lately: 0.0, newcomer: MIN_WEIGHT / 2}
+    rated = {"greedy": 0.05, "in-low": 0.2, "in-high": 0.6, "out-high": 0.9, "out-low": 0.1}
+    ratings = {ids[n]: rated.get(n, 0.0) for n in ids}
     equilibrium = Equilibrium(
         weights={ToySide.runner: weights, ToySide.chaser: {}},
         ratings={ToySide.runner: ratings, ToySide.chaser: {}},
         value=0.5,
     )
-    assert set(weights) == {p.id for p in everyone}
-    lg._prune(ToySide.runner, equilibrium, generation)
+    assert set(weights) == set(ids.values())
+    lg.population.prune(ToySide.runner, equilibrium, generation.id)
     assert [p.name for p in networks(r, ToySide.runner)] == ["latest", "in-low", "in-high", "lately-in", "newcomer"]
-    assert r.player(bot.id).active  # bots are never pruned
+    assert r.population.player(bot.id).active  # bots are never pruned
     retired = [line for line in caplog.messages if "pruned" in line]
     assert [line.split()[1] for line in retired] == ["out-low", "out-high"]  # lowest rated first
 
@@ -124,18 +123,18 @@ def test_pruning_never_drops_the_latest_main_or_the_current_exploiter(tmp_path):
         },
         value=0.5,
     )
-    lg._prune(ToySide.runner, equilibrium, generation)
+    lg.population.prune(ToySide.runner, equilibrium, generation.id)
     assert [p.name for p in networks(r, ToySide.runner)] == ["main-3", "exploiter-4"]
-    assert r.player(chaserExploiter.id).active  # the other side is left alone
+    assert r.population.player(chaserExploiter.id).active  # the other side is left alone
 
 
 def test_pruning_counts_only_networks(tmp_path):
     lg = newLeague(tmp_path, maxNetworks=2, pruneAfter=1)
     r = lg.registry
-    bots = [r.addPlayer(ToySide.chaser, PlayerKind.bot, name) for name in POOLS[ToySide.chaser]]
-    first = r.addPlayer(ToySide.chaser, PlayerKind.network, "first", path="first.pt", role=Role.main)
+    bots = [r.population.add(ToySide.chaser, PlayerKind.bot, name) for name in POOLS[ToySide.chaser]]
+    first = snapshotPlayer(r, ToySide.chaser, "first")
     latest = addChampion(r, ToySide.chaser, "latest")
-    runner = r.addPlayer(ToySide.runner, PlayerKind.network, "runner", path="runner.pt")
+    runner = r.population.add(ToySide.runner, PlayerKind.network, "runner", path="runner.pt")
     everyone = bots + [first, latest]
     generation = startMixes(r, [{**{p.id: 0.0 for p in everyone}, runner.id: 1.0}])
     equilibrium = Equilibrium(
@@ -143,12 +142,12 @@ def test_pruning_counts_only_networks(tmp_path):
         ratings={ToySide.chaser: {p.id: 0.0 for p in everyone}, ToySide.runner: {runner.id: 0.5}},
         value=0.5,
     )
-    lg._prune(ToySide.chaser, equilibrium, generation)
-    assert len(r.players(ToySide.chaser)) == 5  # two networks and three bots: nothing to prune
+    lg.population.prune(ToySide.chaser, equilibrium, generation.id)
+    assert len(r.population.players(ToySide.chaser)) == 5  # two networks and three bots: nothing to prune
     lg.config.maxNetworks = 1
-    lg._prune(ToySide.chaser, equilibrium, generation)
-    assert [p.name for p in r.players(ToySide.chaser)] == POOLS[ToySide.chaser] + ["latest"]
-    assert r.player(runner.id).active  # the other side is left alone
+    lg.population.prune(ToySide.chaser, equilibrium, generation.id)
+    assert [p.name for p in r.population.players(ToySide.chaser)] == POOLS[ToySide.chaser] + ["latest"]
+    assert r.population.player(runner.id).active  # the other side is left alone
 
 
 def test_each_generation_records_the_mix_it_starts_from(tmp_path):
@@ -156,12 +155,14 @@ def test_each_generation_records_the_mix_it_starts_from(tmp_path):
     lg.run(generations=2)
     r = lg.registry
     for g in (1, 2):
-        mix = r.startMix(g)
-        before = [p for p in r.players(activeOnly=False) if p.generation is None or p.generation < g]
+        mix = r.generations.startMix(g)
+        before = [p for p in r.population.players(activeOnly=False) if p.generation is None or p.generation < g]
         assert set(mix) == {p.id for p in before}  # everyone in the population, zero weights included
         for side in ToySide:
             assert sum(mix[p.id] for p in before if p.side == side) == pytest.approx(1.0)
-    assert lg._startMix(r.openGeneration()) == r.startMix(3)  # recorded once: a resumed generation reuses it
+    assert lg.population.startMix(r.generations.open().id) == r.generations.startMix(
+        3
+    )  # recorded once: a resumed generation reuses it
 
 
 def test_a_young_league_prunes_nothing(tmp_path):
@@ -175,7 +176,7 @@ def test_pruning_never_drops_a_bot_the_latest_main_or_either_exploiters_latest_s
     lg.run(generations=4)
     r = lg.registry
     for side in ToySide:
-        kept = {present(r.latestChampion(side, role)).id for role in Role}
+        kept = {present(r.population.latestChampion(side, role)).id for role in Role}
         active = {p.id for p in networks(r, side)}
         assert kept <= active and len(active) < len(networks(r, side, activeOnly=False))  # some were pruned
-        assert [p.name for p in r.players(side) if p.kind == PlayerKind.bot] == POOLS[side]
+        assert [p.name for p in r.population.players(side) if p.kind == PlayerKind.bot] == POOLS[side]

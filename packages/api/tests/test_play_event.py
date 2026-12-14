@@ -23,7 +23,7 @@ def test_a_whole_game_through_the_play_event(player):
         declared += command["command"] == "DeclareEscape"
         state = player.play(command)
     assert phases == {"EscapeTheNight", "HuntingTheMonster", "CluesAndSuspicion"}
-    assert nights == {0, 1, 2, 3} and declared == 4  # home every night (as packages/env/tests/test_game.py, same seed)
+    assert nights == {0, 1, 2, 3} and declared == 4  # home every night (as env/tests/test_engine.py, same seed)
     assert state["state"] == "GameEndState" and jackLoc(state) == state["hideouts"][0]
     assert player.commands() == []
     assert player.toasts("play", {"command": "DeclareEscape"}) == ["Nobody moves now: the game is over"]
@@ -80,7 +80,7 @@ def test_an_illegal_command_toasts_and_changes_nothing(player):
     here = jackLoc(state)
     nextTo = {c["to"] for c in named(player.commands(), "MoveJackNormal")}
     officer1 = state["night"]["current"]["police"][0]["node"]
-    far = next(s.id for s in board.getAllSpots() if s.id not in nextTo | {here})
+    far = next(s.id for s in board.spots() if s.id not in nextTo | {here})
     refused = [
         {"command": "MoveJackNormal", "to": far},  # not a normal move from here
         {"command": "MovePolice", "officer": "Police-1", "to": officer1},  # Jack's turn

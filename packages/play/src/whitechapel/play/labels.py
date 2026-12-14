@@ -4,6 +4,8 @@ Spots are named by their number on the printed board (1-195, their `label`).
 Crossings have no number: they're picked and shown on the board, never named.
 Internal ids (n254) never show."""
 
+from functools import singledispatch
+
 from whitechapel.env.commands.command import Command
 from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.commands.jack_commands import (
@@ -19,6 +21,7 @@ from whitechapel.env.commands.jack_commands import (
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from whitechapel.env.components.graph.jack_location import JackLocation
 from whitechapel.env.components.track.actor_type import ActorType
+from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.rl.outcome import Outcome
 
 
@@ -27,14 +30,9 @@ def spot(loc: JackLocation) -> str:
     return f"spot {loc.label}"
 
 
-def officerNumber(officer: ActorType) -> str:
-    """An officer's number, as on the board (Police-4 -> 4)."""
-    return officer.value.rsplit("-", 1)[-1]
-
-
 def officerName(officer: ActorType) -> str:
     """An officer for people (Police-4 -> Officer 4)."""
-    return f"Officer {officerNumber(officer)}"
+    return f"Officer {officer.number}"
 
 
 def timeOfCrime(time: int) -> str:
@@ -42,42 +40,86 @@ def timeOfCrime(time: int) -> str:
     return ("I", "II", "III", "IV", "V")[time - 1]
 
 
-def describe(cmd: Command) -> str:
-    if isinstance(cmd, MovePolice):
-        return f"{officerName(cmd.police.actorType)} moves"  # crossings are shown on the board
-    if isinstance(cmd, PoliceSearch):
-        result = "" if cmd.clue is None else (": clue" if cmd.clue else ": nothing")
-        return f"{officerName(cmd.police.actorType)} searches {spot(cmd.at)}{result}"
-    if isinstance(cmd, PoliceArrest):
-        result = "" if cmd.arrested is None else (": arrested!" if cmd.arrested else ": nobody")
-        return f"{officerName(cmd.police.actorType)} arrests at {spot(cmd.at)}{result}"
-    if isinstance(cmd, MoveJackNormal):
-        return f"Jack moves to {spot(cmd.to)}"
-    if isinstance(cmd, MoveJackAlley):
-        return f"Jack takes an alley to {spot(cmd.to)}"
-    if isinstance(cmd, MoveJackCoach):
-        return f"Jack's coach to {spot(cmd.to)}"
-    if isinstance(cmd, DeclareEscape):
-        return "Jack declares his escape"
-    if isinstance(cmd, SkipDeclare):
-        return "Jack stays silent"
-    if isinstance(cmd, ReportJackMove):
-        return {"normal": "Jack made a normal move", "alley": "Jack took an alley", "coach": "Jack took a coach"}[
-            cmd.kind.value
-        ]
-    if isinstance(cmd, ReportJackEscape):
-        return "Jack moved and declared his escape"
-    if isinstance(cmd, ReportJackStuck):
-        return "Jack can't move"
-    if isinstance(cmd, NightSetup):
-        return (
-            f"setup: murder at {', '.join(spot(s) for s in cmd.murders)}; "
-            f"Time of the Crime {timeOfCrime(cmd.timeOfCrime)}"
-        )
-    return type(cmd).__name__
+@singledispatch
+def describe(command: Command) -> str:
+    """A command for people; one function per kind of command below."""
+    return type(command).__name__
 
 
-OUTCOMES = {
+@describe.register
+def _(command: MovePolice) -> str:
+    return f"{officerName(command.police.actorType)} moves"  # crossings are shown on the board
+
+
+@describe.register
+def _(command: PoliceSearch) -> str:
+    return f"{officerName(command.police.actorType)} searches {spot(command.at)}{SEARCH_RESULTS[command.clue]}"
+
+
+@describe.register
+def _(command: PoliceArrest) -> str:
+    return f"{officerName(command.police.actorType)} arrests at {spot(command.at)}{ARREST_RESULTS[command.arrested]}"
+
+
+@describe.register
+def _(command: MoveJackNormal) -> str:
+    return f"Jack moves to {spot(command.to)}"
+
+
+@describe.register
+def _(command: MoveJackAlley) -> str:
+    return f"Jack takes an alley to {spot(command.to)}"
+
+
+@describe.register
+def _(command: MoveJackCoach) -> str:
+    return f"Jack's coach to {spot(command.to)}"
+
+
+@describe.register
+def _(command: DeclareEscape) -> str:
+    return "Jack declares his escape"
+
+
+@describe.register
+def _(command: SkipDeclare) -> str:
+    return "Jack stays silent"
+
+
+@describe.register
+def _(command: ReportJackMove) -> str:
+    return REPORTED_MOVES[command.kind]
+
+
+@describe.register
+def _(command: ReportJackEscape) -> str:
+    return "Jack moved and declared his escape"
+
+
+@describe.register
+def _(command: ReportJackStuck) -> str:
+    return "Jack can't move"
+
+
+@describe.register
+def _(command: NightSetup) -> str:
+    return (
+        f"setup: murder at {', '.join(spot(s) for s in command.murders)}; "
+        f"Time of the Crime {timeOfCrime(command.timeOfCrime)}"
+    )
+
+
+# a search's or an arrest's result; nothing while it isn't known (a mirrored Jack's, before it is entered)
+SEARCH_RESULTS = {None: "", True: ": clue", False: ": nothing"}
+ARREST_RESULTS = {None: "", True: ": arrested!", False: ": nobody"}
+REPORTED_MOVES = {
+    MoveKind.normal: "Jack made a normal move",
+    MoveKind.alley: "Jack took an alley",
+    MoveKind.coach: "Jack took a coach",
+}
+
+
+OUTCOME_LABELS = {
     Outcome.JACK_ESCAPED: "Jack escaped: Jack wins",
     Outcome.JACK_ESCAPED_NIGHT: "Jack got home: Jack wins the night",
     Outcome.JACK_ARRESTED: "Jack is caught: the police win",
@@ -87,4 +129,4 @@ OUTCOMES = {
 
 def outcomeLabel(outcome: Outcome) -> str:
     """How a game ended, and who won."""
-    return OUTCOMES[outcome]
+    return OUTCOME_LABELS[outcome]

@@ -20,32 +20,34 @@ from whitechapel.core.graph_head import GraphHead
 from whitechapel.core.graph_spec import GraphSpec
 from whitechapel.core.node_type import NodeType
 from whitechapel.env.components.graph.graph_facade import GraphFacade
-from whitechapel.env.rl.encoding import JACK_MOVE_KINDS, PRIVILEGED
+from whitechapel.env.rl.actions.jack_actions import JACK_DECISIONS, JACK_MOVE_KINDS
+from whitechapel.env.rl.actions.police_actions import POLICE_SPOT_ACTIONS
+from whitechapel.env.rl.observations.police_observation import PRIVILEGED_FIELDS
 from whitechapel.env.rl.side import Side
 
 # the names are in trained weights (spotIn, crossingHead, ...): never renamed
 NODE_TYPES = (NodeType("spot", "spots"), NodeType("crossing", "crossings"))
 HEADS = {
     Side.jack: (GraphHead("spot", len(JACK_MOVE_KINDS)),),
-    Side.police: (GraphHead("crossing", 1), GraphHead("spot", 2)),
+    Side.police: (GraphHead("crossing", 1), GraphHead("spot", len(POLICE_SPOT_ACTIONS))),
 }
-GLOBAL_ACTIONS = {Side.jack: 2, Side.police: 0}  # Jack declares or stays silent
+GLOBAL_ACTIONS = {Side.jack: len(JACK_DECISIONS), Side.police: 0}  # Jack declares or stays silent
 
 
 @cache
 def graphSpec(side: Side) -> GraphSpec:
     """The side's graph; the same object every time (the networks cache by it)."""
-    return GraphSpec(NODE_TYPES, links(), HEADS[side], GLOBAL_ACTIONS[side], tuple(PRIVILEGED))
+    return GraphSpec(NODE_TYPES, links(), HEADS[side], GLOBAL_ACTIONS[side], tuple(PRIVILEGED_FIELDS))
 
 
 @cache
 def links() -> tuple[np.ndarray, ...]:
     """The board's links per kind (board, jack, police) as node index pairs, no self-links."""
-    gf = GraphFacade()
-    spots = len(gf.getAllSpots())
-    node = {s.id: s.idx for s in gf.getAllSpots()}
-    node.update({c.id: spots + c.idx for c in gf.getAllCrossings()})
-    graphs = (gf.boardGraph(), gf.jackGraph(), gf.policeGraph())
+    graphFacade = GraphFacade()
+    spots = len(graphFacade.spots())
+    node = {s.id: s.idx for s in graphFacade.spots()}
+    node.update({c.id: spots + c.idx for c in graphFacade.crossings()})
+    graphs = (graphFacade.boardGraph(), graphFacade.jackGraph(), graphFacade.policeGraph())
     return tuple(
         np.array([[node[u], node[v]] for u, v in graph.edges if u != v], dtype=np.int64).T.reshape(2, -1)
         for graph in graphs

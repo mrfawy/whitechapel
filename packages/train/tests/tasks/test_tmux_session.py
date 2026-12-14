@@ -9,7 +9,7 @@ class FakeTmux:
     """Answers the tmux and pkill commands a session runs, and records them. The
     session ends `endsAfter` checks after Ctrl-C (None: it never does)."""
 
-    def __init__(self, running: bool, endsAfter: int | None = 0):
+    def __init__(self, *, running: bool, endsAfter: int | None = 0):
         self.isRunning, self.endsAfter = running, endsAfter
         self.commands: list[list[str]] = []
         self.checksSinceStop: int | None = None

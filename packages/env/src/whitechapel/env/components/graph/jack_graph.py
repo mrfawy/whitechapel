@@ -31,7 +31,7 @@ class JackGraph:
     def redSpots(self) -> list[JackLocation]:
         return [loc for loc in self.locations.values() if loc.marked]
 
-    def getPossibleHideouts(self) -> list[JackLocation]:
+    def possibleHideouts(self) -> list[JackLocation]:
         # any unmarked spot
         return [loc for loc in self.locations.values() if not loc.marked]
 
@@ -42,9 +42,3 @@ class JackGraph:
         if id not in self.locations:
             raise ValueError(f"invalid id:{id}")
         return self.locations[id]
-
-    def getAdj(self, src: JackLocation) -> list[JackLocation]:
-        return [self.spot(n) for n in nx.neighbors(self.graph, src.id)]
-
-    def dist(self, src: JackLocation, dst: JackLocation) -> int:
-        return int(nx.shortest_path_length(self.graph, src.id, dst.id))

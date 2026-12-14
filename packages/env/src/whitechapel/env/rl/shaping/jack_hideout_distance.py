@@ -1,5 +1,6 @@
+from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.graph.graph_facade import GraphFacade
-from whitechapel.env.game import Game
+from whitechapel.env.engine import Engine
 from whitechapel.env.rl.game_facts import hideoutSpot, jackSpot
 from whitechapel.env.rl.shaping.shaper import Shaper
 from whitechapel.env.rl.side import Side
@@ -11,10 +12,10 @@ class JackHideoutDistance(Shaper):
 
     side = Side.jack
 
-    def __init__(self, weight: float, gf: GraphFacade):
+    def __init__(self, weight: float, graphFacade: GraphFacade):
         super().__init__(weight)
-        self.dist = gf.board.spotDistances
-        self.maxDist = float(gf.board.longestPath)
+        self.dist = loadBoard().spotDistances
+        self.maxDist = float(loadBoard().longestPath)
 
-    def potential(self, game: Game) -> float:
+    def potential(self, game: Engine) -> float:
         return -min(self.dist[jackSpot(game), hideoutSpot(game)] / self.maxDist, 1.0)

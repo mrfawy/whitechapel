@@ -15,7 +15,7 @@ class MovePolice(Command):
 @dataclass
 class PoliceSearch(Command):
     """Search an adjacent spot. `clue`: the result, when Jack is reported
-    (GameOptions.jackReported); otherwise the engine knows it from Jack's trail.
+    (GameMode.reportedJack); otherwise the engine knows it from Jack's trail.
     The result isn't part of the move: it takes no part in comparing."""
 
     police: Actor

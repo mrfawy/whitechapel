@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import ClassVar
 
 from whitechapel.env.commands.command import Command
 from whitechapel.env.components.graph.jack_location import JackLocation
@@ -6,22 +7,33 @@ from whitechapel.env.components.track.move_kind import MoveKind
 
 
 @dataclass
-class MoveJackNormal(Command):
+class JackMove(Command):
+    """A move of Jack's pawn to a spot, of its class's kind. Two moves are equal
+    only if they are of one class: an alley and a coach leg to one spot differ."""
+
     to: JackLocation
+    kind: ClassVar[MoveKind]
 
 
 @dataclass
-class MoveJackAlley(Command):
+class MoveJackNormal(JackMove):
+    """A normal move: to an adjacent circle, not passing a crossing held by police."""
+
+    kind: ClassVar[MoveKind] = MoveKind.normal
+
+
+@dataclass
+class MoveJackAlley(JackMove):
     """Special move: cross a block of houses to another circle on its perimeter."""
 
-    to: JackLocation
+    kind: ClassVar[MoveKind] = MoveKind.alley
 
 
 @dataclass
-class MoveJackCoach(Command):
+class MoveJackCoach(JackMove):
     """Special move, one leg of a coach ride (two legs per coach, one turn)."""
 
-    to: JackLocation
+    kind: ClassVar[MoveKind] = MoveKind.coach
 
 
 @dataclass
@@ -36,7 +48,7 @@ class SkipDeclare(Command):
 
 @dataclass
 class ReportJackMove(Command):
-    """A reported Jack (GameOptions.jackReported) made a move of this kind; where
+    """A reported Jack (GameMode.reportedJack) made a move of this kind; where
     to stays unknown. A coach is one report for both legs."""
 
     kind: MoveKind

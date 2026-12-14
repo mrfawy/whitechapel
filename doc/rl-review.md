@@ -375,7 +375,7 @@ The league runs for days, so the question that matters is whether it is still le
 **1. Strength** (`progress/jack_strength`, `progress/police_strength`): is the main getting stronger?
 - **What it shows:** each snapshot's win rate against a **fixed pool**, by the generation it joined.
   - **The pool:** the other side's `pool` (bots and checkpoints, its config's when the league started). It is never pruned, so the yardstick is the same in every generation.
-  - **The main** is a line with its 95% band: 100 games against each pool player, so a few hundred in all, about ±6%.
+  - **The main** is a line with its band of two standard errors: 100 games against each pool player, so a few hundred in all, about ±6%.
   - **The exploiters** are markers, hollow once pruned; they play the pool's 20-game matches only, so they are about twice as uncertain.
 - **How to read it:**
   - **Rising:** the main is learning.
@@ -562,7 +562,7 @@ What a change means for training:
   - **What to tell the police:** when the police are mirrored, a search's or arrest's answer ("Tell them: nothing at spot 68") is shown large at the top of the panel until the next entry.
   - **Asking at the board:** when the police's suggestion is a search or an arrest, the panel asks the question to put at the board ("Officer 2: what's at spot 41?") and one key plays it with the answer: c a clue (or Jack caught), n nothing. Most searches and arrests find nothing, so n moves straight on to the next one; a wrong answer is undone like any move.
   - **Entries that fit no route:** when Jack is mirrored from the board, a move or result the police belief finds no route of Jack to fit (a clue where he can't have been) is played and the belief leaves it out, as always; the panel shows it in red with a reminder that undo takes it back. It alerts and never blocks: the person at the board decides.
-  - **How it stays correct:** the game isn't reversed step by step. The session records each command with the state of Python's `random` before it. An undo builds a new game from the same seed and replays every command before the last. The board, the public record, the police belief and the log are then exactly those of a game that stopped there, because the same rules code built them. A whole game replays in about 0.2 s.
+  - **How it stays correct:** the game isn't reversed step by step. A game draws only from its own generator, seeded by the session (never from Python's `random`, which another game in the same process could move), so an undo builds a new game from the same seed and replays every command before the last. The board, the public record, the police belief and the log are then exactly those of a game that stopped there, because the same rules code built them. A whole game replays in about 0.2 s.
   - **Watching:** an undo pauses a watched game; stepping or resuming plays the moves taken back first, then the policies move again.
 - **What the person sees:** spots by their printed numbers, never internal ids; crossings picked on the board; strong colours readable on the map; the police belief as an overlay on demand (off, Jack's location, his hideout), its strength following the probability.
 - **Order of work:**

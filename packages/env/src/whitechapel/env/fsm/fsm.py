@@ -42,10 +42,10 @@ class FSM:
         if transition is not None:
             self.switchToState(self.nextState(transition))
 
-    def processCmd(self, cmd: Command, actor: Actor):
+    def processCmd(self, command: Command, actor: Actor):
         if self.currentState is None:
-            raise IllegalCommandError(cmd, [], "the game has not started")
-        transition = self.currentState.processCmd(cmd, actor)
+            raise IllegalCommandError(command, [], "the game has not started")
+        transition = self.currentState.processCmd(command, actor)
         if transition is not None:
             self.switchToState(self.nextState(transition))
 

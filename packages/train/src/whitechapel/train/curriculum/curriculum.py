@@ -1,12 +1,11 @@
 import logging
 from pathlib import Path
 
-from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.game import Game
 from whitechapel.core.side import Side
 from whitechapel.train import paths
 from whitechapel.train.imitation import imitate
-from whitechapel.train.imitation.imitation_stage import ImitationStage
+from whitechapel.train.imitation.imitation_task import ImitationTask
 from whitechapel.train.imitation.imitator import Imitator
 from whitechapel.train.imports import playerName
 
@@ -14,9 +13,8 @@ log = logging.getLogger(__name__)
 
 
 class Curriculum:
-    """A side's warm-up (doc/rl-review.md R6.6): a new network of `network`
-    copies the side's sensible bot in `game`, or the league's import of the side
-    (`stage`). Its folder,
+    """A side's warm-up (doc/rl-review.md R6.6): a new network copies the
+    side's sensible bot in `game`, or the league's import of the side (`task`). Its folder,
     training/curricula/<name>/, holds the result (<side>.pt, the league's base
     network) and its verdict (<side>.txt). A side whose network is there is
     done: it is never trained again, so a resumed league keeps its base
@@ -26,15 +24,12 @@ class Curriculum:
         self,
         game: Game,
         name: str,
-        side: Side,
-        stage: ImitationStage,
-        network: NetworkSpec = NetworkSpec(),
-        seed: int = 0,
+        task: ImitationTask,
         imitator: Imitator = imitate.run,
         root: Path | None = None,
     ):
-        self.game, self.name, self.side, self.stage = game, name, side, stage
-        self.network, self.seed = network, seed
+        self.game, self.name, self.task = game, name, task
+        self.side, self.stage = task.side, task.stage
         self.imitator = imitator  # injectable for tests
         self.dir = (paths.CURRICULA if root is None else Path(root)) / name
 
@@ -55,7 +50,7 @@ class Curriculum:
             return self.result()
         stage = self.stage
         log.info(f"warm-up {self.name}: a new {self.side.value} network copies {playerName(stage.teacher)}")
-        result = self.imitator(self.game, stage, self.side, self.network, self.seed, self.result())
+        result = self.imitator(self.game, self.task, self.result())
         verdict = "PASSED" if result.passed else "not passed"
         line = (
             f"{stage.name}: {verdict}, {result.rate:.0%} against {', '.join(map(playerName, stage.opponents))} "

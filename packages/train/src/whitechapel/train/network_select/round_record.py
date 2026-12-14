@@ -69,7 +69,7 @@ class RoundRecord:
 
     def behind(self, side: Side) -> set[str]:
         """The side's candidates in play this round that are clearly behind its
-        best: their rate's 95% interval lies wholly under the best one's."""
+        best: their rate's interval (two standard errors) lies wholly under the best one's."""
         rates, margins = self.strengths()[side]
         ids, inPlay = self.ids(side), self.inPlay(side)
         playing = [k for k, i in enumerate(ids) if i in inPlay]

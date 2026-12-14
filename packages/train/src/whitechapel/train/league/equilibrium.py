@@ -1,5 +1,8 @@
 from dataclasses import dataclass
 
+from whitechapel.core.side import Side
+from whitechapel.train.league.side_equilibrium import SideEquilibrium
+
 
 @dataclass
 class Equilibrium:
@@ -13,3 +16,7 @@ class Equilibrium:
     weights: dict[str, dict[int, float]]
     ratings: dict[str, dict[int, float]]
     value: float
+
+    def of(self, side: Side) -> SideEquilibrium:
+        """The side's mix and its players' ratings."""
+        return SideEquilibrium(self.weights[side.value], self.ratings[side.value])

@@ -28,32 +28,35 @@ import argparse
 import logging
 import time
 from contextlib import ExitStack
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
 import torch
-from tianshou.data import Collector, VectorReplayBuffer
 from tianshou.trainer import OnPolicyTrainerParams
 from tianshou.utils import TensorboardLogger
-from torch.utils.tensorboard import SummaryWriter
 
 from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.agents.paths import checkpointPath
+from whitechapel.agents.spec import isCheckpoint
 from whitechapel.core.config_arguments import parseWithConfig
+from whitechapel.core.config_options import addOptions, optionsOf
 from whitechapel.core.game import Game
-from whitechapel.core.metrics import WIN, rateKey
-from whitechapel.core.policy_registry import registeredNames
+from whitechapel.core.metrics import WIN
+from whitechapel.core.policy_registry import POLICIES
 from whitechapel.train import paths
 from whitechapel.train.console import logToConsole, logToFile
-from whitechapel.train.device import trainingDevice
-from whitechapel.train.envs import envFactory, randomRate, vectorEnv
+from whitechapel.train.env_settings import EnvSettings
+from whitechapel.train.envs import EnvFactory, envFactory, randomRate
 from whitechapel.train.evaluation_tracker import EvaluationTracker
 from whitechapel.train.game_option import addGameOption, gameOf
-from whitechapel.train.network_arguments import addNetworkArguments, networkSpecOf
-from whitechapel.train.ppo import ppo
+from whitechapel.train.learner import Learner
+from whitechapel.train.network_options import addNetworkOptions, networkSpecOf
+from whitechapel.train.pass_bar import PassBar
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.run_outputs import BEST, LAST, RunOutputs
 from whitechapel.train.train_config import TrainConfig
 from whitechapel.train.train_request import TrainRequest
 from whitechapel.train.train_result import TrainResult
@@ -75,71 +78,42 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
-    defaults, steps = TrainConfig, PPOConfig()
+    """The training command's options: the game's choices (side, opponent,
+    episode, metric), then the options of TrainConfig, PPO's settings, the
+    game's rewards and the new network."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
     sides = [s.value for s in game.sides]
     p.add_argument("--side", choices=sides, default=sides[0], help="the learner")
-    bots = "; ".join(f"{side.value}: {', '.join(registeredNames(side))}" for side in game.sides)
+    bots = "; ".join(f"{side.value}: {', '.join(POLICIES.names(side))}" for side in game.sides)
     p.add_argument(
         "--opponent",
-        default=defaults.opponentLabel,
+        default=TrainConfig.opponentLabel,
         help=f"the other side's policy: a name ({bots}) or a checkpoint .pt",
     )
     p.add_argument(
         "--episode", choices=game.episodes, default=game.episodes[0], help="what an episode is, shortest first"
     )
     p.add_argument("--metric", choices=game.metrics, default=WIN, help="the rate the learner is measured by")
-    p.add_argument("--target", type=float, default=defaults.target, help="required gain over a random learner")
-    p.add_argument("--pass-at", type=float, default=defaults.passAt, help="absolute rate to reach instead of --target")
-    p.add_argument(
-        "--full-budget",
-        action=argparse.BooleanOptionalAction,
-        default=False,
-        help="train for the whole budget instead of stopping once the run passes (the league)",
-    )
-    p.add_argument("--decisions", type=int, default=defaults.decisions, help="budget in learner decisions")
-    p.add_argument("--epoch", type=int, default=defaults.epoch, help="decisions between evaluations")
-    p.add_argument("--envs", type=int, default=defaults.envs, help="worker processes")
-    p.add_argument("--eval-episodes", type=int, default=defaults.evalEpisodes, help="games per evaluation")
-    p.add_argument("--seed", type=int, default=defaults.seed)
-    p.add_argument("--fixed-seed", type=int, default=None, help="pipeline check: replay this one game every episode")
-    game.addRewardArguments(p)
-    p.add_argument(
-        "--learning-rate",
-        type=float,
-        default=steps.learningRate,
-        help="PPO's step size (Adam): how far each update moves the network",
-    )
-    addNetworkArguments(p, "the new player's")
-    p.add_argument(
-        "--init",
-        default=None,
-        help="start from this checkpoint (e.g. the previous warm-up stage's network); its network shape wins",
-    )
+    addOptions(p, TrainConfig)
+    addOptions(p, PPOConfig)
+    addOptions(p, type(game.defaultRewards()))
+    addNetworkOptions(p, "the new player's")
     return parseWithConfig(p, argv)
 
 
 def configOf(game: Game, args: argparse.Namespace) -> TrainConfig:
     """The TrainConfig the command line asks for."""
+    rewards = game.defaultRewards()
     return TrainConfig(
         side=game.side(args.side),
         opponentLabel=args.opponent,
         episode=args.episode,
         metric=args.metric,
-        target=args.target,
-        passAt=args.pass_at,
-        fullBudget=args.full_budget,
-        decisions=args.decisions,
-        epoch=args.epoch,
-        envs=args.envs,
-        evalEpisodes=args.eval_episodes,
-        seed=args.seed,
-        fixedSeed=args.fixed_seed,
-        rewards=game.rewardsFrom(args),
+        rewards=replace(rewards, **optionsOf(type(rewards), args)),
         network=None if args.init else networkSpecOf(args),  # a checkpoint brings its own network
-        init=args.init,
-        ppo=PPOConfig(learningRate=args.learning_rate),
+        ppo=PPOConfig(**optionsOf(PPOConfig, args)),
+        **optionsOf(TrainConfig, args),
     )
 
 
@@ -147,7 +121,7 @@ def runName(config: TrainConfig, network: NetworkSpec, episode: str) -> str:
     """e.g. jack-vs-heuristic-gnn3-night-<time>; an opponent checkpoint by its run
     folder, and a learning rate other than PPO's default after the shape."""
     label = config.opponentLabel
-    against = Path(label).parent.name if label.endswith(".pt") else label
+    against = Path(label).parent.name if isCheckpoint(label) else label
     name = f"{config.side.value}-vs-{against}-{network.label}-{episode}"
     if config.fixedSeed is not None:
         name += f"-fixed{config.fixedSeed}"
@@ -173,98 +147,88 @@ def run(request: TrainRequest) -> TrainResult:
     run's checkpoints and rates. Every env, worker and writer it opens is
     closed when it ends, also on an error."""
     started = time.time()
-    game, config, opponent, side = request.game, request.config, request.opponent, request.config.side
+    config = request.config
+    episode = _checkedEpisode(request.game, config)
+    init = startCheckpoint(config)
+    network = init.network if init is not None else config.network or NetworkSpec()
+    settings = EnvSettings(episode, config.fixedSeed, config.rewards)
+    makeEnv = envFactory(request.game, config.side, request.opponent, settings)
+    torch.manual_seed(config.seed)
+    bar = _passBar(makeEnv, request, episode)
+    with ExitStack() as resources:
+        learner = Learner.build(resources, makeEnv, request, network, init)
+        runId = (request.runPrefix + "-" if request.runPrefix else "") + runName(config, network, episode)
+        outputs = RunOutputs.open(resources, request, network, runId)
+        outputs.recordBaseline(bar)
+        evaluation = EvaluationTracker(learner.testEnvs, outputs.writer, config.side, bar)
+        bestRate = learner.algorithm.run_training(_trainerParams(learner, evaluation, outputs, bar)).best_score
+        log.info(
+            f"{'PASS' if bar.passed(bestRate) else 'FAIL'}: best {config.metric} rate {bestRate:.1%}, "
+            f"pass at {bar.passAt:.1%} (random {bar.baseline:.1%})"
+        )
+        outputs.save(LAST, learner, evaluation)
+        log.info(f"saved {outputs.folder / BEST} and {LAST}")
+    return TrainResult(
+        runId,
+        outputs.folder / BEST,
+        outputs.folder / LAST,
+        bestRate,
+        bar.baseline,
+        bar.passAt,
+        evaluation.lastRate,
+        tuple(evaluation.curve),
+        time.time() - started,
+    )
+
+
+def _checkedEpisode(game: Game, config: TrainConfig) -> str:
+    """The run's episode (the game's first by default), and its metric, checked to be the game's."""
     episode = config.episode or game.episodes[0]
     if episode not in game.episodes or config.metric not in game.metrics:
         raise ValueError(
             f"{game.name} has the episodes {', '.join(game.episodes)} and the metrics {', '.join(game.metrics)}, "
             f"not {episode!r} and {config.metric!r}"
         )
-    init = startCheckpoint(config)
-    network = init.network if init is not None else config.network or NetworkSpec()
-    makeEnv = envFactory(game, side, opponent, episode, config.fixedSeed, config.rewards)
+    return episode
 
-    torch.manual_seed(config.seed)
+
+def _passBar(makeEnv: EnvFactory, request: TrainRequest, episode: str) -> PassBar:
+    """What the run is judged by: a random learner's rate against the same
+    opponent, and the pass mark (the config's, or that plus its target)."""
+    config, side = request.config, request.config.side
     baseline = randomRate(makeEnv, side, config.metric, config.evalEpisodes)
     passAt = config.passAt if config.passAt is not None else baseline + config.target
-    what = f"{config.metric} rate"
     log.info(
-        f"a random {side.value} has a {what} of {baseline:.1%} against {opponent.name} "
+        f"a random {side.value} has a {config.metric} rate of {baseline:.1%} against {request.opponent.name} "
         f"({episode}); pass at {passAt:.1%}"
     )
+    return PassBar(config.metric, baseline, passAt)
 
-    with ExitStack() as resources:
-        probe = makeEnv()
-        resources.callback(probe.close)
-        actor, critic = network.build(probe.observation_space, int(probe.action_space.n), game.graph(side))
-        if init is not None:
-            actor.load_state_dict(init.actor)
-            critic.load_state_dict(init.critic)
-            log.info(f"starting from {config.init} ({init.meta.get('run', '?')})")
-        device = trainingDevice()
-        actor, critic = actor.to(device), critic.to(device)
-        log.info(f"the learner trains on {device}")
-        gamma = (config.rewards or game.defaultRewards()).gamma(side)
-        algorithm = ppo(actor, critic, probe.observation_space, probe.action_space, config.ppo, gamma)
-        envs = vectorEnv(makeEnv, config.envs)
-        resources.callback(envs.close)
-        envs.seed(config.seed)
-        testEnvs = vectorEnv(makeEnv, config.envs)
-        resources.callback(testEnvs.close)
-        testEnvs.seed(config.seed + 10_000)
-        collector = Collector(algorithm, envs, VectorReplayBuffer(config.ppo.buffer, config.envs))
-        testCollector = Collector(algorithm, testEnvs)
 
-        runId = (request.runPrefix + "-" if request.runPrefix else "") + runName(config, network, episode)
-        folder = (request.checkpoints or paths.CHECKPOINTS) / runId
-        writer = SummaryWriter(str(paths.TB_LOGS / runId))
-        resources.callback(writer.close)
-        writer.add_text("config", str(config.record()))
-        writer.add_scalar(f"eval/random_{rateKey(config.metric)}", baseline, 0)
-        log.info(f"run {runId}: TensorBoard (make tensorboard) and {folder}")
-        evaluation = EvaluationTracker(testEnvs, writer, side, config.metric, baseline, passAt)
-
-        def save(fileName: str) -> None:
-            meta = {
-                "run": runId,
-                "decisions": evaluation.decisions,
-                rateKey(config.metric): evaluation.lastRate,
-                "metric": config.metric,
-                "opponent": config.opponentLabel,
-                "init": config.init,
-                "config": config.record(),
-            }
-            Checkpoint.of(side, network, actor, critic, meta).save(folder / fileName)
-
-        result = algorithm.run_training(
-            OnPolicyTrainerParams(
-                training_collector=collector,
-                test_collector=testCollector,
-                test_step_num_episodes=config.evalEpisodes,
-                test_fn=evaluation.beforeTest,
-                compute_score_fn=evaluation.evaluate,
-                save_best_fn=lambda _: save("best.pt"),
-                stop_fn=None if config.fullBudget else (lambda rate: rate >= passAt),
-                # a budget of 0 trains nothing: the run's first evaluation, of its start network, is its only one
-                max_epochs=max(1, config.decisions // config.epoch) if config.decisions > 0 else 0,
-                epoch_num_steps=config.epoch,
-                collection_step_num_env_steps=config.ppo.collectSteps,
-                update_step_num_repetitions=config.ppo.repetitions,
-                batch_size=config.ppo.batchSize,
-                test_in_training=False,
-                logger=TensorboardLogger(writer, update_interval=1),  # counted in updates, not steps
-                verbose=False,
-                show_progress=False,
-            )
-        )
-        best = result.best_score
-        verdict = "PASS" if best >= passAt else "FAIL"
-        log.info(f"{verdict}: best {what} {best:.1%}, pass at {passAt:.1%} (random {baseline:.1%})")
-        save("last.pt")
-        log.info(f"saved {folder / 'best.pt'} and last.pt")
-    checkpoints, curve = (folder / "best.pt", folder / "last.pt"), tuple(evaluation.curve)
-    seconds = time.time() - started
-    return TrainResult(runId, *checkpoints, best, baseline, passAt, evaluation.lastRate, curve, seconds)
+def _trainerParams(
+    learner: Learner, evaluation: EvaluationTracker, outputs: RunOutputs, bar: PassBar
+) -> OnPolicyTrainerParams:
+    """Tianshou's training loop for the run, as its config says."""
+    config = outputs.request.config
+    return OnPolicyTrainerParams(
+        training_collector=learner.collector,
+        test_collector=learner.testCollector,
+        test_step_num_episodes=config.evalEpisodes,
+        test_fn=evaluation.beforeTest,
+        compute_score_fn=evaluation.evaluate,
+        save_best_fn=lambda _: outputs.save(BEST, learner, evaluation),
+        stop_fn=None if config.fullBudget else bar.passed,
+        # a budget of 0 trains nothing: the run's first evaluation, of its start network, is its only one
+        max_epochs=max(1, config.decisions // config.epoch) if config.decisions > 0 else 0,
+        epoch_num_steps=config.epoch,
+        collection_step_num_env_steps=config.ppo.collectSteps,
+        update_step_num_repetitions=config.ppo.repetitions,
+        batch_size=config.ppo.batchSize,
+        test_in_training=False,
+        logger=TensorboardLogger(outputs.writer, update_interval=1),  # counted in updates, not steps
+        verbose=False,
+        show_progress=False,
+    )
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ from torch import nn
 
 from whitechapel.agents.networks.gnn.aggregation import Aggregation
 from whitechapel.agents.networks.gnn.graph_net import GraphNet
+from whitechapel.agents.networks.gnn.graph_shape import GraphShape
 from whitechapel.agents.networks.gnn.node_inputs import nodeInputs, nodeSizes, pool
 from whitechapel.agents.networks.mlp import mlp
 from whitechapel.agents.networks.tensors import deviceOf
@@ -19,21 +20,18 @@ class GraphCritic(nn.Module):
         self,
         observationSpace,
         graph: GraphSpec,
-        hidden: int = 64,
-        layers: int = 0,
+        shape: GraphShape = GraphShape(),
         aggregation: Aggregation = Aggregation.mean,
-        headWidth: int = 0,
-        headLayers: int = 2,
     ):
         super().__init__()
         self.graph = graph
-        features, counts, glob = nodeSizes(observationSpace, graph, privileged=True)
-        self.net = GraphNet(graph, features, counts, glob, hidden, layers, aggregation)
-        pooled = 2 * hidden + glob
+        sizes = nodeSizes(observationSpace, graph, privileged=True)
+        self.net = GraphNet(graph, sizes, shape.hidden, shape.layers, aggregation)
+        pooled = 2 * shape.hidden + sizes[2]
         self.value = (
-            mlp(pooled, 1, headWidth, headLayers)
-            if headWidth
-            else nn.Sequential(nn.Linear(pooled, hidden), nn.ReLU(), nn.Linear(hidden, 1))
+            mlp(pooled, 1, shape.headWidth, shape.headLayers)
+            if shape.headWidth
+            else nn.Sequential(nn.Linear(pooled, shape.hidden), nn.ReLU(), nn.Linear(shape.hidden, 1))
         )
 
     def forward(self, obs, **kwargs):

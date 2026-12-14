@@ -9,7 +9,7 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 
 from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkKind, NetworkSpec
+from whitechapel.agents.networks import NetworkSpec
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.train import paths, showdown, train
@@ -71,7 +71,7 @@ def test_a_short_whitechapel_run_trains_evaluates_and_saves_both_networks(tmp_pa
         epoch=2048,
         envs=1,
         evalEpisodes=2,
-        network=NetworkSpec(NetworkKind.mlp, hidden=8),
+        network=NetworkSpec.of("mlp", hidden=8),
     )
     request = TrainRequest(
         game=GAME, config=config, opponent=makePolicy(GAME, Side.police, "random"), runPrefix="smoke"

@@ -10,7 +10,7 @@
 
 # fast3: fast1's picks go on, both sides on twice the network the selection arch-3 chose
 # (doc/rl-review.md, "Where we are")
-game = "whitechapel"  # the game to train: a registered name or <module>:<class> (core/load_game.py)
+game = "whitechapel"  # the game to train, by the name it registers (core/game_registry.py)
 name = "fast3"
 generations = 10  # then it stops; fast1 learned for 9
 curriculum = "copy-fast1-gnn2x128h128"  # the warm-up: training/curricula/<name>/; a made one keeps its networks' shapes
@@ -30,7 +30,8 @@ envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room
 #              other side once, and is the upper line of this side's bounds plot. Any time.
 # The budgets are decisions per training run: a main's (main-budget), and each exploiter's
 # (exploiter-budget). 0 trains nothing: the side's runs, evaluations and snapshots go on, its
-# weights never change.
+# weights never change. A side's base network (base) is the warm-up's unless set here, without a
+# curriculum.
 #
 # fast3's teachers and pools as it started: fast1's picks teach, and join the bots in the pools.
 # From the rest of generation 6 on, Jack's budgets are 0: after 5 generations Jack learned and the

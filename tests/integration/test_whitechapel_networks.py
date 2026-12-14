@@ -9,14 +9,16 @@ import torch
 
 from whitechapel.agents.networks import MaskedActor, batch, flatKeys, inputSize
 from whitechapel.agents.networks.gnn import GraphActor
-from whitechapel.env.rl.encoding import JACK_MOVE_KINDS
+from whitechapel.agents.networks.gnn.graph_shape import GraphShape
+from whitechapel.env.rl.actions.jack_actions import JACK_MOVE_KINDS
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.graph import graphSpec
 from whitechapel.env.rl.side import Side
 
 
-def actorOf(env, side, **kwargs) -> GraphActor:
-    return GraphActor(env.observation_space(side), graphSpec(side), int(env.action_space(side).n), **kwargs)
+def actorOf(env, side, **shape) -> GraphActor:
+    """A mean-aggregating actor of this shape (GraphShape's fields) for `side`."""
+    return GraphActor(env.observation_space(side), graphSpec(side), int(env.action_space(side).n), GraphShape(**shape))
 
 
 @pytest.fixture(scope="module")
@@ -43,9 +45,9 @@ def test_per_node_head_scores_each_spot_from_its_own_features(env):
     changed = {**unmasked, "observation": {**obs["observation"], "spots": obs["observation"]["spots"].copy()}}
     changed["observation"]["spots"][j] += 0.5
     after, _ = actor(batch(changed))
-    moves = slice(0, enc.DECLARE)
+    moves = slice(0, enc.jack.declare)
     moved = np.flatnonzero(~np.isclose(before[0, moves].detach(), after[0, moves].detach()))
-    assert set(moved) <= {enc.jackMove(kind, j) for kind in JACK_MOVE_KINDS} and len(moved) > 0
+    assert set(moved) <= {enc.jack.move(kind, j) for kind in JACK_MOVE_KINDS} and len(moved) > 0
 
 
 def test_the_parts_keep_the_names_trained_weights_carry(env):

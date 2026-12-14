@@ -2,12 +2,12 @@
 
 import inspect
 
-from whitechapel.env.events import game_events, jack_events, level_events, police_events
+from whitechapel.env.events import game_events, jack_events, night_events, police_events
 from whitechapel.env.events.event import Event
 
 
 def allEvents() -> list[type[Event]]:
-    modules = (game_events, jack_events, level_events, police_events)
+    modules = (game_events, jack_events, night_events, police_events)
     return [
         c for m in modules for c in vars(m).values() if inspect.isclass(c) and issubclass(c, Event) and c is not Event
     ]

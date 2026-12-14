@@ -1,24 +1,14 @@
-"""Board facts shared by the scripted policies (the board never changes)."""
+"""Game facts the scripted policies share; the board's own facts are loadBoard()'s
+(env/components/graph/board.py)."""
 
-import numpy as np
-
+from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.rl.policies.game_view import GameView
-
-
-def distances(env: GameView) -> np.ndarray:
-    """Spot-to-spot shortest normal-move path lengths, by spot idx."""
-    return env.game.graphFacade.board.spotDistances
-
-
-def crossingSpots(env: GameView) -> list[list[int]]:
-    """Per crossing idx, the idx of its adjacent spots."""
-    return env.game.graphFacade.board.crossingSpots
 
 
 def officerSpots(env: GameView) -> list[int]:
     """Spots next to any officer (police positions are public)."""
-    cs = crossingSpots(env)
-    return sorted({s for loc in env.game.trackingFacade.getAllPoliceLocations() for s in cs[loc.idx]})
+    cs = loadBoard().crossingSpots
+    return sorted({s for loc in env.game.trackingFacade.policeLocations() for s in cs[loc.idx]})
 
 
 def movesLeftAfterThis(env: GameView) -> int:

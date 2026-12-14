@@ -13,14 +13,14 @@ class PublicRecordTracker:
     failed arrests belong to the current night (rulebook p. 18).
     """
 
-    def __init__(self, ee: EventEmitter):
+    def __init__(self, events: EventEmitter):
         self.crimeScenesEarlier: list[JackLocation] = []
         self.resetNight()
-        ee.on(NightAdvanced.id, self.onNightAdvanced)
-        ee.on(JackKilled.id, lambda ev: self.crimeScenesTonight.append(ev.at))
-        ee.on(ClueFound.id, lambda ev: self.cluesTonight.append(ev.at))
-        ee.on(EmptyFound.id, lambda ev: self.emptyTonight.append(ev.at))
-        ee.on(ArrestFailed.id, lambda ev: self.failedArrestsTonight.append(ev.at))
+        events.on(NightAdvanced.id, self.onNightAdvanced)
+        events.on(JackKilled.id, lambda ev: self.crimeScenesTonight.append(ev.at))
+        events.on(ClueFound.id, lambda ev: self.cluesTonight.append(ev.at))
+        events.on(EmptyFound.id, lambda ev: self.emptyTonight.append(ev.at))
+        events.on(ArrestFailed.id, lambda ev: self.failedArrestsTonight.append(ev.at))
 
     def resetNight(self):
         self.crimeScenesTonight: list[JackLocation] = []

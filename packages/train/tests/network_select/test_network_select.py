@@ -14,14 +14,16 @@ from whitechapel.toy.fixed_policy import FixedPolicy
 from whitechapel.toy.toy import GAME, GAME_OPTION
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths
+from whitechapel.train.estimate import NOISE_Z
 from whitechapel.train.imitation.imitation_result import ImitationResult
 from whitechapel.train.network_select import network_select
 from whitechapel.train.network_select.__main__ import configOf, parseArgs
 from whitechapel.train.network_select.candidate_grid import candidateGrid
 from whitechapel.train.network_select.network_select import NetworkSelect
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
-from whitechapel.train.network_select.network_select_report import meanOf
+from whitechapel.train.network_select.report_cells import meanOf
 from whitechapel.train.network_select.round_record import RoundRecord
+from whitechapel.train.network_select.selection_workers import SelectionWorkers
 from whitechapel.train.network_select.training_record import TrainingRecord
 from whitechapel.train.side_roles import SideRoles
 from whitechapel.train.tally import Tally
@@ -34,9 +36,9 @@ class FakeImitator:
     def __init__(self):
         self.calls = []
 
-    def __call__(self, game, stage, side, network, seed, out):
-        self.calls.append(SimpleNamespace(stage=stage, side=side, network=network, seed=seed))
-        Checkpoint.new(game, side, network, {}).save(out)
+    def __call__(self, game, task, out):
+        self.calls.append(SimpleNamespace(stage=task.stage, side=task.side, network=task.network, seed=task.seed))
+        Checkpoint.new(game, task.side, task.network, {}).save(out)
         return ImitationResult(rate=0.8, teacherRate=0.85, agreement=0.55, passShare=0.8)
 
 
@@ -85,16 +87,15 @@ def trainedRounds(spec: str) -> int:
     return int(stem.split("-r")[1]) if "-r" in stem else 0
 
 
-def grid(side, kinds, layers, hidden, headWidths, headLayers, critic=None):
-    """The grid of these actor values; the critic's given by field (the actor's when left out)."""
-    actor = {"net": kinds, "layers": layers, "hidden": hidden, "head_width": headWidths, "head_layers": headLayers}
+def grid(side, critic=None, **actor):
+    """The grid of these actor values (net, layers, hidden, headWidth,
+    headLayers); the critic's given by field (the actor's when left out)."""
     return candidateGrid(side, actor, {field: (critic or {}).get(field, [None]) for field in actor})
 
 
 def candidates(runner=(1, 2, 3), chaser=(1, 2)):
-    return grid(ToySide.runner, ["gnn"], list(runner), [8], [0], [None]) + grid(
-        ToySide.chaser, ["gnn"], list(chaser), [8], [0], [None]
-    )
+    small = {"net": ["gnn"], "hidden": [8], "headWidth": [0], "headLayers": [None]}
+    return grid(ToySide.runner, layers=list(runner), **small) + grid(ToySide.chaser, layers=list(chaser), **small)
 
 
 def config(**overrides) -> NetworkSelectConfig:
@@ -117,27 +118,34 @@ def makePolicy(side, spec):
 
 def selection(tmp_path, trainer=None, matches=None, **overrides):
     fakes = SimpleNamespace(imitator=FakeImitator(), trainer=trainer or FakeTrainer(), matches=matches or FakeMatches())
-    run = NetworkSelect(
-        config(**overrides), GAME, fakes.imitator, fakes.trainer, fakes.matches, makePolicy, root=tmp_path
-    )
+    workers = SelectionWorkers(fakes.imitator, fakes.trainer, fakes.matches, makePolicy)
+    run = NetworkSelect(config(**overrides), GAME, workers, root=tmp_path)
     return run, fakes
 
 
 def test_the_candidates_are_every_combination_numbered_in_order():
-    made = grid(ToySide.chaser, ["gnn"], [2, 3], [64, 128], [64], [2, 3])
+    made = grid(ToySide.chaser, net=["gnn"], layers=[2, 3], hidden=[64, 128], headWidth=[64], headLayers=[2, 3])
     assert [c.id for c in made] == [f"chaser-{i}" for i in range(1, 9)]
     assert [c.network.name for c in made[:3]] == ["gnn2x64h64", "gnn2x64h64x3", "gnn2x128h64"]
     with pytest.raises(ValueError, match="need a head width"):
-        grid(ToySide.runner, ["gnn"], [2], [64], [0, 64], [2, 3])
+        grid(ToySide.runner, net=["gnn"], layers=[2], hidden=[64], headWidth=[0, 64], headLayers=[2, 3])
     with pytest.raises(ValueError, match="more than once"):
-        grid(ToySide.runner, ["gnn"], [2, 2], [64], [0], [None])
+        grid(ToySide.runner, net=["gnn"], layers=[2, 2], hidden=[64], headWidth=[0], headLayers=[None])
 
 
 def test_a_critic_left_out_has_each_candidates_actor_shape_and_its_own_values_multiply_the_grid():
-    same = grid(ToySide.chaser, ["gnn"], [2], [64, 128], [64], [None])
+    same = grid(ToySide.chaser, net=["gnn"], layers=[2], hidden=[64, 128], headWidth=[64], headLayers=[None])
     assert [c.network.name for c in same] == ["gnn2x64h64", "gnn2x128h64"]
     assert all(c.network.critic is None for c in same)
-    own = grid(ToySide.chaser, ["gnn"], [2], [64, 128], [64], [None], critic={"hidden": [32, 64], "head_width": [0]})
+    own = grid(
+        ToySide.chaser,
+        net=["gnn"],
+        layers=[2],
+        hidden=[64, 128],
+        headWidth=[64],
+        headLayers=[None],
+        critic={"hidden": [32, 64], "headWidth": [0]},
+    )
     assert [c.network.name for c in own] == [
         "gnn2x64h64+gnn2x32",
         "gnn2x64h64+gnn2x64",
@@ -149,7 +157,7 @@ def test_a_critic_left_out_has_each_candidates_actor_shape_and_its_own_values_mu
 def test_every_candidate_copies_its_sides_teacher_from_the_master_seed(tmp_path):
     run, fakes = selection(tmp_path, seed=7)
     run.run()
-    assert [(c.side, c.network.layers) for c in fakes.imitator.calls] == [
+    assert [(c.side, c.network.shape.layers) for c in fakes.imitator.calls] == [
         (ToySide.runner, 1),
         (ToySide.runner, 2),
         (ToySide.runner, 3),
@@ -170,7 +178,7 @@ def test_round_0_plays_every_pairing_on_the_same_games_and_finds_the_nash_mixes(
     assert first.matrix[1] == (0.7, 0.7) and first.matrix[0] == (0.4, 0.4)
     assert list(first.nash(ToySide.runner)) == [0.0, 1.0, 0.0]  # runner 2 dominates
     rates, margins = first.strengths()[ToySide.runner]
-    assert list(rates) == pytest.approx([0.4, 0.7, 0.4]) and margins[1] == pytest.approx(1.96 * np.sqrt(0.21 / 20))
+    assert list(rates) == pytest.approx([0.4, 0.7, 0.4]) and margins[1] == pytest.approx(NOISE_Z * np.sqrt(0.21 / 20))
 
 
 def test_every_candidate_trains_the_same_budget_on_from_its_checkpoint_against_the_other_sides_mix(tmp_path):
@@ -318,7 +326,7 @@ def test_a_training_record_counts_its_speed(tmp_path):
 
 def test_a_selection_checks_its_settings():
     with pytest.raises(ValueError, match="chaser candidates"):
-        config(candidates=grid(ToySide.runner, ["gnn"], [1], [8], [0], [None]))
+        config(candidates=grid(ToySide.runner, net=["gnn"], layers=[1], hidden=[8], headWidth=[0], headLayers=[None]))
     with pytest.raises(ValueError, match="epsilon"):
         config(epsilon=1.5)
     with pytest.raises(ValueError, match="at least 1"):

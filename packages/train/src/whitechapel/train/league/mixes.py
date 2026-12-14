@@ -2,7 +2,12 @@
 
 from whitechapel.train.league.league_config import LeagueConfig
 
-MIN_WEIGHT = 1e-6  # below this, a player isn't part of a mix
+MIN_WEIGHT = 1e-6  # a solver's weight at or below this leaves a player out of a mix
+
+
+def inMix(weight: float) -> bool:
+    """Whether a player of this weight is part of a mix: the one rule everywhere."""
+    return weight > MIN_WEIGHT
 
 
 def mainMix(

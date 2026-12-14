@@ -1,15 +1,14 @@
 import pygame
 
 from whitechapel.play.game_facts import GameFacts
-from whitechapel.ui import palette
 from whitechapel.ui.assets import image
 from whitechapel.ui.geometry import xy
-from whitechapel.ui.shapes import marker
+from whitechapel.ui.marks import HIDEOUT
 
 
-class UIJack:
+class JackLayer:
     """Jack and his hideout, where the engine knows them (a god view, or the
-    Jack player's own view); the police beliefs are UIBelief."""
+    Jack player's own view); the police beliefs are BeliefLayer's."""
 
     def __init__(self, screen: pygame.Surface, facts: GameFacts):
         self.screen = screen
@@ -18,7 +17,7 @@ class UIJack:
     def drawHideout(self):
         hideout = self.facts.hideout
         if hideout:
-            marker(self.screen, palette.HIDEOUT, xy(hideout), 11, outline=palette.OUTLINE_LIGHT)
+            HIDEOUT.draw(self.screen, xy(hideout))
 
     def drawJack(self):
         loc = self.facts.jackSpot

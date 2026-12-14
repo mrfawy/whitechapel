@@ -21,6 +21,7 @@ packages/web/package-lock.json
 
 # Claude Code personal settings
 .claude/settings.local.json
+.claude/worktrees/
 
 # the machine's own settings (.env.example)
 .env

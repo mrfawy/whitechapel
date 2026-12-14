@@ -7,6 +7,7 @@ from whitechapel.train.league.models.exploiter_verdict import ExploiterVerdict
 from whitechapel.train.league.models.flag import Flag
 from whitechapel.train.league.models.generation import Generation
 from whitechapel.train.league.models.match import Match
+from whitechapel.train.league.models.milestone import Milestone
 from whitechapel.train.league.models.player import Player
 from whitechapel.train.league.models.player_kind import PlayerKind
 from whitechapel.train.league.models.role import Role
@@ -20,6 +21,7 @@ __all__ = [
     "Flag",
     "Generation",
     "Match",
+    "Milestone",
     "Player",
     "PlayerKind",
     "Role",

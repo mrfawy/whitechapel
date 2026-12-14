@@ -20,7 +20,7 @@ class ButtonIcon(Enum):
         shape = pygame.Surface((size, size), pygame.SRCALPHA)
         arrow(shape, color)
         if self == ButtonIcon.redo:
-            shape = pygame.transform.flip(shape, True, False)
+            shape = pygame.transform.flip(shape, flip_x=True, flip_y=False)
         screen.blit(shape, shape.get_rect(center=rect.center))
 
 
@@ -32,11 +32,10 @@ def arrow(shape: pygame.Surface, color: Color):
     top, bottom = size * 0.32, size * 0.86
     radius = (bottom - top) / 2
     bend = size * 0.58  # where the shaft starts to bend
-    curve = [
-        (bend + radius * math.sin(angle), top + radius - radius * math.cos(angle))
-        for angle in (math.pi * i / 12 for i in range(13))  # from the top of the bend round to its bottom
-    ]
-    pygame.draw.lines(shape, color, False, [(size * 0.3, top), *curve, (size * 0.36, bottom)], width)
+    angles = [math.pi * i / 12 for i in range(13)]  # from the top of the bend round to its bottom
+    curve = [(bend + radius * math.sin(angle), top + radius - radius * math.cos(angle)) for angle in angles]
+    points = [(size * 0.3, top), *curve, (size * 0.36, bottom)]
+    pygame.draw.lines(shape, color, closed=False, points=points, width=width)
     head = size * 0.22
     tip = size * 0.08
     pygame.draw.polygon(shape, color, [(tip, top), (tip + head, top - head), (tip + head, top + head)])

@@ -2,32 +2,30 @@
 
 import networkx as nx
 
-from whitechapel.env.components.graph.node_type import NodeType
+from whitechapel.env.components.graph.board_node_kind import BoardNodeKind
 
 
-def getGraphAsJson(g: nx.Graph, ignorePoints=True):
+def graphJson(graph: nx.Graph, *, withPoints: bool = False) -> dict:
+    """The graph's nodes and links; with `withPoints`, each link's drawn points
+    (the board's lines), which only the board itself needs."""
     nodes = [
         {
-            "id": n,
-            "type": NodeType(g.nodes[n]["type"]).value,
-            "label": g.nodes[n]["label"],
-            "x": float(g.nodes[n]["x"]),
-            "y": float(g.nodes[n]["y"]),
-            "marked": g.nodes[n]["marked"],
+            "id": node,
+            "type": BoardNodeKind(graph.nodes[node]["type"]).value,
+            "label": graph.nodes[node]["label"],
+            "x": float(graph.nodes[node]["x"]),
+            "y": float(graph.nodes[node]["y"]),
+            "marked": graph.nodes[node]["marked"],
         }
-        for n in g.nodes
+        for node in graph.nodes
     ]
-    edges = [
-        {
-            "source": u,
-            "target": v,
-            "points": [] if ignorePoints else g.edges[u, v]["points"],
-        }
-        for (u, v) in g.edges
+    links = [
+        {"source": u, "target": v, "points": graph.edges[u, v]["points"] if withPoints else []}
+        for (u, v) in graph.edges
     ]
-    path = []
-    return {"nodes": nodes, "links": edges, "path": path}
+    return {"nodes": nodes, "links": links, "path": []}  # the client reads an empty path
 
 
-def getPathAsJson(path):
+def pathJson(path: list[str]) -> list[dict[str, str]]:
+    """A path as its steps."""
     return [{"source": u, "target": v} for u, v in nx.utils.pairwise(path)]

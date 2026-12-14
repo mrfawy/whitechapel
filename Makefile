@@ -50,17 +50,20 @@ test-env: ## The game and core alone, without torch or the trainer (PY=3.13 for 
 	uv run --isolated --package whitechapel-env --python $(PY) --with pytest \
 		pytest -q -p no:cacheprovider packages/env/tests
 
-lint: ## Check the code (ruff and pyright); run before pushing
+# xenon: no function above cyclomatic complexity 10 (radon's rank B), counting every
+# decision but assert (doc/guidelines.md, Readability); the Python of pytest's testpaths
+lint: ## Check the code (ruff, pyright and xenon); run before pushing
 	$(UV) --group lint ruff check .
 	$(UV) --group lint ruff format --check .
 	$(UV) --group lint pyright
+	$(UV) --group lint xenon --no-assert --max-absolute B packages/*/src packages/*/tests tests
 
 format: ## Apply ruff's fixes and formatting
 	$(UV) --group lint ruff check --fix .
 	$(UV) --group lint ruff format .
 
 run-server: ## The game server, on port 5000
-	$(UV) gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 100 whitechapel.api.app:app
+	$(UV) gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 100 'whitechapel.api.app:createApp()'
 
 run-client: ## The React client, on port 3000
 	cd packages/web && npm run start

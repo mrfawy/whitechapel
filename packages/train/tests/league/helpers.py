@@ -10,7 +10,7 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 
 from packages.train.tests.league.fakes import FakeMatches, FakeTrainer, ScriptedLeague, specOf
 from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkKind, NetworkSpec
+from whitechapel.agents.networks import NetworkSpec
 from whitechapel.agents.paths import portable
 from whitechapel.core.side import Side as AnySide
 from whitechapel.core.testing.present import present
@@ -18,7 +18,10 @@ from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths
 from whitechapel.train.league.equilibrium import Equilibrium
+from whitechapel.train.league.finished_run import FinishedRun
 from whitechapel.train.league.league_config import LeagueConfig
+from whitechapel.train.league.league_side import LeagueSide
+from whitechapel.train.league.learner_slot import LearnerSlot
 from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.models import Generation, Match, Player, PlayerKind, Role
 from whitechapel.train.league.registry import Registry
@@ -96,60 +99,77 @@ def budgets(main: int, exploiter: int) -> dict[str, Any]:
 
 
 def newLeague(
-    tmp_path: Path,
-    score=penniesScore,
-    play: FakeMatches | None = None,
-    trainer: FakeTrainer | None = None,
-    name: str = "test",
-    location: Path | None = None,
-    **config,
+    tmp_path: Path, score=penniesScore, play: FakeMatches | None = None, trainer: FakeTrainer | None = None, **config
 ) -> ScriptedLeague:
-    """A league in tmp_path/league (or `location`) with scripted matches and
-    training, making each player's policy once; its registry is open. Each
-    side's pool is its POOLS and the `imports` (checkpoints) that play it;
-    `benchmarks` gives sides a benchmark, by side value."""
+    """A league in tmp_path/league (or the `location` keyword) with scripted
+    matches and training, making each player's policy once; its registry is
+    open. The other keywords are its LeagueConfig's (`name` "test" unless given),
+    and its side tables (LeagueSide) come from these, each by side value:
+    - `roles` (default: the side's POOLS, and the `imports`, checkpoints, that
+      play the side);
+    - `benchmarks` (default: none);
+    - `bases` (default: a saved network per side; None: no base network);
+    - `mainBudgets`, `exploiterBudgets` (default: the league's)."""
+    config.setdefault("name", "test")
+    config.setdefault("location", tmp_path / "league")
     config.setdefault("evalGames", 10)
     config.setdefault("progressPlots", False)  # drawing them is slow; test_progress.py turns them on
-    config.setdefault(
-        "parallelRuns", 1
-    )  # the fake trainer records its calls in this process; test_runs.py runs them side by side
+    # the fake trainer records its calls in this process; test_runs.py runs them side by side
+    config.setdefault("parallelRuns", 1)
     config.setdefault("supportGames", 0)  # one match per pair, as most tests count; test_generation.py tops up
     config.setdefault("poolGames", 0)  # likewise; test_generation.py tops the mains up against their pool
+    config["sides"] = _sideTables(tmp_path, config)
+    leagueConfig = LeagueConfig(**config)
+    registry = Registry(paths.registryPath(leagueConfig.folder))
+    return ScriptedLeague(leagueConfig, registry, play or FakeMatches(score), trainer or FakeTrainer(tmp_path / "runs"))
+
+
+def _sideTables(tmp_path: Path, config: dict[str, Any]) -> dict[str, LeagueSide]:
+    """newLeague's side tables, from (and taken out of) its keywords."""
     bases = dict(config.pop("bases", {}))
     for side in ToySide:
         if side.value not in bases:
             base = tmp_path / "base" / f"{side.value}.pt"
             bases[side.value] = str(base if base.exists() else saveCheckpoint(base, side))
-    config["bases"] = {value: base for value, base in bases.items() if base is not None}  # None: no base network
     imports, benchmarks = config.pop("imports", []), config.pop("benchmarks", {})
-    config.setdefault(
-        "roles",
-        {
-            side.value: SideRoles(
-                pool=(*POOLS[side], *(i for i in imports if Checkpoint.load(i).side == side.value)),
-                benchmark=benchmarks.get(side.value),
-            )
-            for side in ToySide
-        },
-    )
-    leagueConfig = LeagueConfig(name=name, location=location or tmp_path / "league", **config)
-    registry = Registry(paths.registryPath(leagueConfig.folder))
-    return ScriptedLeague(leagueConfig, registry, play or FakeMatches(score), trainer or FakeTrainer(tmp_path / "runs"))
+    pools = {
+        side.value: SideRoles(pool=(*POOLS[side], *(i for i in imports if Checkpoint.load(i).side == side.value)))
+        for side in ToySide
+    }
+    roles = config.pop("roles", pools)
+    mains, exploiters = config.pop("mainBudgets", {}), config.pop("exploiterBudgets", {})
+    return {
+        side.value: LeagueSide(
+            roles=roles.get(side.value, SideRoles()),
+            benchmark=benchmarks.get(side.value),
+            base=bases[side.value],
+            **_budgets(side, mains, exploiters),
+        )
+        for side in ToySide
+    }
+
+
+def _budgets(side: ToySide, mains: dict[str, int], exploiters: dict[str, int]) -> dict[str, int]:
+    """The side's budgets that newLeague was given (the league's default for the others)."""
+    given = (("mainBudget", mains.get(side.value)), ("exploiterBudget", exploiters.get(side.value)))
+    return {key: value for key, value in given if value is not None}
 
 
 def saveCheckpoint(path: Path, side: ToySide, hidden: int = 8, layers: int = 2) -> Path:
     """A GNN checkpoint with random weights, as a training run would save it."""
-    Checkpoint.new(GAME, side, NetworkSpec(NetworkKind.gnn, hidden, layers), {"run": path.parent.name}).save(path)
+    Checkpoint.new(GAME, side, NetworkSpec.of("gnn", hidden=hidden, layers=layers), {"run": path.parent.name}).save(
+        path
+    )
     return path
 
 
-def networks(registry: Registry, side: ToySide, activeOnly: bool = True) -> list[Player]:
-    return [p for p in registry.players(side, activeOnly=activeOnly) if p.kind == PlayerKind.network]
+def networks(registry: Registry, side: ToySide, *, activeOnly: bool = True) -> list[Player]:
+    return [p for p in registry.population.players(side, activeOnly=activeOnly) if p.kind == PlayerKind.network]
 
 
 def champions(registry: Registry, generation: int) -> list[Player]:
     """Every snapshot a generation added (mains and exploiters)."""
-    return [p for p in registry.players(activeOnly=False) if p.generation == generation]
+    return [p for p in registry.population.players(activeOnly=False) if p.generation == generation]
 
 
 def callsOf(trainer: FakeTrainer, role: Role) -> list:
@@ -163,32 +183,53 @@ def mixOf(call) -> dict:
 
 def weightsNow(registry: Registry, side: ToySide) -> dict:
     """The stored weights of a side's active players, by spec (values, not live objects)."""
-    return {p.spec: p.weight for p in registry.players(side)}
+    return {p.spec: p.weight for p in registry.population.players(side)}
 
 
 def solveNow(registry: Registry) -> Equilibrium:
-    return MetaGame.of(registry.players(ToySide.runner), registry.players(ToySide.chaser), registry.matches()).solve()
+    return MetaGame.of(
+        registry.population.players(ToySide.runner), registry.population.players(ToySide.chaser), registry.matches.all()
+    ).solve()
 
 
-def addSnapshot(
-    registry: Registry, generation: int, side: ToySide, role: Role, run: str, parent: Player | None = None
-) -> Player:
+def addSnapshot(registry: Registry, slot: LearnerSlot, run: str, parent: Player | None = None) -> Player:
     """A finished training run of a generation that joined the population, as the league records one."""
-    response = registry.startResponse(
-        generation, side, role, parent.id if parent else None, present(parent.path) if parent else "base.pt"
+    response = registry.generations.startRun(
+        slot, parent.id if parent else None, present(parent.path) if parent else "base.pt"
     )
-    registry.finishResponse(response.id, run, f"{run}/last.pt", 0.5, 0.1)
-    return registry.addChampion(present(registry.response(generation, side, role)))
+    registry.generations.finishRun(response.id, FinishedRun(run, f"{run}/last.pt", 0.5, 0.1))
+    return registry.generations.addChampion(
+        present(registry.generations.response(slot.generation, slot.side, slot.role))
+    )
 
 
 def addChampion(
     registry: Registry, side: ToySide, run: str, role: Role = Role.main, parent: Player | None = None
 ) -> Player:
     """A snapshot of a new generation (one finished generation per call)."""
-    generation = registry.openGeneration()
-    champion = addSnapshot(registry, generation.id, side, role, run, parent)
-    registry.finishGeneration(generation.id, 0.5)
+    generation = registry.generations.open()
+    champion = addSnapshot(registry, LearnerSlot(generation.id, side, role), run, parent)
+    registry.generations.finish(generation.id, 0.5)
     return champion
+
+
+def snapshotPlayer(
+    registry: Registry, side: ToySide, name: str, *, parent: int | None = None, generation: int | None = None
+) -> Player:
+    """A run's snapshot written as it is on record (its checkpoint <name>/best.pt,
+    a main), without the run: for the tests of what follows from the record alone."""
+    player = Player(
+        side=side.value,
+        kind=PlayerKind.network,
+        name=name,
+        path=f"{name}/best.pt",
+        parentId=parent,
+        generation=generation,
+        role=Role.main,
+    )
+    registry.session.add(player)
+    registry.session.commit()
+    return player
 
 
 def transientPlayers(side: ToySide, count: int, firstId: int) -> list[Player]:
@@ -250,10 +291,10 @@ def startMixes(r: Registry, mixes: list[dict[int, float]]) -> Generation:
     """A generation per mix, each starting from it (weights by player id); the
     last one is left open: it's the generation that prunes."""
     for k, mix in enumerate(mixes):
-        generation = r.openGeneration()
-        r.recordStartMix(generation.id, mix)
+        generation = r.generations.open()
+        r.generations.recordStartMix(generation.id, mix)
         if k < len(mixes) - 1:
-            r.finishGeneration(generation.id, 0.5)
+            r.generations.finish(generation.id, 0.5)
     return generation
 
 

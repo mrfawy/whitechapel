@@ -8,8 +8,9 @@ import random
 
 import numpy as np
 
-from whitechapel.core.policy_registry import registeredPolicy
-from whitechapel.env.rl.env import WhitechapelEnv
+from whitechapel.core.policy_registry import POLICIES
+from whitechapel.core.testing.bounded import steps
+from whitechapel.env.rl.env import MAX_STEPS, WhitechapelEnv
 from whitechapel.env.rl.side import Side
 
 GAMES = [  # (seed, Jack, police): whole games, the belief on where the police read it
@@ -31,15 +32,15 @@ def digest(value, h) -> None:
 
 
 def replay(seed: int, jack: str, police: str) -> dict:
-    jackPolicy, policePolicy = registeredPolicy(Side.jack, jack), registeredPolicy(Side.police, police)
-    env = WhitechapelEnv(policeBelief=True)
+    jackPolicy, policePolicy = POLICIES.make(Side.jack, jack), POLICIES.make(Side.police, police)
+    env = WhitechapelEnv()
     env.reset(seed=seed)
     rng = random.Random(seed)
     for p in (jackPolicy, policePolicy):
         p.startEpisode(rng)
     h = hashlib.sha256()
     actions = []
-    for _ in range(5000):
+    for _ in steps(MAX_STEPS + 1):  # the env refuses a game longer than MAX_STEPS
         if all(env.terminations.values()):
             break
         agent = env.agent_selection

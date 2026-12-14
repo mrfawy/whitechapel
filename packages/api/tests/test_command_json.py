@@ -9,34 +9,38 @@ from whitechapel.api.command_json import commandAsJson, commandFromJson
 from whitechapel.core.testing.bounded import steps
 from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.components.graph.graph_facade import GraphFacade
+from whitechapel.play.seating import Seating
 from whitechapel.play.session import Session
 
-gf = GraphFacade()
+graphFacade = GraphFacade()
 
 
 def test_every_legal_command_of_a_game_reads_back_as_itself():
     random.seed(3)
-    session = Session.hotseat()
+    session = Session(Seating.hotseat())
     rng = random.Random(1)
     kinds = set()
     for _ in steps(5000):
         legal = session.options()
         if not legal:
             break
-        for cmd in legal:
-            payload = json.loads(json.dumps(commandAsJson(cmd)))
-            assert commandFromJson(payload, gf) == cmd
+        for command in legal:
+            payload = json.loads(json.dumps(commandAsJson(command)))
+            assert commandFromJson(payload, graphFacade) == command
             kinds.add(payload["command"])
         assert session.play(rng.choice(legal)) == []
     assert kinds >= {"MoveJackNormal", "MovePolice", "PoliceSearch", "PoliceArrest"}
 
 
 def test_the_hideout_choices_and_special_moves_are_named():
-    spot = gf.getAllSpots()[0]
+    spot = graphFacade.spots()[0]
     for name in ("DeclareEscape", "SkipDeclare"):
-        assert commandAsJson(commandFromJson({"command": name}, gf)) == {"command": name}
+        assert commandAsJson(commandFromJson({"command": name}, graphFacade)) == {"command": name}
     for name in ("MoveJackAlley", "MoveJackCoach"):
-        assert commandAsJson(commandFromJson({"command": name, "to": spot.id}, gf)) == {"command": name, "to": spot.id}
+        assert commandAsJson(commandFromJson({"command": name, "to": spot.id}, graphFacade)) == {
+            "command": name,
+            "to": spot.id,
+        }
 
 
 @pytest.mark.parametrize(
@@ -55,7 +59,7 @@ def test_the_hideout_choices_and_special_moves_are_named():
 )
 def test_a_payload_naming_no_command_raises(payload):
     with pytest.raises(ValueError):
-        commandFromJson(payload, gf)
+        commandFromJson(payload, graphFacade)
 
 
 def test_only_a_web_games_commands_are_named():

@@ -12,28 +12,23 @@ from whitechapel import agents
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN
-from whitechapel.train import paths, train
+from whitechapel.train import nash, parallel_runs, paths
 from whitechapel.train.curriculum.stages import warmUpStage
 from whitechapel.train.imitation.imitation_stage import ImitationStage
-from whitechapel.train.imitation.imitator import Imitator
+from whitechapel.train.imitation.imitation_task import ImitationTask
 from whitechapel.train.imitation.shared_demonstrations import SharedDemonstrations
-from whitechapel.train.league import nash, runs
-from whitechapel.train.league.league_train_request import LeagueTrainRequest
-from whitechapel.train.league.match_job import MatchJob
-from whitechapel.train.league.match_player import MatchPlayer
-from whitechapel.train.league.matches import playJobs
-from whitechapel.train.league.models import Role
-from whitechapel.train.league.policy_maker import PolicyMaker
-from whitechapel.train.league.run_job import RunJob
+from whitechapel.train.matches.match_job import MatchJob
 from whitechapel.train.network_select.candidate import Candidate
 from whitechapel.train.network_select.copy_record import CopyRecord
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
 from whitechapel.train.network_select.network_select_report import networkSelectReport
 from whitechapel.train.network_select.round_record import RoundRecord
+from whitechapel.train.network_select.selection_workers import SelectionWorkers
 from whitechapel.train.network_select.training_record import TrainingRecord
+from whitechapel.train.policy_maker import PolicyMaker
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.run_job import RunJob
 from whitechapel.train.train_config import TrainConfig
-from whitechapel.train.trainer import Trainer
 
 log = logging.getLogger(__name__)
 
@@ -53,25 +48,18 @@ class NetworkSelect:
 
     Every step is saved as it ends, so a stopped selection resumes at the step
     it was on. The imitator, trainer, match player and policy maker are
-    injected (tests pass fakes); the real policy maker is agents.makePolicy
-    for `game`."""
+    injected (SelectionWorkers; tests pass fakes)."""
 
     def __init__(
-        self,
-        config: NetworkSelectConfig,
-        game: Game,
-        imitator: Imitator | None = None,
-        trainer: Trainer[LeagueTrainRequest] = train.run,
-        matches: MatchPlayer = playJobs,
-        makePolicy: PolicyMaker | None = None,
-        root: Path | None = None,
+        self, config: NetworkSelectConfig, game: Game, workers: SelectionWorkers | None = None, root: Path | None = None
     ):
         if config.sides != game.sides:
             raise ValueError(f"network selection {config.name} is not between {game.name}'s sides")
+        workers = workers or SelectionWorkers()
         self.config, self.game = config, game
-        self.imitator = SharedDemonstrations() if imitator is None else imitator
-        self.trainer, self.matches = trainer, matches
-        self.makePolicy: PolicyMaker = makePolicy or functools.partial(agents.makePolicy, game)
+        self.imitator = workers.imitator or SharedDemonstrations()
+        self.trainer, self.matches = workers.trainer, workers.matches
+        self.makePolicy: PolicyMaker = workers.makePolicy or functools.partial(agents.makePolicy, game)
         self.folder = (paths.NETWORK_SELECTIONS if root is None else Path(root)) / config.name
 
     def warmUpPath(self, candidate: Candidate) -> Path:
@@ -129,7 +117,9 @@ class NetworkSelect:
             return CopyRecord.load(record)
         log.info(f"{candidate.id} ({candidate.network.name}): the warm-up copy")
         started = time.time()
-        result = self.imitator(self.game, stage, candidate.side, candidate.network, self.config.seed, out)
+        result = self.imitator(
+            self.game, ImitationTask(stage, candidate.side, candidate.network, self.config.seed), out
+        )
         checkpoint = Checkpoint.load(out)
         weights = sum(t.numel() for t in [*checkpoint.actor.values(), *checkpoint.critic.values()])
         copied = CopyRecord(
@@ -167,18 +157,15 @@ class NetworkSelect:
                 training[prefix] = candidate
                 jobs.append(
                     RunJob(
-                        responseId=config.candidates.index(candidate),
                         config=self.trainConfig(number, candidate, last),
                         opponentSpecs=tuple(last.checkpoints[opponents[k].id] for k in playing),
                         weights=tuple(float(weights[k]) for k in playing),
                         runPrefix=prefix,
                         checkpoints=self.folder / "runs",
-                        generation=number,
-                        role=Role.main,  # a lineage trained on against the other side's Nash mix
                     )
                 )
         log.info(f"round {number}: {len(jobs)} candidates to train, {config.budget:,} decisions each")
-        for job, result in runs.trainJobs(self.game, jobs, config.parallel, self.trainer, self.makePolicy):
+        for job, result in parallel_runs.trainJobs(self.game, jobs, config.parallel, self.trainer, self.makePolicy):
             candidate = training[job.runPrefix]
             out = self.checkpointPath(candidate, number)
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -212,57 +199,65 @@ class NetworkSelect:
         """Round `number`'s payoff matrix, Nash mixes and drops. Every pairing
         plays the same games in every round, so only those between candidates
         still in, one of them trained this round, are played again."""
-        config = self.config
-        previous = history[-1] if history else None
-        first, second = self.game.sides
+        config, previous = self.config, history[-1] if history else None
         firstIds, secondIds = (tuple(c.id for c in config.of(side)) for side in self.game.sides)
         dropped = dict(previous.dropped) if previous is not None else {}
-        changed = (
-            set(checkpoints)
-            if previous is None
-            else {name for name, path in checkpoints.items() if path != previous.checkpoints[name]}
-        )
         wins = np.zeros((len(firstIds), len(secondIds))) if previous is None else np.array(previous.matrix)
-        played: dict[str, float] = {}
-        if self.gamesPath(number).exists():
-            played = json.loads(self.gamesPath(number).read_text())
-        jobs: dict[MatchJob, tuple[int, int, str]] = {}
-        for r, firstId in enumerate(firstIds):
-            for c, secondId in enumerate(secondIds):
-                pairing = f"{firstId} {secondId}"
-                if pairing in played:
-                    wins[r, c] = played[pairing]
-                elif firstId not in dropped and secondId not in dropped and (firstId in changed or secondId in changed):
-                    job = MatchJob(checkpoints[firstId], checkpoints[secondId], config.games, config.matrixSeed)
-                    jobs[job] = (r, c, pairing)
-        log.info(f"round {number}: {len(jobs)} pairings to play, {config.games} games each")
-        for job, result in self.matches(self.game, list(jobs), config.envs * config.parallel):
-            r, c, pairing = jobs[job]
-            wins[r, c] = played[pairing] = result.rate(WIN, first)
-            self.gamesPath(number).parent.mkdir(parents=True, exist_ok=True)
-            self.gamesPath(number).write_text(json.dumps(played) + "\n")
-        firstIn = [r for r, name in enumerate(firstIds) if name not in dropped]
-        secondIn = [c for c, name in enumerate(secondIds) if name not in dropped]
-        firstMix, secondMix, value = nash.solve(wins[np.ix_(firstIn, secondIn)])
-        firstNash, secondNash = np.zeros(len(firstIds)), np.zeros(len(secondIds))
-        firstNash[firstIn], secondNash[secondIn] = firstMix, secondMix
+        gamesFile = self.gamesPath(number)
+        played: dict[str, float] = json.loads(gamesFile.read_text()) if gamesFile.exists() else {}
+        jobs = self._pairings(checkpoints, previous, played, wins)
+        self._play(number, jobs, wins, played)
+        firstNash, secondNash, value = _solveAlive(wins, firstIds, secondIds, dropped)
         record = RoundRecord(
-            (first, second),
+            self.game.sides,
             number,
             config.games,
             firstIds,
             secondIds,
             checkpoints,
             tuple(tuple(row) for row in wins.tolist()),
-            tuple(firstNash.tolist()),
-            tuple(secondNash.tolist()),
-            min(1.0, max(0.0, value)),  # the solver's 0 can come out as -0
+            firstNash,
+            secondNash,
+            value,
             dropped,
         )
         record = self.withDrops(record, history)
         record.save(self.roundPath(number))
         self.gamesPath(number).unlink(missing_ok=True)
         return record
+
+    def _pairings(
+        self, checkpoints: dict[str, str], previous: RoundRecord | None, played: dict[str, float], wins: np.ndarray
+    ) -> dict[MatchJob, tuple[int, int, str]]:
+        """The round's pairings still to play, each with its cell and name; those
+        already played this round (a stopped round) go into `wins` instead."""
+        config = self.config
+        firstIds, secondIds = (tuple(c.id for c in config.of(side)) for side in self.game.sides)
+        dropped = dict(previous.dropped) if previous is not None else {}
+        changed = _changed(checkpoints, previous)
+        jobs: dict[MatchJob, tuple[int, int, str]] = {}
+        for r, firstId in enumerate(firstIds):
+            for c, secondId in enumerate(secondIds):
+                pairing = f"{firstId} {secondId}"
+                if pairing in played:
+                    wins[r, c] = played[pairing]
+                elif _playsAgain(firstId, secondId, dropped, changed):
+                    job = MatchJob(checkpoints[firstId], checkpoints[secondId], config.games, config.matrixSeed)
+                    jobs[job] = (r, c, pairing)
+        return jobs
+
+    def _play(
+        self, number: int, jobs: dict[MatchJob, tuple[int, int, str]], wins: np.ndarray, played: dict[str, float]
+    ) -> None:
+        """Play the round's pairings, each into the matrix and the round's games
+        file as it ends (a stopped round resumes)."""
+        config = self.config
+        log.info(f"round {number}: {len(jobs)} pairings to play, {config.games} games each")
+        for job, result in self.matches(self.game, list(jobs), config.envs * config.parallel):
+            r, c, pairing = jobs[job]
+            wins[r, c] = played[pairing] = result.rate(WIN, self.game.sides[0])
+            self.gamesPath(number).parent.mkdir(parents=True, exist_ok=True)
+            self.gamesPath(number).write_text(json.dumps(played) + "\n")
 
     def withDrops(self, record: RoundRecord, history: list[RoundRecord]) -> RoundRecord:
         """The record with the candidates dropped after its round: those clearly
@@ -321,3 +316,28 @@ class NetworkSelect:
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / "report.txt").write_text(report + "\n")
         return report
+
+
+def _playsAgain(firstId: str, secondId: str, dropped: dict[str, int], changed: set[str]) -> bool:
+    """Whether a pairing plays this round: both still in, and one of them trained."""
+    bothIn = firstId not in dropped and secondId not in dropped
+    return bothIn and (firstId in changed or secondId in changed)
+
+
+def _solveAlive(
+    wins: np.ndarray, firstIds: tuple[str, ...], secondIds: tuple[str, ...], dropped: dict[str, int]
+) -> tuple[tuple[float, ...], tuple[float, ...], float]:
+    """Each side's Nash mix over its candidates still in (0 for those dropped), and the game's value."""
+    firstIn = [r for r, name in enumerate(firstIds) if name not in dropped]
+    secondIn = [c for c, name in enumerate(secondIds) if name not in dropped]
+    firstMix, secondMix, value = nash.solve(wins[np.ix_(firstIn, secondIn)])
+    firstNash, secondNash = np.zeros(len(firstIds)), np.zeros(len(secondIds))
+    firstNash[firstIn], secondNash[secondIn] = firstMix, secondMix
+    return tuple(firstNash.tolist()), tuple(secondNash.tolist()), value
+
+
+def _changed(checkpoints: dict[str, str], previous: RoundRecord | None) -> set[str]:
+    """The candidates whose checkpoint changed since the previous round (all of them in round 0)."""
+    if previous is None:
+        return set(checkpoints)
+    return {name for name, path in checkpoints.items() if path != previous.checkpoints[name]}

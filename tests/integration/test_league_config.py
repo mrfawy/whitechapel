@@ -20,15 +20,15 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     [(curriculum, networks, roles, _)] = warmUps
     assert generations == 1 and curriculum and roles == config.roles
     # fast1's picks teach and join the bots in the pools; the police are measured against the cheater
-    jack, police = config.role(Side.jack), config.role(Side.police)
+    jack, police = config.side(Side.jack).roles, config.side(Side.police).roles
     assert (jack.teacher, police.teacher) == tuple(f"training/leagues/fast1/deploy/{s}.pt" for s in ("jack", "police"))
     assert jack.pool == ("evasive", "random", "shortest_path", "wander", jack.teacher)
     assert police.pool == ("heuristic", "random", police.teacher)
-    assert (jack.benchmark, police.benchmark) == (None, "cheater")
+    assert (config.side(Side.jack).benchmark, config.side(Side.police).benchmark) == (None, "cheater")
     assert (config.parallelRuns, config.envs) == (1, 5)  # one 128-wide run at a time fits srv
     # only the police trains: Jack's budgets are 0, so its weights never change
-    assert (config.mainBudget(Side.jack), config.exploiterBudget(Side.jack)) == (0, 0)
-    assert (config.mainBudget(Side.police), config.exploiterBudget(Side.police)) == (450_000, 100_000)
+    budgets = {side: (config.side(side).mainBudget, config.side(side).exploiterBudget) for side in Side}
+    assert budgets == {Side.jack: (0, 0), Side.police: (450_000, 100_000)}
     assert set(networks) == set(Side)
     # twice the network arch-3 chose, for the actor and the critic of both sides
     assert {network.name for network in networks.values()} == {"gnn2x128h128"}

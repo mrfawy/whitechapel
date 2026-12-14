@@ -1,17 +1,17 @@
 from typing import Protocol
 
-from whitechapel.env.game import Game
+from whitechapel.env.engine import Engine
 from whitechapel.env.rl.encoding import Encoding
 from whitechapel.env.rl.side import Side
 
 
 class GameView(Protocol):
     """What a policy reads of a game: the RL env (`WhitechapelEnv`), or a play
-    session's `PolicyView` over its own game, so policies play the same in
-    training and at the client."""
+    session's `TurnView` over its own game (env/rl/turn_view.py, which the env
+    reads through too), so policies play the same in training and at the client."""
 
     @property
-    def game(self) -> Game: ...
+    def game(self) -> Engine: ...
 
     @property
     def encoding(self) -> Encoding: ...

@@ -1,0 +1,74 @@
+"""A player's networks as options: its actor's kind and shape, and its critic's,
+each under the role's prefix (--actor-net, --actor-hidden, --critic-layers; the
+league's --jack-actor-net, a table [jack.actor] in its file). The options are
+`net`, the kind (agents/networks/network_registry.py), and the shape fields of
+every registered kind; a kind takes the ones its shape has. An option left out
+takes the kind's default, and a critic's takes its actor's value, so the critic
+has the actor's shape unless its options say otherwise. The training, warm-up
+and league commands take one shape; a network selection a grid of them
+(`many`)."""
+
+import argparse
+from dataclasses import fields, make_dataclass
+from functools import cache
+from typing import Any, get_type_hints
+
+from whitechapel.agents.networks import DEFAULT_KIND, NETWORKS, NetworkSpec
+from whitechapel.core.config_options import addOptions, optionFields, optionsOf
+from whitechapel.core.option import HELP, option
+
+ROLES = ("actor", "critic")
+NET = "net"  # the option naming the kind
+
+
+@cache
+def networkOptions() -> type:
+    """The options of one network, as a config class for addOptions: `net`, then
+    the registered kinds' shape fields (in the kinds' order, each once), every one
+    None when left out."""
+    options: dict[str, tuple[Any, Any]] = {
+        NET: (str | None, option(default=None, helpText="{whose} {role}'s kind: " + ", ".join(NETWORKS.kinds())))
+    }
+    for kind in NETWORKS.kinds():
+        shape = NETWORKS.family(kind).shape
+        hints = get_type_hints(shape)
+        for f in optionFields(shape):
+            options.setdefault(f.name, (hints[f.name] | None, option(default=None, helpText=f.metadata[HELP])))
+    return make_dataclass("NetworkOptions", [(name, *typed) for name, typed in options.items()], frozen=True)
+
+
+def networkSpec(actor: dict[str, Any], critic: dict[str, Any]) -> NetworkSpec:
+    """The spec of an actor's options and its critic's, by option name. A critic's
+    kind left out is the actor's, and so is each of its shape values its kind has."""
+    criticKind = critic[NET] or actor[NET] or DEFAULT_KIND
+    shared = {f.name for f in fields(NETWORKS.family(criticKind).shape)}
+    own = {
+        name: actor[name] if value is None and name in shared else value
+        for name, value in critic.items()
+        if name != NET
+    }
+    return _spec(actor, critic=_spec({NET: criticKind, **own}))
+
+
+def addNetworkOptions(parser: argparse.ArgumentParser, whose: str, prefix: str = "", *, many: bool = False) -> None:
+    """The actor's and the critic's options of `whose` networks (e.g. "the new
+    player's"), under `prefix` if any (the league's jack: --jack-actor-net)."""
+    for role in ROLES:
+        addOptions(parser, networkOptions(), prefix=rolePrefix(prefix, role), many=many, whose=whose, role=role)
+
+
+def networkSpecOf(args: argparse.Namespace, prefix: str = "") -> NetworkSpec:
+    """The NetworkSpec the parsed options name (those under `prefix`, if any)."""
+    actor, critic = (optionsOf(networkOptions(), args, prefix=rolePrefix(prefix, role)) for role in ROLES)
+    return networkSpec(actor, critic)
+
+
+def rolePrefix(prefix: str, role: str) -> str:
+    """The options' prefix of a role: actor, or jack-actor under prefix jack."""
+    return f"{prefix}-{role}" if prefix else role
+
+
+def _spec(options: dict[str, Any], critic: NetworkSpec | None = None) -> NetworkSpec:
+    """One network's spec from its options: the values given, the rest its kind's defaults."""
+    values = {name: value for name, value in options.items() if name != NET and value is not None}
+    return NetworkSpec.of(options[NET] or DEFAULT_KIND, critic, **values)

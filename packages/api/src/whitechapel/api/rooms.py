@@ -68,6 +68,11 @@ class Rooms:
             roomId = self._joined.get(socketId)
             return self._rooms.get(roomId) if roomId is not None else None
 
+    def players(self, roomId: str) -> int:
+        """How many sockets play in the room."""
+        with self._lock:
+            return sum(1 for joined in self._joined.values() if joined == roomId)
+
     def __len__(self) -> int:
         """How many rooms are open."""
         with self._lock:

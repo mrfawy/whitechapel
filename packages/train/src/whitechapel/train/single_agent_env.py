@@ -10,10 +10,12 @@ import random
 import gymnasium
 from gymnasium import spaces
 
+from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.game import Game
+from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.core.policy import Policy
-from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
+from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.tally import Tally
 
 
@@ -33,16 +35,14 @@ class SingleAgentEnv(gymnasium.Env):
         game: Game,
         side: Side,
         opponent: Policy,
-        episode: str,
-        fixedSeed: int | None = None,
-        rewards: RewardSettings | None = None,
+        settings: EnvSettings,
     ):
         self.game, self.side, self.opponent = game, side, opponent
         if opponent.side != side.opponent:
             raise ValueError(f"opponent {opponent} doesn't play {side.opponent.value}")
-        self.fixedSeed = fixedSeed
+        self.fixedSeed = settings.fixedSeed
         self.tally = Tally()
-        self.env = game.env(episode, game.observationReads(side) | opponent.reads, rewards)
+        self.env = game.env(settings.episode, game.observationReads(side) | opponent.reads, settings.rewards)
         observations, actions = self.env.observation_space(side), self.env.action_space(side)
         if not isinstance(observations, spaces.Dict) or not isinstance(actions, spaces.Discrete):
             raise ValueError(f"{game.name}'s learners need dict observations and discrete actions")
@@ -65,7 +65,7 @@ class SingleAgentEnv(gymnasium.Env):
         while self.env.terminations[self.side]:
             if self.fixedSeed is not None:
                 raise RuntimeError(f"fixed game {self.fixedSeed} ends before the learner's first decision")
-            self._record(self.env.infos[self.side])
+            self._record(self.env.infos[self.side][EPISODE_END])
             self._start(self.rng.randrange(2**31))
         return self._observation(), self._info()
 
@@ -74,14 +74,13 @@ class SingleAgentEnv(gymnasium.Env):
         self.opponent.startEpisode(self.rng)
         self._opponentPlays()
 
-    def _record(self, end: dict) -> dict:
+    def _record(self, end: EpisodeEnd) -> dict:
         """Count a finished episode; its info for the training library."""
-        episodeEnd = self.game.episodeEnd(end)
-        self.tally.add(episodeEnd)
-        return self._info(won=episodeEnd.winner == self.side)
+        self.tally.add(end)
+        return self._info(won=end.winner == self.side)
 
     @staticmethod
-    def _info(won: bool = False) -> dict:
+    def _info(*, won: bool = False) -> dict:
         """A step's info: the same numeric keys on every step (training libraries
         stack infos, and Tianshou treats a missing key as a null value): won 0/1,
         whether the learner won the episode that just ended."""
@@ -90,9 +89,9 @@ class SingleAgentEnv(gymnasium.Env):
     def step(self, action):
         self.env.step(int(action))
         self._opponentPlays()
-        reward = self.env._cumulative_rewards[self.side]
+        reward = self.env.rewardSinceLastTurn(self.side)
         done = self.env.terminations[self.side]
-        info = self._record(self.env.infos[self.side]) if done else self._info()
+        info = self._record(self.env.infos[self.side][EPISODE_END]) if done else self._info()
         return self._observation(), reward, done, False, info
 
     def _observation(self) -> dict:

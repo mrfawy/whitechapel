@@ -4,7 +4,7 @@ from pymitter import EventEmitter
 
 from whitechapel.env.components.track.move_track import LAST_SQUARE
 from whitechapel.env.events.jack_events import MoveAdvanced
-from whitechapel.env.events.level_events import MoveTrackSet
+from whitechapel.env.events.night_events import MoveTrackSet
 
 log = logging.getLogger(__name__)
 
@@ -12,10 +12,10 @@ log = logging.getLogger(__name__)
 class MoveTracker:
     """Where Jack's pawn is on the move track (move_track.py)."""
 
-    def __init__(self, ee: EventEmitter):
+    def __init__(self, events: EventEmitter):
         self.currentMove = 0
-        ee.on(MoveTrackSet.id, self.onMoveTrackSet)
-        ee.on(MoveAdvanced.id, self.onMoveAdvanced)
+        events.on(MoveTrackSet.id, self.onMoveTrackSet)
+        events.on(MoveAdvanced.id, self.onMoveAdvanced)
 
     def onMoveTrackSet(self, ev: MoveTrackSet):
         log.debug("move track starts at %d", ev.idx)

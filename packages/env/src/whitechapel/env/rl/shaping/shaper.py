@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from whitechapel.env.game import Game
+from whitechapel.env.engine import Engine
 from whitechapel.env.rl.side import Side
 
 
@@ -20,9 +20,9 @@ class Shaper(ABC):
     def __init__(self, weight: float):
         self.weight = weight
 
-    def __call__(self, game: Game) -> float:
+    def __call__(self, game: Engine) -> float:
         return self.weight * self.potential(game)
 
     @abstractmethod
-    def potential(self, game: Game) -> float:
+    def potential(self, game: Engine) -> float:
         """The unweighted potential of this game state."""

@@ -1,21 +1,16 @@
-import argparse
-from typing import Any
-
-from whitechapel.core.episode_end import EpisodeEnd
+from whitechapel.core.game_registry import GAMES
 from whitechapel.core.graph_spec import GraphSpec
 from whitechapel.core.metrics import WIN
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side as AnySide
 from whitechapel.core.warm_up import WarmUp
-from whitechapel.env.rl.env import WhitechapelEnv
+from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
+from whitechapel.env.rl.env import ARREST, WhitechapelEnv
 from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.graph import graphSpec
-from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
-
-ARREST = "arrest"  # the share of games that end in Jack's arrest
 
 WARM_UPS = {
     Side.jack: WarmUp(decisions=40_000),
@@ -24,6 +19,7 @@ WARM_UPS = {
 }
 
 
+@GAMES.register
 class WhitechapelGame:
     """Letters from Whitechapel as the trainer sees it (core.game.Game).
 
@@ -51,35 +47,9 @@ class WhitechapelGame:
     def defaultRewards(self) -> RewardConfig:
         return RewardConfig()
 
-    def addRewardArguments(self, parser: argparse.ArgumentParser) -> None:
-        rewards = RewardConfig()
-        parser.add_argument(
-            "--jack-distance",
-            type=float,
-            default=rewards.jackDistance,
-            help="weight of Jack's distance-to-hideout shaping (R5)",
-        )
-        parser.add_argument(
-            "--police-distance",
-            type=float,
-            default=rewards.policeDistance,
-            help="weight of the police's nearest-officer-to-Jack shaping (R5)",
-        )
-
-    def rewardsFrom(self, args: argparse.Namespace) -> RewardConfig:
-        return RewardConfig(jackDistance=args.jack_distance, policeDistance=args.police_distance)
-
     def env(self, episode: str, reads: frozenset[str], rewards: RewardSettings | None = None) -> WhitechapelEnv:
         if rewards is not None and not isinstance(rewards, RewardConfig):
             raise TypeError(f"Whitechapel's rewards are a RewardConfig, not {type(rewards).__name__}")
-        belief = BELIEF in reads
-        config = rewards or RewardConfig()
-        return WhitechapelEnv(
-            singleNight=Episode(episode).singleNight,
-            rewardConfig=config if belief else config.withoutBelief(),  # no belief to shape with
-            policeBelief=belief,
-        )
-
-    def episodeEnd(self, info: dict[str, Any]) -> EpisodeEnd:
-        hits = frozenset({ARREST}) if info["outcome"] == Outcome.JACK_ARRESTED else frozenset()
-        return EpisodeEnd(info["winner"], hits)
+        belief = BeliefSettings() if BELIEF in reads else None
+        config = (rewards or RewardConfig()).forBelief(belief)  # no belief, nothing to shape with
+        return WhitechapelEnv(Episode(episode), rewardConfig=config, belief=belief)

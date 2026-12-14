@@ -26,6 +26,7 @@ class JackMoved(Event):
 
     to: JackLocation | None  # None: a reported Jack, his position unknown
     kind: MoveKind = MoveKind.normal
+    secondCoachLeg: bool = False  # public: the second square of a coach ride (rulebook p. 19)
 
 
 @dataclass(frozen=True)

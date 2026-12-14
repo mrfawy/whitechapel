@@ -8,7 +8,12 @@ from whitechapel.env.components.track.active_crossing_tracker import ActiveCross
 from whitechapel.env.components.track.active_spot_tracker import ActiveSpotTracker
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
+from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
+from whitechapel.env.components.track.belief.police_belief import PoliceBelief
+from whitechapel.env.components.track.belief.untracked_belief import UntrackedBelief
 from whitechapel.env.components.track.belief_tracker import BeliefTracker
+from whitechapel.env.components.track.game_move_context import GameMoveContext
+from whitechapel.env.components.track.jack_tokens import JackTokens
 from whitechapel.env.components.track.jack_tracker import JackTracker
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.components.track.move_tracker import MoveTracker
@@ -32,53 +37,59 @@ class TrackingFacade:
     move track afterwards, with MoveAdvanced (EscapeTheNight.move).
     """
 
-    def __init__(self, ee: EventEmitter, graphFacade: GraphFacade, seed=None, belief: bool = True):
-        self._nightTracker = NightTracker(ee)
-        self._moveTracker = MoveTracker(ee)
-        self._policeTracker = PoliceTracker(ee)
-        self.belief = BeliefTracker(ee, self._policeTracker, self._moveTracker, graphFacade, seed=seed, enabled=belief)
-        self._jackTracker = JackTracker(ee)
-        self._specialMoves = SpecialMoveTracker(ee)
-        self.publicRecord = PublicRecordTracker(ee)
-        self._activeActor = ActiveActorTracker(ee)
-        self._activeSpots = ActiveSpotTracker(ee)
-        self._activeCrossings = ActiveCrossingTracker(ee)
+    def __init__(
+        self, events: EventEmitter, graphFacade: GraphFacade, *, seed: int | None, belief: BeliefSettings | None
+    ):
+        """belief: the police belief's settings; None tracks no belief (UntrackedBelief)."""
+        self._graphFacade = graphFacade
+        self._nightTracker = NightTracker(events)
+        self._moveTracker = MoveTracker(events)
+        self._policeTracker = PoliceTracker(events)
+        context = GameMoveContext(self._policeTracker, self._moveTracker)
+        self.belief: PoliceBelief = (
+            BeliefTracker(events, context, belief, seed) if belief is not None else UntrackedBelief()
+        )
+        self._jackTracker = JackTracker(events)
+        self._specialMoves = SpecialMoveTracker(events)
+        self.publicRecord = PublicRecordTracker(events)
+        self._activeActor = ActiveActorTracker(events)
+        self._activeSpots = ActiveSpotTracker(events)
+        self._activeCrossings = ActiveCrossingTracker(events)
 
     # ---------- Jack ----------
 
-    def getJackLoc(self) -> JackLocation | None:
+    def jackLocation(self) -> JackLocation | None:
         """Where Jack is; None before the night's murder, or for a reported Jack once he moves."""
         return self._jackTracker.jackLoc
 
-    def getJackGoal(self) -> JackLocation | None:
+    def hideout(self) -> JackLocation | None:
         """Jack's hideout; None until it is chosen, and always for a reported Jack."""
         return self._jackTracker.jackGoal
 
-    def getJackLocBelief(self) -> dict[JackLocation, float]:
-        return self.belief.calcBelief()
+    def jackLocationBelief(self) -> dict[JackLocation, float]:
+        """The police's location belief, by spot."""
+        return dict(zip(self._graphFacade.spots(), map(float, self.belief.locationBelief()), strict=True))
 
     def isClue(self, at: JackLocation) -> bool:
         """Whether Jack has been on this spot tonight."""
         return self._jackTracker.isClue(at)
 
-    def priorKills(self) -> list[JackLocation]:
+    def murders(self) -> list[JackLocation]:
         """Every murder so far, tonight's included."""
-        return self._jackTracker.priorKills()
+        return self._jackTracker.murders()
 
     # ---------- the move track and the tokens ----------
 
-    def getMove(self) -> int:
+    def pawnPosition(self) -> int:
         """Where Jack's pawn is on the move track (move_track.py)."""
         return self._moveTracker.currentMove
 
     def movesLeft(self) -> int:
         return self._moveTracker.getMovesLeft()
 
-    def coachLeft(self) -> int:
-        return self._specialMoves.coachLeft
-
-    def alleyLeft(self) -> int:
-        return self._specialMoves.alleyLeft
+    def tokens(self) -> JackTokens:
+        """Jack's coach and alley tokens left tonight, with his moves left."""
+        return JackTokens(self._specialMoves.coachLeft, self._specialMoves.alleyLeft, self.movesLeft())
 
     def coachInProgress(self) -> bool:
         """The first leg of a coach is done; the second comes next."""
@@ -90,10 +101,10 @@ class TrackingFacade:
 
     # ---------- the police ----------
 
-    def getAllPoliceLocations(self) -> list[PoliceLocation]:
-        return self._policeTracker.getAllPoliceLocations()
+    def policeLocations(self) -> list[PoliceLocation]:
+        return self._policeTracker.policeLocations()
 
-    def getPoliceLocation(self, actor: Actor) -> PoliceLocation | None:
+    def policeLocation(self, actor: Actor) -> PoliceLocation | None:
         return self._policeTracker.getPoliceLoc(actor.actorType)
 
     def policePositions(self) -> dict[ActorType, PoliceLocation]:
@@ -102,18 +113,18 @@ class TrackingFacade:
 
     # ---------- the night and whose turn it is ----------
 
-    def getNight(self) -> int:
+    def night(self) -> int:
         return self._nightTracker.currentNight
 
     def isLastNight(self) -> bool:
         return self._nightTracker.isLastNight()
 
-    def getActiveActor(self) -> Actor | None:
+    def activeActor(self) -> Actor | None:
         """Who acts now; nobody before the first night's setup."""
         return self._activeActor.activeActor
 
-    def getActiveSpots(self) -> list[JackLocation]:
+    def activeSpots(self) -> list[JackLocation]:
         return self._activeSpots.activeSpots
 
-    def getActiveCrossings(self) -> list[PoliceLocation]:
+    def activeCrossings(self) -> list[PoliceLocation]:
         return self._activeCrossings.activeCrossings

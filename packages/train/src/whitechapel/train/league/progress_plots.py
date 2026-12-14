@@ -9,6 +9,7 @@ display and leave no global state behind.
 
 from pathlib import Path
 
+from matplotlib.axes import Axes
 from matplotlib.colors import TwoSlopeNorm
 from matplotlib.figure import Figure
 
@@ -27,6 +28,7 @@ from whitechapel.train.league.progress import (
 )
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.standings import standings
+from whitechapel.train.league.strength_point import StrengthPoint
 
 ROLE_STYLE = {Role.main: ("tab:blue", "o"), Role.exploiter: ("tab:red", "s"), Role.leagueExploiter: ("tab:orange", "^")}
 CATEGORY_COLORS = ["tab:gray", "tab:green", "tab:blue", "tab:red", "tab:orange"]
@@ -35,22 +37,13 @@ CATEGORY_COLORS = ["tab:gray", "tab:green", "tab:blue", "tab:red", "tab:orange"]
 def strengthFigure(game: Game, registry: Registry, side: Side) -> Figure:
     """Is the main getting stronger? Each snapshot's win rate against a fixed
     pool (the other side's pool), by the generation it joined: the mains as a
-    line with its 95% band, the exploiters as markers (hollow once pruned)."""
+    line with its band (two standard errors), the exploiters as markers (hollow once pruned)."""
     figure = Figure(figsize=(8.0, 4.5))
     ax = figure.add_subplot()
-    points = strengthPoints(game, registry, side)
-    mains = [p for p in points if p.role == Role.main and p.games]
-    if mains:
-        x = [p.generation for p in mains]
-        ax.fill_between(x, [p.interval[0] for p in mains], [p.interval[1] for p in mains], color="tab:blue", alpha=0.2)
-        ax.plot(x, [p.rate for p in mains], color="tab:blue", marker="o", label="main (95% band)")
+    points = [p for p in strengthPoints(game, registry, side) if p.games]
+    _plotMains(ax, [p for p in points if p.role == Role.main])
     for role in (Role.exploiter, Role.leagueExploiter):
-        mine = [p for p in points if p.role == role and p.games]
-        color, marker = ROLE_STYLE[role]
-        for k, p in enumerate(mine):
-            face = color if p.active else "none"
-            label = role.value if k == 0 else None
-            ax.plot(p.generation, p.rate, marker=marker, color=color, markerfacecolor=face, linestyle="", label=label)
+        _plotSnapshots(ax, role, [p for p in points if p.role == role])
     ax.set_title(f"{side.value}: win rate against the {side.opponent.value} pool (rises while it learns)")
     ax.set_xlabel("generation it joined")
     ax.set_ylabel("win rate")
@@ -59,6 +52,24 @@ def strengthFigure(game: Game, registry: Registry, side: Side) -> Figure:
     ax.legend(loc="best", fontsize="small")
     figure.tight_layout()
     return figure
+
+
+def _plotMains(ax: Axes, mains: list[StrengthPoint]) -> None:
+    """The mains as a line with its band (two standard errors)."""
+    if not mains:
+        return
+    x = [p.generation for p in mains]
+    ax.fill_between(x, [p.interval[0] for p in mains], [p.interval[1] for p in mains], color="tab:blue", alpha=0.2)
+    ax.plot(x, [p.rate for p in mains], color="tab:blue", marker="o", label="main (band: two standard errors)")
+
+
+def _plotSnapshots(ax: Axes, role: Role, snapshots: list[StrengthPoint]) -> None:
+    """A role's snapshots as markers, hollow once pruned; the role labelled once."""
+    color, marker = ROLE_STYLE[role]
+    for k, p in enumerate(snapshots):
+        face = color if p.active else "none"
+        label = role.value if k == 0 else None
+        ax.plot(p.generation, p.rate, marker=marker, color=color, markerfacecolor=face, linestyle="", label=label)
 
 
 def boundsFigure(registry: Registry, side: Side) -> Figure:
@@ -165,12 +176,12 @@ def payoffFigure(game: Game, registry: Registry) -> Figure:
     pair of the current population, coloured around the game's value: red cells
     favour the first side more than the equilibrium does, blue ones the second."""
     first, second = game.sides
-    firsts, seconds = registry.players(first), registry.players(second)
+    firsts, seconds = registry.population.players(first), registry.population.players(second)
     figure = Figure(figsize=(max(6.0, 0.3 * len(seconds) + 3.0), max(4.0, 0.3 * len(firsts) + 2.0)))
     ax = figure.add_subplot()
-    if firsts and seconds and MetaGame.isComplete(firsts, seconds, registry.matches()):
-        table = MetaGame.of(firsts, seconds, registry.matches())
-        finished = registry.generations(finishedOnly=True)
+    if firsts and seconds and MetaGame.isComplete(firsts, seconds, registry.matches.all()):
+        table = MetaGame.of(firsts, seconds, registry.matches.all())
+        finished = registry.generations.all(finishedOnly=True)
         value = finished[-1].value if finished and finished[-1].value is not None else float(table.wins.mean())
         value = min(max(value, 0.01), 0.99)
         image = ax.imshow(table.wins, cmap="coolwarm", norm=TwoSlopeNorm(value, 0.0, 1.0), aspect="auto")
@@ -214,7 +225,7 @@ def writeReport(game: Game, registry: Registry, folder: Path) -> list[Path]:
         figure.savefig(path, dpi=120)
         written.append(path)
     text = folder / "summary.txt"
-    finished = len(registry.generations(finishedOnly=True))
+    finished = len(registry.generations.all(finishedOnly=True))
     text.write_text(f"after {finished} generations\n{summary(game, registry)}\n\n{standings(registry, game.sides)}\n")
     written.append(text)
     return written

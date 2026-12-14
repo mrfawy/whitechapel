@@ -3,7 +3,7 @@ from collections.abc import Callable, Iterator
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.game import Game
 from whitechapel.toy.toy_game import CATCH
-from whitechapel.train.league.match_job import MatchJob
+from whitechapel.train.matches.match_job import MatchJob
 from whitechapel.train.tally import Tally
 
 

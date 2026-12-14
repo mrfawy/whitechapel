@@ -20,13 +20,14 @@ file it started with there (league.toml).
 """
 
 import argparse
-import dataclasses
 import logging
-import re
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
+from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.config_arguments import parseWithConfig
+from whitechapel.core.config_options import addOptions, optionsOf
 from whitechapel.core.game import Game
 from whitechapel.core.side import Side
 from whitechapel.train import paths
@@ -37,13 +38,14 @@ from whitechapel.train.curriculum.warm_up import warmUp
 from whitechapel.train.game_option import addGameOption, gameOf
 from whitechapel.train.league.deployment import export
 from whitechapel.train.league.league import League
-from whitechapel.train.league.league_config import EXPLOITER_BUDGET, MAIN_BUDGET, LeagueConfig
+from whitechapel.train.league.league_config import LeagueConfig
+from whitechapel.train.league.league_side import LeagueSide
 from whitechapel.train.league.progress import summary
 from whitechapel.train.league.progress_plots import writeReport
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.standings import standings
-from whitechapel.train.network_arguments import addNetworkArguments, networkSpecOf
-from whitechapel.train.role_arguments import addRoleArguments, rolesOf
+from whitechapel.train.network_options import addNetworkOptions, networkSpecOf
+from whitechapel.train.side_roles import SideRoles
 
 log = logging.getLogger(__name__)
 
@@ -51,12 +53,27 @@ log = logging.getLogger(__name__)
 def main(argv: list[str] | None = None) -> None:
     logToConsole()
     game = gameOf(argv, __doc__)
-    defaults = LeagueConfig()
-    options = [f for f in dataclasses.fields(LeagueConfig) if "help" in f.metadata]
-    baseFlags = " and ".join(f"--base-{side.value}" for side in game.sides)
+    parser = commandParser(game)
+    args = parseWithConfig(parser, argv)
+    config = leagueConfigOf(game, args, parser)
+    if args.status or args.best or args.report:
+        look(game, config, args)
+        return
+    networks = {side: networkSpecOf(args, side.value) for side in game.sides}
+    if args.warm_up:
+        if args.curriculum is None:
+            parser.error("--warm-up makes the warm-up that --curriculum names")
+        warmUp(game, args.curriculum, networks, config.roles, config.seed)
+        return
+    runLeague(game, config, args, networks)
+
+
+def commandParser(game: Game) -> argparse.ArgumentParser:
+    """The league command's options: what to do, the league's settings, and a
+    table per side the game declares (its roles, budgets, base network and the
+    warm-up's new network)."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
-    p.add_argument("--name", default=defaults.name, help="league name: its data is in training/leagues/<name>/")
     p.add_argument(
         "--generations", type=int, default=0, help="the league's length: it stops once this many are done (0: never)"
     )
@@ -67,86 +84,54 @@ def main(argv: list[str] | None = None) -> None:
         help="copy each side's deployment pick to training/leagues/<name>/deploy/ (<side>.pt, pick.txt) and exit",
     )
     p.add_argument(
-        "--report",
-        action="store_true",
-        help="write the progress plots to training/leagues/<name>/report/ and exit",
+        "--report", action="store_true", help="write the progress plots to training/leagues/<name>/report/ and exit"
     )
     p.add_argument("--warm-up", action="store_true", help="make the warm-up (--curriculum) and exit")
     p.add_argument(
         "--curriculum",
         default=None,
         help="the warm-up (training/curricula/<name>/), made first if it isn't: its networks are the base "
-        f"networks, instead of {baseFlags}",
+        "networks, instead of each side's --<side>-base",
     )
+    addOptions(p, LeagueConfig)
     for side in game.sides:
-        p.add_argument(
-            f"--base-{side.value}",
-            default=None,
-            dest=baseDest(side),
-            help=f"{side.value}'s base network: the warm-up's (required unless --curriculum)",
-        )
-    for side in game.sides:
-        p.add_argument(
-            f"--{side.value}-main-budget",
-            type=int,
-            default=MAIN_BUDGET,
-            dest=budgetDest(side, "main"),
-            help=f"decisions per {side.value} main's training run, each generation (0: its weights never change)",
-        )
-        p.add_argument(
-            f"--{side.value}-exploiter-budget",
-            type=int,
-            default=EXPLOITER_BUDGET,
-            dest=budgetDest(side, "exploiter"),
-            help=f"decisions per {side.value} exploiter's training run, each role and generation (0: never changes)",
-        )
-    addRoleArguments(p, game)
-    for side in game.sides:
-        addNetworkArguments(p, f"the warm-up's new {side.value} player's", prefix=side.value)
-    for f in options:
-        flag = "--" + re.sub(r"([A-Z])", r"-\1", f.name).lower()  # evalGames -> --eval-games
-        default, text = getattr(defaults, f.name), f.metadata["help"]
-        if isinstance(default, list):
-            p.add_argument(flag, nargs="*", default=default, dest=f.name, help=text)
-        elif isinstance(default, bool):
-            p.add_argument(flag, action=argparse.BooleanOptionalAction, default=default, dest=f.name, help=text)
-        else:
-            valueType = str if default is None else type(default)  # a checkpoint, or none
-            p.add_argument(flag, type=valueType, default=default, dest=f.name, help=text)
-    args = parseWithConfig(p, argv)
-    bases = {side.value: getattr(args, baseDest(side)) for side in game.sides}
-    if args.curriculum is not None:
-        if any(base is not None for base in bases.values()):
-            p.error(f"--curriculum names both base networks: leave out {baseFlags}")
-        bases = {side.value: str(Curriculum.resultOf(args.curriculum, side)) for side in game.sides}
+        addOptions(p, LeagueSide, prefix=side.value, side=side.value, opponent=side.opponent.value)
+        addOptions(p, SideRoles, prefix=side.value, side=side.value, opponent=side.opponent.value)
+        addNetworkOptions(p, f"the warm-up's new {side.value} player's", prefix=side.value)
+    return p
 
-    config = LeagueConfig(
-        name=args.name,
-        bases={value: base for value, base in bases.items() if base is not None},
-        roles=rolesOf(args, game),
-        mainBudgets={side.value: getattr(args, budgetDest(side, "main")) for side in game.sides},
-        exploiterBudgets={side.value: getattr(args, budgetDest(side, "exploiter")) for side in game.sides},
-        **{f.name: getattr(args, f.name) for f in options},
-    )
-    if args.status or args.best or args.report:
-        look(game, config, args)
-        return
-    networks = {side: networkSpecOf(args, side.value) for side in game.sides}
-    if args.warm_up:
-        if args.curriculum is None:
-            p.error("--warm-up makes the warm-up that --curriculum names")
-        warmUp(game, args.curriculum, networks, config.roles, config.seed)
-        return
+
+def leagueConfigOf(game: Game, args: argparse.Namespace, parser: argparse.ArgumentParser) -> LeagueConfig:
+    """The league the options describe; with --curriculum, each side's base
+    network is the warm-up's."""
+    sides = {side.value: sideOf(args, side) for side in game.sides}
+    if args.curriculum is not None:
+        given = [f"--{value}-base" for value, table in sides.items() if table.base is not None]
+        if given:
+            parser.error(f"--curriculum makes the base networks: leave out {', '.join(given)}")
+        sides = {
+            side.value: replace(sides[side.value], base=str(Curriculum.resultOf(args.curriculum, side)))
+            for side in game.sides
+        }
+    return LeagueConfig(sides=sides, **optionsOf(LeagueConfig, args))
+
+
+def sideOf(args: argparse.Namespace, side: Side) -> LeagueSide:
+    """The side's table, from its options (--<side>-...)."""
+    roles = SideRoles(**optionsOf(SideRoles, args, prefix=side.value))
+    return LeagueSide(roles=roles, **optionsOf(LeagueSide, args, prefix=side.value))
+
+
+def runLeague(game: Game, config: LeagueConfig, args: argparse.Namespace, networks: dict[Side, NetworkSpec]) -> None:
+    """The warm-up if --curriculum names one, then the league's generations,
+    logged to its folder."""
     with logToFile(config.folder / "league.log"):
         try:
             if args.curriculum is not None:
                 warmUp(game, args.curriculum, networks, config.roles, config.seed)
             if args.config is not None:
                 keepConfig(args.config, config.folder)
-            with Registry(paths.registryPath(config.folder)) as registry:
-                left = remaining(registry, args.generations)
-                if left is not None:
-                    League(config, registry, game).run(left)
+            runGenerations(game, config, args.generations)
             log.info(
                 f"league {config.name}: {args.generations} generations done; its pick is in "
                 f"{config.deployFolder}, its report in {config.reportFolder}"
@@ -156,23 +141,21 @@ def main(argv: list[str] | None = None) -> None:
             raise
 
 
+def runGenerations(game: Game, config: LeagueConfig, generations: int) -> None:
+    """The generations the league still lacks of `generations` (0: forever)."""
+    with Registry(paths.registryPath(config.folder)) as registry:
+        left = remaining(registry, generations)
+        if left is not None:
+            League(config, registry, game).run(left)
+
+
 def remaining(registry: Registry, generations: int) -> int | None:
     """How many generations League.run still has to run for the league to have
     `generations` (0: forever); None once it has them all."""
     if generations == 0:
         return 0
-    left = generations - len(registry.generations(finishedOnly=True))
+    left = generations - len(registry.generations.all(finishedOnly=True))
     return left if left > 0 else None
-
-
-def budgetDest(side: Side, kind: str) -> str:
-    """Where argparse keeps --<side>-main-budget (kind main) and --<side>-exploiter-budget."""
-    return f"{side.value}_{kind}_budget"
-
-
-def baseDest(side: Side) -> str:
-    """Where argparse keeps --base-<side>."""
-    return f"base_{side.value}"
 
 
 def look(game: Game, config: LeagueConfig, args: argparse.Namespace) -> None:

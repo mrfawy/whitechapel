@@ -58,7 +58,7 @@ def test_the_original_moves_play_a_round(player):
 def test_an_illegal_move_is_answered_and_changes_nothing(player):
     state = player.state()
     jack = board.spot(jackLoc(state))
-    away = next(s for s in board.getAllSpots() if s != jack and s not in board.getAdjSpots(jack))
+    away = next(s for s in board.spots() if s != jack and s not in board.neighbouringSpots(jack))
     toasts = player.toasts("move/jack", away.id)
     assert toasts and toasts[-1].startswith("Not a legal move now")
     assert toasts == ["Not a legal move now: Jack moves to spot " + str(away.label)]
@@ -82,7 +82,7 @@ def test_the_boards_are_served(player):
 
 def test_the_board_tools_answer_without_a_game(connect):
     player = connect()  # no game: the board is the same in every game
-    spots = sorted(s.id for s in board.getAllSpots())
+    spots = sorted(s.id for s in board.spots())
     a, b = spots[0], spots[10]
     assert player.reply("board")["nodes"]
     assert player.reply("degree")

@@ -13,20 +13,17 @@ def neighbours(node: int) -> tuple[int, ...]:
     return tuple(sorted({b for a, b in LINKS if a == node} | {a for a, b in LINKS if b == node}))
 
 
-def _distances() -> tuple[tuple[int, ...], ...]:
-    rows = []
-    for start in range(NODES):
-        found = {start: 0}
-        queue = deque([start])
-        while queue:
-            node = queue.popleft()
-            for other in neighbours(node):
-                if other not in found:
-                    found[other] = found[node] + 1
-                    queue.append(other)
-        rows.append(tuple(found[node] for node in range(NODES)))
-    return tuple(rows)
+def _distancesFrom(start: int) -> tuple[int, ...]:
+    """Each node's distance from `start`, by breadth-first search."""
+    found = {start: 0}
+    queue = deque([start])
+    while queue:
+        node = queue.popleft()
+        for other in (n for n in neighbours(node) if n not in found):
+            found[other] = found[node] + 1
+            queue.append(other)
+    return tuple(found[node] for node in range(NODES))
 
 
-DISTANCES = _distances()
+DISTANCES = tuple(_distancesFrom(start) for start in range(NODES))
 LONGEST = max(max(row) for row in DISTANCES)

@@ -1,6 +1,11 @@
+from collections.abc import Callable
+from functools import partial
+
 from whitechapel.env.commands.game_commands import NightSetup
+from whitechapel.env.components.graph.board_location import BoardLocation
 from whitechapel.env.components.graph.jack_location import JackLocation
 from whitechapel.env.components.graph.police_location import PoliceLocation
+from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.ui.client.setup_step import SetupStep
 
@@ -19,10 +24,21 @@ class SetupDraft:
         self.hideout: JackLocation | None = None
         self.timeOfCrime: int | None = None
         self.history: list[SetupStep] = []  # which step each choice was for, for undo
+        self._candidates: dict[SetupStep, Callable[[], list[PoliceLocation] | list[JackLocation]]] = {
+            SetupStep.officers: lambda: rules.officerCrossings(self.officers),
+            SetupStep.murders: lambda: [s for s in rules.murderSpots() if s not in self.murders],
+            SetupStep.hideout: rules.hideouts,
+        }
+        self._undo: dict[SetupStep, Callable[[], object]] = {
+            SetupStep.officers: self.officers.pop,
+            SetupStep.murders: self.murders.pop,
+            SetupStep.hideout: partial(setattr, self, "hideout", None),
+            SetupStep.time: partial(setattr, self, "timeOfCrime", None),
+        }
 
     @property
     def step(self) -> SetupStep:
-        if len(self.officers) < 5:
+        if len(self.officers) < len(OFFICERS):
             return SetupStep.officers
         if len(self.murders) < self.rules.murderCount():
             return SetupStep.murders
@@ -33,17 +49,18 @@ class SetupDraft:
         return SetupStep.confirm
 
     def prompt(self) -> str:
-        step = self.step
-        if step == SetupStep.officers:
-            return f"Click officer {len(self.officers) + 1}'s crossing"
-        if step == SetupStep.murders:
-            n = self.rules.murderCount()
-            return "Click the murder spot" if n == 1 else f"Click murder spot {len(self.murders) + 1} of {n}"
-        if step == SetupStep.hideout:
-            return "Click Jack's hideout (only you see it)"
-        if step == SetupStep.time:
-            return "Pick the Time of the Crime"
-        return "Confirm the setup"
+        prompts = {
+            SetupStep.officers: lambda: f"Click officer {len(self.officers) + 1}'s crossing",
+            SetupStep.murders: self._murderPrompt,
+            SetupStep.hideout: lambda: "Click Jack's hideout (only you see it)",
+            SetupStep.time: lambda: "Pick the Time of the Crime",
+            SetupStep.confirm: lambda: "Confirm the setup",
+        }
+        return prompts[self.step]()
+
+    def _murderPrompt(self) -> str:
+        count = self.rules.murderCount()
+        return "Click the murder spot" if count == 1 else f"Click murder spot {len(self.murders) + 1} of {count}"
 
     @property
     def picksTime(self) -> bool:
@@ -52,29 +69,19 @@ class SetupDraft:
 
     def candidates(self) -> list[PoliceLocation] | list[JackLocation]:
         """The board locations the current step can take."""
-        step = self.step
-        if step == SetupStep.officers:
-            allowed = [c for c in self.rules.policeCrossings() if c not in self.officers]
-            prior = self.rules.priorPolice()
-            if prior and sum(1 for c in self.officers if c not in prior) >= 2:  # G7: at most two new
-                allowed = [c for c in allowed if c in prior]
-            return allowed
-        if step == SetupStep.murders:
-            return [s for s in self.rules.murderSpots() if s not in self.murders]
-        if step == SetupStep.hideout:
-            return self.rules.hideouts()
-        return []
+        candidates = self._candidates.get(self.step)
+        return candidates() if candidates is not None else []
 
-    def pick(self, loc: PoliceLocation | JackLocation) -> bool:
+    def pick(self, loc: BoardLocation) -> bool:
         """Take a clicked location for the current step; False if it can't take it."""
         if loc not in self.candidates():
             return False
         step = self.step
         if isinstance(loc, PoliceLocation):  # the officers' step: they stand on crossings
             self.officers.append(loc)
-        elif step == SetupStep.murders:
+        elif isinstance(loc, JackLocation) and step == SetupStep.murders:
             self.murders.append(loc)
-        else:
+        elif isinstance(loc, JackLocation):
             self.hideout = loc
         self.history.append(step)
         return True
@@ -88,15 +95,7 @@ class SetupDraft:
     def undo(self):
         if not self.history:
             return
-        step = self.history.pop()
-        if step == SetupStep.officers:
-            self.officers.pop()
-        elif step == SetupStep.murders:
-            self.murders.pop()
-        elif step == SetupStep.hideout:
-            self.hideout = None
-        else:
-            self.timeOfCrime = None
+        self._undo[self.history.pop()]()
 
     def toSetup(self) -> NightSetup:
         if self.timeOfCrime is None:

@@ -1,18 +1,16 @@
-import random
-
 from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.components.graph.board_loader import loadBoard
-from whitechapel.env.components.track.actor_type import OFFICERS
+from whitechapel.env.components.track.actor_type import officersBefore
 from whitechapel.env.rl.game_facts import activeActor, officerCrossing
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
 from whitechapel.env.rl.policies.game_view import GameView
+from whitechapel.env.rl.policies.police.scripted_police import ScriptedPolice
 from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.side import Side
 
 
 @POLICIES.register(Side.police, "heuristic")
-class HeuristicPolice(ScriptedPolicy[GameView]):
+class HeuristicPolice(ScriptedPolice):
     """Plays from the belief, as the police may.
 
     Move: officers in order, each to the legal crossing with the most location
@@ -24,37 +22,26 @@ class HeuristicPolice(ScriptedPolicy[GameView]):
     reads = frozenset({BELIEF})
     arrestAt = 0.3
 
-    def __init__(self, side: Side = Side.police):
-        super().__init__(side)
+    def move(self, env: GameView, moves: list[int]) -> int:
+        """To the crossing watching the most belief that earlier officers don't."""
+        belief, cs, target = (
+            env.game.trackingFacade.belief.locationBelief(),
+            loadBoard().crossingSpots,
+            env.encoding.police.target,
+        )
+        before = officersBefore(activeActor(env.game).actorType)
+        covered = {s for officer in before for s in cs[officerCrossing(env.game, officer)]}
+        return max(moves, key=lambda a: sum(belief[s] for s in cs[target(a)] if s not in covered))
 
-    def act(self, env: GameView, rng: random.Random) -> int:
-        legal = env.legalActions()
-        enc, tf = env.encoding, env.game.trackingFacade
-        bt = tf.belief
-        belief = bt.locationBelief()
-        cs = loadBoard().crossingSpots
-        rng.shuffle(legal)  # random among equals
-
-        def ofKind(kind: PoliceActionKind) -> list[int]:
-            return [a for a in legal if enc.police.kind(a) == kind]
-
-        def beliefAt(a: int) -> float:
-            return belief[enc.police.target(a)]
-
-        moves = ofKind(PoliceActionKind.move)
-        if moves:
-            active = activeActor(env.game).actorType
-            before = OFFICERS[: OFFICERS.index(active)] if active in OFFICERS else []
-            covered = {s for officer in before for s in cs[officerCrossing(env.game, officer)]}
-            return max(moves, key=lambda a: sum(belief[s] for s in cs[enc.police.target(a)] if s not in covered))
-
-        arrests = ofKind(PoliceActionKind.arrest)
-        if arrests:
-            best = max(arrests, key=beliefAt)
-            if beliefAt(best) >= self.arrestAt:
-                return best
-        searches = ofKind(PoliceActionKind.search)
+    def clue(self, env: GameView, byKind: dict[PoliceActionKind, list[int]], legal: list[int]) -> int:
+        """Arrest where Jack likely is, if likely enough; else search where he likely passed."""
+        belief, target = env.game.trackingFacade.belief, env.encoding.police.target
+        location = belief.locationBelief()
+        arrests, searches = byKind[PoliceActionKind.arrest], byKind[PoliceActionKind.search]
+        best = max(arrests, key=lambda a: location[target(a)]) if arrests else None
+        if best is not None and location[target(best)] >= self.arrestAt:
+            return best
         if searches:
-            visited = bt.visitedShare()
-            return max(searches, key=lambda a: visited[enc.police.target(a)])
-        return max(arrests, key=beliefAt) if arrests else legal[0]
+            visited = belief.visitedShare()
+            return max(searches, key=lambda a: visited[target(a)])
+        return best if best is not None else legal[0]

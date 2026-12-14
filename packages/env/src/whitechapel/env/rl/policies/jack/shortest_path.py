@@ -1,11 +1,11 @@
 import random
 
 from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.rl.actions.jack_actions import JACK_MOVE_KINDS
 from whitechapel.env.rl.game_facts import hideoutSpot
 from whitechapel.env.rl.policies.game_view import GameView
+from whitechapel.env.rl.policies.jack.scripted_jack import ScriptedJack
 from whitechapel.env.rl.side import Side
 
 
@@ -20,17 +20,9 @@ def homeward(env: GameView, rng: random.Random, legal: list[int]) -> int:
 
 
 @POLICIES.register(Side.jack, "shortest_path")
-class ShortestPathJack(ScriptedPolicy[GameView]):
+class ShortestPathJack(ScriptedJack):
     """Heads straight home by normal moves (alley/coach only when no normal move
     gets closer) and declares the moment he can."""
 
-    def __init__(self, side: Side = Side.jack):
-        super().__init__(side)
-
-    def act(self, env: GameView, rng: random.Random) -> int:
-        legal = env.legalActions()
-        if env.encoding.jack.declare in legal:
-            return env.encoding.jack.declare
-        if not any(env.encoding.jack.isMove(a) for a in legal):
-            return rng.choice(legal)
+    def chooseMove(self, env: GameView, rng: random.Random, moves: list[int], legal: list[int]) -> int:
         return homeward(env, rng, legal)

@@ -2,7 +2,7 @@ import numpy as np
 from gymnasium import spaces
 
 from whitechapel.core.observation_keys import PRIVILEGED
-from whitechapel.env.components.track.actor_type import OFFICERS
+from whitechapel.env.components.track.actor_type import OFFICERS, ActorType, officersBefore
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.components.track.nights import NIGHTS
 from whitechapel.env.components.track.tracking_facade import TrackingFacade
@@ -81,7 +81,7 @@ class PoliceObservation:
             axis=1,
         )
         activeHere = common.officers[:, active] if active >= 0 else np.zeros(board.crossingCount, np.float32)
-        moved = self._movedThisTurn(tf, phase, active)
+        moved = self._movedThisTurn(tf, phase, activeActor(game).actorType)
         return {
             "spots": spots,
             # the columns of POLICE_CROSSING_FEATURES
@@ -95,11 +95,11 @@ class PoliceObservation:
             PRIVILEGED: self._privileged(tf),
         }
 
-    def _movedThisTurn(self, tf: TrackingFacade, phase: TurnPhase, active: int) -> np.ndarray:
+    def _movedThisTurn(self, tf: TrackingFacade, phase: TurnPhase, active: ActorType) -> np.ndarray:
         """Per crossing, whether an officer who has moved this turn stands on it:
         while moving, the officers before the active one (they move in order
         1..5); after the moves, all of them."""
-        done = OFFICERS[:active] if phase is TurnPhase.policeMove else OFFICERS
+        done = officersBefore(active) if phase is TurnPhase.policeMove else OFFICERS
         positions = tf.policePositions()
         moved = np.zeros(self.board.crossingCount, np.float32)
         moved[[positions[officer].idx for officer in done if officer in positions]] = 1

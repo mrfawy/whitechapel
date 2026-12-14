@@ -1,17 +1,15 @@
-import random
-
 from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.rl.game_facts import activeActor
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
 from whitechapel.env.rl.policies.game_view import GameView
+from whitechapel.env.rl.policies.police.scripted_police import ScriptedPolice
 from whitechapel.env.rl.side import Side
 
 
 @POLICIES.register(Side.police, "cheater")
-class CheaterPolice(ScriptedPolicy[GameView]):
+class CheaterPolice(ScriptedPolice):
     """A benchmark, never a player: police that know what the police can't,
     Jack's spot and his hideout. A league names it as the police's benchmark
     (never in their pool): the upper line its police are measured against, how
@@ -25,34 +23,28 @@ class CheaterPolice(ScriptedPolicy[GameView]):
     cut him off. Clues: arrest Jack when an officer is next to him, never an
     empty spot; otherwise search the adjacent spot nearest to him."""
 
-    def __init__(self, side: Side = Side.police):
-        super().__init__(side)
+    def move(self, env: GameView, moves: list[int]) -> int:
+        """To the crossing nearest the officer's post on Jack's way home."""
+        known = _jackAndHome(env)
+        if known is None:  # before Jack has chosen: no knowledge to use
+            return moves[0]
+        post, target = self._post(env, *known), env.encoding.police.target
+        return min(moves, key=lambda a: loadBoard().crossingDistances[target(a), post])
 
-    def act(self, env: GameView, rng: random.Random) -> int:
-        legal = env.legalActions()
-        enc, tf = env.encoding, env.game.trackingFacade
-        rng.shuffle(legal)  # random among equals
-        jackLoc, goal = tf.getJackLoc(), tf.getJackGoal()
-        if jackLoc is None or goal is None:  # before Jack has chosen: no knowledge to use
-            return next((a for a in legal if enc.police.kind(a) != PoliceActionKind.arrest), legal[0])
-        jack, home = jackLoc.idx, goal.idx
-        dist = loadBoard().spotDistances
-
-        def ofKind(kind: PoliceActionKind) -> list[int]:
-            return [a for a in legal if enc.police.kind(a) == kind]
-
-        moves = ofKind(PoliceActionKind.move)
-        if moves:
-            post = self._post(env, jack, home)
-            toSpot = loadBoard().crossingDistances
-            return min(moves, key=lambda a: toSpot[enc.police.target(a), post])
-        arrests = [a for a in ofKind(PoliceActionKind.arrest) if enc.police.target(a) == jack]
+    def clue(self, env: GameView, byKind: dict[PoliceActionKind, list[int]], legal: list[int]) -> int:
+        """Arrest Jack when next to him, never an empty spot; else search nearest him."""
+        searches, target = byKind[PoliceActionKind.search], env.encoding.police.target
+        fallback = searches[0] if searches else legal[0]  # anything but a wasted arrest
+        known = _jackAndHome(env)
+        if known is None:
+            return fallback
+        jack = known[0]
+        arrests = [a for a in byKind[PoliceActionKind.arrest] if target(a) == jack]
         if arrests:
             return arrests[0]
-        searches = ofKind(PoliceActionKind.search)
         if searches:
-            return min(searches, key=lambda a: dist[enc.police.target(a), jack])
-        return next((a for a in legal if enc.police.kind(a) != PoliceActionKind.arrest), legal[0])
+            return min(searches, key=lambda a: loadBoard().spotDistances[target(a), jack])
+        return fallback
 
     @staticmethod
     def _post(env: GameView, jack: int, home: int) -> int:
@@ -66,3 +58,10 @@ class CheaterPolice(ScriptedPolicy[GameView]):
         active = activeActor(env.game).actorType
         rank = OFFICERS.index(active) if active in OFFICERS else 0
         return way[round(rank * (len(way) - 1) / (len(OFFICERS) - 1))]
+
+
+def _jackAndHome(env: GameView) -> tuple[int, int] | None:
+    """Jack's spot and his hideout (what the police can't know); None before he has both."""
+    tf = env.game.trackingFacade
+    jack, goal = tf.getJackLoc(), tf.getJackGoal()
+    return None if jack is None or goal is None else (jack.idx, goal.idx)

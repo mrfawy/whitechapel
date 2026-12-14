@@ -14,3 +14,8 @@ class ActorType(str, Enum):
 
 # the five officers, in the order they act (1 to 5)
 OFFICERS = (ActorType.police_1, ActorType.police_2, ActorType.police_3, ActorType.police_4, ActorType.police_5)
+
+
+def officersBefore(actor: ActorType) -> tuple[ActorType, ...]:
+    """The officers who act before this one in a turn (none before officer 1, and none for Jack)."""
+    return OFFICERS[: OFFICERS.index(actor)] if actor in OFFICERS else ()

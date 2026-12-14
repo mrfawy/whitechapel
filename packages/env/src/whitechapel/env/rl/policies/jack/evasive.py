@@ -1,17 +1,17 @@
 import random
 
 from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.rl.game_facts import hideoutSpot, jackSpot
 from whitechapel.env.rl.policies import board
 from whitechapel.env.rl.policies.game_view import GameView
+from whitechapel.env.rl.policies.jack.scripted_jack import ScriptedJack
 from whitechapel.env.rl.side import Side
 
 
 @POLICIES.register(Side.jack, "evasive")
-class EvasiveJack(ScriptedPolicy[GameView]):
+class EvasiveJack(ScriptedJack):
     """Only moves that keep his hideout reachable in time. Among those he keeps
     away from officers and tonight's clues, and heads home harder as his spare
     moves run out; coach/alley only with an officer next to him. Declares on
@@ -20,18 +20,10 @@ class EvasiveJack(ScriptedPolicy[GameView]):
     dangerCap = 4  # officer distance beyond this counts as safe
     cluePenalty = 0.5  # avoid revealed clues
     tokenPenalty = 0.2  # save coach/alley tokens
+    homeUrgency = 4  # how much harder he heads home as his spare moves run out
 
-    def __init__(self, side: Side = Side.jack):
-        super().__init__(side)
-
-    def act(self, env: GameView, rng: random.Random) -> int:
-        legal = env.legalActions()
+    def chooseMove(self, env: GameView, rng: random.Random, moves: list[int], legal: list[int]) -> int:
         enc, tf = env.encoding, env.game.trackingFacade
-        if enc.jack.declare in legal:
-            return enc.jack.declare
-        moves = [a for a in legal if enc.jack.isMove(a)]
-        if not moves:
-            return rng.choice(legal)
         dist = loadBoard().spotDistances
         here, home = jackSpot(env.game), hideoutSpot(env.game)
         left = board.movesLeftAfterThis(env)
@@ -45,7 +37,7 @@ class EvasiveJack(ScriptedPolicy[GameView]):
             # tokens only when cornered
             inTime = [a for a in inTime if enc.jack.moveKind(a) == MoveKind.normal] or inTime
         slack = max(left - int(dist[here, home]), 0)
-        w = 1 + 4 / (1 + slack)  # head home harder as the spare moves run out
+        w = 1 + self.homeUrgency / (1 + slack)  # head home harder as the spare moves run out
         clues = {loc.idx for loc in tf.publicRecord.cluesTonight}
 
         def score(a: int) -> float:

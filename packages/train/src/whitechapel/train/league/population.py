@@ -11,7 +11,7 @@ from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.learner_slot import LearnerSlot
 from whitechapel.train.league.meta_game import MetaGame
-from whitechapel.train.league.models import BestResponse, PlayerKind, Role
+from whitechapel.train.league.models import BestResponse, Player, PlayerKind, Role
 from whitechapel.train.league.pruning import pruned
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.policy_maker import PolicyMaker
@@ -119,9 +119,7 @@ class Population:
         `pruneAfter` generations; never a bot, an import, the latest main or
         either exploiter's latest snapshot."""
         networks = [p for p in self.registry.population.players(side) if p.kind == PlayerKind.network]
-        latest = (self.registry.population.latestChampion(side, role) for role in Role)
-        poolNetworks = (p for p in networks if p.role is None)  # the pool's checkpoints: never pruned
-        protected = {p.id for p in latest if p is not None} | {p.id for p in poolNetworks}
+        protected = self._protected(side, networks)
         sideEquilibrium = equilibrium.of(side)
         recent = [
             self.registry.generations.startMix(g) for g in range(generation, generation - self.config.pruneAfter, -1)
@@ -130,3 +128,9 @@ class Population:
             self.registry.population.retire(p.id)
             rating, weight = sideEquilibrium.ratings[p.id], sideEquilibrium.weights[p.id]
             log.info(f"  pruned {p.name} (rating {rating:.0%}, weight {weight:.0%})")
+
+    def _protected(self, side: Side, networks: list[Player]) -> set[int]:
+        """The side's networks never pruned: the pool's checkpoints and each role's latest snapshot."""
+        latest = (self.registry.population.latestChampion(side, role) for role in Role)
+        poolNetworks = (p for p in networks if p.role is None)
+        return {p.id for p in latest if p is not None} | {p.id for p in poolNetworks}

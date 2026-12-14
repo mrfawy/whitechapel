@@ -1,7 +1,7 @@
 """One pool of worker processes for the trainer's independent jobs: matches and training runs."""
 
 import multiprocessing
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import Future, ProcessPoolExecutor, as_completed
 from typing import TypeVar
 
@@ -21,6 +21,13 @@ def inWorkers(
         for job in jobs:
             yield job, work(job)
         return
+    yield from _inPool(work, jobs, workers, initializer)
+
+
+def _inPool(
+    work: Callable[[J], R], jobs: list[J], workers: int, initializer: Callable[[], None]
+) -> Iterator[tuple[J, R]]:
+    """inWorkers in spawned worker processes."""
     context = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(min(workers, len(jobs)), mp_context=context, initializer=initializer) as pool:
         futures: dict[Future[R], J] = {pool.submit(work, job): job for job in jobs}
@@ -33,7 +40,11 @@ def inWorkers(
                 yield futures[future], future.result()
             elif failure is None:
                 failure = error
-                for other in futures:
-                    other.cancel()  # those not started yet
+                _cancelAll(futures)  # those not started yet
         if failure is not None:
             raise failure
+
+
+def _cancelAll(futures: Iterable[Future]) -> None:
+    for future in futures:
+        future.cancel()

@@ -48,11 +48,9 @@ class LeagueCurves:
             if point.games:  # the fixed pool: the other side's pool
                 w.add_scalar(f"strength/{side.value}_main", point.rate, g)
             self._exploiters(registry, g, side)
-        found = [gain for gain in exploits.values() if gain is not None]
-        if len(found) == 2:  # NashConv: both best responses' gains (the mains' without league exploiters)
-            w.add_scalar("psro/nash_conv", sum(found), g)
-        elif gains:
-            w.add_scalar("psro/nash_conv", sum(gains.values()), g)
+        nashConv = _nashConv(gains, exploits)
+        if nashConv is not None:
+            w.add_scalar("psro/nash_conv", nashConv, g)
         if self.plots:  # TensorBoard's images, a slider per generation
             for name, figure in progressFigures(self.game, registry).items():
                 w.add_figure(f"progress/{name}", figure, g)
@@ -123,3 +121,11 @@ class LeagueCurves:
         if champion is None:
             raise ValueError(f"no {side.value} {role.value} has joined yet")
         return champion
+
+
+def _nashConv(gains: dict[Side, float], exploits: dict[Side, float | None]) -> float | None:
+    """NashConv: both league exploiters' gains, both best responses' (the mains' without league exploiters)."""
+    found = [gain for gain in exploits.values() if gain is not None]
+    if len(found) == 2:
+        return sum(found)
+    return sum(gains.values()) if gains else None

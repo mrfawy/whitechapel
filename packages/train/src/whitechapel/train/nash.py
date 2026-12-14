@@ -13,11 +13,12 @@ from scipy.optimize import linprog
 
 
 def solve(wins: ArrayLike) -> tuple[np.ndarray, np.ndarray, float]:
-    """(the rows' mix, the columns' mix, the game's value)."""
+    """(the rows' mix, the columns' mix, the game's value, a win rate in [0, 1]:
+    the solver's 0 can come out as -0)."""
     wins = np.asarray(wins, dtype=float)
     rows, value = _maximinMix(wins)
     columns, _ = _maximinMix(1.0 - wins.T)  # the columns maximise their own win rate
-    return rows, columns, value
+    return rows, columns, min(1.0, max(0.0, value))
 
 
 def _maximinMix(payoff: np.ndarray) -> tuple[np.ndarray, float]:

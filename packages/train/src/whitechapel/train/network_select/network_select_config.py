@@ -46,6 +46,11 @@ class NetworkSelectConfig:
     learningRate: float = option(default=PPOConfig().learningRate, helpText="PPO's step size")
 
     def __post_init__(self):
+        self._checkCandidates()
+        self._checkSettings()
+
+    def _checkCandidates(self) -> None:
+        """Candidates on both sides, each of a side of the game, each id once."""
         for side in self.sides:
             if not self.of(side):
                 raise ValueError(f"a network selection needs {side.value} candidates")
@@ -55,6 +60,9 @@ class NetworkSelectConfig:
         ids = [candidate.id for candidate in self.candidates]
         if len(set(ids)) != len(ids):
             raise ValueError(f"a candidate id is used twice: {', '.join(ids)}")
+
+    def _checkSettings(self) -> None:
+        """A share for epsilon, counts of at least 1, and no negative round settings."""
         if not 0.0 <= self.epsilon <= 1.0:
             raise ValueError(f"epsilon is a share, from 0 to 1, not {self.epsilon}")
         counts = (self.games, self.budget, self.finalists, self.dropAfter, self.stableRounds, self.envs, self.parallel)

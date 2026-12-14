@@ -21,8 +21,9 @@ from whitechapel.train.network_select.__main__ import configOf, parseArgs
 from whitechapel.train.network_select.candidate_grid import candidateGrid
 from whitechapel.train.network_select.network_select import NetworkSelect
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
-from whitechapel.train.network_select.network_select_report import meanOf
+from whitechapel.train.network_select.report_cells import meanOf
 from whitechapel.train.network_select.round_record import RoundRecord
+from whitechapel.train.network_select.selection_workers import SelectionWorkers
 from whitechapel.train.network_select.training_record import TrainingRecord
 from whitechapel.train.side_roles import SideRoles
 from whitechapel.train.tally import Tally
@@ -118,9 +119,8 @@ def makePolicy(side, spec):
 
 def selection(tmp_path, trainer=None, matches=None, **overrides):
     fakes = SimpleNamespace(imitator=FakeImitator(), trainer=trainer or FakeTrainer(), matches=matches or FakeMatches())
-    run = NetworkSelect(
-        config(**overrides), GAME, fakes.imitator, fakes.trainer, fakes.matches, makePolicy, root=tmp_path
-    )
+    workers = SelectionWorkers(fakes.imitator, fakes.trainer, fakes.matches, makePolicy)
+    run = NetworkSelect(config(**overrides), GAME, workers, root=tmp_path)
     return run, fakes
 
 

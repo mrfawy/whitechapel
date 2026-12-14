@@ -15,6 +15,7 @@ from whitechapel.core.metrics import WIN
 from whitechapel.train import nash, parallel_runs, paths
 from whitechapel.train.curriculum.stages import warmUpStage
 from whitechapel.train.imitation.imitation_stage import ImitationStage
+from whitechapel.train.imitation.imitation_task import ImitationTask
 from whitechapel.train.imitation.shared_demonstrations import SharedDemonstrations
 from whitechapel.train.matches.match_job import MatchJob
 from whitechapel.train.network_select.candidate import Candidate
@@ -116,7 +117,9 @@ class NetworkSelect:
             return CopyRecord.load(record)
         log.info(f"{candidate.id} ({candidate.network.name}): the warm-up copy")
         started = time.time()
-        result = self.imitator(self.game, stage, candidate.side, candidate.network, self.config.seed, out)
+        result = self.imitator(
+            self.game, ImitationTask(stage, candidate.side, candidate.network, self.config.seed), out
+        )
         checkpoint = Checkpoint.load(out)
         weights = sum(t.numel() for t in [*checkpoint.actor.values(), *checkpoint.critic.values()])
         copied = CopyRecord(

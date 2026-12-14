@@ -36,9 +36,9 @@ class FakeImitator:
     def __init__(self):
         self.calls = []
 
-    def __call__(self, game, stage, side, network, seed, out):
-        self.calls.append(SimpleNamespace(stage=stage, side=side, network=network, seed=seed))
-        Checkpoint.new(game, side, network, {}).save(out)
+    def __call__(self, game, task, out):
+        self.calls.append(SimpleNamespace(stage=task.stage, side=task.side, network=task.network, seed=task.seed))
+        Checkpoint.new(game, task.side, task.network, {}).save(out)
         return ImitationResult(rate=0.8, teacherRate=0.85, agreement=0.55, passShare=0.8)
 
 

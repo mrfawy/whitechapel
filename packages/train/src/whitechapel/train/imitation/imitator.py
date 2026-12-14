@@ -1,18 +1,14 @@
 from pathlib import Path
 from typing import Protocol
 
-from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.game import Game
-from whitechapel.core.side import Side
 from whitechapel.train.imitation.imitation_result import ImitationResult
-from whitechapel.train.imitation.imitation_stage import ImitationStage
+from whitechapel.train.imitation.imitation_task import ImitationTask
 
 
 class Imitator(Protocol):
-    """What trains a curriculum's imitation stage for `side` of `game`:
+    """What makes a network copy a teacher in `game` (an ImitationTask):
     train.imitation.imitate.run, or a stand-in in tests. It saves the new
     network (a checkpoint) at `out`."""
 
-    def __call__(
-        self, game: Game, stage: ImitationStage, side: Side, network: NetworkSpec, seed: int, out: Path, /
-    ) -> ImitationResult: ...
+    def __call__(self, game: Game, task: ImitationTask, out: Path, /) -> ImitationResult: ...

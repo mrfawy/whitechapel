@@ -21,6 +21,7 @@ from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
+from whitechapel.env.fsm.turn_phase import TurnPhase
 from whitechapel.env.game import Game
 from whitechapel.env.rl.encoding import Encoding
 from whitechapel.env.rl.side import Side
@@ -34,7 +35,7 @@ def act(game: Game, cmd):
     game.fsm.processCmd(cmd, actingActor(game.trackingFacade))
 
 
-def setupFor(game: Game, timeOfCrime: int = 3, hideout: bool = True) -> NightSetup:
+def setupFor(game: Game, *, timeOfCrime: int = 3, hideout: bool = True) -> NightSetup:
     """A legal setup for the night the game waits on."""
     hell = game.fsm.currentState
     assert isinstance(hell, Hell)
@@ -45,16 +46,16 @@ def setupFor(game: Game, timeOfCrime: int = 3, hideout: bool = True) -> NightSet
     return NightSetup(police=tuple(police), murders=tuple(murders), timeOfCrime=timeOfCrime, hideout=home)
 
 
-def playPoliceTurn(game: Game, clue: bool = False):
+def playPoliceTurn(game: Game, *, clue: bool = False):
     """Every officer stays put and searches (with a reported Jack: the given result)."""
     tf = game.trackingFacade
     for _ in steps():
-        if not (isinstance(game.fsm.currentState, HuntingTheMonster)):
+        if game.phase() is not TurnPhase.policeMove:
             break
         here = present(tf.getPoliceLocation(activeActor(tf)))
         act(game, MovePolice(activeActor(tf), here))
     for _ in steps():
-        if not (isinstance(game.fsm.currentState, CluesAndSuspicion)):
+        if game.phase() not in (TurnPhase.policeClues, TurnPhase.policeSearching):
             break
         cmd = next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if isinstance(c, PoliceSearch))
         if game.mode.jackReported:
@@ -222,7 +223,7 @@ def test_searches_and_arrests_take_the_reported_result():
     tf = game.trackingFacade
     act(game, ReportJackMove(MoveKind.normal))
     for _ in steps():
-        if not (isinstance(game.fsm.currentState, HuntingTheMonster)):
+        if game.phase() is not TurnPhase.policeMove:
             break
         officer = activeActor(tf)
         act(game, MovePolice(officer, present(tf.getPoliceLocation(officer))))
@@ -244,7 +245,7 @@ def test_a_reported_arrest_ends_the_game():
     tf = game.trackingFacade
     act(game, ReportJackMove(MoveKind.normal))
     for _ in steps():
-        if not (isinstance(game.fsm.currentState, HuntingTheMonster)):
+        if game.phase() is not TurnPhase.policeMove:
             break
         officer = activeActor(tf)
         act(game, MovePolice(officer, present(tf.getPoliceLocation(officer))))

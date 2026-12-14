@@ -4,6 +4,7 @@ an entered setup so every position is known."""
 
 import pytest
 
+from packages.env.tests.blocked_spot import blockedSpot
 from whitechapel.core.testing.bounded import steps
 from whitechapel.core.testing.present import present
 from whitechapel.env.commands.game_commands import NightSetup
@@ -66,18 +67,12 @@ def stayPut(game: Game):
 @pytest.mark.parametrize("timeOfCrime", [1, 2, 3, 4, 5])
 def test_the_time_of_the_crime_gives_jack_15_to_19_moves(timeOfCrime):  # G5 [13]
     game = Game(mode=ENTERED)
-    act(game, setupFor(game, timeOfCrime))
+    act(game, setupFor(game, timeOfCrime=timeOfCrime))
     assert game.trackingFacade.movesLeft() == 14 + timeOfCrime
 
 
 def test_officers_on_every_crossing_around_jack_block_his_normal_moves(engine, ee, gf, tf, fsm):  # [15]
-    # a spot whose surrounding crossings five officers can cover
-    jack = next(
-        s
-        for s in gf.getAllSpots()
-        if len({c for t in gf.getAdjSpots(s) for c in gf.getAllCrossings() if s in gf.adjSpots(c)}) <= 5
-    )
-    around = [c for c in gf.getAllCrossings() if jack in gf.adjSpots(c)]
+    jack, around = blockedSpot(gf)  # a spot whose surrounding crossings five officers can cover
     emit(ee, JackKilled(at=jack))
     emit(ee, JackSelectedHideout(at=gf.getPossibleHideouts()[0]))
     engine.placeOfficers(around)

@@ -165,7 +165,8 @@ class BeliefTracker:
         support = np.zeros(self.spotCount, dtype=bool)
         for u in np.flatnonzero(self.support):
             support[self._destinations(int(u), step, police, prev=-1)] = True
-        self.support = support
+        if support.any():  # a move nowhere in it could make is left out, as the filter leaves it out
+            self.support = support
         self._apply(MoveObs(step, police, movesLeftAfter))
 
     def onClueFound(self, ev: ClueFound):

@@ -5,6 +5,7 @@ from typing import TypeVar
 
 import numpy as np
 
+from packages.env.tests.blocked_spot import blockedSpot
 from packages.env.tests.engine import Engine
 from whitechapel.env.commands.command import Command
 from whitechapel.env.commands.jack_commands import MoveJackAlley, MoveJackCoach, MoveJackNormal
@@ -27,10 +28,15 @@ JACK = Actor(actorType=ActorType.jack)
 C = TypeVar("C", bound=Command)
 
 
-def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4):
-    """Jack's turn on a fresh engine: his murder at `start`, these tokens, his pawn at `killAt`."""
+def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4, *, cutOff=False):
+    """Jack's turn on a fresh engine: his murder at `start` (or, cut off, on a
+    spot the five officers surround), these tokens, his pawn at `killAt`."""
     engine = Engine.new()
     ee, gf, tf, s = engine.ee, engine.gf, engine.tf, engine.fsm
+    if cutOff:
+        spot, around = blockedSpot(gf)
+        start = spot.id
+        engine.placeOfficers(around)
     emit(ee, JackSelectedHideout(at=gf.spot(hideout)))
     emit(ee, CoachMovesIdentified(coach))
     emit(ee, AlleyMovesIdentified(alley))
@@ -53,11 +59,11 @@ def test_tokens_per_night_follow_the_rulebook(ee, gf, tf):
         assert rules.doubleEvent == (night == 2)
 
 
-def test_coach_passes_police_takes_two_legs_and_one_token(everyCrossingHeld):
-    ee, gf, tf, s = jackTurn()
+def test_coach_passes_police_takes_two_legs_and_one_token():
+    ee, gf, tf, s = jackTurn(cutOff=True)
     start = tf.getJackLoc()
     cmds = s.getAvailableCommands(JACK)
-    assert of(cmds, MoveJackNormal) == []  # every crossing is held by police
+    assert of(cmds, MoveJackNormal) == []  # the officers around him block every street
     legs1 = of(cmds, MoveJackCoach)
     assert legs1, "the coach ignores police"
     move0 = tf.getMove()
@@ -120,4 +126,4 @@ def test_double_event_two_crime_scenes_police_first(ee, gf, tf, fsm):
     assert isinstance(s.currentState, HuntingTheMonster)  # the detectives act first
     bt = tf.belief
     assert set(np.flatnonzero(bt.locationBelief())) == {first.idx, second.idx}
-    assert bt.particles.visited[:, [first.idx, second.idx]].all()
+    assert (bt.visitedShare()[[first.idx, second.idx]] == 1).all()  # every route visited both

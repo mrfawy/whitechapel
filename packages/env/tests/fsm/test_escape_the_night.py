@@ -2,6 +2,7 @@
 
 import random
 
+from packages.env.tests.blocked_spot import blockedSpot
 from whitechapel.env.commands.jack_commands import DeclareEscape, MoveJackNormal
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
@@ -53,19 +54,25 @@ def test_declaring_escape_starts_the_next_night_until_the_last(engine, ee, gf, t
             assert isinstance(fsm.currentState, GameEndState) and fsm.currentState.end.jackWon
 
 
-def test_legal_move_query_never_changes_the_game(engine, ee, gf, fsm, everyCrossingHeld):  # S1
-    emit(ee, JackSelectedHideout(at=gf.spot("n83")))
-    emit(ee, JackPlaced(gf.spot("n71")))
+def jackCutOff(engine) -> None:
+    """Jack on a spot the five officers cut off, with no coach or alley left: no legal move."""
+    spot, around = blockedSpot(engine.gf)
+    emit(engine.ee, JackSelectedHideout(at=engine.gf.spot("n83")))
+    emit(engine.ee, JackPlaced(spot))
+    engine.placeOfficers(around)
+
+
+def test_legal_move_query_never_changes_the_game(engine, fsm):  # S1
+    jackCutOff(engine)
     state = escape(engine)
     fsm.currentState = state  # inspect the state without entering it
-    emit(ee, ActorActivated(ActorType.jack))
-    assert state.getAvailableCommands(JACK) == []  # police on every crossing: no legal move
+    emit(engine.ee, ActorActivated(ActorType.jack))
+    assert state.getAvailableCommands(JACK) == []  # cut off, no tokens: no legal move
     assert fsm.currentState is state  # asking did not end the game
 
 
-def test_no_legal_move_at_turn_start_ends_the_game(engine, ee, gf, fsm, everyCrossingHeld):  # S1
-    emit(ee, JackSelectedHideout(at=gf.spot("n83")))
-    emit(ee, JackPlaced(gf.spot("n71")))
+def test_no_legal_move_at_turn_start_ends_the_game(engine, fsm):  # S1
+    jackCutOff(engine)
     fsm.switchToState(escape(engine))
     assert isinstance(fsm.currentState, GameEndState)
     assert fsm.currentState.end is GameEnd.jackStuck

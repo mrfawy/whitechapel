@@ -75,7 +75,7 @@ def test_police_block_moves(gf):
     ee, _, bt = make(gf, FakeMoveContext(everyCrossing))
     kill(ee, gf)
     move(ee)  # police on every crossing: Jack can't go anywhere
-    assert bt.particles is not None  # nothing consistent: filter skipped, not crashed
+    assert bt.locationBelief().sum() == pytest.approx(1.0)  # nothing consistent: the filter skipped, not crashed
     assert bt.depletions() == 1
 
 
@@ -117,7 +117,7 @@ def test_clue_keeps_only_paths_through_it(gf):
     emit(ee, ClueFound(x))
     # after a single move, a clue at x means Jack is at x
     assert bt.locationBelief()[x.idx] >= 1 - BeliefSettings().supportMix
-    assert all(present(bt.particles).visited[:, x.idx])
+    assert bt.visitedShare()[x.idx] == 1  # every route went through x
 
 
 def test_hideout_belief_starts_uniform_over_unmarked(gf):

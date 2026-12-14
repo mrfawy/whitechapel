@@ -2,13 +2,14 @@
 
 import random
 
+from packages.env.tests.jack_moves import headHome
 from whitechapel.core.testing.bounded import steps
-from whitechapel.env.commands.jack_commands import DeclareEscape, SkipDeclare
+from whitechapel.env.commands.command import Command
+from whitechapel.env.commands.jack_commands import JackMove, SkipDeclare
 from whitechapel.env.commands.police_commands import MovePolice, PoliceSearch
-from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_end_state import GameEndState
-from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
+from whitechapel.env.fsm.turn_phase import TurnPhase
 from whitechapel.env.game import Game
 from whitechapel.env.testing.actors import activeActor
 
@@ -25,17 +26,25 @@ def play(game: Game, jackPolicy):
             break
         actor = activeActor(tf)
         cmds = game.fsm.getAvailableCommands(actor)
-        if actor.actorType == ActorType.jack:
-            cmd = jackPolicy(game, cmds)
-            if hasattr(cmd, "to"):  # a move (not a declare decision)
-                movesPerNight[tf.getNight()] = movesPerNight.get(tf.getNight(), 0) + 1
-        elif isinstance(game.fsm.currentState, HuntingTheMonster):
-            here = tf.getPoliceLocation(actor)
-            cmd = next(c for c in cmds if isinstance(c, MovePolice) and c.to == here)
-        else:
-            cmd = next(c for c in cmds if isinstance(c, PoliceSearch))
+        police = POLICE.get(game.phase())
+        cmd = police(game, cmds) if police is not None else jackPolicy(game, cmds)
+        if isinstance(cmd, JackMove):
+            movesPerNight[tf.getNight()] = movesPerNight.get(tf.getNight(), 0) + 1
         game.fsm.processCmd(cmd, actor)
     return movesPerNight
+
+
+def stayPut(game: Game, cmds: list[Command]) -> Command:
+    here = game.trackingFacade.getPoliceLocation(activeActor(game.trackingFacade))
+    return next(c for c in cmds if isinstance(c, MovePolice) and c.to == here)
+
+
+def search(game: Game, cmds: list[Command]) -> Command:
+    return next(c for c in cmds if isinstance(c, PoliceSearch))
+
+
+# the police's part of each turn: they stay put and only search
+POLICE = {TurnPhase.policeMove: stayPut, TurnPhase.policeClues: search, TurnPhase.policeSearching: search}
 
 
 def avoidHideout(game, cmds):
@@ -45,11 +54,8 @@ def avoidHideout(game, cmds):
     return random.choice([c for c in cmds if c.to != goal] or cmds)
 
 
-def headHome(game, cmds):
-    if any(isinstance(c, DeclareEscape) for c in cmds):
-        return next(c for c in cmds if isinstance(c, DeclareEscape))
-    goal = game.trackingFacade.getJackGoal()
-    return min(cmds, key=lambda c: game.graphFacade.spotDistance(c.to, goal))
+def headHomeIn(game, cmds):
+    return headHome(game.graphFacade, cmds, game.trackingFacade.getJackGoal())
 
 
 def test_jack_runs_out_of_moves():
@@ -72,7 +78,7 @@ def test_jack_gets_home_every_night():
 
     def headHomeNotingTheHideout(game, cmds):
         hideouts.add(game.trackingFacade.getJackGoal())
-        return headHome(game, cmds)
+        return headHomeIn(game, cmds)
 
     moves = play(game, headHomeNotingTheHideout)
     assert game.end() is GameEnd.jackEscaped

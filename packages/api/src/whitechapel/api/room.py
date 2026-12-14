@@ -2,7 +2,7 @@ import threading
 from collections.abc import Callable
 
 from whitechapel.api.command_json import commandAsJson
-from whitechapel.api.game_state_json import getGameState
+from whitechapel.api.game_state_json import gameStateJson
 from whitechapel.env.commands.command import Command
 from whitechapel.play.seating import Seating
 from whitechapel.play.session import Session
@@ -14,8 +14,8 @@ class Room:
     socket event) from reading or changing it at the same time. Every method
     takes the lock."""
 
-    def __init__(self, id: str):
-        self.id = id
+    def __init__(self, roomId: str):
+        self.id = roomId
         self.lock = threading.Lock()
         self._session = Session(Seating.hotseat())
 
@@ -28,7 +28,7 @@ class Room:
     def state(self) -> dict:
         """The game's state, the `gameState` reply."""
         with self.lock:
-            return getGameState(self._session.game, self.id)
+            return gameStateJson(self._session, self.id)
 
     def commands(self) -> list[dict[str, str]]:
         """The legal commands of whoever acts now, as the `play` event takes them."""

@@ -2,8 +2,9 @@
 
 import threading
 
+from whitechapel.api.command_json import commandFromJson
 from whitechapel.api.rooms import Rooms
-from whitechapel.env.commands.jack_commands import MoveJackNormal
+from whitechapel.env.components.graph.graph_facade import GraphFacade
 
 
 def test_a_room_keeps_its_game_and_its_lock_across_new_games():
@@ -32,7 +33,7 @@ def test_a_socket_plays_in_the_room_it_joined_last():
 
 def test_a_room_plays_one_command_at_a_time():
     room = Rooms().newGame("a")
-    move = next(command for command in room._session.options() if isinstance(command, MoveJackNormal))
+    move = commandFromJson(next(c for c in room.commands() if c["command"] == "MoveJackNormal"), GraphFacade())
     results: list[list[str] | None] = []
     start = threading.Barrier(8)
 

@@ -63,7 +63,7 @@ format: ## Apply ruff's fixes and formatting
 	$(UV) --group lint ruff format .
 
 run-server: ## The game server, on port 5000
-	$(UV) gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 100 whitechapel.api.app:app
+	$(UV) gunicorn --bind 0.0.0.0:5000 --workers 1 --threads 100 'whitechapel.api.app:createApp()'
 
 run-client: ## The React client, on port 3000
 	cd packages/web && npm run start

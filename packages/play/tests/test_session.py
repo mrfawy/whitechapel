@@ -69,7 +69,7 @@ def stayPut(session: Session) -> MovePolice:
     return next(c for c in moves(session) if c.to == positions[c.police.actorType])
 
 
-def playPoliceTurn(session: Session, clue: bool = False):
+def playPoliceTurn(session: Session, *, clue: bool = False):
     """The police stay put, then search (with a mirrored Jack: the given result)."""
     for _ in steps():
         if not (session.sideToMove == Side.police and not session.over):

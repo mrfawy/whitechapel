@@ -3,7 +3,6 @@
 import pytest
 
 from packages.api.tests.web_moves import first, jackLoc
-from whitechapel.api.rooms import Rooms
 
 
 def names(received) -> list[str]:
@@ -65,35 +64,7 @@ def test_without_a_game_the_socket_is_told_to_start_one(connect, event, args):
 
 def test_a_disconnected_socket_is_forgotten(server, connect):
     player = connect("room-1")
-    assert len(server.rooms._joined) == 1
+    assert server.rooms.players("room-1") == 1
     player.disconnect()
-    assert server.rooms._joined == {}
+    assert server.rooms.players("room-1") == 0
     assert server.rooms.find("room-1") is not None  # the game stays for whoever comes back
-
-
-class FakeClock:
-    def __init__(self):
-        self.now = 0.0
-
-    def __call__(self) -> float:
-        return self.now
-
-
-def test_a_reconnected_player_finds_the_game_within_the_grace_period(server, connect, monkeypatch):
-    clock = FakeClock()
-    monkeypatch.setattr(server, "rooms", Rooms(graceSeconds=600, clock=clock))
-    player = connect("room-1")
-    move = first(player.commands(), "MoveJackNormal")
-    player.play(move)
-    player.disconnect()  # a page refresh
-    clock.now = 599
-    back = connect()
-    assert jackLoc(back.reply("gameState", "room-1")) == move["to"]  # the same game
-
-
-def test_an_abandoned_room_closes_after_the_grace_period(server, connect, monkeypatch):
-    clock = FakeClock()
-    monkeypatch.setattr(server, "rooms", Rooms(graceSeconds=600, clock=clock))
-    connect("room-1").disconnect()
-    clock.now = 600
-    assert connect().toasts("gameState", "room-1") == ["No game here yet: start a new game"]

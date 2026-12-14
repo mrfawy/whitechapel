@@ -14,6 +14,12 @@ class GameFacts:
 
     def __init__(self, game: Engine):
         self._tf = game.trackingFacade
+        self._fsm = game.fsm
+
+    @property
+    def stateName(self) -> str:
+        """The name of the state the game waits in (the web client shows it)."""
+        return type(self._fsm.currentState).__name__
 
     @property
     def night(self) -> int:
@@ -59,6 +65,21 @@ class GameFacts:
         return self._tf.policePositions()
 
     @property
+    def murders(self) -> list[JackLocation]:
+        """Every murder so far, tonight's included."""
+        return self._tf.murders()
+
+    @property
+    def activeSpots(self) -> list[JackLocation]:
+        """The spots the actor may act on now (to highlight them)."""
+        return self._tf.activeSpots()
+
+    @property
+    def activeCrossings(self) -> list[PoliceLocation]:
+        """The crossings the actor may act on now (to highlight them)."""
+        return self._tf.activeCrossings()
+
+    @property
     def publicRecord(self) -> PublicRecordTracker:
         """What everyone at the table has seen: crime scenes, clues, empty searches, failed arrests."""
         return self._tf.publicRecord
@@ -74,3 +95,8 @@ class GameFacts:
     def belief(self) -> PoliceBelief:
         """The police's belief about Jack's location and hideout."""
         return self._tf.belief
+
+    @property
+    def locationBelief(self) -> dict[JackLocation, float]:
+        """The police belief's share of each spot as Jack's location."""
+        return self._tf.jackLocationBelief()

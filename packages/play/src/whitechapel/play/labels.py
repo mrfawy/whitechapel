@@ -53,12 +53,12 @@ def _(command: MovePolice) -> str:
 
 @describe.register
 def _(command: PoliceSearch) -> str:
-    return f"{officerName(command.police.actorType)} searches {spot(command.at)}{_result(command.clue, SEARCHED)}"
+    return f"{officerName(command.police.actorType)} searches {spot(command.at)}{SEARCH_RESULTS[command.clue]}"
 
 
 @describe.register
 def _(command: PoliceArrest) -> str:
-    return f"{officerName(command.police.actorType)} arrests at {spot(command.at)}{_result(command.arrested, ARRESTED)}"
+    return f"{officerName(command.police.actorType)} arrests at {spot(command.at)}{ARREST_RESULTS[command.arrested]}"
 
 
 @describe.register
@@ -109,18 +109,14 @@ def _(command: NightSetup) -> str:
     )
 
 
-SEARCHED = {True: ": clue", False: ": nothing"}  # a search's result, once known
-ARRESTED = {True: ": arrested!", False: ": nobody"}  # an arrest's
+# a search's or an arrest's result; nothing while it isn't known (a mirrored Jack's, before it is entered)
+SEARCH_RESULTS = {None: "", True: ": clue", False: ": nothing"}
+ARREST_RESULTS = {None: "", True: ": arrested!", False: ": nobody"}
 REPORTED_MOVES = {
     MoveKind.normal: "Jack made a normal move",
     MoveKind.alley: "Jack took an alley",
     MoveKind.coach: "Jack took a coach",
 }
-
-
-def _result(result: bool | None, labels: dict[bool, str]) -> str:
-    """A search's or arrest's result; nothing while it isn't known (a mirrored Jack's, before it is entered)."""
-    return "" if result is None else labels[result]
 
 
 OUTCOME_LABELS = {

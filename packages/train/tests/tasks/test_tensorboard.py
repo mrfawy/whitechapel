@@ -22,10 +22,14 @@ class FakeProcesses:
         self.started.append(command)
         return 4242
 
+    def kill(self, pid: int) -> None:
+        self.killed.append(pid)
+
+    def sleep(self, seconds: float) -> None:
+        return
+
     def board(self, tmp_path) -> TensorBoard:
-        return TensorBoard(
-            tmp_path, 6010, "0.0.0.0", self.isUp, self.start, self.killed.append, lambda _: None, patience=5
-        )
+        return TensorBoard(tmp_path, 6010, "0.0.0.0", self, patience=5)
 
 
 def test_start_runs_one_tensorboard_and_waits_until_it_answers(tmp_path):

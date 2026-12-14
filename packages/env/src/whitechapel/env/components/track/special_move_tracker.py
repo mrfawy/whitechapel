@@ -37,9 +37,6 @@ class SpecialMoveTracker:
         self.lastMoveKind = ev.kind
         if ev.kind == MoveKind.alley:
             self.alleyLeft -= 1
-        elif ev.kind == MoveKind.coach:
-            if self.coachInProgress:
-                self.coachInProgress = False
-            else:
-                self.coachLeft -= 1
-                self.coachInProgress = True
+        elif ev.kind == MoveKind.coach:  # the first leg spends the token; the second ends the ride
+            self.coachLeft -= 0 if ev.secondCoachLeg else 1
+            self.coachInProgress = not ev.secondCoachLeg

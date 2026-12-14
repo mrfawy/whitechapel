@@ -131,8 +131,8 @@ class EscapeTheNight(NightPhase):
                 emit(self.ee, JackArrivedHideout(at=None))
                 return Transition.nightOver
             case ReportJackMove(kind=kind):
-                for _ in range(2 if kind == MoveKind.coach else 1):  # a coach: one report, both legs
-                    self.move(None, kind)
+                for leg in range(2 if kind == MoveKind.coach else 1):  # a coach: one report, both legs
+                    self.move(None, kind, secondCoachLeg=leg == 1)
                 return self.endTurn()
         return None
 
@@ -159,11 +159,12 @@ class EscapeTheNight(NightPhase):
 
     def jackMoves(self, cmd: JackMove, actor: Actor) -> Transition | None:
         kind = KIND[type(cmd)]
-        firstCoachLeg = kind == MoveKind.coach and not self.trackingFacade.coachInProgress()
+        secondCoachLeg = kind == MoveKind.coach and self.trackingFacade.coachInProgress()
+        firstCoachLeg = kind == MoveKind.coach and not secondCoachLeg
         if firstCoachLeg:
             self.coachStart = self.trackingFacade.getJackLoc()
 
-        self.move(cmd.to, kind)
+        self.move(cmd.to, kind, secondCoachLeg=secondCoachLeg)
 
         if firstCoachLeg:  # same turn: the second leg comes next
             self.highlight(self.getAvailableCommands(actor))
@@ -174,11 +175,12 @@ class EscapeTheNight(NightPhase):
             return None
         return self.endTurn()
 
-    def move(self, to: JackLocation | None, kind: MoveKind):
+    def move(self, to: JackLocation | None, kind: MoveKind, *, secondCoachLeg: bool = False):
         """Jack moves (to None: a reported Jack, somewhere unknown), and his pawn
-        moves one space on the move track. The trackers see the move before the
-        track advances: the belief tracker reads the moves left after it."""
-        emit(self.ee, JackMoved(to, kind))
+        moves one space on the move track. Which leg of a coach ride a coach move
+        is, the rules say here, once, for every tracker. The trackers see the move
+        before the track advances: the belief tracker reads the moves left after it."""
+        emit(self.ee, JackMoved(to, kind, secondCoachLeg))
         emit(self.ee, MoveAdvanced())
 
     def endTurn(self) -> Transition:

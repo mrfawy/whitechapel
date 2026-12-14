@@ -43,7 +43,7 @@ def test_a_coach_is_two_legs_for_one_token():
     ee, sm = tracker()
     emit(ee, JackMoved(SPOT, MoveKind.coach))
     assert sm.coachLeft == 1 and sm.coachInProgress
-    emit(ee, JackMoved(SPOT, MoveKind.coach))
+    emit(ee, JackMoved(SPOT, MoveKind.coach, secondCoachLeg=True))
     assert sm.coachLeft == 1 and not sm.coachInProgress
     emit(ee, JackMoved(SPOT, MoveKind.coach))
     assert sm.coachLeft == 0 and sm.coachInProgress

@@ -144,7 +144,6 @@ class BeliefTracker:
         self.observations: list[Observation] = []  # this night's observations, for replay
         self.particles: Particles | None = None
         self.support = np.zeros(self.spotCount, dtype=bool)  # superset of possible spots
-        self.coachLegDone = False  # first coach leg made, second pending
 
     def onNightAdvanced(self, ev: NightAdvanced):
         self.resetNight()
@@ -160,8 +159,7 @@ class BeliefTracker:
         police = self.context.policeCrossings()
         movesLeftAfter = self.context.movesLeftAfterMove()
         if ev.kind == MoveKind.coach:
-            step = ParticleStep.COACH_SECOND if self.coachLegDone else ParticleStep.COACH_FIRST
-            self.coachLegDone = not self.coachLegDone
+            step = ParticleStep.COACH_SECOND if ev.secondCoachLeg else ParticleStep.COACH_FIRST
         else:
             step = ParticleStep.ALLEY if ev.kind == MoveKind.alley else ParticleStep.NORMAL
         support = np.zeros(self.spotCount, dtype=bool)

@@ -5,6 +5,7 @@ import pytest
 from packages.env.tests.engine import Engine
 from whitechapel.env.commands.police_commands import PoliceArrest, PoliceSearch
 from whitechapel.env.components.graph.graph_facade import GraphFacade
+from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import OFFICERS, ActorType
 from whitechapel.env.components.track.night_rules import NightRules
 from whitechapel.env.events.emit import emit
@@ -18,10 +19,12 @@ from whitechapel.env.events.jack_events import (
 )
 from whitechapel.env.events.police_events import ArrestFailed
 from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
+from whitechapel.env.fsm.engine_witness import EngineWitness
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.game_end_state import GameEndState
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.fsm.night import Night
+from whitechapel.env.fsm.reported_witness import ReportedWitness
 from whitechapel.env.testing.actors import activeActor
 
 # police_1 on a crossing with 3 adjacent spots; the others on 2-spot crossings
@@ -41,7 +44,7 @@ def cluesPhase(crossings=CROSSINGS, jackPath=("n406",)):
     events = []
     for e in (ClueFound, EmptyFound, ArrestFailed):
         ee.on(e.id, lambda ev, name=e.__name__: events.append((name, ev.at.id)))
-    s.switchToState(CluesAndSuspicion(ee, tf, gf, Night(0, NightRules(coachMoves=1, alleyMoves=1))))
+    s.switchToState(CluesAndSuspicion(ee, tf, gf, Night(0, NightRules(coachMoves=1, alleyMoves=1)), EngineWitness(tf)))
     return ee, gf, tf, s, events
 
 
@@ -135,3 +138,13 @@ def test_phase_ends_after_the_last_officer():
         x = [c for c in s.getAvailableCommands(activeActor(tf)) if isinstance(c, PoliceArrest)][0]
         s.processCmd(x, activeActor(tf))
     assert isinstance(s.currentState, EscapeTheNight)
+
+
+def test_the_witness_says_what_a_search_or_arrest_finds(gf, tf):
+    officer, spot = Actor(actorType=ActorType.police_1), gf.spot("n83")
+    reported = ReportedWitness()
+    assert reported.found(PoliceSearch(officer, spot, clue=True)) is True
+    assert reported.found(PoliceArrest(officer, spot, arrested=False)) is False
+    assert reported.found(PoliceSearch(officer, spot)) is None  # the board hasn't said: the phase refuses it
+    engine = EngineWitness(tf)  # no murder yet: no trail, nobody to arrest
+    assert engine.found(PoliceSearch(officer, spot)) is False and engine.found(PoliceArrest(officer, spot)) is False

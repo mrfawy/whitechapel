@@ -7,6 +7,7 @@ from pymitter import EventEmitter
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.tracking_facade import TrackingFacade
 from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
+from whitechapel.env.fsm.engine_witness import EngineWitness
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.fsm import FSM
 from whitechapel.env.fsm.game_end import GameEnd
@@ -18,6 +19,7 @@ from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.night_start import NightStart
 from whitechapel.env.fsm.reported_escape_the_night import ReportedEscapeTheNight
+from whitechapel.env.fsm.reported_witness import ReportedWitness
 from whitechapel.env.fsm.state import State
 from whitechapel.env.fsm.transition import Transition
 
@@ -49,12 +51,13 @@ class GameFSM(FSM):
         # the phases within a night, each made from the night's rules (its Night); a
         # reported Jack's turn is his own
         escape = ReportedEscapeTheNight if mode.jackReported else EscapeTheNight
+        witness = ReportedWitness() if mode.jackReported else EngineWitness(trackingFacade)
         shared = (ee, trackingFacade, graphFacade)
         self.nightPhases: dict[Transition, Callable[[Night], NightPhase]] = {
             Transition.hell: partial(Hell, *shared, rng=rng),
             Transition.escapeTheNight: partial(escape, *shared),
             Transition.huntingTheMonster: partial(HuntingTheMonster, *shared),
-            Transition.cluesAndSuspicion: partial(CluesAndSuspicion, *shared),
+            Transition.cluesAndSuspicion: partial(CluesAndSuspicion, *shared, witness=witness),
         }
 
     def start(self):

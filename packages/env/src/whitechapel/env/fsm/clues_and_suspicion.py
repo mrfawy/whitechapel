@@ -18,6 +18,7 @@ from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.transition import Transition
+from whitechapel.env.fsm.witness import Witness
 
 log = logging.getLogger(__name__)
 
@@ -34,9 +35,8 @@ class CluesAndSuspicion(NightPhase):
         are left.
     An officer with no adjacent spots has nothing to decide and is skipped.
 
-    With a reported Jack (`GameMode.reportedJack`) the engine doesn't know his
-    trail, so each search and arrest carries its result, as told at the board
-    (`PoliceSearch.clue`, `PoliceArrest.arrested`).
+    What each finds, the `witness` tells: the engine from Jack's trail, or, with
+    a reported Jack, the command's own result as told at the board (witness.py).
     """
 
     def __init__(
@@ -45,8 +45,10 @@ class CluesAndSuspicion(NightPhase):
         trackingFacade: TrackingFacade,
         graphFacade: GraphFacade,
         night: Night,
+        witness: Witness,
     ):
         super().__init__(ee, trackingFacade, graphFacade, night)
+        self.witness = witness
         self.queue = deque(OFFICERS)
         self.searched: list[JackLocation] = []  # inspected (empty) by this officer
         self.searching = False  # committed to searching: arrest no longer allowed
@@ -90,18 +92,24 @@ class CluesAndSuspicion(NightPhase):
         if not isinstance(cmd, (PoliceSearch, PoliceArrest)) or cmd not in legal:
             raise IllegalCommandError(cmd, legal)
 
-        reported = self.night.mode.jackReported
-        if reported and (cmd.clue if isinstance(cmd, PoliceSearch) else cmd.arrested) is None:
+        found = self.witness.found(cmd)
+        if found is None:
             raise IllegalCommandError(cmd, legal, "it needs its result: Jack is reported, so the engine can't tell")
         if isinstance(cmd, PoliceArrest):
-            if cmd.arrested if reported else self.trackingFacade.getJackLoc() == cmd.at:
-                emit(self.ee, JackArrested())
-                return Transition.jackArrested
-            emit(self.ee, ArrestFailed(cmd.police, cmd.at))
-            return self.nextOfficer()
+            return self.arrest(cmd, caught=found)
+        return self.search(cmd, clue=found)
 
-        # PoliceSearch
-        if cmd.clue if reported else self.trackingFacade.isClue(cmd.at):
+    def arrest(self, cmd: PoliceArrest, *, caught: bool) -> Transition | None:
+        """Jack arrested ends the game; otherwise the officer's action ends."""
+        if caught:
+            emit(self.ee, JackArrested())
+            return Transition.jackArrested
+        emit(self.ee, ArrestFailed(cmd.police, cmd.at))
+        return self.nextOfficer()
+
+    def search(self, cmd: PoliceSearch, *, clue: bool) -> Transition | None:
+        """A clue ends the officer's action; an empty spot commits them to searching on."""
+        if clue:
             emit(self.ee, ClueFound(cmd.at))
             return self.nextOfficer()
         emit(self.ee, EmptyFound(cmd.at))

@@ -17,9 +17,9 @@ def test_deployment_scores_rate_every_active_main_against_every_opponent_it_play
     lg.run(generations=2)
     r = lg.registry
     scores = deploymentScores(r, ToySide.runner)
-    assert {s.player.id for s in scores} == {p.id for p in r.players(ToySide.runner) if p.role == Role.main}
+    assert {s.player.id for s in scores} == {p.id for p in r.population.players(ToySide.runner) if p.role == Role.main}
     for score in scores:  # random chaser 80%, the other chaser bots 30%, chaser networks 50%
-        played = {m.secondId for m in r.matches() if m.firstId == score.player.id}
+        played = {m.secondId for m in r.matches.all() if m.firstId == score.player.id}
         assert score.opponents == len(played)
         assert score.worstCase == pytest.approx(0.3)
         assert 0.3 < score.average < 0.8
@@ -30,8 +30,10 @@ def test_deployment_scores_count_opponents_since_pruned(tmp_path):
     lg.run(generations=3)
     r = lg.registry
     for score in deploymentScores(r, ToySide.chaser):
-        played = {m.firstId for m in r.matches() if m.secondId == score.player.id}
-        assert score.opponents == len(played) > len(r.players(ToySide.runner))  # some opponents were pruned since
+        played = {m.firstId for m in r.matches.all() if m.secondId == score.player.id}
+        assert (
+            score.opponents == len(played) > len(r.population.players(ToySide.runner))
+        )  # some opponents were pruned since
 
 
 def test_deployment_scores_leave_out_pruned_mains(tmp_path):
@@ -39,7 +41,7 @@ def test_deployment_scores_leave_out_pruned_mains(tmp_path):
     lg.run(generations=3)
     r = lg.registry
     for side in ToySide:
-        mains = [p for p in r.players(side, activeOnly=False) if p.role == Role.main]
+        mains = [p for p in r.population.players(side, activeOnly=False) if p.role == Role.main]
         retired = {p.id for p in mains if not p.active}
         assert retired  # some mains were pruned ...
         assert {s.player.id for s in deploymentScores(r, side)} == {p.id for p in mains if p.active}  # ... and left out
@@ -85,8 +87,8 @@ def test_standings_list_the_deployment_pick(tmp_path):
     lg.run(generations=1)
     lines = standings(lg.registry, GAME.sides).splitlines()
     header = next(i for i, line in enumerate(lines) if line.startswith("runner deployment pick"))
-    main = present(lg.registry.latestChampion(ToySide.runner))
+    main = present(lg.registry.population.latestChampion(ToySide.runner))
     worst, average, opponents, name, path = lines[header + 1].split()
     assert (worst, name, path) == ("30%", main.name, main.path) and int(opponents) == len(
-        lg.registry.players(ToySide.chaser)
+        lg.registry.population.players(ToySide.chaser)
     )

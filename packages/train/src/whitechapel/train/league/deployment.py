@@ -21,8 +21,8 @@ from whitechapel.train.league.registry import Registry
 
 def deploymentScores(registry: Registry, side: Side) -> list[DeploymentScore]:
     """The side's active mains, best worst case first (then best average, then oldest)."""
-    mains = {p.id: p for p in registry.players(side) if p.role == Role.main}
-    totals = MatchTotals(registry.matches())
+    mains = {p.id: p for p in registry.population.players(side) if p.role == Role.main}
+    totals = MatchTotals(registry.matches.all())
     scores = []
     for mainId, main in mains.items():
         records = (totals.record(mainId, opponent) for opponent in totals.opponentsOf(mainId))

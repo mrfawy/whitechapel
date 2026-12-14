@@ -23,12 +23,12 @@ def records(tmp_path: Path, parallelRuns: int) -> dict:
     lg = newLeague(tmp_path, trainer=FakeTrainer(tmp_path / "runs", rate=0.6), parallelRuns=parallelRuns)
     lg.run(generations=1)  # the mains side by side, then the four exploiters
     r = lg.registry
-    responses = r.responses()
+    responses = r.generations.responses()
     seen = {
         "runs": [(x.generationId, x.side, x.role, x.run, x.lastRate, Path(x.init).name) for x in responses],
-        "verdicts": [(v.joins, v.resets) if (v := r.verdict(x.id)) else None for x in responses],
-        "players": [(p.side, p.name, p.role, p.active) for p in r.players(activeOnly=False)],
-        "value": [g.value for g in r.generations()],
+        "verdicts": [(v.joins, v.resets) if (v := r.generations.verdict(x.id)) else None for x in responses],
+        "players": [(p.side, p.name, p.role, p.active) for p in r.population.players(activeOnly=False)],
+        "value": [g.value for g in r.generations.all()],
     }
     r.close()
     return seen

@@ -12,16 +12,16 @@ def standings(registry: Registry, sides: tuple[Side, Side]) -> str:
     checkpoint path (to play it, e.g. in packages/ui/config/play.toml); then each side's best
     mains for deployment (train/league/deployment.py)."""
     first, second = sides
-    firsts, seconds = registry.players(first), registry.players(second)
-    matches = registry.matches()
+    firsts, seconds = registry.population.players(first), registry.population.players(second)
+    matches = registry.matches.all()
     # while some pairs haven't played yet (a generation in progress) there's no table
     table = MetaGame.of(firsts, seconds, matches) if MetaGame.isComplete(firsts, seconds, matches) else None
     lines = [*_population(first, firsts, table), *_population(second, seconds, table)]
     for side in sides:
         lines += _deploymentPick(registry, side)
-    finished = registry.generations(finishedOnly=True)
+    finished = registry.generations.all(finishedOnly=True)
     value = f", {first.value}'s equilibrium win rate {finished[-1].value:.0%}" if finished else ""
-    lines.append(f"{len(finished)} generations{value}, {registry.matchCount()} matches")
+    lines.append(f"{len(finished)} generations{value}, {registry.matches.count()} matches")
     return "\n".join(lines)
 
 

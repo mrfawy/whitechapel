@@ -154,7 +154,7 @@ def remaining(registry: Registry, generations: int) -> int | None:
     `generations` (0: forever); None once it has them all."""
     if generations == 0:
         return 0
-    left = generations - len(registry.generations(finishedOnly=True))
+    left = generations - len(registry.generations.all(finishedOnly=True))
     return left if left > 0 else None
 
 

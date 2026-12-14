@@ -33,7 +33,7 @@ class Population:
         """Each side's pool: scripted policies by name, and checkpoints, which the
         league copies. A player already there isn't added again, so an
         interrupted bootstrap adds only what's missing."""
-        known = {(p.side, p.name) for p in self.registry.players(activeOnly=False)}
+        known = {(p.side, p.name) for p in self.registry.population.players(activeOnly=False)}
         for side in self.game.sides:
             for spec in self.config.side(side).roles.pool:
                 if isCheckpoint(spec):
@@ -44,7 +44,7 @@ class Population:
     def _addBot(self, side: Side, name: str, known: set[tuple[str, str]]) -> None:
         self.makePolicy(side, name)  # a name nothing registered fails here, not in a match
         if (side.value, name) not in known:
-            self.registry.addPlayer(side, PlayerKind.bot, name)
+            self.registry.population.add(side, PlayerKind.bot, name)
 
     def _importCheckpoint(self, side: Side, spec: str, known: set[tuple[str, str]]) -> None:
         path = checkpointPath(spec)
@@ -56,7 +56,7 @@ class Population:
             copy = self.config.importsFolder / f"{name}.pt"  # the league keeps its own
             copy.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, copy)
-            self.registry.addPlayer(side, PlayerKind.network, name, path=portable(copy))
+            self.registry.population.add(side, PlayerKind.network, name, path=portable(copy))
 
     def base(self, side: Side) -> str:
         """The side's base network: the league's own copy (base/), made from the
@@ -72,12 +72,16 @@ class Population:
     def table(self) -> MetaGame:
         """The meta-game of the active population (every pair must have played)."""
         first, second = self.game.sides
-        return MetaGame.of(self.registry.players(first), self.registry.players(second), self.registry.matches())
+        return MetaGame.of(
+            self.registry.population.players(first),
+            self.registry.population.players(second),
+            self.registry.matches.all(),
+        )
 
     def solveAndStore(self) -> Equilibrium:
         """The equilibrium of the active population, stored as ratings and weights."""
         equilibrium = self.table().solve()
-        self.registry.setEquilibrium(equilibrium)
+        self.registry.population.setEquilibrium(equilibrium)
         return equilibrium
 
     def startMix(self, generation: int) -> dict[int, float]:
@@ -85,19 +89,19 @@ class Population:
         what its mains and league exploiters train against. Solved and recorded
         once, before anyone of this generation joins, so a resumed generation
         trains against the same mix."""
-        mix = self.registry.startMix(generation)
+        mix = self.registry.generations.startMix(generation)
         if not mix:
             equilibrium = self.table().solve()
             first, second = self.game.sides
             mix = {**equilibrium.weights[first.value], **equilibrium.weights[second.value]}
-            self.registry.recordStartMix(generation, mix)
+            self.registry.generations.recordStartMix(generation, mix)
         return mix
 
     # ---------- joining and retiring ----------
 
     def response(self, slot: LearnerSlot) -> BestResponse:
         """The slot's run on record."""
-        response = self.registry.response(slot.generation, slot.side, slot.role)
+        response = self.registry.generations.response(slot.generation, slot.side, slot.role)
         if response is None:
             raise ValueError(f"generation {slot.generation} has no {slot.side.value} {slot.role.value} run")
         return response
@@ -106,7 +110,7 @@ class Population:
         """The slot's snapshot joins the population (once)."""
         response = self.response(slot)
         if response.championId is None:
-            snapshot = self.registry.addChampion(response)
+            snapshot = self.registry.generations.addChampion(response)
             log.info(f"generation {slot.generation}: {slot.side.value} {slot.role.value} {snapshot.name} joins")
 
     def prune(self, side: Side, equilibrium: Equilibrium, generation: int) -> None:
@@ -114,13 +118,15 @@ class Population:
         outside the equilibrium mix now and at the start of each of the last
         `pruneAfter` generations; never a bot, an import, the latest main or
         either exploiter's latest snapshot."""
-        networks = [p for p in self.registry.players(side) if p.kind == PlayerKind.network]
-        latest = (self.registry.latestChampion(side, role) for role in Role)
+        networks = [p for p in self.registry.population.players(side) if p.kind == PlayerKind.network]
+        latest = (self.registry.population.latestChampion(side, role) for role in Role)
         poolNetworks = (p for p in networks if p.role is None)  # the pool's checkpoints: never pruned
         protected = {p.id for p in latest if p is not None} | {p.id for p in poolNetworks}
         sideEquilibrium = equilibrium.of(side)
-        recent = [self.registry.startMix(g) for g in range(generation, generation - self.config.pruneAfter, -1)]
+        recent = [
+            self.registry.generations.startMix(g) for g in range(generation, generation - self.config.pruneAfter, -1)
+        ]
         for p in pruned(networks, protected, sideEquilibrium, recent, self.config.maxNetworks):
-            self.registry.retire(p.id)
+            self.registry.population.retire(p.id)
             rating, weight = sideEquilibrium.ratings[p.id], sideEquilibrium.weights[p.id]
             log.info(f"  pruned {p.name} (rating {rating:.0%}, weight {weight:.0%})")

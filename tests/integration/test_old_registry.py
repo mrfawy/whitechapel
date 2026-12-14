@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from tests.integration.old_models import OldBase, OldMatch, OldPlayer
 from whitechapel.env.rl.side import Side
 from whitechapel.train import paths
+from whitechapel.train.league.match_result import MatchResult
 from whitechapel.train.league.models import PlayerKind
 from whitechapel.train.league.registry import Registry
 
@@ -28,13 +29,13 @@ def test_a_registry_written_by_the_old_models_opens_and_reads_the_same(tmp_path)
         ids = (jack.id, police.id)
     engine.dispose()
     with Registry(path) as r:
-        assert [(p.side, p.name) for p in r.players(Side.jack)] == [("jack", "evasive")]
-        assert [(p.side, p.spec) for p in r.players(Side.police)] == [("police", "run-1/last.pt")]
-        [match] = r.matches()
+        assert [(p.side, p.name) for p in r.population.players(Side.jack)] == [("jack", "evasive")]
+        assert [(p.side, p.spec) for p in r.population.players(Side.police)] == [("police", "run-1/last.pt")]
+        [match] = r.matches.all()
         assert (match.firstId, match.secondId, match.games, match.firstWins, match.metricHits) == (*ids, 10, 7, 2)
-        assert r.hasMatch(*ids) and match.seed == 101_002
-        r.addMatch(*ids, games=4, firstWins=1, metricHits=3, seed=101_012)  # the league goes on writing
-        assert r.player(ids[0]).games == 14
+        assert r.matches.has(*ids) and match.seed == 101_002
+        r.matches.add(MatchResult(*ids, games=4, firstWins=1, metricHits=3, seed=101_012))  # the league goes on writing
+        assert r.population.player(ids[0]).games == 14
     engine = create_engine(f"sqlite:///{path}")
     with Session(engine) as session:
         old = session.scalars(select(OldMatch).order_by(OldMatch.id)).all()

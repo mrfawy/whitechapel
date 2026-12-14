@@ -48,10 +48,10 @@ def test_tensorboard_records_the_league_curves(tmp_path):
     assert set(events.Tags()["scalars"]) == expected
 
     assert [(e.step, e.value) for e in events.Scalars("league/value")] == [
-        (g.id, pytest.approx(g.value, abs=1e-6)) for g in r.generations()
+        (g.id, pytest.approx(g.value, abs=1e-6)) for g in r.generations.all()
     ]
     for side in ToySide:
-        members = r.players(side)
+        members = r.population.players(side)
         assert [e.step for e in events.Scalars(f"league/{side.value}_population")] == [1, 2]
         assert last(f"league/{side.value}_population") == len(members)
         assert last(f"league/{side.value}_support") == sum(1 for p in members if p.weight > MIN_WEIGHT)
@@ -61,10 +61,12 @@ def test_tensorboard_records_the_league_curves(tmp_path):
         assert last(f"train/{side.value}_league_exploiter_rate") == pytest.approx(0.6)
         assert last(f"train/{side.value}_main_random_rate") == pytest.approx(0.2)
         assert last(f"train/{side.value}_main_exploiter_random_rate") == pytest.approx(0.2)
-        assert last(f"main/{side.value}_rating") == pytest.approx(present(r.latestChampion(side)).rating, abs=1e-6)
+        assert last(f"main/{side.value}_rating") == pytest.approx(
+            present(r.population.latestChampion(side)).rating, abs=1e-6
+        )
         assert last(f"main/{side.value}_worst_case") == pytest.approx(0.1)  # against the other side's exploiters
         # the main exploiter starts from the base network (even against the main) and beats the main 90% at the end
-        verdict = present(r.verdict(present(r.response(2, side, Role.exploiter)).id))
+        verdict = present(r.generations.verdict(present(r.generations.response(2, side, Role.exploiter)).id))
         assert last(f"exploit/{side.value}_main_exploiter_probe") == pytest.approx(0.5)
         assert last(f"exploit/{side.value}_main_exploiter_check") == pytest.approx(0.9)
         assert last(f"exploit/{side.value}_mix_vs_main") == pytest.approx(present(verdict.mixRate))
@@ -75,8 +77,8 @@ def test_tensorboard_records_the_league_curves(tmp_path):
             assert last(f"bots/{side.value}_{bot.name}_rating") == pytest.approx(bot.rating, abs=1e-6)
     assert last("yardstick/runner_vs_random") == pytest.approx(0.8)
     assert last("yardstick/runner_vs_greedy") == last("yardstick/runner_vs_tracker") == pytest.approx(0.3)
-    table = MetaGame.of(r.players(ToySide.runner), r.players(ToySide.chaser), r.matches())
-    gains = [table.gain(present(r.latestChampion(side)), r.startMix(2)) for side in ToySide]
+    table = MetaGame.of(r.population.players(ToySide.runner), r.population.players(ToySide.chaser), r.matches.all())
+    gains = [table.gain(present(r.population.latestChampion(side)), r.generations.startMix(2)) for side in ToySide]
     assert [last(f"psro/{side.value}_main_gain") for side in ToySide] == pytest.approx(gains, abs=1e-6)
     assert [e.step for e in events.Scalars("psro/nash_conv")] == [1, 2]
     assert all(last(f"yardstick/chaser_vs_{name}") == pytest.approx(0.8) for name in POOLS[ToySide.runner])

@@ -176,12 +176,12 @@ def payoffFigure(game: Game, registry: Registry) -> Figure:
     pair of the current population, coloured around the game's value: red cells
     favour the first side more than the equilibrium does, blue ones the second."""
     first, second = game.sides
-    firsts, seconds = registry.players(first), registry.players(second)
+    firsts, seconds = registry.population.players(first), registry.population.players(second)
     figure = Figure(figsize=(max(6.0, 0.3 * len(seconds) + 3.0), max(4.0, 0.3 * len(firsts) + 2.0)))
     ax = figure.add_subplot()
-    if firsts and seconds and MetaGame.isComplete(firsts, seconds, registry.matches()):
-        table = MetaGame.of(firsts, seconds, registry.matches())
-        finished = registry.generations(finishedOnly=True)
+    if firsts and seconds and MetaGame.isComplete(firsts, seconds, registry.matches.all()):
+        table = MetaGame.of(firsts, seconds, registry.matches.all())
+        finished = registry.generations.all(finishedOnly=True)
         value = finished[-1].value if finished and finished[-1].value is not None else float(table.wins.mean())
         value = min(max(value, 0.01), 0.99)
         image = ax.imshow(table.wins, cmap="coolwarm", norm=TwoSlopeNorm(value, 0.0, 1.0), aspect="auto")
@@ -225,7 +225,7 @@ def writeReport(game: Game, registry: Registry, folder: Path) -> list[Path]:
         figure.savefig(path, dpi=120)
         written.append(path)
     text = folder / "summary.txt"
-    finished = len(registry.generations(finishedOnly=True))
+    finished = len(registry.generations.all(finishedOnly=True))
     text.write_text(f"after {finished} generations\n{summary(game, registry)}\n\n{standings(registry, game.sides)}\n")
     written.append(text)
     return written

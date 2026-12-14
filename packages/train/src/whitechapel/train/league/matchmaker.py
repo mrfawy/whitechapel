@@ -4,10 +4,12 @@ from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN
 from whitechapel.core.side import Side
 from whitechapel.train.league import matches
+from whitechapel.train.league.benchmark_result import BenchmarkResult
 from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.match_job import MatchJob, inOrder
 from whitechapel.train.league.match_player import MatchPlayer
+from whitechapel.train.league.match_result import MatchResult
 from whitechapel.train.league.match_totals import MatchTotals
 from whitechapel.train.league.mixes import inMix
 from whitechapel.train.league.models import Player, Role
@@ -30,9 +32,9 @@ class Matchmaker:
     def playMissing(self) -> None:
         """A match for every active pair that hasn't met, played in parallel."""
         jobs = {}
-        for first in self.registry.players(self.first):
-            for second in self.registry.players(self.second):
-                if not self.registry.hasMatch(first.id, second.id):
+        for first in self.registry.population.players(self.first):
+            for second in self.registry.population.players(self.second):
+                if not self.registry.matches.has(first.id, second.id):
                     seed = matches.matchSeed(first.id, second.id)
                     jobs[MatchJob(first.spec, second.spec, self.config.evalGames, seed)] = (first, second)
         self._record(jobs)
@@ -44,7 +46,11 @@ class Matchmaker:
         games continue the pair's first match's seeds. (A generation resumed in
         the middle of this tops up from the table as it then stands.)"""
         support = {
-            side: [p for p in self.registry.players(side) if inMix(equilibrium.weights[side.value].get(p.id, 0.0))]
+            side: [
+                p
+                for p in self.registry.population.players(side)
+                if inMix(equilibrium.weights[side.value].get(p.id, 0.0))
+            ]
             for side in self.game.sides
         }
         pairs = [(first, second) for first in support[self.first] for second in support[self.second]]
@@ -56,7 +62,7 @@ class Matchmaker:
         strength, the progress plots' main line, is measured on them."""
         pairs = []
         for side in self.game.sides:
-            for main in self.registry.players(side):
+            for main in self.registry.population.players(side):
                 if main.role == Role.main:
                     pairs += [(main, o) if side == self.first else (o, main) for o in pool(self.registry, side)]
         self._topUp(pairs, self.config.poolGames, "mains against their fixed pool")
@@ -76,7 +82,7 @@ class Matchmaker:
                 log.info(f"the {side.value} benchmark {name} against {len(jobs)} {side.opponent.value} players")
             for job, res in self.playMatches(self.game, list(jobs), self.config.envs):
                 opponent, wins = jobs[job], res.winsOf(side)
-                self.registry.addBenchmarkMatch(side, name, opponent.id, res.games, wins, job.seed)
+                self.registry.benchmarks.add(BenchmarkResult(side, name, opponent.id, res.games, wins, job.seed))
                 log.info(f"  {name} vs {opponent.name}: {side.value} won {wins}/{res.games}")
 
     def probes(self, generation: int, side: Side, spec: str, opponents: list[Player]) -> dict[int, float]:
@@ -92,17 +98,17 @@ class Matchmaker:
 
     def _benchmarkJobs(self, side: Side, name: str) -> dict[MatchJob, Player]:
         """The benchmark's matches against the other side's active players it hasn't met."""
-        met = {m.opponentId for m in self.registry.benchmarkMatches(side, name)}
+        met = {m.opponentId for m in self.registry.benchmarks.of(side, name)}
         return {
             MatchJob(*inOrder(side, self.first, name, o.spec), self.config.poolGames, matches.benchmarkSeed(o.id)): o
-            for o in self.registry.players(side.opponent)
+            for o in self.registry.population.players(side.opponent)
             if o.id not in met
         }
 
     def _topUp(self, pairs: list[tuple[Player, Player]], games: int, what: str) -> None:
         """Play each (first side, second side) pair up to `games` games in all,
         continuing its first match's seeds."""
-        totals = MatchTotals(self.registry.matches())
+        totals = MatchTotals(self.registry.matches.all())
         jobs = {}
         for first, second in pairs:
             done = totals.record(first.id, second.id).games
@@ -121,6 +127,6 @@ class Matchmaker:
         for job, res in self.playMatches(self.game, list(jobs), self.config.envs):
             first, second = jobs[job]
             wins, hits = res.winsOf(self.first), res.hits.get(metric, 0) if metric is not None else 0
-            self.registry.addMatch(first.id, second.id, res.games, wins, hits, job.seed)
+            self.registry.matches.add(MatchResult(first.id, second.id, res.games, wins, hits, job.seed))
             met = f", {hits} {metric}" if metric is not None else ""
             log.info(f"  {first.name} vs {second.name}: {self.first.value} won {wins}/{res.games}{met}")

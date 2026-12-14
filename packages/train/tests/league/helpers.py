@@ -18,8 +18,10 @@ from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths
 from whitechapel.train.league.equilibrium import Equilibrium
+from whitechapel.train.league.finished_run import FinishedRun
 from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.league_side import LeagueSide
+from whitechapel.train.league.learner_slot import LearnerSlot
 from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.models import Generation, Match, Player, PlayerKind, Role
 from whitechapel.train.league.registry import Registry
@@ -165,12 +167,12 @@ def saveCheckpoint(path: Path, side: ToySide, hidden: int = 8, layers: int = 2) 
 
 
 def networks(registry: Registry, side: ToySide, *, activeOnly: bool = True) -> list[Player]:
-    return [p for p in registry.players(side, activeOnly=activeOnly) if p.kind == PlayerKind.network]
+    return [p for p in registry.population.players(side, activeOnly=activeOnly) if p.kind == PlayerKind.network]
 
 
 def champions(registry: Registry, generation: int) -> list[Player]:
     """Every snapshot a generation added (mains and exploiters)."""
-    return [p for p in registry.players(activeOnly=False) if p.generation == generation]
+    return [p for p in registry.population.players(activeOnly=False) if p.generation == generation]
 
 
 def callsOf(trainer: FakeTrainer, role: Role) -> list:
@@ -184,32 +186,55 @@ def mixOf(call) -> dict:
 
 def weightsNow(registry: Registry, side: ToySide) -> dict:
     """The stored weights of a side's active players, by spec (values, not live objects)."""
-    return {p.spec: p.weight for p in registry.players(side)}
+    return {p.spec: p.weight for p in registry.population.players(side)}
 
 
 def solveNow(registry: Registry) -> Equilibrium:
-    return MetaGame.of(registry.players(ToySide.runner), registry.players(ToySide.chaser), registry.matches()).solve()
+    return MetaGame.of(
+        registry.population.players(ToySide.runner), registry.population.players(ToySide.chaser), registry.matches.all()
+    ).solve()
 
 
 def addSnapshot(
     registry: Registry, generation: int, side: ToySide, role: Role, run: str, parent: Player | None = None
 ) -> Player:
     """A finished training run of a generation that joined the population, as the league records one."""
-    response = registry.startResponse(
-        generation, side, role, parent.id if parent else None, present(parent.path) if parent else "base.pt"
+    response = registry.generations.startRun(
+        LearnerSlot(generation, side, role),
+        parent.id if parent else None,
+        present(parent.path) if parent else "base.pt",
     )
-    registry.finishResponse(response.id, run, f"{run}/last.pt", 0.5, 0.1)
-    return registry.addChampion(present(registry.response(generation, side, role)))
+    registry.generations.finishRun(response.id, FinishedRun(run, f"{run}/last.pt", 0.5, 0.1))
+    return registry.generations.addChampion(present(registry.generations.response(generation, side, role)))
 
 
 def addChampion(
     registry: Registry, side: ToySide, run: str, role: Role = Role.main, parent: Player | None = None
 ) -> Player:
     """A snapshot of a new generation (one finished generation per call)."""
-    generation = registry.openGeneration()
+    generation = registry.generations.open()
     champion = addSnapshot(registry, generation.id, side, role, run, parent)
-    registry.finishGeneration(generation.id, 0.5)
+    registry.generations.finish(generation.id, 0.5)
     return champion
+
+
+def snapshotPlayer(
+    registry: Registry, side: ToySide, name: str, *, parent: int | None = None, generation: int | None = None
+) -> Player:
+    """A run's snapshot written as it is on record (its checkpoint <name>/best.pt,
+    a main), without the run: for the tests of what follows from the record alone."""
+    player = Player(
+        side=side.value,
+        kind=PlayerKind.network,
+        name=name,
+        path=f"{name}/best.pt",
+        parentId=parent,
+        generation=generation,
+        role=Role.main,
+    )
+    registry.session.add(player)
+    registry.session.commit()
+    return player
 
 
 def transientPlayers(side: ToySide, count: int, firstId: int) -> list[Player]:
@@ -271,10 +296,10 @@ def startMixes(r: Registry, mixes: list[dict[int, float]]) -> Generation:
     """A generation per mix, each starting from it (weights by player id); the
     last one is left open: it's the generation that prunes."""
     for k, mix in enumerate(mixes):
-        generation = r.openGeneration()
-        r.recordStartMix(generation.id, mix)
+        generation = r.generations.open()
+        r.generations.recordStartMix(generation.id, mix)
         if k < len(mixes) - 1:
-            r.finishGeneration(generation.id, 0.5)
+            r.generations.finish(generation.id, 0.5)
     return generation
 
 

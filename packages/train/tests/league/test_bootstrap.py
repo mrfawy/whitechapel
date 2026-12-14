@@ -18,7 +18,7 @@ from whitechapel.agents.paths import portable
 from whitechapel.core.testing.present import present
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.league import matches
-from whitechapel.train.league.models import PlayerKind
+from whitechapel.train.league.models import Milestone, PlayerKind
 from whitechapel.train.side_roles import SideRoles
 
 
@@ -27,17 +27,19 @@ def test_bootstrap_adds_each_sides_pool_and_only_it(tmp_path):
     lg.bootstrap()
     r = lg.registry
     for side in ToySide:
-        assert [p.name for p in r.players(side)] == POOLS[side]
-        assert all(p.kind == PlayerKind.bot and p.path is None for p in r.players(side))
-    assert r.flag("bootstrapped")
+        assert [p.name for p in r.population.players(side)] == POOLS[side]
+        assert all(p.kind == PlayerKind.bot and p.path is None for p in r.population.players(side))
+    assert r.generations.passed(Milestone.bootstrapped)
 
 
 def test_a_pool_is_the_configs_registered_but_unlisted_policies_stay_out(tmp_path):
     roles = {"runner": SideRoles(pool=("greedy",)), "chaser": SideRoles(pool=("tracker", "random"))}
     lg = newLeague(tmp_path, roles=roles)
     lg.bootstrap()
-    assert [p.name for p in lg.registry.players(ToySide.runner)] == ["greedy"]  # random is registered, not listed
-    assert [p.name for p in lg.registry.players(ToySide.chaser)] == ["tracker", "random"]
+    assert [p.name for p in lg.registry.population.players(ToySide.runner)] == [
+        "greedy"
+    ]  # random is registered, not listed
+    assert [p.name for p in lg.registry.population.players(ToySide.chaser)] == ["tracker", "random"]
 
 
 def test_a_pool_refuses_a_name_nothing_registered_and_a_checkpoint_of_the_other_side(tmp_path):
@@ -52,10 +54,10 @@ def test_bootstrap_plays_every_pair_once_and_solves(tmp_path):
     lg = newLeague(tmp_path, evalGames=10)
     lg.bootstrap()
     r = lg.registry
-    runners, chasers = r.players(ToySide.runner), r.players(ToySide.chaser)
-    assert len(lg.fakeMatches.calls) == r.matchCount() == len(runners) * len(chasers) == 6
+    runners, chasers = r.population.players(ToySide.runner), r.population.players(ToySide.chaser)
+    assert len(lg.fakeMatches.calls) == r.matches.count() == len(runners) * len(chasers) == 6
     assert sorted(lg.fakeMatches.calls) == sorted((a.spec, b.spec) for a in runners for b in chasers)
-    assert len({m.seed for m in r.matches()}) == r.matchCount()  # every pairing its own games
+    assert len({m.seed for m in r.matches.all()}) == r.matches.count()  # every pairing its own games
     assert all(a.games == 10 * len(chasers) for a in runners) and all(b.games == 10 * len(runners) for b in chasers)
     # the pennies equilibrium, stored as weights and ratings
     assert weightsNow(r, ToySide.runner) == pytest.approx({"greedy": 0.4, "random": 0.6})
@@ -80,20 +82,20 @@ def test_bootstrap_copies_the_imports_into_the_league_with_their_side_and_name(t
     )
     assert (chaser.name, chaser.path) == ("import-chaser-seed", portable(imports / "import-chaser-seed.pt"))
     assert (imports / "import-runner-run-a.pt").read_bytes() == runnerImport.read_bytes()
-    assert r.hasMatch(runner.id, chaser.id) and r.matchCount() == 3 * 4
+    assert r.matches.has(runner.id, chaser.id) and r.matches.count() == 3 * 4
     assert (runner.spec, chaser.spec) in lg.fakeMatches.calls  # played from the league's copies
 
 
 def test_bootstrap_twice_does_nothing(tmp_path):
     lg = newLeague(tmp_path)
     lg.bootstrap()
-    before = [(p.id, p.name, p.rating, p.weight, p.games) for p in lg.registry.players(activeOnly=False)]
+    before = [(p.id, p.name, p.rating, p.weight, p.games) for p in lg.registry.population.players(activeOnly=False)]
     lg.bootstrap()
     lg.registry.close()
     again = newLeague(tmp_path, play=lg.fakeMatches)
     again.bootstrap()
-    after = [(p.id, p.name, p.rating, p.weight, p.games) for p in again.registry.players(activeOnly=False)]
-    assert after == before and again.registry.matchCount() == len(lg.fakeMatches.calls) == 6
+    after = [(p.id, p.name, p.rating, p.weight, p.games) for p in again.registry.population.players(activeOnly=False)]
+    assert after == before and again.registry.matches.count() == len(lg.fakeMatches.calls) == 6
 
 
 def test_bootstrap_resumes_after_a_crashed_match(tmp_path):
@@ -101,15 +103,15 @@ def test_bootstrap_resumes_after_a_crashed_match(tmp_path):
     lg = newLeague(tmp_path, play=crashing)
     with pytest.raises(RuntimeError, match="match crashed"):
         lg.bootstrap()
-    assert lg.registry.matchCount() == 4 and not lg.registry.flag("bootstrapped")
+    assert lg.registry.matches.count() == 4 and not lg.registry.generations.passed(Milestone.bootstrapped)
     lg.registry.close()
 
     lg = newLeague(tmp_path)
     lg.bootstrap()
     r = lg.registry
     assert len(lg.fakeMatches.calls) == 2  # only the pairs that hadn't met
-    assert r.matchCount() == 6 and len(r.players(activeOnly=False)) == 5  # no bot added twice
-    assert r.flag("bootstrapped")
+    assert r.matches.count() == 6 and len(r.population.players(activeOnly=False)) == 5  # no bot added twice
+    assert r.generations.passed(Milestone.bootstrapped)
 
 
 def test_imports_of_another_network_shape_play_alongside_the_leagues_networks(tmp_path):
@@ -119,10 +121,10 @@ def test_imports_of_another_network_shape_play_alongside_the_leagues_networks(tm
     lg.run(generations=1)
     r = lg.registry
     imported = next(p for p in networks(r, ToySide.runner) if p.name == "import-old-runner")
-    chaserMain = present(r.latestChampion(ToySide.chaser))
+    chaserMain = present(r.population.latestChampion(ToySide.chaser))
     assert torch.load(present(imported.path))["layers"] == 2
     assert torch.load(present(chaserMain.path))["layers"] == 3  # a copy of the chaser base network
-    assert r.hasMatch(imported.id, chaserMain.id)
+    assert r.matches.has(imported.id, chaserMain.id)
     # the league's matches were scripted: one real game between the two shapes
     result = matches.play(
         GAME, makePolicy(GAME, ToySide.runner, imported.spec), makePolicy(GAME, ToySide.chaser, chaserMain.spec), 1, 3

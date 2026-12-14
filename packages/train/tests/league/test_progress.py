@@ -53,16 +53,18 @@ def test_the_nash_rows_are_the_mix_each_generation_ended_with_over_every_player_
     r = lg.registry
     for side in ToySide:
         ids, rows = nashRows(r, side)
-        assert ids == [p.id for p in r.players(side, activeOnly=False)]  # in the order they joined
+        assert ids == [p.id for p in r.population.players(side, activeOnly=False)]  # in the order they joined
         assert [g for g, _ in rows] == [0, 1, 2]
         for g, weights in rows:
             assert sum(weights) == pytest.approx(1.0)
             if g < 2:  # the mix a generation ended with is the next one's start
-                assert weights == pytest.approx([r.startMix(g + 1).get(i, 0.0) for i in ids])
-        assert rows[-1][1] == pytest.approx([r.player(i).weight if r.player(i).active else 0.0 for i in ids])
+                assert weights == pytest.approx([r.generations.startMix(g + 1).get(i, 0.0) for i in ids])
+        assert rows[-1][1] == pytest.approx(
+            [r.population.player(i).weight if r.population.player(i).active else 0.0 for i in ids]
+        )
         # later players are stronger: the last mix is all on the newest snapshots
         newest = max(i for i, w in zip(ids, rows[-1][1], strict=True) if w > 0.5)
-        assert r.player(newest).generation == 2
+        assert r.population.player(newest).generation == 2
 
 
 def test_a_new_league_has_one_nash_row_from_its_bootstrap(tmp_path):
@@ -191,9 +193,11 @@ def laterChampionsAreBarelyStronger(spec: str) -> float:
 def test_newest_snapshots_that_only_tie_the_older_ones_are_not_learning(tmp_path):
     lg = newLeague(tmp_path, score=byStrength(laterChampionsAreBarelyStronger))
     lg.run(generations=4)
-    since = lg.registry.generations(finishedOnly=True)[-1].id - 3
+    since = lg.registry.generations.all(finishedOnly=True)[-1].id - 3
     recent = {
-        side: sum(p.weight for p in lg.registry.players(side) if p.generation is not None and p.generation > since)
+        side: sum(
+            p.weight for p in lg.registry.population.players(side) if p.generation is not None and p.generation > since
+        )
         for side in GAME.sides
     }
     assert max(recent.values()) >= 0.5  # the newest hold the Nash mix, as equals do
@@ -211,11 +215,13 @@ def test_a_sides_benchmark_plays_every_player_of_the_other_side_once_and_the_sum
     lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=10, benchmarks={"chaser": "oracle"})
     lg.run(generations=2)
     r = lg.registry
-    played = [m.opponentId for m in r.benchmarkMatches(ToySide.chaser, "oracle")]
-    assert sorted(played) == sorted(p.id for p in r.players(ToySide.runner))  # each once, whatever generation
-    assert all(m.games == 10 and m.wins == 8 for m in r.benchmarkMatches(ToySide.chaser, "oracle"))
-    assert r.latestBenchmark(ToySide.runner) is None  # the runner has no benchmark
-    assert "oracle" not in [p.name for p in r.players(ToySide.chaser)]  # never a player
+    played = [m.opponentId for m in r.benchmarks.of(ToySide.chaser, "oracle")]
+    assert sorted(played) == sorted(
+        p.id for p in r.population.players(ToySide.runner)
+    )  # each once, whatever generation
+    assert all(m.games == 10 and m.wins == 8 for m in r.benchmarks.of(ToySide.chaser, "oracle"))
+    assert r.benchmarks.latest(ToySide.runner) is None  # the runner has no benchmark
+    assert "oracle" not in [p.name for p in r.population.players(ToySide.chaser)]  # never a player
     lines = summary(GAME, r).splitlines()
     assert lines[1].endswith("; the oracle bot, which knows what chaser can't, 80% against runner's Nash mix")
     assert "oracle" not in lines[0]
@@ -235,7 +241,7 @@ def test_the_bounds_are_the_main_between_the_best_of_its_pool_and_its_benchmark(
 def test_without_pool_games_no_benchmark_plays(tmp_path):
     lg = newLeague(tmp_path, score=theOracleWinsMostGames, benchmarks={"chaser": "oracle"})  # poolGames 0
     lg.run(generations=1)
-    assert lg.registry.benchmarkMatches(ToySide.chaser, "oracle") == []
+    assert lg.registry.benchmarks.of(ToySide.chaser, "oracle") == []
     assert "oracle" not in summary(GAME, lg.registry)
 
 

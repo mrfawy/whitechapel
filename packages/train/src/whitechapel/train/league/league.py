@@ -10,6 +10,7 @@ from whitechapel.train import paths
 from whitechapel.train.league import runs
 from whitechapel.train.league.deployment import export
 from whitechapel.train.league.exploitation import exploited, struggling
+from whitechapel.train.league.finished_run import FinishedRun
 from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.league_curves import LeagueCurves
 from whitechapel.train.league.league_workers import LeagueWorkers
@@ -17,7 +18,7 @@ from whitechapel.train.league.learner_slot import LearnerSlot
 from whitechapel.train.league.matchmaker import Matchmaker
 from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.mixes import curriculumWeights, exploiterMix, inMix, mainMix, verificationWeights
-from whitechapel.train.league.models import BestResponse, Generation, Player, PlayerKind, Role
+from whitechapel.train.league.models import BestResponse, Generation, Milestone, Player, PlayerKind, Role
 from whitechapel.train.league.opponent_mix import OpponentMix
 from whitechapel.train.league.policy_maker import PolicyMaker
 from whitechapel.train.league.population import Population
@@ -107,20 +108,20 @@ class League:
         Resumable: an interrupted bootstrap adds what's missing and plays only
         the pairs that haven't met. A started league keeps its population: a
         pool changed later doesn't change it."""
-        if self.registry.flag("bootstrapped"):
+        if self.registry.generations.passed(Milestone.bootstrapped):
             return
         self.population.addPools()
         log.info(f"bootstrap: a match between every {self.first.value} and every {self.second.value} player")
         self.matchmaker.playMissing()
         self.population.solveAndStore()
-        self.registry.setFlag("bootstrapped")
+        self.registry.generations.mark(Milestone.bootstrapped)
         log.info(standings(self.registry, self.game.sides))
 
     # ---------- generations ----------
 
     def generation(self, curves: LeagueCurves):
         """One generation, from wherever an interrupted one stopped; its curves to `curves`."""
-        generation = self.registry.openGeneration()
+        generation = self.registry.generations.open()
         self._trainMains(generation)
         # the exploiters measure themselves against the new mains: their matches come first
         self.matchmaker.playMissing()
@@ -159,7 +160,7 @@ class League:
         """The generation's last steps: its equilibrium, the benchmarks, its record and its results."""
         equilibrium = self.population.solveAndStore()
         self.matchmaker.playBenchmarks()
-        self.registry.finishGeneration(generation.id, equilibrium.value)
+        self.registry.generations.finish(generation.id, equilibrium.value)
         log.info(f"generation {generation.id} done: {self.first.value}'s equilibrium win rate {equilibrium.value:.0%}")
         log.info(standings(self.registry, self.game.sides))
         curves.record(self.registry, generation.id, equilibrium, self.population.table())
@@ -174,7 +175,7 @@ class League:
             log.info(f"report: {self.config.reportFolder}")
 
     def _trained(self, slot: LearnerSlot) -> bool:
-        response = self.registry.response(slot.generation, slot.side, slot.role)
+        response = self.registry.generations.response(slot.generation, slot.side, slot.role)
         return response is not None and response.run is not None
 
     # ---------- the main ----------
@@ -184,10 +185,10 @@ class League:
         against the other side's current main, its Nash mix, and the past mains
         and main exploiters it does worse against than against the mix."""
         side = slot.side
-        parent = self.registry.latestChampion(side, Role.main)
+        parent = self.registry.population.latestChampion(side, Role.main)
         init = self._pathOf(parent) if parent is not None else self.population.base(side)
-        opponents = self.registry.players(side.opponent)
-        otherMain = self.registry.latestChampion(side.opponent, Role.main)
+        opponents = self.registry.population.players(side.opponent)
+        otherMain = self.registry.population.latestChampion(side.opponent, Role.main)
         verification = self._verification(parent, opponents, otherMain) if parent is not None else {}
         weights = mainMix(
             otherMain.id if otherMain is not None else None,
@@ -224,10 +225,10 @@ class League:
         """Once the side's main exploiter has trained against the other side's
         new main, a check match decides whether its snapshot joins (and it resets)."""
         response = self.population.response(slot)
-        verdict = self.registry.verdict(response.id)
+        verdict = self.registry.generations.verdict(response.id)
         if verdict is None or verdict.joins is None:
             self._checkMainExploiter(slot, response)
-            verdict = self.registry.verdict(response.id)
+            verdict = self.registry.generations.verdict(response.id)
         if verdict is not None and verdict.joins:
             self.population.join(slot)
 
@@ -238,7 +239,7 @@ class League:
         parent, init = self._exploiterStart(side, Role.exploiter)
         target = self._newMain(slot.generation, side.opponent)
         mixRate = self._mixRate(slot.generation, side, target)
-        opponents = self.registry.players(side.opponent)
+        opponents = self.registry.population.players(side.opponent)
         probe = self.matchmaker.probes(slot.generation, side, init, [target])[target.id]
         curriculum: dict[int, float] = {}
         if struggling(probe, mixRate, self.config.struggleShare):
@@ -254,7 +255,9 @@ class League:
         )
         mix = OpponentMix(opponents, exploiterMix(target.id, curriculum, self.config.curriculumShare))
         response = self._start(slot, parent, init, mix)
-        self.registry.recordProbe(response.id, mixRate=mixRate, probeRate=probe, curriculum=bool(curriculum))
+        self.registry.generations.recordProbe(
+            response.id, mixRate=mixRate, probeRate=probe, curriculum=bool(curriculum)
+        )
         return self._job(response, mix, "main")
 
     def _checkMainExploiter(self, slot: LearnerSlot, response: BestResponse):
@@ -262,15 +265,15 @@ class League:
         exploited the main or its timeout has run out, and then it resets."""
         side, generation = slot.side, slot.generation
         target = self._newMain(generation, side.opponent)
-        verdict = self.registry.verdict(response.id)
+        verdict = self.registry.generations.verdict(response.id)
         mixRate = verdict.mixRate if verdict is not None and verdict.mixRate is not None else None
         if mixRate is None:
             mixRate = self._mixRate(generation, side, target)
         rate = self.matchmaker.probes(generation, side, self._pathOfRun(response), [target])[target.id]
         hit = exploited(rate, mixRate, self.config.exploitGap)
-        runs = self.registry.runsSinceReset(side, Role.exploiter, generation)
+        runs = self.registry.generations.runsSinceReset(side, Role.exploiter, generation)
         joins = hit or runs >= self.config.exploiterTimeout
-        self.registry.recordJudgement(response.id, joins=joins, resets=joins, checkRate=rate, exploited=hit)
+        self.registry.generations.recordJudgement(response.id, joins=joins, resets=joins, checkRate=rate, exploited=hit)
         threshold = mixRate + self.config.exploitGap * (1.0 - mixRate)
         outcome = "exploited it" if hit else ("timed out" if joins else "continues")
         log.info(
@@ -282,16 +285,16 @@ class League:
         """How often `side`'s Nash mix at the start of the generation beats
         `target`: only those pairs need to have played."""
         mix = self.population.startMix(generation)
-        own = [p for p in self.registry.players(side) if inMix(mix.get(p.id, 0.0))]
+        own = [p for p in self.registry.population.players(side) if inMix(mix.get(p.id, 0.0))]
         rows, columns = (own, [target]) if side == self.first else ([target], own)
-        return 1.0 - MetaGame.of(rows, columns, self.registry.matches()).payoff(target, mix)
+        return 1.0 - MetaGame.of(rows, columns, self.registry.matches.all()).payoff(target, mix)
 
     def _leagueExploiterJob(self, slot: LearnerSlot) -> RunJob:
         """The side's league exploiter: trains against the other side's Nash mix."""
         side = slot.side
         parent, init = self._exploiterStart(side, Role.leagueExploiter)
         nash = self.population.startMix(slot.generation)
-        opponents = self.registry.players(side.opponent)
+        opponents = self.registry.population.players(side.opponent)
         mix = OpponentMix(opponents, {o.id: nash.get(o.id, 0.0) for o in opponents})
         return self._job(self._start(slot, parent, init, mix), mix, "nash-mix")
 
@@ -299,11 +302,11 @@ class League:
         """Once trained, the league exploiter's snapshot joins, and the learner
         resets with `leagueResetChance` (a seeded draw, recorded)."""
         response = self.population.response(slot)
-        verdict = self.registry.verdict(response.id)
+        verdict = self.registry.generations.verdict(response.id)
         if verdict is None or verdict.joins is None:
             draw = random.Random(self.config.seed * 1_000_003 + 2 * slot.generation + self._sideIndex(slot.side))
             resets = draw.random() < self.config.leagueResetChance
-            self.registry.recordJudgement(response.id, joins=True, resets=resets)
+            self.registry.generations.recordJudgement(response.id, joins=True, resets=resets)
             log.info(
                 f"generation {slot.generation}: {slot.side.value} {Role.leagueExploiter.value} "
                 + ("resets to the base network" if resets else "continues")
@@ -315,16 +318,16 @@ class League:
     def _exploiterStart(self, side: Side, role: Role) -> tuple[Player | None, str]:
         """Where an exploiter's next run starts: its last run's end, unless that
         run reset it (or it has none yet): then the base network."""
-        last = self.registry.lastRun(side, role)
-        if last is None or self.registry.resets(last):
+        last = self.registry.generations.lastRun(side, role)
+        if last is None or self.registry.generations.resets(last):
             return None, self.population.base(side)
-        parent = self.registry.player(last.championId) if last.championId is not None else None
+        parent = self.registry.population.player(last.championId) if last.championId is not None else None
         return parent, self._pathOfRun(last)
 
     def _newMain(self, generation: int, side: Side) -> Player:
         """The side's main snapshot from this generation."""
         response = self.population.response(LearnerSlot(generation, side, Role.main))
-        return self.registry.player(self._championId(response))
+        return self.registry.population.player(self._championId(response))
 
     def _start(self, slot: LearnerSlot, parent: Player | None, init: str, mix: OpponentMix) -> BestResponse:
         """A new training run on record (an interrupted one starts over)."""
@@ -332,7 +335,9 @@ class League:
             f"generation {slot.generation}: {slot.side.value} {slot.role.value} from {parent.name if parent else init} "
             f"against " + ", ".join(f"{o.name} {mix.weights[o.id]:.0%}" for o in mix.members())
         )
-        return self.registry.startResponse(slot.generation, slot.side, slot.role, parent.id if parent else None, init)
+        return self.registry.generations.startRun(
+            LearnerSlot(slot.generation, slot.side, slot.role), parent.id if parent else None, init
+        )
 
     def _job(self, response: BestResponse, mix: OpponentMix, against: str) -> RunJob:
         """The run to do: its learner against the mix's members, one drawn per game by weight."""
@@ -355,8 +360,8 @@ class League:
             # the snapshot is the network at the end of the run: the run's "best"
             # checkpoint can be its untrained start (the first evaluation), and the
             # best of several noisy evaluations favours a lucky one
-            self.registry.finishResponse(
-                job.responseId, result.run, portable(result.last), result.lastRate, result.randomRate
+            self.registry.generations.finishRun(
+                job.responseId, FinishedRun(result.run, portable(result.last), result.lastRate, result.randomRate)
             )
             log.info(
                 f"generation {job.generation}: {job.config.side.value} {job.role.value} {result.run}: "

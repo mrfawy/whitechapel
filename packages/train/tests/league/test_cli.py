@@ -136,8 +136,8 @@ def test_cli_makes_only_the_warm_up_when_asked(tmp_path, monkeypatch):
 def test_cli_status_prints_the_standings(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     r = Registry(paths.registryPath(tmp_path / "leagues" / "shown"))
-    r.addPlayer(ToySide.runner, PlayerKind.bot, "greedy")
-    r.addPlayer(ToySide.chaser, PlayerKind.network, "run-1", path="run-1/best.pt")
+    r.population.add(ToySide.runner, PlayerKind.bot, "greedy")
+    r.population.add(ToySide.chaser, PlayerKind.network, "run-1", path="run-1/best.pt")
     main(["--name", "shown", "--status"])
     printed = capsys.readouterr().out
     assert printed == standings(r, GAME.sides) + "\n"

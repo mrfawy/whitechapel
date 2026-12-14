@@ -34,7 +34,7 @@ class LeagueCurves:
         """The curves at the end of `generation`, from its equilibrium and table."""
         g, w = generation, self.writer
         gains, exploits = self._gains(registry, g, table)
-        totals = MatchTotals(registry.matches())
+        totals = MatchTotals(registry.matches.all())
         w.add_scalar("league/value", equilibrium.value, g)
         for side in self.game.sides:
             self._population(registry, g, side, equilibrium)
@@ -62,7 +62,7 @@ class LeagueCurves:
         """Each new main's gain on the mix it trained against (half its games; none
         without a start mix), and PSRO's exploitability: each league exploiter's,
         a pure best response's, gain on that mix."""
-        startMix = registry.startMix(g)
+        startMix = registry.generations.startMix(g)
         sides = self.game.sides
         gains = (
             {side: table.gain(self._latest(registry, side, Role.main), startMix) for side in sides} if startMix else {}
@@ -72,7 +72,7 @@ class LeagueCurves:
 
     def _population(self, registry: Registry, g: int, side: Side, equilibrium: Equilibrium) -> None:
         """The side's population and its support (players in the mix), and each bot's rating."""
-        w, members = self.writer, registry.players(side)
+        w, members = self.writer, registry.population.players(side)
         w.add_scalar(f"league/{side.value}_population", len(members), g)
         support = sum(1 for p in members if inMix(equilibrium.weights[side.value][p.id]))
         w.add_scalar(f"league/{side.value}_support", support, g)
@@ -83,7 +83,7 @@ class LeagueCurves:
     def _trainingRates(self, registry: Registry, g: int, side: Side) -> None:
         """Each role's run of the generation: its last evaluation, and a random player's in its place."""
         for role in Role:
-            response = registry.response(g, side, role)
+            response = registry.generations.response(g, side, role)
             if response is not None and response.run is not None:
                 self.writer.add_scalar(f"train/{side.value}_{role.tag}_rate", response.lastRate, g)
                 self.writer.add_scalar(f"train/{side.value}_{role.tag}_random_rate", response.randomRate, g)
@@ -102,8 +102,8 @@ class LeagueCurves:
         how many runs it has taken), and how far the league exploiter beats the
         mix it trained against."""
         w = self.writer
-        response = registry.response(g, side, Role.exploiter)
-        verdict = registry.verdict(response.id) if response is not None else None
+        response = registry.generations.response(g, side, Role.exploiter)
+        verdict = registry.generations.verdict(response.id) if response is not None else None
         if response is not None and verdict is not None and verdict.checkRate is not None:
             w.add_scalar(f"exploit/{side.value}_main_exploiter_check", verdict.checkRate, g)
             if verdict.mixRate is not None:
@@ -111,15 +111,15 @@ class LeagueCurves:
             if verdict.probeRate is not None:
                 w.add_scalar(f"exploit/{side.value}_main_exploiter_probe", verdict.probeRate, g)
             w.add_scalar(f"exploit/{side.value}_main_exploiter_exploited", float(bool(verdict.exploited)), g)
-            runs = registry.runsSinceReset(side, Role.exploiter, g)
+            runs = registry.generations.runsSinceReset(side, Role.exploiter, g)
             w.add_scalar(f"exploit/{side.value}_main_exploiter_runs", runs, g)
-        league = registry.response(g, side, Role.leagueExploiter)
+        league = registry.generations.response(g, side, Role.leagueExploiter)
         if league is not None and league.lastRate is not None:
             w.add_scalar(f"exploit/{side.value}_league_exploiter_vs_mix", league.lastRate, g)
 
     @staticmethod
     def _latest(registry: Registry, side: Side, role: Role):
-        champion = registry.latestChampion(side, role)
+        champion = registry.population.latestChampion(side, role)
         if champion is None:
             raise ValueError(f"no {side.value} {role.value} has joined yet")
         return champion

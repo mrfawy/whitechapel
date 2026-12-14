@@ -42,6 +42,7 @@ from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.agents.paths import checkpointPath
+from whitechapel.agents.spec import isCheckpoint
 from whitechapel.core.config_arguments import parseWithConfig
 from whitechapel.core.config_options import addOptions, optionsOf
 from whitechapel.core.game import Game
@@ -120,7 +121,7 @@ def runName(config: TrainConfig, network: NetworkSpec, episode: str) -> str:
     """e.g. jack-vs-heuristic-gnn3-night-<time>; an opponent checkpoint by its run
     folder, and a learning rate other than PPO's default after the shape."""
     label = config.opponentLabel
-    against = Path(label).parent.name if label.endswith(".pt") else label
+    against = Path(label).parent.name if isCheckpoint(label) else label
     name = f"{config.side.value}-vs-{against}-{network.label}-{episode}"
     if config.fixedSeed is not None:
         name += f"-fixed{config.fixedSeed}"

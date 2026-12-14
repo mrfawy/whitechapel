@@ -27,7 +27,7 @@ from whitechapel.train.imitation.imitation_result import ImitationResult
 from whitechapel.train.imitation.imitation_stage import ImitationStage
 from whitechapel.train.imports import playerName
 from whitechapel.train.league import matches
-from whitechapel.train.league.match_job import MatchJob
+from whitechapel.train.league.match_job import MatchJob, inOrder
 from whitechapel.train.train_config import TrainConfig
 
 log = logging.getLogger(__name__)
@@ -121,14 +121,11 @@ def _rates(game: Game, stage: ImitationStage, side: Side, network: Path) -> tupl
     """The network's and the teacher's win rates against the stage's opponents
     (an even share of games each), on the same games, played in parallel."""
     jobs = {}
-    first = game.sides[0]
     for i, opponent in enumerate(stage.opponents):
         seed = EVAL_SEED + 10_000 * i
         for player in (str(network), stage.teacher):
-            firstSpec, secondSpec = (player, opponent) if side == first else (opponent, player)
-            jobs[MatchJob(firstSpec, secondSpec, stage.evalGames, seed)] = player
+            jobs[MatchJob(*inOrder(side, game.sides[0], player, opponent), stage.evalGames, seed)] = player
     won = {str(network): 0.0, stage.teacher: 0.0}
     for job, result in matches.playJobs(game, list(jobs), TrainConfig.envs):
-        firstRate = result.rate(WIN, first)
-        won[jobs[job]] += (firstRate if side == first else 1.0 - firstRate) / len(stage.opponents)
+        won[jobs[job]] += result.rate(WIN, side) / len(stage.opponents)
     return won[str(network)], won[stage.teacher]

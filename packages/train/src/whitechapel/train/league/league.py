@@ -6,6 +6,7 @@ import shutil
 from whitechapel import agents
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.paths import checkpointPath, portable
+from whitechapel.agents.spec import isCheckpoint
 from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN
 from whitechapel.core.side import Side
@@ -18,7 +19,7 @@ from whitechapel.train.league.exploitation import exploited, struggling
 from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.league_curves import LeagueCurves
 from whitechapel.train.league.league_train_request import LeagueTrainRequest
-from whitechapel.train.league.match_job import MatchJob
+from whitechapel.train.league.match_job import MatchJob, inOrder
 from whitechapel.train.league.match_player import MatchPlayer
 from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.mixes import curriculumWeights, exploiterMix, inMix, mainMix, verificationWeights
@@ -125,7 +126,7 @@ class League:
         known = {(p.side, p.name) for p in self.registry.players(activeOnly=False)}
         for side in self.game.sides:
             for spec in self.config.side(side).roles.pool:
-                if not spec.endswith(".pt"):
+                if not isCheckpoint(spec):
                     self.makePolicy(side, spec)  # a name nothing registered fails here, not in a match
                     if (side.value, spec) not in known:
                         self.registry.addPlayer(side, PlayerKind.bot, spec)
@@ -335,13 +336,11 @@ class League:
         player id, over an evaluation match each (played in parallel)."""
         jobs = {}
         for o in opponents:
-            firstSpec, secondSpec = (spec, o.spec) if side == self.first else (o.spec, spec)
-            jobs[MatchJob(firstSpec, secondSpec, self.config.evalGames, matches.probeSeed(generation.id, o.id))] = o.id
-        rates = {}
-        for job, res in self.playMatches(self.game, list(jobs), self.config.envs):
-            firstRate = res.rate(WIN, self.first)
-            rates[jobs[job]] = firstRate if side == self.first else 1.0 - firstRate
-        return rates
+            specs = inOrder(side, self.first, spec, o.spec)
+            jobs[MatchJob(*specs, self.config.evalGames, matches.probeSeed(generation.id, o.id))] = o.id
+        return {
+            jobs[job]: res.rate(WIN, side) for job, res in self.playMatches(self.game, list(jobs), self.config.envs)
+        }
 
     # ---------- the league exploiter ----------
 
@@ -533,7 +532,7 @@ class League:
             jobs = {}
             for o in self.registry.players(side.opponent):
                 if o.id not in met:
-                    specs = (name, o.spec) if side == self.first else (o.spec, name)
+                    specs = inOrder(side, self.first, name, o.spec)
                     jobs[MatchJob(*specs, self.config.poolGames, matches.benchmarkSeed(o.id))] = o
             if jobs:
                 log.info(f"the {side.value} benchmark {name} against {len(jobs)} {side.opponent.value} players")

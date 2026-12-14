@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from whitechapel.core.side import Side
+
 
 @dataclass(frozen=True)
 class MatchJob:
@@ -11,3 +13,8 @@ class MatchJob:
     secondSpec: str
     games: int
     seed: int
+
+
+def inOrder(side: Side, first: Side, mine: str, theirs: str) -> tuple[str, str]:
+    """A match's specs in the game's order: `mine` plays `side`, `theirs` the other side."""
+    return (mine, theirs) if side == first else (theirs, mine)

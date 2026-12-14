@@ -4,6 +4,8 @@ teacher or its benchmark. Their names in logs, standings and the warm-up."""
 
 from pathlib import Path
 
+from whitechapel.agents.spec import isCheckpoint
+
 
 def importName(path: str | Path) -> str:
     """An imported checkpoint's name: its league and side for a deployment pick
@@ -17,4 +19,4 @@ def importName(path: str | Path) -> str:
 
 def playerName(spec: str) -> str:
     """A player's name for logs and verdicts: a bot's name, or an import's."""
-    return importName(spec) if spec.endswith(".pt") else spec
+    return importName(spec) if isCheckpoint(spec) else spec

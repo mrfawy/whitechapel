@@ -8,12 +8,10 @@ from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.commands.police_commands import PoliceArrest, PoliceSearch
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
-from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
-from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell
-from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
+from whitechapel.env.fsm.turn_phase import TurnPhase
 from whitechapel.env.game import Game
 from whitechapel.env.rl.encoding import Encoding
 from whitechapel.env.rl.outcome import Outcome
@@ -22,7 +20,6 @@ from whitechapel.env.rl.turn_view import TurnView
 from whitechapel.play.event_log import EventLog
 from whitechapel.play.game_facts import GameFacts
 from whitechapel.play.labels import describe, outcomeLabel, spot
-from whitechapel.play.phase import Phase
 from whitechapel.play.seat import Seat
 from whitechapel.play.suggestion import Suggestion
 
@@ -163,26 +160,13 @@ class Session:
         return self.seats[Side.jack] != Seat.mirrored
 
     @property
-    def phase(self) -> Phase:
-        if self.over:
-            return Phase.over
-        state = self.game.fsm.currentState
-        if isinstance(state, Hell):
-            return Phase.setup
-        if isinstance(state, EscapeTheNight):
-            if state.declarePending:
-                return Phase.jackDeclares
-            return Phase.jackCoach if self.game.trackingFacade.coachInProgress() else Phase.jackMoves
-        if isinstance(state, HuntingTheMonster):
-            return Phase.policeMove
-        if isinstance(state, CluesAndSuspicion):
-            return Phase.policeSearching if state.searching else Phase.policeClues
-        raise RuntimeError(f"bug: the game waits in {type(state).__name__}")
+    def phase(self) -> TurnPhase:
+        return TurnPhase.over if self.over else self.game.phase()
 
     @property
     def inSetup(self) -> bool:
         """The night waits for its setup (`setupRules`, `setup`)."""
-        return self.phase == Phase.setup
+        return self.phase == TurnPhase.setup
 
     @property
     def sideToMove(self) -> Side | None:

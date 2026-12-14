@@ -33,7 +33,7 @@ from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.env.testing.replay import digest
-from whitechapel.play import Phase, Seat, Session
+from whitechapel.play import Seat, Session, TurnPhase
 from whitechapel.play.labels import describe, outcomeLabel
 
 GAME = WhitechapelGame()
@@ -154,7 +154,7 @@ def test_a_single_night_watch_ends_with_the_first_night():
             singleNight=True,
         )
         s.advance()
-        assert s.over and s.step() is None and s.phase == Phase.over
+        assert s.over and s.step() is None and s.phase == TurnPhase.over
         assert s.facts.night <= 1  # night 2 never starts to be played
         if s.end is None:  # Jack got home
             assert s.outcome == Outcome.JACK_ESCAPED_NIGHT and s.winner == Side.jack
@@ -344,19 +344,19 @@ def test_labels_read_like_the_game():
 
 def test_the_phase_follows_the_game():
     s = Session.assistPolice()
-    assert s.phase == Phase.setup
+    assert s.phase == TurnPhase.setup
     s.setup(legalSetup(s))
-    assert s.phase == Phase.jackMoves
+    assert s.phase == TurnPhase.jackMoves
     s.play(ReportJackMove(MoveKind.normal))
-    assert s.phase == Phase.policeMove
+    assert s.phase == TurnPhase.policeMove
     playPoliceTurn(s)
-    assert s.phase == Phase.jackMoves
+    assert s.phase == TurnPhase.jackMoves
     s.play(ReportJackMove(MoveKind.normal))
     for _ in steps():
-        if s.phase != Phase.policeMove:
+        if s.phase != TurnPhase.policeMove:
             break
         s.play(stayPut(s))
-    assert s.phase == Phase.policeClues
+    assert s.phase == TurnPhase.policeClues
     for _ in steps():  # an officer with two spots to search: the first is empty
         searches = [c for c in s.options() if isinstance(c, PoliceSearch)]
         if len(searches) > 1:
@@ -365,18 +365,18 @@ def test_the_phase_follows_the_game():
         s.play(searches[0])
     searches[0].clue = False
     s.play(searches[0])
-    assert s.phase == Phase.policeSearching  # searching on: no arrest now
+    assert s.phase == TurnPhase.policeSearching  # searching on: no arrest now
     assert not any(isinstance(c, PoliceArrest) for c in s.options())
     playPoliceTurn(s)
     s.play(ReportJackStuck())
-    assert s.over and s.phase == Phase.over and s.sideToMove is None
+    assert s.over and s.phase == TurnPhase.over and s.sideToMove is None
 
 
 def test_jacks_phases_coach_and_declaring():
     s = Session.assistJack()
     s.setup(legalSetup(s))
     s.play(first(s, MoveJackCoach))
-    assert s.phase == Phase.jackCoach  # the coach's second leg is still to come
+    assert s.phase == TurnPhase.jackCoach  # the coach's second leg is still to come
 
     move = None
     for murder in present(Session.assistJack().setupRules()).murderSpots():  # Jack starts next to his hideout
@@ -394,7 +394,7 @@ def test_jacks_phases_coach_and_declaring():
         if move is not None:
             break
     assert move is not None, "no murder spot next to a hideout"
-    assert s.play(move) == [] and s.phase == Phase.jackDeclares
+    assert s.play(move) == [] and s.phase == TurnPhase.jackDeclares
     assert {describe(c) for c in s.options()} == {"Jack declares his escape", "Jack stays silent"}
 
 

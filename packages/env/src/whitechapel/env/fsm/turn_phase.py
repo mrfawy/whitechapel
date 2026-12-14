@@ -1,9 +1,9 @@
 from enum import Enum
 
 
-class Phase(str, Enum):
-    """Where a session's game is, as far as a client tells them apart
-    (`Session.phase`)."""
+class TurnPhase(str, Enum):
+    """Where in a turn the game waits (Game.phase: each state answers its own).
+    The values go over the web client's socket, so they never change."""
 
     setup = "setup"  # the night waits for its setup (entered at the tool)
     jackMoves = "jackMoves"  # Jack's turn
@@ -12,4 +12,4 @@ class Phase(str, Enum):
     policeMove = "policeMove"  # an officer moves
     policeClues = "policeClues"  # an officer searches or arrests
     policeSearching = "policeSearching"  # an officer searches on after an empty search (no arrest now)
-    over = "over"  # the game (or a single-night session's night) is over
+    over = "over"  # the game is over (a play session's single night, too)

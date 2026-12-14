@@ -2,7 +2,7 @@ from typing import TYPE_CHECKING
 
 from whitechapel.env.commands.police_commands import PoliceSearch
 from whitechapel.env.rl.side import Side
-from whitechapel.play import Phase, Seat
+from whitechapel.play import Seat, TurnPhase
 from whitechapel.play.labels import officerName, outcomeLabel, spot
 from whitechapel.ui import palette
 from whitechapel.ui.client.panel_line import PanelLine
@@ -64,9 +64,9 @@ class Prompts:
         s = self.client.session
         if s.seatToMove == Seat.mirrored:
             return "What did Jack do?"
-        if s.phase == Phase.jackDeclares:
+        if s.phase == TurnPhase.jackDeclares:
             return "On your hideout: declare your escape?"
-        if s.phase == Phase.jackCoach:
+        if s.phase == TurnPhase.jackCoach:
             return "Coach: click the second leg"
         return "Your move: click a spot"
 
@@ -75,7 +75,7 @@ class Prompts:
         if s.actor is None:
             return ""
         officer = officerName(s.actor)
-        clues = s.phase in (Phase.policeClues, Phase.policeSearching)
+        clues = s.phase in (TurnPhase.policeClues, TurnPhase.policeSearching)
         if s.seatToMove == Seat.mirrored:  # an arrest is a right click (`hint`)
             return f"{officer}: click the {'spot searched' if clues else 'crossing moved to'}"
         if clues:

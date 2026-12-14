@@ -36,7 +36,7 @@ from whitechapel.env.commands.jack_commands import MoveJackNormal
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
-from whitechapel.play.phase import Phase
+from whitechapel.env.fsm.turn_phase import TurnPhase
 from whitechapel.play.session import Session
 
 log = logging.getLogger(__name__)
@@ -47,8 +47,8 @@ socketio = SocketIO(app, cors_allowed_origins="*")
 rooms = Rooms()
 board = GraphFacade()  # the one board, the same in every game
 
-JACK_TURN = {Phase.jackMoves, Phase.jackCoach, Phase.jackDeclares}
-CLUES = {Phase.policeClues, Phase.policeSearching}
+JACK_TURN = {TurnPhase.jackMoves, TurnPhase.jackCoach, TurnPhase.jackDeclares}
+CLUES = {TurnPhase.policeClues, TurnPhase.policeSearching}
 NO_GAME = "No game here yet: start a new game"
 
 
@@ -150,7 +150,7 @@ def playCommand(payload: object):
     play(lambda session: commandFromJson(payload, board))
 
 
-def playIn(phases: set[Phase], command: Callable[[Session], Command]):
+def playIn(phases: set[TurnPhase], command: Callable[[Session], Command]):
     """`play`, in these phases only: at any other time the event is ignored, as
     the client's original move events always were."""
     play(lambda session: command(session) if session.phase in phases else None)
@@ -165,7 +165,7 @@ def moveJack(spotId: str):
 @socketio.on("move/police")
 def movePolice(crossId: str):
     """The move of the officer whose turn it is."""
-    playIn({Phase.policeMove}, lambda session: MovePolice(officer(session), to=board.crossing(crossId)))
+    playIn({TurnPhase.policeMove}, lambda session: MovePolice(officer(session), to=board.crossing(crossId)))
 
 
 @socketio.on("search")

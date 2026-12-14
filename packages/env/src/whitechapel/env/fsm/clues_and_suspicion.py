@@ -18,6 +18,7 @@ from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.transition import Transition
+from whitechapel.env.fsm.turn_phase import TurnPhase
 from whitechapel.env.fsm.witness import Witness
 
 log = logging.getLogger(__name__)
@@ -67,6 +68,12 @@ class CluesAndSuspicion(NightPhase):
 
     def choosableSpots(self) -> list[JackLocation]:
         return [s for s in self.adjacentSpots() if s not in self.searched]
+
+    def phase(self) -> TurnPhase:
+        return TurnPhase.policeSearching if self.searching else TurnPhase.policeClues
+
+    def searchedSpots(self) -> list[JackLocation]:
+        return list(self.searched)
 
     def nextOfficer(self) -> Transition | None:
         """Activate the next officer who has something to decide, or end the phase."""

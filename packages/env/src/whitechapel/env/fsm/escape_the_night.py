@@ -24,6 +24,7 @@ from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.transition import Transition
+from whitechapel.env.fsm.turn_phase import TurnPhase
 
 log = logging.getLogger(__name__)
 
@@ -73,6 +74,11 @@ class EscapeTheNight(NightPhase):
     def highlight(self, cmds: list[Command]):
         spots = list({c.to.id: c.to for c in cmds if isinstance(c, JackMove)}.values())
         emit(self.ee, MultiSpotActivated(spots))
+
+    def phase(self) -> TurnPhase:
+        if self.declarePending:
+            return TurnPhase.jackDeclares
+        return TurnPhase.jackCoach if self.coachStart is not None else TurnPhase.jackMoves
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
         """Jack's legal moves. A pure query: never changes the game (S1)."""

@@ -21,6 +21,7 @@ from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.transition import Transition
+from whitechapel.env.fsm.turn_phase import TurnPhase
 
 log = logging.getLogger(__name__)
 
@@ -60,6 +61,9 @@ class Hell(NightPhase):
         if errors:
             raise IllegalCommandError(cmd, [], "; ".join(errors))
         return self.apply(cmd)
+
+    def phase(self) -> TurnPhase:
+        return TurnPhase.setup
 
     # ---------- what the rules allow ----------
 

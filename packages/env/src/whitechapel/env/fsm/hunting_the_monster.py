@@ -16,6 +16,7 @@ from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.transition import Transition
+from whitechapel.env.fsm.turn_phase import TurnPhase
 
 log = logging.getLogger(__name__)
 
@@ -50,6 +51,9 @@ class HuntingTheMonster(NightPhase):
 
     def onExit(self):
         emit(self.ee, MultiCrossingActivated([]))
+
+    def phase(self) -> TurnPhase:
+        return TurnPhase.policeMove
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
         if actor != self.trackingFacade.getActiveActor():

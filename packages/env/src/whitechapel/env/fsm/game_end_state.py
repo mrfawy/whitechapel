@@ -9,6 +9,7 @@ from whitechapel.env.components.track.tracking_facade import TrackingFacade
 from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.fsm.state import State
+from whitechapel.env.fsm.turn_phase import TurnPhase
 
 log = logging.getLogger(__name__)
 
@@ -19,6 +20,9 @@ class GameEndState(State):
     def __init__(self, ee: EventEmitter, tf: TrackingFacade, gf: GraphFacade, end: GameEnd):
         super().__init__(ee, tf, gf)
         self.end = end
+
+    def phase(self) -> TurnPhase:
+        return TurnPhase.over
 
     def processCmd(self, cmd: Command, actor: Actor):
         raise IllegalCommandError(cmd, [], "the game is over")

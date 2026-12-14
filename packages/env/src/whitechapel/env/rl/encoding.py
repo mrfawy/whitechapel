@@ -41,9 +41,8 @@ from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.components.track.move_track import MOST_MOVES
 from whitechapel.env.components.track.nights import LAST_NIGHT, MOST_ALLEY_MOVES, MOST_COACH_MOVES, NIGHTS
-from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
-from whitechapel.env.fsm.escape_the_night import EscapeTheNight
-from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
+from whitechapel.env.components.track.tracking_facade import TrackingFacade
+from whitechapel.env.fsm.turn_phase import TurnPhase
 from whitechapel.env.game import Game
 from whitechapel.env.rl.game_facts import activeActor, hideoutSpot
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
@@ -52,7 +51,12 @@ from whitechapel.env.rl.side import Side
 # Jack's move actions: one block of S per kind, in this order
 JACK_MOVE_KINDS = (MoveKind.normal, MoveKind.alley, MoveKind.coach)
 # the police's turn: moving the officers, then each officer's first clue action, then searching on
-POLICE_PHASES = ("move", "choose_action", "continue_search")
+# the police's part of the turn, each a one-hot column (its name in POLICE_GLOBALS)
+POLICE_PHASES = {
+    TurnPhase.policeMove: "move",
+    TurnPhase.policeClues: "choose_action",
+    TurnPhase.policeSearching: "continue_search",
+}
 
 JACK_SPOT_FEATURES = [
     "jack_here",
@@ -93,7 +97,7 @@ POLICE_CROSSING_FEATURES = [f"officer_{i + 1}_here" for i in range(len(OFFICERS)
 POLICE_GLOBALS = (
     [f"night_{n}" for n in range(len(NIGHTS))]
     + ["moves_left", "coach_left", "alley_left"]
-    + [f"phase_{phase}" for phase in POLICE_PHASES]
+    + [f"phase_{column}" for column in POLICE_PHASES.values()]
     + [f"active_officer_{i + 1}" for i in range(len(OFFICERS))]
     + [f"jack_last_move_{k.value}" for k in MoveKind]
 )
@@ -263,7 +267,6 @@ class Encoding:
 
     def jackObservation(self, game: Game) -> dict[str, np.ndarray]:
         tf = game.trackingFacade
-        state = game.fsm.currentState
         officers, night, resources, public = self._common(game)
         spots = np.stack(  # the columns of JACK_SPOT_FEATURES
             [self._spots([tf.getJackLoc()]), self._spots([tf.getJackGoal()])]
@@ -274,7 +277,7 @@ class Encoding:
         flags = np.array(
             [
                 float(tf.coachInProgress()),
-                float(isinstance(state, EscapeTheNight) and state.declarePending),
+                float(game.phase() is TurnPhase.jackDeclares),
             ],
             np.float32,
         )
@@ -286,10 +289,10 @@ class Encoding:
 
     def policeObservation(self, game: Game) -> dict[str, np.ndarray | dict[str, np.ndarray]]:
         tf = game.trackingFacade
-        state = game.fsm.currentState
+        phase = game.phase()
         officers, night, resources, public = self._common(game)
         active = self._activeOfficer(game)
-        choosable, searched = self._clueSpots(state)
+        choosable, searched = self._spots(game.choosableSpots()), self._spots(game.searchedSpots())
         bt = tf.belief
         spots = np.stack(  # the columns of POLICE_SPOT_FEATURES
             [bt.locationBelief().astype(np.float32), bt.hideoutBelief().astype(np.float32)]
@@ -297,13 +300,13 @@ class Encoding:
             + [choosable, searched, self.red],
             axis=1,
         )
-        activeHere, moved = self._activeHere(officers, active), self._movedThisTurn(tf, state, active)
+        activeHere, moved = self._activeHere(officers, active), self._movedThisTurn(tf, phase, active)
         return {
             "spots": spots,
             # the columns of POLICE_CROSSING_FEATURES
             "crossings": np.concatenate([officers, activeHere[:, None], moved[:, None], self.yellow[:, None]], axis=1),
             "globals": np.concatenate(  # the values of POLICE_GLOBALS
-                [night, resources, self._phase(state), self._oneHot(active, len(OFFICERS)), self._lastMove(tf)]
+                [night, resources, self._phase(phase), self._oneHot(active, len(OFFICERS)), self._lastMove(tf)]
             ),
             # hidden truth, for the police critic only (R5); never the actor's input
             PRIVILEGED: self._privileged(tf),
@@ -315,22 +318,15 @@ class Encoding:
         actorType = activeActor(game).actorType
         return OFFICERS.index(actorType) if actorType in OFFICERS else -1
 
-    def _clueSpots(self, state) -> tuple[np.ndarray, np.ndarray]:
-        """While officers look for clues: the spots the active officer may choose,
-        and those searched this turn; zeros otherwise."""
-        if isinstance(state, CluesAndSuspicion):
-            return self._spots(state.choosableSpots()), self._spots(state.searched)
-        return np.zeros(self.S, np.float32), np.zeros(self.S, np.float32)
-
     def _activeHere(self, officers: np.ndarray, active: int) -> np.ndarray:
         """Per crossing, whether the active officer stands on it."""
         return officers[:, active] if active >= 0 else np.zeros(self.C, np.float32)
 
-    def _movedThisTurn(self, tf, state, active: int) -> np.ndarray:
+    def _movedThisTurn(self, tf: TrackingFacade, phase: TurnPhase, active: int) -> np.ndarray:
         """Per crossing, whether an officer who has moved this turn stands on it:
         while moving, the officers before the active one (they move in order
         1..5); after the moves, all of them."""
-        done = OFFICERS[:active] if isinstance(state, HuntingTheMonster) else OFFICERS
+        done = OFFICERS[:active] if phase is TurnPhase.policeMove else OFFICERS
         moved = np.zeros(self.C, np.float32)
         for officer in done:
             loc = tf.getPoliceLocation(Actor(actorType=officer))
@@ -339,14 +335,12 @@ class Encoding:
         return moved
 
     @staticmethod
-    def _phase(state) -> np.ndarray:
+    def _phase(phase: TurnPhase) -> np.ndarray:
         """The POLICE_PHASES one-hot (all zero outside the police's turn)."""
-        phase = np.zeros(len(POLICE_PHASES), np.float32)
-        if isinstance(state, HuntingTheMonster):
-            phase[POLICE_PHASES.index("move")] = 1
-        if isinstance(state, CluesAndSuspicion):
-            phase[POLICE_PHASES.index("continue_search" if state.searching else "choose_action")] = 1
-        return phase
+        oneHot = np.zeros(len(POLICE_PHASES), np.float32)
+        if phase in POLICE_PHASES:
+            oneHot[list(POLICE_PHASES).index(phase)] = 1
+        return oneHot
 
     @staticmethod
     def _oneHot(index: int, size: int) -> np.ndarray:

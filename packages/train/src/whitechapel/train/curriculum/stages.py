@@ -12,7 +12,8 @@ def warmUpStage(game: Game, side: Side, roles: dict[str, SideRoles]) -> Imitatio
     its games against the other side's pool, recorded as the game says
     (`Game.warmUp`). One teacher a side: copying two would blend their moves
     into a play that switches plans mid-game."""
-    teacher, opponents = roles.get(side.value, SideRoles()).teacher, roles.get(side.opponent.value, SideRoles()).pool
+    mine, opponents = roles.get(side.value, SideRoles()), roles.get(side.opponent.value, SideRoles()).pool
+    teacher = mine.teacher
     if teacher is None:
         raise ValueError(f"the warm-up needs a {side.value} teacher: set teacher in the [{side.value}] table")
     if not opponents:
@@ -22,5 +23,10 @@ def warmUpStage(game: Game, side: Side, roles: dict[str, SideRoles]) -> Imitatio
         )
     recording = game.warmUp(side)
     return ImitationStage(
-        f"imitate-{playerName(teacher)}", teacher, opponents, recording.decisions, keep=recording.keep
+        f"imitate-{playerName(teacher)}",
+        teacher,
+        opponents,
+        recording.decisions,
+        keep=recording.keep,
+        rounds=mine.teacherRounds,
     )

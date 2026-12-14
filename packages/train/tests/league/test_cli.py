@@ -14,6 +14,7 @@ from whitechapel.train.league.league_side import LeagueSide
 from whitechapel.train.league.models import PlayerKind
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.standings import standings
+from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.side_roles import SideRoles
 from whitechapel.train.testing.league_cli import recordLeagueRuns, recordWarmUps
 
@@ -94,6 +95,18 @@ def test_cli_sets_each_sides_budgets_and_defaults_them_to_the_same(tmp_path, mon
     assert budgetsOf(even) == [(150_000, 50_000)] * 2
 
 
+def test_cli_sets_each_sides_ppo_settings_from_a_config_files_side_table(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    runs = []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    file = tmp_path / "league.toml"
+    file.write_text('name = "sides"\n[chaser.ppo]\ngae-lambda = 0.99\ncollect-steps = 16384\nbuffer = 16384\n')
+    main(["--config", str(file), "--runner-ppo-learning-rate", "1e-4"])
+    [(config, _)] = runs
+    assert config.side(ToySide.chaser).ppo == PPOConfig(gaeLambda=0.99, collectSteps=16384, buffer=16384)
+    assert config.side(ToySide.runner).ppo == PPOConfig(learningRate=1e-4)
+
+
 def test_a_budget_is_never_negative():
     with pytest.raises(ValueError, match="0 or more"):
         LeagueSide(mainBudget=-1)
@@ -116,8 +129,23 @@ def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_ne
     networks = {ToySide.runner: NetworkSpec(), ToySide.chaser: NetworkSpec.of(layers=3)}
     assert warmUps == [("warmup1", networks, config.roles, 0)]  # the warm-up before the league, with its roles
     assert config.side(ToySide.chaser).roles.teacher == "a.pt"
-    with pytest.raises(SystemExit):
-        main(["--name", "warm", "--curriculum", "warmup1", "--runner-base", "seeds/runner.pt"])
+    with pytest.raises(SystemExit):  # a warm-up with nothing to make
+        main(["--name", "warm", "--curriculum", "warmup1", "--runner-base", "r.pt", "--chaser-base", "c.pt"])
+
+
+def test_a_side_that_names_its_base_network_is_left_out_of_the_warm_up(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
+    runs, warmUps = [], []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
+    main(
+        ["--name", "half", "--curriculum", "warm2", "--runner-base", "earlier/runner.pt", "--chaser-teacher", "oracle"]
+    )
+    ((config, _),) = runs
+    assert config.base(ToySide.runner) == "earlier/runner.pt"  # an earlier league's pick, as it is
+    assert config.base(ToySide.chaser) == str(tmp_path / "curricula" / "warm2" / "chaser.pt")
+    assert [list(networks) for _, networks, _, _ in warmUps] == [[ToySide.chaser]]  # only the chaser warms up
 
 
 def test_cli_makes_only_the_warm_up_when_asked(tmp_path, monkeypatch):

@@ -25,7 +25,6 @@ from whitechapel.train.league.progress_plots import writeReport
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.standings import standings
 from whitechapel.train.policy_maker import PolicyMaker
-from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.train_config import TrainConfig
 
 log = logging.getLogger(__name__)
@@ -387,7 +386,7 @@ class League:
             seed=seed,
             rewards=self.game.defaultRewards(),  # on the run's record
             init=init,
-            ppo=PPOConfig(learningRate=c.learningRate),
+            ppo=table.ppo,
         )
 
     # ---------- helpers ----------

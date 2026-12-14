@@ -16,7 +16,8 @@ class NetworkSelectConfig:
 
     roles: each side's teacher and pool, by side value (train/side_roles.py):
     a side's candidates copy its teacher in the warm-up, from the teacher's
-    games against the other side's pool, as in a league's warm-up. seed: the master seed every other seed
+    games against the other side's pool, as in a league's warm-up. ppo: each
+    side's PPO settings, by side value (PPO's defaults for a side left out). seed: the master seed every other seed
     comes from. games: per pairing of the payoff matrix. budget: the decisions
     every candidate still in trains each round, so that all have the same
     experience whenever they are compared. epsilon: the share of each side's
@@ -32,6 +33,7 @@ class NetworkSelectConfig:
     sides: tuple[Side, Side]  # the game's, in its order
     candidates: tuple[Candidate, ...]
     roles: dict[str, SideRoles] = field(default_factory=dict)
+    ppo: dict[str, PPOConfig] = field(default_factory=dict)  # each side's runs' settings, by side value
     seed: int = option(default=0, helpText="the master seed, which every other seed comes from")
     games: int = option(default=40, helpText="games per pairing of the payoff matrix")
     budget: int = option(default=50_000, helpText="decisions every candidate trains each round")
@@ -43,7 +45,6 @@ class NetworkSelectConfig:
     stableRounds: int = option(default=2, helpText="... for this many rounds in a row")
     envs: int = option(default=3, helpText="worker processes per training run")
     parallel: int = option(default=2, helpText="training runs at a time")
-    learningRate: float = option(default=PPOConfig().learningRate, helpText="PPO's step size")
 
     def __post_init__(self):
         self._checkCandidates()
@@ -70,6 +71,9 @@ class NetworkSelectConfig:
             raise ValueError("games, budget, finalists, drop-after, stable rounds, envs and parallel are at least 1")
         if self.maxRounds < 0 or self.stableBelow < 0:
             raise ValueError("max rounds and stable-below are at least 0")
+
+    def ppoOf(self, side: Side) -> PPOConfig:
+        return self.ppo.get(side.value, PPOConfig())
 
     def of(self, side: Side) -> tuple[Candidate, ...]:
         """The side's candidates, in their order."""

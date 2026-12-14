@@ -5,6 +5,8 @@ from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import Future, ProcessPoolExecutor, as_completed
 from typing import TypeVar
 
+import torch
+
 J = TypeVar("J")  # a job
 R = TypeVar("R")  # its result
 
@@ -48,3 +50,8 @@ def _inPool(
 def _cancelAll(futures: Iterable[Future]) -> None:
     for future in futures:
         future.cancel()
+
+
+def oneThread() -> None:
+    """A worker's start: PyTorch on one thread, as each worker has one core."""
+    torch.set_num_threads(1)

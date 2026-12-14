@@ -25,6 +25,7 @@ from whitechapel.train.network_select.report_cells import meanOf
 from whitechapel.train.network_select.round_record import RoundRecord
 from whitechapel.train.network_select.selection_workers import SelectionWorkers
 from whitechapel.train.network_select.training_record import TrainingRecord
+from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.side_roles import SideRoles
 from whitechapel.train.tally import Tally
 from whitechapel.train.train_result import TrainResult
@@ -198,6 +199,14 @@ def test_every_candidate_trains_the_same_budget_on_from_its_checkpoint_against_t
     after = RoundRecord.load(run.roundPath(1), GAME.sides)
     assert all(r.config.init == after.checkpoints[r.runPrefix.split("-r2-")[1]] for r in later)
     assert len(fakes.matches.jobs[1]) == 6  # every pairing again: every candidate trained
+
+
+def test_each_sides_candidates_train_with_its_own_ppo_settings(tmp_path):
+    chasers = PPOConfig(gaeLambda=0.99, collectSteps=4096, buffer=4096)
+    run, fakes = selection(tmp_path, maxRounds=1, budget=1_000, ppo={"chaser": chasers})
+    run.run()
+    settings = {(request.config.side, request.config.ppo) for request in fakes.trainer.calls}
+    assert settings == {(ToySide.chaser, chasers), (ToySide.runner, PPOConfig())}
 
 
 def test_a_candidate_clearly_behind_for_two_rounds_is_dropped_down_to_the_finalists(tmp_path):

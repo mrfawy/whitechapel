@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from whitechapel.core.option import option
+from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.side_roles import SideRoles
 
 MAIN_BUDGET = 150_000  # decisions per main's run: the main is what gets deployed, so it gets most of the training
@@ -10,8 +11,10 @@ EXPLOITER_BUDGET = 50_000  # decisions per exploiter's run
 @dataclass(frozen=True)
 class LeagueSide:
     """One side's table of a league (`[<side>]` in league.toml, one per side the
-    game declares): its roles (teacher, pool), its benchmark, its budgets and its
-    base network. The benchmark is what the side is measured against and never
+    game declares): its roles (teacher, pool), its benchmark, its budgets, its
+    base network and its runs' PPO settings (`[<side>.ppo]`): the two sides of a
+    game can need different ones (a long game with one outcome at its end wants
+    larger batches than a short one). The benchmark is what the side is measured against and never
     plays: the upper line of its bounds plot (Whitechapel's police: the cheater,
     which knows where Jack is); None for none. A budget of 0
     trains nothing: the side's runs, evaluations and snapshots go on, and its
@@ -19,6 +22,7 @@ class LeagueSide:
     and every reset returns to it: the warm-up's, unless given here."""
 
     roles: SideRoles = SideRoles()
+    ppo: PPOConfig = PPOConfig()
     benchmark: str | None = option(
         default=None, helpText="what {side} is measured against and never plays (the bounds plot's upper line)"
     )

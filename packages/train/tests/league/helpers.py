@@ -25,6 +25,7 @@ from whitechapel.train.league.learner_slot import LearnerSlot
 from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.models import Generation, Match, Player, PlayerKind, Role
 from whitechapel.train.league.registry import Registry
+from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.side_roles import SideRoles
 
 # each side's pool in the tests' leagues: the toy's bots, as a league.toml would list them
@@ -109,7 +110,8 @@ def newLeague(
       play the side);
     - `benchmarks` (default: none);
     - `bases` (default: a saved network per side; None: no base network);
-    - `mainBudgets`, `exploiterBudgets` (default: the league's)."""
+    - `mainBudgets`, `exploiterBudgets` (default: the league's);
+    - `ppo` (default: PPO's defaults)."""
     config.setdefault("name", "test")
     config.setdefault("location", tmp_path / "league")
     config.setdefault("evalGames", 10)
@@ -138,11 +140,13 @@ def _sideTables(tmp_path: Path, config: dict[str, Any]) -> dict[str, LeagueSide]
     }
     roles = config.pop("roles", pools)
     mains, exploiters = config.pop("mainBudgets", {}), config.pop("exploiterBudgets", {})
+    ppo = config.pop("ppo", {})
     return {
         side.value: LeagueSide(
             roles=roles.get(side.value, SideRoles()),
             benchmark=benchmarks.get(side.value),
             base=bases[side.value],
+            ppo=ppo.get(side.value, PPOConfig()),
             **_budgets(side, mains, exploiters),
         )
         for side in ToySide

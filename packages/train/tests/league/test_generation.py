@@ -270,10 +270,13 @@ def test_pairs_in_the_nash_mix_play_more_games_continuing_their_seeds(tmp_path):
     lg = newLeague(tmp_path / "small-epoch", **budgets(3000, 3000), epoch=1000)
     lg.run(generations=1)
     assert lg.fakeTrainer.calls[0].config.epoch == 1000
-    assert lg.fakeTrainer.calls[0].config.ppo.learningRate == PPOConfig().learningRate
-    slower = newLeague(tmp_path / "slower", **budgets(3000, 3000), learningRate=1e-4)
-    slower.run(generations=1)
-    assert {call.config.ppo.learningRate for call in slower.fakeTrainer.calls} == {1e-4}
+    assert all(call.config.ppo == PPOConfig() for call in lg.fakeTrainer.calls)
+    # each side's runs take its own PPO settings: a long game wants larger batches than a short one
+    chasers = PPOConfig(learningRate=1e-4, gaeLambda=0.99, collectSteps=4096, buffer=4096)
+    perSide = newLeague(tmp_path / "per-side", **budgets(3000, 3000), ppo={"chaser": chasers})
+    perSide.run(generations=1)
+    settings = {(call.config.side, call.config.ppo) for call in perSide.fakeTrainer.calls}
+    assert settings == {(ToySide.chaser, chasers), (ToySide.runner, PPOConfig())}
 
 
 # ---------- the main exploiter ----------

@@ -45,6 +45,7 @@ from whitechapel.train.league.progress_plots import writeReport
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.standings import standings
 from whitechapel.train.network_options import addNetworkOptions, networkSpecOf
+from whitechapel.train.ppo_options import addSidePpoOptions, sidePpoOf
 from whitechapel.train.side_roles import SideRoles
 
 log = logging.getLogger(__name__)
@@ -59,7 +60,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.status or args.best or args.report:
         look(game, config, args)
         return
-    networks = {side: networkSpecOf(args, side.value) for side in game.sides}
+    # the warm-up makes the base networks of the sides that don't name one
+    networks = {side: networkSpecOf(args, side.value) for side in game.sides if not baseGiven(args, side)}
     if args.warm_up:
         if args.curriculum is None:
             parser.error("--warm-up makes the warm-up that --curriculum names")
@@ -70,8 +72,8 @@ def main(argv: list[str] | None = None) -> None:
 
 def commandParser(game: Game) -> argparse.ArgumentParser:
     """The league command's options: what to do, the league's settings, and a
-    table per side the game declares (its roles, budgets, base network and the
-    warm-up's new network)."""
+    table per side the game declares (its roles, budgets, base network, PPO
+    settings and the warm-up's new network)."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
     p.add_argument(
@@ -91,35 +93,43 @@ def commandParser(game: Game) -> argparse.ArgumentParser:
         "--curriculum",
         default=None,
         help="the warm-up (training/curricula/<name>/), made first if it isn't: its networks are the base "
-        "networks, instead of each side's --<side>-base",
+        "networks of the sides that don't name one (--<side>-base)",
     )
     addOptions(p, LeagueConfig)
     for side in game.sides:
         addOptions(p, LeagueSide, prefix=side.value, side=side.value, opponent=side.opponent.value)
         addOptions(p, SideRoles, prefix=side.value, side=side.value, opponent=side.opponent.value)
+        addSidePpoOptions(p, side)
         addNetworkOptions(p, f"the warm-up's new {side.value} player's", prefix=side.value)
     return p
 
 
 def leagueConfigOf(game: Game, args: argparse.Namespace, parser: argparse.ArgumentParser) -> LeagueConfig:
     """The league the options describe; with --curriculum, each side's base
-    network is the warm-up's."""
+    network is the warm-up's, unless the side names its own (`base`: an earlier
+    league's pick, taken as it is)."""
     sides = {side.value: sideOf(args, side) for side in game.sides}
     if args.curriculum is not None:
-        given = [f"--{value}-base" for value, table in sides.items() if table.base is not None]
-        if given:
-            parser.error(f"--curriculum makes the base networks: leave out {', '.join(given)}")
+        if all(baseGiven(args, side) for side in game.sides):
+            parser.error("--curriculum makes the base networks of the sides without one, and every side names one")
         sides = {
             side.value: replace(sides[side.value], base=str(Curriculum.resultOf(args.curriculum, side)))
+            if not baseGiven(args, side)
+            else sides[side.value]
             for side in game.sides
         }
     return LeagueConfig(sides=sides, **optionsOf(LeagueConfig, args))
 
 
+def baseGiven(args: argparse.Namespace, side: Side) -> bool:
+    """Whether the side names its base network itself (--<side>-base)."""
+    return sideOf(args, side).base is not None
+
+
 def sideOf(args: argparse.Namespace, side: Side) -> LeagueSide:
     """The side's table, from its options (--<side>-...)."""
     roles = SideRoles(**optionsOf(SideRoles, args, prefix=side.value))
-    return LeagueSide(roles=roles, **optionsOf(LeagueSide, args, prefix=side.value))
+    return LeagueSide(roles=roles, ppo=sidePpoOf(args, side), **optionsOf(LeagueSide, args, prefix=side.value))
 
 
 def runLeague(game: Game, config: LeagueConfig, args: argparse.Namespace, networks: dict[Side, NetworkSpec]) -> None:

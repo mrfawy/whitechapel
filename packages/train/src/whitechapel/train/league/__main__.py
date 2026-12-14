@@ -60,7 +60,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.status or args.best or args.report:
         look(game, config, args)
         return
-    networks = {side: networkSpecOf(args, side.value) for side in game.sides}
+    # the warm-up makes the base networks of the sides that don't name one
+    networks = {side: networkSpecOf(args, side.value) for side in game.sides if not baseGiven(args, side)}
     if args.warm_up:
         if args.curriculum is None:
             parser.error("--warm-up makes the warm-up that --curriculum names")
@@ -92,7 +93,7 @@ def commandParser(game: Game) -> argparse.ArgumentParser:
         "--curriculum",
         default=None,
         help="the warm-up (training/curricula/<name>/), made first if it isn't: its networks are the base "
-        "networks, instead of each side's --<side>-base",
+        "networks of the sides that don't name one (--<side>-base)",
     )
     addOptions(p, LeagueConfig)
     for side in game.sides:
@@ -105,17 +106,24 @@ def commandParser(game: Game) -> argparse.ArgumentParser:
 
 def leagueConfigOf(game: Game, args: argparse.Namespace, parser: argparse.ArgumentParser) -> LeagueConfig:
     """The league the options describe; with --curriculum, each side's base
-    network is the warm-up's."""
+    network is the warm-up's, unless the side names its own (`base`: an earlier
+    league's pick, taken as it is)."""
     sides = {side.value: sideOf(args, side) for side in game.sides}
     if args.curriculum is not None:
-        given = [f"--{value}-base" for value, table in sides.items() if table.base is not None]
-        if given:
-            parser.error(f"--curriculum makes the base networks: leave out {', '.join(given)}")
+        if all(baseGiven(args, side) for side in game.sides):
+            parser.error("--curriculum makes the base networks of the sides without one, and every side names one")
         sides = {
             side.value: replace(sides[side.value], base=str(Curriculum.resultOf(args.curriculum, side)))
+            if not baseGiven(args, side)
+            else sides[side.value]
             for side in game.sides
         }
     return LeagueConfig(sides=sides, **optionsOf(LeagueConfig, args))
+
+
+def baseGiven(args: argparse.Namespace, side: Side) -> bool:
+    """Whether the side names its base network itself (--<side>-base)."""
+    return sideOf(args, side).base is not None
 
 
 def sideOf(args: argparse.Namespace, side: Side) -> LeagueSide:

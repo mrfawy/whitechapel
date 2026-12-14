@@ -48,40 +48,40 @@ Long runs go on the training machine. Your own machine is for short checks, warm
 A league is described by `packages/train/config/league.toml`, and **one command runs all of it**: `make league` (here) or `make remote-league` (on the training machine) makes the warm-up if it isn't made (imitation, then training against the bots), then runs the league's `generations` and stops. Each key is a flag of the league command without its dashes, and a table prefixes its keys (`net` under `[jack.actor]` is `--jack-actor-net`). A key left out takes its default. `make league ARGS=--help` lists every key with its default.
 
 ```toml
-name = "fast3"              # the league's folder: training/leagues/fast3/
+name = "fast4"              # the league's folder: training/leagues/fast4/
 generations = 10            # then it stops
-curriculum = "copy-fast1-gnn2x128h128"  # the warm-up: training/curricula/<name>/
+curriculum = "dagger-cheater-gnn2x128h128"  # the warm-up: training/curricula/<name>/
 parallel-runs = 1           # training runs at a time (srv: see below)
 envs = 5                    # worker processes per training run (srv: see below)
 
 [jack]                      # Jack's roles (each a policy name or a checkpoint .pt) and budgets
-teacher = "training/leagues/fast1/deploy/jack.pt"   # what the warm-up copies
-pool = ["evasive", "random", "shortest_path", "wander", "training/leagues/fast1/deploy/jack.pt"]
+base = "training/leagues/fast3/deploy/jack.pt"      # starts from fast3's pick as it is: no warm-up
+pool = ["evasive", "training/leagues/fast1/deploy/jack.pt", "training/leagues/fast3/deploy/jack.pt"]
 main-budget = 150_000       # decisions per main's run
 exploiter-budget = 100_000  # decisions per exploiter's run
 
 [police]
-teacher = "training/leagues/fast1/deploy/police.pt"
-pool = ["heuristic", "random", "training/leagues/fast1/deploy/police.pt"]
+teacher = "cheater"         # what the warm-up copies ...
+teacher-rounds = 4          # ... in 4 rounds, 3 of them on the new network's own games (DAgger)
+pool = ["heuristic", "random", "training/leagues/fast3/deploy/police.pt"]
 benchmark = "cheater"       # measured against, never a player
+main-budget = 450_000
+exploiter-budget = 150_000
 
-[jack.actor]                # the warm-up's new Jack: the network that plays
+[police.ppo]                # the police's PPO settings: long games, one outcome at the end
+collect-steps = 8192        # decisions an update (about 28 police games)
+buffer = 8192               # at least collect-steps
+gae-lambda = 0.99
+
+[police.actor]              # the warm-up's new police network: the network that plays
 net = "gnn"                 # gnn, gat or mlp (rl-review section 3)
 layers = 2                  # message-passing layers
 hidden = 128                # width
 head-width = 128            # the heads' width (left out: the small heads)
 # head-layers = 3           # a wide head's hidden layers (left out: 2)
 
-[jack.critic]               # the network that judges positions while PPO trains
+[police.critic]             # the network that judges positions while PPO trains
 # hidden = 32               # a key left out takes the actor's value
-
-[police.actor]
-net = "gnn"
-layers = 2
-hidden = 128
-head-width = 128
-
-[police.critic]
 ```
 
 **Actor and critic:** PPO trains two networks per side. The actor chooses the moves, and it is the network that plays once training ends. The critic estimates how good a position is, and PPO uses it only to judge the actor's moves while training. Each has its own `[<side>.actor]` or `[<side>.critic]` table with the same keys. The critic takes the actor's shape unless its table says otherwise, so an empty `[<side>.critic]` means "the same as the actor". A checkpoint records both shapes, so a league, a showdown or the board loads it whatever the shapes are.
@@ -91,14 +91,14 @@ head-width = 128
 | Key | Default | What it does |
 |---|---|---|
 | `name` | | the league. A **new name starts a new league; the same name resumes it.** |
-| `curriculum` | | the warm-up the league starts from, made first if it isn't yet |
+| `curriculum` | | the warm-up that makes the base networks of the sides without a `base`, made first if it isn't yet |
 | `[jack.actor]`, `[police.actor]` | gnn, 3 layers, 64 wide | the warm-up's new actors, each side its own shape |
 | `[jack.critic]`, `[police.critic]` | the actor's | the warm-up's new critics |
 | `[jack]`, `[police]`: `teacher` | none | what the side's new network copies in the warm-up; a league that makes its warm-up needs both |
 | `[jack]`, `[police]`: `teacher-rounds` | 1 | rounds the warm-up copies the teacher: 1 from its own games; each round after it from the new network's own games, which the teacher labels (DAgger, [imitation learning](imitation-learning.md)) |
 | `[jack]`, `[police]`: `pool` | none | the side's fixed pool, in the population from the league's start |
 | `[jack]`, `[police]`: `benchmark` | none | what the side is measured against and never plays |
-| `[jack]`, `[police]`: `base` | the warm-up's | the side's base network, where every learner starts; set only without a `curriculum` |
+| `[jack]`, `[police]`: `base` | the warm-up's | the side's base network, where every learner starts: an earlier league's pick, taken as it is; the side then has no warm-up (section 4) |
 | `envs` | 7 | worker processes per training run |
 | `generations` | 0 (forever) | the league's length: it stops once this many are done, and a resumed league runs only the ones it lacks |
 | `[jack]`, `[police]`: `main-budget` | 150,000 | decisions per main's training run, each side its own |
@@ -121,14 +121,33 @@ The other keys (shares of opponents, pruning, evaluation games) are the league's
 
 **A fast league, to check the pipeline:** small networks on both sides (`net = "gnn"`, `layers = 2`, `hidden = 32`) and the default budgets. The warm-up takes about 20 minutes a side on 8 cores; on srv a generation of the small networks takes about 2 hours.
 
-## 4. Starting from an earlier league
+## 4. How each side starts
 
-This is how a new league builds on what an old one learned: the old league's deployment picks become the new league's **teachers**, and join its **pools**.
-- **They teach the warm-up:** each side's new network copies its pick, so it starts where the old league ended, even when the new network has another shape.
-- **In the pools, they stay in the population** as fixed opponents, never pruned: the yardstick the new league's strength plots measure against (rl-review section 7).
+Every learner of a side starts from the side's **base network**, and every reset returns to it. Each side gets its base network one of two ways, chosen per side in its table:
+- **a warm-up:** a new network copies the side's `teacher` (rl-review section 5); the league's `curriculum` names the warm-up, and makes it first if it isn't made;
+- **an import:** `base` names an earlier league's pick, taken as it is, its shape included; the side has no warm-up.
+
+Separately, any player can join a side's **`pool`**: in the population from the league's start, never pruned, the other side's first opponents and the yardstick its mains are measured against. A side's own pick usually goes in both its pool and its teacher or base. And a side's **`benchmark`** is measured against, never played.
+
+| Scenario, for one side | Its table | What happens |
+|---|---|---|
+| A first league: start from a scripted bot | `teacher = "evasive"` | the warm-up copies the bot's own games (one round) |
+| Go on from an earlier league, on a new network shape | `teacher = "<pick>.pt"`, and the new shape under `[<side>.actor]` | the warm-up copies the pick's games: the new network starts where the old one ended (fast2, fast3) |
+| Go on from an earlier league's pick as it is | `base = "<pick>.pt"` | no warm-up for the side; its learners start from the pick itself, its shape too (fast4's Jack) |
+| Learn from a teacher that sees what the side can't | `teacher = "cheater"`, `teacher-rounds = 4` | the warm-up copies it in rounds, after the first on the new network's own games (DAgger, [imitation learning](imitation-learning.md); fast4's police) |
+| Keep earlier players as fixed opponents and yardsticks | their checkpoints in the side's `pool` | imported into the population, never pruned |
+| Measure against a ceiling that can't be reached fairly | `benchmark = "cheater"` | it plays every player of the other side once; the upper line of the bounds plot |
+
+**The rules:**
+- **A `curriculum` is needed while any side has no `base`,** and makes only those sides' networks. With every side's `base` given there is nothing to warm up: leave `curriculum` out.
+- **A side with a `base` ignores its `teacher`,** and its `[<side>.actor]` and `[<side>.critic]`: its shape is its base network's.
+- **A warm-up is made once per side:** a side whose network exists in `training/curricula/<curriculum>/` is never made again, so a new teacher, shape or `teacher-rounds` needs a new `curriculum` name (section 9).
 - **One teacher per side,** since copying two would blend their moves. Checkpoints can be any shape.
+- **The warm-up's opponents are the other side's pool,** in turn, one game each: a pool of strong players teaches how strong players move.
 
-**Steps** (with `fast1` as the old league):
+### Starting from an earlier league
+
+**Steps** (with `fast1` as the old league, its picks as teachers or bases):
 
 1. **Get the old league's picks:**
    ```bash
@@ -138,7 +157,7 @@ This is how a new league builds on what an old one learned: the old league's dep
 2. **Write `packages/train/config/league.toml`:**
    - a new `name`;
    - a **new `curriculum` name** (a warm-up already made is never made again, see section 9);
-   - under `[jack]` and `[police]`, each side's pick as its `teacher` and in its `pool`, e.g. `teacher = "training/leagues/fast1/deploy/police.pt"` (paths are relative to the repository's root);
+   - under `[jack]` and `[police]`, each side's pick as its `teacher` (a copy, on the new shape) or its `base` (as it is), and in its `pool`, e.g. `teacher = "training/leagues/fast1/deploy/police.pt"` (paths are relative to the repository's root);
    - the new networks' shapes under `[jack.actor]` and `[police.actor]` (and `[jack.critic]`, `[police.critic]` for a critic of another shape);
    - `generations`, the league's length.
 3. **Make the warm-up here** (optional, but it's faster here than on srv):
@@ -153,11 +172,11 @@ This is how a new league builds on what an old one learned: the old league's dep
    ```
 5. **Start it:** section 5.
 
-**Check the warm-up's verdict** before the league gets far: `training/curricula/<curriculum>/police.txt` (and `jack.txt`), e.g.
+**Check the warm-up's verdict** before the league gets far: `training/curricula/<curriculum>/police.txt` (and `jack.txt`, for a side with a warm-up), e.g.
 ```
 imitate-import-fast1-police: PASSED, 85% against evasive, shortest_path, wander, import-fast1-jack (import-fast1-police 84%, pass at 80% of it), its moves 55% of the time
 ```
-A copy passes at 80% of its teacher's win rate. A copy that fails isn't a good base network: the league would start below where the old one ended.
+A copy passes at 80% of its teacher's win rate. A copy that fails isn't a good base network: the league would start below where the old one ended. A copy of the cheater can't pass (the cheater wins about every game): read its win rate next to the heuristic bot's instead.
 
 ## 5. Running it
 
@@ -284,7 +303,7 @@ Its report on the training machine: `training/network_selections/<name>/report.t
 - **Don't `make remote-push` while a league runs there.** Stop it, push, then `make remote-league`.
 - **One league or network selection at a time on srv,** a league with `envs = 3`, a network selection with `envs = 4` and `parallel = 1`.
 - **Imports must exist on the machine that runs the league,** at the paths `league.toml` names (relative to the repository's root, where the commands run).
-- **A league can't start without its warm-up:** a network with random weights doesn't learn against the league's opponents (rl-review section 10).
+- **A league can't start from random weights:** each side's base network is a warm-up's or an earlier league's (`base`); a network with random weights doesn't learn against the league's opponents (rl-review section 10).
 - **Compare at equal experience:** two leagues are compared after the same warm-up and the same number of generations, not after the same time.
 
 ## 10. Training in Docker (a GPU machine)

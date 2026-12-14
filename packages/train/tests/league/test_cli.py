@@ -129,8 +129,23 @@ def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_ne
     networks = {ToySide.runner: NetworkSpec(), ToySide.chaser: NetworkSpec.of(layers=3)}
     assert warmUps == [("warmup1", networks, config.roles, 0)]  # the warm-up before the league, with its roles
     assert config.side(ToySide.chaser).roles.teacher == "a.pt"
-    with pytest.raises(SystemExit):
-        main(["--name", "warm", "--curriculum", "warmup1", "--runner-base", "seeds/runner.pt"])
+    with pytest.raises(SystemExit):  # a warm-up with nothing to make
+        main(["--name", "warm", "--curriculum", "warmup1", "--runner-base", "r.pt", "--chaser-base", "c.pt"])
+
+
+def test_a_side_that_names_its_base_network_is_left_out_of_the_warm_up(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
+    runs, warmUps = [], []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
+    main(
+        ["--name", "half", "--curriculum", "warm2", "--runner-base", "earlier/runner.pt", "--chaser-teacher", "oracle"]
+    )
+    ((config, _),) = runs
+    assert config.base(ToySide.runner) == "earlier/runner.pt"  # an earlier league's pick, as it is
+    assert config.base(ToySide.chaser) == str(tmp_path / "curricula" / "warm2" / "chaser.pt")
+    assert [list(networks) for _, networks, _, _ in warmUps] == [[ToySide.chaser]]  # only the chaser warms up
 
 
 def test_cli_makes_only_the_warm_up_when_asked(tmp_path, monkeypatch):

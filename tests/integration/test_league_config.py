@@ -6,6 +6,7 @@ from pathlib import Path
 from whitechapel.env.rl.side import Side
 from whitechapel.train import paths
 from whitechapel.train.league import __main__ as cli
+from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.testing.league_cli import recordLeagueRuns, recordWarmUps
 
 
@@ -19,19 +20,21 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     ((config, generations),) = runs
     [(curriculum, networks, roles, _)] = warmUps
     assert generations == 1 and curriculum and roles == config.roles
-    # fast1's picks teach and join the bots in the pools; the police are measured against the cheater
-    jack, police = config.side(Side.jack).roles, config.side(Side.police).roles
-    assert (jack.teacher, police.teacher) == tuple(f"training/leagues/fast1/deploy/{s}.pt" for s in ("jack", "police"))
-    assert jack.pool == ("evasive", "random", "shortest_path", "wander", jack.teacher)
-    assert police.pool == ("heuristic", "random", police.teacher)
-    assert (config.side(Side.jack).benchmark, config.side(Side.police).benchmark) == (None, "cheater")
+    # fast4: Jack goes on from fast3's pick as it is; the police copy the cheater in rounds (DAgger)
+    jack, police = config.side(Side.jack), config.side(Side.police)
+    assert jack.base == "training/leagues/fast3/deploy/jack.pt" and set(networks) == {Side.police}
+    assert (police.roles.teacher, police.roles.teacherRounds) == ("cheater", 4)
+    assert police.base is not None and police.base.endswith(f"{curriculum}/police.pt")  # the warm-up's
+    assert jack.roles.pool == ("evasive", "training/leagues/fast1/deploy/jack.pt", jack.base)
+    assert police.roles.pool == ("heuristic", "random", "training/leagues/fast3/deploy/police.pt")
+    assert (jack.benchmark, police.benchmark) == (None, "cheater")
     assert (config.parallelRuns, config.envs) == (1, 5)  # one 128-wide run at a time fits srv
-    # only the police trains: Jack's budgets are 0, so its weights never change
     budgets = {side: (config.side(side).mainBudget, config.side(side).exploiterBudget) for side in Side}
-    assert budgets == {Side.jack: (0, 0), Side.police: (450_000, 100_000)}
-    assert set(networks) == set(Side)
-    # twice the network arch-3 chose, for the actor and the critic of both sides
-    assert {network.name for network in networks.values()} == {"gnn2x128h128"}
+    assert budgets == {Side.jack: (150_000, 100_000), Side.police: (450_000, 150_000)}
+    # the police's long games get PPO settings of their own; Jack keeps PPO's defaults
+    assert (police.ppo.collectSteps, police.ppo.buffer, police.ppo.gaeLambda) == (8192, 8192, 0.99)
+    assert jack.ppo == PPOConfig()
+    assert networks[Side.police].name == "gnn2x128h128"  # fast3's shape, which Jack's base has too
     folder = tmp_path / "leagues" / config.name
     assert (folder / "league.toml").read_text() == file.read_text()
     assert (folder / "league.log").exists()

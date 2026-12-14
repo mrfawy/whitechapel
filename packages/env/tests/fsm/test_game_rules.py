@@ -11,6 +11,7 @@ from whitechapel.env.commands.jack_commands import MoveJackNormal, ReportJackEsc
 from whitechapel.env.commands.police_commands import MovePolice, PoliceSearch
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
+from whitechapel.env.components.track.night_rules import NightRules
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.game_events import NightAdvanced
 from whitechapel.env.events.jack_events import JackKilled, JackMoved, JackPlaced, JackSelectedHideout
@@ -20,7 +21,7 @@ from whitechapel.env.fsm.game_options import GameOptions
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
-from whitechapel.env.fsm.level_config import LevelConfig
+from whitechapel.env.fsm.night import Night
 from whitechapel.env.game import Game
 from whitechapel.env.testing.actors import actingActor, activeActor
 
@@ -80,7 +81,7 @@ def test_officers_on_every_crossing_around_jack_block_his_normal_moves(engine, e
     emit(ee, JackKilled(at=jack))
     emit(ee, JackSelectedHideout(at=gf.getPossibleHideouts()[0]))
     engine.placeOfficers(around)
-    fsm.switchToState(EscapeTheNight(ee, tf, gf, LevelConfig(availableCoachMoves=0, availableAlleyMoves=0)))
+    fsm.switchToState(EscapeTheNight(ee, tf, gf, Night(0, NightRules(coachMoves=0, alleyMoves=0))))
     assert not any(isinstance(c, MoveJackNormal) for c in fsm.getAvailableCommands(Actor(actorType=ActorType.jack)))
 
 

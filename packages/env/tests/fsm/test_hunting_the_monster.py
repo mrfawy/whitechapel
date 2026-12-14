@@ -5,13 +5,14 @@ import random
 from whitechapel.env.commands.police_commands import MovePolice
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import OFFICERS
+from whitechapel.env.components.track.night_rules import NightRules
 from whitechapel.env.events.police_events import PoliceMoved
 from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
-from whitechapel.env.fsm.level_config import LevelConfig
+from whitechapel.env.fsm.night import Night
 from whitechapel.env.testing.actors import activeActor
 
-NIGHT = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
+NIGHT = Night(0, NightRules(coachMoves=1, alleyMoves=1))
 
 
 def hunting(engine) -> HuntingTheMonster:

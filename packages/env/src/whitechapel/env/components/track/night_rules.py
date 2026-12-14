@@ -8,4 +8,8 @@ class NightRules:
 
     coachMoves: int
     alleyMoves: int
-    doubleEvent: bool = False
+    murders: int = 1  # 2 on night 3, the double event (p. 21)
+
+    @property
+    def doubleEvent(self) -> bool:
+        return self.murders > 1

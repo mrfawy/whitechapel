@@ -11,6 +11,7 @@ from whitechapel.env.commands.jack_commands import MoveJackAlley, MoveJackCoach,
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
+from whitechapel.env.components.track.night_rules import NightRules
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.game_events import NightAdvanced
 from whitechapel.env.events.jack_events import JackKilled, JackPlaced, JackSelectedHideout
@@ -19,7 +20,7 @@ from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.game_options import GameOptions
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
-from whitechapel.env.fsm.level_config import LevelConfig
+from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_start import NightStart
 
 JACK = Actor(actorType=ActorType.jack)
@@ -36,7 +37,7 @@ def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4):
     emit(ee, MoveTrackSet(killAt))
     emit(ee, JackPlaced(gf.spot(start)))
     emit(ee, JackKilled(gf.spot(start)))
-    s.switchToState(EscapeTheNight(ee, tf, gf, LevelConfig(availableCoachMoves=coach, availableAlleyMoves=alley)))
+    s.switchToState(EscapeTheNight(ee, tf, gf, Night(0, NightRules(coachMoves=coach, alleyMoves=alley))))
     return ee, gf, tf, s
 
 
@@ -47,9 +48,9 @@ def of(cmds: list[Command], kind: type[C]) -> list[C]:
 def test_tokens_per_night_follow_the_rulebook(ee, gf, tf):
     expected = {0: (3, 2), 1: (2, 2), 2: (2, 1), 3: (1, 1)}
     for night, (coach, alley) in expected.items():
-        cfg = NightStart(ee, tf, gf, night, GameOptions()).levelConfig
-        assert (cfg.availableCoachMoves, cfg.availableAlleyMoves) == (coach, alley)
-        assert cfg.doubleEvent == (night == 2)
+        rules = NightStart(ee, tf, gf, night, GameOptions()).night.rules
+        assert (rules.coachMoves, rules.alleyMoves) == (coach, alley)
+        assert rules.doubleEvent == (night == 2)
 
 
 def test_coach_passes_police_takes_two_legs_and_one_token(everyCrossingHeld):
@@ -110,7 +111,7 @@ def test_double_event_two_crime_scenes_police_first(ee, gf, tf, fsm):
     s = fsm
     emit(ee, NightAdvanced(2))
     emit(ee, JackSelectedHideout(at=gf.spot("n1")))
-    lx = LevelConfig(availableCoachMoves=2, availableAlleyMoves=1, doubleEvent=True, timeOfCrimeWeights=(1, 0, 0, 0, 0))
+    lx = Night(2, NightRules(coachMoves=2, alleyMoves=1, murders=2), timeOfCrimeWeights=(1, 0, 0, 0, 0))
     s.switchToState(Hell(ee, tf, gf, lx, random.Random(4)))
     first, second = tf.publicRecord.crimeScenesTonight
     assert first != second and tf.getJackLoc() == second

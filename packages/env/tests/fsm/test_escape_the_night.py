@@ -5,6 +5,7 @@ import random
 from whitechapel.env.commands.jack_commands import DeclareEscape, MoveJackNormal
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
+from whitechapel.env.components.track.night_rules import NightRules
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.game_events import ActorActivated
 from whitechapel.env.events.jack_events import JackPlaced, JackSelectedHideout
@@ -12,9 +13,9 @@ from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_end_state import GameEndState
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
-from whitechapel.env.fsm.level_config import LevelConfig
+from whitechapel.env.fsm.night import Night
 
-NIGHT = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)
+NIGHT = Night(0, NightRules(coachMoves=1, alleyMoves=1))
 JACK = Actor(actorType=ActorType.jack)
 
 

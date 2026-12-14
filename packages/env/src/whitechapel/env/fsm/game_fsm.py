@@ -14,7 +14,7 @@ from whitechapel.env.fsm.game_end_state import GameEndState
 from whitechapel.env.fsm.game_options import GameOptions
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
-from whitechapel.env.fsm.level_config import LevelConfig
+from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.night_start import NightStart
 from whitechapel.env.fsm.state import State
@@ -45,9 +45,9 @@ class GameFSM(FSM):
         self.trackingFacade = trackingFacade
         self.graphFacade = graphFacade
         self.options = options
-        # the phases within a night, each made from the night's rules (its LevelConfig)
+        # the phases within a night, each made from the night's rules (its Night)
         shared = (ee, trackingFacade, graphFacade)
-        self.nightPhases: dict[Transition, Callable[[LevelConfig], NightPhase]] = {
+        self.nightPhases: dict[Transition, Callable[[Night], NightPhase]] = {
             Transition.hell: partial(Hell, *shared, rng=rng),
             Transition.escapeTheNight: partial(EscapeTheNight, *shared),
             Transition.huntingTheMonster: partial(HuntingTheMonster, *shared),
@@ -71,7 +71,7 @@ class GameFSM(FSM):
         night = self.currentState
         if not isinstance(night, NightPhase):
             raise RuntimeError(f"{transition.value} asked from {type(night).__name__}, not a phase of a night")
-        return self.nightPhases[transition](night.levelConfig)
+        return self.nightPhases[transition](night.night)
 
     def nightStart(self, night: int) -> NightStart:
         return NightStart(self.ee, self.trackingFacade, self.graphFacade, night, self.options)

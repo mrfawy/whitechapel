@@ -6,14 +6,15 @@ import pytest
 
 from packages.env.tests.engine import Engine
 from whitechapel.env.components.graph.graph_facade import GraphFacade
+from whitechapel.env.components.track.night_rules import NightRules
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.hell import Hell
-from whitechapel.env.fsm.level_config import LevelConfig
+from whitechapel.env.fsm.night import Night
 
 
 def setUp(engine, **night) -> Hell:
     """Enter the night's setup with these rules; the random setup applies at once."""
-    rules = LevelConfig(availableCoachMoves=1, availableAlleyMoves=1, **night)
+    rules = Night(0, NightRules(coachMoves=1, alleyMoves=1), **night)
     hell = Hell(engine.ee, engine.tf, engine.gf, rules, engine.rng)
     engine.fsm.switchToState(hell)
     return hell
@@ -29,7 +30,7 @@ def test_night_one_puts_the_officers_on_yellow_and_jack_on_red(engine, gf, tf, f
 
 def test_no_murder_on_a_prior_crime_scene(engine, gf, tf):  # "corpse on the sidewalk"
     priorKills = random.sample(gf.getRedSpots(), 3)
-    setUp(engine, priorKillLocations=tuple(priorKills))
+    setUp(engine, priorMurders=tuple(priorKills))
     assert tf.getJackLoc() in gf.getRedSpots() and tf.getJackLoc() not in priorKills
 
 
@@ -44,7 +45,7 @@ def test_later_nights_keep_at_least_three_officers_where_they_ended_the_rest_on_
     for seed in range(50):
         engine = Engine.new(seed=seed)
         prior = random.sample(crossings, 5)  # where they ended: yellow crossings among them or not
-        setUp(engine, priorPoliceLocations=tuple(prior))
+        setUp(engine, priorPolice=tuple(prior))
         placed = engine.tf.getAllPoliceLocations()
         assert len({loc.id for loc in placed}) == 5
         moved = [loc for loc in placed if loc not in prior]
@@ -58,7 +59,7 @@ def test_later_night_police_never_share_a_crossing():  # G7
     for seed in range(50):
         engine = Engine.new(seed=seed)
         prior = random.sample(yellow, 5)  # officers ended last night on 5 yellow crossings
-        setUp(engine, priorPoliceLocations=tuple(prior))
+        setUp(engine, priorPolice=tuple(prior))
         locs = [loc.id for loc in engine.tf.getAllPoliceLocations()]
         assert len(set(locs)) == 5, f"shared crossing: {locs}"
         assert set(locs) <= {loc.id for loc in yellow}

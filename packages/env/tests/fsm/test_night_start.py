@@ -38,10 +38,9 @@ def jackGoesHome(game: Game):
 
 @pytest.mark.parametrize("night", range(4))
 def test_each_night_gets_its_tokens_from_the_table(ee, gf, tf, night):
-    rules = NightStart(ee, tf, gf, night, GameOptions()).levelConfig
-    assert rules.availableCoachMoves == NIGHTS[night].coachMoves
-    assert rules.availableAlleyMoves == NIGHTS[night].alleyMoves
-    assert rules.doubleEvent == (night == 2)
+    tonight = NightStart(ee, tf, gf, night, GameOptions()).night
+    assert tonight.number == night and tonight.rules == NIGHTS[night]
+    assert tonight.rules.doubleEvent == (night == 2)
 
 
 def test_a_night_start_goes_straight_on_to_the_setup(ee, gf, tf, fsm):
@@ -72,9 +71,9 @@ def test_the_nights_follow_one_another_and_jack_wins_after_the_last():
         # each night starts with its tokens and, on night 3, with the police
         state = game.fsm.currentState
         assert isinstance(state, NightPhase)
-        rules = state.levelConfig
+        tonight = state.night
         assert (tf.tokens().coach, tf.tokens().alley) == (NIGHTS[night].coachMoves, NIGHTS[night].alleyMoves)
-        assert rules.priorKillLocations == tuple(tf.priorKills()[: -1 - rules.doubleEvent])
+        assert tonight.priorMurders == tuple(tf.priorKills()[: -tonight.rules.murders])
         expected = HuntingTheMonster if NIGHTS[night].doubleEvent else EscapeTheNight
         assert isinstance(game.fsm.currentState, expected)
         jackGoesHome(game)

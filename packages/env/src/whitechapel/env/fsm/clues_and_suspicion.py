@@ -15,7 +15,7 @@ from whitechapel.env.events.game_events import ActorActivated, MultiSpotActivate
 from whitechapel.env.events.jack_events import ClueFound, EmptyFound, JackArrested
 from whitechapel.env.events.police_events import ArrestFailed
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
-from whitechapel.env.fsm.level_config import LevelConfig
+from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.transition import Transition
 
@@ -44,9 +44,9 @@ class CluesAndSuspicion(NightPhase):
         ee: EventEmitter,
         trackingFacade: TrackingFacade,
         graphFacade: GraphFacade,
-        levelConfig: LevelConfig,
+        night: Night,
     ):
-        super().__init__(ee, trackingFacade, graphFacade, levelConfig)
+        super().__init__(ee, trackingFacade, graphFacade, night)
         self.queue = deque(OFFICERS)
         self.searched: list[JackLocation] = []  # inspected (empty) by this officer
         self.searching = False  # committed to searching: arrest no longer allowed
@@ -90,7 +90,7 @@ class CluesAndSuspicion(NightPhase):
         if not isinstance(cmd, (PoliceSearch, PoliceArrest)) or cmd not in legal:
             raise IllegalCommandError(cmd, legal)
 
-        reported = self.levelConfig.options.jackReported
+        reported = self.night.options.jackReported
         if reported and (cmd.clue if isinstance(cmd, PoliceSearch) else cmd.arrested) is None:
             raise IllegalCommandError(cmd, legal, "it needs its result: Jack is reported, so the engine can't tell")
         if isinstance(cmd, PoliceArrest):

@@ -6,6 +6,7 @@ from packages.env.tests.engine import Engine
 from whitechapel.env.commands.police_commands import PoliceArrest, PoliceSearch
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor_type import OFFICERS, ActorType
+from whitechapel.env.components.track.night_rules import NightRules
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.game_events import NightAdvanced
 from whitechapel.env.events.jack_events import (
@@ -20,7 +21,7 @@ from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.game_end_state import GameEndState
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
-from whitechapel.env.fsm.level_config import LevelConfig
+from whitechapel.env.fsm.night import Night
 from whitechapel.env.testing.actors import activeActor
 
 # police_1 on a crossing with 3 adjacent spots; the others on 2-spot crossings
@@ -40,7 +41,7 @@ def cluesPhase(crossings=CROSSINGS, jackPath=("n406",)):
     events = []
     for e in (ClueFound, EmptyFound, ArrestFailed):
         ee.on(e.id, lambda ev, name=e.__name__: events.append((name, ev.at.id)))
-    s.switchToState(CluesAndSuspicion(ee, tf, gf, LevelConfig(availableCoachMoves=1, availableAlleyMoves=1)))
+    s.switchToState(CluesAndSuspicion(ee, tf, gf, Night(0, NightRules(coachMoves=1, alleyMoves=1))))
     return ee, gf, tf, s, events
 
 

@@ -13,7 +13,7 @@ from whitechapel.env.events.emit import emit
 from whitechapel.env.events.game_events import ActorActivated, MultiCrossingActivated
 from whitechapel.env.events.police_events import PoliceMoved
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
-from whitechapel.env.fsm.level_config import LevelConfig
+from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.transition import Transition
 
@@ -29,9 +29,9 @@ class HuntingTheMonster(NightPhase):
         ee: EventEmitter,
         trackingFacade: TrackingFacade,
         graphFacade: GraphFacade,
-        levelConfig: LevelConfig,
+        night: Night,
     ):
-        super().__init__(ee, trackingFacade, graphFacade, levelConfig)
+        super().__init__(ee, trackingFacade, graphFacade, night)
         self.queue = deque(OFFICERS)
         self.officer = Actor(actorType=OFFICERS[0])  # whose turn it is
 

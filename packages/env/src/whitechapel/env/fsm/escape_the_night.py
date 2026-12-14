@@ -24,7 +24,7 @@ from whitechapel.env.events.emit import emit
 from whitechapel.env.events.game_events import ActorActivated, MultiSpotActivated
 from whitechapel.env.events.jack_events import JackArrivedHideout, JackHasNoValidMoves, JackMoved, MoveAdvanced
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
-from whitechapel.env.fsm.level_config import LevelConfig
+from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.transition import Transition
 
@@ -57,9 +57,9 @@ class EscapeTheNight(NightPhase):
         ee: EventEmitter,
         trackingFacade: TrackingFacade,
         graphFacade: GraphFacade,
-        levelConfig: LevelConfig,
+        night: Night,
     ):
-        super().__init__(ee, trackingFacade, graphFacade, levelConfig)
+        super().__init__(ee, trackingFacade, graphFacade, night)
         self.coachStart: JackLocation | None = None  # where a coach ride began, until its second leg
         self.declarePending = False  # just made a normal move onto the hideout
 
@@ -70,7 +70,7 @@ class EscapeTheNight(NightPhase):
         self.highlight(cmds)
         # Jack's turn starts with no legal move: he loses (rulebook p. 15); a
         # reported Jack says so himself (ReportJackStuck)
-        if not cmds and not self.levelConfig.options.jackReported:
+        if not cmds and not self.night.options.jackReported:
             emit(self.ee, JackHasNoValidMoves())
             return Transition.jackStuck
         return None
@@ -86,7 +86,7 @@ class EscapeTheNight(NightPhase):
         """Jack's legal moves. A pure query: never changes the game (S1)."""
         if actor != self.trackingFacade.getActiveActor():
             return []
-        if self.levelConfig.options.jackReported:
+        if self.night.options.jackReported:
             return self.reports()
         if self.declarePending:
             return [DeclareEscape(), SkipDeclare()]
@@ -139,7 +139,7 @@ class EscapeTheNight(NightPhase):
     def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
         if actor != self.trackingFacade.getActiveActor():
             raise IllegalCommandError(cmd, [], f"it is not {actor.actorType.value}'s turn")
-        if self.levelConfig.options.jackReported:
+        if self.night.options.jackReported:
             return self.processReport(cmd)
         legal = self.getAvailableCommands(actor)
         if cmd not in legal:

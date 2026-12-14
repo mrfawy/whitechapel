@@ -8,7 +8,7 @@ from whitechapel.env.components.track.tracking_facade import TrackingFacade
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.game_events import NightAdvanced
 from whitechapel.env.fsm.game_options import GameOptions
-from whitechapel.env.fsm.level_config import LevelConfig
+from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.transition import Transition
 
@@ -29,23 +29,20 @@ class NightStart(NightPhase):
         night: int,
         options: GameOptions,
     ):
-        rules = NIGHTS[night]
         super().__init__(
             ee,
             trackingFacade,
             graphFacade,
-            LevelConfig(
-                availableCoachMoves=rules.coachMoves,
-                availableAlleyMoves=rules.alleyMoves,
-                doubleEvent=rules.doubleEvent,
-                priorPoliceLocations=tuple(trackingFacade.getAllPoliceLocations()),
-                priorKillLocations=tuple(trackingFacade.priorKills()),
+            Night(
+                number=night,
+                rules=NIGHTS[night],
+                priorPolice=tuple(trackingFacade.getAllPoliceLocations()),
+                priorMurders=tuple(trackingFacade.priorKills()),
                 options=options,
             ),
         )
-        self.night = night
 
     def onEntry(self) -> Transition:
-        log.info("night %d", self.night + 1)
-        emit(self.ee, NightAdvanced(self.night))
+        log.info("night %d", self.night.number + 1)
+        emit(self.ee, NightAdvanced(self.night.number))
         return Transition.hell

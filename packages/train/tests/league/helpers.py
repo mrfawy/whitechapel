@@ -99,63 +99,60 @@ def budgets(main: int, exploiter: int) -> dict[str, Any]:
 
 
 def newLeague(
-    tmp_path: Path,
-    score=penniesScore,
-    play: FakeMatches | None = None,
-    trainer: FakeTrainer | None = None,
-    name: str = "test",
-    location: Path | None = None,
-    **config,
+    tmp_path: Path, score=penniesScore, play: FakeMatches | None = None, trainer: FakeTrainer | None = None, **config
 ) -> ScriptedLeague:
-    """A league in tmp_path/league (or `location`) with scripted matches and
-    training, making each player's policy once; its registry is open. Its side
-    tables (LeagueSide) come from these keywords, each by side value:
+    """A league in tmp_path/league (or the `location` keyword) with scripted
+    matches and training, making each player's policy once; its registry is
+    open. The other keywords are its LeagueConfig's (`name` "test" unless given),
+    and its side tables (LeagueSide) come from these, each by side value:
     - `roles` (default: the side's POOLS, and the `imports`, checkpoints, that
       play the side);
     - `benchmarks` (default: none);
     - `bases` (default: a saved network per side; None: no base network);
     - `mainBudgets`, `exploiterBudgets` (default: the league's)."""
+    config.setdefault("name", "test")
+    config.setdefault("location", tmp_path / "league")
     config.setdefault("evalGames", 10)
     config.setdefault("progressPlots", False)  # drawing them is slow; test_progress.py turns them on
-    config.setdefault(
-        "parallelRuns", 1
-    )  # the fake trainer records its calls in this process; test_runs.py runs them side by side
+    # the fake trainer records its calls in this process; test_runs.py runs them side by side
+    config.setdefault("parallelRuns", 1)
     config.setdefault("supportGames", 0)  # one match per pair, as most tests count; test_generation.py tops up
     config.setdefault("poolGames", 0)  # likewise; test_generation.py tops the mains up against their pool
+    config["sides"] = _sideTables(tmp_path, config)
+    leagueConfig = LeagueConfig(**config)
+    registry = Registry(paths.registryPath(leagueConfig.folder))
+    return ScriptedLeague(leagueConfig, registry, play or FakeMatches(score), trainer or FakeTrainer(tmp_path / "runs"))
+
+
+def _sideTables(tmp_path: Path, config: dict[str, Any]) -> dict[str, LeagueSide]:
+    """newLeague's side tables, from (and taken out of) its keywords."""
     bases = dict(config.pop("bases", {}))
     for side in ToySide:
         if side.value not in bases:
             base = tmp_path / "base" / f"{side.value}.pt"
             bases[side.value] = str(base if base.exists() else saveCheckpoint(base, side))
     imports, benchmarks = config.pop("imports", []), config.pop("benchmarks", {})
-    roles = config.pop(
-        "roles",
-        {
-            side.value: SideRoles(pool=(*POOLS[side], *(i for i in imports if Checkpoint.load(i).side == side.value)))
-            for side in ToySide
-        },
-    )
-    mains, exploiters = config.pop("mainBudgets", {}), config.pop("exploiterBudgets", {})
-    budgets = {
-        side.value: {
-            key: value
-            for key, value in (("mainBudget", mains.get(side.value)), ("exploiterBudget", exploiters.get(side.value)))
-            if value is not None
-        }
+    pools = {
+        side.value: SideRoles(pool=(*POOLS[side], *(i for i in imports if Checkpoint.load(i).side == side.value)))
         for side in ToySide
     }
-    config["sides"] = {
+    roles = config.pop("roles", pools)
+    mains, exploiters = config.pop("mainBudgets", {}), config.pop("exploiterBudgets", {})
+    return {
         side.value: LeagueSide(
             roles=roles.get(side.value, SideRoles()),
             benchmark=benchmarks.get(side.value),
             base=bases[side.value],
-            **budgets[side.value],
+            **_budgets(side, mains, exploiters),
         )
         for side in ToySide
     }
-    leagueConfig = LeagueConfig(name=name, location=location or tmp_path / "league", **config)
-    registry = Registry(paths.registryPath(leagueConfig.folder))
-    return ScriptedLeague(leagueConfig, registry, play or FakeMatches(score), trainer or FakeTrainer(tmp_path / "runs"))
+
+
+def _budgets(side: ToySide, mains: dict[str, int], exploiters: dict[str, int]) -> dict[str, int]:
+    """The side's budgets that newLeague was given (the league's default for the others)."""
+    given = (("mainBudget", mains.get(side.value)), ("exploiterBudget", exploiters.get(side.value)))
+    return {key: value for key, value in given if value is not None}
 
 
 def saveCheckpoint(path: Path, side: ToySide, hidden: int = 8, layers: int = 2) -> Path:
@@ -195,17 +192,15 @@ def solveNow(registry: Registry) -> Equilibrium:
     ).solve()
 
 
-def addSnapshot(
-    registry: Registry, generation: int, side: ToySide, role: Role, run: str, parent: Player | None = None
-) -> Player:
+def addSnapshot(registry: Registry, slot: LearnerSlot, run: str, parent: Player | None = None) -> Player:
     """A finished training run of a generation that joined the population, as the league records one."""
     response = registry.generations.startRun(
-        LearnerSlot(generation, side, role),
-        parent.id if parent else None,
-        present(parent.path) if parent else "base.pt",
+        slot, parent.id if parent else None, present(parent.path) if parent else "base.pt"
     )
     registry.generations.finishRun(response.id, FinishedRun(run, f"{run}/last.pt", 0.5, 0.1))
-    return registry.generations.addChampion(present(registry.generations.response(generation, side, role)))
+    return registry.generations.addChampion(
+        present(registry.generations.response(slot.generation, slot.side, slot.role))
+    )
 
 
 def addChampion(
@@ -213,7 +208,7 @@ def addChampion(
 ) -> Player:
     """A snapshot of a new generation (one finished generation per call)."""
     generation = registry.generations.open()
-    champion = addSnapshot(registry, generation.id, side, role, run, parent)
+    champion = addSnapshot(registry, LearnerSlot(generation.id, side, role), run, parent)
     registry.generations.finish(generation.id, 0.5)
     return champion
 

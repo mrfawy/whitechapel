@@ -20,6 +20,7 @@ from packages.train.tests.league.helpers import (
     isNetwork,
     laterChampionsAreStronger,
     mixOf,
+    networks,
     networkVsBots,
     newLeague,
     onlyShares,
@@ -36,6 +37,7 @@ from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.mixes import MIN_WEIGHT, mainMix, verificationWeights
 from whitechapel.train.league.models import PlayerKind, Role
 from whitechapel.train.league.progress import pool, strengthPoints
+from whitechapel.train.league.registry import Registry
 from whitechapel.train.ppo_config import PPOConfig
 
 ROLES_IN_ORDER = [Role.main, Role.exploiter, Role.leagueExploiter]
@@ -487,14 +489,11 @@ def test_the_mains_play_their_fixed_pool_on_more_games_and_the_exploiters_dont(t
     lg = newLeague(tmp_path, score=networkVsBots, evalGames=10, poolGames=40)
     lg.run(generations=2)
     r = lg.registry
-    played: dict[tuple[int, int], int] = {}
-    for m in r.matches.all():
-        played[(m.firstId, m.secondId)] = played.get((m.firstId, m.secondId), 0) + m.games
+    played = _gamesPlayed(r)
     for side in ToySide:
-        for player in (p for p in r.population.players(side) if p.kind == PlayerKind.network):
-            for opponent in pool(r, side):
-                pair = (player.id, opponent.id) if side == ToySide.runner else (opponent.id, player.id)
-                assert played[pair] == (40 if player.role == Role.main else 10)
+        for player in networks(r, side):
+            pairs = [(player.id, o.id) if side == ToySide.runner else (o.id, player.id) for o in pool(r, side)]
+            assert [played[pair] for pair in pairs] == [40 if player.role == Role.main else 10] * len(pairs)
     extra = [m for m in r.matches.all() if m.games == 30]
     assert extra and all(m.seed == match_seeds.matchSeed(m.firstId, m.secondId) + 10 for m in extra)
     # strength: the mains' 95% bands are about half as wide as the exploiters'
@@ -502,3 +501,11 @@ def test_the_mains_play_their_fixed_pool_on_more_games_and_the_exploiters_dont(t
     main = next(p for p in points.values() if p.role == Role.main)
     exploiter = next(p for p in points.values() if p.role != Role.main)
     assert main.interval[1] - main.interval[0] < 0.6 * (exploiter.interval[1] - exploiter.interval[0])
+
+
+def _gamesPlayed(r: Registry) -> dict[tuple[int, int], int]:
+    """The games each pair played, over all its matches."""
+    played: dict[tuple[int, int], int] = {}
+    for m in r.matches.all():
+        played[(m.firstId, m.secondId)] = played.get((m.firstId, m.secondId), 0) + m.games
+    return played

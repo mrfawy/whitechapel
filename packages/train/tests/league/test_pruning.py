@@ -74,39 +74,29 @@ def test_pruning_drops_only_networks_settled_outside_the_mix_lowest_rated_first(
     r = lg.registry
     latest = addChampion(r, ToySide.runner, "latest")
     bot = r.population.add(ToySide.runner, PlayerKind.bot, "greedy")
-    inLow = snapshotPlayer(r, ToySide.runner, "in-low")
-    inHigh = snapshotPlayer(r, ToySide.runner, "in-high")
-    outHigh = snapshotPlayer(r, ToySide.runner, "out-high")
-    outLow = snapshotPlayer(r, ToySide.runner, "out-low")
-    lately = snapshotPlayer(r, ToySide.runner, "lately-in")
-    newcomer = snapshotPlayer(r, ToySide.runner, "newcomer")
-    old = {bot.id: 0.5, inLow.id: 0.3, inHigh.id: 0.2, outHigh.id: 0.0, outLow.id: 0.0, latest.id: 0.0}
+    names = ("in-low", "in-high", "out-high", "out-low", "lately-in", "newcomer")
+    ids = {"latest": latest.id, "greedy": bot.id} | {n: snapshotPlayer(r, ToySide.runner, n).id for n in names}
+    old = {ids[n]: w for n, w in [("greedy", 0.5), ("in-low", 0.3), ("in-high", 0.2)]} | {
+        ids[n]: 0.0 for n in ("out-high", "out-low", "latest")
+    }
+    lately, newcomer = ids["lately-in"], ids["newcomer"]
     generation = startMixes(
         r,
         [
-            {**old, lately.id: 0.0},
-            {**old, lately.id: 0.1},  # in the mix two generations ago
-            {**old, lately.id: 0.0, newcomer.id: 0.0},
+            {**old, lately: 0.0},
+            {**old, lately: 0.1},  # in the mix two generations ago
+            {**old, lately: 0.0, newcomer: 0.0},  # out, but only for one generation
         ],
-    )  # out, but only for one generation
-    everyone = [bot, inLow, inHigh, outHigh, outLow, lately, newcomer, latest]
-    weights = {**old, lately.id: 0.0, newcomer.id: MIN_WEIGHT / 2}
-    ratings = {
-        bot.id: 0.05,
-        inLow.id: 0.2,
-        inHigh.id: 0.6,
-        outHigh.id: 0.9,
-        outLow.id: 0.1,
-        lately.id: 0.0,
-        newcomer.id: 0.0,
-        latest.id: 0.0,
-    }
+    )
+    weights = {**old, lately: 0.0, newcomer: MIN_WEIGHT / 2}
+    rated = {"greedy": 0.05, "in-low": 0.2, "in-high": 0.6, "out-high": 0.9, "out-low": 0.1}
+    ratings = {ids[n]: rated.get(n, 0.0) for n in ids}
     equilibrium = Equilibrium(
         weights={ToySide.runner: weights, ToySide.chaser: {}},
         ratings={ToySide.runner: ratings, ToySide.chaser: {}},
         value=0.5,
     )
-    assert set(weights) == {p.id for p in everyone}
+    assert set(weights) == set(ids.values())
     lg.population.prune(ToySide.runner, equilibrium, generation.id)
     assert [p.name for p in networks(r, ToySide.runner)] == ["latest", "in-low", "in-high", "lately-in", "newcomer"]
     assert r.population.player(bot.id).active  # bots are never pruned

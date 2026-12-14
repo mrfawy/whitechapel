@@ -87,16 +87,15 @@ def trainedRounds(spec: str) -> int:
     return int(stem.split("-r")[1]) if "-r" in stem else 0
 
 
-def grid(side, kinds, layers, hidden, headWidths, headLayers, critic=None):
-    """The grid of these actor values; the critic's given by field (the actor's when left out)."""
-    actor = {"net": kinds, "layers": layers, "hidden": hidden, "headWidth": headWidths, "headLayers": headLayers}
+def grid(side, critic=None, **actor):
+    """The grid of these actor values (net, layers, hidden, headWidth,
+    headLayers); the critic's given by field (the actor's when left out)."""
     return candidateGrid(side, actor, {field: (critic or {}).get(field, [None]) for field in actor})
 
 
 def candidates(runner=(1, 2, 3), chaser=(1, 2)):
-    return grid(ToySide.runner, ["gnn"], list(runner), [8], [0], [None]) + grid(
-        ToySide.chaser, ["gnn"], list(chaser), [8], [0], [None]
-    )
+    small = {"net": ["gnn"], "hidden": [8], "headWidth": [0], "headLayers": [None]}
+    return grid(ToySide.runner, layers=list(runner), **small) + grid(ToySide.chaser, layers=list(chaser), **small)
 
 
 def config(**overrides) -> NetworkSelectConfig:
@@ -125,20 +124,28 @@ def selection(tmp_path, trainer=None, matches=None, **overrides):
 
 
 def test_the_candidates_are_every_combination_numbered_in_order():
-    made = grid(ToySide.chaser, ["gnn"], [2, 3], [64, 128], [64], [2, 3])
+    made = grid(ToySide.chaser, net=["gnn"], layers=[2, 3], hidden=[64, 128], headWidth=[64], headLayers=[2, 3])
     assert [c.id for c in made] == [f"chaser-{i}" for i in range(1, 9)]
     assert [c.network.name for c in made[:3]] == ["gnn2x64h64", "gnn2x64h64x3", "gnn2x128h64"]
     with pytest.raises(ValueError, match="need a head width"):
-        grid(ToySide.runner, ["gnn"], [2], [64], [0, 64], [2, 3])
+        grid(ToySide.runner, net=["gnn"], layers=[2], hidden=[64], headWidth=[0, 64], headLayers=[2, 3])
     with pytest.raises(ValueError, match="more than once"):
-        grid(ToySide.runner, ["gnn"], [2, 2], [64], [0], [None])
+        grid(ToySide.runner, net=["gnn"], layers=[2, 2], hidden=[64], headWidth=[0], headLayers=[None])
 
 
 def test_a_critic_left_out_has_each_candidates_actor_shape_and_its_own_values_multiply_the_grid():
-    same = grid(ToySide.chaser, ["gnn"], [2], [64, 128], [64], [None])
+    same = grid(ToySide.chaser, net=["gnn"], layers=[2], hidden=[64, 128], headWidth=[64], headLayers=[None])
     assert [c.network.name for c in same] == ["gnn2x64h64", "gnn2x128h64"]
     assert all(c.network.critic is None for c in same)
-    own = grid(ToySide.chaser, ["gnn"], [2], [64, 128], [64], [None], critic={"hidden": [32, 64], "headWidth": [0]})
+    own = grid(
+        ToySide.chaser,
+        net=["gnn"],
+        layers=[2],
+        hidden=[64, 128],
+        headWidth=[64],
+        headLayers=[None],
+        critic={"hidden": [32, 64], "headWidth": [0]},
+    )
     assert [c.network.name for c in own] == [
         "gnn2x64h64+gnn2x32",
         "gnn2x64h64+gnn2x64",
@@ -319,7 +326,7 @@ def test_a_training_record_counts_its_speed(tmp_path):
 
 def test_a_selection_checks_its_settings():
     with pytest.raises(ValueError, match="chaser candidates"):
-        config(candidates=grid(ToySide.runner, ["gnn"], [1], [8], [0], [None]))
+        config(candidates=grid(ToySide.runner, net=["gnn"], layers=[1], hidden=[8], headWidth=[0], headLayers=[None]))
     with pytest.raises(ValueError, match="epsilon"):
         config(epsilon=1.5)
     with pytest.raises(ValueError, match="at least 1"):

@@ -58,14 +58,14 @@ def record(game: Game, stage: ImitationStage, side: Side, seed: int) -> Demonstr
 def learn(game: Game, task: ImitationTask, out: Path, demonstrations: Demonstrations) -> ImitationResult:
     """Train a new network on the teacher's recorded decisions, save it at
     `out`, and measure it against the stage's opponents next to the teacher."""
-    stage, side, seed = task.stage, task.side, task.seed
-    torch.manual_seed(seed)
-    training, holdout = demonstrations.split(HOLDOUT, seed)
+    stage, side = task.stage, task.side
+    torch.manual_seed(task.seed)
+    training, holdout = demonstrations.split(HOLDOUT, task.seed)
     device = trainingDevice()
     actor, critic = Checkpoint.new(game, side, task.network, {}).networks(game)
     actor, critic = actor.to(device), critic.to(device)
     optimizer = torch.optim.Adam([*actor.parameters(), *critic.parameters()], lr=LEARNING_RATE)
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(task.seed)
     agreed = 0.0
     for epoch in range(1, stage.epochs + 1):
         moveLoss, valueLoss = _trainEpoch(actor, critic, optimizer, training, rng)

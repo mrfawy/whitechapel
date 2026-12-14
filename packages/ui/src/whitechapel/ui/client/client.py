@@ -85,33 +85,33 @@ class Client:
 
     # ---------- actions ----------
 
-    def play(self, cmd: Command):
+    def play(self, command: Command):
         misfits = self.session.facts.beliefMisfits
         self.tell = None
-        errors = self.session.play(cmd)
+        errors = self.session.play(command)
         self.messages = [PanelLine(e, palette.ERROR) for e in errors]
         self.turn.reset()
         if not errors and not self.session.jackKnown and self.session.facts.beliefMisfits > misfits:
-            self.messages = self.misfit(cmd)
+            self.messages = self.misfit(command)
         if errors or self.session.seats[Side.police] != Seat.mirrored:
             return
-        if isinstance(cmd, PoliceSearch):
-            self.tell = f"Tell them: {'a CLUE' if self.session.answer(cmd) else 'nothing'} at {spot(cmd.at)}"
-        elif isinstance(cmd, PoliceArrest) and not self.session.answer(cmd):
-            self.tell = f"Tell them: nobody at {spot(cmd.at)}"
+        if isinstance(command, PoliceSearch):
+            self.tell = f"Tell them: {'a CLUE' if self.session.answer(command) else 'nothing'} at {spot(command.at)}"
+        elif isinstance(command, PoliceArrest) and not self.session.answer(command):
+            self.tell = f"Tell them: nobody at {spot(command.at)}"
 
-    def misfit(self, cmd: Command) -> list[PanelLine]:
+    def misfit(self, command: Command) -> list[PanelLine]:
         """An alert, not a refusal: what was entered (with its result) fits no
         route of Jack the police belief knows, so it's likely a mistake; undo
         takes it back."""
         return [
             PanelLine("Doesn't fit any route of Jack:", palette.ERROR),
-            PanelLine(f"  {describe(cmd)}", palette.ERROR),
+            PanelLine(f"  {describe(command)}", palette.ERROR),
             PanelLine(f"Undo [{pygame.key.name(self.keys.undo)}] if it was entered wrong", palette.ERROR),
         ]
 
-    def choose(self, cmd: Command):
-        ready = self.turn.choose(cmd)
+    def choose(self, command: Command):
+        ready = self.turn.choose(command)
         if ready is not None:
             self.play(ready)
 
@@ -129,14 +129,14 @@ class Client:
         if self.session.jackKnown or self.turn.awaitingResult is not None or self.turn.choices:
             return None
         tips = self.session.suggestions()
-        cmd = tips[0].command if tips else None
-        return cmd if isinstance(cmd, (PoliceSearch, PoliceArrest)) else None
+        command = tips[0].command if tips else None
+        return command if isinstance(command, (PoliceSearch, PoliceArrest)) else None
 
     def playSuggestedWith(self, found: bool):
         """The suggested search or arrest, played with what the board found."""
-        cmd = self.suggestedCheck()
-        if cmd is not None:
-            self.choose(cmd)  # waits for its result
+        command = self.suggestedCheck()
+        if command is not None:
+            self.choose(command)  # waits for its result
             self.result(found)
 
     def confirmSetup(self):

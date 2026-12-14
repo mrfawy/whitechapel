@@ -39,13 +39,13 @@ class Hell(NightPhase):
 
     def __init__(
         self,
-        ee: EventEmitter,
+        events: EventEmitter,
         trackingFacade: TrackingFacade,
         graphFacade: GraphFacade,
         night: Night,
         rng: random.Random,
     ):
-        super().__init__(ee, trackingFacade, graphFacade, night)
+        super().__init__(events, trackingFacade, graphFacade, night)
         self.rng = rng  # the game's draws (Game.rng): this state is the one that draws
 
     def onEntry(self) -> Transition | None:
@@ -54,13 +54,13 @@ class Hell(NightPhase):
             return None  # wait for the night's NightSetup
         return self.apply(self.randomSetup())
 
-    def processCmd(self, cmd: Command, actor: Actor) -> Transition:
-        if not isinstance(cmd, NightSetup):
-            raise IllegalCommandError(cmd, [], "the night waits for its setup")
-        errors = self.setupErrors(cmd)  # an entered setup is one NightSetup, checked against the rules
+    def processCmd(self, command: Command, actor: Actor) -> Transition:
+        if not isinstance(command, NightSetup):
+            raise IllegalCommandError(command, [], "the night waits for its setup")
+        errors = self.setupErrors(command)  # an entered setup is one NightSetup, checked against the rules
         if errors:
-            raise IllegalCommandError(cmd, [], "; ".join(errors))
-        return self.apply(cmd)
+            raise IllegalCommandError(command, [], "; ".join(errors))
+        return self.apply(command)
 
     def phase(self) -> TurnPhase:
         return TurnPhase.setup
@@ -170,22 +170,22 @@ class Hell(NightPhase):
     # ---------- applying a setup ----------
 
     def apply(self, setup: NightSetup) -> Transition:
-        emit(self.ee, CoachMovesIdentified(self.night.rules.coachMoves))
-        emit(self.ee, AlleyMovesIdentified(self.night.rules.alleyMoves))
+        emit(self.events, CoachMovesIdentified(self.night.rules.coachMoves))
+        emit(self.events, AlleyMovesIdentified(self.night.rules.alleyMoves))
         if setup.hideout is not None:
-            emit(self.ee, JackSelectedHideout(at=setup.hideout))
-        emit(self.ee, MoveTrackSet(idx=startIndex(setup.timeOfCrime)))
+            emit(self.events, JackSelectedHideout(at=setup.hideout))
+        emit(self.events, MoveTrackSet(idx=startIndex(setup.timeOfCrime)))
         first = setup.murders[0]
-        emit(self.ee, JackPlaced(first))
-        emit(self.ee, JackKilled(first))
+        emit(self.events, JackPlaced(first))
+        emit(self.events, JackKilled(first))
         if self.night.rules.doubleEvent:
             # Night 3, the double event (rulebook p. 21): two murders in consecutive
             # cells of the move track. Jack escapes from the second; going there uses
             # up his first move. The police see both crime scenes, not their order.
-            emit(self.ee, JackKilled(setup.murders[1]))
-            emit(self.ee, MoveAdvanced())
+            emit(self.events, JackKilled(setup.murders[1]))
+            emit(self.events, MoveAdvanced())
         for officer, crossing in zip(OFFICERS, setup.police, strict=False):
-            emit(self.ee, PolicePlaced(Actor(actorType=officer), crossing))
+            emit(self.events, PolicePlaced(Actor(actorType=officer), crossing))
         if self.night.rules.doubleEvent:  # the detectives act first tonight
             return Transition.huntingTheMonster
         return Transition.escapeTheNight

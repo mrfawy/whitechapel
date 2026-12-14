@@ -7,12 +7,12 @@ from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.components.track.tracking_facade import TrackingFacade
 
 
-def activeActor(tf: TrackingFacade) -> Actor:
+def activeActor(trackingFacade: TrackingFacade) -> Actor:
     """Who acts now; the test fails when nobody does (before the first setup)."""
-    return present(tf.activeActor())
+    return present(trackingFacade.activeActor())
 
 
-def actingActor(tf: TrackingFacade) -> Actor:
+def actingActor(trackingFacade: TrackingFacade) -> Actor:
     """Who a command is processed for: the active actor, or Jack standing in for an
     entered setup, which has no actor of its own (as play.Session does)."""
-    return tf.activeActor() or Actor(actorType=ActorType.jack)
+    return trackingFacade.activeActor() or Actor(actorType=ActorType.jack)

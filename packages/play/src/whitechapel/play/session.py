@@ -213,28 +213,28 @@ class Session:
             return []
         return self.game.fsm.getAvailableCommands(Actor(actorType=actor))
 
-    def play(self, cmd: Command) -> list[str]:
+    def play(self, command: Command) -> list[str]:
         """Play a command for the side to move; returns why it's refused (empty: played)."""
         if self.sideToMove is None:
             return ["nobody moves now" + (": the game is over" if self.over else ": enter the night's setup")]
-        if cmd not in self.options():
-            return [f"not a legal move now: {describe(cmd)}"]
+        if command not in self.options():
+            return [f"not a legal move now: {describe(command)}"]
         if not self.jackKnown:
-            if isinstance(cmd, PoliceSearch) and cmd.clue is None:
+            if isinstance(command, PoliceSearch) and command.clue is None:
                 return ["say whether the search found a clue"]
-            if isinstance(cmd, PoliceArrest) and cmd.arrested is None:
+            if isinstance(command, PoliceArrest) and command.arrested is None:
                 return ["say whether the arrest caught Jack"]
-        self._process(cmd)
+        self._process(command)
         return []
 
-    def answer(self, cmd: PoliceSearch | PoliceArrest) -> bool:
+    def answer(self, command: PoliceSearch | PoliceArrest) -> bool:
         """The result of a search or arrest just played against a Jack the engine
         knows, for the tool to tell a mirrored officer: whether the search found a
         clue, whether the arrest caught Jack."""
         if not self.jackKnown:
             raise ValueError("the engine doesn't know where Jack is: the board tells the result")
-        if isinstance(cmd, PoliceSearch):
-            return cmd.at in self.facts.publicRecord.cluesTonight
+        if isinstance(command, PoliceSearch):
+            return command.at in self.facts.publicRecord.cluesTonight
         return self.end is GameEnd.jackArrested
 
     def suggestions(self, k: int = 3) -> list[Suggestion]:
@@ -260,24 +260,24 @@ class Session:
         if side is None or self.seats[side] != Seat.policy:
             return None
         legal = self.view.legalCommands()
-        cmd = legal[self.policies[side].act(self.view, self.rng)]
+        command = legal[self.policies[side].act(self.view, self.rng)]
         night, movesLeft = self.facts.night, self.facts.movesLeft
-        self._process(cmd)
+        self._process(command)
         trace = log.info if side == Side.jack else log.debug
-        trace("night %d, %2d moves left: %s", night + 1, movesLeft, describe(cmd))
+        trace("night %d, %2d moves left: %s", night + 1, movesLeft, describe(command))
         outcome = self.outcome
         if outcome is not None:
             log.info("result: %s", outcomeLabel(outcome))
-        return cmd
+        return command
 
     def advance(self, limit: int = 10_000) -> list[Command]:
         """Let the policy seats move until someone else must act (or the game ends)."""
         played = []
         while len(played) < limit:
-            cmd = self.step()
-            if cmd is None:
+            command = self.step()
+            if command is None:
                 break
-            played.append(cmd)
+            played.append(command)
         return played
 
     # ---------- undo and redo ----------
@@ -335,11 +335,11 @@ class Session:
         self.view = TurnView(self.game, Encoding(self.game.graphFacade))
         self._suggestions = None
 
-    def _process(self, cmd: Command):
+    def _process(self, command: Command):
         """Play a new command: the commands taken back are forgotten. The command
         is copied, so a caller changing it afterwards changes no replay."""
         self.undone.clear()
-        self._apply(copy.copy(cmd))
+        self._apply(copy.copy(command))
 
     def _apply(self, command: Command):
         # a setup has no actor of its own (nobody is active before night 1's)

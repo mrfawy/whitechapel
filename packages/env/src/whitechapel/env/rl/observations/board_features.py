@@ -11,12 +11,12 @@ class BoardFeatures:
     """The board's own features, the same in every game: its sizes, the marked
     spots and crossings, and the spot-to-spot distances."""
 
-    def __init__(self, gf: GraphFacade):
-        self.spotCount = len(gf.spots())
-        self.crossingCount = len(gf.crossings())
-        self.red = self.spots(gf.redSpots())
+    def __init__(self, graphFacade: GraphFacade):
+        self.spotCount = len(graphFacade.spots())
+        self.crossingCount = len(graphFacade.crossings())
+        self.red = self.spots(graphFacade.redSpots())
         self.yellow = np.zeros(self.crossingCount, np.float32)
-        self.yellow[[c.idx for c in gf.yellowCrossings()]] = 1
+        self.yellow[[c.idx for c in graphFacade.yellowCrossings()]] = 1
         board = loadBoard()
         self.distance = board.spotDistances.astype(np.float32) / board.longestPath  # path lengths, in [0, 1]
 

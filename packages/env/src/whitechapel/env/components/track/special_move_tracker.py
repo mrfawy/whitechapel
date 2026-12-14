@@ -12,16 +12,16 @@ class SpecialMoveTracker:
     Public information: the police see each token as it's used.
     """
 
-    def __init__(self, ee: EventEmitter):
-        self.ee = ee
+    def __init__(self, events: EventEmitter):
+        self.events = events
         self.coachLeft = 0
         self.alleyLeft = 0
         self.coachInProgress = False  # first coach leg done, second leg pending
         self.lastMoveKind = None  # public: the token (or none) on the move track
-        ee.on(CoachMovesIdentified.id, self.onCoachMovesIdentified)
-        ee.on(AlleyMovesIdentified.id, self.onAlleyMovesIdentified)
-        ee.on(NightAdvanced.id, self.onNightAdvanced)
-        ee.on(JackMoved.id, self.onJackMoved)
+        events.on(CoachMovesIdentified.id, self.onCoachMovesIdentified)
+        events.on(AlleyMovesIdentified.id, self.onAlleyMovesIdentified)
+        events.on(NightAdvanced.id, self.onNightAdvanced)
+        events.on(JackMoved.id, self.onJackMoved)
 
     def onCoachMovesIdentified(self, ev: CoachMovesIdentified):
         self.coachLeft = ev.count

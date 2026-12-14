@@ -15,18 +15,18 @@ def engine() -> EngineParts:
 
 
 @pytest.fixture
-def ee(engine) -> EventEmitter:
-    return engine.ee
+def events(engine) -> EventEmitter:
+    return engine.events
 
 
 @pytest.fixture
-def gf(engine) -> GraphFacade:
-    return engine.gf
+def graphFacade(engine) -> GraphFacade:
+    return engine.graphFacade
 
 
 @pytest.fixture
-def tf(engine) -> TrackingFacade:
-    return engine.tf
+def trackingFacade(engine) -> TrackingFacade:
+    return engine.trackingFacade
 
 
 @pytest.fixture

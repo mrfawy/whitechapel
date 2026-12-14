@@ -27,22 +27,22 @@ class HuntingTheMonster(NightPhase):
 
     def __init__(
         self,
-        ee: EventEmitter,
+        events: EventEmitter,
         trackingFacade: TrackingFacade,
         graphFacade: GraphFacade,
         night: Night,
     ):
-        super().__init__(ee, trackingFacade, graphFacade, night)
+        super().__init__(events, trackingFacade, graphFacade, night)
         self.queue = deque(OFFICERS)
         self.officer = Actor(actorType=OFFICERS[0])  # whose turn it is
 
     def activateNextOfficer(self):
         self.officer = Actor(actorType=self.queue.popleft())
-        emit(self.ee, ActorActivated(self.officer.actorType))
+        emit(self.events, ActorActivated(self.officer.actorType))
 
     def refreshActiveCrossings(self):
         moves = self.getAvailableCommands(self.officer)
-        emit(self.ee, MultiCrossingActivated([c.to for c in moves if isinstance(c, MovePolice)]))
+        emit(self.events, MultiCrossingActivated([c.to for c in moves if isinstance(c, MovePolice)]))
 
     def onEntry(self) -> None:
         log.debug("hunting the monster")
@@ -50,7 +50,7 @@ class HuntingTheMonster(NightPhase):
         self.refreshActiveCrossings()
 
     def onExit(self):
-        emit(self.ee, MultiCrossingActivated([]))
+        emit(self.events, MultiCrossingActivated([]))
 
     def phase(self) -> TurnPhase:
         return TurnPhase.policeMove
@@ -58,21 +58,21 @@ class HuntingTheMonster(NightPhase):
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
         if actor != self.trackingFacade.activeActor():
             return []
-        tf = self.trackingFacade
-        at = tf.policeLocation(actor)
+        trackingFacade = self.trackingFacade
+        at = trackingFacade.policeLocation(actor)
         if at is None:
             return []
-        moves = self.graphFacade.policeMoves(at, tf.policeLocations())
+        moves = self.graphFacade.policeMoves(at, trackingFacade.policeLocations())
         return [MovePolice(police=actor, to=c) for c in moves]
 
-    def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
+    def processCmd(self, command: Command, actor: Actor) -> Transition | None:
         legal = self.getAvailableCommands(actor)
-        if not isinstance(cmd, MovePolice) or cmd not in legal:
-            raise IllegalCommandError(cmd, legal)
-        emit(self.ee, PoliceMoved(cmd.police, cmd.to))
+        if not isinstance(command, MovePolice) or command not in legal:
+            raise IllegalCommandError(command, legal)
+        emit(self.events, PoliceMoved(command.police, command.to))
         if self.queue:  # the next officer's turn
             self.activateNextOfficer()
         self.refreshActiveCrossings()
-        if cmd.police.actorType == OFFICERS[-1]:  # the last officer moved
+        if command.police.actorType == OFFICERS[-1]:  # the last officer moved
             return Transition.cluesAndSuspicion
         return None

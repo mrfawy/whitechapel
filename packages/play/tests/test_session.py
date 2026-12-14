@@ -72,7 +72,7 @@ def playPoliceTurn(session: Session, clue: bool = False):
     for _ in steps():
         if not (session.sideToMove == Side.police and not session.over):
             break
-        cmd = next(
+        command = next(
             (
                 c
                 for c in session.options()
@@ -80,11 +80,11 @@ def playPoliceTurn(session: Session, clue: bool = False):
             ),
             None,
         )
-        if cmd is None:
-            cmd = first(session, PoliceSearch)
+        if command is None:
+            command = first(session, PoliceSearch)
             if not session.jackKnown:
-                cmd.clue = clue
-        assert session.play(cmd) == []
+                command.clue = clue
+        assert session.play(command) == []
 
 
 def policeCheckpoint(tmp_path) -> str:
@@ -313,18 +313,18 @@ def test_jack_gets_real_moves_and_suggestions_the_mirrored_police_are_entered():
 def test_the_engine_answers_searches_from_jacks_trail():
     s = Session.assistJack()
     s.setup(legalSetup(s))
-    tf = s.game.trackingFacade
+    trackingFacade = s.game.trackingFacade
     s.play(first(s, MoveJackNormal))
     for _ in steps():
         if any(isinstance(c, PoliceSearch) for c in s.options()):
             break
         s.play(stayPut(s))
     search = first(s, PoliceSearch)
-    onTrail = tf.isClue(search.at)
+    onTrail = trackingFacade.isClue(search.at)
     assert search.clue is None and s.play(search) == []  # no result needed: the engine knows
     assert s.answer(search) == onTrail  # what the tool tells the officer at the board
-    assert (search.at in tf.publicRecord.cluesTonight) == onTrail
-    assert (search.at in tf.publicRecord.emptyTonight) == (not onTrail)
+    assert (search.at in trackingFacade.publicRecord.cluesTonight) == onTrail
+    assert (search.at in trackingFacade.publicRecord.emptyTonight) == (not onTrail)
 
 
 def test_labels_read_like_the_game():

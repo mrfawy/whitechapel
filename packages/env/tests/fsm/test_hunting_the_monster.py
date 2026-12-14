@@ -16,39 +16,39 @@ NIGHT = Night(0, NightRules(coachMoves=1, alleyMoves=1))
 
 
 def hunting(engine) -> HuntingTheMonster:
-    return HuntingTheMonster(engine.ee, engine.tf, engine.gf, NIGHT)
+    return HuntingTheMonster(engine.events, engine.trackingFacade, engine.graphFacade, NIGHT)
 
 
-def test_the_officers_move_in_turn_then_clues_and_suspicion(engine, tf, fsm):
-    engine.placeOfficers(random.sample(engine.gf.crossings(), 5))
+def test_the_officers_move_in_turn_then_clues_and_suspicion(engine, trackingFacade, fsm):
+    engine.placeOfficers(random.sample(engine.graphFacade.crossings(), 5))
     fsm.switchToState(hunting(engine))
     for officer in OFFICERS:
-        assert tf.activeActor() == Actor(actorType=officer)
-        cmd = random.choice(fsm.getAvailableCommands(Actor(actorType=officer)))
-        assert isinstance(cmd, MovePolice) and cmd.police.actorType == officer
-        fsm.processCmd(cmd, Actor(actorType=officer))
+        assert trackingFacade.activeActor() == Actor(actorType=officer)
+        command = random.choice(fsm.getAvailableCommands(Actor(actorType=officer)))
+        assert isinstance(command, MovePolice) and command.police.actorType == officer
+        fsm.processCmd(command, Actor(actorType=officer))
     assert isinstance(fsm.currentState, CluesAndSuspicion)
 
 
-def test_officers_may_stay_put(engine, tf, fsm):  # G1: rulebook p. 16, move 0, 1 or 2 crossings
-    engine.placeOfficers(random.sample(engine.gf.crossings(), 5))
+def test_officers_may_stay_put(engine, trackingFacade, fsm):  # G1: rulebook p. 16, move 0, 1 or 2 crossings
+    engine.placeOfficers(random.sample(engine.graphFacade.crossings(), 5))
     fsm.switchToState(hunting(engine))
     for officer in OFFICERS:
         actor = Actor(actorType=officer)
-        here = tf.policeLocation(actor)
+        here = trackingFacade.policeLocation(actor)
         stay = MovePolice(actor, here)
         assert stay in fsm.getAvailableCommands(actor), f"{officer} can't stay on {here}"
         fsm.processCmd(stay, actor)
     assert isinstance(fsm.currentState, CluesAndSuspicion)
 
 
-def test_no_listener_buildup_across_rounds(engine, ee, tf, fsm):  # S9
-    engine.placeOfficers(random.sample(engine.gf.crossings(), 5))
+def test_no_listener_buildup_across_rounds(engine, events, trackingFacade, fsm):  # S9
+    engine.placeOfficers(random.sample(engine.graphFacade.crossings(), 5))
     counts = []
     for _ in range(3):
         fsm.switchToState(hunting(engine))
         for _ in OFFICERS:
-            actor = activeActor(tf)
+            actor = activeActor(trackingFacade)
             fsm.processCmd(random.choice(fsm.getAvailableCommands(actor)), actor)
-        counts.append(len(ee.listeners(PoliceMoved.id)))
+        counts.append(len(events.listeners(PoliceMoved.id)))
     assert counts[0] == counts[1] == counts[2]

@@ -18,15 +18,15 @@ from whitechapel.env.fsm.turn_phase import TurnPhase
 
 class Engine:
     def reset(self, seed: int | None, belief: BeliefSettings | None, mode: GameMode):
-        self.ee = EventEmitter()
+        self.events = EventEmitter()
         self.graphFacade = GraphFacade()
 
-        self.trackingFacade = TrackingFacade(self.ee, self.graphFacade, seed=seed, belief=belief)
+        self.trackingFacade = TrackingFacade(self.events, self.graphFacade, seed=seed, belief=belief)
 
         self.mode = mode
         self.rng = random.Random(seed)  # the game's own draws: the nights' setups (Hell)
-        self.fsm = GameFSM(self.ee, self.trackingFacade, self.graphFacade, mode, self.rng)
-        emit(self.ee, GameReset())
+        self.fsm = GameFSM(self.events, self.trackingFacade, self.graphFacade, mode, self.rng)
+        emit(self.events, GameReset())
         self.fsm.start()
 
     def phase(self) -> TurnPhase:

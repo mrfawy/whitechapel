@@ -15,11 +15,11 @@ SPOT = GraphFacade().spot("n83")
 
 
 def tracker(coach: int = 2, alley: int = 2) -> tuple[EventEmitter, SpecialMoveTracker]:
-    ee = EventEmitter()
-    sm = SpecialMoveTracker(ee)
-    emit(ee, CoachMovesIdentified(coach))
-    emit(ee, AlleyMovesIdentified(alley))
-    return ee, sm
+    events = EventEmitter()
+    sm = SpecialMoveTracker(events)
+    emit(events, CoachMovesIdentified(coach))
+    emit(events, AlleyMovesIdentified(alley))
+    return events, sm
 
 
 def test_the_night_hands_out_the_tokens():
@@ -29,31 +29,31 @@ def test_the_night_hands_out_the_tokens():
 
 
 def test_a_normal_move_uses_no_token():
-    ee, sm = tracker()
-    emit(ee, JackMoved(SPOT, MoveKind.normal))
+    events, sm = tracker()
+    emit(events, JackMoved(SPOT, MoveKind.normal))
     assert (sm.coachLeft, sm.alleyLeft) == (2, 2) and sm.lastMoveKind == MoveKind.normal
 
 
 def test_an_alley_uses_an_alley_token():
-    ee, sm = tracker()
-    emit(ee, JackMoved(SPOT, MoveKind.alley))
+    events, sm = tracker()
+    emit(events, JackMoved(SPOT, MoveKind.alley))
     assert (sm.coachLeft, sm.alleyLeft) == (2, 1) and sm.lastMoveKind == MoveKind.alley
 
 
 def test_a_coach_is_two_legs_for_one_token():
-    ee, sm = tracker()
-    emit(ee, JackMoved(SPOT, MoveKind.coach))
+    events, sm = tracker()
+    emit(events, JackMoved(SPOT, MoveKind.coach))
     assert sm.coachLeft == 1 and sm.coachInProgress
-    emit(ee, JackMoved(SPOT, MoveKind.coach, secondCoachLeg=True))
+    emit(events, JackMoved(SPOT, MoveKind.coach, secondCoachLeg=True))
     assert sm.coachLeft == 1 and not sm.coachInProgress
-    emit(ee, JackMoved(SPOT, MoveKind.coach))
+    emit(events, JackMoved(SPOT, MoveKind.coach))
     assert sm.coachLeft == 0 and sm.coachInProgress
 
 
 def test_a_new_night_clears_the_last_move_and_an_unfinished_coach():
-    ee, sm = tracker()
-    emit(ee, JackMoved(SPOT, MoveKind.coach))
-    emit(ee, NightAdvanced(1))
+    events, sm = tracker()
+    emit(events, JackMoved(SPOT, MoveKind.coach))
+    emit(events, NightAdvanced(1))
     assert not sm.coachInProgress and sm.lastMoveKind is None
 
 

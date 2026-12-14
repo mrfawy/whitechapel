@@ -21,32 +21,32 @@ JACK = Actor(actorType=ActorType.jack)
 
 
 def escape(engine) -> EscapeTheNight:
-    return EscapeTheNight(engine.ee, engine.tf, engine.gf, NIGHT)
+    return EscapeTheNight(engine.events, engine.trackingFacade, engine.graphFacade, NIGHT)
 
 
-def test_a_normal_move_ends_jacks_turn(engine, ee, gf, tf, fsm):
-    emit(ee, JackPlaced(random.choice(gf.spots())))
-    emit(ee, JackSelectedHideout(at=gf.spot("n83")))
+def test_a_normal_move_ends_jacks_turn(engine, events, graphFacade, trackingFacade, fsm):
+    emit(events, JackPlaced(random.choice(graphFacade.spots())))
+    emit(events, JackSelectedHideout(at=graphFacade.spot("n83")))
     fsm.switchToState(escape(engine))
-    assert tf.activeActor() == JACK
-    cmd = random.choice(fsm.getAvailableCommands(JACK))
-    assert isinstance(cmd, MoveJackNormal)
-    fsm.processCmd(cmd, JACK)
+    assert trackingFacade.activeActor() == JACK
+    command = random.choice(fsm.getAvailableCommands(JACK))
+    assert isinstance(command, MoveJackNormal)
+    fsm.processCmd(command, JACK)
     assert isinstance(fsm.currentState, HuntingTheMonster)
 
 
-def test_declaring_escape_starts_the_next_night_until_the_last(engine, ee, gf, tf, fsm):
-    goal = gf.spot("n83")
-    emit(ee, JackSelectedHideout(at=goal))
+def test_declaring_escape_starts_the_next_night_until_the_last(engine, events, graphFacade, trackingFacade, fsm):
+    goal = graphFacade.spot("n83")
+    emit(events, JackSelectedHideout(at=goal))
     for night in range(4):
-        emit(ee, JackPlaced(gf.spot("n71")))  # next to his hideout
+        emit(events, JackPlaced(graphFacade.spot("n71")))  # next to his hideout
         fsm.switchToState(escape(engine))
-        assert tf.night() == night
+        assert trackingFacade.night() == night
         fsm.processCmd(MoveJackNormal(to=goal), JACK)
-        assert tf.night() == night  # the night only ends when Jack declares (G6)
+        assert trackingFacade.night() == night  # the night only ends when Jack declares (G6)
         fsm.processCmd(DeclareEscape(), JACK)
         if night < 3:
-            assert tf.night() == night + 1
+            assert trackingFacade.night() == night + 1
             # night 3 (index 2) starts with the police: the double event (G4)
             expected = HuntingTheMonster if night + 1 == 2 else EscapeTheNight
             assert isinstance(fsm.currentState, expected)
@@ -56,9 +56,9 @@ def test_declaring_escape_starts_the_next_night_until_the_last(engine, ee, gf, t
 
 def jackCutOff(engine) -> None:
     """Jack on a spot the five officers cut off, with no coach or alley left: no legal move."""
-    spot, around = blockedSpot(engine.gf)
-    emit(engine.ee, JackSelectedHideout(at=engine.gf.spot("n83")))
-    emit(engine.ee, JackPlaced(spot))
+    spot, around = blockedSpot(engine.graphFacade)
+    emit(engine.events, JackSelectedHideout(at=engine.graphFacade.spot("n83")))
+    emit(engine.events, JackPlaced(spot))
     engine.placeOfficers(around)
 
 
@@ -66,7 +66,7 @@ def test_legal_move_query_never_changes_the_game(engine, fsm):  # S1
     jackCutOff(engine)
     state = escape(engine)
     fsm.currentState = state  # inspect the state without entering it
-    emit(engine.ee, ActorActivated(ActorType.jack))
+    emit(engine.events, ActorActivated(ActorType.jack))
     assert state.getAvailableCommands(JACK) == []  # cut off, no tokens: no legal move
     assert fsm.currentState is state  # asking did not end the game
 

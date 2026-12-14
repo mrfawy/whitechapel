@@ -64,10 +64,10 @@ def test_jack_sees_no_beliefs_police_critic_gets_the_truth(env):  # B8, R5
     police = env.observe(Side.police)["observation"]
     assert set(jack) == {"spots", "crossings", "globals"}
     assert set(police) == {"spots", "crossings", "globals", "privileged"}
-    tf = env.game.trackingFacade
-    assert police["privileged"]["jack_location"][tf.jackLocation().idx] == 1
-    assert police["privileged"]["hideout"][tf.hideout().idx] == 1
-    assert jack["spots"][tf.jackLocation().idx, 0] == 1  # jack_here
+    trackingFacade = env.game.trackingFacade
+    assert police["privileged"]["jack_location"][trackingFacade.jackLocation().idx] == 1
+    assert police["privileged"]["hideout"][trackingFacade.hideout().idx] == 1
+    assert jack["spots"][trackingFacade.jackLocation().idx, 0] == 1  # jack_here
 
 
 @pytest.mark.parametrize("seed", range(8))
@@ -98,19 +98,19 @@ def test_shaping_telescopes():  # R5: with gamma=1, total shaping = -phi(first d
 
 
 def headHome(env, legal):
-    enc, tf = env.encoding, env.game.trackingFacade
+    enc, trackingFacade = env.encoding, env.game.trackingFacade
     if enc.jack.declare in legal:
         return enc.jack.declare
-    goal = tf.hideout().idx
+    goal = trackingFacade.hideout().idx
     d = loadBoard().spotDistances
     return int(min(legal, key=lambda a: d[enc.jack.moveSpot(a), goal] if enc.jack.isMove(a) else 99))
 
 
 def standStillAndSearch(env, legal):
     enc = env.encoding
-    tf = env.game.trackingFacade
+    trackingFacade = env.game.trackingFacade
 
-    stay = enc.police.move(tf.policeLocation(activeActor(tf)).idx)
+    stay = enc.police.move(trackingFacade.policeLocation(activeActor(trackingFacade)).idx)
     if stay in legal:
         return stay  # stay put (moving phase)
     searches = [a for a in legal if enc.police.kind(a) == PoliceActionKind.search]
@@ -186,8 +186,8 @@ def test_jack_sees_the_distance_to_his_hideout():
     env.reset(seed=2)
     col = JACK_SPOT_FEATURES.index("hideout_distance")
     d = env.observe(Side.jack)["observation"]["spots"][:, col]
-    tf = env.game.trackingFacade
-    home, here = present(tf.hideout()).idx, present(tf.jackLocation()).idx
+    trackingFacade = env.game.trackingFacade
+    home, here = present(trackingFacade.hideout()).idx, present(trackingFacade.jackLocation()).idx
     assert d[home] == 0 and 0 < d[here] <= 1 and d.min() >= 0 and d.max() <= 1
     # a neighbour of the hideout is one step away: the smallest non-zero distance
     assert np.isclose(d[d > 0].min(), d[np.argsort(d)[1]])
@@ -230,15 +230,15 @@ def test_every_legal_command_encodes_to_the_action_that_decodes_to_it():
     for _ in range(300):
         if all(env.terminations.values()):
             break
-        tf = env.game.trackingFacade
-        cmds = present(env.game.fsm.currentState).getAvailableCommands(activeActor(tf))
-        for action, cmd in enc.legalActions(env.agent_selection, cmds).items():
+        trackingFacade = env.game.trackingFacade
+        commands = present(env.game.fsm.currentState).getAvailableCommands(activeActor(trackingFacade))
+        for action, command in enc.legalActions(env.agent_selection, commands).items():
             if env.agent_selection == Side.jack and enc.jack.isMove(action):
-                assert isinstance(cmd, JackMove) and enc.jack.moveSpot(action) == cmd.to.idx
+                assert isinstance(command, JackMove) and enc.jack.moveSpot(action) == command.to.idx
             elif env.agent_selection == Side.police:
-                assert isinstance(cmd, MovePolice | PoliceSearch | PoliceArrest)
-                assert (enc.police.kind(action) == PoliceActionKind.move) == isinstance(cmd, MovePolice)
-                where = cmd.to if isinstance(cmd, MovePolice) else cmd.at
+                assert isinstance(command, MovePolice | PoliceSearch | PoliceArrest)
+                assert (enc.police.kind(action) == PoliceActionKind.move) == isinstance(command, MovePolice)
+                where = command.to if isinstance(command, MovePolice) else command.at
                 assert enc.police.target(action) == where.idx
         env.step(env.legalActions()[0])
 

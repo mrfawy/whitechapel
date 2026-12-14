@@ -42,13 +42,13 @@ class CluesAndSuspicion(NightPhase):
 
     def __init__(
         self,
-        ee: EventEmitter,
+        events: EventEmitter,
         trackingFacade: TrackingFacade,
         graphFacade: GraphFacade,
         night: Night,
         witness: Witness,
     ):
-        super().__init__(ee, trackingFacade, graphFacade, night)
+        super().__init__(events, trackingFacade, graphFacade, night)
         self.witness = witness
         self.queue = deque(OFFICERS)
         self.searched: list[JackLocation] = []  # inspected (empty) by this officer
@@ -59,7 +59,7 @@ class CluesAndSuspicion(NightPhase):
         return self.nextOfficer()
 
     def onExit(self):
-        emit(self.ee, MultiSpotActivated([]))
+        emit(self.events, MultiSpotActivated([]))
 
     def adjacentSpots(self) -> list[JackLocation]:
         officer = self.trackingFacade.activeActor()
@@ -78,10 +78,10 @@ class CluesAndSuspicion(NightPhase):
     def nextOfficer(self) -> Transition | None:
         """Activate the next officer who has something to decide, or end the phase."""
         while self.queue:
-            emit(self.ee, ActorActivated(self.queue.popleft()))
+            emit(self.events, ActorActivated(self.queue.popleft()))
             self.searched, self.searching = [], False
             if self.adjacentSpots():
-                emit(self.ee, MultiSpotActivated(self.choosableSpots()))
+                emit(self.events, MultiSpotActivated(self.choosableSpots()))
                 return None
         return Transition.escapeTheNight
 
@@ -89,40 +89,40 @@ class CluesAndSuspicion(NightPhase):
         if actor != self.trackingFacade.activeActor():
             return []
         spots = self.choosableSpots()
-        cmds: list[Command] = [PoliceSearch(police=actor, at=s) for s in spots]
+        commands: list[Command] = [PoliceSearch(police=actor, at=s) for s in spots]
         if not self.searching:
-            cmds += [PoliceArrest(police=actor, at=s) for s in spots]
-        return cmds
+            commands += [PoliceArrest(police=actor, at=s) for s in spots]
+        return commands
 
-    def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
+    def processCmd(self, command: Command, actor: Actor) -> Transition | None:
         legal = self.getAvailableCommands(actor)
-        if not isinstance(cmd, (PoliceSearch, PoliceArrest)) or cmd not in legal:
-            raise IllegalCommandError(cmd, legal)
+        if not isinstance(command, (PoliceSearch, PoliceArrest)) or command not in legal:
+            raise IllegalCommandError(command, legal)
 
-        found = self.witness.found(cmd)
+        found = self.witness.found(command)
         if found is None:
-            raise IllegalCommandError(cmd, legal, "it needs its result: Jack is reported, so the engine can't tell")
-        if isinstance(cmd, PoliceArrest):
-            return self.arrest(cmd, caught=found)
-        return self.search(cmd, clue=found)
+            raise IllegalCommandError(command, legal, "it needs its result: Jack is reported, so the engine can't tell")
+        if isinstance(command, PoliceArrest):
+            return self.arrest(command, caught=found)
+        return self.search(command, clue=found)
 
-    def arrest(self, cmd: PoliceArrest, *, caught: bool) -> Transition | None:
+    def arrest(self, command: PoliceArrest, *, caught: bool) -> Transition | None:
         """Jack arrested ends the game; otherwise the officer's action ends."""
         if caught:
-            emit(self.ee, JackArrested())
+            emit(self.events, JackArrested())
             return Transition.jackArrested
-        emit(self.ee, ArrestFailed(cmd.police, cmd.at))
+        emit(self.events, ArrestFailed(command.police, command.at))
         return self.nextOfficer()
 
-    def search(self, cmd: PoliceSearch, *, clue: bool) -> Transition | None:
+    def search(self, command: PoliceSearch, *, clue: bool) -> Transition | None:
         """A clue ends the officer's action; an empty spot commits them to searching on."""
         if clue:
-            emit(self.ee, ClueFound(cmd.at))
+            emit(self.events, ClueFound(command.at))
             return self.nextOfficer()
-        emit(self.ee, EmptyFound(cmd.at))
-        self.searched.append(cmd.at)
+        emit(self.events, EmptyFound(command.at))
+        self.searched.append(command.at)
         self.searching = True
         if self.choosableSpots():
-            emit(self.ee, MultiSpotActivated(self.choosableSpots()))
+            emit(self.events, MultiSpotActivated(self.choosableSpots()))
             return None
         return self.nextOfficer()

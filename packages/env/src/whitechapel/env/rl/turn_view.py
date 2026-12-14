@@ -22,8 +22,8 @@ class TurnView:
 
     def legalCommands(self) -> dict[int, Command]:
         """Action index -> command, for the side to move."""
-        cmds = currentState(self.game).getAvailableCommands(activeActor(self.game))
-        return self.encoding.legalActions(self.sideToMove(), cmds)
+        commands = currentState(self.game).getAvailableCommands(activeActor(self.game))
+        return self.encoding.legalActions(self.sideToMove(), commands)
 
     def legalActions(self) -> list[int]:
         return sorted(self.legalCommands())

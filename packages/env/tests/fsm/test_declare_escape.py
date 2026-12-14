@@ -14,70 +14,70 @@ START = "n71"
 
 
 def hideoutNextTo(start=START):
-    gf = GraphFacade()
-    return gf.neighbouringSpots(gf.spot(start))[0]
+    graphFacade = GraphFacade()
+    return graphFacade.neighbouringSpots(graphFacade.spot(start))[0]
 
 
 def stepOnto(s, hideout, kind: type[JackMove] = MoveJackNormal):
-    cmd = next(c for c in s.getAvailableCommands(JACK) if type(c) is kind and c.to == hideout)
-    s.processCmd(cmd, JACK)
+    command = next(c for c in s.getAvailableCommands(JACK) if type(c) is kind and c.to == hideout)
+    s.processCmd(command, JACK)
 
 
 def test_normal_move_onto_the_hideout_offers_declare_or_silence():
     h = hideoutNextTo()
-    _, _, tf, s = jackTurn(start=START, hideout=h.id)
+    _, _, trackingFacade, s = jackTurn(start=START, hideout=h.id)
     stepOnto(s, h)
-    cmds = s.getAvailableCommands(JACK)
-    assert [type(c) for c in cmds] == [DeclareEscape, SkipDeclare]
-    assert tf.night() == 0 and isinstance(s.currentState, EscapeTheNight)
+    commands = s.getAvailableCommands(JACK)
+    assert [type(c) for c in commands] == [DeclareEscape, SkipDeclare]
+    assert trackingFacade.night() == 0 and isinstance(s.currentState, EscapeTheNight)
 
 
 def test_declaring_ends_the_night_and_narrows_the_hideout():
     h = hideoutNextTo()
-    _, _, tf, s = jackTurn(start=START, hideout=h.id)
+    _, _, trackingFacade, s = jackTurn(start=START, hideout=h.id)
     stepOnto(s, h)
     s.processCmd(DeclareEscape(), JACK)
-    assert tf.night() == 1
-    hb = tf.belief.hideoutBelief()
+    assert trackingFacade.night() == 1
+    hb = trackingFacade.belief.hideoutBelief()
     assert hb[h.idx] > 0
     assert set(np.flatnonzero(hb > 0.01)) <= {a.idx for a in GraphFacade().neighbouringSpots(GraphFacade().spot(START))}
 
 
 def test_staying_silent_ends_the_turn_and_reveals_nothing():
     h = hideoutNextTo()
-    _, _, tf, s = jackTurn(start=START, hideout=h.id)
-    before = tf.belief.hideoutBelief()
+    _, _, trackingFacade, s = jackTurn(start=START, hideout=h.id)
+    before = trackingFacade.belief.hideoutBelief()
     stepOnto(s, h)
     s.processCmd(SkipDeclare(), JACK)
-    assert tf.night() == 0
+    assert trackingFacade.night() == 0
     assert isinstance(s.currentState, HuntingTheMonster)  # the police play on
-    np.testing.assert_allclose(tf.belief.hideoutBelief(), before)
+    np.testing.assert_allclose(trackingFacade.belief.hideoutBelief(), before)
 
 
 def test_no_declare_after_a_special_move_onto_the_hideout():
     h = hideoutNextTo()
-    _, _, tf, s = jackTurn(start=START, hideout=h.id)
+    _, _, trackingFacade, s = jackTurn(start=START, hideout=h.id)
     stepOnto(s, h, MoveJackCoach)
     assert not any(isinstance(c, (DeclareEscape, SkipDeclare)) for c in s.getAvailableCommands(JACK))
 
 
 def test_last_move_onto_the_hideout_can_still_be_declared():
     h = hideoutNextTo()
-    _, _, tf, s = jackTurn(start=START, hideout=h.id, killAt=18)  # one move left
+    _, _, trackingFacade, s = jackTurn(start=START, hideout=h.id, killAt=18)  # one move left
     stepOnto(s, h)
-    assert tf.movesLeft() == 0
+    assert trackingFacade.movesLeft() == 0
     s.processCmd(DeclareEscape(), JACK)
-    assert tf.night() == 1
+    assert trackingFacade.night() == 1
 
 
 def test_out_of_moves_without_declaring_loses_at_once():
     h = hideoutNextTo()
-    _, _, tf, s = jackTurn(start=START, hideout=h.id, killAt=18)
+    _, _, trackingFacade, s = jackTurn(start=START, hideout=h.id, killAt=18)
     stepOnto(s, h)
     s.processCmd(SkipDeclare(), JACK)
     assert isinstance(s.currentState, GameEndState)  # no police turn first
     assert s.currentState.end is GameEnd.jackStuck
-    _, gf, tf, s = jackTurn(start=START, hideout="n1", killAt=18)
+    _, graphFacade, trackingFacade, s = jackTurn(start=START, hideout="n1", killAt=18)
     away = next(c for c in s.getAvailableCommands(JACK) if type(c) is MoveJackNormal)
     s.processCmd(away, JACK)
     assert isinstance(s.currentState, GameEndState)

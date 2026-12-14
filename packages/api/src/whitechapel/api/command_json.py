@@ -32,34 +32,34 @@ JACK_CHOICES = {cls.__name__: cls for cls in (DeclareEscape, SkipDeclare)}
 POLICE_ACTIONS = {cls.__name__: cls for cls in (PoliceSearch, PoliceArrest)}
 
 
-def commandAsJson(cmd: Command) -> dict[str, str]:
+def commandAsJson(command: Command) -> dict[str, str]:
     """The command as the web API names it."""
-    name = type(cmd).__name__
-    if isinstance(cmd, JackMove):
-        return {"command": name, "to": cmd.to.id}
-    if isinstance(cmd, DeclareEscape | SkipDeclare):
+    name = type(command).__name__
+    if isinstance(command, JackMove):
+        return {"command": name, "to": command.to.id}
+    if isinstance(command, DeclareEscape | SkipDeclare):
         return {"command": name}
-    if isinstance(cmd, MovePolice):
-        return {"command": name, "officer": cmd.police.actorType.value, "to": cmd.to.id}
-    if isinstance(cmd, PoliceSearch | PoliceArrest):
-        return {"command": name, "officer": cmd.police.actorType.value, "at": cmd.at.id}
+    if isinstance(command, MovePolice):
+        return {"command": name, "officer": command.police.actorType.value, "to": command.to.id}
+    if isinstance(command, PoliceSearch | PoliceArrest):
+        return {"command": name, "officer": command.police.actorType.value, "at": command.at.id}
     raise ValueError(f"not a web game's command: {name}")
 
 
-def commandFromJson(payload: Any, gf: GraphFacade) -> Command:
+def commandFromJson(payload: Any, graphFacade: GraphFacade) -> Command:
     """The command a payload names; ValueError if it names none (whether it is
     legal now is the session's to say)."""
     if not isinstance(payload, dict):
         raise ValueError("a command is an object with a 'command' field")
     name = payload.get("command")
     if name in JACK_MOVES:
-        return JACK_MOVES[name](to=gf.spot(_id(payload, "to")))
+        return JACK_MOVES[name](to=graphFacade.spot(_id(payload, "to")))
     if name in JACK_CHOICES:
         return JACK_CHOICES[name]()
     if name == MovePolice.__name__:
-        return MovePolice(_officer(payload), to=gf.crossing(_id(payload, "to")))
+        return MovePolice(_officer(payload), to=graphFacade.crossing(_id(payload, "to")))
     if name in POLICE_ACTIONS:
-        return POLICE_ACTIONS[name](_officer(payload), at=gf.spot(_id(payload, "at")))
+        return POLICE_ACTIONS[name](_officer(payload), at=graphFacade.spot(_id(payload, "at")))
     raise ValueError(f"no such command: {name}")
 
 

@@ -32,7 +32,7 @@ def test_a_socket_plays_in_the_room_it_joined_last():
 
 def test_a_room_plays_one_command_at_a_time():
     room = Rooms().newGame("a")
-    move = next(cmd for cmd in room._session.options() if isinstance(cmd, MoveJackNormal))
+    move = next(command for command in room._session.options() if isinstance(command, MoveJackNormal))
     results: list[list[str] | None] = []
     start = threading.Barrier(8)
 

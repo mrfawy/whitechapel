@@ -32,15 +32,15 @@ class Room:
     def commands(self) -> list[dict[str, str]]:
         """The legal commands of whoever acts now, as the `play` event takes them."""
         with self.lock:
-            return [commandAsJson(cmd) for cmd in self._session.options()]
+            return [commandAsJson(command) for command in self._session.options()]
 
-    def play(self, command: Callable[[Session], Command | None]) -> list[str] | None:
-        """Play the command `command` builds from the session, with nothing moving
+    def play(self, build: Callable[[Session], Command | None]) -> list[str] | None:
+        """Play the command `build` makes from the session, with nothing moving
         in between. None: it built none (not its phase); otherwise why the
-        session refused it (empty: played). A ValueError from `command` (an
+        session refused it (empty: played). A ValueError from `build` (an
         unknown spot, say) is the caller's."""
         with self.lock:
-            cmd = command(self._session)
-            if cmd is None:
+            command = build(self._session)
+            if command is None:
                 return None
-            return self._session.play(cmd)
+            return self._session.play(command)

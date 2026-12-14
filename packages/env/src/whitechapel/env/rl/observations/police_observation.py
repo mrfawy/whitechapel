@@ -70,10 +70,10 @@ class PoliceObservation:
         )
 
     def observe(self, game: Engine) -> dict[str, np.ndarray | dict[str, np.ndarray]]:
-        tf, board, phase = game.trackingFacade, self.board, game.phase()
+        trackingFacade, board, phase = game.trackingFacade, self.board, game.phase()
         common = CommonFeatures.of(game, board)
         active = _activeOfficer(game)
-        belief = tf.belief
+        belief = trackingFacade.belief
         spots = np.stack(  # the columns of POLICE_SPOT_FEATURES
             [belief.locationBelief().astype(np.float32), belief.hideoutBelief().astype(np.float32)]
             + common.public
@@ -81,7 +81,7 @@ class PoliceObservation:
             axis=1,
         )
         activeHere = common.officers[:, active] if active >= 0 else np.zeros(board.crossingCount, np.float32)
-        moved = self._movedThisTurn(tf, phase, activeActor(game).actorType)
+        moved = self._movedThisTurn(trackingFacade, phase, activeActor(game).actorType)
         return {
             "spots": spots,
             # the columns of POLICE_CROSSING_FEATURES
@@ -89,26 +89,32 @@ class PoliceObservation:
                 [common.officers, activeHere[:, None], moved[:, None], board.yellow[:, None]], axis=1
             ),
             "globals": np.concatenate(  # the values of POLICE_GLOBALS
-                [common.night, common.resources, _phase(phase), oneHot(active, len(OFFICERS)), _lastMove(tf)]
+                [
+                    common.night,
+                    common.resources,
+                    _phase(phase),
+                    oneHot(active, len(OFFICERS)),
+                    _lastMove(trackingFacade),
+                ]
             ),
             # hidden truth, for the police critic only (R5); never the actor's input
-            PRIVILEGED: self._privileged(tf),
+            PRIVILEGED: self._privileged(trackingFacade),
         }
 
-    def _movedThisTurn(self, tf: TrackingFacade, phase: TurnPhase, active: ActorType) -> np.ndarray:
+    def _movedThisTurn(self, trackingFacade: TrackingFacade, phase: TurnPhase, active: ActorType) -> np.ndarray:
         """Per crossing, whether an officer who has moved this turn stands on it:
         while moving, the officers before the active one (they move in order
         1..5); after the moves, all of them."""
         done = officersBefore(active) if phase is TurnPhase.policeMove else OFFICERS
-        positions = tf.policePositions()
+        positions = trackingFacade.policePositions()
         moved = np.zeros(self.board.crossingCount, np.float32)
         moved[[positions[officer].idx for officer in done if officer in positions]] = 1
         return moved
 
-    def _privileged(self, tf: TrackingFacade) -> dict[str, np.ndarray]:
+    def _privileged(self, trackingFacade: TrackingFacade) -> dict[str, np.ndarray]:
         """The hidden truth for the police critic; zeros where it's unknown (a
         reported Jack, played outside the engine: only the actor is used then)."""
-        jack, goal, board = tf.jackLocation(), tf.hideout(), self.board
+        jack, goal, board = trackingFacade.jackLocation(), trackingFacade.hideout(), self.board
         unknown = np.zeros(board.spotCount, np.float32)
         return {
             "jack_location": board.spots([jack]),
@@ -129,9 +135,9 @@ def _phase(phase: TurnPhase) -> np.ndarray:
     return oneHot(list(POLICE_PHASES).index(phase) if phase in POLICE_PHASES else -1, len(POLICE_PHASES))
 
 
-def _lastMove(tf: TrackingFacade) -> np.ndarray:
+def _lastMove(trackingFacade: TrackingFacade) -> np.ndarray:
     """The MoveKind one-hot of Jack's last move (public: the move track); zeros before his first."""
-    kind = tf.lastMoveKind()
+    kind = trackingFacade.lastMoveKind()
     return oneHot(list(MoveKind).index(kind) if kind is not None else -1, len(MoveKind))
 
 

@@ -12,15 +12,15 @@ class JackTracker:
     """Where Jack is, his hideout, his trail tonight and every murder so far.
     Only where the engine knows them: a reported Jack's position is unknown."""
 
-    def __init__(self, ee: EventEmitter):
+    def __init__(self, events: EventEmitter):
         self.jackLoc: JackLocation | None = None
         self.jackGoal: JackLocation | None = None
         self.jackHistory: list[JackLocation] = []  # tonight's trail: the spots that hold a clue
         self.killHistory: list[JackLocation] = []
-        ee.on(JackPlaced.id, self.onJackPlaced)
-        ee.on(JackMoved.id, self.onJackMoved)
-        ee.on(JackKilled.id, self.onJackKilled)
-        ee.on(JackSelectedHideout.id, self.onJackSelectedHideout)
+        events.on(JackPlaced.id, self.onJackPlaced)
+        events.on(JackMoved.id, self.onJackMoved)
+        events.on(JackKilled.id, self.onJackKilled)
+        events.on(JackSelectedHideout.id, self.onJackSelectedHideout)
 
     def onJackPlaced(self, ev: JackPlaced):
         log.debug("Jack placed on %s", ev.at.id)

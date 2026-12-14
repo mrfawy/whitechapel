@@ -6,15 +6,15 @@ from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.graph.jack_location import JackLocation
 
 
-def jackMoves(cmds: list[Command]) -> list[JackMove]:
+def jackMoves(commands: list[Command]) -> list[JackMove]:
     """The commands that move Jack (normal, alley, coach), in their order."""
-    return [c for c in cmds if isinstance(c, JackMove)]
+    return [c for c in commands if isinstance(c, JackMove)]
 
 
-def headHome(gf: GraphFacade, cmds: list[Command], hideout: JackLocation | None) -> Command:
+def headHome(graphFacade: GraphFacade, commands: list[Command], hideout: JackLocation | None) -> Command:
     """Jack declares when he can; otherwise the move that ends closest to his hideout."""
-    declare = [c for c in cmds if isinstance(c, DeclareEscape)]
+    declare = [c for c in commands if isinstance(c, DeclareEscape)]
     if declare:
         return declare[0]
     assert hideout is not None
-    return min(jackMoves(cmds), key=lambda c: gf.spotDistance(c.to, hideout))
+    return min(jackMoves(commands), key=lambda c: graphFacade.spotDistance(c.to, hideout))

@@ -37,14 +37,14 @@ class GameFSM(FSM):
 
     def __init__(
         self,
-        ee: EventEmitter,
+        events: EventEmitter,
         trackingFacade: TrackingFacade,
         graphFacade: GraphFacade,
         mode: GameMode,
         rng: random.Random,
     ):
         super().__init__()
-        self.ee = ee
+        self.events = events
         self.trackingFacade = trackingFacade
         self.graphFacade = graphFacade
         self.mode = mode
@@ -52,7 +52,7 @@ class GameFSM(FSM):
         # reported Jack's turn is his own
         escape = ReportedEscapeTheNight if mode.jackReported else EscapeTheNight
         witness = ReportedWitness() if mode.jackReported else EngineWitness(trackingFacade)
-        shared = (ee, trackingFacade, graphFacade)
+        shared = (events, trackingFacade, graphFacade)
         self.nightPhases: dict[Transition, Callable[[Night], NightPhase]] = {
             Transition.hell: partial(Hell, *shared, rng=rng),
             Transition.escapeTheNight: partial(escape, *shared),
@@ -80,7 +80,7 @@ class GameFSM(FSM):
         return self.nightPhases[transition](night.night)
 
     def nightStart(self, night: int) -> NightStart:
-        return NightStart(self.ee, self.trackingFacade, self.graphFacade, night, self.mode)
+        return NightStart(self.events, self.trackingFacade, self.graphFacade, night, self.mode)
 
     def gameEnd(self, end: GameEnd) -> GameEndState:
-        return GameEndState(self.ee, self.trackingFacade, self.graphFacade, end)
+        return GameEndState(self.events, self.trackingFacade, self.graphFacade, end)

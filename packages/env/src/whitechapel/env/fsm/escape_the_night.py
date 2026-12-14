@@ -48,32 +48,32 @@ class EscapeTheNight(NightPhase):
 
     def __init__(
         self,
-        ee: EventEmitter,
+        events: EventEmitter,
         trackingFacade: TrackingFacade,
         graphFacade: GraphFacade,
         night: Night,
     ):
-        super().__init__(ee, trackingFacade, graphFacade, night)
+        super().__init__(events, trackingFacade, graphFacade, night)
         self.coachStart: JackLocation | None = None  # where a coach ride began, until its second leg
         self.declarePending = False  # just made a normal move onto the hideout
 
     def onEntry(self) -> Transition | None:
         log.debug("Jack's turn")
-        emit(self.ee, ActorActivated(ActorType.jack))
-        cmds = self.getAvailableCommands(Actor(actorType=ActorType.jack))
-        self.highlight(cmds)
+        emit(self.events, ActorActivated(ActorType.jack))
+        commands = self.getAvailableCommands(Actor(actorType=ActorType.jack))
+        self.highlight(commands)
         # Jack's turn starts with no legal move: he loses (rulebook p. 15)
-        if not cmds:
-            emit(self.ee, JackHasNoValidMoves())
+        if not commands:
+            emit(self.events, JackHasNoValidMoves())
             return Transition.jackStuck
         return None
 
     def onExit(self):
-        emit(self.ee, MultiSpotActivated([]))
+        emit(self.events, MultiSpotActivated([]))
 
-    def highlight(self, cmds: list[Command]):
-        spots = list({c.to.id: c.to for c in cmds if isinstance(c, JackMove)}.values())
-        emit(self.ee, MultiSpotActivated(spots))
+    def highlight(self, commands: list[Command]):
+        spots = list({c.to.id: c.to for c in commands if isinstance(c, JackMove)}.values())
+        emit(self.events, MultiSpotActivated(spots))
 
     def phase(self) -> TurnPhase:
         if self.declarePending:
@@ -96,45 +96,47 @@ class EscapeTheNight(NightPhase):
     def moves(self, loc: JackLocation) -> list[Command]:
         """Jack's moves from loc at the start of his turn: normal moves, then
         alleys, then a coach's first legs, as his tokens allow."""
-        tf, gf = self.trackingFacade, self.graphFacade
-        cmds: list[Command] = [MoveJackNormal(v) for v in gf.normalMoves(loc, tf.policeLocations())]
-        if tf.tokens().canTakeAlley:
-            cmds += [MoveJackAlley(v) for v in gf.alleyDestinations(loc)]
-        if tf.tokens().canTakeCoach:
-            cmds += [MoveJackCoach(v) for v in gf.coachFirstLegs(loc)]
-        return cmds
+        trackingFacade, graphFacade = self.trackingFacade, self.graphFacade
+        commands: list[Command] = [
+            MoveJackNormal(v) for v in graphFacade.normalMoves(loc, trackingFacade.policeLocations())
+        ]
+        if trackingFacade.tokens().canTakeAlley:
+            commands += [MoveJackAlley(v) for v in graphFacade.alleyDestinations(loc)]
+        if trackingFacade.tokens().canTakeCoach:
+            commands += [MoveJackCoach(v) for v in graphFacade.coachFirstLegs(loc)]
+        return commands
 
-    def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
+    def processCmd(self, command: Command, actor: Actor) -> Transition | None:
         if actor != self.trackingFacade.activeActor():
-            raise IllegalCommandError(cmd, [], f"it is not {actor.actorType.value}'s turn")
+            raise IllegalCommandError(command, [], f"it is not {actor.actorType.value}'s turn")
         legal = self.getAvailableCommands(actor)
-        if cmd not in legal:
-            raise IllegalCommandError(cmd, legal)
+        if command not in legal:
+            raise IllegalCommandError(command, legal)
 
-        match cmd:
+        match command:
             case DeclareEscape():
                 self.declarePending = False
-                emit(self.ee, JackArrivedHideout(at=self.trackingFacade.hideout()))
+                emit(self.events, JackArrivedHideout(at=self.trackingFacade.hideout()))
                 return Transition.nightOver
             case SkipDeclare():
                 self.declarePending = False
                 return self.endTurn()
             case JackMove():
-                return self.jackMoves(cmd, actor)
+                return self.jackMoves(command, actor)
         return None
 
-    def jackMoves(self, cmd: JackMove, actor: Actor) -> Transition | None:
-        kind = cmd.kind
+    def jackMoves(self, command: JackMove, actor: Actor) -> Transition | None:
+        kind = command.kind
         secondCoachLeg = kind == MoveKind.coach and self.coachStart is not None
         firstCoachLeg = kind == MoveKind.coach and not secondCoachLeg
         self.coachStart = self.trackingFacade.jackLocation() if firstCoachLeg else None
 
-        self.move(cmd.to, kind, secondCoachLeg=secondCoachLeg)
+        self.move(command.to, kind, secondCoachLeg=secondCoachLeg)
 
         if firstCoachLeg:  # same turn: the second leg comes next
             self.highlight(self.getAvailableCommands(actor))
             return None
-        if kind == MoveKind.normal and cmd.to == self.trackingFacade.hideout():
+        if kind == MoveKind.normal and command.to == self.trackingFacade.hideout():
             self.declarePending = True  # Jack decides now: declare or stay silent
             self.highlight([])
             return None
@@ -145,12 +147,12 @@ class EscapeTheNight(NightPhase):
         moves one space on the move track. Which leg of a coach ride a coach move
         is, the rules say here, once, for every tracker. The trackers see the move
         before the track advances: the belief tracker reads the moves left after it."""
-        emit(self.ee, JackMoved(to, kind, secondCoachLeg))
-        emit(self.ee, MoveAdvanced())
+        emit(self.events, JackMoved(to, kind, secondCoachLeg))
+        emit(self.events, MoveAdvanced())
 
     def endTurn(self) -> Transition:
         if self.trackingFacade.movesLeft() <= 0:
             # square 15 used without declaring escape: Jack loses (rulebook p. 18)
-            emit(self.ee, JackHasNoValidMoves())
+            emit(self.events, JackHasNoValidMoves())
             return Transition.jackStuck
         return Transition.huntingTheMonster

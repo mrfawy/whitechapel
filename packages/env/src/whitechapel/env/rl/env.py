@@ -121,10 +121,10 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         return self.view.legalActions()
 
     def apply(self, action: int) -> None:
-        cmd = self.view.legalCommands().get(action)
-        if cmd is None:
+        command = self.view.legalCommands().get(action)
+        if command is None:
             raise ValueError(f"illegal action {action} for {self.agent_selection}")
-        self.game.fsm.processCmd(cmd, activeActor(self.game))
+        self.game.fsm.processCmd(command, activeActor(self.game))
         self.steps += 1
         if self.steps > MAX_STEPS:
             raise RuntimeError(f"bug: game still running after {MAX_STEPS} steps")

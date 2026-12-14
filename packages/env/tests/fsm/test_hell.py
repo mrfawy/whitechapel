@@ -15,23 +15,23 @@ from whitechapel.env.fsm.night import Night
 def setUp(engine, **night) -> Hell:
     """Enter the night's setup with these rules; the random setup applies at once."""
     rules = Night(0, NightRules(coachMoves=1, alleyMoves=1), **night)
-    hell = Hell(engine.ee, engine.tf, engine.gf, rules, engine.rng)
+    hell = Hell(engine.events, engine.trackingFacade, engine.graphFacade, rules, engine.rng)
     engine.fsm.switchToState(hell)
     return hell
 
 
-def test_night_one_puts_the_officers_on_yellow_and_jack_on_red(engine, gf, tf, fsm):
+def test_night_one_puts_the_officers_on_yellow_and_jack_on_red(engine, graphFacade, trackingFacade, fsm):
     setUp(engine)
-    assert len(tf.policeLocations()) == 5
-    assert all(loc in gf.yellowCrossings() for loc in tf.policeLocations())
-    assert tf.jackLocation() in gf.redSpots()
+    assert len(trackingFacade.policeLocations()) == 5
+    assert all(loc in graphFacade.yellowCrossings() for loc in trackingFacade.policeLocations())
+    assert trackingFacade.jackLocation() in graphFacade.redSpots()
     assert isinstance(fsm.currentState, EscapeTheNight)
 
 
-def test_no_murder_on_a_prior_crime_scene(engine, gf, tf):  # "corpse on the sidewalk"
-    priorKills = random.sample(gf.redSpots(), 3)
+def test_no_murder_on_a_prior_crime_scene(engine, graphFacade, trackingFacade):  # "corpse on the sidewalk"
+    priorKills = random.sample(graphFacade.redSpots(), 3)
     setUp(engine, priorMurders=tuple(priorKills))
-    assert tf.jackLocation() in gf.redSpots() and tf.jackLocation() not in priorKills
+    assert trackingFacade.jackLocation() in graphFacade.redSpots() and trackingFacade.jackLocation() not in priorKills
 
 
 def test_later_nights_keep_at_least_three_officers_where_they_ended_the_rest_on_free_yellow():
@@ -46,7 +46,7 @@ def test_later_nights_keep_at_least_three_officers_where_they_ended_the_rest_on_
         engine = EngineParts.new(seed=seed)
         prior = random.sample(crossings, 5)  # where they ended: yellow crossings among them or not
         setUp(engine, priorPolice=tuple(prior))
-        placed = engine.tf.policeLocations()
+        placed = engine.trackingFacade.policeLocations()
         assert len({loc.id for loc in placed}) == 5
         moved = [loc for loc in placed if loc not in prior]
         assert len(moved) <= 2 and all(loc in yellow for loc in moved)
@@ -60,12 +60,12 @@ def test_later_night_police_never_share_a_crossing():  # G7
         engine = EngineParts.new(seed=seed)
         prior = random.sample(yellow, 5)  # officers ended last night on 5 yellow crossings
         setUp(engine, priorPolice=tuple(prior))
-        locs = [loc.id for loc in engine.tf.policeLocations()]
+        locs = [loc.id for loc in engine.trackingFacade.policeLocations()]
         assert len(set(locs)) == 5, f"shared crossing: {locs}"
         assert set(locs) <= {loc.id for loc in yellow}
 
 
 @pytest.mark.parametrize("weights,start", [([1, 0, 0, 0, 0], 4), ([0, 0, 0, 0, 1], 0)])
-def test_time_of_the_crime_follows_the_weights(engine, tf, weights, start):  # G5
+def test_time_of_the_crime_follows_the_weights(engine, trackingFacade, weights, start):  # G5
     setUp(engine, timeOfCrimeWeights=tuple(weights))
-    assert tf.pawnPosition() == start
+    assert trackingFacade.pawnPosition() == start

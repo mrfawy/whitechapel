@@ -24,9 +24,9 @@ class EngineParts:
     FSM, no game started: a test puts the pieces where it needs them and enters
     a state itself."""
 
-    ee: EventEmitter
-    gf: GraphFacade
-    tf: TrackingFacade
+    events: EventEmitter
+    graphFacade: GraphFacade
+    trackingFacade: TrackingFacade
     rng: random.Random
     fsm: GameFSM
 
@@ -34,11 +34,11 @@ class EngineParts:
     def new(cls, mode: GameMode = GameMode.simulated, seed: int = 0) -> "EngineParts":
         """The pieces of a fresh game; `seed` seeds its generator (a test drawing
         several setups gives each its own)."""
-        ee, gf, rng = EventEmitter(), GraphFacade(), random.Random(seed)
-        tf = TrackingFacade(ee, gf, seed=None, belief=BeliefSettings())
-        return cls(ee, gf, tf, rng, GameFSM(ee, tf, gf, mode, rng))
+        events, graphFacade, rng = EventEmitter(), GraphFacade(), random.Random(seed)
+        trackingFacade = TrackingFacade(events, graphFacade, seed=None, belief=BeliefSettings())
+        return cls(events, graphFacade, trackingFacade, rng, GameFSM(events, trackingFacade, graphFacade, mode, rng))
 
     def placeOfficers(self, crossings: list[PoliceLocation]):
         """Officers 1, 2, ... on these crossings, in order."""
         for officer, crossing in zip(OFFICERS, crossings, strict=False):
-            emit(self.ee, PolicePlaced(Actor(actorType=officer), crossing))
+            emit(self.events, PolicePlaced(Actor(actorType=officer), crossing))

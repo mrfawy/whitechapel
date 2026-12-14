@@ -13,14 +13,14 @@ from whitechapel.env.fsm.turn_phase import TurnPhase
 class State:
     """A phase of the game (env/fsm/fsm.py has the contract a state keeps)."""
 
-    def __init__(self, ee: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade):
-        self.ee = ee
+    def __init__(self, events: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade):
+        self.events = events
         self.trackingFacade = trackingFacade
         self.graphFacade = graphFacade
 
-    def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
+    def processCmd(self, command: Command, actor: Actor) -> Transition | None:
         """Play a command; raises IllegalCommandError if the rules don't allow it now."""
-        raise IllegalCommandError(cmd, self.getAvailableCommands(actor))
+        raise IllegalCommandError(command, self.getAvailableCommands(actor))
 
     def onEntry(self) -> Transition | None:
         return None

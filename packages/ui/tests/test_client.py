@@ -56,8 +56,8 @@ def click(c: Client, loc):
 def stayingPut(c: Client):
     """The crossing the officer to move stands on (he stays put)."""
     positions = c.session.facts.policePositions
-    moves = [cmd for cmd in c.session.options() if isinstance(cmd, MovePolice)]
-    return next(cmd.to for cmd in moves if cmd.to == positions[cmd.police.actorType])
+    moves = [command for command in c.session.options() if isinstance(command, MovePolice)]
+    return next(command.to for command in moves if command.to == positions[command.police.actorType])
 
 
 def enterSetup(c: Client, time: str = "III"):
@@ -118,7 +118,7 @@ def test_the_police_assistant_from_setup_to_a_search_result():
     press(c, "Jack made a normal move")
     assert c.session.sideToMove == Side.police and c.session.suggestions()
     for _ in steps():
-        if any(isinstance(cmd, (PoliceSearch, PoliceArrest)) for cmd in c.session.options()):
+        if any(isinstance(command, (PoliceSearch, PoliceArrest)) for command in c.session.options()):
             break
         press(c, "Play suggested")
     spot = c.turn.targets()[0]
@@ -171,7 +171,7 @@ def test_the_found_and_nothing_keys_answer_a_search_entered_by_hand():
     check = present(c.suggestedCheck())
     click(c, check.at)
     if c.turn.choices:
-        c.choose(next(cmd for cmd in c.turn.choices if type(cmd) is type(check)))
+        c.choose(next(command for command in c.turn.choices if type(command) is type(check)))
     assert c.turn.awaitingResult is not None and c.suggestedCheck() is None
     played = c.session.played
     c.onKey(c.keys.nothing)
@@ -187,9 +187,9 @@ def test_a_clue_no_route_of_jack_fits_is_played_with_an_alert_that_undo_clears()
     for _ in steps():
         far = next(
             (
-                cmd
-                for cmd in c.session.options()
-                if isinstance(cmd, PoliceSearch) and loadBoard().spotDistances[crime.idx, cmd.at.idx] >= 2
+                command
+                for command in c.session.options()
+                if isinstance(command, PoliceSearch) and loadBoard().spotDistances[crime.idx, command.at.idx] >= 2
             ),
             None,
         )
@@ -213,7 +213,7 @@ def test_cancel_drops_a_pending_choice():
     enterSetup(c)
     press(c, "Jack made a normal move")
     for _ in steps():
-        if any(isinstance(cmd, PoliceSearch) for cmd in c.session.options()):
+        if any(isinstance(command, PoliceSearch) for command in c.session.options()):
             break
         click(c, stayingPut(c))
     click(c, c.turn.targets()[0])
@@ -249,7 +249,7 @@ def test_the_jack_assistant_tells_what_to_answer_to_a_search():
     press(c, "Play suggested")
     facts = c.session.facts
     for _ in steps():
-        if any(isinstance(cmd, PoliceSearch) for cmd in c.session.options()):
+        if any(isinstance(command, PoliceSearch) for command in c.session.options()):
             break
         click(c, stayingPut(c))
     spot = c.turn.targets()[0]
@@ -337,7 +337,7 @@ def test_a_pending_search_is_dropped_by_an_undo():
     enterSetup(c)
     press(c, "Jack made a normal move")
     for _ in steps():
-        if any(isinstance(cmd, PoliceSearch) for cmd in c.session.options()):
+        if any(isinstance(command, PoliceSearch) for command in c.session.options()):
             break
         click(c, stayingPut(c))
     click(c, c.turn.targets()[0])
@@ -407,7 +407,7 @@ def test_a_key_acts_only_while_its_button_is_enabled():
     enterSetup(c)
     press(c, "Jack made a normal move")
     for _ in steps():
-        if any(isinstance(cmd, PoliceSearch) for cmd in c.session.options()):
+        if any(isinstance(command, PoliceSearch) for command in c.session.options()):
             break
         click(c, stayingPut(c))
     click(c, c.turn.targets()[0])
@@ -581,7 +581,7 @@ def test_a_left_click_searches_and_a_right_click_arrests_with_a_hint_while_arres
             break
         press(c, "Play suggested")
     assert c.prompts.hint() == "Right-click a spot to arrest there"
-    spot = next(cmd.at for cmd in c.session.options() if isinstance(cmd, PoliceArrest))
+    spot = next(command.at for command in c.session.options() if isinstance(command, PoliceArrest))
     c.onClick(xy(spot), arrest=True)
     assert isinstance(c.turn.awaitingResult, PoliceArrest) and not c.turn.choices
     c.onKey(c.keys.cancel)

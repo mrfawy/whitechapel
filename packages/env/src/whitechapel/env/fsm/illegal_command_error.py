@@ -9,8 +9,8 @@ class IllegalCommandError(Exception):
     instead, and `why` says what it breaks: Hell.setupErrors).
     """
 
-    def __init__(self, cmd: Command, legal: list[Command], why: str = ""):
-        self.cmd = cmd
+    def __init__(self, command: Command, legal: list[Command], why: str = ""):
+        self.command = command
         self.legal = legal
         self.why = why
-        super().__init__(f"illegal command {cmd}" + (f": {why}" if why else "") + f"; legal now: {legal}")
+        super().__init__(f"illegal command {command}" + (f": {why}" if why else "") + f"; legal now: {legal}")

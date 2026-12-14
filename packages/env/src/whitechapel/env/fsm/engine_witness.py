@@ -8,7 +8,7 @@ class EngineWitness:
     def __init__(self, trackingFacade: TrackingFacade):
         self.trackingFacade = trackingFacade
 
-    def found(self, cmd: PoliceSearch | PoliceArrest) -> bool | None:
-        if isinstance(cmd, PoliceArrest):
-            return self.trackingFacade.jackLocation() == cmd.at
-        return self.trackingFacade.isClue(cmd.at)
+    def found(self, command: PoliceSearch | PoliceArrest) -> bool | None:
+        if isinstance(command, PoliceArrest):
+            return self.trackingFacade.jackLocation() == command.at
+        return self.trackingFacade.isClue(command.at)

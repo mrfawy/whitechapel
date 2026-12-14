@@ -23,14 +23,14 @@ class NightStart(NightPhase):
 
     def __init__(
         self,
-        ee: EventEmitter,
+        events: EventEmitter,
         trackingFacade: TrackingFacade,
         graphFacade: GraphFacade,
         night: int,
         mode: GameMode,
     ):
         super().__init__(
-            ee,
+            events,
             trackingFacade,
             graphFacade,
             Night(
@@ -44,5 +44,5 @@ class NightStart(NightPhase):
 
     def onEntry(self) -> Transition:
         log.info("night %d", self.night.number + 1)
-        emit(self.ee, NightAdvanced(self.night.number))
+        emit(self.events, NightAdvanced(self.night.number))
         return Transition.hell

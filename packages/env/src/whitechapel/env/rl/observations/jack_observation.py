@@ -46,15 +46,17 @@ class JackObservation:
         )
 
     def observe(self, game: Engine) -> dict[str, np.ndarray]:
-        tf, board = game.trackingFacade, self.board
+        trackingFacade, board = game.trackingFacade, self.board
         common = CommonFeatures.of(game, board)
         spots = np.stack(  # the columns of JACK_SPOT_FEATURES
-            [board.spots([tf.jackLocation()]), board.spots([tf.hideout()])]
+            [board.spots([trackingFacade.jackLocation()]), board.spots([trackingFacade.hideout()])]
             + common.public
             + [board.red, board.distance[:, hideoutSpot(game)]],
             axis=1,
         )
-        flags = np.array([float(tf.coachInProgress()), float(game.phase() is TurnPhase.jackDeclares)], np.float32)
+        flags = np.array(
+            [float(trackingFacade.coachInProgress()), float(game.phase() is TurnPhase.jackDeclares)], np.float32
+        )
         return {
             "spots": spots,
             "crossings": np.concatenate([common.officers, board.yellow[:, None]], axis=1),

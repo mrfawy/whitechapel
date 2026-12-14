@@ -23,17 +23,17 @@ if TYPE_CHECKING:
 REPORT_KINDS = {"normal": 0, "alley": 1, "coach": 2}
 
 
-def reportOrder(cmd: Command) -> int:
+def reportOrder(command: Command) -> int:
     """Jack's commands without a target, in the order the panel lists them."""
-    if isinstance(cmd, ReportJackMove):
-        return REPORT_KINDS[cmd.kind.value]
-    return {ReportJackEscape: 3, DeclareEscape: 0, SkipDeclare: 1, ReportJackStuck: 9}.get(type(cmd), 5)
+    if isinstance(command, ReportJackMove):
+        return REPORT_KINDS[command.kind.value]
+    return {ReportJackEscape: 3, DeclareEscape: 0, SkipDeclare: 1, ReportJackStuck: 9}.get(type(command), 5)
 
 
-def tone(cmd: Command, default: Command | None) -> ButtonTone:
-    if cmd == default:
+def tone(command: Command, default: Command | None) -> ButtonTone:
+    if command == default:
         return ButtonTone.primary
-    return ButtonTone.warn if isinstance(cmd, ReportJackStuck) else ButtonTone.normal
+    return ButtonTone.warn if isinstance(command, ReportJackStuck) else ButtonTone.normal
 
 
 class ActionButtons:
@@ -98,19 +98,21 @@ class ActionButtons:
                 ),
             ]
         if c.turn.choices:
-            return [Button(describe(cmd), lambda cmd=cmd: c.choose(cmd)) for cmd in c.turn.choices] + [cancel]
+            return [
+                Button(describe(command), lambda command=command: c.choose(command)) for command in c.turn.choices
+            ] + [cancel]
         untargeted = c.turn.untargeted()
         tips = c.session.suggestions()
         suggested = tips[0].command if tips else None
         default = self.default(untargeted, suggested)
         buttons = [
             Button(
-                describe(cmd),
-                lambda cmd=cmd: c.choose(cmd),
-                tone=tone(cmd, default),
-                key=keys.next if cmd == default else None,
+                describe(command),
+                lambda command=command: c.choose(command),
+                tone=tone(command, default),
+                key=keys.next if command == default else None,
             )
-            for cmd in sorted(untargeted, key=lambda cmd: (cmd != default, reportOrder(cmd)))
+            for command in sorted(untargeted, key=lambda command: (command != default, reportOrder(command)))
         ]
         if suggested is not None and default is None:  # a move on the board: no button of its own
             buttons.insert(0, Button("Play suggested", c.playSuggested, tone=ButtonTone.primary, key=keys.next))
@@ -121,7 +123,9 @@ class ActionButtons:
         the buttons, else a reported Jack's normal move, the most common report."""
         if suggested is not None:
             return suggested if suggested in untargeted else None
-        normal = [cmd for cmd in untargeted if isinstance(cmd, ReportJackMove) and cmd.kind.value == "normal"]
+        normal = [
+            command for command in untargeted if isinstance(command, ReportJackMove) and command.kind.value == "normal"
+        ]
         return normal[0] if normal else None
 
     def setup(self, draft: SetupDraft) -> list[Button]:

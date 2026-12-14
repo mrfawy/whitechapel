@@ -12,10 +12,10 @@ class NightPhase(State):
 
     def __init__(
         self,
-        ee: EventEmitter,
+        events: EventEmitter,
         trackingFacade: TrackingFacade,
         graphFacade: GraphFacade,
         night: Night,
     ):
-        super().__init__(ee, trackingFacade, graphFacade)
+        super().__init__(events, trackingFacade, graphFacade)
         self.night = night

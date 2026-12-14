@@ -30,8 +30,8 @@ ENTERED = GameMode.enteredSetup
 REPORTED = GameMode.reportedJack
 
 
-def act(game: Engine, cmd):
-    game.fsm.processCmd(cmd, actingActor(game.trackingFacade))
+def act(game: Engine, command):
+    game.fsm.processCmd(command, actingActor(game.trackingFacade))
 
 
 def options(game: Engine) -> list:
@@ -53,12 +53,12 @@ def setupFor(game: Engine, timeOfCrime: int = 1) -> NightSetup:
 
 def stayPut(game: Engine):
     """Every officer stays where he is."""
-    tf = game.trackingFacade
+    trackingFacade = game.trackingFacade
     for _ in steps():
         if not isinstance(game.fsm.currentState, HuntingTheMonster):
             break
-        officer = activeActor(tf)
-        act(game, MovePolice(officer, present(tf.policeLocation(officer))))
+        officer = activeActor(trackingFacade)
+        act(game, MovePolice(officer, present(trackingFacade.policeLocation(officer))))
 
 
 # ---------- Jack's moves ----------
@@ -71,12 +71,16 @@ def test_the_time_of_the_crime_gives_jack_15_to_19_moves(timeOfCrime):  # G5 [13
     assert game.trackingFacade.movesLeft() == 14 + timeOfCrime
 
 
-def test_officers_on_every_crossing_around_jack_block_his_normal_moves(engine, ee, gf, tf, fsm):  # [15]
-    jack, around = blockedSpot(gf)  # a spot whose surrounding crossings five officers can cover
-    emit(ee, JackKilled(at=jack))
-    emit(ee, JackSelectedHideout(at=gf.possibleHideouts()[0]))
+def test_officers_on_every_crossing_around_jack_block_his_normal_moves(
+    engine, events, graphFacade, trackingFacade, fsm
+):  # [15]
+    jack, around = blockedSpot(graphFacade)  # a spot whose surrounding crossings five officers can cover
+    emit(events, JackKilled(at=jack))
+    emit(events, JackSelectedHideout(at=graphFacade.possibleHideouts()[0]))
     engine.placeOfficers(around)
-    fsm.switchToState(EscapeTheNight(ee, tf, gf, Night(0, NightRules(coachMoves=0, alleyMoves=0))))
+    fsm.switchToState(
+        EscapeTheNight(events, trackingFacade, graphFacade, Night(0, NightRules(coachMoves=0, alleyMoves=0)))
+    )
     assert not any(isinstance(c, MoveJackNormal) for c in fsm.getAvailableCommands(Actor(actorType=ActorType.jack)))
 
 
@@ -87,31 +91,33 @@ def test_an_officer_moved_out_of_turn_is_refused():  # [16]: officers move in tu
     game = Engine(mode=ENTERED)
     act(game, setupFor(game))
     act(game, next(c for c in options(game) if isinstance(c, MoveJackNormal)))
-    tf = game.trackingFacade
-    assert activeActor(tf).actorType == ActorType.police_1
+    trackingFacade = game.trackingFacade
+    assert activeActor(trackingFacade).actorType == ActorType.police_1
     officer5 = Actor(actorType=ActorType.police_5)
-    before = tf.policeLocation(officer5)
+    before = trackingFacade.policeLocation(officer5)
     first = options(game)[0]  # a legal move of officer 1
     with pytest.raises(IllegalCommandError):
         act(game, MovePolice(officer5, first.to))
-    assert tf.policeLocation(officer5) == before
+    assert trackingFacade.policeLocation(officer5) == before
     assert isinstance(game.fsm.currentState, HuntingTheMonster)
-    assert activeActor(tf).actorType == ActorType.police_1
+    assert activeActor(trackingFacade).actorType == ActorType.police_1
 
 
 # ---------- clues, nights and the hideout ----------
 
 
-def test_a_clue_is_only_on_tonights_trail(ee, gf, tf):  # [17]: clues are tonight's
-    start = gf.spot("n83")
-    step = gf.neighbouringSpots(start)[0]
-    emit(ee, JackPlaced(start))  # tonight's murder
-    emit(ee, JackMoved(step))
-    assert tf.isClue(start) and tf.isClue(step)
-    nextMurder = next(s for s in gf.spots() if s not in (start, step) and s not in gf.neighbouringSpots(start))
-    emit(ee, NightAdvanced(1))
-    emit(ee, JackPlaced(nextMurder))  # the next night starts at its own murder
-    assert not tf.isClue(start) and not tf.isClue(step) and tf.isClue(nextMurder)
+def test_a_clue_is_only_on_tonights_trail(events, graphFacade, trackingFacade):  # [17]: clues are tonight's
+    start = graphFacade.spot("n83")
+    step = graphFacade.neighbouringSpots(start)[0]
+    emit(events, JackPlaced(start))  # tonight's murder
+    emit(events, JackMoved(step))
+    assert trackingFacade.isClue(start) and trackingFacade.isClue(step)
+    nextMurder = next(
+        s for s in graphFacade.spots() if s not in (start, step) and s not in graphFacade.neighbouringSpots(start)
+    )
+    emit(events, NightAdvanced(1))
+    emit(events, JackPlaced(nextMurder))  # the next night starts at its own murder
+    assert not trackingFacade.isClue(start) and not trackingFacade.isClue(step) and trackingFacade.isClue(nextMurder)
 
 
 def test_the_public_record_starts_each_night_afresh_but_keeps_the_crime_scenes():  # [18]

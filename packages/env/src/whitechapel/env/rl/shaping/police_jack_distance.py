@@ -16,7 +16,7 @@ class PoliceJackDistance(Shaper):
 
     side = Side.police
 
-    def __init__(self, weight: float, gf: GraphFacade):
+    def __init__(self, weight: float, graphFacade: GraphFacade):
         super().__init__(weight)
         self.dist = loadBoard().crossingDistances
         self.maxDist = float(loadBoard().longestPath)

@@ -32,17 +32,17 @@ class EventLog:
         for loc in self.trackingFacade.publicRecord.crimeScenesTonight:
             self.jack(f"Crime scene at {spot(loc)}")
 
-        ee = game.ee
-        ee.on(NightAdvanced.id, lambda ev: self.add(f"--- night {ev.night + 1} ---"))
-        ee.on(JackKilled.id, lambda ev: self.jack(f"Crime scene at {spot(ev.at)}"))
-        ee.on(JackMoved.id, self.onJackMoved)
-        ee.on(JackArrivedHideout.id, self.onJackArrivedHideout)
-        ee.on(JackHasNoValidMoves.id, lambda ev: self.jack("Jack is out of moves"))
-        ee.on(PoliceMoved.id, lambda ev: self.officer(ev.police.actorType, "moves"))  # crossings: on the board
-        ee.on(ClueFound.id, lambda ev: self.officer(self.active(), f"searches {spot(ev.at)}: CLUE"))
-        ee.on(EmptyFound.id, lambda ev: self.officer(self.active(), f"searches {spot(ev.at)}: empty"))
-        ee.on(ArrestFailed.id, lambda ev: self.officer(ev.police.actorType, f"arrests at {spot(ev.at)}: nobody"))
-        ee.on(JackArrested.id, lambda ev: self.officer(self.active(), "ARRESTS JACK"))
+        events = game.events
+        events.on(NightAdvanced.id, lambda ev: self.add(f"--- night {ev.night + 1} ---"))
+        events.on(JackKilled.id, lambda ev: self.jack(f"Crime scene at {spot(ev.at)}"))
+        events.on(JackMoved.id, self.onJackMoved)
+        events.on(JackArrivedHideout.id, self.onJackArrivedHideout)
+        events.on(JackHasNoValidMoves.id, lambda ev: self.jack("Jack is out of moves"))
+        events.on(PoliceMoved.id, lambda ev: self.officer(ev.police.actorType, "moves"))  # crossings: on the board
+        events.on(ClueFound.id, lambda ev: self.officer(self.active(), f"searches {spot(ev.at)}: CLUE"))
+        events.on(EmptyFound.id, lambda ev: self.officer(self.active(), f"searches {spot(ev.at)}: empty"))
+        events.on(ArrestFailed.id, lambda ev: self.officer(ev.police.actorType, f"arrests at {spot(ev.at)}: nobody"))
+        events.on(JackArrested.id, lambda ev: self.officer(self.active(), "ARRESTS JACK"))
 
     def add(self, text: str, actor: ActorType | None = None):
         self.lines.append(LogLine(text, actor))

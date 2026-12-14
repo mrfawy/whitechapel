@@ -43,11 +43,11 @@ def graphSpec(side: Side) -> GraphSpec:
 @cache
 def links() -> tuple[np.ndarray, ...]:
     """The board's links per kind (board, jack, police) as node index pairs, no self-links."""
-    gf = GraphFacade()
-    spots = len(gf.spots())
-    node = {s.id: s.idx for s in gf.spots()}
-    node.update({c.id: spots + c.idx for c in gf.crossings()})
-    graphs = (gf.boardGraph(), gf.jackGraph(), gf.policeGraph())
+    graphFacade = GraphFacade()
+    spots = len(graphFacade.spots())
+    node = {s.id: s.idx for s in graphFacade.spots()}
+    node.update({c.id: spots + c.idx for c in graphFacade.crossings()})
+    graphs = (graphFacade.boardGraph(), graphFacade.jackGraph(), graphFacade.policeGraph())
     return tuple(
         np.array([[node[u], node[v]] for u, v in graph.edges if u != v], dtype=np.int64).T.reshape(2, -1)
         for graph in graphs

@@ -17,15 +17,15 @@ log = logging.getLogger(__name__)
 class GameEndState(State):
     """The game is over, and how (`end`). Nothing is legal any more."""
 
-    def __init__(self, ee: EventEmitter, tf: TrackingFacade, gf: GraphFacade, end: GameEnd):
-        super().__init__(ee, tf, gf)
+    def __init__(self, events: EventEmitter, trackingFacade: TrackingFacade, graphFacade: GraphFacade, end: GameEnd):
+        super().__init__(events, trackingFacade, graphFacade)
         self.end = end
 
     def phase(self) -> TurnPhase:
         return TurnPhase.over
 
-    def processCmd(self, cmd: Command, actor: Actor):
-        raise IllegalCommandError(cmd, [], "the game is over")
+    def processCmd(self, command: Command, actor: Actor):
+        raise IllegalCommandError(command, [], "the game is over")
 
     def onEntry(self) -> None:
         log.info("game over: %s, %s", "Jack won" if self.end.jackWon else "Jack lost", self.end.value)

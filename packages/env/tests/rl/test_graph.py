@@ -12,8 +12,8 @@ from whitechapel.env.rl.side import Side
 
 
 def test_every_spot_and_crossing_is_a_node_and_every_action_is_scored():
-    gf = GraphFacade()
-    spots, crossings = len(gf.spots()), len(gf.crossings())
+    graphFacade = GraphFacade()
+    spots, crossings = len(graphFacade.spots()), len(graphFacade.crossings())
     assert (spots, crossings) == (195, 234)
     env = WhitechapelEnv(belief=None)
     counts = {"spot": spots, "crossing": crossings}

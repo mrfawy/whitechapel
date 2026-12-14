@@ -28,12 +28,12 @@ class Potentials:
         self.shapers: list[Shaper] = [s for s in shapers if s.weight]
 
     @classmethod
-    def fromConfig(cls, config: RewardConfig, gf: GraphFacade) -> "Potentials":
+    def fromConfig(cls, config: RewardConfig, graphFacade: GraphFacade) -> "Potentials":
         """The default shapers, weighted by the config (a weight of 0 leaves one out)."""
         return cls(
             [
-                JackHideoutDistance(config.jackDistance, gf),
-                PoliceJackDistance(config.policeDistance, gf),
+                JackHideoutDistance(config.jackDistance, graphFacade),
+                PoliceJackDistance(config.policeDistance, graphFacade),
                 PoliceLocationBelief(config.policeLocation, config.eps),
                 PoliceHideoutBelief(config.policeHideout, config.eps),
             ]

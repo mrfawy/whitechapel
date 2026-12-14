@@ -12,7 +12,7 @@ class JackHideoutDistance(Shaper):
 
     side = Side.jack
 
-    def __init__(self, weight: float, gf: GraphFacade):
+    def __init__(self, weight: float, graphFacade: GraphFacade):
         super().__init__(weight)
         self.dist = loadBoard().spotDistances
         self.maxDist = float(loadBoard().longestPath)

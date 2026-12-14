@@ -25,14 +25,14 @@ class CommonFeatures:
 
     @classmethod
     def of(cls, game: Engine, board: BoardFeatures) -> "CommonFeatures":
-        tf, record = game.trackingFacade, game.trackingFacade.publicRecord
+        trackingFacade, record = game.trackingFacade, game.trackingFacade.publicRecord
         officers = np.zeros((board.crossingCount, len(OFFICERS)), np.float32)
-        for officer, loc in tf.policePositions().items():
+        for officer, loc in trackingFacade.policePositions().items():
             officers[loc.idx, OFFICERS.index(officer)] = 1
-        tokens = tf.tokens()
+        tokens = trackingFacade.tokens()
         resources = np.array(
             [
-                tf.movesLeft() / MOST_MOVES,
+                trackingFacade.movesLeft() / MOST_MOVES,
                 min(tokens.coach, MOST_COACH_MOVES) / MOST_COACH_MOVES,
                 min(tokens.alley, MOST_ALLEY_MOVES) / MOST_ALLEY_MOVES,
             ],
@@ -45,5 +45,5 @@ class CommonFeatures:
             board.spots(record.emptyTonight),
             board.spots(record.failedArrestsTonight),
         ]
-        night = np.eye(len(NIGHTS), dtype=np.float32)[min(tf.night(), LAST_NIGHT)]
+        night = np.eye(len(NIGHTS), dtype=np.float32)[min(trackingFacade.night(), LAST_NIGHT)]
         return cls(officers, night, resources, public)

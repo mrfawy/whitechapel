@@ -26,7 +26,7 @@ class ReportedEscapeTheNight(EscapeTheNight):
 
     def onEntry(self) -> Transition | None:
         log.debug("Jack's turn, reported")
-        emit(self.ee, ActorActivated(ActorType.jack))
+        emit(self.events, ActorActivated(ActorType.jack))
         self.highlight([])  # nowhere: his position is unknown
         return None
 
@@ -34,27 +34,27 @@ class ReportedEscapeTheNight(EscapeTheNight):
         """What a reported Jack can be seen doing this turn."""
         if actor != self.trackingFacade.activeActor():
             return []
-        tf = self.trackingFacade
-        cmds: list[Command] = [ReportJackMove(MoveKind.normal), ReportJackEscape()]
-        if tf.tokens().canTakeAlley:
-            cmds.append(ReportJackMove(MoveKind.alley))
-        if tf.tokens().canTakeCoach:
-            cmds.append(ReportJackMove(MoveKind.coach))
-        return cmds + [ReportJackStuck()]
+        trackingFacade = self.trackingFacade
+        commands: list[Command] = [ReportJackMove(MoveKind.normal), ReportJackEscape()]
+        if trackingFacade.tokens().canTakeAlley:
+            commands.append(ReportJackMove(MoveKind.alley))
+        if trackingFacade.tokens().canTakeCoach:
+            commands.append(ReportJackMove(MoveKind.coach))
+        return commands + [ReportJackStuck()]
 
-    def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
+    def processCmd(self, command: Command, actor: Actor) -> Transition | None:
         if actor != self.trackingFacade.activeActor():
-            raise IllegalCommandError(cmd, [], f"it is not {actor.actorType.value}'s turn")
+            raise IllegalCommandError(command, [], f"it is not {actor.actorType.value}'s turn")
         legal = self.getAvailableCommands(actor)
-        if cmd not in legal:
-            raise IllegalCommandError(cmd, legal)
-        match cmd:
+        if command not in legal:
+            raise IllegalCommandError(command, legal)
+        match command:
             case ReportJackStuck():
-                emit(self.ee, JackHasNoValidMoves())
+                emit(self.events, JackHasNoValidMoves())
                 return Transition.jackStuck
             case ReportJackEscape():
                 self.move(None, MoveKind.normal)
-                emit(self.ee, JackArrivedHideout(at=None))
+                emit(self.events, JackArrivedHideout(at=None))
                 return Transition.nightOver
             case ReportJackMove(kind=kind):
                 for leg in range(2 if kind == MoveKind.coach else 1):  # a coach: one report, both legs

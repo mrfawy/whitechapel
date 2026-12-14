@@ -5,9 +5,9 @@ from whitechapel.env.events.game_events import MultiCrossingActivated
 
 
 class ActiveCrossingTracker:
-    def __init__(self, ee: EventEmitter):
+    def __init__(self, events: EventEmitter):
         self.activeCrossings: list[PoliceLocation] = []
-        ee.on(MultiCrossingActivated.id, self.onMultiCrossingActivated)
+        events.on(MultiCrossingActivated.id, self.onMultiCrossingActivated)
 
     def onMultiCrossingActivated(self, ev: MultiCrossingActivated):
         self.activeCrossings = ev.crossings

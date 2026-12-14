@@ -31,8 +31,8 @@ ENTERED = GameMode.enteredSetup
 REPORTED = GameMode.reportedJack
 
 
-def act(game: Engine, cmd):
-    game.fsm.processCmd(cmd, actingActor(game.trackingFacade))
+def act(game: Engine, command):
+    game.fsm.processCmd(command, actingActor(game.trackingFacade))
 
 
 def setupFor(game: Engine, *, timeOfCrime: int = 3, hideout: bool = True) -> NightSetup:
@@ -48,19 +48,21 @@ def setupFor(game: Engine, *, timeOfCrime: int = 3, hideout: bool = True) -> Nig
 
 def playPoliceTurn(game: Engine, *, clue: bool = False):
     """Every officer stays put and searches (with a reported Jack: the given result)."""
-    tf = game.trackingFacade
+    trackingFacade = game.trackingFacade
     for _ in steps():
         if game.phase() is not TurnPhase.policeMove:
             break
-        here = present(tf.policeLocation(activeActor(tf)))
-        act(game, MovePolice(activeActor(tf), here))
+        here = present(trackingFacade.policeLocation(activeActor(trackingFacade)))
+        act(game, MovePolice(activeActor(trackingFacade), here))
     for _ in steps():
         if game.phase() not in (TurnPhase.policeClues, TurnPhase.policeSearching):
             break
-        cmd = next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if isinstance(c, PoliceSearch))
+        command = next(
+            c for c in game.fsm.getAvailableCommands(activeActor(trackingFacade)) if isinstance(c, PoliceSearch)
+        )
         if game.mode.jackReported:
-            cmd.clue = clue
-        act(game, cmd)
+            command.clue = clue
+        act(game, command)
 
 
 # ---------- an entered setup ----------
@@ -77,11 +79,11 @@ def test_a_legal_setup_places_everything_as_entered():
     game = Engine(mode=ENTERED)
     setup = setupFor(game, timeOfCrime=2)
     act(game, setup)
-    tf = game.trackingFacade
-    assert [loc.id for loc in tf.policeLocations()] == [c.id for c in setup.police]
-    assert tf.jackLocation() == setup.murders[0] and tf.hideout() == setup.hideout
-    assert [s.id for s in tf.publicRecord.crimeScenesTonight] == [setup.murders[0].id]
-    assert tf.pawnPosition() == 5 - 2  # Time of the Crime II
+    trackingFacade = game.trackingFacade
+    assert [loc.id for loc in trackingFacade.policeLocations()] == [c.id for c in setup.police]
+    assert trackingFacade.jackLocation() == setup.murders[0] and trackingFacade.hideout() == setup.hideout
+    assert [s.id for s in trackingFacade.publicRecord.crimeScenesTonight] == [setup.murders[0].id]
+    assert trackingFacade.pawnPosition() == 5 - 2  # Time of the Crime II
     assert isinstance(game.fsm.currentState, EscapeTheNight)
 
 
@@ -131,16 +133,21 @@ def test_later_nights_keep_the_officers_near_last_nights_crossings():  # G7
     random.seed(1)
     game = Engine(mode=ENTERED)
     act(game, setupFor(game))
-    tf = game.trackingFacade
-    goal = present(tf.hideout())
+    trackingFacade = game.trackingFacade
+    goal = present(trackingFacade.hideout())
     emit(
-        game.ee, JackMoved(next(s for s in game.graphFacade.neighbouringSpots(goal)))
+        game.events, JackMoved(next(s for s in game.graphFacade.neighbouringSpots(goal)))
     )  # Jack walks to one step from home
     act(game, MoveJackNormal(goal))
-    act(game, next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if type(c).__name__ == "DeclareEscape"))
+    act(
+        game,
+        next(
+            c for c in game.fsm.getAvailableCommands(activeActor(trackingFacade)) if type(c).__name__ == "DeclareEscape"
+        ),
+    )
     hell = game.fsm.currentState
     assert isinstance(hell, Hell)
-    assert isinstance(hell, Hell) and tf.night() == 1 and not hell.needsHideout()
+    assert isinstance(hell, Hell) and trackingFacade.night() == 1 and not hell.needsHideout()
     prior = hell.priorPolice()
     free = [y for y in game.graphFacade.yellowCrossings() if y not in prior]
     elsewhere = next(c for c in game.graphFacade.crossings() if c not in prior and c not in free)
@@ -173,8 +180,8 @@ def test_a_reported_jacks_setup_has_no_hideout():
 def test_a_reported_jack_reports_his_move_kinds():
     game = Engine(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
-    cmds = game.fsm.getAvailableCommands(activeActor(game.trackingFacade))
-    kinds = {(type(c).__name__, getattr(c, "kind", None)) for c in cmds}
+    commands = game.fsm.getAvailableCommands(activeActor(game.trackingFacade))
+    kinds = {(type(c).__name__, getattr(c, "kind", None)) for c in commands}
     assert kinds == {
         ("ReportJackMove", MoveKind.normal),
         ("ReportJackMove", MoveKind.alley),
@@ -187,33 +194,33 @@ def test_a_reported_jack_reports_his_move_kinds():
 def test_a_reported_move_uses_a_move_and_hides_jack():
     game = Engine(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
-    tf = game.trackingFacade
-    left = tf.movesLeft()
+    trackingFacade = game.trackingFacade
+    left = trackingFacade.movesLeft()
     act(game, ReportJackMove(MoveKind.normal))
-    assert tf.jackLocation() is None and tf.movesLeft() == left - 1
+    assert trackingFacade.jackLocation() is None and trackingFacade.movesLeft() == left - 1
     assert isinstance(game.fsm.currentState, HuntingTheMonster)
-    assert tf.lastMoveKind() == MoveKind.normal
+    assert trackingFacade.lastMoveKind() == MoveKind.normal
 
 
 def test_a_reported_coach_is_two_legs_and_one_token():
     game = Engine(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
-    tf = game.trackingFacade
-    left, coaches = tf.movesLeft(), tf.tokens().coach
+    trackingFacade = game.trackingFacade
+    left, coaches = trackingFacade.movesLeft(), trackingFacade.tokens().coach
     act(game, ReportJackMove(MoveKind.coach))
-    assert tf.movesLeft() == left - 2 and tf.tokens().coach == coaches - 1
-    assert not tf.coachInProgress()
+    assert trackingFacade.movesLeft() == left - 2 and trackingFacade.tokens().coach == coaches - 1
+    assert not trackingFacade.coachInProgress()
 
 
 def test_the_belief_follows_a_reported_jack():
     game = Engine(seed=4, mode=REPORTED)
     setup = setupFor(game, hideout=False)
     act(game, setup)
-    tf = game.trackingFacade
+    trackingFacade = game.trackingFacade
     murder = setup.murders[0]
-    assert tf.jackLocationBelief()[murder] == pytest.approx(1.0, abs=0.05)
+    assert trackingFacade.jackLocationBelief()[murder] == pytest.approx(1.0, abs=0.05)
     act(game, ReportJackMove(MoveKind.normal))
-    belief = tf.jackLocationBelief()
+    belief = trackingFacade.jackLocationBelief()
     assert belief.get(murder, 0) < 0.5 and any(
         p > 0 for s, p in belief.items() if s in game.graphFacade.neighbouringSpots(murder)
     )
@@ -222,36 +229,36 @@ def test_the_belief_follows_a_reported_jack():
 def test_searches_and_arrests_take_the_reported_result():
     game = Engine(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
-    tf = game.trackingFacade
+    trackingFacade = game.trackingFacade
     act(game, ReportJackMove(MoveKind.normal))
     for _ in steps():
         if game.phase() is not TurnPhase.policeMove:
             break
-        officer = activeActor(tf)
-        act(game, MovePolice(officer, present(tf.policeLocation(officer))))
+        officer = activeActor(trackingFacade)
+        act(game, MovePolice(officer, present(trackingFacade.policeLocation(officer))))
     state = game.fsm.currentState
     assert isinstance(state, CluesAndSuspicion)
-    search = next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if isinstance(c, PoliceSearch))
-    officer = activeActor(tf).actorType
+    search = next(c for c in game.fsm.getAvailableCommands(activeActor(trackingFacade)) if isinstance(c, PoliceSearch))
+    officer = activeActor(trackingFacade).actorType
     with pytest.raises(IllegalCommandError, match="needs its result"):
         act(game, search)  # no result: refused
-    assert activeActor(tf).actorType == officer and not tf.publicRecord.cluesTonight
+    assert activeActor(trackingFacade).actorType == officer and not trackingFacade.publicRecord.cluesTonight
     search.clue = True
     act(game, search)
-    assert [s.id for s in tf.publicRecord.cluesTonight] == [search.at.id]
+    assert [s.id for s in trackingFacade.publicRecord.cluesTonight] == [search.at.id]
 
 
 def test_a_reported_arrest_ends_the_game():
     game = Engine(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
-    tf = game.trackingFacade
+    trackingFacade = game.trackingFacade
     act(game, ReportJackMove(MoveKind.normal))
     for _ in steps():
         if game.phase() is not TurnPhase.policeMove:
             break
-        officer = activeActor(tf)
-        act(game, MovePolice(officer, present(tf.policeLocation(officer))))
-    arrest = next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if isinstance(c, PoliceArrest))
+        officer = activeActor(trackingFacade)
+        act(game, MovePolice(officer, present(trackingFacade.policeLocation(officer))))
+    arrest = next(c for c in game.fsm.getAvailableCommands(activeActor(trackingFacade)) if isinstance(c, PoliceArrest))
     arrest.arrested = True
     act(game, arrest)
     assert game.end() is GameEnd.jackArrested

@@ -37,22 +37,24 @@ class TrackingFacade:
     move track afterwards, with MoveAdvanced (EscapeTheNight.move).
     """
 
-    def __init__(self, ee: EventEmitter, graphFacade: GraphFacade, *, seed: int | None, belief: BeliefSettings | None):
+    def __init__(
+        self, events: EventEmitter, graphFacade: GraphFacade, *, seed: int | None, belief: BeliefSettings | None
+    ):
         """belief: the police belief's settings; None tracks no belief (UntrackedBelief)."""
         self._graphFacade = graphFacade
-        self._nightTracker = NightTracker(ee)
-        self._moveTracker = MoveTracker(ee)
-        self._policeTracker = PoliceTracker(ee)
+        self._nightTracker = NightTracker(events)
+        self._moveTracker = MoveTracker(events)
+        self._policeTracker = PoliceTracker(events)
         context = GameMoveContext(self._policeTracker, self._moveTracker)
         self.belief: PoliceBelief = (
-            BeliefTracker(ee, context, belief, seed) if belief is not None else UntrackedBelief()
+            BeliefTracker(events, context, belief, seed) if belief is not None else UntrackedBelief()
         )
-        self._jackTracker = JackTracker(ee)
-        self._specialMoves = SpecialMoveTracker(ee)
-        self.publicRecord = PublicRecordTracker(ee)
-        self._activeActor = ActiveActorTracker(ee)
-        self._activeSpots = ActiveSpotTracker(ee)
-        self._activeCrossings = ActiveCrossingTracker(ee)
+        self._jackTracker = JackTracker(events)
+        self._specialMoves = SpecialMoveTracker(events)
+        self.publicRecord = PublicRecordTracker(events)
+        self._activeActor = ActiveActorTracker(events)
+        self._activeSpots = ActiveSpotTracker(events)
+        self._activeCrossings = ActiveCrossingTracker(events)
 
     # ---------- Jack ----------
 

@@ -65,8 +65,8 @@ def test_shortest_path_jack_never_moves_away_from_home():
     gaps = []
 
     def check(env):
-        tf = env.game.trackingFacade
-        gaps.append(loadBoard().spotDistances[tf.jackLocation().idx, tf.hideout().idx])
+        trackingFacade = env.game.trackingFacade
+        gaps.append(loadBoard().spotDistances[trackingFacade.jackLocation().idx, trackingFacade.hideout().idx])
 
     for seed in range(5):
         gaps.clear()
@@ -89,9 +89,9 @@ def beliefLogScore(wanderMix, games=30):
     scores = []
 
     def check(env):
-        tf = env.game.trackingFacade
-        if tf.belief.locationBelief().any() and tf.pawnPosition() > 0:
-            scores.append(np.log(tf.belief.locationBelief()[tf.jackLocation().idx]))
+        trackingFacade = env.game.trackingFacade
+        if trackingFacade.belief.locationBelief().any() and trackingFacade.pawnPosition() > 0:
+            scores.append(np.log(trackingFacade.belief.locationBelief()[trackingFacade.jackLocation().idx]))
 
     settings = BeliefSettings(wanderMix=wanderMix)
     for seed in range(games):
@@ -126,14 +126,14 @@ def test_evasive_jack_keeps_his_hideout_reachable():
 
     def check(env):
         nonlocal dist
-        tf, enc = env.game.trackingFacade, env.encoding
+        trackingFacade, enc = env.game.trackingFacade, env.encoding
         dist = dist if dist is not None else loadBoard().spotDistances
         legal = [a for a in env.legalActions() if enc.jack.isMove(a)]
         a = makePolicy(Side.jack, "evasive").act(env, random.Random(0))
         if not enc.jack.isMove(a) or not legal:
             return
-        left = tf.movesLeft() - 1
-        home = tf.hideout().idx
+        left = trackingFacade.movesLeft() - 1
+        home = trackingFacade.hideout().idx
         if any(dist[enc.jack.moveSpot(b), home] <= left for b in legal):
             assert dist[enc.jack.moveSpot(a), home] <= left
 

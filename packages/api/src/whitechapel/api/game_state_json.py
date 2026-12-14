@@ -10,33 +10,33 @@ def getGameState(game: Engine, gameId: str) -> dict:
     """The game's state as the web client reads it. gameId: the game's name for
     the client (its room). Works with the belief off (no `navGraph`, no
     `candidate`) and before the first setup (nobody acts, nothing is placed)."""
-    tf = game.trackingFacade
-    belief = tf.belief.tracked
-    actor = tf.activeActor()  # nobody before the first setup is entered
+    trackingFacade = game.trackingFacade
+    belief = trackingFacade.belief.tracked
+    actor = trackingFacade.activeActor()  # nobody before the first setup is entered
     return {
         "id": gameId,
         "state": type(game.fsm.currentState).__name__,
         "turn": actor.actorType if actor else None,
         "gameOver": game.end() is not None,
-        "hideouts": [g.id for g in [tf.hideout()] if g is not None],
-        "navGraph": getGraphAsJson(routeGraph(tf.belief)) if belief else None,
+        "hideouts": [g.id for g in [trackingFacade.hideout()] if g is not None],
+        "navGraph": getGraphAsJson(routeGraph(trackingFacade.belief)) if belief else None,
         "night": {
             "current": {
-                "id": tf.night(),
+                "id": trackingFacade.night(),
                 "killsLeft": 10,
-                "jackMove": tf.pawnPosition(),
-                "normalMovesLeft": tf.movesLeft(),
-                "jackLoc": getattr(tf.jackLocation(), "id", None),  # None: reported Jack
+                "jackMove": trackingFacade.pawnPosition(),
+                "normalMovesLeft": trackingFacade.movesLeft(),
+                "jackLoc": getattr(trackingFacade.jackLocation(), "id", None),  # None: reported Jack
                 "policeColorMap": dict(OFFICER_COLORS),  # the web client draws the officers in these
-                "police": [{"id": k, "node": v.id} for k, v in tf.policePositions().items()],
-                "kills": [n.id for n in tf.murders()],
-                "clues": [n.id for n in tf.publicRecord.cluesTonight],
+                "police": [{"id": k, "node": v.id} for k, v in trackingFacade.policePositions().items()],
+                "kills": [n.id for n in trackingFacade.murders()],
+                "clues": [n.id for n in trackingFacade.publicRecord.cluesTonight],
             },
         },
-        "highlightedCrossings": [c.id for c in tf.activeCrossings()],
-        "highlightedSpots": [s.id for s in tf.activeSpots()],
+        "highlightedCrossings": [c.id for c in trackingFacade.activeCrossings()],
+        "highlightedSpots": [s.id for s in trackingFacade.activeSpots()],
         "highlightedEdges": [],  # kept until the web client is rebuilt on the play sessions (R12)
-        "candidate": [{"node": spot.id, "score": s} for spot, s in tf.jackLocationBelief().items() if s > 0]
+        "candidate": [{"node": spot.id, "score": s} for spot, s in trackingFacade.jackLocationBelief().items() if s > 0]
         if belief
         else [],
     }

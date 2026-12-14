@@ -19,50 +19,50 @@ def play(game: Engine, jackPolicy):
 
     Returns the number of moves Jack made in each night.
     """
-    tf = game.trackingFacade
+    trackingFacade = game.trackingFacade
     movesPerNight = {}
     for _ in steps(2000):
         if game.end() is not None:
             break
-        actor = activeActor(tf)
-        cmds = game.fsm.getAvailableCommands(actor)
+        actor = activeActor(trackingFacade)
+        commands = game.fsm.getAvailableCommands(actor)
         police = POLICE.get(game.phase())
-        cmd = police(game, cmds) if police is not None else jackPolicy(game, cmds)
-        if isinstance(cmd, JackMove):
-            movesPerNight[tf.night()] = movesPerNight.get(tf.night(), 0) + 1
-        game.fsm.processCmd(cmd, actor)
+        command = police(game, commands) if police is not None else jackPolicy(game, commands)
+        if isinstance(command, JackMove):
+            movesPerNight[trackingFacade.night()] = movesPerNight.get(trackingFacade.night(), 0) + 1
+        game.fsm.processCmd(command, actor)
     return movesPerNight
 
 
-def stayPut(game: Engine, cmds: list[Command]) -> Command:
+def stayPut(game: Engine, commands: list[Command]) -> Command:
     here = game.trackingFacade.policeLocation(activeActor(game.trackingFacade))
-    return next(c for c in cmds if isinstance(c, MovePolice) and c.to == here)
+    return next(c for c in commands if isinstance(c, MovePolice) and c.to == here)
 
 
-def search(game: Engine, cmds: list[Command]) -> Command:
-    return next(c for c in cmds if isinstance(c, PoliceSearch))
+def search(game: Engine, commands: list[Command]) -> Command:
+    return next(c for c in commands if isinstance(c, PoliceSearch))
 
 
 # the police's part of each turn: they stay put and only search
 POLICE = {TurnPhase.policeMove: stayPut, TurnPhase.policeClues: search, TurnPhase.policeSearching: search}
 
 
-def avoidHideout(game, cmds):
-    if any(isinstance(c, SkipDeclare) for c in cmds):
-        return next(c for c in cmds if isinstance(c, SkipDeclare))
+def avoidHideout(game, commands):
+    if any(isinstance(c, SkipDeclare) for c in commands):
+        return next(c for c in commands if isinstance(c, SkipDeclare))
     goal = game.trackingFacade.hideout()
-    return random.choice([c for c in cmds if c.to != goal] or cmds)
+    return random.choice([c for c in commands if c.to != goal] or commands)
 
 
-def headHomeIn(game, cmds):
-    return headHome(game.graphFacade, cmds, game.trackingFacade.hideout())
+def headHomeIn(game, commands):
+    return headHome(game.graphFacade, commands, game.trackingFacade.hideout())
 
 
 def test_jack_runs_out_of_moves():
     random.seed(7)  # the test's own choices
     game = Engine(seed=7)
-    tf = game.trackingFacade
-    movesAllowed = tf.movesLeft()  # 15 when killing at I
+    trackingFacade = game.trackingFacade
+    movesAllowed = trackingFacade.movesLeft()  # 15 when killing at I
     moves = play(game, avoidHideout)
     assert game.end() is GameEnd.jackStuck and isinstance(game.fsm.currentState, GameEndState)
     assert moves == {0: movesAllowed}  # exactly the moves the track allows (G5)
@@ -76,9 +76,9 @@ def test_jack_gets_home_every_night():
     game = Engine(seed=3)
     hideouts = set()
 
-    def headHomeNotingTheHideout(game, cmds):
+    def headHomeNotingTheHideout(game, commands):
         hideouts.add(game.trackingFacade.hideout())
-        return headHomeIn(game, cmds)
+        return headHomeIn(game, commands)
 
     moves = play(game, headHomeNotingTheHideout)
     assert game.end() is GameEnd.jackEscaped
@@ -89,8 +89,8 @@ def test_jack_gets_home_every_night():
 
 def setupOf(game: Engine) -> tuple:
     """What a game's first night drew: the hideout, Jack's spot, the officers."""
-    tf = game.trackingFacade
-    return tf.hideout(), tf.jackLocation(), tuple(tf.policeLocations())
+    trackingFacade = game.trackingFacade
+    return trackingFacade.hideout(), trackingFacade.jackLocation(), tuple(trackingFacade.policeLocations())
 
 
 def test_a_game_draws_from_its_own_generator_never_from_pythons():

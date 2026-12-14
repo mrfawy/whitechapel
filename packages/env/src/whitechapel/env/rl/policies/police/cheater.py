@@ -62,6 +62,6 @@ class CheaterPolice(ScriptedPolice):
 
 def _jackAndHome(env: GameView) -> tuple[int, int] | None:
     """Jack's spot and his hideout (what the police can't know); None before he has both."""
-    tf = env.game.trackingFacade
-    jack, goal = tf.jackLocation(), tf.hideout()
+    trackingFacade = env.game.trackingFacade
+    jack, goal = trackingFacade.jackLocation(), trackingFacade.hideout()
     return None if jack is None or goal is None else (jack.idx, goal.idx)

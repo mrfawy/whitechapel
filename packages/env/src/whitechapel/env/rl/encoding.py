@@ -40,8 +40,8 @@ from whitechapel.env.rl.side import Side
 class Encoding:
     """The board's actions and observations for both sides (the module's docstring)."""
 
-    def __init__(self, gf: GraphFacade):
-        self.board = BoardFeatures(gf)
+    def __init__(self, graphFacade: GraphFacade):
+        self.board = BoardFeatures(graphFacade)
         self.jack = JackActions(self.board.spotCount)
         self.police = PoliceActions(self.board.spotCount, self.board.crossingCount)
         self._observations = {Side.jack: JackObservation(self.board), Side.police: PoliceObservation(self.board)}
@@ -51,9 +51,9 @@ class Encoding:
     def actions(self, side: Side) -> SideActions:
         return self.jack if side == Side.jack else self.police
 
-    def legalActions(self, side: Side, cmds: list[Command]) -> dict[int, Command]:
+    def legalActions(self, side: Side, commands: list[Command]) -> dict[int, Command]:
         encode = self.actions(side).encode
-        return {encode(c): c for c in cmds}
+        return {encode(c): c for c in commands}
 
     def mask(self, side: Side, legal: Collection[int]) -> np.ndarray:
         mask = np.zeros(self.actions(side).size, np.int8)

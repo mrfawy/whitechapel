@@ -12,10 +12,10 @@ log = logging.getLogger(__name__)
 class PoliceTracker:
     """Where each officer stands."""
 
-    def __init__(self, ee: EventEmitter):
+    def __init__(self, events: EventEmitter):
         self._policeLoc: dict[ActorType, PoliceLocation] = {}
-        ee.on(PolicePlaced.id, self.onPolicePlaced)
-        ee.on(PoliceMoved.id, self.onPoliceMoved)
+        events.on(PolicePlaced.id, self.onPolicePlaced)
+        events.on(PoliceMoved.id, self.onPoliceMoved)
 
     def getPoliceLoc(self, actorType: ActorType) -> PoliceLocation | None:
         return self._policeLoc.get(actorType)

@@ -72,7 +72,7 @@ class BeliefTracker:
 
     tracked = True
 
-    def __init__(self, ee: EventEmitter, context: MoveContext, settings: BeliefSettings, seed: int | None):
+    def __init__(self, events: EventEmitter, context: MoveContext, settings: BeliefSettings, seed: int | None):
         self.context = context
         self.settings = settings
         self.rng = np.random.default_rng(seed)
@@ -83,7 +83,7 @@ class BeliefTracker:
         self._hideout = self._uniformHideouts()
         self._depletions = 0  # filters skipped because nothing consistent was left
         self.resetNight()
-        self._subscribe(ee)
+        self._subscribe(events)
 
     def _uniformHideouts(self) -> np.ndarray:
         """Every possible hideout alike: the belief before any night has ended."""
@@ -91,14 +91,14 @@ class BeliefTracker:
         belief[[h.idx for h in self.board.gJack.possibleHideouts()]] = 1.0
         return belief / belief.sum()
 
-    def _subscribe(self, ee: EventEmitter) -> None:
-        ee.on(NightAdvanced.id, self.onNightAdvanced)
-        ee.on(JackKilled.id, self.onJackKilled)
-        ee.on(JackMoved.id, self.onJackMoved)
-        ee.on(ClueFound.id, self.onClueFound)
-        ee.on(EmptyFound.id, self.onEmptyFound)
-        ee.on(ArrestFailed.id, self.onArrestFailed)
-        ee.on(JackArrivedHideout.id, self.onJackArrivedHideout)
+    def _subscribe(self, events: EventEmitter) -> None:
+        events.on(NightAdvanced.id, self.onNightAdvanced)
+        events.on(JackKilled.id, self.onJackKilled)
+        events.on(JackMoved.id, self.onJackMoved)
+        events.on(ClueFound.id, self.onClueFound)
+        events.on(EmptyFound.id, self.onEmptyFound)
+        events.on(ArrestFailed.id, self.onArrestFailed)
+        events.on(JackArrivedHideout.id, self.onJackArrivedHideout)
 
     # ---------- the belief (PoliceBelief) ----------
 

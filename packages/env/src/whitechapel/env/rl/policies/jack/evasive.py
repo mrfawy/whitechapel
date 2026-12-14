@@ -23,7 +23,7 @@ class EvasiveJack(ScriptedJack):
     homeUrgency = 4  # how much harder he heads home as his spare moves run out
 
     def chooseMove(self, env: GameView, rng: random.Random, moves: list[int], legal: list[int]) -> int:
-        enc, tf = env.encoding, env.game.trackingFacade
+        enc, trackingFacade = env.encoding, env.game.trackingFacade
         dist = loadBoard().spotDistances
         here, home = jackSpot(env.game), hideoutSpot(env.game)
         left = board.movesLeftAfterThis(env)
@@ -33,12 +33,12 @@ class EvasiveJack(ScriptedJack):
             return min(min((int(dist[spot, s]) for s in near), default=self.dangerCap), self.dangerCap)
 
         inTime = [a for a in moves if dist[enc.jack.moveSpot(a), home] <= left] or moves
-        if danger(here) > 0 and not tf.coachInProgress():
+        if danger(here) > 0 and not trackingFacade.coachInProgress():
             # tokens only when cornered
             inTime = [a for a in inTime if enc.jack.moveKind(a) == MoveKind.normal] or inTime
         slack = max(left - int(dist[here, home]), 0)
         w = 1 + self.homeUrgency / (1 + slack)  # head home harder as the spare moves run out
-        clues = {loc.idx for loc in tf.publicRecord.cluesTonight}
+        clues = {loc.idx for loc in trackingFacade.publicRecord.cluesTonight}
 
         def score(a: int) -> float:
             to, token = enc.jack.moveSpot(a), enc.jack.moveKind(a) != MoveKind.normal

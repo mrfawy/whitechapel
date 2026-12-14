@@ -42,39 +42,39 @@ def timeOfCrime(time: int) -> str:
     return ("I", "II", "III", "IV", "V")[time - 1]
 
 
-def describe(cmd: Command) -> str:
-    if isinstance(cmd, MovePolice):
-        return f"{officerName(cmd.police.actorType)} moves"  # crossings are shown on the board
-    if isinstance(cmd, PoliceSearch):
-        result = "" if cmd.clue is None else (": clue" if cmd.clue else ": nothing")
-        return f"{officerName(cmd.police.actorType)} searches {spot(cmd.at)}{result}"
-    if isinstance(cmd, PoliceArrest):
-        result = "" if cmd.arrested is None else (": arrested!" if cmd.arrested else ": nobody")
-        return f"{officerName(cmd.police.actorType)} arrests at {spot(cmd.at)}{result}"
-    if isinstance(cmd, MoveJackNormal):
-        return f"Jack moves to {spot(cmd.to)}"
-    if isinstance(cmd, MoveJackAlley):
-        return f"Jack takes an alley to {spot(cmd.to)}"
-    if isinstance(cmd, MoveJackCoach):
-        return f"Jack's coach to {spot(cmd.to)}"
-    if isinstance(cmd, DeclareEscape):
+def describe(command: Command) -> str:
+    if isinstance(command, MovePolice):
+        return f"{officerName(command.police.actorType)} moves"  # crossings are shown on the board
+    if isinstance(command, PoliceSearch):
+        result = "" if command.clue is None else (": clue" if command.clue else ": nothing")
+        return f"{officerName(command.police.actorType)} searches {spot(command.at)}{result}"
+    if isinstance(command, PoliceArrest):
+        result = "" if command.arrested is None else (": arrested!" if command.arrested else ": nobody")
+        return f"{officerName(command.police.actorType)} arrests at {spot(command.at)}{result}"
+    if isinstance(command, MoveJackNormal):
+        return f"Jack moves to {spot(command.to)}"
+    if isinstance(command, MoveJackAlley):
+        return f"Jack takes an alley to {spot(command.to)}"
+    if isinstance(command, MoveJackCoach):
+        return f"Jack's coach to {spot(command.to)}"
+    if isinstance(command, DeclareEscape):
         return "Jack declares his escape"
-    if isinstance(cmd, SkipDeclare):
+    if isinstance(command, SkipDeclare):
         return "Jack stays silent"
-    if isinstance(cmd, ReportJackMove):
+    if isinstance(command, ReportJackMove):
         return {"normal": "Jack made a normal move", "alley": "Jack took an alley", "coach": "Jack took a coach"}[
-            cmd.kind.value
+            command.kind.value
         ]
-    if isinstance(cmd, ReportJackEscape):
+    if isinstance(command, ReportJackEscape):
         return "Jack moved and declared his escape"
-    if isinstance(cmd, ReportJackStuck):
+    if isinstance(command, ReportJackStuck):
         return "Jack can't move"
-    if isinstance(cmd, NightSetup):
+    if isinstance(command, NightSetup):
         return (
-            f"setup: murder at {', '.join(spot(s) for s in cmd.murders)}; "
-            f"Time of the Crime {timeOfCrime(cmd.timeOfCrime)}"
+            f"setup: murder at {', '.join(spot(s) for s in command.murders)}; "
+            f"Time of the Crime {timeOfCrime(command.timeOfCrime)}"
         )
-    return type(cmd).__name__
+    return type(command).__name__
 
 
 OUTCOMES = {

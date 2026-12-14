@@ -4,6 +4,7 @@ import numpy as np
 
 from whitechapel.train.league import nash
 from whitechapel.train.league.equilibrium import Equilibrium
+from whitechapel.train.league.mixes import inMix
 from whitechapel.train.league.models import Match, Player
 
 
@@ -65,7 +66,7 @@ class MetaGame:
     def payoff(self, player: Player, mix: dict[int, float]) -> float:
         """`player`'s win rate against the other side's members of `mix` (weights
         by player id), each counted by its share."""
-        opponents = [o for o in self.opponents(player) if mix.get(o.id, 0.0) > 0]
+        opponents = [o for o in self.opponents(player) if inMix(mix.get(o.id, 0.0))]
         total = sum(mix[o.id] for o in opponents)
         return sum(mix[o.id] * self.winRate(player, o) for o in opponents) / total
 
@@ -74,7 +75,7 @@ class MetaGame:
         than its own side's part does. For a new best response to a Nash mix,
         PSRO's estimate of how exploitable that mix was: about 0 once the
         league has converged, and never more than a true best response gains."""
-        own = [p for p in (self.rows if self.isRow(player) else self.columns) if mix.get(p.id, 0.0) > 0]
+        own = [p for p in (self.rows if self.isRow(player) else self.columns) if inMix(mix.get(p.id, 0.0))]
         value = sum(mix[p.id] * self.payoff(p, mix) for p in own) / sum(mix[p.id] for p in own)
         return self.payoff(player, mix) - value
 

@@ -18,6 +18,7 @@ from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.mixes import MIN_WEIGHT
 from whitechapel.train.league.models import PlayerKind, Role
 from whitechapel.train.league.pruning import pruned
+from whitechapel.train.league.side_equilibrium import SideEquilibrium
 
 
 def test_pruned_are_the_lowest_rated_of_the_networks_settled_outside_the_mix():
@@ -25,10 +26,13 @@ def test_pruned_are_the_lowest_rated_of_the_networks_settled_outside_the_mix():
     weights = {a.id: 0.0, b.id: 0.0, c.id: 0.0, d.id: 1.0}  # d is in the mix now
     ratings = {a.id: 0.5, b.id: 0.1, c.id: 0.3, d.id: 0.9}
     out = {p.id: 0.0 for p in networks}
-    assert pruned(networks, set(), weights, ratings, [out, out], maxNetworks=2) == [b, c]
-    assert pruned(networks, set(), weights, ratings, [out], maxNetworks=1) == [b, c, a]
-    assert pruned(networks, {b.id}, weights, ratings, [out], maxNetworks=2) == [c, a]  # protected: never
-    assert pruned(networks, set(), weights, ratings, [out], maxNetworks=4) == []
+    assert pruned(networks, set(), SideEquilibrium(weights, ratings), [out, out], maxNetworks=2) == [b, c]
+    assert pruned(networks, set(), SideEquilibrium(weights, ratings), [out], maxNetworks=1) == [b, c, a]
+    assert pruned(networks, {b.id}, SideEquilibrium(weights, ratings), [out], maxNetworks=2) == [
+        c,
+        a,
+    ]  # protected: never
+    assert pruned(networks, set(), SideEquilibrium(weights, ratings), [out], maxNetworks=4) == []
 
 
 def test_pruned_networks_were_outside_the_mix_at_the_start_of_every_recent_generation():
@@ -37,8 +41,12 @@ def test_pruned_networks_were_outside_the_mix_at_the_start_of_every_recent_gener
     ratings = {a.id: 0.1, b.id: 0.2, c.id: 0.3}
     earlier = {a.id: 0.0, b.id: 0.3, c.id: 0.0}  # b was in the mix a generation ago
     newcomer = {a.id: 0.0, b.id: 0.0}  # c wasn't in the population yet: not settled out
-    assert pruned(networks, set(), now, ratings, [newcomer, earlier], maxNetworks=0) == [a]
-    assert pruned(networks, set(), now, ratings, [], maxNetworks=0) == [a, b, c]  # no history to wait for
+    assert pruned(networks, set(), SideEquilibrium(now, ratings), [newcomer, earlier], maxNetworks=0) == [a]
+    assert pruned(networks, set(), SideEquilibrium(now, ratings), [], maxNetworks=0) == [
+        a,
+        b,
+        c,
+    ]  # no history to wait for
 
 
 def test_pruning_lets_a_side_exceed_max_networks_only_by_networks_not_yet_settled_out(tmp_path):

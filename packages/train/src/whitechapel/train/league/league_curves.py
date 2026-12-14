@@ -7,7 +7,7 @@ from whitechapel.core.side import Side
 from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.match_totals import MatchTotals
 from whitechapel.train.league.meta_game import MetaGame
-from whitechapel.train.league.mixes import MIN_WEIGHT
+from whitechapel.train.league.mixes import inMix
 from whitechapel.train.league.models import PlayerKind, Role
 from whitechapel.train.league.progress import exploitability, strength
 from whitechapel.train.league.progress_plots import progressFigures
@@ -53,7 +53,7 @@ class LeagueCurves:
             w.add_scalar(f"league/{side.value}_population", len(members), g)
             w.add_scalar(
                 f"league/{side.value}_support",
-                sum(1 for p in members if equilibrium.weights[side.value][p.id] > MIN_WEIGHT),
+                sum(1 for p in members if inMix(equilibrium.weights[side.value][p.id])),
                 g,
             )
             for p in members:

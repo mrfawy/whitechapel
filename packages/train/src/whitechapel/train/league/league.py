@@ -21,7 +21,7 @@ from whitechapel.train.league.league_train_request import LeagueTrainRequest
 from whitechapel.train.league.match_job import MatchJob
 from whitechapel.train.league.match_player import MatchPlayer
 from whitechapel.train.league.meta_game import MetaGame
-from whitechapel.train.league.mixes import MIN_WEIGHT, curriculumWeights, exploiterMix, mainMix, verificationWeights
+from whitechapel.train.league.mixes import curriculumWeights, exploiterMix, inMix, mainMix, verificationWeights
 from whitechapel.train.league.models import BestResponse, Generation, Player, PlayerKind, Role
 from whitechapel.train.league.policy_maker import PolicyMaker
 from whitechapel.train.league.progress import pool
@@ -326,7 +326,7 @@ class League:
         """How often `side`'s Nash mix at the start of the generation beats
         `target`: only those pairs need to have played."""
         mix = self._startMix(generation)
-        own = [p for p in self.registry.players(side) if mix.get(p.id, 0.0) > MIN_WEIGHT]
+        own = [p for p in self.registry.players(side) if inMix(mix.get(p.id, 0.0))]
         rows, columns = (own, [target]) if side == self.first else ([target], own)
         return 1.0 - MetaGame.of(rows, columns, self.registry.matches()).payoff(target, mix)
 
@@ -404,7 +404,7 @@ class League:
         weights: dict[int, float],
     ) -> BestResponse:
         """A new training run on record (an interrupted one starts over)."""
-        members = [o for o in opponents if weights.get(o.id, 0.0) > MIN_WEIGHT]
+        members = [o for o in opponents if inMix(weights.get(o.id, 0.0))]
         log.info(
             f"generation {generation.id}: {side.value} {role.value} from {parent.name if parent else init} "
             f"against " + ", ".join(f"{o.name} {weights[o.id]:.0%}" for o in members)
@@ -421,7 +421,7 @@ class League:
     ) -> RunJob:
         """The run to do: its learner against `opponents`, one drawn per game by weight."""
         side, role = self.game.side(response.side), response.role
-        members = [o for o in opponents if weights.get(o.id, 0.0) > MIN_WEIGHT]
+        members = [o for o in opponents if inMix(weights.get(o.id, 0.0))]
         return RunJob(
             responseId=response.id,
             config=self._trainConfig(side, role, response.init, against, generation.id),
@@ -502,9 +502,7 @@ class League:
         games continue the pair's first match's seeds. (A generation resumed in
         the middle of this tops up from the table as it then stands.)"""
         support = {
-            side: [
-                p for p in self.registry.players(side) if equilibrium.weights[side.value].get(p.id, 0.0) > MIN_WEIGHT
-            ]
+            side: [p for p in self.registry.players(side) if inMix(equilibrium.weights[side.value].get(p.id, 0.0))]
             for side in self.game.sides
         }
         pairs = [(first, second) for first in support[self.first] for second in support[self.second]]
@@ -586,11 +584,12 @@ class League:
         latest = (self.registry.latestChampion(side, role) for role in Role)
         poolNetworks = (p for p in networks if p.role is None)  # the pool's checkpoints: never pruned
         protected = {p.id for p in latest if p is not None} | {p.id for p in poolNetworks}
-        weights, ratings = equilibrium.weights[side.value], equilibrium.ratings[side.value]
+        sideEquilibrium = equilibrium.of(side)
         recent = [self.registry.startMix(g) for g in range(generation.id, generation.id - self.config.pruneAfter, -1)]
-        for p in pruned(networks, protected, weights, ratings, recent, self.config.maxNetworks):
+        for p in pruned(networks, protected, sideEquilibrium, recent, self.config.maxNetworks):
             self.registry.retire(p.id)
-            log.info(f"  pruned {p.name} (rating {ratings[p.id]:.0%}, weight {weights[p.id]:.0%})")
+            rating, weight = sideEquilibrium.ratings[p.id], sideEquilibrium.weights[p.id]
+            log.info(f"  pruned {p.name} (rating {rating:.0%}, weight {weight:.0%})")
 
     # ---------- helpers ----------
 

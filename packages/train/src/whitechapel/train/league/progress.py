@@ -15,7 +15,7 @@ from whitechapel.core.game import Game
 from whitechapel.core.side import Side
 from whitechapel.train.estimate import Estimate
 from whitechapel.train.league.match_totals import MatchTotals
-from whitechapel.train.league.mixes import MIN_WEIGHT
+from whitechapel.train.league.mixes import inMix
 from whitechapel.train.league.models import Player, PlayerKind, Role
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.strength_point import StrengthPoint
@@ -74,8 +74,8 @@ def exploitability(game: Game, registry: Registry) -> list[tuple[int, float | No
                 gains.append(None)
                 continue
             exploiter = registry.player(response.championId)
-            own = {i: w for i, w in mix.items() if w > 0 and registry.player(i).side == side.value}
-            theirs = {i: w for i, w in mix.items() if w > 0 and registry.player(i).side != side.value}
+            own = {i: w for i, w in mix.items() if inMix(w) and registry.player(i).side == side.value}
+            theirs = {i: w for i, w in mix.items() if inMix(w) and registry.player(i).side != side.value}
             value = _payoff(totals, registry, own, theirs)
             gains.append(_payoff(totals, registry, {exploiter.id: 1.0}, theirs) - value)
         rows.append((generation.id, gains[0], gains[1]))
@@ -139,7 +139,7 @@ def newestLead(registry: Registry, side: Side, generations: int) -> tuple[float,
     if not newest or not older:
         return None
     totals = MatchTotals(registry.matches())
-    mix = {p.id: p.weight for p in registry.players(side.opponent) if p.weight > 0}
+    mix = {p.id: p.weight for p in registry.players(side.opponent) if inMix(p.weight)}
     best = max(newest, key=lambda p: p.rating)
     rival = max(older, key=lambda p: p.rating)
     ahead = Estimate(best.rating, _ratingVariance(totals, best, mix)).clearlyAbove(
@@ -238,11 +238,11 @@ def boundsRows(registry: Registry, side: Side) -> list[tuple[int, float | None, 
 def _rateAgainst(totals: MatchTotals, player: Player, mix: dict[int, float]) -> float | None:
     """`player`'s win rate against a Nash mix of the other side, weighed by it; None
     unless it has met every player of the mix."""
-    inMix = {j: w for j, w in mix.items() if w > MIN_WEIGHT}
-    rates = {j: totals.rate(player, j) for j in inMix}
-    if not inMix or any(r is None for r in rates.values()):
+    members = {j: w for j, w in mix.items() if inMix(w)}
+    rates = {j: totals.rate(player, j) for j in members}
+    if not members or any(r is None for r in rates.values()):
         return None
-    return sum(w * (rates[j] or 0.0) for j, w in inMix.items()) / sum(inMix.values())
+    return sum(w * (rates[j] or 0.0) for j, w in members.items()) / sum(members.values())
 
 
 def _benchmarkRecord(registry: Registry, side: Side) -> tuple[str | None, dict[int, tuple[int, int]]]:
@@ -257,10 +257,10 @@ def _benchmarkRecord(registry: Registry, side: Side) -> tuple[str | None, dict[i
 
 def _benchmarkAgainst(played: dict[int, tuple[int, int]], mix: dict[int, float]) -> float | None:
     """The benchmark's win rate against a Nash mix, weighed by it; None unless it has met all of it."""
-    inMix = {j: w for j, w in mix.items() if w > MIN_WEIGHT}
-    if not inMix or any(not played.get(j, (0, 0))[0] for j in inMix):
+    members = {j: w for j, w in mix.items() if inMix(w)}
+    if not members or any(not played.get(j, (0, 0))[0] for j in members):
         return None
-    return sum(w * played[j][1] / played[j][0] for j, w in inMix.items()) / sum(inMix.values())
+    return sum(w * played[j][1] / played[j][0] for j, w in members.items()) / sum(members.values())
 
 
 def benchmarkCell(side: Side, benchmark: tuple[str, float] | None) -> str:

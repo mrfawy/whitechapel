@@ -7,6 +7,7 @@ from packages.train.tests.league.helpers import PENNIES_TABLE, matchesOf, metaGa
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.league import nash
 from whitechapel.train.league.meta_game import MetaGame
+from whitechapel.train.league.mixes import MIN_WEIGHT, inMix
 from whitechapel.train.league.models import Match
 
 
@@ -110,3 +111,12 @@ def test_meta_game_worst_case_is_the_lowest_win_rate_against_any_opponent():
     assert table.worstCase(randomRunner) == pytest.approx(0.2)  # against the random chaser
     assert table.worstCase(randomChaser) == pytest.approx(0.1)  # against the greedy runner
     assert table.worstCase(greedyChaser) == pytest.approx(0.4)  # against the random runner
+
+
+def test_a_weight_at_or_below_min_weight_is_outside_the_mix_everywhere():
+    assert not inMix(MIN_WEIGHT) and inMix(2 * MIN_WEIGHT)
+    (a,) = transientPlayers(ToySide.runner, 1, 1)
+    x, y = transientPlayers(ToySide.chaser, 2, 10)
+    table = MetaGame.of([a], [x, y], matchesOf([a], [x, y], [[1.0, 0.0]]))
+    # a solver's 1e-9 on y leaves it out, as pruning and the mixes leave it out
+    assert table.payoff(a, {x.id: 1.0, y.id: 1e-9}) == pytest.approx(1.0)

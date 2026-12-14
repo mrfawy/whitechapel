@@ -65,7 +65,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.warm_up:
         if args.curriculum is None:
             parser.error("--warm-up makes the warm-up that --curriculum names")
-        warmUp(game, args.curriculum, networks, config.roles, config.seed)
+        with logToFile(paths.CURRICULA / args.curriculum / "warm-up.log"):  # a warm-up alone keeps its log too
+            warmUp(game, args.curriculum, networks, config.roles, config.seed)
         return
     runLeague(game, config, args, networks)
 

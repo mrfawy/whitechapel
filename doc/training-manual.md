@@ -191,11 +191,14 @@ At the end, the log's last line says where the pick and the report are.
 | Command | What it does |
 |---|---|
 | `make remote-push` | copies the code there. **Not while a league runs there:** the running league would load the new code midway. |
+| `make remote-warmup` | copies `packages/train/config/` there, then makes only the league's warm-up, in a tmux session called `warmup`; its log is `training/curricula/<curriculum>/warm-up.log` |
 | `make remote-league` | copies `packages/train/config/` there, then starts the league in a tmux session called `league` (its warm-up first, if it isn't made). If the league exists, it resumes it. |
 | `make remote-stop` | stops it. `make remote-league` resumes it later. |
 | `ssh -t srv tmux attach -t league` | watch it live; Ctrl-b d leaves it running |
 
-**After a crash or a reboot,** `make remote-league` again: the league records every step as it happens, resumes where it stopped and never redoes finished work.
+**A heavy warm-up goes first, on its own:** with `teacher-rounds` above 1 the warm-up keeps every round's recording in memory (about 0.6 GB per police round) and runs for hours. Make it with `make remote-warmup`, read its verdict (`training/curricula/<curriculum>/<side>.txt`), then `make remote-league`: the league finds it made, and starts in a fresh process without the warm-up's memory.
+
+**After a crash or a reboot,** `make remote-league` again: the league records every step as it happens, resumes where it stopped and never redoes finished work. A warm-up interrupted between its rounds starts again from its first round: only its finished network is saved as `<side>.pt` (the rounds' network is `<side>-student.pt`, which a restart overwrites).
 
 **Taking over a league that is running or stopped:** keep its `name` and run `make remote-league`. It resumes with the settings in `packages/train/config/league.toml` as they are now, so make the file match the one the league started with: the league keeps that copy in `training/leagues/<name>/league.toml` on the training machine. To see which leagues exist there: `ssh srv ls whitechapel/training/leagues`.
 

@@ -59,21 +59,30 @@ def learn(game: Game, task: ImitationTask, out: Path, first: Demonstrations) -> 
     for each later round of the stage let it play its own games, have the
     teacher label its positions, and train on everything recorded so far
     (DAgger, doc/imitation-learning.md). Save it at `out`, and measure it
-    against the stage's opponents next to the teacher."""
+    against the stage's opponents next to the teacher.
+
+    Only the finished network is saved at `out`: a network there is a finished
+    warm-up (Curriculum), so the student that plays a round is saved next to it
+    (`<name>-student.pt`) and removed at the end."""
     stage, side = task.stage, task.side
     torch.manual_seed(task.seed)
     student = Student(game, task)
     training, holdout = first.split(HOLDOUT, task.seed)
+    del first  # its two parts hold it all: one copy in memory, not two
     agreed = _trainRound(student, training, holdout, 1)
+    playing = out.with_name(f"{out.stem}-student.pt")
     for number in range(2, stage.rounds + 1):
-        student.save(out, _meta(stage, len(training) + len(holdout)))  # the student that plays this round
-        plan = _plan(game, stage, side, str(out), task.seed + ROUND_SEEDS * (number - 1))
+        student.save(playing, _meta(stage, len(training) + len(holdout)))
+        plan = _plan(game, stage, side, str(playing), task.seed + ROUND_SEEDS * (number - 1))
         log.info(f"{stage.name} round {number}/{stage.rounds}: recording the network's own games")
-        own = Demonstrations.record(game, plan, stage.decisions, TrainConfig.envs)
-        ownTraining, ownHoldout = own.split(HOLDOUT, task.seed + number)
+        ownTraining, ownHoldout = Demonstrations.record(game, plan, stage.decisions, TrainConfig.envs).split(
+            HOLDOUT, task.seed + number
+        )
         training, holdout = training + holdout + ownTraining, ownHoldout  # the last round's held-out moves train now
+        del ownTraining
         agreed = _trainRound(student, training, holdout, number)
     student.save(out, _meta(stage, len(training) + len(holdout)))
+    playing.unlink(missing_ok=True)
     rate, teacherRate = _rates(game, stage, side, out)
     log.info(
         f"{stage.name}: the network wins {rate:.0%} against {', '.join(map(playerName, stage.opponents))}, "

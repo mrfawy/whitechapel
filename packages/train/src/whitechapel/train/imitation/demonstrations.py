@@ -5,13 +5,9 @@ import numpy as np
 
 from whitechapel.core.game import Game
 from whitechapel.train.imitation.game_recorder import recordGame
-from whitechapel.train.imitation.recorded_game import RecordedGame
+from whitechapel.train.imitation.recorded_game import Leaf, RecordedGame
 from whitechapel.train.imitation.recording_plan import RecordingPlan
 from whitechapel.train.workers import inWorkers, oneThread
-
-Leaf = tuple[str, ...]  # a key path into a nested observation
-
-FLOAT16_MAX = 65_504.0
 
 
 class Demonstrations:
@@ -20,10 +16,8 @@ class Demonstrations:
     privileged part too, for the critic), the teacher's label, the discounted
     return that followed in the game played, from the same rewards the learner
     gets in training, and whether that game was the student's own (`ownGames`:
-    DAgger's later rounds) or the teacher's.
-
-    Observations are kept as float16, half the memory of float32: they hold
-    flags, shares and small counts, which float16 holds exactly enough."""
+    DAgger's later rounds) or the teacher's. Observations are kept as float16
+    (RecordedGame)."""
 
     def __init__(self, leaves: dict[Leaf, np.ndarray], actions: np.ndarray, returns: np.ndarray, ownGames: np.ndarray):
         self.leaves, self.actions, self.returns, self.ownGames = leaves, actions, returns, ownGames
@@ -36,13 +30,8 @@ class Demonstrations:
         """The plan's games, `workers` at a time in worker processes, until
         `decisions` of the side's decisions are kept: the first games in their
         order, so the recording is the same however many workers play it."""
-        games = _recordGames(game, plan, decisions, workers)
-        observations = [o for g in games for o in g.observations][:decisions]
-        rows: dict[Leaf, list[np.ndarray]] = {}
-        for observation in observations:
-            for leaf, array in _leaves(observation):
-                rows.setdefault(leaf, []).append(array)
-        leaves = {leaf: _float16(leaf, np.stack(arrays)) for leaf, arrays in rows.items()}
+        games = [g for g in _recordGames(game, plan, decisions, workers) if g.labels]
+        leaves = {leaf: np.concatenate([g.leaves[leaf] for g in games])[:decisions] for leaf in games[0].leaves}
         actions = np.asarray([a for g in games for a in g.labels][:decisions])
         returns = np.asarray([v for g in games for v in g.returns][:decisions], dtype=np.float32)
         return cls(leaves, actions, returns, np.full(len(actions), not plan.teacherPlays))
@@ -112,17 +101,3 @@ def _recordGames(game: Game, plan: RecordingPlan, decisions: int, workers: int) 
             games.append(played[index])
             kept += len(played[index].labels)
     return games
-
-
-def _leaves(observation: dict, path: Leaf = ()) -> Iterator[tuple[Leaf, np.ndarray]]:
-    for key, value in observation.items():
-        if isinstance(value, dict):
-            yield from _leaves(value, (*path, key))
-        else:
-            yield (*path, key), np.asarray(value)
-
-
-def _float16(leaf: Leaf, array: np.ndarray) -> np.ndarray:
-    if np.abs(array).max(initial=0.0) > FLOAT16_MAX:
-        raise ValueError(f"observation {'/'.join(leaf)} holds values too large for float16")
-    return array.astype(np.float16)

@@ -121,10 +121,22 @@ def test_dagger_rounds_train_on_the_networks_own_positions_too(tmp_path):
     result = imitate.run(GAME, ImitationTask(stage, ToySide.chaser, network, 5), out)
     trained = Checkpoint.load(out)
     assert trained.meta["rounds"] == 3 and trained.meta["decisions"] == 3 * 400  # each round's decisions, all kept
+    assert not (tmp_path / "chaser" / "imitate-oracle-student.pt").exists()  # the rounds' student, gone
     # judged on the network's own positions: the oracle's answers there
     own = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",), player=str(out), seed=555), 200)
     untrained = Checkpoint.new(GAME, ToySide.chaser, network, {}).player(GAME)
     assert agreement(trained.player(GAME), own) > agreement(untrained, own) + 0.2 and result.agreement > 0.8
+
+
+def test_an_interrupted_imitation_leaves_no_network_that_looks_finished(tmp_path):
+    # round 2 fails while recording (its opponent doesn't exist): the warm-up's network must not be
+    # there, or a resumed warm-up would take a half-trained network for its result
+    first = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",)), 40)
+    stage = ImitationStage("broken", "oracle", ("no-such-runner",), decisions=40, epochs=1, evalGames=2, rounds=2)
+    out = tmp_path / "chaser.pt"
+    with pytest.raises(ValueError, match="no-such-runner"):
+        imitate.learn(GAME, ImitationTask(stage, ToySide.chaser, SMALL, 5), out, first)
+    assert not out.exists()
 
 
 def test_an_imitation_has_at_least_one_round():

@@ -20,10 +20,10 @@ TRAIN := $(UV) python
 RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
 
 .PHONY: help setup sync test test-fast test-env lint format run-server run-client play \
-	tensorboard tensorboard-stop train league warmup league-tmux league-attach league-stop \
+	tensorboard tensorboard-stop train league warmup warmup-tmux league-tmux league-attach league-stop \
 	league-status league-report league-best showdown network-select \
 	docker-up docker-server docker-train docker-run \
-	remote-push remote-setup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel \
+	remote-push remote-setup remote-warmup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel \
 	remote-network-select
 
 help: ## Show this help
@@ -83,8 +83,11 @@ train: tensorboard ## One side against a frozen opponent (packages/train/config/
 league: tensorboard ## The whole league (packages/train/config/league.toml): its warm-up if it isn't made, then its generations; resumes where it stopped
 	$(RUN) whitechapel.train.league --config packages/train/config/league.toml $(ARGS)
 
-warmup: ## Only the league's warm-up (packages/train/config/league.toml)
+warmup: ## Only the league's warm-up (packages/train/config/league.toml); its log: training/curricula/<curriculum>/warm-up.log
 	$(RUN) whitechapel.train.league --config packages/train/config/league.toml --warm-up $(ARGS)
+
+warmup-tmux: ## The league's warm-up alone, in a detached tmux session (warmup), which survives logout
+	@$(TRAIN) -m whitechapel.train.tasks.tmux_session start warmup make warmup ARGS="$(ARGS)"
 
 league-tmux: tensorboard ## The league in a detached tmux session, which survives logout
 	@$(TRAIN) -m whitechapel.train.tasks.tmux_session start league make league ARGS="$(ARGS)"
@@ -152,6 +155,10 @@ remote-league: ## Copy packages/train/config/ there, then start (or resume) its 
 
 remote-status: ## The league's standings there
 	@$(call on-remote,league-status)
+
+remote-warmup: ## Copy packages/train/config/ there, then make the league's warm-up alone there in tmux session warmup (a heavy warm-up: its memory is gone before the league starts)
+	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
+	$(call on-remote,warmup-tmux)
 
 remote-stop: ## Stop the league there (remote-league resumes it)
 	$(call on-remote,league-stop)

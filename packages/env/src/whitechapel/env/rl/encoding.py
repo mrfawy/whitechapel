@@ -27,7 +27,7 @@ from gymnasium import spaces
 from whitechapel.core.observation_keys import ACTION_MASK, OBSERVATION
 from whitechapel.env.commands.command import Command
 from whitechapel.env.components.graph.graph_facade import GraphFacade
-from whitechapel.env.game import Game
+from whitechapel.env.engine import Engine
 from whitechapel.env.rl.actions.jack_actions import JackActions
 from whitechapel.env.rl.actions.police_actions import PoliceActions
 from whitechapel.env.rl.actions.side_actions import SideActions
@@ -65,7 +65,7 @@ class Encoding:
 
     # ---------- observations ----------
 
-    def observe(self, side: Side, game: Game) -> dict:
+    def observe(self, side: Side, game: Engine) -> dict:
         """The side's observation of the game (the network's input), without the action mask."""
         return self._observations[side].observe(game)
 

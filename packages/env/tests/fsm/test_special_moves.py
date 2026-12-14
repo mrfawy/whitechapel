@@ -6,7 +6,7 @@ from typing import TypeVar
 import numpy as np
 
 from packages.env.tests.blocked_spot import blockedSpot
-from packages.env.tests.engine import Engine
+from packages.env.tests.engine_parts import EngineParts
 from whitechapel.env.commands.command import Command
 from whitechapel.env.commands.jack_commands import MoveJackAlley, MoveJackCoach, MoveJackNormal
 from whitechapel.env.components.graph.graph_facade import GraphFacade
@@ -31,7 +31,7 @@ C = TypeVar("C", bound=Command)
 def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4, *, cutOff=False):
     """Jack's turn on a fresh engine: his murder at `start` (or, cut off, on a
     spot the five officers surround), these tokens, his pawn at `killAt`."""
-    engine = Engine.new()
+    engine = EngineParts.new()
     ee, gf, tf, s = engine.ee, engine.gf, engine.tf, engine.fsm
     if cutOff:
         spot, around = blockedSpot(gf)

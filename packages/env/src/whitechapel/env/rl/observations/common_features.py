@@ -5,7 +5,7 @@ import numpy as np
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.components.track.move_track import MOST_MOVES
 from whitechapel.env.components.track.nights import LAST_NIGHT, MOST_ALLEY_MOVES, MOST_COACH_MOVES, NIGHTS
-from whitechapel.env.game import Game
+from whitechapel.env.engine import Engine
 from whitechapel.env.rl.observations.board_features import BoardFeatures
 
 
@@ -24,7 +24,7 @@ class CommonFeatures:
     public: list[np.ndarray]
 
     @classmethod
-    def of(cls, game: Game, board: BoardFeatures) -> "CommonFeatures":
+    def of(cls, game: Engine, board: BoardFeatures) -> "CommonFeatures":
         tf, record = game.trackingFacade, game.trackingFacade.publicRecord
         officers = np.zeros((board.crossingCount, len(OFFICERS)), np.float32)
         for officer, loc in tf.policePositions().items():

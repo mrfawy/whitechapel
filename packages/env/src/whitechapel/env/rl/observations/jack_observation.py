@@ -3,8 +3,8 @@ from gymnasium import spaces
 
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.components.track.nights import NIGHTS
+from whitechapel.env.engine import Engine
 from whitechapel.env.fsm.turn_phase import TurnPhase
-from whitechapel.env.game import Game
 from whitechapel.env.rl.game_facts import hideoutSpot
 from whitechapel.env.rl.observations.board_features import BoardFeatures
 from whitechapel.env.rl.observations.common_features import CommonFeatures
@@ -45,7 +45,7 @@ class JackObservation:
             }
         )
 
-    def observe(self, game: Game) -> dict[str, np.ndarray]:
+    def observe(self, game: Engine) -> dict[str, np.ndarray]:
         tf, board = game.trackingFacade, self.board
         common = CommonFeatures.of(game, board)
         spots = np.stack(  # the columns of JACK_SPOT_FEATURES

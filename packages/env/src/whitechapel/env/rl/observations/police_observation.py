@@ -6,8 +6,8 @@ from whitechapel.env.components.track.actor_type import OFFICERS, ActorType, off
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.components.track.nights import NIGHTS
 from whitechapel.env.components.track.tracking_facade import TrackingFacade
+from whitechapel.env.engine import Engine
 from whitechapel.env.fsm.turn_phase import TurnPhase
-from whitechapel.env.game import Game
 from whitechapel.env.rl.game_facts import activeActor
 from whitechapel.env.rl.observations.board_features import BoardFeatures, oneHot
 from whitechapel.env.rl.observations.common_features import CommonFeatures
@@ -69,7 +69,7 @@ class PoliceObservation:
             }
         )
 
-    def observe(self, game: Game) -> dict[str, np.ndarray | dict[str, np.ndarray]]:
+    def observe(self, game: Engine) -> dict[str, np.ndarray | dict[str, np.ndarray]]:
         tf, board, phase = game.trackingFacade, self.board, game.phase()
         common = CommonFeatures.of(game, board)
         active = _activeOfficer(game)
@@ -118,7 +118,7 @@ class PoliceObservation:
         }
 
 
-def _activeOfficer(game: Game) -> int:
+def _activeOfficer(game: Engine) -> int:
     """The active officer's place in OFFICERS (-1: no officer is active)."""
     actorType = activeActor(game).actorType
     return OFFICERS.index(actorType) if actorType in OFFICERS else -1

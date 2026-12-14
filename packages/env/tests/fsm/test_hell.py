@@ -4,7 +4,7 @@ import random
 
 import pytest
 
-from packages.env.tests.engine import Engine
+from packages.env.tests.engine_parts import EngineParts
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.night_rules import NightRules
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
@@ -43,7 +43,7 @@ def test_later_nights_keep_at_least_three_officers_where_they_ended_the_rest_on_
     crossings = GraphFacade().getAllCrossings()
     newOfficers = set()
     for seed in range(50):
-        engine = Engine.new(seed=seed)
+        engine = EngineParts.new(seed=seed)
         prior = random.sample(crossings, 5)  # where they ended: yellow crossings among them or not
         setUp(engine, priorPolice=tuple(prior))
         placed = engine.tf.getAllPoliceLocations()
@@ -57,7 +57,7 @@ def test_later_nights_keep_at_least_three_officers_where_they_ended_the_rest_on_
 def test_later_night_police_never_share_a_crossing():  # G7
     yellow = GraphFacade().getYellowCrossings()
     for seed in range(50):
-        engine = Engine.new(seed=seed)
+        engine = EngineParts.new(seed=seed)
         prior = random.sample(yellow, 5)  # officers ended last night on 5 yellow crossings
         setUp(engine, priorPolice=tuple(prior))
         locs = [loc.id for loc in engine.tf.getAllPoliceLocations()]

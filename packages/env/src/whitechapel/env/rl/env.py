@@ -2,7 +2,7 @@
 
 Two agents, `Side.jack` and `Side.police`. Only the side whose turn it is acts; the police
 agent acts for officers 1-5 one after another (R9). The rules come from the game
-FSM (`Game`); this module only translates between the FSM and RL:
+FSM (`Engine`); this module only translates between the FSM and RL:
   - observations and action masks: `env/rl/encoding.py` (R2)
   - rewards: the outcome, plus shaping from `env/rl/potentials.py` and its shapers in `env/rl/shaping/`
     (R5), weighted by `env/rl/reward_config.py`; the outcome and shaping parts are in `infos[agent]`
@@ -38,7 +38,7 @@ from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.turn_based_env import TurnBasedEnv
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
-from whitechapel.env.game import Game
+from whitechapel.env.engine import Engine
 from whitechapel.env.rl.encoding import Encoding
 from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.game_facts import activeActor
@@ -100,7 +100,7 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         return self._view
 
     @property
-    def game(self) -> Game:
+    def game(self) -> Engine:
         """The game in play."""
         return self.view.game
 
@@ -110,7 +110,7 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         if seed is not None:
             self.seeds.seed(seed)
         gameSeed = seed if seed is not None else self.seeds.randrange(2**31)
-        self._view = TurnView(Game(seed=gameSeed, belief=self.belief), self.encoding)
+        self._view = TurnView(Engine(seed=gameSeed, belief=self.belief), self.encoding)
         self.steps = 0
 
     def sideToMove(self) -> Side:

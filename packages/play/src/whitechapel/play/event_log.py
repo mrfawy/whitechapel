@@ -2,6 +2,7 @@
 
 from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.components.track.move_kind import MoveKind
+from whitechapel.env.engine import Engine
 from whitechapel.env.events.game_events import NightAdvanced
 from whitechapel.env.events.jack_events import (
     ClueFound,
@@ -13,7 +14,6 @@ from whitechapel.env.events.jack_events import (
     JackMoved,
 )
 from whitechapel.env.events.police_events import ArrestFailed, PoliceMoved
-from whitechapel.env.game import Game
 from whitechapel.play.labels import officerName, spot
 from whitechapel.play.log_line import LogLine
 
@@ -24,7 +24,7 @@ class EventLog:
     """What happened, line by line (`LogLine`). Listens on the game's event bus,
     after the trackers, so it reads the game as the event left it."""
 
-    def __init__(self, game: Game):
+    def __init__(self, game: Engine):
         self.lines: list[LogLine] = []  # a whole game is at most ~1,600 lines
         self.trackingFacade = game.trackingFacade
         # what happened during the setup, before we were listening

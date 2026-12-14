@@ -16,7 +16,7 @@ from whitechapel.env.fsm.state import State
 from whitechapel.env.fsm.turn_phase import TurnPhase
 
 
-class Game:
+class Engine:
     def reset(self, seed: int | None, belief: BeliefSettings | None, mode: GameMode):
         self.ee = EventEmitter()
         self.graphFacade = GraphFacade()

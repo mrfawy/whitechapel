@@ -2,11 +2,11 @@
 
 from whitechapel.api.graph_json import getGraphAsJson
 from whitechapel.api.route_graph import routeGraph
-from whitechapel.env.game import Game
+from whitechapel.env.engine import Engine
 from whitechapel.play.officer_colors import OFFICER_COLORS
 
 
-def getGameState(game: Game, gameId: str) -> dict:
+def getGameState(game: Engine, gameId: str) -> dict:
     """The game's state as the web client reads it. gameId: the game's name for
     the client (its room). Works with the belief off (no `navGraph`, no
     `candidate`) and before the first setup (nobody acts, nothing is placed)."""

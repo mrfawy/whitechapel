@@ -19,7 +19,7 @@ from whitechapel.env.fsm.game_mode import GameMode
 
 
 @dataclass
-class Engine:
+class EngineParts:
     """An event bus, the board, the trackers, the game's generator and the game
     FSM, no game started: a test puts the pieces where it needs them and enters
     a state itself."""
@@ -31,7 +31,7 @@ class Engine:
     fsm: GameFSM
 
     @classmethod
-    def new(cls, mode: GameMode = GameMode.simulated, seed: int = 0) -> "Engine":
+    def new(cls, mode: GameMode = GameMode.simulated, seed: int = 0) -> "EngineParts":
         """The pieces of a fresh game; `seed` seeds its generator (a test drawing
         several setups gives each its own)."""
         ee, gf, rng = EventEmitter(), GraphFacade(), random.Random(seed)

@@ -3,7 +3,7 @@ from whitechapel.env.components.graph.police_location import PoliceLocation
 from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.components.track.belief.police_belief import PoliceBelief
 from whitechapel.env.components.track.public_record_tracker import PublicRecordTracker
-from whitechapel.env.game import Game
+from whitechapel.env.engine import Engine
 
 
 class GameFacts:
@@ -12,7 +12,7 @@ class GameFacts:
     record, the police belief, and Jack and his hideout where the engine
     knows them."""
 
-    def __init__(self, game: Game):
+    def __init__(self, game: Engine):
         self._tf = game.trackingFacade
 
     @property

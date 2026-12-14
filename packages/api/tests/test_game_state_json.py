@@ -1,13 +1,13 @@
 """The game's state as the web client reads it (api/game_state_json.py)."""
 
 from whitechapel.api.game_state_json import getGameState
+from whitechapel.env.engine import Engine
 from whitechapel.env.fsm.game_mode import GameMode
-from whitechapel.env.game import Game
 from whitechapel.play.officer_colors import OFFICER_COLORS
 
 
 def test_the_state_names_the_game_and_where_it_is():
-    game = Game(seed=3)
+    game = Engine(seed=3)
     state = getGameState(game, "room-1")
     jack = game.trackingFacade.getJackLoc()
     assert jack is not None
@@ -26,7 +26,7 @@ def test_the_state_names_the_game_and_where_it_is():
 
 
 def test_the_state_serialises_the_nav_graph():
-    game = Game()
+    game = Engine()
     state = getGameState(game, "room-1")
     ids = {n["id"] for n in state["navGraph"]["nodes"]}
     jack = game.trackingFacade.getJackLoc()
@@ -35,8 +35,8 @@ def test_the_state_serialises_the_nav_graph():
 
 
 def test_the_state_works_without_the_belief_and_before_the_first_setup():
-    state = getGameState(Game(belief=None), "room-1")
+    state = getGameState(Engine(belief=None), "room-1")
     assert state["navGraph"] is None and state["candidate"] == []
-    waiting = getGameState(Game(mode=GameMode.enteredSetup), "room-1")  # nothing placed yet
+    waiting = getGameState(Engine(mode=GameMode.enteredSetup), "room-1")  # nothing placed yet
     assert waiting["turn"] is None  # nobody acts yet
     assert waiting["highlightedSpots"] == [] and waiting["night"]["current"]["police"] == []

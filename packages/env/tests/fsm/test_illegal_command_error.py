@@ -10,6 +10,7 @@ from whitechapel.env.commands.jack_commands import DeclareEscape, MoveJackNormal
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
+from whitechapel.env.engine import Engine
 from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.game_end_state import GameEndState
@@ -17,7 +18,6 @@ from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
-from whitechapel.env.game import Game
 from whitechapel.env.testing.actors import actingActor, activeActor
 
 ENTERED = GameMode.enteredSetup
@@ -25,15 +25,15 @@ REPORTED = GameMode.reportedJack
 JACK = Actor(actorType=ActorType.jack)
 
 
-def act(game: Game, cmd):
+def act(game: Engine, cmd):
     game.fsm.processCmd(cmd, actingActor(game.trackingFacade))
 
 
-def legal(game: Game) -> list:
+def legal(game: Engine) -> list:
     return game.fsm.getAvailableCommands(actingActor(game.trackingFacade))
 
 
-def enterSetup(game: Game):
+def enterSetup(game: Engine):
     hell = game.fsm.currentState
     assert isinstance(hell, Hell)
     act(
@@ -47,9 +47,9 @@ def enterSetup(game: Game):
     )
 
 
-def gameAt(phase: type, mode: GameMode = ENTERED) -> Game:
+def gameAt(phase: type, mode: GameMode = ENTERED) -> Engine:
     """A game with an entered setup, played on until `phase`: Jack moves, the officers stay put."""
-    game = Game(mode=mode)
+    game = Engine(mode=mode)
     enterSetup(game)
     for _ in steps():
         state = game.fsm.currentState
@@ -64,7 +64,7 @@ def gameAt(phase: type, mode: GameMode = ENTERED) -> Game:
     raise AssertionError(f"never reached {phase.__name__}")
 
 
-def refused(game: Game, cmd, actor=None) -> IllegalCommandError:
+def refused(game: Engine, cmd, actor=None) -> IllegalCommandError:
     """Play an illegal command: it raises, with what is legal, and nothing changes."""
     before = (game.fsm.currentState, game.trackingFacade.getActiveActor(), game.trackingFacade.getMove())
     with pytest.raises(IllegalCommandError) as e:
@@ -75,7 +75,7 @@ def refused(game: Game, cmd, actor=None) -> IllegalCommandError:
 
 
 def test_an_illegal_setup_raises_with_what_it_breaks():
-    game = Game(mode=ENTERED)
+    game = Engine(mode=ENTERED)
     hell = game.fsm.currentState
     assert isinstance(hell, Hell)
     setup = NightSetup(police=(), murders=(), timeOfCrime=9)
@@ -84,7 +84,7 @@ def test_an_illegal_setup_raises_with_what_it_breaks():
 
 
 def test_a_move_during_the_setup_raises():
-    game = Game(mode=ENTERED)
+    game = Engine(mode=ENTERED)
     spot = game.graphFacade.getAllSpots()[0]
     assert refused(game, MoveJackNormal(spot), JACK).legal == []
 

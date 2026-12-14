@@ -2,7 +2,7 @@
 
 import pytest
 
-from packages.env.tests.engine import Engine
+from packages.env.tests.engine_parts import EngineParts
 from whitechapel.env.commands.police_commands import PoliceArrest, PoliceSearch
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
@@ -33,7 +33,7 @@ CROSSINGS = ["n11", "n2", "n4", "n8", "n15"]
 
 def cluesPhase(crossings=CROSSINGS, jackPath=("n406",)):
     """Police placed; Jack's path tonight = jackPath (last = current spot)."""
-    engine = Engine.new()
+    engine = EngineParts.new()
     ee, gf, tf, s = engine.ee, engine.gf, engine.tf, engine.fsm
     engine.placeOfficers([gf.crossing(c) for c in crossings])
     emit(ee, NightAdvanced(1))

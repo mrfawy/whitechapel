@@ -3,15 +3,15 @@
 import pytest
 from pymitter import EventEmitter
 
-from packages.env.tests.engine import Engine
+from packages.env.tests.engine_parts import EngineParts
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.tracking_facade import TrackingFacade
 from whitechapel.env.fsm.game_fsm import GameFSM
 
 
 @pytest.fixture
-def engine() -> Engine:
-    return Engine.new()
+def engine() -> EngineParts:
+    return EngineParts.new()
 
 
 @pytest.fixture

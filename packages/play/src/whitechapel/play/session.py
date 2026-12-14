@@ -8,11 +8,11 @@ from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.commands.police_commands import PoliceArrest, PoliceSearch
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
+from whitechapel.env.engine import Engine
 from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.turn_phase import TurnPhase
-from whitechapel.env.game import Game
 from whitechapel.env.rl.encoding import Encoding
 from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.side import Side
@@ -329,7 +329,7 @@ class Session:
 
     def _start(self):
         """A new game from the session's seed, before any command."""
-        self.game = Game(seed=self.seed, mode=self.mode)
+        self.game = Engine(seed=self.seed, mode=self.mode)
         self.facts = GameFacts(self.game)
         self.log = EventLog(self.game)
         self.view = TurnView(self.game, Encoding(self.game.graphFacade))

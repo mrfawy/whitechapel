@@ -172,11 +172,11 @@ def test_the_paths_follow_the_particles(gf):
 
 def play_games(n, seed):
     """Full games through the FSM: greedy Jack (shortest path home), random police."""
-    from whitechapel.env.game import Game
+    from whitechapel.env.engine import Engine
 
     random.seed(seed)  # the test's own choices
     for game in range(n):
-        g = Game(seed=seed + game)
+        g = Engine(seed=seed + game)
         tf = g.trackingFacade
         nightEnds = []
         g.ee.on(

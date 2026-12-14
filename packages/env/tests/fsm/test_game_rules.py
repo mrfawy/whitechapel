@@ -1,4 +1,4 @@
-"""Game rules the phase tests don't pin down on their own (rulebook pages in
+"""Engine rules the phase tests don't pin down on their own (rulebook pages in
 brackets; doc/rl-review.md Appendix A), played through the whole engine with
 an entered setup so every position is known."""
 
@@ -13,6 +13,7 @@ from whitechapel.env.commands.police_commands import MovePolice, PoliceSearch
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.components.track.night_rules import NightRules
+from whitechapel.env.engine import Engine
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.game_events import NightAdvanced
 from whitechapel.env.events.jack_events import JackKilled, JackMoved, JackPlaced, JackSelectedHideout
@@ -23,22 +24,21 @@ from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.fsm.night import Night
-from whitechapel.env.game import Game
 from whitechapel.env.testing.actors import actingActor, activeActor
 
 ENTERED = GameMode.enteredSetup
 REPORTED = GameMode.reportedJack
 
 
-def act(game: Game, cmd):
+def act(game: Engine, cmd):
     game.fsm.processCmd(cmd, actingActor(game.trackingFacade))
 
 
-def options(game: Game) -> list:
+def options(game: Engine) -> list:
     return game.fsm.getAvailableCommands(actingActor(game.trackingFacade))
 
 
-def setupFor(game: Game, timeOfCrime: int = 1) -> NightSetup:
+def setupFor(game: Engine, timeOfCrime: int = 1) -> NightSetup:
     hell = game.fsm.currentState
     assert isinstance(hell, Hell)
     prior = hell.priorPolice()
@@ -51,7 +51,7 @@ def setupFor(game: Game, timeOfCrime: int = 1) -> NightSetup:
     )
 
 
-def stayPut(game: Game):
+def stayPut(game: Engine):
     """Every officer stays where he is."""
     tf = game.trackingFacade
     for _ in steps():
@@ -66,7 +66,7 @@ def stayPut(game: Game):
 
 @pytest.mark.parametrize("timeOfCrime", [1, 2, 3, 4, 5])
 def test_the_time_of_the_crime_gives_jack_15_to_19_moves(timeOfCrime):  # G5 [13]
-    game = Game(mode=ENTERED)
+    game = Engine(mode=ENTERED)
     act(game, setupFor(game, timeOfCrime=timeOfCrime))
     assert game.trackingFacade.movesLeft() == 14 + timeOfCrime
 
@@ -84,7 +84,7 @@ def test_officers_on_every_crossing_around_jack_block_his_normal_moves(engine, e
 
 
 def test_an_officer_moved_out_of_turn_is_refused():  # [16]: officers move in turn
-    game = Game(mode=ENTERED)
+    game = Engine(mode=ENTERED)
     act(game, setupFor(game))
     act(game, next(c for c in options(game) if isinstance(c, MoveJackNormal)))
     tf = game.trackingFacade
@@ -115,7 +115,7 @@ def test_a_clue_is_only_on_tonights_trail(ee, gf, tf):  # [17]: clues are tonigh
 
 
 def test_the_public_record_starts_each_night_afresh_but_keeps_the_crime_scenes():  # [18]
-    game = Game(mode=REPORTED)
+    game = Engine(mode=REPORTED)
     first = setupFor(game)
     act(game, first)
     record = game.trackingFacade.publicRecord

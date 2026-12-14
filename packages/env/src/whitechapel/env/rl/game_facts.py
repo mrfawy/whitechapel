@@ -1,15 +1,15 @@
-"""Game facts the learning code reads, as plain indices. The env's games always
+"""Engine facts the learning code reads, as plain indices. The env's games always
 know them; a mirrored board (play/) may not know Jack's, and before the first
 night nobody is active: then these raise ValueError instead of failing later
 on a None."""
 
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
+from whitechapel.env.engine import Engine
 from whitechapel.env.fsm.state import State
-from whitechapel.env.game import Game
 
 
-def jackSpot(game: Game) -> int:
+def jackSpot(game: Engine) -> int:
     """Jack's spot (its idx)."""
     loc = game.trackingFacade.getJackLoc()
     if loc is None:
@@ -17,7 +17,7 @@ def jackSpot(game: Game) -> int:
     return loc.idx
 
 
-def hideoutSpot(game: Game) -> int:
+def hideoutSpot(game: Engine) -> int:
     """Jack's hideout (its spot idx)."""
     goal = game.trackingFacade.getJackGoal()
     if goal is None:
@@ -25,7 +25,7 @@ def hideoutSpot(game: Game) -> int:
     return goal.idx
 
 
-def activeActor(game: Game) -> Actor:
+def activeActor(game: Engine) -> Actor:
     """Who acts now."""
     actor = game.trackingFacade.getActiveActor()
     if actor is None:
@@ -33,7 +33,7 @@ def activeActor(game: Game) -> Actor:
     return actor
 
 
-def currentState(game: Game) -> State:
+def currentState(game: Engine) -> State:
     """The rules' state the game is in."""
     state = game.fsm.currentState
     if state is None:
@@ -41,7 +41,7 @@ def currentState(game: Game) -> State:
     return state
 
 
-def officerCrossing(game: Game, officer: ActorType) -> int:
+def officerCrossing(game: Engine, officer: ActorType) -> int:
     """Where an officer stands (a crossing idx)."""
     loc = game.trackingFacade.getPoliceLocation(Actor(actorType=officer))
     if loc is None:

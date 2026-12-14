@@ -1,7 +1,7 @@
 from whitechapel.core.observation_keys import ACTION_MASK, OBSERVATION
 from whitechapel.env.commands.command import Command
 from whitechapel.env.components.track.actor_type import ActorType
-from whitechapel.env.game import Game
+from whitechapel.env.engine import Engine
 from whitechapel.env.rl.encoding import Encoding
 from whitechapel.env.rl.game_facts import activeActor, currentState
 from whitechapel.env.rl.side import Side
@@ -13,7 +13,7 @@ class TurnView:
     (env/rl/env.py) reads its game through one, and so does a play session, so
     a policy plays and suggests exactly as in training (policies/game_view.py)."""
 
-    def __init__(self, game: Game, encoding: Encoding):
+    def __init__(self, game: Engine, encoding: Encoding):
         self.game = game
         self.encoding = encoding
 

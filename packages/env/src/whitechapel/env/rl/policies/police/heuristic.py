@@ -36,17 +36,17 @@ class HeuristicPolice(ScriptedPolicy[GameView]):
         rng.shuffle(legal)  # random among equals
 
         def ofKind(kind: PoliceActionKind) -> list[int]:
-            return [a for a in legal if enc.policeActionKind(a) == kind]
+            return [a for a in legal if enc.police.kind(a) == kind]
 
         def beliefAt(a: int) -> float:
-            return belief[enc.policeTarget(a)]
+            return belief[enc.police.target(a)]
 
         moves = ofKind(PoliceActionKind.move)
         if moves:
             active = activeActor(env.game).actorType
             before = OFFICERS[: OFFICERS.index(active)] if active in OFFICERS else []
             covered = {s for officer in before for s in cs[officerCrossing(env.game, officer)]}
-            return max(moves, key=lambda a: sum(belief[s] for s in cs[enc.policeTarget(a)] if s not in covered))
+            return max(moves, key=lambda a: sum(belief[s] for s in cs[enc.police.target(a)] if s not in covered))
 
         arrests = ofKind(PoliceActionKind.arrest)
         if arrests:
@@ -56,5 +56,5 @@ class HeuristicPolice(ScriptedPolicy[GameView]):
         searches = ofKind(PoliceActionKind.search)
         if searches:
             visited = bt.visitedShare()
-            return max(searches, key=lambda a: visited[enc.policeTarget(a)])
+            return max(searches, key=lambda a: visited[enc.police.target(a)])
         return max(arrests, key=beliefAt) if arrests else legal[0]

@@ -4,8 +4,8 @@ Actions point at board nodes; everything illegal is masked out.
   Jack   (3S + 2): normal(spot) | alley(spot) | coach(spot) | declare | don't declare
   Police (C + 2S): move(crossing) | search(spot) | arrest(spot)
 with S spots (195) and C crossings (234), indexed by `JackLocation.idx` and
-`PoliceLocation.idx`. Read and make action indices with Encoding's decoders and
-encoders (jackMoveKind, policeTarget, ...), never by index arithmetic.
+`PoliceLocation.idx`. Read and make action indices with each side's actions
+(`encoding.jack`, `encoding.police`: rl/actions/), never by index arithmetic.
 
 Observations are per-node feature tables plus global features, ready for a plain
 network (flatten) or a graph network (one row per node). All values are in [0, 1].
@@ -28,12 +28,6 @@ from gymnasium import spaces
 
 from whitechapel.core.observation_keys import ACTION_MASK, OBSERVATION, PRIVILEGED
 from whitechapel.env.commands.command import Command
-from whitechapel.env.commands.jack_commands import (
-    DeclareEscape,
-    JackMove,
-    SkipDeclare,
-)
-from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
@@ -44,13 +38,12 @@ from whitechapel.env.components.track.nights import LAST_NIGHT, MOST_ALLEY_MOVES
 from whitechapel.env.components.track.tracking_facade import TrackingFacade
 from whitechapel.env.fsm.turn_phase import TurnPhase
 from whitechapel.env.game import Game
+from whitechapel.env.rl.actions.jack_actions import JackActions
+from whitechapel.env.rl.actions.police_actions import PoliceActions
+from whitechapel.env.rl.actions.side_actions import SideActions
 from whitechapel.env.rl.game_facts import activeActor, hideoutSpot
-from whitechapel.env.rl.police_action_kind import PoliceActionKind
 from whitechapel.env.rl.side import Side
 
-# Jack's move actions: one block of S per kind, in this order
-JACK_MOVE_KINDS = (MoveKind.normal, MoveKind.alley, MoveKind.coach)
-# the police's turn: moving the officers, then each officer's first clue action, then searching on
 # the police's part of the turn, each a one-hot column (its name in POLICE_GLOBALS)
 POLICE_PHASES = {
     TurnPhase.policeMove: "move",
@@ -117,10 +110,8 @@ class Encoding:
         self.gf = gf
         self.S = len(gf.getAllSpots())
         self.C = len(gf.getAllCrossings())
-        jackMoves = len(JACK_MOVE_KINDS) * self.S
-        self.nJack = jackMoves + 2
-        self.nPolice = self.C + 2 * self.S
-        self.DECLARE, self.SKIP = jackMoves, jackMoves + 1
+        self.jack = JackActions(self.S)
+        self.police = PoliceActions(self.S, self.C)
         self.red = np.zeros(self.S, np.float32)
         self.red[[s.idx for s in gf.getRedSpots()]] = 1
         self.yellow = np.zeros(self.C, np.float32)
@@ -128,75 +119,17 @@ class Encoding:
         d = loadBoard().spotDistances.astype(np.float32)  # spot-to-spot path lengths
         self.distance = d / loadBoard().longestPath  # in [0, 1]
 
-    # ---------- actions ----------
+    # ---------- actions: each side's, looked up here ----------
 
-    def jackAction(self, cmd: Command) -> int:
-        """A Jack command's action index."""
-        if isinstance(cmd, DeclareEscape):
-            return self.DECLARE
-        if isinstance(cmd, SkipDeclare):
-            return self.SKIP
-        if isinstance(cmd, JackMove):
-            return self.jackMove(cmd.kind, cmd.to.idx)
-        raise ValueError(f"{cmd} is not one of Jack's commands")
-
-    def policeAction(self, cmd: Command) -> int:
-        """A police command's action index."""
-        if isinstance(cmd, MovePolice):
-            return self.policeMove(cmd.to.idx)
-        if isinstance(cmd, PoliceSearch):
-            return self.policeSearch(cmd.at.idx)
-        if isinstance(cmd, PoliceArrest):
-            return self.policeArrest(cmd.at.idx)
-        raise ValueError(f"{cmd} is not one of the police's commands")
-
-    # Jack: kind-major blocks of S move actions, then declare and stay silent
-
-    def jackMove(self, kind: MoveKind, spot: int) -> int:
-        """The action moving Jack to `spot` (an idx) by `kind`."""
-        return JACK_MOVE_KINDS.index(kind) * self.S + spot
-
-    def isJackMove(self, action: int) -> bool:
-        """A move (not declaring or staying silent)."""
-        return action < self.DECLARE
-
-    def jackMoveKind(self, action: int) -> MoveKind:
-        """How a move action moves Jack."""
-        return JACK_MOVE_KINDS[action // self.S]
-
-    def jackMoveSpot(self, action: int) -> int:
-        """Where a move action takes Jack (a spot idx)."""
-        return action % self.S
-
-    # Police: C move actions, then S search and S arrest actions
-
-    def policeMove(self, crossing: int) -> int:
-        return crossing
-
-    def policeSearch(self, spot: int) -> int:
-        return self.C + spot
-
-    def policeArrest(self, spot: int) -> int:
-        return self.C + self.S + spot
-
-    def policeActionKind(self, action: int) -> PoliceActionKind:
-        if action < self.C:
-            return PoliceActionKind.move
-        return PoliceActionKind.search if action < self.C + self.S else PoliceActionKind.arrest
-
-    def policeTarget(self, action: int) -> int:
-        """The crossing idx a move goes to, or the spot idx searched or arrested at."""
-        kind = self.policeActionKind(action)
-        if kind == PoliceActionKind.move:
-            return action
-        return action - self.C - (0 if kind == PoliceActionKind.search else self.S)
+    def actions(self, side: Side) -> SideActions:
+        return self.jack if side == Side.jack else self.police
 
     def legalActions(self, agent: Side, cmds: list[Command]) -> dict[int, Command]:
-        encode = self.jackAction if agent == Side.jack else self.policeAction
+        encode = self.actions(agent).encode
         return {encode(c): c for c in cmds}
 
     def mask(self, agent: Side, legal: Collection[int]) -> np.ndarray:
-        m = np.zeros(self.nJack if agent == Side.jack else self.nPolice, np.int8)
+        m = np.zeros(self.actions(agent).size, np.int8)
         m[list(legal)] = 1
         return m
 
@@ -213,7 +146,7 @@ class Encoding:
                 "crossings": box(self.C, len(JACK_CROSSING_FEATURES)),
                 "globals": box(len(JACK_GLOBALS)),
             }
-            n = self.nJack
+            n = self.jack.size
         else:
             obs = {
                 "spots": box(self.S, len(POLICE_SPOT_FEATURES)),
@@ -221,7 +154,7 @@ class Encoding:
                 "globals": box(len(POLICE_GLOBALS)),
                 PRIVILEGED: spaces.Dict({k: box(self.S) for k in PRIVILEGED_FIELDS}),
             }
-            n = self.nPolice
+            n = self.police.size
         return spaces.Dict(
             {
                 OBSERVATION: spaces.Dict(obs),
@@ -230,7 +163,7 @@ class Encoding:
         )
 
     def actionSpace(self, agent: Side) -> spaces.Discrete:
-        return spaces.Discrete(self.nJack if agent == Side.jack else self.nPolice)
+        return spaces.Discrete(self.actions(agent).size)
 
     # ---------- observations ----------
 

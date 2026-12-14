@@ -20,16 +20,18 @@ from whitechapel.core.graph_head import GraphHead
 from whitechapel.core.graph_spec import GraphSpec
 from whitechapel.core.node_type import NodeType
 from whitechapel.env.components.graph.graph_facade import GraphFacade
-from whitechapel.env.rl.encoding import JACK_MOVE_KINDS, PRIVILEGED_FIELDS
+from whitechapel.env.rl.actions.jack_actions import JACK_DECISIONS, JACK_MOVE_KINDS
+from whitechapel.env.rl.actions.police_actions import POLICE_SPOT_ACTIONS
+from whitechapel.env.rl.encoding import PRIVILEGED_FIELDS
 from whitechapel.env.rl.side import Side
 
 # the names are in trained weights (spotIn, crossingHead, ...): never renamed
 NODE_TYPES = (NodeType("spot", "spots"), NodeType("crossing", "crossings"))
 HEADS = {
     Side.jack: (GraphHead("spot", len(JACK_MOVE_KINDS)),),
-    Side.police: (GraphHead("crossing", 1), GraphHead("spot", 2)),
+    Side.police: (GraphHead("crossing", 1), GraphHead("spot", len(POLICE_SPOT_ACTIONS))),
 }
-GLOBAL_ACTIONS = {Side.jack: 2, Side.police: 0}  # Jack declares or stays silent
+GLOBAL_ACTIONS = {Side.jack: len(JACK_DECISIONS), Side.police: 0}  # Jack declares or stays silent
 
 
 @cache

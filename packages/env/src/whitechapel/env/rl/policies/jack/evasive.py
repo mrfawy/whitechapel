@@ -27,9 +27,9 @@ class EvasiveJack(ScriptedPolicy[GameView]):
     def act(self, env: GameView, rng: random.Random) -> int:
         legal = env.legalActions()
         enc, tf = env.encoding, env.game.trackingFacade
-        if enc.DECLARE in legal:
-            return enc.DECLARE
-        moves = [a for a in legal if enc.isJackMove(a)]
+        if enc.jack.declare in legal:
+            return enc.jack.declare
+        moves = [a for a in legal if enc.jack.isMove(a)]
         if not moves:
             return rng.choice(legal)
         dist = loadBoard().spotDistances
@@ -40,16 +40,16 @@ class EvasiveJack(ScriptedPolicy[GameView]):
         def danger(spot: int) -> int:  # spot-steps to the nearest officer, capped
             return min(min((int(dist[spot, s]) for s in near), default=self.dangerCap), self.dangerCap)
 
-        inTime = [a for a in moves if dist[enc.jackMoveSpot(a), home] <= left] or moves
+        inTime = [a for a in moves if dist[enc.jack.moveSpot(a), home] <= left] or moves
         if danger(here) > 0 and not tf.coachInProgress():
             # tokens only when cornered
-            inTime = [a for a in inTime if enc.jackMoveKind(a) == MoveKind.normal] or inTime
+            inTime = [a for a in inTime if enc.jack.moveKind(a) == MoveKind.normal] or inTime
         slack = max(left - int(dist[here, home]), 0)
         w = 1 + 4 / (1 + slack)  # head home harder as the spare moves run out
         clues = {loc.idx for loc in tf.publicRecord.cluesTonight}
 
         def score(a: int) -> float:
-            to, token = enc.jackMoveSpot(a), enc.jackMoveKind(a) != MoveKind.normal
+            to, token = enc.jack.moveSpot(a), enc.jack.moveKind(a) != MoveKind.normal
             return danger(to) - w * dist[to, home] - self.cluePenalty * (to in clues) - self.tokenPenalty * token
 
         rng.shuffle(inTime)  # random among equals

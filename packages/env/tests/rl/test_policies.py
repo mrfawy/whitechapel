@@ -127,14 +127,14 @@ def test_evasive_jack_keeps_his_hideout_reachable():
         nonlocal dist
         tf, enc = env.game.trackingFacade, env.encoding
         dist = dist if dist is not None else loadBoard().spotDistances
-        legal = [a for a in env.legalActions() if enc.isJackMove(a)]
+        legal = [a for a in env.legalActions() if enc.jack.isMove(a)]
         a = makePolicy(Side.jack, "evasive").act(env, random.Random(0))
-        if not enc.isJackMove(a) or not legal:
+        if not enc.jack.isMove(a) or not legal:
             return
         left = tf.movesLeft() - 1
         home = tf.getJackGoal().idx
-        if any(dist[enc.jackMoveSpot(b), home] <= left for b in legal):
-            assert dist[enc.jackMoveSpot(a), home] <= left
+        if any(dist[enc.jack.moveSpot(b), home] <= left for b in legal):
+            assert dist[enc.jack.moveSpot(a), home] <= left
 
     for seed in range(5):
         play(makePolicy(Side.jack, "evasive"), makePolicy(Side.police, "random"), seed, onJackTurn=check)
@@ -170,8 +170,8 @@ def test_the_cheater_plays_legal_whole_games_and_never_arrests_an_empty_spot():
         if side != Side.police:
             return
         action = cheater.act(env, random.Random(0))  # its choice here, as it will make it
-        if env.encoding.policeActionKind(action) == PoliceActionKind.arrest:
-            arrests.append(env.encoding.policeTarget(action) == jackSpot(env.game))
+        if env.encoding.police.kind(action) == PoliceActionKind.arrest:
+            arrests.append(env.encoding.police.target(action) == jackSpot(env.game))
 
     cheater = makePolicy(Side.police, "cheater")
     for seed in range(3):  # the env refuses an illegal action

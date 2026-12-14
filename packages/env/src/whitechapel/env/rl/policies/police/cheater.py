@@ -34,25 +34,25 @@ class CheaterPolice(ScriptedPolicy[GameView]):
         rng.shuffle(legal)  # random among equals
         jackLoc, goal = tf.getJackLoc(), tf.getJackGoal()
         if jackLoc is None or goal is None:  # before Jack has chosen: no knowledge to use
-            return next((a for a in legal if enc.policeActionKind(a) != PoliceActionKind.arrest), legal[0])
+            return next((a for a in legal if enc.police.kind(a) != PoliceActionKind.arrest), legal[0])
         jack, home = jackLoc.idx, goal.idx
         dist = loadBoard().spotDistances
 
         def ofKind(kind: PoliceActionKind) -> list[int]:
-            return [a for a in legal if enc.policeActionKind(a) == kind]
+            return [a for a in legal if enc.police.kind(a) == kind]
 
         moves = ofKind(PoliceActionKind.move)
         if moves:
             post = self._post(env, jack, home)
             toSpot = loadBoard().crossingDistances
-            return min(moves, key=lambda a: toSpot[enc.policeTarget(a), post])
-        arrests = [a for a in ofKind(PoliceActionKind.arrest) if enc.policeTarget(a) == jack]
+            return min(moves, key=lambda a: toSpot[enc.police.target(a), post])
+        arrests = [a for a in ofKind(PoliceActionKind.arrest) if enc.police.target(a) == jack]
         if arrests:
             return arrests[0]
         searches = ofKind(PoliceActionKind.search)
         if searches:
-            return min(searches, key=lambda a: dist[enc.policeTarget(a), jack])
-        return next((a for a in legal if enc.policeActionKind(a) != PoliceActionKind.arrest), legal[0])
+            return min(searches, key=lambda a: dist[enc.police.target(a), jack])
+        return next((a for a in legal if enc.police.kind(a) != PoliceActionKind.arrest), legal[0])
 
     @staticmethod
     def _post(env: GameView, jack: int, home: int) -> int:

@@ -23,9 +23,9 @@ class WanderJack(ScriptedPolicy[GameView]):
     def act(self, env: GameView, rng: random.Random) -> int:
         legal = env.legalActions()
         enc = env.encoding
-        if enc.DECLARE in legal:
-            return enc.DECLARE
-        normal = [a for a in legal if enc.isJackMove(a) and enc.jackMoveKind(a) == MoveKind.normal]
+        if enc.jack.declare in legal:
+            return enc.jack.declare
+        normal = [a for a in legal if enc.jack.isMove(a) and enc.jack.moveKind(a) == MoveKind.normal]
         if not normal:
             return ShortestPathJack().act(env, rng)
         here, home = jackSpot(env.game), hideoutSpot(env.game)

@@ -4,6 +4,8 @@ from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.models import Player, PlayerKind
 from whitechapel.train.league.registry import Registry
 
+PICKS_SHOWN = 5  # the mains listed per side for deployment
+
 
 def standings(registry: Registry, sides: tuple[Side, Side]) -> str:
     """The population, best first per side: each player's rating (its win rate
@@ -37,12 +39,12 @@ def _population(side: Side, members: list[Player], table: MetaGame | None) -> li
 
 
 def _deploymentPick(registry: Registry, side: Side) -> list[str]:
-    """The side's best five mains for deployment, best worst case first; nothing before its first main."""
+    """The side's best PICKS_SHOWN mains for deployment, best worst case first; nothing before its first main."""
     scores = deploymentScores(registry, side)
     if not scores:
         return []
     header = f"{side.value} deployment pick (worst case against every opponent played):   worst  average  opponents"
     return [header] + [
         f"  {s.worstCase:6.0%}  {s.average:6.0%}  {s.opponents:4d}  {s.player.name}  {s.player.path}"
-        for s in scores[:5]
+        for s in scores[:PICKS_SHOWN]
     ]

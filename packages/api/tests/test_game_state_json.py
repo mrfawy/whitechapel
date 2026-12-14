@@ -1,7 +1,7 @@
 """The game's state as the web client reads it (api/game_state_json.py)."""
 
 from whitechapel.api.game_state_json import getGameState
-from whitechapel.env.fsm.game_options import GameOptions
+from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.game import Game
 from whitechapel.play.officer_colors import OFFICER_COLORS
 
@@ -37,6 +37,6 @@ def test_the_state_serialises_the_nav_graph():
 def test_the_state_works_without_the_belief_and_before_the_first_setup():
     state = getGameState(Game(belief=None), "room-1")
     assert state["navGraph"] is None and state["candidate"] == []
-    waiting = getGameState(Game(options=GameOptions(setupEntered=True)), "room-1")  # nothing placed yet
+    waiting = getGameState(Game(mode=GameMode.enteredSetup), "room-1")  # nothing placed yet
     assert waiting["turn"] is None  # nobody acts yet
     assert waiting["highlightedSpots"] == [] and waiting["night"]["current"]["police"] == []

@@ -82,7 +82,6 @@ ignore = [
 [tool.ruff.lint.flake8-bugbear]
 # frozen dataclasses: safe as default arguments
 extend-immutable-calls = [
-    "whitechapel.env.fsm.game_options.GameOptions",
     "whitechapel.agents.networks.network_spec.NetworkSpec",
     "whitechapel.agents.networks.NetworkSpec",
     "whitechapel.agents.networks.gnn.graph_shape.GraphShape",

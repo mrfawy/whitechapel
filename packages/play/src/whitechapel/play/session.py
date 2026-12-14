@@ -11,7 +11,7 @@ from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.game_end import GameEnd
-from whitechapel.env.fsm.game_options import GameOptions
+from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.game import Game
@@ -38,7 +38,7 @@ class Session:
       suggestions (`suggest`).
     - A **mirrored** seat is played outside the tool; the person at the tool
       enters its public moves (`play`). A mirrored Jack's position stays unknown
-      (`GameOptions.jackReported`), and with any mirrored seat each night's setup
+      (`GameMode.reportedJack`), and with any mirrored seat each night's setup
       is entered too (`setup`), as it happens at the physical board.
 
     The modes are seat pairs: `watch` (policy vs policy), `assistPolice` (human
@@ -80,8 +80,7 @@ class Session:
                 raise ValueError(f"a mirrored seat is played outside the tool: no policy ({side.value})")
             if policy is not None and policy.side != side:
                 raise ValueError(f"{policy} doesn't play {side.value}")
-        mirrored = Seat.mirrored in self.seats.values()
-        self.gameOptions = GameOptions(setupEntered=mirrored, jackReported=self.seats[Side.jack] == Seat.mirrored)
+        self.mode = _modeOf(self.seats)
         # a seed always, even when none is given: the belief tracker draws from it, and undo replays the game
         self.seed = seed if seed is not None else random.randrange(2**31)
         self.history: list[Command] = []  # the commands played, in order (the setups included)
@@ -346,7 +345,7 @@ class Session:
 
     def _start(self):
         """A new game from the session's seed, before any command."""
-        self.game = Game(seed=self.seed, options=self.gameOptions)
+        self.game = Game(seed=self.seed, mode=self.mode)
         self.facts = GameFacts(self.game)
         self.log = EventLog(self.game)
         self.view = TurnView(self.game, Encoding(self.game.graphFacade))
@@ -362,3 +361,13 @@ class Session:
         # a setup has no actor of its own (nobody is active before night 1's)
         self.game.fsm.processCmd(command, Actor(actorType=self.actor or ActorType.jack))
         self.history.append(command)
+
+
+def _modeOf(seats: dict[Side, Seat]) -> GameMode:
+    """How a session's game is driven: a mirrored Jack is reported, and any
+    mirrored seat means the nights' setups are entered from the board."""
+    if seats[Side.jack] == Seat.mirrored:
+        return GameMode.reportedJack
+    if Seat.mirrored in seats.values():
+        return GameMode.enteredSetup
+    return GameMode.simulated

@@ -10,7 +10,7 @@ from whitechapel.env.events.jack_events import JackSelectedHideout
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_end_state import GameEndState
-from whitechapel.env.fsm.game_options import GameOptions
+from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.night_phase import NightPhase
@@ -38,13 +38,13 @@ def jackGoesHome(game: Game):
 
 @pytest.mark.parametrize("night", range(4))
 def test_each_night_gets_its_tokens_from_the_table(ee, gf, tf, night):
-    tonight = NightStart(ee, tf, gf, night, GameOptions()).night
+    tonight = NightStart(ee, tf, gf, night, GameMode.simulated).night
     assert tonight.number == night and tonight.rules == NIGHTS[night]
     assert tonight.rules.doubleEvent == (night == 2)
 
 
 def test_a_night_start_goes_straight_on_to_the_setup(ee, gf, tf, fsm):
-    fsm.switchToState(NightStart(ee, tf, gf, 1, GameOptions(setupEntered=True)))
+    fsm.switchToState(NightStart(ee, tf, gf, 1, GameMode.enteredSetup))
     assert tf.getNight() == 1 and isinstance(fsm.currentState, Hell)
 
 
@@ -98,5 +98,5 @@ def test_nothing_comes_after_the_end():
     end = game.fsm.gameEnd(GameEnd.jackArrested)
     game.fsm.switchToState(end)
     with pytest.raises(RuntimeError, match="the game is over"):
-        game.fsm.switchToState(NightStart(game.ee, game.trackingFacade, game.graphFacade, 1, GameOptions()))
+        game.fsm.switchToState(NightStart(game.ee, game.trackingFacade, game.graphFacade, 1, GameMode.simulated))
     assert game.fsm.currentState is end

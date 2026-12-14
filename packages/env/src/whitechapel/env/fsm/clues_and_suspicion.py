@@ -34,7 +34,7 @@ class CluesAndSuspicion(NightPhase):
         are left.
     An officer with no adjacent spots has nothing to decide and is skipped.
 
-    With a reported Jack (`GameOptions.jackReported`) the engine doesn't know his
+    With a reported Jack (`GameMode.reportedJack`) the engine doesn't know his
     trail, so each search and arrest carries its result, as told at the board
     (`PoliceSearch.clue`, `PoliceArrest.arrested`).
     """
@@ -90,7 +90,7 @@ class CluesAndSuspicion(NightPhase):
         if not isinstance(cmd, (PoliceSearch, PoliceArrest)) or cmd not in legal:
             raise IllegalCommandError(cmd, legal)
 
-        reported = self.night.options.jackReported
+        reported = self.night.mode.jackReported
         if reported and (cmd.clue if isinstance(cmd, PoliceSearch) else cmd.arrested) is None:
             raise IllegalCommandError(cmd, legal, "it needs its result: Jack is reported, so the engine can't tell")
         if isinstance(cmd, PoliceArrest):

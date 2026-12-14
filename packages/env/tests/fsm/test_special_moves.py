@@ -17,7 +17,7 @@ from whitechapel.env.events.game_events import NightAdvanced
 from whitechapel.env.events.jack_events import JackKilled, JackPlaced, JackSelectedHideout
 from whitechapel.env.events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
-from whitechapel.env.fsm.game_options import GameOptions
+from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.night import Night
@@ -48,7 +48,7 @@ def of(cmds: list[Command], kind: type[C]) -> list[C]:
 def test_tokens_per_night_follow_the_rulebook(ee, gf, tf):
     expected = {0: (3, 2), 1: (2, 2), 2: (2, 1), 3: (1, 1)}
     for night, (coach, alley) in expected.items():
-        rules = NightStart(ee, tf, gf, night, GameOptions()).night.rules
+        rules = NightStart(ee, tf, gf, night, GameMode.simulated).night.rules
         assert (rules.coachMoves, rules.alleyMoves) == (coach, alley)
         assert rules.doubleEvent == (night == 2)
 

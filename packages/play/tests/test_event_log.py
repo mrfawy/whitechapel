@@ -3,7 +3,7 @@
 from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.commands.jack_commands import ReportJackEscape
 from whitechapel.env.components.track.actor_type import ActorType
-from whitechapel.env.fsm.game_options import GameOptions
+from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.game import Game
 from whitechapel.env.testing.actors import actingActor, activeActor
@@ -12,7 +12,7 @@ from whitechapel.play.log_line import LogLine
 
 
 def test_jacks_escape_is_logged_before_the_next_night():
-    game = Game(options=GameOptions(setupEntered=True, jackReported=True))
+    game = Game(mode=GameMode.reportedJack)
     log = EventLog(game)
     hell = game.fsm.currentState
     assert isinstance(hell, Hell)

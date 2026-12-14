@@ -15,7 +15,7 @@ from whitechapel.env.components.track.tracking_facade import TrackingFacade
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.police_events import PolicePlaced
 from whitechapel.env.fsm.game_fsm import GameFSM
-from whitechapel.env.fsm.game_options import GameOptions
+from whitechapel.env.fsm.game_mode import GameMode
 
 
 @dataclass
@@ -31,12 +31,12 @@ class Engine:
     fsm: GameFSM
 
     @classmethod
-    def new(cls, options: GameOptions = GameOptions(), seed: int = 0) -> "Engine":
+    def new(cls, mode: GameMode = GameMode.simulated, seed: int = 0) -> "Engine":
         """The pieces of a fresh game; `seed` seeds its generator (a test drawing
         several setups gives each its own)."""
         ee, gf, rng = EventEmitter(), GraphFacade(), random.Random(seed)
         tf = TrackingFacade(ee, gf, seed=None, belief=BeliefSettings())
-        return cls(ee, gf, tf, rng, GameFSM(ee, tf, gf, options, rng))
+        return cls(ee, gf, tf, rng, GameFSM(ee, tf, gf, mode, rng))
 
     def placeOfficers(self, crossings: list[PoliceLocation]):
         """Officers 1, 2, ... on these crossings, in order."""

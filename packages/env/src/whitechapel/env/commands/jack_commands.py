@@ -48,7 +48,7 @@ class SkipDeclare(Command):
 
 @dataclass
 class ReportJackMove(Command):
-    """A reported Jack (GameOptions.jackReported) made a move of this kind; where
+    """A reported Jack (GameMode.reportedJack) made a move of this kind; where
     to stays unknown. A coach is one report for both legs."""
 
     kind: MoveKind

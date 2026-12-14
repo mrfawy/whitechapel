@@ -9,9 +9,6 @@ from whitechapel.env.commands.jack_commands import (
     MoveJackAlley,
     MoveJackCoach,
     MoveJackNormal,
-    ReportJackEscape,
-    ReportJackMove,
-    ReportJackStuck,
     SkipDeclare,
 )
 from whitechapel.env.components.graph.graph_facade import GraphFacade
@@ -45,11 +42,7 @@ class EscapeTheNight(NightPhase):
     anything). A special move onto the hideout can't be declared (G6). Running out
     of moves without declaring loses, right after the last move (p. 18).
 
-    A reported Jack (`GameOptions.jackReported`: played outside the engine, his
-    position unknown) instead reports what the police see: a normal, alley or
-    coach move (`ReportJackMove`; a coach is one report for both legs), a normal
-    move with his escape declared (`ReportJackEscape`), or that he can't move
-    (`ReportJackStuck`). The same events follow, without a destination.
+    A reported Jack's turn is ReportedEscapeTheNight's.
     """
 
     def __init__(
@@ -68,9 +61,8 @@ class EscapeTheNight(NightPhase):
         emit(self.ee, ActorActivated(ActorType.jack))
         cmds = self.getAvailableCommands(Actor(actorType=ActorType.jack))
         self.highlight(cmds)
-        # Jack's turn starts with no legal move: he loses (rulebook p. 15); a
-        # reported Jack says so himself (ReportJackStuck)
-        if not cmds and not self.night.options.jackReported:
+        # Jack's turn starts with no legal move: he loses (rulebook p. 15)
+        if not cmds:
             emit(self.ee, JackHasNoValidMoves())
             return Transition.jackStuck
         return None
@@ -86,8 +78,6 @@ class EscapeTheNight(NightPhase):
         """Jack's legal moves. A pure query: never changes the game (S1)."""
         if actor != self.trackingFacade.getActiveActor():
             return []
-        if self.night.options.jackReported:
-            return self.reports()
         if self.declarePending:
             return [DeclareEscape(), SkipDeclare()]
         loc = self.trackingFacade.getJackLoc()
@@ -108,39 +98,9 @@ class EscapeTheNight(NightPhase):
             cmds += [MoveJackCoach(v) for v in gf.coachFirstLegs(loc)]
         return cmds
 
-    def reports(self) -> list[Command]:
-        """What a reported Jack can be seen doing this turn."""
-        tf = self.trackingFacade
-        cmds: list[Command] = [ReportJackMove(MoveKind.normal), ReportJackEscape()]
-        if tf.tokens().canTakeAlley:
-            cmds.append(ReportJackMove(MoveKind.alley))
-        if tf.tokens().canTakeCoach:
-            cmds.append(ReportJackMove(MoveKind.coach))
-        return cmds + [ReportJackStuck()]
-
-    def processReport(self, cmd: Command) -> Transition | None:
-        legal = self.reports()
-        if cmd not in legal:
-            raise IllegalCommandError(cmd, legal)
-        match cmd:
-            case ReportJackStuck():
-                emit(self.ee, JackHasNoValidMoves())
-                return Transition.jackStuck
-            case ReportJackEscape():
-                self.move(None, MoveKind.normal)
-                emit(self.ee, JackArrivedHideout(at=None))
-                return Transition.nightOver
-            case ReportJackMove(kind=kind):
-                for leg in range(2 if kind == MoveKind.coach else 1):  # a coach: one report, both legs
-                    self.move(None, kind, secondCoachLeg=leg == 1)
-                return self.endTurn()
-        return None
-
     def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
         if actor != self.trackingFacade.getActiveActor():
             raise IllegalCommandError(cmd, [], f"it is not {actor.actorType.value}'s turn")
-        if self.night.options.jackReported:
-            return self.processReport(cmd)
         legal = self.getAvailableCommands(actor)
         if cmd not in legal:
             raise IllegalCommandError(cmd, legal)

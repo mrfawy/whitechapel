@@ -1,4 +1,4 @@
-"""Driving the engine from a physical board (doc/rl-review.md R12, GameOptions):
+"""Driving the engine from a physical board (doc/rl-review.md R12, GameMode):
 an entered setup, and a reported Jack whose position the engine never knows."""
 
 import random
@@ -17,15 +17,15 @@ from whitechapel.env.events.jack_events import JackMoved
 from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.game_end import GameEnd
-from whitechapel.env.fsm.game_options import GameOptions
+from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.game import Game
 from whitechapel.env.testing.actors import actingActor, activeActor
 
-ENTERED = GameOptions(setupEntered=True)
-REPORTED = GameOptions(setupEntered=True, jackReported=True)
+ENTERED = GameMode.enteredSetup
+REPORTED = GameMode.reportedJack
 
 
 def act(game: Game, cmd):
@@ -55,7 +55,7 @@ def playPoliceTurn(game: Game, clue: bool = False):
         if not (isinstance(game.fsm.currentState, CluesAndSuspicion)):
             break
         cmd = next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if isinstance(c, PoliceSearch))
-        if game.options.jackReported:
+        if game.mode.jackReported:
             cmd.clue = clue
         act(game, cmd)
 
@@ -64,14 +64,14 @@ def playPoliceTurn(game: Game, clue: bool = False):
 
 
 def test_an_entered_setup_waits_for_the_nights_setup():
-    game = Game(options=ENTERED)
+    game = Game(mode=ENTERED)
     assert isinstance(game.fsm.currentState, Hell)
     assert game.trackingFacade.getJackGoal() is None and not game.trackingFacade.getAllPoliceLocations()
 
 
 def test_a_legal_setup_places_everything_as_entered():
     random.seed(0)
-    game = Game(options=ENTERED)
+    game = Game(mode=ENTERED)
     setup = setupFor(game, timeOfCrime=2)
     act(game, setup)
     tf = game.trackingFacade
@@ -112,7 +112,7 @@ def test_a_legal_setup_places_everything_as_entered():
     ],
 )
 def test_an_illegal_setup_is_refused(breakIt, message):
-    game = Game(options=ENTERED)
+    game = Game(mode=ENTERED)
     setup = setupFor(game)
     breakIt(setup, game)
     hell = game.fsm.currentState
@@ -126,7 +126,7 @@ def test_an_illegal_setup_is_refused(breakIt, message):
 
 def test_later_nights_keep_the_officers_near_last_nights_crossings():  # G7
     random.seed(1)
-    game = Game(options=ENTERED)
+    game = Game(mode=ENTERED)
     act(game, setupFor(game))
     tf = game.trackingFacade
     goal = present(tf.getJackGoal())
@@ -148,13 +148,15 @@ def test_later_nights_keep_the_officers_near_last_nights_crossings():  # G7
 # ---------- a reported Jack ----------
 
 
-def test_a_reported_jack_needs_an_entered_setup():
-    with pytest.raises(ValueError, match="entered setup"):
-        Game(options=GameOptions(jackReported=True))
+def test_a_reported_jack_comes_with_an_entered_setup():
+    # his hideout and murder spot aren't drawn: the mode has no reported Jack without one
+    assert GameMode.reportedJack.setupEntered and GameMode.reportedJack.jackReported
+    assert GameMode.enteredSetup.setupEntered and not GameMode.enteredSetup.jackReported
+    assert not GameMode.simulated.setupEntered
 
 
 def test_a_reported_jacks_setup_has_no_hideout():
-    game = Game(options=REPORTED)
+    game = Game(mode=REPORTED)
     hell = game.fsm.currentState
     assert isinstance(hell, Hell)
     assert not hell.needsHideout()
@@ -164,7 +166,7 @@ def test_a_reported_jacks_setup_has_no_hideout():
 
 
 def test_a_reported_jack_reports_his_move_kinds():
-    game = Game(options=REPORTED)
+    game = Game(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
     cmds = game.fsm.getAvailableCommands(activeActor(game.trackingFacade))
     kinds = {(type(c).__name__, getattr(c, "kind", None)) for c in cmds}
@@ -178,7 +180,7 @@ def test_a_reported_jack_reports_his_move_kinds():
 
 
 def test_a_reported_move_uses_a_move_and_hides_jack():
-    game = Game(options=REPORTED)
+    game = Game(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
     tf = game.trackingFacade
     left = tf.movesLeft()
@@ -189,7 +191,7 @@ def test_a_reported_move_uses_a_move_and_hides_jack():
 
 
 def test_a_reported_coach_is_two_legs_and_one_token():
-    game = Game(options=REPORTED)
+    game = Game(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
     tf = game.trackingFacade
     left, coaches = tf.movesLeft(), tf.tokens().coach
@@ -199,7 +201,7 @@ def test_a_reported_coach_is_two_legs_and_one_token():
 
 
 def test_the_belief_follows_a_reported_jack():
-    game = Game(seed=4, options=REPORTED)
+    game = Game(seed=4, mode=REPORTED)
     setup = setupFor(game, hideout=False)
     act(game, setup)
     tf = game.trackingFacade
@@ -213,7 +215,7 @@ def test_the_belief_follows_a_reported_jack():
 
 
 def test_searches_and_arrests_take_the_reported_result():
-    game = Game(options=REPORTED)
+    game = Game(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
     tf = game.trackingFacade
     act(game, ReportJackMove(MoveKind.normal))
@@ -235,7 +237,7 @@ def test_searches_and_arrests_take_the_reported_result():
 
 
 def test_a_reported_arrest_ends_the_game():
-    game = Game(options=REPORTED)
+    game = Game(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
     tf = game.trackingFacade
     act(game, ReportJackMove(MoveKind.normal))
@@ -251,14 +253,14 @@ def test_a_reported_arrest_ends_the_game():
 
 
 def test_a_reported_escape_ends_the_night_and_waits_for_the_next_setup():
-    game = Game(options=REPORTED)
+    game = Game(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
     act(game, ReportJackEscape())
     assert isinstance(game.fsm.currentState, Hell) and game.trackingFacade.getNight() == 1
 
 
 def test_a_whole_reported_game_reaches_jacks_win():
-    game = Game(options=REPORTED)
+    game = Game(mode=REPORTED)
     for night in range(4):
         act(game, setupFor(game, hideout=False))
         if night == 2:  # the double event: the police act first
@@ -270,7 +272,7 @@ def test_a_whole_reported_game_reaches_jacks_win():
 
 
 def test_a_stuck_reported_jack_loses():
-    game = Game(options=REPORTED)
+    game = Game(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
     act(game, ReportJackStuck())
     assert game.end() is GameEnd.jackStuck
@@ -279,7 +281,7 @@ def test_a_stuck_reported_jack_loses():
 def test_the_police_observation_works_without_knowing_jack():
     from whitechapel.env.rl.encoding import Encoding
 
-    game = Game(options=REPORTED)
+    game = Game(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
     act(game, ReportJackMove(MoveKind.normal))
     obs = Encoding(game.graphFacade).policeObservation(game)

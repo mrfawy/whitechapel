@@ -108,11 +108,11 @@ def test_a_policy_seat_needs_a_policy_and_a_mirrored_one_has_none():
 def test_the_seats_choose_how_the_engine_runs():
     assert not Session.watch(
         makePolicy(GAME, Side.jack, "evasive"), makePolicy(GAME, Side.police, "heuristic"), seed=1
-    ).game.options.setupEntered
+    ).game.mode.setupEntered
     police = Session.assistPolice()
-    assert police.game.options.setupEntered and police.game.options.jackReported and not police.jackKnown
+    assert police.game.mode.setupEntered and police.game.mode.jackReported and not police.jackKnown
     jack = Session.assistJack()
-    assert jack.game.options.setupEntered and not jack.game.options.jackReported and jack.jackKnown
+    assert jack.game.mode.setupEntered and not jack.game.mode.jackReported and jack.jackKnown
 
 
 # ---------- watch ----------

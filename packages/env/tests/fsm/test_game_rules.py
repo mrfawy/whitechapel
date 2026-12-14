@@ -17,7 +17,7 @@ from whitechapel.env.events.game_events import NightAdvanced
 from whitechapel.env.events.jack_events import JackKilled, JackMoved, JackPlaced, JackSelectedHideout
 from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
-from whitechapel.env.fsm.game_options import GameOptions
+from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
@@ -25,8 +25,8 @@ from whitechapel.env.fsm.night import Night
 from whitechapel.env.game import Game
 from whitechapel.env.testing.actors import actingActor, activeActor
 
-ENTERED = GameOptions(setupEntered=True)
-REPORTED = GameOptions(setupEntered=True, jackReported=True)
+ENTERED = GameMode.enteredSetup
+REPORTED = GameMode.reportedJack
 
 
 def act(game: Game, cmd):
@@ -65,7 +65,7 @@ def stayPut(game: Game):
 
 @pytest.mark.parametrize("timeOfCrime", [1, 2, 3, 4, 5])
 def test_the_time_of_the_crime_gives_jack_15_to_19_moves(timeOfCrime):  # G5 [13]
-    game = Game(options=ENTERED)
+    game = Game(mode=ENTERED)
     act(game, setupFor(game, timeOfCrime))
     assert game.trackingFacade.movesLeft() == 14 + timeOfCrime
 
@@ -89,7 +89,7 @@ def test_officers_on_every_crossing_around_jack_block_his_normal_moves(engine, e
 
 
 def test_an_officer_moved_out_of_turn_is_refused():  # [16]: officers move in turn
-    game = Game(options=ENTERED)
+    game = Game(mode=ENTERED)
     act(game, setupFor(game))
     act(game, next(c for c in options(game) if isinstance(c, MoveJackNormal)))
     tf = game.trackingFacade
@@ -120,7 +120,7 @@ def test_a_clue_is_only_on_tonights_trail(ee, gf, tf):  # [17]: clues are tonigh
 
 
 def test_the_public_record_starts_each_night_afresh_but_keeps_the_crime_scenes():  # [18]
-    game = Game(options=REPORTED)
+    game = Game(mode=REPORTED)
     first = setupFor(game)
     act(game, first)
     record = game.trackingFacade.publicRecord

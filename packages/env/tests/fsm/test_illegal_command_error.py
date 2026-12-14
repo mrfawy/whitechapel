@@ -13,15 +13,15 @@ from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.fsm.clues_and_suspicion import CluesAndSuspicion
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.game_end_state import GameEndState
-from whitechapel.env.fsm.game_options import GameOptions
+from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.game import Game
 from whitechapel.env.testing.actors import actingActor, activeActor
 
-ENTERED = GameOptions(setupEntered=True)
-REPORTED = GameOptions(setupEntered=True, jackReported=True)
+ENTERED = GameMode.enteredSetup
+REPORTED = GameMode.reportedJack
 JACK = Actor(actorType=ActorType.jack)
 
 
@@ -47,9 +47,9 @@ def enterSetup(game: Game):
     )
 
 
-def gameAt(phase: type, options: GameOptions = ENTERED) -> Game:
+def gameAt(phase: type, mode: GameMode = ENTERED) -> Game:
     """A game with an entered setup, played on until `phase`: Jack moves, the officers stay put."""
-    game = Game(options=options)
+    game = Game(mode=mode)
     enterSetup(game)
     for _ in steps():
         state = game.fsm.currentState
@@ -75,7 +75,7 @@ def refused(game: Game, cmd, actor=None) -> IllegalCommandError:
 
 
 def test_an_illegal_setup_raises_with_what_it_breaks():
-    game = Game(options=ENTERED)
+    game = Game(mode=ENTERED)
     hell = game.fsm.currentState
     assert isinstance(hell, Hell)
     setup = NightSetup(police=(), murders=(), timeOfCrime=9)
@@ -84,7 +84,7 @@ def test_an_illegal_setup_raises_with_what_it_breaks():
 
 
 def test_a_move_during_the_setup_raises():
-    game = Game(options=ENTERED)
+    game = Game(mode=ENTERED)
     spot = game.graphFacade.getAllSpots()[0]
     assert refused(game, MoveJackNormal(spot), JACK).legal == []
 

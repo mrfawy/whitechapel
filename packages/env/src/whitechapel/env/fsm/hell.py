@@ -31,7 +31,7 @@ class Hell(NightPhase):
 
     For training it's drawn at random from the game's own generator (G5, G7),
     Jack's hideout included on night 1. With an entered setup
-    (`GameOptions.setupEntered`, a physical board mirrored) the state waits for a
+    (`GameMode.setupEntered`, a physical board mirrored) the state waits for a
     `NightSetup` command, checked against the same rules (`setupErrors`). Both
     are a `NightSetup`, and both end in `apply`, which emits its events.
     """
@@ -49,7 +49,7 @@ class Hell(NightPhase):
 
     def onEntry(self) -> Transition | None:
         log.info("the night's setup")
-        if self.night.options.setupEntered:
+        if self.night.mode.setupEntered:
             return None  # wait for the night's NightSetup
         return self.apply(self.randomSetup())
 
@@ -85,7 +85,7 @@ class Hell(NightPhase):
         return prior + [y for y in yellow if y not in prior]
 
     def needsHideout(self) -> bool:
-        return self.night.number == FIRST_NIGHT and not self.night.options.jackReported
+        return self.night.number == FIRST_NIGHT and not self.night.mode.jackReported
 
     def hideouts(self) -> list[JackLocation]:
         """The spots Jack may choose his hideout from (when the setup needs it)."""

@@ -11,12 +11,13 @@ from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.fsm import FSM
 from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_end_state import GameEndState
-from whitechapel.env.fsm.game_options import GameOptions
+from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_phase import NightPhase
 from whitechapel.env.fsm.night_start import NightStart
+from whitechapel.env.fsm.reported_escape_the_night import ReportedEscapeTheNight
 from whitechapel.env.fsm.state import State
 from whitechapel.env.fsm.transition import Transition
 
@@ -37,19 +38,21 @@ class GameFSM(FSM):
         ee: EventEmitter,
         trackingFacade: TrackingFacade,
         graphFacade: GraphFacade,
-        options: GameOptions,
+        mode: GameMode,
         rng: random.Random,
     ):
         super().__init__()
         self.ee = ee
         self.trackingFacade = trackingFacade
         self.graphFacade = graphFacade
-        self.options = options
-        # the phases within a night, each made from the night's rules (its Night)
+        self.mode = mode
+        # the phases within a night, each made from the night's rules (its Night); a
+        # reported Jack's turn is his own
+        escape = ReportedEscapeTheNight if mode.jackReported else EscapeTheNight
         shared = (ee, trackingFacade, graphFacade)
         self.nightPhases: dict[Transition, Callable[[Night], NightPhase]] = {
             Transition.hell: partial(Hell, *shared, rng=rng),
-            Transition.escapeTheNight: partial(EscapeTheNight, *shared),
+            Transition.escapeTheNight: partial(escape, *shared),
             Transition.huntingTheMonster: partial(HuntingTheMonster, *shared),
             Transition.cluesAndSuspicion: partial(CluesAndSuspicion, *shared),
         }
@@ -74,7 +77,7 @@ class GameFSM(FSM):
         return self.nightPhases[transition](night.night)
 
     def nightStart(self, night: int) -> NightStart:
-        return NightStart(self.ee, self.trackingFacade, self.graphFacade, night, self.options)
+        return NightStart(self.ee, self.trackingFacade, self.graphFacade, night, self.mode)
 
     def gameEnd(self, end: GameEnd) -> GameEndState:
         return GameEndState(self.ee, self.trackingFacade, self.graphFacade, end)

@@ -95,6 +95,7 @@ head-width = 128
 | `[jack.actor]`, `[police.actor]` | gnn, 3 layers, 64 wide | the warm-up's new actors, each side its own shape |
 | `[jack.critic]`, `[police.critic]` | the actor's | the warm-up's new critics |
 | `[jack]`, `[police]`: `teacher` | none | what the side's new network copies in the warm-up; a league that makes its warm-up needs both |
+| `[jack]`, `[police]`: `teacher-rounds` | 1 | rounds the warm-up copies the teacher: 1 from its own games; each round after it from the new network's own games, which the teacher labels (DAgger, [imitation learning](imitation-learning.md)) |
 | `[jack]`, `[police]`: `pool` | none | the side's fixed pool, in the population from the league's start |
 | `[jack]`, `[police]`: `benchmark` | none | what the side is measured against and never plays |
 | `[jack]`, `[police]`: `base` | the warm-up's | the side's base network, where every learner starts; set only without a `curriculum` |
@@ -102,12 +103,15 @@ head-width = 128
 | `generations` | 0 (forever) | the league's length: it stops once this many are done, and a resumed league runs only the ones it lacks |
 | `[jack]`, `[police]`: `main-budget` | 150,000 | decisions per main's training run, each side its own |
 | `[jack]`, `[police]`: `exploiter-budget` | 50,000 | decisions per exploiter's training run, each side its own |
-| `learning-rate` | 3e-4 | PPO's step size in every run |
+| `[jack.ppo]`, `[police.ppo]` | PPO's defaults | each side's PPO settings in its runs: `learning-rate` (3e-4), `gae-lambda` (0.95), `collect-steps` (2048) and `buffer` (4096, at least `collect-steps`), `clip`, `entropy`, ... (`make league ARGS=--help` lists them) |
 
 **Each side's roles:** every role names policies the same way: a scripted policy by the name it is registered under (`make train ARGS=--help` lists them; registered doesn't mean used, as with the random bots), or a checkpoint `.pt`.
 - **`teacher`:** the warm-up copies it, from its games against the other side's pool. A warm-up is made once: a teacher changed later changes nothing, so a new teacher needs a new `curriculum` name.
+- **`teacher-rounds`:** with more than 1, the warm-up copies the teacher in rounds (DAgger): after the first round, from its own games, the new network plays its own games and the teacher says what it would do in each of its positions. That is what a teacher that sees what the side can't needs (the cheater): its own games show positions only it reaches, and its moves there give away what it knows ([imitation learning](imitation-learning.md)).
 - **`pool`:** in the population when the league starts, and never pruned. It is the other side's first opponents, the yardstick the other side's mains are measured against (the strength plots), and the lower line of the side's bounds plot. A running league keeps the population it started with.
-- **`benchmark`:** never a player, so it can know what the side can't. It plays every player of the other side once (`pool-games` games each), and is the upper line of the side's bounds plot. It can be set or changed at any time.
+- **`benchmark`:** never a player, so it can know what the side can't (the same bot may be a side's `teacher`: the warm-up is not a game the league counts). It plays every player of the other side once (`pool-games` games each), and is the upper line of the side's bounds plot. It can be set or changed at any time.
+
+**Each side's PPO settings:** the two sides' games can need different ones. A police game is about 290 decisions with one outcome at its end, a Jack game about 33, so 2048 decisions an update are about 62 Jack games but only 7 police games: a side with long games wants more decisions an update (`collect-steps`, and `buffer` with it) and a `gae-lambda` nearer 1, so the outcome reaches its early decisions.
 
 **Each side's budgets:** both sides get the same by default. A side whose task is harder can get more. A budget of 0 freezes a side: `[jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
 
@@ -247,6 +251,7 @@ Separate from leagues: a network selection compares candidate networks for both 
 - `name`: its folder, `training/network_selections/<name>/`. The same name resumes it; other candidates need a new name.
 - `[jack.actor]` and `[police.actor]`: the candidates, every combination of the values listed (`layers = [2, 3]` with `hidden = [64, 128]` is 4 candidates), with the keys of `league.toml`'s tables. `[jack.critic]` and `[police.critic]` list critic values the same way and multiply the candidates; a critic key left out takes each candidate's actor value.
 - `[jack]`, `[police]`: each side's `teacher`, which its candidates copy in the warm-up, and its `pool`, which the other side's teacher plays while it is copied (as in a league).
+- `[jack.ppo]`, `[police.ppo]`: each side's PPO settings in its candidates' runs (as in a league).
 - `games`: per pairing of the payoff matrix. `budget`: decisions every candidate still in trains each round. `epsilon`: the share of each side's opponent mix spread evenly over its candidates.
 - `finalists` and `drop-after`: a candidate clearly behind its side's best `drop-after` rounds in a row is dropped, down to `finalists` a side.
 - `max-rounds`, `stable-below` and `stable-rounds`: when the rounds end. `seed`: the master seed.

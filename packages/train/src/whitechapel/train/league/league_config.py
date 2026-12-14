@@ -5,7 +5,6 @@ from whitechapel.core.option import option
 from whitechapel.core.side import Side
 from whitechapel.train import paths
 from whitechapel.train.league.league_side import LeagueSide
-from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.side_roles import SideRoles
 from whitechapel.train.train_config import TrainConfig
 
@@ -29,7 +28,6 @@ class LeagueConfig:
     envs: int = option(default=TrainConfig.envs, helpText="worker processes per training run")
     parallelRuns: int = option(default=2, helpText="training runs at a time (the two mains, then the exploiters)")
     trainEval: int = option(default=100, helpText="games per evaluation inside a training run")
-    learningRate: float = option(default=PPOConfig.learningRate, helpText="PPO's step size in every training run")
     evalGames: int = option(default=20, helpText="games per evaluation match (the meta-game table)")
     supportGames: int = option(
         default=60,
@@ -50,7 +48,7 @@ class LeagueConfig:
         helpText="only a network outside the Nash mix now and at the start of this many generations is pruned",
     )
     seed: int = option(default=0, helpText="base seed")
-    # each side's table, by side value: its roles, budgets and base network (train/league/league_side.py)
+    # each side's table, by side value: its roles, budgets, base network and PPO settings (train/league/league_side.py)
     sides: dict[str, LeagueSide] = field(default_factory=dict)
     # a main's opponents: shares of games (a group with nobody in it gives its share to the others)
     selfPlayShare: float = option(

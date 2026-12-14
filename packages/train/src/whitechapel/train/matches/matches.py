@@ -3,8 +3,6 @@
 import functools
 from collections.abc import Iterator
 
-import torch
-
 from whitechapel.agents import makePolicy
 from whitechapel.core.game import Game
 from whitechapel.core.observation_keys import EPISODE_END
@@ -12,7 +10,7 @@ from whitechapel.core.play_episode import playEpisode
 from whitechapel.core.policy import Policy
 from whitechapel.train.matches.match_job import MatchJob
 from whitechapel.train.tally import Tally
-from whitechapel.train.workers import inWorkers
+from whitechapel.train.workers import inWorkers, oneThread
 
 
 def play(game: Game, first: Policy, second: Policy, games: int, seed: int) -> Tally:
@@ -43,8 +41,4 @@ def playJobs(game: Game, jobs: list[MatchJob], workers: int) -> Iterator[tuple[M
     minute each against a network that reads the belief), and the matches are
     independent, with fixed seeds, so they play in parallel with the same
     results as one by one (train/workers.py). Each worker runs PyTorch on one thread."""
-    yield from inWorkers(functools.partial(playJob, game), jobs, workers, _oneThread)
-
-
-def _oneThread():
-    torch.set_num_threads(1)
+    yield from inWorkers(functools.partial(playJob, game), jobs, workers, oneThread)

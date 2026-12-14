@@ -45,6 +45,7 @@ from whitechapel.train.league.progress_plots import writeReport
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.standings import standings
 from whitechapel.train.network_options import addNetworkOptions, networkSpecOf
+from whitechapel.train.ppo_options import addSidePpoOptions, sidePpoOf
 from whitechapel.train.side_roles import SideRoles
 
 log = logging.getLogger(__name__)
@@ -70,8 +71,8 @@ def main(argv: list[str] | None = None) -> None:
 
 def commandParser(game: Game) -> argparse.ArgumentParser:
     """The league command's options: what to do, the league's settings, and a
-    table per side the game declares (its roles, budgets, base network and the
-    warm-up's new network)."""
+    table per side the game declares (its roles, budgets, base network, PPO
+    settings and the warm-up's new network)."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
     p.add_argument(
@@ -97,6 +98,7 @@ def commandParser(game: Game) -> argparse.ArgumentParser:
     for side in game.sides:
         addOptions(p, LeagueSide, prefix=side.value, side=side.value, opponent=side.opponent.value)
         addOptions(p, SideRoles, prefix=side.value, side=side.value, opponent=side.opponent.value)
+        addSidePpoOptions(p, side)
         addNetworkOptions(p, f"the warm-up's new {side.value} player's", prefix=side.value)
     return p
 
@@ -119,7 +121,7 @@ def leagueConfigOf(game: Game, args: argparse.Namespace, parser: argparse.Argume
 def sideOf(args: argparse.Namespace, side: Side) -> LeagueSide:
     """The side's table, from its options (--<side>-...)."""
     roles = SideRoles(**optionsOf(SideRoles, args, prefix=side.value))
-    return LeagueSide(roles=roles, **optionsOf(LeagueSide, args, prefix=side.value))
+    return LeagueSide(roles=roles, ppo=sidePpoOf(args, side), **optionsOf(LeagueSide, args, prefix=side.value))
 
 
 def runLeague(game: Game, config: LeagueConfig, args: argparse.Namespace, networks: dict[Side, NetworkSpec]) -> None:

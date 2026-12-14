@@ -129,6 +129,12 @@ def test_a_side_copies_its_teacher_from_its_games_against_the_other_sides_pool()
     assert chaser.opponents == ("greedy", "training/leagues/fast1/deploy/runner.pt")
     recording = GAME.warmUp(ToySide.chaser)  # how much the game says to record
     assert (chaser.decisions, chaser.keep) == (recording.decisions, recording.keep)
+    assert chaser.rounds == 1  # from the teacher's own games (behavioural cloning)
+
+
+def test_a_teacher_that_sees_more_is_copied_over_its_rounds_on_the_new_networks_own_games():
+    roles = {"runner": SideRoles(pool=("greedy",)), "chaser": SideRoles(teacher="oracle", teacherRounds=4)}
+    assert warmUpStage(GAME, ToySide.chaser, roles).rounds == 4
 
 
 def test_a_warm_up_needs_the_sides_teacher_and_the_other_sides_pool():

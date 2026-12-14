@@ -10,12 +10,14 @@ from whitechapel.env.rl.side import Side
 
 @POLICIES.register(Side.police, "cheater")
 class CheaterPolice(ScriptedPolice):
-    """A benchmark, never a player: police that know what the police can't,
-    Jack's spot and his hideout. A league names it as the police's benchmark
-    (never in their pool): the upper line its police are measured against, how
-    far play from the belief is from play with near-perfect knowledge. It breaks
-    the rule that a policy reads only what its side knows, which is why it only
-    measures.
+    """Never a player: police that know what the police can't, Jack's spot
+    and his hideout. A league names it as the police's benchmark (never in
+    their pool): the upper line its police are measured against, how far play
+    from the belief is from play with near-perfect knowledge. A warm-up may name
+    it as the police's teacher, copied in rounds on the new network's own
+    positions (DAgger, doc/imitation-learning.md). It breaks the rule that a
+    policy reads only what its side knows, which is why it only measures and
+    teaches.
 
     Move: officers in order, each to the legal crossing nearest its post on
     Jack's shortest way home: the first officer's post is Jack's spot, the last

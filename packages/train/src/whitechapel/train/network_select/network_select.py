@@ -26,7 +26,6 @@ from whitechapel.train.network_select.round_record import RoundRecord
 from whitechapel.train.network_select.selection_workers import SelectionWorkers
 from whitechapel.train.network_select.training_record import TrainingRecord
 from whitechapel.train.policy_maker import PolicyMaker
-from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.run_job import RunJob
 from whitechapel.train.train_config import TrainConfig
 
@@ -192,7 +191,7 @@ class NetworkSelect:
             seed=config.trainSeed(number, candidate),
             rewards=self.game.defaultRewards(),  # on the run's record
             init=last.checkpoints[candidate.id],
-            ppo=PPOConfig(learningRate=config.learningRate),
+            ppo=config.ppoOf(candidate.side),
         )
 
     def evaluate(self, number: int, checkpoints: dict[str, str], history: list[RoundRecord]) -> RoundRecord:

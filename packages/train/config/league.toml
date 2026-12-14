@@ -22,6 +22,10 @@ envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room
 # make train ARGS=--help lists them), or a checkpoint .pt.
 #   teacher    what the side's new network copies in the warm-up, from the teacher's games against
 #              the other side's pool. Used when the warm-up is made; a made warm-up is kept.
+#   teacher-rounds  how many rounds it copies the teacher (1 unless set): the first from the
+#              teacher's own games, each after it from the new network's own games, which the
+#              teacher labels (DAgger, doc/imitation-learning.md): for a teacher that sees what the
+#              side can't, such as the cheater.
 #   pool       the side's fixed pool: in the population from the league's start and never pruned.
 #              The other side's first opponents, the yardstick its mains are measured against (the
 #              strength plots), and the lower line of this side's bounds plot. Set when the league
@@ -32,6 +36,9 @@ envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room
 # (exploiter-budget). 0 trains nothing: the side's runs, evaluations and snapshots go on, its
 # weights never change. A side's base network (base) is the warm-up's unless set here, without a
 # curriculum.
+# Each side's PPO settings are its [<side>.ppo] table (learning-rate, gae-lambda, collect-steps,
+# buffer, ...; PPO's defaults unless set): a side with long games and one outcome at their end
+# wants more decisions an update and a gae-lambda nearer 1 (doc/training-manual.md, section 3).
 #
 # fast3's teachers and pools as it started: fast1's picks teach, and join the bots in the pools.
 # From the rest of generation 6 on, Jack's budgets are 0: after 5 generations Jack learned and the

@@ -1,4 +1,5 @@
-"""Imitation of the sensible bots (train/imitation/, doc/rl-review.md R6.6)."""
+"""Imitation (train/imitation/, doc/rl-review.md R6.6, doc/imitation-learning.md):
+behavioural cloning from the teacher's games, and DAgger's rounds on the network's own."""
 
 import numpy as np
 import pytest
@@ -6,16 +7,29 @@ import pytest
 from packages.train.tests.league.helpers import saveCheckpoint
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
+from whitechapel.toy.cell_feature import CellFeature
 from whitechapel.toy.toy import GAME
+from whitechapel.toy.toy_board import DISTANCES
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.imitation import imitate
-from whitechapel.train.imitation.demonstrations import Demonstrations, discountedReturns
+from whitechapel.train.imitation.demonstrations import Demonstrations
+from whitechapel.train.imitation.game_recorder import discountedReturns
 from whitechapel.train.imitation.imitation_result import ImitationResult
 from whitechapel.train.imitation.imitation_stage import ImitationStage
 from whitechapel.train.imitation.imitation_task import ImitationTask
+from whitechapel.train.imitation.recording_plan import RecordingPlan
 from whitechapel.train.imitation.shared_demonstrations import SharedDemonstrations
+from whitechapel.train.imitation.student import agreement
 
 SMALL = NetworkSpec.of(hidden=8, layers=1)
+
+
+def plan(
+    side: ToySide, teacher: str, opponents: tuple[str, ...], *, player: str | None = None, **values
+) -> RecordingPlan:
+    """A recording of `teacher` (or `player`, labelled by the teacher): keep 1, seed 1, gamma 0.99 unless given."""
+    settings = {"keep": 1.0, "gamma": 0.99, "seed": 1} | values
+    return RecordingPlan(side, teacher, player or teacher, opponents, **settings)
 
 
 def test_a_decisions_return_is_its_reward_and_the_discounted_ones_after_it():
@@ -24,44 +38,66 @@ def test_a_decisions_return_is_its_reward_and_the_discounted_ones_after_it():
 
 
 def test_the_recording_holds_the_teachers_legal_moves_and_is_the_same_for_a_seed():
-    demos = Demonstrations.record(
-        GAME, ToySide.chaser, ImitationStage("recording", "greedy", ("greedy",), decisions=60, keep=0.5), 1, 0.95
-    )
-    assert len(demos) == 60
+    recording = plan(ToySide.chaser, "greedy", ("greedy",), keep=0.5, gamma=0.95)
+    demos = Demonstrations.record(GAME, recording, 60)
+    assert len(demos) == 60 and not demos.ownGames.any()  # the teacher's own games
     masks = demos.leaves[("action_mask",)]
     assert all(masks[i, a] == 1 for i, a in enumerate(demos.actions))  # every recorded move was legal
     assert any(leaf[:2] == ("observation", "privileged") for leaf in demos.leaves)  # the critic's hidden truth
     assert all(array.dtype == np.float16 for array in demos.leaves.values())
-    again = Demonstrations.record(
-        GAME, ToySide.chaser, ImitationStage("recording", "greedy", ("greedy",), decisions=60, keep=0.5), 1, 0.95
-    )
+    again = Demonstrations.record(GAME, recording, 60)
     assert np.array_equal(demos.actions, again.actions) and np.array_equal(demos.returns, again.returns)
+
+
+def test_the_recording_is_the_same_however_many_workers_play_it():
+    recording = plan(ToySide.chaser, "greedy", ("greedy", "random"), keep=0.5)
+    alone, together = Demonstrations.record(GAME, recording, 80), Demonstrations.record(GAME, recording, 80, workers=2)
+    assert np.array_equal(alone.actions, together.actions) and np.array_equal(alone.returns, together.returns)
+    assert all(np.array_equal(alone.leaves[leaf], together.leaves[leaf]) for leaf in alone.leaves)
+
+
+def test_in_the_networks_own_games_the_labels_are_the_teachers_answers_on_its_positions():
+    # a random chaser plays; the oracle (it goes straight for the runner) says what it would do
+    demos = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",), player="random"), 60)
+    assert demos.ownGames.all()
+    cells, masks = demos.leaves[("observation", "cells")], demos.leaves[("action_mask",)]
+    for row, label in enumerate(demos.actions):
+        runner = int(np.argmax(cells[row, :, CellFeature.other]))
+        legal = np.flatnonzero(masks[row])
+        assert DISTANCES[label][runner] == min(DISTANCES[move][runner] for move in legal)
 
 
 def test_an_imported_network_can_be_the_teacher_and_an_opponent(tmp_path):
     teacher = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "chaser.pt", ToySide.chaser))
     opponent = str(saveCheckpoint(tmp_path / "fast1" / "deploy" / "runner.pt", ToySide.runner))
-    demos = Demonstrations.record(
-        GAME, ToySide.chaser, ImitationStage("recording", teacher, ("greedy", opponent), 40, keep=0.5), 2, 0.95
-    )
+    demos = Demonstrations.record(GAME, plan(ToySide.chaser, teacher, ("greedy", opponent), keep=0.5, seed=2), 40)
     masks = demos.leaves[("action_mask",)]
     assert len(demos) == 40 and all(masks[i, a] == 1 for i, a in enumerate(demos.actions))
 
 
 def test_a_winning_teachers_moves_carry_the_win_in_their_returns():
     # the greedy runner gets home against a random chaser: every move's return holds the discounted +1
-    demos = Demonstrations.record(GAME, ToySide.runner, ImitationStage("recording", "greedy", ("random",), 8), 3, 0.99)
+    demos = Demonstrations.record(GAME, plan(ToySide.runner, "greedy", ("random",), seed=3), 8)
     assert all(r > 0.5 for r in demos.returns)
 
 
+def test_the_critic_learns_from_the_networks_own_games_once_there_are_any():
+    teachers = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",)), 20)
+    own = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",), player="random", seed=9), 30)
+    assert teachers.judged.all()  # nothing else to learn from
+    both = teachers + own
+    assert len(both) == 50 and np.array_equal(both.judged, np.r_[np.zeros(20, bool), np.ones(30, bool)])
+
+
 def test_split_and_batches_cover_every_decision_once():
-    demos = Demonstrations.record(GAME, ToySide.runner, ImitationStage("recording", "greedy", ("random",), 40), 2, 0.99)
+    demos = Demonstrations.record(GAME, plan(ToySide.runner, "greedy", ("random",), seed=2), 40)
     training, holdout = demos.split(0.25, seed=0)
     assert (len(training), len(holdout)) == (30, 10)
-    seen = [len(actions) for _, actions, _ in training.batches(8, np.random.default_rng(0))]
+    seen = [len(labels) for _, labels, _, _ in training.batches(8, np.random.default_rng(0))]
     assert seen == [8, 8, 8, 6]
-    observations, actions, returns = next(holdout.batches(4))
+    observations, _, _, judged = next(holdout.batches(4))
     assert observations["observation"]["cells"].dtype == np.float32 and observations["action_mask"].shape[0] == 4
+    assert judged.all()
 
 
 def test_imitation_trains_a_new_network_towards_the_teachers_moves(tmp_path):
@@ -71,12 +107,29 @@ def test_imitation_trains_a_new_network_towards_the_teachers_moves(tmp_path):
     result = imitate.run(GAME, ImitationTask(stage, ToySide.runner, network, 5), out)
     trained = Checkpoint.load(out)
     assert trained.side == "runner" and trained.network == network and trained.meta["stage"] == "imitate-greedy"
-    fresh = Demonstrations.record(
-        GAME, ToySide.runner, ImitationStage("recording", "greedy", ("greedy",), 200), 777, 0.99
-    )
+    fresh = Demonstrations.record(GAME, plan(ToySide.runner, "greedy", ("greedy",), seed=777), 200)
     untrained = Checkpoint.new(GAME, ToySide.runner, network, {}).player(GAME)
-    assert imitate.agreement(trained.player(GAME), fresh) > imitate.agreement(untrained, fresh) + 0.2
+    assert agreement(trained.player(GAME), fresh) > agreement(untrained, fresh) + 0.2
     assert 0.0 <= result.rate <= 1.0 and 0.0 <= result.teacherRate <= 1.0 and result.agreement > 0.3
+
+
+@pytest.mark.slow  # three rounds of recording and training
+def test_dagger_rounds_train_on_the_networks_own_positions_too(tmp_path):
+    stage = ImitationStage("imitate-oracle", "oracle", ("greedy",), decisions=400, epochs=12, evalGames=2, rounds=3)
+    out = tmp_path / "chaser" / "imitate-oracle.pt"
+    network = NetworkSpec.of(hidden=32, layers=2)
+    result = imitate.run(GAME, ImitationTask(stage, ToySide.chaser, network, 5), out)
+    trained = Checkpoint.load(out)
+    assert trained.meta["rounds"] == 3 and trained.meta["decisions"] == 3 * 400  # each round's decisions, all kept
+    # judged on the network's own positions: the oracle's answers there
+    own = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",), player=str(out), seed=555), 200)
+    untrained = Checkpoint.new(GAME, ToySide.chaser, network, {}).player(GAME)
+    assert agreement(trained.player(GAME), own) > agreement(untrained, own) + 0.2 and result.agreement > 0.8
+
+
+def test_an_imitation_has_at_least_one_round():
+    with pytest.raises(ValueError, match="at least one round"):
+        ImitationStage("none", "greedy", ("greedy",), 10, rounds=0)
 
 
 def test_an_imitation_passes_at_its_share_of_the_teachers_rate():
@@ -89,7 +142,7 @@ def test_networks_compared_copy_the_same_recording_made_once(tmp_path):
 
     def record(game, stage, side, seed):
         recorded.append((stage.name, side, seed))
-        return Demonstrations({}, np.zeros(0, dtype=np.int64), np.zeros(0))
+        return Demonstrations({}, np.zeros(0, dtype=np.int64), np.zeros(0), np.zeros(0, dtype=bool))
 
     def learn(game, task, out, demonstrations):
         learned.append((task.network.name, demonstrations))

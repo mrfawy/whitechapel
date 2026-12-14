@@ -14,6 +14,7 @@ from whitechapel.train.league.league_side import LeagueSide
 from whitechapel.train.league.models import PlayerKind
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.standings import standings
+from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.side_roles import SideRoles
 from whitechapel.train.testing.league_cli import recordLeagueRuns, recordWarmUps
 
@@ -92,6 +93,18 @@ def test_cli_sets_each_sides_budgets_and_defaults_them_to_the_same(tmp_path, mon
 
     assert budgetsOf(chasers) == [(0, 0), (150_000, 50_000)]
     assert budgetsOf(even) == [(150_000, 50_000)] * 2
+
+
+def test_cli_sets_each_sides_ppo_settings_from_a_config_files_side_table(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    runs = []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    file = tmp_path / "league.toml"
+    file.write_text('name = "sides"\n[chaser.ppo]\ngae-lambda = 0.99\ncollect-steps = 16384\nbuffer = 16384\n')
+    main(["--config", str(file), "--runner-ppo-learning-rate", "1e-4"])
+    [(config, _)] = runs
+    assert config.side(ToySide.chaser).ppo == PPOConfig(gaeLambda=0.99, collectSteps=16384, buffer=16384)
+    assert config.side(ToySide.runner).ppo == PPOConfig(learningRate=1e-4)
 
 
 def test_a_budget_is_never_negative():

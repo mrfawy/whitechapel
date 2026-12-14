@@ -1,30 +1,31 @@
-"""Imitation, the warm-up's way to a network (doc/rl-review.md R6.6): a new
-network copies a sensible bot, or an earlier league's imported main, from its
-recorded games, then the league's
-reinforcement learning improves on it. AlphaStar starts its agents the same
-way, from a network trained on human games.
+"""Imitation, the warm-up's way to a network (doc/rl-review.md R6.6,
+doc/imitation-learning.md): a new network copies a teacher (a sensible bot, an
+earlier league's imported main, or a privileged bot that sees what the side
+can't), then the league's reinforcement learning improves on it. AlphaStar
+starts its agents the same way, from a network trained on human games.
 
-The actor learns the teacher's moves (cross-entropy over the legal moves), and
-the critic the returns of the teacher's games, so that the first PPO updates
-judge moves by a sensible value instead of a random one.
+Round 1 records the teacher's own games (behavioural cloning). Each later
+round of the stage (DAgger) records the network's own games, labelled with
+what the teacher would have done, and trains on everything recorded so far.
+The actor learns the teacher's labels (cross-entropy over the legal moves),
+the critic the returns of the games played (the network's own, once it has
+played), so that the first PPO updates judge moves by a sensible value.
 """
 
 import logging
 from pathlib import Path
 
-import numpy as np
 import torch
-from torch.nn import functional
 
-from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN
 from whitechapel.core.side import Side
-from whitechapel.train.device import trainingDevice
 from whitechapel.train.imitation.demonstrations import Demonstrations
 from whitechapel.train.imitation.imitation_result import ImitationResult
 from whitechapel.train.imitation.imitation_stage import ImitationStage
 from whitechapel.train.imitation.imitation_task import ImitationTask
+from whitechapel.train.imitation.recording_plan import RecordingPlan
+from whitechapel.train.imitation.student import Student
 from whitechapel.train.imports import playerName
 from whitechapel.train.matches import matches
 from whitechapel.train.matches.match_job import MatchJob, inOrder
@@ -32,51 +33,47 @@ from whitechapel.train.train_config import TrainConfig
 
 log = logging.getLogger(__name__)
 
-BATCH = 256
-LEARNING_RATE = 1e-3
-VALUE_WEIGHT = 0.5  # as in PPO's loss
-HOLDOUT = 0.1  # share of the decisions kept out of training, to measure the agreement
+HOLDOUT = 0.1  # share of each round's decisions kept out of training, to measure the agreement
 EVAL_SEED = 60_000_000  # the evaluation games' seeds, apart from the recorded games'
+ROUND_SEEDS = 1_000_000  # each DAgger round's games on seeds of their own, apart from the last round's
 
 
 def run(game: Game, task: ImitationTask, out: Path) -> ImitationResult:
-    """Record the teacher, train a new network on it, save it at `out`, and
-    measure it against the stage's opponents next to the teacher."""
+    """Record the teacher, train a new network on it (and on its own games,
+    over the stage's rounds), save it at `out`, and measure it against the
+    stage's opponents next to the teacher."""
     return learn(game, task, out, record(game, task.stage, task.side, task.seed))
 
 
 def record(game: Game, stage: ImitationStage, side: Side, seed: int) -> Demonstrations:
-    """The teacher's decisions in its games against the stage's opponents."""
+    """Round 1: the teacher's decisions in its own games against the stage's opponents."""
     log.info(
         f"{stage.name}: recording {stage.decisions:,} decisions of {playerName(stage.teacher)} "
         f"against {', '.join(map(playerName, stage.opponents))}"
     )
-    gamma = game.defaultRewards().gamma(side)
-    return Demonstrations.record(game, side, stage, seed, gamma)
+    return Demonstrations.record(game, _plan(game, stage, side, stage.teacher, seed), stage.decisions, TrainConfig.envs)
 
 
-def learn(game: Game, task: ImitationTask, out: Path, demonstrations: Demonstrations) -> ImitationResult:
-    """Train a new network on the teacher's recorded decisions, save it at
-    `out`, and measure it against the stage's opponents next to the teacher."""
+def learn(game: Game, task: ImitationTask, out: Path, first: Demonstrations) -> ImitationResult:
+    """Train a new network on the teacher's recorded decisions (round 1), then
+    for each later round of the stage let it play its own games, have the
+    teacher label its positions, and train on everything recorded so far
+    (DAgger, doc/imitation-learning.md). Save it at `out`, and measure it
+    against the stage's opponents next to the teacher."""
     stage, side = task.stage, task.side
     torch.manual_seed(task.seed)
-    training, holdout = demonstrations.split(HOLDOUT, task.seed)
-    device = trainingDevice()
-    actor, critic = Checkpoint.new(game, side, task.network, {}).networks(game)
-    actor, critic = actor.to(device), critic.to(device)
-    optimizer = torch.optim.Adam([*actor.parameters(), *critic.parameters()], lr=LEARNING_RATE)
-    rng = np.random.default_rng(task.seed)
-    agreed = 0.0
-    for epoch in range(1, stage.epochs + 1):
-        moveLoss, valueLoss = _trainEpoch(actor, critic, optimizer, training, rng)
-        agreed = agreement(actor, holdout)
-        log.info(
-            f"{stage.name} epoch {epoch}/{stage.epochs}: move loss {moveLoss / len(training):.3f}, "
-            f"value loss {valueLoss / len(training):.3f}, agrees with {playerName(stage.teacher)} on {agreed:.1%} "
-            "of the held-out moves"
-        )
-    meta = {"run": stage.name, "stage": stage.name, "decisions": len(demonstrations)}
-    Checkpoint.of(side, task.network, actor, critic, meta).save(out)
+    student = Student(game, task)
+    training, holdout = first.split(HOLDOUT, task.seed)
+    agreed = _trainRound(student, training, holdout, 1)
+    for number in range(2, stage.rounds + 1):
+        student.save(out, _meta(stage, len(training) + len(holdout)))  # the student that plays this round
+        plan = _plan(game, stage, side, str(out), task.seed + ROUND_SEEDS * (number - 1))
+        log.info(f"{stage.name} round {number}/{stage.rounds}: recording the network's own games")
+        own = Demonstrations.record(game, plan, stage.decisions, TrainConfig.envs)
+        ownTraining, ownHoldout = own.split(HOLDOUT, task.seed + number)
+        training, holdout = training + holdout + ownTraining, ownHoldout  # the last round's held-out moves train now
+        agreed = _trainRound(student, training, holdout, number)
+    student.save(out, _meta(stage, len(training) + len(holdout)))
     rate, teacherRate = _rates(game, stage, side, out)
     log.info(
         f"{stage.name}: the network wins {rate:.0%} against {', '.join(map(playerName, stage.opponents))}, "
@@ -85,41 +82,30 @@ def learn(game: Game, task: ImitationTask, out: Path, demonstrations: Demonstrat
     return ImitationResult(rate, teacherRate, agreed, stage.passShare)
 
 
-def _trainEpoch(
-    actor: torch.nn.Module,
-    critic: torch.nn.Module,
-    optimizer: torch.optim.Optimizer,
-    training: Demonstrations,
-    rng: np.random.Generator,
-) -> tuple[float, float]:
-    """One pass over the recording: the actor learns the teacher's moves, the
-    critic the returns that followed. Returns the summed move and value losses."""
-    actor.train()
-    critic.train()
-    device = next(actor.parameters()).device
-    moveLoss = valueLoss = 0.0
-    for observations, actions, returns in training.batches(BATCH, rng):
-        logits, _ = actor(observations)
-        values = critic(observations).squeeze(-1)
-        move = functional.cross_entropy(logits, torch.as_tensor(actions, device=device))
-        value = functional.mse_loss(values, torch.as_tensor(returns, device=device))
-        optimizer.zero_grad()
-        (move + VALUE_WEIGHT * value).backward()
-        optimizer.step()
-        moveLoss += move.item() * len(actions)
-        valueLoss += value.item() * len(actions)
-    return moveLoss, valueLoss
+def _trainRound(student: Student, training: Demonstrations, holdout: Demonstrations, number: int) -> float:
+    """The stage's epochs over `training`; returns the agreement on `holdout`
+    (from round 2 on, the network's own latest positions)."""
+    stage = student.task.stage
+    agreed = 0.0
+    for epoch in range(1, stage.epochs + 1):
+        moveLoss, valueLoss = student.trainEpoch(training)
+        agreed = student.agreement(holdout)
+        log.info(
+            f"{stage.name} round {number}/{stage.rounds} epoch {epoch}/{stage.epochs}: move loss {moveLoss:.3f}, "
+            f"value loss {valueLoss:.3f}, agrees with {playerName(stage.teacher)} on {agreed:.1%} "
+            "of the held-out moves"
+        )
+    return agreed
 
 
-def agreement(actor: torch.nn.Module, holdout: Demonstrations) -> float:
-    """How often the network's likeliest move is the teacher's."""
-    actor.eval()
-    same = 0
-    with torch.no_grad():
-        for observations, actions, _ in holdout.batches(BATCH):
-            logits, _ = actor(observations)
-            same += int((logits.argmax(dim=1).cpu().numpy() == actions).sum())
-    return same / max(1, len(holdout))
+def _plan(game: Game, stage: ImitationStage, side: Side, player: str, seed: int) -> RecordingPlan:
+    """The stage's recording with `player` playing the side, labelled by its teacher."""
+    gamma = game.defaultRewards().gamma(side)
+    return RecordingPlan(side, stage.teacher, player, stage.opponents, stage.keep, gamma, seed)
+
+
+def _meta(stage: ImitationStage, decisions: int) -> dict:
+    return {"run": stage.name, "stage": stage.name, "decisions": decisions, "rounds": stage.rounds}
 
 
 def _rates(game: Game, stage: ImitationStage, side: Side, network: Path) -> tuple[float, float]:

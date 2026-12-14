@@ -14,6 +14,7 @@ from whitechapel.toy.fixed_policy import FixedPolicy
 from whitechapel.toy.toy import GAME, GAME_OPTION
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths
+from whitechapel.train.estimate import NOISE_Z
 from whitechapel.train.imitation.imitation_result import ImitationResult
 from whitechapel.train.network_select import network_select
 from whitechapel.train.network_select.__main__ import configOf, parseArgs
@@ -170,7 +171,7 @@ def test_round_0_plays_every_pairing_on_the_same_games_and_finds_the_nash_mixes(
     assert first.matrix[1] == (0.7, 0.7) and first.matrix[0] == (0.4, 0.4)
     assert list(first.nash(ToySide.runner)) == [0.0, 1.0, 0.0]  # runner 2 dominates
     rates, margins = first.strengths()[ToySide.runner]
-    assert list(rates) == pytest.approx([0.4, 0.7, 0.4]) and margins[1] == pytest.approx(1.96 * np.sqrt(0.21 / 20))
+    assert list(rates) == pytest.approx([0.4, 0.7, 0.4]) and margins[1] == pytest.approx(NOISE_Z * np.sqrt(0.21 / 20))
 
 
 def test_every_candidate_trains_the_same_budget_on_from_its_checkpoint_against_the_other_sides_mix(tmp_path):

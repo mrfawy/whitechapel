@@ -4,8 +4,8 @@ cost, and which candidates the rounds can't tell from the best (the cheapest of
 them is the pick when nobody is clearly better)."""
 
 from whitechapel.core.side import Side
+from whitechapel.train.estimate import NOISE_Z, Estimate
 from whitechapel.train.network_select.copy_record import CopyRecord
-from whitechapel.train.network_select.nash_mixes import MARGIN
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
 from whitechapel.train.network_select.round_record import RoundRecord
 from whitechapel.train.network_select.training_record import TrainingRecord
@@ -45,8 +45,8 @@ def networkSelectReport(
     lines += [
         "",
         "copy: the warm-up copy's win rate next to its teacher's (failed: under the warm-up's pass share)",
-        "r0, r1, ...: win rate against the other side's Nash mix after each round; ±: the last one's 95% margin",
-        "mean, ±: the mean of the rounds after training (r1 on) and its 95% margin; a single round is noisy",
+        "r0, r1, ...: win rate against the other side's Nash mix after each round; ±: the last one's margin of two standard errors",
+        "mean, ±: the mean of the rounds after training (r1 on) and its margin of two standard errors; a single round is noisy",
         "nash: share of the side's Nash mix after the last round (out: dropped after that round); "
         "decisions, minutes, dec/s: its training so far; min/round: its minutes per round of training",
         "gain/100k: points gained since r0 for each 100k decisions trained",
@@ -104,26 +104,20 @@ def sideTable(
 
 
 def meanOf(rounds: list[tuple[float, float]]) -> tuple[float, float]:
-    """The mean of rates with their 95% margins, and its own margin (the rounds'
+    """The mean of rates with their margins, and its own margin (the rounds'
     games are independent)."""
-    count = len(rounds)
-    mean = sum(rate for rate, _ in rounds) / count
-    variance = sum((margin / MARGIN) ** 2 for _, margin in rounds) / count**2
-    return mean, MARGIN * variance**0.5
+    mean = Estimate.mean([_estimate(rate, margin) for rate, margin in rounds])
+    return mean.value, mean.margin
 
 
 def level(side: Side, candidates, means: dict[str, tuple[float, float]], costs: dict[str, float], rounds: int) -> str:
     """The candidates still in that the rounds can't tell from the side's best
-    (their means differ by less than the difference's 95% margin), and the
+    (their means differ by less than the difference's margin), and the
     cheapest of them to train: when nobody is clearly better, the cheapest is
     the pick."""
     best = max(means, key=lambda name: means[name][0])
-    bestRate, bestMargin = means[best]
-    tied = [
-        name
-        for name, (rate, margin) in means.items()
-        if bestRate - rate <= MARGIN * ((bestMargin / MARGIN) ** 2 + (margin / MARGIN) ** 2) ** 0.5
-    ]
+    leader = _estimate(*means[best])
+    tied = [name for name, (rate, margin) in means.items() if not leader.clearlyAbove(_estimate(rate, margin))]
     cheapest = min(tied, key=lambda name: (costs[name], name))
     network = next(c.network.name for c in candidates if c.id == cheapest)
     return (
@@ -151,3 +145,8 @@ def table(rows: list[list[str]]) -> list[str]:
         ]
         lines.append("  ".join(cells).rstrip())
     return lines
+
+
+def _estimate(rate: float, margin: float) -> Estimate:
+    """A rate and its margin (NOISE_Z standard errors) as an Estimate."""
+    return Estimate(rate, (margin / NOISE_Z) ** 2)

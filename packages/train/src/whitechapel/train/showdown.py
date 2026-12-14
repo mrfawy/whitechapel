@@ -9,7 +9,6 @@ win less. The picks come from `make remote-best` (training/leagues/<league>/depl
 """
 
 import argparse
-import math
 
 from whitechapel.agents import makePolicy
 from whitechapel.core.config_arguments import parseWithConfig
@@ -18,6 +17,7 @@ from whitechapel.core.side import Side
 from whitechapel.train import paths
 from whitechapel.train.game_option import addGameOption, gameOf
 from whitechapel.train.league import matches
+from whitechapel.train.win_record import WinRecord
 
 
 def pick(league: str, side: Side) -> str:
@@ -47,7 +47,7 @@ def main(argv: list[str] | None = None) -> None:
     first, second = game.sides
     width = max(len(name) for name in args.leagues) + 14
     lines = [
-        f"{first.value}'s win rate (± 95%), {args.games} games per pair; "
+        f"{first.value}'s win rate (± two standard errors), {args.games} games per pair; "
         f"rows: whose {first.value}, columns: whose {second.value}",
         " " * width + "".join(f"{name + ' ' + second.value:>{width}}" for name in args.leagues),
     ]
@@ -61,8 +61,8 @@ def main(argv: list[str] | None = None) -> None:
                 args.games,
                 args.seed,
             )
-            rate = result.rate(WIN, first)
-            margin = 1.96 * math.sqrt(rate * (1 - rate) / result.games)
+            estimate = WinRecord(result.rate(WIN, first) * result.games, result.games).estimate()
+            rate, margin = estimate.value, estimate.margin
             row += f"{f'{rate:.0%} ± {margin:.0%}':>{width}}"
         lines.append(row)
         print(row, flush=True)

@@ -13,6 +13,7 @@ the registry's records alone: does the league still learn, or has it stalled?
 
 from whitechapel.core.game import Game
 from whitechapel.core.side import Side
+from whitechapel.train.estimate import Estimate
 from whitechapel.train.league.match_totals import MatchTotals
 from whitechapel.train.league.mixes import MIN_WEIGHT
 from whitechapel.train.league.models import Player, PlayerKind, Role
@@ -141,8 +142,10 @@ def newestLead(registry: Registry, side: Side, generations: int) -> tuple[float,
     mix = {p.id: p.weight for p in registry.players(side.opponent) if p.weight > 0}
     best = max(newest, key=lambda p: p.rating)
     rival = max(older, key=lambda p: p.rating)
-    noise = 2 * (_ratingVariance(totals, best, mix) + _ratingVariance(totals, rival, mix)) ** 0.5
-    return best.rating, rival.rating, best.rating - rival.rating > noise
+    ahead = Estimate(best.rating, _ratingVariance(totals, best, mix)).clearlyAbove(
+        Estimate(rival.rating, _ratingVariance(totals, rival, mix))
+    )
+    return best.rating, rival.rating, ahead
 
 
 def _ratingVariance(totals: MatchTotals, player: Player, mix: dict[int, float]) -> float:
@@ -174,7 +177,7 @@ def summary(game: Game, registry: Registry, window: int = 3) -> str:
         now = mains[-1]
         then = next((p for p in reversed(mains) if p.generation <= now.generation - window), mains[0])
         low, high = now.interval
-        rose = now.rate - then.rate > _noise(now, then)
+        rose = now.record.estimate().clearlyAbove(then.record.estimate())
         improving.append(rose)
         gain = gains.get(finished[-1].id, (None, None))[i] if finished else None
         lead = newestLead(registry, side, window)
@@ -277,9 +280,3 @@ def newestCell(side: Side, window: int, lead: tuple[float, float, bool] | None) 
         f"; best of the last {window} generations {new:.0%} against {side.opponent.value}'s Nash mix, "
         f"best older player {old:.0%}" + (" (ahead beyond noise)" if leads else " (level with it)")
     )
-
-
-def _noise(a: StrengthPoint, b: StrengthPoint) -> float:
-    """Twice the standard error of the difference between two win rates."""
-    variance = sum(p.rate * (1 - p.rate) / p.games for p in (a, b) if p.games)
-    return 2 * variance**0.5

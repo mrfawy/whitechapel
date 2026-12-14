@@ -375,7 +375,7 @@ The league runs for days, so the question that matters is whether it is still le
 **1. Strength** (`progress/jack_strength`, `progress/police_strength`): is the main getting stronger?
 - **What it shows:** each snapshot's win rate against a **fixed pool**, by the generation it joined.
   - **The pool:** the other side's `pool` (bots and checkpoints, its config's when the league started). It is never pruned, so the yardstick is the same in every generation.
-  - **The main** is a line with its 95% band: 100 games against each pool player, so a few hundred in all, about ±6%.
+  - **The main** is a line with its band of two standard errors: 100 games against each pool player, so a few hundred in all, about ±6%.
   - **The exploiters** are markers, hollow once pruned; they play the pool's 20-game matches only, so they are about twice as uncertain.
 - **How to read it:**
   - **Rising:** the main is learning.

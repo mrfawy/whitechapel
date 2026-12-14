@@ -2,7 +2,7 @@
 
 import numpy as np
 
-MARGIN = 1.96  # a 95% interval
+from whitechapel.train.estimate import NOISE_Z
 
 
 def smoothed(mix: np.ndarray, epsilon: float) -> np.ndarray:
@@ -15,13 +15,13 @@ def strengths(
     wins: np.ndarray, firstNash: np.ndarray, secondNash: np.ndarray, games: int
 ) -> tuple[tuple[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]:
     """Each candidate's win rate against the other side's Nash mix, and the
-    95% margin of that rate from the games played: the first side's, then the
+    margin of that rate (NOISE_Z standard errors) from the games played: the first side's, then the
     second's (`wins[r, c]` is the first side's candidate r's rate against the
     second side's c, over `games` each)."""
     variance = wins * (1.0 - wins) / games
     return (
-        (wins @ secondNash, MARGIN * np.sqrt(variance @ secondNash**2)),
-        ((1.0 - wins).T @ firstNash, MARGIN * np.sqrt(variance.T @ firstNash**2)),
+        (wins @ secondNash, NOISE_Z * np.sqrt(variance @ secondNash**2)),
+        ((1.0 - wins).T @ firstNash, NOISE_Z * np.sqrt(variance.T @ firstNash**2)),
     )
 
 

@@ -35,7 +35,7 @@ CATEGORY_COLORS = ["tab:gray", "tab:green", "tab:blue", "tab:red", "tab:orange"]
 def strengthFigure(game: Game, registry: Registry, side: Side) -> Figure:
     """Is the main getting stronger? Each snapshot's win rate against a fixed
     pool (the other side's pool), by the generation it joined: the mains as a
-    line with its 95% band, the exploiters as markers (hollow once pruned)."""
+    line with its band (two standard errors), the exploiters as markers (hollow once pruned)."""
     figure = Figure(figsize=(8.0, 4.5))
     ax = figure.add_subplot()
     points = strengthPoints(game, registry, side)

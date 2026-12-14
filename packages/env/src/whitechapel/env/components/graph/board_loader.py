@@ -12,8 +12,8 @@ from pathlib import Path
 import networkx as nx
 
 from whitechapel.env.components.graph.board import Board
+from whitechapel.env.components.graph.board_node_kind import BoardNodeKind
 from whitechapel.env.components.graph.board_topology import findAdjacentSpots
-from whitechapel.env.components.graph.node_type import NodeType
 
 BOARD_DIR = Path(__file__).resolve().parents[2] / "board"  # env/board/: package data, installed with the code
 BOARD_GRAPH = BOARD_DIR / "board.graphml.gz"
@@ -45,7 +45,7 @@ def markNodes(graph: nx.Graph) -> None:
     """Each node's type (a diamond is a crossing, the rest are spots) and whether
     it is marked; a marked node's label loses its prefix."""
     for node in graph.nodes.values():
-        node["type"] = NodeType.crossing if node["shape_type"] == "diamond" else NodeType.spot
+        node["type"] = BoardNodeKind.crossing if node["shape_type"] == "diamond" else BoardNodeKind.spot
         node["marked"] = node["label"].startswith(MARKED_PREFIXES)
         if node["marked"]:
             node["label"] = node["label"][1:]
@@ -109,7 +109,7 @@ def _eliminateCircles(police: nx.Graph) -> None:
     """One street step: remove the circles one at a time, joining each one's
     neighbours to each other first. A street through a run of circles then
     becomes one edge between the crossings at its ends, however long the run."""
-    for spot in [n for n in police.nodes if police.nodes[n]["type"] == NodeType.spot]:
+    for spot in [n for n in police.nodes if police.nodes[n]["type"] == BoardNodeKind.spot]:
         neighbours = list(nx.neighbors(police, spot))
         police.add_edges_from(itertools.combinations(neighbours, 2))
         police.remove_node(spot)
@@ -131,10 +131,10 @@ def jackGraph(board: nx.Graph) -> nx.Graph:
     seeded games replay: each spot's in first-reached order, spot by spot in the
     board file's order."""
     jack = board.copy()
-    spots = [n for n in jack.nodes if jack.nodes[n]["type"] == NodeType.spot]
+    spots = [n for n in jack.nodes if jack.nodes[n]["type"] == BoardNodeKind.spot]
     for spot in spots:
         jack.add_edges_from((spot, other) for other in findAdjacentSpots(board, spot))
-    jack.remove_nodes_from(n for n in board.nodes if board.nodes[n]["type"] != NodeType.spot)
+    jack.remove_nodes_from(n for n in board.nodes if board.nodes[n]["type"] != BoardNodeKind.spot)
     if not nx.is_connected(jack):
         raise ValueError("the board's spots are not all joined by streets: Jack could not reach every spot")
     _undrawn(jack)

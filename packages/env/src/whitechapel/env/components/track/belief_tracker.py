@@ -53,7 +53,7 @@ from whitechapel.env.components.track.belief.evidence import Evidence
 from whitechapel.env.components.track.belief.evidence_kind import EvidenceKind
 from whitechapel.env.components.track.belief.log_math import logsumexp
 from whitechapel.env.components.track.belief.move_context import MoveContext
-from whitechapel.env.components.track.belief.move_obs import MoveObs
+from whitechapel.env.components.track.belief.move_observation import MoveObservation
 from whitechapel.env.components.track.belief.particle_step import ParticleStep
 from whitechapel.env.components.track.belief.particles import Particles
 from whitechapel.env.components.track.move_kind import MoveKind
@@ -61,7 +61,7 @@ from whitechapel.env.events.game_events import NightAdvanced
 from whitechapel.env.events.jack_events import ClueFound, EmptyFound, JackArrivedHideout, JackKilled, JackMoved
 from whitechapel.env.events.police_events import ArrestFailed
 
-Observation = MoveObs | Evidence
+Observation = MoveObservation | Evidence
 
 log = logging.getLogger(__name__)
 
@@ -167,7 +167,7 @@ class BeliefTracker:
             support[self._destinations(int(u), step, police, prev=-1)] = True
         if support.any():  # a move nowhere in it could make is left out, as the filter leaves it out
             self.support = support
-        self._apply(MoveObs(step, police, movesLeftAfter))
+        self._apply(MoveObservation(step, police, movesLeftAfter))
 
     def onClueFound(self, ev: ClueFound):
         self._apply(Evidence(EvidenceKind.CLUE, ev.at.idx))
@@ -224,7 +224,7 @@ class BeliefTracker:
         self.particles = res
 
     def _step(self, p: Particles, obs: Observation, refillTo: int) -> Particles | None:
-        if isinstance(obs, MoveObs):
+        if isinstance(obs, MoveObservation):
             p = self._move(p, obs.step, obs.police, obs.movesLeftAfter)
         else:
             if obs.kind == EvidenceKind.EMPTY:

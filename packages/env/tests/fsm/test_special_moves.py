@@ -16,7 +16,7 @@ from whitechapel.env.components.track.night_rules import NightRules
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.game_events import NightAdvanced
 from whitechapel.env.events.jack_events import JackKilled, JackPlaced, JackSelectedHideout
-from whitechapel.env.events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
+from whitechapel.env.events.night_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell

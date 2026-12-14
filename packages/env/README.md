@@ -4,8 +4,9 @@ Letters from Whitechapel as code: the rules engine (a state machine that follows
 
 ```python
 from whitechapel.env.rl.env import WhitechapelEnv
+from whitechapel.env.rl.episode import Episode
 
-env = WhitechapelEnv(singleNight=True)  # one night per episode; the whole game by default
+env = WhitechapelEnv(Episode.night)  # one night per episode; the whole game by default
 env.reset(seed=3)
 side = env.agent_selection  # Side.jack or Side.police
 observation = env.observe(side)  # {"observation": node tables and globals, "action_mask": ...}

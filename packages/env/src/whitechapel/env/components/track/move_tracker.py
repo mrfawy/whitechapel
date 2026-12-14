@@ -4,7 +4,7 @@ from pymitter import EventEmitter
 
 from whitechapel.env.components.track.move_track import LAST_SQUARE
 from whitechapel.env.events.jack_events import MoveAdvanced
-from whitechapel.env.events.level_events import MoveTrackSet
+from whitechapel.env.events.night_events import MoveTrackSet
 
 log = logging.getLogger(__name__)
 

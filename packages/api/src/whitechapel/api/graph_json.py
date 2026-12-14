@@ -2,14 +2,14 @@
 
 import networkx as nx
 
-from whitechapel.env.components.graph.node_type import NodeType
+from whitechapel.env.components.graph.board_node_kind import BoardNodeKind
 
 
 def getGraphAsJson(g: nx.Graph, ignorePoints=True):
     nodes = [
         {
             "id": n,
-            "type": NodeType(g.nodes[n]["type"]).value,
+            "type": BoardNodeKind(g.nodes[n]["type"]).value,
             "label": g.nodes[n]["label"],
             "x": float(g.nodes[n]["x"]),
             "y": float(g.nodes[n]["y"]),

@@ -11,7 +11,6 @@ class GraphFacade:
     comes from the Board (board.py), which index-level code reads directly."""
 
     def __init__(self):
-        super().__init__()
         # the board never changes: one per process, shared by every game (doc/rl-review.md P1)
         self._board = loadBoard()
 

@@ -15,7 +15,7 @@ from whitechapel.env.components.track.nights import FIRST_NIGHT, NEW_CROSSINGS_P
 from whitechapel.env.components.track.tracking_facade import TrackingFacade
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.jack_events import JackKilled, JackPlaced, JackSelectedHideout, MoveAdvanced
-from whitechapel.env.events.level_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
+from whitechapel.env.events.night_events import AlleyMovesIdentified, CoachMovesIdentified, MoveTrackSet
 from whitechapel.env.events.police_events import PolicePlaced
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.fsm.night import Night

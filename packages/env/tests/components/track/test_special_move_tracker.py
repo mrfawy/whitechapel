@@ -9,7 +9,7 @@ from whitechapel.env.components.track.special_move_tracker import SpecialMoveTra
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.game_events import NightAdvanced
 from whitechapel.env.events.jack_events import JackMoved
-from whitechapel.env.events.level_events import AlleyMovesIdentified, CoachMovesIdentified
+from whitechapel.env.events.night_events import AlleyMovesIdentified, CoachMovesIdentified
 
 SPOT = GraphFacade().spot("n83")
 

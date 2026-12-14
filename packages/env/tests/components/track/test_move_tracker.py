@@ -6,7 +6,7 @@ from pymitter import EventEmitter
 from whitechapel.env.components.track.move_tracker import MoveTracker
 from whitechapel.env.events.emit import emit
 from whitechapel.env.events.jack_events import MoveAdvanced
-from whitechapel.env.events.level_events import MoveTrackSet
+from whitechapel.env.events.night_events import MoveTrackSet
 
 
 @pytest.mark.parametrize("killAt,moves", [(4, 15), (3, 16), (0, 19)])  # I, II, V

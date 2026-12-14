@@ -4,11 +4,11 @@ from collections import deque
 
 import networkx as nx
 
-from whitechapel.env.components.graph.node_type import NodeType
+from whitechapel.env.components.graph.board_node_kind import BoardNodeKind
 
 
 def isCrossing(g: nx.Graph, nodeId: str) -> bool:
-    return g.nodes[nodeId]["type"] == NodeType.crossing
+    return g.nodes[nodeId]["type"] == BoardNodeKind.crossing
 
 
 def findAdjacentSpots(g: nx.Graph, nodeId: str) -> list[str]:

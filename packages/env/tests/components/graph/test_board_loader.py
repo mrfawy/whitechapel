@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 
 from whitechapel.env.components.graph.board_loader import jackGraph, labelIds, loadBoard, loadGraph
+from whitechapel.env.components.graph.board_node_kind import BoardNodeKind
 from whitechapel.env.components.graph.board_topology import isCrossing
-from whitechapel.env.components.graph.node_type import NodeType
 
 board = loadBoard()
 
@@ -94,8 +94,8 @@ def test_every_spot_reaches_every_other():
 
 def test_a_board_whose_spots_are_not_all_joined_is_refused():
     g = nx.Graph()
-    g.add_node("a", type=NodeType.spot)
-    g.add_node("b", type=NodeType.spot)
+    g.add_node("a", type=BoardNodeKind.spot)
+    g.add_node("b", type=BoardNodeKind.spot)
     with pytest.raises(ValueError, match="not all joined"):
         jackGraph(g)
 

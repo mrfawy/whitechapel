@@ -82,7 +82,7 @@ class SingleAgentEnv(gymnasium.Env):
         return self._info(won=end.winner == self.side)
 
     @staticmethod
-    def _info(won: bool = False) -> dict:
+    def _info(*, won: bool = False) -> dict:
         """A step's info: the same numeric keys on every step (training libraries
         stack infos, and Tianshou treats a missing key as a null value): won 0/1,
         whether the learner won the episode that just ended."""

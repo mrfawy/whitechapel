@@ -171,7 +171,7 @@ def test_registry_latest_champion_is_the_roles_snapshot_from_the_most_recent_gen
     assert present(r.latestChampion(ToySide.runner)).id == second.id
 
 
-def exploiterRun(r: Registry, run: str, resets: bool | None, side: ToySide = ToySide.runner) -> int:
+def exploiterRun(r: Registry, run: str, *, resets: bool | None, side: ToySide = ToySide.runner) -> int:
     """A finished main exploiter's run of a new generation, judged unless `resets` is None."""
     generation = r.openGeneration()
     response = r.startResponse(generation.id, side, Role.exploiter, None, "base.pt")

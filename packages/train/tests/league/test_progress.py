@@ -109,10 +109,10 @@ def test_strength_is_each_snapshots_record_against_the_fixed_pool(tmp_path):
 
 
 def test_a_strength_interval_is_wilsons():
-    assert StrengthPoint(1, 1, Role.main, 0, 0, True).interval == (0.0, 1.0)
-    low, high = StrengthPoint(1, 1, Role.main, 0, 20, True).interval
+    assert StrengthPoint(1, 1, Role.main, 0, 0, active=True).interval == (0.0, 1.0)
+    low, high = StrengthPoint(1, 1, Role.main, 0, 20, active=True).interval
     assert low == 0.0 and high == pytest.approx(0.161, abs=0.001)
-    low, high = StrengthPoint(1, 1, Role.main, 10, 20, True).interval
+    low, high = StrengthPoint(1, 1, Role.main, 10, 20, active=True).interval
     assert (low, high) == (pytest.approx(0.299, abs=0.001), pytest.approx(0.701, abs=0.001))
 
 

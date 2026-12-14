@@ -104,7 +104,9 @@ class League:
     def run(self, generations: int = 0):
         """Run `generations` generations (0: forever)."""
         self.bootstrap()
-        with LeagueCurves(self.game, paths.TB_LOGS / f"league-{self.config.name}", self.config.progressPlots) as curves:
+        with LeagueCurves(
+            self.game, paths.TB_LOGS / f"league-{self.config.name}", plots=self.config.progressPlots
+        ) as curves:
             done = 0
             while generations == 0 or done < generations:
                 self.generation(curves)
@@ -297,7 +299,7 @@ class League:
         )
         weights = exploiterMix(target.id, curriculum, self.config.curriculumShare)
         response = self._start(generation, side, Role.exploiter, parent, init, opponents, weights)
-        self.registry.recordProbe(response.id, mixRate, probe, bool(curriculum))
+        self.registry.recordProbe(response.id, mixRate=mixRate, probeRate=probe, curriculum=bool(curriculum))
         return self._job(generation, response, opponents, weights, "main")
 
     def _checkMainExploiter(self, generation: Generation, side: Side, response: BestResponse):

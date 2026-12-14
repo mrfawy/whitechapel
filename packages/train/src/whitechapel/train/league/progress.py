@@ -42,7 +42,7 @@ def strength(game: Game, registry: Registry, totals: MatchTotals, player: Player
     for opponent in pool(registry, game.side(player.side)):
         won, played = totals.record(player, opponent.id)
         wins, games = wins + won, games + played
-    return StrengthPoint(player.id, player.generation or 0, player.role or Role.main, wins, games, player.active)
+    return StrengthPoint(player.id, player.generation or 0, player.role or Role.main, wins, games, active=player.active)
 
 
 def strengthPoints(game: Game, registry: Registry, side: Side) -> list[StrengthPoint]:

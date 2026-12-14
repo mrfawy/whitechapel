@@ -19,7 +19,7 @@ class LeagueCurves:
     league of `game`, one point per generation. A context manager: the writer
     closes at the end."""
 
-    def __init__(self, game: Game, folder: Path, plots: bool = True):
+    def __init__(self, game: Game, folder: Path, *, plots: bool = True):
         self.game = game
         self.writer = SummaryWriter(str(folder))
         self.plots = plots  # the progress plots as images, besides the scalars

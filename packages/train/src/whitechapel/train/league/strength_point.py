@@ -1,5 +1,5 @@
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from whitechapel.train.league.models import Role
 
@@ -15,7 +15,7 @@ class StrengthPoint:
     role: Role
     wins: int
     games: int
-    active: bool
+    active: bool = field(kw_only=True)
 
     @property
     def rate(self) -> float:

@@ -75,7 +75,7 @@ class Registry:
     def player(self, playerId: int) -> Player:
         return self.session.get_one(Player, playerId)
 
-    def players(self, side: Side | None = None, activeOnly: bool = True) -> list[Player]:
+    def players(self, side: Side | None = None, *, activeOnly: bool = True) -> list[Player]:
         query = select(Player).order_by(Player.id)
         if side is not None:
             query = query.where(Player.side == side.value)
@@ -173,7 +173,7 @@ class Registry:
         generation.value, generation.finished = value, datetime.now()
         self._commit()
 
-    def generations(self, finishedOnly: bool = False) -> list[Generation]:
+    def generations(self, *, finishedOnly: bool = False) -> list[Generation]:
         query = select(Generation).order_by(Generation.id)
         if finishedOnly:
             query = query.where(Generation.finished.is_not(None))
@@ -270,7 +270,7 @@ class Registry:
         """What an exploiter's run found and decided; None before its probe (or for a main)."""
         return self.session.get(ExploiterVerdict, responseId)
 
-    def recordProbe(self, responseId: int, mixRate: float, probeRate: float, curriculum: bool):
+    def recordProbe(self, responseId: int, *, mixRate: float, probeRate: float, curriculum: bool):
         """A main exploiter's probe, before it trains; a run that starts over probes again."""
         self.session.merge(
             ExploiterVerdict(responseId=responseId, mixRate=mixRate, probeRate=probeRate, curriculum=curriculum)
@@ -280,6 +280,7 @@ class Registry:
     def recordJudgement(
         self,
         responseId: int,
+        *,
         joins: bool,
         resets: bool,
         checkRate: float | None = None,

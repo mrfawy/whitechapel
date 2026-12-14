@@ -164,7 +164,7 @@ def saveCheckpoint(path: Path, side: ToySide, hidden: int = 8, layers: int = 2) 
     return path
 
 
-def networks(registry: Registry, side: ToySide, activeOnly: bool = True) -> list[Player]:
+def networks(registry: Registry, side: ToySide, *, activeOnly: bool = True) -> list[Player]:
     return [p for p in registry.players(side, activeOnly=activeOnly) if p.kind == PlayerKind.network]
 
 

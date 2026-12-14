@@ -15,7 +15,7 @@ START = "n71"
 
 def hideoutNextTo(start=START):
     gf = GraphFacade()
-    return gf.getAdjSpots(gf.spot(start))[0]
+    return gf.neighbouringSpots(gf.spot(start))[0]
 
 
 def stepOnto(s, hideout, kind: type[JackMove] = MoveJackNormal):
@@ -29,7 +29,7 @@ def test_normal_move_onto_the_hideout_offers_declare_or_silence():
     stepOnto(s, h)
     cmds = s.getAvailableCommands(JACK)
     assert [type(c) for c in cmds] == [DeclareEscape, SkipDeclare]
-    assert tf.getNight() == 0 and isinstance(s.currentState, EscapeTheNight)
+    assert tf.night() == 0 and isinstance(s.currentState, EscapeTheNight)
 
 
 def test_declaring_ends_the_night_and_narrows_the_hideout():
@@ -37,10 +37,10 @@ def test_declaring_ends_the_night_and_narrows_the_hideout():
     _, _, tf, s = jackTurn(start=START, hideout=h.id)
     stepOnto(s, h)
     s.processCmd(DeclareEscape(), JACK)
-    assert tf.getNight() == 1
+    assert tf.night() == 1
     hb = tf.belief.hideoutBelief()
     assert hb[h.idx] > 0
-    assert set(np.flatnonzero(hb > 0.01)) <= {a.idx for a in GraphFacade().getAdjSpots(GraphFacade().spot(START))}
+    assert set(np.flatnonzero(hb > 0.01)) <= {a.idx for a in GraphFacade().neighbouringSpots(GraphFacade().spot(START))}
 
 
 def test_staying_silent_ends_the_turn_and_reveals_nothing():
@@ -49,7 +49,7 @@ def test_staying_silent_ends_the_turn_and_reveals_nothing():
     before = tf.belief.hideoutBelief()
     stepOnto(s, h)
     s.processCmd(SkipDeclare(), JACK)
-    assert tf.getNight() == 0
+    assert tf.night() == 0
     assert isinstance(s.currentState, HuntingTheMonster)  # the police play on
     np.testing.assert_allclose(tf.belief.hideoutBelief(), before)
 
@@ -67,7 +67,7 @@ def test_last_move_onto_the_hideout_can_still_be_declared():
     stepOnto(s, h)
     assert tf.movesLeft() == 0
     s.processCmd(DeclareEscape(), JACK)
-    assert tf.getNight() == 1
+    assert tf.night() == 1
 
 
 def test_out_of_moves_without_declaring_loses_at_once():

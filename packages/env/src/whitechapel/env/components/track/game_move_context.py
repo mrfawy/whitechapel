@@ -11,7 +11,7 @@ class GameMoveContext:
         self._moves = moves
 
     def policeCrossings(self) -> frozenset[str]:
-        return frozenset(loc.id for loc in self._police.getAllPoliceLocations())
+        return frozenset(loc.id for loc in self._police.policeLocations())
 
     def movesLeftAfterMove(self) -> int:
         return self._moves.getMovesLeft() - 1

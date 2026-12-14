@@ -80,7 +80,7 @@ def test_an_illegal_command_toasts_and_changes_nothing(player):
     here = jackLoc(state)
     nextTo = {c["to"] for c in named(player.commands(), "MoveJackNormal")}
     officer1 = state["night"]["current"]["police"][0]["node"]
-    far = next(s.id for s in board.getAllSpots() if s.id not in nextTo | {here})
+    far = next(s.id for s in board.spots() if s.id not in nextTo | {here})
     refused = [
         {"command": "MoveJackNormal", "to": far},  # not a normal move from here
         {"command": "MovePolice", "officer": "Police-1", "to": officer1},  # Jack's turn

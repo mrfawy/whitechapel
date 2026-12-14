@@ -56,29 +56,29 @@ class TrackingFacade:
 
     # ---------- Jack ----------
 
-    def getJackLoc(self) -> JackLocation | None:
+    def jackLocation(self) -> JackLocation | None:
         """Where Jack is; None before the night's murder, or for a reported Jack once he moves."""
         return self._jackTracker.jackLoc
 
-    def getJackGoal(self) -> JackLocation | None:
+    def hideout(self) -> JackLocation | None:
         """Jack's hideout; None until it is chosen, and always for a reported Jack."""
         return self._jackTracker.jackGoal
 
-    def getJackLocBelief(self) -> dict[JackLocation, float]:
+    def jackLocationBelief(self) -> dict[JackLocation, float]:
         """The police's location belief, by spot."""
-        return dict(zip(self._graphFacade.getAllSpots(), map(float, self.belief.locationBelief()), strict=True))
+        return dict(zip(self._graphFacade.spots(), map(float, self.belief.locationBelief()), strict=True))
 
     def isClue(self, at: JackLocation) -> bool:
         """Whether Jack has been on this spot tonight."""
         return self._jackTracker.isClue(at)
 
-    def priorKills(self) -> list[JackLocation]:
+    def murders(self) -> list[JackLocation]:
         """Every murder so far, tonight's included."""
-        return self._jackTracker.priorKills()
+        return self._jackTracker.murders()
 
     # ---------- the move track and the tokens ----------
 
-    def getMove(self) -> int:
+    def pawnPosition(self) -> int:
         """Where Jack's pawn is on the move track (move_track.py)."""
         return self._moveTracker.currentMove
 
@@ -99,10 +99,10 @@ class TrackingFacade:
 
     # ---------- the police ----------
 
-    def getAllPoliceLocations(self) -> list[PoliceLocation]:
-        return self._policeTracker.getAllPoliceLocations()
+    def policeLocations(self) -> list[PoliceLocation]:
+        return self._policeTracker.policeLocations()
 
-    def getPoliceLocation(self, actor: Actor) -> PoliceLocation | None:
+    def policeLocation(self, actor: Actor) -> PoliceLocation | None:
         return self._policeTracker.getPoliceLoc(actor.actorType)
 
     def policePositions(self) -> dict[ActorType, PoliceLocation]:
@@ -111,18 +111,18 @@ class TrackingFacade:
 
     # ---------- the night and whose turn it is ----------
 
-    def getNight(self) -> int:
+    def night(self) -> int:
         return self._nightTracker.currentNight
 
     def isLastNight(self) -> bool:
         return self._nightTracker.isLastNight()
 
-    def getActiveActor(self) -> Actor | None:
+    def activeActor(self) -> Actor | None:
         """Who acts now; nobody before the first night's setup."""
         return self._activeActor.activeActor
 
-    def getActiveSpots(self) -> list[JackLocation]:
+    def activeSpots(self) -> list[JackLocation]:
         return self._activeSpots.activeSpots
 
-    def getActiveCrossings(self) -> list[PoliceLocation]:
+    def activeCrossings(self) -> list[PoliceLocation]:
         return self._activeCrossings.activeCrossings

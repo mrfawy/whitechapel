@@ -9,7 +9,7 @@ from whitechapel.play.officer_colors import OFFICER_COLORS
 def test_the_state_names_the_game_and_where_it_is():
     game = Engine(seed=3)
     state = getGameState(game, "room-1")
-    jack = game.trackingFacade.getJackLoc()
+    jack = game.trackingFacade.jackLocation()
     assert jack is not None
     assert state["id"] == "room-1" and state["state"] == "EscapeTheNight" and state["turn"] == "jack"
     assert state["gameOver"] is False and state["hideouts"]
@@ -29,7 +29,7 @@ def test_the_state_serialises_the_nav_graph():
     game = Engine()
     state = getGameState(game, "room-1")
     ids = {n["id"] for n in state["navGraph"]["nodes"]}
-    jack = game.trackingFacade.getJackLoc()
+    jack = game.trackingFacade.jackLocation()
     assert jack is not None and jack.id in ids  # night start: the kill spot
     assert state["candidate"]
 

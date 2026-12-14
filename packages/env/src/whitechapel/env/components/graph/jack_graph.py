@@ -31,7 +31,7 @@ class JackGraph:
     def redSpots(self) -> list[JackLocation]:
         return [loc for loc in self.locations.values() if loc.marked]
 
-    def getPossibleHideouts(self) -> list[JackLocation]:
+    def possibleHideouts(self) -> list[JackLocation]:
         # any unmarked spot
         return [loc for loc in self.locations.values() if not loc.marked]
 

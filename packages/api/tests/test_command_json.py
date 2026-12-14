@@ -32,7 +32,7 @@ def test_every_legal_command_of_a_game_reads_back_as_itself():
 
 
 def test_the_hideout_choices_and_special_moves_are_named():
-    spot = gf.getAllSpots()[0]
+    spot = gf.spots()[0]
     for name in ("DeclareEscape", "SkipDeclare"):
         assert commandAsJson(commandFromJson({"command": name}, gf)) == {"command": name}
     for name in ("MoveJackAlley", "MoveJackCoach"):

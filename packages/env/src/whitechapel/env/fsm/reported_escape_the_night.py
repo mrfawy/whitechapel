@@ -32,7 +32,7 @@ class ReportedEscapeTheNight(EscapeTheNight):
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
         """What a reported Jack can be seen doing this turn."""
-        if actor != self.trackingFacade.getActiveActor():
+        if actor != self.trackingFacade.activeActor():
             return []
         tf = self.trackingFacade
         cmds: list[Command] = [ReportJackMove(MoveKind.normal), ReportJackEscape()]
@@ -43,7 +43,7 @@ class ReportedEscapeTheNight(EscapeTheNight):
         return cmds + [ReportJackStuck()]
 
     def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
-        if actor != self.trackingFacade.getActiveActor():
+        if actor != self.trackingFacade.activeActor():
             raise IllegalCommandError(cmd, [], f"it is not {actor.actorType.value}'s turn")
         legal = self.getAvailableCommands(actor)
         if cmd not in legal:

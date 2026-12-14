@@ -20,7 +20,7 @@ class PoliceTracker:
     def getPoliceLoc(self, actorType: ActorType) -> PoliceLocation | None:
         return self._policeLoc.get(actorType)
 
-    def getAllPoliceLocations(self) -> list[PoliceLocation]:
+    def policeLocations(self) -> list[PoliceLocation]:
         return list(self._policeLoc.values())
 
     def positions(self) -> dict[ActorType, PoliceLocation]:

@@ -8,7 +8,7 @@ from whitechapel.env.rl.policies.game_view import GameView
 def officerSpots(env: GameView) -> list[int]:
     """Spots next to any officer (police positions are public)."""
     cs = loadBoard().crossingSpots
-    return sorted({s for loc in env.game.trackingFacade.getAllPoliceLocations() for s in cs[loc.idx]})
+    return sorted({s for loc in env.game.trackingFacade.policeLocations() for s in cs[loc.idx]})
 
 
 def movesLeftAfterThis(env: GameView) -> int:

@@ -9,8 +9,8 @@ from whitechapel.env.components.graph.police_location import PoliceLocation
 def blockedSpot(gf: GraphFacade) -> tuple[JackLocation, list[PoliceLocation]]:
     """The first spot with at most five crossings next to it, and those crossings:
     officers on them leave Jack there no normal move."""
-    for spot in gf.getAllSpots():
-        around = [c for c in gf.getAllCrossings() if spot in gf.adjSpots(c)]
+    for spot in gf.spots():
+        around = [c for c in gf.crossings() if spot in gf.spotsAround(c)]
         if len(around) <= 5:
             return spot, around
     raise ValueError("no spot on the board that five officers can cut off")

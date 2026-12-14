@@ -233,7 +233,7 @@ def minimumCut(source: str, target: str):
 
 @socketio.on("alley")
 def alleySpots(spotId: str):
-    alley = [s.id for s in board.getAlleyDestinations(board.spot(spotId))]
+    alley = [s.id for s in board.alleyDestinations(board.spot(spotId))]
     emit("alley", {"source": [spotId], "alley": alley})
 
 

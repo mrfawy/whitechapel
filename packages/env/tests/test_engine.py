@@ -29,13 +29,13 @@ def play(game: Engine, jackPolicy):
         police = POLICE.get(game.phase())
         cmd = police(game, cmds) if police is not None else jackPolicy(game, cmds)
         if isinstance(cmd, JackMove):
-            movesPerNight[tf.getNight()] = movesPerNight.get(tf.getNight(), 0) + 1
+            movesPerNight[tf.night()] = movesPerNight.get(tf.night(), 0) + 1
         game.fsm.processCmd(cmd, actor)
     return movesPerNight
 
 
 def stayPut(game: Engine, cmds: list[Command]) -> Command:
-    here = game.trackingFacade.getPoliceLocation(activeActor(game.trackingFacade))
+    here = game.trackingFacade.policeLocation(activeActor(game.trackingFacade))
     return next(c for c in cmds if isinstance(c, MovePolice) and c.to == here)
 
 
@@ -50,12 +50,12 @@ POLICE = {TurnPhase.policeMove: stayPut, TurnPhase.policeClues: search, TurnPhas
 def avoidHideout(game, cmds):
     if any(isinstance(c, SkipDeclare) for c in cmds):
         return next(c for c in cmds if isinstance(c, SkipDeclare))
-    goal = game.trackingFacade.getJackGoal()
+    goal = game.trackingFacade.hideout()
     return random.choice([c for c in cmds if c.to != goal] or cmds)
 
 
 def headHomeIn(game, cmds):
-    return headHome(game.graphFacade, cmds, game.trackingFacade.getJackGoal())
+    return headHome(game.graphFacade, cmds, game.trackingFacade.hideout())
 
 
 def test_jack_runs_out_of_moves():
@@ -77,7 +77,7 @@ def test_jack_gets_home_every_night():
     hideouts = set()
 
     def headHomeNotingTheHideout(game, cmds):
-        hideouts.add(game.trackingFacade.getJackGoal())
+        hideouts.add(game.trackingFacade.hideout())
         return headHomeIn(game, cmds)
 
     moves = play(game, headHomeNotingTheHideout)
@@ -90,7 +90,7 @@ def test_jack_gets_home_every_night():
 def setupOf(game: Engine) -> tuple:
     """What a game's first night drew: the hideout, Jack's spot, the officers."""
     tf = game.trackingFacade
-    return tf.getJackGoal(), tf.getJackLoc(), tuple(tf.getAllPoliceLocations())
+    return tf.hideout(), tf.jackLocation(), tuple(tf.policeLocations())
 
 
 def test_a_game_draws_from_its_own_generator_never_from_pythons():

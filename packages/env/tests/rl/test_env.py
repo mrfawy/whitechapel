@@ -65,9 +65,9 @@ def test_jack_sees_no_beliefs_police_critic_gets_the_truth(env):  # B8, R5
     assert set(jack) == {"spots", "crossings", "globals"}
     assert set(police) == {"spots", "crossings", "globals", "privileged"}
     tf = env.game.trackingFacade
-    assert police["privileged"]["jack_location"][tf.getJackLoc().idx] == 1
-    assert police["privileged"]["hideout"][tf.getJackGoal().idx] == 1
-    assert jack["spots"][tf.getJackLoc().idx, 0] == 1  # jack_here
+    assert police["privileged"]["jack_location"][tf.jackLocation().idx] == 1
+    assert police["privileged"]["hideout"][tf.hideout().idx] == 1
+    assert jack["spots"][tf.jackLocation().idx, 0] == 1  # jack_here
 
 
 @pytest.mark.parametrize("seed", range(8))
@@ -101,7 +101,7 @@ def headHome(env, legal):
     enc, tf = env.encoding, env.game.trackingFacade
     if enc.jack.declare in legal:
         return enc.jack.declare
-    goal = tf.getJackGoal().idx
+    goal = tf.hideout().idx
     d = loadBoard().spotDistances
     return int(min(legal, key=lambda a: d[enc.jack.moveSpot(a), goal] if enc.jack.isMove(a) else 99))
 
@@ -110,7 +110,7 @@ def standStillAndSearch(env, legal):
     enc = env.encoding
     tf = env.game.trackingFacade
 
-    stay = enc.police.move(tf.getPoliceLocation(activeActor(tf)).idx)
+    stay = enc.police.move(tf.policeLocation(activeActor(tf)).idx)
     if stay in legal:
         return stay  # stay put (moving phase)
     searches = [a for a in legal if enc.police.kind(a) == PoliceActionKind.search]
@@ -119,7 +119,7 @@ def standStillAndSearch(env, legal):
 
 def arrestJackIfAdjacent(env, legal):  # cheats with the truth: only to force an arrest
     enc = env.encoding
-    arrest = enc.police.arrest(env.game.trackingFacade.getJackLoc().idx)
+    arrest = enc.police.arrest(env.game.trackingFacade.jackLocation().idx)
     return arrest if arrest in legal else int(legal[0])
 
 
@@ -137,7 +137,7 @@ def test_out_of_moves_ends_the_game(env):
         enc = env.encoding
         if enc.jack.skip in legal:
             return enc.jack.skip
-        goal = env.game.trackingFacade.getJackGoal().idx
+        goal = env.game.trackingFacade.hideout().idx
         safe = [a for a in legal if enc.jack.moveSpot(a) != goal]
         return int((safe or list(legal))[0])
 
@@ -149,7 +149,7 @@ def test_out_of_moves_ends_the_game(env):
 def test_jack_escapes_all_nights(env):
     for seed in range(10):
         if play(env, seed, jack=headHome, police=standStillAndSearch).outcome == Outcome.JACK_ESCAPED:
-            assert env.game.trackingFacade.getNight() == 3
+            assert env.game.trackingFacade.night() == 3
             return
     pytest.fail("greedy Jack never escaped in 10 games")
 
@@ -159,7 +159,7 @@ def test_single_night_mode_ends_after_night_one():
     for seed in range(10):
         game = play(env, seed, jack=headHome, police=standStillAndSearch)
         if game.outcome == Outcome.JACK_ESCAPED_NIGHT:
-            assert env.game.trackingFacade.getNight() == 1
+            assert env.game.trackingFacade.night() == 1
             assert game.winner == Side.jack
             return
     pytest.fail("no night escape in 10 games")
@@ -187,7 +187,7 @@ def test_jack_sees_the_distance_to_his_hideout():
     col = JACK_SPOT_FEATURES.index("hideout_distance")
     d = env.observe(Side.jack)["observation"]["spots"][:, col]
     tf = env.game.trackingFacade
-    home, here = present(tf.getJackGoal()).idx, present(tf.getJackLoc()).idx
+    home, here = present(tf.hideout()).idx, present(tf.jackLocation()).idx
     assert d[home] == 0 and 0 < d[here] <= 1 and d.min() >= 0 and d.max() <= 1
     # a neighbour of the hideout is one step away: the smallest non-zero distance
     assert np.isclose(d[d > 0].min(), d[np.argsort(d)[1]])
@@ -256,10 +256,10 @@ def test_resets_without_a_seed_draw_games_from_the_last_seeded_reset():
     # a training run seeds its envs once: every later game still replays the same
     def goals(env: WhitechapelEnv) -> list:
         env.reset(seed=3)
-        seen = [env.game.trackingFacade.getJackGoal()]
+        seen = [env.game.trackingFacade.hideout()]
         for _ in range(3):
             env.reset()
-            seen.append(env.game.trackingFacade.getJackGoal())
+            seen.append(env.game.trackingFacade.hideout())
         return seen
 
     first = goals(WhitechapelEnv(belief=None))

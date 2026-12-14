@@ -53,7 +53,7 @@ def cmd(kind, tf, gf, spotId):
 
 
 def adj(gf, crossId):
-    return [s.id for s in gf.adjSpots(gf.crossing(crossId))]
+    return [s.id for s in gf.spotsAround(gf.crossing(crossId))]
 
 
 def test_first_decision_is_search_or_arrest_on_any_adjacent_spot():
@@ -63,7 +63,7 @@ def test_first_decision_is_search_or_arrest_on_any_adjacent_spot():
     spots = adj(gf, "n11")
     assert sorted(c.at.id for c in cmds if isinstance(c, PoliceSearch)) == sorted(spots)
     assert sorted(c.at.id for c in cmds if isinstance(c, PoliceArrest)) == sorted(spots)
-    assert sorted(spot.id for spot in tf.getActiveSpots()) == sorted(spots)
+    assert sorted(spot.id for spot in tf.activeSpots()) == sorted(spots)
 
 
 def test_failed_arrest_ends_the_officers_action():

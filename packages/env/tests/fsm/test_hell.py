@@ -22,31 +22,31 @@ def setUp(engine, **night) -> Hell:
 
 def test_night_one_puts_the_officers_on_yellow_and_jack_on_red(engine, gf, tf, fsm):
     setUp(engine)
-    assert len(tf.getAllPoliceLocations()) == 5
-    assert all(loc in gf.getYellowCrossings() for loc in tf.getAllPoliceLocations())
-    assert tf.getJackLoc() in gf.getRedSpots()
+    assert len(tf.policeLocations()) == 5
+    assert all(loc in gf.yellowCrossings() for loc in tf.policeLocations())
+    assert tf.jackLocation() in gf.redSpots()
     assert isinstance(fsm.currentState, EscapeTheNight)
 
 
 def test_no_murder_on_a_prior_crime_scene(engine, gf, tf):  # "corpse on the sidewalk"
-    priorKills = random.sample(gf.getRedSpots(), 3)
+    priorKills = random.sample(gf.redSpots(), 3)
     setUp(engine, priorMurders=tuple(priorKills))
-    assert tf.getJackLoc() in gf.getRedSpots() and tf.getJackLoc() not in priorKills
+    assert tf.jackLocation() in gf.redSpots() and tf.jackLocation() not in priorKills
 
 
 def test_later_nights_keep_at_least_three_officers_where_they_ended_the_rest_on_free_yellow():
     """Rulebook p. 11 (G7): five Patrol tokens go where the officers ended, two on
     yellow crossings left free, and two of the seven are fake: the five officers
     stand on five of those seven crossings, so at least three where they ended."""
-    yellow = GraphFacade().getYellowCrossings()
+    yellow = GraphFacade().yellowCrossings()
     assert len(yellow) == 7
-    crossings = GraphFacade().getAllCrossings()
+    crossings = GraphFacade().crossings()
     newOfficers = set()
     for seed in range(50):
         engine = EngineParts.new(seed=seed)
         prior = random.sample(crossings, 5)  # where they ended: yellow crossings among them or not
         setUp(engine, priorPolice=tuple(prior))
-        placed = engine.tf.getAllPoliceLocations()
+        placed = engine.tf.policeLocations()
         assert len({loc.id for loc in placed}) == 5
         moved = [loc for loc in placed if loc not in prior]
         assert len(moved) <= 2 and all(loc in yellow for loc in moved)
@@ -55,12 +55,12 @@ def test_later_nights_keep_at_least_three_officers_where_they_ended_the_rest_on_
 
 
 def test_later_night_police_never_share_a_crossing():  # G7
-    yellow = GraphFacade().getYellowCrossings()
+    yellow = GraphFacade().yellowCrossings()
     for seed in range(50):
         engine = EngineParts.new(seed=seed)
         prior = random.sample(yellow, 5)  # officers ended last night on 5 yellow crossings
         setUp(engine, priorPolice=tuple(prior))
-        locs = [loc.id for loc in engine.tf.getAllPoliceLocations()]
+        locs = [loc.id for loc in engine.tf.policeLocations()]
         assert len(set(locs)) == 5, f"shared crossing: {locs}"
         assert set(locs) <= {loc.id for loc in yellow}
 
@@ -68,4 +68,4 @@ def test_later_night_police_never_share_a_crossing():  # G7
 @pytest.mark.parametrize("weights,start", [([1, 0, 0, 0, 0], 4), ([0, 0, 0, 0, 1], 0)])
 def test_time_of_the_crime_follows_the_weights(engine, tf, weights, start):  # G5
     setUp(engine, timeOfCrimeWeights=tuple(weights))
-    assert tf.getMove() == start
+    assert tf.pawnPosition() == start

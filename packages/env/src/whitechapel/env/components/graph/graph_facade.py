@@ -39,47 +39,45 @@ class GraphFacade:
         """The crossing with this id."""
         return self._board.gPolice.crossing(id)
 
-    def getAllSpots(self) -> list[JackLocation]:
+    def spots(self) -> list[JackLocation]:
         """Every spot, in idx order."""
         return self._board.gJack.getAllLocations()
 
-    def getAllCrossings(self) -> list[PoliceLocation]:
+    def crossings(self) -> list[PoliceLocation]:
         """Every crossing, in idx order."""
         return self._board.gPolice.getAllLocations()
 
-    def getRedSpots(self) -> list[JackLocation]:
+    def redSpots(self) -> list[JackLocation]:
         """The spots marked red: where the murders happen."""
         return self._board.gJack.redSpots
 
-    def getYellowCrossings(self) -> list[PoliceLocation]:
+    def yellowCrossings(self) -> list[PoliceLocation]:
         """The crossings marked yellow: where the officers start."""
         return self._board.gPolice.yellowCrossings
 
-    def getPossibleHideouts(self) -> list[JackLocation]:
-        return self._board.gJack.getPossibleHideouts()
+    def possibleHideouts(self) -> list[JackLocation]:
+        return self._board.gJack.possibleHideouts()
 
     # ---------- what is next to what ----------
 
-    def getAdjCross(self, loc: PoliceLocation) -> list[PoliceLocation]:
-        return self._board.gPolice.getAdjCross(loc)
+    def neighbouringCrossings(self, loc: PoliceLocation) -> list[PoliceLocation]:
+        return self._board.gPolice.neighbouringCrossings(loc)
 
-    def adjSpots(self, cross: PoliceLocation) -> list[JackLocation]:
+    def spotsAround(self, cross: PoliceLocation) -> list[JackLocation]:
         """The spots next to a crossing (Board.crossingSpots)."""
         return self._spots(self._board.crossingSpots[cross.idx])
 
-    def getAdjSpots(self, loc: JackLocation) -> list[JackLocation]:
+    def neighbouringSpots(self, loc: JackLocation) -> list[JackLocation]:
         """Spots one dotted-line step away, ignoring police (coach legs; Board.spotNeighbours)."""
         return self._spots(self._board.spotNeighbours[loc.idx])
 
-    def getAlleyDestinations(self, loc: JackLocation) -> list[JackLocation]:
+    def alleyDestinations(self, loc: JackLocation) -> list[JackLocation]:
         """Other circles on the perimeter of any block of houses `loc` is on (Board.alleyDestinations)."""
         return self._spots(self._board.alleyDestinations[loc.idx])
 
     # ---------- moves ----------
 
-    def getPossibleNormalMoves(
-        self, jackLoc: JackLocation | None, policeLocations: list[PoliceLocation]
-    ) -> list[JackLocation]:
+    def normalMoves(self, jackLoc: JackLocation | None, policeLocations: list[PoliceLocation]) -> list[JackLocation]:
         """Jack's normal moves: not through a crossing held by police (Board.normalMoves)."""
         if not jackLoc:
             return []
@@ -94,15 +92,15 @@ class GraphFacade:
         """Where a coach's second leg goes (Board.coachSecondLegs)."""
         return self._spots(self._board.coachSecondLegs(loc.idx, start.idx))
 
-    def getPossiblePoliceMoves(self, at: PoliceLocation, policeLocations: list[PoliceLocation]) -> list[PoliceLocation]:
+    def policeMoves(self, at: PoliceLocation, policeLocations: list[PoliceLocation]) -> list[PoliceLocation]:
         """An officer's moves (rulebook p. 16): up to two crossings along the
         streets, onto a crossing no other officer holds. Staying put is one of them:
         the police graph joins every crossing to itself (board_loader, G1)."""
         others = [loc for loc in policeLocations if loc != at]
-        return [c for c in self.getAdjCross(at) if c not in others]
+        return [c for c in self.neighbouringCrossings(at) if c not in others]
 
     def _spots(self, idxs: list[int]) -> list[JackLocation]:
-        spots = self.getAllSpots()
+        spots = self.spots()
         return [spots[i] for i in idxs]
 
     def spotDistance(self, src: JackLocation, dst: JackLocation) -> int:

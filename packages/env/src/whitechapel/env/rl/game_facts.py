@@ -11,7 +11,7 @@ from whitechapel.env.fsm.state import State
 
 def jackSpot(game: Engine) -> int:
     """Jack's spot (its idx)."""
-    loc = game.trackingFacade.getJackLoc()
+    loc = game.trackingFacade.jackLocation()
     if loc is None:
         raise ValueError("Jack's spot isn't known")
     return loc.idx
@@ -19,7 +19,7 @@ def jackSpot(game: Engine) -> int:
 
 def hideoutSpot(game: Engine) -> int:
     """Jack's hideout (its spot idx)."""
-    goal = game.trackingFacade.getJackGoal()
+    goal = game.trackingFacade.hideout()
     if goal is None:
         raise ValueError("Jack's hideout isn't known")
     return goal.idx
@@ -27,7 +27,7 @@ def hideoutSpot(game: Engine) -> int:
 
 def activeActor(game: Engine) -> Actor:
     """Who acts now."""
-    actor = game.trackingFacade.getActiveActor()
+    actor = game.trackingFacade.activeActor()
     if actor is None:
         raise ValueError("nobody acts before the first night's setup")
     return actor
@@ -43,7 +43,7 @@ def currentState(game: Engine) -> State:
 
 def officerCrossing(game: Engine, officer: ActorType) -> int:
     """Where an officer stands (a crossing idx)."""
-    loc = game.trackingFacade.getPoliceLocation(Actor(actorType=officer))
+    loc = game.trackingFacade.policeLocation(Actor(actorType=officer))
     if loc is None:
         raise ValueError(f"{officer.value} isn't on the board")
     return loc.idx

@@ -71,7 +71,7 @@ class GameFSM(FSM):
         if transition == Transition.nightOver:
             if self.trackingFacade.isLastNight():
                 return self.gameEnd(GameEnd.jackEscaped)
-            return self.nightStart(self.trackingFacade.getNight() + 1)
+            return self.nightStart(self.trackingFacade.night() + 1)
         if transition in GAME_ENDS:
             return self.gameEnd(GAME_ENDS[transition])
         night = self.currentState

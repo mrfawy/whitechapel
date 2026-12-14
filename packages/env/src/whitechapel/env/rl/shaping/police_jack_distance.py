@@ -23,6 +23,6 @@ class PoliceJackDistance(Shaper):
 
     def potential(self, game: Engine) -> float:
         jack = jackSpot(game)
-        officers = [game.trackingFacade.getPoliceLocation(Actor(actorType=a)) for a in OFFICERS]
+        officers = [game.trackingFacade.policeLocation(Actor(actorType=a)) for a in OFFICERS]
         nearest = min(self.dist[o.idx, jack] for o in officers if o is not None)
         return -min(nearest / self.maxDist, 1.0)

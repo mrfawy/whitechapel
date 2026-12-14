@@ -37,7 +37,7 @@ class JackTracker:
             self.jackHistory.append(ev.at)
             self.killHistory.append(ev.at)
 
-    def priorKills(self) -> list[JackLocation]:
+    def murders(self) -> list[JackLocation]:
         return self.killHistory
 
     def onJackMoved(self, ev: JackMoved):

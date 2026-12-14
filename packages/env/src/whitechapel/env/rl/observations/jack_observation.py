@@ -49,7 +49,7 @@ class JackObservation:
         tf, board = game.trackingFacade, self.board
         common = CommonFeatures.of(game, board)
         spots = np.stack(  # the columns of JACK_SPOT_FEATURES
-            [board.spots([tf.getJackLoc()]), board.spots([tf.getJackGoal()])]
+            [board.spots([tf.jackLocation()]), board.spots([tf.hideout()])]
             + common.public
             + [board.red, board.distance[:, hideoutSpot(game)]],
             axis=1,

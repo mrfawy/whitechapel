@@ -12,31 +12,31 @@ def getGameState(game: Engine, gameId: str) -> dict:
     `candidate`) and before the first setup (nobody acts, nothing is placed)."""
     tf = game.trackingFacade
     belief = tf.belief.tracked
-    actor = tf.getActiveActor()  # nobody before the first setup is entered
+    actor = tf.activeActor()  # nobody before the first setup is entered
     return {
         "id": gameId,
         "state": type(game.fsm.currentState).__name__,
         "turn": actor.actorType if actor else None,
         "gameOver": game.end() is not None,
-        "hideouts": [g.id for g in [tf.getJackGoal()] if g is not None],
+        "hideouts": [g.id for g in [tf.hideout()] if g is not None],
         "navGraph": getGraphAsJson(routeGraph(tf.belief)) if belief else None,
         "night": {
             "current": {
-                "id": tf.getNight(),
+                "id": tf.night(),
                 "killsLeft": 10,
-                "jackMove": tf.getMove(),
+                "jackMove": tf.pawnPosition(),
                 "normalMovesLeft": tf.movesLeft(),
-                "jackLoc": getattr(tf.getJackLoc(), "id", None),  # None: reported Jack
+                "jackLoc": getattr(tf.jackLocation(), "id", None),  # None: reported Jack
                 "policeColorMap": dict(OFFICER_COLORS),  # the web client draws the officers in these
                 "police": [{"id": k, "node": v.id} for k, v in tf.policePositions().items()],
-                "kills": [n.id for n in tf.priorKills()],
+                "kills": [n.id for n in tf.murders()],
                 "clues": [n.id for n in tf.publicRecord.cluesTonight],
             },
         },
-        "highlightedCrossings": [c.id for c in tf.getActiveCrossings()],
-        "highlightedSpots": [s.id for s in tf.getActiveSpots()],
+        "highlightedCrossings": [c.id for c in tf.activeCrossings()],
+        "highlightedSpots": [s.id for s in tf.activeSpots()],
         "highlightedEdges": [],  # kept until the web client is rebuilt on the play sessions (R12)
-        "candidate": [{"node": spot.id, "score": s} for spot, s in tf.getJackLocBelief().items() if s > 0]
+        "candidate": [{"node": spot.id, "score": s} for spot, s in tf.jackLocationBelief().items() if s > 0]
         if belief
         else [],
     }

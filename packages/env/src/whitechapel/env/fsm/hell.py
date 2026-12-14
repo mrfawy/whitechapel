@@ -74,7 +74,7 @@ class Hell(NightPhase):
     def murderSpots(self) -> list[JackLocation]:
         """Red spots without a prior murder."""
         prior = self.night.priorMurders
-        return [s for s in self.graphFacade.getRedSpots() if s not in prior]
+        return [s for s in self.graphFacade.redSpots() if s not in prior]
 
     def murderCount(self) -> int:
         return self.night.rules.murders
@@ -83,7 +83,7 @@ class Hell(NightPhase):
         """Where officers may start: the yellow crossings on night 1; later, the five
         positions from the end of the previous night plus yellow crossings not
         occupied then, at most two of them (rulebook p. 11, G7)."""
-        yellow, prior = self.graphFacade.getYellowCrossings(), self.priorPolice()
+        yellow, prior = self.graphFacade.yellowCrossings(), self.priorPolice()
         if not prior:
             return yellow
         return prior + [y for y in yellow if y not in prior]
@@ -93,7 +93,7 @@ class Hell(NightPhase):
 
     def hideouts(self) -> list[JackLocation]:
         """The spots Jack may choose his hideout from (when the setup needs it)."""
-        return self.graphFacade.getPossibleHideouts()
+        return self.graphFacade.possibleHideouts()
 
     def setupErrors(self, setup: NightSetup) -> list[str]:
         """Why an entered setup breaks the rules (rulebook p. 11; empty: it's legal)."""
@@ -160,9 +160,9 @@ class Hell(NightPhase):
         )
         prior = self.priorPolice()
         if not prior:
-            candidates = self.graphFacade.getYellowCrossings()
+            candidates = self.graphFacade.yellowCrossings()
         else:
-            free = [y for y in self.graphFacade.getYellowCrossings() if y not in prior]
+            free = [y for y in self.graphFacade.yellowCrossings() if y not in prior]
             candidates = self.rng.sample(free, NEW_CROSSINGS_PER_NIGHT) + prior
         police = self.rng.sample(candidates, len(OFFICERS))
         return NightSetup(police=tuple(police), murders=tuple(murders), timeOfCrime=timeOfCrime, hideout=hideout)

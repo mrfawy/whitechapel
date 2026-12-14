@@ -108,7 +108,7 @@ class PoliceObservation:
     def _privileged(self, tf: TrackingFacade) -> dict[str, np.ndarray]:
         """The hidden truth for the police critic; zeros where it's unknown (a
         reported Jack, played outside the engine: only the actor is used then)."""
-        jack, goal, board = tf.getJackLoc(), tf.getJackGoal(), self.board
+        jack, goal, board = tf.jackLocation(), tf.hideout(), self.board
         unknown = np.zeros(board.spotCount, np.float32)
         return {
             "jack_location": board.spots([jack]),

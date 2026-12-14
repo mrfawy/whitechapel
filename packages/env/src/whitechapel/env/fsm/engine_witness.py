@@ -10,5 +10,5 @@ class EngineWitness:
 
     def found(self, cmd: PoliceSearch | PoliceArrest) -> bool | None:
         if isinstance(cmd, PoliceArrest):
-            return self.trackingFacade.getJackLoc() == cmd.at
+            return self.trackingFacade.jackLocation() == cmd.at
         return self.trackingFacade.isClue(cmd.at)

@@ -56,13 +56,13 @@ class HuntingTheMonster(NightPhase):
         return TurnPhase.policeMove
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
-        if actor != self.trackingFacade.getActiveActor():
+        if actor != self.trackingFacade.activeActor():
             return []
         tf = self.trackingFacade
-        at = tf.getPoliceLocation(actor)
+        at = tf.policeLocation(actor)
         if at is None:
             return []
-        moves = self.graphFacade.getPossiblePoliceMoves(at, tf.getAllPoliceLocations())
+        moves = self.graphFacade.policeMoves(at, tf.policeLocations())
         return [MovePolice(police=actor, to=c) for c in moves]
 
     def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:

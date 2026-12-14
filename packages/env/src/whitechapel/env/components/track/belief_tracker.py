@@ -88,7 +88,7 @@ class BeliefTracker:
     def _uniformHideouts(self) -> np.ndarray:
         """Every possible hideout alike: the belief before any night has ended."""
         belief = np.zeros(self.spotCount)
-        belief[[h.idx for h in self.board.gJack.getPossibleHideouts()]] = 1.0
+        belief[[h.idx for h in self.board.gJack.possibleHideouts()]] = 1.0
         return belief / belief.sum()
 
     def _subscribe(self, ee: EventEmitter) -> None:

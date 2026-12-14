@@ -23,14 +23,14 @@ def jackGoesHome(game: Engine):
     """Play on, Jack walking home and declaring, the police doing the first legal
     thing, until the night ends."""
     tf = game.trackingFacade
-    night = tf.getNight()
+    night = tf.night()
     for _ in steps():
-        if tf.getNight() != night or game.fsm.isEndState(game.fsm.currentState):
+        if tf.night() != night or game.fsm.isEndState(game.fsm.currentState):
             return
         actor = activeActor(tf)
         cmds = game.fsm.getAvailableCommands(actor)
         if isinstance(game.fsm.currentState, EscapeTheNight):
-            cmd = headHome(game.graphFacade, cmds, tf.getJackGoal())
+            cmd = headHome(game.graphFacade, cmds, tf.hideout())
         else:
             cmd = cmds[0]
         game.fsm.processCmd(cmd, actor)
@@ -45,18 +45,18 @@ def test_each_night_gets_its_tokens_from_the_table(ee, gf, tf, night):
 
 def test_a_night_start_goes_straight_on_to_the_setup(ee, gf, tf, fsm):
     fsm.switchToState(NightStart(ee, tf, gf, 1, GameMode.enteredSetup))
-    assert tf.getNight() == 1 and isinstance(fsm.currentState, Hell)
+    assert tf.night() == 1 and isinstance(fsm.currentState, Hell)
 
 
 def test_only_the_first_night_chooses_the_hideout():
     hideouts = []
     game = Engine(seed=0)
     game.ee.on(JackSelectedHideout.id, hideouts.append)
-    first = game.trackingFacade.getJackGoal()
+    first = game.trackingFacade.hideout()
     assert first is not None
     jackGoesHome(game)
-    assert game.trackingFacade.getNight() == 1
-    assert hideouts == [] and game.trackingFacade.getJackGoal() == first
+    assert game.trackingFacade.night() == 1
+    assert hideouts == [] and game.trackingFacade.hideout() == first
 
 
 def test_the_nights_follow_one_another_and_jack_wins_after_the_last():
@@ -66,14 +66,14 @@ def test_the_nights_follow_one_another_and_jack_wins_after_the_last():
     for _ in range(4):
         if game.fsm.isEndState(game.fsm.currentState):
             break
-        night = tf.getNight()
+        night = tf.night()
         seen.append(night)
         # each night starts with its tokens and, on night 3, with the police
         state = game.fsm.currentState
         assert isinstance(state, NightPhase)
         tonight = state.night
         assert (tf.tokens().coach, tf.tokens().alley) == (NIGHTS[night].coachMoves, NIGHTS[night].alleyMoves)
-        assert tonight.priorMurders == tuple(tf.priorKills()[: -tonight.rules.murders])
+        assert tonight.priorMurders == tuple(tf.murders()[: -tonight.rules.murders])
         expected = HuntingTheMonster if NIGHTS[night].doubleEvent else EscapeTheNight
         assert isinstance(game.fsm.currentState, expected)
         jackGoesHome(game)
@@ -88,9 +88,9 @@ def test_the_double_event_has_two_crime_scenes():
     for _ in range(2):
         jackGoesHome(game)
     tf = game.trackingFacade
-    assert tf.getNight() == 2  # this seeded game reaches night 3
+    assert tf.night() == 2  # this seeded game reaches night 3
     first, second = tf.publicRecord.crimeScenesTonight
-    assert first != second and tf.getJackLoc() == second
+    assert first != second and tf.jackLocation() == second
 
 
 def test_nothing_comes_after_the_end():

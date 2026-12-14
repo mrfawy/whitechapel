@@ -44,28 +44,28 @@ def playRandomly(env, seed: int, onDecision=None) -> dict:
 
 def nearestSpotDistance(gf, spot, crossing) -> int:
     """How far a spot is from the nearest spot next to a crossing."""
-    return min(gf.spotDistance(spot, s) for s in gf.adjSpots(crossing))
+    return min(gf.spotDistance(spot, s) for s in gf.spotsAround(crossing))
 
 
 def test_crossing_distances_agree_with_the_graph(gf):
     d = loadBoard().crossingDistances
     rng = random.Random(0)
-    crossings = [c for c in gf.getAllCrossings() if gf.adjSpots(c)]
+    crossings = [c for c in gf.crossings() if gf.spotsAround(c)]
     for c in rng.sample(crossings, 40):
-        for s in rng.sample(gf.getAllSpots(), 40):
+        for s in rng.sample(gf.spots(), 40):
             assert d[c.idx, s.idx] == nearestSpotDistance(gf, s, c)
 
 
 def test_a_crossing_is_next_to_the_spots_around_it(gf):
     d = loadBoard().crossingDistances
-    for c in gf.getAllCrossings()[:50]:
-        for s in gf.adjSpots(c):
+    for c in gf.crossings()[:50]:
+        for s in gf.spotsAround(c):
             assert d[c.idx, s.idx] == 0
 
 
 def test_mid_street_crossings_get_finite_distances(gf):
     d = loadBoard().crossingDistances
-    midStreet = [c for c in gf.getAllCrossings() if not gf.adjSpots(c)]
+    midStreet = [c for c in gf.crossings() if not gf.spotsAround(c)]
     assert midStreet  # the board has two
     for c in midStreet:
         assert d[c.idx].max() <= loadBoard().longestPath
@@ -79,8 +79,7 @@ def test_jack_hideout_distance_is_minus_the_normalised_path_to_his_hideout(gf):
     env.reset(seed=4)
     tf = env.game.trackingFacade
     expected = (
-        -loadBoard().spotDistances[present(tf.getJackLoc()).idx, present(tf.getJackGoal()).idx]
-        / loadBoard().longestPath
+        -loadBoard().spotDistances[present(tf.jackLocation()).idx, present(tf.hideout()).idx] / loadBoard().longestPath
     )
     assert JackHideoutDistance(1.0, gf).potential(env.game) == pytest.approx(expected)
 
@@ -91,8 +90,8 @@ def test_police_jack_distance_is_minus_the_nearest_officers_normalised_path(gf):
     for seed in range(5):
         env.reset(seed=seed)
         tf = env.game.trackingFacade
-        jack = tf.getJackLoc()
-        nearest = min(nearestSpotDistance(gf, jack, tf.getPoliceLocation(Actor(actorType=a))) for a in OFFICERS)
+        jack = tf.jackLocation()
+        nearest = min(nearestSpotDistance(gf, jack, tf.policeLocation(Actor(actorType=a))) for a in OFFICERS)
         assert shaper.potential(env.game) == pytest.approx(-nearest / loadBoard().longestPath)
         assert -1.0 <= shaper.potential(env.game) <= 0.0
 
@@ -115,10 +114,10 @@ def test_the_belief_shapers_are_logs_of_the_belief_at_the_truth():
     tf = env.game.trackingFacade
     bt = tf.belief
     assert PoliceLocationBelief(1.0, 1e-3).potential(env.game) == pytest.approx(
-        np.log(bt.locationBelief()[present(tf.getJackLoc()).idx] + 1e-3)
+        np.log(bt.locationBelief()[present(tf.jackLocation()).idx] + 1e-3)
     )
     assert PoliceHideoutBelief(1.0, 1e-3).potential(env.game) == pytest.approx(
-        np.log(bt.hideoutBelief()[present(tf.getJackGoal()).idx] + 1e-3)
+        np.log(bt.hideoutBelief()[present(tf.hideout()).idx] + 1e-3)
     )
 
 
@@ -207,6 +206,6 @@ def test_the_critic_gets_the_distances_to_jack_and_his_hideout(gf):
     assert sorted(hidden) == sorted(PRIVILEGED_FIELDS)
     d = loadBoard().spotDistances
     longest = loadBoard().longestPath
-    assert hidden["jack_distance"][present(tf.getJackLoc()).idx] == 0.0
-    assert hidden["hideout_distance"][present(tf.getJackGoal()).idx] == 0.0
-    assert np.allclose(hidden["jack_distance"], np.minimum(d[:, present(tf.getJackLoc()).idx] / longest, 1.0))
+    assert hidden["jack_distance"][present(tf.jackLocation()).idx] == 0.0
+    assert hidden["hideout_distance"][present(tf.hideout()).idx] == 0.0
+    assert np.allclose(hidden["jack_distance"], np.minimum(d[:, present(tf.jackLocation()).idx] / longest, 1.0))

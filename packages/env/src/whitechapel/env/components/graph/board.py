@@ -105,6 +105,6 @@ class Board:
         d, spots = self.spotDistances, self.crossingSpots
         rows = []
         for c in self.gPolice.getAllLocations():
-            near = spots[c.idx] or [s for n in self.gPolice.getAdjCross(c) for s in spots[n.idx]]
+            near = spots[c.idx] or [s for n in self.gPolice.neighbouringCrossings(c) for s in spots[n.idx]]
             rows.append(d[near].min(axis=0))
         return np.stack(rows)

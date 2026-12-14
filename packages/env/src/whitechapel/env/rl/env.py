@@ -153,4 +153,4 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
     def _over(self) -> bool:
         if self.game.end() is not None:
             return True
-        return self.episode.singleNight and self.game.trackingFacade.getNight() > 0
+        return self.episode.singleNight and self.game.trackingFacade.night() > 0

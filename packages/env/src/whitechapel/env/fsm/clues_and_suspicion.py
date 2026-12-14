@@ -62,9 +62,9 @@ class CluesAndSuspicion(NightPhase):
         emit(self.ee, MultiSpotActivated([]))
 
     def adjacentSpots(self) -> list[JackLocation]:
-        officer = self.trackingFacade.getActiveActor()
-        loc = self.trackingFacade.getPoliceLocation(officer) if officer else None
-        return self.graphFacade.adjSpots(loc) if loc else []
+        officer = self.trackingFacade.activeActor()
+        loc = self.trackingFacade.policeLocation(officer) if officer else None
+        return self.graphFacade.spotsAround(loc) if loc else []
 
     def choosableSpots(self) -> list[JackLocation]:
         return [s for s in self.adjacentSpots() if s not in self.searched]
@@ -86,7 +86,7 @@ class CluesAndSuspicion(NightPhase):
         return Transition.escapeTheNight
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
-        if actor != self.trackingFacade.getActiveActor():
+        if actor != self.trackingFacade.activeActor():
             return []
         spots = self.choosableSpots()
         cmds: list[Command] = [PoliceSearch(police=actor, at=s) for s in spots]

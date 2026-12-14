@@ -12,7 +12,7 @@ gf = GraphFacade()
 
 def test_jack_is_nowhere_until_placed():
     jt = JackTracker(EventEmitter())
-    assert jt.jackLoc is None and jt.jackGoal is None and jt.priorKills() == []
+    assert jt.jackLoc is None and jt.jackGoal is None and jt.murders() == []
 
 
 def test_placing_jack_starts_his_trail_at_the_murder():
@@ -21,7 +21,7 @@ def test_placing_jack_starts_his_trail_at_the_murder():
     spot = gf.spot("n83")
     emit(ee, JackPlaced(at=spot))
     assert jt.jackLoc == spot
-    assert jt.isClue(spot) and jt.priorKills() == [spot]
+    assert jt.isClue(spot) and jt.murders() == [spot]
 
 
 def test_a_move_extends_tonights_trail():
@@ -52,7 +52,7 @@ def test_the_next_night_starts_a_new_trail_and_keeps_the_murders():
     emit(ee, JackPlaced(at=first))
     emit(ee, JackPlaced(at=second))
     assert not jt.isClue(first) and jt.isClue(second)
-    assert jt.priorKills() == [first, second]
+    assert jt.murders() == [first, second]
 
 
 def test_the_double_events_second_murder_moves_jack_there():  # rulebook p. 21
@@ -64,4 +64,4 @@ def test_the_double_events_second_murder_moves_jack_there():  # rulebook p. 21
     emit(ee, JackKilled(at=second))
     assert jt.jackLoc == second
     assert jt.isClue(first) and jt.isClue(second)
-    assert jt.priorKills() == [first, second]
+    assert jt.murders() == [first, second]

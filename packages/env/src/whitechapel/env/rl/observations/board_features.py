@@ -12,11 +12,11 @@ class BoardFeatures:
     spots and crossings, and the spot-to-spot distances."""
 
     def __init__(self, gf: GraphFacade):
-        self.spotCount = len(gf.getAllSpots())
-        self.crossingCount = len(gf.getAllCrossings())
-        self.red = self.spots(gf.getRedSpots())
+        self.spotCount = len(gf.spots())
+        self.crossingCount = len(gf.crossings())
+        self.red = self.spots(gf.redSpots())
         self.yellow = np.zeros(self.crossingCount, np.float32)
-        self.yellow[[c.idx for c in gf.getYellowCrossings()]] = 1
+        self.yellow[[c.idx for c in gf.yellowCrossings()]] = 1
         board = loadBoard()
         self.distance = board.spotDistances.astype(np.float32) / board.longestPath  # path lengths, in [0, 1]
 

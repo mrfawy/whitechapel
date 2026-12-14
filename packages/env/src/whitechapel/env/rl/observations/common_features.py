@@ -45,5 +45,5 @@ class CommonFeatures:
             board.spots(record.emptyTonight),
             board.spots(record.failedArrestsTonight),
         ]
-        night = np.eye(len(NIGHTS), dtype=np.float32)[min(tf.getNight(), LAST_NIGHT)]
+        night = np.eye(len(NIGHTS), dtype=np.float32)[min(tf.night(), LAST_NIGHT)]
         return cls(officers, night, resources, public)

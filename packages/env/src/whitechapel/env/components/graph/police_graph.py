@@ -38,5 +38,5 @@ class PoliceGraph:
     def getAllLocations(self) -> list[PoliceLocation]:
         return list(self.locations.values())
 
-    def getAdjCross(self, loc: PoliceLocation) -> list[PoliceLocation]:
+    def neighbouringCrossings(self, loc: PoliceLocation) -> list[PoliceLocation]:
         return [self.crossing(id) for id in nx.neighbors(self.graph, loc.id)]

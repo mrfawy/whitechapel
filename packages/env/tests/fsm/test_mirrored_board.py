@@ -42,7 +42,7 @@ def setupFor(game: Engine, *, timeOfCrime: int = 3, hideout: bool = True) -> Nig
     murders = hell.murderSpots()[: hell.murderCount()]
     prior = hell.priorPolice()
     police = prior if prior else hell.policeCrossings()[:5]
-    home = game.graphFacade.getPossibleHideouts()[0] if hideout and hell.needsHideout() else None
+    home = game.graphFacade.possibleHideouts()[0] if hideout and hell.needsHideout() else None
     return NightSetup(police=tuple(police), murders=tuple(murders), timeOfCrime=timeOfCrime, hideout=home)
 
 
@@ -52,7 +52,7 @@ def playPoliceTurn(game: Engine, *, clue: bool = False):
     for _ in steps():
         if game.phase() is not TurnPhase.policeMove:
             break
-        here = present(tf.getPoliceLocation(activeActor(tf)))
+        here = present(tf.policeLocation(activeActor(tf)))
         act(game, MovePolice(activeActor(tf), here))
     for _ in steps():
         if game.phase() not in (TurnPhase.policeClues, TurnPhase.policeSearching):
@@ -69,7 +69,7 @@ def playPoliceTurn(game: Engine, *, clue: bool = False):
 def test_an_entered_setup_waits_for_the_nights_setup():
     game = Engine(mode=ENTERED)
     assert isinstance(game.fsm.currentState, Hell)
-    assert game.trackingFacade.getJackGoal() is None and not game.trackingFacade.getAllPoliceLocations()
+    assert game.trackingFacade.hideout() is None and not game.trackingFacade.policeLocations()
 
 
 def test_a_legal_setup_places_everything_as_entered():
@@ -78,10 +78,10 @@ def test_a_legal_setup_places_everything_as_entered():
     setup = setupFor(game, timeOfCrime=2)
     act(game, setup)
     tf = game.trackingFacade
-    assert [loc.id for loc in tf.getAllPoliceLocations()] == [c.id for c in setup.police]
-    assert tf.getJackLoc() == setup.murders[0] and tf.getJackGoal() == setup.hideout
+    assert [loc.id for loc in tf.policeLocations()] == [c.id for c in setup.police]
+    assert tf.jackLocation() == setup.murders[0] and tf.hideout() == setup.hideout
     assert [s.id for s in tf.publicRecord.crimeScenesTonight] == [setup.murders[0].id]
-    assert tf.getMove() == 5 - 2  # Time of the Crime II
+    assert tf.pawnPosition() == 5 - 2  # Time of the Crime II
     assert isinstance(game.fsm.currentState, EscapeTheNight)
 
 
@@ -96,7 +96,7 @@ def test_a_legal_setup_places_everything_as_entered():
                 "police",
                 (
                     *s.police[:4],
-                    next(c for c in g.graphFacade.getAllCrossings() if c not in g.graphFacade.getYellowCrossings()),
+                    next(c for c in g.graphFacade.crossings() if c not in g.graphFacade.yellowCrossings()),
                 ),
             ),
             "crossing the rules don't allow",
@@ -105,7 +105,7 @@ def test_a_legal_setup_places_everything_as_entered():
             lambda s, g: setattr(
                 s,
                 "murders",
-                (next(sp for sp in g.graphFacade.getAllSpots() if sp not in g.graphFacade.getRedSpots()),),
+                (next(sp for sp in g.graphFacade.spots() if sp not in g.graphFacade.redSpots()),),
             ),
             "red spot",
         ),
@@ -132,16 +132,18 @@ def test_later_nights_keep_the_officers_near_last_nights_crossings():  # G7
     game = Engine(mode=ENTERED)
     act(game, setupFor(game))
     tf = game.trackingFacade
-    goal = present(tf.getJackGoal())
-    emit(game.ee, JackMoved(next(s for s in game.graphFacade.getAdjSpots(goal))))  # Jack walks to one step from home
+    goal = present(tf.hideout())
+    emit(
+        game.ee, JackMoved(next(s for s in game.graphFacade.neighbouringSpots(goal)))
+    )  # Jack walks to one step from home
     act(game, MoveJackNormal(goal))
     act(game, next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if type(c).__name__ == "DeclareEscape"))
     hell = game.fsm.currentState
     assert isinstance(hell, Hell)
-    assert isinstance(hell, Hell) and tf.getNight() == 1 and not hell.needsHideout()
+    assert isinstance(hell, Hell) and tf.night() == 1 and not hell.needsHideout()
     prior = hell.priorPolice()
-    free = [y for y in game.graphFacade.getYellowCrossings() if y not in prior]
-    elsewhere = next(c for c in game.graphFacade.getAllCrossings() if c not in prior and c not in free)
+    free = [y for y in game.graphFacade.yellowCrossings() if y not in prior]
+    elsewhere = next(c for c in game.graphFacade.crossings() if c not in prior and c not in free)
     three = NightSetup(police=(*prior[:2], *free[:2], elsewhere), murders=tuple(hell.murderSpots()[:1]), timeOfCrime=3)
     assert len(free) == 2 and any("at most two" in e for e in hell.setupErrors(three))
     two = NightSetup(police=(*prior[:3], *free[:2]), murders=tuple(hell.murderSpots()[:1]), timeOfCrime=3)
@@ -164,7 +166,7 @@ def test_a_reported_jacks_setup_has_no_hideout():
     assert isinstance(hell, Hell)
     assert not hell.needsHideout()
     setup = setupFor(game, hideout=False)
-    setup.hideout = game.graphFacade.getPossibleHideouts()[0]
+    setup.hideout = game.graphFacade.possibleHideouts()[0]
     assert any("hideout" in e for e in hell.setupErrors(setup))
 
 
@@ -188,7 +190,7 @@ def test_a_reported_move_uses_a_move_and_hides_jack():
     tf = game.trackingFacade
     left = tf.movesLeft()
     act(game, ReportJackMove(MoveKind.normal))
-    assert tf.getJackLoc() is None and tf.movesLeft() == left - 1
+    assert tf.jackLocation() is None and tf.movesLeft() == left - 1
     assert isinstance(game.fsm.currentState, HuntingTheMonster)
     assert tf.lastMoveKind() == MoveKind.normal
 
@@ -209,11 +211,11 @@ def test_the_belief_follows_a_reported_jack():
     act(game, setup)
     tf = game.trackingFacade
     murder = setup.murders[0]
-    assert tf.getJackLocBelief()[murder] == pytest.approx(1.0, abs=0.05)
+    assert tf.jackLocationBelief()[murder] == pytest.approx(1.0, abs=0.05)
     act(game, ReportJackMove(MoveKind.normal))
-    belief = tf.getJackLocBelief()
+    belief = tf.jackLocationBelief()
     assert belief.get(murder, 0) < 0.5 and any(
-        p > 0 for s, p in belief.items() if s in game.graphFacade.getAdjSpots(murder)
+        p > 0 for s, p in belief.items() if s in game.graphFacade.neighbouringSpots(murder)
     )
 
 
@@ -226,7 +228,7 @@ def test_searches_and_arrests_take_the_reported_result():
         if game.phase() is not TurnPhase.policeMove:
             break
         officer = activeActor(tf)
-        act(game, MovePolice(officer, present(tf.getPoliceLocation(officer))))
+        act(game, MovePolice(officer, present(tf.policeLocation(officer))))
     state = game.fsm.currentState
     assert isinstance(state, CluesAndSuspicion)
     search = next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if isinstance(c, PoliceSearch))
@@ -248,7 +250,7 @@ def test_a_reported_arrest_ends_the_game():
         if game.phase() is not TurnPhase.policeMove:
             break
         officer = activeActor(tf)
-        act(game, MovePolice(officer, present(tf.getPoliceLocation(officer))))
+        act(game, MovePolice(officer, present(tf.policeLocation(officer))))
     arrest = next(c for c in game.fsm.getAvailableCommands(activeActor(tf)) if isinstance(c, PoliceArrest))
     arrest.arrested = True
     act(game, arrest)
@@ -259,7 +261,7 @@ def test_a_reported_escape_ends_the_night_and_waits_for_the_next_setup():
     game = Engine(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
     act(game, ReportJackEscape())
-    assert isinstance(game.fsm.currentState, Hell) and game.trackingFacade.getNight() == 1
+    assert isinstance(game.fsm.currentState, Hell) and game.trackingFacade.night() == 1
 
 
 def test_a_whole_reported_game_reaches_jacks_win():

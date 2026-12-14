@@ -18,12 +18,12 @@ class GameFacts:
     @property
     def night(self) -> int:
         """The night, from 0 (the first) to 3."""
-        return self._tf.getNight()
+        return self._tf.night()
 
     @property
     def moveTrack(self) -> int:
         """Jack's square on the move track (0 before the night's setup)."""
-        return self._tf.getMove()
+        return self._tf.pawnPosition()
 
     @property
     def movesLeft(self) -> int:
@@ -40,18 +40,18 @@ class GameFacts:
     @property
     def actor(self) -> ActorType | None:
         """Who acts: Jack, or the officer whose turn it is (None before the first night's setup)."""
-        active = self._tf.getActiveActor()
+        active = self._tf.activeActor()
         return active.actorType if active else None
 
     @property
     def jackSpot(self) -> JackLocation | None:
         """Where Jack is, when the engine knows it."""
-        return self._tf.getJackLoc()
+        return self._tf.jackLocation()
 
     @property
     def hideout(self) -> JackLocation | None:
         """Jack's hideout, when the engine knows it."""
-        return self._tf.getJackGoal()
+        return self._tf.hideout()
 
     @property
     def policePositions(self) -> dict[ActorType, PoliceLocation]:

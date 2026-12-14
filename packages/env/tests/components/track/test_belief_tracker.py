@@ -65,13 +65,13 @@ def test_move_spreads_over_legal_neighbours(gf):
     spot = kill(ee, gf)
     move(ee)
     b = bt.locationBelief()
-    neighbours = {a.idx for a in gf.getAdjSpots(spot)}
+    neighbours = {a.idx for a in gf.neighbouringSpots(spot)}
     assert b.sum() == pytest.approx(1.0)
     assert set(np.flatnonzero(b)) == neighbours  # no police: every neighbour is legal
 
 
 def test_police_block_moves(gf):
-    everyCrossing = frozenset(c.id for c in gf.getAllCrossings())
+    everyCrossing = frozenset(c.id for c in gf.crossings())
     ee, _, bt = make(gf, FakeMoveContext(everyCrossing))
     kill(ee, gf)
     move(ee)  # police on every crossing: Jack can't go anywhere
@@ -83,7 +83,7 @@ def test_failed_arrest_excludes_spot(gf):
     ee, _, bt = make(gf)
     spot = kill(ee, gf)
     move(ee)
-    x = gf.getAdjSpots(spot)[0]
+    x = gf.neighbouringSpots(spot)[0]
     emit(ee, ArrestFailed(Actor(actorType=ActorType.police_1), x))
     b = bt.locationBelief()
     assert b[x.idx] == 0
@@ -94,7 +94,7 @@ def test_empty_search_excludes_spot_now(gf):
     ee, _, bt = make(gf)
     spot = kill(ee, gf)
     move(ee)
-    x = gf.getAdjSpots(spot)[0]
+    x = gf.neighbouringSpots(spot)[0]
     emit(ee, EmptyFound(x))
     assert bt.locationBelief()[x.idx] == 0
 
@@ -103,7 +103,7 @@ def test_empty_search_does_not_forbid_visiting_later(gf):
     # "empty" means not visited *so far*; Jack may still go there afterwards
     ee, _, bt = make(gf)
     spot = kill(ee, gf)
-    x = gf.getAdjSpots(spot)[0]
+    x = gf.neighbouringSpots(spot)[0]
     emit(ee, EmptyFound(x))
     move(ee)
     assert bt.locationBelief()[x.idx] > 0
@@ -113,7 +113,7 @@ def test_clue_keeps_only_paths_through_it(gf):
     ee, _, bt = make(gf)
     spot = kill(ee, gf)
     move(ee)
-    x = gf.getAdjSpots(spot)[0]
+    x = gf.neighbouringSpots(spot)[0]
     emit(ee, ClueFound(x))
     # after a single move, a clue at x means Jack is at x
     assert bt.locationBelief()[x.idx] >= 1 - BeliefSettings().supportMix
@@ -123,10 +123,10 @@ def test_clue_keeps_only_paths_through_it(gf):
 def test_hideout_belief_starts_uniform_over_unmarked(gf):
     _, _, bt = make(gf)
     hb = bt.hideoutBelief()
-    hideouts = {h.idx for h in gf.getPossibleHideouts()}
+    hideouts = {h.idx for h in gf.possibleHideouts()}
     assert hb.sum() == pytest.approx(1.0)
     assert set(np.flatnonzero(hb)) == hideouts
-    for r in gf.getRedSpots():
+    for r in gf.redSpots():
         assert hb[r.idx] == 0
 
 
@@ -137,7 +137,7 @@ def test_hideout_belief_narrows_at_night_end(gf):
     emit(ee, JackArrivedHideout(at=None))
     hb = bt.hideoutBelief()
     # after one move, Jack's hideout must be a neighbour of the kill spot
-    neighbours = {a.idx for a in gf.getAdjSpots(spot)}
+    neighbours = {a.idx for a in gf.neighbouringSpots(spot)}
     assert hb.sum() == pytest.approx(1.0)
     assert set(np.flatnonzero(hb)) <= neighbours
 
@@ -160,12 +160,12 @@ def test_the_paths_follow_the_particles(gf):
     assert bt.paths() == ([spot.idx], [])
     move(ee)
     spots, moves = bt.paths()
-    neighbours = {a.idx for a in gf.getAdjSpots(spot)}
+    neighbours = {a.idx for a in gf.neighbouringSpots(spot)}
     assert set(spots) == {spot.idx} | neighbours
     assert {u for u, _, _ in moves} == {spot.idx}
     assert sum(share for _, _, share in moves) == pytest.approx(1.0)
     # an excluded spot keeps no paths through it
-    x = gf.getAdjSpots(spot)[0]
+    x = gf.neighbouringSpots(spot)[0]
     emit(ee, ArrestFailed(Actor(actorType=ActorType.police_1), x))
     assert x.idx not in bt.paths()[0]
 
@@ -181,7 +181,7 @@ def play_games(n, seed):
         nightEnds = []
         g.ee.on(
             JackArrivedHideout.id,
-            lambda ev, tf=tf, ends=nightEnds: ends.append(tf.belief.hideoutBelief()[present(tf.getJackGoal()).idx]),
+            lambda ev, tf=tf, ends=nightEnds: ends.append(tf.belief.hideoutBelief()[present(tf.hideout()).idx]),
         )
         turns = []
         while g.end() is None:
@@ -189,8 +189,8 @@ def play_games(n, seed):
             cmds = g.fsm.getAvailableCommands(actor)  # a pure query (S1)
             if actor.actorType == ActorType.jack:
                 b = tf.belief.locationBelief()
-                turns.append((b[present(tf.getJackLoc()).idx], b.sum()))
-                cmd = headHome(g.graphFacade, cmds, tf.getJackGoal())
+                turns.append((b[present(tf.jackLocation()).idx], b.sum()))
+                cmd = headHome(g.graphFacade, cmds, tf.hideout())
             else:
                 cmd = random.choice(cmds)
             g.fsm.processCmd(cmd, actor)

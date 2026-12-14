@@ -28,7 +28,7 @@ class EventLog:
         self.lines: list[LogLine] = []  # a whole game is at most ~1,600 lines
         self.trackingFacade = game.trackingFacade
         # what happened during the setup, before we were listening
-        self.add(f"--- night {self.trackingFacade.getNight() + 1} ---")
+        self.add(f"--- night {self.trackingFacade.night() + 1} ---")
         for loc in self.trackingFacade.publicRecord.crimeScenesTonight:
             self.jack(f"Crime scene at {spot(loc)}")
 
@@ -54,7 +54,7 @@ class EventLog:
         self.add(f"{officerName(officer)} {text}", officer)
 
     def active(self) -> ActorType:
-        actor = self.trackingFacade.getActiveActor()
+        actor = self.trackingFacade.activeActor()
         if actor is None:
             raise ValueError("an officer acts, but nobody is active")
         return actor.actorType

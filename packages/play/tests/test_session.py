@@ -76,7 +76,7 @@ def playPoliceTurn(session: Session, clue: bool = False):
             (
                 c
                 for c in session.options()
-                if isinstance(c, MovePolice) and c.to == session.game.trackingFacade.getPoliceLocation(c.police)
+                if isinstance(c, MovePolice) and c.to == session.game.trackingFacade.policeLocation(c.police)
             ),
             None,
         )
@@ -241,7 +241,7 @@ def test_illegal_moves_are_refused_with_a_reason():
     s.setup(legalSetup(s))
     s.play(ReportJackMove(MoveKind.normal))
     move = first(s, MovePolice)
-    far = next(c for c in s.game.graphFacade.getAllCrossings() if all(c != o.to for o in moves(s)))
+    far = next(c for c in s.game.graphFacade.crossings() if all(c != o.to for o in moves(s)))
     assert s.play(MovePolice(move.police, far))[0].startswith("not a legal move now")
 
 
@@ -296,7 +296,7 @@ def test_assisting_jack_enters_his_hideout_with_the_first_setup():
     assert rules.needsHideout()
     setup = legalSetup(s)
     assert s.setup(setup) == []
-    assert s.game.trackingFacade.getJackGoal() == setup.hideout and s.jackKnown
+    assert s.game.trackingFacade.hideout() == setup.hideout and s.jackKnown
 
 
 def test_jack_gets_real_moves_and_suggestions_the_mirrored_police_are_entered():
@@ -334,7 +334,7 @@ def test_labels_read_like_the_game():
     s.play(ReportJackMove(MoveKind.normal))
     move = first(s, MovePolice)
     assert describe(move) == "Officer 1 moves"  # crossings have no number: they're shown on the board
-    search = PoliceSearch(move.police, s.game.graphFacade.getAllSpots()[0], clue=True)
+    search = PoliceSearch(move.police, s.game.graphFacade.spots()[0], clue=True)
     assert describe(search) == f"Officer 1 searches spot {search.at.label}: clue"
     assert "n" not in describe(search).split()[-2]  # never an internal id
 

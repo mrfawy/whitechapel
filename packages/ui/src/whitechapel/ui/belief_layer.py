@@ -23,7 +23,7 @@ class UIBelief:
     def __init__(self, screen: pygame.Surface, belief: PoliceBelief):
         self.screen = screen
         self.belief = belief
-        self.spots = GraphFacade().getAllSpots()  # index == spot idx
+        self.spots = GraphFacade().spots()  # index == spot idx
 
     @classmethod
     def strength(cls, p: float) -> float:

@@ -42,7 +42,7 @@ def setupFor(game: Engine, timeOfCrime: int = 1) -> NightSetup:
     hell = game.fsm.currentState
     assert isinstance(hell, Hell)
     prior = hell.priorPolice()
-    hideout = game.graphFacade.getPossibleHideouts()[0] if hell.needsHideout() else None
+    hideout = game.graphFacade.possibleHideouts()[0] if hell.needsHideout() else None
     return NightSetup(
         police=tuple(prior or hell.policeCrossings()[:5]),
         murders=tuple(hell.murderSpots()[: hell.murderCount()]),
@@ -58,7 +58,7 @@ def stayPut(game: Engine):
         if not isinstance(game.fsm.currentState, HuntingTheMonster):
             break
         officer = activeActor(tf)
-        act(game, MovePolice(officer, present(tf.getPoliceLocation(officer))))
+        act(game, MovePolice(officer, present(tf.policeLocation(officer))))
 
 
 # ---------- Jack's moves ----------
@@ -74,7 +74,7 @@ def test_the_time_of_the_crime_gives_jack_15_to_19_moves(timeOfCrime):  # G5 [13
 def test_officers_on_every_crossing_around_jack_block_his_normal_moves(engine, ee, gf, tf, fsm):  # [15]
     jack, around = blockedSpot(gf)  # a spot whose surrounding crossings five officers can cover
     emit(ee, JackKilled(at=jack))
-    emit(ee, JackSelectedHideout(at=gf.getPossibleHideouts()[0]))
+    emit(ee, JackSelectedHideout(at=gf.possibleHideouts()[0]))
     engine.placeOfficers(around)
     fsm.switchToState(EscapeTheNight(ee, tf, gf, Night(0, NightRules(coachMoves=0, alleyMoves=0))))
     assert not any(isinstance(c, MoveJackNormal) for c in fsm.getAvailableCommands(Actor(actorType=ActorType.jack)))
@@ -90,11 +90,11 @@ def test_an_officer_moved_out_of_turn_is_refused():  # [16]: officers move in tu
     tf = game.trackingFacade
     assert activeActor(tf).actorType == ActorType.police_1
     officer5 = Actor(actorType=ActorType.police_5)
-    before = tf.getPoliceLocation(officer5)
+    before = tf.policeLocation(officer5)
     first = options(game)[0]  # a legal move of officer 1
     with pytest.raises(IllegalCommandError):
         act(game, MovePolice(officer5, first.to))
-    assert tf.getPoliceLocation(officer5) == before
+    assert tf.policeLocation(officer5) == before
     assert isinstance(game.fsm.currentState, HuntingTheMonster)
     assert activeActor(tf).actorType == ActorType.police_1
 
@@ -104,11 +104,11 @@ def test_an_officer_moved_out_of_turn_is_refused():  # [16]: officers move in tu
 
 def test_a_clue_is_only_on_tonights_trail(ee, gf, tf):  # [17]: clues are tonight's
     start = gf.spot("n83")
-    step = gf.getAdjSpots(start)[0]
+    step = gf.neighbouringSpots(start)[0]
     emit(ee, JackPlaced(start))  # tonight's murder
     emit(ee, JackMoved(step))
     assert tf.isClue(start) and tf.isClue(step)
-    nextMurder = next(s for s in gf.getAllSpots() if s not in (start, step) and s not in gf.getAdjSpots(start))
+    nextMurder = next(s for s in gf.spots() if s not in (start, step) and s not in gf.neighbouringSpots(start))
     emit(ee, NightAdvanced(1))
     emit(ee, JackPlaced(nextMurder))  # the next night starts at its own murder
     assert not tf.isClue(start) and not tf.isClue(step) and tf.isClue(nextMurder)

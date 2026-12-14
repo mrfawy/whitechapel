@@ -15,7 +15,7 @@ ONE, TWO = Actor(actorType=ActorType.police_1), Actor(actorType=ActorType.police
 
 def test_no_officer_before_the_setup():
     pt = PoliceTracker(EventEmitter())
-    assert pt.getAllPoliceLocations() == [] and pt.getPoliceLoc(ActorType.police_1) is None
+    assert pt.policeLocations() == [] and pt.getPoliceLoc(ActorType.police_1) is None
 
 
 def test_placed_officers_stand_on_their_crossings():
@@ -25,7 +25,7 @@ def test_placed_officers_stand_on_their_crossings():
     emit(ee, PolicePlaced(TWO, gf.crossing("n74")))
     assert pt.getPoliceLoc(ActorType.police_1) == gf.crossing("n81")
     assert pt.positions() == {ActorType.police_1: gf.crossing("n81"), ActorType.police_2: gf.crossing("n74")}
-    assert pt.getAllPoliceLocations() == [gf.crossing("n81"), gf.crossing("n74")]
+    assert pt.policeLocations() == [gf.crossing("n81"), gf.crossing("n74")]
 
 
 def test_a_move_takes_only_that_officer_along():

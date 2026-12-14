@@ -13,7 +13,7 @@ from whitechapel.env.rl.side import Side
 
 def test_every_spot_and_crossing_is_a_node_and_every_action_is_scored():
     gf = GraphFacade()
-    spots, crossings = len(gf.getAllSpots()), len(gf.getAllCrossings())
+    spots, crossings = len(gf.spots()), len(gf.crossings())
     assert (spots, crossings) == (195, 234)
     env = WhitechapelEnv(belief=None)
     counts = {"spot": spots, "crossing": crossings}
@@ -34,7 +34,7 @@ def test_a_sides_graph_is_the_same_object_every_time():
 
 
 def test_messages_travel_the_map_jacks_moves_and_the_police_moves():
-    spots = len(GraphFacade().getAllSpots())
+    spots = len(GraphFacade().spots())
     board, jack, police = links()
     for kind in (board, jack, police):
         assert kind.shape[0] == 2 and kind.shape[1] > 0 and not np.any(kind[0] == kind[1])  # no self-links

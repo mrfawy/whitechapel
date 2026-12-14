@@ -82,11 +82,11 @@ class EscapeTheNight(NightPhase):
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
         """Jack's legal moves. A pure query: never changes the game (S1)."""
-        if actor != self.trackingFacade.getActiveActor():
+        if actor != self.trackingFacade.activeActor():
             return []
         if self.declarePending:
             return [DeclareEscape(), SkipDeclare()]
-        loc = self.trackingFacade.getJackLoc()
+        loc = self.trackingFacade.jackLocation()
         if loc is None:  # no murder yet tonight: Jack isn't on the board
             return []
         if self.coachStart is not None:  # the coach's second leg, the same turn
@@ -97,15 +97,15 @@ class EscapeTheNight(NightPhase):
         """Jack's moves from loc at the start of his turn: normal moves, then
         alleys, then a coach's first legs, as his tokens allow."""
         tf, gf = self.trackingFacade, self.graphFacade
-        cmds: list[Command] = [MoveJackNormal(v) for v in gf.getPossibleNormalMoves(loc, tf.getAllPoliceLocations())]
+        cmds: list[Command] = [MoveJackNormal(v) for v in gf.normalMoves(loc, tf.policeLocations())]
         if tf.tokens().canTakeAlley:
-            cmds += [MoveJackAlley(v) for v in gf.getAlleyDestinations(loc)]
+            cmds += [MoveJackAlley(v) for v in gf.alleyDestinations(loc)]
         if tf.tokens().canTakeCoach:
             cmds += [MoveJackCoach(v) for v in gf.coachFirstLegs(loc)]
         return cmds
 
     def processCmd(self, cmd: Command, actor: Actor) -> Transition | None:
-        if actor != self.trackingFacade.getActiveActor():
+        if actor != self.trackingFacade.activeActor():
             raise IllegalCommandError(cmd, [], f"it is not {actor.actorType.value}'s turn")
         legal = self.getAvailableCommands(actor)
         if cmd not in legal:
@@ -114,7 +114,7 @@ class EscapeTheNight(NightPhase):
         match cmd:
             case DeclareEscape():
                 self.declarePending = False
-                emit(self.ee, JackArrivedHideout(at=self.trackingFacade.getJackGoal()))
+                emit(self.ee, JackArrivedHideout(at=self.trackingFacade.hideout()))
                 return Transition.nightOver
             case SkipDeclare():
                 self.declarePending = False
@@ -127,14 +127,14 @@ class EscapeTheNight(NightPhase):
         kind = cmd.kind
         secondCoachLeg = kind == MoveKind.coach and self.coachStart is not None
         firstCoachLeg = kind == MoveKind.coach and not secondCoachLeg
-        self.coachStart = self.trackingFacade.getJackLoc() if firstCoachLeg else None
+        self.coachStart = self.trackingFacade.jackLocation() if firstCoachLeg else None
 
         self.move(cmd.to, kind, secondCoachLeg=secondCoachLeg)
 
         if firstCoachLeg:  # same turn: the second leg comes next
             self.highlight(self.getAvailableCommands(actor))
             return None
-        if kind == MoveKind.normal and cmd.to == self.trackingFacade.getJackGoal():
+        if kind == MoveKind.normal and cmd.to == self.trackingFacade.hideout():
             self.declarePending = True  # Jack decides now: declare or stay silent
             self.highlight([])
             return None

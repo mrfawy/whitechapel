@@ -36,8 +36,8 @@ class NightStart(NightPhase):
             Night(
                 number=night,
                 rules=NIGHTS[night],
-                priorPolice=tuple(trackingFacade.getAllPoliceLocations()),
-                priorMurders=tuple(trackingFacade.priorKills()),
+                priorPolice=tuple(trackingFacade.policeLocations()),
+                priorMurders=tuple(trackingFacade.murders()),
                 mode=mode,
             ),
         )

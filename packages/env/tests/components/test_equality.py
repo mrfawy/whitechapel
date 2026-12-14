@@ -11,7 +11,7 @@ from whitechapel.env.components.track.actor_type import ActorType
 def test_a_location_is_equal_to_the_same_location_only():
     gf = GraphFacade()
     spot = gf.spot("n83")
-    assert spot == gf.spot("n83") and spot != gf.getAdjSpots(spot)[0]
+    assert spot == gf.spot("n83") and spot != gf.neighbouringSpots(spot)[0]
     assert operator.ne(spot, None) and spot != "n83"  # __ne__ against None: the comparison is the point
 
 

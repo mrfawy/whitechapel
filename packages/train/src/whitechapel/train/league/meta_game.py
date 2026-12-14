@@ -4,6 +4,7 @@ import numpy as np
 
 from whitechapel.train.league import nash
 from whitechapel.train.league.equilibrium import Equilibrium
+from whitechapel.train.league.match_totals import MatchTotals
 from whitechapel.train.league.mixes import inMix
 from whitechapel.train.league.models import Match, Player
 
@@ -23,23 +24,20 @@ class MetaGame:
     @staticmethod
     def isComplete(rows: list[Player], columns: list[Player], matches: list[Match]) -> bool:
         """Whether every pair of these players has played (a table can be made)."""
-        played = {(m.firstId, m.secondId) for m in matches if m.games}
-        return all((row.id, column.id) in played for row in rows for column in columns)
+        totals = MatchTotals(matches)
+        return all(totals.record(row.id, column.id).games for row in rows for column in columns)
 
     @classmethod
     def of(cls, rows: list[Player], columns: list[Player], matches: list[Match]) -> "MetaGame":
         """The table for these players; every pair must have played (isComplete)."""
-        played: dict[tuple[int, int], list[int]] = {}
-        for m in matches:
-            games, won = played.get((m.firstId, m.secondId), [0, 0])
-            played[(m.firstId, m.secondId)] = [games + m.games, won + m.firstWins]
+        totals = MatchTotals(matches)
         wins = np.zeros((len(rows), len(columns)))
         for r, row in enumerate(rows):
             for c, column in enumerate(columns):
-                games, won = played.get((row.id, column.id), [0, 0])
-                if games == 0:
+                record = totals.record(row.id, column.id)
+                if record.games == 0:
                     raise ValueError(f"{row.name} and {column.name} haven't played")
-                wins[r, c] = won / games
+                wins[r, c] = record.rate
         return cls(rows, columns, wins)
 
     def solve(self) -> Equilibrium:

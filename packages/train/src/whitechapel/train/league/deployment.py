@@ -8,13 +8,13 @@ played the whole current population, so their worst cases compare fairly.
 """
 
 import shutil
-from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
 from whitechapel.agents.paths import checkpointPath
 from whitechapel.core.side import Side
 from whitechapel.train.league.deployment_score import DeploymentScore
+from whitechapel.train.league.match_totals import MatchTotals
 from whitechapel.train.league.models import Role
 from whitechapel.train.league.registry import Registry
 
@@ -22,19 +22,11 @@ from whitechapel.train.league.registry import Registry
 def deploymentScores(registry: Registry, side: Side) -> list[DeploymentScore]:
     """The side's active mains, best worst case first (then best average, then oldest)."""
     mains = {p.id: p for p in registry.players(side) if p.role == Role.main}
-    results: dict[int, dict[int, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
-    for m in registry.matches():
-        main, opponent, won = (
-            (m.firstId, m.secondId, m.firstWins)
-            if m.firstId in mains
-            else (m.secondId, m.firstId, m.games - m.firstWins)
-        )
-        if main in mains:
-            results[main][opponent][0] += m.games
-            results[main][opponent][1] += won
+    totals = MatchTotals(registry.matches())
     scores = []
     for mainId, main in mains.items():
-        rates = [won / games for games, won in results[mainId].values() if games]
+        records = (totals.record(mainId, opponent) for opponent in totals.opponentsOf(mainId))
+        rates = [record.rate for record in records if record.games]
         if rates:
             scores.append(DeploymentScore(main, min(rates), sum(rates) / len(rates), len(rates)))
     return sorted(scores, key=lambda s: (-s.worstCase, -s.average, s.player.id))

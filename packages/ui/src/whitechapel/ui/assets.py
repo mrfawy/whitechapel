@@ -17,7 +17,7 @@ def image(name: str, w: int, h: int) -> pygame.Surface:
 
 
 @cache
-def font(size: int, bold: bool = False) -> pygame.font.Font:
+def font(size: int, *, bold: bool = False) -> pygame.font.Font:
     f = pygame.font.Font(None, size)
     f.set_bold(bold)
     return f

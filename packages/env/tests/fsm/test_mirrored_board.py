@@ -155,6 +155,9 @@ def test_later_nights_keep_the_officers_near_last_nights_crossings():  # G7
     assert len(free) == 2 and any("at most two" in e for e in hell.setupErrors(three))
     two = NightSetup(police=(*prior[:3], *free[:2]), murders=tuple(hell.murderSpots()[:1]), timeOfCrime=3)
     assert hell.setupErrors(two) == []
+    # clicked in one by one: once two officers stand off last night's crossings, the rest take those (p. 11)
+    assert set(hell.officerCrossings(free[:2])) == set(prior)
+    assert set(free) <= set(hell.officerCrossings(prior[:1])) and prior[0] not in hell.officerCrossings(prior[:1])
 
 
 # ---------- a reported Jack ----------

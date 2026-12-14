@@ -1,12 +1,11 @@
 import pygame
 
 from whitechapel.play.game_facts import GameFacts
-from whitechapel.ui import palette
 from whitechapel.ui.geometry import xy
-from whitechapel.ui.shapes import marker, ring
+from whitechapel.ui.marks import CLUE, CRIME_EARLIER, CRIME_TONIGHT, EMPTY_SEARCH, FAILED_ARREST
 
 
-class UIBoardMarks:
+class MarksLayer:
     """Public marks on the board: crime scenes, clues, empty searches, failed arrests."""
 
     def __init__(self, screen: pygame.Surface, facts: GameFacts):
@@ -15,12 +14,12 @@ class UIBoardMarks:
     def draw(self):
         pr = self.facts.publicRecord
         for loc in pr.crimeScenesEarlier:
-            marker(self.screen, palette.CRIME, xy(loc), 8, alpha=150)
+            CRIME_EARLIER.draw(self.screen, xy(loc))
         for loc in pr.crimeScenesTonight:
-            marker(self.screen, palette.CRIME, xy(loc), 11, outline=palette.OUTLINE_LIGHT)
+            CRIME_TONIGHT.draw(self.screen, xy(loc))
         for loc in pr.emptyTonight:
-            ring(self.screen, palette.CLUE, xy(loc), 10)
+            EMPTY_SEARCH.draw(self.screen, xy(loc))
         for loc in pr.cluesTonight:
-            marker(self.screen, palette.CLUE, xy(loc), 10)
+            CLUE.draw(self.screen, xy(loc))
         for loc in pr.failedArrestsTonight:
-            marker(self.screen, palette.FAILED_ARREST, xy(loc), 10, outline=palette.OUTLINE_LIGHT)
+            FAILED_ARREST.draw(self.screen, xy(loc))

@@ -6,7 +6,7 @@ from whitechapel.ui.assets import image
 NIGHT_SQUARES = {0: (1020, 615), 1: (984, 670), 2: (957, 760), 3: (1048, 770)}  # each night's square, on screen
 
 
-class UINight:
+class NightTrackLayer:
     """The pawn on the night track."""
 
     def __init__(self, screen: pygame.Surface, facts: GameFacts):

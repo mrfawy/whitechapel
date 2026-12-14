@@ -7,7 +7,7 @@ FIRST_SQUARE = (220, 840)  # where the move track's square 0 would be, on screen
 SQUARE_STEP = 45  # pixels between squares
 
 
-class UIMove:
+class MoveTrackLayer:
     """Jack's pawn on the move track."""
 
     def __init__(self, screen: pygame.Surface, facts: GameFacts):

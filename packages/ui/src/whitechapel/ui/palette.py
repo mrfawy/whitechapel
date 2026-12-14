@@ -1,7 +1,7 @@
 """Every colour the pygame client draws with (doc/rl-review.md R12).
 
 The map is mostly brown and yellow, so markers are strong, saturated colours
-drawn with a dark or white outline (ui.shapes.marker, ui.shapes.ring), never
+drawn with a dark or white outline (ui/marks.py), never
 flat orange or green. The officers' colours are every client's
 (play/officer_colors.py)."""
 
@@ -22,17 +22,6 @@ LOCATION_BELIEF = (230, 30, 60)  # see-through: where the police think Jack is
 HIDEOUT_BELIEF = (0, 190, 170)  # see-through teal: where they think his hideout is
 LABEL_BOX = OUTLINE_DARK  # behind a number on the board (a belief's probability, a suggestion's rank)
 
-
-# what the board's marks mean, for the panel's legend: (draw as, colour, text)
-LEGEND = [
-    ("belief", LOCATION_BELIEF, "belief: Jack's location"),
-    ("belief", HIDEOUT_BELIEF, "belief: hideout"),
-    ("marker", CRIME, "crime scene"),
-    ("marker", CLUE, "clue"),
-    ("ring", CLUE, "empty search"),
-    ("marker", FAILED_ARREST, "failed arrest"),
-    ("marker", HIDEOUT, "Jack's hideout (when known)"),
-]
 
 # ---------- the panel ----------
 

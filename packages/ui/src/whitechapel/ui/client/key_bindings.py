@@ -32,29 +32,51 @@ class KeyBindings:
     def load(path: Path | None = None) -> "KeyBindings":
         """The bindings of a keys file; ValueError names what's wrong in it."""
         path = path or KeyBindings.file()
-        try:
-            table = tomllib.loads(path.read_text())
-        except (OSError, tomllib.TOMLDecodeError) as e:
-            raise ValueError(f"{path}: {e}") from e
-        actions = [field.name for field in fields(KeyBindings)]
-        unknown = sorted(set(table) - set(actions))
-        missing = [action for action in actions if action not in table]
-        if unknown or missing:
-            raise ValueError(f"{path}: unknown actions {unknown}, missing actions {missing}; the actions are {actions}")
-        names = table["times"]
-        if not isinstance(names, list) or len(names) != len(TIMES_OF_CRIME):
-            raise ValueError(f"{path}: times: a list of {len(TIMES_OF_CRIME)} keys, one per Time of the Crime (I to V)")
+        table = _readTable(path)
+        _checkActions(path, table)
         pygame.init()  # the key names are looked up in pygame's keyboard tables; a second init does nothing
-        codes = {action: keyCode(path, action, table[action]) for action in actions if action != "times"}
-        times = tuple(keyCode(path, "times", name) for name in names)
-        taken: dict[int, str] = {}
+        actions = [field.name for field in fields(KeyBindings) if field.name != "times"]
+        codes = {action: keyCode(path, action, table[action]) for action in actions}
+        times = _timeCodes(path, table["times"])
         bound = [(action, code, table[action]) for action, code in codes.items()]
-        bound += [(f"times {i}", code, name) for i, (code, name) in enumerate(zip(times, names, strict=True), start=1)]
-        for action, code, name in bound:
-            if code in taken:
-                raise ValueError(f"{path}: {action} and {taken[code]} both use {name!r}")
-            taken[code] = action
+        bound += [
+            (f"times {i}", code, name)
+            for i, (code, name) in enumerate(zip(times, table["times"], strict=True), start=1)
+        ]
+        _checkClashes(path, bound)
         return KeyBindings(**codes, times=times)
+
+
+def _readTable(path: Path) -> dict:
+    try:
+        return tomllib.loads(path.read_text())
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        raise ValueError(f"{path}: {e}") from e
+
+
+def _checkActions(path: Path, table: dict) -> None:
+    """Every action named, and no other."""
+    actions = [field.name for field in fields(KeyBindings)]
+    unknown = sorted(set(table) - set(actions))
+    missing = [action for action in actions if action not in table]
+    if unknown or missing:
+        raise ValueError(f"{path}: unknown actions {unknown}, missing actions {missing}; the actions are {actions}")
+
+
+def _timeCodes(path: Path, names: object) -> tuple[int, ...]:
+    """The keys of the Times of the Crime, one each."""
+    if not isinstance(names, list) or len(names) != len(TIMES_OF_CRIME):
+        raise ValueError(f"{path}: times: a list of {len(TIMES_OF_CRIME)} keys, one per Time of the Crime (I to V)")
+    return tuple(keyCode(path, "times", name) for name in names)
+
+
+def _checkClashes(path: Path, bound: list[tuple[str, int, object]]) -> None:
+    """No key serves two actions."""
+    taken: dict[int, str] = {}
+    for action, code, name in bound:
+        if code in taken:
+            raise ValueError(f"{path}: {action} and {taken[code]} both use {name!r}")
+        taken[code] = action
 
 
 def keyCode(path: Path, action: str, name: object) -> int:

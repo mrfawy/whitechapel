@@ -492,15 +492,22 @@ def test_the_mains_play_their_fixed_pool_on_more_games_and_the_exploiters_dont(t
     played = _gamesPlayed(r)
     for side in ToySide:
         for player in networks(r, side):
-            pairs = [(player.id, o.id) if side == ToySide.runner else (o.id, player.id) for o in pool(r, side)]
-            assert [played[pair] for pair in pairs] == [40 if player.role == Role.main else 10] * len(pairs)
+            games = [played[pair] for pair in _poolPairs(r, side, player.id)]
+            assert games == [40 if player.role == Role.main else 10] * len(games)
     extra = [m for m in r.matches.all() if m.games == 30]
     assert extra and all(m.seed == match_seeds.matchSeed(m.firstId, m.secondId) + 10 for m in extra)
     # strength: the mains' 95% bands are about half as wide as the exploiters'
-    points = {p.playerId: p for p in strengthPoints(GAME, r, ToySide.runner)}
-    main = next(p for p in points.values() if p.role == Role.main)
-    exploiter = next(p for p in points.values() if p.role != Role.main)
+    points = strengthPoints(GAME, r, ToySide.runner)
+    main = next(p for p in points if p.role == Role.main)
+    exploiter = next(p for p in points if p.role != Role.main)
     assert main.interval[1] - main.interval[0] < 0.6 * (exploiter.interval[1] - exploiter.interval[0])
+
+
+def _poolPairs(r: Registry, side: ToySide, playerId: int) -> list[tuple[int, int]]:
+    """The player's pairs with its fixed pool, the runner first."""
+    if side == ToySide.runner:
+        return [(playerId, opponent.id) for opponent in pool(r, side)]
+    return [(opponent.id, playerId) for opponent in pool(r, side)]
 
 
 def _gamesPlayed(r: Registry) -> dict[tuple[int, int], int]:

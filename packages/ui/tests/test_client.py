@@ -20,6 +20,7 @@ from whitechapel.play import Seat, Seating, Session, TurnPhase
 from whitechapel.play.labels import describe, officerName, outcomeLabel
 from whitechapel.ui import palette
 from whitechapel.ui.client.client import Client
+from whitechapel.ui.client.icon_button import IconButton
 from whitechapel.ui.client.key_bindings import KeyBindings
 from whitechapel.ui.client.setup_draft import SetupDraft
 from whitechapel.ui.client.setup_step import SetupStep
@@ -29,8 +30,8 @@ GAME = WhitechapelGame()
 
 
 def client(makeSession) -> Client:
-    c = Client(makeSession, "test", KeyBindings.load())
-    c.update()
+    c = Client(makeSession, "test", KeyBindings.load(), delay=0.6)
+    c.controller.tick()
     c.draw()
     return c
 
@@ -38,8 +39,8 @@ def client(makeSession) -> Client:
 def press(c: Client, label: str):
     c.draw()
     button = next(b for b in c.shown if b.label == label)
-    c.onClick(present(button.rect).center)  # a shown button has been drawn
-    c.update()
+    c.onLeftClick(present(button.rect).center)  # a shown button has been drawn
+    c.controller.tick()
 
 
 def buttonWith(c: Client, text: str) -> str:
@@ -49,19 +50,19 @@ def buttonWith(c: Client, text: str) -> str:
 
 
 def click(c: Client, loc):
-    c.onClick(xy(loc))
-    c.update()
+    c.onLeftClick(xy(loc))
+    c.controller.tick()
 
 
 def stayingPut(c: Client):
     """The crossing the officer to move stands on (he stays put)."""
-    positions = c.session.facts.policePositions
-    moves = [command for command in c.session.options() if isinstance(command, MovePolice)]
+    positions = c.controller.session.facts.policePositions
+    moves = [command for command in c.controller.session.options() if isinstance(command, MovePolice)]
     return next(command.to for command in moves if command.to == positions[command.police.actorType])
 
 
 def enterSetup(c: Client, time: str = "III"):
-    d = present(c.draft)  # the client drafts the setup it waits for
+    d = present(c.controller.draft)  # the client drafts the setup it waits for
     for _ in steps():
         if d.step not in (SetupStep.officers, SetupStep.murders, SetupStep.hideout):
             break
@@ -112,31 +113,31 @@ def test_officers_already_placed_are_not_offered_again():
 
 def test_the_police_assistant_from_setup_to_a_search_result():
     c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
-    assert c.draft is not None and c.prompts.prompt().startswith("Night 1 setup")
+    assert c.controller.draft is not None and c.prompts.prompt().startswith("Night 1 setup")
     enterSetup(c)
-    assert c.draft is None and c.prompts.prompt() == "What did Jack do?"
+    assert c.controller.draft is None and c.prompts.prompt() == "What did Jack do?"
     press(c, "Jack made a normal move")
-    assert c.session.sideToMove == Side.police and c.session.suggestions()
+    assert c.controller.session.sideToMove == Side.police and c.controller.session.suggestions()
     for _ in steps():
-        if any(isinstance(command, (PoliceSearch, PoliceArrest)) for command in c.session.options()):
+        if any(isinstance(command, (PoliceSearch, PoliceArrest)) for command in c.controller.session.options()):
             break
         press(c, "Play suggested")
-    spot = c.turn.targets()[0]
+    spot = c.controller.turn.targets()[0]
     assert isinstance(spot, JackLocation)
     click(c, spot)
-    if c.turn.choices:
+    if c.controller.turn.choices:
         press(c, buttonWith(c, "searches"))
     assert c.prompts.prompt() == f"Officer 1: what's at spot {spot.label}?"  # the printed number
     press(c, "Clue found")
-    assert spot in c.session.facts.publicRecord.cluesTonight
+    assert spot in c.controller.session.facts.publicRecord.cluesTonight
 
 
 def suggestingACheck(c: Client):
     """Play the police's suggestions (Jack moving normally) until one is a search or arrest."""
     for _ in steps():
-        if c.suggestedCheck() is not None:
+        if c.controller.suggestedCheck() is not None:
             return
-        if c.session.sideToMove == Side.jack:
+        if c.controller.session.sideToMove == Side.jack:
             press(c, "Jack made a normal move")
         else:
             press(c, "Play suggested")
@@ -147,65 +148,71 @@ def test_one_key_plays_the_suggested_search_with_what_the_board_found():
     c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     enterSetup(c)
     suggestingACheck(c)
-    check = present(c.suggestedCheck())
+    check = present(c.controller.suggestedCheck())
     officer, at = officerName(check.police.actorType), check.at.label
     assert c.prompts.prompt() in (f"{officer}: what's at spot {at}?", f"{officer}: is Jack at spot {at}?")
-    asked, played = describe(check), c.session.played  # before playing it fills in the result
+    asked, played = describe(check), c.controller.session.played  # before playing it fills in the result
     c.onKey(c.keys.nothing)
-    assert c.session.played == played + 1 and c.turn.awaitingResult is None
+    assert c.controller.session.played == played + 1 and c.controller.turn.awaitingResult is None
     empty = ": nothing" if isinstance(check, PoliceSearch) else ": nobody"
-    assert describe(present(c.session.undo())) == asked + empty
-    c.update()
+    assert describe(present(c.controller.session.undo())) == asked + empty
+    c.controller.tick()
     c.onKey(c.keys.found)
-    assert c.session.played == played + 1
+    assert c.controller.session.played == played + 1
     if isinstance(check, PoliceSearch):
-        assert check.at in c.session.facts.publicRecord.cluesTonight
+        assert check.at in c.controller.session.facts.publicRecord.cluesTonight
     else:
-        assert c.session.over
+        assert c.controller.session.over
 
 
 def test_the_found_and_nothing_keys_answer_a_search_entered_by_hand():
     c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     enterSetup(c)
     suggestingACheck(c)
-    check = present(c.suggestedCheck())
+    check = present(c.controller.suggestedCheck())
     click(c, check.at)
-    if c.turn.choices:
-        c.choose(next(command for command in c.turn.choices if type(command) is type(check)))
-    assert c.turn.awaitingResult is not None and c.suggestedCheck() is None
-    played = c.session.played
+    if c.controller.turn.choices:
+        c.controller.choose(next(command for command in c.controller.turn.choices if type(command) is type(check)))
+    assert c.controller.turn.awaitingResult is not None and c.controller.suggestedCheck() is None
+    played = c.controller.session.played
     c.onKey(c.keys.nothing)
-    assert c.session.played == played + 1
+    assert c.controller.session.played == played + 1
 
 
 def test_a_clue_no_route_of_jack_fits_is_played_with_an_alert_that_undo_clears():
     c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     enterSetup(c)
     press(c, "Jack made a normal move")  # tonight Jack has been on the crime scene and a spot next to it
-    crime = c.session.facts.publicRecord.crimeScenesTonight[0]
+    crime = c.controller.session.facts.publicRecord.crimeScenesTonight[0]
     far = None
     for _ in steps():
         far = next(
             (
                 command
-                for command in c.session.options()
+                for command in c.controller.session.options()
                 if isinstance(command, PoliceSearch) and loadBoard().spotDistances[crime.idx, command.at.idx] >= 2
             ),
             None,
         )
-        if far is not None or c.session.sideToMove == Side.jack:
+        if far is not None or c.controller.session.sideToMove == Side.jack:
             break
         press(c, "Play suggested")
     search = present(far)
-    c.choose(search)
-    c.result(True)  # a clue where Jack can't have been yet: played, with an alert
-    assert search.at in c.session.facts.publicRecord.cluesTonight
-    assert c.messages[0].text == "Doesn't fit any route of Jack:" and c.messages[0].color == palette.ERROR
+    c.controller.choose(search)
+    c.controller.result(found=True)  # a clue where Jack can't have been yet: played, with an alert
+    assert search.at in c.controller.session.facts.publicRecord.cluesTonight
+    assert (
+        c.controller.messages[0].text == "Doesn't fit any route of Jack:"
+        and c.controller.messages[0].color == palette.ERROR
+    )
     press(c, "Undo")
-    assert c.messages[0].text.startswith("Took back") and search.at not in c.session.facts.publicRecord.cluesTonight
-    c.choose(search)
-    c.result(False)  # nothing there fits
-    assert not c.messages
+    assert (
+        c.controller.messages[0].text.startswith("Took back")
+        and search.at not in c.controller.session.facts.publicRecord.cluesTonight
+    )
+    c.controller.choose(search)
+    c.controller.result(found=False)  # nothing there fits
+    assert not c.controller.messages
 
 
 def test_cancel_drops_a_pending_choice():
@@ -213,30 +220,30 @@ def test_cancel_drops_a_pending_choice():
     enterSetup(c)
     press(c, "Jack made a normal move")
     for _ in steps():
-        if any(isinstance(command, PoliceSearch) for command in c.session.options()):
+        if any(isinstance(command, PoliceSearch) for command in c.controller.session.options()):
             break
         click(c, stayingPut(c))
-    click(c, c.turn.targets()[0])
-    if c.turn.choices:
+    click(c, c.controller.turn.targets()[0])
+    if c.controller.turn.choices:
         press(c, buttonWith(c, "searches"))
     press(c, "Cancel")
-    assert c.turn.awaitingResult is None and not c.turn.choices
+    assert c.controller.turn.awaitingResult is None and not c.controller.turn.choices
 
 
 def test_a_reported_escape_moves_on_to_the_next_nights_setup():
     c = client(lambda: Session(Seating.assistPolice(), seed=3))
     enterSetup(c)
     press(c, "Jack moved and declared his escape")
-    assert c.draft is not None and c.session.facts.night == 1
+    assert c.controller.draft is not None and c.controller.session.facts.night == 1
 
 
 def test_jack_cant_move_ends_the_game_and_offers_a_new_one():
     c = client(lambda: Session(Seating.assistPolice(), seed=3))
     enterSetup(c)
     press(c, "Jack can't move")
-    assert c.session.outcome == Outcome.JACK_OUT_OF_MOVES and "police win" in c.prompts.prompt()
+    assert c.controller.session.outcome == Outcome.JACK_OUT_OF_MOVES and "police win" in c.prompts.prompt()
     press(c, "New game")
-    assert c.draft is not None and not c.session.over
+    assert c.controller.draft is not None and not c.controller.session.over
 
 
 # ---------- assisting Jack ----------
@@ -245,21 +252,21 @@ def test_jack_cant_move_ends_the_game_and_offers_a_new_one():
 def test_the_jack_assistant_tells_what_to_answer_to_a_search():
     c = client(lambda: Session(Seating.assistJack(makePolicy(GAME, Side.jack, "evasive")), seed=4))
     enterSetup(c)
-    assert c.session.seatToMove == Seat.human and c.session.suggestions()
+    assert c.controller.session.seatToMove == Seat.human and c.controller.session.suggestions()
     press(c, "Play suggested")
-    facts = c.session.facts
+    facts = c.controller.session.facts
     for _ in steps():
-        if any(isinstance(command, PoliceSearch) for command in c.session.options()):
+        if any(isinstance(command, PoliceSearch) for command in c.controller.session.options()):
             break
         click(c, stayingPut(c))
-    spot = c.turn.targets()[0]
+    spot = c.controller.turn.targets()[0]
     assert isinstance(spot, JackLocation)
     click(c, spot)  # a left click searches
     found = spot in facts.publicRecord.cluesTonight
-    assert c.tell == f"Tell them: {'a CLUE' if found else 'nothing'} at spot {spot.label}"
+    assert c.controller.tell == f"Tell them: {'a CLUE' if found else 'nothing'} at spot {spot.label}"
     c.draw()  # in the banner
     press(c, "Undo")
-    assert c.tell is None
+    assert c.controller.tell is None
 
 
 # ---------- watching ----------
@@ -272,9 +279,9 @@ def test_watching_steps_when_paused():
         )
     )
     press(c, "Pause")
-    played = c.session.played
+    played = c.controller.session.played
     press(c, "Step")
-    assert c.session.played == played + 1
+    assert c.controller.session.played == played + 1
 
 
 # ---------- undo and redo ----------
@@ -285,14 +292,24 @@ def test_undo_takes_back_a_mirrored_move_and_redo_plays_it_again():
     assert not next(b for b in c.shown if b.label == "Undo").enabled  # nothing played yet
     enterSetup(c)
     press(c, "Jack made a normal move")
-    assert c.session.sideToMove == Side.police
+    assert c.controller.session.sideToMove == Side.police
     press(c, "Undo")
-    assert c.session.sideToMove == Side.jack and c.messages[0].text == "Took back: Jack made a normal move"
+    assert (
+        c.controller.session.sideToMove == Side.jack
+        and c.controller.messages[0].text == "Took back: Jack made a normal move"
+    )
     press(c, "Redo")
-    assert c.session.sideToMove == Side.police and c.messages[0].text == "Played again: Jack made a normal move"
+    assert (
+        c.controller.session.sideToMove == Side.police
+        and c.controller.messages[0].text == "Played again: Jack made a normal move"
+    )
     press(c, "Undo")
     press(c, "Undo")  # the night's setup too: it's drafted again
-    assert c.session.phase == TurnPhase.setup and c.draft is not None and not c.draft.history
+    assert (
+        c.controller.session.phase == TurnPhase.setup
+        and c.controller.draft is not None
+        and not c.controller.draft.history
+    )
 
 
 def test_the_one_undo_takes_back_setup_choices_then_the_move_before():
@@ -301,15 +318,15 @@ def test_the_one_undo_takes_back_setup_choices_then_the_move_before():
     press(c, "Jack made a normal move")
     press(c, "Undo")
     press(c, "Undo")  # the setup, drafted again
-    d = present(c.draft)
+    d = present(c.controller.draft)
     click(c, d.candidates()[0])
     click(c, d.candidates()[0])
     press(c, "Undo")
-    assert len(d.officers) == 1 and c.session.phase == TurnPhase.setup  # a choice of the draft, not a move
+    assert len(d.officers) == 1 and c.controller.session.phase == TurnPhase.setup  # a choice of the draft, not a move
     c.draw()
     assert not next(b for b in c.shown if b.label == "Redo").enabled  # replaying the setup would drop the click
     press(c, "Undo")
-    assert not d.officers and c.session.phase == TurnPhase.setup
+    assert not d.officers and c.controller.session.phase == TurnPhase.setup
 
 
 def test_redo_on_a_setup_not_yet_begun_plays_the_setup_taken_back():
@@ -318,18 +335,18 @@ def test_redo_on_a_setup_not_yet_begun_plays_the_setup_taken_back():
     press(c, "Jack made a normal move")
     press(c, "Undo")
     press(c, "Undo")
-    assert c.session.phase == TurnPhase.setup and not present(c.draft).history
+    assert c.controller.session.phase == TurnPhase.setup and not present(c.controller.draft).history
     press(c, "Redo")
-    assert c.draft is None and c.session.phase != TurnPhase.setup
+    assert c.controller.draft is None and c.controller.session.phase != TurnPhase.setup
     press(c, "Redo")
-    assert c.session.sideToMove == Side.police
+    assert c.controller.session.sideToMove == Side.police
 
 
 def test_undo_and_redo_are_drawn_as_icons_and_setup_has_no_undo_of_its_own():
     c = client(lambda: Session(Seating.assistPolice(), seed=3))
     labels = [b.label for b in c.shown]
     assert labels.count("Undo") == 1 and not any("choice" in label for label in labels)
-    assert all(b.icon is not None for b in c.shown if b.label in ("Undo", "Redo"))
+    assert all(isinstance(b, IconButton) for b in c.shown if b.label in ("Undo", "Redo"))
 
 
 def test_a_pending_search_is_dropped_by_an_undo():
@@ -337,15 +354,15 @@ def test_a_pending_search_is_dropped_by_an_undo():
     enterSetup(c)
     press(c, "Jack made a normal move")
     for _ in steps():
-        if any(isinstance(command, PoliceSearch) for command in c.session.options()):
+        if any(isinstance(command, PoliceSearch) for command in c.controller.session.options()):
             break
         click(c, stayingPut(c))
-    click(c, c.turn.targets()[0])
-    if c.turn.choices:
+    click(c, c.controller.turn.targets()[0])
+    if c.controller.turn.choices:
         press(c, buttonWith(c, "searches"))
-    assert c.turn.awaitingResult is not None
+    assert c.controller.turn.awaitingResult is not None
     c.onKey(c.keys.undo)
-    assert c.turn.awaitingResult is None and not c.turn.choices
+    assert c.controller.turn.awaitingResult is None and not c.controller.turn.choices
 
 
 def test_a_watched_game_pauses_on_undo_and_steps_through_the_moves_taken_back():
@@ -357,24 +374,24 @@ def test_a_watched_game_pauses_on_undo_and_steps_through_the_moves_taken_back():
     press(c, "Pause")
     for _ in range(5):
         press(c, "Step")
-    lines = [line.text for line in c.session.log.lines]
+    lines = [line.text for line in c.controller.session.log.lines]
     press(c, "Resume")
     c.onKey(c.keys.undo)
     c.onKey(c.keys.undo)
-    assert c.paused and c.session.played == 3
+    assert c.controller.paused and c.controller.session.played == 3
     press(c, "Step")  # the moves taken back come first
     press(c, "Step")
-    assert c.session.played == 5 and not c.session.canRedo
-    assert [line.text for line in c.session.log.lines] == lines
+    assert c.controller.session.played == 5 and not c.controller.session.canRedo
+    assert [line.text for line in c.controller.session.log.lines] == lines
 
 
 def test_a_finished_game_can_be_stepped_back_into():
     c = client(lambda: Session(Seating.assistPolice(), seed=3))
     enterSetup(c)
     press(c, "Jack can't move")
-    assert c.session.over
+    assert c.controller.session.over
     press(c, "Undo")
-    assert not c.session.over and c.session.sideToMove == Side.jack
+    assert not c.controller.session.over and c.controller.session.sideToMove == Side.jack
 
 
 # ---------- keys: the buttons' ----------
@@ -386,43 +403,47 @@ def test_space_steps_a_watched_game_only_while_paused():
             Seating.watch(makePolicy(GAME, Side.jack, "evasive"), makePolicy(GAME, Side.police, "heuristic")), seed=1
         )
     )  # the next move is due in 0.6 s
-    played = c.session.played
+    played = c.controller.session.played
     c.onKey(c.keys.next)  # running: Step is disabled, and so is its key
-    assert c.session.played == played
+    assert c.controller.session.played == played
     c.onKey(c.keys.pause)
-    assert c.paused and next(b for b in c.actionButtons.buttons() if b.label == "Step").enabled
+    assert c.controller.paused and next(b for b in c.actionButtons.buttons() if b.label == "Step").enabled
     c.onKey(c.keys.next)
-    assert c.session.played == played + 1
+    assert c.controller.session.played == played + 1
     c.onKey(c.keys.pause)
-    assert not c.paused
+    assert not c.controller.paused
 
 
 def test_a_key_acts_only_while_its_button_is_enabled():
     c = client(lambda: Session(Seating.assistPolice(makePolicy(GAME, Side.police, "heuristic")), seed=3))
     c.onKey(c.keys.undo)  # nothing to undo yet
-    assert c.draft is not None and not c.draft.history and c.session.phase == TurnPhase.setup
-    click(c, c.draft.candidates()[0])
+    assert (
+        c.controller.draft is not None
+        and not c.controller.draft.history
+        and c.controller.session.phase == TurnPhase.setup
+    )
+    click(c, c.controller.draft.candidates()[0])
     c.onKey(c.keys.undo)
-    assert not c.draft.officers
+    assert not c.controller.draft.officers
     enterSetup(c)
     press(c, "Jack made a normal move")
     for _ in steps():
-        if any(isinstance(command, PoliceSearch) for command in c.session.options()):
+        if any(isinstance(command, PoliceSearch) for command in c.controller.session.options()):
             break
         click(c, stayingPut(c))
-    click(c, c.turn.targets()[0])
-    if c.turn.choices:
+    click(c, c.controller.turn.targets()[0])
+    if c.controller.turn.choices:
         press(c, buttonWith(c, "searches"))
-    pending, played = c.turn.awaitingResult, c.session.played
+    pending, played = c.controller.turn.awaitingResult, c.controller.session.played
     c.onKey(c.keys.next)  # waiting for the search's result: no Play suggested button, so no key
-    assert c.turn.awaitingResult is pending and c.session.played == played
+    assert c.controller.turn.awaitingResult is pending and c.controller.session.played == played
     c.onKey(c.keys.cancel)  # Cancel
-    assert c.turn.awaitingResult is None
-    assert c.suggestedCheck() is not None  # the suggestion is a search again: no Play suggested, so no space
+    assert c.controller.turn.awaitingResult is None
+    assert c.controller.suggestedCheck() is not None  # the suggestion is a search again: no Play suggested, so no space
     c.onKey(c.keys.next)
-    assert c.session.played == played
+    assert c.controller.session.played == played
     c.onKey(c.keys.nothing)  # the suggested search, played with nothing found
-    assert c.session.played == played + 1
+    assert c.controller.session.played == played + 1
 
 
 # ---------- the belief overlay ----------
@@ -432,26 +453,26 @@ def test_the_belief_button_cycles_off_location_hideout_and_is_kept_for_a_new_gam
     from whitechapel.ui.belief_view import BeliefView
 
     c = client(lambda: Session(Seating.assistPolice(), seed=3))
-    assert c.beliefView == BeliefView.off
+    assert c.controller.beliefView == BeliefView.off
     press(c, "Belief: off")
-    assert c.beliefView == BeliefView.location
+    assert c.controller.beliefView == BeliefView.location
     press(c, "Belief: Jack's location")
-    assert c.beliefView == BeliefView.hideout
+    assert c.controller.beliefView == BeliefView.hideout
     c.onKey(c.keys.belief)
-    assert c.beliefView == BeliefView.off
+    assert c.controller.beliefView == BeliefView.off
     c.onKey(c.keys.belief)
     enterSetup(c)
     press(c, "Jack can't move")
     press(c, "New game")
-    assert c.beliefView == BeliefView.location  # kept across games
+    assert c.controller.beliefView == BeliefView.location  # kept across games
 
 
 def test_the_overlay_strength_follows_the_probability():
-    from whitechapel.ui.belief_layer import UIBelief
+    from whitechapel.ui.belief_layer import BeliefLayer
 
-    assert UIBelief.strength(0.30) == UIBelief.strength(0.9) == 1.0  # 30% and up: fully opaque
-    assert UIBelief.strength(0.01) < 0.2 < 0.5 < UIBelief.strength(0.10) < 1.0
-    uniform = UIBelief.strength(1 / 150)  # a belief spread evenly over the board stays faint
+    assert BeliefLayer.strength(0.30) == BeliefLayer.strength(0.9) == 1.0  # 30% and up: fully opaque
+    assert BeliefLayer.strength(0.01) < 0.2 < 0.5 < BeliefLayer.strength(0.10) < 1.0
+    uniform = BeliefLayer.strength(1 / 150)  # a belief spread evenly over the board stays faint
     assert uniform < 0.2
 
 
@@ -465,13 +486,15 @@ def test_watching_a_single_night_to_its_end():
 
     c = Client(watch, "test", KeyBindings.load(), delay=0)
     for _ in steps(1000):
-        if c.session.over:
+        if c.controller.session.over:
             break
-        c.update()  # one move each time: no delay
+        c.controller.tick()  # one move each time: no delay
         c.draw()
-    assert c.session.facts.night <= 1 and c.prompts.prompt() == outcomeLabel(present(c.session.outcome))
+    assert c.controller.session.facts.night <= 1 and c.prompts.prompt() == outcomeLabel(
+        present(c.controller.session.outcome)
+    )
     press(c, "New game")
-    assert not c.session.over and c.session.facts.night == 0
+    assert not c.controller.session.over and c.controller.session.facts.night == 0
 
 
 def test_closing_the_window_ends_the_loop_and_returns():
@@ -511,13 +534,13 @@ def test_a_keys_file_with_a_wrong_action_key_or_a_key_used_twice_is_refused(tmp_
 def test_a_rebound_key_presses_its_button(tmp_path):
     file = tmp_path / "keys.toml"
     file.write_text(KeyBindings.file().read_text().replace('undo = "u"', 'undo = "z"'))
-    c = Client(lambda: Session(Seating.assistPolice(), seed=3), "test", KeyBindings.load(file))
-    c.update()
-    click(c, present(c.draft).candidates()[0])
+    c = Client(lambda: Session(Seating.assistPolice(), seed=3), "test", KeyBindings.load(file), delay=0.6)
+    c.controller.tick()
+    click(c, present(c.controller.draft).candidates()[0])
     c.onKey(pygame.K_u)
-    assert present(c.draft).officers
+    assert present(c.controller.draft).officers
     c.onKey(pygame.K_z)
-    assert not present(c.draft).officers
+    assert not present(c.controller.draft).officers
 
 
 # ---------- one key for the likely move, and what's asked at the board ----------
@@ -535,7 +558,7 @@ def test_space_reports_jacks_normal_move_the_most_common_report():
     normal = shownButton(c, "Jack made a normal move")
     assert normal.key == c.keys.next and normal.tone.value == "primary"
     c.onKey(c.keys.next)
-    assert c.session.sideToMove == Side.police and c.session.played == 2  # the setup and the move
+    assert c.controller.session.sideToMove == Side.police and c.controller.session.played == 2  # the setup and the move
 
 
 def test_the_suggested_declaration_is_its_own_button_on_space_with_no_play_suggested():
@@ -544,12 +567,12 @@ def test_the_suggested_declaration_is_its_own_button_on_space_with_no_play_sugge
     for _ in steps(400):
         if c.prompts.prompt() == "On your hideout: declare your escape?":
             break
-        if c.session.sideToMove == Side.jack:
-            c.playSuggested()
+        if c.controller.session.sideToMove == Side.jack:
+            c.controller.playSuggested()
         else:
-            click(c, c.turn.targets()[-1])  # the police at the board: a crossing, or a spot searched
-        c.update()
-    suggested = describe(c.session.suggestions()[0].command)
+            click(c, c.controller.turn.targets()[-1])  # the police at the board: a crossing, or a spot searched
+        c.controller.tick()
+    suggested = describe(c.controller.session.suggestions()[0].command)
     c.draw()
     assert "Play suggested" not in [b.label for b in c.shown]
     assert shownButton(c, suggested).key == c.keys.next
@@ -557,7 +580,7 @@ def test_the_suggested_declaration_is_its_own_button_on_space_with_no_play_sugge
 
 def test_the_setup_shows_the_time_of_the_crime_at_its_step_with_its_keys_and_space_confirms():
     c = client(lambda: Session(Seating.assistPolice(), seed=3))
-    d = present(c.draft)
+    d = present(c.controller.draft)
     assert not [b.label for b in c.shown if b.label in ("III", "Confirm setup")]  # nothing to pick yet
     for _ in steps():
         if d.step == SetupStep.time:
@@ -566,12 +589,12 @@ def test_the_setup_shows_the_time_of_the_crime_at_its_step_with_its_keys_and_spa
     c.draw()
     assert shownButton(c, "III").key == c.keys.times[2]
     c.onKey(c.keys.next)  # Confirm is shown, but not enabled before a time is picked
-    assert c.draft is d
+    assert c.controller.draft is d
     c.onKey(c.keys.times[2])
     assert d.timeOfCrime == 3
     c.onKey(c.keys.next)
-    c.update()
-    assert c.draft is None and c.session.phase != TurnPhase.setup
+    c.controller.tick()
+    assert c.controller.draft is None and c.controller.session.phase != TurnPhase.setup
 
 
 def test_a_left_click_searches_and_a_right_click_arrests_with_a_hint_while_arrests_are_allowed():
@@ -579,20 +602,20 @@ def test_a_left_click_searches_and_a_right_click_arrests_with_a_hint_while_arres
     enterSetup(c)
     press(c, "Jack made a normal move")
     for _ in steps():
-        if c.turn.canArrest():
+        if c.controller.turn.canArrest():
             break
         press(c, "Play suggested")
     assert c.prompts.hint() == "Right-click a spot to arrest there"
-    spot = next(command.at for command in c.session.options() if isinstance(command, PoliceArrest))
-    c.onClick(xy(spot), arrest=True)
-    assert isinstance(c.turn.awaitingResult, PoliceArrest) and not c.turn.choices
+    spot = next(command.at for command in c.controller.session.options() if isinstance(command, PoliceArrest))
+    c.onRightClick(xy(spot))
+    assert isinstance(c.controller.turn.awaitingResult, PoliceArrest) and not c.controller.turn.choices
     c.onKey(c.keys.cancel)
-    c.onClick(xy(spot))
-    assert isinstance(c.turn.awaitingResult, PoliceSearch) and not c.turn.choices
+    c.onLeftClick(xy(spot))
+    assert isinstance(c.controller.turn.awaitingResult, PoliceSearch) and not c.controller.turn.choices
     c.onKey(c.keys.nothing)  # an empty search: the officer searches on, and can't arrest now
     assert c.prompts.hint() is None
-    c.onClick(xy(c.turn.targets()[0]), arrest=True)  # a right click does nothing then
-    assert c.turn.awaitingResult is None
+    c.onRightClick(xy(c.controller.turn.targets()[0]))  # a right click does nothing then
+    assert c.controller.turn.awaitingResult is None
 
 
 def test_a_wrong_times_list_in_the_keys_file_is_refused(tmp_path):

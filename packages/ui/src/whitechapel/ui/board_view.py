@@ -3,14 +3,14 @@ import pygame
 from whitechapel.play.game_facts import GameFacts
 from whitechapel.ui import palette
 from whitechapel.ui.assets import image
-from whitechapel.ui.belief_layer import UIBelief
+from whitechapel.ui.belief_layer import BeliefLayer
 from whitechapel.ui.belief_view import BeliefView
 from whitechapel.ui.geometry import HEIGHT, WIDTH
-from whitechapel.ui.jack_layer import UIJack
-from whitechapel.ui.marks_layer import UIBoardMarks
-from whitechapel.ui.move_track import UIMove
-from whitechapel.ui.night_track import UINight
-from whitechapel.ui.police_layer import UIPolice
+from whitechapel.ui.jack_layer import JackLayer
+from whitechapel.ui.marks_layer import MarksLayer
+from whitechapel.ui.move_track_layer import MoveTrackLayer
+from whitechapel.ui.night_track_layer import NightTrackLayer
+from whitechapel.ui.police_layer import PoliceLayer
 
 
 class BoardView:
@@ -25,11 +25,11 @@ class BoardView:
     def draw(self, facts: GameFacts, belief: BeliefView):
         self.screen.fill(palette.BACKGROUND)
         self.screen.blit(image("large_orig.jpg", WIDTH, HEIGHT), (0, 0))
-        UIBelief(self.screen, facts.belief).draw(belief)
-        jack = UIJack(self.screen, facts)
+        BeliefLayer(self.screen, facts.belief).draw(belief)
+        jack = JackLayer(self.screen, facts)
         jack.drawHideout()
-        UIBoardMarks(self.screen, facts).draw()
-        UIPolice(self.screen, facts).draw()
+        MarksLayer(self.screen, facts).draw()
+        PoliceLayer(self.screen, facts).draw()
         jack.drawJack()
-        UINight(self.screen, facts).draw()
-        UIMove(self.screen, facts).draw()
+        NightTrackLayer(self.screen, facts).draw()
+        MoveTrackLayer(self.screen, facts).draw()

@@ -40,5 +40,10 @@ class EngineParts:
 
     def placeOfficers(self, crossings: list[PoliceLocation]):
         """Officers 1, 2, ... on these crossings, in order."""
-        for officer, crossing in zip(OFFICERS, crossings, strict=False):
-            emit(self.events, PolicePlaced(Actor(actorType=officer), crossing))
+        placeOfficers(self.events, crossings)
+
+
+def placeOfficers(events: EventEmitter, crossings: list[PoliceLocation]) -> None:
+    """Officers 1, 2, ... on these crossings, in order."""
+    for officer, crossing in zip(OFFICERS, crossings, strict=False):
+        emit(events, PolicePlaced(Actor(actorType=officer), crossing))

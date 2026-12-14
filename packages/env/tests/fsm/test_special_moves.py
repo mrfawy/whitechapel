@@ -6,7 +6,7 @@ from typing import TypeVar
 import numpy as np
 
 from packages.env.tests.blocked_spot import blockedSpot
-from packages.env.tests.engine_parts import EngineParts
+from packages.env.tests.engine_parts import EngineParts, placeOfficers
 from whitechapel.env.commands.command import Command
 from whitechapel.env.commands.jack_commands import MoveJackAlley, MoveJackCoach, MoveJackNormal
 from whitechapel.env.components.graph.graph_facade import GraphFacade
@@ -28,15 +28,10 @@ JACK = Actor(actorType=ActorType.jack)
 C = TypeVar("C", bound=Command)
 
 
-def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4, *, cutOff=False):
-    """Jack's turn on a fresh engine: his murder at `start` (or, cut off, on a
-    spot the five officers surround), these tokens, his pawn at `killAt`."""
+def jackTurn(start="n71", hideout="n1", coach=1, alley=1, killAt=4):
+    """Jack's turn on a fresh engine: his murder at `start`, these tokens, his pawn at `killAt`."""
     engine = EngineParts.new()
     events, graphFacade, trackingFacade, s = engine.events, engine.graphFacade, engine.trackingFacade, engine.fsm
-    if cutOff:
-        spot, around = blockedSpot(graphFacade)
-        start = spot.id
-        engine.placeOfficers(around)
     emit(events, JackSelectedHideout(at=graphFacade.spot(hideout)))
     emit(events, CoachMovesIdentified(coach))
     emit(events, AlleyMovesIdentified(alley))
@@ -62,7 +57,9 @@ def test_tokens_per_night_follow_the_rulebook(events, graphFacade, trackingFacad
 
 
 def test_coach_passes_police_takes_two_legs_and_one_token():
-    events, graphFacade, trackingFacade, s = jackTurn(cutOff=True)
+    spot, around = blockedSpot(GraphFacade())
+    events, graphFacade, trackingFacade, s = jackTurn(start=spot.id)
+    placeOfficers(events, around)  # the five officers surround him
     start = trackingFacade.jackLocation()
     commands = s.getAvailableCommands(JACK)
     assert of(commands, MoveJackNormal) == []  # the officers around him block every street

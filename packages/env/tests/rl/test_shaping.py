@@ -13,6 +13,7 @@ from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.rl.env import WhitechapelEnv
+from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.observations.police_observation import PRIVILEGED_FIELDS
 from whitechapel.env.rl.potentials import Potentials
 from whitechapel.env.rl.reward_config import RewardConfig
@@ -184,7 +185,7 @@ def test_by_default_a_game_the_police_lose_totals_negative_for_them():
     totals = {}
     for seed in steps(20):  # the heuristic police against an evasive Jack: both a loss and a win come up soon
         first.clear()
-        env = WhitechapelEnv(singleNight=False)
+        env = WhitechapelEnv(Episode.game)
         jack, police = POLICIES.make(Side.jack, "evasive"), POLICIES.make(Side.police, "heuristic")
         game = playWholeGame(env, jack, police, seed, recordFirstPolicePotential)
         outcome = 1.0 if game.winner == Side.police else -1.0

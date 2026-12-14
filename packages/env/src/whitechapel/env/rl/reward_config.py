@@ -2,6 +2,7 @@ from dataclasses import dataclass, replace
 
 from whitechapel.core.option import option
 from whitechapel.core.side import Side as AnySide
+from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.rl.side import Side
 
 
@@ -36,3 +37,8 @@ class RewardConfig:
         """The same rewards without the shaping that reads the police belief: for
         games played with the belief tracker off."""
         return replace(self, policeLocation=0.0, policeHideout=0.0)
+
+    def forBelief(self, belief: BeliefSettings | None) -> "RewardConfig":
+        """These rewards for games that track the belief this way: without the
+        belief's shaping when none is tracked (nothing to shape with)."""
+        return self if belief is not None else self.withoutBelief()

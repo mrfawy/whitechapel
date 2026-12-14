@@ -13,10 +13,10 @@ FSM (`Game`); this module only translates between the FSM and RL:
     rules, so it would be a bug (S3)
 
 Options:
-  singleNight:  end the episode when the first night ends (R6 stage 0). Jack
-                escaping that night is a Jack win.
-  rewardConfig: the reward weights and discounts (RewardConfig's defaults; without
-                the belief, its `withoutBelief()`).
+  episode:      what one episode is (Episode): the whole game, or night 1 only (R6
+                stage 0), where Jack escaping that night is a Jack win.
+  rewardConfig: the reward weights and discounts (RewardConfig's defaults, for the
+                belief tracked: `forBelief`).
   render_mode:  None only: the env draws nothing (gymnasium's API asks for the
                 option). A game is watched on the board with `make play`.
   belief:       the police belief's settings; None tracks none, which makes the
@@ -36,9 +36,11 @@ from gymnasium import spaces
 
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.turn_based_env import TurnBasedEnv
+from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.game import Game
 from whitechapel.env.rl.encoding import Encoding
+from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.game_facts import activeActor
 from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.potentials import Potentials
@@ -56,7 +58,7 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
 
     def __init__(
         self,
-        singleNight: bool = False,
+        episode: Episode = Episode.game,
         rewardConfig: RewardConfig | None = None,
         render_mode: str | None = None,
         belief: BeliefSettings | None = BeliefSettings(),
@@ -65,19 +67,19 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         if render_mode is not None:
             raise ValueError(f"render_mode {render_mode!r}: the env draws nothing (None); watch a game with make play")
         if rewardConfig is None:
-            rewardConfig = RewardConfig() if belief is not None else RewardConfig().withoutBelief()
+            rewardConfig = RewardConfig().forBelief(belief)
         super().__init__((Side.jack, Side.police), rewardConfig)
         self.rewardConfig = rewardConfig
         self.belief = belief
-        self.singleNight = singleNight
+        self.episode = episode
         self._view: TurnView | None = None  # the game in play and its reading, from the first reset on
         # each game's seed when a reset gives none: drawn from the stream the last seeded reset started
         self.seeds = random.Random()
         self.steps = 0
-        probe = Game()  # only to size the spaces from the board
-        self.encoding = Encoding(probe.graphFacade)
+        board = GraphFacade()  # the spaces and the shapers come from the board, the same in every game
+        self.encoding = Encoding(board)
         self.potentials = (
-            Potentials(shapers) if shapers is not None else Potentials.fromConfig(self.rewardConfig, probe.graphFacade)
+            Potentials(shapers) if shapers is not None else Potentials.fromConfig(self.rewardConfig, board)
         )
         if belief is None and self.potentials.readsBelief:
             raise ValueError("a reward shaper reads the police belief: set its weight to 0 or track the belief")
@@ -151,4 +153,4 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
     def _over(self) -> bool:
         if self.game.end() is not None:
             return True
-        return self.singleNight and self.game.trackingFacade.getNight() > 0
+        return self.episode.singleNight and self.game.trackingFacade.getNight() > 0

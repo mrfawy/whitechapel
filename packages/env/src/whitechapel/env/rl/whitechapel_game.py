@@ -50,10 +50,6 @@ class WhitechapelGame:
     def env(self, episode: str, reads: frozenset[str], rewards: RewardSettings | None = None) -> WhitechapelEnv:
         if rewards is not None and not isinstance(rewards, RewardConfig):
             raise TypeError(f"Whitechapel's rewards are a RewardConfig, not {type(rewards).__name__}")
-        tracked = BELIEF in reads
-        config = rewards or RewardConfig()
-        return WhitechapelEnv(
-            singleNight=Episode(episode).singleNight,
-            rewardConfig=config if tracked else config.withoutBelief(),  # no belief to shape with
-            belief=BeliefSettings() if tracked else None,
-        )
+        belief = BeliefSettings() if BELIEF in reads else None
+        config = (rewards or RewardConfig()).forBelief(belief)  # no belief, nothing to shape with
+        return WhitechapelEnv(Episode(episode), rewardConfig=config, belief=belief)

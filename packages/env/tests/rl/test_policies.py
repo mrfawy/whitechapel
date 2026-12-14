@@ -12,6 +12,7 @@ from whitechapel.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.rl.env import WhitechapelEnv
+from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.game_facts import jackSpot
 from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
@@ -25,9 +26,9 @@ def makePolicy(side: Side, name: str) -> AnyPolicy:
     return POLICIES.make(side, name)
 
 
-def play(jack, police, seed, singleNight=True, onJackTurn=None, belief=BeliefSettings()) -> WhitechapelEnv:
+def play(jack, police, seed, episode=Episode.night, onJackTurn=None, belief=BeliefSettings()) -> WhitechapelEnv:
     """A game between two policies (the env refuses an illegal action); the env at its end."""
-    env = WhitechapelEnv(singleNight=singleNight, belief=belief)
+    env = WhitechapelEnv(episode, belief=belief)
 
     def onTurn(env, side):
         if side == Side.jack and onJackTurn:
@@ -45,7 +46,7 @@ def test_every_policy_implements_the_interface_and_plays_legal_whole_games(side,
     for seed in range(3):
         mine, theirs = makePolicy(side, name), makePolicy(other, "random")
         jack, police = (mine, theirs) if side == Side.jack else (theirs, mine)
-        env = play(jack, police, seed, singleNight=False)
+        env = play(jack, police, seed, episode=Episode.game)
         assert env.infos[Side.jack][EPISODE_END].winner in (Side.jack, Side.police)
 
 
@@ -109,7 +110,7 @@ def test_belief_follows_a_wandering_jack():
 
 
 def test_visited_share_is_the_share_of_particles_through_each_spot():
-    env = WhitechapelEnv(singleNight=True)
+    env = WhitechapelEnv(Episode.night)
     env.reset(seed=6)
     rng = random.Random(6)
     for _ in range(40):
@@ -144,7 +145,7 @@ def test_evasive_jack_keeps_his_hideout_reachable():
 def test_heuristic_police_catch_more_than_random_police():
     def arrests(police):
         envs = [
-            play(makePolicy(Side.jack, "shortest_path"), makePolicy(Side.police, police), 300 + s, singleNight=False)
+            play(makePolicy(Side.jack, "shortest_path"), makePolicy(Side.police, police), 300 + s, episode=Episode.game)
             for s in range(20)
         ]
         return np.mean([e.infos[Side.jack]["outcome"] == Outcome.JACK_ARRESTED for e in envs])
@@ -175,7 +176,7 @@ def test_the_cheater_plays_legal_whole_games_and_never_arrests_an_empty_spot():
 
     cheater = makePolicy(Side.police, "cheater")
     for seed in range(3):  # the env refuses an illegal action
-        env = WhitechapelEnv(singleNight=False)
+        env = WhitechapelEnv(Episode.game)
         game = playWholeGame(env, makePolicy(Side.jack, "evasive"), cheater, seed, checkArrests)
         assert game.winner in (Side.jack, Side.police)
     assert arrests and all(arrests)  # every arrest it makes is of Jack
@@ -185,7 +186,7 @@ def test_the_cheater_plays_legal_whole_games_and_never_arrests_an_empty_spot():
 def test_the_cheater_beats_the_heuristic_police():
     def policeWins(police):
         jack = makePolicy(Side.jack, "evasive")
-        envs = [play(jack, makePolicy(Side.police, police), 500 + s, singleNight=False) for s in range(20)]
+        envs = [play(jack, makePolicy(Side.police, police), 500 + s, episode=Episode.game) for s in range(20)]
         return np.mean([e.infos[Side.jack][EPISODE_END].winner == Side.police for e in envs])
 
     assert policeWins("cheater") > policeWins("heuristic") + 0.1

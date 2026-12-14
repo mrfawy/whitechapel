@@ -13,6 +13,7 @@ from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.rl.actions.jack_actions import JACK_MOVE_KINDS
 from whitechapel.env.rl.env import WhitechapelEnv
+from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.observations.jack_observation import JACK_SPOT_FEATURES
 from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
@@ -154,7 +155,7 @@ def test_jack_escapes_all_nights(env):
 
 
 def test_single_night_mode_ends_after_night_one():
-    env = WhitechapelEnv(singleNight=True)
+    env = WhitechapelEnv(Episode.night)
     for seed in range(10):
         game = play(env, seed, jack=headHome, police=standStillAndSearch)
         if game.outcome == Outcome.JACK_ESCAPED_NIGHT:
@@ -245,7 +246,7 @@ def test_every_legal_command_encodes_to_the_action_that_decodes_to_it():
 def test_the_env_draws_nothing():
     with pytest.raises(ValueError, match="draws nothing"):
         WhitechapelEnv(render_mode="human")  # a game is watched with make play
-    env = WhitechapelEnv(singleNight=True)
+    env = WhitechapelEnv(Episode.night)
     env.reset(seed=1)
     assert env.render_mode is None and env.render() is None
     env.close()

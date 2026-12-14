@@ -106,7 +106,7 @@ def test_pruning_drops_only_networks_settled_outside_the_mix_lowest_rated_first(
         value=0.5,
     )
     assert set(weights) == {p.id for p in everyone}
-    lg._prune(ToySide.runner, equilibrium, generation)
+    lg.population.prune(ToySide.runner, equilibrium, generation.id)
     assert [p.name for p in networks(r, ToySide.runner)] == ["latest", "in-low", "in-high", "lately-in", "newcomer"]
     assert r.player(bot.id).active  # bots are never pruned
     retired = [line for line in caplog.messages if "pruned" in line]
@@ -132,7 +132,7 @@ def test_pruning_never_drops_the_latest_main_or_the_current_exploiter(tmp_path):
         },
         value=0.5,
     )
-    lg._prune(ToySide.runner, equilibrium, generation)
+    lg.population.prune(ToySide.runner, equilibrium, generation.id)
     assert [p.name for p in networks(r, ToySide.runner)] == ["main-3", "exploiter-4"]
     assert r.player(chaserExploiter.id).active  # the other side is left alone
 
@@ -151,10 +151,10 @@ def test_pruning_counts_only_networks(tmp_path):
         ratings={ToySide.chaser: {p.id: 0.0 for p in everyone}, ToySide.runner: {runner.id: 0.5}},
         value=0.5,
     )
-    lg._prune(ToySide.chaser, equilibrium, generation)
+    lg.population.prune(ToySide.chaser, equilibrium, generation.id)
     assert len(r.players(ToySide.chaser)) == 5  # two networks and three bots: nothing to prune
     lg.config.maxNetworks = 1
-    lg._prune(ToySide.chaser, equilibrium, generation)
+    lg.population.prune(ToySide.chaser, equilibrium, generation.id)
     assert [p.name for p in r.players(ToySide.chaser)] == POOLS[ToySide.chaser] + ["latest"]
     assert r.player(runner.id).active  # the other side is left alone
 
@@ -169,7 +169,9 @@ def test_each_generation_records_the_mix_it_starts_from(tmp_path):
         assert set(mix) == {p.id for p in before}  # everyone in the population, zero weights included
         for side in ToySide:
             assert sum(mix[p.id] for p in before if p.side == side) == pytest.approx(1.0)
-    assert lg._startMix(r.openGeneration()) == r.startMix(3)  # recorded once: a resumed generation reuses it
+    assert lg.population.startMix(r.openGeneration().id) == r.startMix(
+        3
+    )  # recorded once: a resumed generation reuses it
 
 
 def test_a_young_league_prunes_nothing(tmp_path):

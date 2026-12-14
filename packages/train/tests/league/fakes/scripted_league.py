@@ -4,6 +4,7 @@ from packages.train.tests.league.fakes.fake_trainer import FakeTrainer
 from whitechapel.toy.toy import GAME
 from whitechapel.train.league.league import League
 from whitechapel.train.league.league_config import LeagueConfig
+from whitechapel.train.league.league_workers import LeagueWorkers
 from whitechapel.train.league.registry import Registry
 
 
@@ -12,5 +13,5 @@ class ScriptedLeague(League):
     (`fakeMatches`, `fakeTrainer`) and that makes each player's policy once."""
 
     def __init__(self, config: LeagueConfig, registry: Registry, matches: FakeMatches, trainer: FakeTrainer):
-        super().__init__(config, registry, GAME, trainer=trainer, playMatches=matches, makePolicy=CachedPolicies())
+        super().__init__(config, registry, GAME, LeagueWorkers(trainer, matches, CachedPolicies()))
         self.fakeMatches, self.fakeTrainer = matches, trainer

@@ -1,10 +1,16 @@
 """The self-play league (doc/rl-review.md R6.3), one class per file.
 
-league.py               League: bootstrap, then generation after generation
+league.py               League: bootstrap, then generation after generation, its learners' runs
+population.py           Population: the players, base networks, who joins and who is retired, the meta-game
+matchmaker.py           Matchmaker: the evaluation matches (missing pairs, top-ups, benchmarks, probes)
+league_workers.py       LeagueWorkers: the trainer, match player and policy maker the league uses
+learner_slot.py         LearnerSlot: one learner's run (generation, side, role)
+opponent_mix.py         OpponentMix: a learner's opponents and their weights
 league_config.py        LeagueConfig: how a league runs (the command line's options)
 league_side.py          LeagueSide: one side's table (its roles, budgets and base network)
 registry.py, models/    the league's records in sqlite (SQLAlchemy ORM)
 meta_game.py, nash.py   the table of match results and its Nash equilibrium
+match_totals.py         MatchTotals: the results added up (BenchmarkTotals: the benchmark's)
 mixes.py                the opponent mix a main trains against
 pruning.py              which networks a side retires
 matches.py              evaluation matches (and their seeds)

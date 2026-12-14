@@ -75,7 +75,7 @@ def test_police_block_moves(gf):
     ee, _, bt = make(gf, FakeMoveContext(everyCrossing))
     kill(ee, gf)
     move(ee)  # police on every crossing: Jack can't go anywhere
-    assert bt.p is not None  # nothing consistent: filter skipped, not crashed
+    assert bt.particles is not None  # nothing consistent: filter skipped, not crashed
     assert bt.depletions() == 1
 
 
@@ -117,7 +117,7 @@ def test_clue_keeps_only_paths_through_it(gf):
     emit(ee, ClueFound(x))
     # after a single move, a clue at x means Jack is at x
     assert bt.locationBelief()[x.idx] >= 1 - BeliefSettings().supportMix
-    assert all(present(bt.p).visited[:, x.idx])
+    assert all(present(bt.particles).visited[:, x.idx])
 
 
 def test_hideout_belief_starts_uniform_over_unmarked(gf):
@@ -153,20 +153,21 @@ def test_night_advanced_resets_location_keeps_hideout(gf):
     np.testing.assert_allclose(bt.hideoutBelief(), hb)
 
 
-def test_nav_graph_follows_particle_paths(gf):
+def test_the_paths_follow_the_particles(gf):
     ee, _, bt = make(gf)
+    assert bt.paths() == ([], [])  # before the murder
     spot = kill(ee, gf)
-    assert set(bt.navGraph().nodes) == {spot.id}
+    assert bt.paths() == ([spot.idx], [])
     move(ee)
-    g = bt.navGraph()
-    neighbours = {a.id for a in gf.getAdjSpots(spot)}
-    assert set(g.nodes) == {spot.id} | neighbours
-    assert {u for u, _ in g.edges} == {spot.id}
-    assert sum(w for _, _, w in g.edges(data="weight")) == pytest.approx(1.0)
+    spots, moves = bt.paths()
+    neighbours = {a.idx for a in gf.getAdjSpots(spot)}
+    assert set(spots) == {spot.idx} | neighbours
+    assert {u for u, _, _ in moves} == {spot.idx}
+    assert sum(share for _, _, share in moves) == pytest.approx(1.0)
     # an excluded spot keeps no paths through it
     x = gf.getAdjSpots(spot)[0]
     emit(ee, ArrestFailed(Actor(actorType=ActorType.police_1), x))
-    assert x.id not in bt.navGraph().nodes
+    assert x.idx not in bt.paths()[0]
 
 
 def play_games(n, seed):

@@ -12,6 +12,7 @@ from whitechapel.env.components.track.belief.belief_settings import BeliefSettin
 from whitechapel.env.components.track.belief.police_belief import PoliceBelief
 from whitechapel.env.components.track.belief.untracked_belief import UntrackedBelief
 from whitechapel.env.components.track.belief_tracker import BeliefTracker
+from whitechapel.env.components.track.game_move_context import GameMoveContext
 from whitechapel.env.components.track.jack_tracker import JackTracker
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.components.track.move_tracker import MoveTracker
@@ -41,7 +42,10 @@ class TrackingFacade:
         self._nightTracker = NightTracker(ee)
         self._moveTracker = MoveTracker(ee)
         self._policeTracker = PoliceTracker(ee)
-        self.belief: PoliceBelief = BeliefTracker(ee, self, belief, seed) if belief is not None else UntrackedBelief()
+        context = GameMoveContext(self._policeTracker, self._moveTracker)
+        self.belief: PoliceBelief = (
+            BeliefTracker(ee, context, belief, seed) if belief is not None else UntrackedBelief()
+        )
         self._jackTracker = JackTracker(ee)
         self._specialMoves = SpecialMoveTracker(ee)
         self.publicRecord = PublicRecordTracker(ee)
@@ -62,10 +66,6 @@ class TrackingFacade:
     def getJackLocBelief(self) -> dict[JackLocation, float]:
         """The police's location belief, by spot."""
         return dict(zip(self._graphFacade.getAllSpots(), map(float, self.belief.locationBelief()), strict=True))
-
-    def getHideoutBelief(self) -> dict[JackLocation, float]:
-        """The police's hideout belief, by spot."""
-        return dict(zip(self._graphFacade.getAllSpots(), map(float, self.belief.hideoutBelief()), strict=True))
 
     def isClue(self, at: JackLocation) -> bool:
         """Whether Jack has been on this spot tonight."""
@@ -102,14 +102,6 @@ class TrackingFacade:
 
     def getAllPoliceLocations(self) -> list[PoliceLocation]:
         return self._policeTracker.getAllPoliceLocations()
-
-    # ---------- what a Jack move is judged against (MoveContext, for the belief) ----------
-
-    def policeCrossings(self) -> frozenset[str]:
-        return frozenset(loc.id for loc in self.getAllPoliceLocations())
-
-    def movesLeftAfterMove(self) -> int:
-        return self.movesLeft() - 1
 
     def getPoliceLocation(self, actor: Actor) -> PoliceLocation | None:
         return self._policeTracker.getPoliceLoc(actor.actorType)

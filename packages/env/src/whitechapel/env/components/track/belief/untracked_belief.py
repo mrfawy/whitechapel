@@ -1,4 +1,3 @@
-import networkx as nx
 import numpy as np
 
 
@@ -21,7 +20,7 @@ class UntrackedBelief:
     def depletions(self) -> int:
         raise _untracked()
 
-    def navGraph(self) -> nx.DiGraph:
+    def paths(self) -> tuple[list[int], list[tuple[int, int, float]]]:
         raise _untracked()
 
 

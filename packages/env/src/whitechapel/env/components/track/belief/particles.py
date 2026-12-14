@@ -1,22 +1,32 @@
+from dataclasses import dataclass
+
+import numpy as np
+
+
+@dataclass(frozen=True, eq=False)
 class Particles:
-    """Imaginary Jacks.
+    """Imaginary Jacks, one per row: a value, a move or a filter makes new ones.
 
-    loc: (n,) current spot; visited: (n, S) spots visited tonight; hyp: (n,) hideout
-    hypothesis steering the moves; ll: (n, S) log-likelihood of the path so far if
-    the hideout were each spot; path: (n, moves+1) spots tonight, in order.
-    """
+    location: (n,) current spot idx; visited: (n, spots) spots visited tonight;
+    hideoutGuess: (n,) the hideout hypothesis steering each one's moves;
+    logLikelihood: (n, spots) how likely its path so far is if the hideout were
+    each spot; path: (n, moves + 1) its spots tonight, in order."""
 
-    def __init__(self, loc, visited, hyp, ll, path):
-        self.loc, self.visited, self.hyp, self.ll, self.path = loc, visited, hyp, ll, path
+    location: np.ndarray
+    visited: np.ndarray
+    hideoutGuess: np.ndarray
+    logLikelihood: np.ndarray
+    path: np.ndarray
 
-    def __len__(self):
-        return len(self.loc)
+    def __len__(self) -> int:
+        return len(self.location)
 
-    def take(self, idx) -> "Particles":
+    def take(self, rows: np.ndarray) -> "Particles":
+        """These rows (indices or a mask), copied."""
         return Particles(
-            self.loc[idx],
-            self.visited[idx],
-            self.hyp[idx],
-            self.ll[idx],
-            self.path[idx],
+            self.location[rows],
+            self.visited[rows],
+            self.hideoutGuess[rows],
+            self.logLikelihood[rows],
+            self.path[rows],
         )

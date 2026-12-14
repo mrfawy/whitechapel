@@ -1,7 +1,7 @@
 """Police beliefs about Jack, computed only from public information.
 
-Replaces the old NavTracker heuristic (doc/rl-review.md, items B4 and B7). `navGraph()`
-gives the UI the same kind of nav graph NavTracker used to, built from the particles.
+Replaces the old NavTracker heuristic (doc/rl-review.md, items B4 and B7). `paths()`
+gives the web client the routes the particles took, as NavTracker's nav graph did.
 
 Location belief: a particle filter. Each particle is one "imaginary Jack" for the
 current night: his current spot, the spots he has visited tonight, a hideout
@@ -43,7 +43,6 @@ keeps a sampling miss from ruling out the real hideout forever.
 
 import logging
 
-import networkx as nx
 import numpy as np
 from pymitter import EventEmitter
 
@@ -79,7 +78,7 @@ class BeliefTracker:
         self.rng = np.random.default_rng(seed)
         self.board = loadBoard()
         self.spots: list[JackLocation] = self.board.gJack.getAllLocations()  # index == spot idx
-        self.S = len(self.spots)
+        self.spotCount = len(self.spots)
         self.dist = self.board.spotDistances
         self._hideout = self._uniformHideouts()
         self._depletions = 0  # filters skipped because nothing consistent was left
@@ -88,7 +87,7 @@ class BeliefTracker:
 
     def _uniformHideouts(self) -> np.ndarray:
         """Every possible hideout alike: the belief before any night has ended."""
-        belief = np.zeros(self.S)
+        belief = np.zeros(self.spotCount)
         belief[[h.idx for h in self.board.gJack.getPossibleHideouts()]] = 1.0
         return belief / belief.sum()
 
@@ -104,10 +103,10 @@ class BeliefTracker:
     # ---------- the belief (PoliceBelief) ----------
 
     def locationBelief(self) -> np.ndarray:
-        if self.p is None:
-            return np.zeros(self.S)
+        if self.particles is None:
+            return np.zeros(self.spotCount)
         uniform = self.support / self.support.sum()
-        particles = np.bincount(self.p.loc, minlength=self.S) / len(self.p)
+        particles = np.bincount(self.particles.location, minlength=self.spotCount) / len(self.particles)
         return (1 - self.settings.supportMix) * particles + self.settings.supportMix * uniform
 
     def hideoutBelief(self) -> np.ndarray:
@@ -116,60 +115,47 @@ class BeliefTracker:
     def visitedShare(self) -> np.ndarray:
         """Per spot, the share of particles that visited it tonight: how likely
         Jack has been there (e.g. where a search is most likely to find a clue)."""
-        if self.p is None:
-            return np.zeros(self.S)
-        return self.p.visited.mean(axis=0)
+        if self.particles is None:
+            return np.zeros(self.spotCount)
+        return self.particles.visited.mean(axis=0)
 
     def depletions(self) -> int:
         return self._depletions
 
-    def navGraph(self) -> nx.DiGraph:
-        """Paths Jack may have taken tonight, for the UI.
-
-        Nodes: spots on any surviving particle path, with `prob` = current location
-        belief. Edges: moves those paths made, with `weight` = share of particles
-        that made that move.
-        """
-        g = nx.DiGraph()
-        if self.p is None:
-            return g
-        attrs = self.board.gJack.graph.nodes
-        belief = self.locationBelief()
-        for i in np.unique(self.p.path):
-            sid = self.spots[int(i)].id
-            g.add_node(sid, **attrs[sid], prob=float(belief[i]))
-        if self.p.path.shape[1] > 1:
-            pairs = np.stack([self.p.path[:, :-1], self.p.path[:, 1:]], axis=-1).reshape(-1, 2)
-            edges, counts = np.unique(pairs, axis=0, return_counts=True)
-            for (u, v), c in zip(edges, counts, strict=False):
-                g.add_edge(
-                    self.spots[int(u)].id,
-                    self.spots[int(v)].id,
-                    weight=float(c) / len(self.p),
-                )
-        return g
+    def paths(self) -> tuple[list[int], list[tuple[int, int, float]]]:
+        """The routes Jack may have taken tonight: the spots the surviving
+        particles have been on, and each move they made with the share of
+        particles that made it (the web client draws them)."""
+        if self.particles is None:
+            return [], []
+        spots = [int(i) for i in np.unique(self.particles.path)]
+        if self.particles.path.shape[1] < 2:
+            return spots, []
+        pairs = np.stack([self.particles.path[:, :-1], self.particles.path[:, 1:]], axis=-1).reshape(-1, 2)
+        moves, counts = np.unique(pairs, axis=0, return_counts=True)
+        return spots, [
+            (int(u), int(v), float(c) / len(self.particles)) for (u, v), c in zip(moves, counts, strict=True)
+        ]
 
     # ---------- event handlers ----------
 
     def resetNight(self):
         self.starts: list[int] = []
-        self.log: list[Observation] = []  # this night's observations, for replay
-        self.p: Particles | None = None
-        self.support = np.zeros(self.S, dtype=bool)  # superset of possible spots
+        self.observations: list[Observation] = []  # this night's observations, for replay
+        self.particles: Particles | None = None
+        self.support = np.zeros(self.spotCount, dtype=bool)  # superset of possible spots
         self.coachLegDone = False  # first coach leg made, second pending
 
     def onNightAdvanced(self, ev: NightAdvanced):
         self.resetNight()
 
     def onJackKilled(self, ev: JackKilled):
-        if self.log:  # a kill after moves means a new night without NightAdvanced
-            self.resetNight()
         self.starts.append(ev.at.idx)
         self.support[ev.at.idx] = True
-        self.p = self._initParticles(self.settings.particles)
+        self.particles = self._initParticles(self.settings.particles)
 
     def onJackMoved(self, ev: JackMoved):
-        if self.p is None:
+        if self.particles is None:
             return
         police = self.context.policeCrossings()
         movesLeftAfter = self.context.movesLeftAfterMove()
@@ -178,7 +164,7 @@ class BeliefTracker:
             self.coachLegDone = not self.coachLegDone
         else:
             step = ParticleStep.ALLEY if ev.kind == MoveKind.alley else ParticleStep.NORMAL
-        support = np.zeros(self.S, dtype=bool)
+        support = np.zeros(self.spotCount, dtype=bool)
         for u in np.flatnonzero(self.support):
             support[self._destinations(int(u), step, police, prev=-1)] = True
         self.support = support
@@ -199,15 +185,15 @@ class BeliefTracker:
         # Public: Jack declared his escape, so he is standing on his hideout now.
         # Standing on it earlier is no evidence against it: he may have stayed
         # silent then, or got there by a special move (G6).
-        if self.p is None:
+        if self.particles is None:
             return
-        p, prior = self.p, self._hideout
+        p, prior = self.particles, self._hideout
         with np.errstate(divide="ignore"):
             logPrior = np.log(prior)
         # log q(path): how likely each path was under the sampling mixture over hyps
-        logq = logsumexp(p.ll + logPrior[None, :], axis=1)
-        w = np.exp(p.ll[np.arange(len(p)), p.loc] - logq)
-        post = prior * np.bincount(p.loc, weights=w, minlength=self.S)
+        logq = logsumexp(p.logLikelihood + logPrior[None, :], axis=1)
+        w = np.exp(p.logLikelihood[np.arange(len(p)), p.location] - logq)
+        post = prior * np.bincount(p.location, weights=w, minlength=self.spotCount)
         floor = prior * self.support
         if post.sum() > 0 and floor.sum() > 0:
             self._hideout = (1 - self.settings.hideoutFloor) * post / post.sum() + (
@@ -219,24 +205,24 @@ class BeliefTracker:
     # ---------- particle machinery ----------
 
     def _initParticles(self, n: int) -> Particles:
-        loc = self.rng.choice(np.array(self.starts, dtype=np.int64), size=n)
-        visited = np.zeros((n, self.S), dtype=bool)
+        location = self.rng.choice(np.array(self.starts, dtype=np.int64), size=n)
+        visited = np.zeros((n, self.spotCount), dtype=bool)
         visited[:, self.starts] = True  # double event: both crime scenes are on his sheet
-        hyp = self.rng.choice(self.S, size=n, p=self._hideout)
-        return Particles(loc, visited, hyp, np.zeros((n, self.S), dtype=np.float32), loc[:, None])
+        guess = self.rng.choice(self.spotCount, size=n, p=self._hideout)
+        return Particles(location, visited, guess, np.zeros((n, self.spotCount), dtype=np.float32), location[:, None])
 
     def _apply(self, obs: Observation):
-        if self.p is None:
+        if self.particles is None:
             return
-        self.log.append(obs)
-        res = self._step(self.p, obs, self.settings.particles)
+        self.observations.append(obs)
+        res = self._step(self.particles, obs, self.settings.particles)
         if res is None:
             res = self._replay()
         if res is None:
             self._depletions += 1
             log.warning("belief: no particle consistent with %s, skipping it", obs)
             return
-        self.p = res
+        self.particles = res
 
     def _step(self, p: Particles, obs: Observation, refillTo: int) -> Particles | None:
         if isinstance(obs, MoveObs):
@@ -247,7 +233,7 @@ class BeliefTracker:
             elif obs.kind == EvidenceKind.CLUE:
                 keep = p.visited[:, obs.spot]
             elif obs.kind == EvidenceKind.ARREST_FAILED:
-                keep = p.loc != obs.spot
+                keep = p.location != obs.spot
             else:
                 raise ValueError(obs.kind)
             if not keep.all():  # copying the arrays only when something is dropped
@@ -260,11 +246,11 @@ class BeliefTracker:
 
     def _move(self, p: Particles, step: ParticleStep, police: frozenset[str], movesLeftAfter: int) -> Particles:
         newLoc = np.full(len(p), -1, dtype=np.int64)
-        ll = p.ll.copy()
+        ll = p.logLikelihood.copy()
         # the second coach leg also depends on where the coach started
         prev = p.path[:, -2] if step == ParticleStep.COACH_SECOND else np.full(len(p), -1)
-        for u, pv in np.unique(np.stack([p.loc, prev], axis=1), axis=0).tolist():
-            members = np.flatnonzero((p.loc == u) & (prev == pv))
+        for u, pv in np.unique(np.stack([p.location, prev], axis=1), axis=0).tolist():
+            members = np.flatnonzero((p.location == u) & (prev == pv))
             legal = np.array(self._destinations(u, step, police, pv), dtype=np.int64)
             u = np.int64(u)
             if len(legal) == 0:
@@ -276,7 +262,7 @@ class BeliefTracker:
             logp = logw - logsumexp(logw, axis=0)[None, :]
             # sample with each particle's own hypothesis (Gumbel-max trick)
             g = self.rng.gumbel(size=(len(legal), len(members)))
-            choice = np.argmax(logw[:, p.hyp[members]] + g, axis=0)
+            choice = np.argmax(logw[:, p.hideoutGuess[members]] + g, axis=0)
             if self.settings.wanderMix > 0:  # sometimes a uniformly random legal step
                 logp = np.logaddexp(
                     np.log1p(-self.settings.wanderMix) + logp, np.log(self.settings.wanderMix / len(legal))
@@ -285,13 +271,7 @@ class BeliefTracker:
                 choice[wander] = self.rng.integers(0, len(legal), size=int(wander.sum()))
             newLoc[members] = legal[choice]
             ll[members] += logp[choice]
-        alive = newLoc >= 0
-        p = Particles(p.loc, p.visited, p.hyp, ll, p.path).take(alive)
-        p.loc = newLoc[alive]
-        p.path = np.concatenate([p.path, p.loc[:, None]], axis=1)
-        rows = np.arange(len(p))
-        p.visited[rows, p.loc] = True
-        return p
+        return _moved(p, newLoc, ll)
 
     def _destinations(self, u: int, step: ParticleStep, police: frozenset[str], prev: int) -> list[int]:
         """Where a Jack on spot u can go with this step (rulebook pp. 15, 19-20)."""
@@ -310,10 +290,21 @@ class BeliefTracker:
         for _ in range(self.settings.replayAttempts):
             n = self.settings.particles * self.settings.replayFactor
             p = self._initParticles(n)
-            for obs in self.log:
+            for obs in self.observations:
                 p = self._step(p, obs, n)
                 if p is None:
                     break
             if p is not None:
                 return p.take(self.rng.integers(0, len(p), size=self.settings.particles))
         return None
+
+
+def _moved(p: Particles, newLoc: np.ndarray, ll: np.ndarray) -> Particles:
+    """The particles that moved (newLoc -1: no legal move, so it dies), on
+    their new spots, with their paths' new log-likelihoods."""
+    alive = newLoc >= 0
+    location = newLoc[alive]
+    visited = p.visited[alive]  # a copy: the moved particles' own
+    visited[np.arange(len(location)), location] = True
+    path = np.concatenate([p.path[alive], location[:, None]], axis=1)
+    return Particles(location, visited, p.hideoutGuess[alive], ll[alive], path)

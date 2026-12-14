@@ -1,6 +1,5 @@
 from typing import Protocol
 
-import networkx as nx
 import numpy as np
 
 
@@ -29,6 +28,7 @@ class PoliceBelief(Protocol):
         """How many observations no route of Jack fitted, and were left out."""
         ...
 
-    def navGraph(self) -> nx.DiGraph:
-        """The routes Jack may have taken tonight, for the web client."""
+    def paths(self) -> tuple[list[int], list[tuple[int, int, float]]]:
+        """The routes Jack may have taken tonight: the spots on them, and each
+        move with the share of the belief that made it."""
         ...

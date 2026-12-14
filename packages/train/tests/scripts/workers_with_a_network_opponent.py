@@ -22,6 +22,7 @@ from whitechapel.agents.networks import NetworkSpec, batch
 from whitechapel.toy.toy_env import ToyEnv
 from whitechapel.toy.toy_game import ToyGame
 from whitechapel.toy.toy_side import ToySide
+from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.envs import vectorEnv
 from whitechapel.train.single_agent_env import SingleAgentEnv
 
@@ -40,7 +41,7 @@ def main(checkpoint: Path):
     Checkpoint.of(ToySide.chaser, network, actor, critic, {}).save(checkpoint)
 
     makeEnv = functools.partial(
-        SingleAgentEnv, game, ToySide.runner, makePolicy(game, ToySide.chaser, str(checkpoint)), "short"
+        SingleAgentEnv, game, ToySide.runner, makePolicy(game, ToySide.chaser, str(checkpoint)), EnvSettings("short")
     )
     envs = vectorEnv(makeEnv, 2)
     obs, _ = envs.reset()

@@ -12,18 +12,17 @@ from tianshou.env import SubprocVectorEnv
 from whitechapel.core.game import Game
 from whitechapel.core.observation_keys import ACTION_MASK
 from whitechapel.core.policy import Policy
-from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
+from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.single_agent_env import SingleAgentEnv
 
 EnvFactory = Callable[[], SingleAgentEnv]
+BASELINE_SEED = 10_000  # the random learner's games, apart from training's
 
 
-def envFactory(
-    game: Game, side: Side, opponent: Policy, episode: str, fixedSeed: int | None, rewards: RewardSettings | None
-) -> EnvFactory:
+def envFactory(game: Game, side: Side, opponent: Policy, settings: EnvSettings) -> EnvFactory:
     """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
-    return functools.partial(SingleAgentEnv, game, side, opponent, episode, fixedSeed, rewards)
+    return functools.partial(SingleAgentEnv, game, side, opponent, settings)
 
 
 def vectorEnv(makeEnv: EnvFactory, n: int) -> SubprocVectorEnv:
@@ -42,7 +41,7 @@ def inWorker(makeEnv: EnvFactory) -> SingleAgentEnv:
     return makeEnv()
 
 
-def randomRate(makeEnv: EnvFactory, side: Side, metric: str, episodes: int, seed: int = 10_000) -> float:
+def randomRate(makeEnv: EnvFactory, side: Side, metric: str, episodes: int, seed: int = BASELINE_SEED) -> float:
     """The metric for a random learner against the same opponent: the baseline."""
     env = makeEnv()
     rng = random.Random(seed)

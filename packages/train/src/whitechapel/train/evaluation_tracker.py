@@ -4,6 +4,7 @@ import time
 from whitechapel.core.metrics import rateKey
 from whitechapel.core.side import Side
 from whitechapel.train.env_tallies import EnvTallies
+from whitechapel.train.pass_bar import PassBar
 from whitechapel.train.scalar_writer import ScalarWriter
 from whitechapel.train.tally import Tally
 
@@ -20,12 +21,10 @@ class EvaluationTracker:
     are those of the latest evaluation, `curve` every evaluation's (decisions,
     rate)."""
 
-    def __init__(
-        self, testEnvs: EnvTallies, writer: ScalarWriter, side: Side, metric: str, baseline: float, passAt: float
-    ):
+    def __init__(self, testEnvs: EnvTallies, writer: ScalarWriter, side: Side, bar: PassBar):
         self.testEnvs, self.writer = testEnvs, writer
-        self.side, self.metric = side, metric
-        self.baseline, self.passAt = baseline, passAt
+        self.side, self.metric = side, bar.metric
+        self.baseline, self.passAt = bar.baseline, bar.passAt
         self.decisions = 0  # the learner's decisions so far
         self.lastRate = 0.0
         self.curve: list[tuple[int, float]] = []

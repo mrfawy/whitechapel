@@ -19,8 +19,10 @@ from whitechapel.toy.toy_game import CATCH
 from whitechapel.toy.toy_rewards import ToyRewards
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths, train
+from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.envs import envFactory, randomRate
 from whitechapel.train.evaluation_tracker import EvaluationTracker
+from whitechapel.train.pass_bar import PassBar
 from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.tally import Tally
 from whitechapel.train.train import parseArgs, runName, startCheckpoint
@@ -42,13 +44,13 @@ def test_a_rate_has_a_key_in_checkpoints_and_tensorboard():
 
 
 def test_random_baseline_counts_real_outcomes():
-    makeEnv = envFactory(GAME, ToySide.runner, makePolicy(ToySide.chaser, "random"), "short", None, None)
+    makeEnv = envFactory(GAME, ToySide.runner, makePolicy(ToySide.chaser, "random"), EnvSettings("short"))
     assert not toyEnv(makeEnv()).keepsTrail  # nobody reads it: off
     r = randomRate(makeEnv, ToySide.runner, WIN, episodes=5)
     assert 0.0 <= r <= 1.0
     # the chaser learns with the trail on; the tally sees every catch
     greedy = makePolicy(ToySide.runner, "greedy")
-    makeEnv = envFactory(GAME, ToySide.chaser, greedy, "short", None, ToyRewards())
+    makeEnv = envFactory(GAME, ToySide.chaser, greedy, EnvSettings("short", rewards=ToyRewards()))
     assert toyEnv(makeEnv()).keepsTrail
     catchRate = randomRate(makeEnv, ToySide.chaser, CATCH, episodes=5)
     assert 0.0 <= catchRate <= 1.0
@@ -203,7 +205,7 @@ class Scalars:
 def test_an_evaluation_reads_the_test_envs_tallies_and_resets_them_before_the_next():
     played = [Tally(3, {"runner": 1, "chaser": 2}, {CATCH: 2}), Tally(2, {"runner": 1, "chaser": 1})]
     envs, writer = TalliesOfTwoEnvs(played), Scalars()
-    tracker = EvaluationTracker(envs, writer, ToySide.chaser, WIN, baseline=0.1, passAt=0.5)
+    tracker = EvaluationTracker(envs, writer, ToySide.chaser, PassBar(WIN, baseline=0.1, passAt=0.5))
     tracker.beforeTest(epoch=1, decisions=2048)
     assert envs.attributes == {"tally": [Tally(), Tally()]}
     envs.attributes["tally"] = played

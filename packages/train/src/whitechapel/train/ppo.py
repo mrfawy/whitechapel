@@ -3,7 +3,7 @@ PPOConfig says."""
 
 from typing import cast
 
-from gymnasium import spaces
+import gymnasium
 from tianshou.algorithm.modelfree.ppo import PPO
 from tianshou.algorithm.modelfree.reinforce import ProbabilisticActorPolicy
 from tianshou.algorithm.optim import AdamOptimizerFactory
@@ -14,23 +14,16 @@ from torch.distributions import Categorical
 from whitechapel.train.ppo_config import PPOConfig
 
 
-def ppo(
-    actor: nn.Module,
-    critic: nn.Module,
-    observationSpace: spaces.Space,
-    actionSpace: spaces.Space,
-    config: PPOConfig,
-    gamma: float,
-) -> PPO:
+def ppo(actor: nn.Module, critic: nn.Module, env: gymnasium.Env, config: PPOConfig, gamma: float) -> PPO:
     """The actor's logits (illegal actions masked inside it) as a categorical
-    policy, trained by PPO with the critic."""
+    policy, trained by PPO with the critic, for `env`'s spaces."""
     policy = ProbabilisticActorPolicy(
         # Tianshou types its actors as its own classes; ours (agents/networks) are plain
         # torch modules with the same call (obs -> (logits, state)), so typed as its base
         actor=cast(ActionReprNet, actor),
         dist_fn=lambda logits: Categorical(logits=logits),
-        action_space=actionSpace,
-        observation_space=observationSpace,
+        action_space=env.action_space,
+        observation_space=env.observation_space,
         action_scaling=False,
         action_bound_method=None,
     )

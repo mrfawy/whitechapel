@@ -16,6 +16,7 @@ from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_board import DISTANCES
 from whitechapel.toy.toy_env import TRAIL, ToyEnv
 from whitechapel.toy.toy_side import ToySide
+from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.single_agent_env import SingleAgentEnv
 
 
@@ -25,7 +26,7 @@ def makePolicy(side: ToySide, spec: str) -> Policy:
 
 def learner(side: ToySide, opponent: str = "random", episode: str = "full", fixedSeed: int | None = None):
     """`side` learning against the other side's `opponent`, as a training run's envs do."""
-    return SingleAgentEnv(GAME, side, makePolicy(side.opponent, opponent), episode, fixedSeed)
+    return SingleAgentEnv(GAME, side, makePolicy(side.opponent, opponent), EnvSettings(episode, fixedSeed))
 
 
 @pytest.mark.parametrize("side", [ToySide.runner, ToySide.chaser])
@@ -66,12 +67,12 @@ def test_fixed_seed_replays_the_same_game():
 
 def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
     with pytest.raises(ValueError, match="doesn't play chaser"):
-        SingleAgentEnv(GAME, ToySide.runner, makePolicy(ToySide.runner, "greedy"), "full")
+        SingleAgentEnv(GAME, ToySide.runner, makePolicy(ToySide.runner, "greedy"), EnvSettings("full"))
 
     path = tmp_path / "runner.pt"
     Checkpoint.new(GAME, ToySide.runner, NetworkSpec.of("mlp", hidden=8), {}).save(path)
     runner = pickle.loads(pickle.dumps(makePolicy(ToySide.runner, str(path))))  # SubprocVectorEnv pickles opponents
-    env = SingleAgentEnv(GAME, ToySide.chaser, runner, "full")
+    env = SingleAgentEnv(GAME, ToySide.chaser, runner, EnvSettings("full"))
     obs, _ = pickle.loads(pickle.dumps(env)).reset(seed=2)  # and the env itself, with its game
     assert obs["action_mask"].sum() > 0
 
@@ -82,7 +83,7 @@ def test_the_env_runs_what_the_learner_and_the_opponent_read_and_no_more():
     assert not toyEnv(learner(ToySide.runner)).keepsTrail
     assert toyEnv(learner(ToySide.runner, opponent="tracker")).keepsTrail
     reader = FixedPolicy(ToySide.chaser, 0, reads=frozenset({TRAIL}))
-    assert toyEnv(SingleAgentEnv(GAME, ToySide.runner, reader, "full")).keepsTrail
+    assert toyEnv(SingleAgentEnv(GAME, ToySide.runner, reader, EnvSettings("full"))).keepsTrail
 
 
 def runnerHomeInOneStep() -> int:

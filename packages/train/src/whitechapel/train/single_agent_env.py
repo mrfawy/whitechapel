@@ -14,8 +14,8 @@ from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.game import Game
 from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.core.policy import Policy
-from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
+from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.tally import Tally
 
 
@@ -35,16 +35,14 @@ class SingleAgentEnv(gymnasium.Env):
         game: Game,
         side: Side,
         opponent: Policy,
-        episode: str,
-        fixedSeed: int | None = None,
-        rewards: RewardSettings | None = None,
+        settings: EnvSettings,
     ):
         self.game, self.side, self.opponent = game, side, opponent
         if opponent.side != side.opponent:
             raise ValueError(f"opponent {opponent} doesn't play {side.opponent.value}")
-        self.fixedSeed = fixedSeed
+        self.fixedSeed = settings.fixedSeed
         self.tally = Tally()
-        self.env = game.env(episode, game.observationReads(side) | opponent.reads, rewards)
+        self.env = game.env(settings.episode, game.observationReads(side) | opponent.reads, settings.rewards)
         observations, actions = self.env.observation_space(side), self.env.action_space(side)
         if not isinstance(observations, spaces.Dict) or not isinstance(actions, spaces.Discrete):
             raise ValueError(f"{game.name}'s learners need dict observations and discrete actions")

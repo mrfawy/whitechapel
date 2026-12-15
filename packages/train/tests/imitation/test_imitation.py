@@ -14,6 +14,7 @@ from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.imitation import imitate
 from whitechapel.train.imitation.demonstrations import Demonstrations
 from whitechapel.train.imitation.game_recorder import discountedReturns
+from whitechapel.train.imitation.holdout_score import HoldoutScore
 from whitechapel.train.imitation.imitation_result import ImitationResult
 from whitechapel.train.imitation.imitation_stage import ImitationStage
 from whitechapel.train.imitation.imitation_task import ImitationTask
@@ -101,7 +102,8 @@ def test_split_and_batches_cover_every_decision_once():
 
 
 def test_imitation_trains_a_new_network_towards_the_teachers_moves(tmp_path):
-    stage = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=600, epochs=12, evalGames=2)
+    # enough decisions that its held-out tenth tells a real gain from noise (early stopping)
+    stage = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=1500, maxEpochs=12, evalGames=2)
     out = tmp_path / "runner" / "imitate-greedy.pt"
     network = NetworkSpec.of(hidden=32, layers=2)
     result = imitate.run(GAME, ImitationTask(stage, ToySide.runner, network, 5), out)
@@ -115,7 +117,9 @@ def test_imitation_trains_a_new_network_towards_the_teachers_moves(tmp_path):
 
 @pytest.mark.slow  # three rounds of recording and training
 def test_dagger_rounds_train_on_the_networks_own_positions_too(tmp_path):
-    stage = ImitationStage("imitate-oracle", "oracle", ("greedy",), decisions=400, epochs=12, evalGames=2, rounds=3)
+    stage = ImitationStage(
+        "imitate-oracle", "oracle", ("greedy",), decisions=400, maxEpochs=12, evalGames=2, maxRounds=3
+    )
     out = tmp_path / "chaser" / "imitate-oracle.pt"
     network = NetworkSpec.of(hidden=32, layers=2)
     result = imitate.run(GAME, ImitationTask(stage, ToySide.chaser, network, 5), out)
@@ -132,16 +136,44 @@ def test_an_interrupted_imitation_leaves_no_network_that_looks_finished(tmp_path
     # round 2 fails while recording (its opponent doesn't exist): the warm-up's network must not be
     # there, or a resumed warm-up would take a half-trained network for its result
     first = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",)), 40)
-    stage = ImitationStage("broken", "oracle", ("no-such-runner",), decisions=40, epochs=1, evalGames=2, rounds=2)
+    stage = ImitationStage("broken", "oracle", ("no-such-runner",), decisions=40, maxEpochs=1, evalGames=2, maxRounds=2)
     out = tmp_path / "chaser.pt"
     with pytest.raises(ValueError, match="no-such-runner"):
         imitate.learn(GAME, ImitationTask(stage, ToySide.chaser, SMALL, 5), out, first)
     assert not out.exists()
 
 
+def test_a_held_out_score_improves_only_beyond_noise_decision_by_decision():
+    rng = np.random.default_rng(0)
+    agreed, errors = rng.random(400) < 0.6, rng.random(400) * 0.4
+    best = HoldoutScore(agreed, errors)
+    fixed = agreed.copy()
+    fixed[np.flatnonzero(~agreed)[:40]] = True  # 40 more decisions agreed, none lost
+    assert HoldoutScore(fixed, errors).improvesOn(best)  # agrees more
+    assert HoldoutScore(agreed, errors * 0.8).improvesOn(best)  # judges better
+    churn = agreed.copy()
+    churn[np.flatnonzero(~agreed)[:20]], churn[np.flatnonzero(agreed)[:18]] = True, False  # +20, -18: noise
+    assert not HoldoutScore(churn, errors).improvesOn(best)
+    better = best.bestOf(HoldoutScore(fixed, errors * 1.5))
+    assert better.agreement.value == fixed.mean() and better.valueLoss == pytest.approx(errors.mean())
+
+
+@pytest.mark.slow  # rounds of recording and training
+def test_the_rounds_and_their_epochs_stop_once_they_gain_nothing_beyond_noise(tmp_path):
+    # the toy's oracle is easy to copy: far fewer rounds and epochs than the caps allow
+    stage = ImitationStage(
+        "imitate-oracle", "oracle", ("greedy",), decisions=400, maxEpochs=40, evalGames=2, maxRounds=8
+    )
+    out = tmp_path / "chaser.pt"
+    imitate.run(GAME, ImitationTask(stage, ToySide.chaser, NetworkSpec.of(hidden=32, layers=2), 5), out)
+    meta = Checkpoint.load(out).meta
+    assert 3 <= meta["rounds"] < 8 and len(meta["epochs"]) == meta["rounds"]  # round 3 is the first compared
+    assert all(1 <= epochs < 40 for epochs in meta["epochs"])
+
+
 def test_an_imitation_has_at_least_one_round():
     with pytest.raises(ValueError, match="at least one round"):
-        ImitationStage("none", "greedy", ("greedy",), 10, rounds=0)
+        ImitationStage("none", "greedy", ("greedy",), 10, maxRounds=0)
 
 
 def test_an_imitation_passes_at_its_share_of_the_teachers_rate():

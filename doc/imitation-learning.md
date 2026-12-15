@@ -27,7 +27,12 @@ DAgger (Ross, Gordon & Bagnell, 2011) fixes which positions the student learns f
 
 The student so learns on the positions it actually reaches. The critic learns from the student's own games, so it judges positions by how the student plays, not the teacher. Behavioural cloning is just DAgger with one round, so DAgger is the general method, not a special case for one game.
 
-The cost: each extra round plays as many games again.
+**How many rounds, and how many epochs a round:** both are caps, and training stops sooner once it stops improving. This is *early stopping*: it watches how the student does on decisions it didn't train on, held out from the newest games.
+- **Epochs:** a round stops after 2 epochs in a row that improve neither the agreement with the teacher nor the critic's error beyond noise.
+- **Rounds:** from round 3 on, the rounds stop at the first one whose agreement on the student's own positions isn't above the round before's beyond noise. Round 2 is the first measured on the student's own positions, so round 3 is the first that can be compared.
+- **Noise** is the trainer's one rule, two standard errors.
+
+The cost: each extra round plays as many games again, and trains on everything recorded so far, so later rounds take longer.
 
 ## A teacher that sees more than the student
 
@@ -46,11 +51,13 @@ In a league config (`packages/train/config/league.toml`), per side:
 | Key | Meaning |
 |---|---|
 | `teacher` | what the side's warm-up copies |
-| `teacher-rounds` | 1 (default): copy the teacher's games; more: DAgger rounds on the student's own games |
+| `teacher-max-rounds` | the most rounds: 1 (default) copies the teacher's games; more allows DAgger rounds on the student's own games, which stop sooner once a round gains nothing |
 | `pool` (the other side's) | the opponents the warm-up plays |
 | `base` | skip the warm-up and start from this checkpoint as it is |
 
-The [training manual](training-manual.md), section 4, shows the common ways a side starts. `fast4`'s police use `teacher = "cheater"` with `teacher-rounds = 4`.
+The [training manual](training-manual.md), section 4, shows the common ways a side starts. `fast4`'s police use `teacher = "cheater"` with `teacher-max-rounds = 4`.
+
+**Agreement is a diagnostic, not the goal.** It pools easy decisions with hard ones: a Whitechapel police search has about 4 choices, a move about 13. So an agreement figure says the copy is still learning, not how well it plays. The test is its win rate.
 
 ## In the code
 

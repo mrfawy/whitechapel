@@ -12,10 +12,11 @@ class SideRoles:
 
     teacher: what the side's new network copies in the warm-up (doc/rl-review.md
       R6.6); without one, no warm-up can be made for the side.
-    teacherRounds: how many rounds it copies the teacher (doc/imitation-learning.md):
-      1 from the teacher's own games; each round after it from the network's
-      own games, which the teacher labels (DAgger: what a teacher that sees what
-      the side can't needs).
+    teacherMaxRounds: the most rounds it copies the teacher in
+      (doc/imitation-learning.md): 1 copies the teacher's own games; with more,
+      each round after the first is on the network's own games, which the
+      teacher labels (DAgger: what a teacher that sees what the side can't
+      needs). A cap: the rounds stop sooner once one gains nothing beyond noise.
     pool: the side's fixed pool. In a league's population from its start and
       never pruned: the other side's first opponents, the yardstick the other
       side's mains are measured against, and the lower line of the side's bounds
@@ -26,10 +27,11 @@ class SideRoles:
     teacher: str | None = option(
         default=None, helpText="what a new {side} network copies in the warm-up: a policy name or a checkpoint .pt"
     )
-    teacherRounds: int = option(
+    teacherMaxRounds: int = option(
         default=1,
-        helpText="rounds the warm-up copies the {side} teacher: 1 from its own games, each round after it "
-        "from the new network's own games, which the teacher labels (DAgger)",
+        helpText="the most rounds the warm-up copies the {side} teacher in: 1 from its own games; with more, "
+        "each round after it from the new network's own games, which the teacher labels (DAgger); "
+        "the rounds stop sooner once one gains nothing beyond noise",
     )
     pool: tuple[str, ...] = option(
         default=(),

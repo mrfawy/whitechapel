@@ -6,6 +6,7 @@ from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.core.game import Game
 from whitechapel.train.device import trainingDevice
 from whitechapel.train.imitation.demonstrations import Demonstrations
+from whitechapel.train.imitation.holdout_score import HoldoutScore
 from whitechapel.train.imitation.imitation_task import ImitationTask
 
 BATCH = 256
@@ -53,9 +54,18 @@ class Student:
             judgedRows += int(mask.sum())
         return moveLoss / max(1, len(training)), valueLoss / max(1, judgedRows)
 
-    def agreement(self, holdout: Demonstrations) -> float:
-        """How often the network's likeliest move is the teacher's label."""
-        return agreement(self.actor, holdout)
+    def score(self, holdout: Demonstrations) -> HoldoutScore:
+        """Its agreement with the labels and its critic's error on `holdout`, decision by decision."""
+        self.actor.eval()
+        self.critic.eval()
+        agreed, errors = [], []
+        with torch.no_grad():
+            for observations, labels, returns, judged in holdout.batches(BATCH):
+                logits, _ = self.actor(observations)
+                agreed.append(logits.argmax(dim=1).cpu().numpy() == labels)
+                values = self.critic(observations).squeeze(-1).cpu().numpy()
+                errors.append(((values - returns) ** 2)[judged])
+        return HoldoutScore(np.concatenate(agreed), np.concatenate(errors))
 
     def save(self, path, meta: dict) -> None:
         Checkpoint.of(self.task.side, self.task.network, self.actor, self.critic, meta).save(path)

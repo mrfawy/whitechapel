@@ -28,10 +28,11 @@ envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room
 #              league's pick, taken as it is (its shape too). A side without one gets the warm-up's.
 #   teacher    what the warm-up's new network of a side without a base copies, against the other
 #              side's pool. Used when the warm-up is made; a made warm-up is kept.
-#   teacher-rounds  how many rounds it copies the teacher (1 unless set): the first from the
-#              teacher's own games, each after it from the new network's own games, which the
+#   teacher-max-rounds  the most rounds it copies the teacher in (1 unless set): the first from
+#              the teacher's own games, each after it from the new network's own games, which the
 #              teacher labels (DAgger, doc/imitation-learning.md): for a teacher that sees what the
-#              side can't, such as the cheater.
+#              side can't, such as the cheater. A cap: the rounds stop sooner once one gains
+#              nothing beyond noise.
 #   pool       the side's fixed pool: in the population from the league's start and never pruned.
 #              The other side's first opponents, the yardstick its mains are measured against (the
 #              strength plots), and the lower line of this side's bounds plot. Set when the league
@@ -57,8 +58,8 @@ pool = ["evasive", "training/leagues/fast1/deploy/jack.pt", "training/leagues/fa
 main-budget = 150_000
 exploiter-budget = 100_000
 
-# The police: the cheater teaches in 4 rounds (the first from its own games, three from the new
-# network's: 3 in 4 of what it learns comes from its own positions), and stays its benchmark.
+# The police: the cheater teaches in up to 4 rounds (the first from its own games, the others from
+# the new network's: 3 in 4 of what it learns comes from its own positions), and stays its benchmark.
 # The pool: the heuristic bot (58%, what fast3's police never beat), fast3's police pick, and the
 # random bot as the floor. A police game is about 290 decisions with one outcome at its end:
 # - collect-steps 8192: about 28 games an update, 4 times fast3's 7, so an update follows the
@@ -73,7 +74,7 @@ exploiter-budget = 100_000
 # gave it 49 (its 100k at 8192 would give it 12, too few to find anything).
 [police]
 teacher = "cheater"
-teacher-rounds = 4
+teacher-max-rounds = 4  # at most 4 rounds: fewer if a round gains nothing beyond noise
 pool = ["heuristic", "random", "training/leagues/fast3/deploy/police.pt"]
 benchmark = "cheater"
 main-budget = 450_000

@@ -15,8 +15,8 @@ class SideRoles:
     teacherMaxRounds: the most rounds it copies the teacher in
       (doc/imitation-learning.md): 1 copies the teacher's own games; with more,
       each round after the first is on the network's own games, which the
-      teacher labels (DAgger: what a teacher that sees what the side can't
-      needs). A cap: the rounds stop sooner once one gains nothing beyond noise.
+      teacher labels (DAgger). A cap: the rounds stop sooner once one gains
+      nothing beyond noise.
     pool: the side's fixed pool. In a league's population from its start and
       never pruned: the other side's first opponents, the yardstick the other
       side's mains are measured against, and the lower line of the side's bounds

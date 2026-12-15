@@ -30,9 +30,8 @@ envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room
 #              side's pool. Used when the warm-up is made; a made warm-up is kept.
 #   teacher-max-rounds  the most rounds it copies the teacher in (1 unless set): the first from
 #              the teacher's own games, each after it from the new network's own games, which the
-#              teacher labels (DAgger, doc/imitation-learning.md): for a teacher that sees what the
-#              side can't, such as the cheater. A cap: the rounds stop sooner once one gains
-#              nothing beyond noise.
+#              teacher labels (DAgger, doc/imitation-learning.md), so it learns on its own positions
+#              too. A cap: the rounds stop sooner once one gains nothing beyond noise.
 #   pool       the side's fixed pool: in the population from the league's start and never pruned.
 #              The other side's first opponents, the yardstick its mains are measured against (the
 #              strength plots), and the lower line of this side's bounds plot. Set when the league

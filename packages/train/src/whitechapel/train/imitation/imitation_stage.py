@@ -14,8 +14,7 @@ class ImitationStage:
     maxRounds: 1 records the teacher's own games (behavioural cloning); each
     round after it (DAgger) records the network's own games, labelled with what
     the teacher would do, and trains on everything so far, so the network
-    learns on the positions it reaches itself, which a teacher that sees what
-    the side can't (a privileged one) never shows it. maxRounds and maxEpochs
+    learns on the positions it reaches itself, not only on the teacher's. maxRounds and maxEpochs
     are caps (early stopping, imitate.learn): the rounds and each round's
     epochs stop sooner once they gain nothing beyond noise. decisions: the decisions
     recorded each round; keep: the share of them recorded (the police make ~290

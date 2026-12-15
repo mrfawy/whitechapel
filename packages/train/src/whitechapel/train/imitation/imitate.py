@@ -1,7 +1,7 @@
 """Imitation, the warm-up's way to a network (doc/rl-review.md R6.6,
-doc/imitation-learning.md): a new network copies a teacher (a sensible bot, an
-earlier league's imported main, or a privileged bot that sees what the side
-can't), then the league's reinforcement learning improves on it. AlphaStar
+doc/imitation-learning.md): a new network copies a teacher, whatever policy
+the config names (a scripted bot or a checkpoint), then the league's
+reinforcement learning improves on it. AlphaStar
 starts its agents the same way, from a network trained on human games.
 
 Round 1 records the teacher's own games (behavioural cloning). Each later

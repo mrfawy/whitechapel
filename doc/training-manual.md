@@ -222,7 +222,10 @@ jack:   rating  weight   worst  role
 - **rating:** the player's win rate against the other side's Nash mix (the mix a perfect opponent would use against this population).
 - **weight:** the player's share of its own side's Nash mix: the newest mains should hold most of it.
 - **worst:** its lowest win rate against any opponent it has played. The deployment pick is the main with the highest one.
-- **role:** main, main_exploiter, league_exploiter, import or bot. Jack's numbers are Jack's win rates; the police's are the police's.
+- **role:** `main`, `main_exploiter` or `league_exploiter` (trained in this league), `network` (a checkpoint imported from a pool, e.g. `import-fast3-jack`) or `bot` (a scripted policy). Jack's numbers are Jack's win rates; the police's are the police's.
+- **The last line,** e.g. `0 generations, 9 matches`: generations finished and matches played so far. Before the first generation ends, only the pools are there, rated on a few games each, so their numbers are rough.
+
+Reading one: if a side's Nash mix is a single player (its `weight` 100%), every rating of the other side is a win rate against that one player.
 
 **2. The report:** the league rewrites `training/leagues/<name>/report/` after every generation: the progress plots, and `summary.txt` with the summary, the verdict and the standings. `make remote-report` copies it (and `deploy/`) from the training machine into the same folder here; `make league-report` redraws it for a league here. The summary:
 ```

@@ -40,7 +40,7 @@ class GameRecorder:
         taken, rewards = self._decisions()
         returns = discountedReturns(rewards, self.plan.gamma)
         kept = [(o, a, v) for (o, a), v in zip(taken, returns, strict=True) if o is not None]
-        return RecordedGame([o for o, _, _ in kept], [a for _, a, _ in kept], [v for _, _, v in kept])
+        return RecordedGame.of([o for o, _, _ in kept], [a for _, a, _ in kept], [v for _, _, v in kept])
 
     def _decisions(self) -> tuple[list[tuple[dict | None, int]], list[float]]:
         """Each of the side's decisions, its observation if kept (None if not)

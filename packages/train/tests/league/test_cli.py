@@ -150,6 +150,7 @@ def test_a_side_that_names_its_base_network_is_left_out_of_the_warm_up(tmp_path,
 
 def test_cli_makes_only_the_warm_up_when_asked(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
     runs, warmUps = [], []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
@@ -157,6 +158,7 @@ def test_cli_makes_only_the_warm_up_when_asked(tmp_path, monkeypatch):
     [(name, networks, _, _)] = warmUps
     assert name == "warmup1" and networks[ToySide.runner] == NetworkSpec.of(hidden=32)
     assert not runs and not (tmp_path / "leagues" / "warm").exists()
+    assert (tmp_path / "curricula" / "warmup1" / "warm-up.log").exists()  # a warm-up alone keeps its log
     with pytest.raises(SystemExit):
         main(["--name", "warm", "--warm-up"])  # no warm-up named
 

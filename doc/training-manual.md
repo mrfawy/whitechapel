@@ -62,7 +62,7 @@ exploiter-budget = 100_000  # decisions per exploiter's run
 
 [police]
 teacher = "cheater"         # what the warm-up copies ...
-teacher-rounds = 4          # ... in 4 rounds, 3 of them on the new network's own games (DAgger)
+teacher-max-rounds = 4      # ... in up to 4 rounds, after the first on the new network's own games (DAgger); fewer if a round gains nothing
 pool = ["heuristic", "random", "training/leagues/fast3/deploy/police.pt"]
 benchmark = "cheater"       # measured against, never a player
 main-budget = 450_000
@@ -95,7 +95,7 @@ head-width = 128            # the heads' width (left out: the small heads)
 | `[jack.actor]`, `[police.actor]` | gnn, 3 layers, 64 wide | the warm-up's new actors, each side its own shape |
 | `[jack.critic]`, `[police.critic]` | the actor's | the warm-up's new critics |
 | `[jack]`, `[police]`: `teacher` | none | what the side's new network copies in the warm-up; a league that makes its warm-up needs both |
-| `[jack]`, `[police]`: `teacher-rounds` | 1 | rounds the warm-up copies the teacher: 1 from its own games; each round after it from the new network's own games, which the teacher labels (DAgger, [imitation learning](imitation-learning.md)) |
+| `[jack]`, `[police]`: `teacher-max-rounds` | 1 | the most rounds the warm-up copies the teacher in: 1 from its own games; with more, each round after it from the new network's own games, which the teacher labels (DAgger, [imitation learning](imitation-learning.md)); the rounds stop sooner once one gains nothing beyond noise |
 | `[jack]`, `[police]`: `pool` | none | the side's fixed pool, in the population from the league's start |
 | `[jack]`, `[police]`: `benchmark` | none | what the side is measured against and never plays |
 | `[jack]`, `[police]`: `base` | the warm-up's | the side's base network, where every learner starts: an earlier league's pick, taken as it is; the side then has no warm-up (section 4) |
@@ -107,7 +107,7 @@ head-width = 128            # the heads' width (left out: the small heads)
 
 **Each side's roles:** every role names policies the same way: a scripted policy by the name it is registered under (`make train ARGS=--help` lists them; registered doesn't mean used, as with the random bots), or a checkpoint `.pt`.
 - **`teacher`:** the warm-up copies it, from its games against the other side's pool. A warm-up is made once: a teacher changed later changes nothing, so a new teacher needs a new `curriculum` name.
-- **`teacher-rounds`:** with more than 1, the warm-up copies the teacher in rounds (DAgger): after the first round, from its own games, the new network plays its own games and the teacher says what it would do in each of its positions. That is what a teacher that sees what the side can't needs (the cheater): its own games show positions only it reaches, and its moves there give away what it knows ([imitation learning](imitation-learning.md)).
+- **`teacher-max-rounds`:** with more than 1, the warm-up copies the teacher in up to that many rounds (DAgger), fewer if a round gains nothing beyond noise. After the first round, the new network plays its own games and the teacher says what it would do in each of its positions, so the network also learns on the positions it reaches itself. That matters most for long games and for a teacher the network can't play exactly like (fast4's police copy the cheater, which knows where Jack is) ([imitation learning](imitation-learning.md)).
 - **`pool`:** in the population when the league starts, and never pruned. It is the other side's first opponents, the yardstick the other side's mains are measured against (the strength plots), and the lower line of the side's bounds plot. A running league keeps the population it started with.
 - **`benchmark`:** never a player, so it can know what the side can't (the same bot may be a side's `teacher`: the warm-up is not a game the league counts). It plays every player of the other side once (`pool-games` games each), and is the upper line of the side's bounds plot. It can be set or changed at any time.
 
@@ -134,14 +134,14 @@ Separately, any player can join a side's **`pool`**: in the population from the 
 | A first league: start from a scripted bot | `teacher = "evasive"` | the warm-up copies the bot's own games (one round) |
 | Go on from an earlier league, on a new network shape | `teacher = "<pick>.pt"`, and the new shape under `[<side>.actor]` | the warm-up copies the pick's games: the new network starts where the old one ended (fast2, fast3) |
 | Go on from an earlier league's pick as it is | `base = "<pick>.pt"` | no warm-up for the side; its learners start from the pick itself, its shape too (fast4's Jack) |
-| Learn from a teacher that sees what the side can't | `teacher = "cheater"`, `teacher-rounds = 4` | the warm-up copies it in rounds, after the first on the new network's own games (DAgger, [imitation learning](imitation-learning.md); fast4's police) |
+| Copy a teacher on the new network's own positions too | `teacher = "cheater"`, `teacher-max-rounds = 4` | the warm-up copies it in rounds, after the first on the new network's own games (DAgger, [imitation learning](imitation-learning.md); fast4's police) |
 | Keep earlier players as fixed opponents and yardsticks | their checkpoints in the side's `pool` | imported into the population, never pruned |
 | Measure against a ceiling that can't be reached fairly | `benchmark = "cheater"` | it plays every player of the other side once; the upper line of the bounds plot |
 
 **The rules:**
 - **A `curriculum` is needed while any side has no `base`,** and makes only those sides' networks. With every side's `base` given there is nothing to warm up: leave `curriculum` out.
 - **A side with a `base` ignores its `teacher`,** and its `[<side>.actor]` and `[<side>.critic]`: its shape is its base network's.
-- **A warm-up is made once per side:** a side whose network exists in `training/curricula/<curriculum>/` is never made again, so a new teacher, shape or `teacher-rounds` needs a new `curriculum` name (section 9).
+- **A warm-up is made once per side:** a side whose network exists in `training/curricula/<curriculum>/` is never made again, so a new teacher, shape or `teacher-max-rounds` needs a new `curriculum` name (section 9).
 - **One teacher per side,** since copying two would blend their moves. Checkpoints can be any shape.
 - **The warm-up's opponents are the other side's pool,** in turn, one game each: a pool of strong players teaches how strong players move.
 
@@ -191,11 +191,14 @@ At the end, the log's last line says where the pick and the report are.
 | Command | What it does |
 |---|---|
 | `make remote-push` | copies the code there. **Not while a league runs there:** the running league would load the new code midway. |
+| `make remote-warmup` | copies `packages/train/config/` there, then makes only the league's warm-up, in a tmux session called `warmup`; its log is `training/curricula/<curriculum>/warm-up.log` |
 | `make remote-league` | copies `packages/train/config/` there, then starts the league in a tmux session called `league` (its warm-up first, if it isn't made). If the league exists, it resumes it. |
 | `make remote-stop` | stops it. `make remote-league` resumes it later. |
 | `ssh -t srv tmux attach -t league` | watch it live; Ctrl-b d leaves it running |
 
-**After a crash or a reboot,** `make remote-league` again: the league records every step as it happens, resumes where it stopped and never redoes finished work.
+**A heavy warm-up goes first, on its own:** with `teacher-max-rounds` above 1 the warm-up keeps every round's recording in memory (about 0.6 GB per police round) and runs for hours. Make it with `make remote-warmup`, read its verdict (`training/curricula/<curriculum>/<side>.txt`), then `make remote-league`: the league finds it made, and starts in a fresh process without the warm-up's memory.
+
+**After a crash or a reboot,** `make remote-league` again: the league records every step as it happens, resumes where it stopped and never redoes finished work. A warm-up interrupted between its rounds starts again from its first round: only its finished network is saved as `<side>.pt` (the rounds' network is `<side>-student.pt`, which a restart overwrites).
 
 **Taking over a league that is running or stopped:** keep its `name` and run `make remote-league`. It resumes with the settings in `packages/train/config/league.toml` as they are now, so make the file match the one the league started with: the league keeps that copy in `training/leagues/<name>/league.toml` on the training machine. To see which leagues exist there: `ssh srv ls whitechapel/training/leagues`.
 

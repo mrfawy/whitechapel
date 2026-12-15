@@ -11,14 +11,15 @@ class ImitationStage:
     once the network wins `passShare` of what the teacher wins against the same
     opponents.
 
-    rounds: 1 records the teacher's own games (behavioural cloning); each round
-    after it (DAgger) records the network's own games, labelled with what the
-    teacher would do, and trains on everything so far, so the network learns
-    on the positions it reaches itself, which a teacher that sees what the
-    side can't (a privileged one) never shows it. decisions: the decisions
+    maxRounds: 1 records the teacher's own games (behavioural cloning); each
+    round after it (DAgger) records the network's own games, labelled with what
+    the teacher would do, and trains on everything so far, so the network
+    learns on the positions it reaches itself, not only on the teacher's. maxRounds and maxEpochs
+    are caps (early stopping, imitate.learn): the rounds and each round's
+    epochs stop sooner once they gain nothing beyond noise. decisions: the decisions
     recorded each round; keep: the share of them recorded (the police make ~290
     a game, each much like the last, and their observations are large);
-    epochs: passes over the recording each round; evalGames: games against
+    maxEpochs: the most passes over the recording each round; evalGames: games against
     each opponent, for the network and for the teacher."""
 
     name: str
@@ -26,11 +27,13 @@ class ImitationStage:
     opponents: tuple[str, ...]
     decisions: int
     keep: float = 1.0
-    epochs: int = 8
+    maxEpochs: int = 8  # at most: a round stops sooner once its epochs gain nothing beyond noise
     evalGames: int = 100
     passShare: float = 0.8
-    rounds: int = 1
+    maxRounds: int = 1  # at most: from round 3 on, the rounds stop once one gains nothing beyond noise
 
     def __post_init__(self):
-        if self.rounds < 1:
-            raise ValueError(f"an imitation has at least one round, not {self.rounds}")
+        if self.maxRounds < 1 or self.maxEpochs < 1:
+            raise ValueError(
+                f"an imitation has at least one round and one epoch, not {self.maxRounds} and {self.maxEpochs}"
+            )

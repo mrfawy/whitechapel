@@ -28,5 +28,5 @@ def warmUpStage(game: Game, side: Side, roles: dict[str, SideRoles]) -> Imitatio
         opponents,
         recording.decisions,
         keep=recording.keep,
-        rounds=mine.teacherRounds,
+        maxRounds=mine.teacherMaxRounds,
     )

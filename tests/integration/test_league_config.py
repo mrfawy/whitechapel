@@ -23,7 +23,7 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     # fast4: Jack goes on from fast3's pick as it is; the police copy the cheater in rounds (DAgger)
     jack, police = config.side(Side.jack), config.side(Side.police)
     assert jack.base == "training/leagues/fast3/deploy/jack.pt" and set(networks) == {Side.police}
-    assert (police.roles.teacher, police.roles.teacherRounds) == ("cheater", 4)
+    assert (police.roles.teacher, police.roles.teacherMaxRounds) == ("cheater", 4)
     assert police.base is not None and police.base.endswith(f"{curriculum}/police.pt")  # the warm-up's
     assert jack.roles.pool == ("evasive", "training/leagues/fast1/deploy/jack.pt", jack.base)
     assert police.roles.pool == ("heuristic", "random", "training/leagues/fast3/deploy/police.pt")

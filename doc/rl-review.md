@@ -62,7 +62,25 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   3. **The police runs** (TensorBoard: `train/police_main_rate`, and each run's `eval/win_rate`): in fast3 every police run ended where it started (±10 points). Runs that end clearly above their start mean the police learn in the league at last: the PPO settings' half of the experiment.
   4. **Each generation's summary** (`make remote-report`, `summary.txt`): the police's best of the last 3 generations against the best older player, and the verdict. Several "stalling" verdicts in a row from generation 4 on: stop the league.
   5. **Both sides together:** Jack learns too, so the police's gains can show up as Jack's ratings falling rather than the police's rising. `police_bounds.png` (the main between the heuristic and the cheater), `police_nash_mix.png` and `payoff.png` show who beats whom.
-  - **If the police still don't learn in their runs** while the copy starts high, the league's own learning is the limit, not the start: the next lever is the police critic, which judges positions by Jack's true spot (asymmetric actor-critic), with the police's moves still learning mostly from its guesses.
+- **Why a side stops learning is still open.** fast3's police never learned in a run, and its Jack stopped rising after generation 2 (41% from then on).
+  - **Ruled out for the police:**
+    - exploration: their entropy held at 0.8–1.0 a decision;
+    - copying the heuristic bot: their moves are not its moves.
+  - **Shown:** their moves got almost no learning signal (about 7 games an update, the outcome reaching only the last ~20 decisions). fast4's police PPO settings address this.
+  - **Not known:**
+    - why their runs didn't climb at all, not even slowly;
+    - whether the privileged critic misleads the moves;
+    - whether a run's evaluation (100 games, ±10 points) is too coarse to see a real but small gain;
+    - why Jack's mains stopped rising too.
+- **If `fast4` stalls too** (a side's runs end where they start, or "stalling" verdicts in a row), the next steps, in order. All of them keep PPO and the training loop as they are: settings, measurements and the game's own components.
+  1. **The runs' training statistics as a report of their own:** per run, its start and end win rates, its entropy, its critic's loss and how much its policy moved per update, written each generation like the summary. fast3's were read by hand from TensorBoard.
+  2. **Finer evaluations:** more games per run evaluation (`train-eval`), so a gain of a few points shows beyond noise.
+  3. **The critic:** a side's critic without the privileged part, a network setting. It judges positions by what the actor can know, so the moves' credit no longer swings with where Jack really is.
+  4. **The belief:** it dropped evidence it couldn't explain in 1 game in 48, and its move model is hand-written. A learned estimate of Jack's spot and hideout, trained on league games, could feed the police observation instead of, or beside, the particle filter.
+  5. **The copy's drift:** whether a league's first runs keep what the warm-up's copy learned (section 5, "Not measured yet"). If a side drifts down, a lower learning rate for that side (`[<side>.ppo]`).
+- **Smaller pending items:**
+  - **A fair pass mark for a copy of a privileged teacher:** compare its win rate with a fair player's (the heuristic bot's) rather than the teacher's, so the verdict means something when the teacher is the cheater.
+  - **A softer agreement measure for moves:** how far the network's crossing is from the heuristic's or the cheater's, not only whether it is the same one.
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
 

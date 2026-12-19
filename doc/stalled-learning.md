@@ -31,11 +31,41 @@ Impact is what a fix would likely do to the plateau, given what we've measured. 
 | 14 | **League settings** (self-play share, prioritised opponents) | opponents that don't push in a learnable direction | the main is flat against its fixed pool too, so it isn't only a moving target | config | low |
 | 15 | **A new league from another start** (fast3's police pick as teacher or base) | the warm-up's copy as a local optimum | fast3's pick is back in the police's mix at 29% | a new league: days | low for its cost |
 
-## The order
+## What the measurements showed (fast4, generations 1–4)
 
-1. **Now, while fast4 runs:** ranks 1 and 2. Rank 1 is local work. Rank 2 is a config change fast4 takes when it resumes after a generation.
-2. **Then, by what rank 1 shows:**
-   - the policy stopped moving: ranks 4 and 5;
-   - it moves without winning more: ranks 6 and 7.
-   - These are config changes, applied between generations.
-3. **The structural bet,** rank 3, built while fast4 finishes and tried in the next league, since it changes the network.
+**The run diagnostics** (`make league-diagnostics`, rank 1):
+- **The policy keeps moving:** every police main changed its likeliest move on about 46% of its positions per run (KL about 1.0), and Jack's runs 35–47%. Rank 4 is ruled out.
+- **Entropy is flat** (police about 0.73, Jack about 1.1–1.2): the policy didn't collapse. Rank 5 is unlikely.
+- **The police mains drift towards arrest-probing** (arrests a game: 21, 43, 67, 47), the habit fast3's police found: they learn something, not something that wins more.
+- **The critics explain almost none of the returns:** −15% to 27% across 20 runs.
+
+**The critic test** (generation 4's police main, 300 games against its Jack mix; critics trained on 240 games, measured on the other 60):
+
+| Critic | Share of the held-out returns explained |
+|---|---|
+| the main's own critic | −1% |
+| a fresh one of its shape, trained on the real returns | 11% |
+| the same, trained on the outcome alone | 10% |
+| a fresh bigger one (3 layers, 256 wide) | 10% |
+
+- **Not the shaping** (rank 6): it adds +0.48 a game with a spread of 0.07, the same in won and lost games, and the outcome alone is no easier to predict.
+- **Not the critic's size:** the bigger one is no better.
+- **The main's critic learns badly:** it trains on targets built from its own guesses (λ 0.99), and ends below a fresh critic trained on 240 games.
+- **The outcome is barely predictable from one position,** even knowing where Jack is: about 10% at best. Many later choices of both sides, both sampling, decide a game. So no critic takes much of the luck out of an update, and an update's ~28 games' outcomes are mostly luck: the policy moves without winning more. Generation 1 gained anyway because its copy started far from good play.
+
+## The order now
+
+1. **Done:** the diagnostics report (rank 1), 400-game run evaluations (rank 2).
+2. **Applied:** λ 1 for the police (rank 7, its cheap half): the critic learns real returns, the moves are judged without its guesses. Expected: a small gain at most; it makes the critic honest, not useful.
+3. **Next: per-night outcomes** (below): more signal per game, each easier to predict.
+4. **Then:** more games per update (`collect-steps` 16k–32k) with a budget or a speed to match (rank 8), and the auxiliary prediction of Jack's position (rank 3).
+
+## Proposal: per-night outcomes
+
+A game is four nights, and each night has an outcome of its own: Jack gets home, or the police end the game (an arrest, or Jack out of moves). Today only the game's end is rewarded, once per ~290 police decisions.
+
+- **The reward:** when a night ends with Jack home, Jack gets +w and the police −w (zero-sum), on top of the game's ±1. The weight w, say 0.25, is the game's reward setting (Whitechapel's `RewardConfig`), not trainer code.
+- **Why it should help:** up to four outcomes a game instead of one, each decided by about a quarter of the decisions, so each move's credit is far less luck. The police learn to stop Jack tonight, which is what wins the game.
+- **What it changes:** it is not policy-invariant shaping: it adds value to stopping Jack early, which the game already rewards (a game the police win ends on a night Jack didn't get home).
+- **The check before building it,** cheap and local: rerun the critic test with "Jack gets home tonight" as the target. If a critic predicts the night's outcome much better than the game's (well above 10%), the per-night signal is worth building.
+- **To decide:** w, and whether a night's moves left at Jack's arrival (a close escape against an easy one) should count too.

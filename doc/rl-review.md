@@ -62,22 +62,8 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   3. **The police runs** (TensorBoard: `train/police_main_rate`, and each run's `eval/win_rate`): in fast3 every police run ended where it started (±10 points). Runs that end clearly above their start mean the police learn in the league at last: the PPO settings' half of the experiment.
   4. **Each generation's summary** (`make remote-report`, `summary.txt`): the police's best of the last 3 generations against the best older player, and the verdict. Several "stalling" verdicts in a row from generation 4 on: stop the league.
   5. **Both sides together:** Jack learns too, so the police's gains can show up as Jack's ratings falling rather than the police's rising. `police_bounds.png` (the main between the heuristic and the cheater), `police_nash_mix.png` and `payoff.png` show who beats whom.
-- **Why a side stops learning is still open.** fast3's police never learned in a run, and its Jack stopped rising after generation 2 (41% from then on).
-  - **Ruled out for the police:**
-    - exploration: their entropy held at 0.8–1.0 a decision;
-    - copying the heuristic bot: their moves are not its moves.
-  - **Shown:** their moves got almost no learning signal (about 7 games an update, the outcome reaching only the last ~20 decisions). fast4's police PPO settings address this.
-  - **Not known:**
-    - why their runs didn't climb at all, not even slowly;
-    - whether the privileged critic misleads the moves;
-    - whether a run's evaluation (100 games, ±10 points) is too coarse to see a real but small gain;
-    - why Jack's mains stopped rising too.
-- **If `fast4` stalls too** (a side's runs end where they start, or "stalling" verdicts in a row), the next steps, in order. All of them keep PPO and the training loop as they are: settings, measurements and the game's own components.
-  1. **The runs' training statistics as a report of their own:** per run, its start and end win rates, its entropy, its critic's loss and how much its policy moved per update, written each generation like the summary. fast3's were read by hand from TensorBoard.
-  2. **Finer evaluations:** more games per run evaluation (`train-eval`), so a gain of a few points shows beyond noise.
-  3. **The critic:** a side's critic without the privileged part, a network setting. It judges positions by what the actor can know, so the moves' credit no longer swings with where Jack really is.
-  4. **The belief:** it dropped evidence it couldn't explain in 1 game in 48, and its move model is hand-written. A learned estimate of Jack's spot and hideout, trained on league games, could feed the police observation instead of, or beside, the particle filter.
-  5. **The copy's drift:** whether a league's first runs keep what the warm-up's copy learned (section 5, "Not measured yet"). If a side drifts down, a lower learning rate for that side (`[<side>.ppo]`).
+- **`fast4` so far: the police learned once, then held.** Generation 1's police main went from 33% to 64% against fast3's Jack, the first police run that learned, and rates 55% against Jack's Nash mix, where the heuristic bot and fast3's police pick rate 40%. Generations 2 and 3's police mains held that level without adding to it (60% → 62%, 64% → 62%). Jack's generation 2 main adapted (39% → 53% against the new police). After generation 2, each side's new players held most of its Nash mix, and the equilibrium moved the police's way (Jack 45%, then 43%).
+- **When a side stops learning:** the candidate causes, ranked by what each fix is likely to buy against what it costs, and the order to work through them, are in [When a side stops learning](stalled-learning.md). First: a diagnostics report each generation writes, and bigger run evaluations.
 - **Smaller pending items:**
   - **A pass mark against another player:** a copy's verdict compares it with its teacher, which says little when no network can play like the teacher (the cheater); comparing it with another player (the heuristic bot) as well would.
   - **Agreement by kind of decision** (moves, searches, arrests), which needs the game to say which kind each decision is; and for moves, how far the network's crossing is from the heuristic's or the cheater's, not only whether it is the same one.

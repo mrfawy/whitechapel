@@ -67,8 +67,10 @@ exploiter-budget = 100_000
 # - collect-steps 8192: about 28 games an update, 4 times fast3's 7, so an update follows the
 #   outcomes rather than noise; a 450k run still makes about 55 updates (fast3's made 220), and
 #   the same number of gradient steps (4 passes in batches of 256);
-# - gae-lambda 0.99: the outcome reaches about the last 100 decisions directly, not 20, so the
-#   moves learn from it and less from the critic's guesses;
+# - gae-lambda 1: every decision is judged by its real return, the game's outcome included, and
+#   the critic learns from real returns, not from its own guesses. Measured in fast4: a police
+#   critic trained on its own guesses (0.99) explained none of the returns; one trained on the real
+#   returns explains about 10%, which is as much as a position tells (doc/stalled-learning.md);
 # - learning-rate, clip and entropy as PPO's defaults: fast3's police kept their entropy (about
 #   0.9), so nothing calls for more exploration.
 # Budgets: a police run trains about 13 decisions a second on srv, so the main's 450k take about
@@ -85,7 +87,7 @@ exploiter-budget = 150_000
 [police.ppo]
 collect-steps = 8192
 buffer = 8192
-gae-lambda = 0.99
+gae-lambda = 1.0
 
 # the warm-up's new police network: its actor (which plays) and its critic (which judges positions
 # while PPO trains): net (gnn, gat or mlp), layers (message passing), hidden (width), head-width

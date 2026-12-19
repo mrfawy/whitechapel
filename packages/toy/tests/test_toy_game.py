@@ -140,3 +140,8 @@ def test_the_runners_shaping_telescopes_to_its_distance_home_at_the_start():
         plain.reset(seed=seed)
         start = DISTANCES[plain.positions[ToySide.runner]][plain.home] / LONGEST
         assert shaped.rewards[ToySide.runner] == pytest.approx(unshaped.rewards[ToySide.runner] + start)
+
+
+def test_every_toy_action_is_a_move():
+    env = GAME.env("full", frozenset())
+    assert {GAME.actionKind(env, side, action) for side in ToySide for action in range(4)} == {"move"}

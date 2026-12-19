@@ -37,6 +37,7 @@ from whitechapel.train.curriculum.progress import warmupProgress
 from whitechapel.train.curriculum.warm_up import warmUp
 from whitechapel.train.game_option import addGameOption, gameOf
 from whitechapel.train.league.deployment import export
+from whitechapel.train.league.diagnostics import diagnose, runsReport
 from whitechapel.train.league.league import League
 from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.league_side import LeagueSide
@@ -57,7 +58,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = commandParser(game)
     args = parseWithConfig(parser, argv)
     config = leagueConfigOf(game, args, parser)
-    if args.status or args.best or args.report:
+    if any((args.status, args.best, args.report, args.diagnose)):  # a look at the league, not a run
         look(game, config, args)
         return
     # the warm-up makes the base networks of the sides that don't name one
@@ -88,6 +89,11 @@ def commandParser(game: Game) -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--report", action="store_true", help="write the progress plots to training/leagues/<name>/report/ and exit"
+    )
+    p.add_argument(
+        "--diagnose",
+        action="store_true",
+        help="diagnose every finished training run (each once), write training/leagues/<name>/report/runs.txt and exit",
     )
     p.add_argument("--warm-up", action="store_true", help="make the warm-up (--curriculum) and exit")
     p.add_argument(
@@ -170,7 +176,7 @@ def remaining(registry: Registry, generations: int) -> int | None:
 
 
 def look(game: Game, config: LeagueConfig, args: argparse.Namespace) -> None:
-    """Print the league's standings, deployment pick or report, as `args` asks."""
+    """Print the league's standings, deployment pick, report or runs' diagnoses, as `args` asks."""
     if not paths.registryPath(config.folder).exists():
         print(notStarted(config.name, game.sides))  # a look must not create the league
         return
@@ -179,6 +185,11 @@ def look(game: Game, config: LeagueConfig, args: argparse.Namespace) -> None:
             print(standings(registry, game.sides))
         elif args.best:
             print(export(registry, game.sides, config.deployFolder))
+        elif args.diagnose:
+            report = runsReport(diagnose(game, registry, config.envs))
+            (config.reportFolder / "runs.txt").parent.mkdir(parents=True, exist_ok=True)
+            (config.reportFolder / "runs.txt").write_text(report + "\n")
+            print(report)
         else:
             for path in writeReport(game, registry, config.folder / "report"):
                 print(path)

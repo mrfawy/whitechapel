@@ -60,6 +60,11 @@ class Game(Protocol):
         options (core/option.py), which a training command offers and fills in."""
         ...
 
+    def actionKind(self, env: TurnBasedEnv, side: Side, action: int) -> str:
+        """What kind of decision `action` is for the side, in the game's words, for
+        reports of how a player plays (Whitechapel's police: move, search, arrest)."""
+        ...
+
     def env(self, episode: str, reads: frozenset[str], rewards: RewardSettings | None = None) -> TurnBasedEnv:
         """A new environment whose episodes are `episode`, running what `reads`
         names (and no more: an optional part costs time), with `rewards`

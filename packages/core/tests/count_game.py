@@ -5,6 +5,7 @@ from typing import Any
 import numpy as np
 
 from whitechapel.core.episode_end import EpisodeEnd
+from whitechapel.core.side import Side
 from whitechapel.core.turn_based_env import TurnBasedEnv
 
 
@@ -21,7 +22,7 @@ class CountSide(str, Enum):
 class CountRewards:
     outcome: float = 1.0
 
-    def gamma(self, side: CountSide) -> float:
+    def gamma(self, side: Side) -> float:
         return 1.0
 
 

@@ -2,7 +2,8 @@
 outcome:  zero-sum, +1 for the winner and -1 for the loser, at game end (the env).
 shaping:  potential-based, F = gamma * phi(next decision) - phi(this decision),
           which speeds up learning without changing which strategy is best.
-          phi is 0 at game end. Each shaping function is a `Shaper`
+          phi is 0 at the end of every night, so a night's shaping counts on
+          its own (env/rl/env.py). Each shaping function is a `Shaper`
           (env/rl/shaping/); a side's phi is the sum of its shapers.
 """
 
@@ -16,6 +17,7 @@ from whitechapel.env.rl.shaping import (
     PoliceHideoutBelief,
     PoliceJackDistance,
     PoliceLocationBelief,
+    PoliceRouteDistance,
     Shaper,
 )
 from whitechapel.env.rl.side import Side
@@ -34,6 +36,7 @@ class Potentials:
             [
                 JackHideoutDistance(config.jackDistance, graphFacade),
                 PoliceJackDistance(config.policeDistance, graphFacade),
+                PoliceRouteDistance(config.policeRoute, graphFacade),
                 PoliceLocationBelief(config.policeLocation, config.eps),
                 PoliceHideoutBelief(config.policeHideout, config.eps),
             ]

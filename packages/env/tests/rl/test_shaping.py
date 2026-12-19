@@ -22,6 +22,7 @@ from whitechapel.env.rl.shaping import (
     PoliceHideoutBelief,
     PoliceJackDistance,
     PoliceLocationBelief,
+    PoliceRouteDistance,
 )
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whole_game import playWholeGame
@@ -130,11 +131,12 @@ def test_the_belief_shapers_are_logs_of_the_belief_at_the_truth():
 
 
 def test_the_default_shapers_follow_the_reward_config(graphFacade):
-    config = RewardConfig(jackDistance=1.0, policeDistance=0.7, policeLocation=0.0, policeHideout=0.05)
+    config = RewardConfig(jackDistance=1.0, policeDistance=0.7, policeRoute=0.3, policeLocation=0.0, policeHideout=0.05)
     shapers = Potentials.fromConfig(config, graphFacade).shapers
     assert [(type(s), s.weight) for s in shapers] == [
         (JackHideoutDistance, 1.0),
         (PoliceJackDistance, 0.7),
+        (PoliceRouteDistance, 0.3),
         (PoliceHideoutBelief, 0.05),
     ]  # weight 0: left out
 
@@ -179,23 +181,46 @@ def test_police_distance_shaping_telescopes(graphFacade):  # R5: with gamma=1, t
     assert total[Side.jack] == 0.0
 
 
+def test_an_officer_is_never_farther_from_jacks_way_home_than_from_jack(graphFacade):
+    # Jack's spot is on his way home, so the route's potential is never below the distance's
+    route, distance = PoliceRouteDistance(1.0, graphFacade), PoliceJackDistance(1.0, graphFacade)
+    env = WhitechapelEnv()
+    env.reset(seed=4)
+    rng = random.Random(4)
+    compared = 0
+    for _ in steps(400):
+        if all(env.terminations.values()):
+            break
+        if env.agent_selection == Side.police:
+            assert -1.0 <= distance.potential(env.game) <= route.potential(env.game) <= 0.0
+            compared += 1
+        env.step(rng.choice(env.legalActions()))
+    assert compared > 20
+
+
 def test_by_default_a_game_the_police_lose_totals_negative_for_them():
-    # R5: gamma 1 for the police, so a game's shaping adds up to -phi(first decision), above -1 in practice
-    first = {}
+    # R5: gamma 1 for the police and every potential 0 at a night's end, so each night's shaping adds up to minus
+    # the potential at the police's first decision of it; each night Jack gets home before the last costs them
+    # the night's outcome. A lost game still totals negative.
+    firstOfNight: dict[int, float] = {}
 
-    def recordFirstPolicePotential(env, side):
-        if side == Side.police and "phi" not in first:
-            first["phi"] = env.potentials(Side.police, env.game)
+    def recordFirstPolicePotentials(env, side):
+        night = env.game.trackingFacade.night()
+        if side == Side.police and night not in firstOfNight:
+            firstOfNight[night] = env.potentials(Side.police, env.game)
 
-    assert RewardConfig().gamma(Side.police) == 1.0 and RewardConfig().policeDistance == 0.0
+    config = RewardConfig()
+    assert config.gamma(Side.police) == 1.0
     totals = {}
     for seed in steps(20):  # the heuristic police against an evasive Jack: both a loss and a win come up soon
-        first.clear()
+        firstOfNight.clear()
         env = WhitechapelEnv(Episode.game)
         jack, police = POLICIES.make(Side.jack, "evasive"), POLICIES.make(Side.police, "heuristic")
-        game = playWholeGame(env, jack, police, seed, recordFirstPolicePotential)
+        game = playWholeGame(env, jack, police, seed, recordFirstPolicePotentials)
         outcome = 1.0 if game.winner == Side.police else -1.0
-        assert game.rewards[Side.police] == pytest.approx(outcome - first["phi"], abs=1e-6)
+        nightsHome = env.game.trackingFacade.night()  # the nights before the last: Jack got home on each
+        expected = outcome - config.nightOutcome * nightsHome - sum(firstOfNight.values())
+        assert game.rewards[Side.police] == pytest.approx(expected, abs=1e-6)
         totals[outcome] = game.rewards[Side.police]
         if len(totals) == 2:
             break

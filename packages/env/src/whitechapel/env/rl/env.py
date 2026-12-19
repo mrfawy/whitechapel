@@ -112,6 +112,7 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         gameSeed = seed if seed is not None else self.seeds.randrange(2**31)
         self._view = TurnView(Engine(seed=gameSeed, belief=self.belief), self.encoding)
         self.steps = 0
+        self.nightEnded = False  # whether the last action ended a night with Jack home
 
     def sideToMove(self) -> Side:
         return self.view.sideToMove()
@@ -124,7 +125,9 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         command = self.view.legalCommands().get(action)
         if command is None:
             raise ValueError(f"illegal action {action} for {self.agent_selection}")
+        night = self.game.trackingFacade.night()
         self.game.fsm.processCmd(command, activeActor(self.game))
+        self.nightEnded = self.game.trackingFacade.night() > night
         self.steps += 1
         if self.steps > MAX_STEPS:
             raise RuntimeError(f"bug: game still running after {MAX_STEPS} steps")
@@ -147,6 +150,19 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
 
     def potential(self, side: Side) -> float:
         return self.potentials(side, self.game)
+
+    def eventRewards(self) -> dict[Side, float]:
+        """A night that ended with Jack home: +nightOutcome to Jack, - to the
+        police. Not the night the episode ends on: that one is the outcome."""
+        weight = self.rewardConfig.nightOutcome
+        if not self.nightEnded or self._over() or weight == 0:
+            return {}
+        return {Side.jack: weight, Side.police: -weight}
+
+    def shapingRestarts(self) -> bool:
+        """At a night's end: a night's shaping counts on its own, and the next
+        night's new positions pay nothing."""
+        return self.nightEnded and not self._over()
 
     # ---------- helpers ----------
 

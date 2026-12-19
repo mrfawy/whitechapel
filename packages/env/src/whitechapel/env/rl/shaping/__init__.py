@@ -4,6 +4,14 @@ from whitechapel.env.rl.shaping.jack_hideout_distance import JackHideoutDistance
 from whitechapel.env.rl.shaping.police_hideout_belief import PoliceHideoutBelief
 from whitechapel.env.rl.shaping.police_jack_distance import PoliceJackDistance
 from whitechapel.env.rl.shaping.police_location_belief import PoliceLocationBelief
+from whitechapel.env.rl.shaping.police_route_distance import PoliceRouteDistance
 from whitechapel.env.rl.shaping.shaper import Shaper
 
-__all__ = ["JackHideoutDistance", "PoliceHideoutBelief", "PoliceJackDistance", "PoliceLocationBelief", "Shaper"]
+__all__ = [
+    "JackHideoutDistance",
+    "PoliceHideoutBelief",
+    "PoliceJackDistance",
+    "PoliceLocationBelief",
+    "PoliceRouteDistance",
+    "Shaper",
+]

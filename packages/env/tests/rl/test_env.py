@@ -79,7 +79,8 @@ def test_random_games_end_zero_sum(env, seed):  # B2
 
 
 def test_outcome_reward_is_zero_sum():
-    env = WhitechapelEnv(rewardConfig=RewardConfig(jackDistance=0, policeDistance=0, policeLocation=0, policeHideout=0))
+    off = {"nightOutcome": 0, "jackDistance": 0, "policeDistance": 0, "policeRoute": 0, "policeLocation": 0}
+    env = WhitechapelEnv(rewardConfig=RewardConfig(**off, policeHideout=0))
     game = play(env, 3)
     assert game.rewards[Side.jack] == -game.rewards[Side.police] and abs(game.rewards[Side.jack]) == 1
     assert (game.rewards[Side.jack] > 0) == (game.winner == Side.jack)

@@ -15,6 +15,7 @@ from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.testing.bounded import steps
 from whitechapel.core.warm_up import WarmUp
+from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.outcome import Outcome
@@ -91,3 +92,12 @@ def test_every_reward_weight_and_discount_is_an_option():
 
 def test_the_config_files_name_loads_the_game():
     assert isinstance(GAMES.load("whitechapel"), WhitechapelGame)
+
+
+def test_an_actions_kind_in_the_games_words():
+    env = GAME.env("game", frozenset())
+    police, jack = env.encoding.police, env.encoding.jack
+    kinds = [GAME.actionKind(env, Side.police, a) for a in (0, police.crossings, police.crossings + police.spots)]
+    assert kinds == ["move", "search", "arrest"]
+    jackKinds = [GAME.actionKind(env, Side.jack, a) for a in (jack.move(MoveKind.alley, 3), jack.declare, jack.skip)]
+    assert jackKinds == ["alley", "declare", "silent"]

@@ -68,4 +68,12 @@ A game is four nights, and each night has an outcome of its own: Jack gets home,
 - **Why it should help:** up to four outcomes a game instead of one, each decided by about a quarter of the decisions, so each move's credit is far less luck. The police learn to stop Jack tonight, which is what wins the game.
 - **What it changes:** it is not policy-invariant shaping: it adds value to stopping Jack early, which the game already rewards (a game the police win ends on a night Jack didn't get home).
 - **The check before building it,** cheap and local: rerun the critic test with "Jack gets home tonight" as the target. If a critic predicts the night's outcome much better than the game's (well above 10%), the per-night signal is worth building.
-- **To decide:** w, and whether a night's moves left at Jack's arrival (a close escape against an easy one) should count too.
+- **Decided:** w = 0.25, with distance shaping per night (below).
+- **The check, run beside it:** a fresh critic predicts the night's outcome no better than the game's (7% against 10% of the held-out returns). The police stop Jack on only ~10% of nights, the night they win the game, so a night's outcome is nearly always "Jack got home": it rewards catching him sooner, but doesn't take much luck out of a move's credit. The shaping within a night is the part that does.
+
+## Shaping per night
+
+Applied with the night outcome:
+- **Every potential is 0 at a night's end**, as at the game's end: a night's shaping adds up to minus its first potential whatever happens in it, so it can't pay for a lost night, and the next night's new positions pay nothing.
+- **The police close in** (the nearest officer's distance to Jack, 0.25) **and stand across his way home** (the nearest officer's distance to his shortest route to his hideout, 0.25). With γ 1 these guide the moves without changing which play is best.
+- **A lost game still totals negative for the police** (tested). The golden games were re-recorded: every action and outcome is the same; only the rewards they hash changed.

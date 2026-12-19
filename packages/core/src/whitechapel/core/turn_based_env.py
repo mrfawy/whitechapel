@@ -19,10 +19,14 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
 
     - Observations are {OBSERVATION: observation(side), ACTION_MASK: mask(side,
       legal)}, the legal actions only for the side to move.
-    - Rewards: the outcome at the end (+-`outcome` of the reward settings), and
-      potential-based shaping between a side's own decisions, F = gamma*phi(now)
-      - phi(at its last decision), with phi = 0 at the end (Ng et al. 1999), each
-      part also in the side's info ("outcome_reward", "shaping").
+    - Rewards: the outcome at the end (+-`outcome` of the reward settings), the
+      game's rewards for events on the way (`eventRewards`: Whitechapel's nights),
+      and potential-based shaping between a side's own decisions, F =
+      gamma*phi(now) - phi(at its last decision), with phi = 0 at the end (Ng et
+      al. 1999), and also where the game says a stretch of play ends whose
+      shaping counts on its own (`shapingRestarts`: Whitechapel's nights, if its
+      rewards say so). Each part is also in the side's info ("outcome_reward",
+      "event_reward", "shaping").
     - At the end every side's info holds EPISODE_END, the game's EpisodeEnd,
       and the game's own extras.
     - An illegal action raises ValueError: `apply` refuses it."""
@@ -101,6 +105,13 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         self.lastPotential[side] = potential
         self._clear_rewards()
         self.infos = {s: {} for s in self.agents}
+        for s, reward in self.eventRewards().items():
+            self.rewards[s] += reward
+            self.infos[s]["event_reward"] = reward
+        if self.shapingRestarts():
+            for s in self.agents:
+                self._shape(s, 0.0)  # potentials are 0 where a stretch ends, as at the end
+                self.lastPotential.pop(s, None)  # and count again from the side's next decision
         end = self.ended()
         if end is not None:
             self._finish(*end)
@@ -109,6 +120,19 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
             self._shape(nextSide, self.rewardSettings.gamma(nextSide) * self.potential(nextSide))
             self.agent_selection = nextSide
         self._accumulate_rewards()
+
+    def eventRewards(self) -> dict[SideT, float]:
+        """What the last action earned each side beyond the outcome, for an event
+        the game rewards on the way (Whitechapel: a night's end); asked once after
+        every action. None by default."""
+        return {}
+
+    def shapingRestarts(self) -> bool:
+        """Whether the last action ended a stretch of play whose shaping counts on
+        its own (Whitechapel: a night): every side's potential drops to 0 there, so
+        a stretch's shaping adds up to minus its first potential, whatever happens
+        in it, and no jump between stretches is paid. No by default."""
+        return False
 
     def rewardSinceLastTurn(self, side: SideT) -> float:
         """The side's reward since its last decision (outcome and shaping)."""
@@ -125,7 +149,7 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
     def _finish(self, end: EpisodeEnd, extras: dict[str, Any]) -> None:
         for side in self.agents:
             outcome = self.rewardSettings.outcome * (1.0 if side == end.winner else -1.0)
-            self.rewards[side] = outcome
+            self.rewards[side] += outcome
             self.infos[side] |= {EPISODE_END: end, "outcome_reward": outcome, **extras}
             self._shape(side, 0.0)  # potentials are 0 at the end
             self.terminations[side] = True

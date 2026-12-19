@@ -20,7 +20,7 @@ TRAIN := $(UV) python
 RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
 
 .PHONY: help setup sync test test-fast test-env lint format run-server run-client play \
-	tensorboard tensorboard-stop train league warmup warmup-tmux league-tmux league-attach league-stop \
+	tensorboard tensorboard-stop train league warmup warmup-tmux league-tmux league-attach league-stop league-diagnostics \
 	league-status league-report league-best showdown network-select \
 	docker-up docker-server docker-train docker-run \
 	remote-push remote-setup remote-warmup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel \
@@ -94,6 +94,9 @@ league-tmux: tensorboard ## The league in a detached tmux session, which survive
 
 league-attach: ## Watch the league's tmux session (detach: Ctrl-b d)
 	tmux attach -t league
+
+league-diagnostics: ## Diagnose every finished training run of the league (each once): training/leagues/<name>/report/runs.txt (after make remote-pull, for srv's league)
+	$(RUN) whitechapel.train.league --config packages/train/config/league.toml --diagnose $(ARGS)
 
 league-stop: ## Stop the league (make league or league-tmux resumes it)
 	@$(TRAIN) -m whitechapel.train.tasks.tmux_session stop league

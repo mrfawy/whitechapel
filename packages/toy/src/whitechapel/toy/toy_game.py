@@ -3,6 +3,7 @@ from whitechapel.core.graph_spec import GraphSpec
 from whitechapel.core.metrics import WIN
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
+from whitechapel.core.turn_based_env import TurnBasedEnv
 from whitechapel.core.warm_up import WarmUp
 from whitechapel.toy.toy_board import ROUNDS
 from whitechapel.toy.toy_env import CATCH, TRAIL, ToyEnv
@@ -42,6 +43,10 @@ class ToyGame:
 
     def defaultRewards(self) -> ToyRewards:
         return ToyRewards()
+
+    def actionKind(self, env: TurnBasedEnv, side: Side, action: int) -> str:
+        """Every toy action is a move (staying put included)."""
+        return "move"
 
     def env(self, episode: str, reads: frozenset[str], rewards: RewardSettings | None = None) -> ToyEnv:
         if rewards is not None and not isinstance(rewards, ToyRewards):

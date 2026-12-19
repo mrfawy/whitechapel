@@ -3,6 +3,7 @@ from whitechapel.core.graph_spec import GraphSpec
 from whitechapel.core.metrics import WIN
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side as AnySide
+from whitechapel.core.turn_based_env import TurnBasedEnv
 from whitechapel.core.warm_up import WarmUp
 from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.rl.env import ARREST, WhitechapelEnv
@@ -46,6 +47,18 @@ class WhitechapelGame:
 
     def defaultRewards(self) -> RewardConfig:
         return RewardConfig()
+
+    def actionKind(self, env: TurnBasedEnv, side: AnySide, action: int) -> str:
+        """The police's move, search or arrest; Jack's normal, alley or coach move,
+        or on his hideout, declare or stay silent."""
+        if not isinstance(env, WhitechapelEnv):
+            raise TypeError(f"not a Whitechapel env: {type(env).__name__}")
+        if Side(side.value) == Side.police:
+            return env.encoding.police.kind(action).value
+        jack = env.encoding.jack
+        if jack.isMove(action):
+            return jack.moveKind(action).value
+        return "declare" if action == jack.declare else "silent"
 
     def env(self, episode: str, reads: frozenset[str], rewards: RewardSettings | None = None) -> WhitechapelEnv:
         if rewards is not None and not isinstance(rewards, RewardConfig):

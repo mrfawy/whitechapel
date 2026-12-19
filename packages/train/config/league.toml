@@ -20,6 +20,9 @@ generations = 10  # then it stops
 curriculum = "dagger-cheater-gnn2x128h128"  # the police's warm-up: training/curricula/<name>/police.pt
 parallel-runs = 1  # one run at a time: a 128-wide learner needs most of srv's 15 GB
 envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room for the league itself
+# games per evaluation of a training run, at its start and its end: 400 tell a change of about 7 points from
+# noise, where 100 needed 14 (doc/stalled-learning.md); about 6% more time a generation
+train-eval = 400
 # Each side's table, [jack] and [police]: its roles and its budgets.
 #
 # The roles name policies: a registered scripted policy by name (evasive, heuristic, random, ...;

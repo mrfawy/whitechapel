@@ -63,31 +63,35 @@ exploiter-budget = 100_000
 # The police: the cheater teaches in up to 4 rounds (the first from its own games, the others from
 # the new network's: 3 in 4 of what it learns comes from its own positions), and stays its benchmark.
 # The pool: the heuristic bot (58%, what fast3's police never beat), fast3's police pick, and the
-# random bot as the floor. A police game is about 290 decisions with one outcome at its end:
-# - collect-steps 8192: about 28 games an update, 4 times fast3's 7, so an update follows the
-#   outcomes rather than noise; a 450k run still makes about 55 updates (fast3's made 220), and
-#   the same number of gradient steps (4 passes in batches of 256);
+# random bot as the floor. A police game is about 290 decisions with one outcome at its end, and a
+# position tells little about how a game ends (a critic explains ~10% at best). Measured in
+# fast4's generations 2-5: each run changed the police's likeliest move on ~45% of their positions
+# and won no more, so an update was mostly noise the policy followed (doc/stalled-learning.md):
+# - collect-steps 32768: about 110 games an update, 4 times fast4's first 28, so an update averages
+#   four times the outcomes, and its noise halves;
+# - learning-rate 1e-4, a third of PPO's default: the policy moves less on each update's noise;
 # - gae-lambda 1: every decision is judged by its real return, the game's outcome included, and
 #   the critic learns from real returns, not from its own guesses. Measured in fast4: a police
 #   critic trained on its own guesses (0.99) explained none of the returns; one trained on the real
 #   returns explains about 10%, which is as much as a position tells (doc/stalled-learning.md);
-# - learning-rate, clip and entropy as PPO's defaults: fast3's police kept their entropy (about
-#   0.9), so nothing calls for more exploration.
-# Budgets: a police run trains about 13 decisions a second on srv, so the main's 450k take about
-# 9 hours; an exploiter's 150k (3.3 hours) give it about 18 updates, where fast3's 100k at 2,048
-# gave it 49 (its 100k at 8192 would give it 12, too few to find anything).
+# - clip and entropy as PPO's defaults: the police's entropy held (about 0.7), so nothing calls
+#   for more exploration.
+# Budgets, for enough of those larger updates: the main's 900k make about 27 (about 3,000 games;
+# ~19 hours at the ~13 decisions a second a police run trains on srv); an exploiter's 300k about 9.
+# A generation takes about 40 hours instead of about 24.
 [police]
 teacher = "cheater"
 teacher-max-rounds = 4  # at most 4 rounds: fewer if a round gains nothing beyond noise
 pool = ["heuristic", "random", "training/leagues/fast3/deploy/police.pt"]
 benchmark = "cheater"
-main-budget = 450_000
-exploiter-budget = 150_000
+main-budget = 900_000
+exploiter-budget = 300_000
 
 [police.ppo]
-collect-steps = 8192
-buffer = 8192
+collect-steps = 32768
+buffer = 32768
 gae-lambda = 1.0
+learning-rate = 1e-4
 
 # the warm-up's new police network: its actor (which plays) and its critic (which judges positions
 # while PPO trains): net (gnn, gat or mlp), layers (message passing), hidden (width), head-width

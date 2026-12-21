@@ -30,9 +30,10 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     assert (jack.benchmark, police.benchmark) == (None, "cheater")
     assert (config.parallelRuns, config.envs) == (1, 5)  # one 128-wide run at a time fits srv
     budgets = {side: (config.side(side).mainBudget, config.side(side).exploiterBudget) for side in Side}
-    assert budgets == {Side.jack: (150_000, 100_000), Side.police: (450_000, 150_000)}
+    assert budgets == {Side.jack: (150_000, 100_000), Side.police: (900_000, 300_000)}
     # the police's long games get PPO settings of their own; Jack keeps PPO's defaults
-    assert (police.ppo.collectSteps, police.ppo.buffer, police.ppo.gaeLambda) == (8192, 8192, 1.0)
+    ppo = police.ppo
+    assert (ppo.collectSteps, ppo.buffer, ppo.gaeLambda, ppo.learningRate) == (32768, 32768, 1.0, 1e-4)
     assert jack.ppo == PPOConfig()
     assert networks[Side.police].name == "gnn2x128h128"  # fast3's shape, which Jack's base has too
     folder = tmp_path / "leagues" / config.name

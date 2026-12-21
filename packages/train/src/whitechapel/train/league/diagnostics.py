@@ -1,6 +1,6 @@
-"""Every finished training run of a league, diagnosed (doc/stalled-learning.md,
-rank 1): what its own record says early against late, and how its end network
-plays next to its start network. `make league-diagnostics` writes the table to
+"""Every finished training run of a league, diagnosed (doc/diagnostics.md):
+what its own record says early against late, and how its end network plays next
+to its start network. `make league-diagnostics` writes the table to
 report/runs.txt; each run's diagnosis is kept beside its checkpoints, so a run
 is diagnosed once, and a league can be diagnosed while it runs."""
 
@@ -56,7 +56,7 @@ LEGEND = """each training run: its own evaluations (start -> end), how far it mo
 positions where its likeliest move changed, and the divergence from its start network), its entropy, critic
 loss and training returns (first quarter of its updates -> last), and its end network's own games against
 its generation's opponents: won, the outcome and shaping parts of its returns, how much of the returns its
-critic explains, and its decisions of each kind per game (doc/stalled-learning.md)
+critic explains, and its decisions of each kind per game (how to read it: doc/diagnostics.md)
 """
 
 

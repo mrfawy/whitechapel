@@ -360,6 +360,8 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 
 ## 7. How progress is judged (R6.4)
 
+The measurements, how each is made, and which levers a pattern of them points to: [Reading a league](diagnostics.md).
+
 **Reading any number:**
 - **Noise:** a win rate over n games is uncertain by about ±1/√n: ±15% over 40 games, ±20% over 20, ±5% over 400. Differences inside that band mean nothing; trends over several evaluations or generations do.
 - **Baselines:**

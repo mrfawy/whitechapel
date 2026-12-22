@@ -695,8 +695,14 @@ What the components use, designed up front; a tool maker that writes new measure
 9. The cluster backend.
 10. The tool maker.
 
+### Running it (agreed)
+
+- **The loop runs on the training machine,** next to the trainer, always on (for now srv: the trainer runs its league there directly). The agents' model command is installed and logged in there once.
+- **Each agent works in its own checkout of the research branch, unrestricted:** the gate is the check on everything it changes.
+- **The budget is the training machine, full time.** Anything beyond it (a GPU, a bigger machine) goes to the human's queue.
+- **Taking over a league:** a running league stops at a unit's end, and a new league starts on this code from the old one's best networks, imported as any earlier network; the loop drives it from its first warm-up round.
+- **Agents start fresh every call,** given their briefing and the ledger: the ledger, not a long-lived session, is the memory.
+
 ### Open questions
 
-- What runs the agents between turns: a long-lived session, or a fresh one each turn reading the ledger.
 - The fixed opponents for a game with no outside player: bots and frozen picks give a fixed scale, but no claim beyond them.
-- The budget's unit and caps.

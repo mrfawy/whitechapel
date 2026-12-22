@@ -428,6 +428,61 @@ class Consultant(Protocol):                                                     
     def ask(self, question: str) -> str
 ```
 
+### The file layout (agreed)
+
+It follows the repository's conventions (`doc/guidelines.md`): one job per package, one class per file, a command's settings in its package's `config/`, tests mirroring the source. `+` new, `~` changed:
+
+```
++ packages/research/                              # the research loop: one job, a new package
++   pyproject.toml                                # depends on core, train (the league's registry), sqlalchemy
++   config/research.toml                          # the study, the league config, poll interval, time limits, budget
++   src/whitechapel/research/
++     __main__.py                                 # python -m whitechapel.research: run, --answer, --status
++     orchestrator.py                             # Orchestrator: the loop
++     turn.py                                     # Turn: the next step, read from the last messages
++     research_config.py                          # ResearchConfig: settings, each with option()
++     contracts/                                  # one frozen dataclass or enum per file
++       unit.py  unit_kind.py  options.py  verdict.py  diagnosis.py  decision.py  task.py  task_kind.py
++       change.py  task_result.py  applied.py  briefing.py  trainer_status.py
++     store/                                      # the study store: one ORM model per file
++       message.py  ledger_entry.py  question.py  study_store.py
++     trainer/        trainer.py (Protocol)  remote_trainer.py (make remote-*)
++     evaluator/      evaluator.py  league_evaluator.py      (fixed code over the framework's measures)
++     diagnostician/  diagnostician.py  agent_diagnostician.py
++     crew/           crew.py  agent_crew.py
++     consultant/     consultant.py  league_consultant.py  __main__.py   (the command the agents run)
++     building/       builder.py  verifier.py  pair_registry.py  reward_shaper.py  shaper_verifier.py
++     applier/        option_applier.py  league_option_applier.py
++     reporter/       reporter.py  note_reporter.py
++     agent/          agent.py (Protocol)  agent_job.py  claude_code_agent.py   (for now: headless Claude Code)
++     prompts/        crew.md  diagnostician.md  reward_shaper.md  (prompts as files, not strings in code)
++   tests/                                        # mirrors src/; fakes for every protocol, no model, no trainer
+
+~ packages/train/src/whitechapel/train/imitation/imitate.py   # the warm-up: run up to round k, then stop
+~ packages/train/src/whitechapel/train/league/__main__.py     # its --rounds option
+~ pyproject.toml                                               # the workspace gains packages/research
+~ Makefile                                                     # research, research-answer, research-status
+```
+
+- **`research` depends on `train`,** never the other way round: the trainer knows nothing of the research around it, and the research loop knows no game.
+- **One folder per component,** its protocol beside its first implementation; a second implementation is a file beside it, and a component with a choice by name gets a registry. The builder and verifier pairs have one from the start.
+- **Any model with tool use can be an agent.** The agent components (the crew, the diagnostician, the consultant's free questions, the reward shaper) see only `Agent`:
+
+  ```python
+  class Agent(Protocol):
+      def run(self, job: AgentJob) -> str          # the final answer: JSON its caller checks against its contract
+
+  @dataclass(frozen=True)
+  class AgentJob:
+      prompt: Path                                 # the prompt file
+      inputs: dict[str, str]                       # what the prompt is given: the briefing, the task, ...
+      commands: list[str]                          # the commands it may run
+      workdir: Path                                # where it works (a branch's checkout, for the builders)
+      deadline: timedelta
+  ```
+
+  `ClaudeCodeAgent` is the first, because it is what we have; another model is another file beside it.
+
 ### The tool kit
 
 Designed up front; a tool maker that writes new measurements when a question needs one comes later.

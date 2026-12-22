@@ -405,6 +405,53 @@ class Consultant(Protocol):                                            # asked b
     def ask(self, question: str) -> str
 ```
 
+### The core types (agreed)
+
+What the interfaces pass around, each a frozen dataclass or a `str` enum in `contracts/`:
+
+```python
+class UnitKind(str, Enum):   warmupRound = "warmupRound"; generation = "generation"
+class Result(str, Enum):     better = "better"; level = "level"; worse = "worse"
+class Trend(str, Enum):      learning = "learning"; stalled = "stalled"
+
+@dataclass(frozen=True)
+class Unit:          league: str; kind: UnitKind; number: int
+
+@dataclass(frozen=True)
+class Verdict:       population: str; result: Result; score: float; bestSoFar: float | None; noise: float
+                     # bestSoFar None: nothing to compare with yet; result is then level
+
+@dataclass(frozen=True)
+class Diagnosis:     findings: list[str]; report: Path | None       # None: no runs to diagnose (a warm-up round)
+
+@dataclass(frozen=True)
+class Change:        commit: str; hypothesis: str; expects: str; judgedAfter: int   # units before keep or revert
+
+@dataclass(frozen=True)
+class Question:      text: str; default: str
+
+@dataclass(frozen=True)
+class Decision:      judged: Trend; next: Unit | None               # None: stop this line
+                     change: Change | None                           # None: run next unchanged
+                     questions: list[Question]
+
+@dataclass(frozen=True)
+class GateResult:    commit: str; accepted: bool; reason: str        # reason empty when accepted
+
+@dataclass(frozen=True)
+class Applied:       unit: Unit; commit: str
+
+@dataclass(frozen=True)
+class TrainerStatus: state: TrainerState; reason: str                # running | done | failed; reason when failed
+
+@dataclass(frozen=True)
+class Briefing:      unit: Unit; verdicts: list[Verdict]; diagnosis: Diagnosis
+                     ledger: list[LedgerEntry]; answers: list[Answer]
+                     rejected: GateResult | None                     # the gate's reason, when deciding again
+```
+
+`population` is a plain string: the research loop knows no game; the evaluator checks it against the game's populations.
+
 **Any model with tool use can be an agent.** The agent components (the crew, the diagnostician, the consultant's free questions) see only `Agent`:
 
 ```python

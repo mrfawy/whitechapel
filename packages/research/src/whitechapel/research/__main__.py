@@ -19,6 +19,7 @@ from whitechapel.research import repository
 from whitechapel.research.agent.claude_code_agent import ClaudeCodeAgent
 from whitechapel.research.applier.league_applier import LeagueApplier
 from whitechapel.research.components import Components
+from whitechapel.research.contracts.ledger_line import LedgerLine
 from whitechapel.research.crew.agent_crew import AgentCrew
 from whitechapel.research.diagnostician.agent_diagnostician import AgentDiagnostician
 from whitechapel.research.evaluator.league_evaluator import LeagueEvaluator
@@ -99,8 +100,14 @@ def status(store: StudyStore) -> str:
                                   for m in store.messagesOf(unit)[-STATUS_MESSAGES:]]  # fmt: skip
     waiting = store.questions(openOnly=True)
     lines += ["questions waiting:"] + [f"  [{q.id}] {q.text} (default: {q.default})" for q in waiting]
-    lines += ["ledger:"] + [f"  {line.commit[:8]} {line.status}: {line.hypothesis}" for line in store.ledger()]
+    lines += ["ledger:"] + [_ledgerLine(line) for line in store.ledger()]
     return "\n".join(lines)
+
+
+def _ledgerLine(line: LedgerLine) -> str:
+    """A change, and why the crew kept or discarded it once it has."""
+    why = f" (because {line.judgement})" if line.judgement else ""
+    return f"  {line.commit[:8]} {line.status}: {line.hypothesis}{why}"
 
 
 def answered(store: StudyStore, answer: list[str]) -> str:

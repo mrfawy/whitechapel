@@ -63,8 +63,9 @@ def _verdictLine(v: Verdict) -> str:
 def _decisionLines(d: Decision) -> list[str]:
     lines = [f"  judged:   {d.judged.value}" + ("  (the safe default: the crew gave no answer)" if d.default else "")]
     lines.append(f"  next:     {d.next.label if d.next else 'stop this line'}")
+    lines += [f"  {s.status}: {s.commit}, because {s.why}" for s in d.settled]
     if d.change is None:
         return [*lines, "  change:   none, the next unit runs unchanged"]
     c = d.change
     return [*lines, f"  change:   {c.commit}: {c.hypothesis}", f"  expects:  {c.expects}",
-            f"  judged after {c.judgedAfter} units: kept if a population gets better beyond noise"]  # fmt: skip
+            f"  the crew settles it after {c.judgedAfter} units"]  # fmt: skip

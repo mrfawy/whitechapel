@@ -11,6 +11,7 @@ import pytest
 
 from packages.research.tests.repositories import LEAGUE_CONFIG, commitFiles, git, studyRepository
 from whitechapel.research import __main__ as cli
+from whitechapel.research import __main__ as research
 from whitechapel.research.agent.agent_error import AgentError
 from whitechapel.research.agent.agent_job import AgentJob
 from whitechapel.research.agent.claude_code_agent import lastJson, prompt
@@ -22,6 +23,7 @@ from whitechapel.research.contracts.custom_probe import CustomProbe
 from whitechapel.research.contracts.decision import Decision
 from whitechapel.research.contracts.diagnosis import Diagnosis
 from whitechapel.research.contracts.message_kind import MessageKind
+from whitechapel.research.contracts.settled_change import SettledChange
 from whitechapel.research.contracts.trainer_state import TrainerState
 from whitechapel.research.contracts.trend import Trend
 from whitechapel.research.contracts.unit import Unit
@@ -151,7 +153,8 @@ def test_the_note_says_what_a_person_reads_after_a_unit(tmp_path):
         store.post(MessageKind.verdict, "evaluator", GENERATION, codec.verdictsPayload(briefing().verdicts))
         store.post(MessageKind.diagnosis, "diagnostician", GENERATION, codec.diagnosisPayload(Diagnosis(("f",), None)))
         probe = CustomProbe("night-ends", "probes/night_ends.py", "abc12345", "how do nights end?", "home 9 in 10")
-        decision = Decision(Trend.learning, Unit("l1", UnitKind.generation, 2), None, (), (probe,))
+        dropped = SettledChange("c1", "discarded", "level for two generations, as before it")
+        decision = Decision(Trend.learning, Unit("l1", UnitKind.generation, 2), None, (), (probe,), (dropped,))
         store.post(MessageKind.decision, "crew", GENERATION, codec.decisionPayload(decision))
         store.recordProbes(GENERATION, decision.probes)
         note = NoteReporter(ResearchConfig(**study.__dict__), store)
@@ -159,6 +162,7 @@ def test_the_note_says_what_a_person_reads_after_a_unit(tmp_path):
     assert "l1 generation 1 done" in text and "p: 50%" in text and "next:     l1 generation 2" in text
     assert "Waiting for you (0)" in text and "Ideas tried: 0" in text
     assert "Custom probes made (1)" in text and "night-ends (probes/night_ends.py at abc12345)" in text
+    assert "discarded: c1, because level for two generations, as before it" in text
 
 
 def test_setup_makes_the_branch_and_both_working_copies_seeing_the_training_folder(tmp_path, monkeypatch):
@@ -186,3 +190,15 @@ def test_an_agents_prompt_holds_its_instructions_inputs_and_commands(tmp_path):
     job = AgentJob(instructions, {"briefing": "{}"}, ("make lint",), tmp_path, timedelta(minutes=1))
     text = prompt(job)
     assert text.startswith("# Do the thing") and "## briefing\n{}" in text and "- make lint" in text
+
+
+def test_the_status_shows_each_change_and_why_the_crew_kept_or_discarded_it(tmp_path):
+    with StudyStore(tmp_path / "s.sqlite") as store:
+        store.post(MessageKind.applied, "applier", GENERATION, {"commit": "a"})
+        store.addChange(
+            GENERATION, Change("c1abcdef9", "the critic learns more", "police better", 2), provisional=False
+        )
+        store.setStatus("c1abcdef9", "kept", "police better beyond noise and beyond their trend")
+        assert "c1abcdef kept: the critic learns more (because police better beyond noise and beyond their trend)" in (
+            research.status(store)
+        )

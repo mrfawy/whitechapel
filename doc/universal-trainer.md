@@ -136,7 +136,55 @@ What makes an experiment efficient, in order: a probe before a run; one change a
 
 **Applying.** Options go through the option applier, at a generation's boundary, then checked in the next run's log. Reward changes go through the reward shaper and the shaper verifier. Other code at an extension point the human defined (a network in the network registry) passes the same kind of gate: lint, the tests, and the game validator. Everything else goes to the human: the method, the rules, a new league from scratch, a larger budget.
 
-**The channel and the ledger.** The channel is an append-only log of typed messages, kept with the league. The ledger is one record per decision: hypothesis, change, commit, readings expected and obtained, verdict, compute spent, whether provisional. Read before every decision, it stops the system repeating itself and lets a new session take over.
+**The study store (agreed).** A **study** is the whole research effort on one game, across every league it starts or branches. It has a store of its own, a database through the ORM, holding what the components share:
+- **the channel:** an append-only log of typed messages, every component's posts;
+- **the ledger:** one record per decision: hypothesis, change, commit, readings expected and obtained, verdict, compute spent, whether provisional. Read before every decision, it stops the system repeating itself and lets a new session take over.
+
+Each component keeps its own working state. The league's database stays as it is, read only through the consultant: a study outlives any one league, and the league knows nothing about the research around it.
+
+**The happy path of one generation (draft):**
+
+```mermaid
+sequenceDiagram
+    participant L as League
+    participant C as Channel (study store)
+    participant E as Evaluator
+    participant D as Diagnostician
+    participant Q as Consultant
+    participant H as Hypothesis crew
+    participant S as Reward shaper
+    participant V as Shaper verifier
+    participant O as Option applier
+    participant R as Reporter
+    L->>C: generation n done (stopped, waiting)
+    par evaluation and diagnosis
+        C->>E: generation n done
+        E->>Q: candidates, incumbents, each side's fixed opponents
+        E->>E: play the matches until the answer is clear
+        E->>C: verdict per side
+    and
+        C->>D: generation n done
+        D->>Q: the runs' records
+        D->>D: run diagnostics, match the patterns
+        D->>C: readings and patterns
+    end
+    C->>H: verdict and diagnosis of generation n are both in
+    H->>C: read the ledger and the answers waiting
+    H->>Q: questions about the league
+    H->>C: decision (ledger entry) with its tasks, questions with defaults
+    opt a reward task
+        C->>S: reward task
+        S->>V: code change with its tests
+        V->>V: check the rules, run the tests and lint
+        V->>C: accepted (commit)
+    end
+    C->>O: options task, and the accepted commit if any
+    O->>L: apply the options and the commit, start generation n+1
+    L->>O: the first run's recorded settings
+    O->>C: applied and confirmed
+    C->>R: verdict, diagnosis, decision, applied
+    R->>C: the note of generation n (the human reads it when they like)
+```
 
 **The human.** An intake at the start (the game, the budget, the fixed opponents, what the agents may decide alone), then an async queue of questions with defaults, and the note after each generation.
 

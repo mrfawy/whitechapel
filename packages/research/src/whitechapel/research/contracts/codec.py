@@ -13,6 +13,7 @@ from whitechapel.research.contracts.diagnosis import Diagnosis
 from whitechapel.research.contracts.gate_result import GateResult
 from whitechapel.research.contracts.question import Question
 from whitechapel.research.contracts.result import Result
+from whitechapel.research.contracts.settled_change import SettledChange
 from whitechapel.research.contracts.trend import Trend
 from whitechapel.research.contracts.unit import Unit
 from whitechapel.research.contracts.unit_kind import UnitKind
@@ -64,6 +65,7 @@ def decisionPayload(decision: Decision) -> dict[str, Any]:
         },
         "questions": [{"text": q.text, "default": q.default} for q in decision.questions],
         "probes": [asdict(probe) for probe in decision.probes],
+        "settled": [asdict(change) for change in decision.settled],
         "default": decision.default,
     }  # fmt: skip
 
@@ -80,6 +82,7 @@ def decisionOf(payload: dict[str, Any]) -> Decision:
         ),
         questions=tuple(Question(str(q["text"]), str(q["default"])) for q in payload.get("questions", [])),
         probes=tuple(CustomProbe(**{k: str(v) for k, v in p.items()}) for p in payload.get("probes", [])),
+        settled=tuple(SettledChange(**{k: str(v) for k, v in c.items()}) for c in payload.get("settled", [])),
         default=bool(payload.get("default", False)),
     )  # fmt: skip
 

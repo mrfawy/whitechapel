@@ -1,5 +1,4 @@
 import json
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -73,21 +72,17 @@ class StudyStore:
 
     # ---------- the ledger ----------
 
-    def addChange(
-        self, decidedAfter: Unit, change: Change, *, provisional: bool, before: dict[str, str] | None = None
-    ) -> None:
-        """A change the crew decided after `decidedAfter`, being tested; `before`:
-        each population's deployment pick then, the player the change must beat."""
+    def addChange(self, decidedAfter: Unit, change: Change, *, provisional: bool) -> None:
+        """A change the crew decided after `decidedAfter`, being tested."""
         entry = LedgerEntry(
             commit=change.commit, decidedAfter=decidedAfter.label, hypothesis=change.hypothesis,
             expects=change.expects, judgedAfter=change.judgedAfter, provisional=provisional,
-            before=json.dumps(before or {}),
         )  # fmt: skip
         self.session.add(entry)
         self.session.commit()
 
     def setStatus(self, commit: str, status: str, judgement: str = "") -> None:
-        """A change's status once judged (kept, discarded or crashed), and what judged it."""
+        """A change's status once settled (kept, discarded or crashed), and why."""
         if status not in STATUSES:
             raise ValueError(f"a change's status is one of {', '.join(STATUSES)}, not {status!r}")
         entry = self.session.scalars(select(LedgerEntry).where(LedgerEntry.commit == commit)).first()
@@ -143,18 +138,3 @@ class StudyStore:
     def answers(self) -> list[Answer]:
         """Every answer given, oldest first."""
         return [Answer(q.id, q.answer) for q in self.questions() if q.answer is not None]
-
-    def doneSince(self, since: datetime) -> int:
-        """How many units finished training after `since` (a ledger entry's time)."""
-        query = select(Message).where(Message.kind == MessageKind.unitDone, Message.at > since)
-        return len(list(self.session.scalars(query)))
-
-    def verdictsSince(self, since: datetime) -> list[dict[str, Any]]:
-        """Every verdict posted after `since`, as their payloads' verdicts."""
-        query = select(Message).where(Message.kind == MessageKind.verdict, Message.at > since)
-        return [v for m in self.session.scalars(query) for v in json.loads(m.payload)["verdicts"]]
-
-    def changesDue(self) -> list[LedgerEntry]:
-        """The changes being tested whose units are all trained: due for judgement."""
-        testing = self.session.scalars(select(LedgerEntry).where(LedgerEntry.status == "testing"))
-        return [e for e in testing if self.doneSince(e.at) >= e.judgedAfter]

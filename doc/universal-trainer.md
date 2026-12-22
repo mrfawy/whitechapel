@@ -131,7 +131,7 @@ One turn of the loop is one unit of training: a warm-up round or a generation. T
 - **When rewards change, the shaping rules hold:** each shaper is a potential Φ of the state, paid as γΦ(after) − Φ(before), with Φ = 0 wherever a stretch of play ends, so shaping can't change which strategy is best; the outcome stays as it is and event rewards stay zero-sum; a lost game still totals negative for its loser; and a test exercises each new or changed shaper against these rules.
 - **Rejected:** back to the crew with the reason.
 
-**Keep or revert.** A change is judged once, after the units it names in its decision (a fixed amount of training, so changes compare fairly whatever they changed): when it is decided, the loop records each population's deployment pick, and at the end of its trial the evaluator plays each population's latest main against that pick on the fixed pool, by the paired rule ([The league, step by step](league-step-by-step.md), "The research loop on top"). It is kept if at least one population is better beyond the noise and none is worse; otherwise the crew reverts it for the following units and the ledger says discarded, with the verdicts it was judged by. Gains too small to show in one generation add up over the trial.
+**Keep or revert: the crew's call.** The crew settles each change it tried after the units it named (`judgedAfter`): kept, or discarded and reverted by its next change, with why. Nothing decides it automatically: the crew weighs the generation verdicts since the change against the trend before it (a league that still learns improves anyway), the findings and its probes, and tests a change directly with the match probe when it matters. Its reasons go on the ledger, where the human reads them in the notes.
 
 **The orchestrator and the flow (agreed).** The order of a turn's steps is fixed; what a decision changes is not.
 - **The skeleton, every unit:** unit done → evaluate and diagnose, side by side → decide (and make the change) → gate → apply and run the next unit → the note.
@@ -204,7 +204,7 @@ Kept to what a working system needs. Messages point to the framework's reports r
 | `unitDone` | trainer | `{}` | the unit finished; the trainer is stopped |
 | `verdict` | evaluator | per population: `{population, result, score, bestSoFar, noise}` | after a generation, `score` is the new main's win rate against the population's fixed opponents and `bestSoFar` the incumbent's on the same games (none in the first generation); after a warm-up round, the round's copy against the previous round's. `result` is `better` when `score − bestSoFar > noise`, `worse` when `bestSoFar − score > noise`, else `level` |
 | `diagnosis` | diagnostician | `{findings, report}` | plain lines, and the path of the runs' diagnoses |
-| `decision` | crew, or the orchestrator's default | `{judged, next, change, questions}` | `judged`: `learning` or `stalled`; `next`: `{league, unit}` to run, or `null` to stop; `change`: `{commit, hypothesis, expects, judgedAfter}` or `null`; `questions`: `[{text, default}]` |
+| `decision` | crew, or the orchestrator's default | `{judged, next, change, questions, probes, settled}` | `judged`: `learning` or `stalled`; `next`: `{league, unit}` to run, or `null` to stop; `change`: `{commit, hypothesis, expects, judgedAfter}` or `null`; `questions`: `[{text, default}]`; `probes`: the custom probes it made; `settled`: `[{commit, status, why}]`, its calls on changes it tried (`kept` or `discarded`) |
 | `gateResult` | gate | `{commit, accepted, reason}` | `reason` when rejected |
 | `applied` | applier | `{commit}` | the next unit runs at this commit, confirmed in what it runs |
 | `note` | reporter | `{path}` | the unit's note, written |
@@ -217,7 +217,7 @@ A decision the orchestrator made (the crew silent, or its answer breaking the co
 | Table | Columns | Meaning |
 |---|---|---|
 | `Message` | the message's fields | the channel; rows are only added |
-| `LedgerEntry` | `commit, decidedAfter, hypothesis, expects, judgedAfter, before, status, judgement, provisional` | one per change; `status`: `testing`, `kept`, `discarded` or `crashed`; `provisional`: it rests on a question's default. Once its units are trained, the orchestrator keeps it if a population got better beyond noise since, and discards it otherwise; the crew reverts a discarded change |
+| `LedgerEntry` | `commit, decidedAfter, hypothesis, expects, judgedAfter, status, judgement, provisional` | one per change; `status`: `testing`, `kept`, `discarded` or `crashed`; `provisional`: it rests on a question's default. Once its units are trained, the orchestrator keeps it if a population got better beyond noise since, and discards it otherwise; the crew reverts a discarded change |
 | `QuestionRecord` | `askedAfter, text, default, answer, answeredAt` | `answer` empty until the human answers; the crew reads every answer in its briefing |
 
 **Where the orchestrator is,** read from the latest unit's last messages:
@@ -274,7 +274,7 @@ Round 2's copy beat round 1's beyond noise, so the crew runs round 3. Had it bee
   "commit": "a41f7b0", "accepted": true, "reason": ""}}
 {"kind": "applied", "from": "applier", "unit": "generation", "number": 5, "payload": {"commit": "a41f7b0"}}
 ```
-`LedgerEntry`: `{commit: "a41f7b0", league: "l1", unit: "generation", number: 5, hypothesis: ..., expects: ..., judgedAfter: 2, status: "testing", provisional: false}`. The entry also keeps each population's deployment pick at generation 5. After generations 6 and 7, the evaluator plays each population's latest main against that pick: if B is `better` and no population is `worse`, the change is `kept`; otherwise it is `discarded`, and the crew reverts the commit in its next decision.
+`LedgerEntry`: `{commit: "a41f7b0", league: "l1", unit: "generation", number: 5, hypothesis: ..., expects: ..., judgedAfter: 2, status: "testing", provisional: false}`. After generations 6 and 7, the crew settles it: if B's verdicts rose beyond the noise and beyond B's trend before the change, `kept`, with that reason; if not, `discarded`, and its next change reverts the commit.
 
 **4. A reward change the gate rejects once.**
 ```json

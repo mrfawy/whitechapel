@@ -11,9 +11,10 @@ A unit of training has just finished: a warm-up round (a new network copying a t
    - after a warm-up round: another round while a population still gains (up to the rounds the warm-up allows), else the first generation;
    - after a generation: the next generation;
    - or a new league (warmed up from an earlier checkpoint or a teacher), or stop the line.
-3. Decide what to change, if anything. Most turns, change nothing: a league that still learns needs time. When it stalls, find the cause first (the consultant, the probes below; doc/diagnostics.md, "From readings to levers"), test a change cheaply when you can (the match probe), and change one thing that attacks the cause.
-4. Make the change in your working copy and commit it on your branch: one commit, a clear message. Give it a trial long enough to show (`judgedAfter`): at the end of it, each population's latest main plays the deployment pick from when you decided, on the fixed pool, and the change is kept only if a population is better beyond the noise and none is worse. One generation tells apart about 5 to 7 points; a change you expect to help a little a generation needs several. The verdicts it was judged by are on the ledger. Anything outside the harness is fair game: the league's config (PPO settings, budgets, network shapes, roles), the rewards and their shaping, the networks, PPO, the training loop.
-5. Answer with your decision.
+3. Settle the changes on trial whose time has come (their `judgedAfter`): keep or discard each, with why. You judge them; nothing does it for you. Read the generation verdicts since the change (the consultant's `summary` and `standings`), and ask whether the change caused what you see: a league that is still learning improves without any change, so a gain that matches the trend before the change is no evidence for it. When it matters, test it directly with the match probe: the same network trained with and without the change, on the same games. Discard what you can't show helped; your next change reverts it.
+4. Decide what to change, if anything. Most turns, change nothing: a league that still learns needs time. When it stalls, find the cause first (the consultant, the probes below; doc/diagnostics.md, "From readings to levers"), test a change cheaply when you can (the match probe), and change one thing that attacks the cause.
+5. Make the change in your working copy and commit it on your branch: one commit, a clear message, and say after how many units you'll settle it (`judgedAfter`). One generation's verdict tells apart about 5 to 7 points; a change you expect to help a little needs several generations, or a match probe. Anything outside the harness is fair game: the league's config (PPO settings, budgets, network shapes, roles), the rewards and their shaping, the networks, PPO, the training loop.
+6. Answer with your decision.
 
 ## Rules
 
@@ -57,6 +58,8 @@ One JSON object:
              "expects": "<the readings that would show it worked>", "judgedAfter": <units>} | null,
   "questions": [{"text": "<for the human>", "default": "<what you do without an answer>"}],
   "probes": [{"name": "<name>", "path": "probes/<name>.py", "commit": "<hash>", "question": "<what it asks>",
-              "finding": "<what it found>"}]
+              "finding": "<what it found>"}],
+  "settled": [{"commit": "<a change on the ledger>", "status": "kept" | "discarded",
+               "why": "<the verdicts, trend and probes it rests on>"}]
 }
 ```

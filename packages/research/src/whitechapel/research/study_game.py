@@ -1,5 +1,4 @@
-"""What a study plays, from its league's config: the game, the verdicts' rule,
-the league's folder, its warm-up's rounds."""
+"""What a study plays, from its league's config: the game, the league's folder, its warm-up's rounds."""
 
 import tomllib
 from pathlib import Path
@@ -12,25 +11,12 @@ from whitechapel.train import paths
 from whitechapel.train.curriculum.curriculum import Curriculum
 from whitechapel.train.imitation import imitate
 from whitechapel.train.imitation.round_record import RoundRecord
-from whitechapel.train.league.league_config import LeagueConfig
-from whitechapel.train.matches.paired_rule import PairedRule
 
 
 def gameOf(config: ResearchConfig) -> Game:
     """The game the league's config names (its `game` key)."""
     table = tomllib.loads(Path(config.leagueConfig).read_text())
     return GAMES.load(str(table["game"]))
-
-
-def poolRuleOf(config: ResearchConfig) -> PairedRule:
-    """The league's rule for its generations' verdicts (its `pool-*` keys, fixed
-    for a study), which a change's verdict plays by too: the same yardstick."""
-    table = tomllib.loads(Path(config.leagueConfig).read_text())
-    return PairedRule(
-        int(table.get("pool-batch", LeagueConfig.poolBatch)),
-        float(table.get("pool-margin", LeagueConfig.poolMargin)),
-        int(table.get("pool-cap", LeagueConfig.poolCap)),
-    )
 
 
 def leagueFolder(config: ResearchConfig) -> Path:

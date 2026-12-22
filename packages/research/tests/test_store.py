@@ -31,14 +31,12 @@ def test_the_channel_keeps_each_units_messages_in_order_and_knows_the_latest_uni
     assert store.latestUnit() == UNIT and store.payloadOf(store.messagesOf(UNIT)[0]) == {"commit": "a"}
 
 
-def test_a_change_is_tested_then_judged_and_only_by_a_known_status(store):
+def test_a_change_is_tested_then_settled_and_only_by_a_known_status(store):
     store.addChange(UNIT, Change("c1", "h", "e", 1), provisional=False)
     assert [(line.commit, line.status) for line in store.ledger()] == [("c1", "testing")]
-    assert store.changesDue() == []  # no unit trained since
-    store.post(MessageKind.unitDone, "trainer", Unit("l1", UnitKind.generation, 2), {})
-    assert [e.commit for e in store.changesDue()] == ["c1"]
-    store.setStatus("c1", "kept")
-    assert store.ledger()[0].status == "kept" and store.changesDue() == []
+    store.setStatus("c1", "kept", "chasers better beyond noise in generations 2 and 3")
+    [line] = store.ledger()
+    assert (line.status, line.judgement) == ("kept", "chasers better beyond noise in generations 2 and 3")
     with pytest.raises(ValueError, match="status"):
         store.setStatus("c1", "forgotten")
 

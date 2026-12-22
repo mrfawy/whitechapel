@@ -39,25 +39,12 @@ class FakeTrainer:
 
 @dataclass
 class FakeEvaluator:
-    """Scripted verdicts; `picks` the players a change must beat, `changeVerdicts`
-    what a change's trial says (each change judged is recorded with its picks)."""
-
     verdicts: tuple[Verdict, ...] = (Verdict.judged("player", 0.5, None, 0.05),)
     calls: list[Unit] = field(default_factory=list)
-    picks: dict[str, str] = field(default_factory=dict)
-    changeVerdicts: tuple[Verdict, ...] = ()
-    judgedChanges: list[dict[str, str]] = field(default_factory=list)
 
     def evaluate(self, unit: Unit) -> tuple[Verdict, ...]:
         self.calls.append(unit)
         return self.verdicts
-
-    def standing(self) -> dict[str, str]:
-        return dict(self.picks)
-
-    def judgeChange(self, before: dict[str, str], seed: int) -> tuple[Verdict, ...]:
-        self.judgedChanges.append(before)
-        return self.changeVerdicts
 
 
 @dataclass

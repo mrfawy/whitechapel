@@ -62,7 +62,6 @@ class ResearchConfig:
     gateMinutes: float = option(default=90.0, helpText="how long the gate's commands may take")
     agentCommand: str = option(default="claude", helpText="the agents' command line (a model with tool use)")
     diagnosisWorkers: int = option(default=4, helpText="worker processes for the runs' diagnoses")
-    evaluationWorkers: int = option(default=4, helpText="worker processes for a change's verdict games")
 
     @property
     def folder(self) -> Path:

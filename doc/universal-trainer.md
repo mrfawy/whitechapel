@@ -206,6 +206,117 @@ sequenceDiagram
 
 **The human.** An intake at the start (the game, the budget, the fixed opponents, what the agents may decide alone), then an async queue of questions with defaults, and the note after each generation.
 
+### The contracts (agreed)
+
+Kept to what a working system needs. Messages point to the framework's reports rather than copying them.
+
+**A message:** `{id, at, kind, from, generation, payload}`
+- `id`: increasing, so the order of messages is their order in time.
+- `at`: when it was posted (UTC).
+- `kind`: one of the kinds below.
+- `from`: the component that posted it (`league`, `evaluator`, `diagnostician`, `crew`, `rewardShaper`, `shaperVerifier`, `optionApplier`, `orchestrator`, `human`).
+- `generation`: the generation it is about.
+- `payload`: by kind:
+
+| Kind | From | Payload | Meaning |
+|---|---|---|---|
+| `generationDone` | league | `{}` | the generation finished; the league is stopped |
+| `verdict` | evaluator | per side: `{side, result, score, bestSoFar, noise}` | `score`: the generation's best candidate's worst-case win rate against the side's fixed opponents; `bestSoFar`: the incumbent's; `result` is `better` when `score − bestSoFar > noise`, `worse` when `bestSoFar − score > noise`, else `level` |
+| `diagnosis` | diagnostician | `{findings, pointsTo, report}` | `findings`: plain lines; `pointsTo`: the hypothesis families they point to (`networkShape`, `trainingSettings`, `rewardShape`); `report`: the path of the runs' diagnoses |
+| `decision` | crew, or the orchestrator's default | `{choice, hypothesis, tasks, questions}` | `choice`: `carryOn`, `change` or `stopLine`; `tasks`: `[{kind, spec, status}]`, `kind` one of `options`, `reward`, `networkFamily`, `status` `open` until done; `questions`: `[{text, default}]` |
+| `taskDone` | a verifier, or the option applier | `{task, accepted, reason, commit}` | `task`: its index in the decision's `tasks`; `reason` when not accepted; `commit` when code changed |
+| `applied` | option applier | `{options, commits}` | posted only once the next run's recorded settings match |
+| `answer` | human | `{question, text}` | `question`: the `Question`'s id |
+
+**The study store:**
+
+| Table | Columns | Meaning |
+|---|---|---|
+| `Message` | the message's fields | the channel; rows are only added |
+| `LedgerEntry` | `generation, hypothesis, change, expected, giveUp, result, provisional` | one per decision that changes something; `result`: `open`, `confirmed`, `refuted` or `abandoned`; `provisional`: it rests on a question's default |
+| `Question` | `text, default, deadline, answer` | `answer` empty until the human answers |
+
+**Where the orchestrator is,** read from the generation's last message:
+
+| Last message | Next step |
+|---|---|
+| `generationDone` | evaluate and diagnose |
+| `verdict` and `diagnosis` both in | decide |
+| `decision` with open tasks | build the next open task, or apply when only `options` remain |
+| `decision` with `carryOn` | apply (no change) |
+| `taskDone` not accepted | decide again, with the reason |
+| `applied` | write the note; wait for the next `generationDone` |
+
+### Examples, for whoever implements it
+
+A two-sided game, its sides `A` and `B`. Each example is one generation's messages, in order (`id`, `at` left out).
+
+**1. Still improving: carry on.**
+```json
+{"kind": "generationDone", "from": "league", "generation": 3, "payload": {}}
+{"kind": "verdict", "from": "evaluator", "generation": 3, "payload": [
+  {"side": "A", "result": "better", "score": 0.58, "bestSoFar": 0.49, "noise": 0.07},
+  {"side": "B", "result": "level",  "score": 0.52, "bestSoFar": 0.50, "noise": 0.07}]}
+{"kind": "diagnosis", "from": "diagnostician", "generation": 3, "payload": {
+  "findings": ["A's runs end above their start", "B's runs move little and hold"],
+  "pointsTo": [], "report": "training/leagues/l1/report/runs.txt"}}
+{"kind": "decision", "from": "crew", "generation": 3, "payload": {
+  "choice": "carryOn", "hypothesis": "", "tasks": [], "questions": []}}
+{"kind": "applied", "from": "optionApplier", "generation": 3, "payload": {"options": {}, "commits": []}}
+```
+No ledger entry: nothing changed. The note says A got better, and the next generation started as it was.
+
+**2. Stalled: change a training setting.**
+```json
+{"kind": "verdict", "from": "evaluator", "generation": 5, "payload": [
+  {"side": "A", "result": "level", "score": 0.47, "bestSoFar": 0.45, "noise": 0.07},
+  {"side": "B", "result": "level", "score": 0.49, "bestSoFar": 0.50, "noise": 0.07}]}
+{"kind": "diagnosis", "from": "diagnostician", "generation": 5, "payload": {
+  "findings": ["B's runs change their likeliest move on 45% of positions and win no more"],
+  "pointsTo": ["trainingSettings"], "report": "training/leagues/l1/report/runs.txt"}}
+{"kind": "decision", "from": "crew", "generation": 5, "payload": {
+  "choice": "change", "hypothesis": "B's updates follow noise",
+  "tasks": [{"kind": "options", "spec": {"B.ppo.learning-rate": 1e-4, "B.ppo.collect-steps": 32768}, "status": "open"}],
+  "questions": []}}
+{"kind": "applied", "from": "optionApplier", "generation": 5, "payload": {
+  "options": {"B.ppo.learning-rate": 1e-4, "B.ppo.collect-steps": 32768}, "commits": []}}
+```
+`LedgerEntry`: `{generation: 5, hypothesis: "B's updates follow noise", change: "B: learning rate 1e-4, 32,768 decisions an update", expected: "B's runs end 7+ points above their start", giveUp: "2 generations with no gain", result: "open", provisional: false}`. Two generations later the crew sets `result` to `confirmed` or `refuted`.
+
+**3. A reward change, rejected once.**
+```json
+{"kind": "decision", "from": "crew", "generation": 7, "payload": {
+  "choice": "change", "hypothesis": "B doesn't learn to block A's goal",
+  "tasks": [{"kind": "reward", "spec": "B: a shaper for the distance between B's nearest piece and A's shortest way to its goal, weight 0.25", "status": "open"}],
+  "questions": []}}
+{"kind": "taskDone", "from": "shaperVerifier", "generation": 7, "payload": {
+  "task": 0, "accepted": false, "reason": "the potential isn't 0 at the end of the game", "commit": null}}
+{"kind": "decision", "from": "crew", "generation": 7, "payload": {
+  "choice": "change", "hypothesis": "B doesn't learn to block A's goal",
+  "tasks": [{"kind": "reward", "spec": "the same shaper, its potential 0 wherever play ends", "status": "open"}],
+  "questions": []}}
+{"kind": "taskDone", "from": "shaperVerifier", "generation": 7, "payload": {
+  "task": 0, "accepted": true, "reason": "", "commit": "4f2a9c1"}}
+{"kind": "applied", "from": "optionApplier", "generation": 7, "payload": {"options": {}, "commits": ["4f2a9c1"]}}
+```
+
+**4. A change nobody can build yet: a question with a default.**
+```json
+{"kind": "decision", "from": "crew", "generation": 9, "payload": {
+  "choice": "carryOn", "hypothesis": "a transformer network may suit B better",
+  "tasks": [],
+  "questions": [{"text": "Build a transformer network family for B? About a day of work and a warm-up.",
+                 "default": "carry on with the current network; ask again at generation 11"}]}}
+```
+No pair is registered for a transformer family that doesn't exist yet, so the crew asks instead of tasking. `Question`: `{text: ..., default: ..., deadline: <generation 11's end>, answer: null}`. The ledger entry is `provisional: true`, since it rests on the default. When an `answer` arrives, the crew reads it at its next decision.
+
+**5. The crew is silent past its time limit.**
+```json
+{"kind": "decision", "from": "orchestrator", "generation": 12, "payload": {
+  "choice": "carryOn", "hypothesis": "", "tasks": [], "questions": []}}
+```
+The orchestrator posts the safe default as the decision, so the league never waits, and the note says the decision was the default.
+
 ### The tool kit
 
 Designed up front; a tool maker that writes new measurements when a question needs one comes later.

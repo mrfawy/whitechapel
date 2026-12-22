@@ -92,6 +92,7 @@ One turn of the loop is one generation. The components talk through a channel ra
 
 | Component | Its job | Reads | Posts | For now |
 |---|---|---|---|---|
+| **Orchestrator** | moves each turn through its fixed steps, routes the decision's tasks, never decides anything itself | the channel | requests for each step | fixed code: a state machine |
 | **League** | trains one generation with the options it is given, then stops and waits | options | lifecycle events | the framework's league, on one machine |
 | **Reporter** | the league's lifecycle as events, and the note after each generation | the league's progress, the decision | events, the note | fixed code over the league's log and reports |
 | **Consultant** | answers questions about the league, so no other component reads its storage | questions | answers | fixed queries over the registry and reports, an LLM composing them |
@@ -101,6 +102,8 @@ One turn of the loop is one generation. The components talk through a channel ra
 | **Option applier** | changes options at a generation's boundary, and checks they took | an options task | the change, confirmed | the league config, restarted with the existing commands |
 | **Reward shaper** | turns a high-level reward task ("weigh this shaper more", "reward getting closer to that goal") into code at the game's shaping extension point | a reward task | a code change, with its tests | an LLM |
 | **Shaper verifier** | lets a reward change through only if it keeps the rules | a code change | accepted, or rejected with the rule broken | fixed checks |
+| **Network builder** | writes a new network family at the networks' extension point and registers it | a network task | a code change, with its tests | built when first needed: an LLM |
+| **Network verifier** | lets a new network family through only if it works | a code change | accepted, or rejected with the reason | built when first needed: fixed checks |
 | **Human** | answers questions, approves what only they decide | the note, the questions | answers | a person, async |
 
 **The shaper verifier's rules,** enforced on every reward change:
@@ -136,54 +139,69 @@ What makes an experiment efficient, in order: a probe before a run; one change a
 
 **Applying.** Options go through the option applier, at a generation's boundary, then checked in the next run's log. Reward changes go through the reward shaper and the shaper verifier. Other code at an extension point the human defined (a network in the network registry) passes the same kind of gate: lint, the tests, and the game validator. Everything else goes to the human: the method, the rules, a new league from scratch, a larger budget.
 
+**The orchestrator and the semi-fixed flow (agreed).** The order of a turn's steps is fixed; what a decision asks for is not.
+- **The skeleton, every generation:** generation done → evaluate and diagnose, side by side → decide → prepare the decision's tasks → start the next generation → the note.
+- **The orchestrator** is fixed code, a state machine: it posts the request for each step and moves on when its answer arrives on the channel. It decides nothing itself. Its state is in the study store, so after a crash it resumes where it was.
+- **Every step has a time limit and a safe default** (the crew silent past its limit: "carry on unchanged"), so the league is never left idle.
+- **The decision is a list of typed tasks.** The orchestrator routes each by its kind to the **builder and verifier pair** registered for it:
+
+  | Task kind | Builder | Verifier |
+  |---|---|---|
+  | change options | option applier | the next run's recorded settings |
+  | reward change | reward shaper | shaper verifier |
+  | new network family | network builder | network verifier: fits the game's observations and actions, its checkpoints save and load, tests exist and pass, a short training on the toy game learns |
+  | anything with no registered pair | none: the human's queue (later, the tool maker) | |
+
+- **The pairs are a registry,** like the framework's others: teaching the system a new kind of change is registering one pair, and the orchestrator doesn't change.
+- **The league stays stopped until every task is done or has failed.** A failure goes back to the crew, which decides again; no answer in time, "carry on unchanged".
+- **For example, a new network family:** the crew's tasks are "new network family" and "use it for side A"; the builder writes it, the verifier accepts it, network selection compares it with the current shape on equal experience, and if it holds, the option applier sets side A's network to it, which runs a warm-up before the generation.
+
 **The study store (agreed).** A **study** is the whole research effort on one game, across every league it starts or branches. It has a store of its own, a database through the ORM, holding what the components share:
 - **the channel:** an append-only log of typed messages, every component's posts;
 - **the ledger:** one record per decision: hypothesis, change, commit, readings expected and obtained, verdict, compute spent, whether provisional. Read before every decision, it stops the system repeating itself and lets a new session take over.
 
 Each component keeps its own working state. The league's database stays as it is, read only through the consultant: a study outlives any one league, and the league knows nothing about the research around it.
 
-**The happy path of one generation (draft):**
+**The happy path of one generation (agreed):**
 
 ```mermaid
 sequenceDiagram
     participant L as League
     participant C as Channel (study store)
+    participant T as Orchestrator
     participant E as Evaluator
     participant D as Diagnostician
     participant Q as Consultant
     participant H as Hypothesis crew
-    participant S as Reward shaper
-    participant V as Shaper verifier
+    participant B as Builder (by task kind)
+    participant V as Verifier (by task kind)
     participant O as Option applier
     participant R as Reporter
     L->>C: generation n done (stopped, waiting)
-    par evaluation and diagnosis
-        C->>E: generation n done
+    C->>T: generation n done
+    par
+        T->>E: evaluate generation n
         E->>Q: candidates, incumbents, each side's fixed opponents
-        E->>E: play the matches until the answer is clear
         E->>C: verdict per side
     and
-        C->>D: generation n done
+        T->>D: diagnose generation n
         D->>Q: the runs' records
-        D->>D: run diagnostics, match the patterns
         D->>C: readings and patterns
     end
-    C->>H: verdict and diagnosis of generation n are both in
-    H->>C: read the ledger and the answers waiting
+    T->>H: decide generation n's next step
     H->>Q: questions about the league
-    H->>C: decision (ledger entry) with its tasks, questions with defaults
-    opt a reward task
-        C->>S: reward task
-        S->>V: code change with its tests
-        V->>V: check the rules, run the tests and lint
-        V->>C: accepted (commit)
+    H->>C: decision (ledger entry): its tasks, questions with defaults
+    loop each task that needs building
+        T->>B: the task
+        B->>V: the code change with its tests
+        V->>C: accepted (commit), or rejected (back to the crew)
     end
-    C->>O: options task, and the accepted commit if any
-    O->>L: apply the options and the commit, start generation n+1
+    T->>O: the options, and the accepted commits
+    O->>L: apply them, start generation n+1
     L->>O: the first run's recorded settings
     O->>C: applied and confirmed
-    C->>R: verdict, diagnosis, decision, applied
-    R->>C: the note of generation n (the human reads it when they like)
+    T->>R: write generation n's note
+    R->>C: the note (the human reads it when they like)
 ```
 
 **The human.** An intake at the start (the game, the budget, the fixed opponents, what the agents may decide alone), then an async queue of questions with defaults, and the note after each generation.

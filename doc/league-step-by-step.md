@@ -28,7 +28,7 @@ No evaluation plays a fixed number of games. Every evaluation game in the framew
 | **Precision rule** | How often does player A beat player B? | The rate's noise (two standard errors) is at most a target, or at the cap | The rate, with its noise |
 | **Paired rule** | Is player A better than player B? Both play the same games: the same opponents, seats and seeds | The difference is beyond the noise (**better** or **worse**), or the noise is below a margin with no difference beyond it (**level**), or at the cap (**level**: no difference worth finding) | better, worse or level, with both rates and the noise |
 
-A lopsided pair is settled after few games; only close calls use many, and never more than the cap. The noise uses Wilson's interval, so a batch of all wins or all losses never reads as certain.
+A lopsided pair is settled after few games; only close calls use many, and never more than the cap. The noise is counted opponent by opponent and seat by seat: each cell's own interval (Wilson's, so a batch of all wins or all losses never reads as certain), weighted by its share of the games. A pool mixes opponents a player nearly always beats with ones it rarely beats; pooled into one rate, that difference between opponents would count as noise. At 400 games each, the paired rule tells apart a difference of about 5 to 7 points, depending on the pool: a smaller gain shows over several generations, which is how the research loop judges a change (below).
 
 ## One generation, step by step
 
@@ -130,7 +130,8 @@ Every step is recorded as it happens, so a league that crashes resumes where it 
 | **Main exploiter's check match** | its snapshot against the main (precision) | whether it joins and resets | the league's log |
 | **Worst case** | from the table | the deployment pick; the incumbent of the generation's verdict | `deploy/pick.txt` |
 | **Run verdict** | a run's end against its start (paired) | nothing | the run diagnostics, the research loop's diagnostician and crew |
-| **Generation verdict** | the new main against the best earlier main on the fixed pool (paired) | nothing | the strength plot, the summary, the research loop's evaluator, and through it the crew's keep or undo |
+| **Generation verdict** | the new main against the best earlier main on the fixed pool (paired) | nothing | the strength plot, the summary, the research loop's evaluator and the crew |
+| **Change verdict** (the research loop) | the latest main against the pick from when a change was decided, on the fixed pool (paired) | nothing in the league; keeps or undoes the crew's change | the ledger, the crew, the human's note |
 | **Benchmark rates** | the benchmark against every opponent (precision) | nothing | the bounds plot |
 
 The league's own choices (whom to train against, who joins, who is pruned, what to deploy) are made by fixed rules from the table. The two verdicts never change the league: they say whether things are getting better, for the people and the research loop to act on.
@@ -142,12 +143,18 @@ The research loop (doc/universal-trainer.md) runs the league one generation at a
 | Step | Who | Does | Plays games? |
 |---|---|---|---|
 | 1. Train | the trainer | runs one generation of the league (steps 1 to 10 above), then stops | the league's games |
-| 2. Evaluate | the evaluator | reads each population's generation verdict from the league: better, worse or level | no |
+| 2. Evaluate | the evaluator | reads each population's generation verdict from the league: better, worse or level; and, for a change whose trial has ended, plays the change's verdict (below) | only a change's verdict |
 | 3. Diagnose | the diagnostician (an agent) | reads the run diagnostics and the run verdicts, runs the probes it needs (doc/diagnostics.md, "The probes"), and writes findings | only its probes' |
 | 4. Decide | the crew (an agent) | reads the verdicts, the findings and the ledger of ideas tried; decides the next unit and whether to change something (a config key, a reward, a network, code), and runs probes (the match probe to try a change on networks that exist) | only its probes' |
 | 5. Gate | the gate | checks the change keeps the harness (the evaluation and the fixed keys untouched, shaping tests, lint, tests) | no |
 | 6. Note, then apply | the reporter, the applier | writes the human a note; the change goes in before the next generation | no |
 
-**Keep or undo:** once a change has trained its generations, it is **kept** if any population's generation verdict since it was made says **better**, and **discarded** otherwise; the crew reverts a discarded change. So the paired test on the fixed pool is what keeps or undoes every change the crew makes, and the crew can't change how it is measured: the evaluation's code and its `pool-*` keys are in the harness.
+**Keep or undo: each change is judged once, over its whole trial.**
+1. **When the crew decides a change,** the loop records each population's deployment pick at that moment: the player the change has to beat.
+2. **The change trains** for the generations the crew gave it (its `judgedAfter`).
+3. **At the end of its trial, the evaluator plays the change's verdict:** per population, the latest main against that recorded pick, on the population's fixed pool, on the same games, by the paired rule with the generation verdict's keys (`pool-*`). Gains too small to show in one generation add up over the trial: 2 points a generation over 3 generations is 6 points, which the test can see.
+4. **The keep rule:** the change is **kept** if at least one population is **better** and none is **worse**; otherwise it is **discarded** and the crew reverts it. The verdicts it was judged by go on the ledger next to it.
+
+A change decided during the warm-up, before any main, has no pick to beat: it is judged by the verdicts of its units, by the same keep rule.
 
 **The crew doesn't pick mains, exploiters or the deployment:** the league's rules do (the table above). The crew changes how the league trains (budgets, PPO settings, rewards, networks, the league's shares and thresholds) and lets the next generation's verdict say whether it helped.

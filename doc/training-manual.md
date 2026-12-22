@@ -364,6 +364,8 @@ Its settings are `packages/research/config/research.toml`: the study's name (`st
 2. Install Claude Code there and log in, once: `ssh srv`, then `curl -fsSL https://claude.ai/install.sh | bash`, then run `claude` once to log in.
 3. `make remote-research`: starts the loop in a tmux session called `research` there. It runs until stopped, and resumes where it stopped.
 
+**How a change is kept or undone:** when the crew decides a change, the loop records each population's deployment pick; at the end of the change's trial (the generations the crew gave it), each population's latest main plays that pick on the fixed pool, on the same games, and the change is kept if one population got better beyond the noise and none got worse, otherwise reverted. Who does what in each generation and in each turn of the loop: [The league, step by step](league-step-by-step.md).
+
 **Following it:** everything the study keeps is in `training/research/<study>/` on the training machine: its store (`study.sqlite`), its log (`research.log`), each unit's log, and a note after every unit in `notes/` (one file per unit, e.g. `fast5-generation-3.txt`). The league it trains reports as any league does (sections 6 and 7).
 
 | Command | What it does |

@@ -5,8 +5,7 @@ import torch
 from torch.utils.tensorboard import SummaryWriter
 
 from packages.train.tests.league.helpers import saveCheckpoint
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_side import ToySide
+from whitechapel.toy.toy import CHASERS, CONNECT_FOUR, GAME, PLAYERS, RUNNERS
 from whitechapel.train.diagnostics.probe_job import ProbeJob
 from whitechapel.train.diagnostics.run_diagnosis import RunDiagnosis
 from whitechapel.train.diagnostics.run_probe import probe
@@ -27,8 +26,8 @@ def test_a_runs_curves_are_its_first_and_last_quarter_and_its_first_and_last_eva
 
 
 def test_a_run_that_didnt_move_its_policy_shows_no_change(tmp_path):
-    network = str(saveCheckpoint(tmp_path / "chaser.pt", ToySide.chaser))
-    result = probe(GAME, ProbeJob(ToySide.chaser, network, network, ("greedy", "random"), (0.5, 0.5), 4, 7))
+    network = str(saveCheckpoint(tmp_path / "chaser.pt", CHASERS))
+    result = probe(GAME, ProbeJob(CHASERS, network, network, ("greedy", "random"), (0.5, 0.5), 4, 7))
     assert result.games == 4 and result.decisions > 0
     assert result.changed == 0.0 and result.klFromStart == pytest.approx(0.0, abs=1e-9)
     assert set(result.kinds) == {"move"} and result.kinds["move"] == pytest.approx(result.decisions / 4)
@@ -38,21 +37,28 @@ def test_a_run_that_didnt_move_its_policy_shows_no_change(tmp_path):
 
 def test_two_different_networks_show_how_far_the_policy_moved(tmp_path):
     torch.manual_seed(0)  # the two networks' random weights, the same whatever ran before
-    start = str(saveCheckpoint(tmp_path / "start" / "runner.pt", ToySide.runner, hidden=8))
-    end = str(saveCheckpoint(tmp_path / "end" / "runner.pt", ToySide.runner, hidden=16))
-    result = probe(GAME, ProbeJob(ToySide.runner, start, end, ("random",), (1.0,), 8, 7))
+    start = str(saveCheckpoint(tmp_path / "start" / "runner.pt", RUNNERS, hidden=8))
+    end = str(saveCheckpoint(tmp_path / "end" / "runner.pt", RUNNERS, hidden=16))
+    result = probe(GAME, ProbeJob(RUNNERS, start, end, ("random",), (1.0,), 8, 7))
     assert result.decisions >= 20 and result.changed > 0 and result.klFromStart > 0
 
 
 def test_a_diagnosis_is_kept_and_read_back(tmp_path):
-    network = str(saveCheckpoint(tmp_path / "chaser.pt", ToySide.chaser))
+    network = str(saveCheckpoint(tmp_path / "chaser.pt", CHASERS))
     diagnosis = RunDiagnosis(
         "run-1",
-        "chaser",
+        CHASERS.name,
         "main",
         2,
         TrainingCurves((0.9, 0.7), None, (0.1, 0.3), (0.4, 0.5)),
-        probe(GAME, ProbeJob(ToySide.chaser, network, network, ("greedy",), (1.0,), 2, 3)),
+        probe(GAME, ProbeJob(CHASERS, network, network, ("greedy",), (1.0,), 2, 3)),
     )
     diagnosis.save(tmp_path / "diagnosis.json")
     assert RunDiagnosis.load(tmp_path / "diagnosis.json") == diagnosis
+
+
+def test_a_symmetric_populations_run_is_probed_from_both_seats(tmp_path):
+    network = str(saveCheckpoint(tmp_path / "player.pt", PLAYERS, game=CONNECT_FOUR))
+    result = probe(CONNECT_FOUR, ProbeJob(PLAYERS, network, network, ("random",), (1.0,), 4, 7))
+    assert result.games == 4 and result.decisions > 0 and set(result.kinds) == {"drop"}
+    assert result.changed == 0.0 and 0.0 <= result.winRate <= 1.0

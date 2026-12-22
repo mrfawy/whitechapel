@@ -4,6 +4,7 @@ import logging
 import shutil
 import time
 from dataclasses import replace
+from itertools import chain
 from pathlib import Path
 
 import numpy as np
@@ -12,7 +13,8 @@ from whitechapel import agents
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN
-from whitechapel.train import nash, parallel_runs, paths
+from whitechapel.core.population import population, populationsOf
+from whitechapel.train import parallel_runs, paths
 from whitechapel.train.curriculum.stages import warmUpStage
 from whitechapel.train.imitation.imitation_stage import ImitationStage
 from whitechapel.train.imitation.imitation_task import ImitationTask
@@ -22,6 +24,8 @@ from whitechapel.train.network_select.candidate import Candidate
 from whitechapel.train.network_select.copy_record import CopyRecord
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
 from whitechapel.train.network_select.network_select_report import networkSelectReport
+from whitechapel.train.network_select.pairing import Pairing
+from whitechapel.train.network_select.payoff_matrix import PayoffMatrix
 from whitechapel.train.network_select.round_record import RoundRecord
 from whitechapel.train.network_select.selection_workers import SelectionWorkers
 from whitechapel.train.network_select.training_record import TrainingRecord
@@ -35,14 +39,16 @@ log = logging.getLogger(__name__)
 class NetworkSelect:
     """Runs a NetworkSelectConfig in its folder (training/network_selections/<name>/):
 
-    1. every candidate's warm-up copy, all of a side from the same recording;
-    2. round 0: every candidate of the game's first side plays every one of
-       its second, and the payoff matrix gives each side's Nash mix;
+    1. every candidate's warm-up copy, all of a population from the same recording;
+    2. round 0: every candidate of the game's first population plays every one
+       of its opponents' (payoff_matrix.py: in a symmetric game, every other
+       candidate of its one population, from both seats), and the payoff
+       matrix gives each population's Nash mix (a symmetric game's one);
     3. each round: every candidate still in trains on from its checkpoint, the
-       same budget, against the other side's Nash mix (frozen at the round's
-       start, with a share spread evenly); then the pairings are played again
-       and the mixes recomputed; a candidate clearly behind its side's best for
-       `dropAfter` rounds in a row is dropped, down to `finalists`;
+       same budget, against its opponents' Nash mix (frozen at the round's
+       start, with a share spread evenly); then the pairs are played again
+       and the mixes recomputed; a candidate clearly behind its population's
+       best for `dropAfter` rounds in a row is dropped, down to `finalists`;
     4. until the mixes are stable or the rounds run out.
 
     Every step is saved as it ends, so a stopped selection resumes at the step
@@ -52,10 +58,11 @@ class NetworkSelect:
     def __init__(
         self, config: NetworkSelectConfig, game: Game, workers: SelectionWorkers | None = None, root: Path | None = None
     ):
-        if config.sides != game.sides:
-            raise ValueError(f"network selection {config.name} is not between {game.name}'s sides")
+        if config.populations != populationsOf(game):
+            raise ValueError(f"network selection {config.name} is not between {game.name}'s populations")
         workers = workers or SelectionWorkers()
         self.config, self.game = config, game
+        self.matrix = PayoffMatrix.of(game, config)
         self.imitator = workers.imitator or SharedDemonstrations()
         self.trainer, self.matches = workers.trainer, workers.matches
         self.makePolicy: PolicyMaker = workers.makePolicy or functools.partial(agents.makePolicy, game)
@@ -74,15 +81,16 @@ class NetworkSelect:
         return self.folder / "rounds" / f"r{number}.json"
 
     def gamesPath(self, number: int) -> Path:
-        """The pairings of round `number` played so far, while it is played."""
+        """The pairings of round `number` played so far, while it is played:
+        each one's first seat's win rate, by pairing name."""
         return self.folder / "rounds" / f"r{number}-games.json"
 
     def run(self) -> str:
         """The selection to its end; returns why it ended."""
         self.keepCandidates()
-        stages = {side: warmUpStage(self.game, side, self.config.roles) for side in self.game.sides}
+        stages = {p.name: warmUpStage(self.game, p, self.config.roles) for p in self.config.populations}
         for candidate in self.config.candidates:
-            self.warmUp(candidate, stages[candidate.side])
+            self.warmUp(candidate, stages[candidate.population])
         rounds = self.rounds()
         if not rounds:
             start = {candidate.id: str(self.warmUpPath(candidate)) for candidate in self.config.candidates}
@@ -109,16 +117,15 @@ class NetworkSelect:
             )
 
     def warmUp(self, candidate: Candidate, stage: ImitationStage) -> CopyRecord:
-        """The candidate's warm-up copy of the side's teacher, made once."""
+        """The candidate's warm-up copy of its population's teacher, made once."""
         out = self.warmUpPath(candidate)
         record = out.with_suffix(".json")
         if record.exists():
             return CopyRecord.load(record)
         log.info(f"{candidate.id} ({candidate.network.name}): the warm-up copy")
         started = time.time()
-        result = self.imitator(
-            self.game, ImitationTask(stage, candidate.side, candidate.network, self.config.seed), out
-        )
+        players = population(self.game, candidate.population)
+        result = self.imitator(self.game, ImitationTask(stage, players, candidate.network, self.config.seed), out)
         checkpoint = Checkpoint.load(out)
         weights = sum(t.numel() for t in [*checkpoint.actor.values(), *checkpoint.critic.values()])
         copied = CopyRecord(
@@ -135,34 +142,23 @@ class NetworkSelect:
 
     def train(self, number: int, last: RoundRecord) -> dict[str, str]:
         """Round `number`'s training: every candidate still in, the same budget,
-        each on from its checkpoint against the other side's mix as it was
-        after round `number - 1`. Returns every candidate's checkpoint after it."""
+        each on from its checkpoint against its opponents' mix as it was after
+        round `number - 1`. Returns every candidate's checkpoint after it."""
         config = self.config
         checkpoints = dict(last.checkpoints)
         jobs: list[RunJob] = []
         training: dict[str, Candidate] = {}
-        for side in self.game.sides:
-            opponents = config.of(side.opponent)
-            weights = last.opponentMix(side.opponent, config.epsilon)
-            playing = [k for k, weight in enumerate(weights) if weight > 0]
-            for candidate in config.of(side):
-                if candidate.id not in last.alive(side):
+        for players in config.populations:
+            for candidate in config.of(players):
+                if candidate.id not in last.alive(players):
                     continue
                 path = self.trainingPath(number, candidate)
                 if path.exists():
                     checkpoints[candidate.id] = TrainingRecord.load(path).checkpoint
                     continue
-                prefix = f"{config.name}-r{number}-{candidate.id}"
-                training[prefix] = candidate
-                jobs.append(
-                    RunJob(
-                        config=self.trainConfig(number, candidate, last),
-                        opponentSpecs=tuple(last.checkpoints[opponents[k].id] for k in playing),
-                        weights=tuple(float(weights[k]) for k in playing),
-                        runPrefix=prefix,
-                        checkpoints=self.folder / "runs",
-                    )
-                )
+                job = self.runJob(number, candidate, last)
+                training[job.runPrefix] = candidate
+                jobs.append(job)
         log.info(f"round {number}: {len(jobs)} candidates to train, {config.budget:,} decisions each")
         for job, result in parallel_runs.trainJobs(self.game, jobs, config.parallel, self.trainer, self.makePolicy):
             candidate = training[job.runPrefix]
@@ -176,11 +172,28 @@ class NetworkSelect:
             checkpoints[candidate.id] = str(out)
         return checkpoints
 
+    def runJob(self, number: int, candidate: Candidate, last: RoundRecord) -> RunJob:
+        """A candidate's run of round `number`, against its opponents' candidates
+        with a share of their mix after `last` (in a symmetric game, its own
+        population's, itself among them)."""
+        opponents = population(self.game, candidate.population).opponents(self.game)
+        weights = last.opponentMix(opponents, self.config.epsilon)
+        playing = [k for k, weight in enumerate(weights) if weight > 0]
+        ids = last.ids(opponents)
+        return RunJob(
+            config=self.trainConfig(number, candidate, last),
+            opponentSpecs=tuple(last.checkpoints[ids[k]] for k in playing),
+            weights=tuple(float(weights[k]) for k in playing),
+            runPrefix=f"{self.config.name}-r{number}-{candidate.id}",
+            checkpoints=self.folder / "runs",
+        )
+
     def trainConfig(self, number: int, candidate: Candidate, last: RoundRecord) -> TrainConfig:
         """A candidate's run: whole games, the whole budget, evaluated once at its end."""
         config = self.config
+        players = population(self.game, candidate.population)
         return TrainConfig(
-            side=candidate.side,
+            population=players,
             opponentLabel="nash-mix",
             episode=self.game.episodes[-1],
             fullBudget=True,
@@ -191,32 +204,34 @@ class NetworkSelect:
             seed=config.trainSeed(number, candidate),
             rewards=self.game.defaultRewards(),  # on the run's record
             init=last.checkpoints[candidate.id],
-            ppo=config.ppoOf(candidate.side),
+            ppo=config.ppoOf(players),
         )
 
     def evaluate(self, number: int, checkpoints: dict[str, str], history: list[RoundRecord]) -> RoundRecord:
-        """Round `number`'s payoff matrix, Nash mixes and drops. Every pairing
+        """Round `number`'s payoff matrix, Nash mixes and drops. Every pair
         plays the same games in every round, so only those between candidates
         still in, one of them trained this round, are played again."""
         config, previous = self.config, history[-1] if history else None
-        firstIds, secondIds = (tuple(c.id for c in config.of(side)) for side in self.game.sides)
         dropped = dict(previous.dropped) if previous is not None else {}
-        wins = np.zeros((len(firstIds), len(secondIds))) if previous is None else np.array(previous.matrix)
-        gamesFile = self.gamesPath(number)
-        played: dict[str, float] = json.loads(gamesFile.read_text()) if gamesFile.exists() else {}
-        jobs = self._pairings(checkpoints, previous, played, wins)
-        self._play(number, jobs, wins, played)
-        firstNash, secondNash, value = _solveAlive(wins, firstIds, secondIds, dropped)
+        wins = self.matrix.empty() if previous is None else np.array(previous.matrix)
+        changed = _changed(checkpoints, previous)
+        cells = [
+            (r, c)
+            for r, c in self.matrix.cells()
+            if _playsAgain(self.matrix.rows[r], self.matrix.columns[c], dropped, changed)
+        ]
+        played = self._play(number, cells, checkpoints)
+        for cell in cells:
+            self.matrix.fill(wins, cell, played)
+        mixes, value = self.matrix.mixes(wins, dropped)
         record = RoundRecord(
-            self.game.sides,
+            config.populations,
             number,
             config.games,
-            firstIds,
-            secondIds,
+            {players.name: tuple(c.id for c in config.of(players)) for players in config.populations},
             checkpoints,
             tuple(tuple(row) for row in wins.tolist()),
-            firstNash,
-            secondNash,
+            mixes,
             value,
             dropped,
         )
@@ -225,42 +240,28 @@ class NetworkSelect:
         self.gamesPath(number).unlink(missing_ok=True)
         return record
 
-    def _pairings(
-        self, checkpoints: dict[str, str], previous: RoundRecord | None, played: dict[str, float], wins: np.ndarray
-    ) -> dict[MatchJob, tuple[int, int, str]]:
-        """The round's pairings still to play, each with its cell and name; those
-        already played this round (a stopped round) go into `wins` instead."""
-        config = self.config
-        firstIds, secondIds = (tuple(c.id for c in config.of(side)) for side in self.game.sides)
-        dropped = dict(previous.dropped) if previous is not None else {}
-        changed = _changed(checkpoints, previous)
-        jobs: dict[MatchJob, tuple[int, int, str]] = {}
-        for r, firstId in enumerate(firstIds):
-            for c, secondId in enumerate(secondIds):
-                pairing = f"{firstId} {secondId}"
-                if pairing in played:
-                    wins[r, c] = played[pairing]
-                elif _playsAgain(firstId, secondId, dropped, changed):
-                    job = MatchJob(checkpoints[firstId], checkpoints[secondId], config.games, config.matrixSeed)
-                    jobs[job] = (r, c, pairing)
-        return jobs
-
-    def _play(
-        self, number: int, jobs: dict[MatchJob, tuple[int, int, str]], wins: np.ndarray, played: dict[str, float]
-    ) -> None:
-        """Play the round's pairings, each into the matrix and the round's games
-        file as it ends (a stopped round resumes)."""
-        config = self.config
-        log.info(f"round {number}: {len(jobs)} pairings to play, {config.games} games each")
+    def _play(self, number: int, cells: list[tuple[int, int]], checkpoints: dict[str, str]) -> dict[str, float]:
+        """Play the cells' pairings not played yet this round, each into the
+        round's games file as it ends (a stopped round resumes); returns every
+        pairing's first seat's win rate, by pairing name."""
+        config, gamesFile = self.config, self.gamesPath(number)
+        played: dict[str, float] = json.loads(gamesFile.read_text()) if gamesFile.exists() else {}
+        pairings = chain.from_iterable(self.matrix.pairings(*cell) for cell in cells)
+        jobs: dict[MatchJob, Pairing] = {
+            MatchJob(checkpoints[p.first], checkpoints[p.second], p.games, config.matrixSeed): p
+            for p in pairings
+            if p.name not in played
+        }
+        log.info(f"round {number}: {len(jobs)} pairings to play, {config.games} games a pair")
         for job, result in self.matches(self.game, list(jobs), config.envs * config.parallel):
-            r, c, pairing = jobs[job]
-            wins[r, c] = played[pairing] = result.rate(WIN, self.game.sides[0])
-            self.gamesPath(number).parent.mkdir(parents=True, exist_ok=True)
-            self.gamesPath(number).write_text(json.dumps(played) + "\n")
+            played[jobs[job].name] = result.rate(WIN, self.game.sides[0])
+            gamesFile.parent.mkdir(parents=True, exist_ok=True)
+            gamesFile.write_text(json.dumps(played) + "\n")
+        return played
 
     def withDrops(self, record: RoundRecord, history: list[RoundRecord]) -> RoundRecord:
         """The record with the candidates dropped after its round: those clearly
-        behind their side's best in it and in the rounds before it, `dropAfter`
+        behind their population's best in it and in the rounds before it, `dropAfter`
         rounds in all, the strongest of them kept while that leaves fewer than
         `finalists` in play."""
         config = self.config
@@ -268,10 +269,10 @@ class NetworkSelect:
         if len(recent) < config.dropAfter:
             return record
         dropped = dict(record.dropped)
-        for side in self.game.sides:
-            behind = set.intersection(*(r.behind(side) for r in recent))
-            rates = dict(zip(record.ids(side), record.strengths()[side][0], strict=True))
-            room = len(record.alive(side)) - config.finalists
+        for players in config.populations:
+            behind = set.intersection(*(r.behind(players) for r in recent))
+            rates = dict(zip(record.ids(players), record.strengths()[players.name][0], strict=True))
+            room = len(record.alive(players)) - config.finalists
             for name in sorted(behind, key=lambda i: (rates[i], i))[: max(0, room)]:  # the weakest first
                 dropped[name] = record.round
                 log.info(f"round {record.round}: {name} dropped, clearly behind for {config.dropAfter} rounds")
@@ -294,7 +295,7 @@ class NetworkSelect:
         """The rounds done, in order."""
         rounds = []
         while self.roundPath(len(rounds)).exists():
-            rounds.append(RoundRecord.load(self.roundPath(len(rounds)), self.game.sides))
+            rounds.append(RoundRecord.load(self.roundPath(len(rounds)), self.config.populations))
         return rounds
 
     def copies(self) -> dict[str, CopyRecord]:
@@ -317,22 +318,10 @@ class NetworkSelect:
         return report
 
 
-def _playsAgain(firstId: str, secondId: str, dropped: dict[str, int], changed: set[str]) -> bool:
-    """Whether a pairing plays this round: both still in, and one of them trained."""
-    bothIn = firstId not in dropped and secondId not in dropped
-    return bothIn and (firstId in changed or secondId in changed)
-
-
-def _solveAlive(
-    wins: np.ndarray, firstIds: tuple[str, ...], secondIds: tuple[str, ...], dropped: dict[str, int]
-) -> tuple[tuple[float, ...], tuple[float, ...], float]:
-    """Each side's Nash mix over its candidates still in (0 for those dropped), and the game's value."""
-    firstIn = [r for r, name in enumerate(firstIds) if name not in dropped]
-    secondIn = [c for c, name in enumerate(secondIds) if name not in dropped]
-    firstMix, secondMix, value = nash.solve(wins[np.ix_(firstIn, secondIn)])
-    firstNash, secondNash = np.zeros(len(firstIds)), np.zeros(len(secondIds))
-    firstNash[firstIn], secondNash[secondIn] = firstMix, secondMix
-    return tuple(firstNash.tolist()), tuple(secondNash.tolist()), value
+def _playsAgain(one: str, other: str, dropped: dict[str, int], changed: set[str]) -> bool:
+    """Whether a pair plays this round: both still in, and one of them trained."""
+    bothIn = one not in dropped and other not in dropped
+    return bothIn and (one in changed or other in changed)
 
 
 def _changed(checkpoints: dict[str, str], previous: RoundRecord | None) -> set[str]:

@@ -2,13 +2,13 @@
 
 from whitechapel.train.league.mixes import inMix
 from whitechapel.train.league.models import Player
-from whitechapel.train.league.side_equilibrium import SideEquilibrium
+from whitechapel.train.league.population_equilibrium import PopulationEquilibrium
 
 
 def pruned(
     networks: list[Player],
     protected: set[int],
-    equilibrium: SideEquilibrium,
+    equilibrium: PopulationEquilibrium,
     recentMixes: list[dict[int, float]],
     maxNetworks: int,
 ) -> list[Player]:

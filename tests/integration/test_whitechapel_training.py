@@ -2,6 +2,7 @@
 and one short training run of it (the trainer's own tests run on the toy game,
 packages/train/tests/)."""
 
+import functools
 from pathlib import Path
 
 import pytest
@@ -10,16 +11,19 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
+from whitechapel.core.population import populationOf
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.train import paths, showdown, train
 from whitechapel.train.network_select.__main__ import configOf as networkSelectConfigOf
 from whitechapel.train.network_select.__main__ import parseArgs as networkSelectArgs
+from whitechapel.train.policy_mix import PolicyMix
 from whitechapel.train.train_config import TrainConfig
 from whitechapel.train.train_request import TrainRequest
 
 GAME = WhitechapelGame()
 GAME_OPTION = ["--game", "whitechapel"]
+JACKS, POLICE = populationOf(GAME, Side.jack), populationOf(GAME, Side.police)
 CONFIG = Path(__file__).resolve().parents[2] / "packages" / "train" / "config"  # the trainer's config files
 
 
@@ -47,22 +51,22 @@ def test_the_repos_network_select_config_is_a_selection():
     loaded = networkSelectConfigOf(
         GAME, networkSelectArgs(GAME, [*GAME_OPTION, "--config", config("network_select.toml")])
     )
-    assert len(loaded.of(Side.jack)) == len(loaded.of(Side.police)) == 4
-    assert "gnn2x64h64" in [c.network.name for c in loaded.of(Side.police)]
+    assert len(loaded.of(JACKS)) == len(loaded.of(POLICE)) == 4
+    assert "gnn2x64h64" in [c.network.name for c in loaded.of(POLICE)]
     settings = (loaded.games, loaded.epsilon, loaded.finalists, loaded.dropAfter, loaded.stableRounds)
     assert settings == (100, 0.2, 2, 2, 2)
-    assert all(loaded.roles[side.value].teacher and loaded.roles[side.value].pool for side in GAME.sides)
+    assert all(loaded.roles[players.name].teacher and loaded.roles[players.name].pool for players in (JACKS, POLICE))
     # srv's memory: one run at a time, since two 256-wide police learners ran it out
     assert (loaded.parallel, loaded.envs) == (1, 4)
 
 
 @pytest.mark.slow
-def test_a_short_whitechapel_run_trains_evaluates_and_saves_both_networks(tmp_path: Path, monkeypatch):
+def test_a_short_whitechapel_run_trains_evaluates_and_saves_its_networks(tmp_path: Path, monkeypatch):
     # the whole run() wiring on the real game: PPO, the worker envs, evaluation, TensorBoard, checkpoints
     monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
     monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
     config = TrainConfig(
-        side=Side.jack,
+        population=JACKS,
         opponentLabel="random",
         episode="night",
         fixedSeed=3,
@@ -73,11 +77,10 @@ def test_a_short_whitechapel_run_trains_evaluates_and_saves_both_networks(tmp_pa
         evalEpisodes=2,
         network=NetworkSpec.of("mlp", hidden=8),
     )
-    request = TrainRequest(
-        game=GAME, config=config, opponent=makePolicy(GAME, Side.police, "random"), runPrefix="smoke"
-    )
+    opponents = PolicyMix.of(functools.partial(makePolicy, GAME), POLICE.seats, ["random"], [1.0])
+    request = TrainRequest(game=GAME, config=config, opponents=opponents, runPrefix="smoke")
     result = train.run(request)
-    assert result.run.startswith("smoke-jack-vs-random-mlp-night-fixed3-")
+    assert result.run.startswith("smoke-player.jack-vs-random-mlp-night-fixed3-")
     assert result.best.parent == result.last.parent == tmp_path / "checkpoints" / result.run
     for path in (result.best, result.last):
         assert makePolicy(GAME, Side.jack, str(path)).side == Side.jack  # both load and play Jack

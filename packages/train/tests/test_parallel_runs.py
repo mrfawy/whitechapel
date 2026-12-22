@@ -8,6 +8,7 @@ import pytest
 from packages.train.tests.league.fakes import FakeTrainer
 from packages.train.tests.league.helpers import GAME, newLeague
 from whitechapel.core.policy_registry import POLICIES
+from whitechapel.toy.toy import CHASERS, RUNNERS
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import parallel_runs
 from whitechapel.train.league.league_run_job import LeagueRunJob
@@ -27,9 +28,9 @@ def records(tmp_path: Path, parallelRuns: int) -> dict:
     r = lg.registry
     responses = r.generations.responses()
     seen = {
-        "runs": [(x.generationId, x.side, x.role, x.run, x.lastRate, Path(x.init).name) for x in responses],
+        "runs": [(x.generationId, x.population, x.role, x.run, x.lastRate, Path(x.init).name) for x in responses],
         "verdicts": [(v.joins, v.resets) if (v := r.generations.verdict(x.id)) else None for x in responses],
-        "players": [(p.side, p.name, p.role, p.active) for p in r.population.players(activeOnly=False)],
+        "players": [(p.population, p.name, p.role, p.active) for p in r.players.all(activeOnly=False)],
         "value": [g.value for g in r.generations.all()],
     }
     r.close()
@@ -52,7 +53,7 @@ def slowOrCrashing(request: LeagueTrainRequest) -> TrainResult:
 
 
 def job(responseId: int, role: Role, tmp_path: Path) -> LeagueRunJob:
-    config = TrainConfig(side=ToySide.runner, init=str(tmp_path))
+    config = TrainConfig(population=RUNNERS, init=str(tmp_path))
     return LeagueRunJob(config, ("random",), (1.0,), f"run-{responseId}", tmp_path / "runs", responseId, 1, role)
 
 
@@ -66,7 +67,7 @@ def test_a_crashed_run_lets_the_run_beside_it_finish_then_is_raised(tmp_path):
 
 
 def test_a_job_becomes_the_trainers_request_with_its_opponents_mixed():
-    config = TrainConfig(side=ToySide.chaser, init="base.pt")
+    config = TrainConfig(population=CHASERS, init="base.pt")
     job = LeagueRunJob(config, ("greedy", "random"), (0.75, 0.25), "p", Path("league/runs"), 7, 3, Role.main)
     request = parallel_runs.request(GAME, job, POLICIES.make)
     assert request.game is GAME and isinstance(request, LeagueTrainRequest)  # a league's job asks as a league's run
@@ -74,7 +75,8 @@ def test_a_job_becomes_the_trainers_request_with_its_opponents_mixed():
     plain = RunJob(config, ("greedy",), (1.0,), "p", Path("selection/runs"))
     assert type(parallel_runs.request(GAME, plain, POLICIES.make)) is TrainRequest
     assert request.checkpoints == Path("league/runs")
-    mix = request.opponent
+    mix = request.opponents
     assert isinstance(mix, PolicyMix)
-    assert [m.side for m in mix.members] == [ToySide.runner, ToySide.runner]
+    assert list(mix.members) == [ToySide.runner]  # the chasers' opponents: the runners' seat
+    assert [m.side for m in mix.members[ToySide.runner]] == [ToySide.runner, ToySide.runner]
     assert mix.weights == pytest.approx([0.75, 0.25])

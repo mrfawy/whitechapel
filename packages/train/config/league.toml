@@ -3,70 +3,71 @@
 # generations. A new name starts a new league; the same name resumes it. After
 # every generation, training/leagues/<name>/ holds the results so far: report/
 # (summary.txt, the verdict and standings, and the progress plots) and deploy/
-# (each side's pick). A key left out takes its default. Each key is a flag of
+# (each population's pick). A key left out takes its default. Each key is a flag of
 # the league command without its dashes, and a [table] prefixes its keys (net
-# under [jack.actor] is --jack-actor-net): make league ARGS=--help lists them
+# under [player.jack.actor] is --player-jack-actor-net): make league ARGS=--help lists them
 # all, with the defaults. (doc/training-manual.md, section 3)
 
-# fast4: the police learn from the cheater, Jack goes on from fast3 (doc/rl-review.md, "Where we are";
-# doc/imitation-learning.md). In fast3 the police never got past the heuristic bot (58%), while the
-# cheater, which knows where Jack is, won every game: the police's play from the belief is what
-# limits them. So the police's warm-up copies the cheater in rounds on the new network's own games
-# (DAgger): where the cheater would go given what the police see, against real Jacks. Jack starts
-# from fast3's pick as it is, with no warm-up. Then both learn, in a league, as before.
+# fast5: the research loop's first study (packages/research/config/research.toml) takes over
+# fast4. Each population starts from fast4's deployment pick as it is (no warm-up), and fast4's picks
+# join the fixed pools beside the earlier ones; the loop trains one generation a unit and decides
+# what to change between them (doc/universal-trainer.md).
 game = "whitechapel"  # the game to train, by the name it registers (core/game_registry.py)
-name = "fast4"
-generations = 10  # then it stops
-curriculum = "dagger-cheater-gnn2x128h128"  # the police's warm-up: training/curricula/<name>/police.pt
+name = "fast5"
 parallel-runs = 1  # one run at a time: a 128-wide learner needs most of srv's 15 GB
 envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room for the league itself
 # games per evaluation of a training run, at its start and its end: 400 tell a change of about 7 points from
 # noise, where 100 needed 14 (doc/stalled-learning.md); about 6% more time a generation
 train-eval = 400
-# Each side's table, [jack] and [police]: its roles and its budgets.
+
+# Each population's table, [player.jack] and [player.police]: its roles and its budgets.
 #
 # The roles name policies: a registered scripted policy by name (evasive, heuristic, random, ...;
 # make train ARGS=--help lists them), or a checkpoint .pt.
-#   base       the side's base network, where every learner of the side starts: an earlier
-#              league's pick, taken as it is (its shape too). A side without one gets the warm-up's.
-#   teacher    what the warm-up's new network of a side without a base copies, against the other
-#              side's pool. Used when the warm-up is made; a made warm-up is kept.
+#   base       the population's base network, where each of its learners starts: an earlier
+#              league's pick, taken as it is (its shape too). One without a base gets the warm-up's.
+#   teacher    what the warm-up's new network of a population without a base copies, against its
+#              opponents' pool. Used when the warm-up is made; a made warm-up is kept.
 #   teacher-max-rounds  the most rounds it copies the teacher in (1 unless set): the first from
 #              the teacher's own games, each after it from the new network's own games, which the
 #              teacher labels (DAgger, doc/imitation-learning.md), so it learns on its own positions
 #              too. A cap: the rounds stop sooner once one gains nothing beyond noise.
-#   pool       the side's fixed pool: in the population from the league's start and never pruned.
-#              The other side's first opponents, the yardstick its mains are measured against (the
-#              strength plots), and the lower line of this side's bounds plot. Set when the league
-#              starts: a running league keeps its population.
-#   benchmark  what the side is measured against and never plays: it meets every player of the
-#              other side once, and is the upper line of this side's bounds plot. Any time.
+#   pool       the population's fixed players: in the league from its start and never pruned.
+#              Its opponents' first opponents, the yardstick their mains are measured against (the
+#              strength plots), and the lower line of this population's bounds plot. Set when the
+#              league starts: a running league keeps its players.
+#   benchmark  what the population is measured against and never plays: it meets each of its
+#              opponents once, and is the upper line of its bounds plot. Any time.
 # The budgets are decisions per training run: a main's (main-budget), and each exploiter's
-# (exploiter-budget). 0 trains nothing: the side's runs, evaluations and snapshots go on, its
-# weights never change.
-# Each side's PPO settings are its [<side>.ppo] table (learning-rate, gae-lambda, collect-steps,
-# buffer, ...; PPO's defaults unless set): a side with long games and one outcome at their end
-# wants more decisions an update and a gae-lambda nearer 1 (doc/training-manual.md, section 3).
+# (exploiter-budget). 0 trains nothing: the population's runs, evaluations and snapshots go on,
+# its weights never change.
+# Each population's PPO settings are its [<population>.ppo] table (learning-rate, gae-lambda,
+# collect-steps, buffer, ...; PPO's defaults unless set): a population with long games and one
+# outcome at their end wants more decisions an update and a gae-lambda nearer 1
+# (doc/training-manual.md, section 3).
 #
-# Jack: fast3's pick (generation 3's main: worst case 35%, average 47% over 26 opponents), taken as
-# it is. Its pool is the police warm-up's opponents (in turn) and the police mains' yardstick: the
-# best Jacks there are, fast3's and fast1's picks, and the best Jack bot; the weaker bots (random,
-# shortest_path, wander) lost over 90% of their games to fast3's police and would only teach the
-# police how weak Jacks move. Jack's games are about 33 decisions, so PPO's defaults (2,048
-# decisions an update, about 62 games) suit it. Budgets as fast3's for these 128-wide networks.
-[jack]
-base = "training/leagues/fast3/deploy/jack.pt"
-pool = ["evasive", "training/leagues/fast1/deploy/jack.pt", "training/leagues/fast3/deploy/jack.pt"]
+# Jack: fast4's pick, taken as it is. Its pool is the police mains' yardstick: the best Jacks there
+# are, fast4's, fast3's and fast1's picks, and the best Jack bot; the weaker bots (random,
+# shortest_path, wander) lost over 90% of their games to fast3's police. Jack's games are about 33
+# decisions, so PPO's defaults (2,048 decisions an update, about 62 games) suit it.
+[player.jack]
+base = "training/leagues/fast4/deploy/jack.pt"
+pool = [
+    "evasive",
+    "training/leagues/fast1/deploy/jack.pt",
+    "training/leagues/fast3/deploy/jack.pt",
+    "training/leagues/fast4/deploy/jack.pt",
+]
 main-budget = 150_000
 exploiter-budget = 100_000
 
-# The police: the cheater teaches in up to 4 rounds (the first from its own games, the others from
-# the new network's: 3 in 4 of what it learns comes from its own positions), and stays its benchmark.
-# The pool: the heuristic bot (58%, what fast3's police never beat), fast3's police pick, and the
-# random bot as the floor. A police game is about 290 decisions with one outcome at its end, and a
-# position tells little about how a game ends (a critic explains ~10% at best). Measured in
-# fast4's generations 2-5: each run changed the police's likeliest move on ~45% of their positions
-# and won no more, so an update was mostly noise the policy followed (doc/stalled-learning.md):
+# The police: fast4's pick, taken as it is (fast4's police copied the cheater, which knows where Jack
+# is, and which stays their benchmark). The pool: the heuristic bot, fast3's and fast4's police
+# picks, and the random bot as the floor. A police game is about 290 decisions with one outcome at
+# its end, and a position tells little about how a game ends (a critic explains ~10% at best).
+# Measured in fast4's generations 2-5: each run changed the police's likeliest move on ~45% of
+# their positions and won no more, so an update was mostly noise the policy followed
+# (doc/stalled-learning.md):
 # - collect-steps 32768: about 110 games an update, 4 times fast4's first 28, so an update averages
 #   four times the outcomes, and its noise halves;
 # - learning-rate 1e-4, a third of PPO's default: the policy moves less on each update's noise;
@@ -78,30 +79,20 @@ exploiter-budget = 100_000
 #   for more exploration.
 # Budgets, for enough of those larger updates: the main's 900k make about 27 (about 3,000 games;
 # ~19 hours at the ~13 decisions a second a police run trains on srv); an exploiter's 300k about 9.
-# A generation takes about 40 hours instead of about 24.
-[police]
-teacher = "cheater"
-teacher-max-rounds = 4  # at most 4 rounds: fewer if a round gains nothing beyond noise
-pool = ["heuristic", "random", "training/leagues/fast3/deploy/police.pt"]
+[player.police]
+base = "training/leagues/fast4/deploy/police.pt"
+pool = [
+    "heuristic",
+    "random",
+    "training/leagues/fast3/deploy/police.pt",
+    "training/leagues/fast4/deploy/police.pt",
+]
 benchmark = "cheater"
 main-budget = 900_000
 exploiter-budget = 300_000
 
-[police.ppo]
+[player.police.ppo]
 collect-steps = 32768
 buffer = 32768
 gae-lambda = 1.0
 learning-rate = 1e-4
-
-# the warm-up's new police network: its actor (which plays) and its critic (which judges positions
-# while PPO trains): net (gnn, gat or mlp), layers (message passing), hidden (width), head-width
-# (0 or left out: the small heads) and head-layers (a wide head's hidden layers, 2 left out;
-# doc/rl-review.md section 3). A critic key left out takes the actor's value. fast3's shape, which
-# Jack's base network has too. Jack has no warm-up, so no [jack.actor].
-[police.actor]
-net = "gnn"
-layers = 2
-hidden = 128
-head-width = 128
-
-[police.critic]

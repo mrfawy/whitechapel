@@ -6,7 +6,7 @@ from whitechapel.train.league.record_set import RecordSet
 
 
 class MatchRecords(RecordSet):
-    """The league's matches between its two populations."""
+    """The league's matches, each a pair of players on the game's two seats."""
 
     def add(self, result: MatchResult) -> Match:
         """A match and the games it adds to both players, in one transaction."""
@@ -31,6 +31,6 @@ class MatchRecords(RecordSet):
         return self.session.scalar(select(func.count()).select_from(Match)) or 0
 
     def has(self, first: int, second: int) -> bool:
-        """Whether the pair has met (first side, second side)."""
+        """Whether the pair has met, `first` on the first seat and `second` on the second."""
         query = select(Match.id).where(Match.firstId == first, Match.secondId == second).limit(1)
         return self.session.scalar(query) is not None

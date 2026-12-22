@@ -13,7 +13,7 @@ class StrengthPoint:
     playerId: int
     generation: int
     role: Role
-    wins: int
+    wins: float  # a draw counts half
     games: int
     active: bool = field(kw_only=True)
 

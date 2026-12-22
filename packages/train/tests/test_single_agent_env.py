@@ -12,6 +12,7 @@ from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.metrics import WIN
 from whitechapel.core.policy import Policy
 from whitechapel.core.population import populationOf
+from whitechapel.core.side import Side
 from whitechapel.toy.fixed_policy import FixedPolicy
 from whitechapel.toy.toy import CHASERS, CONNECT_FOUR, GAME, PLAYERS, RUNNERS
 from whitechapel.toy.toy_board import DISTANCES
@@ -22,7 +23,7 @@ from whitechapel.train.policy_mix import PolicyMix
 from whitechapel.train.single_agent_env import SingleAgentEnv
 
 
-def makePolicy(side: ToySide, spec: str) -> Policy:
+def makePolicy(side: Side, spec: str) -> Policy:
     return agents.makePolicy(GAME, side, spec)
 
 

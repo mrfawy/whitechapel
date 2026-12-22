@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
 from whitechapel.core.game import Game
-from whitechapel.core.policy import Policy
 from whitechapel.train.league.league_train_request import LeagueTrainRequest
 from whitechapel.train.league.models import Role
+from whitechapel.train.opponents import Opponents
 from whitechapel.train.run_job import RunJob
 
 
@@ -16,11 +16,11 @@ class LeagueRunJob(RunJob):
     generation: int
     role: Role
 
-    def request(self, game: Game, opponent: Policy) -> LeagueTrainRequest:
+    def request(self, game: Game, opponents: Opponents) -> LeagueTrainRequest:
         return LeagueTrainRequest(
             game=game,
             config=self.config,
-            opponent=opponent,
+            opponents=opponents,
             runPrefix=self.runPrefix,
             checkpoints=self.checkpoints,
             generation=self.generation,
@@ -29,4 +29,4 @@ class LeagueRunJob(RunJob):
 
     @property
     def tag(self) -> str:
-        return f"[g{self.generation} {self.config.side.value} {self.role.value}] "
+        return f"[g{self.generation} {self.config.population.name} {self.role.value}] "

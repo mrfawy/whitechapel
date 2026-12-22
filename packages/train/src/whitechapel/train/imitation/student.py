@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import numpy as np
 import torch
 from torch.nn import functional
@@ -15,14 +17,17 @@ VALUE_WEIGHT = 0.5  # as in PPO's loss
 
 
 class Student:
-    """The network an imitation trains (doc/imitation-learning.md): a new
-    actor and critic of the task's shape, and their optimizer, kept across
-    DAgger's rounds so each round continues from the last."""
+    """The network an imitation trains (doc/imitation-learning.md): an actor and
+    a critic of the task's shape, new or as the last round left them, and their
+    optimizer. Each round continues the last round's network with a fresh
+    optimizer: a round may run in another process than the one before."""
 
-    def __init__(self, game: Game, task: ImitationTask):
+    def __init__(self, game: Game, task: ImitationTask, start: Path | None = None):
+        """A new network of the task's shape, or the one a finished round saved at `start`."""
         self.task = task
         device = trainingDevice()
-        actor, critic = Checkpoint.new(game, task.side, task.network, {}).networks(game)
+        saved = Checkpoint.load(start) if start is not None else Checkpoint.new(game, task.population, task.network, {})
+        actor, critic = saved.networks(game)
         self.actor, self.critic = actor.to(device), critic.to(device)
         self.optimizer = torch.optim.Adam([*self.actor.parameters(), *self.critic.parameters()], lr=LEARNING_RATE)
         self.rng = np.random.default_rng(task.seed)
@@ -68,7 +73,7 @@ class Student:
         return HoldoutScore(np.concatenate(agreed), np.concatenate(errors))
 
     def save(self, path, meta: dict) -> None:
-        Checkpoint.of(self.task.side, self.task.network, self.actor, self.critic, meta).save(path)
+        Checkpoint.of(self.task.population, self.task.network, self.actor, self.critic, meta).save(path)
 
 
 def agreement(actor: torch.nn.Module, holdout: Demonstrations) -> float:

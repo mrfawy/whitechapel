@@ -9,18 +9,19 @@ from whitechapel.train.league.models.role import Role
 
 
 class Player(Base):
-    """A member of the league's population: a scripted bot or a network.
+    """A player of one of the league's populations (core/population.py): a
+    scripted bot or a network.
 
     `rating` and `weight` come from the Nash equilibrium of the table of match
     results (doc/rl-review.md R6.3): `weight` is the player's probability in its
-    side's equilibrium mix, `rating` its win rate against the other side's mix
-    (Nash averaging). Both are recomputed whenever the table changes."""
+    population's equilibrium mix, `rating` its win rate against its opponents'
+    mix (Nash averaging). Both are recomputed whenever the table changes."""
 
     __tablename__ = "players"
-    __table_args__ = (UniqueConstraint("side", "name"),)  # "random" plays both sides
+    __table_args__ = (UniqueConstraint("population", "name"),)  # "random" is in each population
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    side: Mapped[str]  # its side's value (core.side.Side)
+    population: Mapped[str]  # its population's name
     kind: Mapped[PlayerKind]
     name: Mapped[str]  # a bot's policy name, or the training run
     path: Mapped[str | None]  # checkpoint (networks only)

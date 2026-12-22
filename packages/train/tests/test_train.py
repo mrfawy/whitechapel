@@ -14,6 +14,7 @@ from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.metrics import WIN, rateKey
 from whitechapel.core.policy import Policy
+from whitechapel.core.side import Side
 from whitechapel.toy.toy import CHASERS, GAME, GAME_OPTION, RUNNERS
 from whitechapel.toy.toy_game import CATCH
 from whitechapel.toy.toy_rewards import ToyRewards
@@ -31,7 +32,7 @@ from whitechapel.train.train_config import TrainConfig
 from whitechapel.train.train_request import TrainRequest
 
 
-def makePolicy(side: ToySide, spec: str) -> Policy:
+def makePolicy(side: Side, spec: str) -> Policy:
     return agents.makePolicy(GAME, side, spec)
 
 

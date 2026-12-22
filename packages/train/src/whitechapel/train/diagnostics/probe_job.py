@@ -1,15 +1,15 @@
 from dataclasses import dataclass
 
-from whitechapel.core.side import Side
+from whitechapel.core.population import Population
 
 
 @dataclass(frozen=True)
 class ProbeJob:
-    """A probe of one run (PolicyProbe): its side, its start and end networks
+    """A probe of one run (PolicyProbe): its population, its start and end networks
     (checkpoints), the opponents its end network plays (specs, drawn by
     `weights`), and the games and their first seed."""
 
-    side: Side
+    population: Population
     start: str
     end: str
     opponents: tuple[str, ...]

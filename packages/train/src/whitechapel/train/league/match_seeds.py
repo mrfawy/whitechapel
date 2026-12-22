@@ -1,12 +1,13 @@
 """The seeds of a league's matches: the same pairing always gets the same games."""
 
 
-def matchSeed(firstId: int, secondId: int) -> int:
-    """The first game's seed of a match between two league players: the same
-    pairing always gets the same games. Note: pairs collide once a second-side
-    id passes 1000 (~250 generations); changing the formula would change which
-    games new pairs play, so it stays."""
-    return 100_000 + 1_000 * firstId + secondId
+def matchSeed(oneId: int, otherId: int) -> int:
+    """The first game's seed of every match between two league players, whichever
+    seat each takes: the same pairing always gets the same games, and a
+    symmetric game's two seatings play the same setups. Pairs collide once an id
+    passes 1000 (~250 generations)."""
+    low, high = sorted((oneId, otherId))
+    return 100_000 + 1_000 * low + high
 
 
 def probeSeed(generation: int, opponentId: int) -> int:

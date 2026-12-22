@@ -3,7 +3,7 @@ from pathlib import Path
 from torch.utils.tensorboard import SummaryWriter
 
 from whitechapel.core.game import Game
-from whitechapel.core.side import Side
+from whitechapel.core.population import Population, populationsOf
 from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.match_totals import MatchTotals
 from whitechapel.train.league.meta_game import MetaGame
@@ -36,18 +36,18 @@ class LeagueCurves:
         gains, exploits = self._gains(registry, g, table)
         totals = MatchTotals(registry.matches.all())
         w.add_scalar("league/value", equilibrium.value, g)
-        for side in self.game.sides:
-            self._population(registry, g, side, equilibrium)
-            self._trainingRates(registry, g, side)
-            self._main(registry, g, side, equilibrium, table)
-            if side in gains:
-                w.add_scalar(f"psro/{side.value}_main_gain", gains[side], g)
-            if exploits[side] is not None:
-                w.add_scalar(f"psro/{side.value}_exploitability", exploits[side], g)
-            point = strength(self.game, registry, totals, self._latest(registry, side, Role.main))
-            if point.games:  # the fixed pool: the other side's pool
-                w.add_scalar(f"strength/{side.value}_main", point.rate, g)
-            self._exploiters(registry, g, side)
+        for players in populationsOf(self.game):
+            self._population(registry, g, players, equilibrium)
+            self._trainingRates(registry, g, players)
+            self._main(registry, g, players, equilibrium, table)
+            if players in gains:
+                w.add_scalar(f"psro/{players.name}_main_gain", gains[players], g)
+            if exploits[players] is not None:
+                w.add_scalar(f"psro/{players.name}_exploitability", exploits[players], g)
+            point = strength(self.game, registry, totals, self._latest(registry, players, Role.main))
+            if point.games:  # the fixed pool: its opponents' pool
+                w.add_scalar(f"strength/{players.name}_main", point.rate, g)
+            self._exploiters(registry, g, players)
         nashConv = _nashConv(gains, exploits)
         if nashConv is not None:
             w.add_scalar("psro/nash_conv", nashConv, g)
@@ -56,76 +56,81 @@ class LeagueCurves:
                 w.add_figure(f"progress/{name}", figure, g)
         w.flush()
 
-    def _gains(self, registry: Registry, g: int, table: MetaGame) -> tuple[dict[Side, float], dict[Side, float | None]]:
+    def _gains(
+        self, registry: Registry, g: int, table: MetaGame
+    ) -> tuple[dict[Population, float], dict[Population, float | None]]:
         """Each new main's gain on the mix it trained against (half its games; none
         without a start mix), and PSRO's exploitability: each league exploiter's,
         a pure best response's, gain on that mix."""
         startMix = registry.generations.startMix(g)
-        sides = self.game.sides
+        every = populationsOf(self.game)
         gains = (
-            {side: table.gain(self._latest(registry, side, Role.main), startMix) for side in sides} if startMix else {}
+            {players: table.gain(self._latest(registry, players, Role.main), startMix) for players in every}
+            if startMix
+            else {}
         )
-        row = next((r[1:] for r in exploitability(self.game, registry) if r[0] == g), (None, None))
-        return gains, dict(zip(sides, row, strict=True))
+        row = next((gains for gen, gains in exploitability(self.game, registry) if gen == g), [None] * len(every))
+        return gains, dict(zip(every, row, strict=True))
 
-    def _population(self, registry: Registry, g: int, side: Side, equilibrium: Equilibrium) -> None:
-        """The side's population and its support (players in the mix), and each bot's rating."""
-        w, members = self.writer, registry.population.players(side)
-        w.add_scalar(f"league/{side.value}_population", len(members), g)
-        support = sum(1 for p in members if inMix(equilibrium.weights[side.value][p.id]))
-        w.add_scalar(f"league/{side.value}_support", support, g)
+    def _population(self, registry: Registry, g: int, players: Population, equilibrium: Equilibrium) -> None:
+        """The population's players and its support (players in the mix), and each bot's rating."""
+        w, members = self.writer, registry.players.all(players)
+        w.add_scalar(f"league/{players.name}_population", len(members), g)
+        support = sum(1 for p in members if inMix(equilibrium.weights[players.name][p.id]))
+        w.add_scalar(f"league/{players.name}_support", support, g)
         for p in members:
             if p.kind == PlayerKind.bot:
-                w.add_scalar(f"bots/{side.value}_{p.name}_rating", equilibrium.ratings[side.value][p.id], g)
+                w.add_scalar(f"bots/{players.name}_{p.name}_rating", equilibrium.ratings[players.name][p.id], g)
 
-    def _trainingRates(self, registry: Registry, g: int, side: Side) -> None:
+    def _trainingRates(self, registry: Registry, g: int, players: Population) -> None:
         """Each role's run of the generation: its last evaluation, and a random player's in its place."""
         for role in Role:
-            response = registry.generations.response(g, side, role)
+            response = registry.generations.response(g, players, role)
             if response is not None and response.run is not None:
-                self.writer.add_scalar(f"train/{side.value}_{role.tag}_rate", response.lastRate, g)
-                self.writer.add_scalar(f"train/{side.value}_{role.tag}_random_rate", response.randomRate, g)
+                self.writer.add_scalar(f"train/{players.name}_{role.tag}_rate", response.lastRate, g)
+                self.writer.add_scalar(f"train/{players.name}_{role.tag}_random_rate", response.randomRate, g)
 
-    def _main(self, registry: Registry, g: int, side: Side, equilibrium: Equilibrium, table: MetaGame) -> None:
-        """The side's latest main: its rating, its worst case, and its rate against each bot (the yardstick)."""
-        w, main = self.writer, self._latest(registry, side, Role.main)
-        w.add_scalar(f"main/{side.value}_rating", equilibrium.ratings[side.value][main.id], g)
-        w.add_scalar(f"main/{side.value}_worst_case", table.worstCase(main), g)
+    def _main(self, registry: Registry, g: int, players: Population, equilibrium: Equilibrium, table: MetaGame) -> None:
+        """The population's latest main: its rating, its worst case, and its rate against each bot (the yardstick)."""
+        w, main = self.writer, self._latest(registry, players, Role.main)
+        w.add_scalar(f"main/{players.name}_rating", equilibrium.ratings[players.name][main.id], g)
+        w.add_scalar(f"main/{players.name}_worst_case", table.worstCase(main), g)
         for opponent in table.opponents(main):
             if opponent.kind == PlayerKind.bot:  # the yardstick: comparable whatever the population holds
-                w.add_scalar(f"yardstick/{side.value}_vs_{opponent.name}", table.winRate(main, opponent), g)
+                w.add_scalar(f"yardstick/{players.name}_vs_{opponent.name}", table.winRate(main, opponent), g)
 
-    def _exploiters(self, registry: Registry, g: int, side: Side) -> None:
+    def _exploiters(self, registry: Registry, g: int, players: Population) -> None:
         """How exploitable the main is (the main exploiter's probe and check, and
         how many runs it has taken), and how far the league exploiter beats the
         mix it trained against."""
         w = self.writer
-        response = registry.generations.response(g, side, Role.exploiter)
+        response = registry.generations.response(g, players, Role.exploiter)
         verdict = registry.generations.verdict(response.id) if response is not None else None
         if response is not None and verdict is not None and verdict.checkRate is not None:
-            w.add_scalar(f"exploit/{side.value}_main_exploiter_check", verdict.checkRate, g)
+            w.add_scalar(f"exploit/{players.name}_main_exploiter_check", verdict.checkRate, g)
             if verdict.mixRate is not None:
-                w.add_scalar(f"exploit/{side.value}_mix_vs_main", verdict.mixRate, g)
+                w.add_scalar(f"exploit/{players.name}_mix_vs_main", verdict.mixRate, g)
             if verdict.probeRate is not None:
-                w.add_scalar(f"exploit/{side.value}_main_exploiter_probe", verdict.probeRate, g)
-            w.add_scalar(f"exploit/{side.value}_main_exploiter_exploited", float(bool(verdict.exploited)), g)
-            runs = registry.generations.runsSinceReset(side, Role.exploiter, g)
-            w.add_scalar(f"exploit/{side.value}_main_exploiter_runs", runs, g)
-        league = registry.generations.response(g, side, Role.leagueExploiter)
+                w.add_scalar(f"exploit/{players.name}_main_exploiter_probe", verdict.probeRate, g)
+            w.add_scalar(f"exploit/{players.name}_main_exploiter_exploited", float(bool(verdict.exploited)), g)
+            runs = registry.generations.runsSinceReset(players, Role.exploiter, g)
+            w.add_scalar(f"exploit/{players.name}_main_exploiter_runs", runs, g)
+        league = registry.generations.response(g, players, Role.leagueExploiter)
         if league is not None and league.lastRate is not None:
-            w.add_scalar(f"exploit/{side.value}_league_exploiter_vs_mix", league.lastRate, g)
+            w.add_scalar(f"exploit/{players.name}_league_exploiter_vs_mix", league.lastRate, g)
 
     @staticmethod
-    def _latest(registry: Registry, side: Side, role: Role):
-        champion = registry.population.latestChampion(side, role)
+    def _latest(registry: Registry, players: Population, role: Role):
+        champion = registry.players.latestChampion(players, role)
         if champion is None:
-            raise ValueError(f"no {side.value} {role.value} has joined yet")
+            raise ValueError(f"no {players.name} {role.value} has joined yet")
         return champion
 
 
-def _nashConv(gains: dict[Side, float], exploits: dict[Side, float | None]) -> float | None:
-    """NashConv: both league exploiters' gains, both best responses' (the mains' without league exploiters)."""
+def _nashConv(gains: dict[Population, float], exploits: dict[Population, float | None]) -> float | None:
+    """NashConv: every population's league exploiter's gain, its best response's (the
+    mains' without league exploiters)."""
     found = [gain for gain in exploits.values() if gain is not None]
-    if len(found) == 2:
+    if found and len(found) == len(exploits):
         return sum(found)
     return sum(gains.values()) if gains else None

@@ -30,6 +30,7 @@ members = [
     "whitechapel-core",
     "whitechapel-env",
     "whitechapel-play",
+    "whitechapel-research",
     "whitechapel-toy",
     "whitechapel-train",
     "whitechapel-ui",
@@ -577,40 +578,40 @@ wheels = [
 
 [package.optional-dependencies]
 cublas = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
 ]
 cufft = [
-    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
 ]
 cufile = [
-    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
 ]
 cusolver = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-cusolver", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-cusolver", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
 ]
 
 [[package]]
@@ -2918,15 +2919,15 @@ resolution-markers = [
 ]
 dependencies = [
     { name = "cuda-bindings", marker = "(python_full_version < '3.15' and sys_platform == 'linux' and extra == 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' and extra == 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' or extra == 'group-11-whitechapel-cpu') and extra == 'group-11-whitechapel-gpu'" },
     { name = "filelock", marker = "extra == 'group-11-whitechapel-gpu'" },
     { name = "fsspec", marker = "extra == 'group-11-whitechapel-gpu'" },
     { name = "jinja2", marker = "extra == 'group-11-whitechapel-gpu'" },
     { name = "networkx", marker = "extra == 'group-11-whitechapel-gpu'" },
-    { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' and extra == 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' and extra == 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' and extra == 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' and extra == 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' or extra == 'group-11-whitechapel-cpu') and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' or extra == 'group-11-whitechapel-cpu') and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' or extra == 'group-11-whitechapel-cpu') and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' or extra == 'group-11-whitechapel-cpu') and extra == 'group-11-whitechapel-gpu'" },
     { name = "setuptools", marker = "extra == 'group-11-whitechapel-gpu'" },
     { name = "sympy", marker = "extra == 'group-11-whitechapel-gpu'" },
     { name = "triton", marker = "(python_full_version < '3.16' and sys_platform == 'linux' and extra == 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
@@ -3191,6 +3192,23 @@ dependencies = [
 requires-dist = [
     { name = "whitechapel-core", editable = "packages/core" },
     { name = "whitechapel-env", editable = "packages/env" },
+]
+
+[[package]]
+name = "whitechapel-research"
+version = "0.1.0"
+source = { editable = "packages/research" }
+dependencies = [
+    { name = "sqlalchemy" },
+    { name = "whitechapel-core" },
+    { name = "whitechapel-train" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "sqlalchemy", specifier = ">=2.0" },
+    { name = "whitechapel-core", editable = "packages/core" },
+    { name = "whitechapel-train", editable = "packages/train" },
 ]
 
 [[package]]

@@ -5,6 +5,7 @@ from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.agents.trained_policy import TrainedPolicy
+from whitechapel.core.population import populationOf
 from whitechapel.core.testing.present import present
 from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.commands.jack_commands import ReportJackMove
@@ -35,7 +36,8 @@ def moves(session: Session) -> list[MovePolice]:
 
 def policeCheckpoint(tmp_path) -> str:
     path = tmp_path / "police" / "last.pt"
-    Checkpoint.new(GAME, Side.police, NetworkSpec.of("gnn", hidden=8, layers=1), {"run": "police"}).save(path)
+    police = populationOf(GAME, Side.police)
+    Checkpoint.new(GAME, police, NetworkSpec.of("gnn", hidden=8, layers=1), {"run": "police"}).save(path)
     return str(path)
 
 

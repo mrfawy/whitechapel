@@ -8,7 +8,7 @@ import functools
 from pathlib import Path
 
 from whitechapel.core.game import Game
-from whitechapel.core.side import Side
+from whitechapel.core.population import population
 from whitechapel.train import paths
 from whitechapel.train.diagnostics.probe_job import ProbeJob
 from whitechapel.train.diagnostics.run_diagnosis import RunDiagnosis
@@ -34,7 +34,7 @@ def diagnose(game: Game, registry: Registry, workers: int, games: int = PROBE_GA
         run = response.run or ""
         RunDiagnosis(
             run,
-            response.side,
+            response.population,
             response.role.value,
             response.generationId,
             TrainingCurves.read(paths.TB_LOGS / run),
@@ -65,7 +65,7 @@ def _line(d: RunDiagnosis) -> str:
     kinds = ", ".join(f"{kind} {count:.1f}" for kind, count in p.kinds.items())
     explained = f"{p.criticExplained:.0%}" if p.criticExplained is not None else "-"
     return (
-        f"  {d.side:7s} {d.role:17s} evaluations {_pair(c.evaluations, '.0%')} | moved {p.changed:.0%} "
+        f"  {d.population:13s} {d.role:17s} evaluations {_pair(c.evaluations, '.0%')} | moved {p.changed:.0%} "
         f"(KL {p.klFromStart:.2f}) | entropy {_pair(c.entropy, '.2f')} | critic loss {_pair(c.criticLoss, '.3f')} "
         f"| returns {_pair(c.returns, '.2f')} | its games: won {p.winRate:.0%}, outcome {p.outcome:+.2f}, "
         f"shaping {p.shaping:+.2f}, critic explains {explained}; per game {kinds}"
@@ -81,16 +81,17 @@ def _kept(response: BestResponse) -> Path:
 
 
 def _job(game: Game, registry: Registry, response: BestResponse, games: int) -> ProbeJob:
-    """A run's probe: its start and end networks, against the other side's
+    """A run's probe: its start and end networks, against its opponents'
     players of its generation's start mix (all of them, evenly, without one)."""
-    side: Side = game.side(response.side)
+    players = population(game, response.population)
+    opponents = players.opponents(game)
     mix = registry.generations.startMix(response.generationId)
-    others = [registry.population.player(i) for i in mix]
-    weighted = [(p.spec, mix[p.id]) for p in others if p.side == side.opponent.value and mix[p.id] > 0]
+    others = [registry.players.player(i) for i in mix]
+    weighted = [(p.spec, mix[p.id]) for p in others if p.population == opponents.name and mix[p.id] > 0]
     if not weighted:
-        weighted = [(p.spec, 1.0) for p in registry.population.players(side.opponent)]
+        weighted = [(p.spec, 1.0) for p in registry.players.all(opponents)]
     return ProbeJob(
-        side,
+        players,
         response.init,
         response.path or "",
         tuple(spec for spec, _ in weighted),

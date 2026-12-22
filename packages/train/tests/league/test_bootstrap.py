@@ -1,4 +1,4 @@
-"""A new league: each side's pool (bots by name, checkpoints) and their first matches (League.bootstrap)."""
+"""A new league: each population's pool (bots by name, checkpoints) and their first matches (League.bootstrap)."""
 
 import pytest
 import torch
@@ -7,6 +7,7 @@ from packages.train.tests.league.fakes import FakeMatches
 from packages.train.tests.league.helpers import (
     GAME,
     POOLS,
+    POPULATIONS,
     networks,
     newLeague,
     penniesScore,
@@ -16,64 +17,63 @@ from packages.train.tests.league.helpers import (
 from whitechapel.agents import makePolicy
 from whitechapel.agents.paths import portable
 from whitechapel.core.testing.present import present
+from whitechapel.toy.toy import CHASERS, RUNNERS
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.league.models import Milestone, PlayerKind
 from whitechapel.train.matches import matches
-from whitechapel.train.side_roles import SideRoles
+from whitechapel.train.population_roles import PopulationRoles
 
 
-def test_bootstrap_adds_each_sides_pool_and_only_it(tmp_path):
+def test_bootstrap_adds_each_populations_pool_and_only_it(tmp_path):
     lg = newLeague(tmp_path)
     lg.bootstrap()
     r = lg.registry
-    for side in ToySide:
-        assert [p.name for p in r.population.players(side)] == POOLS[side]
-        assert all(p.kind == PlayerKind.bot and p.path is None for p in r.population.players(side))
+    for players in POPULATIONS:
+        assert [p.name for p in r.players.all(players)] == POOLS[players]
+        assert all(p.kind == PlayerKind.bot and p.path is None for p in r.players.all(players))
     assert r.generations.passed(Milestone.bootstrapped)
 
 
 def test_a_pool_is_the_configs_registered_but_unlisted_policies_stay_out(tmp_path):
-    roles = {"runner": SideRoles(pool=("greedy",)), "chaser": SideRoles(pool=("tracker", "random"))}
+    roles = {RUNNERS.name: PopulationRoles(pool=("greedy",)), CHASERS.name: PopulationRoles(pool=("tracker", "random"))}
     lg = newLeague(tmp_path, roles=roles)
     lg.bootstrap()
-    assert [p.name for p in lg.registry.population.players(ToySide.runner)] == [
-        "greedy"
-    ]  # random is registered, not listed
-    assert [p.name for p in lg.registry.population.players(ToySide.chaser)] == ["tracker", "random"]
+    assert [p.name for p in lg.registry.players.all(RUNNERS)] == ["greedy"]  # random is registered, not listed
+    assert [p.name for p in lg.registry.players.all(CHASERS)] == ["tracker", "random"]
 
 
-def test_a_pool_refuses_a_name_nothing_registered_and_a_checkpoint_of_the_other_side(tmp_path):
+def test_a_pool_refuses_a_name_nothing_registered_and_a_checkpoint_of_the_other_population(tmp_path):
     with pytest.raises(ValueError, match="no runner policy 'nope'"):
-        newLeague(tmp_path / "a", roles={"runner": SideRoles(pool=("nope",))}).bootstrap()
-    chaser = str(saveCheckpoint(tmp_path / "seeds" / "chaser.pt", ToySide.chaser))
-    with pytest.raises(ValueError, match="plays chaser, not runner"):
-        newLeague(tmp_path / "b", roles={"runner": SideRoles(pool=(chaser,))}).bootstrap()
+        newLeague(tmp_path / "a", roles={RUNNERS.name: PopulationRoles(pool=("nope",))}).bootstrap()
+    chaser = str(saveCheckpoint(tmp_path / "seeds" / "chaser.pt", CHASERS))
+    with pytest.raises(ValueError, match="is player.chaser's, not player.runner's"):
+        newLeague(tmp_path / "b", roles={RUNNERS.name: PopulationRoles(pool=(chaser,))}).bootstrap()
 
 
 def test_bootstrap_plays_every_pair_once_and_solves(tmp_path):
     lg = newLeague(tmp_path, evalGames=10)
     lg.bootstrap()
     r = lg.registry
-    runners, chasers = r.population.players(ToySide.runner), r.population.players(ToySide.chaser)
+    runners, chasers = r.players.all(RUNNERS), r.players.all(CHASERS)
     assert len(lg.fakeMatches.calls) == r.matches.count() == len(runners) * len(chasers) == 6
     assert sorted(lg.fakeMatches.calls) == sorted((a.spec, b.spec) for a in runners for b in chasers)
     assert len({m.seed for m in r.matches.all()}) == r.matches.count()  # every pairing its own games
     assert all(a.games == 10 * len(chasers) for a in runners) and all(b.games == 10 * len(runners) for b in chasers)
     # the pennies equilibrium, stored as weights and ratings
-    assert weightsNow(r, ToySide.runner) == pytest.approx({"greedy": 0.4, "random": 0.6})
-    assert weightsNow(r, ToySide.chaser) == pytest.approx({"greedy": 0.7, "random": 0.3, "tracker": 0.0})
+    assert weightsNow(r, RUNNERS) == pytest.approx({"greedy": 0.4, "random": 0.6})
+    assert weightsNow(r, CHASERS) == pytest.approx({"greedy": 0.7, "random": 0.3, "tracker": 0.0})
     assert {p.name: p.rating for p in runners} == pytest.approx({"greedy": 0.48, "random": 0.48})
     assert {p.name: p.rating for p in chasers} == pytest.approx({"greedy": 0.52, "random": 0.52, "tracker": 0.0})
 
 
-def test_bootstrap_copies_the_imports_into_the_league_with_their_side_and_name(tmp_path):
-    runnerImport = saveCheckpoint(tmp_path / "seeds" / "runner-run-a" / "best.pt", ToySide.runner)
-    chaserImport = saveCheckpoint(tmp_path / "seeds" / "chaser-seed.pt", ToySide.chaser)
+def test_bootstrap_copies_the_imports_into_the_league_with_their_population_and_name(tmp_path):
+    runnerImport = saveCheckpoint(tmp_path / "seeds" / "runner-run-a" / "best.pt", RUNNERS)
+    chaserImport = saveCheckpoint(tmp_path / "seeds" / "chaser-seed.pt", CHASERS)
     lg = newLeague(tmp_path, imports=[str(runnerImport), str(chaserImport)])
     lg.bootstrap()
     r = lg.registry
-    [runner] = networks(r, ToySide.runner)
-    [chaser] = networks(r, ToySide.chaser)
+    [runner] = networks(r, RUNNERS)
+    [chaser] = networks(r, CHASERS)
     imports = tmp_path / "league" / "imports"
     assert (runner.name, runner.path, runner.generation) == (
         "import-runner-run-a",
@@ -89,12 +89,12 @@ def test_bootstrap_copies_the_imports_into_the_league_with_their_side_and_name(t
 def test_bootstrap_twice_does_nothing(tmp_path):
     lg = newLeague(tmp_path)
     lg.bootstrap()
-    before = [(p.id, p.name, p.rating, p.weight, p.games) for p in lg.registry.population.players(activeOnly=False)]
+    before = [(p.id, p.name, p.rating, p.weight, p.games) for p in lg.registry.players.all(activeOnly=False)]
     lg.bootstrap()
     lg.registry.close()
     again = newLeague(tmp_path, play=lg.fakeMatches)
     again.bootstrap()
-    after = [(p.id, p.name, p.rating, p.weight, p.games) for p in again.registry.population.players(activeOnly=False)]
+    after = [(p.id, p.name, p.rating, p.weight, p.games) for p in again.registry.players.all(activeOnly=False)]
     assert after == before and again.registry.matches.count() == len(lg.fakeMatches.calls) == 6
 
 
@@ -110,18 +110,18 @@ def test_bootstrap_resumes_after_a_crashed_match(tmp_path):
     lg.bootstrap()
     r = lg.registry
     assert len(lg.fakeMatches.calls) == 2  # only the pairs that hadn't met
-    assert r.matches.count() == 6 and len(r.population.players(activeOnly=False)) == 5  # no bot added twice
+    assert r.matches.count() == 6 and len(r.players.all(activeOnly=False)) == 5  # no bot added twice
     assert r.generations.passed(Milestone.bootstrapped)
 
 
 def test_imports_of_another_network_shape_play_alongside_the_leagues_networks(tmp_path):
-    twoLayers = saveCheckpoint(tmp_path / "seeds" / "old-runner" / "best.pt", ToySide.runner, hidden=8, layers=2)
-    baseChaser = saveCheckpoint(tmp_path / "warmup" / "chaser.pt", ToySide.chaser, hidden=8, layers=3)
-    lg = newLeague(tmp_path, imports=[str(twoLayers)], bases={"chaser": str(baseChaser)})
+    twoLayers = saveCheckpoint(tmp_path / "seeds" / "old-runner" / "best.pt", RUNNERS, hidden=8, layers=2)
+    baseChaser = saveCheckpoint(tmp_path / "warmup" / "chaser.pt", CHASERS, hidden=8, layers=3)
+    lg = newLeague(tmp_path, imports=[str(twoLayers)], bases={CHASERS.name: str(baseChaser)})
     lg.run(generations=1)
     r = lg.registry
-    imported = next(p for p in networks(r, ToySide.runner) if p.name == "import-old-runner")
-    chaserMain = present(r.population.latestChampion(ToySide.chaser))
+    imported = next(p for p in networks(r, RUNNERS) if p.name == "import-old-runner")
+    chaserMain = present(r.players.latestChampion(CHASERS))
     assert torch.load(present(imported.path))["layers"] == 2
     assert torch.load(present(chaserMain.path))["layers"] == 3  # a copy of the chaser base network
     assert r.matches.has(imported.id, chaserMain.id)

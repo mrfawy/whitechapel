@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from packages.train.tests.league.helpers import PENNIES_TABLE, metaGameOf, onlyShares
-from whitechapel.toy.toy_side import ToySide
+from whitechapel.toy.toy import RUNNERS
 from whitechapel.train.league.exploitation import exploited, struggling
 from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.mixes import blend, curriculumWeights, exploiterMix, mainMix, verificationWeights
@@ -24,7 +24,7 @@ def test_with_nobody_to_verify_against_that_share_goes_to_self_play():  # as in 
     assert weights == pytest.approx({9: 0.5, 1: 0.5})
 
 
-def test_in_the_first_generation_a_main_has_only_the_nash_mix():  # no main on the other side yet
+def test_in_the_first_generation_a_main_has_only_the_nash_mix():  # no main of its opponents yet
     assert mainMix(None, {1: 0.4, 2: 0.6}, {}, LeagueConfig()) == pytest.approx({1: 0.4, 2: 0.6})
 
 
@@ -53,7 +53,7 @@ def test_a_mains_mix_is_a_distribution(seed):
 def test_copies_of_a_weak_player_get_no_nash_share():
     table = metaGameOf(PENNIES_TABLE + [[0.1, 0.1], [0.1, 0.1]])  # a weak runner and its copy
     greedy, random, weak, copy = table.rows
-    weights = mainMix(None, table.solve().weights[ToySide.runner], {}, LeagueConfig())
+    weights = mainMix(None, table.solve().of(RUNNERS).weights, {}, LeagueConfig())
     assert weights.get(weak.id, 0.0) == pytest.approx(0.0) and weights.get(copy.id, 0.0) == pytest.approx(0.0)
     assert weights[greedy.id] == pytest.approx(0.4) and weights[random.id] == pytest.approx(0.6)
 
@@ -88,7 +88,7 @@ def test_the_exploiter_thresholds_are_alphastars_in_a_fair_game():
     assert struggling(0.19, 0.5, 0.4) and not struggling(0.2, 0.5, 0.4)
 
 
-def test_the_exploiter_thresholds_follow_the_sides_nash_mix_in_a_lopsided_game():
+def test_the_exploiter_thresholds_follow_the_populations_nash_mix_in_a_lopsided_game():
     # the runner's mix beats the chaser main 15%: an exploit at 49%, struggling below 6%
     assert exploited(0.49, 0.15, 0.4) and not exploited(0.48, 0.15, 0.4)
     assert struggling(0.05, 0.15, 0.4) and not struggling(0.06, 0.15, 0.4)

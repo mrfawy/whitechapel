@@ -1,4 +1,4 @@
-from whitechapel.core.side import Side
+from whitechapel.core.population import Population
 from whitechapel.train.network_select.copy_record import CopyRecord
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
 from whitechapel.train.network_select.report_cells import copyCell, level, meanOf, table
@@ -6,8 +6,8 @@ from whitechapel.train.network_select.round_record import RoundRecord
 from whitechapel.train.network_select.training_record import TrainingRecord
 
 
-class SideTable:
-    """One side's table in a network selection's report: per candidate, its
+class PopulationTable:
+    """One population's table in a network selection's report: per candidate, its
     warm-up copy, its strength round by round and on average, its share of the
     Nash mix and what its training cost; then which candidates the rounds can't
     tell from the best."""
@@ -15,19 +15,19 @@ class SideTable:
     def __init__(
         self,
         config: NetworkSelectConfig,
-        side: Side,
+        players: Population,
         copies: dict[str, CopyRecord],
         rounds: list[RoundRecord],
         trainings: list[TrainingRecord],
     ):
-        self.config, self.side, self.copies, self.rounds, self.trainings = config, side, copies, rounds, trainings
-        self.byRound = [record.strengths()[side] for record in rounds]
+        self.config, self.players, self.copies, self.rounds, self.trainings = config, players, copies, rounds, trainings
+        self.byRound = [record.strengths()[players.name] for record in rounds]
         self.trained = self.byRound[1:]  # the rounds after some training: r0 is the warm-up copies
         self.means: dict[str, tuple[float, float]] = {}  # the candidates still in: their mean after training
         self.costs: dict[str, float] = {}  # their minutes a round of training
 
     def lines(self) -> list[str]:
-        candidates = self.config.of(self.side)
+        candidates = self.config.of(self.players)
         rows, keys = [], []
         for i, candidate in enumerate(candidates):
             row, key = self._row(i, candidate.id, candidate.network.name)
@@ -36,10 +36,10 @@ class SideTable:
         if self.rounds:  # those still in first, then by the mean after training (the last round's rate before)
             rows = [row for _, row in sorted(zip(keys, rows, strict=True), key=lambda pair: pair[0])]
         by = "mean after training" if self.trained else "last round"
-        title = f"{self.side.value} candidates" + (f", strongest on the {by} first" if self.rounds else "")
+        title = f"{self.players.name} candidates" + (f", strongest on the {by} first" if self.rounds else "")
         lines = [title, *table([self._header(), *rows])]
         if len(self.means) > 1:
-            lines.append(level(self.side, candidates, self.means, self.costs, len(self.trained)))
+            lines.append(level(self.players.name, candidates, self.means, self.costs, len(self.trained)))
         return lines
 
     def _header(self) -> list[str]:
@@ -64,7 +64,7 @@ class SideTable:
             row += [f"{rate:.0%}", f"{margin:.0%}"]
             if dropped is None:
                 self.means[candidate] = (rate, margin)
-        share = f"out r{dropped}" if dropped is not None else f"{self.rounds[-1].nash(self.side)[i]:.2f}"
+        share = f"out r{dropped}" if dropped is not None else f"{self.rounds[-1].nash(self.players)[i]:.2f}"
         return row + [share, *self._costCells(candidate, rates)], (dropped is not None, -rate)
 
     def _costCells(self, candidate: str, rates: list[float]) -> list[str]:

@@ -8,13 +8,15 @@ from whitechapel.train.tally import Tally
 
 
 class FakeMatches:
-    """Stands in for training.league.matches.playJobs: the first side's (the
-    runner's) share of the games is scripted from the two players' specs,
-    `score(runnerSpec, chaserSpec)`, and the matches are played one by one, in
-    order; the games the runner loses are catches.
+    """Stands in for train.matches.matches.playJobs: the first seat's share of
+    the games (the toy's runner's) is scripted from the two players' specs,
+    `score(firstSpec, secondSpec)`, and the matches are played one by one, in
+    order; the games the first seat loses are catches (a metric only the toy
+    chase counts).
 
-    `failAt(runnerSpec, chaserSpec, played)` (optional) says when to crash, with
-    `played` the number of matches played so far. `calls` lists the pairs played."""
+    `failAt(firstSpec, secondSpec, played)` (optional) says when to crash, with
+    `played` the number of matches played so far. `calls` lists the pairs
+    played, by spec in seat order."""
 
     def __init__(self, score: Callable[[str, str], float], failAt: Callable[[str, str, int], bool] | None = None):
         self.score = score

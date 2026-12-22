@@ -86,9 +86,7 @@ def test_a_checkpoint_with_wide_heads_and_no_head_layers_has_two(tmp_path):
 
 
 def test_a_head_has_as_many_hidden_layers_as_it_says():
-    deep = Checkpoint.new(
-        GAME, RUNNERS, NetworkSpec.of("gnn", hidden=8, layers=1, headWidth=16, headLayers=3), {}
-    )
+    deep = Checkpoint.new(GAME, RUNNERS, NetworkSpec.of("gnn", hidden=8, layers=1, headWidth=16, headLayers=3), {})
     hidden = [key for key in deep.actor if key.startswith("cellHead.") and key.endswith(".weight")]
     assert len(hidden) == 4  # 3 hidden layers and the output
 

@@ -1,6 +1,5 @@
 """The cells of a network selection's report, and its tables' alignment."""
 
-from whitechapel.core.side import Side
 from whitechapel.train.estimate import NOISE_Z, Estimate
 from whitechapel.train.network_select.copy_record import CopyRecord
 
@@ -12,18 +11,20 @@ def meanOf(rounds: list[tuple[float, float]]) -> tuple[float, float]:
     return mean.value, mean.margin
 
 
-def level(side: Side, candidates, means: dict[str, tuple[float, float]], costs: dict[str, float], rounds: int) -> str:
-    """The candidates still in that the rounds can't tell from the side's best
-    (their means differ by less than the difference's margin), and the
-    cheapest of them to train: when nobody is clearly better, the cheapest is
-    the pick."""
+def level(
+    population: str, candidates, means: dict[str, tuple[float, float]], costs: dict[str, float], rounds: int
+) -> str:
+    """The candidates still in that the rounds can't tell from their
+    population's best (their means differ by less than the difference's
+    margin), and the cheapest of them to train: when nobody is clearly better,
+    the cheapest is the pick. `population` is its name, which leads the line."""
     best = max(means, key=lambda name: means[name][0])
     leader = _estimate(*means[best])
     tied = [name for name, (rate, margin) in means.items() if not leader.clearlyAbove(_estimate(rate, margin))]
     cheapest = min(tied, key=lambda name: (costs[name], name))
     network = next(c.network.name for c in candidates if c.id == cheapest)
     return (
-        f"{side.value}: level with the best ({best}) on the mean of {rounds} rounds: {', '.join(sorted(tied))}; "
+        f"{population}: level with the best ({best}) on the mean of {rounds} rounds: {', '.join(sorted(tied))}; "
         f"the cheapest of them: {cheapest} ({network}, {costs[cheapest]:.0f} minutes a round)"
     )
 

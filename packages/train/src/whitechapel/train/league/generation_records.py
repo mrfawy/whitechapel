@@ -2,7 +2,7 @@ from datetime import datetime
 
 from sqlalchemy import select
 
-from whitechapel.core.side import Side
+from whitechapel.core.population import Population
 from whitechapel.train.league.finished_run import FinishedRun
 from whitechapel.train.league.learner_slot import LearnerSlot
 from whitechapel.train.league.models import (
@@ -68,30 +68,32 @@ class GenerationRecords(RecordSet):
 
     # ---------- runs ----------
 
-    def response(self, generation: int, side: Side, role: Role = Role.main) -> BestResponse | None:
+    def response(self, generation: int, population: Population, role: Role = Role.main) -> BestResponse | None:
         query = select(BestResponse).where(
-            BestResponse.generationId == generation, BestResponse.side == side.value, BestResponse.role == Role(role)
+            BestResponse.generationId == generation,
+            BestResponse.population == population.name,
+            BestResponse.role == Role(role),
         )
         return self.session.scalars(query).first()
 
-    def responses(self, side: Side | None = None, role: Role | None = None) -> list[BestResponse]:
-        query = select(BestResponse).order_by(BestResponse.generationId, BestResponse.side, BestResponse.role)
-        if side is not None:
-            query = query.where(BestResponse.side == side.value)
+    def responses(self, population: Population | None = None, role: Role | None = None) -> list[BestResponse]:
+        query = select(BestResponse).order_by(BestResponse.generationId, BestResponse.population, BestResponse.role)
+        if population is not None:
+            query = query.where(BestResponse.population == population.name)
         if role is not None:
             query = query.where(BestResponse.role == Role(role))
         return list(self.session.scalars(query))
 
-    def lastRun(self, side: Side, role: Role) -> BestResponse | None:
-        """The side's last finished run in that role."""
-        runs = [r for r in self.responses(side, role) if r.run is not None]
+    def lastRun(self, population: Population, role: Role) -> BestResponse | None:
+        """The population's last finished run in that role."""
+        runs = [r for r in self.responses(population, role) if r.run is not None]
         return runs[-1] if runs else None
 
-    def runsSinceReset(self, side: Side, role: Role, generation: int) -> int:
-        """How many runs the side's learner in that role has trained since it
-        last started from the base network, counting this generation's: a run
+    def runsSinceReset(self, population: Population, role: Role, generation: int) -> int:
+        """How many runs the population's learner in that role has trained since
+        it last started from the base network, counting this generation's: a run
         that didn't reset it is continued by the next."""
-        runs = [r for r in self.responses(side, role) if r.run is not None and r.generationId < generation]
+        runs = [r for r in self.responses(population, role) if r.run is not None and r.generationId < generation]
         count = 1
         for run in reversed(runs):
             if self.resets(run):
@@ -108,9 +110,9 @@ class GenerationRecords(RecordSet):
 
     def startRun(self, slot: LearnerSlot, parent: int | None, init: str) -> BestResponse:
         """A new training run for the slot; an interrupted one starts over."""
-        response = self.response(slot.generation, slot.side, slot.role)
+        response = self.response(slot.generation, slot.population, slot.role)
         if response is None:
-            response = BestResponse(generationId=slot.generation, side=slot.side.value, role=Role(slot.role))
+            response = BestResponse(generationId=slot.generation, population=slot.population.name, role=Role(slot.role))
             self.session.add(response)
         response.parentId, response.init, response.started = parent, init, datetime.now()
         self._commit()
@@ -130,7 +132,7 @@ class GenerationRecords(RecordSet):
         """The run's last checkpoint joins the population, in one transaction with
         the record that it did (so a resumed generation adds it only once)."""
         champion = Player(
-            side=response.side,
+            population=response.population,
             kind=PlayerKind.network,
             name=response.run,
             path=response.path,

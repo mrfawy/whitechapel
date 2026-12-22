@@ -6,8 +6,8 @@ from whitechapel.train.league.models import Player
 
 @dataclass(frozen=True)
 class OpponentMix:
-    """A learner's opponents: the other side's players and their weights by id
-    (one drawn per game by weight)."""
+    """A learner's opponents: its opponent population's players and their
+    weights by id (one drawn per game by weight)."""
 
     opponents: list[Player]
     weights: dict[int, float]

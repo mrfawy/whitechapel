@@ -1,5 +1,6 @@
 import functools
 from collections.abc import Iterator
+from pathlib import Path
 
 import numpy as np
 
@@ -8,6 +9,9 @@ from whitechapel.train.imitation.game_recorder import recordGame
 from whitechapel.train.imitation.recorded_game import Leaf, RecordedGame
 from whitechapel.train.imitation.recording_plan import RecordingPlan
 from whitechapel.train.workers import inWorkers, oneThread
+
+LEAF_PREFIX = "leaf:"  # a saved observation part's key: this, then its path into the observation
+LEAF_JOIN = "/"
 
 
 class Demonstrations:
@@ -81,6 +85,24 @@ class Demonstrations:
                 node = node.setdefault(key, {})
             node[leaf[-1]] = array[rows].astype(np.float32)
         return nested
+
+    def save(self, path: Path) -> None:
+        """The recording in one file (compressed numpy arrays), so a warm-up's
+        next round can go on from it in another process."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        leaves = {f"{LEAF_PREFIX}{LEAF_JOIN.join(leaf)}": array for leaf, array in self.leaves.items()}
+        np.savez_compressed(path, actions=self.actions, returns=self.returns, ownGames=self.ownGames, **leaves)
+
+    @classmethod
+    def load(cls, path: Path) -> "Demonstrations":
+        """A recording `save` wrote."""
+        with np.load(path) as saved:
+            leaves = {
+                tuple(key.removeprefix(LEAF_PREFIX).split(LEAF_JOIN)): saved[key]
+                for key in saved.files
+                if key.startswith(LEAF_PREFIX)
+            }
+            return cls(leaves, saved["actions"], saved["returns"], saved["ownGames"])
 
     def _take(self, rows: np.ndarray) -> "Demonstrations":
         leaves = {k: v[rows] for k, v in self.leaves.items()}

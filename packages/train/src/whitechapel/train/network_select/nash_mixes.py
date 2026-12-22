@@ -11,18 +11,11 @@ def smoothed(mix: np.ndarray, epsilon: float) -> np.ndarray:
     return (1.0 - epsilon) * mix + epsilon / len(mix)
 
 
-def strengths(
-    wins: np.ndarray, firstNash: np.ndarray, secondNash: np.ndarray, games: int
-) -> tuple[tuple[np.ndarray, np.ndarray], tuple[np.ndarray, np.ndarray]]:
-    """Each candidate's win rate against the other side's Nash mix, and the
-    margin of that rate (NOISE_Z standard errors) from the games played: the first side's, then the
-    second's (`wins[r, c]` is the first side's candidate r's rate against the
-    second side's c, over `games` each)."""
-    variance = wins * (1.0 - wins) / games
-    return (
-        (wins @ secondNash, NOISE_Z * np.sqrt(variance @ secondNash**2)),
-        ((1.0 - wins).T @ firstNash, NOISE_Z * np.sqrt(variance.T @ firstNash**2)),
-    )
+def strengths(wins: np.ndarray, mix: np.ndarray, variance: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Each row's win rate against the columns played in `mix`, and the margin
+    of that rate (NOISE_Z standard errors) from each cell's `variance` over its
+    games (`wins[r, c]` is row r's rate against column c)."""
+    return wins @ mix, NOISE_Z * np.sqrt(variance @ mix**2)
 
 
 def moved(before: np.ndarray, after: np.ndarray) -> float:

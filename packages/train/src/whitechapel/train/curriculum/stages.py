@@ -1,27 +1,27 @@
-"""What each side copies in the warm-up (doc/rl-review.md R6.6)."""
+"""What each population copies in the warm-up (doc/rl-review.md R6.6)."""
 
 from whitechapel.core.game import Game
-from whitechapel.core.side import Side
+from whitechapel.core.population import Population
 from whitechapel.train.imitation.imitation_stage import ImitationStage
 from whitechapel.train.imports import playerName
-from whitechapel.train.side_roles import SideRoles
+from whitechapel.train.population_roles import PopulationRoles
 
 
-def warmUpStage(game: Game, side: Side, roles: dict[str, SideRoles]) -> ImitationStage:
-    """The side's warm-up stage: a new network copies the side's teacher, from
-    its games against the other side's pool, recorded as the game says
-    (`Game.warmUp`). One teacher a side: copying two would blend their moves
-    into a play that switches plans mid-game."""
-    mine, opponents = roles.get(side.value, SideRoles()), roles.get(side.opponent.value, SideRoles()).pool
+def warmUpStage(game: Game, population: Population, roles: dict[str, PopulationRoles]) -> ImitationStage:
+    """The population's warm-up stage: a new network copies its teacher, from
+    its games against its opponents' pool (from every seat it plays), recorded as
+    the game says (`Game.warmUp`). One teacher a population: copying two would
+    blend their moves into a play that switches plans mid-game."""
+    other = population.opponents(game).name
+    mine, opponents = roles.get(population.name, PopulationRoles()), roles.get(other, PopulationRoles()).pool
     teacher = mine.teacher
     if teacher is None:
-        raise ValueError(f"the warm-up needs a {side.value} teacher: set teacher in the [{side.value}] table")
+        raise ValueError(f"the warm-up needs a {population.name} teacher: set teacher in the [{population.name}] table")
     if not opponents:
         raise ValueError(
-            f"the {side.value} teacher plays the {side.opponent.value} pool, and it has none: "
-            f"set pool in the [{side.opponent.value}] table"
+            f"the {population.name} teacher plays the {other} pool, and it has none: set pool in the [{other}] table"
         )
-    recording = game.warmUp(side)
+    recording = game.warmUp(population.seats[0])
     return ImitationStage(
         f"imitate-{playerName(teacher)}",
         teacher,

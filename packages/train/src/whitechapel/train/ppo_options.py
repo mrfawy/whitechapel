@@ -6,6 +6,7 @@ import argparse
 
 from whitechapel.core.config_options import addOptions, optionsOf
 from whitechapel.core.population import Population
+from whitechapel.train.population_prefix import flagPrefix
 from whitechapel.train.ppo_config import PPOConfig
 
 
@@ -19,4 +20,4 @@ def populationPpoOf(args: argparse.Namespace, population: Population) -> PPOConf
 
 
 def _prefix(population: Population) -> str:
-    return f"{population.name.replace('.', '-')}-ppo"
+    return f"{flagPrefix(population)}-ppo"

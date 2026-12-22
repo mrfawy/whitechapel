@@ -1,16 +1,18 @@
 from dataclasses import dataclass
 
-from whitechapel.core.side import Side
+from whitechapel.core.population import Population
 
 
 @dataclass(frozen=True)
 class BenchmarkResult:
-    """A played match of a side's benchmark (by its bot's name) against a player
-    of the other side: its games, the benchmark's wins and the seed it started from."""
+    """A played match of a population's benchmark (by its bot's name) against a
+    player of its opponents: its games, the benchmark's wins (a draw counting
+    half), the seed it started from, and whether the benchmark took the first seat."""
 
-    side: Side
+    population: Population
     name: str
     opponentId: int
     games: int
-    wins: int
+    wins: float
     seed: int
+    benchmarkFirst: bool

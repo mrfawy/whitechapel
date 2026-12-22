@@ -14,7 +14,7 @@ class RunDiagnosis:
     (diagnosis.json), so a run is diagnosed once."""
 
     run: str
-    side: str
+    population: str
     role: str
     generation: int
     curves: TrainingCurves
@@ -29,7 +29,7 @@ class RunDiagnosis:
         curves = {name: tuple(pair) if pair is not None else None for name, pair in record["curves"].items()}
         return cls(
             record["run"],
-            record["side"],
+            record["population"],
             record["role"],
             record["generation"],
             TrainingCurves(**curves),

@@ -2,10 +2,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from whitechapel.core.option import option
-from whitechapel.core.side import Side
+from whitechapel.core.population import Population
 from whitechapel.train import paths
-from whitechapel.train.league.league_side import LeagueSide
-from whitechapel.train.side_roles import SideRoles
+from whitechapel.train.league.league_population import LeaguePopulation
+from whitechapel.train.population_roles import PopulationRoles
 from whitechapel.train.train_config import TrainConfig
 
 
@@ -35,12 +35,12 @@ class LeagueConfig:
     )
     poolGames: int = option(
         default=100,
-        helpText="games a main plays in all against each player of its fixed pool (the other side's pool), "
-        "and the side's benchmark against each player of the other side",
+        helpText="games a main plays in all against each player of its fixed pool (its opponents' pool), "
+        "and its population's benchmark against each of its opponents",
     )
     maxNetworks: int = option(
         default=20,
-        helpText="networks kept per side (the pool, the latest main and each exploiter's latest snapshot "
+        helpText="networks kept per population (the pool, the latest main and each exploiter's latest snapshot "
         "are never pruned)",
     )
     pruneAfter: int = option(
@@ -48,27 +48,26 @@ class LeagueConfig:
         helpText="only a network outside the Nash mix now and at the start of this many generations is pruned",
     )
     seed: int = option(default=0, helpText="base seed")
-    # each side's table, by side value: its roles, budgets, base network and PPO settings (train/league/league_side.py)
-    sides: dict[str, LeagueSide] = field(default_factory=dict)
+    # each population's table, by name: its roles, budgets, base network and PPO settings, a LeaguePopulation
+    populations: dict[str, LeaguePopulation] = field(default_factory=dict)
     # a main's opponents: shares of games (a group with nobody in it gives its share to the others)
-    selfPlayShare: float = option(
-        default=0.35, helpText="share of a main's games against the other side's current main"
-    )
+    selfPlayShare: float = option(default=0.35, helpText="share of a main's games against its opponents' current main")
     nashShare: float = option(
-        default=0.5, helpText="... against the other side's Nash mix at the start of the generation"
+        default=0.5, helpText="... against its opponents' Nash mix at the start of the generation"
     )
     verificationShare: float = option(
         default=0.15,
-        helpText="... against the other side's past mains and main exploiters it does worse against than the mix",
+        helpText="... against its opponents' past mains and main exploiters it does worse against than the mix",
     )
-    mainExploiters: bool = option(default=True, helpText="train a main exploiter per side every generation")
-    leagueExploiters: bool = option(default=True, helpText="train a league exploiter per side every generation")
+    mainExploiters: bool = option(default=True, helpText="train a main exploiter per population every generation")
+    leagueExploiters: bool = option(default=True, helpText="train a league exploiter per population every generation")
     exploitGap: float = option(
         default=0.4,
-        helpText="a main exploiter has exploited the main once it closes this share of the gap above its side's mix",
+        helpText="a main exploiter has exploited the main once it closes this share of the gap above its "
+        "population's mix",
     )
     struggleShare: float = option(
-        default=0.4, helpText="a main exploiter struggles below this share of its side's mix's win rate"
+        default=0.4, helpText="a main exploiter struggles below this share of its population's mix's win rate"
     )
     curriculumShare: float = option(
         default=0.5, helpText="share of a struggling main exploiter's games against past mains"
@@ -81,14 +80,14 @@ class LeagueConfig:
         default=True, helpText="draw the progress plots every generation: in TensorBoard, and the report in report/"
     )
 
-    def side(self, side: Side) -> LeagueSide:
-        """The side's table (none given: the defaults)."""
-        return self.sides.get(side.value, LeagueSide())
+    def of(self, population: Population) -> LeaguePopulation:
+        """The population's table (none given: the defaults)."""
+        return self.populations.get(population.name, LeaguePopulation())
 
     @property
-    def roles(self) -> dict[str, SideRoles]:
-        """Each side's roles, by side value: what the warm-up copies and plays."""
-        return {value: table.roles for value, table in self.sides.items()}
+    def roles(self) -> dict[str, PopulationRoles]:
+        """Each population's roles, by name: what the warm-up copies and plays."""
+        return {name: table.roles for name, table in self.populations.items()}
 
     @property
     def folder(self) -> Path:
@@ -96,13 +95,13 @@ class LeagueConfig:
         base/, imports/, runs/, report/ and deploy/ (so a league is one folder)."""
         return self.location if self.location is not None else paths.LEAGUES / self.name
 
-    def basePath(self, side: Side) -> Path:
-        """The league's own copy of the side's base network (base/<side>.pt)."""
-        return self.folder / "base" / f"{side.value}.pt"
+    def basePath(self, population: Population) -> Path:
+        """The league's own copy of the population's base network (base/<population>.pt)."""
+        return self.folder / "base" / f"{population.name}.pt"
 
     @property
     def importsFolder(self) -> Path:
-        """The league's own copies of the checkpoints in the sides' pools."""
+        """The league's own copies of the checkpoints in the populations' pools."""
         return self.folder / "imports"
 
     @property
@@ -117,16 +116,16 @@ class LeagueConfig:
 
     @property
     def deployFolder(self) -> Path:
-        """Its deployment pick: <side>.pt for each side and pick.txt."""
+        """Its deployment pick: <population>.pt for each population and pick.txt."""
         return self.folder / "deploy"
 
-    def base(self, side: Side) -> str:
-        """Where the side's base network comes from (the warm-up's, or its
+    def base(self, population: Population) -> str:
+        """Where the population's base network comes from (the warm-up's, or its
         table's `base`); the league copies it to `basePath` the first time."""
-        base = self.side(side).base
+        base = self.of(population).base
         if base is None:
             raise ValueError(
-                f"the league starts from the warm-up's networks: no {side.value} base network "
-                f"(--curriculum NAME, or --{side.value}-base)"
+                f"the league starts from the warm-up's networks: no {population.name} base network "
+                f"(--curriculum NAME, or base in the [{population.name}] table)"
             )
         return base

@@ -1,44 +1,45 @@
 from dataclasses import dataclass, field
 
 from whitechapel.core.option import option
-from whitechapel.core.side import Side
+from whitechapel.core.population import Population
 from whitechapel.train.network_select.candidate import Candidate
+from whitechapel.train.population_roles import PopulationRoles
 from whitechapel.train.ppo_config import PPOConfig
-from whitechapel.train.side_roles import SideRoles
 
 MATRIX_SEED = 90_000_000  # the payoff matrix's games: the same for every pairing in every round
 
 
 @dataclass(frozen=True)
 class NetworkSelectConfig:
-    """One network selection (train/network_select/): the game's sides, its
-    candidates and the protocol they share.
+    """One network selection (train/network_select/): the game's populations
+    (core/population.py), their candidates and the protocol they share.
 
-    roles: each side's teacher and pool, by side value (train/side_roles.py):
-    a side's candidates copy its teacher in the warm-up, from the teacher's
-    games against the other side's pool, as in a league's warm-up. ppo: each
-    side's PPO settings, by side value (PPO's defaults for a side left out). seed: the master seed every other seed
-    comes from. games: per pairing of the payoff matrix. budget: the decisions
+    roles: each population's teacher and pool, by population name
+    (train/population_roles.py): a population's candidates copy its teacher in
+    the warm-up, from the teacher's games against its opponents' pool, as in a
+    league's warm-up. ppo: each population's PPO settings, by population name
+    (PPO's defaults for one left out). seed: the master seed every other seed
+    comes from. games: per pair of the payoff matrix. budget: the decisions
     every candidate still in trains each round, so that all have the same
-    experience whenever they are compared. epsilon: the share of each side's
-    opponent mix spread evenly over its candidates, so that the others keep
-    meeting the weaker ones. A candidate clearly behind its side's best for
-    `dropAfter` rounds in a row is dropped, while more than `finalists` are
-    left. The rounds stop after `maxRounds`, or once each side's Nash mix has
-    moved less than `stableBelow` (total variation) for `stableRounds` rounds in
-    a row. envs: worker processes per training run; parallel: runs at a time
-    (the matches use envs x parallel)."""
+    experience whenever they are compared. epsilon: the share of each
+    population's opponent mix spread evenly over its candidates, so that the
+    others keep meeting the weaker ones. A candidate clearly behind its
+    population's best for `dropAfter` rounds in a row is dropped, while more
+    than `finalists` are left. The rounds stop after `maxRounds`, or once each
+    population's Nash mix has moved less than `stableBelow` (total variation)
+    for `stableRounds` rounds in a row. envs: worker processes per training
+    run; parallel: runs at a time (the matches use envs x parallel)."""
 
     name: str
-    sides: tuple[Side, Side]  # the game's, in its order
+    populations: tuple[Population, ...]  # the game's (populationsOf), in its order
     candidates: tuple[Candidate, ...]
-    roles: dict[str, SideRoles] = field(default_factory=dict)
-    ppo: dict[str, PPOConfig] = field(default_factory=dict)  # each side's runs' settings, by side value
+    roles: dict[str, PopulationRoles] = field(default_factory=dict)
+    ppo: dict[str, PPOConfig] = field(default_factory=dict)  # each population's runs' settings, by population name
     seed: int = option(default=0, helpText="the master seed, which every other seed comes from")
-    games: int = option(default=40, helpText="games per pairing of the payoff matrix")
+    games: int = option(default=40, helpText="games per pair of the payoff matrix")
     budget: int = option(default=50_000, helpText="decisions every candidate trains each round")
     epsilon: float = option(default=0.2, helpText="share of an opponent mix spread evenly")
-    finalists: int = option(default=3, helpText="the fewest candidates a side drops to")
+    finalists: int = option(default=3, helpText="the fewest candidates a population drops to")
     dropAfter: int = option(default=2, helpText="rounds in a row clearly behind before a drop")
     maxRounds: int = option(default=10, helpText="the most rounds after the warm-up")
     stableBelow: float = option(default=0.1, helpText="stop once the Nash mixes move less than this ...")
@@ -51,13 +52,14 @@ class NetworkSelectConfig:
         self._checkSettings()
 
     def _checkCandidates(self) -> None:
-        """Candidates on both sides, each of a side of the game, each id once."""
-        for side in self.sides:
-            if not self.of(side):
-                raise ValueError(f"a network selection needs {side.value} candidates")
-        strangers = [candidate.id for candidate in self.candidates if candidate.side not in self.sides]
+        """Candidates for every population, each of a population of the game, each id once."""
+        for players in self.populations:
+            if not self.of(players):
+                raise ValueError(f"a network selection needs {players.name} candidates")
+        names = {players.name for players in self.populations}
+        strangers = [candidate.id for candidate in self.candidates if candidate.population not in names]
         if strangers:
-            raise ValueError(f"these candidates play no side of the game: {', '.join(strangers)}")
+            raise ValueError(f"these candidates play for no population of the game: {', '.join(strangers)}")
         ids = [candidate.id for candidate in self.candidates]
         if len(set(ids)) != len(ids):
             raise ValueError(f"a candidate id is used twice: {', '.join(ids)}")
@@ -72,12 +74,12 @@ class NetworkSelectConfig:
         if self.maxRounds < 0 or self.stableBelow < 0:
             raise ValueError("max rounds and stable-below are at least 0")
 
-    def ppoOf(self, side: Side) -> PPOConfig:
-        return self.ppo.get(side.value, PPOConfig())
+    def ppoOf(self, players: Population) -> PPOConfig:
+        return self.ppo.get(players.name, PPOConfig())
 
-    def of(self, side: Side) -> tuple[Candidate, ...]:
-        """The side's candidates, in their order."""
-        return tuple(candidate for candidate in self.candidates if candidate.side == side)
+    def of(self, players: Population) -> tuple[Candidate, ...]:
+        """The population's candidates, in their order."""
+        return tuple(candidate for candidate in self.candidates if candidate.population == players.name)
 
     @property
     def matrixSeed(self) -> int:

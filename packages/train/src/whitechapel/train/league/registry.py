@@ -12,7 +12,7 @@ from whitechapel.train.league.player_records import PlayerRecords
 
 class Registry:
     """The league's records in one sqlite file, as four record sets over one
-    session: `population` (players), `matches`, `benchmarks` (the benchmarks'
+    session: `players`, `matches`, `benchmarks` (the benchmarks'
     matches) and `generations` (milestones, generations, runs and verdicts). A
     context manager: `with Registry(path) as registry:` closes it at the end.
 
@@ -26,7 +26,7 @@ class Registry:
         self.engine = create_engine(f"sqlite:///{self.path}")
         Base.metadata.create_all(self.engine)
         self.session = Session(self.engine, expire_on_commit=False)
-        self.population = PlayerRecords(self.session)
+        self.players = PlayerRecords(self.session)
         self.matches = MatchRecords(self.session)
         self.benchmarks = BenchmarkRecords(self.session)
         self.generations = GenerationRecords(self.session)

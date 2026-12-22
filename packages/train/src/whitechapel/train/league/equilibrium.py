@@ -1,22 +1,23 @@
 from dataclasses import dataclass
 
-from whitechapel.core.side import Side
-from whitechapel.train.league.side_equilibrium import SideEquilibrium
+from whitechapel.core.population import Population
+from whitechapel.train.league.population_equilibrium import PopulationEquilibrium
 
 
 @dataclass
 class Equilibrium:
-    """A Nash equilibrium of the league's meta-game, by side value and player id.
+    """A Nash equilibrium of the league's meta-game, by population name and player id.
 
-    `weights[side]`: that side's equilibrium mix (the opponent mix the other side
-    trains against). `ratings[side]`: each player's win rate against the other
-    side's mix (Nash averaging: copies and weak players don't inflate it).
-    `value`: the first side's win rate when both sides play their mix."""
+    `weights[population]`: that population's equilibrium mix (the opponent mix
+    its opponents train against). `ratings[population]`: each player's win rate
+    against its opponents' mix (Nash averaging: copies and weak players don't
+    inflate it). `value`: the first population's win rate when every
+    population plays its mix (a symmetric game's: one half)."""
 
     weights: dict[str, dict[int, float]]
     ratings: dict[str, dict[int, float]]
     value: float
 
-    def of(self, side: Side) -> SideEquilibrium:
-        """The side's mix and its players' ratings."""
-        return SideEquilibrium(self.weights[side.value], self.ratings[side.value])
+    def of(self, population: Population) -> PopulationEquilibrium:
+        """The population's mix and its players' ratings."""
+        return PopulationEquilibrium(self.weights[population.name], self.ratings[population.name])

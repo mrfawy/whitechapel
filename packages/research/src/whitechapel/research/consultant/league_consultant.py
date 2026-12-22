@@ -92,5 +92,5 @@ def _ledgerLine(line: LedgerLine) -> str:
     status = line.status + (", provisional" if line.provisional else "")
     return (
         f"{line.commit} [{status}] after {line.decidedAfter}: {line.hypothesis}; expects {line.expects}; "
-        f"judged after {line.judgedAfter} units"
+        f"judged after {line.judgedAfter} units" + (f"; judged by: {line.judgement}" if line.judgement else "")
     )

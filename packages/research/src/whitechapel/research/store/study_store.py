@@ -73,29 +73,35 @@ class StudyStore:
 
     # ---------- the ledger ----------
 
-    def addChange(self, decidedAfter: Unit, change: Change, *, provisional: bool) -> None:
-        """A change the crew decided after `decidedAfter`, being tested."""
+    def addChange(
+        self, decidedAfter: Unit, change: Change, *, provisional: bool, before: dict[str, str] | None = None
+    ) -> None:
+        """A change the crew decided after `decidedAfter`, being tested; `before`:
+        each population's deployment pick then, the player the change must beat."""
         entry = LedgerEntry(
             commit=change.commit, decidedAfter=decidedAfter.label, hypothesis=change.hypothesis,
             expects=change.expects, judgedAfter=change.judgedAfter, provisional=provisional,
+            before=json.dumps(before or {}),
         )  # fmt: skip
         self.session.add(entry)
         self.session.commit()
 
-    def setStatus(self, commit: str, status: str) -> None:
-        """A change's status once judged: kept, discarded or crashed."""
+    def setStatus(self, commit: str, status: str, judgement: str = "") -> None:
+        """A change's status once judged (kept, discarded or crashed), and what judged it."""
         if status not in STATUSES:
             raise ValueError(f"a change's status is one of {', '.join(STATUSES)}, not {status!r}")
         entry = self.session.scalars(select(LedgerEntry).where(LedgerEntry.commit == commit)).first()
         if entry is None:
             raise ValueError(f"no change {commit} on the ledger")
-        entry.status = status
+        entry.status, entry.judgement = status, judgement
         self.session.commit()
 
     def ledger(self) -> list[LedgerLine]:
         """Every change tried, oldest first."""
         return [
-            LedgerLine(e.commit, e.decidedAfter, e.hypothesis, e.expects, e.judgedAfter, e.status, e.provisional)
+            LedgerLine(
+                e.commit, e.decidedAfter, e.hypothesis, e.expects, e.judgedAfter, e.status, e.provisional, e.judgement
+            )
             for e in self.session.scalars(select(LedgerEntry).order_by(LedgerEntry.id))
         ]
 

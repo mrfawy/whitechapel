@@ -1,3 +1,4 @@
+import json
 import logging
 from collections.abc import Callable
 
@@ -14,8 +15,10 @@ from whitechapel.research.contracts.trainer_state import TrainerState
 from whitechapel.research.contracts.trend import Trend
 from whitechapel.research.contracts.unit import Unit
 from whitechapel.research.contracts.unit_kind import UnitKind
+from whitechapel.research.contracts.verdict import Verdict
 from whitechapel.research.research_config import ResearchConfig
 from whitechapel.research.step import Step
+from whitechapel.research.store.ledger_entry import LedgerEntry
 from whitechapel.research.store.message import Message
 from whitechapel.research.store.study_store import StudyStore
 from whitechapel.research.turn import nextStep
@@ -98,7 +101,8 @@ class Orchestrator:
         self._post(MessageKind.decision, "crew" if not decision.default else ORCHESTRATOR, unit,
                    codec.decisionPayload(decision))  # fmt: skip
         if decision.change is not None:
-            self.store.addChange(unit, decision.change, provisional=bool(decision.questions))
+            before = self.parts.evaluator.standing()
+            self.store.addChange(unit, decision.change, provisional=bool(decision.questions), before=before)
         self.store.ask(unit, decision.questions)
         self.store.recordProbes(unit, decision.probes)
 
@@ -177,12 +181,23 @@ class Orchestrator:
         return Decision(Trend.learning, nextUnit, None, (), default=True)
 
     def _judgeChanges(self) -> None:
-        """Each change whose units are all trained: kept if any population got
-        better beyond noise since it was decided, discarded otherwise (the crew
-        reverts a discarded one, as its instructions say)."""
+        """Each change whose units are all trained is judged once, over its whole
+        trial: kept if a population got better beyond noise and none got worse,
+        discarded otherwise (the crew reverts a discarded one, as its
+        instructions say). Its verdicts: each population's latest main against
+        the deployment pick from when it was decided (the evaluator plays
+        them); for a change with no pick to beat (decided in a warm-up), the
+        verdicts of the units since it was decided."""
         for entry in self.store.changesDue():
-            better = any(v["result"] == Result.better.value for v in self.store.verdictsSince(entry.at))
-            self.store.setStatus(entry.commit, "kept" if better else "discarded")
+            verdicts = self._changeVerdicts(entry)
+            results = {v.result for v in verdicts}
+            kept = Result.better in results and Result.worse not in results
+            self.store.setStatus(entry.commit, "kept" if kept else "discarded", "; ".join(map(_verdictLine, verdicts)))
+
+    def _changeVerdicts(self, entry: LedgerEntry) -> tuple[Verdict, ...]:
+        before = json.loads(entry.before)
+        played = self.parts.evaluator.judgeChange(before, entry.id) if before else ()
+        return played or codec.verdictsOf({"verdicts": self.store.verdictsSince(entry.at)})
 
     def _applied(self, unit: Unit, commit: str) -> dict:
         applied = self.parts.applier.apply(unit, commit)
@@ -204,3 +219,8 @@ class Orchestrator:
     def _post(self, kind: MessageKind, origin: str, unit: Unit, payload: dict) -> None:
         self.store.post(kind, origin, unit, payload)
         log.info(f"{unit.label}: {kind.value} from {origin}")
+
+
+def _verdictLine(verdict: Verdict) -> str:
+    against = f" against {verdict.bestSoFar:.1%}" if verdict.bestSoFar is not None else ""
+    return f"{verdict.population} {verdict.result.value}: {verdict.score:.1%}{against} (± {verdict.noise:.1%})"

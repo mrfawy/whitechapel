@@ -2,9 +2,9 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from whitechapel.train.matches.cell_records import CellRecords
 from whitechapel.train.matches.comparison import Comparison
 from whitechapel.train.matches.difference import Difference
-from whitechapel.train.win_record import WinRecord
 
 
 @dataclass(frozen=True)
@@ -14,9 +14,11 @@ class PairedRule:
     probe"): their difference beyond the noise either way (better or worse), or
     the noise below `margin` with no difference beyond it (level), or `cap`
     games each (level: no difference worth finding). The noise is about two
-    standard errors of the difference: each rate's half-width (Wilson's, so a
-    lopsided batch never reads as noiseless; WinRecord.noise), combined as if
-    the games weren't paired: the same games make it smaller than it says."""
+    standard errors of the difference: each player's, counted opponent by
+    opponent and seat by seat (CellRecords.noise: each cell's Wilson interval,
+    so a lopsided batch never reads as noiseless, weighted by its share of the
+    games), combined as if the games weren't paired: the same seeds make it
+    smaller still, which this doesn't count."""
 
     batch: int = 40
     margin: float = 0.05
@@ -26,13 +28,13 @@ class PairedRule:
         if self.batch < 1 or self.cap < 1:
             raise ValueError(f"a batch of {self.batch} and a cap of {self.cap}: each at least one game")
 
-    def judged(self, records: Sequence[WinRecord]) -> Comparison | None:
+    def judged(self, records: Sequence[CellRecords]) -> Comparison | None:
         if len(records) != 2:
             raise ValueError(f"the paired rule compares two players, not {len(records)}")
-        candidate, incumbent = records
+        noise = math.hypot(records[0].noise(), records[1].noise())
+        candidate, incumbent = records[0].total, records[1].total
         if not candidate.games:
             return None
-        noise = math.hypot(candidate.noise(), incumbent.noise())
         gap = candidate.rate - incumbent.rate
         if abs(gap) > noise:
             better = Difference.better if gap > 0 else Difference.worse

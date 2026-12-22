@@ -139,12 +139,43 @@ def test_questions_are_queued_and_their_change_is_provisional(store, tmp_path):
     assert store.ledger()[0].provisional
 
 
-def test_a_change_is_kept_once_its_units_bring_a_population_beyond_noise_and_discarded_otherwise(store, tmp_path):
+def test_a_change_with_no_pick_to_beat_is_judged_by_the_verdicts_of_its_units(store, tmp_path):
     parts = Parts.made(tmp_path)
     parts.crew.decisions = [carryOn(change=Change("c1", "h", "e", 1)), carryOn(Unit("l1", UnitKind.generation, 3))]
     parts.evaluator.verdicts = (Verdict.judged("player", 0.7, 0.5, 0.05),)
     loop(store, parts).run(steps=10)  # c1's one unit trained and assessed
     assert store.ledger()[0].status == "kept"
+
+
+def judgedChange(store, tmp_path, *verdicts: Verdict) -> str:
+    """A change decided with a pick per population, judged after its one unit by `verdicts`: its status."""
+    parts = Parts.made(tmp_path)
+    parts.evaluator.picks = {"player.runner": "runner-g1.pt", "player.chaser": "chaser-g1.pt"}
+    parts.evaluator.changeVerdicts = verdicts
+    parts.crew.decisions = [carryOn(change=Change("c1", "h", "e", 1)), carryOn(Unit("l1", UnitKind.generation, 3))]
+    loop(store, parts).run(steps=10)
+    assert parts.evaluator.judgedChanges == [parts.evaluator.picks]  # the picks from when it was decided
+    return store.ledger()[0].status
+
+
+def test_a_change_is_judged_over_its_trial_against_the_picks_from_when_it_was_decided(store, tmp_path):
+    better, level = Verdict.judged("player.runner", 0.56, 0.5, 0.05), Verdict.judged("player.chaser", 0.5, 0.5, 0.05)
+    assert judgedChange(store, tmp_path, better, level) == "kept"
+    [line] = store.ledger()
+    assert (
+        line.judgement
+        == "player.runner better: 56.0% against 50.0% (± 5.0%); player.chaser level: 50.0% against 50.0% (± 5.0%)"
+    )
+
+
+def test_a_change_that_makes_a_population_worse_is_discarded_even_if_another_got_better(store, tmp_path):
+    better, worse = Verdict.judged("player.runner", 0.6, 0.5, 0.05), Verdict.judged("player.chaser", 0.4, 0.5, 0.05)
+    assert judgedChange(store, tmp_path, better, worse) == "discarded"
+
+
+def test_a_change_no_population_got_better_with_is_discarded(store, tmp_path):
+    level = Verdict.judged("player.runner", 0.52, 0.5, 0.05)
+    assert judgedChange(store, tmp_path, level) == "discarded"
 
 
 def test_a_restarted_orchestrator_goes_on_where_the_last_one_stopped(store, tmp_path):

@@ -1,6 +1,7 @@
 """What the loop reads from the framework: the evaluator's verdicts on warm-up
 rounds and on generations (the league's own), and the consultant's queries."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -21,10 +22,12 @@ from whitechapel.train.imitation.demonstrations import Demonstrations
 from whitechapel.train.imitation.round_record import RoundRecord
 from whitechapel.train.league.finished_run import FinishedRun
 from whitechapel.train.league.learner_slot import LearnerSlot
-from whitechapel.train.league.models import Role
+from whitechapel.train.league.match_result import MatchResult
+from whitechapel.train.league.models import PlayerKind, Role
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.matches.comparison import Comparison
 from whitechapel.train.matches.difference import Difference
+from whitechapel.train.tally import Tally
 from whitechapel.train.win_record import WinRecord
 
 ROUND = Unit("l1", UnitKind.warmupRound, 2)
@@ -94,3 +97,44 @@ def test_a_generation_is_judged_by_the_leagues_own_verdict_without_a_game(study)
     assert verdicts["player.runner"].bestSoFar is None  # no verdict of its own yet: level
     [firstChasers] = [v for v in evaluator.evaluate(Unit("l1", UnitKind.generation, 1)) if v.population == CHASERS.name]
     assert (firstChasers.result, firstChasers.score, firstChasers.bestSoFar) == (Result.level, 0.75, None)
+
+
+class ScriptedMatches:
+    """Stands in for the match player: each player's share of wins in its games, by spec."""
+
+    def __init__(self, shares: dict[str, float]):
+        self.shares, self.jobs = shares, []
+
+    def __call__(self, game, jobs, workers):
+        for job in jobs:
+            self.jobs.append(job)
+            mine = job.firstSpec if job.firstSpec in self.shares else job.secondSpec
+            seat = game.sides[0] if mine == job.firstSpec else game.sides[1]
+            wins = round(self.shares[mine] * job.games)
+            yield job, Tally(games=job.games, wins={seat.value: wins, seat.opponent.value: job.games - wins})
+
+
+def test_a_change_is_judged_by_the_latest_main_against_the_pick_from_when_it_was_decided(study, tmp_path):
+    league = tmp_path / "league.toml"
+    league.write_text('game = "toy"\npool-batch = 20\n')
+    config = replace(study, leagueConfig=str(league))
+    with Registry(paths.registryPath(paths.LEAGUES / "l1")) as registry:
+        greedy = registry.players.add(RUNNERS, PlayerKind.bot, "greedy")  # the chasers' fixed pool
+        first = addMain(registry, 1, "g1.pt")
+        registry.matches.add(MatchResult(greedy.id, first, 20, 14.0, 0, 1))  # its worst case: the pick
+    play = ScriptedMatches({"g2.pt": 0.8, "g1.pt": 0.6})
+    evaluator = LeagueEvaluator(config, GAME, play)
+    before = evaluator.standing()
+    assert before == {"player.chaser": "g1.pt"}  # the runners have no main yet
+    with Registry(paths.registryPath(paths.LEAGUES / "l1")) as registry:
+        registry.generations.finish(1, 0.5)
+        addMain(registry, 2, "g2.pt")
+    [verdict] = evaluator.judgeChange(before, 1)
+    assert (verdict.population, verdict.result, verdict.score, verdict.bestSoFar) == (
+        "player.chaser",
+        Result.better,
+        0.8,
+        0.6,
+    )
+    assert {j.secondSpec for j in play.jobs} == {"g1.pt", "g2.pt"} and {j.firstSpec for j in play.jobs} == {"greedy"}
+    assert all(j.games <= 20 for j in play.jobs)  # the league's pool rule, batch by batch

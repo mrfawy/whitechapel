@@ -1,8 +1,8 @@
 from collections.abc import Sequence
 from typing import Protocol
 
+from whitechapel.train.matches.cell_records import CellRecords
 from whitechapel.train.matches.comparison import Comparison
-from whitechapel.train.win_record import WinRecord
 
 
 class StoppingRule(Protocol):
@@ -10,9 +10,9 @@ class StoppingRule(Protocol):
     the paired rule (two players on the same games) or the precision rule (one
     player's rate)."""
 
-    def judged(self, records: Sequence[WinRecord], /) -> Comparison | None:
-        """The answer once the records (one per player, on the same games) say
-        enough; None: play on."""
+    def judged(self, records: Sequence[CellRecords], /) -> Comparison | None:
+        """The answer once the records (one per player, on the same games, cell
+        by cell) say enough; None: play on."""
         ...
 
     def nextBatch(self, played: int, /) -> int:

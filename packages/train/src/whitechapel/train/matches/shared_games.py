@@ -3,10 +3,10 @@ from dataclasses import dataclass
 
 from whitechapel.train.matches.cell_book import CellBook
 from whitechapel.train.matches.cell_job import CellJob
+from whitechapel.train.matches.cell_records import CellRecords
 from whitechapel.train.matches.comparison import Comparison
 from whitechapel.train.matches.game_cell import GameCell
 from whitechapel.train.matches.stopping_rule import StoppingRule
-from whitechapel.train.win_record import WinRecord
 
 
 @dataclass(frozen=True)
@@ -27,9 +27,9 @@ class SharedGames:
         if not self.players or not self.cells or any(c.weight <= 0 for c in self.cells):
             raise ValueError("shared games need players, and cells with a share of the games each")
 
-    def records(self, book: CellBook) -> list[WinRecord]:
-        """Each player's record over every cell, in the players' order."""
-        return [sum((book.record(p, c) for c in self.cells), WinRecord(0, 0)) for p in self.players]
+    def records(self, book: CellBook) -> list[CellRecords]:
+        """Each player's records cell by cell, in the players' order."""
+        return [CellRecords(tuple(book.record(p, c) for c in self.cells)) for p in self.players]
 
     def nextJobs(self, book: CellBook, rule: StoppingRule) -> list[CellJob]:
         """The games to play next: those a crash left a player short of, else the
@@ -41,7 +41,7 @@ class SharedGames:
         records = self.records(book)
         if rule.judged(records) is not None:
             return []
-        more = rule.nextBatch(records[0].games)
+        more = rule.nextBatch(records[0].total.games)
         if more <= 0:
             raise ValueError("the rule asks for more games and allows none")
         return self._upTo(book, self._shared(played, more))

@@ -5,8 +5,8 @@ from dataclasses import dataclass
 class LedgerLine:
     """One change on the ledger as the crew reads it: its commit, the unit it was
     decided after, its hypothesis, what it expects, after how many units it is
-    judged, its status (testing, kept, discarded, crashed) and whether it rests on
-    a question's default."""
+    judged, its status (testing, kept, discarded, crashed), whether it rests on
+    a question's default, and the verdicts it was judged by."""
 
     commit: str
     decidedAfter: str
@@ -15,3 +15,4 @@ class LedgerLine:
     judgedAfter: int
     status: str
     provisional: bool
+    judgement: str = ""

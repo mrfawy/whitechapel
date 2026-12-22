@@ -75,43 +75,56 @@ What follows is the first draft; the architecture phase settles it.
 One turn of the loop is one generation. The components talk through a channel rather than calling each other, so each acts when something it needs arrives.
 
 ```
-   ┌─────────────────────────────── the channel ───────────────────────────────┐
-   │ lifecycle events · evaluations · diagnoses · decisions · applied changes · │
-   │ questions and answers                                                     │
-   └──▲──────────▲───────────▲──────────────▲──────────────────▲────────────▲──┘
-      │          │           │              │                  │            │
-   League ─► Evaluate ─► Diagnose ─► Hypothesis ──────────► Apply ─► League ...
-   (train)                    ▲          ▲      │                         human
-                              └─ Consultant ◄───┘ (asks)                  (async)
+ ┌──────────────────────────────────── the channel ────────────────────────────────────┐
+ │ lifecycle events · verdicts · diagnoses · decisions and tasks · applied changes ·   │
+ │ questions and answers                                                               │
+ └─────────────────────────────────────────────────────────────────────────────────────┘
+     ▲ every component posts to it and reads from it; none calls another
+
+ League ──► Evaluator ──► Diagnostician ──► Hypothesis crew ──┬─► Option applier ───────────────┐
+   ▲  │                        │                 │            └─► Reward shaper ─► Shaper verifier ┤
+   │  └──► Reporter            └──► Consultant ◄─┘                                               │
+   └─────────────────────────────────────────────────────────────────────────────────────────┘
+                                                       Human: reads the note, answers questions
 ```
 
-| Component | Its job | Posts |
-|---|---|---|
-| **League** | trains one generation with the options it is given, on one machine or a cluster, then stops and waits | lifecycle events |
-| **Evaluate** | did a player get better? | a verdict per side |
-| **Report** | the league's lifecycle, as events, and a digest per generation | events, the note |
-| **Consultant** | answers questions about the league, so no other component reads its storage | answers |
-| **Diagnose** | why a side is or isn't improving | the readings, the patterns they match |
-| **Hypothesis** | what to try next | a decision |
-| **Apply** | makes a decision real, and checks it took | the change, confirmed |
-| **Human** | answers questions, approves what only they decide | answers |
+**The components (agreed).** Each is separate from the start, with a contract (what it reads, what it posts). What fills it can be switched later, one agent for a crew or one machine for a cluster, without the others noticing. For now each is filled with what the framework already has.
+
+| Component | Its job | Reads | Posts | For now |
+|---|---|---|---|---|
+| **League** | trains one generation with the options it is given, then stops and waits | options | lifecycle events | the framework's league, on one machine |
+| **Reporter** | the league's lifecycle as events, and the note after each generation | the league's progress, the decision | events, the note | fixed code over the league's log and reports |
+| **Consultant** | answers questions about the league, so no other component reads its storage | questions | answers | fixed queries over the registry and reports, an LLM composing them |
+| **Evaluator** | did a player get better? | candidates, incumbents | a verdict per side | the summary's measure against each side's fixed opponents, and the deployment pick's worst case |
+| **Diagnostician** | why a side is or isn't improving | the consultant, the run diagnostics | readings, the patterns they match | the run diagnostics, read against [Reading a league](diagnostics.md) by an LLM |
+| **Hypothesis crew** | what to try next, as tasks for the appliers | verdicts, diagnoses, the ledger | a decision, its tasks | one LLM |
+| **Option applier** | changes options at a generation's boundary, and checks they took | an options task | the change, confirmed | the league config, restarted with the existing commands |
+| **Reward shaper** | turns a high-level reward task ("weigh this shaper more", "reward getting closer to that goal") into code at the game's shaping extension point | a reward task | a code change, with its tests | an LLM |
+| **Shaper verifier** | lets a reward change through only if it keeps the rules | a code change | accepted, or rejected with the rule broken | fixed checks |
+| **Human** | answers questions, approves what only they decide | the note, the questions | answers | a person, async |
+
+**The shaper verifier's rules,** enforced on every reward change:
+- **Shaping is potential-based:** each shaper is a potential Φ of the state, paid as γΦ(after) − Φ(before), with Φ = 0 wherever a stretch of play ends (the game's end, and any restart the game declares). So shaping can't change which strategy is best.
+- **The outcome stays as it is,** and event rewards stay zero-sum between the sides.
+- **A lost game still totals negative for its loser,** whatever the shaping pays.
+- **Tests exist and pass:** each new or changed shaper has a test that exercises it against these rules (its potential's range, its sum over a played game), alongside the repository's lint and tests.
 
 **League.** Trains a generation (a warm-up first when a league starts or a network's shape changes), then stops. Where and how it runs (one CPU, one machine, a cluster of GPUs) is hidden behind one interface: start a generation with options, its status, stop.
 
-**Evaluate: the core of the feedback loop.** Every decision rests on whether a player got better.
+**Evaluator: the core of the feedback loop.** Every decision rests on whether a player got better.
 - **Better than whom:** each side's incumbent (its current best, the deployment pick) against each candidate the generation made.
 - **On what:** each side's fixed opponents, which never change, so strength sits on one scale across generations; then the incumbent and the league's current Nash mix.
 - **The score and the rule:** the worst case over those opponents; a candidate replaces the incumbent when its score is higher by more than two standard errors, on the same opponents and seeds.
 - **Efficiently:** games are played until the answer is clear, by a sequential test (SPRT), so a clear answer costs few games.
 - **Its output:** a verdict per side (better, level or worse, with its margin), and strength gained per hour of compute.
 
-**Report.** The league posts what happens to it: league started, warm-up done, run started (with its settings), run evaluated, run done, matches done, generation done (with the summary's verdict), stalled, crashed, budget spent.
+**Reporter.** The league posts what happens to it: league started, warm-up done, run started (with its settings), run evaluated, run done, matches done, generation done (with the summary's verdict), stalled, crashed, budget spent.
 
 **Consultant.** Answers questions such as "a side's main's win rate against the other side's mix, by generation", "who is in each mix now", "which runs ended above their start beyond noise". First as fixed queries over the league's stores; an LLM in front composes them for free questions.
 
-**Diagnose.** The run diagnostics, the probes (can a fresh critic predict the outcome from a position; how close is a copy to its teacher), and the patterns of [Reading a league](diagnostics.md), "From readings to levers", as rules that name the hypothesis families they point to.
+**Diagnostician.** The run diagnostics, the probes (can a fresh critic predict the outcome from a position; how close is a copy to its teacher), and the patterns of [Reading a league](diagnostics.md), "From readings to levers", as rules that name the hypothesis families they point to.
 
-**Hypothesis.** After each evaluation and diagnosis: carry on unchanged (most turns), change something (with the readings that would confirm it and a give-up rule), measure first (a probe instead of days of training), branch (with spare capacity), stop a line, or ask the human while carrying on with a safe default. One LLM, a crew or a human: an implementation detail.
+**Hypothesis crew.** After each evaluation and diagnosis: carry on unchanged (most turns), change something (with the readings that would confirm it and a give-up rule), measure first (a probe instead of days of training), branch (with spare capacity), stop a line, or ask the human while carrying on with a safe default. One LLM, a crew or a human: an implementation detail.
 
 | Family | Levers | Readings that point to it | Cheap test first |
 |---|---|---|---|
@@ -121,7 +134,7 @@ One turn of the loop is one generation. The components talk through a channel ra
 
 What makes an experiment efficient, in order: a probe before a run; one change at a time unless two attack the same cause; ranked by expected gain against hours; resume from checkpoints; stop by the give-up rule written before it started.
 
-**Apply.** Options (config keys) at a generation's boundary, then checked in the next run's log. Code changes at the extension points the human defined (a new shaper or event reward in the game's package, a network in the network registry), applied when they pass the automatic gates: lint, the tests, and the game validator (rewards zero-sum, shaping potential-based, a lost game totals negative). Everything else goes to the human: the method, the rules, a new league from scratch, a larger budget.
+**Applying.** Options go through the option applier, at a generation's boundary, then checked in the next run's log. Reward changes go through the reward shaper and the shaper verifier. Other code at an extension point the human defined (a network in the network registry) passes the same kind of gate: lint, the tests, and the game validator. Everything else goes to the human: the method, the rules, a new league from scratch, a larger budget.
 
 **The channel and the ledger.** The channel is an append-only log of typed messages, kept with the league. The ledger is one record per decision: hypothesis, change, commit, readings expected and obtained, verdict, compute spent, whether provisional. Read before every decision, it stops the system repeating itself and lets a new session take over.
 

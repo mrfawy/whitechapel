@@ -5,6 +5,18 @@ from whitechapel.core.option import option
 from whitechapel.research.contracts.unit_kind import UnitKind
 
 RESEARCH = Path("training") / "research"  # every study's folder, under the working directory
+LEAGUE = "packages/train/src/whitechapel/train/league/"
+# the evaluation: the league's verdict per generation (pool_judge.py, its games and its records), the
+# fixed pool's strength, and the engine every evaluation game is played by (train/matches/)
+EVALUATION = (
+    f"{LEAGUE}progress.py",
+    f"{LEAGUE}match_totals.py",
+    f"{LEAGUE}pool_judge.py",
+    f"{LEAGUE}pool_games.py",
+    f"{LEAGUE}pool_verdict_records.py",
+    f"{LEAGUE}models/pool_verdict.py",
+    "packages/train/src/whitechapel/train/matches/",
+)
 
 
 @dataclass(frozen=True)
@@ -29,15 +41,16 @@ class ResearchConfig:
         default=(
             "packages/core/",
             "packages/research/",
-            "packages/train/src/whitechapel/train/league/progress.py",
-            "packages/train/src/whitechapel/train/league/match_totals.py",
+            *EVALUATION,
             "Makefile",
         ),
         helpText="paths no change may touch: the evaluation and the research system, and the game's rules "
         "(the study's config adds the game's own paths)",
     )
     fixedKeys: tuple[str, ...] = option(
-        default=("pool", "benchmark"), helpText="keys of the league config's tables no change may touch"
+        default=("pool", "benchmark", "pool-batch", "pool-margin", "pool-cap"),
+        helpText="keys of the league config no change may touch: the fixed opponents, the benchmarks and how "
+        "each generation is judged",
     )
     shapingPaths: tuple[str, ...] = option(
         default=(), helpText="where the game's rewards are (its config's): a change there needs a test of its own"
@@ -49,12 +62,6 @@ class ResearchConfig:
     gateMinutes: float = option(default=90.0, helpText="how long the gate's commands may take")
     agentCommand: str = option(default="claude", helpText="the agents' command line (a model with tool use)")
     diagnosisWorkers: int = option(default=4, helpText="worker processes for the runs' diagnoses")
-    evaluationBatch: int = option(default=40, helpText="games each player plays a batch of the evaluation")
-    evaluationMargin: float = option(
-        default=0.05, helpText="the evaluation calls it level once its noise is below this, with no difference beyond"
-    )
-    evaluationMaxPairs: int = option(default=400, helpText="the most games each player plays in an evaluation")
-    evaluationWorkers: int = option(default=4, helpText="worker processes for the evaluation's games")
 
     @property
     def folder(self) -> Path:

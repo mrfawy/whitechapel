@@ -3,20 +3,23 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from whitechapel.train.diagnostics.policy_probe import PolicyProbe
+from whitechapel.train.diagnostics.run_verdict import RunVerdict
 from whitechapel.train.diagnostics.training_curves import TrainingCurves
 
 
 @dataclass(frozen=True)
 class RunDiagnosis:
-    """What a league's training run did (doc/stalled-learning.md): its own
-    record, early against late (TrainingCurves), and how its end network plays
-    next to its start network (PolicyProbe). Saved beside the run's checkpoints
+    """What a league's training run did (doc/diagnostics.md): its verdict (its
+    end network against its start network, RunVerdict), its own record, early
+    against late (TrainingCurves), and how its end network plays next to its
+    start network (PolicyProbe). Saved beside the run's checkpoints
     (diagnosis.json), so a run is diagnosed once."""
 
     run: str
     population: str
     role: str
     generation: int
+    verdict: RunVerdict
     curves: TrainingCurves
     probe: PolicyProbe
 
@@ -32,6 +35,7 @@ class RunDiagnosis:
             record["population"],
             record["role"],
             record["generation"],
+            RunVerdict(**record["verdict"]),
             TrainingCurves(**curves),
             PolicyProbe(**record["probe"]),
         )

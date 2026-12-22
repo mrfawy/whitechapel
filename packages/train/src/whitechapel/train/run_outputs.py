@@ -43,16 +43,19 @@ class RunOutputs:
     def recordBaseline(self, bar: PassBar) -> None:
         self.writer.add_scalar(f"eval/random_{rateKey(bar.metric)}", bar.baseline, 0)
 
-    def save(self, fileName: str, learner: Learner, evaluation: EvaluationTracker) -> None:
-        """The learner's networks as a checkpoint, with the run's record in its meta."""
+    def save(self, fileName: str, learner: Learner, evaluation: EvaluationTracker | None) -> None:
+        """The learner's networks as a checkpoint, with the run's record in its
+        meta: its last evaluation's decisions and rate (a run without
+        evaluations: its budget, and no rate)."""
         config = self.request.config
         meta = {
             "run": self.runId,
-            "decisions": evaluation.decisions,
-            rateKey(config.metric): evaluation.lastRate,
+            "decisions": evaluation.decisions if evaluation is not None else config.decisions,
             "metric": config.metric,
             "opponent": config.opponentLabel,
             "init": config.init,
             "config": config.record(),
         }
+        if evaluation is not None:
+            meta[rateKey(config.metric)] = evaluation.lastRate
         Checkpoint.of(config.population, self.network, learner.actor, learner.critic, meta).save(self.folder / fileName)

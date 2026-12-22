@@ -19,6 +19,7 @@ from whitechapel.agents.paths import portable
 from whitechapel.core.testing.present import present
 from whitechapel.toy.toy import CHASERS, RUNNERS
 from whitechapel.toy.toy_side import ToySide
+from whitechapel.train.league import match_seeds
 from whitechapel.train.league.models import Milestone, PlayerKind
 from whitechapel.train.matches import matches
 from whitechapel.train.population_roles import PopulationRoles
@@ -51,7 +52,7 @@ def test_a_pool_refuses_a_name_nothing_registered_and_a_checkpoint_of_the_other_
 
 
 def test_bootstrap_plays_every_pair_once_and_solves(tmp_path):
-    lg = newLeague(tmp_path, evalGames=10)
+    lg = newLeague(tmp_path)
     lg.bootstrap()
     r = lg.registry
     runners, chasers = r.players.all(RUNNERS), r.players.all(CHASERS)
@@ -64,6 +65,27 @@ def test_bootstrap_plays_every_pair_once_and_solves(tmp_path):
     assert weightsNow(r, CHASERS) == pytest.approx({"greedy": 0.7, "random": 0.3, "tracker": 0.0})
     assert {p.name: p.rating for p in runners} == pytest.approx({"greedy": 0.48, "random": 0.48})
     assert {p.name: p.rating for p in chasers} == pytest.approx({"greedy": 0.52, "random": 0.52, "tracker": 0.0})
+
+
+def test_a_cell_plays_a_batch_at_a_time_until_its_win_rate_is_precise(tmp_path):
+    lg = newLeague(tmp_path, cellBatch=10, cellPrecision=0.22, cellCap=40)
+    lg.bootstrap()
+    r = lg.registry
+    games = {(m.firstId, m.secondId): [] for m in r.matches.all()}
+    for m in r.matches.all():
+        games[(m.firstId, m.secondId)].append((m.seed - match_seeds.matchSeed(m.firstId, m.secondId), m.games))
+    names = {p.id: p.name for p in r.players.all()}
+    played = {(names[first], names[second]): batches for (first, second), batches in games.items()}
+    # the pennies table: a lopsided pair (90%, or the tracker that never catches) is precise after a batch,
+    # a closer one plays another, going on from its seeds
+    assert played == {
+        ("greedy", "random"): [(0, 10)],
+        ("greedy", "greedy"): [(0, 10), (10, 10)],
+        ("greedy", "tracker"): [(0, 10)],
+        ("random", "random"): [(0, 10), (10, 10)],
+        ("random", "greedy"): [(0, 10), (10, 10)],
+        ("random", "tracker"): [(0, 10)],
+    }
 
 
 def test_bootstrap_copies_the_imports_into_the_league_with_their_population_and_name(tmp_path):
@@ -99,7 +121,7 @@ def test_bootstrap_twice_does_nothing(tmp_path):
 
 
 def test_bootstrap_resumes_after_a_crashed_match(tmp_path):
-    crashing = FakeMatches(penniesScore, failAt=lambda runner, chaser, played: played == 4)
+    crashing = FakeMatches(penniesScore, failAt=lambda job, played: played == 4)
     lg = newLeague(tmp_path, play=crashing)
     with pytest.raises(RuntimeError, match="match crashed"):
         lg.bootstrap()

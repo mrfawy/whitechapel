@@ -1,10 +1,12 @@
 import logging
 import time
+from pathlib import Path
 
 from whitechapel.core.metrics import rateKey
 from whitechapel.train.env_tallies import EnvTallies
 from whitechapel.train.learner_tally import LearnerTally
 from whitechapel.train.pass_bar import PassBar
+from whitechapel.train.run_evaluation import RunEvaluation
 from whitechapel.train.scalar_writer import ScalarWriter
 
 log = logging.getLogger(__name__)
@@ -21,9 +23,7 @@ class EvaluationTracker:
     rate)."""
 
     def __init__(self, testEnvs: EnvTallies, writer: ScalarWriter, bar: PassBar):
-        self.testEnvs, self.writer = testEnvs, writer
-        self.metric = bar.metric
-        self.baseline, self.passAt = bar.baseline, bar.passAt
+        self.testEnvs, self.writer, self.bar = testEnvs, writer, bar
         self.decisions = 0  # the learner's decisions so far
         self.lastRate = 0.0
         self.curve: list[tuple[int, float]] = []
@@ -35,11 +35,20 @@ class EvaluationTracker:
 
     def evaluate(self, stats: object) -> float:
         tally = sum(self.testEnvs.get_env_attr("tally"), LearnerTally())
-        self.lastRate = tally.rate(self.metric)
-        self.writer.add_scalar(f"eval/{rateKey(self.metric)}", self.lastRate, self.decisions)
+        self.lastRate = tally.rate(self.bar.metric)
+        self.writer.add_scalar(f"eval/{rateKey(self.bar.metric)}", self.lastRate, self.decisions)
         self.curve.append((self.decisions, self.lastRate))
         log.info(
-            f"{self.decisions:>8} decisions  {time.time() - self.started:6.0f}s  {self.metric} rate "
-            f"{self.lastRate:.1%} (random {self.baseline:.1%}, pass at {self.passAt:.1%})"
+            f"{self.decisions:>8} decisions  {time.time() - self.started:6.0f}s  {self.bar.metric} rate "
+            f"{self.lastRate:.1%} (random {self.bar.baseline:.1%}, pass at {self.bar.passAt:.1%})"
         )
         return self.lastRate
+
+    def result(self, best: Path) -> RunEvaluation:
+        """The run's evaluations once it ends, `best` its best evaluation's checkpoint."""
+        bestRate = max((rate for _, rate in self.curve), default=0.0)
+        log.info(
+            f"{'PASS' if self.bar.passed(bestRate) else 'FAIL'}: best {self.bar.metric} rate {bestRate:.1%}, "
+            f"pass at {self.bar.passAt:.1%} (random {self.bar.baseline:.1%})"
+        )
+        return RunEvaluation(best, bestRate, self.bar.baseline, self.bar.passAt, self.lastRate, tuple(self.curve))

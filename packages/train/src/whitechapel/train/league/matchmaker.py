@@ -5,104 +5,94 @@ from whitechapel.core.metrics import WIN
 from whitechapel.core.population import Population, population, populationsOf
 from whitechapel.train.league import match_seeds
 from whitechapel.train.league.benchmark_result import BenchmarkResult
+from whitechapel.train.league.benchmark_totals import BenchmarkTotals
 from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.match_result import MatchResult
 from whitechapel.train.league.match_totals import MatchTotals
 from whitechapel.train.league.mixes import inMix
-from whitechapel.train.league.models import Player, Role
-from whitechapel.train.league.progress import pool
+from whitechapel.train.league.models import Player
 from whitechapel.train.league.registry import Registry
+from whitechapel.train.matches.game_cell import GameCell
+from whitechapel.train.matches.kept_games import KeptGames
 from whitechapel.train.matches.match_job import MatchJob, seated, seatings, shareOf
 from whitechapel.train.matches.match_player import MatchPlayer
-from whitechapel.train.tally import Tally
+from whitechapel.train.matches.precision_rule import PrecisionRule
+from whitechapel.train.matches.shared_games import SharedGames, decided
 
 log = logging.getLogger(__name__)
 
 
 class Matchmaker:
     """A league's evaluation matches (doc/rl-review.md R6.3), each recorded as
-    soon as it's played, so an interrupted round plays only what's left: a match
-    for every pair that hasn't met, more games where the equilibrium and the
-    progress plots need them, the benchmarks', and a learner's probes.
+    soon as it's played, so an interrupted round plays only what's left. None
+    has a fixed count: a pair plays a batch at a time until its win rate is
+    precise enough, or a cap (the precision rule, train/matches/precision_rule.py):
+    every pair for its cell of the table, a pair in the Nash mix to a tighter
+    precision, each benchmark against each opponent, a main exploiter's probes
+    and checks.
 
     A pair is two players who play each other: one of each population in an
     asymmetric game, two of its one population in a symmetric game. Its games
     are seated as `seatings` says: an asymmetric pair one way, a symmetric pair
-    both ways round on the same seeds, its games split between them."""
+    both ways round on the same seeds, each batch split between them."""
 
     def __init__(self, config: LeagueConfig, registry: Registry, game: Game, playMatches: MatchPlayer):
         self.config, self.registry, self.game, self.playMatches = config, registry, game, playMatches
         self.populations = populationsOf(game)
 
-    def playMissing(self) -> None:
-        """A match for every active pair that hasn't met, played in parallel."""
-        totals = MatchTotals(self.registry.matches.all())
+    def playCells(self) -> None:
+        """Every active pair until its cell of the table is precise enough (a
+        new pair plays its first games here), continuing the pair's seeds."""
         active = {p.name: self.registry.players.all(p) for p in self.populations}
-        unmet = [(a, b) for a, b in self._pairs(active) if not totals.record(a.id, b.id).games]
-        self._topUp(unmet, self.config.evalGames, "pairs that haven't met")
+        self._measure(self._pairs(active), self.config.cellRule, "the table's cells")
 
     def playSupport(self, equilibrium: Equilibrium) -> None:
-        """More games for every pair of players in the Nash mix, up to
-        `supportGames` each: the mix and the ratings are solved on those cells,
-        and a 20-game match leaves each of them ±20 points uncertain. The extra
-        games continue the pair's seeds. (A generation resumed in the middle of
-        this tops up from the table as it then stands.)"""
+        """More games for every pair of players in the Nash mix, until the
+        tighter precision of the support: the mix and the ratings are solved on
+        those cells. The games continue the pair's seeds. (A generation resumed
+        in the middle of this goes on from the table as it then stands.)"""
         support = {
             p.name: [q for q in self.registry.players.all(p) if inMix(equilibrium.weights[p.name].get(q.id, 0.0))]
             for p in self.populations
         }
-        self._topUp(self._pairs(support), self.config.supportGames, "pairs in the Nash mix")
-
-    def playPool(self) -> None:
-        """More games for every active main against each player of its fixed pool
-        (its opponents' pool), up to `poolGames` each: its strength, the progress
-        plots' main line, is measured on them."""
-        pairs = []
-        for players in self.populations:
-            fixed = pool(self.game, self.registry, players)
-            for main in self.registry.players.all(players):
-                if main.role == Role.main:
-                    pairs += [(main, o) for o in fixed]
-        self._topUp(pairs, self.config.poolGames, "mains against their fixed pool")
+        self._measure(self._pairs(support), self.config.supportRule, "pairs in the Nash mix")
 
     def playBenchmarks(self) -> None:
-        """Each population's benchmark against every active opponent it hasn't
-        met, `poolGames` games each, recorded as each is played: its rate against
-        any generation's Nash mix comes from these."""
-        if self.config.poolGames <= 0:
-            return
+        """Each population's benchmark against every active opponent, until its
+        rate against each is as precise as the support's, recorded as each match
+        is played: its rate against any generation's Nash mix comes from these."""
         for players in self.populations:
             name = self.config.of(players).benchmark
-            if name is None:
-                continue
-            jobs = self._benchmarkJobs(players, name)
-            if jobs:
-                log.info(f"the {players.name} benchmark {name}: {len(jobs)} matches against its opponents")
-            for job, res in self.playMatches(self.game, list(jobs), self.config.envs):
-                opponent, first = jobs[job]
-                wins = res.winsOf(self.game.sides[0 if first else 1])
-                result = BenchmarkResult(players, name, opponent.id, res.games, wins, job.seed, first)
-                self.registry.benchmarks.add(result)
-                log.info(f"  {name} vs {opponent.name}: won {wins}/{res.games}")
+            if name is not None:
+                self._measureBenchmark(players, name)
 
     def probes(self, generation: int, players: Population, spec: str, opponents: list[Player]) -> dict[int, float]:
         """The win rates of the population's network `spec` against league
-        players, by player id, over an evaluation match each (played in parallel)."""
-        jobs: dict[MatchJob, tuple[int, bool]] = {}
-        ways = seatings(self.game, players)
-        for o in opponents:
-            seed = match_seeds.probeSeed(generation, o.id)
-            for i, first in enumerate(ways):
-                games = shareOf(self.config.evalGames, len(ways), i)
-                jobs[MatchJob(*seated(spec, o.spec, mineFirst=first), games, seed)] = (o.id, first)
-        played: dict[int, Tally] = {}
-        mine: dict[int, float] = {}
+        players, by player id, each until it is as precise as a cell of the
+        table (the probes against several opponents played together)."""
+        tests = [self._probe(generation, players, spec, o) for o in opponents]
+        answers = decided(KeptGames(self.game, self.playMatches, self.config.envs), tests, self.config.cellRule)
+        return {o.id: answer.candidate.rate for o, answer in zip(opponents, answers, strict=True)}
+
+    def _probe(self, generation: int, players: Population, spec: str, opponent: Player) -> SharedGames:
+        """A probe's games against one opponent: from each seating, on the same seeds."""
+        seed = match_seeds.probeSeed(generation, opponent.id)
+        cells = [GameCell(opponent.spec, first, 1.0, seed) for first in seatings(self.game, players)]
+        return SharedGames((spec,), tuple(cells))
+
+    def play(self, jobs: dict[MatchJob, tuple[Player, Player]]) -> None:
+        """Play the matches in parallel (each job's players in seat order),
+        recording each as soon as it's played, with the games that met the game's
+        own metric (its first after "win"; none if it has none: the registry
+        keeps one count)."""
+        metric = next((m for m in self.game.metrics if m != WIN), None)
         for job, res in self.playMatches(self.game, list(jobs), self.config.envs):
-            opponentId, first = jobs[job]
-            played[opponentId] = played.get(opponentId, Tally()) + res
-            mine[opponentId] = mine.get(opponentId, 0.0) + res.winsOf(self.game.sides[0 if first else 1])
-        return {opponentId: mine[opponentId] / tally.games for opponentId, tally in played.items()}
+            first, second = jobs[job]
+            wins, hits = res.winsOf(self.game.sides[0]), res.hits.get(metric, 0) if metric is not None else 0
+            self.registry.matches.add(MatchResult(first.id, second.id, res.games, wins, hits, job.seed))
+            met = f", {hits} {metric}" if metric is not None else ""
+            log.info(f"  {first.name} vs {second.name}: the first seat won {wins}/{res.games}{met}")
 
     def _pairs(self, players: dict[str, list[Player]]) -> list[tuple[Player, Player]]:
         """Every pair of these players (by population name) who play each other, once."""
@@ -112,48 +102,56 @@ class Matchmaker:
             return [(a, b) for i, a in enumerate(mine) for b in mine[i + 1 :]]
         return [(a, b) for a in mine for b in theirs]
 
-    def _benchmarkJobs(self, players: Population, name: str) -> dict[MatchJob, tuple[Player, bool]]:
-        """The benchmark's matches against its opponents' active players, for the seatings not played yet."""
-        met = {(m.opponentId, m.benchmarkFirst) for m in self.registry.benchmarks.of(players, name)}
-        ways = seatings(self.game, players)
-        jobs = {}
-        for o in self.registry.players.all(players.opponents(self.game)):
-            seed = match_seeds.benchmarkSeed(o.id)
-            for i, first in enumerate(ways):
-                if (o.id, first) not in met:
-                    games = shareOf(self.config.poolGames, len(ways), i)
-                    jobs[MatchJob(*seated(name, o.spec, mineFirst=first), games, seed)] = (o, first)
-        return jobs
+    def _measure(self, pairs: list[tuple[Player, Player]], rule: PrecisionRule, what: str) -> None:
+        """Play the pairs a batch at a time until each is precise by `rule`."""
+        while jobs := self._nextBatch(pairs, rule):
+            log.info(f"{len(jobs)} matches for {what}")
+            self.play(jobs)
 
-    def _topUp(self, pairs: list[tuple[Player, Player]], games: int, what: str) -> None:
-        """Play each pair up to `games` games in all, each seating its share,
-        continuing the pair's seeds."""
+    def _nextBatch(
+        self, pairs: list[tuple[Player, Player]], rule: PrecisionRule
+    ) -> dict[MatchJob, tuple[Player, Player]]:
+        """Each pair's next batch, none for a pair already precise: each seating
+        its share, going on from that seating's games."""
         totals = MatchTotals(self.registry.matches.all())
         jobs = {}
         for one, other in pairs:
+            games = rule.more(totals.record(one.id, other.id))
             ways = seatings(self.game, population(self.game, one.population))
             seed = match_seeds.matchSeed(one.id, other.id)
             for i, first in enumerate(ways):
                 firstPlayer, secondPlayer = seated(one, other, mineFirst=first)
-                done = totals.pairs.get((firstPlayer.id, secondPlayer.id), (0, 0.0))[0]
                 share = shareOf(games, len(ways), i)
-                if done < share:
-                    jobs[MatchJob(firstPlayer.spec, secondPlayer.spec, share - done, seed + done)] = (
+                done = totals.pairs.get((firstPlayer.id, secondPlayer.id), (0, 0.0))[0]
+                if share:
+                    jobs[MatchJob(firstPlayer.spec, secondPlayer.spec, share, seed + done)] = (
                         firstPlayer,
                         secondPlayer,
                     )
-        if jobs:
-            log.info(f"{len(jobs)} matches for the {what}")
-        self._record(jobs)
+        return jobs
 
-    def _record(self, jobs: dict[MatchJob, tuple[Player, Player]]) -> None:
-        """Play the matches in parallel, recording each as soon as it's played,
-        with the games that met the game's own metric (its first after "win";
-        none if it has none: the registry keeps one count)."""
-        metric = next((m for m in self.game.metrics if m != WIN), None)
-        for job, res in self.playMatches(self.game, list(jobs), self.config.envs):
-            first, second = jobs[job]
-            wins, hits = res.winsOf(self.game.sides[0]), res.hits.get(metric, 0) if metric is not None else 0
-            self.registry.matches.add(MatchResult(first.id, second.id, res.games, wins, hits, job.seed))
-            met = f", {hits} {metric}" if metric is not None else ""
-            log.info(f"  {first.name} vs {second.name}: the first seat won {wins}/{res.games}{met}")
+    def _measureBenchmark(self, players: Population, name: str) -> None:
+        """The population's benchmark against its opponents' active players, a
+        batch at a time until each rate is precise by the support's rule."""
+        while jobs := self._benchmarkBatch(players, name):
+            log.info(f"the {players.name} benchmark {name}: {len(jobs)} matches against its opponents")
+            for job, res in self.playMatches(self.game, list(jobs), self.config.envs):
+                opponent, first = jobs[job]
+                wins = res.winsOf(self.game.sides[0 if first else 1])
+                result = BenchmarkResult(players, name, opponent.id, res.games, wins, job.seed, first)
+                self.registry.benchmarks.add(result)
+                log.info(f"  {name} vs {opponent.name}: won {wins}/{res.games}")
+
+    def _benchmarkBatch(self, players: Population, name: str) -> dict[MatchJob, tuple[Player, bool]]:
+        """The benchmark's next batch against each opponent not yet precise."""
+        totals = BenchmarkTotals(self.registry.benchmarks.of(players, name))
+        ways = seatings(self.game, players)
+        jobs = {}
+        for o in self.registry.players.all(players.opponents(self.game)):
+            games = self.config.supportRule.more(totals.record(o.id))
+            for i, first in enumerate(ways):
+                share = shareOf(games, len(ways), i)
+                if share:
+                    seed = match_seeds.benchmarkSeed(o.id) + totals.played(o.id, benchmarkFirst=first)
+                    jobs[MatchJob(*seated(name, o.spec, mineFirst=first), share, seed)] = (o, first)
+        return jobs

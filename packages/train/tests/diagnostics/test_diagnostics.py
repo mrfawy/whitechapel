@@ -9,20 +9,19 @@ from whitechapel.toy.toy import CHASERS, CONNECT_FOUR, GAME, PLAYERS, RUNNERS
 from whitechapel.train.diagnostics.probe_job import ProbeJob
 from whitechapel.train.diagnostics.run_diagnosis import RunDiagnosis
 from whitechapel.train.diagnostics.run_probe import probe
-from whitechapel.train.diagnostics.training_curves import ENTROPY, EVALUATIONS, TrainingCurves
+from whitechapel.train.diagnostics.run_verdict import RunVerdict
+from whitechapel.train.diagnostics.training_curves import ENTROPY, TrainingCurves
 
 
-def test_a_runs_curves_are_its_first_and_last_quarter_and_its_first_and_last_evaluation(tmp_path):
+def test_a_runs_curves_are_its_first_and_last_quarter(tmp_path):
     writer = SummaryWriter(str(tmp_path / "run"))
     for step, value in enumerate([1.0, 1.0, 0.8, 0.8, 0.6, 0.6, 0.5, 0.5]):
         writer.add_scalar(ENTROPY, value, step)
-    writer.add_scalar(EVALUATIONS, 0.3, 0)
-    writer.add_scalar(EVALUATIONS, 0.6, 8)
     writer.close()
     curves = TrainingCurves.read(tmp_path / "run")
-    assert curves.entropy == pytest.approx((1.0, 0.5)) and curves.evaluations == pytest.approx((0.3, 0.6))
+    assert curves.entropy == pytest.approx((1.0, 0.5))
     assert curves.criticLoss is None and curves.returns is None  # not logged
-    assert TrainingCurves.read(tmp_path / "nothing") == TrainingCurves(None, None, None, None)
+    assert TrainingCurves.read(tmp_path / "nothing") == TrainingCurves(None, None, None)
 
 
 def test_a_run_that_didnt_move_its_policy_shows_no_change(tmp_path):
@@ -50,7 +49,8 @@ def test_a_diagnosis_is_kept_and_read_back(tmp_path):
         CHASERS.name,
         "main",
         2,
-        TrainingCurves((0.9, 0.7), None, (0.1, 0.3), (0.4, 0.5)),
+        RunVerdict(0.4, 0.5, 0.08, "better", 120),
+        TrainingCurves((0.9, 0.7), None, (0.1, 0.3)),
         probe(GAME, ProbeJob(CHASERS, network, network, ("greedy",), (1.0,), 2, 3)),
     )
     diagnosis.save(tmp_path / "diagnosis.json")

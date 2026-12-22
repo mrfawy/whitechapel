@@ -22,14 +22,15 @@ TEST_SEED_OFFSET = 10_000  # the evaluation envs' seeds, apart from training's
 @dataclass(frozen=True)
 class Learner:
     """A training run's learner: its actor and critic, PPO over them, and the
-    collectors of its training and its evaluation envs."""
+    collectors of its training envs and its evaluation envs (none for a run
+    without evaluations: `evalEpisodes` 0)."""
 
     actor: nn.Module
     critic: nn.Module
     algorithm: PPO
     collector: Collector
-    testCollector: Collector
-    testEnvs: SubprocVectorEnv
+    testCollector: Collector | None
+    testEnvs: SubprocVectorEnv | None
 
     @classmethod
     def build(
@@ -59,8 +60,10 @@ class Learner:
         envs = vectorEnv(makeEnv, config.envs)
         resources.callback(envs.close)
         envs.seed(config.seed)
+        collector = Collector(algorithm, envs, VectorReplayBuffer(config.ppo.buffer, config.envs))
+        if not config.evalEpisodes:
+            return cls(actor, critic, algorithm, collector, None, None)
         testEnvs = vectorEnv(makeEnv, config.envs)
         resources.callback(testEnvs.close)
         testEnvs.seed(config.seed + TEST_SEED_OFFSET)
-        collector = Collector(algorithm, envs, VectorReplayBuffer(config.ppo.buffer, config.envs))
         return cls(actor, critic, algorithm, collector, Collector(algorithm, testEnvs), testEnvs)

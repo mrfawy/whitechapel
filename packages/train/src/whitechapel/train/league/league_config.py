@@ -5,6 +5,8 @@ from whitechapel.core.option import option
 from whitechapel.core.population import Population
 from whitechapel.train import paths
 from whitechapel.train.league.league_population import LeaguePopulation
+from whitechapel.train.matches.paired_rule import PairedRule
+from whitechapel.train.matches.precision_rule import PrecisionRule
 from whitechapel.train.population_roles import PopulationRoles
 from whitechapel.train.train_config import TrainConfig
 
@@ -20,24 +22,51 @@ class LeagueConfig:
         default="default", helpText="league name: its data is in training/leagues/<name>/ (unless `location`)"
     )
     location: Path | None = None
-    # a league run keeps its last network whatever its evaluations say, so they only measure it:
-    # by default once at the start and once at the end, on enough games to tell them apart
-    epoch: int = option(
-        default=0, helpText="decisions between a training run's own evaluations (0: only at its start and end)"
+    envs: int = option(
+        default=TrainConfig.envs, helpText="worker processes per training run, and for the league's games"
     )
-    envs: int = option(default=TrainConfig.envs, helpText="worker processes per training run")
     parallelRuns: int = option(default=2, helpText="training runs at a time (the two mains, then the exploiters)")
-    trainEval: int = option(default=100, helpText="games per evaluation inside a training run")
-    evalGames: int = option(default=20, helpText="games per evaluation match (the meta-game table)")
-    supportGames: int = option(
-        default=60,
-        helpText="games a pair plays in all once both players are in the Nash mix (the mix is solved on those pairs)",
+    # Every evaluation game is played until it has said enough, never a fixed count (train/matches/):
+    # the table's cells by the precision rule, a generation's and a run's verdicts by the paired rule.
+    cellBatch: int = option(
+        default=10, helpText="games a pair plays at a time (split between its seatings) until its win rate is precise"
     )
-    poolGames: int = option(
-        default=100,
-        helpText="games a main plays in all against each player of its fixed pool (its opponents' pool), "
-        "and its population's benchmark against each of its opponents",
+    cellPrecision: float = option(
+        default=0.22,
+        helpText="a pair plays until its win rate's noise (two standard errors) is within this: what 20 games gave "
+        "at even odds, so a pair that wins 1 game in 10 or fewer (or 9 or more) plays 10 games and any other 20; "
+        "also each main exploiter's probes and check",
     )
+    cellCap: int = option(
+        default=40, helpText="the most games a pair plays for its cell (more than the precision needs)"
+    )
+    supportPrecision: float = option(
+        default=0.13,
+        helpText="a pair of players both in the Nash mix plays on until its noise is within this (the mix and the "
+        "ratings are solved on those cells): what 60 games gave at even odds, so an even pair plays 60 games and a "
+        "lopsided one 20 to 50; also each benchmark against each of its opponents",
+    )
+    supportCap: int = option(default=100, helpText="the most games a pair in the Nash mix, or a benchmark's, plays")
+    poolBatch: int = option(
+        default=PairedRule.batch,
+        helpText="games each a batch of a generation's verdict: per population its new main and the best earlier "
+        "main against its fixed pool on the same games",
+    )
+    poolMargin: float = option(
+        default=PairedRule.margin,
+        helpText="the generation's verdict is level once its noise is below this with no difference beyond it "
+        "(the first generation's main, alone, plays until its noise is)",
+    )
+    poolCap: int = option(default=PairedRule.cap, helpText="the most games each of a generation's verdict")
+    runBatch: int = option(
+        default=PairedRule.batch,
+        helpText="games each a batch of a run's verdict: its end network against its start network on the same "
+        "games against its opponents",
+    )
+    runMargin: float = option(
+        default=PairedRule.margin, helpText="a run's verdict is level once its noise is below this with no difference"
+    )
+    runCap: int = option(default=PairedRule.cap, helpText="the most games each of a run's verdict")
     maxNetworks: int = option(
         default=20,
         helpText="networks kept per population (the pool, the latest main and each exploiter's latest snapshot "
@@ -79,6 +108,31 @@ class LeagueConfig:
     progressPlots: bool = option(
         default=True, helpText="draw the progress plots every generation: in TensorBoard, and the report in report/"
     )
+
+    @property
+    def cellRule(self) -> PrecisionRule:
+        """How long a pair plays for its cell of the table (and an exploiter's probe or check)."""
+        return PrecisionRule(self.cellBatch, self.cellPrecision, self.cellCap)
+
+    @property
+    def supportRule(self) -> PrecisionRule:
+        """How long a pair in the Nash mix (and a benchmark against an opponent) plays."""
+        return PrecisionRule(self.cellBatch, self.supportPrecision, self.supportCap)
+
+    @property
+    def poolRule(self) -> PairedRule:
+        """How long a generation's new main and the best earlier main play the fixed pool."""
+        return PairedRule(self.poolBatch, self.poolMargin, self.poolCap)
+
+    @property
+    def poolAloneRule(self) -> PrecisionRule:
+        """How long the first generation's main, with no earlier main, plays the fixed pool alone."""
+        return PrecisionRule(self.poolBatch, self.poolMargin, self.poolCap)
+
+    @property
+    def runRule(self) -> PairedRule:
+        """How long a run's end and start networks play its opponents."""
+        return PairedRule(self.runBatch, self.runMargin, self.runCap)
 
     def of(self, population: Population) -> LeaguePopulation:
         """The population's table (none given: the defaults)."""

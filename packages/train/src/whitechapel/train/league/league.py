@@ -20,9 +20,11 @@ from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.mixes import curriculumWeights, exploiterMix, inMix, mainMix, verificationWeights
 from whitechapel.train.league.models import BestResponse, Generation, Milestone, Player, PlayerKind, Role
 from whitechapel.train.league.opponent_mix import OpponentMix
+from whitechapel.train.league.pool_judge import PoolJudge
 from whitechapel.train.league.progress_plots import writeReport
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.roster import Roster
+from whitechapel.train.league.run_judge import RunJudge
 from whitechapel.train.league.standings import standings
 from whitechapel.train.policy_maker import PolicyMaker
 from whitechapel.train.train_config import TrainConfig
@@ -49,7 +51,9 @@ class League:
       2. mains: per population, the main continues from its latest snapshot (it
          never resets) against the opponents' current main, their start mix and the
          past mains and main exploiters it does worse against than against
-         the mix; both snapshots join, then play every opponent
+         the mix; both snapshots join; per population the generation's verdict
+         (PoolJudge: the new main against the best earlier main on the fixed
+         pool); then the new mains play every opponent
       3. main exploiters: per population, a probe against the opponents' new main,
          a run against it (with a curriculum of past mains while it
          struggles), and a check match: the snapshot joins once it has
@@ -57,24 +61,30 @@ class League:
          learner resets; otherwise it continues next generation
       4. league exploiters: per population, a run against the opponents' start mix;
          the snapshot joins, and the learner resets with `leagueResetChance`
-      5. every pair that hasn't met plays a match; prune each population towards
+      5. every pair plays until its cell is precise, the pairs in the Nash
+         mix to a tighter precision; prune each population towards
          `maxNetworks` networks (only those outside the Nash mix for
          `pruneAfter` generations, lowest rated first; never the pools,
          the latest main or either exploiter's latest snapshot); solve again
       6. each population's benchmark (its config's, measured against and never
-         a player) plays every opponent it hasn't met, `poolGames`
-         games each: the bounds plot's upper line, for every generation
+         a player) plays every opponent until its rate is as precise as the
+         support's: the bounds plot's upper line, for every generation
       7. the results so far: the deployment pick to deploy/ and, with
          `progressPlots`, the report (plots, summary and standings) to report/
     Each population has its own budgets, a main's and an exploiter's run: a
     population whose task is harder can get more, and a budget of 0 freezes it
-    (its runs happen and are evaluated as every run is, but its weights never
+    (its runs happen and are judged as every run is, but its weights never
     change). The runs of a step don't depend on each other, so they train side
     by side (`parallelRuns` at a time): the mains, then the exploiters, whose
-    probes come before their runs and check matches after.
+    probes come before their runs and check matches after. Every run, once
+    trained, gets its verdict (RunJudge: its end network against its start
+    network, on the same games against its opponents); the runs themselves
+    play no evaluation games.
     A snapshot is the network at the end of its training run. Every step is
-    recorded in the registry (each run, probe, check and reset decision), so
-    the league resumes after a crash and makes the same decisions.
+    recorded in the registry (each run, its opponents and verdict, probe,
+    check and reset decision, each verdict), so the league resumes after a
+    crash and makes the same decisions. No evaluation has a fixed number of
+    games: each plays until it has said enough (train/matches/).
 
     The league plays `game`: its first population is the table's rows and its
     whole game is every run's and match's episode. The registry is the caller's
@@ -91,6 +101,8 @@ class League:
         self.makePolicy: PolicyMaker = workers.makePolicy or functools.partial(agents.makePolicy, game)
         self.roster = Roster(config, registry, game, self.makePolicy)
         self.matchmaker = Matchmaker(config, registry, game, workers.playMatches)
+        self.poolJudge = PoolJudge(config, game, self.matchmaker)
+        self.runJudge = RunJudge(config, registry, game, workers.playMatches)
 
     def run(self, generations: int = 0):
         """Run `generations` generations (0: forever)."""
@@ -104,15 +116,15 @@ class League:
                 done += 1
 
     def bootstrap(self):
-        """Fill a new registry: each population's pool and a match between every pair.
+        """Fill a new registry: each population's pool and every pair's cell of the table.
         Resumable: an interrupted bootstrap adds what's missing and plays only
-        the pairs that haven't met. A started league keeps its population: a
+        the games still missing. A started league keeps its population: a
         pool changed later doesn't change it."""
         if self.registry.generations.passed(Milestone.bootstrapped):
             return
         self.roster.addPools()
-        log.info("bootstrap: a match between every pair of players who play each other")
-        self.matchmaker.playMissing()
+        log.info("bootstrap: every pair of players who play each other, until its cell is precise")
+        self.matchmaker.playCells()
         self.roster.solveAndStore()
         self.registry.generations.mark(Milestone.bootstrapped)
         log.info(standings(self.registry, self.populations))
@@ -123,15 +135,17 @@ class League:
         """One generation, from wherever an interrupted one stopped; its curves to `curves`."""
         generation = self.registry.generations.open()
         self._trainMains(generation)
+        for players in self.populations:
+            self.poolJudge.judge(generation.id, players)
         # the exploiters measure themselves against the new mains: their matches come first
-        self.matchmaker.playMissing()
+        self.matchmaker.playCells()
         roles = self._exploiterRoles()
         self._trainAll([self._exploiterJob(slot) for slot in self._untrained(generation, roles)])
+        self._judgeRuns(generation)
         for role in roles:
             for players in self.populations:
                 self._judge(LearnerSlot(generation.id, players, role))
-        self.matchmaker.playMissing()
-        self.matchmaker.playPool()
+        self.matchmaker.playCells()
         self.matchmaker.playSupport(self.roster.solveAndStore())
         for players in self.populations:
             self.roster.prune(players, self.roster.solveAndStore(), generation.id)
@@ -143,8 +157,16 @@ class League:
         generation started with (even after a crash)."""
         startMix = self.roster.startMix(generation.id)
         self._trainAll([self._mainJob(slot, startMix) for slot in self._untrained(generation, [Role.main])])
+        self._judgeRuns(generation)
         for players in self.populations:
             self.roster.join(LearnerSlot(generation.id, players, Role.main))
+
+    def _judgeRuns(self, generation: Generation):
+        """Every finished run of the generation without a verdict gets one
+        (also those a crash left unjudged)."""
+        for response in self.registry.generations.responses():
+            if response.generationId == generation.id:
+                self.runJudge.judge(response)
 
     def _exploiterRoles(self) -> list[Role]:
         """The exploiters the config turns on."""
@@ -338,7 +360,10 @@ class League:
             f"against " + ", ".join(f"{o.name} {mix.weights[o.id]:.0%}" for o in mix.members())
         )
         return self.registry.generations.startRun(
-            LearnerSlot(slot.generation, slot.population, slot.role), parent.id if parent else None, init
+            LearnerSlot(slot.generation, slot.population, slot.role),
+            parent.id if parent else None,
+            init,
+            {o.id: mix.weights[o.id] for o in mix.members()},
         )
 
     def _job(self, response: BestResponse, mix: OpponentMix, against: str) -> LeagueRunJob:
@@ -357,23 +382,20 @@ class League:
         )
 
     def _trainAll(self, jobs: list[LeagueRunJob]):
-        """Train the runs side by side, recording each as it finishes."""
+        """Train the runs side by side, recording each as it finishes: its
+        snapshot is the network at the end of the run (the run evaluates
+        nothing itself: its verdict comes after, RunJudge)."""
         trained = parallel_runs.trainJobs(self.game, jobs, self.config.parallelRuns, self.trainer, self.makePolicy)
         for job, result in trained:
-            # the snapshot is the network at the end of the run: the run's "best"
-            # checkpoint can be its untrained start (the first evaluation), and the
-            # best of several noisy evaluations favours a lucky one
-            self.registry.generations.finishRun(
-                job.responseId, FinishedRun(result.run, portable(result.last), result.lastRate, result.randomRate)
-            )
+            self.registry.generations.finishRun(job.responseId, FinishedRun(result.run, portable(result.last)))
             log.info(
-                f"generation {job.generation}: {job.config.population.name} {job.role.value} {result.run}: "
-                f"{result.lastRate:.0%} against its opponents at the end (best {result.bestRate:.0%}, "
-                f"random {result.randomRate:.0%})"
+                f"generation {job.generation}: {job.config.population.name} {job.role.value} {result.run} trained "
+                f"({result.seconds / 60:.0f} minutes)"
             )
 
     def _trainConfig(self, slot: LearnerSlot, init: str, against: str) -> TrainConfig:
-        """A league run: whole games, the whole budget (a main's own), from `init`."""
+        """A league run: whole games, the whole budget (a main's own), from
+        `init`, with no evaluation of its own (the league judges it after)."""
         c = self.config
         seed = c.seed + 6 * slot.generation + 2 * list(Role).index(slot.role) + self._populationIndex(slot.population)
         table = c.of(slot.population)
@@ -384,9 +406,9 @@ class League:
             episode=self.game.episodes[-1],
             fullBudget=True,
             decisions=budget,
-            epoch=budget if c.epoch <= 0 else min(c.epoch, budget),
+            epoch=budget,
             envs=c.envs,
-            evalEpisodes=c.trainEval,
+            evalEpisodes=0,
             seed=seed,
             rewards=self.game.defaultRewards(),  # on the run's record
             init=init,

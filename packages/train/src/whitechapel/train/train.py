@@ -10,7 +10,9 @@ bots by name, or a checkpoint), made for the other seat, and stays frozen. The
 game's env runs what the learner's observation and the opponent read, and no
 more (Whitechapel's police belief: ~12x slower).
 
-Pass check, on `--metric` (the learner's win rate, or one of the game's own rates):
+Pass check, on `--metric` (the learner's win rate, or one of the game's own rates),
+over `--eval-episodes` games an evaluation (0: no evaluations, no pass check: the
+run trains its whole budget, as a league's runs do, which the league judges itself):
   default     beat a random learner of the same side, against the same
               opponent, by `--target` points
   --pass-at   reach an absolute rate instead (e.g. a scripted bot's rate)
@@ -34,6 +36,7 @@ from contextlib import ExitStack
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import torch
 from tianshou.trainer import OnPolicyTrainerParams
@@ -149,9 +152,9 @@ def startCheckpoint(config: TrainConfig) -> Checkpoint | None:
 
 
 def run(request: TrainRequest) -> TrainResult:
-    """Train `config.population` against the request's frozen opponents; returns the
-    run's checkpoints and rates. Every env, worker and writer it opens is
-    closed when it ends, also on an error."""
+    """Train `config.population` against the request's frozen opponents; returns
+    the run's checkpoints and, unless its `evalEpisodes` is 0, its evaluations.
+    Every env, worker and writer it opens is closed when it ends, also on an error."""
     started = time.time()
     config = request.config
     episode = _checkedEpisode(request.game, config)
@@ -160,31 +163,17 @@ def run(request: TrainRequest) -> TrainResult:
     settings = EnvSettings(episode, config.fixedSeed, config.rewards)
     makeEnv = envFactory(request.game, config.population, request.opponents, settings)
     torch.manual_seed(config.seed)
-    bar = _passBar(makeEnv, request, episode)
+    bar = _passBar(makeEnv, request, episode) if config.evalEpisodes else None
     with ExitStack() as resources:
         learner = Learner.build(resources, makeEnv, request, network, init)
         runId = (request.runPrefix + "-" if request.runPrefix else "") + runName(config, network, episode)
         outputs = RunOutputs.open(resources, request, network, runId)
-        outputs.recordBaseline(bar)
-        evaluation = EvaluationTracker(learner.testEnvs, outputs.writer, bar)
-        bestRate = learner.algorithm.run_training(_trainerParams(learner, evaluation, outputs, bar)).best_score
-        log.info(
-            f"{'PASS' if bar.passed(bestRate) else 'FAIL'}: best {config.metric} rate {bestRate:.1%}, "
-            f"pass at {bar.passAt:.1%} (random {bar.baseline:.1%})"
-        )
+        evaluation = _evaluation(learner, outputs, bar)
+        learner.algorithm.run_training(_trainerParams(learner, outputs, evaluation))
         outputs.save(LAST, learner, evaluation)
-        log.info(f"saved {outputs.folder / BEST} and {LAST}")
-    return TrainResult(
-        runId,
-        outputs.folder / BEST,
-        outputs.folder / LAST,
-        bestRate,
-        bar.baseline,
-        bar.passAt,
-        evaluation.lastRate,
-        tuple(evaluation.curve),
-        time.time() - started,
-    )
+        log.info(f"saved {outputs.folder / LAST}" + (f" and {BEST}" if evaluation is not None else ""))
+    evaluated = evaluation.result(outputs.folder / BEST) if evaluation is not None else None
+    return TrainResult(runId, outputs.folder / LAST, evaluated, time.time() - started)
 
 
 def _checkedEpisode(game: Game, config: TrainConfig) -> str:
@@ -211,19 +200,21 @@ def _passBar(makeEnv: EnvFactory, request: TrainRequest, episode: str) -> PassBa
     return PassBar(config.metric, baseline, passAt)
 
 
+def _evaluation(learner: Learner, outputs: RunOutputs, bar: PassBar | None) -> EvaluationTracker | None:
+    """The run's evaluations, on its test envs; none for a run without them."""
+    if bar is None or learner.testEnvs is None:
+        return None
+    outputs.recordBaseline(bar)
+    return EvaluationTracker(learner.testEnvs, outputs.writer, bar)
+
+
 def _trainerParams(
-    learner: Learner, evaluation: EvaluationTracker, outputs: RunOutputs, bar: PassBar
+    learner: Learner, outputs: RunOutputs, evaluation: EvaluationTracker | None
 ) -> OnPolicyTrainerParams:
     """Tianshou's training loop for the run, as its config says."""
     config = outputs.request.config
     return OnPolicyTrainerParams(
         training_collector=learner.collector,
-        test_collector=learner.testCollector,
-        test_step_num_episodes=config.evalEpisodes,
-        test_fn=evaluation.beforeTest,
-        compute_score_fn=evaluation.evaluate,
-        save_best_fn=lambda _: outputs.save(BEST, learner, evaluation),
-        stop_fn=None if config.fullBudget else bar.passed,
         # a budget of 0 trains nothing: the run's first evaluation, of its start network, is its only one
         max_epochs=max(1, config.decisions // config.epoch) if config.decisions > 0 else 0,
         epoch_num_steps=config.epoch,
@@ -234,7 +225,25 @@ def _trainerParams(
         logger=TensorboardLogger(outputs.writer, update_interval=1),  # counted in updates, not steps
         verbose=False,
         show_progress=False,
+        **_testParams(learner, outputs, evaluation),
     )
+
+
+def _testParams(learner: Learner, outputs: RunOutputs, evaluation: EvaluationTracker | None) -> dict[str, Any]:
+    """Tianshou's evaluation settings: its test envs, the evaluation's hooks, the
+    best checkpoint and, unless the run trains its whole budget, the pass check
+    that stops it; none for a run without evaluations."""
+    if evaluation is None:
+        return {}
+    config = outputs.request.config
+    return {
+        "test_collector": learner.testCollector,
+        "test_step_num_episodes": config.evalEpisodes,
+        "test_fn": evaluation.beforeTest,
+        "compute_score_fn": evaluation.evaluate,
+        "save_best_fn": lambda _: outputs.save(BEST, learner, evaluation),
+        "stop_fn": None if config.fullBudget else evaluation.bar.passed,
+    }
 
 
 if __name__ == "__main__":

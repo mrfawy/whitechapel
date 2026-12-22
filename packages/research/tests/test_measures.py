@@ -1,5 +1,5 @@
 """What the loop reads from the framework: the evaluator's verdicts on warm-up
-rounds, and the consultant's queries."""
+rounds and on generations (the league's own), and the consultant's queries."""
 
 from pathlib import Path
 
@@ -21,10 +21,11 @@ from whitechapel.train.imitation.demonstrations import Demonstrations
 from whitechapel.train.imitation.round_record import RoundRecord
 from whitechapel.train.league.finished_run import FinishedRun
 from whitechapel.train.league.learner_slot import LearnerSlot
-from whitechapel.train.league.match_result import MatchResult
-from whitechapel.train.league.models import PlayerKind, Role
+from whitechapel.train.league.models import Role
 from whitechapel.train.league.registry import Registry
-from whitechapel.train.tally import Tally
+from whitechapel.train.matches.comparison import Comparison
+from whitechapel.train.matches.difference import Difference
+from whitechapel.train.win_record import WinRecord
 
 ROUND = Unit("l1", UnitKind.warmupRound, 2)
 NOTHING = Demonstrations({}, np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.float32), np.zeros(0, dtype=bool))
@@ -68,37 +69,28 @@ def test_the_consultant_answers_its_queries_and_names_them_for_any_other(study, 
     assert consultant.ask("probes") == "no custom probe made yet"
 
 
-class ScriptedMatches:
-    """Stands in for the match player: each player's share of wins by spec."""
-
-    def __init__(self, shares: dict[str, float]):
-        self.shares = shares
-
-    def __call__(self, game, jobs, workers):
-        for job in jobs:
-            mine = job.firstSpec if job.firstSpec in self.shares else job.secondSpec
-            seat = game.sides[0] if mine == job.firstSpec else game.sides[1]
-            wins = round(self.shares[mine] * job.games)
-            yield job, Tally(games=job.games, wins={seat.value: wins, seat.opponent.value: job.games - wins})
-
-
 def addMain(registry: Registry, generation: int, path: str) -> int:
     """A chaser main of `generation` that joined the league; its player id."""
     registry.generations.open()
-    run = registry.generations.startRun(LearnerSlot(generation, CHASERS, Role.main), None, "base.pt")
-    registry.generations.finishRun(run.id, FinishedRun(f"run-{generation}", path, 0.5, 0.1))
+    run = registry.generations.startRun(LearnerSlot(generation, CHASERS, Role.main), None, "base.pt", {})
+    registry.generations.finishRun(run.id, FinishedRun(f"run-{generation}", path))
     return registry.generations.addChampion(present(registry.generations.response(generation, CHASERS, Role.main))).id
 
 
-def test_a_generations_main_is_judged_against_the_best_earlier_main_on_the_same_games(study):
+def test_a_generation_is_judged_by_the_leagues_own_verdict_without_a_game(study):
     with Registry(paths.registryPath(paths.LEAGUES / "l1")) as registry:
-        greedy = registry.players.add(RUNNERS, PlayerKind.bot, "greedy")
         first = addMain(registry, 1, "g1.pt")
-        registry.matches.add(MatchResult(greedy.id, first, 20, 14.0, 0, 1))  # the earlier main's record
+        alone = registry.poolVerdicts.start(1, CHASERS, first, None)
+        registry.poolVerdicts.finish(alone.id, Comparison(WinRecord(30, 40), None, 0.13, Difference.level, "the cap"))
         registry.generations.finish(1, 0.5)
-        addMain(registry, 2, "g2.pt")
-    evaluator = LeagueEvaluator(study, GAME, ScriptedMatches({"g2.pt": 0.9, "g1.pt": 0.3}))
+        second = addMain(registry, 2, "g2.pt")
+        verdict = registry.poolVerdicts.start(2, CHASERS, second, first)
+        answer = Comparison(WinRecord(36, 40), WinRecord(12, 40), 0.2, Difference.better, "the signal was clear")
+        registry.poolVerdicts.finish(verdict.id, answer)
+    evaluator = LeagueEvaluator(study, GAME)
     verdicts = {v.population: v for v in evaluator.evaluate(Unit("l1", UnitKind.generation, 2))}
     chasers = verdicts["player.chaser"]
-    assert chasers.result == Result.better and (chasers.score, chasers.bestSoFar) == (0.9, 0.3)
-    assert verdicts["player.runner"].bestSoFar is None  # no main of its own yet
+    assert chasers.result == Result.better and (chasers.score, chasers.bestSoFar, chasers.noise) == (0.9, 0.3, 0.2)
+    assert verdicts["player.runner"].bestSoFar is None  # no verdict of its own yet: level
+    [firstChasers] = [v for v in evaluator.evaluate(Unit("l1", UnitKind.generation, 1)) if v.population == CHASERS.name]
+    assert (firstChasers.result, firstChasers.score, firstChasers.bestSoFar) == (Result.level, 0.75, None)

@@ -32,7 +32,11 @@ class TrainConfig:
     decisions: int = option(default=300_000, helpText="the budget, in learner decisions")
     epoch: int = option(default=20_000, helpText="decisions between evaluations")
     envs: int = option(default=7, helpText="worker processes, for training and again for evaluation")
-    evalEpisodes: int = option(default=100, helpText="games per evaluation")
+    evalEpisodes: int = option(
+        default=100,
+        helpText="games per evaluation (0: none: the run only trains its whole budget, as a league's, which the "
+        "league judges itself)",
+    )
     seed: int = option(default=0, helpText="the run's seed")
     fixedSeed: int | None = option(default=None, helpText="a pipeline check: replay this one game every episode")
     rewards: RewardSettings | None = None  # None: the game's defaults
@@ -43,6 +47,10 @@ class TrainConfig:
     def __post_init__(self):
         if self.network is not None and self.init is not None:
             raise ValueError("a run starts from a new network or from a checkpoint (init), not both")
+        if self.evalEpisodes < 0 or (self.evalEpisodes == 0 and not self.fullBudget):
+            raise ValueError(
+                f"{self.evalEpisodes} games per evaluation: a run without evaluations (0) trains its whole budget"
+            )
 
     def record(self) -> dict[str, Any]:
         """The config as plain values (enums as their strings), for TensorBoard

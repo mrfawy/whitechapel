@@ -83,12 +83,13 @@ class LeagueCurves:
                 w.add_scalar(f"bots/{players.name}_{p.name}_rating", equilibrium.ratings[players.name][p.id], g)
 
     def _trainingRates(self, registry: Registry, g: int, players: Population) -> None:
-        """Each role's run of the generation: its last evaluation, and a random player's in its place."""
+        """Each role's run of the generation, from its verdict: its end network's
+        win rate against its opponents, and its start network's on the same games."""
         for role in Role:
             response = registry.generations.response(g, players, role)
-            if response is not None and response.run is not None:
-                self.writer.add_scalar(f"train/{players.name}_{role.tag}_rate", response.lastRate, g)
-                self.writer.add_scalar(f"train/{players.name}_{role.tag}_random_rate", response.randomRate, g)
+            if response is not None and response.endRate is not None and response.startRate is not None:
+                self.writer.add_scalar(f"train/{players.name}_{role.tag}_rate", response.endRate, g)
+                self.writer.add_scalar(f"train/{players.name}_{role.tag}_start_rate", response.startRate, g)
 
     def _main(self, registry: Registry, g: int, players: Population, equilibrium: Equilibrium, table: MetaGame) -> None:
         """The population's latest main: its rating, its worst case, and its rate against each bot (the yardstick)."""
@@ -116,8 +117,8 @@ class LeagueCurves:
             runs = registry.generations.runsSinceReset(players, Role.exploiter, g)
             w.add_scalar(f"exploit/{players.name}_main_exploiter_runs", runs, g)
         league = registry.generations.response(g, players, Role.leagueExploiter)
-        if league is not None and league.lastRate is not None:
-            w.add_scalar(f"exploit/{players.name}_league_exploiter_vs_mix", league.lastRate, g)
+        if league is not None and league.endRate is not None:
+            w.add_scalar(f"exploit/{players.name}_league_exploiter_vs_mix", league.endRate, g)
 
     @staticmethod
     def _latest(registry: Registry, players: Population, role: Role):

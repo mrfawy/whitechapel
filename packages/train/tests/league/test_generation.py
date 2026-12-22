@@ -6,7 +6,6 @@ from typing import Any
 import pytest
 import torch
 
-from packages.train.tests.league.fakes import FakeTrainer
 from packages.train.tests.league.helpers import (
     GAME,
     POPULATIONS,
@@ -22,8 +21,6 @@ from packages.train.tests.league.helpers import (
     laterChampionsAreStronger,
     membersOf,
     mixOf,
-    networks,
-    networkVsBots,
     newLeague,
     onlyShares,
     penniesScore,
@@ -34,15 +31,13 @@ from packages.train.tests.league.helpers import (
     weightsNow,
 )
 from whitechapel.agents.paths import portable
-from whitechapel.core.population import Population, population
+from whitechapel.core.population import population
 from whitechapel.core.testing.present import present
 from whitechapel.toy.toy import CHASERS, RUNNERS
 from whitechapel.train.league import match_seeds
 from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.mixes import MIN_WEIGHT, mainMix, verificationWeights
 from whitechapel.train.league.models import PlayerKind, Role
-from whitechapel.train.league.progress import pool, strengthPoints
-from whitechapel.train.league.registry import Registry
 from whitechapel.train.ppo_config import PPOConfig
 
 ROLES_IN_ORDER = [Role.main, Role.exploiter, Role.leagueExploiter]
@@ -214,7 +209,7 @@ def test_the_base_networks_shape_is_the_leagues(tmp_path):
 
 
 def test_the_trainer_gets_the_league_training_args(tmp_path):
-    lg = newLeague(tmp_path, name="args", **budgets(4000, 3000), epoch=5000, envs=3, trainEval=4, seed=40)
+    lg = newLeague(tmp_path, name="args", **budgets(4000, 3000), envs=3, seed=40)
     lg.run(generations=2)
     # seed + 6 * generation, + 2 per role (main, main exploiter, league exploiter), + 1 for the chasers
     calls = lg.fakeTrainer.calls
@@ -226,8 +221,8 @@ def test_the_trainer_gets_the_league_training_args(tmp_path):
         assert c.opponentLabel == against[call.role]
         assert c.fullBudget  # a run trains for the whole budget
         budget = 4000 if call.role == Role.main else 3000  # the main's own budget
-        assert c.decisions == budget and c.epoch == min(5000, budget)
-        assert c.envs == 3 and c.evalEpisodes == 4
+        assert c.decisions == budget and c.epoch == budget
+        assert c.envs == 3 and c.evalEpisodes == 0  # the league judges the run itself
         index = POPULATIONS.index(call.population)
         assert c.seed == 40 + 6 * call.generation + 2 * ROLES_IN_ORDER.index(call.role) + index
         assert c.init == present(lg.registry.generations.response(call.generation, call.population, call.role)).init
@@ -235,39 +230,51 @@ def test_the_trainer_gets_the_league_training_args(tmp_path):
         assert call.runPrefix == f"league-args-g{call.generation}{call.role.runSuffix}"
 
 
-def test_a_league_run_evaluates_only_at_its_start_and_end_by_default(tmp_path):
+def test_a_league_run_plays_no_evaluation_games_of_its_own(tmp_path):
     lg = newLeague(tmp_path, **budgets(9000, 3000))
     lg.run(generations=1)
     assert {(call.role == Role.main, call.config.epoch) for call in lg.fakeTrainer.calls} == {
         (True, 9000),
         (False, 3000),
     }
-    assert {call.config.evalEpisodes for call in lg.fakeTrainer.calls} == {100}
+    assert {call.config.evalEpisodes for call in lg.fakeTrainer.calls} == {0}
 
 
 # ---------- the Nash mix's pairs ----------
 
 
+def _isSupportGame(m) -> bool:
+    """A match past a pair's first 10 games on the table's seeds: the Nash mix's extra games."""
+    return match_seeds.matchSeed(m.firstId, m.secondId) + 10 <= m.seed < match_seeds.POOL_SEEDS
+
+
+def _supportPairs(r, matches) -> set[tuple[int, int]]:
+    """The pairs of players both in the Nash mix solved on these matches alone."""
+    support = MetaGame.of(r.players.all(RUNNERS), r.players.all(CHASERS), matches).solve()
+    inMix = {players: [i for i, w in support.of(players).weights.items() if w > MIN_WEIGHT] for players in POPULATIONS}
+    return {(j, p) for j in inMix[RUNNERS] for p in inMix[CHASERS]}
+
+
 def test_pairs_in_the_nash_mix_play_more_games_continuing_their_seeds(tmp_path):
-    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), evalGames=10, supportGames=30)
+    # every cell one batch of 10 games; a pair in the mix plays on to 30, a batch at a time
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), supportPrecision=0.0, supportCap=30)
     lg.run(generations=1)
     r = lg.registry
-    first = [m for m in r.matches.all() if m.games == 10]
-    extra = [m for m in r.matches.all() if m.games != 10]
-    # the support of the mix solved on the first matches alone
-    support = MetaGame.of(r.players.all(RUNNERS), r.players.all(CHASERS), first).solve()
-    inMix = {players: {i for i, w in support.of(players).weights.items() if w > MIN_WEIGHT} for players in POPULATIONS}
-    assert {(m.firstId, m.secondId) for m in extra} == {(j, p) for j in inMix[RUNNERS] for p in inMix[CHASERS]}
-    assert all(m.games == 20 and m.seed == match_seeds.matchSeed(m.firstId, m.secondId) + 10 for m in extra)
+    first = [m for m in r.matches.all() if not _isSupportGame(m)]
+    extra = [m for m in r.matches.all() if _isSupportGame(m)]
+    assert {(m.firstId, m.secondId) for m in extra} == _supportPairs(r, first)
+    start = {(m.firstId, m.secondId): match_seeds.matchSeed(m.firstId, m.secondId) for m in extra}
+    assert sorted(m.seed - start[(m.firstId, m.secondId)] for m in extra) == [10, 20] * len(start)
+    assert all(m.games == 10 for m in extra)  # a batch at a time
 
     lg.run(generations=1)  # pairs topped up once aren't again
-    played: dict[tuple[int, int], int] = {}
-    for m in lg.registry.matches.all():
-        played[(m.firstId, m.secondId)] = played.get((m.firstId, m.secondId), 0) + m.games
-    assert set(played.values()) <= {10, 30} and 30 in played.values()
-    lg = newLeague(tmp_path / "small-epoch", **budgets(3000, 3000), epoch=1000)
+    again = [m for m in lg.registry.matches.all() if _isSupportGame(m) and (m.firstId, m.secondId) in start]
+    assert len(again) == len(extra)
+
+
+def test_each_populations_runs_take_its_own_ppo_settings(tmp_path):
+    lg = newLeague(tmp_path / "default-ppo", **budgets(3000, 3000))
     lg.run(generations=1)
-    assert lg.fakeTrainer.calls[0].config.epoch == 1000
     assert all(call.config.ppo == PPOConfig() for call in lg.fakeTrainer.calls)
     # each population's runs take its own PPO settings: a long game wants larger batches than a short one
     chasers = PPOConfig(learningRate=1e-4, gaeLambda=0.99, collectSteps=4096, buffer=4096)
@@ -440,7 +447,7 @@ def test_a_league_exploiters_reset_draws_are_seeded_and_recorded(tmp_path):
 
 
 def test_the_snapshots_join_with_their_role_and_play_every_opponent(tmp_path, caplog):
-    lg = newLeague(tmp_path, name="join", evalGames=6, score=exploitersBeatTheMains)
+    lg = newLeague(tmp_path, name="join", cellBatch=6, cellCap=6, supportCap=6, score=exploitersBeatTheMains)
     lg.bootstrap()
     r = lg.registry
     before = {(m.firstId, m.secondId) for m in r.matches.all()}
@@ -456,18 +463,16 @@ def test_the_snapshots_join_with_their_role_and_play_every_opponent(tmp_path, ca
         assert snapshot.games == 6 * len(r.players.all(players.opponents(GAME)))
         assert f"generation 1: {players.name} {role.value} {snapshot.name} joins" in caplog.messages
     assert all(p.role is None for p in r.players.all() if p.kind == PlayerKind.bot)
-    new = [(m.firstId, m.secondId) for m in (m for m in r.matches.all() if m.id > seen)]
+    new: dict[tuple[int, int], int] = {}
+    for m in (m for m in r.matches.all() if m.id > seen):
+        new[(m.firstId, m.secondId)] = new.get((m.firstId, m.secondId), 0) + m.games
     allPairs = {(j.id, p.id) for j in r.players.all(RUNNERS) for p in r.players.all(CHASERS)}
-    assert sorted(new) == sorted(allPairs - before)  # every new pair once; probes and checks aren't table matches
-    assert all(m.games == 6 for m in (m for m in r.matches.all() if m.id > seen))
+    assert set(new) == allPairs - before  # every new pair; probes, checks and runs' verdicts aren't table matches
+    assert set(new.values()) == {6}  # a main's games against the pool for its verdict count in its cells
 
 
 def test_a_generation_stores_ratings_weights_and_its_value(tmp_path, caplog):
-    lg = newLeague(
-        tmp_path,
-        score=byStrength(laterChampionsAreStronger),
-        trainer=FakeTrainer(tmp_path / "runs", rate=0.75, randomRate=0.25),
-    )
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
     lg.run(generations=2)
     r = lg.registry
     equilibrium = solveNow(r)
@@ -479,40 +484,5 @@ def test_a_generation_stores_ratings_weights_and_its_value(tmp_path, caplog):
     generations = r.generations.all()
     assert [g.id for g in generations] == [1, 2] and all(g.finished is not None for g in generations)
     assert generations[-1].value == pytest.approx(equilibrium.value)
-    assert len(r.generations.responses()) == 12 and all(
-        (b.lastRate, b.randomRate) == (0.75, 0.25) for b in r.generations.responses()
-    )
+    assert len(r.generations.responses()) == 12 and all(b.result is not None for b in r.generations.responses())
     assert any("generation 2 done: player.runner's equilibrium win rate" in line for line in caplog.messages)
-
-
-def test_the_mains_play_their_fixed_pool_on_more_games_and_the_exploiters_dont(tmp_path):
-    lg = newLeague(tmp_path, score=networkVsBots, evalGames=10, poolGames=40)
-    lg.run(generations=2)
-    r = lg.registry
-    played = _gamesPlayed(r)
-    for players in POPULATIONS:
-        for player in networks(r, players):
-            games = [played[pair] for pair in _poolPairs(r, players, player.id)]
-            assert games == [40 if player.role == Role.main else 10] * len(games)
-    extra = [m for m in r.matches.all() if m.games == 30]
-    assert extra and all(m.seed == match_seeds.matchSeed(m.firstId, m.secondId) + 10 for m in extra)
-    # strength: the mains' 95% bands are about half as wide as the exploiters'
-    points = strengthPoints(GAME, r, RUNNERS)
-    main = next(p for p in points if p.role == Role.main)
-    exploiter = next(p for p in points if p.role != Role.main)
-    assert main.interval[1] - main.interval[0] < 0.6 * (exploiter.interval[1] - exploiter.interval[0])
-
-
-def _poolPairs(r: Registry, players: Population, playerId: int) -> list[tuple[int, int]]:
-    """The player's pairs with its fixed pool, the runner first."""
-    if players == RUNNERS:
-        return [(playerId, opponent.id) for opponent in pool(GAME, r, players)]
-    return [(opponent.id, playerId) for opponent in pool(GAME, r, players)]
-
-
-def _gamesPlayed(r: Registry) -> dict[tuple[int, int], int]:
-    """The games each pair played, over all its matches."""
-    played: dict[tuple[int, int], int] = {}
-    for m in r.matches.all():
-        played[(m.firstId, m.secondId)] = played.get((m.firstId, m.secondId), 0) + m.games
-    return played

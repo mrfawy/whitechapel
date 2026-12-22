@@ -10,13 +10,19 @@ league = "fast5"
 league-config = "packages/train/config/league.toml"
 poll-minutes = 5
 
-# what no change may touch: the evaluation, the research system, and Whitechapel's rules (its
-# engine, its board, the golden games); and where its rewards and their tests are
+# what no change may touch: the evaluation (the league's verdict per generation and the engine its
+# games are played by), the research system, and Whitechapel's rules (its engine, its board, the
+# golden games); and where its rewards and their tests are
 harness = [
     "packages/core/",
     "packages/research/",
     "packages/train/src/whitechapel/train/league/progress.py",
     "packages/train/src/whitechapel/train/league/match_totals.py",
+    "packages/train/src/whitechapel/train/league/pool_judge.py",
+    "packages/train/src/whitechapel/train/league/pool_games.py",
+    "packages/train/src/whitechapel/train/league/pool_verdict_records.py",
+    "packages/train/src/whitechapel/train/league/models/pool_verdict.py",
+    "packages/train/src/whitechapel/train/matches/",
     "Makefile",
     "packages/env/src/whitechapel/env/components/",
     "packages/env/src/whitechapel/env/commands/",

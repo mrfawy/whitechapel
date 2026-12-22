@@ -19,7 +19,7 @@ class RepositoryGate:
     """The one check every change passes before it trains (doc/universal-trainer.md,
     "Gate"), on what the commit changes since the code the trainer runs:
     - no file of the harness touched, and no fixed key of the league's config
-      (its populations' fixed opponents and benchmarks);
+      (its populations' fixed opponents and benchmarks, how a generation is judged);
     - a change to the game's rewards comes with a change to their tests (which
       hold the shaping rules: potential-based, 0 where play ends, a lost game
       negative), and those run with the others;
@@ -46,7 +46,7 @@ class RepositoryGate:
         before = _keys(repository.fileAt(crew, base, self.config.leagueConfig), self.config.fixedKeys)
         after = _keys(repository.fileAt(crew, commit, self.config.leagueConfig), self.config.fixedKeys)
         moved = sorted(key for key in before.keys() | after.keys() if before.get(key) != after.get(key))
-        return f"it changes the league's fixed opponents: {', '.join(moved)}" if moved else None
+        return f"it changes the league's fixed keys: {', '.join(moved)}" if moved else None
 
     def _shaping(self, changed: list[str]) -> str | None:
         rewards = [f for f in changed if any(f.startswith(path) for path in self.config.shapingPaths)]

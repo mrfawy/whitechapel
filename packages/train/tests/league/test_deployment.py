@@ -21,7 +21,7 @@ def test_deployment_scores_rate_every_active_main_against_every_opponent_it_play
     for score in scores:  # random chaser 80%, the other chaser bots 30%, chaser networks 50%
         played = {m.secondId for m in r.matches.all() if m.firstId == score.player.id}
         assert score.opponents == len(played)
-        assert score.worstCase == pytest.approx(0.3)
+        assert score.worstCase == pytest.approx(0.3, abs=0.03)  # each batch's wins rounded
         assert 0.3 < score.average < 0.8
 
 

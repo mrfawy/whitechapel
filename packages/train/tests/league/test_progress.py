@@ -105,7 +105,10 @@ def test_strength_is_each_snapshots_record_against_the_fixed_pool(tmp_path):
         assert [p.playerId for p in points] == [p.id for p in networks(r, players, activeOnly=False)]
         assert {Role.main, Role.leagueExploiter} <= {p.role for p in points}
         expected = 1.4 / 3 if players == RUNNERS else 0.8  # the runner networks: 30%, 80%, 30% against the chaser bots
-        assert all(p.rate == pytest.approx(expected) and p.games == 10 * len(pool(GAME, r, players)) for p in points)
+        assert all(p.rate == pytest.approx(expected, abs=0.04) for p in points)  # each batch's wins rounded
+        cells = 10 * len(pool(GAME, r, players))  # a cell of the table against each pool player
+        assert all(p.games == cells for p in points if p.role != Role.main)
+        assert all(p.games >= cells for p in points if p.role == Role.main)  # and the generations' verdicts
         assert all(p.interval[0] < p.rate < p.interval[1] for p in points)
 
 
@@ -211,7 +214,7 @@ def theOracleWinsMostGames(runner: str, chaser: str) -> float:
 
 
 def test_a_populations_benchmark_plays_each_of_its_opponents_once_and_the_summary_gives_its_rate(tmp_path):
-    lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=10, benchmarks={CHASERS.name: "oracle"})
+    lg = newLeague(tmp_path, score=theOracleWinsMostGames, benchmarks={CHASERS.name: "oracle"})
     lg.run(generations=2)
     r = lg.registry
     played = [m.opponentId for m in r.benchmarks.of(CHASERS, "oracle")]
@@ -225,7 +228,7 @@ def test_a_populations_benchmark_plays_each_of_its_opponents_once_and_the_summar
 
 
 def test_the_bounds_are_the_main_between_the_best_of_its_pool_and_its_benchmark(tmp_path):
-    lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=10, benchmarks={CHASERS.name: "oracle"})
+    lg = newLeague(tmp_path, score=theOracleWinsMostGames, benchmarks={CHASERS.name: "oracle"})
     lg.run(generations=2)
     rows = boundsRows(GAME, lg.registry, CHASERS)
     assert [g for g, *_ in rows] == [0, 1, 2]
@@ -233,13 +236,6 @@ def test_the_bounds_are_the_main_between_the_best_of_its_pool_and_its_benchmark(
     assert all(benchmark == pytest.approx(0.8) for *_, benchmark in rows)  # the upper line
     assert all(best is not None and best <= 0.8 for _, _, best, _ in rows)  # the lower line: the best bot
     assert all(benchmark is None for *_, benchmark in boundsRows(GAME, lg.registry, RUNNERS))  # none to draw
-
-
-def test_without_pool_games_no_benchmark_plays(tmp_path):
-    lg = newLeague(tmp_path, score=theOracleWinsMostGames, benchmarks={CHASERS.name: "oracle"})  # poolGames 0
-    lg.run(generations=1)
-    assert lg.registry.benchmarks.of(CHASERS, "oracle") == []
-    assert "oracle" not in summary(GAME, lg.registry)
 
 
 def test_the_progress_figures_and_the_report(tmp_path):

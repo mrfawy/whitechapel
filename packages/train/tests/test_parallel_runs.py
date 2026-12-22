@@ -23,12 +23,12 @@ from whitechapel.train.train_result import TrainResult
 
 def records(tmp_path: Path, parallelRuns: int) -> dict:
     """What a scripted league records over a generation, trained `parallelRuns` at a time."""
-    lg = newLeague(tmp_path, trainer=FakeTrainer(tmp_path / "runs", rate=0.6), parallelRuns=parallelRuns)
+    lg = newLeague(tmp_path, trainer=FakeTrainer(tmp_path / "runs"), parallelRuns=parallelRuns)
     lg.run(generations=1)  # the mains side by side, then the four exploiters
     r = lg.registry
     responses = r.generations.responses()
     seen = {
-        "runs": [(x.generationId, x.population, x.role, x.run, x.lastRate, Path(x.init).name) for x in responses],
+        "runs": [(x.generationId, x.population, x.role, x.run, x.endRate, Path(x.init).name) for x in responses],
         "verdicts": [(v.joins, v.resets) if (v := r.generations.verdict(x.id)) else None for x in responses],
         "players": [(p.population, p.name, p.role, p.active) for p in r.players.all(activeOnly=False)],
         "value": [g.value for g in r.generations.all()],
@@ -49,7 +49,7 @@ def slowOrCrashing(request: LeagueTrainRequest) -> TrainResult:
         raise RuntimeError("training crashed")
     time.sleep(1.0)
     path = Path(request.config.init or "") / "last.pt"
-    return TrainResult(request.runPrefix, best=path, last=path, bestRate=0.5, randomRate=0.1, passAt=0.0, lastRate=0.5)
+    return TrainResult(request.runPrefix, path)
 
 
 def job(responseId: int, role: Role, tmp_path: Path) -> LeagueRunJob:

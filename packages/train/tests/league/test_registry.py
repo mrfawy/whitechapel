@@ -17,6 +17,9 @@ from whitechapel.train.league.learner_slot import LearnerSlot
 from whitechapel.train.league.match_result import MatchResult
 from whitechapel.train.league.models import BestResponse, Milestone, PlayerKind, Role
 from whitechapel.train.league.registry import Registry
+from whitechapel.train.matches.comparison import Comparison
+from whitechapel.train.matches.difference import Difference
+from whitechapel.train.win_record import WinRecord
 
 
 def test_registry_players_are_unique_per_population_and_a_failed_insert_rolls_back(tmp_path):
@@ -93,12 +96,12 @@ def test_registry_start_response_reuses_an_interrupted_response(tmp_path):
     r = Registry(paths.registryPath(tmp_path))
     parent = r.players.add(RUNNERS, PlayerKind.network, "parent", path="parent.pt")
     generation = r.generations.open()
-    started = r.generations.startRun(LearnerSlot(generation.id, RUNNERS, Role.main), None, "base-runner.pt")
+    started = r.generations.startRun(LearnerSlot(generation.id, RUNNERS, Role.main), None, "base-runner.pt", {})
     again = r.generations.startRun(
-        LearnerSlot(generation.id, RUNNERS, Role.main), parent.id, "parent.pt"
+        LearnerSlot(generation.id, RUNNERS, Role.main), parent.id, "parent.pt", {}
     )  # after a crash
     assert again.id == started.id and (again.parentId, again.init) == (parent.id, "parent.pt")
-    chaser = r.generations.startRun(LearnerSlot(generation.id, CHASERS, Role.main), None, "plain-chaser.pt")
+    chaser = r.generations.startRun(LearnerSlot(generation.id, CHASERS, Role.main), None, "plain-chaser.pt", {})
     assert chaser.id != started.id
     assert [
         (b.population, b.init) for b in r.generations.responses()
@@ -116,8 +119,8 @@ def test_registry_start_response_reuses_an_interrupted_response(tmp_path):
 def test_registry_keeps_one_response_per_generation_population_and_role(tmp_path):
     r = Registry(paths.registryPath(tmp_path))
     generation = r.generations.open()
-    main = r.generations.startRun(LearnerSlot(generation.id, RUNNERS, Role.main), None, "base-runner.pt")
-    exploiter = r.generations.startRun(LearnerSlot(generation.id, RUNNERS, Role.exploiter), None, "base-runner.pt")
+    main = r.generations.startRun(LearnerSlot(generation.id, RUNNERS, Role.main), None, "base-runner.pt", {})
+    exploiter = r.generations.startRun(LearnerSlot(generation.id, RUNNERS, Role.exploiter), None, "base-runner.pt", {})
     assert exploiter.id != main.id and (main.role, exploiter.role) == (Role.main, Role.exploiter)
     assert present(r.generations.response(generation.id, RUNNERS)).id == main.id  # the main by default
     assert present(r.generations.response(generation.id, RUNNERS, Role.exploiter)).id == exploiter.id
@@ -131,23 +134,43 @@ def test_registry_keeps_one_response_per_generation_population_and_role(tmp_path
     assert len(r.generations.responses()) == 2
 
 
-def test_registry_finish_response_records_the_run(tmp_path):
+def test_registry_finish_response_records_the_run_then_its_verdict(tmp_path):
     r = Registry(paths.registryPath(tmp_path))
     generation = r.generations.open()
-    response = r.generations.startRun(LearnerSlot(generation.id, CHASERS, Role.main), None, "plain-chaser.pt")
+    response = r.generations.startRun(LearnerSlot(generation.id, CHASERS, Role.main), None, "plain-chaser.pt", {})
     assert response.trained is None
-    r.generations.finishRun(response.id, FinishedRun("run-7", "run-7/best.pt", 0.61, 0.2))
+    r.generations.finishRun(response.id, FinishedRun("run-7", "run-7/best.pt"))
     done = present(r.generations.response(generation.id, CHASERS))
-    assert (done.run, done.path, done.lastRate, done.randomRate) == ("run-7", "run-7/best.pt", 0.61, 0.2)
+    assert (done.run, done.path, done.result, done.endRate) == ("run-7", "run-7/best.pt", None, None)
     assert done.trained is not None and done.championId is None
+    verdict = Comparison(WinRecord(24, 40), WinRecord(16, 40), 0.22, Difference.level, "the cap")
+    r.generations.recordRunVerdict(response.id, verdict)
+    judged = present(r.generations.response(generation.id, CHASERS))
+    assert (judged.endRate, judged.startRate, judged.verdictGames, judged.noise, judged.result) == (
+        0.6,
+        0.4,
+        40,
+        0.22,
+        Difference.level,
+    )
+
+
+def test_registry_keeps_a_runs_opponents_and_a_run_that_starts_over_replaces_them(tmp_path):
+    r = Registry(paths.registryPath(tmp_path))
+    greedy, random = (r.players.add(CHASERS, PlayerKind.bot, name) for name in ("greedy", "random"))
+    slot = LearnerSlot(r.generations.open().id, RUNNERS, Role.main)
+    response = r.generations.startRun(slot, None, "base.pt", {random.id: 0.25, greedy.id: 0.75})
+    assert r.generations.opponents(response.id) == {greedy.id: 0.75, random.id: 0.25}  # in the order they joined
+    r.generations.startRun(slot, None, "base.pt", {random.id: 1.0})  # after a crash
+    assert r.generations.opponents(response.id) == {random.id: 1.0}
 
 
 def test_registry_add_champion_joins_the_league_and_records_it(tmp_path):
     r = Registry(paths.registryPath(tmp_path))
     parent = r.players.add(RUNNERS, PlayerKind.network, "parent", path="parent.pt")
     generation = r.generations.open()
-    response = r.generations.startRun(LearnerSlot(generation.id, RUNNERS, Role.exploiter), parent.id, "parent.pt")
-    r.generations.finishRun(response.id, FinishedRun("run-1", "run-1/best.pt", 0.6, 0.1))
+    response = r.generations.startRun(LearnerSlot(generation.id, RUNNERS, Role.exploiter), parent.id, "parent.pt", {})
+    r.generations.finishRun(response.id, FinishedRun("run-1", "run-1/best.pt"))
     champion = r.generations.addChampion(present(r.generations.response(generation.id, RUNNERS, Role.exploiter)))
     assert present(r.generations.response(generation.id, RUNNERS, Role.exploiter)).championId == champion.id
     assert (champion.population, champion.kind, champion.name, champion.path) == (
@@ -181,15 +204,15 @@ def test_registry_latest_champion_is_the_roles_snapshot_from_the_most_recent_gen
     )
     unfinished = r.generations.open()
     # training, no snapshot yet
-    r.generations.startRun(LearnerSlot(unfinished.id, RUNNERS, Role.main), second.id, present(second.path))
+    r.generations.startRun(LearnerSlot(unfinished.id, RUNNERS, Role.main), second.id, present(second.path), {})
     assert present(r.players.latestChampion(RUNNERS)).id == second.id
 
 
 def exploiterRun(r: Registry, run: str, *, resets: bool | None, players: Population = RUNNERS) -> int:
     """A finished main exploiter's run of a new generation, judged unless `resets` is None."""
     generation = r.generations.open()
-    response = r.generations.startRun(LearnerSlot(generation.id, players, Role.exploiter), None, "base.pt")
-    r.generations.finishRun(response.id, FinishedRun(run, f"{run}/last.pt", 0.5, 0.1))
+    response = r.generations.startRun(LearnerSlot(generation.id, players, Role.exploiter), None, "base.pt", {})
+    r.generations.finishRun(response.id, FinishedRun(run, f"{run}/last.pt"))
     if resets is not None:
         r.generations.recordJudgement(response.id, joins=resets, resets=resets)
     r.generations.finish(generation.id, 0.5)
@@ -211,7 +234,7 @@ def test_registry_counts_an_exploiters_runs_since_it_last_reset(tmp_path):
     exploiterRun(r, "x-5", resets=False)
     unfinished = r.generations.open()
     r.generations.startRun(
-        LearnerSlot(unfinished.id, RUNNERS, Role.exploiter), None, "base.pt"
+        LearnerSlot(unfinished.id, RUNNERS, Role.exploiter), None, "base.pt", {}
     )  # training: not a run yet
     assert r.generations.runsSinceReset(RUNNERS, Role.exploiter, unfinished.id) == 3
     assert present(r.generations.lastRun(RUNNERS, Role.exploiter)).run == "x-5"
@@ -229,7 +252,7 @@ def test_registry_keeps_a_main_exploiters_probe_and_judgement(tmp_path):
     path = paths.registryPath(tmp_path)
     r = Registry(path)
     generation = r.generations.open()
-    response = r.generations.startRun(LearnerSlot(generation.id, CHASERS, Role.exploiter), None, "base.pt")
+    response = r.generations.startRun(LearnerSlot(generation.id, CHASERS, Role.exploiter), None, "base.pt", {})
     assert r.generations.verdict(response.id) is None
     r.generations.recordProbe(response.id, mixRate=0.85, probeRate=0.2, curriculum=True)
     r.generations.recordProbe(

@@ -40,7 +40,7 @@ def test_cli_sets_each_populations_teacher_pool_and_benchmark(tmp_path, monkeypa
     assert (chaser.roles, chaser.benchmark, runner.benchmark) == (PopulationRoles(), "oracle", None)
     assert config.maxNetworks == 5 and config.folder == tmp_path / "leagues" / "cli"
     assert all(plain.of(players).roles == PopulationRoles() for players in POPULATIONS)  # nothing unless set
-    assert forever == 0 and plain.trainEval == 100
+    assert forever == 0 and (plain.cellBatch, plain.poolCap) == (10, 400)  # the defaults
 
 
 def test_cli_sets_the_base_networks_roles_shares_and_thresholds(tmp_path, monkeypatch):

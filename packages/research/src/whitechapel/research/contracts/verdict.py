@@ -7,9 +7,10 @@ from whitechapel.research.contracts.result import Result
 class Verdict:
     """Did a population's player get better? `score` against `bestSoFar` (None:
     nothing to compare with yet, and the result is then level), `noise` two
-    standard errors of their difference. After a generation: worst-case win
-    rates against its fixed opponents; after a warm-up round: agreement with the
-    teacher on held-out decisions."""
+    standard errors of their difference. After a generation: the new main's
+    and the best earlier main's win rates against the population's fixed pool,
+    on the same games (the league's verdict); after a warm-up round: agreement
+    with the teacher on held-out decisions."""
 
     population: str
     result: Result

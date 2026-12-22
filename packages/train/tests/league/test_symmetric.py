@@ -49,7 +49,7 @@ def connectFourLeague(tmp_path: Path, **config):
 
 
 def test_a_symmetric_leagues_pairs_play_from_both_seats_on_the_same_seeds_splitting_the_games(tmp_path):
-    lg = connectFourLeague(tmp_path, evalGames=11)
+    lg = connectFourLeague(tmp_path, cellBatch=11, cellCap=11)
     lg.bootstrap()
     r = lg.registry
     greedy, random = r.players.all(PLAYERS)
@@ -107,14 +107,14 @@ def test_a_symmetric_main_plays_its_own_latest_snapshot_as_self_play(tmp_path):
 
 def test_a_symmetric_benchmark_plays_each_player_from_both_seats(tmp_path):
     benchmark = str(saveCheckpoint(tmp_path / "benchmark" / "player.pt", PLAYERS, game=CONNECT_FOUR))
-    lg = connectFourLeague(tmp_path, benchmarks={PLAYERS.name: benchmark}, poolGames=20)
+    lg = connectFourLeague(tmp_path, benchmarks={PLAYERS.name: benchmark}, cellBatch=20, supportCap=20)
     lg.run(generations=1)
     r = lg.registry
     played = r.benchmarks.of(PLAYERS, benchmark)
     assert sorted((m.opponentId, m.benchmarkFirst) for m in played) == sorted(
         (p.id, first) for p in r.players.all(PLAYERS) for first in (True, False)
     )
-    assert all(m.games == 10 for m in played)  # poolGames split between the seats
+    assert all(m.games == 10 for m in played)  # a batch of 20 split between the seats
     bots = {p.id for p in r.players.all(PLAYERS) if not isNetwork(p.spec)}
     assert all(m.wins == 7 for m in played if m.opponentId in bots)  # a network's 70% from either seat
     assert benchmark not in [p.spec for p in r.players.all(PLAYERS)]  # never a player
@@ -138,3 +138,26 @@ def test_a_symmetric_leagues_standings_list_its_one_population_and_a_worst_case_
     assert text.count("rating  weight   worst  role") == 1
     rows = standingsRows(text, PLAYERS)
     assert [(row[4], row[2]) for row in rows] == [("greedy", "80%"), ("random", "20%")]  # never against itself
+
+
+def test_a_symmetric_generations_verdict_plays_each_pool_player_from_both_seats_on_the_same_games(tmp_path):
+    lg = connectFourLeague(tmp_path, poolBatch=20, poolMargin=0.0, poolCap=40, mainExploiters=False)
+    lg.run(generations=2)
+    r = lg.registry
+    verdict = present(r.poolVerdicts.of(2, PLAYERS))
+    first, second = (present(present(r.generations.response(g, PLAYERS)).championId) for g in (1, 2))
+    assert (verdict.candidateId, verdict.incumbentId, verdict.stopped) == (second, first, "the cap")
+    bots = [p.id for p in r.players.all(PLAYERS) if not isNetwork(p.spec)]
+    # two batches of 20 each, 5 games a batch against each bot from each seat, on the same seeds for both
+    expected = []
+    for o in bots:
+        for seat in (True, False):
+            expected += [(o, seat, match_seeds.poolSeed(2, o, first=seat) + done) for done in (0, 5)]
+    assert verdictSeeds(r, first) == verdictSeeds(r, second) == sorted(expected)
+
+
+def verdictSeeds(r, playerId: int) -> list[tuple[int, bool, int]]:
+    """The player's matches of generation 2's verdict: (opponent, whether it took the first seat, seed)."""
+    games = [m for m in r.matches.all() if m.seed >= match_seeds.poolSeed(2, 0, first=True)]
+    asFirst = [(m.secondId, True, m.seed) for m in games if m.firstId == playerId]
+    return sorted(asFirst + [(m.firstId, False, m.seed) for m in games if m.secondId == playerId])

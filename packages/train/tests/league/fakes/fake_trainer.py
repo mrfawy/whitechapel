@@ -1,5 +1,5 @@
 import shutil
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,23 +14,17 @@ class FakeTrainer:
     """Stands in for train.train.run: the snapshot is a copy of the checkpoint
     training starts from (init), saved as <checkpoints>/<run>/last.pt (the
     request's folder, else `root`) with run = "<runPrefix>-<population>", as a
-    real run is named after its prefix and population.
-
-    `rate`: the run's last evaluation rate, a number or `rate(generation,
-    population, role)`. `failOnce`: (generation, population, role) triples
+    real run is named after its prefix and population; like a league's run, it
+    evaluates nothing. `failOnce`: (generation, population, role) triples
     whose first run crashes. `calls` records every call (also the crashed ones):
     config, mix (the request's opponents), runPrefix, generation, population, role."""
 
     def __init__(
         self,
         root: Path,
-        rate: float | Callable[[int, Population, Role], float] = 0.5,
-        randomRate: float = 0.1,
         failOnce: Iterable[tuple[int, Population, Role]] = (),
     ):
         self.root = Path(root)
-        self.rate = rate
-        self.randomRate = randomRate
         self.failOnce = set(failOnce)
         self.calls: list[SimpleNamespace] = []
 
@@ -48,13 +42,4 @@ class FakeTrainer:
         path = (request.checkpoints or self.root) / run / "last.pt"
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(checkpointPath(config.init), path)
-        rate = self.rate(generation, players, role) if callable(self.rate) else self.rate
-        return TrainResult(
-            run,
-            best=path.with_name("best.pt"),
-            last=path,
-            bestRate=rate,
-            randomRate=self.randomRate,
-            passAt=0.0,
-            lastRate=rate,
-        )
+        return TrainResult(run, path)

@@ -14,11 +14,11 @@ class FakeMatches:
     order; the games the first seat loses are catches (a metric only the toy
     chase counts).
 
-    `failAt(firstSpec, secondSpec, played)` (optional) says when to crash, with
-    `played` the number of matches played so far. `calls` lists the pairs
+    `failAt(job, played)` (optional) says when to crash, with `played` the
+    number of matches played so far. `calls` lists the pairs
     played, by spec in seat order."""
 
-    def __init__(self, score: Callable[[str, str], float], failAt: Callable[[str, str, int], bool] | None = None):
+    def __init__(self, score: Callable[[str, str], float], failAt: Callable[[MatchJob, int], bool] | None = None):
         self.score = score
         self.failAt = failAt
         self.calls: list[tuple[str, str]] = []
@@ -26,7 +26,7 @@ class FakeMatches:
     def __call__(self, game: Game, jobs: list[MatchJob], workers: int) -> Iterator[tuple[MatchJob, Tally]]:
         first, second = game.sides
         for job in jobs:
-            if self.failAt is not None and self.failAt(job.firstSpec, job.secondSpec, len(self.calls)):
+            if self.failAt is not None and self.failAt(job, len(self.calls)):
                 raise RuntimeError("match crashed")
             self.calls.append((job.firstSpec, job.secondSpec))
             wins = round(job.games * self.score(job.firstSpec, job.secondSpec))

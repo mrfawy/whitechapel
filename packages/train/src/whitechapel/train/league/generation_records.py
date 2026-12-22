@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from whitechapel.core.population import Population
 from whitechapel.train.league.finished_run import FinishedRun
@@ -14,14 +14,17 @@ from whitechapel.train.league.models import (
     Player,
     PlayerKind,
     Role,
+    RunOpponent,
     StartMix,
 )
 from whitechapel.train.league.record_set import RecordSet
+from whitechapel.train.matches.comparison import Comparison
 
 
 class GenerationRecords(RecordSet):
     """The league's history: its milestones, its generations with their start
-    mixes, and each generation's runs (best responses) with the exploiters' verdicts."""
+    mixes, and each generation's runs (best responses) with their opponents and
+    verdicts, and the exploiters' verdicts."""
 
     # ---------- milestones ----------
 
@@ -108,23 +111,40 @@ class GenerationRecords(RecordSet):
             raise ValueError(f"run {run.run} has no verdict")
         return verdict.resets
 
-    def startRun(self, slot: LearnerSlot, parent: int | None, init: str) -> BestResponse:
-        """A new training run for the slot; an interrupted one starts over."""
+    def startRun(self, slot: LearnerSlot, parent: int | None, init: str, opponents: dict[int, float]) -> BestResponse:
+        """A new training run for the slot, against `opponents` (each one's
+        share of its games, by player id); an interrupted one starts over."""
         response = self.response(slot.generation, slot.population, slot.role)
         if response is None:
             response = BestResponse(generationId=slot.generation, population=slot.population.name, role=Role(slot.role))
             self.session.add(response)
         response.parentId, response.init, response.started = parent, init, datetime.now()
+        self.session.flush()
+        self.session.execute(delete(RunOpponent).where(RunOpponent.responseId == response.id))
+        self.session.add_all(RunOpponent(responseId=response.id, playerId=i, weight=w) for i, w in opponents.items())
         self._commit()
         return response
 
+    def opponents(self, responseId: int) -> dict[int, float]:
+        """The run's opponents, each one's share of its games by player id, in the order they joined."""
+        query = select(RunOpponent).where(RunOpponent.responseId == responseId).order_by(RunOpponent.playerId)
+        return {row.playerId: row.weight for row in self.session.scalars(query)}
+
     def finishRun(self, responseId: int, finished: FinishedRun) -> None:
         response = self.session.get_one(BestResponse, responseId)
-        response.run, response.path = finished.run, finished.path
-        response.lastRate, response.randomRate, response.trained = (
-            finished.lastRate,
-            finished.randomRate,
-            datetime.now(),
+        response.run, response.path, response.trained = finished.run, finished.path, datetime.now()
+        self._commit()
+
+    def recordRunVerdict(self, responseId: int, verdict: Comparison) -> None:
+        """The run's verdict: its end network (the candidate) against its start network (the incumbent)."""
+        if verdict.incumbent is None:
+            raise ValueError("a run's verdict compares its end network with its start network")
+        response = self.session.get_one(BestResponse, responseId)
+        response.endRate, response.startRate = verdict.candidate.rate, verdict.incumbent.rate
+        response.verdictGames, response.noise, response.result = (
+            verdict.candidate.games,
+            verdict.noise,
+            verdict.difference,
         )
         self._commit()
 

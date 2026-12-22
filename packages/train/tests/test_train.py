@@ -15,6 +15,7 @@ from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.metrics import WIN, rateKey
 from whitechapel.core.policy import Policy
 from whitechapel.core.side import Side
+from whitechapel.core.testing.present import present
 from whitechapel.toy.toy import CHASERS, GAME, GAME_OPTION, RUNNERS
 from whitechapel.toy.toy_game import CATCH
 from whitechapel.toy.toy_rewards import ToyRewards
@@ -276,16 +277,17 @@ def test_a_short_run_trains_evaluates_and_saves_both_networks(tmp_path, monkeypa
     request = TrainRequest(game=GAME, config=config, opponents=chasers("random"), runPrefix="smoke")
     result = train.run(request)
     assert result.run.startswith("smoke-player.runner-vs-random-mlp-short-fixed3-")
-    assert result.best.parent == result.last.parent == tmp_path / "checkpoints" / result.run
-    for path in (result.best, result.last):
+    evaluation = present(result.evaluation)
+    assert evaluation.best.parent == result.last.parent == tmp_path / "checkpoints" / result.run
+    for path in (evaluation.best, result.last):
         assert makePolicy(ToySide.runner, str(path)).side == ToySide.runner  # both load and play the runner
-    assert 0.0 <= result.lastRate <= 1.0 and 0.0 <= result.randomRate <= 1.0
+    assert 0.0 <= evaluation.lastRate <= 1.0 and 0.0 <= evaluation.randomRate <= 1.0
     events = EventAccumulator(str(tmp_path / "tb" / result.run))
     events.Reload()
     assert [e.step for e in events.Scalars("eval/win_rate")][0] == 0  # evaluated before any learning, then after
     assert len(events.Scalars("eval/win_rate")) >= 2
     meta = Checkpoint.load(result.last).meta
-    assert meta["run"] == result.run and meta["win_rate"] == result.lastRate and meta["metric"] == "win"
+    assert meta["run"] == result.run and meta["win_rate"] == evaluation.lastRate and meta["metric"] == "win"
     assert meta["config"] == config.record() and meta["decisions"] >= 2048
 
 
@@ -307,8 +309,40 @@ def test_a_budget_of_zero_evaluates_the_start_network_and_saves_it_unchanged(tmp
         init=str(start),
     )
     result = train.run(TrainRequest(game=GAME, config=config, opponents=chasers("random")))
-    assert [decisions for decisions, _ in result.curve] == [0]  # the evaluation of the start network, only
+    assert [decisions for decisions, _ in present(result.evaluation).curve] == [0]  # the start network's, only
     before, after = Checkpoint.load(start), Checkpoint.load(result.last)
     assert all(torch.equal(before.actor[k], after.actor[k]) for k in before.actor)
     assert all(torch.equal(before.critic[k], after.critic[k]) for k in before.critic)
     assert Checkpoint.load(result.last).meta["decisions"] == 0
+
+
+def test_a_run_without_evaluations_must_train_its_whole_budget():
+    assert TrainConfig(population=RUNNERS, evalEpisodes=0, fullBudget=True).evalEpisodes == 0
+    with pytest.raises(ValueError, match="trains its whole budget"):
+        TrainConfig(population=RUNNERS, evalEpisodes=0)  # nothing to stop it early on
+    with pytest.raises(ValueError):
+        TrainConfig(population=RUNNERS, evalEpisodes=-1, fullBudget=True)
+
+
+@pytest.mark.slow
+def test_a_run_without_evaluations_trains_and_saves_only_its_last_network(tmp_path, monkeypatch):
+    # a league's run: no test envs, no random baseline, no evaluation games; the league judges it after
+    monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
+    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
+    config = TrainConfig(
+        population=RUNNERS,
+        episode="short",
+        fullBudget=True,
+        decisions=2048,
+        epoch=2048,
+        envs=1,
+        evalEpisodes=0,
+        network=NetworkSpec.of("mlp", hidden=8),
+    )
+    result = train.run(TrainRequest(game=GAME, config=config, opponents=chasers("random")))
+    assert result.evaluation is None and result.last.exists() and not result.last.with_name("best.pt").exists()
+    events = EventAccumulator(str(tmp_path / "tb" / result.run))
+    events.Reload()
+    assert not [tag for tag in events.Tags()["scalars"] if tag.startswith("eval/")]
+    meta = Checkpoint.load(result.last).meta
+    assert meta["decisions"] == 2048 and "win_rate" not in meta

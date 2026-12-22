@@ -33,7 +33,7 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     fast = [f"training/leagues/{league}/deploy/police.pt" for league in ("fast3", "fast4")]
     assert police.roles.pool == ("heuristic", "random", *fast)
     assert (jack.benchmark, police.benchmark) == (None, "cheater")
-    assert (config.parallelRuns, config.envs, config.trainEval) == (1, 5, 400)  # one 128-wide run at a time fits srv
+    assert (config.parallelRuns, config.envs) == (1, 5)  # one 128-wide run at a time fits srv
     budgets = {
         players: (config.of(players).mainBudget, config.of(players).exploiterBudget) for players in (JACKS, POLICE)
     }

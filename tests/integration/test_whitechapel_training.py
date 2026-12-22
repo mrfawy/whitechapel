@@ -12,6 +12,7 @@ from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.population import populationOf
+from whitechapel.core.testing.present import present
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.train import paths, showdown, train
@@ -81,13 +82,14 @@ def test_a_short_whitechapel_run_trains_evaluates_and_saves_its_networks(tmp_pat
     request = TrainRequest(game=GAME, config=config, opponents=opponents, runPrefix="smoke")
     result = train.run(request)
     assert result.run.startswith("smoke-player.jack-vs-random-mlp-night-fixed3-")
-    assert result.best.parent == result.last.parent == tmp_path / "checkpoints" / result.run
-    for path in (result.best, result.last):
+    evaluation = present(result.evaluation)
+    assert evaluation.best.parent == result.last.parent == tmp_path / "checkpoints" / result.run
+    for path in (evaluation.best, result.last):
         assert makePolicy(GAME, Side.jack, str(path)).side == Side.jack  # both load and play Jack
-    assert 0.0 <= result.lastRate <= 1.0 and result.randomRate == 0.0  # a random Jack never escapes
+    assert 0.0 <= evaluation.lastRate <= 1.0 and evaluation.randomRate == 0.0  # a random Jack never escapes
     events = EventAccumulator(str(tmp_path / "tb" / result.run))
     events.Reload()
     assert [e.step for e in events.Scalars("eval/win_rate")][0] == 0  # evaluated before any learning, then after
     meta = Checkpoint.load(result.last).meta
-    assert meta["run"] == result.run and meta["win_rate"] == result.lastRate and meta["metric"] == "win"
+    assert meta["run"] == result.run and meta["win_rate"] == evaluation.lastRate and meta["metric"] == "win"
     assert meta["config"] == config.record() and meta["decisions"] >= 2048

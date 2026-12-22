@@ -10,7 +10,9 @@ from whitechapel.train.league.models.match import Match
 from whitechapel.train.league.models.milestone import Milestone
 from whitechapel.train.league.models.player import Player
 from whitechapel.train.league.models.player_kind import PlayerKind
+from whitechapel.train.league.models.pool_verdict import PoolVerdict
 from whitechapel.train.league.models.role import Role
+from whitechapel.train.league.models.run_opponent import RunOpponent
 from whitechapel.train.league.models.start_mix import StartMix
 
 __all__ = [
@@ -24,6 +26,8 @@ __all__ = [
     "Milestone",
     "Player",
     "PlayerKind",
+    "PoolVerdict",
     "Role",
+    "RunOpponent",
     "StartMix",
 ]

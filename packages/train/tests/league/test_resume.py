@@ -16,7 +16,9 @@ from packages.train.tests.league.helpers import (
 )
 from whitechapel.core.testing.present import present
 from whitechapel.toy.toy import CHASERS, RUNNERS
+from whitechapel.train.league import match_seeds
 from whitechapel.train.league.models import Role
+from whitechapel.train.matches.match_job import MatchJob
 
 
 def test_resume_after_a_crash_in_the_chaser_mains_training_trains_only_what_is_left(tmp_path, caplog):
@@ -97,24 +99,29 @@ def test_resume_after_a_crash_in_a_main_exploiters_training_trains_only_what_is_
     assert [g.id for g in r.generations.all()] == [1] and r.generations.all()[0].finished is not None
 
 
-def test_resume_after_a_crash_in_the_matches_plays_only_the_missing_pairs(tmp_path):
-    crashing = FakeMatches(
-        penniesScore, failAt=lambda runner, chaser, played: generationOf(runner) == 1 and chaser == "random"
-    )
+def theFirstMainsTableMatchAgainstRandom(job: MatchJob, played: int) -> bool:
+    """Crashes the table's match (its seeds are below the verdicts') of the
+    first runner main against the random chaser."""
+    return generationOf(job.firstSpec) == 1 and job.secondSpec == "random" and job.seed < match_seeds.POOL_SEEDS
+
+
+def test_resume_after_a_crash_in_the_matches_plays_only_the_missing_games(tmp_path):
+    crashing = FakeMatches(penniesScore, failAt=theFirstMainsTableMatchAgainstRandom)
     lg = newLeague(tmp_path, play=crashing)
     with pytest.raises(RuntimeError, match="match crashed"):
         lg.run(generations=1)
     r = lg.registry
     assert len(champions(r, 1)) == 2 and r.generations.all()[0].finished is None  # the mains: their matches crashed
-    played = {(m.firstId, m.secondId) for m in r.matches.all()}
+    played = {(m.firstId, m.secondId, m.seed) for m in r.matches.all()}
     r.close()
 
     lg = newLeague(tmp_path, trainer=lg.fakeTrainer)
     lg.run(generations=1)
     r = lg.registry
     allPairs = {(j.id, p.id) for j in r.players.all(RUNNERS) for p in r.players.all(CHASERS)}
-    assert r.matches.count() == len(allPairs) == len(allPairs - played) + len(played)  # every pair once
-    assert {(m.firstId, m.secondId) for m in r.matches.all()} == allPairs
+    games = [(m.firstId, m.secondId, m.seed) for m in r.matches.all()]
+    assert len(games) == len(set(games)) and played <= set(games)  # no game played twice
+    assert {(first, second) for first, second, _ in games} == allPairs
     assert len(champions(r, 1)) == 4 and len(lg.fakeTrainer.calls) == 6  # no retraining, no duplicates
     assert [g.id for g in r.generations.all()] == [1] and r.generations.all()[0].finished is not None
 

@@ -2,7 +2,6 @@
 
 import pytest
 
-from packages.train.tests.league.fakes import FakeTrainer
 from packages.train.tests.league.helpers import (
     GAME,
     POOLS,
@@ -10,7 +9,6 @@ from packages.train.tests.league.helpers import (
     exploitersBeatTheMains,
     networkVsBots,
     newLeague,
-    ratesByRole,
     tableNow,
     tensorBoardEvents,
 )
@@ -24,8 +22,7 @@ from whitechapel.train.league.registry import Registry
 
 
 def test_tensorboard_records_the_league_curves(tmp_path):
-    trainer = FakeTrainer(tmp_path / "runs", rate=ratesByRole(0.7, lambda generation: 0.6), randomRate=0.2)
-    lg = newLeague(tmp_path, name="tb", score=exploitersBeatTheMains, trainer=trainer)
+    lg = newLeague(tmp_path, name="tb", score=exploitersBeatTheMains)
     lg.run(generations=2)
     events = tensorBoardEvents(tmp_path, "tb")
     assert set(events.Tags()["scalars"]) == _expectedTags()
@@ -56,7 +53,7 @@ def _expectedTags() -> set[str]:
         name = players.name
         expected |= {f"league/{name}_population", f"league/{name}_support"}
         expected |= {f"bots/{name}_{bot}_rating" for bot in POOLS[players]}
-        expected |= {f"train/{name}_{role.tag}_{rate}" for role in Role for rate in ("rate", "random_rate")}
+        expected |= {f"train/{name}_{role.tag}_{rate}" for role in Role for rate in ("rate", "start_rate")}
         expected |= {f"main/{name}_rating", f"main/{name}_worst_case"}
         expected |= {f"yardstick/{name}_vs_{bot}" for bot in POOLS[players.opponents(GAME)]}
         expected |= {f"psro/{name}_main_gain", f"exploit/{name}_league_exploiter_vs_mix"}
@@ -76,11 +73,10 @@ def _assertPopulationCurves(curves: Curves, r: Registry, players: Population) ->
     assert curves.last(f"league/{name}_population") == len(members)
     assert curves.last(f"league/{name}_support") == sum(1 for p in members if p.weight > MIN_WEIGHT)
     assert curves.steps(f"train/{name}_main_exploiter_rate") == [1, 2]
-    assert curves.last(f"train/{name}_main_rate") == pytest.approx(0.7)
-    assert curves.last(f"train/{name}_main_exploiter_rate") == pytest.approx(0.6)
-    assert curves.last(f"train/{name}_league_exploiter_rate") == pytest.approx(0.6)
-    assert curves.last(f"train/{name}_main_random_rate") == pytest.approx(0.2)
-    assert curves.last(f"train/{name}_main_exploiter_random_rate") == pytest.approx(0.2)
+    for role in Role:  # each run's verdict: its end network against its start network
+        run = present(r.generations.response(2, players, role))
+        assert curves.last(f"train/{name}_{role.tag}_rate") == pytest.approx(present(run.endRate))
+        assert curves.last(f"train/{name}_{role.tag}_start_rate") == pytest.approx(present(run.startRate))
     main = present(r.players.latestChampion(players))
     assert curves.last(f"main/{name}_rating") == pytest.approx(main.rating, abs=1e-6)
     assert curves.last(f"main/{name}_worst_case") == pytest.approx(0.1)  # against the other population's exploiters
@@ -98,7 +94,8 @@ def _assertExploiterCurves(curves: Curves, r: Registry, players: Population) -> 
     assert curves.last(f"exploit/{name}_mix_vs_main") == pytest.approx(present(verdict.mixRate))
     assert curves.last(f"exploit/{name}_main_exploiter_exploited") == 1.0
     assert curves.last(f"exploit/{name}_main_exploiter_runs") == 1.0  # it exploited the main and reset
-    assert curves.last(f"exploit/{name}_league_exploiter_vs_mix") == pytest.approx(0.6)
+    leagueExploiter = present(r.generations.response(2, players, Role.leagueExploiter))
+    assert curves.last(f"exploit/{name}_league_exploiter_vs_mix") == pytest.approx(present(leagueExploiter.endRate))
 
 
 def _assertYardsticks(curves: Curves) -> None:
@@ -134,7 +131,7 @@ def test_tensorboard_without_exploiters_records_no_exploiter_curves(tmp_path):
     for players in POPULATIONS:
         assert {
             f"train/{players.name}_main_rate",
-            f"train/{players.name}_main_random_rate",
+            f"train/{players.name}_main_start_rate",
             f"main/{players.name}_rating",
             f"main/{players.name}_worst_case",
         } <= tags

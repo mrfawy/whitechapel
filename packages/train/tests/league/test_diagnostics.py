@@ -1,8 +1,10 @@
 """Every finished run of a league, diagnosed (train/league/diagnostics.py)."""
 
 from packages.train.tests.league.helpers import GAME, networkVsBots, newLeague
+from whitechapel.core.testing.present import present
 from whitechapel.toy.toy import CHASERS, GAME_OPTION
 from whitechapel.train import paths
+from whitechapel.train.diagnostics.run_verdict import RunVerdict
 from whitechapel.train.league import __main__ as cli
 from whitechapel.train.league.diagnostics import DIAGNOSIS, diagnose, runsReport
 
@@ -20,8 +22,17 @@ def test_every_finished_run_is_diagnosed_once_and_reported_by_generation(tmp_pat
     modified = [path.stat().st_mtime_ns for path in kept]
     assert diagnose(GAME, lg.registry, workers=1, games=2) == diagnoses  # read back, not made again
     assert [path.stat().st_mtime_ns for path in kept] == modified
+    for diagnosis, response in zip(diagnoses, finished, strict=True):  # each with its run's verdict
+        assert diagnosis.verdict == RunVerdict(
+            present(response.startRate),
+            present(response.endRate),
+            present(response.noise),
+            present(response.result).value,
+            present(response.verdictGames),
+        )
     report = runsReport(diagnoses)
     assert "generation 1" in report and report.count(f"{CHASERS.name} ") >= 3 and "moved 0%" in report
+    assert all(f"verdict {d.verdict.line()} |" in report for d in diagnoses)
 
 
 def test_the_command_writes_the_runs_table_to_the_report(tmp_path, monkeypatch):

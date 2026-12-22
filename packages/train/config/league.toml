@@ -16,9 +16,10 @@ game = "whitechapel"  # the game to train, by the name it registers (core/game_r
 name = "fast5"
 parallel-runs = 1  # one run at a time: a 128-wide learner needs most of srv's 15 GB
 envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room for the league itself
-# games per evaluation of a training run, at its start and its end: 400 tell a change of about 7 points from
-# noise, where 100 needed 14 (doc/stalled-learning.md); about 6% more time a generation
-train-eval = 400
+# No evaluation has a fixed number of games: a cell of the table plays until its rate is precise, a
+# generation's verdict and a run's until their difference is clear, with a cap (cell-*, support-*, pool-*,
+# run-*; doc/rl-review.md, section 6). fast5 keeps their defaults: a run's verdict reaches 400 games each,
+# the size fast4's evaluations grew to, only when its difference stays unclear.
 
 # Each population's table, [player.jack] and [player.police]: its roles and its budgets.
 #
@@ -39,7 +40,7 @@ train-eval = 400
 #   benchmark  what the population is measured against and never plays: it meets each of its
 #              opponents once, and is the upper line of its bounds plot. Any time.
 # The budgets are decisions per training run: a main's (main-budget), and each exploiter's
-# (exploiter-budget). 0 trains nothing: the population's runs, evaluations and snapshots go on,
+# (exploiter-budget). 0 trains nothing: the population's runs, verdicts and snapshots go on,
 # its weights never change.
 # Each population's PPO settings are its [<population>.ppo] table (learning-rate, gae-lambda,
 # collect-steps, buffer, ...; PPO's defaults unless set): a population with long games and one

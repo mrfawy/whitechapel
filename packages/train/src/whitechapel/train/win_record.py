@@ -30,5 +30,11 @@ class WinRecord:
         half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
         return max(0.0, centre - half), min(1.0, centre + half)
 
+    def noise(self) -> float:
+        """The half-width of the rate's interval: about two standard errors, and
+        never 0 after a lopsided few games, as plain standard errors would say."""
+        low, high = self.interval()
+        return (high - low) / 2
+
     def __add__(self, other: "WinRecord") -> "WinRecord":
         return WinRecord(self.wins + other.wins, self.games + other.games)

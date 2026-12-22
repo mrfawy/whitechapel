@@ -30,6 +30,15 @@ class MatchRecords(RecordSet):
     def count(self) -> int:
         return self.session.scalar(select(func.count()).select_from(Match)) or 0
 
+    def between(self, first: int, second: int, seeds: range) -> tuple[int, float]:
+        """The games and the first seat's wins of the matches `first` played on
+        the first seat against `second`, from a seed in `seeds`."""
+        query = select(func.coalesce(func.sum(Match.games), 0), func.coalesce(func.sum(Match.firstWins), 0.0)).where(
+            Match.firstId == first, Match.secondId == second, Match.seed >= seeds.start, Match.seed < seeds.stop
+        )
+        games, wins = self.session.execute(query).one()
+        return int(games), float(wins)
+
     def has(self, first: int, second: int) -> bool:
         """Whether the pair has met, `first` on the first seat and `second` on the second."""
         query = select(Match.id).where(Match.firstId == first, Match.secondId == second).limit(1)

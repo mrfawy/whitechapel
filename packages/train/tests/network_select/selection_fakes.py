@@ -39,7 +39,7 @@ class FakeTrainer:
         folder = request.checkpoints / request.runPrefix
         folder.mkdir(parents=True)
         shutil.copyfile(request.config.init, folder / "last.pt")
-        return TrainResult(request.runPrefix, folder / "last.pt", folder / "last.pt", 0.5, 0.2, 0.0, 0.5, (), 120.0)
+        return TrainResult(request.runPrefix, folder / "last.pt", seconds=120.0)
 
 
 def makePolicy(seat, spec):

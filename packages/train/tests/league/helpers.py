@@ -126,12 +126,13 @@ def newLeague(
     - `ppo` (default: PPO's defaults)."""
     config.setdefault("name", "test")
     config.setdefault("location", tmp_path / "league")
-    config.setdefault("evalGames", 10)
     config.setdefault("progressPlots", False)  # drawing them is slow; test_progress.py turns them on
     # the fake trainer records its calls in this process; test_runs.py runs them side by side
     config.setdefault("parallelRuns", 1)
-    config.setdefault("supportGames", 0)  # one match per pair, as most tests count; test_generation.py tops up
-    config.setdefault("poolGames", 0)  # likewise; test_generation.py tops the mains up against their pool
+    # every evaluation one batch of 10 games, as most tests count (the scripted matches are exact);
+    # test_generation.py and test_verdicts.py play on until the rules stop them
+    for key in ("cellCap", "supportCap", "poolBatch", "poolCap", "runBatch", "runCap"):
+        config.setdefault(key, 10)
     config["populations"] = _populationTables(tmp_path, game, config)
     leagueConfig = LeagueConfig(**config)
     registry = Registry(paths.registryPath(leagueConfig.folder))
@@ -229,9 +230,9 @@ def tableNow(registry: Registry) -> MetaGame:
 def addSnapshot(registry: Registry, slot: LearnerSlot, run: str, parent: Player | None = None) -> Player:
     """A finished training run of a generation that joined the league, as the league records one."""
     response = registry.generations.startRun(
-        slot, parent.id if parent else None, present(parent.path) if parent else "base.pt"
+        slot, parent.id if parent else None, present(parent.path) if parent else "base.pt", {}
     )
-    registry.generations.finishRun(response.id, FinishedRun(run, f"{run}/last.pt", 0.5, 0.1))
+    registry.generations.finishRun(response.id, FinishedRun(run, f"{run}/last.pt"))
     return registry.generations.addChampion(
         present(registry.generations.response(slot.generation, slot.population, slot.role))
     )
@@ -311,15 +312,6 @@ def baseOf(tmp_path: Path, players: Population) -> str:
     """The population's base network as the league uses it, its own copy of
     newLeague's (base/<population>.pt in its folder), as the registry records paths."""
     return portable(tmp_path / "league" / "base" / f"{players.name}.pt")
-
-
-def ratesByRole(main: float, exploiter: Callable[[int], float]) -> Callable[[int, Population, Role], float]:
-    """A FakeTrainer rate: every main's `main`, an exploiter's by generation."""
-
-    def rate(generation: int, players: Population, role: Role) -> float:
-        return main if role == Role.main else exploiter(generation)
-
-    return rate
 
 
 def startMixes(r: Registry, mixes: list[dict[int, float]]) -> Generation:

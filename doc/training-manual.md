@@ -355,7 +355,7 @@ Its report on the training machine: `training/network_selections/<name>/report.t
 
 ## 9. The research loop
 
-The research loop does what a person running the training does, for any game the trainer trains: it trains a league one unit at a time (a warm-up round or a generation), evaluates and diagnoses each unit, and has agents (Claude Code, for now) decide what to change before the next, each change a commit that must pass `make lint` and `make test-fast`. It writes a note after every unit and asks a person only when it needs to; its design is [the universal trainer](universal-trainer.md).
+The research loop does what a person running the training does, for any game the trainer trains: it trains a league one unit at a time (a warm-up round or a generation), evaluates and diagnoses each unit, and has agents (Claude Code, for now) decide what to change before the next, each change a commit that must pass `make lint` and `make test-fast`. It writes a note after every unit and asks a person only when it needs to. It doesn't change how a league trains: each generation is the one `make league` would run. In plain words, with one shift step by step: [the research loop, simply](research-loop.md); its full design: [the universal trainer](universal-trainer.md).
 
 Its settings are `packages/research/config/research.toml`: the study's name (`study`, now `takeover`) and the league it trains (`league` and `league-config`: `fast5`, as `packages/train/config/league.toml` describes it). `make research-status ARGS=--help` lists every key with its default.
 

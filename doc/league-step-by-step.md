@@ -137,18 +137,4 @@ The league's own choices (whom to train against, who joins, who is pruned, what 
 
 ## The research loop on top
 
-The research loop (doc/universal-trainer.md) runs the league one generation at a time, and between generations a crew of agents decides what to change, as a research team would. One turn, after a generation:
-
-1. **Train:** the trainer runs one generation of the league (steps 1 to 10 above), then stops.
-2. **Evaluate:** the evaluator reads each population's generation verdict (step 4): better, worse or level. It plays no games.
-3. **Diagnose:** the diagnostician (an agent) reads the run diagnostics and the run verdicts, runs the probes it needs ([Reading a league](diagnostics.md), "The probes"), and writes its findings.
-4. **Decide:** the crew (an agent) reads the verdicts, the findings and the ledger of everything tried. It decides:
-   - the next unit (the next generation, a new league, or stop);
-   - which changes on trial to **keep** or **discard**, each with why (a discarded one it reverts);
-   - at most one new change (a config key, a reward, a network, code), with its hypothesis and after how many units it will settle it.
-5. **Gate:** the change must keep the harness: the evaluation and its fixed keys untouched, the shaping rules tested, lint and tests passing.
-6. **Note, then apply:** the human gets a note; the change goes in before the next generation.
-
-**Who judges a change: the crew.** Nothing keeps or discards a change automatically. The crew judges it from the generation verdicts since it was made, the trend before it, the findings and its probes, and its reason goes on the ledger next to the change, where the human reads it in the notes. The one trap it must watch for: a league that is still learning improves without any change, so a gain no larger than the trend before the change is no evidence for it. When it matters, the crew tests the change directly with the match probe (the same network trained with and without it, on the same games).
-
-**What the crew doesn't do:** pick mains, exploiters or the deployment. The league's rules do (the table above). The crew changes how the league trains (budgets, PPO settings, rewards, networks, the league's shares and thresholds), and the verdicts, which it can't change, say what happened.
+The research loop runs this same generation, unchanged, one at a time, and between generations does what a person used to: reads the verdicts and the diagnostics, and decides whether to change one thing before the next. It never picks mains, exploiters or the deployment; the rules above do. How it works, in plain words: [the research loop, simply](research-loop.md).

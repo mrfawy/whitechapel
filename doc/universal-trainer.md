@@ -2,6 +2,8 @@
 
 A design to build: a system that does what a reinforcement-learning research team does for a game. It trains, checks by playing games whether a player got better, works out why or why not, decides what to try next, and repeats, until it has the strongest players it can make with its compute. It is for turn-based games of two sides, symmetric (both sides play by the same rules, as in chess) or asymmetric (each side has its own pieces, moves and goal). It builds on the framework's league ([the learning design](rl-review.md)) and its measurements ([Reading a league](diagnostics.md)).
 
+**New to it? Start with [the research loop, simply](research-loop.md):** what it is for (taking the person out of the wait between generations, without changing how a league trains), who does what, and one shift step by step. This document is the full design.
+
 It is designed in phases, each approved before the next: the product, the architecture, the program design, then vertical slices.
 
 ## 1. Product (approved)

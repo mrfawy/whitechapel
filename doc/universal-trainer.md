@@ -491,7 +491,7 @@ The framework is built around two different sides: the `Game` protocol declares 
 - **Asymmetric:** one population per seat, as the framework is today. **Symmetric:** one population for both seats: every match played from both seats, a learner trained on games from both seats, the equilibrium solved on one symmetric payoff table.
 - **The game declares which;** everything above the game (the league, the warm-up, the deployment, the research loop) works in populations. The research loop's contracts already do.
 - **Built first,** because the research loop's evaluator, consultant and option applier read the league: built on populations once, not on sides and again on populations.
-- **Runs in progress keep loading:** a league started on sides resumes on populations. A game's own code doesn't change: its sides are its seats.
+- **The design is not bent to fit old leagues.** A league started before the change isn't resumed: what carries over is its networks, whose checkpoints a new league imports as it imports any earlier network. A game's own code doesn't change: its sides are its seats.
 
 ### The tool kit
 

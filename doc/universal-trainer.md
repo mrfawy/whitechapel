@@ -320,6 +320,53 @@ The framework is built around two different sides: the `Game` protocol declares 
 - **A seat is not a population.** A seat is a place at the table, what the game's rules know (White and Black; one side and the other of an asymmetric game). A population is a group of players the league trains, rates and mixes.
 - **Asymmetric:** one population per seat, as the framework is today. **Symmetric:** one population for both seats: every match played from both seats, a learner trained on games from both seats, the equilibrium solved on one symmetric payoff table.
 - **The game declares which, by a flag** (`Game.symmetric`, agreed): two-player games are the scope, so the framework derives the populations (one per seat, or one for both). Everything above the game (the league, the warm-up, the deployment, the research loop) works in populations.
+**Populations, named uniformly (agreed).** A population is `player`, qualified by its seat when it plays only one seat:
+
+| Game | Populations | Config tables | Deployed |
+|---|---|---|---|
+| asymmetric (seats `jack`, `police`) | `player.jack`, `player.police` | `[player.jack]`, `[player.police]`, `[player.police.ppo]` | `deploy/player.jack.pt`, `deploy/player.police.pt` |
+| symmetric (seats `white`, `black`) | `player` | `[player]`, `[player.ppo]` | `deploy/player.pt` |
+
+- **Seats stay the game's:** observations, moves and results refer to them, a match records who sat where, and a report may split a population's results by seat (the first move's advantage). The observation tells a player its seat, so one network can play each seat its own way.
+- **The config is per population:** its pool (its fixed opponents, played from every seat it holds), teacher, budgets, PPO and networks. No per-seat settings for a symmetric game: one network plays both.
+- **A seat may not share a name with a settings table** (`ppo`, `actor`, `critic`, ...); the config says so when it loads.
+- **Each population's table is complete in itself:** no shared defaults under `[player]` for an asymmetric game.
+
+**The control flow (agreed).** One new idea, `Population`, and one function that replaces `side.opponent` everywhere above the game: `population.opponents()`, the population it trains and is rated against: the other one in an asymmetric game, **itself** in a symmetric one (self-play). `+` new, `~` changed:
+
+```
+~ core/game.py          Game.symmetric: bool                          (+)
++ core/population.py    Population: name, seats                        # one seat (asym) or both (sym)
++                         .opponents(game) → Population                # asym: the other one; sym: itself
++                         populationsOf(game) → tuple[Population, ...] # asym: player.<seat> each; sym: player
+~ core/episode_end.py   winner: Side | None                            # a draw: None, counted as half a win
+
+  a training run
+~ SingleAgentEnv(game, population, opponents)
+~   reset(): seat = the population's seats, alternated per episode     # asym: always its one seat
+~            opponent = the mix's next player, made for the other seat
+    step(): unchanged
+
+  a match between two players
+~ asym: first plays seat 0, second seat 1                               # as today
+~ sym:  half the games each way round, the seeds paired                # the seat's advantage cancels
+~ MatchTotals: a player's wins over every seat it played               # not inferred from "first"
+
+  the equilibrium
+~ MetaGame(rows = a population's players, columns = its opponents' players)
+~   asym: rectangular, two mixes                                        # as today
+~   sym:  square and antisymmetric, one mix                             # the same LP solves it
+
+  a generation of the league
+~ for population in populationsOf(game):                                # was: for side in game.sides
+~   main, exploiters: opponents from population.opponents()            # was: side.opponent
+~   deployment: one pick per population
+```
+
+- **The registry:** a player's, a run's and an equilibrium's key is their population; a match keeps its two seats (`first`, `second`).
+- **A checkpoint** records its population and may play any of its seats.
+- **Draws are in scope:** a game may end with no winner, counted as half a win in every rate.
+
 - **Built first,** because the research loop's evaluator, consultant and applier read the league: built on populations once, not on sides and again on populations.
 - **The design is not bent to fit old leagues.** A league started before the change isn't resumed: what carries over is its networks, whose checkpoints a new league imports as it imports any earlier network. A game's own code doesn't change: its sides are its seats.
 

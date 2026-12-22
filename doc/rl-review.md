@@ -67,7 +67,7 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 - **Smaller pending items:**
   - **A pass mark against another player:** a copy's verdict compares it with its teacher, which says little when no network can play like the teacher (the cheater); comparing it with another player (the heuristic bot) as well would.
   - **Agreement by kind of decision** (moves, searches, arrests), which needs the game to say which kind each decision is; and for moves, how far the network's crossing is from the heuristic's or the cheater's, not only whether it is the same one.
-- **Next, to build at some point: [the universal trainer](universal-trainer.md),** an agent that runs this loop (train, evaluate, diagnose, choose the next experiment) for any symmetric or asymmetric turn-based game, with the human deciding what gets built.
+- **Next, to build at some point: [the universal trainer](universal-trainer.md),** a system that does what a research team does (trains, evaluates, diagnoses, chooses the next experiment) for any symmetric or asymmetric turn-based game, its components filled by fixed code, LLMs or a human, the human off the loop.
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
 

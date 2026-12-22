@@ -1,143 +1,192 @@
 # The universal trainer
 
-A design to build: a system that develops world-class players for a turn-based game, symmetric (chess) or asymmetric (Whitechapel), by running the most efficient experiments it can, with a human mostly off the loop. Nothing here exists yet except where it says so; the pieces it builds on are the league ([the design](rl-review.md)), its measurements ([Reading a league](diagnostics.md)) and the way we have worked through fast4 by hand ([When a side stops learning](stalled-learning.md)).
+A design to build: a system that does what a reinforcement-learning research team does. Given a game, it forms hypotheses, runs the experiments that test them, checks by simulation whether a player got better, and decides what to try next, until it has the strongest players it can make with its compute: for turn-based games, symmetric (chess) or asymmetric (Whitechapel). Nothing here exists yet except where it says so. It builds on the league ([the design](rl-review.md)) and its measurements ([Reading a league](diagnostics.md)).
 
-## The idea: human plus agent
+## Why: the bottleneck it removes
 
-LLMs can write code, but they can't yet decide well what should be built. So the work is split:
+Every step of fast4's last weeks waited on a person: a run finished, and nothing happened until someone asked "check results". Each step was done by hand, and each is a component here:
 
-- **The agent runs the loop:** it trains, evaluates, diagnoses, forms a hypothesis, changes the options and trains again, generation after generation. Its choices are among the levers that already exist.
-- **The human decides what gets built:** a new kind of shaping, a new network family, a new tool. The agent proposes them with its evidence; the human says yes or no, when they have time.
+| What we did by hand | The component that does it |
+|---|---|
+| Asked "check results" when a generation might be done | the league's **lifecycle reports**, and the agents waking on them |
+| Read `league.log`, the summary, the standings and TensorBoard over ssh, and added up numbers | the **consultant**, which answers questions about the league |
+| Decided a run's ±10 points were too noisy, raised evaluations to 400 games | the **evaluation** step, with its noise rule |
+| Found that runs moved the policy a lot and won no more, that the critic explained nothing | the **diagnosis** step |
+| Wrote one-off scripts to measure something (`critic_test.py`, `night_test.py`, `agreement.py`, `police_endings.py`) | the **tool maker**; for now, tools designed up front |
+| Ranked candidate causes, chose λ 1, per-night rewards, then steadier steps | the **hypothesis** step |
+| Edited `league.toml` or the game's rewards, opened a PR, stopped, pushed, set up and resumed srv, checked the run's log for the new settings | the **apply** step |
+| Kept `doc/stalled-learning.md` and notes so the next session knew what was tried | the **ledger** |
 
-The tools are designed up front, by us, before the system runs. An agent that builds its own tools (a tool maker) is a later step.
+## Principles
+
+- **Human plus agent.** LLMs can write code, but they can't yet decide well what should be built. So the human decides what *can* be built and tried (the hypothesis families, the extension points of the code, the tools), and the agents decide what to try within them.
+- **Components are roles, not implementations.** Each has a job and a contract (what it reads, what it posts). Whether fixed code, one LLM, a group of LLMs or a human fills a role is a detail that can change per component and over time; the rest of the system doesn't notice.
+- **Never wait for a human.** The human may answer questions and steer, but the system can't count on them being there.
+- **Every decision rests on an evaluation,** judged by the trainer's noise rule (two standard errors), never on training rewards or a single run.
+- **Everything is recorded:** what was tried, why, what it cost, and what came of it.
 
 ## Scope, for now
 
 - **Turn-based games of two sides, where one side's win is the other's loss** (two-player zero-sum), **symmetric or asymmetric.**
   - **Asymmetric** (Whitechapel): each side has its own population and networks, as the league does today.
-  - **Symmetric** (chess): one population, one network that plays either seat; matches are played from both seats, and the league's payoff matrix is the symmetric one. To build: the game declares itself symmetric.
-- **The givens:** a game registered under the `Game` protocol, with its environment (observations, the legal-action mask, the rules, the outcome), and optionally scripted bots, shapers and action kinds. The rules are fixed: the system never changes them.
-- **Not yet:** more than two players, or games that aren't zero-sum: their equilibria need other methods (α-Rank, correlated equilibria).
+  - **Symmetric** (chess): one population and one network that plays either seat, matches played from both seats. To build: the game declares itself symmetric.
+- **The givens:** a game registered under the `Game` protocol: its environment (observations, the legal-action mask, the rules, the outcome), and optionally scripted bots, shapers and action kinds. The rules are fixed: nothing in the system changes them.
+- **Not yet:** more than two players, or games that aren't zero-sum: they need other equilibria (α-Rank, correlated equilibria) than the league's Nash mixes.
 
-## The loop
+## The workflow
 
-One turn of the loop is one generation of the league.
+One turn of the loop is usually one generation of the league, but the components talk through a channel rather than calling each other, so any of them can act when something it cares about arrives.
 
 ```
-            ┌──────────────────────────── the channel ─────────────────────────────┐
-            │  generation done · evaluation ready · diagnosis ready · decision ·    │
-            │  question · answer · budget                                           │
-            └───▲───────────────▲───────────────▲──────────────────┬───────────▲───┘
-                │               │               │                  │           │
-          1. Train  ──►   2. Evaluate  ──►  3. Diagnose      4. Hypothesis   the human
-          (a generation    (did a player     (why, or why       (the agent):   (async)
-           with options)    get better?)      not?)             the next step
-                ▲                                                  │
-                └──────────────── options for the next generation ─┘
+   ┌─────────────────────────────────── the channel ───────────────────────────────────┐
+   │ lifecycle events · evaluations · diagnoses · decisions · applied changes ·        │
+   │ questions and answers                                                             │
+   └──▲──────────▲───────────▲──────────────▲──────────────────▲────────────▲──────────┘
+      │          │           │              │                  │            │
+   League ─► Evaluate ─► Diagnose ─► Hypothesis (a crew) ─► Apply ─► League ...
+   (train)                    ▲          ▲      │                              human
+                              └─ Consultant ◄───┘  (asks)                      (async)
+                                (answers questions about the league)
 ```
 
-### 1. The train step
+| Component | Its job | Reads | Posts | First implementation |
+|---|---|---|---|---|
+| **League** | trains generations, however and wherever | the options to run with | lifecycle events | fixed code (built) |
+| **Evaluate** | did a player get better? | players to compare | a verdict per side | fixed code |
+| **Report** | the league's lifecycle, as events | the league's progress | events, a digest per generation | fixed code |
+| **Consultant** | answers questions about the league | the league's stores | answers | fixed queries, and an LLM composing them |
+| **Diagnose** | why a side is or isn't improving | the consultant, the tools | a diagnosis | fixed tools, and an LLM reading their patterns |
+| **Hypothesis** | what to try next | everything above, the ledger | a decision | an LLM, or a crew of them |
+| **Apply** | makes a decision real | the decision | the change, verified | fixed code, and an LLM for code changes |
+| **Human** | steers, answers, approves what only they decide | the digest, the questions | answers | a person, async |
 
-- **Applies the options** the hypothesis step chose, at a generation's boundary, and checks they are in force (each run records its settings in its log, as we checked by hand for fast4).
-- **Runs one generation** of the league: warm-up first if the league is new, then the runs and the matches.
-- **Reports** the generation's results to the channel.
-- **Runs on one machine or a cluster** behind one interface (start a generation with options, its status, stop at a boundary). On one machine it is today's `make remote-league` on srv; a cluster runs a generation's runs side by side, and several lines of experiments at once.
+### League (train)
 
-### 2. The evaluation step: the core of the feedback loop
+- **Trains one generation** with the options it is given: warm-up first if the league is new, then the runs and the matches.
+- **Hides where and how:** one CPU, one machine (srv today), or a cluster of GPUs. The rest of the system sees one interface: start a generation with options, its status, stop at a boundary.
+- **A cluster also runs branches:** a copy of the league from the same checkpoints, testing a change while the main line continues.
 
-Every decision rests on one clear question: **did a player get better?** If its answer is noisy or vague, the whole loop chases noise. So:
+### Evaluate: the core of the feedback loop
 
-- **Better than whom:** each side's **incumbent**, the current deployment pick, against each **candidate**, a player the generation made (its mains first).
-- **On what:** matches against a **fixed anchor pool** (scripted bots, frozen picks of earlier leagues, and for a game that has them, outside engines at fixed levels), the incumbent, and the league's current Nash mix. The anchors never change, so strength is on one scale across generations and across leagues; ratings inside one league are only relative.
+Every decision rests on one question: **did a player get better?** If its answer is noisy or vague, the whole loop chases noise.
+
+- **Runs players against each other in games and records the results**, as the league's matches and `make showdown` do today.
+- **Better than whom:** each side's **incumbent** (the current deployment pick) against each **candidate** (a player the generation made, its mains first).
+- **On what:** a **fixed anchor pool** (scripted bots, frozen picks of earlier leagues, and outside engines at fixed levels for a game that has them), the incumbent, and the league's current Nash mix. The anchors never change, so strength sits on one scale across generations and across leagues; ratings inside one league are only relative.
 - **The score:** the worst case over those opponents, as the deployment pick is chosen today; for a symmetric game, from both seats.
-- **The rule:** a candidate replaces the incumbent when its score is higher by more than two standard errors (the trainer's noise rule), on the same opponents and seeds.
-- **Efficiently:** the evaluation plays games until the answer is clear, and stops there: a sequential test (SPRT, as chess engines' testing uses) instead of a fixed number of games. A clear win or loss costs few games; only close calls cost many.
-- **Its output** is a verdict per side (better, level or worse, with the margin), the incumbent kept or replaced, and **strength gained per hour of compute**, the measure of an experiment's efficiency.
+- **The rule:** a candidate replaces the incumbent when its score is higher by more than two standard errors, on the same opponents and seeds.
+- **Efficiently:** games are played until the answer is clear and no further, by a sequential test (SPRT, as chess engines' testing uses). A clear answer costs few games; only close calls cost many.
+- **It posts** a verdict per side (better, level or worse, with its margin), the incumbent kept or replaced, and **strength gained per hour of compute**, the measure of an experiment's efficiency.
 
-### 3. The diagnosis step
+### Report: the league's lifecycle
 
-- **The run diagnostics** (built: `make league-diagnostics`): how far each run moved its policy, entropy, critic loss, how much the critic explains, outcome against shaping, decisions by kind.
-- **The probes** (to build as commands; today throwaway scripts): can a fresh critic predict the outcome from a position (is the game readable, or is our critic the limit)? How close is a copy to its teacher? How does a network do on positions where one move is clearly best?
-- **The patterns:** the table in [Reading a league](diagnostics.md), "From readings to levers", written as rules the hypothesis step can match: each pattern names the hypothesis families it points to.
-- **Its output:** the readings, in one machine-readable file per generation (the summary's verdict, the standings, each run's diagnosis, their noise bars), not text tables.
+The league tells the channel what happens to it, at every level, so nobody has to poll:
+- league started, warm-up round done (with its agreement and verdict), warm-up done;
+- run started (with its settings), run evaluated (start and end), run done;
+- matches done, generation done (with the summary's verdict);
+- stalled, crashed, stopped, budget spent.
 
-### 4. The hypothesis step: the agent
+Each event is small and typed; a **digest per generation** sums them up for a human in a minute.
 
-After each generation, when the evaluation and the diagnosis are on the channel, the agent reads them with its ledger and chooses the next step:
+### Consultant: questions about the league
 
-- **Continue unchanged:** the evaluation says a side is still improving. Most turns should be this.
-- **Change options:** the readings point to a cause. The agent writes the hypothesis, the change, the readings that would confirm or refute it, and when it gives up on it (for example: two generations with no gain beyond noise).
-- **Test before training:** when a cheap probe can answer the question, run it first (an hour against days).
-- **Branch:** with spare capacity (a cluster), try a change on a copy of the league from the same checkpoints, while the main line continues.
+No other component reads the league's files. They ask the consultant, which knows where and how everything is stored (the registry's database, the run logs, TensorBoard, the diagnoses) and can aggregate it:
+- *What is the police main's win rate against Jack's Nash mix, by generation?*
+- *Who is in each side's Nash mix now, and with what weight?*
+- *Which runs ended above their start beyond noise, in the last three generations?*
+- *How did the entropy of the police's runs change since the learning rate went to 1e-4?*
+
+Its first form is a set of fixed queries with clear answers (standings, mixes, a run's curves, a pair's win rate, a rating's history); an LLM in front of them answers free questions by composing them. The storage can then change without the other components noticing.
+
+### Diagnose: troubleshooting
+
+Why is a side improving, or not? Is the policy moving, and in a useful direction?
+- **The tools:** the run diagnostics (built: how far each run moved its policy, entropy, critic loss, how much the critic explains, outcome against shaping, decisions by kind), and the probes (to build, below).
+- **The patterns:** the table of [Reading a league](diagnostics.md), "From readings to levers", as rules: each pattern names the hypothesis families it points to.
+- **It posts** the readings, the patterns they match, and what remains unexplained.
+
+### Hypothesis: what to try next
+
+After each evaluation and diagnosis, it decides the next step:
+- **Continue unchanged:** a side is still improving. Most turns should be this.
+- **Change something:** the readings point to a cause. It writes the hypothesis, the change, the readings that would confirm or refute it, and its give-up rule (for example: two generations with no gain beyond noise).
+- **Measure first:** a probe can answer the question in an hour instead of days of training.
+- **Branch:** with spare capacity, test a change beside the main line.
 - **Stop a line:** its hypotheses are spent and it has stalled.
-- **Ask:** a decision that isn't the agent's (below) goes to the human's queue; the agent carries on with the safe default meanwhile.
+- **Ask the human:** a decision outside what the agents may decide; meanwhile it carries on with a safe default, marked provisional.
 
-**The ledger** is the agent's memory: one record per decision, with its hypothesis, the options' difference from the parent, the commit, the readings expected and obtained, the verdict and the compute spent. Read before every decision, it stops the system from repeating itself, lets it learn which families pay in this game, and lets a new agent session continue the last. Today `doc/stalled-learning.md` does this by hand.
+It can be one LLM, or a **crew**, as a research group's meeting: a proposer per hypothesis family, a sceptic who checks each proposal against the ledger and the noise, and a planner who ranks them by expected gain against compute and picks. One LLM, a crew, a human or a mix is an implementation detail.
 
-### The channel
+**The hypothesis families:**
 
-The components don't call each other: each posts what it finished to a shared channel, and whoever needs it picks it up, as a team's chat room does. The agent wakes when a generation's evaluation and diagnosis are there; the human reads the channel when they like, and answers the questions waiting there.
-
-| Message | From | What it carries |
-|---|---|---|
-| generation done | train | the generation, its runs and their settings, where its outputs are |
-| evaluation ready | evaluate | each side's verdict, the incumbents, strength per hour |
-| diagnosis ready | diagnose | the readings file, the probes' answers, the patterns matched |
-| decision | agent | the next step, its hypothesis and its ledger entry |
-| question / answer | agent / human | a decision for the human, and its answer |
-| budget | train | compute spent against the budget |
-
-An append-only log of typed messages, kept with the league (through the ORM, as the registry is), so the whole history of a league can be read back.
-
-## The hypothesis families
-
-| Family | Levers (all config keys today) | Readings that point to it | Cheap test first |
+| Family | Levers | Readings that point to it | Cheap test first |
 |---|---|---|---|
-| **Network shapes** | the kind (gnn, gat, mlp), message-passing layers, width, heads; the critic's shape apart from the actor's | exploiters gain but mains don't; a fresh, bigger critic explains more than the run's | `make network-select` on equal experience (built); the critic probe |
-| **Training settings** | learning rate, decisions per update, passes, clip, entropy, γ and λ, budgets; the warm-up's teacher and rounds; the league's roles, pools and evaluation games | runs move the policy a lot and win no more; runs barely move; entropy collapses; the critic explains nothing | population-based training inside the league (below) |
-| **Reward shapes** | the weights of the game's shapers and event rewards (the outcome stays as it is) | shaping large against the outcome, or varying with play; a lost game totalling positive | the critic probe on the outcome alone against outcome and shaping; the check that a lost game totals negative |
+| **Network shapes** | the kind (gnn, gat, mlp), message-passing layers, width, heads; the critic's shape apart from the actor's (config) | exploiters gain but mains don't; a fresh, bigger critic explains more than the run's | `make network-select` on equal experience (built); the critic probe |
+| **Training settings** | learning rate, decisions per update, passes, clip, entropy, γ and λ, budgets; the warm-up's teacher and rounds; the league's roles, pools and evaluation games (config) | runs move the policy a lot and win no more; runs barely move; entropy collapses; the critic explains nothing | population-based training in the league |
+| **Reward shapes** | the weights of the game's shapers and event rewards (config); new shapers or event rewards (code, at the game's extension point) | shaping large against the outcome, or varying with play | the critic probe on the outcome alone against outcome and shaping; the game validator |
 
-**Population-based training** (to build) tunes the training settings without separate comparison runs: each learner of the league carries its own settings, a run that gains beyond noise passes its settings on, and one that doesn't is replaced by a changed copy of a better one. The league already trains many runs a generation, so the search comes almost free.
-
-**What makes an experiment efficient**, in the order the agent should weigh it:
+**What makes an experiment efficient**, in order:
 1. A probe before a run, when a probe can answer.
 2. One change at a time, unless two changes attack the same cause.
-3. Ranked by expected gain against hours: the ledger's record of what paid in this game, and in earlier games.
-4. Resume from checkpoints, never restart from scratch without a reason.
+3. Ranked by expected gain against hours: the ledger's record of what paid in this game and in earlier ones.
+4. Resume from checkpoints; never restart from scratch without a reason.
 5. Stop a line by its own give-up rule, written before it started.
 
-## The human: mostly off the loop
+**Population-based training** (to build) tunes the training settings without comparison runs: each learner carries its own settings; a run that gains beyond noise passes its settings on, one that doesn't is replaced by a changed copy of a better one.
 
-- **At the start, an intake:** the game, the compute budget, what success means (the anchors, a target strength if there is one), and what the agent may decide alone. The questions are asked then, while the human is there.
-- **Afterwards, an async queue:** the agent never waits for an answer. It queues the question with its evidence and a default, carries on with the default (marking those decisions provisional in the ledger), and picks the answer up when it comes.
-- **What the agent decides alone:** any change of options within the budget, continuing, branching, stopping a line, evaluations and probes.
-- **What goes to the human:** new code (a shaper, a network family, a change to the method, a new tool), a larger budget, a new league from scratch, and anything touching the rules or the golden games, which the system never changes on its own.
-- **A digest per generation:** what was tried, what the evaluation said, what comes next, readable in a minute.
+### Apply: making a decision real
 
-## What exists, and what to build
+- **Options:** config keys (training settings, network shapes, reward weights). Applied at a generation's boundary (or a run's), then checked: the next run's log must record the new settings.
+- **Code changes, at extension points the human defined:** a new shaper or event reward in the game's package, a network registered in the network registry. Written by an LLM, and applied only when they pass the automatic gates: the repository's lint and tests, and the game validator (rewards zero-sum, shaping potential-based, a lost game totals negative). The human sees them in the digest and can revert them later; they don't wait for a review.
+- **Everything else goes to the human:** a change to the method (PPO, the league), a new kind of tool, the rules or the golden games, a new league from scratch, a larger budget.
 
-| Piece | Today | To build |
+### The channel and the ledger
+
+- **The channel:** an append-only log of typed messages, kept with the league (through the ORM, as the registry is). Each component posts what it finished; each wakes on what it needs. The hypothesis step wakes when a generation's evaluation and diagnosis are both in, and the human reads it when they like.
+- **The ledger:** one record per decision: the hypothesis, the change (its difference from the parent options, and the commit), the readings expected and obtained, the verdict, the compute spent, and whether it was provisional. Read before every decision, it stops the system repeating itself, shows which families pay in this game, and lets a new session take over from the last.
+
+### The human
+
+- **At the start, an intake,** while they are there: the game, the compute budget, what success means (the anchors, a target strength if there is one), and what the agents may decide alone.
+- **Afterwards, a queue:** questions wait with their evidence and a default; the system carries on with the default and takes the answer when it comes.
+- **A digest per generation:** what was tried, what the evaluation said, what comes next.
+
+## The tool kit
+
+The tools the components use. The tool maker, which writes new ones when a question needs a measurement nobody built (as the one-off scripts of the last weeks did), comes later; for now the tools are designed up front:
+
+| Tool | The question it answers | Status |
 |---|---|---|
-| The game contract | `Game`, `TurnBasedEnv`, registries | a game declares itself symmetric; a validator for a new game (random games never crash, rewards zero-sum, shaping potential-based) |
-| Train | the league, warm-up, `make remote-*` on srv | the run interface (one machine or a cluster); options applied at a boundary and checked |
-| Evaluate | the deployment pick's worst case, standings, summary verdict | the anchor pool and one scale across leagues; incumbent against candidate; the sequential test; strength per hour |
-| Diagnose | `make league-diagnostics`, [Reading a league](diagnostics.md) | the probes as commands; the readings as one machine-readable file; the patterns as rules |
-| Hypothesis | by hand (this conversation's way of working) | the agent, its ledger, its decisions |
-| Channel | none | the message log and the wake-up on "evaluation ready" |
-| Tuning | `make network-select` | population-based training in the league |
+| League runner | train a generation with these options, here or on a cluster | built for one machine (`make league`, `make remote-league`) |
+| Matches and showdown | how do these players do against each other | built (the league's matches, `make showdown`) |
+| Anchor rating | how strong is a player on a scale that never moves | to build |
+| Sequential evaluation | is this candidate better than the incumbent, in as few games as possible | to build |
+| Run diagnostics | did a run move its policy, how, and did its critic know anything | built (`make league-diagnostics`) |
+| Critic probe | can a fresh critic predict the outcome from a position: is the game readable, or is our critic the limit | a one-off script; to build as a command |
+| Teacher probe | how close is a copy to its teacher, by kind of decision | partly built (the warm-up's agreement); to build |
+| Network selection | which network shape learns best on equal experience | built (`make network-select`) |
+| Game validator | does a new game, or a new reward, keep the rules: no crash, zero-sum, potential-based shaping, a lost game totals negative | partly built as tests; to build as a command |
+| Consultant queries | standings, mixes, curves, ratings over time | partly built (standings, report); to build as queries |
+| Option applier | apply these options at the next boundary, and confirm they're in force | by hand today; to build |
 
-**Built in vertical slices**, each useful on its own:
-1. **The readings and the evaluation, machine-readable:** one file per generation with the verdicts, standings and diagnoses; incumbent against candidate on a fixed anchor pool.
-2. **The ledger and the channel**, filled by the existing league.
-3. **The agent in advice mode on a live league:** it reads, proposes the next step and writes the ledger; the human applies it. This tests its judgement before it acts.
-4. **The controller:** the agent's choices applied at boundaries, on one machine.
-5. **The probes as commands.**
-6. **Population-based training.**
-7. **Symmetric games**, with a small symmetric game for the tests.
-8. **The cluster backend**, for branches and parallel lines.
+## What to build, in vertical slices
+
+Each slice is useful on its own:
+1. **Lifecycle events and the consultant's fixed queries**, on the existing league: nobody polls or greps any more.
+2. **The evaluation verdict:** incumbent against candidate on a fixed anchor pool, with the sequential test.
+3. **The channel and the ledger.**
+4. **The hypothesis step in advice mode, on a live league:** it reads, decides and writes the ledger; a human applies its decisions. This tests its judgement before it acts.
+5. **The option applier:** its decisions applied at boundaries, on one machine.
+6. **The probes and the game validator as commands.**
+7. **Population-based training.**
+8. **Code changes at extension points,** behind the gates.
+9. **Symmetric games,** with a small symmetric game for the tests.
+10. **The cluster backend,** for branches and parallel lines.
+11. **The tool maker.**
 
 ## Open questions
 
-- **The agent's runtime:** what runs it between generations (a long-lived session woken by the channel, or a fresh one each turn reading the ledger).
-- **The anchors for a game with no outside engine,** such as Whitechapel: the scripted bots and frozen picks give a fixed scale, but no claim about strength beyond them.
+- **What runs the agents between turns:** a long-lived session woken by the channel, or a fresh one each turn that reads the ledger.
+- **The anchors for a game with no outside engine,** such as Whitechapel: the bots and frozen picks give a fixed scale, but no claim about strength beyond them.
 - **The budget's unit and its caps:** per line, per hypothesis, per day.
+- **Reverting:** how far a provisional decision, or an ungated code change, may run before the human sees it.

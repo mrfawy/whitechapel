@@ -313,7 +313,7 @@ The budget is the human's, so the crew asks and carries on with the default. Whe
 ```
 The orchestrator records the safe default as the decision, so the trainer never waits, and the note says so.
 
-### Symmetric games (being designed; built first)
+### Symmetric games (agreed; built first)
 
 The framework is built around two different sides: the `Game` protocol declares two, and the league keeps a population, its runs and its matches per side. A symmetric game (chess) would run that way too, as two populations each learning from half the games. It should have one population whose players play both seats.
 
@@ -423,10 +423,67 @@ docs
 ~  doc/rl-review.md, doc/training-manual.md, doc/imitation-learning.md, doc/diagnostics.md
 ```
 
+**The signatures (agreed).** `+` new, `~` changed:
+
+```python
+# core
+class Game(Protocol):
++   @property
++   def symmetric(self) -> bool: ...
+    # unchanged, per seat: sides, side(name), warmUp(side), observationReads(side), graph(side), actionKind(...)
+
++ @dataclass(frozen=True)
++ class Population:
++     name: str                                   # "player", or "player.<seat>"
++     seats: tuple[Side, ...]                     # both seats, or its one
++     def opponents(self, game: Game) -> "Population": ...   # asym: the other population; sym: itself
+
++ def populationsOf(game: Game) -> tuple[Population, ...]: ...
++ def populationOf(game: Game, seat: Side) -> Population: ...       # who plays this seat
++ def population(game: Game, name: str) -> Population: ...          # ValueError for a name the game doesn't have
+
+~ @dataclass(frozen=True)
+~ class EpisodeEnd:
+~     winner: Side | None                        # None: a draw
+      hits: frozenset[str] = frozenset()
+~ # every rate counts a draw as half a win: (wins + draws / 2) / games
+
+# train: the learner
++ class Opponents(Protocol):                      # what a learner plays against, for whichever seat it leaves
++     def next(self, seat: Side, rng: random.Random) -> Policy: ...  # a policy made for `seat`
+~ class SingleAgentEnv(gymnasium.Env):
+~     def __init__(self, game: Game, population: Population, opponents: Opponents, settings: EnvSettings): ...
+~     # reset(): its seat alternates over population.seats; the opponent is opponents.next(the other seat)
+~     # ValueError when a symmetric game's seats differ in observation or action space
+
+# train: matches (unchanged; a symmetric pair becomes two jobs, the seats swapped, the seeds the same)
+  @dataclass(frozen=True)
+  class MatchJob: firstSpec: str; secondSpec: str; games: int; seed: int
+~ # Match (the registry) + draws: int
+
+# train: the equilibrium
+~ class MetaGame:
+~     @classmethod
+~     def of(cls, players: list[Player], opponents: list[Player], matches: list[Match]) -> "MetaGame": ...
+~     # symmetric: players is opponents, the table square; a win rate is over both seat orders
+~     def solve(self) -> Equilibrium: ...                       # one mix per population
+-     def isRow(self, player: Player) -> bool: ...               # gone: a player's population says where it plays
+
+# agents
+~ @dataclass
+~ class Checkpoint:
+~     population: str                            # was: side
+      network: NetworkSpec; actor: dict[str, Any]; critic: dict[str, Any]; meta: dict[str, Any]
+~ class TrainedPolicy:
+~     def __init__(self, game: Game, path: str | Path, seat: Side, *, greedy: bool = False, seed: int = 0): ...
+~     # ValueError when `seat` isn't one of its checkpoint's population's seats
+  def makePolicy(game: Game, seat: Side, spec: str, *, greedy: bool = False) -> Policy: ...   # unchanged
+```
+
 - **Built first,** because the research loop's evaluator, consultant and applier read the league: built on populations once, not on sides and again on populations.
 - **The design is not bent to fit old leagues.** A league started before the change isn't resumed: what carries over is its networks, whose checkpoints a new league imports as it imports any earlier network. A game's own code doesn't change: its sides are its seats.
 
-## 3. Program design (being agreed)
+## 3. Program design (approved)
 
 ### Pull, with one caller (agreed)
 

@@ -2,11 +2,10 @@ import logging
 import time
 
 from whitechapel.core.metrics import rateKey
-from whitechapel.core.side import Side
 from whitechapel.train.env_tallies import EnvTallies
+from whitechapel.train.learner_tally import LearnerTally
 from whitechapel.train.pass_bar import PassBar
 from whitechapel.train.scalar_writer import ScalarWriter
-from whitechapel.train.tally import Tally
 
 log = logging.getLogger(__name__)
 
@@ -21,9 +20,9 @@ class EvaluationTracker:
     are those of the latest evaluation, `curve` every evaluation's (decisions,
     rate)."""
 
-    def __init__(self, testEnvs: EnvTallies, writer: ScalarWriter, side: Side, bar: PassBar):
+    def __init__(self, testEnvs: EnvTallies, writer: ScalarWriter, bar: PassBar):
         self.testEnvs, self.writer = testEnvs, writer
-        self.side, self.metric = side, bar.metric
+        self.metric = bar.metric
         self.baseline, self.passAt = bar.baseline, bar.passAt
         self.decisions = 0  # the learner's decisions so far
         self.lastRate = 0.0
@@ -32,11 +31,11 @@ class EvaluationTracker:
 
     def beforeTest(self, epoch: int, decisions: int | None) -> None:
         self.decisions = decisions or 0
-        self.testEnvs.set_env_attr("tally", Tally())
+        self.testEnvs.set_env_attr("tally", LearnerTally())
 
     def evaluate(self, stats: object) -> float:
-        tally = sum(self.testEnvs.get_env_attr("tally"), Tally())
-        self.lastRate = tally.rate(self.metric, self.side)
+        tally = sum(self.testEnvs.get_env_attr("tally"), LearnerTally())
+        self.lastRate = tally.rate(self.metric)
         self.writer.add_scalar(f"eval/{rateKey(self.metric)}", self.lastRate, self.decisions)
         self.curve.append((self.decisions, self.lastRate))
         log.info(

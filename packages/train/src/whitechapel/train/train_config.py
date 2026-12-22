@@ -5,8 +5,8 @@ from typing import Any
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.metrics import WIN
 from whitechapel.core.option import option
+from whitechapel.core.population import Population
 from whitechapel.core.reward_settings import RewardSettings
-from whitechapel.core.side import Side
 from whitechapel.train.ppo_config import PPOConfig
 
 
@@ -19,7 +19,7 @@ class TrainConfig:
     rewards (`Game.defaultRewards`). The fields made with `option` are the
     training command's options (core/config_options.py)."""
 
-    side: Side  # the learner
+    population: Population  # the learner
     # the opponent in the run's name and record: a policy name or checkpoint on
     # the command line, a stage's opponent in a curriculum, "league-mix" or
     # "main" in the league
@@ -55,4 +55,6 @@ def _plain(value: Any) -> Any:
         return value.value
     if is_dataclass(value) and not isinstance(value, type):
         return {f.name: _plain(getattr(value, f.name)) for f in fields(value)}
+    if isinstance(value, tuple):
+        return [_plain(item) for item in value]
     return value

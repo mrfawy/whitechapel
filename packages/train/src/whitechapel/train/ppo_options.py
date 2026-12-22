@@ -1,22 +1,22 @@
-"""Each side's PPO settings as a command's options: `--police-ppo-gae-lambda`,
-`[police.ppo]` in a config file. A game's two sides can need different ones
-(a long game with one outcome at its end wants larger batches than a short one)."""
+"""Each population's PPO settings as a command's options: `--player-police-ppo-gae-lambda`,
+`[player.police.ppo]` in a config file. A game's populations can need different
+ones (a long game with one outcome at its end wants larger batches than a short one)."""
 
 import argparse
 
 from whitechapel.core.config_options import addOptions, optionsOf
-from whitechapel.core.side import Side
+from whitechapel.core.population import Population
 from whitechapel.train.ppo_config import PPOConfig
 
 
-def addSidePpoOptions(parser: argparse.ArgumentParser, side: Side) -> None:
-    addOptions(parser, PPOConfig, prefix=_prefix(side))
+def addPopulationPpoOptions(parser: argparse.ArgumentParser, population: Population) -> None:
+    addOptions(parser, PPOConfig, prefix=_prefix(population))
 
 
-def sidePpoOf(args: argparse.Namespace, side: Side) -> PPOConfig:
-    """The side's PPO settings the options give (the defaults for those left out)."""
-    return PPOConfig(**optionsOf(PPOConfig, args, prefix=_prefix(side)))
+def populationPpoOf(args: argparse.Namespace, population: Population) -> PPOConfig:
+    """The population's PPO settings the options give (the defaults for those left out)."""
+    return PPOConfig(**optionsOf(PPOConfig, args, prefix=_prefix(population)))
 
 
-def _prefix(side: Side) -> str:
-    return f"{side.value}-ppo"
+def _prefix(population: Population) -> str:
+    return f"{population.name.replace('.', '-')}-ppo"

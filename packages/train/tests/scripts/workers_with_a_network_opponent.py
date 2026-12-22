@@ -19,11 +19,13 @@ import numpy as np
 from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec, batch
+from whitechapel.core.population import populationsOf
 from whitechapel.toy.toy_env import ToyEnv
 from whitechapel.toy.toy_game import ToyGame
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.envs import vectorEnv
+from whitechapel.train.policy_mix import PolicyMix
 from whitechapel.train.single_agent_env import SingleAgentEnv
 
 
@@ -38,11 +40,11 @@ def main(checkpoint: Path):
     env.reset(seed=1)
     for _ in range(3):  # the parent uses PyTorch first
         actor(batch(env.observe(ToySide.chaser)))
-    Checkpoint.of(ToySide.chaser, network, actor, critic, {}).save(checkpoint)
+    runners, chasers = populationsOf(game)
+    Checkpoint.of(chasers, network, actor, critic, {}).save(checkpoint)
 
-    makeEnv = functools.partial(
-        SingleAgentEnv, game, ToySide.runner, makePolicy(game, ToySide.chaser, str(checkpoint)), EnvSettings("short")
-    )
+    opponents = PolicyMix.of(functools.partial(makePolicy, game), chasers.seats, [str(checkpoint)], [1])
+    makeEnv = functools.partial(SingleAgentEnv, game, runners, opponents, EnvSettings("short"))
     envs = vectorEnv(makeEnv, 2)
     obs, _ = envs.reset()
     for _ in range(10):

@@ -29,9 +29,8 @@ JobT = TypeVar("JobT", bound=RunJob)  # a kind of run job (a league's has more o
 
 def request(game: Game, job: RunJob, makePolicy: PolicyMaker) -> TrainRequest:
     """The trainer's request for a job of `game`: its opponents made into one mix."""
-    side = job.config.side.opponent
-    mix = PolicyMix([makePolicy(side, spec) for spec in job.opponentSpecs], list(job.weights))
-    return job.request(game, mix)
+    seats = job.config.population.opponents(game).seats
+    return job.request(game, PolicyMix.of(makePolicy, seats, job.opponentSpecs, job.weights))
 
 
 def trainJob(game: Game, job: RunJob, trainer: Trainer, makePolicy: PolicyMaker) -> TrainResult:

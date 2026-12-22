@@ -55,4 +55,4 @@ class RunOutputs:
             "init": config.init,
             "config": config.record(),
         }
-        Checkpoint.of(config.side, self.network, learner.actor, learner.critic, meta).save(self.folder / fileName)
+        Checkpoint.of(config.population, self.network, learner.actor, learner.critic, meta).save(self.folder / fileName)

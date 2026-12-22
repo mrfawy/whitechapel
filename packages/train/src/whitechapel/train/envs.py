@@ -1,5 +1,5 @@
-"""A training run's environments: the learner's side against the frozen
-opponent, in worker processes, and a random learner's rate as the baseline."""
+"""A training run's environments: the learner's population against its frozen
+opponents, in worker processes, and a random learner's rate as the baseline."""
 
 import functools
 import random
@@ -11,18 +11,18 @@ from tianshou.env import SubprocVectorEnv
 
 from whitechapel.core.game import Game
 from whitechapel.core.observation_keys import ACTION_MASK
-from whitechapel.core.policy import Policy
-from whitechapel.core.side import Side
+from whitechapel.core.population import Population
 from whitechapel.train.env_settings import EnvSettings
+from whitechapel.train.opponents import Opponents
 from whitechapel.train.single_agent_env import SingleAgentEnv
 
 EnvFactory = Callable[[], SingleAgentEnv]
 BASELINE_SEED = 10_000  # the random learner's games, apart from training's
 
 
-def envFactory(game: Game, side: Side, opponent: Policy, settings: EnvSettings) -> EnvFactory:
+def envFactory(game: Game, population: Population, opponents: Opponents, settings: EnvSettings) -> EnvFactory:
     """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
-    return functools.partial(SingleAgentEnv, game, side, opponent, settings)
+    return functools.partial(SingleAgentEnv, game, population, opponents, settings)
 
 
 def vectorEnv(makeEnv: EnvFactory, n: int) -> SubprocVectorEnv:
@@ -41,7 +41,7 @@ def inWorker(makeEnv: EnvFactory) -> SingleAgentEnv:
     return makeEnv()
 
 
-def randomRate(makeEnv: EnvFactory, side: Side, metric: str, episodes: int, seed: int = BASELINE_SEED) -> float:
+def randomRate(makeEnv: EnvFactory, metric: str, episodes: int, seed: int = BASELINE_SEED) -> float:
     """The metric for a random learner against the same opponent: the baseline."""
     env = makeEnv()
     rng = random.Random(seed)
@@ -51,4 +51,4 @@ def randomRate(makeEnv: EnvFactory, side: Side, metric: str, episodes: int, seed
         while not done:
             obs, _, done, _, _ = env.step(rng.choice(np.flatnonzero(obs[ACTION_MASK])))
     env.close()
-    return env.tally.rate(metric, side)
+    return env.tally.rate(metric)

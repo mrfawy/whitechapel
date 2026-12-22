@@ -10,14 +10,15 @@ from whitechapel.agents.networks import batch
 from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN, rateKey
 from whitechapel.core.observation_keys import ACTION_MASK
+from whitechapel.core.population import population
 from whitechapel.core.side import Side
 
 
 class TrainedPolicy:
     """A trained network (a checkpoint, agents/checkpoint.py) as a policy
-    (core.policy.Policy). It plays from its side's observation, as in
-    training: in any environment of its game whose `observe(side)` gives the
-    observation and action mask.
+    (core.policy.Policy) for one seat its population plays. It plays from that
+    seat's observation, as in training: in any environment of its game whose
+    `observe(side)` gives the observation and action mask.
 
     greedy: always the most likely action; otherwise sample, as in training.
     Sampling uses its own generator (seeded with `seed`) and leaves the shared
@@ -27,8 +28,8 @@ class TrainedPolicy:
     def __init__(self, game: Game, path: str | Path, side: Side, *, greedy: bool = False, seed: int = 0):
         self.path = Path(path)
         checkpoint = Checkpoint.load(self.path)
-        if checkpoint.side != side.value:
-            raise ValueError(f"{path} plays {checkpoint.side}, not {side.value}")
+        if not population(game, checkpoint.population).plays(side):
+            raise ValueError(f"{path} is {checkpoint.population}'s, which doesn't play {side.value}")
         self.side = side
         self.actor, self.meta = checkpoint.player(game), checkpoint.meta
         self.reads = game.observationReads(side)  # what its observation needs the env to run

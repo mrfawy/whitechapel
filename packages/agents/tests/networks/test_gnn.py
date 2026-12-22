@@ -21,6 +21,7 @@ from whitechapel.agents.networks.gnn import (
 from whitechapel.agents.networks.gnn.graph_shape import GraphShape
 from whitechapel.core.graph_head import GraphHead
 from whitechapel.core.graph_spec import GraphSpec
+from whitechapel.core.population import populationOf
 from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_board import LINKS, NODES
 from whitechapel.toy.toy_env import FEATURES, ToyEnv
@@ -108,10 +109,12 @@ def test_gnn_checkpoint_round_trip(env, tmp_path):
     side = ToySide.runner
     actor, critic = network.build(env.observation_space(side), int(env.action_space(side).n), graphSpec(side))
     path = tmp_path / "best.pt"
-    Checkpoint.of(side, network, actor, critic, {"run": "t"}).save(path)
+    Checkpoint.of(populationOf(GAME, side), network, actor, critic, {"run": "t"}).save(path)
     loaded = Checkpoint.load(path)
     obs = observeTurn(env, side)
-    assert loaded.side == side and loaded.network == network and loaded.meta == {"run": "t"}
+    assert (
+        loaded.population == populationOf(GAME, side).name and loaded.network == network and loaded.meta == {"run": "t"}
+    )
     assert torch.allclose(actor(batch(obs))[0], loaded.player(GAME)(batch(obs))[0])
 
 
@@ -167,9 +170,9 @@ def test_gat_networks_act_legally_and_round_trip_a_checkpoint(env, side, tmp_pat
     mask = torch.as_tensor(obs["action_mask"]) > 0
     assert torch.all(logits[~mask] < -1e8) and critic(obs).shape == (1, 1)
     path = tmp_path / "gat.pt"
-    Checkpoint.of(side, network, actor, critic, {"run": "t"}).save(path)
+    Checkpoint.of(populationOf(GAME, side), network, actor, critic, {"run": "t"}).save(path)
     loaded = Checkpoint.load(path)
-    assert loaded.side == side and torch.allclose(logits, loaded.player(GAME)(obs)[0])
+    assert loaded.population == populationOf(GAME, side).name and torch.allclose(logits, loaded.player(GAME)(obs)[0])
 
 
 def test_a_network_spec_builds_its_kind(env):
@@ -188,7 +191,7 @@ def test_wide_heads_act_legally_and_round_trip_a_checkpoint(env, side, headLayer
     legal = obs["action_mask"] > 0
     assert torch.isfinite(logits[0, legal]).all() and critic(batch(obs)).shape == (1, 1)
     path = tmp_path / "best.pt"
-    Checkpoint.of(side, network, actor, critic, {}).save(path)
+    Checkpoint.of(populationOf(GAME, side), network, actor, critic, {}).save(path)
     loaded = Checkpoint.load(path)
     assert loaded.network == network and torch.allclose(logits, loaded.player(GAME)(batch(obs))[0])
 

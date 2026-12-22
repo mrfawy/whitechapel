@@ -1,6 +1,6 @@
 """The checkpoint of a trained network: one `.pt` file holding the actor and
 critic weights plus what's needed to rebuild them:
-    {"side": "jack", "net": "gnn", "hidden": 64, "layers": 3, "head": 64, "headLayers": 2,
+    {"population": "player.jack", "net": "gnn", "hidden": 64, "layers": 3, "head": 64, "headLayers": 2,
      "actor": ..., "critic": ..., "meta": {...}}
 "net" is the kind of network (agents/networks/network_registry.py), and the
 keys after it its shape, as that kind keeps it (a graph network's above: "head"
@@ -13,7 +13,8 @@ critic's own, in the same keys:
 Training runs save to `training/checkpoints/<run>/` (`best.pt` = highest
 evaluation rate, `last.pt` = end of the run), next to the TensorBoard run of the
 same name. To play a checkpoint, make it a policy:
-`agents.makePolicy(game, side, "path/to/best.pt")` (agents/trained_policy.py).
+`agents.makePolicy(game, seat, "path/to/best.pt")` (agents/trained_policy.py),
+for any seat its population plays.
 """
 
 from dataclasses import dataclass, field
@@ -26,46 +27,47 @@ from torch import nn
 
 from whitechapel.agents.networks import NETWORKS, NetworkSpec
 from whitechapel.core.game import Game
-from whitechapel.core.side import Side
+from whitechapel.core.population import Population, population
 
 
 @dataclass
 class Checkpoint:
-    """A side's network: its kind and shape, the actor's and the critic's
-    weights (state dicts), and the run's record. The one reader and writer of
-    the file format. `side` is the side's value; the game it plays sizes its
-    networks (`networks`, `player`)."""
+    """A population's network: its kind and shape, the actor's and the
+    critic's weights (state dicts), and the run's record. The one reader and
+    writer of the file format. `population` is its population's name
+    (core/population.py); the game it plays sizes its networks (`networks`,
+    `player`) by that population's seats, which share their spaces."""
 
-    side: str
+    population: str
     network: NetworkSpec
     actor: dict[str, Any]
     critic: dict[str, Any]
     meta: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def of(cls, side: Side, network: NetworkSpec, actor: nn.Module, critic: nn.Module, meta: dict[str, Any]):
+    def of(cls, players: Population, network: NetworkSpec, actor: nn.Module, critic: nn.Module, meta: dict[str, Any]):
         """A checkpoint of these networks' current weights, copied to the CPU, so
         that it loads on any machine, a GPU's or not."""
-        return cls(side.value, network, onCpu(actor.state_dict()), onCpu(critic.state_dict()), meta)
+        return cls(players.name, network, onCpu(actor.state_dict()), onCpu(critic.state_dict()), meta)
 
     @classmethod
-    def new(cls, game: Game, side: Side, network: NetworkSpec, meta: dict[str, Any]) -> "Checkpoint":
-        """A new network of this spec for `side` of `game`, with random weights (torch's generator)."""
-        actor, critic = _build(game, side, network)
-        return cls.of(side, network, actor, critic, meta)
+    def new(cls, game: Game, players: Population, network: NetworkSpec, meta: dict[str, Any]) -> "Checkpoint":
+        """A new network of this spec for a population of `game`, with random weights (torch's generator)."""
+        actor, critic = _build(game, players, network)
+        return cls.of(players, network, actor, critic, meta)
 
     @classmethod
     def load(cls, path: str | Path) -> "Checkpoint":
         saved = torch.load(path, map_location="cpu")
         critic = saved.get("criticNet")
         network = _shapeOf(saved, None if critic is None else _shapeOf(critic, None))
-        return cls(saved["side"], network, saved["actor"], saved["critic"], saved["meta"])
+        return cls(_populationOf(saved), network, saved["actor"], saved["critic"], saved["meta"])
 
     def save(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         torch.save(
             {
-                "side": self.side,
+                "population": self.population,
                 **_shapeKeys(self.network),
                 **({} if self.network.critic is None else {"criticNet": _shapeKeys(self.network.critic)}),
                 "actor": self.actor,
@@ -77,7 +79,7 @@ class Checkpoint:
 
     def networks(self, game: Game) -> tuple[nn.Module, nn.Module]:
         """(actor, critic) with these weights, to train on."""
-        actor, critic = _build(game, game.side(self.side), self.network)
+        actor, critic = _build(game, population(game, self.population), self.network)
         actor.load_state_dict(self.actor)
         critic.load_state_dict(self.critic)
         return actor, critic
@@ -85,14 +87,16 @@ class Checkpoint:
     def player(self, game: Game) -> nn.Module:
         """The actor with these weights, ready to play (eval mode). Only the actor
         is loaded: the critics of older checkpoints read fewer privileged fields."""
-        actor, _ = _build(game, game.side(self.side), self.network)
+        actor, _ = _build(game, population(game, self.population), self.network)
         actor.load_state_dict(self.actor)
         actor.eval()
         return actor
 
 
-def _build(game: Game, side: Side, network: NetworkSpec) -> tuple[nn.Module, nn.Module]:
-    """A new (actor, critic) of `network`'s spec, sized by the side's spaces in `game`'s env."""
+def _build(game: Game, players: Population, network: NetworkSpec) -> tuple[nn.Module, nn.Module]:
+    """A new (actor, critic) of `network`'s spec, sized by the population's spaces in
+    `game`'s env (its first seat's: its seats share them)."""
+    side = players.seats[0]
     env = game.env(game.episodes[0], game.observationReads(side))
     observations, actions = env.observation_space(side), env.action_space(side)
     if not isinstance(observations, spaces.Dict) or not isinstance(actions, spaces.Discrete):
@@ -108,6 +112,13 @@ def _shapeKeys(network: NetworkSpec) -> dict[str, Any]:
 def _shapeOf(keys: dict[str, Any], critic: NetworkSpec | None) -> NetworkSpec:
     """The kind and shape `_shapeKeys` saved, read back by that kind."""
     return NetworkSpec(keys["net"], NETWORKS.family(keys["net"]).shapeFrom(keys), critic)
+
+
+def _populationOf(saved: dict[str, Any]) -> str:
+    """The population a saved file names. Files saved before populations name
+    their side instead (an asymmetric game's): its population is player.<side>,
+    so an earlier league's networks still import."""
+    return saved["population"] if "population" in saved else f"player.{saved['side']}"
 
 
 def onCpu(weights: dict[str, Any]) -> dict[str, Any]:

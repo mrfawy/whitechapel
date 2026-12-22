@@ -42,7 +42,8 @@ class Learner:
     ) -> "Learner":
         """The learner of `network`'s shape (from `init`'s weights, if any), on the
         training device; its envs and the probe that sized it close with `resources`."""
-        game, config, side = request.game, request.config, request.config.side
+        game, config = request.game, request.config
+        side = config.population.seats[0]  # its seats share their spaces, graph and discount
         probe = makeEnv()
         resources.callback(probe.close)
         actor, critic = network.build(probe.observation_space, int(probe.action_space.n), game.graph(side))

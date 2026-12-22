@@ -14,7 +14,7 @@ from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.metrics import WIN, rateKey
 from whitechapel.core.policy import Policy
-from whitechapel.toy.toy import GAME, GAME_OPTION
+from whitechapel.toy.toy import CHASERS, GAME, GAME_OPTION, RUNNERS
 from whitechapel.toy.toy_game import CATCH
 from whitechapel.toy.toy_rewards import ToyRewards
 from whitechapel.toy.toy_side import ToySide
@@ -22,9 +22,10 @@ from whitechapel.train import paths, train
 from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.envs import envFactory, randomRate
 from whitechapel.train.evaluation_tracker import EvaluationTracker
+from whitechapel.train.learner_tally import LearnerTally
 from whitechapel.train.pass_bar import PassBar
+from whitechapel.train.policy_mix import PolicyMix
 from whitechapel.train.ppo_config import PPOConfig
-from whitechapel.train.tally import Tally
 from whitechapel.train.train import parseArgs, runName, startCheckpoint
 from whitechapel.train.train_config import TrainConfig
 from whitechapel.train.train_request import TrainRequest
@@ -32,6 +33,11 @@ from whitechapel.train.train_request import TrainRequest
 
 def makePolicy(side: ToySide, spec: str) -> Policy:
     return agents.makePolicy(GAME, side, spec)
+
+
+def chasers(spec: str) -> PolicyMix:
+    """A training run's one opponent, a chaser."""
+    return PolicyMix.of(makePolicy, (ToySide.chaser,), [spec], [1])
 
 
 def configOf(*flags: str) -> TrainConfig:
@@ -44,27 +50,38 @@ def test_a_rate_has_a_key_in_checkpoints_and_tensorboard():
 
 
 def test_random_baseline_counts_real_outcomes():
-    makeEnv = envFactory(GAME, ToySide.runner, makePolicy(ToySide.chaser, "random"), EnvSettings("short"))
+    makeEnv = envFactory(GAME, RUNNERS, chasers("random"), EnvSettings("short"))
     assert not toyEnv(makeEnv()).keepsTrail  # nobody reads it: off
-    r = randomRate(makeEnv, ToySide.runner, WIN, episodes=5)
+    r = randomRate(makeEnv, WIN, episodes=5)
     assert 0.0 <= r <= 1.0
     # the chaser learns with the trail on; the tally sees every catch
-    greedy = makePolicy(ToySide.runner, "greedy")
-    makeEnv = envFactory(GAME, ToySide.chaser, greedy, EnvSettings("short", rewards=ToyRewards()))
+    greedy = PolicyMix.of(makePolicy, (ToySide.runner,), ["greedy"], [1])
+    makeEnv = envFactory(GAME, CHASERS, greedy, EnvSettings("short", rewards=ToyRewards()))
     assert toyEnv(makeEnv()).keepsTrail
-    catchRate = randomRate(makeEnv, ToySide.chaser, CATCH, episodes=5)
+    catchRate = randomRate(makeEnv, CATCH, episodes=5)
     assert 0.0 <= catchRate <= 1.0
 
 
 def test_the_command_line_becomes_a_train_config():
     config = configOf(
-        *["--side", "chaser", "--opponent", "greedy", "--episode", "full", "--metric", "catch", "--pass-at", "0.7"],
+        *[
+            "--population",
+            "player.chaser",
+            "--opponent",
+            "greedy",
+            "--episode",
+            "full",
+            "--metric",
+            "catch",
+            "--pass-at",
+            "0.7",
+        ],
         *["--decisions", "5000", "--epoch", "1000", "--envs", "2", "--eval-episodes", "8", "--seed", "4"],
         *["--fixed-seed", "3", "--runner-distance", "0.5", "--actor-net", "gat"],
         *["--actor-layers", "2", "--actor-hidden", "32", "--full-budget", "--learning-rate", "1e-4"],
     )
     assert config == TrainConfig(
-        side=ToySide.chaser,
+        population=CHASERS,
         opponentLabel="greedy",
         episode="full",
         metric=CATCH,
@@ -82,7 +99,7 @@ def test_the_command_line_becomes_a_train_config():
     )
     defaults = configOf()
     # the flags' defaults are TrainConfig's, the game's first side, shortest episode and default rewards
-    assert defaults == TrainConfig(side=ToySide.runner, episode="short", rewards=ToyRewards(), network=NetworkSpec())
+    assert defaults == TrainConfig(population=RUNNERS, episode="short", rewards=ToyRewards(), network=NetworkSpec())
     assert defaults.network == NetworkSpec.of("gnn", hidden=64, layers=3)  # the decided defaults
     assert configOf("--actor-net", "mlp").network == NetworkSpec.of("mlp", hidden=256)
     flags = ["--actor-layers", "2", "--actor-hidden", "32", "--actor-head-width", "64", "--actor-head-layers", "3"]
@@ -97,9 +114,9 @@ def test_every_ppo_setting_and_reward_weight_is_an_option():
 
 def test_a_config_file_is_a_train_config_and_a_typed_flag_wins(tmp_path):
     file = tmp_path / "train.toml"
-    file.write_text(f'game = "{GAME_OPTION[1]}"\nside = "chaser"\nopponent = "greedy"\nepisode = "full"\n')
+    file.write_text(f'game = "{GAME_OPTION[1]}"\npopulation = "player.chaser"\nopponent = "greedy"\nepisode = "full"\n')
     assert configOf("--config", str(file)).opponentLabel == "greedy"
-    assert configOf("--config", str(file)).side == ToySide.chaser
+    assert configOf("--config", str(file)).population == CHASERS
     assert configOf("--config", str(file), "--opponent", "random").opponentLabel == "random"
 
 
@@ -125,19 +142,23 @@ def test_a_critic_of_another_kind_takes_only_the_actors_values_its_kind_has():
 def test_a_run_starts_from_a_new_network_or_a_checkpoint_not_both():
     assert configOf("--init", "x.pt", "--actor-net", "mlp").network is None  # the checkpoint's network wins
     with pytest.raises(ValueError, match="not both"):
-        TrainConfig(side=ToySide.runner, network=NetworkSpec(), init="x.pt")
+        TrainConfig(population=RUNNERS, network=NetworkSpec(), init="x.pt")
 
 
 def test_a_run_refuses_an_episode_or_metric_the_game_does_not_have():
-    for config in (TrainConfig(side=ToySide.runner, episode="week"), TrainConfig(side=ToySide.runner, metric="escape")):
+    for config in (TrainConfig(population=RUNNERS, episode="week"), TrainConfig(population=RUNNERS, metric="escape")):
         with pytest.raises(ValueError, match="has the episodes short, full and the metrics win, catch"):
-            train.run(TrainRequest(game=GAME, config=config, opponent=makePolicy(ToySide.chaser, "random")))
+            train.run(TrainRequest(game=GAME, config=config, opponents=chasers("random")))
 
 
 def test_a_config_records_plain_values():
-    config = TrainConfig(side=ToySide.runner, episode="short", rewards=ToyRewards(), network=NetworkSpec.of("gat"))
+    config = TrainConfig(population=RUNNERS, episode="short", rewards=ToyRewards(), network=NetworkSpec.of("gat"))
     record = config.record()
-    assert record["side"] == "runner" and record["episode"] == "short" and record["metric"] == "win"
+    assert (
+        record["population"] == {"name": "player.runner", "seats": ["runner"]}
+        and record["episode"] == "short"
+        and record["metric"] == "win"
+    )
     shape = {"layers": 3, "hidden": 64, "headWidth": 0, "headLayers": 2}
     assert record["network"] == {"kind": "gat", "shape": shape, "critic": None}  # None: the critic has the actor's
     assert record["ppo"] == {
@@ -156,33 +177,33 @@ def test_a_config_records_plain_values():
 
 
 def test_run_names_say_what_is_trained():
-    config = TrainConfig(side=ToySide.chaser, opponentLabel="training/checkpoints/runner-run/best.pt", episode="full")
+    config = TrainConfig(population=CHASERS, opponentLabel="training/checkpoints/runner-run/best.pt", episode="full")
     name = runName(config, NetworkSpec.of("gnn", layers=2), "full")
-    assert name.startswith("chaser-vs-runner-run-gnn2-full-")
-    fixed = runName(TrainConfig(side=ToySide.runner, fixedSeed=3), NetworkSpec.of("mlp"), "short")
-    assert fixed.startswith("runner-vs-random-mlp-short-fixed3-")
-    slower = TrainConfig(side=ToySide.runner, init="x.pt", ppo=PPOConfig(learningRate=1e-4))
+    assert name.startswith("player.chaser-vs-runner-run-gnn2-full-")
+    fixed = runName(TrainConfig(population=RUNNERS, fixedSeed=3), NetworkSpec.of("mlp"), "short")
+    assert fixed.startswith("player.runner-vs-random-mlp-short-fixed3-")
+    slower = TrainConfig(population=RUNNERS, init="x.pt", ppo=PPOConfig(learningRate=1e-4))
     assert runName(slower, NetworkSpec(), "short").startswith(
-        "runner-vs-random-gnn3-short-init-lr0.0001-"
+        "player.runner-vs-random-gnn3-short-init-lr0.0001-"
     )  # PPO's default rate is left out
 
 
 def test_init_takes_the_checkpoints_shape_and_side(tmp_path):
     path = tmp_path / "runner.pt"
-    Checkpoint.new(GAME, ToySide.runner, NetworkSpec.of("gnn", hidden=16, layers=1), {"run": "r0"}).save(path)
+    Checkpoint.new(GAME, RUNNERS, NetworkSpec.of("gnn", hidden=16, layers=1), {"run": "r0"}).save(path)
 
     config = configOf("--init", str(path), "--actor-layers", "3", "--actor-hidden", "64")
     ck = startCheckpoint(config)
     assert ck is not None and ck.network == NetworkSpec.of("gnn", hidden=16, layers=1) and ck.meta["run"] == "r0"
     assert "-init-" in runName(config, ck.network, "short")
-    with pytest.raises(ValueError, match="runner checkpoint"):
-        startCheckpoint(TrainConfig(side=ToySide.chaser, init=str(path)))
+    with pytest.raises(ValueError, match="player.runner's"):
+        startCheckpoint(TrainConfig(population=CHASERS, init=str(path)))
 
 
 class TalliesOfTwoEnvs:
     """Stands in for the test envs (SubprocVectorEnv): two envs' attributes, set and read by name."""
 
-    def __init__(self, tallies: list[Tally]):
+    def __init__(self, tallies: list[LearnerTally]):
         self.attributes = {"tally": tallies}
 
     def set_env_attr(self, key, value):
@@ -203,11 +224,11 @@ class Scalars:
 
 
 def test_an_evaluation_reads_the_test_envs_tallies_and_resets_them_before_the_next():
-    played = [Tally(3, {"runner": 1, "chaser": 2}, {CATCH: 2}), Tally(2, {"runner": 1, "chaser": 1})]
+    played = [LearnerTally(3, 2.0, {CATCH: 2}), LearnerTally(2, 1.0)]
     envs, writer = TalliesOfTwoEnvs(played), Scalars()
-    tracker = EvaluationTracker(envs, writer, ToySide.chaser, PassBar(WIN, baseline=0.1, passAt=0.5))
+    tracker = EvaluationTracker(envs, writer, PassBar(WIN, baseline=0.1, passAt=0.5))
     tracker.beforeTest(epoch=1, decisions=2048)
-    assert envs.attributes == {"tally": [Tally(), Tally()]}
+    assert envs.attributes == {"tally": [LearnerTally(), LearnerTally()]}
     envs.attributes["tally"] = played
     assert tracker.evaluate(None) == pytest.approx(3 / 5) and tracker.lastRate == pytest.approx(3 / 5)
     assert writer.written == [("eval/win_rate", pytest.approx(0.6), 2048)] and tracker.decisions == 2048
@@ -240,7 +261,7 @@ def test_a_short_run_trains_evaluates_and_saves_both_networks(tmp_path, monkeypa
     monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
     monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
     config = TrainConfig(
-        side=ToySide.runner,
+        population=RUNNERS,
         opponentLabel="random",
         episode="short",
         fixedSeed=3,
@@ -251,9 +272,9 @@ def test_a_short_run_trains_evaluates_and_saves_both_networks(tmp_path, monkeypa
         evalEpisodes=2,
         network=NetworkSpec.of("mlp", hidden=8),
     )
-    request = TrainRequest(game=GAME, config=config, opponent=makePolicy(ToySide.chaser, "random"), runPrefix="smoke")
+    request = TrainRequest(game=GAME, config=config, opponents=chasers("random"), runPrefix="smoke")
     result = train.run(request)
-    assert result.run.startswith("smoke-runner-vs-random-mlp-short-fixed3-")
+    assert result.run.startswith("smoke-player.runner-vs-random-mlp-short-fixed3-")
     assert result.best.parent == result.last.parent == tmp_path / "checkpoints" / result.run
     for path in (result.best, result.last):
         assert makePolicy(ToySide.runner, str(path)).side == ToySide.runner  # both load and play the runner
@@ -273,9 +294,9 @@ def test_a_budget_of_zero_evaluates_the_start_network_and_saves_it_unchanged(tmp
     monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
     monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
     start = tmp_path / "start.pt"
-    Checkpoint.new(GAME, ToySide.runner, NetworkSpec.of("mlp", hidden=8), {"run": "r0"}).save(start)
+    Checkpoint.new(GAME, RUNNERS, NetworkSpec.of("mlp", hidden=8), {"run": "r0"}).save(start)
     config = TrainConfig(
-        side=ToySide.runner,
+        population=RUNNERS,
         episode="short",
         fullBudget=True,
         decisions=0,
@@ -284,7 +305,7 @@ def test_a_budget_of_zero_evaluates_the_start_network_and_saves_it_unchanged(tmp
         evalEpisodes=2,
         init=str(start),
     )
-    result = train.run(TrainRequest(game=GAME, config=config, opponent=makePolicy(ToySide.chaser, "random")))
+    result = train.run(TrainRequest(game=GAME, config=config, opponents=chasers("random")))
     assert [decisions for decisions, _ in result.curve] == [0]  # the evaluation of the start network, only
     before, after = Checkpoint.load(start), Checkpoint.load(result.last)
     assert all(torch.equal(before.actor[k], after.actor[k]) for k in before.actor)

@@ -1,10 +1,10 @@
-# make train runs the training run this file describes: one side against a
+# make train runs the training run this file describes: one population against a
 # frozen opponent (doc/rl-review.md R6.1). A key left out takes its default; each
 # key is a flag of the training command without its dashes: make train ARGS=--help
 # lists them all, with the defaults.
 
 game = "whitechapel"  # the game to train, by the name it registers (core/game_registry.py)
-side = "jack"
+population = "player.jack"
 opponent = "heuristic"
 episode = "night"
 # a new network's shapes, in the [actor] and [critic] tables: net, layers, hidden, head-width

@@ -26,10 +26,29 @@ def test_an_event_reward_is_paid_to_both_sides_and_named_in_their_infos():
     assert infos[CountSide.first][-1]["outcome_reward"] == 1.0  # the outcome is added to, not replaced
 
 
-def test_shaping_restarts_where_the_game_says_so_and_adds_up_per_stretch():
-    # the first side decides at counts 0 and 2 (phi 0 and 0.2); its stretch ends at 2, so the jump from the first
-    # stretch to the second pays nothing, and each stretch's shaping adds up to minus its first potential
+def test_shaping_never_adds_to_a_game_it_totals_its_outcome_and_events():
     _, totals = playToEnd(CountGame())
     outcome, event = 1.0, 0.5
-    assert totals[CountSide.first] == pytest.approx(outcome + event - 0.0 - 0.2)
+    assert totals[CountSide.first] == pytest.approx(outcome + event)
     assert totals[CountSide.second] == pytest.approx(-outcome - event)
+
+
+class LongerCount(CountGame):
+    """The count game to 6: the first side decides at 2 and 4 in its second stretch."""
+
+    END = 6
+
+
+def test_shaping_pays_each_step_at_once_and_the_stretchs_end_takes_it_back():
+    # the first side's second stretch: phi 0.2 at its decision at 2, 0.4 at 4: +0.2 for the step between them;
+    # at the game's end its potential returns to 0.2, where the stretch began: -0.2, so the stretch adds up to zero
+    infos, totals = playToEnd(LongerCount())
+    shaping = [i["shaping"] for i in infos[CountSide.first] if "shaping" in i]
+    assert shaping == pytest.approx([0.0, 0.2, -0.2])
+    assert totals[CountSide.first] == pytest.approx(1.0 + 0.5)
+
+
+def test_the_jump_between_stretches_pays_nothing():
+    # the first side decides at 0 (phi 0) in the first stretch, at 2 (phi 0.2) in the second: nothing is paid for it
+    infos, _ = playToEnd(CountGame())
+    assert all(i.get("shaping", 0.0) == 0.0 for i in infos[CountSide.first])

@@ -13,7 +13,7 @@ log = logging.getLogger(__name__)
 
 class EvaluationTracker:
     """A training run's evaluations, from the real outcomes the test envs
-    counted, not from returns (shaping can push a lost game's return above 0).
+    counted, not from returns: a return mixes in the game's event rewards.
 
     Tianshou calls `beforeTest` before each evaluation (its test_fn: the envs'
     tallies start from zero) and `evaluate` after it (its compute_score_fn: the

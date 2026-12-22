@@ -7,8 +7,9 @@ from whitechapel.env.rl.side import Side
 class Shaper(ABC):
     """One shaping function (doc/rl-review.md R5): a potential phi(game) for one
     side, scaled by `weight`. The env turns potentials into rewards,
-    F = gamma * phi(next decision) - phi(this decision), with phi = 0 at game
-    end, so shaping speeds up learning without changing which strategy is best.
+    F = phi(next decision) - phi(this decision), and over every night the
+    shaping adds up to zero (core/turn_based_env.py), so it speeds up learning
+    without changing which strategy is best or what a game totals.
 
     A potential may read hidden information (Jack's true location): a reward is
     never an input to the policy. To try another shaping function, write a new

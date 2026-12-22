@@ -21,12 +21,15 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
       legal)}, the legal actions only for the side to move.
     - Rewards: the outcome at the end (+-`outcome` of the reward settings), the
       game's rewards for events on the way (`eventRewards`: Whitechapel's nights),
-      and potential-based shaping between a side's own decisions, F =
-      gamma*phi(now) - phi(at its last decision), with phi = 0 at the end (Ng et
-      al. 1999), and also where the game says a stretch of play ends whose
-      shaping counts on its own (`shapingRestarts`: Whitechapel's nights, if its
-      rewards say so). Each part is also in the side's info ("outcome_reward",
-      "event_reward", "shaping").
+      and potential-based shaping between a side's own decisions, F = phi(now)
+      - phi(at its last decision) (Ng et al. 1999). Shaping only moves reward
+      earlier, it never adds any: where a stretch of play ends (the game's end,
+      or where the game says one does: `shapingRestarts`, Whitechapel's nights),
+      each side's potential returns to its value at the side's first decision
+      of the stretch, so every stretch's shaping adds up to exactly zero, and a
+      game totals its outcome and its event rewards, whatever the potentials.
+      Each part is also in the side's info ("outcome_reward", "event_reward",
+      "shaping").
     - At the end every side's info holds EPISODE_END, the game's EpisodeEnd,
       and the game's own extras.
     - An illegal action raises ValueError: `apply` refuses it."""
@@ -39,6 +42,7 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         self.possible_agents: list[SideT] = list(sides)
         self.rewardSettings = rewardSettings
         self.lastPotential: dict[SideT, float] = {}  # each side's phi at its last decision
+        self.stretchStart: dict[SideT, float] = {}  # each side's phi at its first decision of the stretch
 
     # ---------- what a game says ----------
 
@@ -84,7 +88,7 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         self.terminations = dict.fromkeys(self.agents, False)
         self.truncations = dict.fromkeys(self.agents, False)
         self.infos = {side: {} for side in self.agents}
-        self.lastPotential = {}
+        self.lastPotential, self.stretchStart = {}, {}
         self.agent_selection = self.sideToMove()
 
     def observe(self, agent: SideT) -> dict:
@@ -103,6 +107,7 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         potential = self.potential(side)
         self.apply(int(action))
         self.lastPotential[side] = potential
+        self.stretchStart.setdefault(side, potential)
         self._clear_rewards()
         self.infos = {s: {} for s in self.agents}
         for s, reward in self.eventRewards().items():
@@ -110,14 +115,13 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
             self.infos[s]["event_reward"] = reward
         if self.shapingRestarts():
             for s in self.agents:
-                self._shape(s, 0.0)  # potentials are 0 where a stretch ends, as at the end
-                self.lastPotential.pop(s, None)  # and count again from the side's next decision
+                self._closeStretch(s)  # and count again from the side's next decision
         end = self.ended()
         if end is not None:
             self._finish(*end)
         else:
             nextSide = self.sideToMove()
-            self._shape(nextSide, self.rewardSettings.gamma(nextSide) * self.potential(nextSide))
+            self._shape(nextSide, self.potential(nextSide))
             self.agent_selection = nextSide
         self._accumulate_rewards()
 
@@ -129,9 +133,10 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
 
     def shapingRestarts(self) -> bool:
         """Whether the last action ended a stretch of play whose shaping counts on
-        its own (Whitechapel: a night): every side's potential drops to 0 there, so
-        a stretch's shaping adds up to minus its first potential, whatever happens
-        in it, and no jump between stretches is paid. No by default."""
+        its own (Whitechapel: a night): every side's potential returns there to
+        its value at the side's first decision of the stretch, so the stretch's
+        shaping adds up to zero, and no jump between stretches is paid. No by
+        default: the whole game is one stretch."""
         return False
 
     def rewardSinceLastTurn(self, side: SideT) -> float:
@@ -151,8 +156,16 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
             outcome = self.rewardSettings.outcome * (1.0 if side == end.winner else -1.0)
             self.rewards[side] += outcome
             self.infos[side] |= {EPISODE_END: end, "outcome_reward": outcome, **extras}
-            self._shape(side, 0.0)  # potentials are 0 at the end
+            self._closeStretch(side)  # the game's end ends the last stretch
             self.terminations[side] = True
+
+    def _closeStretch(self, side: SideT) -> None:
+        """The side's potential back to its value at its first decision of the
+        stretch, so the stretch's shaping adds up to zero; its next decision
+        starts a new stretch."""
+        if side in self.stretchStart:
+            self._shape(side, self.stretchStart.pop(side))
+        self.lastPotential.pop(side, None)
 
     def _shape(self, side: SideT, potentialNow: float) -> None:
         """Potential-based shaping between the side's consecutive decisions."""

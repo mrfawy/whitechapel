@@ -2,6 +2,59 @@
 
 A design to build: a system that does what a reinforcement-learning research team does. Given a game, it forms hypotheses, runs the experiments that test them, checks by simulation whether a player got better, and decides what to try next, until it has the strongest players it can make with its compute: for turn-based games, symmetric (chess) or asymmetric (Whitechapel). Nothing here exists yet except where it says so. It builds on the league ([the design](rl-review.md)) and its measurements ([Reading a league](diagnostics.md)).
 
+## 1. Product (approved)
+
+Kept simple and close to what we did by hand on fast4: the same reports, the same steps, done without waiting for a person.
+
+**The pain.** A generation finishes in the night, and nothing happens until someone comes back and asks "check results". Then the results are gathered by hand from logs and reports, someone works out why the players aren't getting better, a change is decided, made by hand, the training stopped and restarted, and someone checks the new settings took. Meanwhile the training ran for hours on a setup already known not to work, or sat idle. Progress happens only while a person is there to push it.
+
+**Who feels it:**
+- the owner, who wants the best players for a game and shouldn't have to keep the experiments moving;
+- someone bringing a new game, who wants strong players without knowing how the training works.
+
+**Success, three months after it's built:**
+- **Whitechapel:** left alone, it makes players clearly stronger than fast4's best, each side measured against its own fixed opponents.
+- **A new game:** from the opening questions, within a week of computing and without asking anyone, players that beat every computer player the game comes with, and a known outside player where there is one.
+- **About 30 minutes a week of a person's time,** reading the summary and answering the questions waiting.
+- **Never idle, never on a setup known to be stuck:** each generation's next step is decided within an hour of its end.
+- **It doesn't fool itself:** no decision rests on a difference within the noise, and no idea already shown not to work is tried again.
+
+**How the league runs:** after each generation it stops and waits for its next step. Often that is "carry on unchanged", when the players still get better from one generation to the next; otherwise a change of the training settings, the budgets or a network's shape (a new shape first relearns the basics in a warm-up).
+
+**What a person sees.** The reports stay as they are (the summary and its verdict, the standings, `runs.txt`, the plots). On top of them, after each generation, one note:
+
+```
+fast4 · generation 4 done · stopped, waiting for its next step
+
+Did either side get better? (each against its own fixed opponents)
+  Jack:    55% [49%, 60%]; generation 1: 53%    → level
+  police:  70% [64%, 75%]; generation 1: 75%    → level
+  verdict: stalling                              (summary.txt, as today)
+
+What it found                                     (runs.txt, as today)
+  police main: changed its mind on 45% of its moves, won no more → it follows luck
+  critic: explains about none of the outcome   → a position says little about the result
+
+Decision
+  change:   the police learn in smaller steps, from 4 times as many games an update;
+            their training budgets doubled to keep enough updates
+  expects:  police runs end 7+ points above their start in generation 6
+  gives up: after 2 generations with no gain; next in line: the network's shape
+  applied:  confirmed in the new run's settings; generation 5 started
+
+Waiting for you (1)
+  Try a different network shape for the police (they relearn the basics first, ~6 h)?
+  If no answer by the time this idea gives up: keep the current shape and ask again.
+
+Ideas tried: 5 · worked 2 · didn't help 1 · being tested 1 · waiting for you 1  (ideas.txt)
+```
+
+So three things are new for a person: **the decision** (what was seen, what changed, what's expected, when it gives up), **the questions waiting**, each with what happens without an answer, and **the ideas tried**.
+
+**Each side has its own yardstick.** In an asymmetric game a side is measured against the other side's fixed players (Whitechapel: Jack against the police pool, the police against the Jack pool), so the two sides' numbers are compared each with itself over time, never with each other. Only a symmetric game has one pool, played from both seats.
+
+The sections below are the first draft of the rest of the design; the architecture phase revises them.
+
 ## Why: the bottleneck it removes
 
 Every step of fast4's last weeks waited on a person: a run finished, and nothing happened until someone asked "check results". Each step was done by hand, and each is a component here:
@@ -72,7 +125,7 @@ Every decision rests on one question: **did a player get better?** If its answer
 
 - **Runs players against each other in games and records the results**, as the league's matches and `make showdown` do today.
 - **Better than whom:** each side's **incumbent** (the current deployment pick) against each **candidate** (a player the generation made, its mains first).
-- **On what:** a **fixed anchor pool** (scripted bots, frozen picks of earlier leagues, and outside engines at fixed levels for a game that has them), the incumbent, and the league's current Nash mix. The anchors never change, so strength sits on one scale across generations and across leagues; ratings inside one league are only relative.
+- **On what:** each side's **fixed opponents** (scripted bots, frozen picks of earlier leagues, and outside engines at fixed levels for a game that has them): in an asymmetric game the other side's players, in a symmetric one a single pool played from both seats; then the incumbent, and the league's current Nash mix. The fixed opponents never change, so a side's strength sits on one scale across generations and across leagues; ratings inside one league are only relative.
 - **The score:** the worst case over those opponents, as the deployment pick is chosen today; for a symmetric game, from both seats.
 - **The rule:** a candidate replaces the incumbent when its score is higher by more than two standard errors, on the same opponents and seeds.
 - **Efficiently:** games are played until the answer is clear and no further, by a sequential test (SPRT, as chess engines' testing uses). A clear answer costs few games; only close calls cost many.

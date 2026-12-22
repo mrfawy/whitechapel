@@ -55,8 +55,7 @@ The league the file describes now, `fast5`, starts both populations from `fast4`
 game = "whitechapel"        # the game, by the name it registers
 name = "fast5"              # the league's folder: training/leagues/fast5/
 parallel-runs = 1           # training runs at a time (srv: see below)
-envs = 5                    # worker processes per training run (srv: see below)
-train-eval = 400            # games per evaluation of a training run, at its start and its end
+envs = 5                    # worker processes per training run, and for the league's games (srv: see below)
 
 [player.jack]               # Jack's roles (each a policy name or a checkpoint .pt) and budgets
 base = "training/leagues/fast4/deploy/jack.pt"      # starts from fast4's pick as it is: no warm-up
@@ -125,9 +124,8 @@ head-width = 128            # the heads' width (left out: the small heads)
 | `[player.jack]`, `[player.police]`: `pool` | none | the population's fixed players, in the league from its start |
 | `[player.jack]`, `[player.police]`: `benchmark` | none | what the population is measured against and never plays |
 | `[player.jack]`, `[player.police]`: `base` | the warm-up's | the population's base network, where every learner starts: an earlier league's pick, taken as it is; the population then has no warm-up (section 4) |
-| `envs` | 7 | worker processes per training run |
+| `envs` | 7 | worker processes per training run, and for the league's games |
 | `parallel-runs` | 2 | training runs at a time |
-| `train-eval` | 100 | games per evaluation of a training run, at its start and its end |
 | `generations` | 0 (forever) | the league's length: it stops once this many are done, and a resumed league runs only the ones it lacks |
 | `[player.jack]`, `[player.police]`: `main-budget` | 150,000 | decisions per main's training run, each population its own |
 | `[player.jack]`, `[player.police]`: `exploiter-budget` | 50,000 | decisions per exploiter's training run, each population its own |
@@ -137,15 +135,25 @@ head-width = 128            # the heads' width (left out: the small heads)
 - **`teacher`:** the warm-up copies it, from its games against its opponents' pool. A warm-up is made once: a teacher changed later changes nothing, so a new teacher needs a new `curriculum` name.
 - **`teacher-max-rounds`:** with more than 1, the warm-up copies the teacher in up to that many rounds (DAgger), fewer if a round gains nothing beyond noise. After the first round, the new network plays its own games and the teacher says what it would do in each of its positions, so the network also learns on the positions it reaches itself. That matters most for long games and for a teacher the network can't play exactly like (fast4's police copied the cheater, which knows where Jack is) ([imitation learning](imitation-learning.md)).
 - **`pool`:** in the league when it starts, and never pruned. It is its opponents' first opponents, the yardstick their mains are measured against (the strength plots), and the lower line of the population's bounds plot. A running league keeps the players it started with.
-- **`benchmark`:** never a player, so it can know what the population can't (the same bot may be its `teacher`: the warm-up is not a game the league counts). It plays every player of its opponents once (`pool-games` games each), and is the upper line of the population's bounds plot. It can be set or changed at any time.
+- **`benchmark`:** never a player, so it can know what the population can't (the same bot may be its `teacher`: the warm-up is not a game the league counts). It plays every player of its opponents until its rate against each is precise (as the Nash mix's pairs), and is the upper line of the population's bounds plot. It can be set or changed at any time.
 
 **Each population's PPO settings:** Jack's games and the police's can need different ones. A police game is about 290 decisions with one outcome at its end, a Jack game about 33, so 2048 decisions an update are about 62 Jack games but only 7 police games: a population with long games wants more decisions an update (`collect-steps`, and `buffer` with it) and a `gae-lambda` nearer 1, so the outcome reaches its early decisions.
 
-**Each population's budgets:** both get the same by default. A population whose task is harder can get more. A budget of 0 freezes a population: `[player.jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
+**Each population's budgets:** both get the same by default. A population whose task is harder can get more. A budget of 0 freezes a population: `[player.jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is judged and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
 
-The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless an experiment calls for a change (rl-review sections 6 and 7).
+**How many evaluation games:** none is a fixed count. Every evaluation plays a batch at a time until it has said enough, with a cap (rl-review section 6, "No evaluation has a fixed number of games"):
 
-**On `srv`, fit the runs to its 15 GB** with `parallel-runs` (runs at a time) and `envs` (each run's workers, about 0.5 GB each, plus as many again for its evaluation games). Two 64-wide learners (`gnn2x64h64`) with 3 workers each peak at 12 GB; one 128-wide police learner (`gnn2x128h128`) with 6 workers peaks at 10.9 GB, so a 128-wide league trains one run at a time with 5. A 256-wide police learner alone takes up to 6.4 GB. srv runs one league or network selection at a time.
+| Key | Default | What it does |
+|---|---|---|
+| `cell-batch` | 10 | games a pair plays at a time for its cell of the table (split between the seatings of a symmetric game), and the Nash mix's pairs and a benchmark's |
+| `cell-precision`, `cell-cap` | 0.22, 40 | a pair plays until its win rate's noise (two standard errors) is within 0.22, what 20 games give at even odds: 10 games for a lopsided pair (90% either way), 20 for any other. Also the main exploiter's probes and checks |
+| `support-precision`, `support-cap` | 0.13, 100 | a pair of players both in the Nash mix plays on until its noise is within 0.13 (what 60 games give at even odds: 20 to 60 games); also each benchmark against each opponent |
+| `pool-batch`, `pool-margin`, `pool-cap` | 40, 0.05, 400 | the generation's verdict per population: its new main and the best earlier main on the fixed pool, the same games, until their difference is beyond the noise, or the noise is within the margin (level), or the cap (games each); the first generation's main alone until its noise is within the margin. The research loop judges by it, so a study fixes these keys |
+| `run-batch`, `run-margin`, `run-cap` | 40, 0.05, 400 | each run's verdict: its end network and its start network on its opponents, the same games, by the same rule |
+
+The other keys (shares of opponents, pruning) are the league's design; leave them and these at their defaults unless an experiment calls for a change (rl-review sections 6 and 7).
+
+**On `srv`, fit the runs to its 15 GB** with `parallel-runs` (runs at a time) and `envs` (each run's workers, about 0.5 GB each; a league's run has no evaluation workers: it is judged after it, by the league's games). Two 64-wide learners (`gnn2x64h64`) with 3 workers each peak at 12 GB; one 128-wide police learner (`gnn2x128h128`) with 6 workers peaks at 10.9 GB, so a 128-wide league trains one run at a time with 5. A 256-wide police learner alone takes up to 6.4 GB. srv runs one league or network selection at a time.
 
 **A fast league, to check the pipeline:** small networks for both populations (`net = "gnn"`, `layers = 2`, `hidden = 32`) and the default budgets. The warm-up takes about 20 minutes a population on 8 cores; on srv a generation of the small networks takes about 2 hours.
 
@@ -283,18 +291,23 @@ The verdict is **too early to tell** (fewer than 4 generations), **still learnin
 
 How to read each plot, and the table of what they mean together, is rl-review section 7, "The league: is there still something to learn?".
 
-**The runs' diagnoses:** `make league-diagnostics` (`ARGS="--name fast5"` for another league than the file's; for srv's league, after `make remote-pull`) writes `report/runs.txt`: for every finished training run, its start and end evaluations, how far it moved its policy (the share of its positions where its likeliest move changed), its entropy, critic loss and training returns early against late, and how its end network plays (won, the outcome and shaping parts of its returns, how much of them its critic explains, its decisions of each kind per game). Each run is diagnosed once and kept beside its checkpoints, so it can be run on a league that's running. How each number is made and what it points to is [Reading a league](diagnostics.md).
+**The runs' diagnoses:** `make league-diagnostics` (`ARGS="--name fast5"` for another league than the file's; for srv's league, after `make remote-pull`) writes `report/runs.txt`: for every judged training run, its verdict (its start and end networks' win rates on the same games, with the noise of their difference), how far it moved its policy (the share of its positions where its likeliest move changed), its entropy, critic loss and training returns early against late, and how its end network plays (won, the outcome and shaping parts of its returns, how much of them its critic explains, its decisions of each kind per game). Each run is diagnosed once and kept beside its checkpoints, so it can be run on a league that's running. How each number is made and what it points to is [Reading a league](diagnostics.md).
 
 **3. TensorBoard:** the same plots after every generation (Images tab, `progress/…`, with a slider through the generations) and the scalars behind them (Scalars tab: `strength/<population>_main`, `psro/nash_conv`, `main/<population>_worst_case`, `train/<population>_<role>_rate`, …, e.g. `strength/player.police_main`).
 - **The training machine's:** `make remote-league` starts it on srv's LAN address: http://192.168.10.72:6006. From outside the LAN, `make tunnel`, then http://localhost:6007.
 - **Your machine's:** `make tensorboard` (http://localhost:6006), `make tensorboard-stop`. Its records are in `training/logs/tb/`: one folder per training run, one per league (`league-<name>`).
 
-**4. The log:** `training/leagues/<name>/league.log`, e.g. `ssh srv tail -f whitechapel/training/leagues/<name>/league.log`. Each run logs its win rate at its start and end:
+**4. The log:** `training/leagues/<name>/league.log`, e.g. `ssh srv tail -f whitechapel/training/leagues/<name>/league.log`. After each run, its verdict: its end network against its start network on the same games against its opponents, until the difference is clear:
 ```
-[g7 player.jack main]       0 decisions  win rate 31%
-[g7 player.jack main] 150,000 decisions  win rate 45%
+generation 7: player.jack main league-fast5-g7-player.jack-vs-...: its end against its start:
+  better: 45.0% against 31.0% (± 9.6%) over 80 games each; stopped: the signal was clear
 ```
-That difference is the run's **gain**. Two 100-game evaluations differ by up to about ±14 points by chance, so look at gains over several runs: steadily above that, the runs learn; around 0, they're too short; losses run after run, training undoes something (rl-review section 7, "A run: did its training help?").
+And after each generation's mains, each population's verdict, its new main against the best earlier main on the fixed pool:
+```
+generation 7: player.police league-fast5-g7-player.police-... and league-fast5-g5-player.police-... on the fixed pool:
+  level: 61.0% against 60.0% (± 4.9%) over 400 games each; stopped: level within the margin
+```
+**better** or **worse** is beyond the noise; **level** is a difference under the margin (5 points) or none found by the cap. Look at runs over several generations: better run after run, the runs learn; level, they're too short; worse run after run, training undoes something (rl-review section 7, "A run: did its training help?").
 
 **Any win rate** over n games is uncertain by about ±1/√n: ±20% over 20 games, ±10% over 100, ±5% over 400. Differences inside that band mean nothing.
 

@@ -76,7 +76,7 @@ So three things are new for a person: **the decision** (what was seen, what chan
 | Fixed | Why |
 |---|---|
 | **The game's rules,** including what each side may know | the game is the problem being solved, not a lever |
-| **The evaluator and each population's fixed opponents** | the ground truth every change is judged by |
+| **The evaluator and each population's fixed opponents** (with the league's verdicts the evaluator reads: their code, `train/matches/`, and the keys that set them, `pool-batch`, `pool-margin`, `pool-cap`) | the ground truth every change is judged by |
 | **The research system itself** (the orchestrator, the gate, the store) | an agent can't loosen the checks on its own work |
 | **The budget** | the human's to set |
 
@@ -116,9 +116,10 @@ One turn of the loop is one unit of training: a warm-up round or a generation. T
 **Trainer.** A glorified trainer: it runs a warm-up round or a generation of a league, as told, and stops. It judges nothing: not whether a warm-up is good enough, not whether a population has stalled. Where and how it runs (one CPU, one machine, a cluster of GPUs) is hidden behind one interface.
 
 **Evaluator: the core of the feedback loop.** Every decision rests on whether a player got better.
-- **Better than whom:** after a generation, each population's new main (the candidate) against the best earlier main, the one with the highest worst case (the deployment pick's rule: the incumbent); after a warm-up round, the round's copy against the previous round's, by their agreement with the teacher on held-out decisions.
+- **It plays no games: it reads the league's verdict.** The league judges every generation itself (doc/rl-review.md, section 6), and its games are league matches the table and the plots count too, so nothing is played twice. The evaluator turns the recorded verdict into the loop's.
+- **Better than whom:** after a generation, each population's new main (the candidate) against the best earlier main, the one with the highest worst case (the deployment pick's rule: the incumbent); in the first generation, with no earlier main, the candidate alone (level). After a warm-up round, the round's copy against the previous round's, by their agreement with the teacher on held-out decisions.
 - **On what:** each population's fixed opponents, which never change, so strength sits on one scale across generations. Both players play the same games: the same opponents, seats and seeds.
-- **Until the signal is clear, with a cap** (the match probe's paired test, doc/diagnostics.md): a batch at a time (40 games each by default), it stops once the difference is beyond two standard errors either way (better or worse), or once the noise is below a margin (5 points) with no difference beyond it (level), or at the cap (400 games each: level, no difference worth finding). A clear answer costs few games; only close calls cost many, and never more than the cap. The batch, margin, cap and workers are the study's config keys.
+- **Until the signal is clear, with a cap** (the paired rule, the match probe's, doc/diagnostics.md): a batch at a time (40 games each by default), it stops once the difference is beyond two standard errors either way (better or worse), or once the noise is below a margin (5 points) with no difference beyond it (level), or at the cap (400 games each: level, no difference worth finding). A clear answer costs few games; only close calls cost many, and never more than the cap. The batch, margin and cap are the league's config keys (`pool-batch`, `pool-margin`, `pool-cap`), fixed for a study (its `fixed-keys`).
 
 **Diagnostician.** The run diagnostics and the probes, read as [Reading a league](diagnostics.md) explains, into plain findings for the crew.
 
@@ -163,7 +164,7 @@ sequenceDiagram
     T->>S: unitDone
     par
         T->>E: evaluate the unit
-        E->>Q: candidates, incumbents, fixed opponents
+        E->>Q: the league's verdicts
         E-->>T: verdict per population
     and
         T->>D: diagnose the unit
@@ -201,7 +202,7 @@ Kept to what a working system needs. Messages point to the framework's reports r
 | Kind | From | Payload | Meaning |
 |---|---|---|---|
 | `unitDone` | trainer | `{}` | the unit finished; the trainer is stopped |
-| `verdict` | evaluator | per population: `{population, result, score, bestSoFar, noise}` | after a generation, `score` is its best candidate's worst-case win rate against the population's fixed opponents and `bestSoFar` the incumbent's; after a warm-up round, the round's copy against the previous round's. `result` is `better` when `score − bestSoFar > noise`, `worse` when `bestSoFar − score > noise`, else `level` |
+| `verdict` | evaluator | per population: `{population, result, score, bestSoFar, noise}` | after a generation, `score` is the new main's win rate against the population's fixed opponents and `bestSoFar` the incumbent's on the same games (none in the first generation); after a warm-up round, the round's copy against the previous round's. `result` is `better` when `score − bestSoFar > noise`, `worse` when `bestSoFar − score > noise`, else `level` |
 | `diagnosis` | diagnostician | `{findings, report}` | plain lines, and the path of the runs' diagnoses |
 | `decision` | crew, or the orchestrator's default | `{judged, next, change, questions}` | `judged`: `learning` or `stalled`; `next`: `{league, unit}` to run, or `null` to stop; `change`: `{commit, hypothesis, expects, judgedAfter}` or `null`; `questions`: `[{text, default}]` |
 | `gateResult` | gate | `{commit, accepted, reason}` | `reason` when rejected |
@@ -676,8 +677,8 @@ What the components use, designed up front; a tool maker that writes new measure
 |---|---|---|
 | Trainer | run a warm-up round or a generation of a league | built for one machine (`LocalTrainer`: the league's own command, detached, polled by its exit file) |
 | Matches and showdown | how do these players do against each other | built, for both kinds of game |
-| Fixed-opponent rating | how strong is a population's player on a scale that never moves | built (the summary's fixed pool; the evaluator's worst case) |
-| Paired test (the match probe) | is this candidate better than the incumbent, in as few games as possible, never more than a cap | built: the evaluator, and `python -m whitechapel.train.diagnostics.match_probe` |
+| Fixed-opponent rating | how strong is a population's player on a scale that never moves | built (the summary's fixed pool; the league's verdicts on it) |
+| Stopping rules: the paired test and the precision rule | is this candidate better than the incumbent, how good is this player, in as few games as possible, never more than a cap | built (`train/matches/`): every evaluation game of the league plays by them (the generations' and the runs' verdicts, the table, the benchmarks, the probes), and `python -m whitechapel.train.diagnostics.match_probe` |
 | Run diagnostics | did a run move its policy, how, and did its critic know anything | built |
 | The probes | the diagnostician's and the crew's questions: is it learning, can a position predict the outcome, does a change help, what did a network learn or forget, what does each reward pay | built (doc/diagnostics.md, "The probes"); custom probes the crew makes are recorded for the framework to take in |
 | Network selection | which network shape learns best on equal experience | built, for both kinds of game |
@@ -686,7 +687,7 @@ What the components use, designed up front; a tool maker that writes new measure
 
 ### What is built
 
-Symmetric games (seats and populations through the framework, Connect Four as the test game), warm-up rounds saved to disk and run one at a time, the study store, the orchestrator, and every component in its first form: the local trainer and the applier, the evaluator (its paired test until the signal is clear, with a cap), the probes, the consultant, the diagnostician, the crew (one Claude Code agent with its instructions), the gate, the reporter, and the human's commands. Every component has tests with the others stood in for; the orchestrator's run a whole turn with fakes.
+Symmetric games (seats and populations through the framework, Connect Four as the test game), warm-up rounds saved to disk and run one at a time, the study store, the orchestrator, and every component in its first form: the local trainer and the applier, the evaluator (reading the league's verdict, played until the signal is clear, with a cap), the probes, the consultant, the diagnostician, the crew (one Claude Code agent with its instructions), the gate, the reporter, and the human's commands. Every component has tests with the others stood in for; the orchestrator's run a whole turn with fakes.
 
 Not yet, by design: a cluster backend (the trainer's interface leaves room for one) and the tool maker (the crew's custom probes, recorded, show which tools the framework still lacks).
 

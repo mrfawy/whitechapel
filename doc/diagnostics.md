@@ -9,8 +9,9 @@ For whoever decides what to try next: rewards and shaping, network shapes, PPO's
 | **Standings** | `make remote-status` | Who is strongest against their opponents' best mix (rating), who that mix uses (weight), whose worst case is best (the deployment pick) | the league's matches |
 | **Summary and verdict** | `make remote-report`, then `training/leagues/<name>/report/summary.txt` | Are the mains improving against a fixed pool? Are the newest players better than the older ones? "Still learning" or "stalling" | the league's matches |
 | **Progress plots** | the same, `report/*.png` | The same over generations: strength against the fixed pool, the main between its pool and its benchmark, who holds the mixes, who beats whom | the league's matches |
-| **Training curves** | TensorBoard (`make tunnel`) | Inside one run, update by update: returns, entropy, the critic's loss, the run's own evaluations | the run's log |
-| **Run diagnostics** | `make remote-pull`, then `make league-diagnostics ARGS="--name <league>"` | For every finished run: did it move its policy, did it win more, how does its end network play, does its critic know anything | each run's start and end networks, replayed |
+| **Verdicts** | the league's log; the run diagnostics (each run's); the research loop's evaluator (each generation's) | Did each population's new main beat the best earlier main on the fixed pool? Did each run's training help (its end network against its start)? | games played for each, the two players on the same games, until the signal is clear (the paired rule, "The match probe") |
+| **Training curves** | TensorBoard (`make tunnel`) | Inside one run, update by update: returns, entropy, the critic's loss | the run's log |
+| **Run diagnostics** | `make remote-pull`, then `make league-diagnostics ARGS="--name <league>"` | For every judged run: did it win more (its verdict), did it move its policy, how does its end network play, does its critic know anything | each run's verdict, and its start and end networks, replayed |
 | **Warm-up verdict** | `training/curricula/<curriculum>/<population>.txt` | Does the copy play as well as its teacher (or, for a teacher no network can match, as a fair player)? | the warm-up's evaluation games |
 | **The probes** | `python -m whitechapel.train.diagnostics.<probe>` (below, "The probes") | Targeted questions: can a position predict the outcome, does a change help, what did a network learn or forget, what does each reward pay | games played for the question |
 
@@ -24,9 +25,9 @@ Every measurement here is the trainer's, and the trainer knows no game: it works
 
 ### How they are made
 
-For each finished training run, the league's records give its **start network** (the checkpoint it began from) and its **end network** (the checkpoint it finished with). The diagnosis plays **20 games**:
+For each judged training run, the league's records give its **start network** (the checkpoint it began from), its **end network** (the checkpoint it finished with), its **opponents** (the mix it trained against) and its **verdict**: once the run has trained, the league plays both networks against the run's opponents on the same games, each opponent its share of the run's games, by the paired rule ("The match probe", below), until their difference is clear (better or worse), or the noise is within 5 points (level), or 400 games each (level). The diagnosis then plays **20 games**:
 
-- **Only the end network plays**, sampling its moves as in training, from each seat its population plays in turn, against opponents drawn from its opponents' Nash mix at the start of the run's generation (the kind of opponents it trained against).
+- **Only the end network plays**, sampling its moves as in training, from each seat its population plays in turn, against opponents drawn from the run's own opponents by their shares.
 - **At every one of its decisions**, both networks are given the same observation, what its seat sees there, and each answers with its probability for every legal move. The start network is only asked; its answer is never played.
 - **The end network's critic** is asked too: its value of the position.
 - **After each game**, every decision's return is known: everything the network was paid from that decision to the end, the outcome included.
@@ -36,7 +37,7 @@ A police run gives about 5,600 decisions (20 games of ~280), a Jack run about 60
 ### One line of the report
 
 ```
-player.police main  evaluations 60% -> 59% | moved 45% (KL 1.04) | entropy 0.70 -> 0.74 | critic loss 0.168 -> 0.138
+player.police main  verdict 60% -> 59% (± 7%, level) | moved 45% (KL 1.04) | entropy 0.70 -> 0.74 | critic loss 0.168 -> 0.138
         | returns 1.39 -> 1.35 | its games: won 55%, outcome +0.10, shaping +1.08, critic explains -2%;
         per game arrest 60.5, move 129.8, search 132.2
 ```
@@ -44,13 +45,13 @@ player.police main  evaluations 60% -> 59% | moved 45% (KL 1.04) | entropy 0.70 
 
 | Field | What it is | How it is computed | Noise |
 |---|---|---|---|
-| **evaluations** a → b | the run's win rate at its start and at its end, against its opponents | the run's own evaluation games (`train-eval` of them, the same seeds both times) | 100 games ±10, 400 games ±5; a change beyond ~14 (100) or ~7 (400) is real |
+| **verdict** a → b (± n, result) | the start network's win rate against the run's opponents, and the end network's on the same games; the noise of their difference and the result | the league's verdict on the run (above): 40 games each at a time, until the difference is beyond the noise (better, worse) or the noise is within 5 points (level), at most 400 each (level) | printed: two standard errors of the difference, counted as if the games weren't paired (the same games make the true noise smaller); a better or worse is real |
 | **moved** x% | how often the end network's likeliest move differs from the start network's | over every recorded position: the share where the two networks' top moves differ | precise: thousands of positions |
 | **KL** | how far the end network's move probabilities moved from the start's, flips or not | per position, Σ p_end · ln(p_end / p_start) over the legal moves (each network's probabilities over the legal moves, a floor of 1e-12), averaged over the positions | precise |
 | **entropy** a → b | how undecided the policy is: the mean entropy of its move probabilities | from the run's log, the first quarter of its updates against the last | precise |
 | **critic loss** a → b | the critic's error on its own training targets | from the run's log, the first quarter against the last | the targets are partly the critic's own guesses (unless λ is 1), so a low loss does **not** mean a good critic: read "critic explains" |
 | **returns** a → b | the training games' mean return | from the run's log, the first quarter against the last | moves with the opponents a run is given, not only with how it plays |
-| **won** | the end network's share of the 20 diagnosis games won | | ±22: a sanity check, not a measure; use **evaluations** |
+| **won** | the end network's share of the 20 diagnosis games won | | ±22: a sanity check, not a measure; use the **verdict** |
 | **outcome** | the mean outcome reward a game | | as **won** |
 | **shaping** | everything else a game paid: the shaping and the game's event rewards (Whitechapel's night outcomes) | a game's total reward minus its outcome | computed with the game's **current** reward settings, also for runs trained on older ones |
 | **critic explains** | how much of the returns the critic predicts from a position | 1 − Var(return − value) / Var(return) over the recorded decisions | rough at 20 games (±15 or so): read the pattern over runs, not one value |
@@ -113,10 +114,12 @@ player.runner: can a position predict how the game goes? 200 games, the last 40 
 
 ### The match probe
 
-**How it is made.** Two players of a population (`--candidate`, `--incumbent`) play the same games against the same `--opponents`: the same opponents, seats and seeds. A batch at a time (`--batch`, 40 games each), it compares their win rates and stops once the signal is clear: the difference beyond two standard errors (**better** or **worse**), or the noise below `--margin` (5 points) with no difference beyond it (**level**), or at the cap `--max-pairs` (400 games each: **level**, no difference worth finding). The noise is counted as if the games weren't paired; the same games make the true noise smaller. The evaluator of the research loop judges every generation with this test (the new main against the best earlier one, on the population's fixed opponents).
+**How it is made.** Two players of a population (`--candidate`, `--incumbent`) play the same games against the same `--opponents` (each with its share of the games, `--weights`; evenly without): the same opponents, seats and seeds. A batch at a time (`--batch`, 40 games each), given out by the opponents' shares, it compares their win rates and stops once the signal is clear: the difference beyond two standard errors (**better** or **worse**), or the noise below `--margin` (5 points) with no difference beyond it (**level**), or at the cap `--max-pairs` (400 games each: **level**, no difference worth finding). The noise combines each rate's two-standard-error interval (Wilson's, so a batch of all wins or all losses never reads as noiseless), counted as if the games weren't paired; the same games make the true noise smaller.
+
+It is the paired rule, and the league plays its own verdicts by the same code (`train/matches/`): each generation's, per population its new main against the best earlier main on the fixed pool (the research loop's evaluator reads it), and each run's, its end network against its start network on its opponents. Beside it, the precision rule measures one player's rate until its noise is small enough: the league's table, its benchmarks and the main exploiters' probes play by it. No evaluation in the league has a fixed number of games.
 
 ```
-better: 90.0% against 30.0% (± 13.5%) over 40 games each; stopped: the signal was clear
+better: 90.0% against 30.0% (± 17.0%) over 40 games each; stopped: the signal was clear
 ```
 
 **Reading it.** **better** or **worse** is a difference beyond the noise. **level** "within the margin" means any difference is smaller than the margin; **level** "at the cap" means the test couldn't tell within its games: a difference, if any, smaller than the noise it reached. Use it to test a change on networks that exist (the same network with a new reward, against its own run without it; two network shapes from the same warm-up) before a generation is spent on it.
@@ -157,15 +160,15 @@ Read the patterns over several runs and every population; one run proves little.
 
 | Pattern | Likely meaning | Levers to consider |
 |---|---|---|
-| **evaluations rise; moved moderate** | the run learns | none: let the league run; compare generations in the summary |
-| **evaluations flat; moved large (KL ~0.5+)** | the updates move the policy, but not towards winning: mostly noise the policy follows | more games per update (`collect-steps`), a lower learning rate (`[<population>.ppo]`), budgets to keep enough updates; then why the signal is noisy (next rows) |
-| **evaluations flat; moved tiny (KL < ~0.02)** | the updates barely move the policy | a higher learning rate, more passes per update, a larger entropy weight |
+| **verdicts better; moved moderate** | the run learns | none: let the league run; compare generations in the summary |
+| **verdicts level; moved large (KL ~0.5+)** | the updates move the policy, but not towards winning: mostly noise the policy follows | more games per update (`collect-steps`), a lower learning rate (`[<population>.ppo]`), budgets to keep enough updates; then why the signal is noisy (next rows) |
+| **verdicts level; moved tiny (KL < ~0.02)** | the updates barely move the policy | a higher learning rate, more passes per update, a larger entropy weight |
 | **entropy falling towards 0** | the policy settles into one habit | a larger entropy weight; diverse opponents (the league's pools) |
 | **critic explains ~0** | the critic can't take the luck out of the judgement | first, is a position predictable at all? The critic probe: if a fresh critic explains much more, the critic's training is the problem (λ, critic passes); if not, the game's outcome is hard to read from a position: more games per update, outcome-related rewards on the way, an auxiliary prediction of the hidden state |
 | **shaping large and varying with play** | the shaping, not the outcome, drives learning | the reward breakdown, by shaper and in won and lost games; then lower its weights, or potentials that are 0 where a stretch of play ends (per night) |
 | **a change looks promising** | it may help, or it may be noise | the match probe on networks that exist, before a generation is spent on it |
 | **play drifts from what the warm-up taught** | a run may have forgotten a teacher's lesson | the agreement probe against the teacher, the start network against the end |
-| **per-game habits drift, evaluations flat** | the policy explores strategies none of which wins more against these opponents | often fine; check the habit against its opponents' mixes in the standings |
+| **per-game habits drift, verdicts level** | the policy explores strategies none of which wins more against these opponents | often fine; check the habit against its opponents' mixes in the standings |
 | **exploiters gain, mains don't** | learning works from a weaker start; the mains are at a ceiling for their inputs and signal | the information the network gets (observations, auxiliary predictions), the network's shape |
 | **a population's mains rate level for generations, its opponents improve** | possibly its opponents' gains (ratings are relative) | read both populations' standings and `payoff.png` before concluding |
 
@@ -173,15 +176,14 @@ Read the patterns over several runs and every population; one run proves little.
 
 | Readings | Decision |
 |---|---|
-| generations 2–4: police mains' evaluations flat, moved ~45% (KL ~1.0), entropy flat, critic explains −15% to 27% | not "stopped moving", not a collapse: noisy updates |
+| generations 2–4: police mains' runs ended where they started, moved ~45% (KL ~1.0), entropy flat, critic explains −15% to 27% | not "stopped moving", not a collapse: noisy updates |
 | a fresh critic trained offline on 240 games explains ~10% at best, a bigger one no more; the main's own explains −1% | a position says little about the outcome; the main's critic trained badly (λ 0.99): λ 1 |
 | shaping +0.48 a game, the same in won and lost games | the shaping wasn't the problem; per-night outcomes and per-night shaping, a design decision for the signal on the way |
 | still flat after those, moved ~45% | more games per update (about 110) and a learning rate of 1e-4 |
-| the first run on those: KL 0.06, moved 16%, evaluations +5 | the policy now shifts gently; the generation 6 main decides |
+| the first run on those: KL 0.06, moved 16%, its end 5 points above its start | the policy now shifts gently; the generation 6 main decides |
 
 ## Caveats
 
 - **The diagnosis plays the end network only**, on its own positions: it measures the network that came out of the run.
-- **Its opponents are the run's generation's Nash mix**, not each role's exact opponents (a main exploiter trains against one main): fine for how the policy moved, less exact for "won".
 - **The shaping column uses the game's current reward settings.** For runs trained on older settings it says what they would be paid now.
 - **20 games** make "won" and "critic explains" rough; everything per position is precise. Read patterns across runs.

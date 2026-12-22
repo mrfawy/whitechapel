@@ -16,7 +16,7 @@ Impact is what a fix would likely do to the plateau, given what we've measured. 
 | Rank | Candidate | What it addresses | Evidence so far | Cost | Expected impact |
 |---|---|---|---|---|---|
 | 1 | **Diagnostics from existing runs,** as a report each generation writes: how far each run moves the policy (its start and end networks compared on the same positions), the returns split into outcome and shaping, how much of the returns the critic explains, and the mains' habits (arrests, searches) | whether a run's policy stopped moving, or moves without winning more; it points at ranks 4–7 | hand checks only | a few hours of code, no srv time | decides the next steps; no gain itself |
-| 2 | **Bigger run evaluations** (`train-eval` 100 → 400 games) | a run's gain under ~14 points can't be seen | every flat run so far is within noise | config only; about +1.5 hours a generation (~6%) | makes every later decision reliable |
+| 2 | **Run verdicts that tell a gain from noise:** each run's end network against its start network on the same games, until their difference is clear or the noise is within 5 points, up to 400 games each | a run's gain under ~14 points can't be seen on 100-game evaluations | every flat run so far is within noise | no more games than two 400-game evaluations, fewer when the answer is clear | makes every later decision reliable |
 | 3 | **An auxiliary loss: the network also predicts the hidden state** (for the police, Jack's true spot and hideout), supervised from the truth, which training has | the belief bottleneck: the network learns its own estimate of what it can't see from real opponents' play, in the network that picks the moves | the cheater wins 100%, so the gap is information; the belief dropped evidence it couldn't explain 11 times in 192 games | a new head and a loss term: a few days; the same srv time | high: aims at the likeliest ceiling |
 | 4 | **PPO's step per side** (passes per update, learning rate) | a policy that stopped moving | generation 1 gained in its first quarter, then went flat | config only | high if rank 1 shows little movement |
 | 5 | **The entropy weight per side** | a policy settled into one habit too early | the police's entropy fell to ~0.70 and stayed; their mains never found fast3's arrest-probing | config only | medium, if rank 1 points here |
@@ -55,7 +55,7 @@ Impact is what a fix would likely do to the plateau, given what we've measured. 
 
 ## The order now
 
-1. **Done:** the diagnostics report (rank 1), 400-game run evaluations (rank 2).
+1. **Done:** the diagnostics report (rank 1), run verdicts until the signal is clear (rank 2).
 2. **Applied:** λ 1 for the police (rank 7, its cheap half): the critic learns real returns, the moves are judged without its guesses. Expected: a small gain at most; it makes the critic honest, not useful.
 3. **Next: per-night outcomes** (below): more signal per game, each easier to predict.
 4. **Then:** more games per update (`collect-steps` 16k–32k) with a budget or a speed to match (rank 8), and the auxiliary prediction of Jack's position (rank 3).

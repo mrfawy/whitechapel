@@ -65,7 +65,7 @@ So three things are new for a person: **the decision** (what was seen, what chan
 
 - **Turn-based games of two sides, where one side's win is the other's loss** (two-player zero-sum), symmetric or asymmetric.
   - **Asymmetric:** each side has its own population and networks, as the league does today.
-  - **Symmetric:** one population and one network that plays either seat. To build: the game declares itself symmetric.
+  - **Symmetric:** one population whose players play either seat. To build first (below, "Symmetric games").
 - **The givens:** a game registered under the `Game` protocol: its environment (observations, the legal-action mask, the rules, the outcome), and optionally scripted bots, shapers and action kinds. The rules are fixed: nothing in the system changes them.
 - **Not yet:** more than two players, or games that aren't zero-sum: they need other equilibria than the league's Nash mixes.
 
@@ -220,7 +220,7 @@ Kept to what a working system needs. Messages point to the framework's reports r
 | Kind | From | Payload | Meaning |
 |---|---|---|---|
 | `trainingDone` | trainer | `{}` | the unit finished; the trainer is stopped |
-| `verdict` | evaluator | per side: `{side, result, score, bestSoFar, noise}` | after a generation: `score` is its best candidate's worst-case win rate against the side's fixed opponents, `bestSoFar` the incumbent's; after a warm-up round: the round's copy against the previous round's. `result` is `better` when `score − bestSoFar > noise`, `worse` when `bestSoFar − score > noise`, else `level` |
+| `verdict` | evaluator | per population: `{population, result, score, bestSoFar, noise}` | after a generation: `score` is its best candidate's worst-case win rate against the population's fixed opponents, `bestSoFar` the incumbent's; after a warm-up round: the round's copy against the previous round's. `result` is `better` when `score − bestSoFar > noise`, `worse` when `bestSoFar − score > noise`, else `level` |
 | `diagnosis` | diagnostician | `{findings, pointsTo, report}` | `findings`: plain lines; `pointsTo`: the hypothesis families they point to (`networkShape`, `trainingSettings`, `rewardShape`); `report`: the path of the runs' diagnoses |
 | `decision` | crew, or the orchestrator's default | `{judged, next, hypothesis, tasks, questions}` | `judged`: `learning` or `stalled`; `next`: `{league, unit}`, the unit to run (`warmupRound` or `generation`), or `null` to stop; `tasks`: `[{kind, spec, status}]`, `kind` one of `options`, `newLeague`, `reward`, `networkFamily`, `status` `open` until done; `questions`: `[{text, default}]` |
 | `taskDone` | a verifier, or the option applier | `{task, accepted, reason, commit}` | `task`: its index in the decision's `tasks`; `reason` when not accepted; `commit` when code changed |
@@ -255,7 +255,7 @@ A two-sided game, its sides `A` and `B`. Each example is one unit's messages, in
 ```json
 {"kind": "trainingDone", "from": "trainer", "unit": "warmupRound", "number": 2, "payload": {}}
 {"kind": "verdict", "from": "evaluator", "unit": "warmupRound", "number": 2, "payload": [
-  {"side": "B", "result": "better", "score": 0.61, "bestSoFar": 0.55, "noise": 0.05}]}
+  {"population": "B", "result": "better", "score": 0.61, "bestSoFar": 0.55, "noise": 0.05}]}
 {"kind": "decision", "from": "crew", "unit": "warmupRound", "number": 2, "payload": {
   "judged": "learning", "next": {"league": "l1", "unit": "warmupRound"},
   "hypothesis": "", "tasks": [], "questions": []}}
@@ -266,8 +266,8 @@ Round 2's copy beat round 1's beyond noise, so the crew runs round 3. Had it bee
 ```json
 {"kind": "trainingDone", "from": "trainer", "unit": "generation", "number": 3, "payload": {}}
 {"kind": "verdict", "from": "evaluator", "unit": "generation", "number": 3, "payload": [
-  {"side": "A", "result": "better", "score": 0.58, "bestSoFar": 0.49, "noise": 0.07},
-  {"side": "B", "result": "level",  "score": 0.52, "bestSoFar": 0.50, "noise": 0.07}]}
+  {"population": "A", "result": "better", "score": 0.58, "bestSoFar": 0.49, "noise": 0.07},
+  {"population": "B", "result": "level",  "score": 0.52, "bestSoFar": 0.50, "noise": 0.07}]}
 {"kind": "diagnosis", "from": "diagnostician", "unit": "generation", "number": 3, "payload": {
   "findings": ["A's runs end above their start", "B's runs move little and hold"],
   "pointsTo": [], "report": "training/leagues/l1/report/runs.txt"}}
@@ -483,6 +483,16 @@ It follows the repository's conventions (`doc/guidelines.md`): one job per packa
 
   `ClaudeCodeAgent` is the first, because it is what we have; another model is another file beside it.
 
+### Symmetric games (being designed; built first)
+
+The framework is built around two different sides: the `Game` protocol declares two, and the league keeps a population, its runs and its matches per side. A symmetric game (chess) would run that way too, as two populations each learning from half the games. It should have one population whose players play both seats.
+
+- **A seat is not a population.** A seat is a place at the table, what the game's rules know (White and Black; one side and the other of an asymmetric game). A population is a group of players the league trains, rates and mixes.
+- **Asymmetric:** one population per seat, as the framework is today. **Symmetric:** one population for both seats: every match played from both seats, a learner trained on games from both seats, the equilibrium solved on one symmetric payoff table.
+- **The game declares which;** everything above the game (the league, the warm-up, the deployment, the research loop) works in populations. The research loop's contracts already do.
+- **Built first,** because the research loop's evaluator, consultant and option applier read the league: built on populations once, not on sides and again on populations.
+- **Runs in progress keep loading:** a league started on sides resumes on populations. A game's own code doesn't change: its sides are its seats.
+
 ### The tool kit
 
 Designed up front; a tool maker that writes new measurements when a question needs one comes later.
@@ -503,15 +513,15 @@ Designed up front; a tool maker that writes new measurements when a question nee
 
 ### Build order, in vertical slices
 
-1. Lifecycle events and the consultant's fixed queries.
-2. The evaluation verdict: incumbent against candidate on each side's fixed opponents, with the sequential test.
-3. The channel and the ledger.
-4. The hypothesis step in advice mode on a live league: it decides and writes the ledger; a person applies.
-5. The option applier.
-6. The probes and the game validator as commands.
-7. Population-based training.
-8. Code changes at extension points, behind the gates.
-9. Symmetric games, with a small symmetric game for the tests.
+1. Symmetric games: seats and populations in the framework, with a small symmetric game for the tests.
+2. Lifecycle events and the consultant's fixed queries.
+3. The evaluation verdict: incumbent against candidate on each side's fixed opponents, with the sequential test.
+4. The channel and the ledger.
+5. The hypothesis step in advice mode on a live league: it decides and writes the ledger; a person applies.
+6. The option applier.
+7. The probes and the game validator as commands.
+8. Population-based training.
+9. Code changes at extension points, behind the gates.
 10. The cluster backend.
 11. The tool maker.
 

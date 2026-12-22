@@ -74,6 +74,6 @@ A game is four nights, and each night has an outcome of its own: Jack gets home,
 ## Shaping per night
 
 Applied with the night outcome:
-- **Every potential is 0 at a night's end**, as at the game's end: a night's shaping adds up to minus its first potential whatever happens in it, so it can't pay for a lost night, and the next night's new positions pay nothing.
+- **Every night's shaping counts on its own**, and the next night's new positions pay nothing. As first applied, every potential dropped to 0 at a night's end, so a night's shaping added up to minus its first potential, and since every potential is negative (a distance, a log belief), that was a bonus for every night played. fast4's generation 6 measured it (the reward breakdown): a game Jack lost paid him +0.37 (shaping +1.0, nights +0.37, outcome −1). Each potential now returns at a night's end to its value at the side's first decision of the night, so a night's shaping adds up to exactly zero, and a lost game totals negative for both sides (tested).
 - **The police close in** (the nearest officer's distance to Jack, 0.25) **and stand across his way home** (the nearest officer's distance to his shortest route to his hideout, 0.25). With γ 1 these guide the moves without changing which play is best.
-- **A lost game still totals negative for the police** (tested). The golden games were re-recorded: every action and outcome is the same; only the rewards they hash changed.
+- **A lost game totals negative for its loser, Jack or the police** (tested). The golden games were re-recorded each time: every action and outcome is the same; only the rewards they hash changed.

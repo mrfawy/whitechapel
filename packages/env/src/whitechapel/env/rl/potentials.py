@@ -1,9 +1,10 @@
 """Pluggable rewards (doc/rl-review.md R5, B2).
 outcome:  zero-sum, +1 for the winner and -1 for the loser, at game end (the env).
-shaping:  potential-based, F = gamma * phi(next decision) - phi(this decision),
-          which speeds up learning without changing which strategy is best.
-          phi is 0 at the end of every night, so a night's shaping counts on
-          its own (env/rl/env.py). Each shaping function is a `Shaper`
+shaping:  potential-based, F = phi(next decision) - phi(this decision), which
+          speeds up learning without changing which strategy is best. At the end
+          of every night phi returns to its value at the side's first decision
+          of the night, so a night's shaping adds up to zero: it moves reward
+          earlier, never adds any (core/turn_based_env.py). Each shaping function is a `Shaper`
           (env/rl/shaping/); a side's phi is the sum of its shapers.
 """
 

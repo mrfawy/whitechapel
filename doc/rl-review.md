@@ -173,18 +173,18 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 **Rewards (R5):**
 - **The outcome:** +1 to the winner, −1 to the loser, at the end of the game.
 - **Each night's outcome:** the game is played night by night, and a night Jack gets home is an outcome of its own: +0.25 to Jack, −0.25 to the police. Not the last night, which is the game's outcome. It gives up to four outcomes a game instead of one, each decided by a quarter of the decisions (doc/stalled-learning.md).
-- **Shaping**, to guide each side's moves towards those outcomes, always **potential-based**: a reward of γΦ(after) − Φ(before) between a side's own decisions, with Φ = 0 at the end of every night. So a night's shaping adds up to minus its first potential, whatever happens in it (with the police's γ of 1). It can't change which strategy is best (Ng et al. 1999), can't pay for a lost night, and the next night's new positions pay nothing. It only makes the right direction easier to find.
+- **Shaping**, to guide each side's moves towards those outcomes, always **potential-based**: a reward of Φ(after) − Φ(before) between a side's own decisions, paid at once. At the end of every night (and of the game), Φ returns to its value at the side's first decision of that night, so **a night's shaping adds up to exactly zero**: it moves reward earlier, never adds any. It can't change which strategy is best (Ng et al. 1999) or what a game totals, the next night's new positions pay nothing, and a game totals its outcome and its nights' outcomes. It only makes the right direction easier to find.
 
   | Side | Potential Φ | Weight | Why |
   |---|---|---|---|
   | Jack | closer to his hideout | 1.0 | his goal; at 0.1 it was too weak to guide him |
-  | police | the nearest officer closer to Jack's true position | 0.25 | closing in is how a night is won. At 1.0 with γ 0.997 it outweighed the outcome (fast3); with γ 1 and Φ = 0 at each night's end it can't. |
+  | police | the nearest officer closer to Jack's true position | 0.25 | closing in is how a night is won. At 1.0 with γ 0.997 it outweighed the outcome (fast3); now a night's shaping adds up to zero, so it can't. |
   | police | the nearest officer closer to Jack's shortest way home | 0.25 | standing across his route cuts him off, as the cheater posts its officers |
   | police | more belief on Jack's true spot | 0.1 | rewards searches that tell them something, without making clue counts the goal (a clue bonus can be farmed) |
   | police | more belief on his true hideout | 0.05 | the same, for the hideout across nights |
 
   Hidden information may be used in a reward, because the network that plays never sees it: the police collect the distance shaping by moving where their belief says Jack probably is.
-- **A game the police lose still totals negative for them** (tested): its outcome and lost nights outweigh its shaping.
+- **A game totals its outcome and its nights' outcomes, for each side, and the loser's total is always negative** (tested on whole games for both sides). The reward settings refuse night outcomes that could outweigh the game's: the loser can win every night but the last, so those nights must be worth less than the outcome (3 × 0.25 < 1).
 - **Win rates come from the real game outcomes**, never from reward sums, so shaping can't make a loss look like a win.
 
 **A training run (R6.1)**, the building block of both phases:

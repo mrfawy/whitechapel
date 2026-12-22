@@ -90,12 +90,11 @@ def test_same_seed_same_game(env):
     assert play(env, 42).actions == play(env, 42).actions
 
 
-def test_shaping_telescopes():  # R5: with gamma=1, total shaping = -phi(first decision)
-    cfg = RewardConfig(outcome=0, policeLocation=0, policeHideout=0, gammaJack=1.0)
-    env = WhitechapelEnv(rewardConfig=cfg)
-    env.reset(seed=5)
-    phi0 = env.potentials(Side.jack, env.game)
-    assert play(env, 5).rewards[Side.jack] == pytest.approx(-phi0, abs=1e-6)
+def test_a_games_shaping_adds_up_to_zero():  # R5: shaping only moves reward earlier, never adds any
+    env = WhitechapelEnv(rewardConfig=RewardConfig(nightOutcome=0, policeLocation=0, policeHideout=0))
+    game = play(env, 5)
+    assert abs(game.rewards[Side.jack]) == pytest.approx(1.0, abs=1e-9)  # the outcome alone
+    assert game.rewards[Side.police] == pytest.approx(-game.rewards[Side.jack], abs=1e-9)
 
 
 def headHome(env, legal):

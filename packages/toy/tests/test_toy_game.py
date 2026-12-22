@@ -17,7 +17,7 @@ from whitechapel.core.play_episode import playEpisode
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.warm_up import WarmUp
 from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_board import DISTANCES, LONGEST, NODES, ROUNDS
+from whitechapel.toy.toy_board import DISTANCES, NODES, ROUNDS
 from whitechapel.toy.toy_env import TRAIL, ToyEnv
 from whitechapel.toy.toy_game import CATCH
 from whitechapel.toy.toy_rewards import ToyRewards
@@ -127,19 +127,16 @@ def test_greedy_bots_beat_random_ones():
     assert runnerRate("random", "greedy") < runnerRate("random", "random") - 0.1
 
 
-def test_the_runners_shaping_telescopes_to_its_distance_home_at_the_start():
-    # potential-based: with gamma 1, the shaping summed over a game is minus the
-    # potential at the runner's first decision, its share of the longest path home
+def test_the_runners_shaping_moves_reward_earlier_but_never_adds_any():
+    # potential-based, and the potential returns at the end to where the runner's first decision had it: the game
+    # totals what it would without the shaping, which is paid on the way
     env = ToyEnv(rewards=ToyRewards(runnerDistance=1.0, gammaRunner=1.0))
     plain = ToyEnv()
     for seed in range(20):
         shaped = playEpisode(env, {s: POLICIES.make(s, "greedy") for s in GAME.sides}, seed)
         unshaped = playEpisode(plain, {s: POLICIES.make(s, "greedy") for s in GAME.sides}, seed)
         assert shaped.actions == unshaped.actions
-        assert shaped.rewards[ToySide.chaser] == unshaped.rewards[ToySide.chaser]  # only the runner is shaped
-        plain.reset(seed=seed)
-        start = DISTANCES[plain.positions[ToySide.runner]][plain.home] / LONGEST
-        assert shaped.rewards[ToySide.runner] == pytest.approx(unshaped.rewards[ToySide.runner] + start)
+        assert shaped.rewards == pytest.approx(unshaped.rewards)
 
 
 def test_every_toy_action_is_a_move():

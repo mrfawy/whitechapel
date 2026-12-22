@@ -167,18 +167,11 @@ def test_without_the_belief_a_belief_shaper_is_refused(graphFacade):
     WhitechapelEnv(belief=None, shapers=[PoliceJackDistance(1.0, graphFacade)])  # needs no belief
 
 
-def test_police_distance_shaping_telescopes(graphFacade):  # R5: with gamma=1, total shaping = -phi(first decision)
-    config = RewardConfig(outcome=0, gammaPolice=1.0)
-    env = WhitechapelEnv(rewardConfig=config, shapers=[PoliceJackDistance(1.0, graphFacade)])
-    first = {}
-
-    def recordFirstPolicePotential(agent):
-        if agent == Side.police and "phi" not in first:
-            first["phi"] = env.potentials(Side.police, env.game)
-
-    total = playRandomly(env, seed=7, onDecision=recordFirstPolicePotential)
-    assert total[Side.police] == pytest.approx(-first["phi"], abs=1e-6)
-    assert total[Side.jack] == 0.0
+def test_the_police_distance_shaping_adds_up_to_zero_over_a_game(graphFacade):  # R5
+    env = WhitechapelEnv(rewardConfig=RewardConfig(nightOutcome=0), shapers=[PoliceJackDistance(1.0, graphFacade)])
+    total = playRandomly(env, seed=7)
+    assert abs(total[Side.police]) == pytest.approx(1.0, abs=1e-9)  # the outcome alone
+    assert total[Side.jack] == pytest.approx(-total[Side.police], abs=1e-9)
 
 
 def test_an_officer_is_never_farther_from_jacks_way_home_than_from_jack(graphFacade):
@@ -198,33 +191,46 @@ def test_an_officer_is_never_farther_from_jacks_way_home_than_from_jack(graphFac
     assert compared > 20
 
 
-def test_by_default_a_game_the_police_lose_totals_negative_for_them():
-    # R5: gamma 1 for the police and every potential 0 at a night's end, so each night's shaping adds up to minus
-    # the potential at the police's first decision of it; each night Jack gets home before the last costs them
-    # the night's outcome. A lost game still totals negative.
-    firstOfNight: dict[int, float] = {}
-
-    def recordFirstPolicePotentials(env, side):
-        night = env.game.trackingFacade.night()
-        if side == Side.police and night not in firstOfNight:
-            firstOfNight[night] = env.potentials(Side.police, env.game)
-
+def test_a_game_totals_its_outcome_and_nights_for_each_side_and_the_loser_always_negative():
+    # R5: shaping only moves reward earlier, over every night it adds up to zero, so a game totals its outcome and
+    # the nights Jack got home before the last (+ to Jack, - to the police), and the loser's total is negative
     config = RewardConfig()
-    assert config.gamma(Side.police) == 1.0
-    totals = {}
-    for seed in steps(20):  # the heuristic police against an evasive Jack: both a loss and a win come up soon
-        firstOfNight.clear()
+    winners = set()
+    for seed in steps(20):  # the heuristic police against an evasive Jack: both win soon
         env = WhitechapelEnv(Episode.game)
         jack, police = POLICIES.make(Side.jack, "evasive"), POLICIES.make(Side.police, "heuristic")
-        game = playWholeGame(env, jack, police, seed, recordFirstPolicePotentials)
-        outcome = 1.0 if game.winner == Side.police else -1.0
-        nightsHome = env.game.trackingFacade.night()  # the nights before the last: Jack got home on each
-        expected = outcome - config.nightOutcome * nightsHome - sum(firstOfNight.values())
-        assert game.rewards[Side.police] == pytest.approx(expected, abs=1e-6)
-        totals[outcome] = game.rewards[Side.police]
-        if len(totals) == 2:
+        game = playWholeGame(env, jack, police, seed)
+        jackOutcome = config.outcome if game.winner == Side.jack else -config.outcome
+        nights = config.nightOutcome * env.game.trackingFacade.night()  # each night before the last: Jack got home
+        assert game.rewards[Side.jack] == pytest.approx(jackOutcome + nights, abs=1e-9)
+        assert game.rewards[Side.police] == pytest.approx(-jackOutcome - nights, abs=1e-9)
+        assert game.rewards[game.winner.opponent] < 0 < game.rewards[game.winner]
+        winners.add(game.winner)
+        if len(winners) == 2:
             break
-    assert totals[-1.0] < 0 < totals[1.0]
+    assert winners == {Side.jack, Side.police}
+
+
+def test_the_shaping_still_pays_each_side_on_the_way():
+    paid = {Side.jack: 0, Side.police: 0}
+
+    def countShaping(env, side):
+        paid[side] += env.infos[side].get("shaping", 0.0) != 0.0
+
+    playWholeGame(WhitechapelEnv(Episode.game), *randomPolicies(), 3, countShaping)
+    assert paid[Side.jack] > 5 and paid[Side.police] > 50
+
+
+def randomPolicies():
+    return POLICIES.make(Side.jack, "random"), POLICIES.make(Side.police, "random")
+
+
+def test_night_outcomes_worth_as_much_as_the_game_are_refused():
+    # every night but the last can be won by the game's loser: 3 x 0.34 > 1 would make a lost game total positive
+    with pytest.raises(ValueError, match="a lost game would total zero or more"):
+        RewardConfig(nightOutcome=0.34)
+    with pytest.raises(ValueError, match="must be positive"):
+        RewardConfig(outcome=0.0)
 
 
 # ---------- the critic's distance fields ----------

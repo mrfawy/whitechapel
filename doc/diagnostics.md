@@ -51,7 +51,7 @@ police  main  evaluations 60% -> 59% | moved 45% (KL 1.04) | entropy 0.70 -> 0.7
 | **returns** a → b | the training games' mean return | from the run's log, the first quarter against the last | moves with the opponents a run is given, not only with how it plays |
 | **won** | the end network's share of the 20 diagnosis games won | | ±22: a sanity check, not a measure; use **evaluations** |
 | **outcome** | the mean outcome reward a game | | as **won** |
-| **shaping** | everything else a game paid: the shaping and the game's event rewards (Whitechapel's night outcomes) | a game's total reward minus its outcome | computed with the game's **current** reward settings, also for runs trained on older ones |
+| **shaping** | everything else a game paid beyond its outcome: the game's event rewards (Whitechapel's night outcomes), since a game's shaping adds up to zero | a game's total reward minus its outcome | computed with the game's **current** reward settings, also for runs trained on older ones; anything here beyond the event rewards would mean the shaping adds to a game, which the tests forbid |
 | **critic explains** | how much of the returns the critic predicts from a position | 1 − Var(return − value) / Var(return) over the recorded decisions | rough at 20 games (±15 or so): read the pattern over runs, not one value |
 | **per game** | the end network's decisions of each kind a game | the game names each action's kind (`Game.actionKind`) | moderate: differences of 2× and more are real |
 
@@ -92,7 +92,7 @@ Read the patterns over several runs and both sides; one run proves little. The c
 | **evaluations flat; moved tiny (KL < ~0.02)** | the updates barely move the policy | a higher learning rate, more passes per update, a larger entropy weight |
 | **entropy falling towards 0** | the policy settles into one habit | a larger entropy weight; diverse opponents (the league's pools) |
 | **critic explains ~0** | the critic can't take the luck out of the judgement | first, is a position predictable at all? Train a fresh critic offline on recorded games: if it explains much more, the critic's training is the problem (λ, critic passes); if not, the game's outcome is hard to read from a position: more games per update, outcome-related rewards on the way, an auxiliary prediction of the hidden state |
-| **shaping large and varying with play** | the shaping, not the outcome, drives learning | lower its weights; potentials that are 0 where a stretch of play ends (per night) |
+| **event rewards large next to the outcome** | the events, not the game's result, drive learning | lower their weights (the reward settings already refuse any that could outweigh a lost game) |
 | **per-game habits drift, evaluations flat** | the policy explores strategies none of which wins more against these opponents | often fine; check the habit against the other side's mixes in the standings |
 | **exploiters gain, mains don't** | learning works from a weaker start; the mains are at a ceiling for their inputs and signal | the information the network gets (observations, auxiliary predictions), the network's shape |
 | **a side's mains rate level for generations, the other side improves** | possibly the other side's gains (ratings are relative) | read both sides' standings and `payoff.png` before concluding |

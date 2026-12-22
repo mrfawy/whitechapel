@@ -8,6 +8,9 @@
 export TB_PORT TB_HOST
 REMOTE ?= srv
 REMOTE_DIR ?= whitechapel
+# the research loop's own git clone there (doc/universal-trainer.md, "Running it"), beside REMOTE_DIR
+RESEARCH_DIR ?= whitechapel-research
+RESEARCH := $(TRAIN) -m whitechapel.research --config packages/research/config/research.toml
 TUNNEL_PORT ?= 6007
 TORCH ?= gpu
 IMAGE ?= whitechapel
@@ -24,7 +27,8 @@ RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
 	league-status league-report league-best showdown network-select \
 	docker-up docker-server docker-train docker-run \
 	remote-push remote-setup remote-warmup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel \
-	remote-network-select
+	remote-network-select research-setup research research-status research-answer \
+	remote-research-setup remote-research remote-research-status remote-research-answer
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -110,11 +114,24 @@ league-status: ## The league's players and ratings, best first
 league-report: ## The league's progress plots (training/leagues/<name>/report/) and a verdict: learning or stalling
 	@$(TRAIN) -m whitechapel.train.league --config packages/train/config/league.toml --report $(ARGS)
 
-league-best: ## Each side's deployment pick to training/leagues/<name>/deploy/
+league-best: ## Each population's deployment pick to training/leagues/<name>/deploy/
 	@$(TRAIN) -m whitechapel.train.league --config packages/train/config/league.toml --best $(ARGS)
 
 showdown: ## The leagues' deployment picks against each other (packages/train/config/showdown.toml)
 	$(RUN) whitechapel.train.showdown --config packages/train/config/showdown.toml $(ARGS)
+
+# The research loop (doc/universal-trainer.md), on the training machine, from a git clone
+research-setup: ## The study's research branch and its two working copies (packages/research/config/research.toml)
+	$(RESEARCH) --setup $(ARGS)
+
+research: ## The research loop in tmux session research: it trains, evaluates and decides unit by unit; resumes
+	@$(TRAIN) -m whitechapel.train.tasks.tmux_session start research $(RESEARCH) $(ARGS)
+
+research-status: ## The study's last unit, the questions waiting for you, the ledger
+	@$(RESEARCH) --status $(ARGS)
+
+research-answer: ## Answer a question waiting: make research-answer QUESTION=<id> TEXT="..."
+	@$(RESEARCH) --answer $(QUESTION) "$(TEXT)"
 
 # Docker (Dockerfile): the game server, and training with CUDA (TORCH=gpu) or CPU torch
 docker-up: ## The whole game (server and client) with docker compose
@@ -141,7 +158,7 @@ TRAINING := $(REMOTE):$(REMOTE_DIR)/training
 # they are moved to training/ there
 PUSH_EXCLUDES := --exclude .git --exclude .env --exclude .pytest_cache --exclude .ruff_cache --exclude __pycache__ \
 	--exclude /.venv --exclude /training --exclude /models --exclude /server/training --exclude dist \
-	--exclude packages/web/node_modules --exclude packages/web/build --exclude research
+	--exclude packages/web/node_modules --exclude packages/web/build --exclude /research
 # each league's deploy/ and report/ folders, not its runs
 PULL_LOOKS := rsync -azm --include '*/' --include 'deploy/***' --include 'report/***' --exclude '*' \
 	$(TRAINING)/leagues training/
@@ -182,6 +199,26 @@ remote-network-select: ## Copy packages/train/config/ there, then run (or resume
 remote-pull: ## Copy every training result back: whole league folders, warm-ups, network selections, runs by hand, logs
 	mkdir -p training
 	rsync -az $(TRAINING)/leagues $(TRAINING)/curricula $(TRAINING)/network_selections $(TRAINING)/checkpoints $(TRAINING)/logs training/
+
+# the research loop's clone there: this branch as a git bundle (the machine needs no access to
+# GitHub), its training/ the league's (REMOTE_DIR/training: fast4's checkpoints, the new leagues)
+remote-research-setup: ## Send this branch to the research clone there (made the first time), install it, make the study's working copies
+	git bundle create training/research.bundle HEAD
+	scp -q training/research.bundle $(REMOTE):research.bundle
+	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && \
+		(test -d $(RESEARCH_DIR)/.git || git clone -q research.bundle $(RESEARCH_DIR)) && cd $(RESEARCH_DIR) && \
+		git fetch -q ../research.bundle HEAD && git checkout -q --detach FETCH_HEAD && \
+		(test -e training || ln -s ../$(REMOTE_DIR)/training training) && \
+		uv sync --all-packages -q && make -s research-setup'
+
+remote-research: ## Start (or resume) the research loop there in tmux session research
+	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && make -s -C $(RESEARCH_DIR) research'
+
+remote-research-status: ## The study's state there
+	@ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && make -s -C $(RESEARCH_DIR) research-status'
+
+remote-research-answer: ## Answer a question there: make remote-research-answer QUESTION=<id> TEXT="..."
+	@ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && make -s -C $(RESEARCH_DIR) research-answer QUESTION=$(QUESTION) TEXT="$(TEXT)"'
 
 tunnel: ## The training machine's TensorBoard at http://localhost:TUNNEL_PORT (Ctrl-C closes it)
 	@echo "TensorBoard of $(REMOTE): http://localhost:$(TUNNEL_PORT)"

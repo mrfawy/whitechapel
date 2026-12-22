@@ -1,0 +1,22 @@
+[project]
+name = "whitechapel-research"
+version = "0.1.0"
+description = "The research loop: trains, evaluates, diagnoses and decides the next experiment for any game the trainer trains (doc/universal-trainer.md)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "whitechapel-core",
+    "whitechapel-train",
+    "sqlalchemy>=2.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "whitechapel.research"
+
+[tool.uv.sources]
+whitechapel-core = { workspace = true }
+whitechapel-train = { workspace = true }

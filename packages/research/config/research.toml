@@ -1,0 +1,30 @@
+# make research runs the study this file describes (doc/universal-trainer.md): the
+# league it trains, unit by unit, decided on by the crew (its instructions:
+# packages/research/src/whitechapel/research/instructions/crew.md). A key left out takes
+# its default; make research-status ARGS=--help lists them all.
+
+study = "takeover"
+# the league the study trains: fast5, from fast4's best networks with no warm-up (league.toml);
+# the trainer runs it with that config, one generation a unit
+league = "fast5"
+league-config = "packages/train/config/league.toml"
+poll-minutes = 5
+
+# what no change may touch: the evaluation, the research system, and Whitechapel's rules (its
+# engine, its board, the golden games); and where its rewards and their tests are
+harness = [
+    "packages/core/",
+    "packages/research/",
+    "packages/train/src/whitechapel/train/league/progress.py",
+    "packages/train/src/whitechapel/train/league/match_totals.py",
+    "Makefile",
+    "packages/env/src/whitechapel/env/components/",
+    "packages/env/src/whitechapel/env/commands/",
+    "packages/env/src/whitechapel/env/events/",
+    "packages/env/src/whitechapel/env/fsm/",
+    "packages/env/src/whitechapel/env/board/",
+    "packages/env/src/whitechapel/env/game.py",
+    "packages/env/tests/golden/",
+]
+shaping-paths = ["packages/env/src/whitechapel/env/rl/shaping/", "packages/env/src/whitechapel/env/rl/reward_config.py"]
+shaping-tests = "packages/env/tests/rl/"

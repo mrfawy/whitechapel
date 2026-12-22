@@ -51,9 +51,7 @@ So three things are new for a person: **the decision** (what was seen, what chan
 
 **Each side has its own yardstick.** In an asymmetric game a side is measured against fixed players of the other side, so each side's number is compared with itself over time, never with the other side's. In a symmetric game one pool of fixed players serves both, played from both seats.
 
-## 2. Architecture (draft, being agreed)
-
-What follows is the first draft; the architecture phase settles it.
+## 2. Architecture (approved)
 
 ### Principles
 

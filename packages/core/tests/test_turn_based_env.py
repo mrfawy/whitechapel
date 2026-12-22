@@ -1,9 +1,13 @@
 """The turn-based env's rewards (core/turn_based_env.py): the outcome, the
 game's event rewards, and potential-based shaping that restarts where the game says."""
 
+from typing import Any
+
 import pytest
 
 from packages.core.tests.count_game import CountGame, CountSide
+from whitechapel.core.episode_end import EpisodeEnd
+from whitechapel.core.testing.bounded import steps
 
 
 def playToEnd(env: CountGame) -> tuple[dict[CountSide, list[dict]], dict[CountSide, float]]:
@@ -33,3 +37,20 @@ def test_shaping_restarts_where_the_game_says_so_and_adds_up_per_stretch():
     outcome, event = 1.0, 0.5
     assert totals[CountSide.first] == pytest.approx(outcome + event - 0.0 - 0.2)
     assert totals[CountSide.second] == pytest.approx(-outcome - event)
+
+
+class DrawnCountGame(CountGame):
+    """The same count, ending in a draw."""
+
+    def ended(self) -> tuple[EpisodeEnd, dict[str, Any]] | None:
+        return (EpisodeEnd(None), {}) if self.count == self.END else None
+
+
+def test_a_draw_pays_neither_side_an_outcome():
+    env = DrawnCountGame()
+    env.reset(seed=0)
+    for _ in steps(CountGame.END + 1):
+        if all(env.terminations.values()):
+            break
+        env.step(0)
+    assert env.infos[CountSide.first]["outcome_reward"] == env.infos[CountSide.second]["outcome_reward"] == 0.0

@@ -148,7 +148,7 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
 
     def _finish(self, end: EpisodeEnd, extras: dict[str, Any]) -> None:
         for side in self.agents:
-            outcome = self.rewardSettings.outcome * (1.0 if side == end.winner else -1.0)
+            outcome = self.rewardSettings.outcome * _sign(side, end.winner)
             self.rewards[side] += outcome
             self.infos[side] |= {EPISODE_END: end, "outcome_reward": outcome, **extras}
             self._shape(side, 0.0)  # potentials are 0 at the end
@@ -160,3 +160,10 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
             shaping = potentialNow - self.lastPotential[side]
             self.rewards[side] += shaping
             self.infos[side]["shaping"] = shaping
+
+
+def _sign(side: object, winner: object) -> float:
+    """+1 for the winner, -1 for the loser, 0 for both in a draw (no winner)."""
+    if winner is None:
+        return 0.0
+    return 1.0 if side == winner else -1.0

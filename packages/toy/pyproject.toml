@@ -1,7 +1,7 @@
 [project]
 name = "whitechapel-toy"
 version = "0.1.0"
-description = "A toy chase that implements the game protocol in full, for the tests of the trainer and the networks"
+description = "Two toy games that implement the game protocol in full, for the tests of the trainer and the networks: an asymmetric chase and Connect Four (symmetric)"
 requires-python = ">=3.11"
 dependencies = [
     "whitechapel-core",
@@ -13,9 +13,11 @@ dependencies = [
 # the modules whose import registers the game and its bots, for the trainer's tests (core/registry.py)
 [project.entry-points."whitechapel.games"]
 toy = "whitechapel.toy.toy_game"
+connect_four = "whitechapel.toy.connect_four.connect_four_game"
 
 [project.entry-points."whitechapel.policies"]
 toy = "whitechapel.toy.bots"
+connect_four = "whitechapel.toy.connect_four.bots"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]

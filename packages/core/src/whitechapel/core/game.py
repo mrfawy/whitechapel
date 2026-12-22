@@ -21,7 +21,15 @@ class Game(Protocol):
 
     @property
     def sides(self) -> tuple[Side, Side]:
-        """Both sides; the first is the rows of the league's tables."""
+        """Both sides, the seats at the table as the rules know them; the first
+        is the rows of the league's tables."""
+        ...
+
+    @property
+    def symmetric(self) -> bool:
+        """Whether both seats play by the same rules (chess), so one population
+        of players plays either seat (core/population.py); both seats then have
+        the same observation and action spaces, graph and reads."""
         ...
 
     def side(self, name: str) -> Side:

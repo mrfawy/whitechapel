@@ -30,6 +30,7 @@ class WhitechapelGame:
 
     name = "whitechapel"
     sides: tuple[Side, Side] = (Side.jack, Side.police)
+    symmetric = False  # Jack and the police play by different rules: one population each
     episodes: tuple[str, ...] = tuple(episode.value for episode in Episode)
     metrics: tuple[str, ...] = (WIN, ARREST)
 

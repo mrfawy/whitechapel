@@ -26,6 +26,7 @@ class ToyGame:
 
     name = "toy"
     sides: tuple[ToySide, ToySide] = (ToySide.runner, ToySide.chaser)
+    symmetric = False  # a runner and a chaser: one population each
     episodes: tuple[str, ...] = tuple(ROUNDS)
     metrics: tuple[str, ...] = (WIN, CATCH)
 

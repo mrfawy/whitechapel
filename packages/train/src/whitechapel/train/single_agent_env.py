@@ -77,14 +77,14 @@ class SingleAgentEnv(gymnasium.Env):
     def _record(self, end: EpisodeEnd) -> dict:
         """Count a finished episode; its info for the training library."""
         self.tally.add(end)
-        return self._info(won=end.winner == self.side)
+        return self._info(won=_points(end, self.side))
 
     @staticmethod
-    def _info(*, won: bool = False) -> dict:
+    def _info(*, won: float = 0.0) -> dict:
         """A step's info: the same numeric keys on every step (training libraries
-        stack infos, and Tianshou treats a missing key as a null value): won 0/1,
-        whether the learner won the episode that just ended."""
-        return {"won": float(won)}
+        stack infos, and Tianshou treats a missing key as a null value): won 0,
+        0.5 or 1, the learner's share of the episode that just ended (a draw: half)."""
+        return {"won": won}
 
     def step(self, action):
         self.env.step(int(action))
@@ -106,3 +106,10 @@ class SingleAgentEnv(gymnasium.Env):
     def _opponentPlays(self):
         while not self.env.terminations[self.side] and self.env.agent_selection != self.side:
             self.env.step(self.opponent.act(self.env, self.rng))
+
+
+def _points(end: EpisodeEnd, side: Side) -> float:
+    """1 for a win, 0.5 for a draw, 0 for a loss."""
+    if end.winner is None:
+        return 0.5
+    return 1.0 if end.winner == side else 0.0

@@ -28,3 +28,12 @@ def test_tallies_add_up_as_the_test_envs_are_summed():
     total = sum([one, other], Tally())
     assert total == Tally(games=5, wins={"runner": 2, "chaser": 3}, hits={CATCH: 1})
     assert (one.games, other.games) == (2, 3)  # the parts unchanged
+
+
+def test_a_draw_counts_half_a_win_for_each_side():
+    tally = Tally()
+    tally.add(EpisodeEnd(ToySide.runner))
+    tally.add(EpisodeEnd(None))
+    assert (tally.games, tally.draws) == (2, 1)
+    assert tally.winsOf(ToySide.runner) == 1.5 and tally.winsOf(ToySide.chaser) == 0.5
+    assert tally.rate(WIN, ToySide.runner) == 0.75

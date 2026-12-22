@@ -90,13 +90,14 @@ One turn of the loop is one unit of training: a warm-up round or a generation. T
 
 ```
  ┌──────────────────────────────── the channel (the record) ────────────────────────────────┐
- │ units done · verdicts · diagnoses · decisions · gate results · applied changes · answers │
+ │    units done · verdicts · decisions · gate results · applied changes · answers · notes   │
  └──────────────────────────────────────────────────────────────────────────────────────────┘
      ▲ the orchestrator writes each component's result to it; it is the record and the resume point
 
- Trainer ──► Evaluator ──► Diagnostician ──► Crew ──► Gate ──► Applier ──► Trainer ...
-    │                            │             │       │
-    └──► Reporter                └─► Consultant ◄┘     └─ rejected: back to the crew
+ Trainer ──► Evaluator ──► Crew ──► Gate ──► Applier ──► Trainer ...
+    │                         │       │
+    └──► Reporter             ├─► Consultant, run diagnostics, probes (when it needs them)
+                              │       └─ rejected: back to the crew
                                               Human: reads the note, answers questions
 ```
 
@@ -107,11 +108,10 @@ One turn of the loop is one unit of training: a warm-up round or a generation. T
 | **Orchestrator** | moves each turn through its fixed steps; decides nothing | the channel | | fixed code: a state machine |
 | **Trainer** | runs the unit it is told (a warm-up round or a generation of a league) at a commit, then stops; judges nothing | the unit, the commit | its status | the framework's warm-up and league, on one machine |
 | **Evaluator** | did a population's player get better? | the unit | a verdict per population | fixed code over the framework's measures |
-| **Diagnostician** | why a population is or isn't improving | the consultant, the run diagnostics | findings | an agent reading the run diagnostics |
 | **Consultant** | answers questions about the leagues, so nothing else reads their storage | questions | answers | fixed queries, an agent composing them |
-| **Crew** | judges the trend, decides the next unit and what to change, and makes the change | verdicts, findings, the ledger, the answers, its instructions | a decision, and its commit | one agent |
+| **Crew** | judges the trend, looks deeper when it needs to know why (the run diagnostics, the probes), settles the changes on trial, decides the next unit and what to change, and makes the change | verdicts, the ledger, the answers, its instructions; its tools | a decision, and its commit | one agent |
 | **Gate** | lets a change through only if it keeps the harness and the rules | the commit | accepted, or rejected with the reason | fixed checks |
-| **Applier** | puts the accepted commit where the trainer runs, starts the next unit, checks it took | the decision | the change, confirmed | the existing commands |
+| **Applier** | puts the accepted commit where the trainer runs, with the changes the crew discarded reverted, starts the next unit, checks it took | the decision | the change, confirmed | git and the existing commands |
 | **Reporter** | the note after each unit | the unit's records | the note | fixed code |
 | **Human** | sets the harness and the budget, edits the crew's instructions, answers questions | the notes, the questions | answers | a person, async |
 
@@ -123,9 +123,9 @@ One turn of the loop is one unit of training: a warm-up round or a generation. T
 - **On what:** each population's fixed opponents, which never change, so strength sits on one scale across generations. Both players play the same games: the same opponents, seats and seeds.
 - **Until the signal is clear, with a cap** (the paired rule, the match probe's, doc/diagnostics.md): a batch at a time (40 games each by default), it stops once the difference is beyond two standard errors either way (better or worse), or once the noise is below a margin (5 points) with no difference beyond it (level), or at the cap (400 games each: level, no difference worth finding). A clear answer costs few games; only close calls cost many, and never more than the cap. The batch, margin and cap are the league's config keys (`pool-batch`, `pool-margin`, `pool-cap`), fixed for a study (its `fixed-keys`).
 
-**Diagnostician.** The run diagnostics and the probes, read as [Reading a league](diagnostics.md) explains, into plain findings for the crew.
+**Looking deeper is the crew's call.** No step diagnoses every unit: the run diagnostics and the probes cost machine time, and only the crew knows what it needs to find out. When the verdicts call for an explanation, it runs the tools that answer its question, read as [Reading a league](diagnostics.md) explains.
 
-**Crew.** After each unit's verdicts and findings, it judges the trend (still learning, or stalled), decides the next unit (another warm-up round up to the maximum, the first or next generation, a new league from an earlier checkpoint or a teacher, or stop), and what to change, if anything: any change in the editable scope, config or code, as one commit on the research branch. It writes the change itself or through coding sub-agents of its own (a reward shaper, say); that is its business. It is steered by **its instructions file**, which the human edits: the goal, the simplicity rule, what has worked elsewhere, ideas worth trying, and anything the human wants it to consider. The instructions hint; they don't limit. One agent or a crew of several: an implementation detail.
+**Crew.** After each unit's verdicts, it judges the trend (still learning, or stalled), decides the next unit (another warm-up round up to the maximum, the first or next generation, a new league from an earlier checkpoint or a teacher, or stop), and what to change, if anything: any change in the editable scope, config or code, as one commit on the research branch. It writes the change itself or through coding sub-agents of its own (a reward shaper, say); that is its business. It is steered by **its instructions file**, which the human edits: the goal, the simplicity rule, what has worked elsewhere, ideas worth trying, and anything the human wants it to consider. The instructions hint; they don't limit. One agent or a crew of several: an implementation detail.
 
 **Gate.** The one check every change passes before it trains, whatever it changed:
 - **Inside the editable scope:** no file of the harness touched.
@@ -133,10 +133,10 @@ One turn of the loop is one unit of training: a warm-up round or a generation. T
 - **When rewards change, the shaping rules hold:** each shaper is a potential Φ of the state, paid as γΦ(after) − Φ(before), with Φ = 0 wherever a stretch of play ends, so shaping can't change which strategy is best; the outcome stays as it is and event rewards stay zero-sum; a lost game still totals negative for its loser; and a test exercises each new or changed shaper against these rules.
 - **Rejected:** back to the crew with the reason.
 
-**Keep or revert: the crew's call.** The crew settles each change it tried after the units it named (`judgedAfter`): kept, or discarded and reverted by its next change, with why. Nothing decides it automatically: the crew weighs the generation verdicts since the change against the trend before it (a league that still learns improves anyway), the findings and its probes, and tests a change directly with the match probe when it matters. Its reasons go on the ledger, where the human reads them in the notes.
+**Keep or revert: the crew's call.** The crew settles each change it tried after the units it named (`judgedAfter`): kept, or discarded, with why. The applier reverts a discarded change before the next unit, so a dropped change never keeps training. Nothing decides it automatically: the crew weighs the generation verdicts since the change against the trend before it (a league that still learns improves anyway), what its tools found, and tests a change directly with the match probe when it matters. Its reasons go on the ledger, where the human reads them in the notes.
 
 **The orchestrator and the flow (agreed).** The order of a turn's steps is fixed; what a decision changes is not.
-- **The skeleton, every unit:** unit done → evaluate and diagnose, side by side → decide (and make the change) → gate → apply and run the next unit → the note.
+- **The skeleton, every unit:** unit done → evaluate → decide (and make the change) → gate → the note → apply (discarded changes reverted) and run the next unit.
 - **The orchestrator** is fixed code, a state machine: it calls each step's component, records its result, and moves on. Its place is read from the store, so after a crash it resumes where it was.
 - **Every step has a time limit and a safe default** (the crew silent past its limit: the next generation unchanged, or during a warm-up the next round up to its maximum), so the trainer is never idle.
 - **The trainer stays stopped until the change passes the gate or the crew gives up on it;** a rejection goes back to the crew with its reason.
@@ -155,7 +155,6 @@ sequenceDiagram
     participant T as Orchestrator
     participant S as Study store
     participant E as Evaluator
-    participant D as Diagnostician
     participant Q as Consultant
     participant H as Crew
     participant G as Gate
@@ -164,18 +163,11 @@ sequenceDiagram
     T->>TR: status?
     TR-->>T: done (stopped)
     T->>S: unitDone
-    par
-        T->>E: evaluate the unit
-        E->>Q: the league's verdicts
-        E-->>T: verdict per population
-    and
-        T->>D: diagnose the unit
-        D->>Q: the runs' records
-        D-->>T: findings
-    end
-    T->>S: verdict, diagnosis
-    T->>H: briefing: verdicts, findings, ledger, answers
-    H->>Q: questions about the leagues
+    T->>E: evaluate the unit
+    E-->>T: verdict per population (the league's own)
+    T->>S: verdict
+    T->>H: briefing: verdicts, ledger, answers
+    H->>Q: questions about the leagues; the run diagnostics and probes when it needs them
     H-->>T: decision, and its commit if it changes something
     T->>S: decision, ledger row, questions
     opt a change
@@ -205,7 +197,6 @@ Kept to what a working system needs. Messages point to the framework's reports r
 |---|---|---|---|
 | `unitDone` | trainer | `{}` | the unit finished; the trainer is stopped |
 | `verdict` | evaluator | per population: `{population, result, score, bestSoFar, noise}` | after a generation, `score` is the new main's win rate against the population's fixed opponents and `bestSoFar` the incumbent's on the same games (none in the first generation); after a warm-up round, the round's copy against the previous round's. `result` is `better` when `score − bestSoFar > noise`, `worse` when `bestSoFar − score > noise`, else `level` |
-| `diagnosis` | diagnostician | `{findings, report}` | plain lines, and the path of the runs' diagnoses |
 | `decision` | crew, or the orchestrator's default | `{judged, next, change, questions, probes, settled}` | `judged`: `learning` or `stalled`; `next`: `{league, unit}` to run, or `null` to stop; `change`: `{commit, hypothesis, expects, judgedAfter}` or `null`; `questions`: `[{text, default}]`; `probes`: the custom probes it made; `settled`: `[{commit, status, why}]`, its calls on changes it tried (`kept` or `discarded`) |
 | `gateResult` | gate | `{commit, accepted, reason}` | `reason` when rejected |
 | `applied` | applier | `{commit}` | the next unit runs at this commit, confirmed in what it runs |
@@ -219,7 +210,7 @@ A decision the orchestrator made (the crew silent, or its answer breaking the co
 | Table | Columns | Meaning |
 |---|---|---|
 | `Message` | the message's fields | the channel; rows are only added |
-| `LedgerEntry` | `commit, decidedAfter, hypothesis, expects, judgedAfter, status, judgement, provisional` | one per change; `status`: `testing`, `kept`, `discarded` or `crashed`; `provisional`: it rests on a question's default. Once its units are trained, the orchestrator keeps it if a population got better beyond noise since, and discards it otherwise; the crew reverts a discarded change |
+| `LedgerEntry` | `commit, decidedAfter, hypothesis, expects, judgedAfter, status, judgement, provisional` | one per change; `status`: `testing`, `kept`, `discarded` or `crashed`; `provisional`: it rests on a question's default; `judgement`: the crew's reason when it settles it. The crew keeps or discards it; the applier reverts a discarded change before the next unit |
 | `QuestionRecord` | `askedAfter, text, default, answer, answeredAt` | `answer` empty until the human answers; the crew reads every answer in its briefing |
 
 **Where the orchestrator is,** read from the latest unit's last messages:
@@ -227,12 +218,12 @@ A decision the orchestrator made (the crew silent, or its answer breaking the co
 | Last message | Next step |
 |---|---|
 | `applied`, or none yet | poll the trainer; on done, record `unitDone` |
-| `unitDone` | evaluate and diagnose |
-| `verdict` and `diagnosis` both in | decide |
+| `unitDone` | evaluate |
+| `verdict` | decide |
 | `decision` with a change | gate |
 | `gateResult` rejected | decide again, with the reason |
-| `decision` without a change, or `gateResult` accepted | apply, and run `next` |
-| `note` | apply, and run `next`; with `next` null, stop |
+| `decision` without a change, or `gateResult` accepted | write the note |
+| `note` | apply (the discarded changes reverted), and run `next`; with `next` null, stop |
 | `stopped` | poll for an answer; then run the failed unit again, or decide again |
 
 ### Examples, for whoever implements it
@@ -254,19 +245,13 @@ Round 2's copy beat round 1's beyond noise, so the crew runs round 3. Had it bee
 {"kind": "verdict", "from": "evaluator", "unit": "generation", "number": 3, "payload": [
   {"population": "A", "result": "better", "score": 0.58, "bestSoFar": 0.49, "noise": 0.07},
   {"population": "B", "result": "level",  "score": 0.52, "bestSoFar": 0.50, "noise": 0.07}]}
-{"kind": "diagnosis", "from": "diagnostician", "unit": "generation", "number": 3, "payload": {
-  "findings": ["A's runs end above their start", "B's runs move little and hold"],
-  "report": "training/leagues/l1/report/runs.txt"}}
 {"kind": "decision", "from": "crew", "unit": "generation", "number": 3, "payload": {
   "judged": "learning", "next": {"league": "l1", "unit": "generation"}, "change": null, "questions": []}}
 {"kind": "applied", "from": "applier", "unit": "generation", "number": 3, "payload": {"commit": "9c01d2e"}}
 ```
 
-**3. Stalled: a change, kept.**
+**3. Stalled: the crew looks deeper, then changes one thing.** B has been level for three generations, so the crew runs the run diagnostics before deciding: "B's runs change their likeliest move on 45% of positions and win no more".
 ```json
-{"kind": "diagnosis", "from": "diagnostician", "unit": "generation", "number": 5, "payload": {
-  "findings": ["B's runs change their likeliest move on 45% of positions and win no more"],
-  "report": "training/leagues/l1/report/runs.txt"}}
 {"kind": "decision", "from": "crew", "unit": "generation", "number": 5, "payload": {
   "judged": "stalled", "next": {"league": "l1", "unit": "generation"},
   "change": {"commit": "a41f7b0", "hypothesis": "B's updates follow noise: smaller steps from more games",
@@ -276,7 +261,7 @@ Round 2's copy beat round 1's beyond noise, so the crew runs round 3. Had it bee
   "commit": "a41f7b0", "accepted": true, "reason": ""}}
 {"kind": "applied", "from": "applier", "unit": "generation", "number": 5, "payload": {"commit": "a41f7b0"}}
 ```
-`LedgerEntry`: `{commit: "a41f7b0", league: "l1", unit: "generation", number: 5, hypothesis: ..., expects: ..., judgedAfter: 2, status: "testing", provisional: false}`. After generations 6 and 7, the crew settles it: if B's verdicts rose beyond the noise and beyond B's trend before the change, `kept`, with that reason; if not, `discarded`, and its next change reverts the commit.
+`LedgerEntry`: `{commit: "a41f7b0", league: "l1", unit: "generation", number: 5, hypothesis: ..., expects: ..., judgedAfter: 2, status: "testing", provisional: false}`. After generations 6 and 7, the crew settles it: if B's verdicts rose beyond the noise and beyond B's trend before the change, `kept`, with that reason; if not, `discarded`, and the applier reverts the commit before generation 8 runs.
 
 **4. A reward change the gate rejects once.**
 ```json
@@ -510,13 +495,11 @@ class Game(Protocol):
 +     turn.next:
 +       "await"  → trainer.status(unit) every few minutes until done or failed
 +                   → store.post(unitDone)
-+       "assess" → in parallel:
-+                   evaluator.evaluate(unit)      → store.post(verdict)
-+                   diagnostician.diagnose(unit)  → store.post(diagnosis)
++       "assess" → evaluator.evaluate(unit)      → store.post(verdict)
 +       "decide" → crew.decide(briefing)                    # makes its commit; JSON checked against the contract
 +                   → store.post(decision), store.addLedgerEntry(), store.addQuestions()
 +       "gate"   → gate.check(commit)            → store.post(gateResult)
-+       "apply"  → applier.apply(decision)
++       "apply"  → applier.apply(next unit, commit, discarded)   # the discarded changes reverted on the branch
 +                   → trainer.start(next unit, commit)
 +                   → trainer.recordedCommit(next unit) == commit → store.post(applied)
 +       "report" → reporter.note(unit)                       # the note, beside the framework's reports
@@ -551,9 +534,6 @@ class Trainer(Protocol):
 class Evaluator(Protocol):
     def evaluate(self, unit: Unit) -> list[Verdict]                    # one per population
 
-class Diagnostician(Protocol):
-    def diagnose(self, unit: Unit) -> Diagnosis
-
 class Crew(Protocol):
     def decide(self, briefing: Briefing) -> Decision                   # its change already committed
 
@@ -561,7 +541,8 @@ class Gate(Protocol):
     def check(self, commit: str) -> GateResult                         # accepted, or the reason
 
 class Applier(Protocol):
-    def apply(self, unit: Unit, commit: str) -> Applied                # starts the unit at the commit, confirms it
+    def apply(self, unit: Unit, commit: str, discarded: tuple[str, ...]) -> Applied
+                     # the branch at the commit with the discarded changes reverted; starts the unit there, confirms it
 
 class Reporter(Protocol):
     def note(self, unit: Unit) -> Path
@@ -587,9 +568,6 @@ class Verdict:       population: str; result: Result; score: float; bestSoFar: f
                      # bestSoFar None: nothing to compare with yet; result is then level
 
 @dataclass(frozen=True)
-class Diagnosis:     findings: list[str]; report: Path | None       # None: no runs to diagnose (a warm-up round)
-
-@dataclass(frozen=True)
 class Change:        commit: str; hypothesis: str; expects: str; judgedAfter: int   # units before keep or revert
 
 @dataclass(frozen=True)
@@ -610,14 +588,14 @@ class Applied:       unit: Unit; commit: str
 class TrainerStatus: state: TrainerState; reason: str                # running | done | failed; reason when failed
 
 @dataclass(frozen=True)
-class Briefing:      unit: Unit; verdicts: list[Verdict]; diagnosis: Diagnosis
+class Briefing:      unit: Unit; verdicts: list[Verdict]
                      ledger: list[LedgerEntry]; answers: list[Answer]
                      rejected: GateResult | None                     # the gate's reason, when deciding again
 ```
 
 `population` is a plain string: the research loop knows no game; the evaluator checks it against the game's populations.
 
-**Any model with tool use can be an agent.** The agent components (the crew, the diagnostician, the consultant's free questions) see only `Agent`:
+**Any model with tool use can be an agent.** The agent components (the crew, the consultant's free questions) see only `Agent`:
 
 ```python
 class Agent(Protocol):
@@ -652,14 +630,13 @@ It follows the repository's conventions (`doc/guidelines.md`). `+` new, `~` chan
 +       message.py  ledger_entry.py  question.py  study_store.py
 +     trainer/        trainer.py (Protocol)  remote_trainer.py (make remote-*)
 +     evaluator/      evaluator.py  league_evaluator.py
-+     diagnostician/  diagnostician.py  agent_diagnostician.py
 +     consultant/     consultant.py  league_consultant.py  __main__.py   (the command the agents run)
 +     crew/           crew.py  agent_crew.py
 +     gate/           gate.py  scope_check.py  shaping_check.py
 +     applier/        applier.py  league_applier.py
 +     reporter/       reporter.py  note_reporter.py
 +     agent/          agent.py (Protocol)  agent_job.py  claude_code_agent.py   (for now: headless Claude Code)
-+     instructions/   crew.md  diagnostician.md   (the agents' instructions; the human edits crew.md to steer)
++     instructions/   crew.md   (the crew's instructions; the human edits it to steer)
 +   tests/                                        # mirrors src/; fakes for every protocol, no model, no trainer
 
 ~ packages/train/src/whitechapel/train/imitation/imitate.py   # the warm-up: run up to round k, then stop
@@ -682,14 +659,14 @@ What the components use, designed up front; a tool maker that writes new measure
 | Fixed-opponent rating | how strong is a population's player on a scale that never moves | built (the summary's fixed pool; the league's verdicts on it) |
 | Stopping rules: the paired test and the precision rule | is this candidate better than the incumbent, how good is this player, in as few games as possible, never more than a cap | built (`train/matches/`): every evaluation game of the league plays by them (the generations' and the runs' verdicts, the table, the benchmarks, the probes), and `python -m whitechapel.train.diagnostics.match_probe` |
 | Run diagnostics | did a run move its policy, how, and did its critic know anything | built |
-| The probes | the diagnostician's and the crew's questions: is it learning, can a position predict the outcome, does a change help, what did a network learn or forget, what does each reward pay | built (doc/diagnostics.md, "The probes"); custom probes the crew makes are recorded for the framework to take in |
+| The probes | the crew's questions, when it needs them: is it learning, can a position predict the outcome, does a change help, what did a network learn or forget, what does each reward pay | built (doc/diagnostics.md, "The probes"); custom probes the crew makes are recorded for the framework to take in |
 | Network selection | which network shape learns best on equal experience | built, for both kinds of game |
 | Shaping check | does a reward change keep the shaping rules | built: the gate asks for a test with every reward change, and the tests hold the rules |
 | Consultant queries | standings, summary, runs, warm-up rounds, ledger, custom probes | built (`python -m whitechapel.research.consultant <query>`) |
 
 ### What is built
 
-Symmetric games (seats and populations through the framework, Connect Four as the test game), warm-up rounds saved to disk and run one at a time, the study store, the orchestrator, and every component in its first form: the local trainer and the applier, the evaluator (reading the league's verdict, played until the signal is clear, with a cap), the probes, the consultant, the diagnostician, the crew (one Claude Code agent with its instructions), the gate, the reporter, and the human's commands. Every component has tests with the others stood in for; the orchestrator's run a whole turn with fakes.
+Symmetric games (seats and populations through the framework, Connect Four as the test game), warm-up rounds saved to disk and run one at a time, the study store, the orchestrator, and every component in its first form: the local trainer and the applier, the evaluator (reading the league's verdict, played until the signal is clear, with a cap), the probes, the consultant, the crew (one Claude Code agent with its instructions, which looks deeper with the run diagnostics and the probes when it needs to), the gate, the reporter, and the human's commands. Every component has tests with the others stood in for; the orchestrator's run a whole turn with fakes.
 
 Not yet, by design: a cluster backend (the trainer's interface leaves room for one) and the tool maker (the crew's custom probes, recorded, show which tools the framework still lacks).
 

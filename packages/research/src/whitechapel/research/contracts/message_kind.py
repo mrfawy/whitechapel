@@ -7,7 +7,6 @@ class MessageKind(str, Enum):
 
     unitDone = "unitDone"
     verdict = "verdict"
-    diagnosis = "diagnosis"
     decision = "decision"
     gateResult = "gateResult"
     applied = "applied"

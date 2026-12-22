@@ -1,4 +1,5 @@
 import logging
+import subprocess
 from collections.abc import Callable
 
 from whitechapel.research.agent.agent_error import AgentError
@@ -6,7 +7,6 @@ from whitechapel.research.components import Components
 from whitechapel.research.contracts import codec
 from whitechapel.research.contracts.briefing import Briefing
 from whitechapel.research.contracts.decision import Decision
-from whitechapel.research.contracts.diagnosis import Diagnosis
 from whitechapel.research.contracts.message_kind import MessageKind
 from whitechapel.research.contracts.question import Question
 from whitechapel.research.contracts.result import Result
@@ -84,11 +84,6 @@ class Orchestrator:
     def _assess(self, unit: Unit) -> None:
         verdicts = self.parts.evaluator.evaluate(unit)
         self._post(MessageKind.verdict, "evaluator", unit, codec.verdictsPayload(verdicts))
-        try:
-            diagnosis = self.parts.diagnostician.diagnose(unit)
-        except AgentError as e:
-            diagnosis = Diagnosis((f"no diagnosis: {e}",), None)
-        self._post(MessageKind.diagnosis, "diagnostician", unit, codec.diagnosisPayload(diagnosis))
 
     def _decide(self, unit: Unit) -> None:
         """The crew's decision, asked once more when its answer breaks the
@@ -120,13 +115,20 @@ class Orchestrator:
         self._post(MessageKind.note, "reporter", unit, {"path": str(self.parts.reporter.note(unit))})
 
     def _apply(self, unit: Unit) -> None:
-        """The decision's next unit, at its change's commit (the branch's head without one)."""
+        """The decision's next unit, at its change's commit (without one, where
+        this unit ran), with the changes the crew discarded reverted."""
         decision = self._lastDecision(unit)
         if decision.next is None:
             self._stop(unit, f"the crew stopped the line after {unit.label}", retry=False)
             return
-        commit = decision.change.commit if decision.change is not None else self.parts.head()
-        self._post(MessageKind.applied, "applier", decision.next, self._applied(decision.next, commit))
+        commit = decision.change.commit if decision.change is not None else self._ranAt(unit)
+        discarded = tuple(s.commit for s in decision.settled if s.status == "discarded")
+        try:
+            applied = self.parts.applier.apply(decision.next, commit, discarded)
+        except subprocess.CalledProcessError as e:
+            self._stop(unit, f"reverting the discarded changes {', '.join(discarded)} failed: {e.stderr}", retry=False)
+            return
+        self._post(MessageKind.applied, "applier", decision.next, {"commit": applied.commit})
 
     def _stopped(self, unit: Unit) -> None:
         """Waits for the human: an answer after the stop resumes the line (a
@@ -152,23 +154,24 @@ class Orchestrator:
         return None
 
     def _checked(self, decision: Decision) -> Decision:
-        """The decision, once each change it settles is one on the ledger."""
-        tried = {line.commit for line in self.store.ledger()}
-        unknown = [c.commit for c in decision.settled if c.commit not in tried]
+        """The decision, once each change it settles is one on trial."""
+        testing = {line.commit for line in self.store.ledger() if line.status == "testing"}
+        unknown = [c.commit for c in decision.settled if c.commit not in testing]
         if unknown:
-            raise ValueError(f"settles changes not on the ledger: {', '.join(unknown)}")
+            raise ValueError(f"settles changes not on trial: {', '.join(unknown)}")
         return decision
+
+    def _ranAt(self, unit: Unit) -> str:
+        """The commit `unit` ran at."""
+        return self.store.payloadOf(self._of(unit, MessageKind.applied)[-1])["commit"]
 
     def _briefing(self, unit: Unit) -> Briefing:
         messages = self.store.messagesOf(unit)
         verdicts = next(codec.verdictsOf(self.store.payloadOf(m)) for m in messages if m.kind == MessageKind.verdict)
-        diagnosis = next(
-            codec.diagnosisOf(self.store.payloadOf(m)) for m in messages if m.kind == MessageKind.diagnosis
-        )
         rejected = [m for m in messages if m.kind == MessageKind.gateResult]
         last = codec.gateOf(self.store.payloadOf(rejected[-1])) if rejected else None
         return Briefing(
-            unit, verdicts, diagnosis, tuple(self.store.ledger()), tuple(self.store.answers()),
+            unit, verdicts, tuple(self.store.ledger()), tuple(self.store.answers()),
             last if last is not None and not last.accepted else None,
         )  # fmt: skip
 

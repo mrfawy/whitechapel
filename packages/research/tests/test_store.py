@@ -61,7 +61,6 @@ def test_the_next_step_follows_from_the_units_last_messages(store):
     post(store, MessageKind.unitDone)
     assert nextStep(store.messagesOf(UNIT)) == Step.assess
     post(store, MessageKind.verdict, {"verdicts": []})
-    post(store, MessageKind.diagnosis, {"findings": [], "report": None})
     assert nextStep(store.messagesOf(UNIT)) == Step.decide
     post(store, MessageKind.decision, {"change": {"commit": "c"}})
     assert nextStep(store.messagesOf(UNIT)) == Step.gate

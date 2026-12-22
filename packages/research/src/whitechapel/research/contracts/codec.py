@@ -2,14 +2,12 @@
 so the store holds what a person can read."""
 
 from dataclasses import asdict
-from pathlib import Path
 from typing import Any
 
 from whitechapel.research.contracts.briefing import Briefing
 from whitechapel.research.contracts.change import Change
 from whitechapel.research.contracts.custom_probe import CustomProbe
 from whitechapel.research.contracts.decision import Decision
-from whitechapel.research.contracts.diagnosis import Diagnosis
 from whitechapel.research.contracts.gate_result import GateResult
 from whitechapel.research.contracts.question import Question
 from whitechapel.research.contracts.result import Result
@@ -43,15 +41,6 @@ def verdictsOf(payload: dict[str, Any]) -> tuple[Verdict, ...]:
         Verdict(v["population"], Result(v["result"]), float(v["score"]), v["bestSoFar"], float(v["noise"]))
         for v in payload["verdicts"]
     )
-
-
-def diagnosisPayload(diagnosis: Diagnosis) -> dict[str, Any]:
-    return {"findings": list(diagnosis.findings), "report": str(diagnosis.report) if diagnosis.report else None}
-
-
-def diagnosisOf(payload: dict[str, Any]) -> Diagnosis:
-    report = payload.get("report")
-    return Diagnosis(tuple(str(f) for f in payload["findings"]), Path(report) if report else None)
 
 
 def decisionPayload(decision: Decision) -> dict[str, Any]:
@@ -100,7 +89,6 @@ def briefingPayload(briefing: Briefing) -> dict[str, Any]:
     return {
         "unit": unitPayload(briefing.unit),
         **verdictsPayload(briefing.verdicts),
-        "diagnosis": diagnosisPayload(briefing.diagnosis),
         "ledger": [asdict(line) for line in briefing.ledger],
         "answers": [asdict(answer) for answer in briefing.answers],
         "rejected": gatePayload(briefing.rejected) if briefing.rejected is not None else None,

@@ -21,7 +21,6 @@ from whitechapel.research.contracts.briefing import Briefing
 from whitechapel.research.contracts.change import Change
 from whitechapel.research.contracts.custom_probe import CustomProbe
 from whitechapel.research.contracts.decision import Decision
-from whitechapel.research.contracts.diagnosis import Diagnosis
 from whitechapel.research.contracts.message_kind import MessageKind
 from whitechapel.research.contracts.settled_change import SettledChange
 from whitechapel.research.contracts.trainer_state import TrainerState
@@ -115,6 +114,20 @@ def test_a_unit_that_fails_says_why(study):
     assert trainer.status(GENERATION).reason.startswith("exit 1")
 
 
+def test_the_applier_reverts_the_discarded_changes_and_runs_the_unit_with_them_out(study):
+    applier = LeagueApplier(study, LocalTrainer(study, FAKE_LEAGUE), sync=("true",))
+    dropped = crewCommit(study, {"league.toml": LEAGUE_CONFIG.replace("100", "300")})
+    kept = crewCommit(study, {"notes.txt": "kept\n"})
+    applied = applier.apply(GENERATION, kept, (dropped,))
+    assert (
+        applied.commit
+        == git(study.trainerCheckout, "rev-parse", "HEAD")
+        == git(study.crewCheckout, "rev-parse", "HEAD")
+    )
+    assert (study.trainerCheckout / "league.toml").read_text() == LEAGUE_CONFIG  # the discarded change is out
+    assert (study.trainerCheckout / "notes.txt").read_text() == "kept\n"
+
+
 def test_the_applier_runs_the_unit_at_the_decisions_commit(study):
     commit = crewCommit(study, {"league.toml": LEAGUE_CONFIG.replace("100", "300")})
     applied = LeagueApplier(study, LocalTrainer(study, FAKE_LEAGUE), sync=("true",)).apply(GENERATION, commit)
@@ -133,7 +146,7 @@ class AnsweringAgent:
 
 
 def briefing() -> Briefing:
-    return Briefing(GENERATION, (Verdict.judged("p", 0.5, None, 0.1),), Diagnosis(("f",), None), (), (), None)
+    return Briefing(GENERATION, (Verdict.judged("p", 0.5, None, 0.1),), (), (), None)
 
 
 def test_the_crew_works_in_its_checkout_and_its_change_must_be_a_commit_there(study):
@@ -151,7 +164,6 @@ def test_the_note_says_what_a_person_reads_after_a_unit(tmp_path):
     study = ResearchConfig(study="s")
     with StudyStore(tmp_path / "s.sqlite") as store:
         store.post(MessageKind.verdict, "evaluator", GENERATION, codec.verdictsPayload(briefing().verdicts))
-        store.post(MessageKind.diagnosis, "diagnostician", GENERATION, codec.diagnosisPayload(Diagnosis(("f",), None)))
         probe = CustomProbe("night-ends", "probes/night_ends.py", "abc12345", "how do nights end?", "home 9 in 10")
         dropped = SettledChange("c1", "discarded", "level for two generations, as before it")
         decision = Decision(Trend.learning, Unit("l1", UnitKind.generation, 2), None, (), (probe,), (dropped,))

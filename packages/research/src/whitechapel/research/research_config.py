@@ -36,7 +36,6 @@ class ResearchConfig:
     warmUpRounds: int = option(default=4, helpText="the most warm-up rounds the safe default runs")
     pollMinutes: float = option(default=5.0, helpText="minutes between looks at a running unit")
     decideMinutes: float = option(default=60.0, helpText="how long the crew may take to decide")
-    diagnoseMinutes: float = option(default=60.0, helpText="how long the diagnosis may take")
     harness: tuple[str, ...] = option(
         default=(
             "packages/core/",
@@ -61,7 +60,6 @@ class ResearchConfig:
     )
     gateMinutes: float = option(default=90.0, helpText="how long the gate's commands may take")
     agentCommand: str = option(default="claude", helpText="the agents' command line (a model with tool use)")
-    diagnosisWorkers: int = option(default=4, helpText="worker processes for the runs' diagnoses")
 
     @property
     def folder(self) -> Path:

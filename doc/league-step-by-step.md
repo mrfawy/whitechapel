@@ -129,7 +129,7 @@ Every step is recorded as it happens, so a league that crashes resumes where it 
 | **Main exploiter's probe** | its start against the new main (precision) | whether it trains with a curriculum | the league's log |
 | **Main exploiter's check match** | its snapshot against the main (precision) | whether it joins and resets | the league's log |
 | **Worst case** | from the table | the deployment pick; the incumbent of the generation's verdict | `deploy/pick.txt` |
-| **Run verdict** | a run's end against its start (paired) | nothing | the run diagnostics, the research loop's diagnostician and crew |
+| **Run verdict** | a run's end against its start (paired) | nothing | the run diagnostics, and the research loop's crew when it looks deeper |
 | **Generation verdict** | the new main against the best earlier main on the fixed pool (paired) | nothing | the strength plot, the summary, the research loop's evaluator and the crew |
 | **Benchmark rates** | the benchmark against every opponent (precision) | nothing | the bounds plot |
 

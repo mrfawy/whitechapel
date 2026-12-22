@@ -3,7 +3,6 @@ from dataclasses import dataclass
 
 from whitechapel.research.applier.applier import Applier
 from whitechapel.research.crew.crew import Crew
-from whitechapel.research.diagnostician.diagnostician import Diagnostician
 from whitechapel.research.evaluator.evaluator import Evaluator
 from whitechapel.research.gate.gate import Gate
 from whitechapel.research.reporter.reporter import Reporter
@@ -19,7 +18,6 @@ class Components:
 
     trainer: Trainer
     evaluator: Evaluator
-    diagnostician: Diagnostician
     crew: Crew
     gate: Gate
     applier: Applier

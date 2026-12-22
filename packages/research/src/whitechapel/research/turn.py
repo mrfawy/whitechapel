@@ -14,7 +14,7 @@ def nextStep(messages: list[Message]) -> Step:
     last = kinds[-1]
     if last in (MessageKind.applied, MessageKind.stopped):
         return Step.train if last == MessageKind.applied else Step.stopped
-    if MessageKind.verdict not in kinds or MessageKind.diagnosis not in kinds:
+    if MessageKind.verdict not in kinds:
         return Step.assess
     return _afterAssessment(messages)
 
@@ -22,7 +22,7 @@ def nextStep(messages: list[Message]) -> Step:
 def _afterAssessment(messages: list[Message]) -> Step:
     """Once assessed: decide, gate the change, write the note, then apply."""
     last = messages[-1]
-    if last.kind in (MessageKind.verdict, MessageKind.diagnosis):
+    if last.kind == MessageKind.verdict:
         return Step.decide
     payload = json.loads(last.payload)
     if last.kind == MessageKind.gateResult:

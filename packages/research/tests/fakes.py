@@ -8,7 +8,6 @@ from whitechapel.research.components import Components
 from whitechapel.research.contracts.applied import Applied
 from whitechapel.research.contracts.briefing import Briefing
 from whitechapel.research.contracts.decision import Decision
-from whitechapel.research.contracts.diagnosis import Diagnosis
 from whitechapel.research.contracts.gate_result import GateResult
 from whitechapel.research.contracts.trainer_state import TrainerState
 from whitechapel.research.contracts.trainer_status import TrainerStatus
@@ -48,14 +47,6 @@ class FakeEvaluator:
 
 
 @dataclass
-class FakeDiagnostician:
-    findings: tuple[str, ...] = ("runs move little",)
-
-    def diagnose(self, unit: Unit) -> Diagnosis:
-        return Diagnosis(self.findings, None)
-
-
-@dataclass
 class FakeCrew:
     """Its decisions in turn; an AgentError where one is, as an agent past its deadline."""
 
@@ -84,9 +75,13 @@ class FakeGate:
 
 @dataclass
 class FakeApplier:
-    trainer: FakeTrainer
+    """Starts the unit at the commit; records the discarded changes it was told to revert."""
 
-    def apply(self, unit: Unit, commit: str) -> Applied:
+    trainer: FakeTrainer
+    reverted: list[tuple[str, ...]] = field(default_factory=list)
+
+    def apply(self, unit: Unit, commit: str, discarded: tuple[str, ...] = ()) -> Applied:
+        self.reverted.append(discarded)
         self.trainer.start(unit, commit)
         return Applied(unit, commit)
 
@@ -115,19 +110,20 @@ class Parts:
 
     trainer: FakeTrainer
     evaluator: FakeEvaluator
-    diagnostician: FakeDiagnostician
     crew: FakeCrew
     gate: FakeGate
     reporter: FakeReporter
     waits: Waits
+    applier: FakeApplier
 
     @classmethod
     def made(cls, folder: Path) -> "Parts":
-        return cls(FakeTrainer(), FakeEvaluator(), FakeDiagnostician(), FakeCrew(), FakeGate(), FakeReporter(folder),
-                   Waits())  # fmt: skip
+        trainer = FakeTrainer()
+        return cls(trainer, FakeEvaluator(), FakeCrew(), FakeGate(), FakeReporter(folder), Waits(),
+                   FakeApplier(trainer))  # fmt: skip
 
     def components(self) -> Components:
         return Components(
-            self.trainer, self.evaluator, self.diagnostician, self.crew, self.gate, FakeApplier(self.trainer),
+            self.trainer, self.evaluator, self.crew, self.gate, self.applier,
             self.reporter, lambda: HEAD, self.waits,
         )  # fmt: skip

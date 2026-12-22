@@ -17,8 +17,7 @@ Think of the league as a long experiment running in a lab, and the loop as the t
 |---|---|---|
 | **Trainer** | Presses "run" for one generation, waits until it's done, then stops the league | no, a program |
 | **Evaluator** | Reads the scoreboard: did each side's main get better than the best one before it? | no, it reads the league's own verdict |
-| **Diagnostician** | The doctor: looks at how the training runs went and says why a side is or isn't improving | yes (Claude Code) |
-| **Crew** | The researcher who decides: carry on, change one thing, keep or undo an earlier change, or stop | yes (Claude Code) |
+| **Crew** | The researcher who decides: carry on, change one thing, keep or drop an earlier change, or stop. When it needs to know *why* a side isn't improving, it runs the diagnostic tools itself | yes (Claude Code) |
 | **Gate** | The safety check: a change must not touch what's off limits, and the tests must pass | no, a program |
 | **Reporter** | Writes you a short note about what happened and what was decided | no, a program |
 | **Orchestrator** | The shift manager: calls each of the above in turn, in the same order every time | no, a program |
@@ -36,25 +35,25 @@ A shift starts when a generation finishes. Here is one, with made-up numbers.
 
 "Better" means the difference is bigger than the noise. "Level" means it isn't.
 
-**3. Diagnose.** The diagnostician reads the run diagnostics (how much each run changed its network, whether it won more, whether its critic understood anything) and runs a probe if it needs one. Its findings, in plain lines:
-- "The police runs change their moves a lot but win no more: the updates are mostly noise."
-- "The critic probe: a fresh critic explains 10% of the police's results, our critic 2%. The critic is the weak part, not the game."
+**3. Decide.** The crew reads the scoreboard and the ledger (a list of every change tried so far and what came of it). The police have been level for a while, so it wants to know why, and runs the tools that answer that ([Reading a league](diagnostics.md)):
+- the run diagnostics: "the police runs change their moves a lot but win no more: the updates are mostly noise";
+- the critic probe: "a fresh critic explains 10% of the police's results, our critic 2%: the critic is the weak part, not the game".
 
-**4. Decide.** The crew reads the scoreboard, the findings, and the ledger (a list of every change tried so far and what came of it). It does three things:
-- **Settles changes whose trial is over.** Say the learning rate was lowered after generation 5, with a two-generation trial. The police have been level ever since, just as before the change, so the crew **discards** it, writes why, and will undo it.
-- **Picks at most one new change.** Following the findings, it gives the police's critic more training passes. It makes that change as one git commit, with its hypothesis ("the critic learns more from the same games") and what would show it worked ("the police better beyond noise within two generations").
+When the scoreboard says all is well, it skips this: looking costs machine time, and nothing needs explaining. Then it does three things:
+- **Settles changes whose trial is over.** Say the learning rate was lowered after generation 5, with a two-generation trial. The police have been level ever since, just as before the change, so the crew **discards** it and writes why. The loop takes it back out of the code before the next generation.
+- **Picks at most one new change.** Following what it found, it gives the police's critic more training passes. It makes that change as one git commit, with its hypothesis ("the critic learns more from the same games") and what would show it worked ("the police better beyond noise within two generations").
 - **Picks what runs next:** generation 8.
 
 Most shifts the crew changes nothing. A league that is still learning needs time, not tweaks.
 
-**5. Gate.** The gate checks the change:
+**4. Gate.** The gate checks the change:
 - it doesn't touch the off-limits parts (below);
 - a reward change keeps the shaping rules;
 - lint and tests pass.
 
 If the change fails, the crew is told why and tries again. After three failures, generation 8 runs without a change.
 
-**6. Note, then run.** The reporter writes the note for generation 7. The trainer starts generation 8 with the change in. The next shift starts when it finishes.
+**5. Note, then run.** The reporter writes the note for generation 7. The discarded change is reverted, and the trainer starts generation 8 with the new change in. The next shift starts when it finishes.
 
 ## How a change is judged
 
@@ -64,7 +63,7 @@ The crew judges its own changes, like a researcher would. The one trap it has to
 
 A league that is still learning improves without any change. So after a change, the crew compares the gain with **the trend before the change**. A gain no bigger than that trend is no evidence for the change. When a change matters, the crew tests it directly with the match probe: the same network trained with and without the change, on the same games.
 
-A change the crew can't show helped is discarded and undone. Its reason goes on the ledger, so you can read why every change was kept or dropped. Changes are never tried twice without a new reason.
+A change the crew can't show helped is discarded, and the loop reverts it (a git revert) before the next generation, so a dropped change never keeps training by accident. Its reason goes on the ledger, so you can read why every change was kept or dropped. Changes are never tried twice without a new reason.
 
 ## What the crew can and can't touch
 
@@ -92,7 +91,7 @@ Every change is a git commit on the study's own branch (`research/<study>`), so 
 ## What you do
 
 Mostly nothing. When you want to look in:
-- **The notes:** `training/research/<study>/notes/`, one per generation, e.g. `fast5-generation-7.txt`: the verdicts, the findings, the decision, what's waiting for you, and the changes tried so far.
+- **The notes:** `training/research/<study>/notes/`, one per generation, e.g. `fast5-generation-7.txt`: the verdicts, the decision (with the crew's reasons for keeping or dropping changes), what's waiting for you, and the changes tried so far.
 - **The status:** `make remote-research-status` shows the last shift's messages, the questions waiting for you, and the ledger.
 - **A question:** the crew asks only what only you can give (a bigger budget, new hardware, a change to the harness), and carries on with a default meanwhile. Answer with `make remote-research-answer QUESTION=<id> TEXT="..."`.
 - **Steering:** edit the crew's instructions (`packages/research/src/whitechapel/research/instructions/crew.md`), for example "try network shapes before rewards". They hint; they don't limit.

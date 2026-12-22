@@ -57,7 +57,7 @@ class LeagueConsultant:
     def runs(self) -> str:
         """The runs' diagnoses (doc/diagnostics.md says how to read them)."""
         report = leagueFolder(self.config) / "report" / "runs.txt"
-        return report.read_text() if report.exists() else "no runs diagnosed yet"
+        return report.read_text() if report.exists() else "no runs diagnosed yet: run the league's --diagnose first"
 
     def warmUp(self) -> str:
         """Each population's finished warm-up rounds: their held-out agreement with the teacher."""

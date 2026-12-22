@@ -72,8 +72,7 @@ def test_a_unit_unchanged_goes_through_every_step_to_the_next_unit(store, tmp_pa
     steps = [loop(store, parts).step() for _ in range(6)]
     assert steps == [Step.start, Step.train, Step.assess, Step.decide, Step.report, Step.apply]
     assert kinds(store, FIRST) == [
-        MessageKind.applied, MessageKind.unitDone, MessageKind.verdict, MessageKind.diagnosis,
-        MessageKind.decision, MessageKind.note,
+        MessageKind.applied, MessageKind.unitDone, MessageKind.verdict, MessageKind.decision, MessageKind.note,
     ]  # fmt: skip
     assert parts.trainer.started[-1] == (SECOND, HEAD) and parts.gate.checked == [] and store.ledger() == []
     briefing = parts.crew.briefings[0]
@@ -149,6 +148,16 @@ def test_the_crew_settles_the_changes_it_tried_with_its_reasons(store, tmp_path)
     loop(store, parts).run(steps=10)
     [line] = store.ledger()
     assert (line.status, line.judgement) == ("kept", "chasers better in generations 2 and 3; runners level")
+
+
+def test_a_discarded_change_is_reverted_before_the_next_unit_which_runs_where_the_last_one_ran(store, tmp_path):
+    parts = Parts.made(tmp_path)
+    dropped = SettledChange("c1", "discarded", "level for a generation, as the trend before it")
+    third = carryOn(Unit("l1", UnitKind.generation, 3))
+    parts.crew.decisions = [carryOn(change=Change("c1", "h", "e", 1)), replace(third, settled=(dropped,))]
+    loop(store, parts).run(steps=12)
+    assert parts.applier.reverted[-1] == ("c1",)
+    assert parts.trainer.started[-1] == (third.next, "c1")  # no new change: where the last unit ran, c1 reverted
 
 
 def test_settling_a_change_never_tried_breaks_the_contract(store, tmp_path):

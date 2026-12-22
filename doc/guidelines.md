@@ -22,7 +22,7 @@ How code in this repository is written. Every change follows them, so the code s
   | `ui` | the pygame board, with the images it draws (`images/`) |
   | `api` | the game server for the web client (Flask-SocketIO, `app.py`) |
   | `train` | the trainer: runs, warm-ups, imitation, the league, network selection, and the tasks around them (`tasks/`) |
-  | `research` | the research loop: trains a league unit by unit, evaluates and diagnoses each unit, and has agents decide the next change (`doc/universal-trainer.md`) |
+  | `research` | the research loop: trains a league unit by unit, evaluates each unit, and has an agent decide the next change (`doc/research-loop.md`, `doc/universal-trainer.md`) |
   | `toy` | toy games that implement `Game` in full (Connect Four the symmetric one), for the trainer's and the networks' tests; a development member nothing depends on |
 
 - **A docstring cites a file by its package and its path inside it**: `env/rl/encoding.py` is `packages/env/src/whitechapel/env/rl/encoding.py`. Run outputs are cited from the root (`training/leagues/<name>/`).

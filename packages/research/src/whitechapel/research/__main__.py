@@ -1,5 +1,5 @@
 """The research loop (doc/universal-trainer.md): a study trains its league unit
-by unit, each evaluated, diagnosed and decided on by the crew, with the human
+by unit, each evaluated and decided on by the crew, with the human
 mostly off the loop. Run on the training machine, from the repository's root:
 
     make research-setup            # once: the research branch and its two working copies
@@ -21,7 +21,6 @@ from whitechapel.research.applier.league_applier import LeagueApplier
 from whitechapel.research.components import Components
 from whitechapel.research.contracts.ledger_line import LedgerLine
 from whitechapel.research.crew.agent_crew import AgentCrew
-from whitechapel.research.diagnostician.agent_diagnostician import AgentDiagnostician
 from whitechapel.research.evaluator.league_evaluator import LeagueEvaluator
 from whitechapel.research.gate.repository_gate import RepositoryGate
 from whitechapel.research.orchestrator import Orchestrator
@@ -65,7 +64,6 @@ def components(config: ResearchConfig, store: StudyStore) -> Components:
     return Components(
         trainer=trainer,
         evaluator=LeagueEvaluator(config, game),
-        diagnostician=AgentDiagnostician(config, game, agent),
         crew=AgentCrew(config, agent),
         gate=RepositoryGate(config),
         applier=LeagueApplier(config, trainer),

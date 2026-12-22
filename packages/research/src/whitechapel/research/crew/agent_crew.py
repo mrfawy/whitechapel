@@ -15,6 +15,7 @@ INSTRUCTIONS = Path(__file__).parents[1] / "instructions" / "crew.md"
 MINUTES = 60.0  # seconds in a minute
 CONSULTANT = "uv run --all-packages python -m whitechapel.research.consultant"
 PROBE = "uv run --all-packages python -m whitechapel.train.diagnostics"
+LEAGUE = "uv run --all-packages python -m whitechapel.train.league"
 PROBES = ("match_probe", "critic_probe", "agreement_probe", "reward_breakdown")
 
 
@@ -42,6 +43,8 @@ class AgentCrew:
             },
             (
                 f"{CONSULTANT} standings | summary | runs | warmup | ledger | probes  (the league and the ledger)",
+                f"{LEAGUE} --config {self.config.leagueConfig} --diagnose  (the run diagnostics: every finished run, "
+                f"each once, to the league's report/runs.txt, which `{CONSULTANT} runs` shows)",
                 *(f"{PROBE}.{probe} --help  (then run it)" for probe in PROBES),
                 "git (commit your change on your branch; one commit per decision)",
                 "make lint, make test-fast (the gate runs them too)",

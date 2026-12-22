@@ -24,7 +24,6 @@ class NoteReporter:
         payloads = {m.kind: self.store.payloadOf(m) for m in self.store.messagesOf(unit)}  # the last of each kind
         lines = [f"{unit.label} done", "", "Did a population get better?"]
         lines += [_verdictLine(v) for v in codec.verdictsOf(payloads[MessageKind.verdict])]
-        lines += ["", "What it found"] + [f"  {f}" for f in codec.diagnosisOf(payloads[MessageKind.diagnosis]).findings]
         lines += ["", "Decision", *_decisionLines(codec.decisionOf(payloads[MessageKind.decision]))]
         lines += ["", *self._waiting(), "", self._tried(), *self._probes(unit)]
         path = self.config.folder / "notes" / f"{unit.league}-{unit.kind.value}-{unit.number}.txt"

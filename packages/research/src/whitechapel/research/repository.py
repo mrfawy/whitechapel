@@ -37,3 +37,13 @@ def fileAt(path: Path, commit: str, file: str) -> str | None:
 def checkout(path: Path, commit: str) -> None:
     """`path` at `commit`, detached: where a unit runs."""
     git(path, "checkout", "--quiet", "--detach", commit)
+
+
+def revert(path: Path, commit: str) -> None:
+    """Takes `commit` out of the branch at `path` with a revert commit; when it
+    conflicts, the revert is aborted and CalledProcessError raised."""
+    try:
+        git(path, "revert", "--no-edit", commit)
+    except subprocess.CalledProcessError:
+        git(path, "revert", "--abort")
+        raise

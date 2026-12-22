@@ -28,6 +28,8 @@ The trainer works in **populations**: a population is a group of players trained
 
 A league is one folder: everything it uses and makes is in `leagues/<name>/`, so it can be copied, archived or deleted as a whole.
 
+**What happens in a generation,** step by step (who trains, which games are played and when they stop, what each result decides, and how mains and exploiters join, are pruned and picked): [The league, step by step](league-step-by-step.md).
+
 ## 2. Before you start
 
 **On your machine** (once):

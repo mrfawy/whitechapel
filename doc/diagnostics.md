@@ -15,7 +15,7 @@ For whoever decides what to try next: rewards and shaping, network shapes, PPO's
 | **Warm-up verdict** | `training/curricula/<curriculum>/<population>.txt` | Does the copy play as well as its teacher (or, for a teacher no network can match, as a fair player)? | the warm-up's evaluation games |
 | **The probes** | `python -m whitechapel.train.diagnostics.<probe>` (below, "The probes") | Targeted questions: can a position predict the outcome, does a change help, what did a network learn or forget, what does each reward pay | games played for the question |
 
-The league's own measurements say **whether** a population improves. The run diagnostics say **why not**, when it doesn't, and the probes test a suspicion before anything changes: they are the ones to read before changing anything. The research loop's diagnostician and crew read this guide (doc/universal-trainer.md), and so should anyone deciding by hand.
+The league's own measurements say **whether** a population improves. The run diagnostics say **why not**, when it doesn't, and the probes test a suspicion before anything changes: they are the ones to read before changing anything. The research loop's diagnostician and crew read this guide (doc/universal-trainer.md), and so should anyone deciding by hand. Where each measurement is made in a generation, and what it decides, is in [The league, step by step](league-step-by-step.md).
 
 ## For any game
 

@@ -333,25 +333,9 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 
 ### One generation
 
-1. **The start mix** is solved and recorded: the Nash mix the generation starts from.
-2. **Mains:** every population's main trains its whole budget (150k decisions of whole games), Jack's and the police's side by side. Each run gets its verdict (below), the snapshots join, and per population **the generation's verdict** is played (below). Then the new mains play every opponent.
-   - **Why the main gets the most:** it is what gets deployed. With every run at 50k, a main got a third of its population's training, about 25 PPO updates a generation, and its strength didn't move in six generations. The exploiters' job, finding a weakness, takes less.
-   - **The generation's verdict: did the main get better?** The new main and the best earlier main (the one with the highest worst case, the deployment pick's rule, section 8) play the population's fixed pool (its opponents' `pool`) on the same games by the paired rule, every pool player an equal share. In generation 1, with no earlier main, the new main plays the pool alone by the precision rule (to ±5 points, up to 400 games). Its games are league matches, on seeds of the generation's own for each pool player and seat, so the table, the strength plots, the standings and the pick all count them. The verdict (both players, their records, the noise, the result and why it stopped) is recorded before the first game and after the last, so a resumed generation judges the same pair and goes on from the games on record. The research loop's evaluator reads it (doc/universal-trainer.md).
-   - **Each run's verdict: did its training help?** After a run, its end network and its start network play the run's own opponents on the same games by the paired rule, each opponent with its share of the run's games. The run itself plays no evaluation games: it trains its whole budget, and is judged after (section 7).
-3. **Exploiters,** all of them (four in Whitechapel) side by side:
-   - each main exploiter first probes the new main, then trains its whole budget (50k decisions) against it;
-   - each league exploiter trains its whole budget against the start mix;
-   - each run gets its verdict;
-   - once all have trained, each main exploiter plays its check match and joins and resets, or keeps its weights for the next generation; each league exploiter joins, then resets or continues.
-4. **Matches,** each pair continuing its seeds:
-   - every pair plays until its cell is precise (a new pair's first games; a main's games against its pool for the generation's verdict count);
-   - every pair of players in the Nash mix plays on until its cell is precise to ±13 points: the mix and the ratings are solved on those cells.
-5. **Pruning:** each population is brought back towards 20 networks, so the matches stay affordable.
-   - Only networks **settled outside the Nash mix** are removed: outside it now and at the start of the last 3 generations. A single solve of 20-game matches is noisy and can leave a useful player out once.
-   - The lowest rated go first.
-   - Never removed: the pools (the fixed pool the progress plots measure against, section 7), the current main, and the latest snapshot of each exploiter.
-   - A population keeps more than 20 until enough have settled out.
-6. **The equilibrium** is solved again and recorded. Each population's benchmark plays every player of its opponents until its rate against each is as precise as the Nash mix's pairs'. The progress curves and plots get their point for the generation.
+[The league, step by step](league-step-by-step.md) follows one generation from start to end: who acts at each step, which games are played and when they stop, and what each result decides. In short: the mains train and get their verdicts; the generation's verdict (the new main against the best earlier main, on the fixed pool) is played; the exploiters train, get their verdicts and join or not; every pair plays until its cell is precise, the Nash mix is solved and the league is pruned; the benchmarks play, and the deployment pick and the report are written. The rest of this section says why the generation is built this way.
+
+**Why the main gets the most:** it is what gets deployed. With every run at 50k, a main got a third of its population's training, about 25 PPO updates a generation, and its strength didn't move in six generations. The exploiters' job, finding a weakness, takes less.
 
 **Generation 1:** all six learners start from their population's base network; each population starts with its pool.
 

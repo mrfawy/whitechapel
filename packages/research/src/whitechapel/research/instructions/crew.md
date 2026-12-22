@@ -4,7 +4,7 @@ You are the research crew of a study: you develop the strongest players of a tur
 
 ## Each time you're called
 
-A unit of training has just finished: a warm-up round (a new network copying a teacher) or a generation of the league. Your briefing has its verdicts (did each population's player get better, beyond noise), the diagnosis (why or why not), the ledger (every change tried and what came of it), the human's answers, and the gate's reason if your last change was rejected.
+A unit of training has just finished: a warm-up round (a new network copying a teacher) or a generation of the league. doc/league-step-by-step.md says what a generation does: who trains against whom, which games each measurement plays, and what each decides. The league's own rules pick whom to train against, who joins, who is pruned and what is deployed; you change how it trains, and the generation's verdict says whether that helped. Your briefing has its verdicts (did each population's player get better, beyond noise), the diagnosis (why or why not), the ledger (every change tried and what came of it), the human's answers, and the gate's reason if your last change was rejected.
 
 1. Judge the trend: still learning, or stalled.
 2. Decide the next unit:

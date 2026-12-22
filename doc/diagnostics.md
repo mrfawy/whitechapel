@@ -12,8 +12,9 @@ For whoever decides what to try next: rewards and shaping, network shapes, PPO's
 | **Training curves** | TensorBoard (`make tunnel`) | Inside one run, update by update: returns, entropy, the critic's loss, the run's own evaluations | the run's log |
 | **Run diagnostics** | `make remote-pull`, then `make league-diagnostics ARGS="--name <league>"` | For every finished run: did it move its policy, did it win more, how does its end network play, does its critic know anything | each run's start and end networks, replayed |
 | **Warm-up verdict** | `training/curricula/<curriculum>/<population>.txt` | Does the copy play as well as its teacher (or, for a teacher no network can match, as a fair player)? | the warm-up's evaluation games |
+| **The probes** | `python -m whitechapel.train.diagnostics.<probe>` (below, "The probes") | Targeted questions: can a position predict the outcome, does a change help, what did a network learn or forget, what does each reward pay | games played for the question |
 
-The league's own measurements say **whether** a population improves. The run diagnostics say **why not**, when it doesn't: they are the ones to read before changing anything.
+The league's own measurements say **whether** a population improves. The run diagnostics say **why not**, when it doesn't, and the probes test a suspicion before anything changes: they are the ones to read before changing anything. The research loop's diagnostician and crew read this guide (doc/universal-trainer.md), and so should anyone deciding by hand.
 
 ## For any game
 
@@ -81,6 +82,75 @@ fast4's critic:  +0.1  +0.2  +0.1  +0.2   → explains ~0%: it can hardly tell a
 
 PPO judges each move by how much better things went than the critic expected. A critic that explains ~0% leaves that judgement to luck: a good move in a lost game is punished, a bad one in a won game rewarded, and only many games per update average the luck away.
 
+## The probes
+
+Five tools, each answering one question a stalled or puzzling league raises. Each is a command (`uv run --all-packages python -m whitechapel.train.diagnostics.<probe> --help` lists its options); the four that play a network take `--game`, `--population`, `--network` (a checkpoint), `--opponents` (bot names or checkpoints, with `--weights`), `--games`, `--workers` and `--seed`, and play the population's seats in turn (both, in a symmetric game). Each is deterministic for its seed.
+
+| Probe | The question | Use it when | Read it |
+|---|---|---|---|
+| **Run diagnostics** (`make league-diagnostics`, above) | is learning happening, or is it noise? | every generation | "From readings to levers", below |
+| **Critic probe** (`critic_probe`) | can the outcome be read from a position at all, or is our critic the limit? | the critic explains little of the returns | below |
+| **Match probe** (`match_probe`) | does change X help? | before betting a generation on a change that can be tried on networks that exist | below |
+| **Agreement probe** (`agreement_probe`) | what did a network learn or forget, against a reference player? | play drifts; a teacher's lesson may be lost | below |
+| **Reward breakdown** (`reward_breakdown`) | what does each reward term pay, in won and lost games? | before and after a reward change; shaping may pay for the wrong thing | below |
+
+### The critic probe
+
+**How it is made.** The network plays `--games` games (100 by default); at each of its decisions the probe keeps what it saw and the return that followed, three ways: **everything** (every reward to the end, discounted as in training), **outcome** (+1 won, −1 lost, 0 drawn), and **stretch** (every reward to the end of the stretch of play, where the game restarts its shaping: Whitechapel's night). The last fifth of the games is held out. A **fresh** critic of the network's shape trains on the rest for `--epochs` epochs (8 by default) per return, and each critic, the fresh one and the network's **own**, is scored on the held-out decisions: the share of the returns it explains, 1 − Var(return − value) / Var(return).
+
+```
+player.runner: can a position predict how the game goes? 200 games, the last 40 in which it decided held out (493 decisions to train on, 134 held out); a fresh critic of the network's shape trains 60 epochs per target
+  everything  fresh    1%  own    1%
+  outcome     fresh    1%  own    1%
+  stretch     fresh    1%  own    1%
+```
+
+**Reading it.**
+- **fresh well above own:** a position does tell how the game goes, and the network's critic hasn't learned it: its training is the limit (λ, the critic's passes or width).
+- **both low:** a position says little, whatever the critic: the signal is the limit. More games per update, rewards on the way to the outcome (per stretch, if stretch explains more than outcome), an auxiliary prediction of what the network can't see.
+- **stretch well above outcome:** the game is easier to judge a stretch at a time: rewards per stretch help the credit.
+- Its noise grows as the held-out decisions shrink: a few hundred held-out decisions put a share within about ±10 points.
+
+### The match probe
+
+**How it is made.** Two players of a population (`--candidate`, `--incumbent`) play the same games against the same `--opponents`: the same opponents, seats and seeds. A batch at a time (`--batch`, 40 games each), it compares their win rates and stops once the signal is clear: the difference beyond two standard errors (**better** or **worse**), or the noise below `--margin` (5 points) with no difference beyond it (**level**), or at the cap `--max-pairs` (400 games each: **level**, no difference worth finding). The noise is counted as if the games weren't paired; the same games make the true noise smaller. The evaluator of the research loop judges every generation with this test (the new main against the best earlier one, on the population's fixed opponents).
+
+```
+better: 90.0% against 30.0% (± 13.5%) over 40 games each; stopped: the signal was clear
+```
+
+**Reading it.** **better** or **worse** is a difference beyond the noise. **level** "within the margin" means any difference is smaller than the margin; **level** "at the cap" means the test couldn't tell within its games: a difference, if any, smaller than the noise it reached. Use it to test a change on networks that exist (the same network with a new reward, against its own run without it; two network shapes from the same warm-up) before a generation is spent on it.
+
+### The agreement probe
+
+**How it is made.** The network plays its own games (sampling, as in training); at each of its decisions the `--reference` player (a teacher, a scripted bot or another checkpoint, asked for its likeliest move) is asked what it would do, and the probe counts how often the network's likeliest move is the reference's, by the kind of decision (`Game.actionKind`).
+
+```
+player.chaser: how often its likeliest move is greedy's, on its own positions (20 games), by the kind of greedy's move (± two standard errors):
+  move       39 decisions (1.9 a game)  agreed 36% ± 15%
+  all        39 decisions (1.9 a game)  agreed 36% ± 15%
+```
+
+**Reading it.** Agreement is a diagnostic, not a goal: a network can win more and agree less. Compare a network with its start (did a run forget what the warm-up taught?), or one kind of decision with another (Whitechapel's police: moves against searches and arrests). A reference that breaks ties at random never agrees 100%, even with itself.
+
+### The reward breakdown
+
+**How it is made.** The network plays `--games` games (40 by default); each game's rewards to the population are added up by term: the **outcome**, the game's **events** (Whitechapel's nights), and each **shaper** by name (the game names its potential's parts: Whitechapel's `jackDistance`, `policeDistance`, `policeRoute`, `policeLocation`, `policeHideout`), each recomputed as the environment pays it. Games are grouped by how they ended.
+
+```
+player: what each reward term paid a game, by how the game ended (40 games); the shaping terms add up to the shaping paid (largest gap 0.0e+00)
+         games  outcome   events  shaping    total
+  won      35%   +1.000   +0.000   +0.000   +1.000
+  drawn     0%
+  lost     65%   -1.000   +0.000   +0.000   -1.000
+```
+
+**Reading it.** A lost game must still total negative (the shaping rules make sure; the report checks its terms add up to what was paid). A shaper that pays as much in lost games as in won ones guides nothing; one that pays more in lost games pays for the wrong thing. A term much larger than the outcome drives the learning more than the result does.
+
+### Custom probes
+
+When none of these answers a question, the research loop's crew writes its own: a script under `probes/<name>.py` on the research branch, run, and reported with its decision (its name, path, commit, the question it answers and what it found). The study records it (the consultant's `probes` query lists them) and the unit's note shows it, so the framework can take in the probes that keep proving useful and this set grows from what was needed.
+
 ## From readings to levers
 
 Read the patterns over several runs and every population; one run proves little. The commonest patterns, and where each points:
@@ -91,8 +161,10 @@ Read the patterns over several runs and every population; one run proves little.
 | **evaluations flat; moved large (KL ~0.5+)** | the updates move the policy, but not towards winning: mostly noise the policy follows | more games per update (`collect-steps`), a lower learning rate (`[<population>.ppo]`), budgets to keep enough updates; then why the signal is noisy (next rows) |
 | **evaluations flat; moved tiny (KL < ~0.02)** | the updates barely move the policy | a higher learning rate, more passes per update, a larger entropy weight |
 | **entropy falling towards 0** | the policy settles into one habit | a larger entropy weight; diverse opponents (the league's pools) |
-| **critic explains ~0** | the critic can't take the luck out of the judgement | first, is a position predictable at all? Train a fresh critic offline on recorded games: if it explains much more, the critic's training is the problem (λ, critic passes); if not, the game's outcome is hard to read from a position: more games per update, outcome-related rewards on the way, an auxiliary prediction of the hidden state |
-| **shaping large and varying with play** | the shaping, not the outcome, drives learning | lower its weights; potentials that are 0 where a stretch of play ends (per night) |
+| **critic explains ~0** | the critic can't take the luck out of the judgement | first, is a position predictable at all? The critic probe: if a fresh critic explains much more, the critic's training is the problem (λ, critic passes); if not, the game's outcome is hard to read from a position: more games per update, outcome-related rewards on the way, an auxiliary prediction of the hidden state |
+| **shaping large and varying with play** | the shaping, not the outcome, drives learning | the reward breakdown, by shaper and in won and lost games; then lower its weights, or potentials that are 0 where a stretch of play ends (per night) |
+| **a change looks promising** | it may help, or it may be noise | the match probe on networks that exist, before a generation is spent on it |
+| **play drifts from what the warm-up taught** | a run may have forgotten a teacher's lesson | the agreement probe against the teacher, the start network against the end |
 | **per-game habits drift, evaluations flat** | the policy explores strategies none of which wins more against these opponents | often fine; check the habit against its opponents' mixes in the standings |
 | **exploiters gain, mains don't** | learning works from a weaker start; the mains are at a ceiling for their inputs and signal | the information the network gets (observations, auxiliary predictions), the network's shape |
 | **a population's mains rate level for generations, its opponents improve** | possibly its opponents' gains (ratings are relative) | read both populations' standings and `payoff.png` before concluding |

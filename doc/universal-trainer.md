@@ -116,10 +116,9 @@ One turn of the loop is one unit of training: a warm-up round or a generation. T
 **Trainer.** A glorified trainer: it runs a warm-up round or a generation of a league, as told, and stops. It judges nothing: not whether a warm-up is good enough, not whether a population has stalled. Where and how it runs (one CPU, one machine, a cluster of GPUs) is hidden behind one interface.
 
 **Evaluator: the core of the feedback loop.** Every decision rests on whether a player got better.
-- **Better than whom:** after a generation, each population's incumbent (its current best, the deployment pick) against each candidate the generation made; after a warm-up round, the round's copy against the previous round's.
-- **On what:** each population's fixed opponents, which never change, so strength sits on one scale across generations; then the incumbent and the league's current Nash mix.
-- **The score and the rule:** the worst case over those opponents; a candidate replaces the incumbent when its score is higher by more than two standard errors, on the same opponents and seeds.
-- **Efficiently:** games are played until the answer is clear, by a sequential test (SPRT), so a clear answer costs few games.
+- **Better than whom:** after a generation, each population's new main (the candidate) against the best earlier main, the one with the highest worst case (the deployment pick's rule: the incumbent); after a warm-up round, the round's copy against the previous round's, by their agreement with the teacher on held-out decisions.
+- **On what:** each population's fixed opponents, which never change, so strength sits on one scale across generations. Both players play the same games: the same opponents, seats and seeds.
+- **Until the signal is clear, with a cap** (the match probe's paired test, doc/diagnostics.md): a batch at a time (40 games each by default), it stops once the difference is beyond two standard errors either way (better or worse), or once the noise is below a margin (5 points) with no difference beyond it (level), or at the cap (400 games each: level, no difference worth finding). A clear answer costs few games; only close calls cost many, and never more than the cap. The batch, margin, cap and workers are the study's config keys.
 
 **Diagnostician.** The run diagnostics and the probes, read as [Reading a league](diagnostics.md) explains, into plain findings for the crew.
 
@@ -678,18 +677,18 @@ What the components use, designed up front; a tool maker that writes new measure
 | Trainer | run a warm-up round or a generation of a league | built for one machine (`LocalTrainer`: the league's own command, detached, polled by its exit file) |
 | Matches and showdown | how do these players do against each other | built, for both kinds of game |
 | Fixed-opponent rating | how strong is a population's player on a scale that never moves | built (the summary's fixed pool; the evaluator's worst case) |
-| Sequential evaluation | is this candidate better than the incumbent, in as few games as possible | to build: the evaluator reads the league's own matches for now |
+| Paired test (the match probe) | is this candidate better than the incumbent, in as few games as possible, never more than a cap | built: the evaluator, and `python -m whitechapel.train.diagnostics.match_probe` |
 | Run diagnostics | did a run move its policy, how, and did its critic know anything | built |
-| Critic probe | is the outcome predictable from a position at all | to build |
+| The probes | the diagnostician's and the crew's questions: is it learning, can a position predict the outcome, does a change help, what did a network learn or forget, what does each reward pay | built (doc/diagnostics.md, "The probes"); custom probes the crew makes are recorded for the framework to take in |
 | Network selection | which network shape learns best on equal experience | built, for both kinds of game |
 | Shaping check | does a reward change keep the shaping rules | built: the gate asks for a test with every reward change, and the tests hold the rules |
-| Consultant queries | standings, summary, runs, warm-up rounds, ledger | built (`python -m whitechapel.research.consultant <query>`) |
+| Consultant queries | standings, summary, runs, warm-up rounds, ledger, custom probes | built (`python -m whitechapel.research.consultant <query>`) |
 
 ### What is built
 
-Symmetric games (seats and populations through the framework, Connect Four as the test game), warm-up rounds saved to disk and run one at a time, the study store, the orchestrator, and every component in its first form: the local trainer and the applier, the evaluator over the league's records, the consultant, the diagnostician, the crew (one Claude Code agent with its instructions), the gate, the reporter, and the human's commands. Every component has tests with the others stood in for; the orchestrator's run a whole turn with fakes.
+Symmetric games (seats and populations through the framework, Connect Four as the test game), warm-up rounds saved to disk and run one at a time, the study store, the orchestrator, and every component in its first form: the local trainer and the applier, the evaluator (its paired test until the signal is clear, with a cap), the probes, the consultant, the diagnostician, the crew (one Claude Code agent with its instructions), the gate, the reporter, and the human's commands. Every component has tests with the others stood in for; the orchestrator's run a whole turn with fakes.
 
-Not yet: the sequential evaluation, the critic probe as a command, population-based training, a cluster backend, the tool maker.
+Not yet, by design: a cluster backend (the trainer's interface leaves room for one) and the tool maker (the crew's custom probes, recorded, show which tools the framework still lacks).
 
 ### Running it (agreed)
 

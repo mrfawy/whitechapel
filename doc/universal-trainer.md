@@ -367,6 +367,62 @@ The framework is built around two different sides: the `Game` protocol declares 
 - **A checkpoint** records its population and may play any of its seats.
 - **Draws are in scope:** a game may end with no winner, counted as half a win in every rate.
 
+**The file tree (agreed).** `+` new, `~` changed, `→` renamed; about 80 files change:
+
+```
+core
++  population.py                     Population, populationsOf(game)
+~  game.py                           + symmetric
+~  episode_end.py                    winner: Side | None (a draw)
+   side.py, policy_registry.py       unchanged: seats, and bots per seat (a symmetric game registers each bot for both)
+
+agents (3)
+~  checkpoint.py                     records its population, not its side
+~  trained_policy.py, make_policy.py play any seat of the checkpoint's population
+
+train: the learner (~10)
+~  single_agent_env.py               the seat alternates per episode; the opponent made for the other seat
+~  train_config.py, train.py         --population instead of --side
+~  envs.py, policy_mix.py, parallel_runs.py, learner.py, run_outputs.py, ppo_options.py
+~  tally.py, win_record.py, evaluation_tracker.py      draws count half
+
+train: matches (4)
+~  matches/matches.py, matches/match_job.py           a symmetric pair plays both seat orders, seeds paired
+~  showdown.py                       one pick per population
+~  diagnostics/run_probe.py
+
+train: league (~30)
+→  population.py → roster.py         Roster: the league's players and the equilibrium over them
+~  models/player.py, best_response.py, benchmark_match.py, generation.py   keyed by population
+→  side_equilibrium.py → population_equilibrium.py
+→  league_side.py → league_population.py             [player.<seat>] or [player] tables
+→  ../side_roles.py → ../population_roles.py
+~  match_totals.py                   a player's wins over every seat it played
+~  ../nash.py, meta_game.py, equilibrium.py          square table for a symmetric population
+~  league.py, learner_slot.py, matchmaker.py, opponent_mix.py, player_records.py,
+   generation_records.py, deployment.py, standings.py, progress.py, progress_plots.py,
+   league_curves.py, diagnostics.py, league_config.py, __main__.py
+~  config/league.toml                [player.jack], [player.police], [player.police.ppo], ...
+
+train: warm-up and imitation (~13)
+~  curriculum/*, imitation/*         a symmetric teacher is recorded from both seats into one dataset
+
+train: network selection (~10)
+~  network_select/*                  one candidate set and a square table for a symmetric population
+→  side_table.py → population_table.py
+
+toy: Connect Four, the symmetric test game (draws included)
++  connect_four/connect_four_game.py, connect_four_env.py, connect_four_board.py,
+   connect_four_graph.py (the 7×6 grid as a graph), bots (random; greedy: win if it can, block if it must)
+                                     registered as "connect_four"; the asymmetric toy game stays
+
+env (Whitechapel)
+~  rl/whitechapel_game.py            symmetric = False; nothing else: its sides are its seats
+
+docs
+~  doc/rl-review.md, doc/training-manual.md, doc/imitation-learning.md, doc/diagnostics.md
+```
+
 - **Built first,** because the research loop's evaluator, consultant and applier read the league: built on populations once, not on sides and again on populations.
 - **The design is not bent to fit old leagues.** A league started before the change isn't resumed: what carries over is its networks, whose checkpoints a new league imports as it imports any earlier network. A game's own code doesn't change: its sides are its seats.
 
@@ -571,7 +627,7 @@ What the components use, designed up front; a tool maker that writes new measure
 
 ### Build order, in vertical slices
 
-1. Symmetric games: seats and populations in the framework, with a small symmetric game for the tests.
+1. Symmetric games: seats and populations in the framework, Connect Four as the symmetric test game.
 2. The study store and the orchestrator, with fakes for every component: the loop runs end to end on the toy game.
 3. The trainer (remote, for now) and the applier, the warm-up run round by round.
 4. The evaluator: incumbent against candidate on each population's fixed opponents, with the sequential test.

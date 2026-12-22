@@ -152,7 +152,7 @@ player: what each reward term paid a game, by how the game ended (40 games); the
 
 ### Custom probes
 
-When none of these answers a question, the research loop's crew writes its own: a script under `probes/<name>.py` on the research branch, run, and reported with its decision (its name, path, commit, the question it answers and what it found). The study records it (the consultant's `probes` query lists them) and the unit's note shows it, so the framework can take in the probes that keep proving useful and this set grows from what was needed.
+When none of these answers a question, the research loop's crew writes its own: a script in the study's probes folder (`training/research/<study>/probes/`, outside git, so the loop's reset of the research branch never loses it), run, and reported with its decision (its name, its file, the question it answers and what it found). The study records it (the consultant's `probes` query lists them) and the unit's note shows it, so the framework can take in the probes that keep proving useful and this set grows from what was needed.
 
 ## From readings to levers
 

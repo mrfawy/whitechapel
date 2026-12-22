@@ -42,7 +42,7 @@ class NoteReporter:
         if not made:
             return []
         return ["", f"Custom probes made ({len(made)}): the framework may take them in"] + [
-            f"  {p.name} ({p.path} at {p.commit[:8]}): {p.question}\n      found: {p.finding}" for p in made
+            f"  {p.name} ({p.path}): {p.question}\n      found: {p.finding}" for p in made
         ]
 
     def _tried(self) -> str:

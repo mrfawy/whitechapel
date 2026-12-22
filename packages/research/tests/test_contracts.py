@@ -47,7 +47,7 @@ def test_a_decision_that_breaks_the_contract_says_so():
 
 
 def test_a_decisions_custom_probes_read_back_the_same():
-    probe = CustomProbe("p", "probes/p.py", "abc", "q?", "f")
+    probe = CustomProbe("p", "probes/p.py", "q?", "f")
     decision = Decision(Trend.learning, None, None, (), (probe,))
     assert codec.decisionOf(codec.decisionPayload(decision)).probes == (probe,)
 

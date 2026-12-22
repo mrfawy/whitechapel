@@ -40,6 +40,7 @@ class AgentCrew:
                 "the harness (never change these)": "\n".join(self.config.harness),
                 "the league's fixed keys (never change them)": ", ".join(self.config.fixedKeys),
                 "your branch": self.config.branch,
+                "your probes folder (outside git: a custom probe goes here)": str(self.config.folder / "probes"),
             },
             (
                 f"{CONSULTANT} standings | summary | runs | warmup | ledger | probes  (the league and the ledger)",

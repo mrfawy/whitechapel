@@ -176,7 +176,7 @@ def test_a_restarted_orchestrator_goes_on_where_the_last_one_stopped(store, tmp_
 
 def test_the_crews_custom_probes_are_recorded_and_noted(store, tmp_path):
     parts = Parts.made(tmp_path)
-    probe = CustomProbe("night-ends", "probes/night_ends.py", "abc123", "how do nights end?", "Jack home in 9 of 10")
+    probe = CustomProbe("night-ends", "probes/night_ends.py", "how do nights end?", "Jack home in 9 of 10")
     parts.crew.decisions = [Decision(Trend.learning, SECOND, None, (), (probe,))]
     loop(store, parts).run(steps=4)
     [made] = store.probes()

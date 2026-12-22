@@ -16,6 +16,5 @@ class ProbeRecord(Base):
     madeAfter: Mapped[str]  # the unit's label
     name: Mapped[str]
     path: Mapped[str]
-    commit: Mapped[str]
     question: Mapped[str]
     finding: Mapped[str]

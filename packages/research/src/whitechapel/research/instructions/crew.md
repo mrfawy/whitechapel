@@ -38,7 +38,7 @@ Use them when a question calls for them, not by routine: each costs time on the 
 | `agreement_probe` | what did a network learn or forget, by kind of decision, against a reference player? | a population's play drifts, or a teacher's lesson may be lost |
 | `reward_breakdown` | what each reward term pays, in won and lost games | before and after any reward change; when shaping may pay for the wrong thing |
 
-**A custom probe:** when none of these answers your question, write one: a script under `probes/<name>.py` on your branch (outside the harness), run it, and report it in your answer's `probes` list (its name, path, commit, the question it answers, what it found). It is recorded and noted for the human, so the framework can take in the probes that keep proving useful.
+**A custom probe:** when none of these answers your question, write one: a script in your probes folder (the study's, outside git, given in your inputs; not on your branch, which the loop resets to what runs), run it, and report it in your answer's `probes` list (its name, its file, the question it answers, what it found). It is recorded and noted for the human, so the framework can take in the probes that keep proving useful.
 
 ## Ideas worth knowing (hints, not limits)
 
@@ -58,7 +58,7 @@ One JSON object:
   "change": {"commit": "<full hash on your branch>", "hypothesis": "<what you think and why>",
              "expects": "<the readings that would show it worked>", "judgedAfter": <units>} | null,
   "questions": [{"text": "<for the human>", "default": "<what you do without an answer>"}],
-  "probes": [{"name": "<name>", "path": "probes/<name>.py", "commit": "<hash>", "question": "<what it asks>",
+  "probes": [{"name": "<name>", "path": "<its file in your probes folder>", "question": "<what it asks>",
               "finding": "<what it found>"}],
   "settled": [{"commit": "<a change on the ledger>", "status": "kept" | "discarded",
                "why": "<the verdicts, trend and probes it rests on>"}]

@@ -93,6 +93,7 @@ Every change is a git commit on the study's own branch (`research/<study>`), so 
 Mostly nothing. When you want to look in:
 - **The notes:** `training/research/<study>/notes/`, one per generation, e.g. `fast5-generation-7.txt`: the verdicts, the decision (with the crew's reasons for keeping or dropping changes), what's waiting for you, and the changes tried so far.
 - **The status:** `make remote-research-status` shows the last shift's messages, the questions waiting for you, and the ledger.
+- **Custom probes:** when the crew needs a measurement the framework lacks, it writes a script in `training/research/<study>/probes/` and the note lists it with what it found. The ones that keep proving useful are worth adding to the framework.
 - **A question:** the crew asks only what only you can give (a bigger budget, new hardware, a change to the harness), and carries on with a default meanwhile. Answer with `make remote-research-answer QUESTION=<id> TEXT="..."`.
 - **Steering:** edit the crew's instructions (`packages/research/src/whitechapel/research/instructions/crew.md`), for example "try network shapes before rewards". They hint; they don't limit.
 

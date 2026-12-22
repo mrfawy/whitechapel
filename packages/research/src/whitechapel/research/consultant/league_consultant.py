@@ -80,7 +80,7 @@ class LeagueConsultant:
 
 
 def _probeLine(p: ProbeRecord) -> str:
-    return f"{p.name} ({p.path} at {p.commit[:8]}, after {p.madeAfter}): {p.question}; found: {p.finding}"
+    return f"{p.name} ({p.path}, after {p.madeAfter}): {p.question}; found: {p.finding}"
 
 
 def _roundLine(population: str, r: RoundRecord) -> str:

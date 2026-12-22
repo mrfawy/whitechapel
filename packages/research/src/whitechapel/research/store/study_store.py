@@ -126,7 +126,7 @@ class StudyStore:
         """The custom probes the crew made after `madeAfter`."""
         for p in probes:
             self.session.add(
-                ProbeRecord(madeAfter=madeAfter.label, name=p.name, path=p.path, commit=p.commit,
+                ProbeRecord(madeAfter=madeAfter.label, name=p.name, path=p.path,
                             question=p.question, finding=p.finding)
             )  # fmt: skip
         self.session.commit()

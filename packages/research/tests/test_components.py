@@ -164,7 +164,7 @@ def test_the_note_says_what_a_person_reads_after_a_unit(tmp_path):
     study = ResearchConfig(study="s")
     with StudyStore(tmp_path / "s.sqlite") as store:
         store.post(MessageKind.verdict, "evaluator", GENERATION, codec.verdictsPayload(briefing().verdicts))
-        probe = CustomProbe("night-ends", "probes/night_ends.py", "abc12345", "how do nights end?", "home 9 in 10")
+        probe = CustomProbe("night-ends", "probes/night_ends.py", "how do nights end?", "home 9 in 10")
         dropped = SettledChange("c1", "discarded", "level for two generations, as before it")
         decision = Decision(Trend.learning, Unit("l1", UnitKind.generation, 2), None, (), (probe,), (dropped,))
         store.post(MessageKind.decision, "crew", GENERATION, codec.decisionPayload(decision))
@@ -173,7 +173,7 @@ def test_the_note_says_what_a_person_reads_after_a_unit(tmp_path):
         text = note.note(GENERATION).read_text()
     assert "l1 generation 1 done" in text and "p: 50%" in text and "next:     l1 generation 2" in text
     assert "Waiting for you (0)" in text and "Ideas tried: 0" in text
-    assert "Custom probes made (1)" in text and "night-ends (probes/night_ends.py at abc12345)" in text
+    assert "Custom probes made (1)" in text and "night-ends (probes/night_ends.py)" in text
     assert "discarded: c1, because level for two generations, as before it" in text
 
 

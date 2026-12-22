@@ -71,14 +71,14 @@ So three things are new for a person: **the decision** (what was seen, what chan
 
 ### The workflow
 
-One turn of the loop is one unit of training: a warm-up round or a generation. The components talk through a channel rather than calling each other, so each acts when something it needs arrives.
+One turn of the loop is one unit of training: a warm-up round or a generation. The orchestrator calls each component in turn and records what it returns on the channel; components never call each other or watch the channel (the consultant aside, which the LLM components ask while they work).
 
 ```
  ┌──────────────────────────────────── the channel ────────────────────────────────────┐
  │ lifecycle events · verdicts · diagnoses · decisions and tasks · applied changes ·   │
  │ questions and answers                                                               │
  └─────────────────────────────────────────────────────────────────────────────────────┘
-     ▲ every component posts to it and reads from it; none calls another
+     ▲ the orchestrator writes each component's result to it; it is the record and the resume point
 
  Trainer ──► Evaluator ──► Diagnostician ──► Hypothesis crew ──┬─► Option applier ───────────────┐
    ▲  │                        │                 │            └─► Reward shaper ─► Shaper verifier ┤
@@ -140,7 +140,7 @@ What makes an experiment efficient, in order: a probe before a run; one change a
 
 **The orchestrator and the semi-fixed flow (agreed).** The order of a turn's steps is fixed; what a decision asks for is not.
 - **The skeleton, every unit of training:** unit done → evaluate and diagnose, side by side → decide → prepare the decision's tasks → run the next unit → the note.
-- **The orchestrator** is fixed code, a state machine: it posts the request for each step and moves on when its answer arrives on the channel. It decides nothing itself. Its state is in the study store, so after a crash it resumes where it was.
+- **The orchestrator** is fixed code, a state machine: it calls each step's component, records its result on the channel, and moves on. It decides nothing itself. Its state is in the study store, so after a crash it resumes where it was.
 - **Every step has a time limit and a safe default** (the crew silent past its limit: the next generation unchanged, or during a warm-up the next round up to its maximum), so the trainer is never left idle.
 - **The decision names the next unit and lists its typed tasks.** Options always go to the option applier, which also runs the next unit; the orchestrator routes every other task by its kind to the **builder and verifier pair** registered for it:
 
@@ -156,7 +156,7 @@ What makes an experiment efficient, in order: a probe before a run; one change a
 - **For example, a new network family:** the crew's tasks are "new network family" and "use it for side A"; the builder writes it, the verifier accepts it, network selection compares it with the current shape on equal experience, and if it holds, the crew sets side A's network to it and runs warm-up rounds for side A before the next generation.
 
 **The study store (agreed).** A **study** is the whole research effort on one game, across every league it starts or branches. It has a store of its own, a database through the ORM, holding what the components share:
-- **the channel:** an append-only log of typed messages, every component's posts;
+- **the channel:** an append-only log of typed messages, each component's results as the orchestrator recorded them;
 - **the ledger:** one record per decision: hypothesis, change, commit, readings expected and obtained, verdict, compute spent, whether provisional. Read before every decision, it stops the system repeating itself and lets a new session take over.
 
 Each component keeps its own working state. The league's database stays as it is, read only through the consultant: a study outlives any one league, and the league knows nothing about the research around it.
@@ -340,6 +340,93 @@ No pair is registered for a family that doesn't exist yet, so the crew asks inst
   "hypothesis": "", "tasks": [], "questions": []}}
 ```
 The orchestrator posts the safe default, so the trainer never waits, and the note says the decision was the default.
+
+## 3. Program design (being agreed)
+
+### Pull, with one caller (agreed)
+
+- **The orchestrator is the only caller and the only writer.** It calls each component through its interface; the component returns a typed result; the orchestrator writes it to the channel as a message `from` that component. Nothing subscribes to the channel: the orchestrator's loop is the only thing that moves.
+- **Every call has a deadline:** the orchestrator runs it with the step's time limit (an LLM component is a subprocess with a timeout); past it, the safe default.
+- **The trainer is polled:** `start()` returns once the unit runs; the orchestrator calls `status()` every few minutes (a config key) until it is done or failed. A remote trainer or a cluster needs no way to call back.
+- **The human is polled too:** answers go into the store by a command (`make research-answer`); the crew finds them in its briefing at its next decision; a stopped line polls the store for them.
+- **The consultant is the exception:** the LLM components ask it while they work, as a command they may run; it only reads.
+
+### The control flow (agreed)
+
+`+` new code, `~` a change to existing code:
+
+```
++ python -m whitechapel.research --study <name>
++ Orchestrator.run()
++   loop:
++     turn = Turn.of(store.latestUnit())                    # where we are, from the last messages
++     turn.next:
++       "await"  → trainer.status(unit) every few minutes until done or failed
++                   → store.post(trainingDone)
++       "assess" → in parallel:
++                   evaluator.evaluate(unit)      → store.post(verdict)
++                   diagnostician.diagnose(unit)  → store.post(diagnosis)
++       "decide" → crew.decide(briefing)                    # JSON checked against the contract
++                   → store.post(decision), store.addLedgerEntry(), store.addQuestions()
++       "build"  → PAIRS[task.kind]:
++                   builder.build(task)     → change (a commit on a branch)
++                   verifier.verify(change) → store.post(taskDone)
++       "apply"  → optionApplier.apply(decision, commits)
++                   → trainer.start(next unit, options, commits)
++                   → trainer.recordedSettings(next unit) == options → store.post(applied)
++       "report" → reporter.note(unit)                       # the note, beside the framework's reports
++       "stopped"→ poll the store for an answer or a new decision
+
++ RemoteTrainer (for now): make remote-push, remote-setup, remote-league
+~   league: --generations already stops after N; the applier passes done + 1
+~   warm-up: + run up to round k, then stop
+```
+
+**Failures (agreed):**
+
+| Failure | Handling |
+|---|---|
+| a component's answer breaks the contract (an LLM's JSON doesn't parse, a field is missing) | asked once more, with the error; then the safe default, and the note says so |
+| a step runs past its time limit | the safe default |
+| a verifier rejects | back to the crew with the reason |
+| the trainer or its machine fails (a crash, ssh down) | stop: a question to the human with the error, and wait; training can't go on |
+| a bug in the orchestrator | fail fast: it crashes, and resumes from the store when restarted |
+
+### The interfaces (agreed)
+
+All results are frozen dataclasses.
+
+```python
+class Trainer(Protocol):
+    def start(self, unit: Unit, options: Options, commits: list[str]) -> None   # returns once running
+    def status(self, unit: Unit) -> TrainerStatus                               # running | done | failed(reason)
+    def recordedSettings(self, unit: Unit) -> Options | None                    # None until its first run logs them
+
+class Evaluator(Protocol):
+    def evaluate(self, unit: Unit) -> list[Verdict]                              # one per side
+
+class Diagnostician(Protocol):
+    def diagnose(self, unit: Unit) -> Diagnosis
+
+class Crew(Protocol):
+    def decide(self, briefing: Briefing) -> Decision
+    # Briefing: the unit, its verdicts and diagnosis, the ledger, the answers, the failure to redo (or None)
+
+class Builder(Protocol):
+    def build(self, task: Task) -> Change                                        # a commit on a branch, with its tests
+
+class Verifier(Protocol):
+    def verify(self, change: Change) -> TaskResult                               # accepted, or the rule broken
+
+class OptionApplier(Protocol):
+    def apply(self, decision: Decision, commits: list[str]) -> Applied           # starts the next unit, confirms its settings
+
+class Reporter(Protocol):
+    def note(self, unit: Unit) -> Path
+
+class Consultant(Protocol):                                                      # asked by the LLM components while they work
+    def ask(self, question: str) -> str
+```
 
 ### The tool kit
 

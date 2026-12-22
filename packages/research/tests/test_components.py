@@ -18,6 +18,7 @@ from whitechapel.research.applier.league_applier import LeagueApplier
 from whitechapel.research.contracts import codec
 from whitechapel.research.contracts.briefing import Briefing
 from whitechapel.research.contracts.change import Change
+from whitechapel.research.contracts.custom_probe import CustomProbe
 from whitechapel.research.contracts.decision import Decision
 from whitechapel.research.contracts.diagnosis import Diagnosis
 from whitechapel.research.contracts.message_kind import MessageKind
@@ -149,12 +150,15 @@ def test_the_note_says_what_a_person_reads_after_a_unit(tmp_path):
     with StudyStore(tmp_path / "s.sqlite") as store:
         store.post(MessageKind.verdict, "evaluator", GENERATION, codec.verdictsPayload(briefing().verdicts))
         store.post(MessageKind.diagnosis, "diagnostician", GENERATION, codec.diagnosisPayload(Diagnosis(("f",), None)))
-        decision = Decision(Trend.learning, Unit("l1", UnitKind.generation, 2), None, ())
+        probe = CustomProbe("night-ends", "probes/night_ends.py", "abc12345", "how do nights end?", "home 9 in 10")
+        decision = Decision(Trend.learning, Unit("l1", UnitKind.generation, 2), None, (), (probe,))
         store.post(MessageKind.decision, "crew", GENERATION, codec.decisionPayload(decision))
+        store.recordProbes(GENERATION, decision.probes)
         note = NoteReporter(ResearchConfig(**study.__dict__), store)
         text = note.note(GENERATION).read_text()
     assert "l1 generation 1 done" in text and "p: 50%" in text and "next:     l1 generation 2" in text
     assert "Waiting for you (0)" in text and "Ideas tried: 0" in text
+    assert "Custom probes made (1)" in text and "night-ends (probes/night_ends.py at abc12345)" in text
 
 
 def test_setup_makes_the_branch_and_both_working_copies_seeing_the_training_folder(tmp_path, monkeypatch):

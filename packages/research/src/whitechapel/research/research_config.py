@@ -49,6 +49,12 @@ class ResearchConfig:
     gateMinutes: float = option(default=90.0, helpText="how long the gate's commands may take")
     agentCommand: str = option(default="claude", helpText="the agents' command line (a model with tool use)")
     diagnosisWorkers: int = option(default=4, helpText="worker processes for the runs' diagnoses")
+    evaluationBatch: int = option(default=40, helpText="games each player plays a batch of the evaluation")
+    evaluationMargin: float = option(
+        default=0.05, helpText="the evaluation calls it level once its noise is below this, with no difference beyond"
+    )
+    evaluationMaxPairs: int = option(default=400, helpText="the most games each player plays in an evaluation")
+    evaluationWorkers: int = option(default=4, helpText="worker processes for the evaluation's games")
 
     @property
     def folder(self) -> Path:

@@ -14,6 +14,8 @@ from whitechapel.research.research_config import ResearchConfig
 INSTRUCTIONS = Path(__file__).parents[1] / "instructions" / "crew.md"
 MINUTES = 60.0  # seconds in a minute
 CONSULTANT = "uv run --all-packages python -m whitechapel.research.consultant"
+PROBE = "uv run --all-packages python -m whitechapel.train.diagnostics"
+PROBES = ("match_probe", "critic_probe", "agreement_probe", "reward_breakdown")
 
 
 @dataclass(frozen=True)
@@ -39,7 +41,8 @@ class AgentCrew:
                 "your branch": self.config.branch,
             },
             (
-                f"{CONSULTANT} standings | summary | runs | warmup | ledger  (the league and the ledger)",
+                f"{CONSULTANT} standings | summary | runs | warmup | ledger | probes  (the league and the ledger)",
+                *(f"{PROBE}.{probe} --help  (then run it)" for probe in PROBES),
                 "git (commit your change on your branch; one commit per decision)",
                 "make lint, make test-fast (the gate runs them too)",
                 "anything else in your working copy",

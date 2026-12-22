@@ -100,6 +100,7 @@ class Orchestrator:
         if decision.change is not None:
             self.store.addChange(unit, decision.change, provisional=bool(decision.questions))
         self.store.ask(unit, decision.questions)
+        self.store.recordProbes(unit, decision.probes)
 
     def _gate(self, unit: Unit) -> None:
         decision = self._lastDecision(unit)

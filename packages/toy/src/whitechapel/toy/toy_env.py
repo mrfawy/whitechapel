@@ -35,6 +35,7 @@ TRAIL = "trail"  # the optional part: the runner's last nodes
 TRAIL_LENGTH = 3
 FEATURES = len(CellFeature)
 CATCH = "catch"  # the share of games the chaser ends by landing on the runner
+RUNNER_DISTANCE = "runnerDistance"  # the runner's shaping, as its potential's part and its weight are named
 
 
 class ToyEnv(TurnBasedEnv[ToySide]):
@@ -129,6 +130,10 @@ class ToyEnv(TurnBasedEnv[ToySide]):
             return 0.0
         distance = DISTANCES[self.positions[ToySide.runner]][self.home]
         return -self.rewardConfig.runnerDistance * distance / LONGEST
+
+    def potentialParts(self, side: ToySide) -> dict[str, float]:
+        """The runner's one shaper, named after its weight; the chaser has none."""
+        return {} if side == ToySide.chaser else {RUNNER_DISTANCE: self.potential(side)}
 
     # ---------- the optional part ----------
 

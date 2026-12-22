@@ -152,6 +152,20 @@ def test_a_sides_potential_sums_only_its_own_shapers(graphFacade):
     assert potentials.readsBelief and not Potentials([jack, police]).readsBelief
 
 
+def test_a_sides_potential_parts_name_its_shapers_and_add_up_to_its_potential():
+    env = WhitechapelEnv(episode=Episode.night)
+    named: dict[Side, set[str]] = {Side.jack: set(), Side.police: set()}
+
+    def checkParts(side: Side) -> None:
+        parts = env.potentialParts(side)
+        assert sum(parts.values()) == pytest.approx(env.potential(side))
+        named[side] |= set(parts)
+
+    playRandomly(env, seed=5, onDecision=checkParts)
+    assert named[Side.jack] == {"jackDistance"}  # each shaper is named after its weight in the reward config
+    assert named[Side.police] == {"policeDistance", "policeRoute", "policeLocation", "policeHideout"}
+
+
 def test_the_env_uses_the_shapers_it_is_given(graphFacade):
     env = WhitechapelEnv(shapers=[PoliceJackDistance(2.0, graphFacade)])
     env.reset(seed=1)

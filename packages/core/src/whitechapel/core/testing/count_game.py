@@ -1,29 +1,11 @@
-from dataclasses import dataclass
-from enum import Enum
 from typing import Any
 
 import numpy as np
 
 from whitechapel.core.episode_end import EpisodeEnd
-from whitechapel.core.side import Side
+from whitechapel.core.testing.count_rewards import CountRewards
+from whitechapel.core.testing.count_side import CountSide
 from whitechapel.core.turn_based_env import TurnBasedEnv
-
-
-class CountSide(str, Enum):
-    first = "first"
-    second = "second"
-
-    @property
-    def opponent(self) -> "CountSide":
-        return CountSide.second if self == CountSide.first else CountSide.first
-
-
-@dataclass(frozen=True)
-class CountRewards:
-    outcome: float = 1.0
-
-    def gamma(self, side: Side) -> float:
-        return 1.0
 
 
 class CountGame(TurnBasedEnv[CountSide]):

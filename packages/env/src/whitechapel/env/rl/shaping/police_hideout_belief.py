@@ -11,6 +11,7 @@ class PoliceHideoutBelief(Shaper):
     evidence that narrows the hideout belief."""
 
     side = Side.police
+    name = "policeHideout"
     readsBelief = True
 
     def __init__(self, weight: float, eps: float):

@@ -7,6 +7,7 @@ from typing import Any
 
 from whitechapel.research.contracts.briefing import Briefing
 from whitechapel.research.contracts.change import Change
+from whitechapel.research.contracts.custom_probe import CustomProbe
 from whitechapel.research.contracts.decision import Decision
 from whitechapel.research.contracts.diagnosis import Diagnosis
 from whitechapel.research.contracts.gate_result import GateResult
@@ -62,6 +63,7 @@ def decisionPayload(decision: Decision) -> dict[str, Any]:
             "judgedAfter": change.judgedAfter,
         },
         "questions": [{"text": q.text, "default": q.default} for q in decision.questions],
+        "probes": [asdict(probe) for probe in decision.probes],
         "default": decision.default,
     }  # fmt: skip
 
@@ -77,6 +79,7 @@ def decisionOf(payload: dict[str, Any]) -> Decision:
             str(change["commit"]), str(change["hypothesis"]), str(change["expects"]), int(change["judgedAfter"])
         ),
         questions=tuple(Question(str(q["text"]), str(q["default"])) for q in payload.get("questions", [])),
+        probes=tuple(CustomProbe(**{k: str(v) for k, v in p.items()}) for p in payload.get("probes", [])),
         default=bool(payload.get("default", False)),
     )  # fmt: skip
 

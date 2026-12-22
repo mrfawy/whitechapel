@@ -6,7 +6,7 @@ import numpy as np
 
 from whitechapel.core.game import Game
 from whitechapel.train.imitation.game_recorder import recordGame
-from whitechapel.train.imitation.recorded_game import Leaf, RecordedGame
+from whitechapel.train.imitation.recorded_game import Leaf, RecordedGame, nestedRows
 from whitechapel.train.imitation.recording_plan import RecordingPlan
 from whitechapel.train.workers import inWorkers, oneThread
 
@@ -78,13 +78,7 @@ class Demonstrations:
 
     def observations(self, rows: np.ndarray) -> dict:
         """The nested observations of these rows, as float32 arrays (a batch)."""
-        nested: dict = {}
-        for leaf, array in self.leaves.items():
-            node = nested
-            for key in leaf[:-1]:
-                node = node.setdefault(key, {})
-            node[leaf[-1]] = array[rows].astype(np.float32)
-        return nested
+        return nestedRows(self.leaves, rows)
 
     def save(self, path: Path) -> None:
         """The recording in one file (compressed numpy arrays), so a warm-up's

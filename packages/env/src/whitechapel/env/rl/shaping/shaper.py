@@ -15,6 +15,7 @@ class Shaper(ABC):
     Shaper and pass it to `Potentials`."""
 
     side: Side  # whose reward it shapes
+    name: str  # its part of the side's potential in reports (TurnBasedEnv.potentialParts): its weight's name
     readsBelief: bool = False  # True: needs the police belief tracker running
 
     def __init__(self, weight: float):

@@ -7,6 +7,7 @@ import pytest
 from packages.research.tests.fakes import HEAD, Parts
 from whitechapel.research.agent.agent_error import AgentError
 from whitechapel.research.contracts.change import Change
+from whitechapel.research.contracts.custom_probe import CustomProbe
 from whitechapel.research.contracts.decision import Decision
 from whitechapel.research.contracts.message_kind import MessageKind
 from whitechapel.research.contracts.question import Question
@@ -151,3 +152,12 @@ def test_a_restarted_orchestrator_goes_on_where_the_last_one_stopped(store, tmp_
     parts.crew.decisions = [carryOn()]
     loop(store, parts).run(steps=3)
     assert loop(store, parts).step() == Step.decide  # a new orchestrator, the same channel
+
+
+def test_the_crews_custom_probes_are_recorded_and_noted(store, tmp_path):
+    parts = Parts.made(tmp_path)
+    probe = CustomProbe("night-ends", "probes/night_ends.py", "abc123", "how do nights end?", "Jack home in 9 of 10")
+    parts.crew.decisions = [Decision(Trend.learning, SECOND, None, (), (probe,))]
+    loop(store, parts).run(steps=4)
+    [made] = store.probes()
+    assert (made.name, made.madeAfter, made.finding) == ("night-ends", FIRST.label, "Jack home in 9 of 10")

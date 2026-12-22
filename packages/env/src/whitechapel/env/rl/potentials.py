@@ -24,7 +24,8 @@ from whitechapel.env.rl.side import Side
 
 
 class Potentials:
-    """The shapers of both sides; `potentials(side, game)` is that side's phi."""
+    """The shapers of both sides; `potentials(side, game)` is that side's phi,
+    and `parts(side, game)` the same by shaper."""
 
     def __init__(self, shapers: Iterable[Shaper]):
         self.shapers: list[Shaper] = [s for s in shapers if s.weight]
@@ -48,3 +49,11 @@ class Potentials:
 
     def __call__(self, agent: Side, game: Engine) -> float:
         return float(sum(s(game) for s in self.shapers if s.side == agent))
+
+    def parts(self, agent: Side, game: Engine) -> dict[str, float]:
+        """The side's phi by shaper name (shapers of one name summed): its parts add up to `self(agent, game)`."""
+        parts: dict[str, float] = {}
+        for shaper in self.shapers:
+            if shaper.side == agent:
+                parts[shaper.name] = parts.get(shaper.name, 0.0) + shaper(game)
+        return parts

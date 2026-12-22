@@ -26,11 +26,29 @@ class RecordedGame:
 
     @classmethod
     def of(cls, observations: list[dict], labels: list[int], returns: list[float]) -> "RecordedGame":
-        rows: dict[Leaf, list[np.ndarray]] = {}
-        for observation in observations:
-            for leaf, array in leavesOf(observation):
-                rows.setdefault(leaf, []).append(array)
-        return cls({leaf: _float16(leaf, np.stack(arrays)) for leaf, arrays in rows.items()}, labels, returns)
+        return cls(stackedLeaves(observations), labels, returns)
+
+
+def stackedLeaves(observations: list[dict]) -> dict[Leaf, np.ndarray]:
+    """Each part of the observations (by its key path) stacked into one float16
+    array, one row per observation (RecordedGame)."""
+    rows: dict[Leaf, list[np.ndarray]] = {}
+    for observation in observations:
+        for leaf, array in leavesOf(observation):
+            rows.setdefault(leaf, []).append(array)
+    return {leaf: _float16(leaf, np.stack(arrays)) for leaf, arrays in rows.items()}
+
+
+def nestedRows(leaves: dict[Leaf, np.ndarray], rows: np.ndarray) -> dict:
+    """These rows of stacked observation parts as nested observations of
+    float32 arrays (a batch for the networks): `stackedLeaves` undone."""
+    nested: dict = {}
+    for leaf, array in leaves.items():
+        node = nested
+        for key in leaf[:-1]:
+            node = node.setdefault(key, {})
+        node[leaf[-1]] = array[rows].astype(np.float32)
+    return nested
 
 
 def leavesOf(observation: dict, path: Leaf = ()) -> Iterator[tuple[Leaf, np.ndarray]]:

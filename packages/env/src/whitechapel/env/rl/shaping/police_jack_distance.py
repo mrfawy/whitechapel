@@ -15,6 +15,7 @@ class PoliceJackDistance(Shaper):
     towards where the belief says he probably is."""
 
     side = Side.police
+    name = "policeDistance"
 
     def __init__(self, weight: float, graphFacade: GraphFacade):
         super().__init__(weight)

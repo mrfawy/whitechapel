@@ -5,7 +5,14 @@ import numpy as np
 from pettingzoo import AECEnv
 
 from whitechapel.core.episode_end import EpisodeEnd
-from whitechapel.core.observation_keys import ACTION_MASK, EPISODE_END, OBSERVATION
+from whitechapel.core.observation_keys import (
+    ACTION_MASK,
+    EPISODE_END,
+    EVENT_REWARD,
+    OBSERVATION,
+    OUTCOME_REWARD,
+    SHAPING,
+)
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
 
@@ -74,6 +81,12 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         """The side's shaping potential phi now; no shaping by default."""
         return 0.0
 
+    def potentialParts(self, side: SideT) -> dict[str, float]:
+        """The side's potential split into named parts (a game's shapers) whose
+        values add up to `potential(side)`, so a diagnosis can say what each part
+        paid (train/diagnostics/reward_breakdown.py). One part, SHAPING, by default."""
+        return {SHAPING: self.potential(side)}
+
     # ---------- the PettingZoo API, written once ----------
 
     def reset(self, seed: int | None = None, options: dict | None = None) -> None:
@@ -107,7 +120,7 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         self.infos = {s: {} for s in self.agents}
         for s, reward in self.eventRewards().items():
             self.rewards[s] += reward
-            self.infos[s]["event_reward"] = reward
+            self.infos[s][EVENT_REWARD] = reward
         if self.shapingRestarts():
             for s in self.agents:
                 self._shape(s, 0.0)  # potentials are 0 where a stretch ends, as at the end
@@ -150,7 +163,7 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         for side in self.agents:
             outcome = self.rewardSettings.outcome * _sign(side, end.winner)
             self.rewards[side] += outcome
-            self.infos[side] |= {EPISODE_END: end, "outcome_reward": outcome, **extras}
+            self.infos[side] |= {EPISODE_END: end, OUTCOME_REWARD: outcome, **extras}
             self._shape(side, 0.0)  # potentials are 0 at the end
             self.terminations[side] = True
 
@@ -159,7 +172,7 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         if side in self.lastPotential:
             shaping = potentialNow - self.lastPotential[side]
             self.rewards[side] += shaping
-            self.infos[side]["shaping"] = shaping
+            self.infos[side][SHAPING] = shaping
 
 
 def _sign(side: object, winner: object) -> float:

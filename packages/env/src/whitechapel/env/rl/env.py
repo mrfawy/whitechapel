@@ -151,6 +151,10 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
     def potential(self, side: Side) -> float:
         return self.potentials(side, self.game)
 
+    def potentialParts(self, side: Side) -> dict[str, float]:
+        """The side's potential by shaper, each named after its weight in the reward config."""
+        return self.potentials.parts(side, self.game)
+
     def eventRewards(self) -> dict[Side, float]:
         """A night that ended with Jack home: +nightOutcome to Jack, - to the
         police. Not the night the episode ends on: that one is the outcome."""

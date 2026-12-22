@@ -18,6 +18,7 @@ class PoliceRouteDistance(Shaper):
     they collect this by standing across where the belief says it probably runs."""
 
     side = Side.police
+    name = "policeRoute"
 
     def __init__(self, weight: float, graphFacade: GraphFacade):
         super().__init__(weight)

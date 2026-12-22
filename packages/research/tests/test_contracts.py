@@ -6,6 +6,7 @@ import pytest
 
 from whitechapel.research.contracts import codec
 from whitechapel.research.contracts.change import Change
+from whitechapel.research.contracts.custom_probe import CustomProbe
 from whitechapel.research.contracts.decision import Decision
 from whitechapel.research.contracts.diagnosis import Diagnosis
 from whitechapel.research.contracts.gate_result import GateResult
@@ -47,3 +48,9 @@ def test_a_decision_that_breaks_the_contract_says_so():
         codec.decisionOf({"judged": "bored", "next": None, "change": None})
     with pytest.raises(KeyError):
         codec.decisionOf({"next": None})
+
+
+def test_a_decisions_custom_probes_read_back_the_same():
+    probe = CustomProbe("p", "probes/p.py", "abc", "q?", "f")
+    decision = Decision(Trend.learning, None, None, (), (probe,))
+    assert codec.decisionOf(codec.decisionPayload(decision)).probes == (probe,)

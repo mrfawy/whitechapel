@@ -11,6 +11,7 @@ class JackHideoutDistance(Shaper):
     home is rewarded at once."""
 
     side = Side.jack
+    name = "jackDistance"
 
     def __init__(self, weight: float, graphFacade: GraphFacade):
         super().__init__(weight)

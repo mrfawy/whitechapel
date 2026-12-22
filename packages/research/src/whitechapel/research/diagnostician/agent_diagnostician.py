@@ -18,6 +18,10 @@ from whitechapel.train.league.registry import Registry
 
 INSTRUCTIONS = Path(__file__).parents[1] / "instructions" / "diagnostician.md"
 MINUTES = 60.0  # seconds in a minute
+PROBE = "uv run --all-packages python -m whitechapel.train.diagnostics"
+PROBE_COMMANDS = tuple(
+    f"{PROBE}.{probe} --help  (then run it)" for probe in ("critic_probe", "agreement_probe", "reward_breakdown")
+)
 
 
 @dataclass(frozen=True)
@@ -40,7 +44,7 @@ class AgentDiagnostician:
         job = AgentJob(
             INSTRUCTIONS,
             {"the runs' diagnoses": report.read_text(), "the league's summary": consultant.summary()},
-            (),
+            PROBE_COMMANDS,
             Path.cwd(),
             timedelta(seconds=self.config.diagnoseMinutes * MINUTES),
         )

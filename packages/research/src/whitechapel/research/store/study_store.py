@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from whitechapel.research.contracts.answer import Answer
 from whitechapel.research.contracts.change import Change
+from whitechapel.research.contracts.custom_probe import CustomProbe
 from whitechapel.research.contracts.ledger_line import LedgerLine
 from whitechapel.research.contracts.message_kind import MessageKind
 from whitechapel.research.contracts.question import Question
@@ -17,6 +18,7 @@ from whitechapel.research.store.base import Base
 from whitechapel.research.store.clock import utcNow
 from whitechapel.research.store.ledger_entry import LedgerEntry
 from whitechapel.research.store.message import Message
+from whitechapel.research.store.probe_record import ProbeRecord
 from whitechapel.research.store.question_record import QuestionRecord
 
 STATUSES = ("testing", "kept", "discarded", "crashed")  # a change on the ledger
@@ -118,6 +120,19 @@ class StudyStore:
             raise ValueError(f"no question {questionId}")
         question.answer, question.answeredAt = text, utcNow()
         self.session.commit()
+
+    def recordProbes(self, madeAfter: Unit, probes: tuple[CustomProbe, ...]) -> None:
+        """The custom probes the crew made after `madeAfter`."""
+        for p in probes:
+            self.session.add(
+                ProbeRecord(madeAfter=madeAfter.label, name=p.name, path=p.path, commit=p.commit,
+                            question=p.question, finding=p.finding)
+            )  # fmt: skip
+        self.session.commit()
+
+    def probes(self) -> list[ProbeRecord]:
+        """Every custom probe made, oldest first."""
+        return list(self.session.scalars(select(ProbeRecord).order_by(ProbeRecord.id)))
 
     def answers(self) -> list[Answer]:
         """Every answer given, oldest first."""

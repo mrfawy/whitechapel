@@ -2,7 +2,7 @@
 
     uv run --all-packages python -m whitechapel.research.consultant <query> [--config ...]
 
-Queries: standings, summary, runs, warmup, ledger."""
+Queries: standings, summary, runs, warmup, ledger, probes."""
 
 import argparse
 
@@ -15,7 +15,7 @@ from whitechapel.research.study_game import gameOf
 
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("query", help="standings, summary, runs, warmup or ledger")
+    p.add_argument("query", help="standings, summary, runs, warmup, ledger or probes")
     addOptions(p, ResearchConfig)
     args = parseWithConfig(p, argv)
     config = ResearchConfig(**optionsOf(ResearchConfig, args))

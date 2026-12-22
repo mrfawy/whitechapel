@@ -5,6 +5,7 @@ from whitechapel.core.game import Game
 from whitechapel.core.population import populationsOf
 from whitechapel.research.contracts.ledger_line import LedgerLine
 from whitechapel.research.research_config import ResearchConfig
+from whitechapel.research.store.probe_record import ProbeRecord
 from whitechapel.research.store.study_store import StudyStore
 from whitechapel.research.study_game import leagueFolder, roundsOf
 from whitechapel.train import paths
@@ -31,6 +32,7 @@ class LeagueConsultant:
             "runs": self.runs,
             "warmup": self.warmUp,
             "ledger": self.ledger,
+            "probes": self.probes,
         }
 
     def ask(self, question: str) -> str:
@@ -69,6 +71,16 @@ class LeagueConsultant:
         with StudyStore(self.config.storePath) as store:
             lines = [_ledgerLine(line) for line in store.ledger()]
         return "\n".join(lines) or "nothing tried yet"
+
+    def probes(self) -> str:
+        """The custom probes the crew made, with what each found."""
+        with StudyStore(self.config.storePath) as store:
+            lines = [_probeLine(p) for p in store.probes()]
+        return "\n".join(lines) or "no custom probe made yet"
+
+
+def _probeLine(p: ProbeRecord) -> str:
+    return f"{p.name} ({p.path} at {p.commit[:8]}, after {p.madeAfter}): {p.question}; found: {p.finding}"
 
 
 def _roundLine(population: str, r: RoundRecord) -> str:

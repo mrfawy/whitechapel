@@ -11,6 +11,7 @@ class PoliceLocationBelief(Shaper):
     evidence (clues, empty searches) that narrows the belief onto him."""
 
     side = Side.police
+    name = "policeLocation"
     readsBelief = True
 
     def __init__(self, weight: float, eps: float):

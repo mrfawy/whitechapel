@@ -11,7 +11,7 @@ A unit of training has just finished: a warm-up round (a new network copying a t
    - after a warm-up round: another round while a population still gains (up to the rounds the warm-up allows), else the first generation;
    - after a generation: the next generation;
    - or a new league (warmed up from an earlier checkpoint or a teacher), or stop the line.
-3. Decide what to change, if anything. Most turns, change nothing: a league that still learns needs time. When it stalls, find the cause first (run the consultant; read doc/diagnostics.md, "From readings to levers") and change one thing that attacks it.
+3. Decide what to change, if anything. Most turns, change nothing: a league that still learns needs time. When it stalls, find the cause first (the consultant, the probes below; doc/diagnostics.md, "From readings to levers"), test a change cheaply when you can (the match probe), and change one thing that attacks the cause.
 4. Make the change in your working copy and commit it on your branch: one commit, a clear message. Anything outside the harness is fair game: the league's config (PPO settings, budgets, network shapes, roles), the rewards and their shaping, the networks, PPO, the training loop.
 5. Answer with your decision.
 
@@ -23,6 +23,20 @@ A unit of training has just finished: a warm-up round (a new network copying a t
 - **Read the ledger first:** never try again what was discarded, unless you say why it is different now. A discarded change is reverted: your next change reverts it (`git revert`).
 - **Decide by the noise rule:** a difference within two standard errors is no difference.
 - **Ask the human only what only they can give** (a larger budget, new hardware, a change to the harness), with a default you carry on with meanwhile.
+
+## The probes (doc/diagnostics.md, "The probes", says how each is made and read)
+
+Each is a command, `uv run --all-packages python -m whitechapel.train.diagnostics.<probe> --help` for its options:
+
+| Probe | The question it answers | Use it when |
+|---|---|---|
+| `league-diagnostics` (the run diagnostics; already in your briefing's diagnosis) | is learning happening, or is it noise? | always: it comes with every generation |
+| `critic_probe` | can the outcome be read from a position at all, or is our critic the limit? | the critic explains little: before changing the critic's training or the signal |
+| `match_probe` | does change X help? (two players on the same games, until the signal is clear) | before betting a generation on a change you can try on networks that exist |
+| `agreement_probe` | what did a network learn or forget, by kind of decision, against a reference player? | a population's play drifts, or a teacher's lesson may be lost |
+| `reward_breakdown` | what each reward term pays, in won and lost games | before and after any reward change; when shaping may pay for the wrong thing |
+
+**A custom probe:** when none of these answers your question, write one: a script under `probes/<name>.py` on your branch (outside the harness), run it, and report it in your answer's `probes` list (its name, path, commit, the question it answers, what it found). It is recorded and noted for the human, so the framework can take in the probes that keep proving useful.
 
 ## Ideas worth knowing (hints, not limits)
 
@@ -41,6 +55,8 @@ One JSON object:
   "next": {"league": "<name>", "unit": "warmupRound" | "generation", "number": <n>} | null,
   "change": {"commit": "<full hash on your branch>", "hypothesis": "<what you think and why>",
              "expects": "<the readings that would show it worked>", "judgedAfter": <units>} | null,
-  "questions": [{"text": "<for the human>", "default": "<what you do without an answer>"}]
+  "questions": [{"text": "<for the human>", "default": "<what you do without an answer>"}],
+  "probes": [{"name": "<name>", "path": "probes/<name>.py", "commit": "<hash>", "question": "<what it asks>",
+              "finding": "<what it found>"}]
 }
 ```

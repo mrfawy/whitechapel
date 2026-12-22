@@ -26,7 +26,7 @@ class NoteReporter:
         lines += [_verdictLine(v) for v in codec.verdictsOf(payloads[MessageKind.verdict])]
         lines += ["", "What it found"] + [f"  {f}" for f in codec.diagnosisOf(payloads[MessageKind.diagnosis]).findings]
         lines += ["", "Decision", *_decisionLines(codec.decisionOf(payloads[MessageKind.decision]))]
-        lines += ["", *self._waiting(), "", self._tried()]
+        lines += ["", *self._waiting(), "", self._tried(), *self._probes(unit)]
         path = self.config.folder / "notes" / f"{unit.league}-{unit.kind.value}-{unit.number}.txt"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("\n".join(lines) + "\n")
@@ -36,6 +36,15 @@ class NoteReporter:
         open_ = self.store.questions(openOnly=True)
         lines = [f"Waiting for you ({len(open_)}): make research-answer QUESTION=<id> TEXT=<answer>"]
         return lines + [f"  [{q.id}] {q.text}\n      without an answer: {q.default}" for q in open_]
+
+    def _probes(self, unit: Unit) -> list[str]:
+        """The custom probes made after this unit, for the framework to consider taking in."""
+        made = [p for p in self.store.probes() if p.madeAfter == unit.label]
+        if not made:
+            return []
+        return ["", f"Custom probes made ({len(made)}): the framework may take them in"] + [
+            f"  {p.name} ({p.path} at {p.commit[:8]}): {p.question}\n      found: {p.finding}" for p in made
+        ]
 
     def _tried(self) -> str:
         ledger = self.store.ledger()

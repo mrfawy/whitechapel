@@ -5,9 +5,11 @@ from typing import Any
 
 import pytest
 
-from packages.core.tests.count_game import CountGame, CountSide
 from whitechapel.core.episode_end import EpisodeEnd
+from whitechapel.core.observation_keys import SHAPING
 from whitechapel.core.testing.bounded import steps
+from whitechapel.core.testing.count_game import CountGame
+from whitechapel.core.testing.count_side import CountSide
 
 
 def playToEnd(env: CountGame) -> tuple[dict[CountSide, list[dict]], dict[CountSide, float]]:
@@ -54,3 +56,12 @@ def test_a_draw_pays_neither_side_an_outcome():
             break
         env.step(0)
     assert env.infos[CountSide.first]["outcome_reward"] == env.infos[CountSide.second]["outcome_reward"] == 0.0
+
+
+def test_a_potential_is_one_part_unless_the_game_splits_it():
+    env = CountGame()
+    env.reset(seed=0)
+    env.step(0)
+    env.step(0)
+    assert env.potentialParts(CountSide.first) == {SHAPING: pytest.approx(env.potential(CountSide.first))}
+    assert env.potentialParts(CountSide.first)[SHAPING] == pytest.approx(0.2)

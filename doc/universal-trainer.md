@@ -206,16 +206,19 @@ Kept to what a working system needs. Messages point to the framework's reports r
 | `diagnosis` | diagnostician | `{findings, report}` | plain lines, and the path of the runs' diagnoses |
 | `decision` | crew, or the orchestrator's default | `{judged, next, change, questions}` | `judged`: `learning` or `stalled`; `next`: `{league, unit}` to run, or `null` to stop; `change`: `{commit, hypothesis, expects, judgedAfter}` or `null`; `questions`: `[{text, default}]` |
 | `gateResult` | gate | `{commit, accepted, reason}` | `reason` when rejected |
-| `applied` | applier | `{commit}` | the next unit runs at this commit, confirmed in its run's settings |
-| `answer` | human | `{question, text}` | `question`: the `Question`'s id |
+| `applied` | applier | `{commit}` | the next unit runs at this commit, confirmed in what it runs |
+| `note` | reporter | `{path}` | the unit's note, written |
+| `stopped` | orchestrator | `{reason, retry}` | the line waits for the human; with `retry`, a failed unit runs again once answered |
+
+A decision the orchestrator made (the crew silent, or its answer breaking the contract twice) carries `"default": true` and comes `from` the orchestrator. The human's answers aren't messages: they go to the question they answer.
 
 **The study store:**
 
 | Table | Columns | Meaning |
 |---|---|---|
 | `Message` | the message's fields | the channel; rows are only added |
-| `LedgerEntry` | `commit, league, unit, number, hypothesis, expects, judgedAfter, status, provisional` | one per change; `status`: `testing`, `kept`, `discarded` or `crashed`; `provisional`: it rests on a question's default |
-| `Question` | `text, default, deadline, answer` | `answer` empty until the human answers |
+| `LedgerEntry` | `commit, decidedAfter, hypothesis, expects, judgedAfter, status, provisional` | one per change; `status`: `testing`, `kept`, `discarded` or `crashed`; `provisional`: it rests on a question's default. Once its units are trained, the orchestrator keeps it if a population got better beyond noise since, and discards it otherwise; the crew reverts a discarded change |
+| `QuestionRecord` | `askedAfter, text, default, answer, answeredAt` | `answer` empty until the human answers; the crew reads every answer in its briefing |
 
 **Where the orchestrator is,** read from the latest unit's last messages:
 
@@ -227,7 +230,8 @@ Kept to what a working system needs. Messages point to the framework's reports r
 | `decision` with a change | gate |
 | `gateResult` rejected | decide again, with the reason |
 | `decision` without a change, or `gateResult` accepted | apply, and run `next` |
-| `decision` with `next` null | stop; poll for an answer or a new decision |
+| `note` | apply, and run `next`; with `next` null, stop |
+| `stopped` | poll for an answer; then run the failed unit again, or decide again |
 
 ### Examples, for whoever implements it
 
@@ -329,7 +333,6 @@ The framework is built around two different sides: the `Game` protocol declares 
 
 - **Seats stay the game's:** observations, moves and results refer to them, a match records who sat where, and a report may split a population's results by seat (the first move's advantage). The observation tells a player its seat, so one network can play each seat its own way.
 - **The config is per population:** its pool (its fixed opponents, played from every seat it holds), teacher, budgets, PPO and networks. No per-seat settings for a symmetric game: one network plays both.
-- **A seat may not share a name with a settings table** (`ppo`, `actor`, `critic`, ...); the config says so when it loads.
 - **Each population's table is complete in itself:** no shared defaults under `[player]` for an asymmetric game.
 
 **The control flow (agreed).** One new idea, `Population`, and one function that replaces `side.opponent` everywhere above the game: `population.opponents()`, the population it trains and is rated against: the other one in an asymmetric game, **itself** in a symmetric one (self-play). `+` new, `~` changed:
@@ -488,7 +491,7 @@ class Game(Protocol):
 ### Pull, with one caller (agreed)
 
 - **The orchestrator is the only caller and the only writer.** It calls each component through its interface; the component returns a typed result; the orchestrator writes it to the store. Nothing subscribes to the channel: the orchestrator's loop is the only thing that moves.
-- **Every call has a deadline:** the orchestrator runs it with the step's time limit (an agent component is a subprocess with a timeout); past it, the safe default.
+- **Every slow call has a deadline:** an agent is a subprocess with its step's time limit (past it, the safe default), and so is each of the gate's checks (past it, a rejection); the evaluator and the reporter read records and are quick.
 - **The trainer is polled:** `start()` returns once the unit runs; the orchestrator calls `status()` every few minutes (a config key) until it is done or failed.
 - **The human is polled too:** answers go into the store by a command (`make research-answer`); the crew finds them in its briefing; a stopped line polls the store for them.
 - **The consultant is the exception:** the agents ask it while they work, as a command they may run; it only reads.
@@ -556,7 +559,7 @@ class Gate(Protocol):
     def check(self, commit: str) -> GateResult                         # accepted, or the reason
 
 class Applier(Protocol):
-    def apply(self, decision: Decision) -> Applied                     # starts the next unit, confirms its commit
+    def apply(self, unit: Unit, commit: str) -> Applied                # starts the unit at the commit, confirms it
 
 class Reporter(Protocol):
     def note(self, unit: Unit) -> Path
@@ -672,35 +675,29 @@ What the components use, designed up front; a tool maker that writes new measure
 
 | Tool | The question it answers | Status |
 |---|---|---|
-| Trainer | run a warm-up round or a generation of a league, here or on a cluster | built for one machine |
-| Matches and showdown | how do these players do against each other | built |
-| Fixed-opponent rating | how strong is a population's player on a scale that never moves | partly built (the summary's fixed pool) |
-| Sequential evaluation | is this candidate better than the incumbent, in as few games as possible | to build |
+| Trainer | run a warm-up round or a generation of a league | built for one machine (`LocalTrainer`: the league's own command, detached, polled by its exit file) |
+| Matches and showdown | how do these players do against each other | built, for both kinds of game |
+| Fixed-opponent rating | how strong is a population's player on a scale that never moves | built (the summary's fixed pool; the evaluator's worst case) |
+| Sequential evaluation | is this candidate better than the incumbent, in as few games as possible | to build: the evaluator reads the league's own matches for now |
 | Run diagnostics | did a run move its policy, how, and did its critic know anything | built |
 | Critic probe | is the outcome predictable from a position at all | to build |
-| Network selection | which network shape learns best on equal experience | built |
-| Shaping check | does a reward change keep the shaping rules | partly built as tests |
-| Consultant queries | standings, mixes, curves, ratings over time | partly built |
+| Network selection | which network shape learns best on equal experience | built, for both kinds of game |
+| Shaping check | does a reward change keep the shaping rules | built: the gate asks for a test with every reward change, and the tests hold the rules |
+| Consultant queries | standings, summary, runs, warm-up rounds, ledger | built (`python -m whitechapel.research.consultant <query>`) |
 
-### Build order, in vertical slices
+### What is built
 
-1. Symmetric games: seats and populations in the framework, Connect Four as the symmetric test game.
-2. The study store and the orchestrator, with fakes for every component: the loop runs end to end on the toy game.
-3. The trainer (remote, for now) and the applier, the warm-up run round by round.
-4. The evaluator: incumbent against candidate on each population's fixed opponents, with the sequential test.
-5. The consultant's fixed queries, and the diagnostician over the run diagnostics.
-6. The crew in advice mode on a live league: it decides and commits on a branch; a person applies.
-7. The gate; then the crew applies its own changes.
-8. The reporter's note and the human's commands.
-9. The cluster backend.
-10. The tool maker.
+Symmetric games (seats and populations through the framework, Connect Four as the test game), warm-up rounds saved to disk and run one at a time, the study store, the orchestrator, and every component in its first form: the local trainer and the applier, the evaluator over the league's records, the consultant, the diagnostician, the crew (one Claude Code agent with its instructions), the gate, the reporter, and the human's commands. Every component has tests with the others stood in for; the orchestrator's run a whole turn with fakes.
+
+Not yet: the sequential evaluation, the critic probe as a command, population-based training, a cluster backend, the tool maker.
 
 ### Running it (agreed)
 
 - **The loop runs on the training machine,** next to the trainer, always on (for now srv: the trainer runs its league there directly). The agents' model command is installed and logged in there once.
 - **Each agent works in its own checkout of the research branch, unrestricted:** the gate is the check on everything it changes.
 - **The budget is the training machine, full time.** Anything beyond it (a GPU, a bigger machine) goes to the human's queue.
-- **Taking over a league:** a running league stops at a unit's end, and a new league starts on this code from the old one's best networks, imported as any earlier network; the loop drives it from its first warm-up round.
+- **Taking over a league:** a running league stops at a unit's end, and a new league starts on this code from the old one's best networks, imported as any earlier network; the loop drives it from its first unit (a warm-up round when it has a warm-up, else its first generation). fast5 takes over fast4 this way (packages/train/config/league.toml, packages/research/config/research.toml).
+- **On the training machine,** the loop has a git clone of its own beside the league's folder (`make remote-research-setup` sends this branch as a git bundle, so the machine needs no access to GitHub), its `training/` linked to the league's. The study's two working copies (the crew's, on the research branch; the trainer's, at the running unit's commit) are under `training/research/<study>/`, with its store, notes and units' logs. `make remote-research` starts the loop in tmux; `make remote-research-status` and `make remote-research-answer` are the human's side.
 - **Agents start fresh every call,** given their briefing and the ledger: the ledger, not a long-lived session, is the memory.
 
 ### Open questions

@@ -6,18 +6,18 @@ For whoever decides what to try next: rewards and shaping, network shapes, PPO's
 
 | Measurement | Command | What it answers | Made from |
 |---|---|---|---|
-| **Standings** | `make remote-status` | Who is strongest against the other side's best mix (rating), who that mix uses (weight), whose worst case is best (the deployment pick) | the league's matches |
+| **Standings** | `make remote-status` | Who is strongest against their opponents' best mix (rating), who that mix uses (weight), whose worst case is best (the deployment pick) | the league's matches |
 | **Summary and verdict** | `make remote-report`, then `training/leagues/<name>/report/summary.txt` | Are the mains improving against a fixed pool? Are the newest players better than the older ones? "Still learning" or "stalling" | the league's matches |
 | **Progress plots** | the same, `report/*.png` | The same over generations: strength against the fixed pool, the main between its pool and its benchmark, who holds the mixes, who beats whom | the league's matches |
 | **Training curves** | TensorBoard (`make tunnel`) | Inside one run, update by update: returns, entropy, the critic's loss, the run's own evaluations | the run's log |
 | **Run diagnostics** | `make remote-pull`, then `make league-diagnostics ARGS="--name <league>"` | For every finished run: did it move its policy, did it win more, how does its end network play, does its critic know anything | each run's start and end networks, replayed |
-| **Warm-up verdict** | `training/curricula/<curriculum>/<side>.txt` | Does the copy play as well as its teacher (or, for a teacher no network can match, as a fair player)? | the warm-up's evaluation games |
+| **Warm-up verdict** | `training/curricula/<curriculum>/<population>.txt` | Does the copy play as well as its teacher (or, for a teacher no network can match, as a fair player)? | the warm-up's evaluation games |
 
-The league's own measurements say **whether** a side improves. The run diagnostics say **why not**, when it doesn't: they are the ones to read before changing anything.
+The league's own measurements say **whether** a population improves. The run diagnostics say **why not**, when it doesn't: they are the ones to read before changing anything.
 
 ## For any game
 
-Every measurement here is the trainer's, and the trainer knows no game: it works per side, for whatever sides a game declares, and the examples below are Whitechapel's only because it is the game we train. What a game supplies, all through `core`'s protocols, is what it already must to be trained: its environment (`TurnBasedEnv`, which writes the winner and each side's outcome reward), and `Game.actionKind`, which names each decision's kind in the game's words for the "per game" counts. The diagnostics' tests play the toy game (`whitechapel.toy`), so they stay game-free.
+Every measurement here is the trainer's, and the trainer knows no game: it works per population, the players trained and rated together (one per side in an asymmetric game such as Whitechapel, `player.jack` and `player.police`; one for both seats in a symmetric game, `player`), and the examples below are Whitechapel's only because it is the game we train. What a game supplies, all through `core`'s protocols, is what it already must to be trained: its environment (`TurnBasedEnv`, which writes the winner, none for a draw, and each seat's outcome reward), and `Game.actionKind`, which names each decision's kind in the game's words for the "per game" counts. A draw counts as half a win in every win rate. The diagnostics' tests play the toy game (`whitechapel.toy`), so they stay game-free.
 
 ## The run diagnostics
 
@@ -25,17 +25,17 @@ Every measurement here is the trainer's, and the trainer knows no game: it works
 
 For each finished training run, the league's records give its **start network** (the checkpoint it began from) and its **end network** (the checkpoint it finished with). The diagnosis plays **20 games**:
 
-- **Only the end network plays**, sampling its moves as in training, against opponents drawn from the other side's Nash mix at the start of the run's generation (the kind of opponents it trained against).
-- **At every one of its decisions**, both networks are given the same observation, what the side sees there, and each answers with its probability for every legal move. The start network is only asked; its answer is never played.
+- **Only the end network plays**, sampling its moves as in training, from each seat its population plays in turn, against opponents drawn from its opponents' Nash mix at the start of the run's generation (the kind of opponents it trained against).
+- **At every one of its decisions**, both networks are given the same observation, what its seat sees there, and each answers with its probability for every legal move. The start network is only asked; its answer is never played.
 - **The end network's critic** is asked too: its value of the position.
-- **After each game**, every decision's return is known: everything the side was paid from that decision to the end, the outcome included.
+- **After each game**, every decision's return is known: everything the network was paid from that decision to the end, the outcome included.
 
 A police run gives about 5,600 decisions (20 games of ~280), a Jack run about 600. Each run's diagnosis is kept beside its checkpoints (`diagnosis.json`), so a run is diagnosed once; the table is `report/runs.txt`. It reads only saved files, so it can run on a copy of a league that is still training, on another machine.
 
 ### One line of the report
 
 ```
-police  main  evaluations 60% -> 59% | moved 45% (KL 1.04) | entropy 0.70 -> 0.74 | critic loss 0.168 -> 0.138
+player.police main  evaluations 60% -> 59% | moved 45% (KL 1.04) | entropy 0.70 -> 0.74 | critic loss 0.168 -> 0.138
         | returns 1.39 -> 1.35 | its games: won 55%, outcome +0.10, shaping +1.08, critic explains -2%;
         per game arrest 60.5, move 129.8, search 132.2
 ```
@@ -83,19 +83,19 @@ PPO judges each move by how much better things went than the critic expected. A 
 
 ## From readings to levers
 
-Read the patterns over several runs and both sides; one run proves little. The commonest patterns, and where each points:
+Read the patterns over several runs and every population; one run proves little. The commonest patterns, and where each points:
 
 | Pattern | Likely meaning | Levers to consider |
 |---|---|---|
 | **evaluations rise; moved moderate** | the run learns | none: let the league run; compare generations in the summary |
-| **evaluations flat; moved large (KL ~0.5+)** | the updates move the policy, but not towards winning: mostly noise the policy follows | more games per update (`collect-steps`), a lower learning rate (`[<side>.ppo]`), budgets to keep enough updates; then why the signal is noisy (next rows) |
+| **evaluations flat; moved large (KL ~0.5+)** | the updates move the policy, but not towards winning: mostly noise the policy follows | more games per update (`collect-steps`), a lower learning rate (`[<population>.ppo]`), budgets to keep enough updates; then why the signal is noisy (next rows) |
 | **evaluations flat; moved tiny (KL < ~0.02)** | the updates barely move the policy | a higher learning rate, more passes per update, a larger entropy weight |
 | **entropy falling towards 0** | the policy settles into one habit | a larger entropy weight; diverse opponents (the league's pools) |
 | **critic explains ~0** | the critic can't take the luck out of the judgement | first, is a position predictable at all? Train a fresh critic offline on recorded games: if it explains much more, the critic's training is the problem (λ, critic passes); if not, the game's outcome is hard to read from a position: more games per update, outcome-related rewards on the way, an auxiliary prediction of the hidden state |
 | **shaping large and varying with play** | the shaping, not the outcome, drives learning | lower its weights; potentials that are 0 where a stretch of play ends (per night) |
-| **per-game habits drift, evaluations flat** | the policy explores strategies none of which wins more against these opponents | often fine; check the habit against the other side's mixes in the standings |
+| **per-game habits drift, evaluations flat** | the policy explores strategies none of which wins more against these opponents | often fine; check the habit against its opponents' mixes in the standings |
 | **exploiters gain, mains don't** | learning works from a weaker start; the mains are at a ceiling for their inputs and signal | the information the network gets (observations, auxiliary predictions), the network's shape |
-| **a side's mains rate level for generations, the other side improves** | possibly the other side's gains (ratings are relative) | read both sides' standings and `payoff.png` before concluding |
+| **a population's mains rate level for generations, its opponents improve** | possibly its opponents' gains (ratings are relative) | read both populations' standings and `payoff.png` before concluding |
 
 ### The worked example: fast4
 

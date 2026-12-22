@@ -63,11 +63,11 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   4. **Each generation's summary** (`make remote-report`, `summary.txt`): the police's best of the last 3 generations against the best older player, and the verdict. Several "stalling" verdicts in a row from generation 4 on: stop the league.
   5. **Both sides together:** Jack learns too, so the police's gains can show up as Jack's ratings falling rather than the police's rising. `police_bounds.png` (the main between the heuristic and the cheater), `police_nash_mix.png` and `payoff.png` show who beats whom.
 - **`fast4` so far: the police learned once, then held.** Generation 1's police main went from 33% to 64% against fast3's Jack, the first police run that learned, and rates 55% against Jack's Nash mix, where the heuristic bot and fast3's police pick rate 40%. Generations 2 and 3's police mains held that level without adding to it (60% → 62%, 64% → 62%). Jack's generation 2 main adapted (39% → 53% against the new police). After generation 2, each side's new players held most of its Nash mix, and the equilibrium moved the police's way (Jack 45%, then 43%).
+- **`fast5`: the research loop takes over from `fast4`.** The research loop (`packages/research`; its design is [the universal trainer](universal-trainer.md), how to run it the [training manual](training-manual.md), section 9) does what a research team does, for any symmetric or asymmetric turn-based game: it trains a league one unit at a time (a warm-up round or a generation), evaluates and diagnoses each unit, and chooses the next experiment, with a person mostly off the loop. Its first study trains `fast5`, whose two populations start from `fast4`'s picks as they are, with no warm-up, and add them to their pools (`packages/train/config/league.toml`). The trainer handles symmetric games as well, where one population plays both seats and itself (section 6); Connect Four, in the toy package, is the game that tests it.
 - **When a side stops learning:** the candidate causes, ranked by what each fix is likely to buy against what it costs, and the order to work through them, are in [When a side stops learning](stalled-learning.md). First: a diagnostics report each generation writes, and bigger run evaluations.
 - **Smaller pending items:**
   - **A pass mark against another player:** a copy's verdict compares it with its teacher, which says little when no network can play like the teacher (the cheater); comparing it with another player (the heuristic bot) as well would.
   - **Agreement by kind of decision** (moves, searches, arrests), which needs the game to say which kind each decision is; and for moves, how far the network's crossing is from the heuristic's or the cheater's, not only whether it is the same one.
-- **Next, to build at some point: [the universal trainer](universal-trainer.md),** a system that does what a research team does for any symmetric or asymmetric turn-based game: trains, evaluates, diagnoses and chooses the next experiment, with a person mostly off the loop.
 - **Clients (R12):** the playing assistant for a physical board is built for the desktop (pygame); next, tune it with the user, then the web client.
 - **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker (R4).
 
@@ -157,7 +157,7 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 | 2 layers, 32 wide, heads 128 | 90k | 398 ms |
 | 3 layers, 64 wide | 117k | 1032 ms |
 
-**Four networks:** Jack's actor (it plays) and critic (it judges positions, used only in training), and the police's actor and critic. The two sides share the architecture, not the weights. Each side's critic has its actor's shape unless the config gives it its own (`[jack.critic]`): the critic's job, a value for the whole position, differs from the actor's, so its size may well differ too.
+**Four networks:** Jack's actor (it plays) and critic (it judges positions, used only in training), and the police's actor and critic. The two sides share the architecture, not the weights. Each side's critic has its actor's shape unless the config gives it its own (`[player.jack.critic]`): the critic's job, a value for the whole position, differs from the actor's, so its size may well differ too.
 
 **The police critic sees the hidden truth** (R5): Jack's real position and hideout, and every spot's distance to each. This is the asymmetric actor-critic idea: the critic exists only in training, so it may see more to judge positions better, while the actor that plays sees only the police's information (tested). Jack's critic needs nothing extra: Jack already sees the truth.
 
@@ -203,21 +203,21 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 **Why:**
 - A network with random weights against strong opponents almost never wins, so the outcome reward never comes and nothing is learned. A league's first Jack, started from scratch, ended its run at 0% (section 10).
 - So each side's network first copies the side's **teacher**, as AlphaStar's agents start from a network trained on human games: a sensible bot, or an earlier league's pick. The league then only has to improve on it.
-- The warm-up's two networks are the league's **base networks**: every league learner starts from its side's, and every reset returns to it (section 6).
+- The warm-up's networks are the league's **base networks**, one per population (section 6): every league learner starts from its population's, and every reset returns to it.
 
 **How:**
-- **The teacher and its opponents are the config's:** each side's `teacher` (a scripted policy by name, or a checkpoint), copied from its games against the other side's `pool`, in the recording and in the verdict. With no earlier league, the teachers are the sensible bots: Jack the evasive one, the police the heuristic one.
+- **The teacher and its opponents are the config's:** each population's `teacher` (a scripted policy by name, or a checkpoint), copied from its games against its opponents' `pool`, in the recording and in the verdict. A symmetric game's population plays both seats, so its teacher is recorded from both in turn. With no earlier league, the teachers are the sensible bots: Jack the evasive one, the police the heuristic one.
   - **An earlier league's pick teaches better than a bot:** it started from the bot and improved on it, so it holds the bot's skills and more.
-  - **One teacher per side:** copying two would blend their moves into a play that switches plans mid-game.
+  - **One teacher per population:** copying two would blend their moves into a play that switches plans mid-game.
   - **Its agreement reads lower than a bot's:** a network samples its moves, so the move it played isn't always its likeliest one, and the copy can't match it every time even when it plays alike. The win rates are what to compare.
   - **What it buys:** a new, larger network starts where the earlier league ended instead of at the bots' level. If it then climbs past its teacher, its size made the difference.
-- **Each side its own shape:** the warm-up makes one side at a time when asked (`SIDE=`), so the police's network can be larger than Jack's.
+- **Each population its own shape:** each has its own `[<population>.actor]` and `[<population>.critic]` tables, and the warm-up command makes one population at a time when asked (`--population`), so the police's network can be larger than Jack's.
 - **What the network learns:** the actor the teacher's moves (cross-entropy over the legal moves); the critic the returns of the games played (the same outcome and shaping rewards as in training), so the first PPO updates judge moves by a sensible value.
-- **In rounds** (`teacher-max-rounds`, DAgger; [imitation learning](imitation-learning.md)): the first round copies the teacher's own games; each round after it, the network plays its own games, the teacher labels its positions, and the network trains on everything recorded so far, its critic on the returns of its own games. The rounds and each round's epochs stop once they gain nothing beyond noise. For the police copying the cheater, which happens to know where Jack is, this matters most: in the cheater's own games its officers stand where Jack is, so the formation alone would tell a copy where to go. On its own positions the copy learns where the cheater would go given what the police see, a correction of the belief learned from how real Jacks move.
+- **In rounds** (`teacher-max-rounds`, DAgger; [imitation learning](imitation-learning.md)): the first round copies the teacher's own games; each round after it, the network plays its own games, the teacher labels its positions, and the network trains on everything recorded so far, its critic on the returns of its own games. The rounds and each round's epochs stop once they gain nothing beyond noise. Each round saves its network, its recordings and its record beside the warm-up's result, so the rounds can also run one at a time, each in its own process, and be judged one by one (the research loop does). For the police copying the cheater, which happens to know where Jack is, this matters most: in the cheater's own games its officers stand where Jack is, so the formation alone would tell a copy where to go. On its own positions the copy learns where the cheater would go given what the police see, a correction of the belief learned from how real Jacks move.
 - **The recording:** 40k of Jack's decisions; 60k of the police's, keeping one in four (the police make about 290 decisions a game, each much like the last), each round. The games play in worker processes, one per core.
 - **Its verdict:** the network's win rate against the same opponents next to its teacher's, on the same 100 games each, and how often its likeliest move is the teacher's on decisions it didn't train on. It passes at 80% of the teacher's win rate.
-- **A side whose network exists is done:** it is never made again, so a resumed league keeps its base networks. A warm-up made on one machine is copied to another as its folder.
-- About 20 minutes per side on 8 cores, most of it recording.
+- **A population whose network exists is done:** it is never made again, so a resumed league keeps its base networks. A warm-up made on one machine is copied to another as its folder.
+- About 20 minutes per population on 8 cores, most of it recording.
 
 **Measured** on the fast network (2 layers, 32 wide):
 
@@ -230,44 +230,45 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 
 ## 6. Phase 2: the league (R6.3)
 
-**Why a league:** fixed opponents stop teaching once they're beaten, and a network trained against only its latest rival forgets how to beat the earlier ones (strategies go in circles). The league keeps every past player and trains each side against the whole population.
+**Why a league:** fixed opponents stop teaching once they're beaten, and a network trained against only its latest rival forgets how to beat the earlier ones (strategies go in circles). The league keeps every past player and trains each side against all of the other side's players.
 
 **The words used below:**
 
 | | |
 |---|---|
 | **run** | one network training against fixed opponents for a set number of decisions (150k for a main, 50k for an exploiter), from a saved network; section 4 |
-| **snapshot** | the network at the end of a run; it joins the population as a new player, and the next run of the same learner continues from it |
-| **learner** | one of a side's three roles (main, main exploiter, league exploiter): a line of runs, each continuing from the last snapshot unless the learner resets |
+| **snapshot** | the network at the end of a run; it joins its population as a new player, and the next run of the same learner continues from it |
+| **learner** | one of a population's three roles (main, main exploiter, league exploiter): a line of runs, each continuing from the last snapshot unless the learner resets |
 | **reset** | the learner's next run starts from the base network again, not from its last snapshot |
 | **base network** | the warm-up's network (section 5): where every learner starts and every reset returns |
-| **population** | every player of a side: its pool (bots and checkpoints, never pruned) and the snapshots not pruned |
-| **teacher, pool, benchmark** | each side's roles in the config: what its warm-up copies; its fixed pool, in the population from the start; what it is measured against and never plays |
-| **generation** | one round of the league: six runs (per side a main and two exploiters), then matches between the new snapshots and the population, then the equilibrium solved again; the progress plots get one point per generation |
+| **population** | the players the league trains and rates together, with their own Nash mix. Whitechapel has one per side, `player.jack` and `player.police`; a symmetric game has one, `player`, for both seats. Its players are its pool (bots and checkpoints, never pruned) and its snapshots not pruned |
+| **opponents** | whom a population's players train and are rated against: the other population, or in a symmetric game its own players (self-play) |
+| **teacher, pool, benchmark** | each population's roles in the config (`[player.jack]`, `[player.police]`): what its warm-up copies; its fixed pool, in the league from the start; what it is measured against and never plays |
+| **generation** | one round of the league: per population a main and two exploiters train a run each (six runs in Whitechapel), then matches between the new snapshots and their opponents, then the equilibrium solved again; the progress plots get one point per generation |
 
 So a main improves once per generation, through its one run: generation 7's main continues from generation 6's snapshot.
 
 **Why this kind of league:** it follows AlphaStar's league (Vinyals et al. 2019, Methods, "Populating the League"), with one change from PSRO (Lanctot et al. 2017).
-- **AlphaStar's roles:** each side has three learners.
+- **AlphaStar's roles:** each population has three learners.
   - The **main** is the network we deploy.
   - The **main exploiter** looks for the main's weaknesses, as a person studying it would.
-  - The **league exploiter** looks for blind spots of the whole population.
+  - The **league exploiter** looks for blind spots of the whole league.
   - The main learns from what both exploiters find.
-- **PSRO's equilibrium instead of AlphaStar's formula:** AlphaStar picks opponents by a formula of win rates (prioritised fictitious self-play, PFSP). We solve the **Nash equilibrium** of the population's results instead: the mix each side would use if it played perfectly against this population. Weak players and copies get weight 0, however many there are, and training against that mix gives each side's best answer to the strongest opponents so far.
+- **PSRO's equilibrium instead of AlphaStar's formula:** AlphaStar picks opponents by a formula of win rates (prioritised fictitious self-play, PFSP). We solve the **Nash equilibrium** of the league's results instead: the mix each population would use if it played perfectly against its opponents' players. Weak players and copies get weight 0, however many there are, and training against that mix gives each population's best answer to the strongest opponents so far.
 - **Generations instead of AlphaStar's asynchronous learners:** all learners train in turn, one run each per generation, so a run is reproducible and the league resumes exactly after a crash. One generation is one AlphaStar snapshot interval: a main's run is one interval of training.
 
-**The population:**
-- **Members:** each side's scripted bots, any imported networks (an earlier league's mains, e.g. a small network's league importing into a larger one's), and every snapshot the league adds.
+**The populations:**
+- **Members:** each population's scripted bots, any imported networks (an earlier league's mains, e.g. a small network's league importing into a larger one's; a checkpoint plays only for its own population), and every snapshot the league adds.
 - **Frozen:** a snapshot never changes once it joins.
 - **Player ids** count up as members join, so a member's id says when it joined. The progress plots (section 7) use them as the time axis.
 
 **The table and the equilibrium:**
 - **The table:** every Jack plays every police player once, a match of 20 whole games on fixed setups, giving Jack's win rate for each pair.
-- **The equilibrium:** a small linear program gives each side's equilibrium mix (the **Nash mix**).
-- **Ratings, by Nash averaging** (Balduzzi et al. 2018): a player's rating is its win rate against the other side's Nash mix. Unlike Elo, beating many weak players or many copies doesn't raise it (section 10).
+- **The equilibrium:** a small linear program gives each population's equilibrium mix (the **Nash mix**).
+- **Ratings, by Nash averaging** (Balduzzi et al. 2018): a player's rating is its win rate against its opponents' Nash mix, a draw counting as half a win. Unlike Elo, beating many weak players or many copies doesn't raise it (section 10).
 - **The game's value:** Jack's win rate when both sides play their mix.
 
-**The base networks:** the warm-up's two networks (section 5), one per side, play the part of AlphaStar's supervised networks. Every learner starts from its side's base network, and every reset goes back to it. A league can't start without them: a network with random weights doesn't learn against the league's opponents (section 10). The league keeps its own copy, so it no longer needs the warm-up once started.
+**The base networks:** the warm-up's networks (section 5), or earlier picks taken as they are (`base`), one per population, play the part of AlphaStar's supervised networks. Every learner starts from its population's base network, and every reset goes back to it. A league can't start without them: a network with random weights doesn't learn against the league's opponents (section 10). The league keeps its own copy, so it no longer needs the warm-up once started.
 
 **A league is one folder,** `training/leagues/<name>/`, holding everything it uses and makes, so it can be copied, archived or deleted as a whole:
 
@@ -275,23 +276,28 @@ So a main improves once per generation, through its one run: generation 7's main
 |---|---|
 | `league.sqlite` | the registry: players, runs, matches, decisions |
 | `report/` | the progress plots (section 7) |
-| `base/jack.pt`, `base/police.pt` | its base networks, copied from the warm-up |
-| `imports/` | the checkpoints of the sides' pools, copied in when it starts |
+| `base/player.jack.pt`, `base/player.police.pt` | its base networks, copied from the warm-up or the `base` the config names |
+| `imports/` | the checkpoints of the populations' pools, copied in when it starts |
 | `runs/<run>/last.pt` | every training run's snapshot |
-| `deploy/jack.pt`, `deploy/police.pt` | its deployment pick (section 8) |
+| `deploy/player.jack.pt`, `deploy/player.police.pt` | its deployment pick (section 8) |
 
-Every `.pt` is a whole checkpoint: the actor (it plays) and the critic (used only in training), with the network's kind and shape. What carries over to a later league is a league's `deploy/` picks: the later league's config names them as its sides' teachers and in their pools (section 5).
+Every `.pt` is a whole checkpoint: the actor (it plays) and the critic (used only in training), with the network's kind and shape and the population it plays for (a file that records none, from before populations, is read as `player.<its side>`). What carries over to a later league is a league's `deploy/` picks: the later league's config names them as its populations' teachers or bases and in their pools (section 5).
+
+**Symmetric games:** when both seats play by the same rules, the game has one population for both, and the league plays it against itself. Everything above holds with its opponents being its own players:
+- **The table is square,** the population's players against each other, with a player against itself at one half, and its equilibrium has one Nash mix, which ratings are measured against.
+- **A match is played both ways round,** on the same seeds, its games split between the two seatings, so the first move's advantage cancels.
+- **A draw** (a game with no winner) counts as half a win, in the table, the ratings and every win rate.
 
 ### The three roles
 
-Per side:
+Per population:
 
 | | Main | Main exploiter | League exploiter |
 |---|---|---|---|
-| **Purpose** | the network to deploy: strong against everything | find the main's weaknesses, so the main learns to cover them | find what no member of the population beats |
+| **Purpose** | the network to deploy: strong against everything | find the main's weaknesses, so the main learns to cover them | find what no player of its opponents beats |
 | **Starts from** | the base network (generation 1) | the base network | the base network |
-| **Trains against** | the other side's current main, its Nash mix, and the players it does worst against (below) | the other side's new main, with a curriculum while it can't win (below) | the other side's Nash mix |
-| **Joins the population** | after every run | when it beats the main far more often than its side's Nash mix does (below), or after 2 runs | after every run |
+| **Trains against** | its opponents' current main, their Nash mix, and the players it does worst against (below) | its opponents' new main, with a curriculum while it can't win (below) | its opponents' Nash mix |
+| **Joins its population** | after every run | when it beats the main far more often than its own population's Nash mix does (below), or after 2 runs | after every run |
 | **After joining** | continues from its snapshot: **never resets** | **always resets** to the base network | resets to the base network with **25% probability**, otherwise continues |
 | **AlphaStar** | 35% self-play, 50% PFSP over all past players, 15% forgotten players and exploiters; a snapshot every 2·10⁹ steps | the current mains; half of its games over past mains while it wins under 20%; joins on 70% or after 4·10⁹ steps | PFSP over all past players; joins on 70% against everyone or after 2·10⁹ steps |
 
@@ -301,58 +307,58 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 
 | Share | Opponents | Why |
 |---|---|---|
-| 35% | **the other side's current main** (self-play) | keep up with the opponent that will be deployed; the quickest learning signal |
-| 50% | **the other side's Nash mix** at the start of the generation | the strongest opponents, by the equilibrium; in place of AlphaStar's PFSP |
-| 15% | **verification:** the other side's past mains and main exploiters that the main does worse against than against the Nash mix. With x its win rate against one in the table and r its rating, the candidates have x < r, weighted by r − x. | don't forget how to beat old strategies; learn from the weaknesses the exploiters found. This is AlphaStar's "forgotten players it can no longer beat", measured by the main's own standard: the paper's (1 − x)² would be nearly flat for Jack, who wins 10–30% against almost everyone. With nobody below its rating (or generation 1), this share goes to self-play, as in AlphaStar. |
+| 35% | **its opponents' current main** (self-play) | keep up with the opponent that will be deployed; the quickest learning signal |
+| 50% | **its opponents' Nash mix** at the start of the generation | the strongest opponents, by the equilibrium; in place of AlphaStar's PFSP |
+| 15% | **verification:** its opponents' past mains and main exploiters that the main does worse against than against the Nash mix. With x its win rate against one in the table and r its rating, the candidates have x < r, weighted by r − x. | don't forget how to beat old strategies; learn from the weaknesses the exploiters found. This is AlphaStar's "forgotten players it can no longer beat", measured by the main's own standard: the paper's (1 − x)² would be nearly flat for Jack, who wins 10–30% against almost everyone. With nobody below its rating (or generation 1), this share goes to self-play, as in AlphaStar. |
 
 **The main exploiter's thresholds, relative to the Nash mix:** the game is lopsided, so AlphaStar's 70% and 20% can't be used as they are. A good Jack beats the heuristic police only about 25% of the time, while police networks beat Jacks 75–90%. With the paper's numbers, a Jack exploiter would hardly ever join before its timeout, and a police exploiter would join at once.
-- So an exploiter is measured against what its own side's Nash mix already achieves against that main. Call the mix's win rate against the main m, from the table, and the exploiter's e.
+- So an exploiter is measured against what its own population's Nash mix already achieves against that main. Call the mix's win rate against the main m, from the table, and the exploiter's e.
 - **It has exploited the main** when e ≥ m + 0.4·(1 − m): it closed 40% of the gap between the mix and always winning.
 - **It is struggling** when e < 0.4·m.
 - In a fair game (m = 50%) these are AlphaStar's 70% and 20%. Two examples:
   - **A Jack exploiter:** if Jack's mix beats the police main 15% of the time, it has exploited the main at 49% and is struggling below 6%.
   - **A police exploiter:** if the police mix beats the Jack main 85% of the time, it has exploited the main at 91% and is struggling below 34%.
 
-**The main exploiter's opponents:** the other side's **new** main, the one trained this generation.
+**The main exploiter's opponents:** its opponents' **new** main, the one trained this generation.
 - **A probe** starts each run: a match of the exploiter's starting network against that main.
 - **If it isn't struggling:** all its games are against that main.
 - **If it is struggling:** the run needs a curriculum.
   - Half its games are against that main.
-  - The other half are against the other side's past mains, weighted by x(1 − x): those it beats about half the time teach the most. Here x is its win rate against each, from probe matches against them too.
+  - The other half are against its opponents' past mains, weighted by x(1 − x): those it beats about half the time teach the most. Here x is its win rate against each, from probe matches against them too.
 - **A check match** ends each run, against the same main. The exploiter joins if it has exploited the main, or if this was its second run since its reset.
 - It continues from its own weights between runs until it joins. A main that holds out for a whole timeout still gets the exploiter's snapshot as an opponent, as AlphaStar's timeout adds one.
 
-**The league exploiter's opponents:** the other side's Nash mix at the start of the generation, alone. That is PSRO's best response to the population, without the main's self-play and verification shares. Its 25% reset is decided by a seeded draw recorded in the registry, so a resumed league makes the same decision.
+**The league exploiter's opponents:** its opponents' Nash mix at the start of the generation, alone. That is PSRO's best response to their players, without the main's self-play and verification shares. Its 25% reset is decided by a seeded draw recorded in the registry, so a resumed league makes the same decision.
 
 ### One generation
 
 1. **The start mix** is solved and recorded: the Nash mix the generation starts from.
-2. **Mains:** both sides' mains train their whole budget (150k decisions of whole games), side by side. Both snapshots join, and play every opponent.
-   - **Why the main gets the most:** it is what gets deployed. With every run at 50k, a main got a third of its side's training, about 25 PPO updates a generation, and its strength didn't move in six generations. The exploiters' job, finding a weakness, takes less.
-3. **Exploiters,** all four side by side:
+2. **Mains:** every population's main trains its whole budget (150k decisions of whole games), Jack's and the police's side by side. The snapshots join, and play every opponent.
+   - **Why the main gets the most:** it is what gets deployed. With every run at 50k, a main got a third of its population's training, about 25 PPO updates a generation, and its strength didn't move in six generations. The exploiters' job, finding a weakness, takes less.
+3. **Exploiters,** all of them (four in Whitechapel) side by side:
    - each main exploiter first probes the new main, then trains its whole budget (50k decisions) against it;
    - each league exploiter trains its whole budget against the start mix;
-   - once all four have trained, each main exploiter plays its check match and joins and resets, or keeps its weights for the next generation; each league exploiter joins, then resets or continues.
+   - once all have trained, each main exploiter plays its check match and joins and resets, or keeps its weights for the next generation; each league exploiter joins, then resets or continues.
 4. **Matches:** every new pair plays its match (20 games). Then, continuing each pair's first match's seeds:
-   - every main plays up to 100 games in all against each player of its fixed pool (the other side's pool): its strength (section 7) is measured on them;
+   - every main plays up to 100 games in all against each player of its fixed pool (its opponents' pool): its strength (section 7) is measured on them;
    - every pair of players in the Nash mix plays up to 60 games in all: the mix and the ratings are solved on those cells, and 20 games leave each of them ±20% uncertain.
-5. **Pruning:** each side is brought back towards 20 networks, so the matches stay affordable.
+5. **Pruning:** each population is brought back towards 20 networks, so the matches stay affordable.
    - Only networks **settled outside the Nash mix** are removed: outside it now and at the start of the last 3 generations. A single solve of 20-game matches is noisy and can leave a useful player out once.
    - The lowest rated go first.
    - Never removed: the pools (the fixed pool the progress plots measure against, section 7), the current main, and the latest snapshot of each exploiter.
-   - A side keeps more than 20 until enough have settled out.
-6. **The equilibrium** is solved again and recorded. Each side's benchmark plays every player of the other side it hasn't met (100 games each). The progress curves and plots get their point for the generation.
+   - A population keeps more than 20 until enough have settled out.
+6. **The equilibrium** is solved again and recorded. Each population's benchmark plays every player of its opponents it hasn't met (100 games each). The progress curves and plots get their point for the generation.
 
-**Generation 1:** all six learners start from their side's base network; the population starts with the sides' pools.
+**Generation 1:** all six learners start from their population's base network; each population starts with its pool.
 
 **Why whole budgets and last snapshots:** the first league stopped runs as soon as they cleared a low hurdle. Most trained a fifth of their budget, and over half its "new" networks were copies of their parents (section 10).
 
-**Each side's budgets:** each side has its own budgets, a main's run and an exploiter's run, the same for both sides by default. A side whose task is harder can get more. A budget of 0 freezes a side; everything else is the league as described: its runs happen and are evaluated, their snapshots join and play their matches, the Nash mix is solved and the picks are made, but its weights never change, so the other side trains against networks that hold still. That tests whether a side that stalls in self-play learns when its opponents stop moving.
+**Each population's budgets:** each population has its own budgets, a main's run and an exploiter's run, the same for both by default. A population whose task is harder can get more. A budget of 0 freezes a population; everything else is the league as described: its runs happen and are evaluated, their snapshots join and play their matches, the Nash mix is solved and the picks are made, but its weights never change, so its opponents train against networks that hold still. That tests whether a side that stalls in self-play learns when its opponents stop moving.
 
 **Unattended by design:** every step is recorded as it happens: each run, probe, check match and reset decision, each snapshot joining, each match. After a crash or reboot the league resumes where it stopped and never redoes finished work. It runs for days without anyone watching, until stopped.
 
-**Cost:** each generation has six training runs (per side a main and two exploiters), the main exploiters' probes and check matches, then the new snapshots' matches against the other side's population and the Nash mix's extra games. Matches and probes play in parallel, one per core.
-- **Runs side by side** (`parallelRuns`, 2 by default): a run keeps only part of the machine busy, since its game workers wait on the learner's network, so the runs of a step share it. Each run trains in its own worker process; its log lines carry its generation, side and role.
+**Cost:** each generation has six training runs (per population a main and two exploiters), the main exploiters' probes and check matches, then the new snapshots' matches against their opponents' players and the Nash mix's extra games. Matches and probes play in parallel, one per core.
+- **Runs side by side** (`parallelRuns`, 2 by default): a run keeps only part of the machine busy, since its game workers wait on the learner's network, so the runs of a step share it. Each run trains in its own worker process; its log lines carry its generation, population and role.
 - A run's speed is the learner's, not the game's: the bots play about 1,300 decisions a second, a training run about 50.
 
 **Design first, then a big network:** the league's rules are settled with a small, fast network (a plain GNN, 2 layers), so a warm-up and several generations take hours. Only once the progress plots show a healthy league does the slower, larger network (GATv2) get its days-long run.
@@ -370,17 +376,17 @@ The measurements, how each is made, and which levers a pattern of them points to
   - the scripted bots against each other (section 9).
 - **Compare at equal experience:** two versions are compared after the same games and decisions (the same warm-up, the same number of league generations), not after the same time. The goal is the strongest player; time is only how long we wait. A slower network that learns more from the same games is the better learner.
 
-**The warm-up:** each side's verdict: the copy's win rate next to its bot's, and how often it picks the bot's move.
+**The warm-up:** each population's verdict: the copy's win rate next to its teacher's, and how often it picks the teacher's move.
 
 ### A run: did its training help?
 
 **A run's gain** is how much better the network got during that one run: its win rate against the run's own opponents at the end of the run, minus the same at its start, each on 100 games.
 - **Where:** the league's log has both evaluations, e.g.
   ```
-  [g7 jack main]       0 decisions  win rate 31%   the start of the run
-  [g7 jack main] 150,000 decisions  win rate 45%   its end: a gain of 14 points
+  [g7 player.jack main]       0 decisions  win rate 31%   the start of the run
+  [g7 player.jack main] 150,000 decisions  win rate 45%   its end: a gain of 14 points
   ```
-  Each run's own TensorBoard run shows them as `eval/win_rate`, and the league's `train/<side>_<role>_rate` is the end of each run, one point per generation.
+  Each run's own TensorBoard run shows them as `eval/win_rate`, and the league's `train/<population>_<role>_rate` (e.g. `train/player.jack_main_rate`) is the end of each run, one point per generation.
 - **Reading it:** two 100-game evaluations differ by up to about ±14 points by chance alone.
   - **Gains above that, run after run:** the runs are long enough to learn.
   - **Gains around 0, run after run:** the runs are too short to move the network (as `fast1`'s were at 20k decisions); a larger budget, before more generations.
@@ -393,16 +399,16 @@ The league runs for days, so the question that matters is whether it is still le
 - **Where:** they are redrawn after every generation, in TensorBoard's Images tab (`progress/…`, with a slider through the generations), and as PNG files from `make league-report` (`make remote-report` on the training machine).
 - **What they are made from:** the league's own matches, including its extra games for the mains against their fixed pool and for the Nash mix's pairs (section 6). Nothing from the game engine.
 
-**Bounds** (`progress/jack_bounds`, `progress/police_bounds`): how close is the side to the best it could play?
-- **What it shows:** per generation, three win rates against the other side's Nash mix that the generation ended with:
+**Bounds** (`progress/player.jack_bounds`, `progress/player.police_bounds`): how close is the population to the best it could play?
+- **What it shows:** per generation, three win rates against its opponents' Nash mix that the generation ended with:
   - **the main** of that generation;
-  - **the lower line:** the best player of the side's own pool, what its sensible scripted players and earlier picks reach;
-  - **the upper line:** the side's benchmark, a player that knows what the side can't (the police's cheater knows where Jack is). It is very strong but not perfect, so it is a near-ceiling, not the optimum. It meets every player of the other side once, so its line covers every generation.
-- **How to read it:** a main on the lower line plays no better than a scripted player; the closer it climbs to the upper line, the closer it is to playing as if it knew what it can't. A side without a benchmark has no upper line.
+  - **the lower line:** the best player of the population's own pool, what its sensible scripted players and earlier picks reach;
+  - **the upper line:** the population's benchmark, a player that knows what the population can't (the police's cheater knows where Jack is). It is very strong but not perfect, so it is a near-ceiling, not the optimum. It meets every player of its opponents once, so its line covers every generation.
+- **How to read it:** a main on the lower line plays no better than a scripted player; the closer it climbs to the upper line, the closer it is to playing as if it knew what it can't. A population without a benchmark has no upper line.
 
-**1. Strength** (`progress/jack_strength`, `progress/police_strength`): is the main getting stronger?
+**1. Strength** (`progress/player.jack_strength`, `progress/player.police_strength`): is the main getting stronger?
 - **What it shows:** each snapshot's win rate against a **fixed pool**, by the generation it joined.
-  - **The pool:** the other side's `pool` (bots and checkpoints, its config's when the league started). It is never pruned, so the yardstick is the same in every generation.
+  - **The pool:** its opponents' `pool` (bots and checkpoints, their config's when the league started). It is never pruned, so the yardstick is the same in every generation.
   - **The main** is a line with its band of two standard errors: 100 games against each pool player, so a few hundred in all, about ±6%.
   - **The exploiters** are markers, hollow once pruned; they play the pool's 20-game matches only, so they are about twice as uncertain.
 - **How to read it:**
@@ -412,20 +418,20 @@ The league runs for days, so the question that matters is whether it is still le
 - **Why not Elo:** Elo against a changing population misled the first league, which rated networks highly for beating weak copies (section 10). A fixed pool never changes, so its win rates compare across generations.
 
 **2. Exploitability** (`progress/exploitability`): how much is left to learn?
-- **What it shows:** per side, how much the league exploiter beats the Nash mix it trained against, beyond what its own side's mix does. The league exploiter trains only against that mix, so it is the side's best response (PSRO's oracle). **NashConv**, the black line, is the two sides' gains together.
+- **What it shows:** per population, how much the league exploiter beats the Nash mix it trained against, beyond what its own population's mix does. The league exploiter trains only against that mix, so it is the population's best response (PSRO's oracle). **NashConv**, the black line, is every population's gain together.
 - **How to read it:**
   - **Falling towards 0:** a best response finds less and less to exploit, so the league converges.
   - **High and flat:** the mix still has holes, but the league isn't closing them.
   - It is a lower bound (a 50k-decision run is only an approximate best response), so its trend counts more than its level.
 
-**3. The Nash mix by kind of player** (`progress/jack_nash_by_role`, `progress/police_nash_by_role`): are our networks the strongest players yet?
-- **What it shows:** each generation's Nash mix (the mix a perfect player would use against this population), summed into the pool's bots and checkpoints, mains, main exploiters and league exploiters, as stacked areas.
+**3. The Nash mix by kind of player** (`progress/player.jack_nash_by_role`, `progress/player.police_nash_by_role`): are our networks the strongest players yet?
+- **What it shows:** each generation's Nash mix (the mix a perfect player would use against these opponents), summed into the pool's bots and checkpoints, mains, main exploiters and league exploiters, as stacked areas.
 - **How to read it:**
   - **Healthy:** the networks take the mix over from the pool.
   - **The pool keeps most of it:** the league's networks aren't competitive with it yet.
   - **Exploiters taking much of it:** they found strategies the main doesn't beat; the main should learn them in the next generations.
 
-**4. The Nash mix by player id** (`progress/jack_nash_mix`, `progress/police_nash_mix`): do newer players beat older ones?
+**4. The Nash mix by player id** (`progress/player.jack_nash_mix`, `progress/player.police_nash_mix`): do newer players beat older ones?
 - **What it shows:** one row per generation (the Nash mix it ended with) and one column per player id, in order of joining, so each row sums to 1.
 - **How to read it:**
   - **Healthy:** a diagonal: the weight moves to the right, onto the newest snapshots. AlphaStar read the same pattern as "latest strategies dominate the previous ones, without much forgetting or cycling".
@@ -433,7 +439,7 @@ The league runs for days, so the question that matters is whether it is still le
   - **Weight jumping back and forth between the same few:** strategies are going in circles.
 
 **5. The payoff table** (`progress/payoff`): where are the counters and cycles?
-- **What it shows:** Jack's win rate for every pair of the current population, rows Jack and columns police, each labelled by id and kind (M main, E main exploiter, L league exploiter, I import), or by name for a bot.
+- **What it shows:** the first population's win rate (Jack's) for every pair of the current players, rows Jack and columns police (a symmetric game's: its players against each other), each labelled by id and kind (M main, E main exploiter, L league exploiter, I import), or by name for a bot.
   - **Colours** are centred on the game's value, not on 50%, because the game is lopsided: red cells favour Jack more than the equilibrium does, blue ones the police.
 - **How to read it:**
   - **Healthy:** "newer beats older": rows of newer Jacks redder towards older police, columns of newer police bluer towards older Jacks.
@@ -452,21 +458,21 @@ The league runs for days, so the question that matters is whether it is still le
 | falling or jumping | any | jumping between the same few | going in circles, or forgetting | check that the main's verification share and the pruning keep the old strategies |
 | below the sensible bot | any | bots keep most of it | the networks aren't competitive yet | check the warm-up's networks (section 5) |
 
-**The summary,** for the stop decision without reading every plot: `make league-report` prints it and writes it as `summary.txt` beside the plots. Per side, it gives:
+**The summary,** for the stop decision without reading every plot: `make league-report` prints it and writes it as `summary.txt` beside the plots. Per population, it gives:
 - the latest main against its fixed pool now and 3 generations earlier;
 - its exploitability;
-- its best snapshot of the last 3 generations against the other side's Nash mix, next to its best older player (earlier snapshots, its pool);
-- its benchmark's win rate against the other side's Nash mix, when the side has one (the police: the cheater, section 9). The benchmark knows what the side can't, so it is the ceiling: the side's players sit between their sensible bot and it.
+- its best snapshot of the last 3 generations against its opponents' Nash mix, next to its best older player (earlier snapshots, its pool);
+- its benchmark's win rate against its opponents' Nash mix, when the population has one (the police: the cheater, section 9). The benchmark knows what the population can't, so it is the ceiling: its players sit between their sensible bot and it.
 
 It ends with a verdict:
 - **Too early to tell:** fewer than 4 generations.
-- **Still learning:** a main's strength rose beyond noise (more than twice the standard error of the difference), or a side's best snapshot of the last 3 generations rates above its best older player beyond noise. Holding the Nash mix is not enough: every player in an equilibrium's mix rates the game's value, so newer players that only tie older ones share the mix too.
+- **Still learning:** a main's strength rose beyond noise (more than twice the standard error of the difference), or a population's best snapshot of the last 3 generations rates above its best older player beyond noise. Holding the Nash mix is not enough: every player in an equilibrium's mix rates the game's value, so newer players that only tie older ones share the mix too.
 - **Stalling:** neither of these.
 
 **When to stop:** when the summary says "stalling" in several reports in a row, which means:
 - the mains' strength is flat within its band;
 - NashConv has stopped falling, ideally near 0;
-- the newest players rate no higher than older ones against the other side's Nash mix.
+- the newest players rate no higher than older ones against their opponents' Nash mix.
 
 The main exploiters needing their whole timeout points the same way. The league can also be stopped at any chosen time, since the deployment pick is valid at every point.
 
@@ -474,27 +480,27 @@ The main exploiters needing their whole timeout points the same way. The league 
 
 | Measure (tag) | Meaning | Healthy |
 |---|---|---|
-| **strength** (`strength/<side>_main`) | the latest main against the fixed pool, as in plot 1 | rises, until the pool is beaten |
-| **exploitability** (`psro/<side>_exploitability`, `psro/nash_conv`) | as in plot 2 | falls towards 0 |
-| **main's worst case** (`main/<side>_worst_case`) | its lowest win rate against any member of the other side | rises, or holds while the population grows stronger. **The deployment criterion** (section 8). |
-| main's rating (`main/<side>_rating`) | its win rate against the other side's Nash mix | rises |
-| yardstick (`yardstick/<side>_vs_<bot>`) | the main against each scripted bot of the other side | rises, then holds |
-| main's gain (`psro/<side>_main_gain`) | how much better the new main does against the start mix than its own side's mix did; a blurrier exploitability, since the main trains only half its games against that mix | positive early, shrinking towards 0 |
-| main exploiter's probe and check (`exploit/<side>_main_exploiter_probe`, `…_check`, `exploit/<side>_mix_vs_main`) | how the main exploiter did against the main before and after its run, next to its own side's mix | the check falls over time: the main gets harder to exploit |
-| runs to exploit (`exploit/<side>_main_exploiter_runs`, `…_exploited`) | how many runs a main exploiter needed, and whether it exploited the main or timed out | rises, then timeouts: the main gets harder to exploit (AlphaStar saw its main exploiters weaken over time) |
-| league exploiter vs the mix (`exploit/<side>_league_exploiter_vs_mix`) | the league exploiter's win rate against the Nash mix it trained against | falls: fewer blind spots left |
-| game value (`league/value`) | Jack's win rate when both sides play their mix | settles; its level says which side the game favours at this skill |
-| population and support (`league/<side>_population`, `…_support`) | members, and members in the Nash mix | if the support holds only bots, the networks aren't competitive yet |
-| bots' ratings (`bots/<side>_<bot>_rating`) | each scripted bot's rating | fall as the networks overtake them |
-| training win rate (`train/<side>_<role>_rate`, `…_random_rate`) | each run's win rate against its own training opponents, next to a random learner's | well above the random learner's |
+| **strength** (`strength/<population>_main`, e.g. `strength/player.police_main`) | the latest main against the fixed pool, as in plot 1 | rises, until the pool is beaten |
+| **exploitability** (`psro/<population>_exploitability`, `psro/nash_conv`) | as in plot 2 | falls towards 0 |
+| **main's worst case** (`main/<population>_worst_case`) | its lowest win rate against any of its opponents' players | rises, or holds while the population grows stronger. **The deployment criterion** (section 8). |
+| main's rating (`main/<population>_rating`) | its win rate against its opponents' Nash mix | rises |
+| yardstick (`yardstick/<population>_vs_<bot>`) | the main against each scripted bot of its opponents | rises, then holds |
+| main's gain (`psro/<population>_main_gain`) | how much better the new main does against the start mix than its own population's mix did; a blurrier exploitability, since the main trains only half its games against that mix | positive early, shrinking towards 0 |
+| main exploiter's probe and check (`exploit/<population>_main_exploiter_probe`, `…_check`, `exploit/<population>_mix_vs_main`) | how the main exploiter did against the main before and after its run, next to its own population's mix | the check falls over time: the main gets harder to exploit |
+| runs to exploit (`exploit/<population>_main_exploiter_runs`, `…_exploited`) | how many runs a main exploiter needed, and whether it exploited the main or timed out | rises, then timeouts: the main gets harder to exploit (AlphaStar saw its main exploiters weaken over time) |
+| league exploiter vs the mix (`exploit/<population>_league_exploiter_vs_mix`) | the league exploiter's win rate against the Nash mix it trained against | falls: fewer blind spots left |
+| game value (`league/value`) | the first population's (Jack's) win rate when both play their mix | settles; its level says which side the game favours at this skill |
+| players and support (`league/<population>_population`, `…_support`) | the population's players, and those in its Nash mix | if the support holds only bots, the networks aren't competitive yet |
+| bots' ratings (`bots/<population>_<bot>_rating`) | each scripted bot's rating | fall as the networks overtake them |
+| training win rate (`train/<population>_<role>_rate`, `…_random_rate`) | each run's win rate against its own training opponents, next to a random learner's | well above the random learner's |
 
 ## 8. The result: what gets deployed, and comparing versions
 
-- **The deployment pick:** per side, the main snapshot with the **highest worst case**: its lowest win rate against any opponent it ever played, every exploiter snapshot, bot and import included. Ties go to the best average.
+- **The deployment pick:** per population, the main snapshot with the **highest worst case**: its lowest win rate against any opponent it ever played, every exploiter snapshot, bot and import included. Ties go to the best average.
   - **Why the worst case:** a person who adapts will find a network's weakest spot, so the network hardest to beat by *anything* the league produced is the safest to deploy. The best average would reward beating weak players.
-  - Only current mains are candidates, because they have played the whole current population, so their worst cases compare fairly.
-  - `make remote-best` writes them to the league's `deploy/` and copies that folder off the training machine, which isn't needed after that.
-- **Comparing two versions** (two kinds of network, two reward designs, …): both are trained on the same warm-up and for the same number of generations. Then every version's deployment Jack plays every version's deployment police on the same 400 games.
+  - Only current mains are candidates, because they have played all of their opponents' current players, so their worst cases compare fairly.
+  - `make remote-best` writes them to the league's `deploy/` (`player.jack.pt`, `player.police.pt`) and copies that folder off the training machine, which isn't needed after that.
+- **Comparing two versions** (two kinds of network, two reward designs, …): both are trained on the same warm-up and for the same number of generations. Then every version's deployment Jack plays every version's deployment police on the same 400 games (`make showdown`).
   - Against the same police, the better Jack wins more.
   - Against the same Jack, the better police let him win less.
 
@@ -561,7 +567,7 @@ What a change means for training:
 - **Reward weights or shaping, what a side observes, or the network kind:** earlier networks learned another task. Run a new warm-up and a new league.
   - Networks with different inputs can't be loaded into the new design at all, so old imports must go too.
 - **The warm-up's teachers or recording:** a new warm-up.
-- **League settings** (shares, budgets, match length, pruning, the exploiters' thresholds and timeouts): a running league can continue with the new settings; it keeps its population and results.
+- **League settings** (shares, budgets, match length, pruning, the exploiters' thresholds and timeouts): a running league can continue with the new settings; it keeps its players and results.
 - **A new scripted bot:** new leagues include it from the start; it gets a line in the bot-against-bot table.
 - **A game rule:** everything trained before played another game. Check the bot-against-bot table again, then retrain.
 - **Always:** `make lint` and the tests pass (they also run on every pull request) before the training machine gets new code; one change at a time; versions compared at equal experience (section 8).
@@ -602,7 +608,7 @@ What a change means for training:
 ## 13. Later
 
 - **Layers:** 2 against 3 message-passing layers, at equal experience (R3).
-- **Training on a GPU:** a cloud machine with a GPU takes only Docker images; the training image carries the CUDA build of torch ([training manual](training-manual.md) section 10). A learner trains on the GPU whenever the machine has one (PPO and imitation alike): its networks are moved there, and each network makes its inputs where its weights are. The game itself (and the police belief) and the players in the env workers stay on the CPU, so the GPU speeds up the learning updates, which dominate with wide or attention networks. Checkpoints are saved from the CPU, so they load anywhere.
+- **Training on a GPU:** a cloud machine with a GPU takes only Docker images; the training image carries the CUDA build of torch ([training manual](training-manual.md) section 11). A learner trains on the GPU whenever the machine has one (PPO and imitation alike): its networks are moved there, and each network makes its inputs where its weights are. The game itself (and the police belief) and the players in the env workers stay on the CPU, so the GPU speeds up the learning updates, which dominate with wide or attention networks. Checkpoints are saved from the CPU, so they load anywhere.
 - **Jack's own setup choices:** where and when to kill (section 6, "Missing decision").
 - **Learning the belief:** a network that reads the game's events and learns its own belief, instead of being given the filter's (R3, option B). Harder to train; only if the given belief limits the police.
 - **Recurrent networks,** to notice an opponent's habits within a game.

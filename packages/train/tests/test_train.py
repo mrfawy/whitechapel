@@ -19,6 +19,7 @@ from whitechapel.toy.toy_game import CATCH
 from whitechapel.toy.toy_rewards import ToyRewards
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths, train
+from whitechapel.train.auxiliary_config import AuxiliaryConfig
 from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.envs import envFactory, randomRate
 from whitechapel.train.evaluation_tracker import EvaluationTracker
@@ -95,6 +96,13 @@ def test_every_ppo_setting_and_reward_weight_is_an_option():
     assert config.rewards == ToyRewards(gammaChaser=0.9, outcome=2.0)
 
 
+def test_the_auxiliary_heads_and_their_step_are_options():
+    config = configOf("--actor-auxiliary", "--auxiliary-passes", "1", "--auxiliary-clone-weight", "0.5")
+    assert config.network == NetworkSpec.of("gnn", auxiliary=True)
+    assert config.auxiliary == AuxiliaryConfig(passes=1, cloneWeight=0.5)
+    assert configOf("--learning-rate", "1e-4").auxiliary == AuxiliaryConfig()  # PPO's settings are its own
+
+
 def test_a_config_file_is_a_train_config_and_a_typed_flag_wins(tmp_path):
     file = tmp_path / "train.toml"
     file.write_text(f'game = "{GAME_OPTION[1]}"\nside = "chaser"\nopponent = "greedy"\nepisode = "full"\n')
@@ -138,7 +146,7 @@ def test_a_config_records_plain_values():
     config = TrainConfig(side=ToySide.runner, episode="short", rewards=ToyRewards(), network=NetworkSpec.of("gat"))
     record = config.record()
     assert record["side"] == "runner" and record["episode"] == "short" and record["metric"] == "win"
-    shape = {"layers": 3, "hidden": 64, "headWidth": 0, "headLayers": 2}
+    shape = {"layers": 3, "hidden": 64, "headWidth": 0, "headLayers": 2, "auxiliary": False}
     assert record["network"] == {"kind": "gat", "shape": shape, "critic": None}  # None: the critic has the actor's
     assert record["ppo"] == {
         "learningRate": 3e-4,
@@ -153,6 +161,7 @@ def test_a_config_records_plain_values():
         "batchSize": 256,
     }
     assert record["rewards"]["runnerDistance"] == 0.0 and PPOConfig().learningRate == 3e-4
+    assert record["auxiliary"] == {"passes": 2, "learningRate": 3e-4, "weight": 1.0, "cloneWeight": 1.0}
 
 
 def test_run_names_say_what_is_trained():
@@ -265,6 +274,34 @@ def test_a_short_run_trains_evaluates_and_saves_both_networks(tmp_path, monkeypa
     meta = Checkpoint.load(result.last).meta
     assert meta["run"] == result.run and meta["win_rate"] == result.lastRate and meta["metric"] == "win"
     assert meta["config"] == config.record() and meta["decisions"] >= 2048
+
+
+@pytest.mark.slow
+def test_a_run_with_auxiliary_heads_teaches_them_and_the_guard_holds_the_policy(tmp_path, monkeypatch):
+    # the chaser's heads learn where home is (which only its critic reads), logged next to PPO's losses
+    monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
+    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
+    config = TrainConfig(
+        side=ToySide.chaser,
+        opponentLabel="greedy",
+        episode="full",
+        fullBudget=True,
+        decisions=4096,
+        epoch=4096,
+        envs=1,
+        evalEpisodes=2,
+        network=NetworkSpec.of("gnn", hidden=16, layers=1, auxiliary=True),
+        ppo=PPOConfig(collectSteps=512, buffer=512, batchSize=64),
+    )
+    result = train.run(TrainRequest(game=GAME, config=config, opponent=makePolicy(ToySide.runner, "greedy")))
+    events = EventAccumulator(str(tmp_path / "tb" / result.run))
+    events.Reload()
+    losses = [e.value for e in events.Scalars("update/auxiliary/home/loss")]
+    assert len(losses) == 8 and losses[-1] < losses[0] - 0.2
+    assert all(0 < e.value < 8 for e in events.Scalars("update/auxiliary/home/one_of_n"))  # one of 8 cells at worst
+    assert all(e.value < 0.01 for e in events.Scalars("update/auxiliary/kl"))  # the policy stays where PPO left it
+    saved = Checkpoint.load(result.last)
+    assert saved.network == config.network and any(key.startswith("auxiliaryHeads.home.") for key in saved.actor)
 
 
 @pytest.mark.slow

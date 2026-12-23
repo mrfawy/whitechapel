@@ -1,11 +1,15 @@
+from collections import defaultdict
+
 import numpy as np
 import torch
 from torch.nn import functional
 
 from whitechapel.agents.checkpoint import Checkpoint
+from whitechapel.agents.networks import AuxiliaryLearner, AuxiliaryLoss
 from whitechapel.core.game import Game
 from whitechapel.train.device import trainingDevice
 from whitechapel.train.imitation.demonstrations import Demonstrations
+from whitechapel.train.imitation.epoch_losses import EpochLosses
 from whitechapel.train.imitation.holdout_score import HoldoutScore
 from whitechapel.train.imitation.imitation_task import ImitationTask
 
@@ -27,17 +31,20 @@ class Student:
         self.optimizer = torch.optim.Adam([*self.actor.parameters(), *self.critic.parameters()], lr=LEARNING_RATE)
         self.rng = np.random.default_rng(task.seed)
 
-    def trainEpoch(self, training: Demonstrations) -> tuple[float, float]:
+    def trainEpoch(self, training: Demonstrations) -> EpochLosses:
         """One pass over the recording: the actor learns the teacher's labels on
         every decision, the critic the returns of the decisions it is judged on
-        (Demonstrations.judged). Returns the mean move and value losses."""
+        (Demonstrations.judged), and an actor with auxiliary heads also learns
+        their targets from the recording's truth (doc/auxiliary-heads.md): its
+        loss is added, weighted, to the move loss. Returns the mean losses."""
         self.actor.train()
         self.critic.train()
         device = next(self.actor.parameters()).device
         moveLoss = valueLoss = 0.0
         judgedRows = 0
+        heads: defaultdict[str, list[float]] = defaultdict(list)
         for observations, labels, returns, judged in training.batches(BATCH, self.rng):
-            logits, _ = self.actor(observations)
+            logits, auxiliary = self._actorLosses(observations)
             move = functional.cross_entropy(logits, torch.as_tensor(labels, device=device))
             mask = torch.as_tensor(judged, device=device)
             values = self.critic(observations).squeeze(-1)[mask]
@@ -46,13 +53,25 @@ class Student:
                 if bool(mask.any())
                 else values.sum()  # no row to judge in this batch: no value loss
             )
+            extra = self.task.auxiliary.weight * auxiliary.total if auxiliary is not None else 0.0
             self.optimizer.zero_grad()
-            (move + VALUE_WEIGHT * value).backward()
+            (move + VALUE_WEIGHT * value + extra).backward()
             self.optimizer.step()
             moveLoss += move.item() * len(labels)
             valueLoss += value.item() * int(mask.sum())
             judgedRows += int(mask.sum())
-        return moveLoss / max(1, len(training)), valueLoss / max(1, judgedRows)
+            for name, n in auxiliary.oneOfN.items() if auxiliary is not None else ():
+                heads[name].append(n)
+        means = {name: float(np.mean(values)) for name, values in heads.items()}
+        return EpochLosses(moveLoss / max(1, len(training)), valueLoss / max(1, judgedRows), means)
+
+    def _actorLosses(self, observations) -> tuple[torch.Tensor, AuxiliaryLoss | None]:
+        """The actor's logits, and its auxiliary heads' loss from the same pass when it has heads."""
+        if isinstance(self.actor, AuxiliaryLearner):
+            auxiliary = self.actor.auxiliaryLoss(observations)
+            return auxiliary.logits, auxiliary
+        logits, _ = self.actor(observations)
+        return logits, None
 
     def score(self, holdout: Demonstrations) -> HoldoutScore:
         """Its agreement with the labels and its critic's error on `holdout`, decision by decision."""

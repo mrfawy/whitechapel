@@ -1,5 +1,6 @@
 import logging
 import shutil
+from pathlib import Path
 
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.paths import checkpointPath, portable
@@ -60,12 +61,20 @@ class Population:
 
     def base(self, side: Side) -> str:
         """The side's base network: the league's own copy (base/), made from the
-        warm-up's the first time, so a resumed league needs no warm-up."""
+        warm-up's the first time, so a resumed league needs no warm-up; with its
+        auxiliary heads turned on or off if the side's table says so."""
         copy = self.config.basePath(side)
         if not copy.exists():
             copy.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(checkpointPath(self.config.base(side)), copy)
+            self._copyBase(side, copy)
         return portable(copy)
+
+    def _copyBase(self, side: Side, copy: Path) -> None:
+        source, heads = checkpointPath(self.config.base(side)), self.config.side(side).heads
+        if heads is None:
+            shutil.copyfile(source, copy)
+            return
+        Checkpoint.load(source).withAuxiliary(auxiliary=heads).save(copy)
 
     # ---------- the meta-game ----------
 

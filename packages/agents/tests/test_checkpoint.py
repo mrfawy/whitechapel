@@ -90,3 +90,47 @@ def test_a_head_has_as_many_hidden_layers_as_it_says():
     )
     hidden = [key for key in deep.actor if key.startswith("cellHead.") and key.endswith(".weight")]
     assert len(hidden) == 4  # 3 hidden layers and the output
+
+
+def test_a_network_with_auxiliary_heads_says_so_and_loads_back_with_them(tmp_path):
+    path = tmp_path / "heads.pt"
+    network = NetworkSpec.of("gnn", hidden=8, layers=1, auxiliary=True)
+    Checkpoint.new(GAME, ToySide.chaser, network, {}).save(path)
+    assert torch.load(path)["auxiliary"] is True  # a network without heads has no such key (above)
+    loaded = Checkpoint.load(path)
+    assert loaded.network == network and any(key.startswith("auxiliaryHeads.") for key in loaded.actor)
+    actor, _ = loaded.networks(GAME)
+    assert all(torch.equal(actor.state_dict()[key], value) for key, value in loaded.actor.items())
+
+
+def test_a_checkpoint_without_heads_loads_into_a_network_with_them_fresh_heads_and_the_rest_as_saved():
+    torch.manual_seed(0)
+    plain = Checkpoint.new(GAME, ToySide.chaser, NetworkSpec.of("gnn", hidden=8, layers=1), {})
+    withHeads = plain.withAuxiliary(auxiliary=True)
+    assert withHeads.network == NetworkSpec.of("gnn", hidden=8, layers=1, auxiliary=True)
+    actor, critic = withHeads.networks(GAME)
+    weights = actor.state_dict()
+    heads = {key for key in weights if key.startswith("auxiliaryHeads.")}
+    assert heads and set(weights) - heads == set(plain.actor)
+    assert all(torch.equal(weights[key], value) for key, value in plain.actor.items())
+    assert all(torch.equal(critic.state_dict()[key], value) for key, value in plain.critic.items())
+
+
+def test_a_network_without_heads_loads_a_checkpoint_with_them_by_dropping_them():
+    withHeads = Checkpoint.new(GAME, ToySide.chaser, NetworkSpec.of("gnn", hidden=8, layers=1, auxiliary=True), {})
+    asSaved = Checkpoint(withHeads.side, NetworkSpec.of("gnn", hidden=8, layers=1), withHeads.actor, withHeads.critic)
+    actor = asSaved.player(GAME)  # a trained network plays anywhere
+    assert all(torch.equal(value, withHeads.actor[key]) for key, value in actor.state_dict().items())
+    plain = withHeads.withAuxiliary(auxiliary=False)
+    assert not any(key.startswith("auxiliaryHeads.") for key in plain.actor)
+    plain.networks(GAME)
+
+
+def test_only_the_auxiliary_heads_may_be_missing_or_left_over():
+    plain = Checkpoint.new(GAME, ToySide.chaser, NetworkSpec.of("gnn", hidden=8, layers=1), {})
+    missing = {key: value for key, value in plain.actor.items() if key != "cellHead.weight"}
+    with pytest.raises(RuntimeError, match="cellHead.weight"):
+        Checkpoint(plain.side, plain.network.withAuxiliary(auxiliary=True), missing, plain.critic).networks(GAME)
+    extra = {**plain.actor, "spareHead.weight": plain.actor["cellHead.weight"]}
+    with pytest.raises(RuntimeError, match="spareHead.weight"):
+        Checkpoint(plain.side, plain.network, extra, plain.critic).networks(GAME)

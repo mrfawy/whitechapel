@@ -19,9 +19,13 @@ nested keys; the first dimension is the batch.
     flat_shape.py     FlatShape: the flat network's width
     flat_family.py    FlatFamily: the flat networks, registered as mlp
     network_spec.py   NetworkSpec: the actor's kind and shape and the critic's, and build()
+    auxiliary_learner.py  AuxiliaryLearner: an actor with auxiliary heads, trained on what its side
+                      can't see (doc/auxiliary-heads.md); auxiliary_loss.py, AuxiliaryLoss: what it answers
 """
 
 from whitechapel.agents.networks import gnn
+from whitechapel.agents.networks.auxiliary_learner import AuxiliaryLearner
+from whitechapel.agents.networks.auxiliary_loss import AuxiliaryLoss
 from whitechapel.agents.networks.critic import Critic
 from whitechapel.agents.networks.flat_family import FlatFamily
 from whitechapel.agents.networks.flat_shape import FlatShape
@@ -31,6 +35,8 @@ from whitechapel.agents.networks.network_spec import DEFAULT_KIND, NetworkSpec
 from whitechapel.agents.networks.tensors import MASKED, asTensor, batch, flatKeys, flatten, inputSize
 
 __all__ = [
+    "AuxiliaryLearner",
+    "AuxiliaryLoss",
     "Critic",
     "DEFAULT_KIND",
     "FlatFamily",

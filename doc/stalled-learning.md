@@ -59,6 +59,7 @@ Impact is what a fix would likely do to the plateau, given what we've measured. 
 2. **Applied:** λ 1 for the police (rank 7, its cheap half): the critic learns real returns, the moves are judged without its guesses. Expected: a small gain at most; it makes the critic honest, not useful.
 3. **Next: per-night outcomes** (below): more signal per game, each easier to predict.
 4. **Then:** more games per update (`collect-steps` 16k–32k) with a budget or a speed to match (rank 8), and the auxiliary prediction of Jack's position (rank 3).
+5. **Measured on fast4's generation 6:** steadier updates (learning rate 1e-4, 32,768 decisions an update) moved the police's policy a third as much (KL 0.30 against ~1.0) and won no more; the critic explained 2%. Jack's rewards paid a lost game +0.37 (fixed: shaping adds up to zero over every night). A network learns Jack's spot far better than the belief gives it (one of 48 spots against 76) and the actor doesn't know it yet (72): the auxiliary prediction (rank 3) is next, designed in [Auxiliary heads](auxiliary-heads.md).
 
 ## Proposal: per-night outcomes
 
@@ -77,3 +78,52 @@ Applied with the night outcome:
 - **Every night's shaping counts on its own**, and the next night's new positions pay nothing. As first applied, every potential dropped to 0 at a night's end, so a night's shaping added up to minus its first potential, and since every potential is negative (a distance, a log belief), that was a bonus for every night played. fast4's generation 6 measured it (the reward breakdown): a game Jack lost paid him +0.37 (shaping +1.0, nights +0.37, outcome −1). Each potential now returns at a night's end to its value at the side's first decision of the night, so a night's shaping adds up to exactly zero, and a lost game totals negative for both sides (tested).
 - **The police close in** (the nearest officer's distance to Jack, 0.25) **and stand across his way home** (the nearest officer's distance to his shortest route to his hideout, 0.25). With γ 1 these guide the moves without changing which play is best.
 - **A lost game totals negative for its loser, Jack or the police** (tested). The golden games were re-recorded each time: every action and outcome is the same; only the rewards they hash changed.
+
+## After the list: general methods over built-in knowledge
+
+The ranked list above works inside the design we have: a hand-made belief, hand-made rewards, hand-set settings, teachers and bots. Once it is exhausted (the auxiliary head and its follow-ups have been tried, and a side still stalls or plateaus soon after), the next questions are of another kind. They follow Richard Sutton's "The Bitter Lesson" (2019): over 70 years of AI, general methods that make use of more computation, mainly **learning** and **search**, have beaten methods built on human knowledge of the domain, by a wide margin. Built-in knowledge helps first, then plateaus, and even holds back the general methods, until more compute lets them take over (chess, Go, speech, vision). The rule it gives: build methods that find structure themselves, rather than building in what we have found.
+
+### What we have built in
+
+| Built-in knowledge | Why it was added | What it has cost | What would learn it instead |
+|---|---|---|---|
+| **The belief:** a particle filter with a hand-written model of Jack's moves | the police can't see Jack | it misleads late in a night (Jack's true spot ~100th of 195) and is the networks' ceiling: they play like the heuristic bot that reads it | the network's own estimate (the auxiliary head, then memory), the filter a prior to lean on less, then none |
+| **Shaping:** Jack's distance home, the police's distance to Jack and to his route, their belief at his spot and hideout | to guide moves towards outcomes too rare to learn from | a reward bug that paid Jack for losing; weights tuned by hand; a return that measured nights survived rather than winning | credit from the outcome, carried by a better critic, learned predictions and search |
+| **Per-night outcomes** | more outcomes a game, each easier to credit | the nights a loser can win must stay below the game's worth (now checked) | the same; it is the game's own structure, the lightest of these |
+| **The critic's distance features** | to judge positions with the truth | little measured gain (the critic explains ~10% at best) | learned from the privileged truth itself |
+| **Teachers and bots:** the heuristic, the cheater, warm-ups that copy them | a start better than random | a warm-up's copy as a local optimum the league never left | self-play from scratch, given enough compute; bots kept as yardsticks only |
+| **Hand-set training settings** per stall (λ, learning rate, decisions an update) | to fix what each measurement showed | each fixed one symptom; the stall stayed | the methods below, which make most of them matter less |
+
+### The directions, as hypotheses
+
+Each is a bet that compute and learning can replace something we built in, with the test that decides it and when to start it.
+
+1. **Compute is the binding constraint.**
+   - **Hypothesis:** the police train ~13 decisions a second on a CPU (~1 million a day); the results Sutton cites used billions. A pipeline 10–100× faster would do more than any reward or setting.
+   - **First test, cheap:** profile one decision's time (the engine, the particle filter, the networks' forward passes, the update) on srv. The particle filter is the likely largest share; a learned belief would let it go.
+   - **Then:** a GPU for the learner, more and faster game workers, a faster engine where the profile points.
+   - **When:** any time; it speeds every other step, so it is the first of these.
+2. **The network learns the belief, then needs no filter.**
+   - **Hypothesis:** a network that learns where Jack is from experience beats the hand filter, and a network with memory of the game's events needs no filter at all.
+   - **Steps:** the auxiliary head (built: the filter is its prior); then an ablation, the head without the belief as input; then a recurrent network reading the history of clues, searches and moves (rank 10); then the filter removed.
+   - **Test:** the head's "one of N" against the belief's (76 spots in fast4), and the police's strength when the belief is taken away.
+   - **When:** after fast5 shows what the head does.
+3. **Search buys strength with compute.**
+   - **Hypothesis:** the police decide better by planning than by a single forward pass: sample Jack positions from the learned belief, play each forward, choose the move that does best across them (information-set Monte Carlo search). Methods made for hidden-information games (ReBeL, Student of Games) are the full version.
+   - **Test:** a search police against the network it searches with, on the same games (the paired test); then search as a teacher, the network learning the search's moves (expert iteration, as AlphaZero learns from its search).
+   - **When:** once the learned belief is good enough to sample from (direction 2), and the pipeline fast enough to simulate (direction 1).
+4. **Fewer hand rewards.**
+   - **Hypothesis:** with learned predictions and search carrying the credit, shaping is scaffolding: the outcome (with the nights) is enough.
+   - **Test:** an ablation per shaper, each run with and without it on the same games; a shaper stays only if removing it hurts at the compute we have.
+   - **When:** after directions 2 and 3 give the learner its signal.
+5. **Fewer scripted pieces.**
+   - **Hypothesis:** self-play from a random start reaches past a teacher's copy, given the compute.
+   - **Test:** one league without a warm-up, against one with, at equal experience.
+   - **When:** last: it needs the compute of direction 1 most.
+
+### Until then
+
+At one 8-core machine, built-in knowledge still pays where it is cheap and can be overridden: a teacher to start from, the belief as a prior the network can down-weight (the auxiliary head's learned multiple), the per-night outcomes. The rules meanwhile:
+- **Knowledge as scaffolding:** a new heuristic is one the learning can override or that can be switched off.
+- **It earns its place:** every built-in piece keeps a way to measure it removed, and stays only while removing it hurts.
+- **New effort prefers what grows with compute:** throughput, learned estimates, memory, search, over another shaper or another setting.

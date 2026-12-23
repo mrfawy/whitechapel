@@ -20,7 +20,7 @@ from whitechapel.train.imitation.imitation_stage import ImitationStage
 from whitechapel.train.imitation.imitation_task import ImitationTask
 from whitechapel.train.imitation.recording_plan import RecordingPlan
 from whitechapel.train.imitation.shared_demonstrations import SharedDemonstrations
-from whitechapel.train.imitation.student import agreement
+from whitechapel.train.imitation.student import Student, agreement
 
 SMALL = NetworkSpec.of(hidden=8, layers=1)
 
@@ -200,3 +200,25 @@ def test_networks_compared_copy_the_same_recording_made_once(tmp_path):
     assert recorded == [("a", ToySide.runner, 0), ("b", ToySide.chaser, 0)]
     assert [name for name, _ in learned] == ["gnn1x64", "gnn2x64", "gnn1x64"]
     assert learned[0][1] is learned[1][1] and learned[2][1] is not learned[0][1]
+
+
+STAGE = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=400, maxEpochs=1, evalGames=2)
+HEADS = NetworkSpec.of("gnn", hidden=16, layers=1, auxiliary=True)
+
+
+def test_a_student_with_auxiliary_heads_learns_their_targets_alongside_the_moves():
+    # the toy chaser declares the runner's home as its target (toy/toy_graph.py): the recording's truth teaches it
+    recording = Demonstrations.record(GAME, plan(ToySide.chaser, "greedy", ("greedy",), seed=3), 400)
+    student = Student(GAME, ImitationTask(STAGE, ToySide.chaser, HEADS, 5))
+    first = student.trainEpoch(recording)
+    last = first
+    for _ in range(6):
+        last = student.trainEpoch(recording)
+    assert set(first.auxiliary) == {"home"} and last.auxiliary["home"] < first.auxiliary["home"]
+    assert "home one of" in last.line()
+
+
+def test_a_student_without_heads_trains_without_them():
+    recording = Demonstrations.record(GAME, plan(ToySide.chaser, "greedy", ("greedy",), seed=3), 200)
+    losses = Student(GAME, ImitationTask(STAGE, ToySide.chaser, SMALL, 5)).trainEpoch(recording)
+    assert losses.auxiliary == {} and losses.move > 0

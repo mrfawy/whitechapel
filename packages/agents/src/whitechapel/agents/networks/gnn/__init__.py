@@ -20,6 +20,10 @@ actions that point at it, the global actions come from the pooled nodes, then
 the mask. Both take a GraphShape, whose head width and depth (headWidth,
 headLayers) shape the heads: width 0 keeps the small heads, a width gives each
 scorer and the value `headLayers` hidden layers of it.
+AuxiliaryGraphActor: a GraphActor with a head per auxiliary target the graph
+declares (AuxiliaryHead: per node, from its embedding and the target's prior),
+when its shape says `auxiliary`; trained on the truth, never played
+(doc/auxiliary-heads.md).
 GraphCritic: pooled nodes + globals -> value; it also gets the `privileged`
 truth, where the side's observation has it, as extra features of the first
 node type; the actor never reads it.
@@ -31,6 +35,8 @@ attention: gnn_family.py, gat_family.py; agents/networks/network_registry.py).
 from whitechapel.agents.networks.gnn.adjacency import adjacency, edges, neighbourMean
 from whitechapel.agents.networks.gnn.aggregation import Aggregation
 from whitechapel.agents.networks.gnn.attention_layer import AttentionLayer
+from whitechapel.agents.networks.gnn.auxiliary_graph_actor import AuxiliaryGraphActor
+from whitechapel.agents.networks.gnn.auxiliary_head import AuxiliaryHead
 from whitechapel.agents.networks.gnn.gat_family import GatFamily
 from whitechapel.agents.networks.gnn.gnn_family import GnnFamily
 from whitechapel.agents.networks.gnn.graph_actor import GraphActor
@@ -45,6 +51,8 @@ __all__ = [
     "neighbourMean",
     "Aggregation",
     "AttentionLayer",
+    "AuxiliaryGraphActor",
+    "AuxiliaryHead",
     "GatFamily",
     "GnnFamily",
     "GraphActor",

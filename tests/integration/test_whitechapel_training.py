@@ -15,6 +15,7 @@ from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.train import paths, showdown, train
 from whitechapel.train.network_select.__main__ import configOf as networkSelectConfigOf
 from whitechapel.train.network_select.__main__ import parseArgs as networkSelectArgs
+from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.train_config import TrainConfig
 from whitechapel.train.train_request import TrainRequest
 
@@ -88,3 +89,31 @@ def test_a_short_whitechapel_run_trains_evaluates_and_saves_both_networks(tmp_pa
     meta = Checkpoint.load(result.last).meta
     assert meta["run"] == result.run and meta["win_rate"] == result.lastRate and meta["metric"] == "win"
     assert meta["config"] == config.record() and meta["decisions"] >= 2048
+
+
+@pytest.mark.slow
+def test_a_short_police_run_with_auxiliary_heads_trains_and_saves_them(tmp_path: Path, monkeypatch):
+    # the police's heads (env/rl/graph.py: Jack's spot, on top of the belief) through the whole run
+    monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
+    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
+    config = TrainConfig(
+        side=Side.police,
+        opponentLabel="random",
+        episode="night",
+        fixedSeed=3,
+        fullBudget=True,
+        decisions=512,
+        epoch=512,
+        envs=1,
+        evalEpisodes=1,
+        network=NetworkSpec.of("gnn", hidden=8, layers=1, auxiliary=True),
+        ppo=PPOConfig(collectSteps=256, buffer=256, batchSize=64),
+    )
+    result = train.run(TrainRequest(game=GAME, config=config, opponent=makePolicy(GAME, Side.jack, "random")))
+    events = EventAccumulator(str(tmp_path / "tb" / result.run))
+    events.Reload()
+    assert len(events.Scalars("update/auxiliary/jack_spot/loss")) == 2  # one an update
+    assert all(e.value < 0.05 for e in events.Scalars("update/auxiliary/kl"))
+    saved = Checkpoint.load(result.last)
+    assert saved.network == config.network and any(key.startswith("auxiliaryHeads.jack_spot.") for key in saved.actor)
+    assert makePolicy(GAME, Side.police, str(result.last)).side == Side.police  # it plays, its heads unused

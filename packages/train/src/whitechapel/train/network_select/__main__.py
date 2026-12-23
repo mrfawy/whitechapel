@@ -35,7 +35,8 @@ from whitechapel.train.network_select.candidate import Candidate
 from whitechapel.train.network_select.candidate_grid import candidateGrid
 from whitechapel.train.network_select.network_select import NetworkSelect
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
-from whitechapel.train.ppo_options import addSidePpoOptions, sidePpoOf
+from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.side_options import addSideOptions, sideOptionsOf
 from whitechapel.train.side_roles import SideRoles
 
 
@@ -65,7 +66,7 @@ def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
     addOptions(p, NetworkSelectConfig)
     for side in game.sides:
         addOptions(p, SideRoles, prefix=side.value, side=side.value, opponent=side.opponent.value)
-        addSidePpoOptions(p, side)
+        addSideOptions(p, PPOConfig, side)
         addNetworkOptions(p, f"the {side.value} candidates'", prefix=side.value, many=True)
     return parseWithConfig(p, argv)
 
@@ -79,7 +80,7 @@ def configOf(game: Game, args: argparse.Namespace) -> NetworkSelectConfig:
         sides=game.sides,
         candidates=candidates,
         roles=roles,
-        ppo={side.value: sidePpoOf(args, side) for side in game.sides},
+        ppo={side.value: sideOptionsOf(PPOConfig, args, side) for side in game.sides},
         **optionsOf(NetworkSelectConfig, args),
     )
 

@@ -2,12 +2,14 @@
 nodes, the kinds of link and the actions scored where they point."""
 
 import numpy as np
+from gymnasium import spaces
 
+from whitechapel.core.observation_keys import OBSERVATION, PRIVILEGED
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.rl.actions.jack_actions import JACK_MOVE_KINDS
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.graph import graphSpec, links
-from whitechapel.env.rl.observations.police_observation import PRIVILEGED_FIELDS
+from whitechapel.env.rl.observations.police_observation import POLICE_SPOT_FEATURES, PRIVILEGED_FIELDS
 from whitechapel.env.rl.side import Side
 
 
@@ -42,3 +44,17 @@ def test_messages_travel_the_map_jacks_moves_and_the_police_moves():
     assert np.all(police >= spots)  # police: crossings only
     assert np.any((board[0] < spots) != (board[1] < spots))  # the map links spots to crossings ...
     assert np.any((board[0] >= spots) & (board[1] >= spots))  # ... and crossings to crossings
+
+
+def test_the_police_may_learn_where_jack_is_on_top_of_their_belief_and_jack_has_nothing_to_learn():
+    (target,) = graphSpec(Side.police).auxiliary
+    assert (target.name, target.truth, target.nodeType) == ("jack_spot", "jack_location", "spot")  # in trained weights
+    assert target.truth in PRIVILEGED_FIELDS and target.prior is not None
+    assert POLICE_SPOT_FEATURES[target.prior] == "location_belief"
+    spots = len(GraphFacade().spots())
+    observation = WhitechapelEnv(belief=None).observation_space(Side.police)[OBSERVATION]
+    assert isinstance(observation, spaces.Dict)
+    privileged = observation[PRIVILEGED]
+    assert isinstance(privileged, spaces.Dict) and privileged[target.truth].shape == (spots,)  # one value per spot
+    assert observation["spots"].shape == (spots, len(POLICE_SPOT_FEATURES))
+    assert graphSpec(Side.jack).auxiliary == ()

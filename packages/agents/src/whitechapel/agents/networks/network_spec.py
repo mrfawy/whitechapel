@@ -1,4 +1,4 @@
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from typing import Any
 
 from gymnasium import spaces
@@ -8,6 +8,7 @@ from whitechapel.agents.networks.network_registry import NETWORKS
 from whitechapel.core.graph_spec import GraphSpec
 
 DEFAULT_KIND = "gnn"  # a player's network unless its options name another (doc/rl-review.md R3)
+AUXILIARY = "auxiliary"  # the shape field of a kind that can have auxiliary heads (gnn/graph_shape.py)
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,16 @@ class NetworkSpec:
         if unknown:
             raise ValueError(f"a {kind} network has no {', '.join(unknown)}: its shape is {', '.join(names)}")
         return cls(kind, shape(**values), critic)
+
+    def withAuxiliary(self, *, auxiliary: bool) -> "NetworkSpec":
+        """This spec with the actor's auxiliary heads on or off (doc/auxiliary-heads.md),
+        the rest as it is: the one change a trained network takes, since the heads
+        never play. A kind whose shape has no heads (mlp) has them off, and can't have them on."""
+        if AUXILIARY in {f.name for f in fields(self.shape)}:
+            return NetworkSpec(self.kind, replace(self.shape, **{AUXILIARY: auxiliary}), self.critic)
+        if auxiliary:
+            raise ValueError(f"a {self.kind} network has no auxiliary heads")
+        return self
 
     @property
     def actor(self) -> "NetworkSpec":

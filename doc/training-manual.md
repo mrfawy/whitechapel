@@ -94,6 +94,7 @@ head-width = 128            # the heads' width (left out: the small heads)
 | `curriculum` | | the warm-up that makes the base networks of the sides without a `base`, made first if it isn't yet |
 | `[jack.actor]`, `[police.actor]` | gnn, 3 layers, 64 wide | the warm-up's new actors, each side its own shape |
 | `[jack.critic]`, `[police.critic]` | the actor's | the warm-up's new critics |
+| `[jack.actor]`, `[police.actor]`: `auxiliary` | false | the actor's auxiliary heads: in training only, it also learns what the side can't see, the targets its game declares (Whitechapel's police: Jack's spot; Jack declares none), trained by a step after each PPO update ([auxiliary heads](auxiliary-heads.md)). It applies to a side's `base` too: the league's copy of the base gets fresh heads (or loses them), every other weight as saved |
 | `[jack]`, `[police]`: `teacher` | none | what the side's new network copies in the warm-up; a league that makes its warm-up needs both |
 | `[jack]`, `[police]`: `teacher-max-rounds` | 1 | the most rounds the warm-up copies the teacher in: 1 from its own games; with more, each round after it from the new network's own games, which the teacher labels (DAgger, [imitation learning](imitation-learning.md)); the rounds stop sooner once one gains nothing beyond noise |
 | `[jack]`, `[police]`: `pool` | none | the side's fixed pool, in the population from the league's start |
@@ -104,6 +105,7 @@ head-width = 128            # the heads' width (left out: the small heads)
 | `[jack]`, `[police]`: `main-budget` | 150,000 | decisions per main's training run, each side its own |
 | `[jack]`, `[police]`: `exploiter-budget` | 50,000 | decisions per exploiter's training run, each side its own |
 | `[jack.ppo]`, `[police.ppo]` | PPO's defaults | each side's PPO settings in its runs: `learning-rate` (3e-4), `gae-lambda` (0.95), `collect-steps` (2048) and `buffer` (4096, at least `collect-steps`), `clip`, `entropy`, ... (`make league ARGS=--help` lists them) |
+| `[jack.auxiliary]`, `[police.auxiliary]` | the step's defaults | each side's auxiliary step, for an actor with auxiliary heads: `passes` (2) over each update's decisions in PPO's minibatches, its own Adam's `learning-rate` (3e-4), the targets' `weight` (1.0) and the guard's `clone-weight` (1.0), which keeps the policy where PPO left it. Its measures are in TensorBoard as `update/auxiliary/<target>/loss`, `.../one_of_n` and `update/auxiliary/kl` |
 
 **Each side's roles:** every role names policies the same way: a scripted policy by the name it is registered under (`make train ARGS=--help` lists them; registered doesn't mean used, as with the random bots), or a checkpoint `.pt`.
 - **`teacher`:** the warm-up copies it, from its games against the other side's pool. A warm-up is made once: a teacher changed later changes nothing, so a new teacher needs a new `curriculum` name.
@@ -140,7 +142,7 @@ Separately, any player can join a side's **`pool`**: in the population from the 
 
 **The rules:**
 - **A `curriculum` is needed while any side has no `base`,** and makes only those sides' networks. With every side's `base` given there is nothing to warm up: leave `curriculum` out.
-- **A side with a `base` ignores its `teacher`,** and its `[<side>.actor]` and `[<side>.critic]`: its shape is its base network's.
+- **A side with a `base` ignores its `teacher`,** and its `[<side>.actor]` and `[<side>.critic]`: its shape is its base network's. The one exception is the actor's `auxiliary`, which turns the base's auxiliary heads on or off (fast5's police).
 - **A warm-up is made once per side:** a side whose network exists in `training/curricula/<curriculum>/` is never made again, so a new teacher, shape or `teacher-max-rounds` needs a new `curriculum` name (section 9).
 - **One teacher per side,** since copying two would blend their moves. Checkpoints can be any shape.
 - **The warm-up's opponents are the other side's pool,** in turn, one game each: a pool of strong players teaches how strong players move.

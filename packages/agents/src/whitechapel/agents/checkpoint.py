@@ -8,7 +8,17 @@ is the heads' width; the flat network's: {"net": "mlp", "hidden": 256}). The
 shape keys are the actor's, and the critic's too unless "criticNet" holds the
 critic's own, in the same keys:
     "criticNet": {"net": "mlp", "hidden": 32}
-`meta` records the run (name, config, rate) for later reference.
+`meta` records the run (name, config, rate) for later reference. A graph actor
+with auxiliary heads (doc/auxiliary-heads.md) has "auxiliary": True too, and
+its heads' weights in "actor".
+
+A checkpoint's weights load into a network of its shape exactly, with one
+allowed difference: the auxiliary heads (agents/networks/auxiliary_learner.py),
+which only training runs. A network with heads takes a checkpoint without them
+(the heads start fresh, every other weight as saved), so a trained network can
+go on training with heads; a network without heads takes one with them by
+dropping them, so a trained network plays anywhere. Any other weight missing
+or left over is an error, as ever.
 
 Training runs save to `training/checkpoints/<run>/` (`best.pt` = highest
 evaluation rate, `last.pt` = end of the run), next to the TensorBoard run of the
@@ -16,7 +26,7 @@ same name. To play a checkpoint, make it a policy:
 `agents.makePolicy(game, side, "path/to/best.pt")` (agents/trained_policy.py).
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +35,7 @@ from gymnasium import spaces
 from torch import nn
 
 from whitechapel.agents.networks import NETWORKS, NetworkSpec
+from whitechapel.agents.networks.auxiliary_learner import isAuxiliaryWeight
 from whitechapel.core.game import Game
 from whitechapel.core.side import Side
 
@@ -78,17 +89,37 @@ class Checkpoint:
     def networks(self, game: Game) -> tuple[nn.Module, nn.Module]:
         """(actor, critic) with these weights, to train on."""
         actor, critic = _build(game, game.side(self.side), self.network)
-        actor.load_state_dict(self.actor)
-        critic.load_state_dict(self.critic)
+        self.loadInto(actor, critic)
         return actor, critic
+
+    def loadInto(self, actor: nn.Module, critic: nn.Module) -> None:
+        """These weights into an actor and a critic built for them (a learner's
+        own, on its device); the actor's auxiliary heads may differ (above)."""
+        _load(actor, self.actor)
+        _load(critic, self.critic)
 
     def player(self, game: Game) -> nn.Module:
         """The actor with these weights, ready to play (eval mode). Only the actor
         is loaded: the critics of older checkpoints read fewer privileged fields."""
         actor, _ = _build(game, game.side(self.side), self.network)
-        actor.load_state_dict(self.actor)
+        _load(actor, self.actor)
         actor.eval()
         return actor
+
+    def withAuxiliary(self, *, auxiliary: bool) -> "Checkpoint":
+        """This network with the actor's auxiliary heads on or off: on, they start
+        fresh where it loads; off, their weights go."""
+        weights = self.actor if auxiliary else {k: v for k, v in self.actor.items() if not isAuxiliaryWeight(k)}
+        return replace(self, network=self.network.withAuxiliary(auxiliary=auxiliary), actor=weights)
+
+
+def _load(module: nn.Module, weights: dict[str, Any]) -> None:
+    """`weights` into `module`, strictly but for the auxiliary heads: heads the
+    module lacks are dropped, and heads only it has keep their fresh weights."""
+    expected = module.state_dict().keys()
+    kept = {name: value for name, value in weights.items() if name in expected or not isAuxiliaryWeight(name)}
+    onlyHeadsMissing = kept.keys() <= expected and all(isAuxiliaryWeight(name) for name in expected - kept.keys())
+    module.load_state_dict(kept, strict=not onlyHeadsMissing)
 
 
 def _build(game: Game, side: Side, network: NetworkSpec) -> tuple[nn.Module, nn.Module]:

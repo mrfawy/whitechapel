@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import ClassVar
 
 from whitechapel.core.option import option
 
@@ -6,7 +7,10 @@ from whitechapel.core.option import option
 @dataclass(frozen=True)
 class PPOConfig:
     """PPO's settings (Tianshou 2.0). Each run records them in TensorBoard and
-    in its checkpoints' meta; each is an option of the training command."""
+    in its checkpoints' meta; each is an option of the training command, and a
+    league's `[<side>.ppo]` table."""
+
+    table: ClassVar[str] = "ppo"  # its table in a league's config file (side_options.py)
 
     learningRate: float = option(default=3e-4, helpText="PPO's step size (Adam): how far each update moves the network")
     gaeLambda: float = option(default=0.95, helpText="generalised advantage estimation's lambda")

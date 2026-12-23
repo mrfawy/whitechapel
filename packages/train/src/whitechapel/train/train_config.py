@@ -7,6 +7,7 @@ from whitechapel.core.metrics import WIN
 from whitechapel.core.option import option
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
+from whitechapel.train.auxiliary_config import AuxiliaryConfig
 from whitechapel.train.ppo_config import PPOConfig
 
 
@@ -39,6 +40,7 @@ class TrainConfig:
     network: NetworkSpec | None = None  # a new network of this spec (None: NetworkSpec's defaults) ...
     init: str | None = option(default=None, helpText="... or this checkpoint's network and weights (its shape wins)")
     ppo: PPOConfig = PPOConfig()
+    auxiliary: AuxiliaryConfig = AuxiliaryConfig()  # the step of an actor with auxiliary heads
 
     def __post_init__(self):
         if self.network is not None and self.init is not None:

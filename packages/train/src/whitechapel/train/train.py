@@ -16,6 +16,11 @@ Pass check, on `--metric` (the learner's win rate, or one of the game's own rate
 `--init <checkpoint>` starts from a saved network's actor and critic (and takes
 the network shape from it), as each warm-up stage starts from the previous one.
 
+An actor with auxiliary heads (--actor-auxiliary, on a side whose game declares
+targets; doc/auxiliary-heads.md) also learns what its side can't see: after
+each PPO update, the auxiliary step (--auxiliary-passes, ...) trains its heads
+on the same decisions, logged as update/auxiliary/<target>/... in TensorBoard.
+
 Each run has a name, e.g. jack-vs-heuristic-gnn3-night-<time>, used for:
   training/logs/tb/<run>/        TensorBoard: Tianshou's train/test/update curves,
                                  eval/<metric>_rate and eval/random_<metric>_rate,
@@ -47,6 +52,7 @@ from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.train import paths
+from whitechapel.train.auxiliary_config import AuxiliaryConfig
 from whitechapel.train.console import logToConsole, logToFile
 from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.envs import EnvFactory, envFactory, randomRate
@@ -80,6 +86,7 @@ def main(argv: list[str] | None = None) -> None:
 def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
     """The training command's options: the game's choices (side, opponent,
     episode, metric), then the options of TrainConfig, PPO's settings, the
+    auxiliary step's (--auxiliary-..., for an actor with auxiliary heads), the
     game's rewards and the new network."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
@@ -97,6 +104,7 @@ def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--metric", choices=game.metrics, default=WIN, help="the rate the learner is measured by")
     addOptions(p, TrainConfig)
     addOptions(p, PPOConfig)
+    addOptions(p, AuxiliaryConfig, prefix=AuxiliaryConfig.table)
     addOptions(p, type(game.defaultRewards()))
     addNetworkOptions(p, "the new player's")
     return parseWithConfig(p, argv)
@@ -113,6 +121,7 @@ def configOf(game: Game, args: argparse.Namespace) -> TrainConfig:
         rewards=replace(rewards, **optionsOf(type(rewards), args)),
         network=None if args.init else networkSpecOf(args),  # a checkpoint brings its own network
         ppo=PPOConfig(**optionsOf(PPOConfig, args)),
+        auxiliary=AuxiliaryConfig(**optionsOf(AuxiliaryConfig, args, prefix=AuxiliaryConfig.table)),
         **optionsOf(TrainConfig, args),
     )
 

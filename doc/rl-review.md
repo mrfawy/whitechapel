@@ -64,6 +64,9 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
   5. **Both sides together:** Jack learns too, so the police's gains can show up as Jack's ratings falling rather than the police's rising. `police_bounds.png` (the main between the heuristic and the cheater), `police_nash_mix.png` and `payoff.png` show who beats whom.
 - **`fast4` so far: the police learned once, then held.** Generation 1's police main went from 33% to 64% against fast3's Jack, the first police run that learned, and rates 55% against Jack's Nash mix, where the heuristic bot and fast3's police pick rate 40%. Generations 2 and 3's police mains held that level without adding to it (60% → 62%, 64% → 62%). Jack's generation 2 main adapted (39% → 53% against the new police). After generation 2, each side's new players held most of its Nash mix, and the equilibrium moved the police's way (Jack 45%, then 43%).
 - **When a side stops learning:** the candidate causes, ranked by what each fix is likely to buy against what it costs, and the order to work through them, are in [When a side stops learning](stalled-learning.md). First: a diagnostics report each generation writes, and bigger run evaluations.
+- **`fast4`'s generation 6, the first with steadier police updates: steadier, no stronger.** The police main's policy moved a third as much (KL 0.30 against ~1.0) and its runs won no more; its critic explained 2%. Jack's rewards paid a lost game +0.37 (fixed: a night's shaping now adds up to zero). A network learns Jack's spot far better than the belief gives it (one of 48 spots against 76), and the police actor doesn't know it (72). fast4 is stopped (during generation 6).
+- **`fast5`, running on srv since 2026-12-23** (`packages/train/config/league.toml`): fast4's picks as both sides' bases, the reward fix, and the police's auxiliary head predicting Jack's spot ([Auxiliary heads](auxiliary-heads.md)). What to watch: `update/auxiliary/jack_spot/one_of_n` falling from the belief's ~76 towards 48, and the police mains' runs ending above their start.
+- **After the current list:** once it is exhausted, the next questions are of another kind: compute and general methods (learning the belief, memory, search) over built-in knowledge, after Sutton's "The Bitter Lesson". The hypotheses, their tests and when each starts are in [When a side stops learning](stalled-learning.md), "After the list".
 - **Smaller pending items:**
   - **A pass mark against another player:** a copy's verdict compares it with its teacher, which says little when no network can play like the teacher (the cheater); comparing it with another player (the heuristic bot) as well would.
   - **Agreement by kind of decision** (moves, searches, arrests), which needs the game to say which kind each decision is; and for moves, how far the network's crossing is from the heuristic's or the cheater's, not only whether it is the same one.
@@ -160,6 +163,8 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 
 **The police critic sees the hidden truth** (R5): Jack's real position and hideout, and every spot's distance to each. This is the asymmetric actor-critic idea: the critic exists only in training, so it may see more to judge positions better, while the actor that plays sees only the police's information (tested). Jack's critic needs nothing extra: Jack already sees the truth.
 
+**Auxiliary heads** ([auxiliary heads](auxiliary-heads.md)): an actor may also get a head per hidden fact its game declares, on the node vectors it plays from, trained on the truth and never played. The police's predicts Jack's spot, as a correction on top of their belief (their only target; Jack declares none). An actor has them when its shape says `auxiliary` (`[police.actor] auxiliary = true`); a checkpoint keeps them, and a network with heads loads one without (fresh heads), as one without loads one with (the heads dropped).
+
 **Swappable:** which networks every new player gets (the actor's kind, width, layers and heads, and the critic's) is one setting handed to both training phases. A saved network records its own shapes, so networks of different shapes play each other in one league.
 
 ## 4. How a network learns (R1, R5, R6.1)
@@ -168,6 +173,7 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 - PettingZoo's turn-based multi-agent interface is the core. It's the standard for turn-based games, and it asks only the side to move.
 - Not chosen: RLlib (its API churn broke the original code), SB3 (masking only in one algorithm).
 - **Settings:** learning rate 3e-4, GAE λ 0.95, clip 0.2, entropy bonus 0.01; 7 games in parallel; updates every 2048 decisions.
+- **The auxiliary step,** for an actor with auxiliary heads (section 3): after each PPO update, a step of its own on the same decisions: the heads' cross-entropy against the truth, plus a KL guard that keeps the policy where PPO left it (Phasic Policy Gradient's pattern). PPO's loss is unchanged, and a network without heads trains with PPO alone. Its settings are each side's `[<side>.auxiliary]` ([auxiliary heads](auxiliary-heads.md), "The training step").
 - **Discount:** γ is 0.99 for Jack and 1 for the police. A police game is about 290 decisions and a Jack game about 33; at 0.997 the police's outcome was worth 0.42 by its first decision, less than the shaping, and lost games added up positive. At 1 the outcome counts in full, and a game's shaping adds up to minus the potential at its first decision.
 
 **Rewards (R5):**
@@ -599,6 +605,9 @@ What a change means for training:
   4. Online play.
 
 ## 13. Later
+
+The long-term directions (compute, a learned belief and memory, search, fewer hand rewards and scripted pieces) are ordered as hypotheses in [When a side stops learning](stalled-learning.md), "After the list"; the items below are the smaller ones, or the same seen from the design.
+
 
 - **Layers:** 2 against 3 message-passing layers, at equal experience (R3).
 - **Training on a GPU:** a cloud machine with a GPU takes only Docker images; the training image carries the CUDA build of torch ([training manual](training-manual.md) section 10). A learner trains on the GPU whenever the machine has one (PPO and imitation alike): its networks are moved there, and each network makes its inputs where its weights are. The game itself (and the police belief) and the players in the env workers stay on the CPU, so the GPU speeds up the learning updates, which dominate with wide or attention networks. Checkpoints are saved from the CPU, so they load anywhere.

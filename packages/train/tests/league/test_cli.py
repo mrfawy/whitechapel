@@ -7,7 +7,9 @@ from whitechapel.agents.networks import NetworkSpec
 from whitechapel.toy.toy import GAME_OPTION
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths
+from whitechapel.train.auxiliary_config import AuxiliaryConfig
 from whitechapel.train.curriculum.curriculum import Curriculum
+from whitechapel.train.curriculum.warm_up_network import WarmUpNetwork
 from whitechapel.train.league import __main__ as cli
 from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.league_side import LeagueSide
@@ -107,6 +109,21 @@ def test_cli_sets_each_sides_ppo_settings_from_a_config_files_side_table(tmp_pat
     assert config.side(ToySide.runner).ppo == PPOConfig(learningRate=1e-4)
 
 
+def test_cli_sets_each_sides_auxiliary_step_and_whether_its_base_has_heads(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    runs = []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    file = tmp_path / "league.toml"
+    file.write_text('name = "heads"\n[chaser.auxiliary]\npasses = 1\nclone-weight = 0.5\n')
+    file.write_text(file.read_text() + "[chaser.actor]\nauxiliary = true\n")
+    main(["--config", str(file), "--runner-auxiliary-learning-rate", "1e-4", "--chaser-base", "seeds/chaser.pt"])
+    [(config, _)] = runs
+    chaser, runner = config.side(ToySide.chaser), config.side(ToySide.runner)
+    assert chaser.auxiliary == AuxiliaryConfig(passes=1, cloneWeight=0.5)
+    assert runner.auxiliary == AuxiliaryConfig(learningRate=1e-4)
+    assert (chaser.heads, runner.heads) == (True, None)  # the runner's base as it is
+
+
 def test_a_budget_is_never_negative():
     with pytest.raises(ValueError, match="0 or more"):
         LeagueSide(mainBudget=-1)
@@ -126,7 +143,7 @@ def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_ne
         == str(tmp_path / "curricula" / "warmup1" / "runner.pt")
     )
     assert config.base(ToySide.chaser) == str(tmp_path / "curricula" / "warmup1" / "chaser.pt")
-    networks = {ToySide.runner: NetworkSpec(), ToySide.chaser: NetworkSpec.of(layers=3)}
+    networks = {ToySide.runner: WarmUpNetwork(NetworkSpec()), ToySide.chaser: WarmUpNetwork(NetworkSpec.of(layers=3))}
     assert warmUps == [("warmup1", networks, config.roles, 0)]  # the warm-up before the league, with its roles
     assert config.side(ToySide.chaser).roles.teacher == "a.pt"
     with pytest.raises(SystemExit):  # a warm-up with nothing to make
@@ -156,7 +173,7 @@ def test_cli_makes_only_the_warm_up_when_asked(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
     main(["--name", "warm", "--curriculum", "warmup1", "--runner-actor-hidden", "32", "--warm-up"])
     [(name, networks, _, _)] = warmUps
-    assert name == "warmup1" and networks[ToySide.runner] == NetworkSpec.of(hidden=32)
+    assert name == "warmup1" and networks[ToySide.runner] == WarmUpNetwork(NetworkSpec.of(hidden=32))
     assert not runs and not (tmp_path / "leagues" / "warm").exists()
     assert (tmp_path / "curricula" / "warmup1" / "warm-up.log").exists()  # a warm-up alone keeps its log
     with pytest.raises(SystemExit):
@@ -231,3 +248,15 @@ def test_every_generation_leaves_the_pick_and_the_report_for_a_person_to_look_at
     summary = (lg.config.reportFolder / "summary.txt").read_text()
     assert summary.startswith("after 1 generations") and "verdict:" in summary
     assert (lg.config.reportFolder / "payoff.png").exists()
+
+
+def test_the_warm_up_gets_each_sides_auxiliary_settings_and_heads(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
+    warmUps = []
+    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
+    heads = ["--chaser-actor-net", "gnn", "--chaser-actor-auxiliary", "--chaser-auxiliary-weight", "0.5"]
+    main(["--name", "warm", "--curriculum", "warmup1", *heads, "--warm-up"])
+    [(_, networks, _, _)] = warmUps
+    chaser = networks[ToySide.chaser]
+    assert chaser.network.shape.auxiliary and chaser.auxiliary.weight == 0.5
+    assert not networks[ToySide.runner].network.shape.auxiliary  # the runner keeps its plain network

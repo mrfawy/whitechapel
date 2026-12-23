@@ -17,6 +17,7 @@ from whitechapel.core.testing.present import present
 from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths
+from whitechapel.train.auxiliary_config import AuxiliaryConfig
 from whitechapel.train.league.equilibrium import Equilibrium
 from whitechapel.train.league.finished_run import FinishedRun
 from whitechapel.train.league.league_config import LeagueConfig
@@ -111,7 +112,8 @@ def newLeague(
     - `benchmarks` (default: none);
     - `bases` (default: a saved network per side; None: no base network);
     - `mainBudgets`, `exploiterBudgets` (default: the league's);
-    - `ppo` (default: PPO's defaults)."""
+    - `ppo` (default: PPO's defaults), `auxiliary` (default: the auxiliary step's);
+    - `heads` (default: none: the base networks as they are)."""
     config.setdefault("name", "test")
     config.setdefault("location", tmp_path / "league")
     config.setdefault("evalGames", 10)
@@ -140,13 +142,15 @@ def _sideTables(tmp_path: Path, config: dict[str, Any]) -> dict[str, LeagueSide]
     }
     roles = config.pop("roles", pools)
     mains, exploiters = config.pop("mainBudgets", {}), config.pop("exploiterBudgets", {})
-    ppo = config.pop("ppo", {})
+    ppo, auxiliary, heads = config.pop("ppo", {}), config.pop("auxiliary", {}), config.pop("heads", {})
     return {
         side.value: LeagueSide(
             roles=roles.get(side.value, SideRoles()),
             benchmark=benchmarks.get(side.value),
             base=bases[side.value],
             ppo=ppo.get(side.value, PPOConfig()),
+            auxiliary=auxiliary.get(side.value, AuxiliaryConfig()),
+            heads=heads.get(side.value),
             **_budgets(side, mains, exploiters),
         )
         for side in ToySide

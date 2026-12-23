@@ -59,6 +59,7 @@ Impact is what a fix would likely do to the plateau, given what we've measured. 
 2. **Applied:** λ 1 for the police (rank 7, its cheap half): the critic learns real returns, the moves are judged without its guesses. Expected: a small gain at most; it makes the critic honest, not useful.
 3. **Next: per-night outcomes** (below): more signal per game, each easier to predict.
 4. **Then:** more games per update (`collect-steps` 16k–32k) with a budget or a speed to match (rank 8), and the auxiliary prediction of Jack's position (rank 3).
+5. **Measured on fast4's generation 6:** steadier updates (learning rate 1e-4, 32,768 decisions an update) moved the police's policy a third as much (KL 0.30 against ~1.0) and won no more; the critic explained 2%. Jack's rewards paid a lost game +0.37 (fixed: shaping adds up to zero over every night). A network learns Jack's spot far better than the belief gives it (one of 48 spots against 76) and the actor doesn't know it yet (72): the auxiliary prediction (rank 3) is next, designed in [Auxiliary heads](auxiliary-heads.md).
 
 ## Proposal: per-night outcomes
 

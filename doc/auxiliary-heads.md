@@ -37,7 +37,7 @@ The police stopped improving after their first generation, and the run diagnosti
 | Package | Declares or does | Whitechapel | The toy game |
 |---|---|---|---|
 | **core** | `AuxiliaryTarget(name, truth, nodeType, prior)` and `GraphSpec.auxiliary: tuple[AuxiliaryTarget, ...] = ()`: a target's name, the field of the observation's privileged part that holds the truth (one value per node, the true node 1), the node type it ranges over, and optionally the column of that node type's features to use as the prior. Validated where the spec is made | | |
-| **env, toy** (the games) | each side's targets in its graph spec; nothing else | the police: `jack_spot` (truth `jack_location`, over spots, prior the `location_belief` column); later `hideout` (truth `hideout`, prior `hideout_belief`). Jack: none | the chaser: `home` (truth `home`, over cells, no prior) |
+| **env, toy** (the games) | each side's targets in its graph spec; nothing else | the police: `jack_spot` (truth `jack_location`, over spots, prior the `location_belief` column). Jack: none | the chaser: `home` (truth `home`, over cells, no prior) |
 | **agents** (the networks) | a graph network's shape gets `auxiliary` (on or off, off by default): on, the actor builds one head per declared target. A network with heads answers `auxiliaryLoss(obs) -> AuxiliaryLoss` (the total, and each target's part by name) | | |
 | **train** (the trainer) | when the actor answers `auxiliaryLoss`, the learner's PPO is `PPOWithAuxiliary`: Tianshou's PPO, whose update runs PPO's own update unchanged, then the auxiliary step on the same batch. Without heads, plain PPO, as today | | |
 
@@ -52,12 +52,14 @@ After PPO's update of a batch of decisions:
 
 Its settings are each population's `[<population>.auxiliary]` table (a config class beside PPO's, defaults in one place):
 
-| Key | Default | What it tunes |
+| Key | Default | What it tunes, and why this default |
 |---|---|---|
-| `passes` | 2 | passes of the auxiliary step over each batch |
-| `learning-rate` | 3e-4 | its optimizer's (Adam, its own) |
-| `weight` | 1.0 | the targets' loss |
-| `clone-weight` | 1.0 | the guard keeping the policy where PPO left it |
+| `passes` | 2 | passes of the auxiliary step over each batch: half of PPO's 4, so it doesn't dominate; every update brings new games, so a 900k-decision police run still makes ~54 passes over fresh data |
+| `learning-rate` | 3e-4 | its optimizer's (Adam, its own): PPO's default; the check's fine-tuning used 1e-3 and kept improving, but here the step shares the network with PPO, so gentler |
+| `weight` | 1.0 | the targets' loss, as much as the guard |
+| `clone-weight` | 1.0 | the guard keeping the policy where PPO left it: Phasic Policy Gradient's value |
+
+Its minibatches are PPO's (`batch-size`, 256).
 
 The heads are turned on by the network's spec (`[<population>.actor] auxiliary = true`), so a checkpoint records whether it has them.
 
@@ -81,15 +83,16 @@ The heads are turned on by the network's spec (`[<population>.actor] auxiliary =
 - **env:** the police's targets name real fields and columns, and Jack declares none.
 - **integration:** a short Whitechapel run with heads trains and saves.
 
+## Decided
+
+- **Jack's spot only.** The police keep reading the hideout belief as an input, from the rule-based model; a `hideout` target is the same mechanism (truth `hideout`, prior `hideout_belief`) for when that model proves too weak. Predicting the hideout could help the police guard it, or stand across Jack's way there.
+- **The step's defaults** as in the table above.
+- **The first league to use it:** a new league from fast4's picks, the police's heads on, Jack unchanged, on `dev`'s code (with the reward fix).
+
 ## Later, not in this change
 
-- **The hideout target** for the police: the same mechanism, declared once Jack's spot is shown to help.
+- **The hideout target**, as above.
 - **Recency features:** per spot, how many turns ago a clue was found there, or the spot was searched empty. History the network needs, without a recurrent network; a change to the observation's layout, so its own change.
 - **The belief's movement model:** improving the particle filter's assumption about how Jack moves would help every player that reads it, the heuristic bot included.
 - **A recurrent network,** if the heads help and then level off.
 
-## Open questions
-
-1. **Start with Jack's spot alone, or with the hideout too?** Proposed: Jack's spot alone, so its effect is measured on its own.
-2. **The defaults of the step** (2 passes, Adam at 3e-4, weights 1.0): set from the check (six epochs at 1e-3 kept improving), to be tuned once a run shows the losses.
-3. **The first league to use it:** a new league from fast4's picks with the police's heads on, Jack unchanged, on `dev`'s code (with the reward fix).

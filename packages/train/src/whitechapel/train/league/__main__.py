@@ -25,7 +25,6 @@ import shutil
 from dataclasses import replace
 from pathlib import Path
 
-from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.config_arguments import parseWithConfig
 from whitechapel.core.config_options import addOptions, optionsOf
 from whitechapel.core.game import Game
@@ -36,6 +35,7 @@ from whitechapel.train.console import logToConsole, logToFile
 from whitechapel.train.curriculum.curriculum import Curriculum
 from whitechapel.train.curriculum.progress import warmupProgress
 from whitechapel.train.curriculum.warm_up import warmUp
+from whitechapel.train.curriculum.warm_up_network import WarmUpNetwork
 from whitechapel.train.game_option import addGameOption, gameOf
 from whitechapel.train.league.deployment import export
 from whitechapel.train.league.diagnostics import diagnose, runsReport
@@ -64,7 +64,11 @@ def main(argv: list[str] | None = None) -> None:
         look(game, config, args)
         return
     # the warm-up makes the base networks of the sides that don't name one
-    networks = {side: networkSpecOf(args, side.value) for side in game.sides if not baseGiven(args, side)}
+    networks = {
+        side: WarmUpNetwork(networkSpecOf(args, side.value), config.side(side).auxiliary)
+        for side in game.sides
+        if not baseGiven(args, side)
+    }
     if args.warm_up:
         if args.curriculum is None:
             parser.error("--warm-up makes the warm-up that --curriculum names")
@@ -148,7 +152,7 @@ def sideOf(args: argparse.Namespace, side: Side) -> LeagueSide:
     )
 
 
-def runLeague(game: Game, config: LeagueConfig, args: argparse.Namespace, networks: dict[Side, NetworkSpec]) -> None:
+def runLeague(game: Game, config: LeagueConfig, args: argparse.Namespace, networks: dict[Side, WarmUpNetwork]) -> None:
     """The warm-up if --curriculum names one, then the league's generations,
     logged to its folder."""
     with logToFile(config.folder / "league.log"):

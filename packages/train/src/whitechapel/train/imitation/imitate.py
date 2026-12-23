@@ -115,11 +115,11 @@ def _trainRound(student: Student, training: Demonstrations, holdout: Demonstrati
     best: HoldoutScore | None = None
     stale = 0  # epochs in a row without a gain
     for epoch in range(1, stage.maxEpochs + 1):
-        moveLoss, valueLoss = student.trainEpoch(training)
+        losses = student.trainEpoch(training)
         score = student.score(holdout)
         log.info(
-            f"{stage.name} round {number}/{stage.maxRounds} epoch {epoch}/{stage.maxEpochs}: move loss {moveLoss:.3f}, "
-            f"value loss {valueLoss:.3f}, agrees with {playerName(stage.teacher)} on {score.agreement.value:.1%} "
+            f"{stage.name} round {number}/{stage.maxRounds} epoch {epoch}/{stage.maxEpochs}: {losses.line()}, "
+            f"agrees with {playerName(stage.teacher)} on {score.agreement.value:.1%} "
             f"of the held-out moves (critic's error there {score.valueLoss:.3f})"
         )
         stale = stale + 1 if best is not None and not score.improvesOn(best) else 0

@@ -9,6 +9,7 @@ from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths
 from whitechapel.train.auxiliary_config import AuxiliaryConfig
 from whitechapel.train.curriculum.curriculum import Curriculum
+from whitechapel.train.curriculum.warm_up_network import WarmUpNetwork
 from whitechapel.train.league import __main__ as cli
 from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.league_side import LeagueSide
@@ -142,7 +143,7 @@ def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_ne
         == str(tmp_path / "curricula" / "warmup1" / "runner.pt")
     )
     assert config.base(ToySide.chaser) == str(tmp_path / "curricula" / "warmup1" / "chaser.pt")
-    networks = {ToySide.runner: NetworkSpec(), ToySide.chaser: NetworkSpec.of(layers=3)}
+    networks = {ToySide.runner: WarmUpNetwork(NetworkSpec()), ToySide.chaser: WarmUpNetwork(NetworkSpec.of(layers=3))}
     assert warmUps == [("warmup1", networks, config.roles, 0)]  # the warm-up before the league, with its roles
     assert config.side(ToySide.chaser).roles.teacher == "a.pt"
     with pytest.raises(SystemExit):  # a warm-up with nothing to make
@@ -172,7 +173,7 @@ def test_cli_makes_only_the_warm_up_when_asked(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
     main(["--name", "warm", "--curriculum", "warmup1", "--runner-actor-hidden", "32", "--warm-up"])
     [(name, networks, _, _)] = warmUps
-    assert name == "warmup1" and networks[ToySide.runner] == NetworkSpec.of(hidden=32)
+    assert name == "warmup1" and networks[ToySide.runner] == WarmUpNetwork(NetworkSpec.of(hidden=32))
     assert not runs and not (tmp_path / "leagues" / "warm").exists()
     assert (tmp_path / "curricula" / "warmup1" / "warm-up.log").exists()  # a warm-up alone keeps its log
     with pytest.raises(SystemExit):
@@ -247,3 +248,15 @@ def test_every_generation_leaves_the_pick_and_the_report_for_a_person_to_look_at
     summary = (lg.config.reportFolder / "summary.txt").read_text()
     assert summary.startswith("after 1 generations") and "verdict:" in summary
     assert (lg.config.reportFolder / "payoff.png").exists()
+
+
+def test_the_warm_up_gets_each_sides_auxiliary_settings_and_heads(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
+    warmUps = []
+    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
+    heads = ["--chaser-actor-net", "gnn", "--chaser-actor-auxiliary", "--chaser-auxiliary-weight", "0.5"]
+    main(["--name", "warm", "--curriculum", "warmup1", *heads, "--warm-up"])
+    [(_, networks, _, _)] = warmUps
+    chaser = networks[ToySide.chaser]
+    assert chaser.network.shape.auxiliary and chaser.auxiliary.weight == 0.5
+    assert not networks[ToySide.runner].network.shape.auxiliary  # the runner keeps its plain network

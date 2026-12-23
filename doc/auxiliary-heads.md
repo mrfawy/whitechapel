@@ -63,6 +63,14 @@ Its minibatches are PPO's (`batch-size`, 256).
 
 The heads are turned on by the network's spec (`[<side>.actor] auxiliary = true`, `--actor-auxiliary` in `make train`), so a checkpoint records whether it has them. A league side with a `base` keeps its base's shape, but its actor table's `auxiliary` turns the base's heads on or off: the league's copy of the base (`base/<side>.pt`) is made with them.
 
+### In the warm-up
+
+A warm-up network whose shape has heads learns their targets while it copies its teacher ([Imitation learning](imitation-learning.md)): each batch of the teacher's recorded decisions trains
+
+    the move loss (the teacher's moves) + the value loss + weight · the heads' loss
+
+in one pass of the actor, the truth coming from the recording's privileged part, which the critic's warm-up already keeps. No guard is needed: the move loss itself holds the policy to the teacher. `weight` is the side's `[<side>.auxiliary] weight`, the same key as the league's step (`passes`, `learning-rate` and `clone-weight` are the league's only). The epoch's log line adds each head's "one of N". A warm-up network without heads trains exactly as before. So a league that warms up gets a network whose representation tracks the hidden facts from its first run; a league that starts from earlier picks (as fast5 does) learns them in its runs.
+
 ### Checkpoints
 
 - **A checkpoint with heads** saves them in the actor's weights, and `"auxiliary": true` with its shape (a checkpoint without heads has no such key, as before); playing loads them and never runs them.
@@ -78,7 +86,7 @@ The heads are turned on by the network's spec (`[<side>.actor] auxiliary = true`
 
 - **core:** a spec with targets validates them (an unknown node type or a missing truth field is refused at load time).
 - **agents** (on the toy game): a network with heads builds one per target and computes its loss; the prior's column enters the scores; a checkpoint without heads loads into a network with them (fresh heads, every other weight the same) and the reverse.
-- **train** (on the toy game): a run with heads takes the auxiliary step (its loss falls on the chaser's `home`), and the guard holds the policy (the KL after the step stays small); a run without heads trains exactly as now.
+- **train** (on the toy game): a run with heads takes the auxiliary step (its loss falls on the chaser's `home`), and the guard holds the policy (the KL after the step stays small); a run without heads trains exactly as now. A warm-up student with heads learns its target alongside the teacher's moves; one without reports no heads; the league hands each side's warm-up its heads and its `[<side>.auxiliary]` settings.
 - **env:** the police's targets name real fields and columns, and Jack declares none.
 - **integration:** a short Whitechapel run with heads trains and saves.
 

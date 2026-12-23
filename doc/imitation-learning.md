@@ -15,6 +15,8 @@ Everything here is generic: the trainer knows no game. The teacher is any policy
 
 The teacher plays whole games against the opponents. At each of the side's decisions we record what the side saw and what the teacher did. The student then learns, by supervised learning, to pick the teacher's action from what it sees (the actor), and to predict how the game went from there (the critic). This is **behavioural cloning**.
 
+A student whose network has auxiliary heads also learns their targets from the recording's truth, in the same pass ([Auxiliary heads](auxiliary-heads.md), "In the warm-up").
+
 Its weakness is that the student only ever trains on positions the *teacher* reached. Once it plays itself, a small mistake leads to positions it never saw, and in long games those mistakes add up. The more the student's play differs from the teacher's, the sooner that happens.
 
 ## More rounds: DAgger

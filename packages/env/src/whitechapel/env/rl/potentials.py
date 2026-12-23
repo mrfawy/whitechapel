@@ -10,18 +10,30 @@ shaping:  potential-based, F = phi(next decision) - phi(this decision), which
 
 from collections.abc import Iterable
 
-from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.engine import Engine
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.shaping import (
     JackHideoutDistance,
+    PoliceBlock,
     PoliceHideoutBelief,
+    PoliceInterception,
     PoliceJackDistance,
     PoliceLocationBelief,
     PoliceRouteDistance,
     Shaper,
 )
 from whitechapel.env.rl.side import Side
+
+# every shaping function, each weighted by its own field of RewardConfig
+SHAPERS: tuple[type[Shaper], ...] = (
+    JackHideoutDistance,
+    PoliceJackDistance,
+    PoliceRouteDistance,
+    PoliceBlock,
+    PoliceInterception,
+    PoliceLocationBelief,
+    PoliceHideoutBelief,
+)
 
 
 class Potentials:
@@ -31,17 +43,9 @@ class Potentials:
         self.shapers: list[Shaper] = [s for s in shapers if s.weight]
 
     @classmethod
-    def fromConfig(cls, config: RewardConfig, graphFacade: GraphFacade) -> "Potentials":
-        """The default shapers, weighted by the config (a weight of 0 leaves one out)."""
-        return cls(
-            [
-                JackHideoutDistance(config.jackDistance, graphFacade),
-                PoliceJackDistance(config.policeDistance, graphFacade),
-                PoliceRouteDistance(config.policeRoute, graphFacade),
-                PoliceLocationBelief(config.policeLocation, config.eps),
-                PoliceHideoutBelief(config.policeHideout, config.eps),
-            ]
-        )
+    def fromConfig(cls, config: RewardConfig) -> "Potentials":
+        """Every shaper (SHAPERS), weighted by its field of the config (a weight of 0 leaves one out)."""
+        return cls([shaper.fromConfig(config) for shaper in SHAPERS])
 
     @property
     def readsBelief(self) -> bool:

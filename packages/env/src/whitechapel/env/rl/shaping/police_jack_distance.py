@@ -1,5 +1,4 @@
 from whitechapel.env.components.graph.board_loader import loadBoard
-from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.engine import Engine
@@ -15,8 +14,9 @@ class PoliceJackDistance(Shaper):
     towards where the belief says he probably is."""
 
     side = Side.police
+    name = "policeDistance"
 
-    def __init__(self, weight: float, graphFacade: GraphFacade):
+    def __init__(self, weight: float):
         super().__init__(weight)
         self.dist = loadBoard().crossingDistances
         self.maxDist = float(loadBoard().longestPath)

@@ -83,12 +83,12 @@ def test_jack_hideout_distance_is_minus_the_normalised_path_to_his_hideout(graph
         -loadBoard().spotDistances[present(trackingFacade.jackLocation()).idx, present(trackingFacade.hideout()).idx]
         / loadBoard().longestPath
     )
-    assert JackHideoutDistance(1.0, graphFacade).potential(env.game) == pytest.approx(expected)
+    assert JackHideoutDistance(1.0).potential(env.game) == pytest.approx(expected)
 
 
 def test_police_jack_distance_is_minus_the_nearest_officers_normalised_path(graphFacade):
     env = WhitechapelEnv()
-    shaper = PoliceJackDistance(1.0, graphFacade)
+    shaper = PoliceJackDistance(1.0)
     for seed in range(5):
         env.reset(seed=seed)
         trackingFacade = env.game.trackingFacade
@@ -103,15 +103,13 @@ def test_police_jack_distance_is_minus_the_nearest_officers_normalised_path(grap
 def test_a_shaper_scales_its_potential_by_its_weight(graphFacade):
     env = WhitechapelEnv()
     env.reset(seed=2)
-    shaper = PoliceJackDistance(2.5, graphFacade)
+    shaper = PoliceJackDistance(2.5)
     assert shaper(env.game) == pytest.approx(2.5 * shaper.potential(env.game))
 
 
 def test_only_the_belief_shapers_read_the_belief(graphFacade):
     assert PoliceLocationBelief(0.1, 1e-3).readsBelief and PoliceHideoutBelief(0.1, 1e-3).readsBelief
-    assert (
-        not JackHideoutDistance(1.0, graphFacade).readsBelief and not PoliceJackDistance(1.0, graphFacade).readsBelief
-    )
+    assert not JackHideoutDistance(1.0).readsBelief and not PoliceJackDistance(1.0).readsBelief
 
 
 def test_the_belief_shapers_are_logs_of_the_belief_at_the_truth():
@@ -132,7 +130,7 @@ def test_the_belief_shapers_are_logs_of_the_belief_at_the_truth():
 
 def test_the_default_shapers_follow_the_reward_config(graphFacade):
     config = RewardConfig(jackDistance=1.0, policeDistance=0.7, policeRoute=0.3, policeLocation=0.0, policeHideout=0.05)
-    shapers = Potentials.fromConfig(config, graphFacade).shapers
+    shapers = Potentials.fromConfig(config).shapers
     assert [(type(s), s.weight) for s in shapers] == [
         (JackHideoutDistance, 1.0),
         (PoliceJackDistance, 0.7),
@@ -144,7 +142,7 @@ def test_the_default_shapers_follow_the_reward_config(graphFacade):
 def test_a_sides_potential_sums_only_its_own_shapers(graphFacade):
     env = WhitechapelEnv()
     env.reset(seed=3)
-    jack, police = JackHideoutDistance(1.0, graphFacade), PoliceJackDistance(0.5, graphFacade)
+    jack, police = JackHideoutDistance(1.0), PoliceJackDistance(0.5)
     belief = PoliceLocationBelief(0.1, 1e-3)
     potentials = Potentials([jack, police, belief])
     assert potentials(Side.jack, env.game) == pytest.approx(jack(env.game))
@@ -153,22 +151,20 @@ def test_a_sides_potential_sums_only_its_own_shapers(graphFacade):
 
 
 def test_the_env_uses_the_shapers_it_is_given(graphFacade):
-    env = WhitechapelEnv(shapers=[PoliceJackDistance(2.0, graphFacade)])
+    env = WhitechapelEnv(shapers=[PoliceJackDistance(2.0)])
     env.reset(seed=1)
     assert env.potentials(Side.jack, env.game) == 0.0
-    assert env.potentials(Side.police, env.game) == pytest.approx(
-        2.0 * PoliceJackDistance(1.0, graphFacade).potential(env.game)
-    )
+    assert env.potentials(Side.police, env.game) == pytest.approx(2.0 * PoliceJackDistance(1.0).potential(env.game))
 
 
 def test_without_the_belief_a_belief_shaper_is_refused(graphFacade):
     with pytest.raises(ValueError, match="reads the police belief"):
         WhitechapelEnv(belief=None, shapers=[PoliceLocationBelief(0.1, 1e-3)])
-    WhitechapelEnv(belief=None, shapers=[PoliceJackDistance(1.0, graphFacade)])  # needs no belief
+    WhitechapelEnv(belief=None, shapers=[PoliceJackDistance(1.0)])  # needs no belief
 
 
 def test_the_police_distance_shaping_adds_up_to_zero_over_a_game(graphFacade):  # R5
-    env = WhitechapelEnv(rewardConfig=RewardConfig(nightOutcome=0), shapers=[PoliceJackDistance(1.0, graphFacade)])
+    env = WhitechapelEnv(rewardConfig=RewardConfig(nightOutcome=0), shapers=[PoliceJackDistance(1.0)])
     total = playRandomly(env, seed=7)
     assert abs(total[Side.police]) == pytest.approx(1.0, abs=1e-9)  # the outcome alone
     assert total[Side.jack] == pytest.approx(-total[Side.police], abs=1e-9)
@@ -176,7 +172,7 @@ def test_the_police_distance_shaping_adds_up_to_zero_over_a_game(graphFacade):  
 
 def test_an_officer_is_never_farther_from_jacks_way_home_than_from_jack(graphFacade):
     # Jack's spot is on his way home, so the route's potential is never below the distance's
-    route, distance = PoliceRouteDistance(1.0, graphFacade), PoliceJackDistance(1.0, graphFacade)
+    route, distance = PoliceRouteDistance(1.0), PoliceJackDistance(1.0)
     env = WhitechapelEnv()
     env.reset(seed=4)
     rng = random.Random(4)

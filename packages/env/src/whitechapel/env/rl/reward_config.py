@@ -41,6 +41,13 @@ class RewardConfig:
     policeHideout: float = option(
         default=0.05, helpText="weight of the police's shaping by their belief at Jack's hideout"
     )
+    # the formation shapers: off by default, measured in doc/stalled-learning.md ("formation potentials")
+    policeBlock: float = option(
+        default=0.0, helpText="weight of the police's shaping by whether the formation cuts Jack off from home"
+    )
+    policeIntercept: float = option(
+        default=0.0, helpText="weight of the police's shaping by whether the formation can cut every way home first"
+    )
     gammaJack: float = option(default=0.99, helpText="Jack's discount")
     # 1: the outcome counts in full from the police's first decision of a ~290-decision game (0.997 left 0.42 of it)
     gammaPolice: float = option(default=1.0, helpText="the police's discount")

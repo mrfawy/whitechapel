@@ -76,11 +76,9 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         # each game's seed when a reset gives none: drawn from the stream the last seeded reset started
         self.seeds = random.Random()
         self.steps = 0
-        board = GraphFacade()  # the spaces and the shapers come from the board, the same in every game
+        board = GraphFacade()  # the spaces come from the board, the same in every game
         self.encoding = Encoding(board)
-        self.potentials = (
-            Potentials(shapers) if shapers is not None else Potentials.fromConfig(self.rewardConfig, board)
-        )
+        self.potentials = Potentials(shapers) if shapers is not None else Potentials.fromConfig(self.rewardConfig)
         if belief is None and self.potentials.readsBelief:
             raise ValueError("a reward shaper reads the police belief: set its weight to 0 or track the belief")
         self._obsSpaces = {a: self.encoding.observationSpace(a) for a in self.possible_agents}

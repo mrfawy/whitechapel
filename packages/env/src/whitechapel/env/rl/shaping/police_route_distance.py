@@ -1,7 +1,6 @@
 import numpy as np
 
 from whitechapel.env.components.graph.board_loader import loadBoard
-from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.engine import Engine
@@ -18,8 +17,9 @@ class PoliceRouteDistance(Shaper):
     they collect this by standing across where the belief says it probably runs."""
 
     side = Side.police
+    name = "policeRoute"
 
-    def __init__(self, weight: float, graphFacade: GraphFacade):
+    def __init__(self, weight: float):
         super().__init__(weight)
         board = loadBoard()
         self.crossingToSpot, self.spots = board.crossingDistances, board.spotDistances

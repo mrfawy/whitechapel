@@ -14,6 +14,7 @@ from functools import cache
 from typing import Any, get_type_hints
 
 from whitechapel.agents.networks import DEFAULT_KIND, NETWORKS, NetworkSpec
+from whitechapel.agents.networks.network_spec import AUXILIARY
 from whitechapel.core.config_options import addOptions, optionFields, optionsOf
 from whitechapel.core.option import HELP, option
 
@@ -61,6 +62,12 @@ def networkSpecOf(args: argparse.Namespace, prefix: str = "") -> NetworkSpec:
     """The NetworkSpec the parsed options name (those under `prefix`, if any)."""
     actor, critic = (optionsOf(networkOptions(), args, prefix=rolePrefix(prefix, role)) for role in ROLES)
     return networkSpec(actor, critic)
+
+
+def actorAuxiliaryOf(args: argparse.Namespace, prefix: str = "") -> bool | None:
+    """Whether the actor's options turn its auxiliary heads on or off (under
+    `prefix`, if any); None when they don't say."""
+    return optionsOf(networkOptions(), args, prefix=rolePrefix(prefix, ROLES[0]))[AUXILIARY]
 
 
 def rolePrefix(prefix: str, role: str) -> str:

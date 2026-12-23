@@ -5,6 +5,7 @@ from pathlib import Path
 
 from whitechapel.env.rl.side import Side
 from whitechapel.train import paths
+from whitechapel.train.auxiliary_config import AuxiliaryConfig
 from whitechapel.train.league import __main__ as cli
 from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.testing.league_cli import recordLeagueRuns, recordWarmUps
@@ -18,15 +19,20 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     file = Path(__file__).resolve().parents[2] / "packages" / "train" / "config" / "league.toml"
     cli.main(["--config", str(file), "--generations", "1"])  # the file names the game, as in make league
     ((config, generations),) = runs
-    [(curriculum, networks, roles, _)] = warmUps
-    assert generations == 1 and curriculum and roles == config.roles
-    # fast4: Jack goes on from fast3's pick as it is; the police copy the cheater in rounds (DAgger)
+    assert generations == 1 and not warmUps  # every side names its base: nothing to warm up
+    # fast5: both sides go on from fast4's picks; the police's network also learns where Jack is
     jack, police = config.side(Side.jack), config.side(Side.police)
-    assert jack.base == "training/leagues/fast3/deploy/jack.pt" and set(networks) == {Side.police}
-    assert (police.roles.teacher, police.roles.teacherMaxRounds) == ("cheater", 4)
-    assert police.base is not None and police.base.endswith(f"{curriculum}/police.pt")  # the warm-up's
-    assert jack.roles.pool == ("evasive", "training/leagues/fast1/deploy/jack.pt", jack.base)
-    assert police.roles.pool == ("heuristic", "random", "training/leagues/fast3/deploy/police.pt")
+    assert config.name == "fast5"
+    assert jack.base == "training/leagues/fast4/deploy/jack.pt"
+    assert police.base == "training/leagues/fast4/deploy/police.pt"
+    assert (jack.heads, police.heads) == (None, True)  # the police's base takes auxiliary heads, Jack's is as it is
+    assert jack.roles.pool == (
+        "evasive",
+        "training/leagues/fast1/deploy/jack.pt",
+        "training/leagues/fast3/deploy/jack.pt",
+        jack.base,
+    )
+    assert police.roles.pool == ("heuristic", "random", "training/leagues/fast3/deploy/police.pt", police.base)
     assert (jack.benchmark, police.benchmark) == (None, "cheater")
     assert (config.parallelRuns, config.envs) == (1, 5)  # one 128-wide run at a time fits srv
     budgets = {side: (config.side(side).mainBudget, config.side(side).exploiterBudget) for side in Side}
@@ -35,7 +41,7 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     ppo = police.ppo
     assert (ppo.collectSteps, ppo.buffer, ppo.gaeLambda, ppo.learningRate) == (32768, 32768, 1.0, 1e-4)
     assert jack.ppo == PPOConfig()
-    assert networks[Side.police].name == "gnn2x128h128"  # fast3's shape, which Jack's base has too
+    assert police.auxiliary == jack.auxiliary == AuxiliaryConfig()  # the step's decided defaults
     folder = tmp_path / "leagues" / config.name
     assert (folder / "league.toml").read_text() == file.read_text()
     assert (folder / "league.log").exists()

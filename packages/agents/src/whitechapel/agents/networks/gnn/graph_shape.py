@@ -13,7 +13,12 @@ class GraphShape:
     (actor) or a value (critic); with a width, each is `headLayers` hidden layers
     of it, so the network combines what the message-passing layers gathered in
     more complex ways without seeing further across the board. Width 0 is the
-    small heads, which have no layers to set."""
+    small heads, which have no layers to set.
+
+    auxiliary: the actor also gets a head per auxiliary target its game declares
+    (GraphSpec.auxiliary), trained beside PPO on what the side can't see and
+    never played (doc/auxiliary-heads.md); a side with no targets has none. The
+    critic has none either way."""
 
     layers: int = option(default=3, helpText="{whose} {role}'s message-passing layers (0: the per-node head)")
     hidden: int = option(default=64, helpText="{whose} {role}'s width")
@@ -22,6 +27,11 @@ class GraphShape:
     )
     headLayers: int = option(
         default=SMALL_HEAD_LAYERS, helpText="{whose} {role}'s hidden layers in each head with a width"
+    )
+    auxiliary: bool = option(
+        default=False,
+        helpText="{whose} {role}'s auxiliary heads, trained on what the side can't see (the actor's only; "
+        "a game's sides declare their targets)",
     )
 
     def __post_init__(self):

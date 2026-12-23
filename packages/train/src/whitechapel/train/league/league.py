@@ -387,6 +387,7 @@ class League:
             rewards=self.game.defaultRewards(),  # on the run's record
             init=init,
             ppo=table.ppo,
+            auxiliary=table.auxiliary,
         )
 
     # ---------- helpers ----------

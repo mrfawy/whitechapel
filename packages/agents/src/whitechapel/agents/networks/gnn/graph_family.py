@@ -4,10 +4,13 @@ from gymnasium import spaces
 from torch import nn
 
 from whitechapel.agents.networks.gnn.aggregation import Aggregation
+from whitechapel.agents.networks.gnn.auxiliary_graph_actor import AuxiliaryGraphActor
 from whitechapel.agents.networks.gnn.graph_actor import GraphActor
 from whitechapel.agents.networks.gnn.graph_critic import GraphCritic
 from whitechapel.agents.networks.gnn.graph_shape import SMALL_HEAD_LAYERS, GraphShape
 from whitechapel.core.graph_spec import GraphSpec
+
+AUXILIARY = "auxiliary"  # a checkpoint's key: the actor has auxiliary heads
 
 
 class GraphFamily:
@@ -25,20 +28,28 @@ class GraphFamily:
         return f"{shape.layers}{_headName(shape)}"
 
     def record(self, shape: GraphShape) -> dict[str, Any]:
-        return {"hidden": shape.hidden, "layers": shape.layers, "head": shape.headWidth, "headLayers": shape.headLayers}
+        """The shape's keys; "auxiliary" only for a network with auxiliary heads,
+        so the file of one without is as it always was."""
+        keys = {"hidden": shape.hidden, "layers": shape.layers, "head": shape.headWidth, "headLayers": shape.headLayers}
+        return keys | ({AUXILIARY: True} if shape.auxiliary else {})
 
     def shapeFrom(self, record: dict[str, Any]) -> GraphShape:
         """ "head" (the heads' width) came after fast2's checkpoints, which have the
         small heads, and "headLayers" after the police size experiment's, whose
-        heads have 2 layers; fast1's picks, every league's import, are of that age."""
+        heads have 2 layers; fast1's picks, every league's import, are of that age.
+        No "auxiliary": no auxiliary heads."""
         width = record.get("head", 0)
         layers = record.get("headLayers", SMALL_HEAD_LAYERS) if width else SMALL_HEAD_LAYERS
-        return GraphShape(record["layers"], record["hidden"], width, layers)
+        return GraphShape(record["layers"], record["hidden"], width, layers, record.get(AUXILIARY, False))
 
     def actor(
         self, shape: GraphShape, observationSpace: spaces.Dict, actions: int, graph: GraphSpec | None
     ) -> nn.Module:
-        return GraphActor(observationSpace, _needed(graph), actions, shape, self.aggregation)
+        """A GraphActor; with auxiliary heads when the shape asks for them and the graph declares targets."""
+        graph = _needed(graph)
+        if shape.auxiliary and graph.auxiliary:
+            return AuxiliaryGraphActor(observationSpace, graph, actions, shape, self.aggregation)
+        return GraphActor(observationSpace, graph, actions, shape, self.aggregation)
 
     def critic(self, shape: GraphShape, observationSpace: spaces.Dict, graph: GraphSpec | None) -> nn.Module:
         return GraphCritic(observationSpace, _needed(graph), shape, self.aggregation)

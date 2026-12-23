@@ -1,7 +1,8 @@
 """The learner: masked PPO (Tianshou 2.0) over the actor and critic, as the
-PPOConfig says."""
+run's PPOConfig says; for an actor with auxiliary heads, PPO followed by their
+step (ppo_with_auxiliary.py), as its AuxiliaryConfig says."""
 
-from typing import cast
+from typing import Any, cast
 
 import gymnasium
 from tianshou.algorithm.modelfree.ppo import PPO
@@ -11,12 +12,16 @@ from tianshou.utils.net.common import ActionReprNet
 from torch import nn
 from torch.distributions import Categorical
 
-from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.agents.networks import AuxiliaryLearner
+from whitechapel.train.auxiliary_step import AuxiliaryStep
+from whitechapel.train.ppo_with_auxiliary import PPOWithAuxiliary
+from whitechapel.train.train_config import TrainConfig
 
 
-def ppo(actor: nn.Module, critic: nn.Module, env: gymnasium.Env, config: PPOConfig, gamma: float) -> PPO:
+def ppo(actor: nn.Module, critic: nn.Module, env: gymnasium.Env, config: TrainConfig, gamma: float) -> PPO:
     """The actor's logits (illegal actions masked inside it) as a categorical
-    policy, trained by PPO with the critic, for `env`'s spaces."""
+    policy, trained by PPO with the critic, for `env`'s spaces; when the actor
+    has auxiliary heads, each PPO update is followed by their step."""
     policy = ProbabilisticActorPolicy(
         # Tianshou types its actors as its own classes; ours (agents/networks) are plain
         # torch modules with the same call (obs -> (logits, state)), so typed as its base
@@ -27,14 +32,18 @@ def ppo(actor: nn.Module, critic: nn.Module, env: gymnasium.Env, config: PPOConf
         action_scaling=False,
         action_bound_method=None,
     )
-    return PPO(
-        policy=policy,
-        critic=critic,
-        optim=AdamOptimizerFactory(lr=config.learningRate),
-        gamma=gamma,
-        gae_lambda=config.gaeLambda,
-        eps_clip=config.clip,
-        ent_coef=config.entropy,
-        vf_coef=config.valueWeight,
-        max_grad_norm=config.maxGradNorm,
-    )
+    settings = config.ppo
+    arguments: dict[str, Any] = {
+        "policy": policy,
+        "critic": critic,
+        "optim": AdamOptimizerFactory(lr=settings.learningRate),
+        "gamma": gamma,
+        "gae_lambda": settings.gaeLambda,
+        "eps_clip": settings.clip,
+        "ent_coef": settings.entropy,
+        "vf_coef": settings.valueWeight,
+        "max_grad_norm": settings.maxGradNorm,
+    }
+    if isinstance(actor, AuxiliaryLearner):
+        return PPOWithAuxiliary(step=AuxiliaryStep(actor, config.auxiliary, settings.maxGradNorm), **arguments)
+    return PPO(**arguments)

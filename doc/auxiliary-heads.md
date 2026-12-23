@@ -1,6 +1,6 @@
 # Auxiliary heads: networks that also learn what they can't see
 
-A design to agree on before code. A side's network gets extra heads, used only in training, that predict hidden facts of the game from what the side observes (for Whitechapel's police: where Jack is), supervised by the truth the training data already holds. They give every decision a low-noise learning signal next to PPO's noisy one, and teach the network's shared representation what matters. The framework stays game-agnostic: a game declares what may be predicted, a network declares whether it has heads and what their loss is, and the trainer adds a training step when it finds a network with heads, without knowing what they are for.
+A side's network can have extra heads, used only in training, that predict hidden facts of the game from what the side observes (for Whitechapel's police: where Jack is), supervised by the truth the training data already holds. They give every decision a low-noise learning signal next to PPO's noisy one, and teach the network's shared representation what matters. The framework stays game-agnostic: a game declares what may be predicted, a network declares whether it has heads and what their loss is, and the trainer adds a training step when it finds a network with heads, without knowing what they are for.
 
 ## Why
 
@@ -27,7 +27,7 @@ The police stopped improving after their first generation, and the run diagnosti
 ### The idea
 
 - **A head per declared target,** on the node vectors the actor already computes. For Whitechapel's police: per spot, is Jack here?
-- **A correction on top of a prior, when the game names one.** A head's score for a node is the network's own score plus a learned multiple of the log of a prior feature: `score(n) = f(h_n) + α · log(prior_n + ε)`, α starting at 1. For Jack's spot the prior is the belief, so the game's rules come built in (a spot the belief rules out stays unlikely unless the evidence clearly says otherwise) and the network learns only how real play departs from the belief's random walk. α lets it lean on the belief less where the belief misleads.
+- **A correction on top of a prior, when the game names one.** A head's score for a node is the network's own score plus a learned multiple of the log of a prior feature: `score(n) = f(h_n) + α · log(max(prior_n, ε))`, f linear, α starting at 1 and ε 10⁻⁶ (`agents/networks/gnn/auxiliary_head.py`). For Jack's spot the prior is the belief, so the game's rules come built in (a spot the belief rules out stays unlikely unless the evidence clearly says otherwise) and the network learns only how real play departs from the belief's random walk. α lets it lean on the belief less where the belief misleads.
 - **Trained by its own step,** after each PPO update, on the same decisions: cross-entropy of each head against the truth, through the head and the actor's graph network, with its own optimizer. PPO's loss and code stay as they are (Phasic Policy Gradient's pattern, Cobbe et al. 2021).
 - **A guard on the policy:** the step adds KL(policy before the step ‖ policy now) on the same decisions, weighted, so shaping the representation doesn't move the moves it plays (as Phasic Policy Gradient's behaviour-cloning term).
 - **Training only.** Playing never runs a head, and the policy never reads the truth.
@@ -36,10 +36,10 @@ The police stopped improving after their first generation, and the run diagnosti
 
 | Package | Declares or does | Whitechapel | The toy game |
 |---|---|---|---|
-| **core** | `AuxiliaryTarget(name, truth, nodeType, prior)` and `GraphSpec.auxiliary: tuple[AuxiliaryTarget, ...] = ()`: a target's name, the field of the observation's privileged part that holds the truth (one value per node, the true node 1), the node type it ranges over, and optionally the column of that node type's features to use as the prior. Validated where the spec is made | | |
+| **core** | `AuxiliaryTarget(name, truth, nodeType, prior)` and `GraphSpec.auxiliary: tuple[AuxiliaryTarget, ...] = ()`: a target's name, the field of the observation's privileged part that holds the truth (one value per node, the true node 1), the node type it ranges over (the first, which the privileged fields are per node of), and optionally the column of that node type's features to use as the prior. Validated where the spec is made; the name is in the head's weights, so never renamed | | |
 | **env, toy** (the games) | each side's targets in its graph spec; nothing else | the police: `jack_spot` (truth `jack_location`, over spots, prior the `location_belief` column). Jack: none | the chaser: `home` (truth `home`, over cells, no prior) |
-| **agents** (the networks) | a graph network's shape gets `auxiliary` (on or off, off by default): on, the actor builds one head per declared target. A network with heads answers `auxiliaryLoss(obs) -> AuxiliaryLoss` (the total, and each target's part by name) | | |
-| **train** (the trainer) | when the actor answers `auxiliaryLoss`, the learner's PPO is `PPOWithAuxiliary`: Tianshou's PPO, whose update runs PPO's own update unchanged, then the auxiliary step on the same batch. Without heads, plain PPO, as today | | |
+| **agents** (the networks) | a graph network's shape gets `auxiliary` (on or off, off by default): on, the actor is an `AuxiliaryGraphActor`, with one head per declared target (`auxiliaryHeads.<target>` in its weights; a side with no targets gets a plain `GraphActor`). A network with heads is an `AuxiliaryLearner` (`agents/networks/auxiliary_learner.py`): it answers `auxiliaryLoss(obs) -> AuxiliaryLoss` (the total, each target's part by name and its "one of N", and the actor's logits from the same pass, so the guard needs no second one). Positions whose truth is all zeros (unknown) are left out | | |
+| **train** (the trainer) | when the actor answers `auxiliaryLoss`, the learner's PPO is `PPOWithAuxiliary`: Tianshou's PPO, whose update runs PPO's own update unchanged, then the auxiliary step on the same batch. Without heads, Tianshou's `PPO` itself, as before | | |
 
 The trainer never learns what a target means: it calls `auxiliaryLoss`, steps, and logs the parts by their names.
 
@@ -48,9 +48,9 @@ The trainer never learns what a target means: it calls `auxiliaryLoss`, steps, a
 After PPO's update of a batch of decisions:
 1. **The policy before the step:** the actor's logits on those decisions, kept (no gradients).
 2. **For `passes` passes over the batch, in minibatches** of PPO's size: `loss = weight · auxiliaryLoss(obs).total + cloneWeight · KL(before ‖ now)`, one optimizer step each, over the actor's parameters (its graph network, its heads and α), clipped as PPO's.
-3. **Logged per update:** each target's loss, and its accuracy as "one of N" (exp of the mean −log p of the truth), next to the PPO losses in TensorBoard (`auxiliary/<target>`).
+3. **Logged per update:** each target's loss, and its accuracy as "one of N" (exp of the mean −log p of the truth), and the guard's KL, the means over the step's minibatches, next to the PPO losses in TensorBoard: `update/auxiliary/<target>/loss`, `update/auxiliary/<target>/one_of_n`, `update/auxiliary/kl`.
 
-Its settings are each population's `[<population>.auxiliary]` table (a config class beside PPO's, defaults in one place):
+Its settings are `AuxiliaryConfig` (`train/auxiliary_config.py`, beside PPO's, defaults in one place): in a league each side's `[<side>.auxiliary]` table (`--police-auxiliary-passes`, ...), in `make train` its `[auxiliary]` table (`--auxiliary-passes`, ...):
 
 | Key | Default | What it tunes, and why this default |
 |---|---|---|
@@ -61,18 +61,17 @@ Its settings are each population's `[<population>.auxiliary]` table (a config cl
 
 Its minibatches are PPO's (`batch-size`, 256).
 
-The heads are turned on by the network's spec (`[<population>.actor] auxiliary = true`), so a checkpoint records whether it has them.
+The heads are turned on by the network's spec (`[<side>.actor] auxiliary = true`, `--actor-auxiliary` in `make train`), so a checkpoint records whether it has them. A league side with a `base` keeps its base's shape, but its actor table's `auxiliary` turns the base's heads on or off: the league's copy of the base (`base/<side>.pt`) is made with them.
 
 ### Checkpoints
 
-- **A checkpoint with heads** saves them in the actor's weights; playing loads them and never runs them.
-- **A checkpoint without heads** (every existing one, fast4's picks) loads into a network with heads: the heads and α start fresh, every other weight as saved. That is the one allowed difference between a checkpoint and the network it loads into, named in `agents/checkpoint.py`, so a league can start from fast4's picks with heads on.
+- **A checkpoint with heads** saves them in the actor's weights, and `"auxiliary": true` with its shape (a checkpoint without heads has no such key, as before); playing loads them and never runs them.
+- **A checkpoint without heads** (every existing one, fast4's picks) loads into a network with heads: the heads and α start fresh, every other weight as saved. That is the one allowed difference between a checkpoint and the network it loads into, named in `agents/checkpoint.py`, so a league can start from fast4's picks with heads on; any other weight missing or left over is still an error.
 - **A network without heads** loads a checkpoint with heads by dropping them, so a trained network can be played anywhere.
 
 ### Measuring it
 
 - **During a run:** each target's "one of N". For Jack's spot it should fall from the belief's ~76 towards the check's 48 and below.
-- **The run diagnostics:** the hidden-state check made generic, a probe of what a network's own vectors know about each declared target (frozen vectors, a new head), next to the prior's own score. It shows whether the actor's representation took the lesson in (the check's 72 against 48).
 - **The league:** as for any change, the generation's verdict on the fixed pool, against the trend before it.
 
 ## Tests
@@ -87,10 +86,11 @@ The heads are turned on by the network's spec (`[<population>.actor] auxiliary =
 
 - **Jack's spot only.** The police keep reading the hideout belief as an input, from the rule-based model; a `hideout` target is the same mechanism (truth `hideout`, prior `hideout_belief`) for when that model proves too weak. Predicting the hideout could help the police guard it, or stand across Jack's way there.
 - **The step's defaults** as in the table above.
-- **The first league to use it:** a new league from fast4's picks, the police's heads on, Jack unchanged, on `dev`'s code (with the reward fix).
+- **The first league to use it:** `fast5` (`packages/train/config/league.toml`), from fast4's picks, the police's heads on, Jack unchanged, on `dev`'s code (with the reward fix).
 
 ## Later, not in this change
 
+- **A probe in the run diagnostics:** the hidden-state check made generic, what a network's own vectors know about each declared target (frozen vectors, a new head), next to the prior's own score. It would show whether the actor's representation took the lesson in (the check's 72 against 48).
 - **The hideout target**, as above.
 - **Recency features:** per spot, how many turns ago a clue was found there, or the spot was searched empty. History the network needs, without a recurrent network; a change to the observation's layout, so its own change.
 - **The belief's movement model:** improving the particle filter's assumption about how Jack moves would help every player that reads it, the heuristic bot included.

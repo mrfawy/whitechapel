@@ -29,9 +29,11 @@ from packages.train.tests.league.helpers import (
     solveNow,
     weightsNow,
 )
-from whitechapel.agents.paths import portable
+from whitechapel.agents.checkpoint import Checkpoint
+from whitechapel.agents.paths import checkpointPath, portable
 from whitechapel.core.testing.present import present
 from whitechapel.toy.toy_side import ToySide
+from whitechapel.train.auxiliary_config import AuxiliaryConfig
 from whitechapel.train.league import match_seeds
 from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.mixes import MIN_WEIGHT, mainMix, verificationWeights
@@ -277,6 +279,24 @@ def test_pairs_in_the_nash_mix_play_more_games_continuing_their_seeds(tmp_path):
     perSide.run(generations=1)
     settings = {(call.config.side, call.config.ppo) for call in perSide.fakeTrainer.calls}
     assert settings == {(ToySide.chaser, chasers), (ToySide.runner, PPOConfig())}
+
+
+def test_each_sides_runs_take_its_auxiliary_step_settings(tmp_path):
+    chasers = AuxiliaryConfig(passes=1, learningRate=1e-4)
+    lg = newLeague(tmp_path, **budgets(3000, 3000), auxiliary={"chaser": chasers})
+    lg.run(generations=1)
+    settings = {(call.config.side, call.config.auxiliary) for call in lg.fakeTrainer.calls}
+    assert settings == {(ToySide.chaser, chasers), (ToySide.runner, AuxiliaryConfig())}
+
+
+def test_a_base_network_takes_auxiliary_heads_when_its_side_turns_them_on(tmp_path):
+    # a league goes on from a trained network without heads: its copy has them, to start fresh
+    lg = newLeague(tmp_path, heads={"chaser": True})
+    chaser = Checkpoint.load(checkpointPath(lg.population.base(ToySide.chaser)))
+    runner = Checkpoint.load(checkpointPath(lg.population.base(ToySide.runner)))
+    saved = Checkpoint.load(tmp_path / "base" / "chaser.pt")
+    assert chaser.network == saved.network.withAuxiliary(auxiliary=True) and chaser.actor.keys() == saved.actor.keys()
+    assert runner.network == Checkpoint.load(tmp_path / "base" / "runner.pt").network  # as it is
 
 
 # ---------- the main exploiter ----------

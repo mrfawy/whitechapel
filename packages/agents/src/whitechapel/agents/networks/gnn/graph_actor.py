@@ -60,9 +60,12 @@ class GraphActor(nn.Module):
             )
 
     def forward(self, obs, state: Any | None = None, info: Any | None = None):
-        device = deviceOf(self)
-        nodes, globals_ = nodeInputs(obs, self.graph, privileged=False, device=device)
+        nodes, globals_ = nodeInputs(obs, self.graph, privileged=False, device=deviceOf(self))
         h = self.net(nodes, globals_)
+        return self._maskedLogits(obs, h, globals_), state
+
+    def _maskedLogits(self, obs, h: torch.Tensor, globals_: torch.Tensor) -> torch.Tensor:
+        """The actions' logits from the node embeddings `h`, the illegal ones masked."""
         byType = self.net.byType(h)
         # (B, k * nodes) per head: action kind-major
         scores = [
@@ -72,5 +75,5 @@ class GraphActor(nn.Module):
         if self.graph.globalActions:
             scores.append(self.globalHead(torch.cat([pool(h), globals_], dim=1)))
         logits = torch.cat(scores, dim=1)
-        mask = asTensor(obs[ACTION_MASK], device) > 0
-        return logits.masked_fill(~mask, MASKED), state
+        mask = asTensor(obs[ACTION_MASK], h.device) > 0
+        return logits.masked_fill(~mask, MASKED)

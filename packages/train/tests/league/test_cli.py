@@ -7,6 +7,7 @@ from whitechapel.agents.networks import NetworkSpec
 from whitechapel.toy.toy import GAME_OPTION
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths
+from whitechapel.train.auxiliary_config import AuxiliaryConfig
 from whitechapel.train.curriculum.curriculum import Curriculum
 from whitechapel.train.league import __main__ as cli
 from whitechapel.train.league.league_config import LeagueConfig
@@ -105,6 +106,21 @@ def test_cli_sets_each_sides_ppo_settings_from_a_config_files_side_table(tmp_pat
     [(config, _)] = runs
     assert config.side(ToySide.chaser).ppo == PPOConfig(gaeLambda=0.99, collectSteps=16384, buffer=16384)
     assert config.side(ToySide.runner).ppo == PPOConfig(learningRate=1e-4)
+
+
+def test_cli_sets_each_sides_auxiliary_step_and_whether_its_base_has_heads(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    runs = []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    file = tmp_path / "league.toml"
+    file.write_text('name = "heads"\n[chaser.auxiliary]\npasses = 1\nclone-weight = 0.5\n')
+    file.write_text(file.read_text() + "[chaser.actor]\nauxiliary = true\n")
+    main(["--config", str(file), "--runner-auxiliary-learning-rate", "1e-4", "--chaser-base", "seeds/chaser.pt"])
+    [(config, _)] = runs
+    chaser, runner = config.side(ToySide.chaser), config.side(ToySide.runner)
+    assert chaser.auxiliary == AuxiliaryConfig(passes=1, cloneWeight=0.5)
+    assert runner.auxiliary == AuxiliaryConfig(learningRate=1e-4)
+    assert (chaser.heads, runner.heads) == (True, None)  # the runner's base as it is
 
 
 def test_a_budget_is_never_negative():

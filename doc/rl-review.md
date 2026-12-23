@@ -160,6 +160,8 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 
 **The police critic sees the hidden truth** (R5): Jack's real position and hideout, and every spot's distance to each. This is the asymmetric actor-critic idea: the critic exists only in training, so it may see more to judge positions better, while the actor that plays sees only the police's information (tested). Jack's critic needs nothing extra: Jack already sees the truth.
 
+**Auxiliary heads** ([auxiliary heads](auxiliary-heads.md)): an actor may also get a head per hidden fact its game declares, on the node vectors it plays from, trained on the truth and never played. The police's predicts Jack's spot, as a correction on top of their belief (their only target; Jack declares none). An actor has them when its shape says `auxiliary` (`[police.actor] auxiliary = true`); a checkpoint keeps them, and a network with heads loads one without (fresh heads), as one without loads one with (the heads dropped).
+
 **Swappable:** which networks every new player gets (the actor's kind, width, layers and heads, and the critic's) is one setting handed to both training phases. A saved network records its own shapes, so networks of different shapes play each other in one league.
 
 ## 4. How a network learns (R1, R5, R6.1)
@@ -168,6 +170,7 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 - PettingZoo's turn-based multi-agent interface is the core. It's the standard for turn-based games, and it asks only the side to move.
 - Not chosen: RLlib (its API churn broke the original code), SB3 (masking only in one algorithm).
 - **Settings:** learning rate 3e-4, GAE λ 0.95, clip 0.2, entropy bonus 0.01; 7 games in parallel; updates every 2048 decisions.
+- **The auxiliary step,** for an actor with auxiliary heads (section 3): after each PPO update, a step of its own on the same decisions: the heads' cross-entropy against the truth, plus a KL guard that keeps the policy where PPO left it (Phasic Policy Gradient's pattern). PPO's loss is unchanged, and a network without heads trains with PPO alone. Its settings are each side's `[<side>.auxiliary]` ([auxiliary heads](auxiliary-heads.md), "The training step").
 - **Discount:** γ is 0.99 for Jack and 1 for the police. A police game is about 290 decisions and a Jack game about 33; at 0.997 the police's outcome was worth 0.42 by its first decision, less than the shaping, and lost games added up positive. At 1 the outcome counts in full, and a game's shaping adds up to minus the potential at its first decision.
 
 **Rewards (R5):**

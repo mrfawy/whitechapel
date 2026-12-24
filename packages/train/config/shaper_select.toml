@@ -1,0 +1,38 @@
+# make shaper-select runs the shaper selection this file describes (make
+# remote-shaper-select on the training machine); make shaper-select ARGS=--report prints
+# its report. The same name resumes it; other shapers need a new name. The file is a run
+# config (make train's keys, doc/selectors.md "The run config"), which every candidate's run
+# shares, and the selector's own keys: name, shapers, baseline, parallel. Each candidate's
+# run is that run with [police.rewards] shaper set to its shaper. make shaper-select
+# ARGS=--help lists every key with its default.
+
+# Does the formation shaper teach the police more than no shaping and more than today's
+# pursuit? (doc/selectors.md, "The first shaper selection")
+name = "police-shapers-1"
+shapers = ["none", "pursuit", "formation"]
+baseline = "none"  # the outcomes alone: a shaper must beat it beyond noise
+parallel = 1  # runs at a time, each with envs workers twice over (training and evaluation)
+
+game = "whitechapel"
+side = "police"
+objective = "ppo"
+episode = "game"
+training-opponents = ["training/leagues/fast4/deploy/jack.pt:1"]  # spec:weight
+eval-opponents = [
+    "training/leagues/fast4/deploy/jack.pt:1",
+    "training/leagues/fast3/deploy/jack.pt:1",
+    "training/leagues/fast1/deploy/jack.pt:1",
+    "evasive:1",
+]
+eval-games = 300
+envs = 3
+
+[police]
+start = "training/leagues/fast4/base/police.pt"
+
+[police.ppo]
+budget = 150_000
+eval-every = 50_000
+collect-steps = 8192
+buffer = 8192
+gae-lambda = 0.99

@@ -1,4 +1,4 @@
-"""The imitate objective (doc/imitation-learning.md, doc/experiments.md): a
+"""The imitate objective (doc/imitation-learning.md, doc/selectors.md): a
 network copies a teacher, whatever policy the run's `[<side>.imitate]` table
 names (a scripted bot or a checkpoint), from the teacher's games against the
 run's training opponents; the warm-up's way to a league's base network, which
@@ -50,12 +50,13 @@ EPOCH_PATIENCE = 2  # a round's epochs stop after this many in a row without a g
 RoundDone = Callable[[Student, dict[str, Any]], Path]  # a round's network saved; where, for the next to play
 
 
-def run(request: TrainRequest, recorded: Demonstrations | None = None) -> TrainResult:
+def run(request: TrainRequest) -> TrainResult:
     """Copy the run's teacher into its side's network over the rounds, each
     evaluated against the run's eval opponents; returns its checkpoints (the
     best round's, and the last), its rates next to its teacher's, its agreement
-    and why its rounds ended. `recorded` is round 1's recording when the caller
-    has it already (SharedDemonstrations); otherwise the run records it."""
+    and why its rounds ended. Round 1 copies the request's demonstrations when
+    the caller has recorded them already (SharedDemonstrations); otherwise the
+    run records them."""
     started = time.time()
     game, config = request.game, request.config
     episode = checkedEpisode(game, config, game.episodes[-1])
@@ -68,7 +69,8 @@ def run(request: TrainRequest, recorded: Demonstrations | None = None) -> TrainR
         evaluations = outputs.evaluations(baseline)
         imitation = ImitationRun(game, outputs, evaluations)
         teacherRate = imitation.teacherRate(task.stage.teacher)
-        copied = learn(game, task, recorded if recorded is not None else record(game, task), imitation.roundDone)
+        recorded = request.demonstrations if request.demonstrations is not None else record(game, task)
+        copied = learn(game, task, recorded, imitation.roundDone)
         outputs.recordStop(copied.stopped)
     return TrainResult(
         outputs.runId,
@@ -77,7 +79,7 @@ def run(request: TrainRequest, recorded: Demonstrations | None = None) -> TrainR
         imitation.bestRate or 0.0,
         baseline,
         evaluations.lastRate,
-        tuple(evaluations.curve),
+        tuple(evaluations.evaluations),
         time.time() - started,
         copied.stopped,
         teacherRate,

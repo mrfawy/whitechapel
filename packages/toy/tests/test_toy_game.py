@@ -71,12 +71,18 @@ def test_an_episode_ends_with_its_winner_and_whether_the_runner_was_caught():
 
 def test_a_sides_reward_keys_set_its_own_fields_and_the_games_keys_pass_through():
     assert GAME.rewardsFor(ToySide.chaser, {}) == GAME.defaultRewards() == ToyRewards()
-    runner = GAME.rewardsFor(ToySide.runner, {"distance": 0.5, "gamma": 0.9, "outcome": 2.0})
-    assert runner == ToyRewards(runnerDistance=0.5, gammaRunner=0.9, outcome=2.0)
+    runner = GAME.rewardsFor(ToySide.runner, {"shaper": "home", "gamma": 0.9, "outcome": 2.0})
+    assert runner == ToyRewards(runnerShaper="home", gammaRunner=0.9, outcome=2.0)
     assert GAME.rewardsFor(ToySide.chaser, {"gamma": 0.8}).gamma(ToySide.chaser) == 0.8
-    assert [f.name for f in optionFields(GAME.rewardOptions().side)] == ["gamma", "distance"]
+    assert [f.name for f in optionFields(GAME.rewardOptions().side)] == ["gamma", "shaper"]
     with pytest.raises(ValueError, match="chaser's rewards have no distance"):
-        GAME.rewardsFor(ToySide.chaser, {"distance": 0.5})  # only the runner is shaped
+        GAME.rewardsFor(ToySide.chaser, {"distance": 0.5})
+
+
+def test_each_side_has_its_shapers_by_name_and_refuses_another():
+    assert GAME.rewardsFor(ToySide.chaser, {"shaper": "pursuit"}).shaper(ToySide.chaser) == "pursuit"
+    with pytest.raises(ValueError, match="the chaser has no shaper 'home': its shapers are none, pursuit"):
+        GAME.rewardsFor(ToySide.chaser, {"shaper": "home"})  # the runner's
     with pytest.raises(TypeError, match="ToyRewards"):
         GAME.env("short", frozenset(), rewards=cast(Any, object()))  # not a game's rewards, on purpose
 
@@ -127,10 +133,11 @@ def test_greedy_bots_beat_random_ones():
     assert runnerRate("random", "greedy") < runnerRate("random", "random") - 0.1
 
 
-def test_the_runners_shaping_moves_reward_earlier_but_never_adds_any():
-    # potential-based, and the potential returns at the end to where the runner's first decision had it: the game
+@pytest.mark.parametrize("shapers", [{"runnerShaper": "home"}, {"chaserShaper": "pursuit"}])
+def test_a_shaping_moves_reward_earlier_but_never_adds_any(shapers):
+    # potential-based, and the potential returns at the end to where the side's first decision had it: the game
     # totals what it would without the shaping, which is paid on the way
-    env = ToyEnv(rewards=ToyRewards(runnerDistance=1.0, gammaRunner=1.0))
+    env = ToyEnv(rewards=ToyRewards(gammaRunner=1.0, gammaChaser=1.0, **shapers))
     plain = ToyEnv()
     for seed in range(20):
         shaped = playEpisode(env, {s: POLICIES.make(s, "greedy") for s in GAME.sides}, seed)

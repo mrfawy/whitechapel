@@ -66,7 +66,7 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 - **When a side stops learning:** the candidate causes, ranked by what each fix is likely to buy against what it costs, and the order to work through them, are in [When a side stops learning](stalled-learning.md). First: a diagnostics report each generation writes, and bigger run evaluations.
 - **`fast4`'s generation 6, the first with steadier police updates: steadier, no stronger.** The police main's policy moved a third as much (KL 0.30 against ~1.0) and its runs won no more; its critic explained 2%. Jack's rewards paid a lost game +0.37 (fixed: a night's shaping now adds up to zero). A network learns Jack's spot far better than the belief gives it (one of 48 spots against 76), and the police actor doesn't know it (72). fast4 is stopped (during generation 6).
 - **`fast5`, running on srv since 2026-12-23** (`packages/train/config/league.toml`): fast4's picks as both sides' bases, the reward fix, and the police's auxiliary head predicting Jack's spot ([Auxiliary heads](auxiliary-heads.md)). What to watch: `update/auxiliary/jack_spot/one_of_n` falling from the belief's ~76 towards 48, and the police mains' runs ending above their start.
-- **Experiments before leagues** ([Experiments](experiments.md)): a change is tried as a few `make train` runs that differ in it alone, compared against a baseline run twice (each run on a fresh seed). The first, `police-shapers` (`packages/train/config/experiments/police-shapers/`), asks whether the formation shaper (`formation`: blocking Jack's way home and covering where he can step) teaches the police more than no shaping and today's `pursuit`, from fast4's base against fast4's Jack.
+- **Selections before leagues** ([Selectors](selectors.md)): a change is tried as runs that differ in it alone, on a short budget, each judged against a baseline beyond noise. The first shaper selection, `police-shapers-1` (`packages/train/config/shaper_select.toml`), asks whether the formation shaper (`formation`: blocking Jack's way home and covering where he can step) teaches the police more than no shaping and today's `pursuit`, from fast4's base against fast4's Jack.
 - **After the current list:** once it is exhausted, the next questions are of another kind: compute and general methods (learning the belief, memory, search) over built-in knowledge, after Sutton's "The Bitter Lesson". The hypotheses, their tests and when each starts are in [When a side stops learning](stalled-learning.md), "After the list".
 - **Smaller pending items:**
   - **A pass mark against another player:** a copy's verdict compares it with its teacher, which says little when no network can play like the teacher (the cheater); comparing it with another player (the heuristic bot) as well would.
@@ -192,7 +192,7 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
   | | | more belief on Jack's true spot | 0.1 | rewards searches that tell them something, without making clue counts the goal (a clue bonus can be farmed) |
   | | | more belief on his true hideout | 0.05 | the same, for the hideout across nights |
 
-  `pursuit` is scaled 1.0: its terms' weights are its formula's. On a game that tracks no belief (Jack learning against belief-free bots), its belief terms are 0. The other shapers, each a formula of its own, are for experiments ([Experiments](experiments.md)):
+  `pursuit` is scaled 1.0: its terms' weights are its formula's. On a game that tracks no belief (Jack learning against belief-free bots), its belief terms are 0. The other shapers, each a formula of its own, are tried by a shaper selection ([Selectors](selectors.md)):
 
   | Shaper | Side | Φ | Scale | Why that scale |
   |---|---|---|---|---|
@@ -204,10 +204,10 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 - **Win rates come from the real game outcomes**, never from reward sums, so shaping can't make a loss look like a win.
 
 **A training run (R6.1)**, the building block of both phases:
-- One side's network is changed by an **objective**: `ppo` learns from playing **frozen opponents** (scripted bots, saved networks, or a mix of several with one drawn per game by weight), `imitate` copies a teacher's moves from its games against them (section 5). A run's definition names them by spec (its training opponents), and the trainer makes them in the run's process; the league fills it from its rules, an experiment by hand ([Experiments](experiments.md)).
+- One side's network is changed by an **objective**: `ppo` learns from playing **frozen opponents** (scripted bots, saved networks, or a mix of several with one drawn per game by weight), `imitate` copies a teacher's moves from its games against them (section 5). A run's definition names them by spec (its training opponents), and the trainer makes them in the run's process; each selector fills it from its rules, and a run by hand from a file ([Selectors](selectors.md)).
 - **Evaluation:** every so many decisions (an imitation: after each round) the learner plays a batch of games against its eval opponents (the training opponents unless the run names others), one drawn per game by weight, and its win rate is logged, all of them together and each one's apart. So is a random learner's against the same opponents, as the baseline.
   - League runs evaluate only at their start and end, on 100 games each (±10%): the last network is kept whatever the evaluations say, so they only measure how much the run learned.
-- **Patience:** a PPO run stops once `patience` evaluations in a row show no gain beyond noise over its last gain (section 7's rule; [Experiments](experiments.md) says how); 0 trains the whole budget. League runs and experiments alike stop only once they stop making progress, never on success ("Why whole budgets", section 6).
+- **Patience:** a PPO run stops once `patience` evaluations in a row show no gain beyond noise over its last gain (section 7's rule; [Selectors](selectors.md), "A run", says how); 0 trains the whole budget. A run stops only once it stops making progress, never on success ("Why whole budgets", section 6).
 - **Two networks are kept:** the best evaluation's and the last.
   - The best is not trustworthy as "the result": the first evaluation, before any learning, counts too, and the best of several noisy evaluations favours a lucky one.
   - So the league always keeps the **last** one (R6.3).
@@ -572,7 +572,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
 ## 11. Making a change
 
 What a change means for training:
-- **Reward settings or a side's shaper, what a side observes, or the network kind:** earlier networks learned another task. Try it as an experiment first ([Experiments](experiments.md)), then run a new warm-up and a new league.
+- **Reward settings or a side's shaper, what a side observes, or the network kind:** earlier networks learned another task. Try it in a selection first ([Selectors](selectors.md)), then run a new warm-up and a new league.
   - Networks with different inputs can't be loaded into the new design at all, so old imports must go too.
 - **The warm-up's teachers or recording:** a new warm-up.
 - **League settings** (shares, budgets, match length, pruning, the exploiters' thresholds and timeouts): a running league can continue with the new settings; it keeps its population and results.
@@ -744,6 +744,6 @@ Where the ideas come from: the plain idea first, then the sources. ★ = start h
 
 ## Appendix D. Operating the runs
 
-How to run, follow and continue the training is in the [training manual](training-manual.md): the commands and their config files, the training machine, a league built on an earlier one's picks, the progress reports, TensorBoard, experiments, and Docker.
+How to run, follow and continue the training is in the [training manual](training-manual.md): the commands and their config files, the training machine, a league built on an earlier one's picks, the progress reports, TensorBoard, the selectors, and Docker.
 
 **The game server in Docker** (`make docker-server`, from the same `Dockerfile` as the training image): gunicorn with Flask-SocketIO in threading mode, one worker (the games live in its memory) with many threads. Each room's game is a play session (people at the web client play both sides) behind its own lock. `make docker-up` runs the whole game (server and client) with docker compose.

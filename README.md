@@ -48,7 +48,8 @@ make run-server        # game server (with make run-client for the React client)
 make league            # the warm-up, then the self-play league (packages/train/config/league.toml); resumes after a crash
 make league-status     # the league's players and ratings, with checkpoint paths
 make league-report     # the league's progress plots and a verdict: still learning, or stalling?
-make train             # one training run by hand (packages/train/config/train.toml); experiments: doc/experiments.md
+make train             # one training run by hand (packages/train/config/train.toml)
+make shaper-select     # which reward shaper teaches a side best (packages/train/config/shaper_select.toml)
 make play              # watch a game on the pygame board, or assist at a physical board (packages/ui/config/play.toml)
 make tensorboard       # training curves at http://localhost:6006
 make help              # every task
@@ -56,7 +57,7 @@ make help              # every task
 
 The training and play commands take no arguments: their settings are in their package's `config/<command>.toml`, and `ARGS` adds a flag for one run (`make league ARGS="--envs 2"`; `ARGS=--help` lists them). This machine's settings (the training machine, TensorBoard's port) go in `.env` (see `.env.example`).
 
-How the training is organised (a cycle of short experiments and long league training, on one trainer): [`doc/training-manual.md`](doc/training-manual.md), "How the training is organised". Taking over the training? The same manual walks through it: setting up a league (from an earlier league's picks too), running it on the training machine, following its progress, and taking its result.
+How the training is organised (selectors over hypotheses on short budgets, then the long league, all on one trainer; [`doc/selectors.md`](doc/selectors.md)): [`doc/training-manual.md`](doc/training-manual.md), "How the training is organised". Taking over the training? The same manual walks through it: setting up a league (from an earlier league's picks too), running it on the training machine, following its progress, and taking its result.
 
 ### Using the game or the trainer in another project
 The packages install on their own from this repository (uv's `git` sources with a `subdirectory`, e.g. `packages/env`; a package needs the `whitechapel-*` packages it depends on from the same commit):

@@ -28,7 +28,7 @@ from whitechapel.core.observation_keys import ACTION_MASK, OBSERVATION, PRIVILEG
 from whitechapel.core.turn_based_env import TurnBasedEnv
 from whitechapel.toy.cell_feature import CellFeature
 from whitechapel.toy.toy_board import DISTANCES, HOMES, LONGEST, NODES, ROUNDS, neighbours
-from whitechapel.toy.toy_rewards import ToyRewards
+from whitechapel.toy.toy_rewards import HOME, NO_SHAPING, PURSUIT, ToyRewards
 from whitechapel.toy.toy_side import ToySide
 
 TRAIL = "trail"  # the optional part: the runner's last nodes
@@ -124,11 +124,17 @@ class ToyEnv(TurnBasedEnv[ToySide]):
         return mask
 
     def potential(self, side: ToySide) -> float:
-        """The runner's shaping by its distance home (weight `runnerDistance`); the chaser has none."""
-        if side == ToySide.chaser:
+        """The side's shaping by its shaper (ToyRewards): minus its distance to
+        what the shaper aims it at (the runner's home, the chaser's runner) over
+        the longest path; none: no shaping."""
+        target = self._shapingTargets()[self.rewardConfig.shaper(side)]
+        if target is None:
             return 0.0
-        distance = DISTANCES[self.positions[ToySide.runner]][self.home]
-        return -self.rewardConfig.runnerDistance * distance / LONGEST
+        return -DISTANCES[self.positions[side]][target] / LONGEST
+
+    def _shapingTargets(self) -> dict[str, int | None]:
+        """Where each shaper aims its side, by name (None: nowhere, no shaping)."""
+        return {NO_SHAPING: None, HOME: self.home, PURSUIT: self.positions[ToySide.runner]}
 
     # ---------- the optional part ----------
 

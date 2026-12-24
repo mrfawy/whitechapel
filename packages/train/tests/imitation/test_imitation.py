@@ -243,11 +243,11 @@ def test_networks_compared_copy_the_same_recording_made_once():
         recorded.append((task.stage.name, task.side, task.seed))
         return Demonstrations({}, np.zeros(0, dtype=np.int64), np.zeros(0), np.zeros(0, dtype=bool))
 
-    def imitation(request, demonstrations):
-        learned.append((request.config.network.name, demonstrations))
+    def trainer(request):
+        learned.append((request.config.network.name, request.demonstrations))
         return TrainResult("run", Path("best.pt"), Path("last.pt"), 0.5, 0.1, 0.5)
 
-    shared = SharedDemonstrations(record, imitation)
+    shared = SharedDemonstrations(record, trainer)
     for network in (NetworkSpec.of(layers=1), NetworkSpec.of(layers=2)):
         shared(imitateRun(ToySide.runner, network))
     shared(imitateRun(ToySide.chaser, NetworkSpec.of(layers=1)))

@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 from whitechapel.core.metrics import rateKey
 from whitechapel.core.side import Side
+from whitechapel.train.evaluation import Evaluation
 from whitechapel.train.scalar_writer import ScalarWriter
 from whitechapel.train.tally import Tally
 from whitechapel.train.win_record import WinRecord
@@ -18,33 +19,44 @@ class EvaluationLog:
     that of all their games together (eval/<metric>_rate in TensorBoard), and
     each opponent's is written too (eval/<label>/<metric>_rate); the console
     gets a line. `decisions` and `lastRate` are the latest evaluation's,
+    `evaluations` every one, each opponent's record apart (Evaluation), and
     `curve` every evaluation's (decisions, rate)."""
 
     def __init__(self, writer: ScalarWriter, side: Side, metric: str, baseline: float, labels: Sequence[str]):
+        if len(set(labels)) != len(labels):
+            raise ValueError(f"the eval opponents are told apart by their labels, and these repeat: {list(labels)}")
         self.writer, self.side, self.metric, self.baseline = writer, side, metric, baseline
         self.labels = list(labels)
         self.decisions = 0  # the learner's decisions at the latest evaluation
         self.lastRate = 0.0
-        self.curve: list[tuple[int, float]] = []
+        self.evaluations: list[Evaluation] = []
         self.started = time.time()
+
+    @property
+    def curve(self) -> list[tuple[int, float]]:
+        """Every evaluation's decisions and rate."""
+        return [(evaluation.decisions, evaluation.total.rate) for evaluation in self.evaluations]
 
     def record(self, decisions: int, perOpponent: Sequence[Tally]) -> WinRecord:
         """An evaluation after `decisions`: each opponent's games, in the order of
         the labels. Returns the learner's record over all of them."""
-        total = sum(perOpponent, Tally())
-        self.decisions, self.lastRate = decisions, total.rate(self.metric, self.side)
-        rates = {
-            label: tally.rate(self.metric, self.side) for label, tally in zip(self.labels, perOpponent, strict=True)
-        }
+        evaluation = Evaluation(
+            decisions,
+            {
+                label: tally.record(self.metric, self.side)
+                for label, tally in zip(self.labels, perOpponent, strict=True)
+            },
+        )
+        self.evaluations.append(evaluation)
+        self.decisions, self.lastRate = decisions, evaluation.total.rate
         key = rateKey(self.metric)
         self.writer.add_scalar(f"eval/{key}", self.lastRate, decisions)
-        for label, rate in rates.items():
-            self.writer.add_scalar(f"eval/{label}/{key}", rate, decisions)
-        self.curve.append((decisions, self.lastRate))
+        for label, record in evaluation.opponents.items():
+            self.writer.add_scalar(f"eval/{label}/{key}", record.rate, decisions)
         log.info(
             f"{decisions:>8} decisions  {time.time() - self.started:6.0f}s  {self.metric} rate "
             f"{self.lastRate:.1%} (random {self.baseline:.1%}; "
-            + ", ".join(f"{label} {rate:.1%}" for label, rate in rates.items())
+            + ", ".join(f"{label} {record.rate:.1%}" for label, record in evaluation.opponents.items())
             + ")"
         )
-        return WinRecord(self.lastRate * total.games, total.games)
+        return evaluation.total

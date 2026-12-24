@@ -1,5 +1,10 @@
 from dataclasses import dataclass
 
+# the side key that names the side's reward shaper (its potential, by name), in a
+# game whose sides are shaped by name (Whitechapel's, the toy's): a shaper
+# selection sets it for each of its candidates (train/shaper_select/)
+SHAPER = "shaper"
+
 
 @dataclass(frozen=True)
 class RewardOptions:

@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.metrics import WIN
 from whitechapel.core.side import Side
+from whitechapel.train.win_record import WinRecord
 
 
 @dataclass
@@ -37,3 +38,7 @@ class Tally:
             return 0.0
         count = self.winsOf(side) if metric == WIN else self.hits.get(metric, 0)
         return count / self.games
+
+    def record(self, metric: str, side: Side) -> WinRecord:
+        """`side`'s record by `metric`: the games that went its way (WIN: its wins) over all of them."""
+        return WinRecord(self.rate(metric, side) * self.games, self.games)

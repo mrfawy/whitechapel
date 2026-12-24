@@ -33,3 +33,15 @@ class PPOSchedule:
             raise ValueError(f"a budget, a patience and the decisions between evaluations are 0 or more: {self}")
         if self.budget > 0 and self.evalEvery == 0:
             raise ValueError(f"a run with a budget is evaluated at least 1 decision apart: {self}")
+
+    def epochDecisions(self, collectSteps: int) -> int:
+        """The decisions between two evaluations as the run can keep them: whole
+        rounds of `collectSteps` (PPO learns only after a round's collection), at
+        least one, so a run never trains past its budget by more than part of a round."""
+        return max(1, self.evalEvery // collectSteps) * collectSteps
+
+    def epochs(self, collectSteps: int) -> int:
+        """How many evaluations after the start's the budget buys (0: a budget of 0, the start's only)."""
+        if self.budget == 0:
+            return 0
+        return max(1, self.budget // self.epochDecisions(collectSteps))

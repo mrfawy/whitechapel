@@ -9,7 +9,7 @@ from pathlib import Path
 from whitechapel.agents.paths import ROOT
 
 TRAINING = ROOT / "training"
-LOGS = TRAINING / "logs"  # console logs, showdown tables
+LOGS = TRAINING / "logs"  # console logs
 TB_LOGS = LOGS / "tb"  # TensorBoard: one folder per training run, one per league
 CHECKPOINTS = TRAINING / "checkpoints"  # one folder per training run by hand: best.pt, last.pt
 # one folder per league, everything it uses and makes (LeagueConfig): its registry, its
@@ -18,6 +18,8 @@ LEAGUES = TRAINING / "leagues"
 CURRICULA = TRAINING / "curricula"  # one folder per warm-up: each side's network and verdict
 # one folder per network selection: warm-up/, rounds/, training/, its report
 NETWORK_SELECTIONS = TRAINING / "network_selections"
+# one folder per shaper selection: its candidates' runs/ and records (candidates/), its report and curves
+SHAPER_SELECTIONS = TRAINING / "shaper_selections"
 
 
 def registryPath(leagueFolder: Path) -> Path:

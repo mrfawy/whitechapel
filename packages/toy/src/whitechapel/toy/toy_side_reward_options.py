@@ -6,11 +6,11 @@ from whitechapel.core.option import option
 @dataclass(frozen=True)
 class ToySideRewardOptions:
     """The reward keys each toy side has its own value of, named without the
-    side (core.reward_options.RewardOptions): its discount, and the weight of
-    its shaping by its distance home, which only the runner has. None is a key
-    left out: the side's default (ToyRewards)."""
+    side (core.reward_options.RewardOptions): its discount, and its shaper by
+    name (the runner's none or home, the chaser's none or pursuit). None is a
+    key left out: the side's default (ToyRewards)."""
 
     gamma: float | None = option(default=None, helpText="{side}'s discount (left out: the side's default)")
-    distance: float | None = option(
-        default=None, helpText="weight of {side}'s shaping by its distance home (the runner's only; 0: off)"
+    shaper: str | None = option(
+        default=None, helpText="{side}'s reward shaper, by name (none: no shaping; left out: the side's default)"
     )

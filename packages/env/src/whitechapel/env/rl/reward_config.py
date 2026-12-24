@@ -3,6 +3,7 @@ from dataclasses import dataclass, fields
 from typing import Any
 
 from whitechapel.core.reward_fields import rewardsWith
+from whitechapel.core.reward_options import SHAPER
 from whitechapel.core.side import Side as AnySide
 from whitechapel.env.components.track.nights import LAST_NIGHT
 from whitechapel.env.rl.shaping.shaper_registry import SHAPERS
@@ -11,8 +12,8 @@ from whitechapel.env.rl.side import Side
 
 # each side's keys (side_reward_options.py), by the field that holds the side's value
 SIDE_FIELDS = {
-    Side.jack: {"shaper": "jackShaper", "gamma": "gammaJack"},
-    Side.police: {"shaper": "policeShaper", "gamma": "gammaPolice"},
+    Side.jack: {SHAPER: "jackShaper", "gamma": "gammaJack"},
+    Side.police: {SHAPER: "policeShaper", "gamma": "gammaPolice"},
 }
 
 

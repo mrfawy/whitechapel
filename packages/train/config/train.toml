@@ -1,5 +1,5 @@
 # make train runs the training run this file describes: one side's network changed by an objective,
-# evaluated against frozen opponents (doc/experiments.md, doc/rl-review.md R6.1). A key left out takes
+# evaluated against frozen opponents (doc/selectors.md, doc/rl-review.md R6.1). A key left out takes
 # its default; each key is a flag of the training command without its dashes, and a [table] prefixes
 # its keys (budget under [jack.ppo] is --jack-ppo-budget): make train ARGS=--help lists them all, with
 # the defaults.

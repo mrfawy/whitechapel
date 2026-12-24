@@ -1,21 +1,21 @@
 """The police's formation shapers (env/rl/shaping/police_block.py,
-police_interception.py) and Jack's ways home they read (jack_routes.py)."""
+police_intercept.py), their terms (terms.py: `blocked`, `interception`) and
+Jack's ways home they read (jack_routes.py)."""
 
 import random
-from dataclasses import fields
 
 import numpy as np
+import pytest
 
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.jack_tokens import JackTokens
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.episode import Episode
-from whitechapel.env.rl.potentials import SHAPERS, Potentials
+from whitechapel.env.rl.potentials import Potentials
 from whitechapel.env.rl.reward_config import RewardConfig
+from whitechapel.env.rl.shaping import PoliceBlock, PoliceIntercept, terms
 from whitechapel.env.rl.shaping.jack_routes import NO_WAY, JackRoutes
-from whitechapel.env.rl.shaping.police_block import PoliceBlock
-from whitechapel.env.rl.shaping.police_interception import PoliceInterception
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whole_game import playWholeGame
 
@@ -24,17 +24,17 @@ ROUTES = JackRoutes(BOARD)
 NONE_LEFT = JackTokens(coach=0, alley=0, movesLeft=15)
 
 
-def test_every_shaper_is_weighted_by_its_own_field_of_the_reward_config():
-    weights = {f.name for f in fields(RewardConfig)}
-    assert all(shaper.name in weights for shaper in SHAPERS)
-    assert len({shaper.name for shaper in SHAPERS}) == len(SHAPERS)
+def test_the_formation_shapers_are_off_by_default_and_on_by_their_name():
+    assert not isinstance(Potentials(RewardConfig()).shapers[Side.police], PoliceBlock | PoliceIntercept)
+    assert isinstance(Potentials(RewardConfig(policeShaper="block")).shapers[Side.police], PoliceBlock)
+    assert isinstance(Potentials(RewardConfig(policeShaper="intercept")).shapers[Side.police], PoliceIntercept)
 
 
-def test_the_formation_shapers_are_off_by_default_and_on_by_their_weight():
-    default = {type(s) for s in Potentials.fromConfig(RewardConfig()).shapers}
-    assert not default & {PoliceBlock, PoliceInterception}
-    on = {type(s) for s in Potentials.fromConfig(RewardConfig(policeBlock=0.5, policeIntercept=0.2)).shapers}
-    assert {PoliceBlock, PoliceInterception} <= on
+def test_the_formation_shapers_are_their_terms_at_their_size():
+    env = WhitechapelEnv()
+    env.reset(seed=1)
+    assert PoliceBlock().potential(env.game) == pytest.approx(0.5 * terms.blocked(env.game))
+    assert PoliceIntercept().potential(env.game) == pytest.approx(0.2 * terms.interception(env.game))
 
 
 def test_with_no_officers_and_no_tokens_jacks_way_home_is_the_spots_distance():
@@ -70,14 +70,14 @@ def test_jacks_earliest_arrival_is_zero_where_he_stands_and_the_spots_distance_e
     assert np.array_equal(arrival, BOARD.spotDistances[5].astype(float))
 
 
-def test_the_formation_potentials_stay_between_zero_and_one_through_a_game():
-    shapers = (PoliceBlock(1.0), PoliceInterception(1.0))
+def test_the_formation_terms_stay_between_zero_and_one_through_a_game():
+    formation = (terms.blocked, terms.interception)
     seen = []
 
     def record(env, side):
         facade = env.game.trackingFacade
         if side == Side.police and facade.jackLocation() is not None and facade.hideout() is not None:
-            seen.append([s.potential(env.game) for s in shapers])
+            seen.append([term(env.game) for term in formation])
 
     for seed in range(2):
         playWholeGame(WhitechapelEnv(Episode.game), POLICIES.make(Side.jack, "evasive"),

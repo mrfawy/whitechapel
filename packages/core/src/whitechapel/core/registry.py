@@ -10,7 +10,9 @@ T = TypeVar("T")
 class Registry(Generic[K, T]):
     """What every registry of plugins shares (games: core/game_registry.py,
     scripted policies: core/policy_registry.py, kinds of network:
-    agents/networks/network_registry.py): items by key, a key taken once, and
+    agents/networks/network_registry.py, Whitechapel's reward shapers:
+    env/rl/shaping/shaper_registry.py; the ones by side and name share
+    core/side_registry.py): items by key, a key taken once, and
     lookups that see every installed plugin. Each registry is a subclass with
     its own decorator (`register`, whose arguments are its own) and its own
     lookups, and one instance its plugins register with.

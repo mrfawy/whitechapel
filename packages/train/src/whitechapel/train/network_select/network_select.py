@@ -1,4 +1,3 @@
-import functools
 import json
 import logging
 import shutil
@@ -8,10 +7,10 @@ from pathlib import Path
 
 import numpy as np
 
-from whitechapel import agents
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN
+from whitechapel.core.side import Side
 from whitechapel.train import nash, parallel_runs, paths
 from whitechapel.train.curriculum.stages import warmUpStage
 from whitechapel.train.imitation.imitation_stage import ImitationStage
@@ -25,9 +24,9 @@ from whitechapel.train.network_select.network_select_report import networkSelect
 from whitechapel.train.network_select.round_record import RoundRecord
 from whitechapel.train.network_select.selection_workers import SelectionWorkers
 from whitechapel.train.network_select.training_record import TrainingRecord
-from whitechapel.train.policy_maker import PolicyMaker
 from whitechapel.train.run_job import RunJob
 from whitechapel.train.train_config import TrainConfig
+from whitechapel.train.weighted_opponent import WeightedOpponent
 
 log = logging.getLogger(__name__)
 
@@ -46,8 +45,8 @@ class NetworkSelect:
     4. until the mixes are stable or the rounds run out.
 
     Every step is saved as it ends, so a stopped selection resumes at the step
-    it was on. The imitator, trainer, match player and policy maker are
-    injected (SelectionWorkers; tests pass fakes)."""
+    it was on. The imitator, trainer and match player are injected
+    (SelectionWorkers; tests pass fakes)."""
 
     def __init__(
         self, config: NetworkSelectConfig, game: Game, workers: SelectionWorkers | None = None, root: Path | None = None
@@ -58,7 +57,6 @@ class NetworkSelect:
         self.config, self.game = config, game
         self.imitator = workers.imitator or SharedDemonstrations()
         self.trainer, self.matches = workers.trainer, workers.matches
-        self.makePolicy: PolicyMaker = workers.makePolicy or functools.partial(agents.makePolicy, game)
         self.folder = (paths.NETWORK_SELECTIONS if root is None else Path(root)) / config.name
 
     def warmUpPath(self, candidate: Candidate) -> Path:
@@ -142,9 +140,7 @@ class NetworkSelect:
         jobs: list[RunJob] = []
         training: dict[str, Candidate] = {}
         for side in self.game.sides:
-            opponents = config.of(side.opponent)
-            weights = last.opponentMix(side.opponent, config.epsilon)
-            playing = [k for k, weight in enumerate(weights) if weight > 0]
+            trainingOpponents = self._trainingOpponents(side, last)
             for candidate in config.of(side):
                 if candidate.id not in last.alive(side):
                     continue
@@ -156,16 +152,17 @@ class NetworkSelect:
                 training[prefix] = candidate
                 jobs.append(
                     RunJob(
-                        config=self.trainConfig(number, candidate, last),
-                        opponentSpecs=tuple(last.checkpoints[opponents[k].id] for k in playing),
-                        weights=tuple(float(weights[k]) for k in playing),
-                        runPrefix=prefix,
+                        config=replace(
+                            self.trainConfig(number, candidate, last),
+                            trainingOpponents=trainingOpponents,
+                            runLabel=prefix,
+                        ),
                         checkpoints=self.folder / "runs",
                     )
                 )
         log.info(f"round {number}: {len(jobs)} candidates to train, {config.budget:,} decisions each")
-        for job, result in parallel_runs.trainJobs(self.game, jobs, config.parallel, self.trainer, self.makePolicy):
-            candidate = training[job.runPrefix]
+        for job, result in parallel_runs.trainJobs(self.game, jobs, config.parallel, self.trainer):
+            candidate = training[job.config.runLabel]
             out = self.checkpointPath(candidate, number)
             out.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(result.last, out)
@@ -175,6 +172,17 @@ class NetworkSelect:
             record.save(self.trainingPath(number, candidate))
             checkpoints[candidate.id] = str(out)
         return checkpoints
+
+    def _trainingOpponents(self, side: Side, last: RoundRecord) -> tuple[WeightedOpponent, ...]:
+        """The other side's candidates `side`'s train against after round `last`:
+        those its Nash mix (with epsilon) gives weight, by that weight."""
+        opponents = self.config.of(side.opponent)
+        weights = last.opponentMix(side.opponent, self.config.epsilon)
+        return tuple(
+            WeightedOpponent(last.checkpoints[opponents[k].id], float(weight))
+            for k, weight in enumerate(weights)
+            if weight > 0
+        )
 
     def trainConfig(self, number: int, candidate: Candidate, last: RoundRecord) -> TrainConfig:
         """A candidate's run: whole games, the whole budget, evaluated once at its end."""

@@ -64,5 +64,4 @@ class WhitechapelGame:
         if rewards is not None and not isinstance(rewards, RewardConfig):
             raise TypeError(f"Whitechapel's rewards are a RewardConfig, not {type(rewards).__name__}")
         belief = BeliefSettings() if BELIEF in reads else None
-        config = (rewards or RewardConfig()).forBelief(belief)  # no belief, nothing to shape with
-        return WhitechapelEnv(Episode(episode), rewardConfig=config, belief=belief)
+        return WhitechapelEnv(Episode(episode), rewardConfig=rewards or RewardConfig(), belief=belief)

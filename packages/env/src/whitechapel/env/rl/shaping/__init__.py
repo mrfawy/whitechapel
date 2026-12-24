@@ -1,21 +1,24 @@
-"""Reward shaping (doc/rl-review.md R5): one Shaper class per shaping function."""
+"""Reward shaping (doc/rl-review.md R5): one Shaper class per formula, each made
+of the terms (terms.py) and registered by side and name (shaper_registry.py).
+Importing this package registers them all: the env package names it in the
+"whitechapel.shapers" entry points."""
 
-from whitechapel.env.rl.shaping.jack_hideout_distance import JackHideoutDistance
+from whitechapel.env.rl.shaping.jack_home import JackHome
+from whitechapel.env.rl.shaping.no_shaping import NoShaping
 from whitechapel.env.rl.shaping.police_block import PoliceBlock
-from whitechapel.env.rl.shaping.police_hideout_belief import PoliceHideoutBelief
-from whitechapel.env.rl.shaping.police_interception import PoliceInterception
-from whitechapel.env.rl.shaping.police_jack_distance import PoliceJackDistance
-from whitechapel.env.rl.shaping.police_location_belief import PoliceLocationBelief
-from whitechapel.env.rl.shaping.police_route_distance import PoliceRouteDistance
+from whitechapel.env.rl.shaping.police_intercept import PoliceIntercept
+from whitechapel.env.rl.shaping.police_pursuit import PolicePursuit
+from whitechapel.env.rl.shaping.police_route import PoliceRoute
 from whitechapel.env.rl.shaping.shaper import Shaper
+from whitechapel.env.rl.shaping.shaper_registry import SHAPERS
 
 __all__ = [
-    "JackHideoutDistance",
+    "SHAPERS",
+    "JackHome",
+    "NoShaping",
     "PoliceBlock",
-    "PoliceHideoutBelief",
-    "PoliceInterception",
-    "PoliceJackDistance",
-    "PoliceLocationBelief",
-    "PoliceRouteDistance",
+    "PoliceIntercept",
+    "PolicePursuit",
+    "PoliceRoute",
     "Shaper",
 ]

@@ -84,7 +84,7 @@ Applied with the night outcome:
 A proposal: shape the police by what the officers achieve together rather than by the nearest one, with two potentials computed from the rules and the true state:
 - **P_block:** the fewest track spaces Jack needs to get home with the officers frozen where they stand (a normal move can't pass a police-held crossing; a coach and an alley ignore them but spend tokens; the last move home a normal one, G6), against the moves left: a sigmoid of the slack.
 - **P_arrest:** (a) the chance at least one officer gets an arrest in, Jack where he is; (b) the share of Jack's next spots some officer can reach.
-- **The route race,** a formation version of today's route shaper: for each spot on Jack's shortest ways home, whether some officer can stand next to it before Jack gets there.
+- **The route race,** a formation version of the route shaper: for each spot on Jack's shortest ways home, whether some officer can stand next to it before Jack gets there.
 
 **The test:** a potential helps as much as it predicts the outcome (the best potential is the true value, Ng et al. 1999), so each was scored, before any training, on how well it predicts whether Jack gets home that night: fast4's generation 6 police main against Jack's Nash mix, 400 games, scored on 12,069 police decisions of 80 held-out games (Jack got home on 87% of those nights). The share of the night's outcome a logistic fit explains, and the AUC:
 
@@ -94,13 +94,17 @@ A proposal: shape the police by what the officers achieve together rather than b
 | P_arrest (a), now | 0.2% | 0.57 |
 | P_arrest (b), his next spots | 0.6% | 0.59 |
 | the route race (share, margin) | 1.7%, 2.5% | 0.60, 0.64 |
-| today's `policeDistance` | 2.5% | 0.62 |
-| **today's `policeRoute`** | **4.4%** | **0.68** |
-| today's two | 5.1% | 0.69 |
-| today's two and the race | 5.5% | 0.70 |
+| the nearest officer's distance to Jack (in `pursuit`) | 2.5% | 0.62 |
+| **the nearest officer's distance to his way home (in `pursuit`; the `route` shaper)** | **4.4%** | **0.68** |
+| those two | 5.1% | 0.69 |
+| those two and the race | 5.5% | 0.70 |
 | all eight | 9.2% | 0.73 |
 
-**Not built.** Each is weaker than today's route shaper alone, and together they add about four points for six more hand-made shapers. P_block barely varies where these police play: with his coach and alley Jack almost always still has a way home, so a potential that hardly moves with the police's moves gives them nothing to learn from. Hand-made potentials, the best of them together, explain 5–9% of a night's outcome at this level of play, about what a fresh critic does; the learned prediction of Jack's spot is the richer signal (fast5's head narrowed him from ~76 spots to ~31 in its first updates). Worth measuring again only once the police cut Jack off often (a stronger police makes P_block vary), and the measurement is quick: the potentials on recorded games, scored against the night's outcome.
+**What it says:** each is weaker than the route term alone, and together they add about four points for six more hand-made potentials. P_block barely varies where these police play: with his coach and alley Jack almost always still has a way home, so a potential that hardly moves with the police's moves gives them little to learn from. Hand-made potentials, the best of them together, explain 5–9% of a night's outcome at this level of play, about what a fresh critic does; the learned prediction of Jack's spot is the richer signal (fast5's head narrowed him from ~76 spots to ~31 in its first updates).
+
+**How much each moves:** on the same decisions, the route term's formula moves about 0.011 a police decision, P_block's about 0.005 and the interception's (the race as a potential: the formation can cut every way home ahead of him) about 0.014.
+
+**Built as shapers, measured by training:** P_block is the `police.block` shaper (scale 0.5) and the interception `police.intercept` (0.2), each scaled to move the police's rewards as much as the `route` shaper at its 0.25 (about 0.003 a decision; rl-review section 4). Whether either teaches the police more than no shaping, or than the route alone, is the first experiment, `police-shapers` ([Experiments](experiments.md)): runs that differ in their police shaper alone, from fast4's base against fast4's Jack. Prediction is only half the question: a potential that predicts little may still guide the moves, and only training says.
 
 ## After the list: general methods over built-in knowledge
 

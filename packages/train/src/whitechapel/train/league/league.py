@@ -1,6 +1,7 @@
 import functools
 import logging
 import random
+from dataclasses import replace
 
 from whitechapel import agents
 from whitechapel.agents.paths import portable
@@ -26,6 +27,7 @@ from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.standings import standings
 from whitechapel.train.policy_maker import PolicyMaker
 from whitechapel.train.train_config import TrainConfig
+from whitechapel.train.weighted_opponent import WeightedOpponent
 
 log = logging.getLogger(__name__)
 
@@ -338,15 +340,17 @@ class League:
         )
 
     def _job(self, response: BestResponse, mix: OpponentMix, against: str) -> LeagueRunJob:
-        """The run to do: its learner against the mix's members, one drawn per game by weight."""
+        """The run to do: its learner against the mix's members, one drawn per game
+        by weight, and evaluated against them."""
         side, role, generation = self.game.side(response.side), response.role, response.generationId
-        members = mix.members()
+        config = self._trainConfig(LearnerSlot(generation, side, role), response.init, against)
         return LeagueRunJob(
             responseId=response.id,
-            config=self._trainConfig(LearnerSlot(generation, side, role), response.init, against),
-            opponentSpecs=tuple(o.spec for o in members),
-            weights=tuple(mix.weights[o.id] for o in members),
-            runPrefix=f"league-{self.config.name}-g{generation}{role.runSuffix}",
+            config=replace(
+                config,
+                trainingOpponents=tuple(WeightedOpponent(o.spec, mix.weights[o.id]) for o in mix.members()),
+                runLabel=f"league-{self.config.name}-g{generation}{role.runSuffix}",
+            ),
             checkpoints=self.config.runsFolder,
             generation=generation,
             role=role,
@@ -354,7 +358,7 @@ class League:
 
     def _trainAll(self, jobs: list[LeagueRunJob]):
         """Train the runs side by side, recording each as it finishes."""
-        trained = parallel_runs.trainJobs(self.game, jobs, self.config.parallelRuns, self.trainer, self.makePolicy)
+        trained = parallel_runs.trainJobs(self.game, jobs, self.config.parallelRuns, self.trainer)
         for job, result in trained:
             # the snapshot is the network at the end of the run: the run's "best"
             # checkpoint can be its untrained start (the first evaluation), and the

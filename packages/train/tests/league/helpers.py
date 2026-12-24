@@ -8,7 +8,7 @@ from typing import Any
 
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
-from packages.train.tests.league.fakes import FakeMatches, FakeTrainer, ScriptedLeague, specOf
+from packages.train.tests.league.fakes import FakeMatches, FakeTrainer, ScriptedLeague
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.agents.paths import portable
@@ -186,7 +186,7 @@ def callsOf(trainer: FakeTrainer, role: Role) -> list:
 
 def mixOf(call) -> dict:
     """A training call's opponent mix, by spec."""
-    return dict(zip((specOf(m) for m in call.mix.members), call.mix.weights, strict=False))
+    return {opponent.spec: opponent.weight for opponent in call.opponents}
 
 
 def weightsNow(registry: Registry, side: ToySide) -> dict:

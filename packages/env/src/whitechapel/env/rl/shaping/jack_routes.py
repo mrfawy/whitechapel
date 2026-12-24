@@ -12,8 +12,8 @@ class JackRoutes:
     15, 19-20): a normal move is one track space and can't pass a police-held
     crossing; an alley is one space and a coach two (both legs), each ignoring
     the police and spending a token; only a normal move onto the hideout gets
-    him home (G6). For the police's formation shapers (police_block.py,
-    police_interception.py)."""
+    him home (G6). For the police's formation terms (terms.py: `blocked`,
+    `interception`)."""
 
     def __init__(self, board: Board):
         self.board = board

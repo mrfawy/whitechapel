@@ -1,16 +1,21 @@
-"""Train one side against a frozen opponent: the training run that the warm-up
-and the league are made of (doc/rl-review.md R6.1). By hand: `make train`
-runs the one packages/train/config/train.toml describes (its log: training/logs/train.log), and
-`make train ARGS="--side police"` changes a flag for one run.
+"""Train one side against frozen opponents: the training run that the league
+and the experiments are made of (doc/rl-review.md R6.1, doc/experiments.md).
+By hand: `make train` runs the one packages/train/config/train.toml describes
+(its log: training/logs/train.log), `make train ARGS="--side police"` changes a
+flag for one run, and `make train ARGS="--config <file>"` runs another file's
+(an experiment's run: packages/train/config/experiments/).
 
-The learner (masked PPO, GNN by default) plays `--side` of `--game`; the
-opponent is any policy (the game's bots by name, or a checkpoint) and stays
-frozen. The game's env runs what the learner's observation and the opponent
-read, and no more (Whitechapel's police belief: ~12x slower).
+The learner (masked PPO, GNN by default) plays `--side` of `--game` against
+`--training-opponents`, one drawn per game by weight (each spec[:weight]: the
+game's bots by name, or a checkpoint; `--opponent X` is short for one), which
+stay frozen. Its evaluations play `--eval-opponents` the same way (the training
+opponents when none are given). The game's env runs what the learner's
+observation and the opponents read, and no more (Whitechapel's police belief:
+~12x slower).
 
 Pass check, on `--metric` (the learner's win rate, or one of the game's own rates):
   default     beat a random learner of the same side, against the same
-              opponent, by `--target` points
+              eval opponents, by `--target` points
   --pass-at   reach an absolute rate instead (e.g. a scripted bot's rate)
 
 `--init <checkpoint>` starts from a saved network's actor and critic (and takes
@@ -21,10 +26,13 @@ targets; doc/auxiliary-heads.md) also learns what its side can't see: after
 each PPO update, the auxiliary step (--auxiliary-passes, ...) trains its heads
 on the same decisions, logged as update/auxiliary/<target>/... in TensorBoard.
 
-Each run has a name, e.g. jack-vs-heuristic-gnn3-night-<time>, used for:
+Each run has a name, e.g. jack-vs-heuristic-gnn3-night-<time> (after
+`--run-label` and a dash, when it has one), used for:
   training/logs/tb/<run>/        TensorBoard: Tianshou's train/test/update curves,
-                                 eval/<metric>_rate and eval/random_<metric>_rate,
-                                 the run's config (PPO's settings too) as text
+                                 eval/<metric>_rate (every eval opponent's games),
+                                 eval/<opponent>/<metric>_rate (each one's) and
+                                 eval/random_<metric>_rate, the run's config (PPO's
+                                 settings too) as text
   training/checkpoints/<run>/    best.pt (best evaluation rate), last.pt
 The console gets one line per epoch. Watch a checkpoint play: jack (or police) in packages/ui/config/play.toml.
 """
@@ -41,7 +49,6 @@ import torch
 from tianshou.trainer import OnPolicyTrainerParams
 from tianshou.utils import TensorboardLogger
 
-from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.agents.paths import checkpointPath
@@ -54,18 +61,19 @@ from whitechapel.core.policy_registry import POLICIES
 from whitechapel.train import paths
 from whitechapel.train.auxiliary_config import AuxiliaryConfig
 from whitechapel.train.console import logToConsole, logToFile
-from whitechapel.train.env_settings import EnvSettings
-from whitechapel.train.envs import EnvFactory, envFactory, randomRate
+from whitechapel.train.envs import EnvFactory, randomRate
 from whitechapel.train.evaluation_tracker import EvaluationTracker
 from whitechapel.train.game_option import addGameOption, gameOf
 from whitechapel.train.learner import Learner
 from whitechapel.train.network_options import addNetworkOptions, networkSpecOf
 from whitechapel.train.pass_bar import PassBar
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.run_envs import RunEnvs
 from whitechapel.train.run_outputs import BEST, LAST, RunOutputs
 from whitechapel.train.train_config import TrainConfig
 from whitechapel.train.train_request import TrainRequest
 from whitechapel.train.train_result import TrainResult
+from whitechapel.train.weighted_opponent import WeightedOpponent
 
 log = logging.getLogger(__name__)
 
@@ -76,15 +84,14 @@ def main(argv: list[str] | None = None) -> None:
     args = parseArgs(game, argv)
     try:
         config = configOf(game, args)
-        opponent = makePolicy(game, config.side.opponent, args.opponent)
         with logToFile(paths.LOGS / "train.log"):
-            run(TrainRequest(game=game, config=config, opponent=opponent))
+            run(TrainRequest(game=game, config=config))
     except ValueError as e:
         raise SystemExit(str(e)) from e
 
 
 def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
-    """The training command's options: the game's choices (side, opponent,
+    """The training command's options: the game's choices (side, opponents,
     episode, metric), then the options of TrainConfig, PPO's settings, the
     auxiliary step's (--auxiliary-..., for an actor with auxiliary heads), the
     game's rewards and the new network."""
@@ -94,9 +101,20 @@ def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--side", choices=sides, default=sides[0], help="the learner")
     bots = "; ".join(f"{side.value}: {', '.join(POLICIES.names(side))}" for side in game.sides)
     p.add_argument(
-        "--opponent",
-        default=TrainConfig.opponentLabel,
-        help=f"the other side's policy: a name ({bots}) or a checkpoint .pt",
+        "--training-opponents",
+        nargs="*",
+        default=None,
+        metavar="SPEC[:WEIGHT]",
+        help=f"the other side's policies it trains against, one drawn per game by weight (even when left out): "
+        f"each a name ({bots}) or a checkpoint .pt; random by default",
+    )
+    p.add_argument("--opponent", default=None, help="short for one training opponent")
+    p.add_argument(
+        "--eval-opponents",
+        nargs="*",
+        default=[],
+        metavar="SPEC[:WEIGHT]",
+        help="the policies its evaluations play, as the training opponents (none: the training opponents)",
     )
     p.add_argument(
         "--episode", choices=game.episodes, default=game.episodes[0], help="what an episode is, shortest first"
@@ -115,7 +133,8 @@ def configOf(game: Game, args: argparse.Namespace) -> TrainConfig:
     rewards = game.defaultRewards()
     return TrainConfig(
         side=game.side(args.side),
-        opponentLabel=args.opponent,
+        trainingOpponents=trainingOpponentsOf(args),
+        evalOpponents=tuple(WeightedOpponent.parse(text) for text in args.eval_opponents),
         episode=args.episode,
         metric=args.metric,
         rewards=replace(rewards, **optionsOf(type(rewards), args)),
@@ -126,12 +145,27 @@ def configOf(game: Game, args: argparse.Namespace) -> TrainConfig:
     )
 
 
+def trainingOpponentsOf(args: argparse.Namespace) -> tuple[WeightedOpponent, ...]:
+    """The training opponents the command line names: --training-opponents, or
+    the one --opponent, or TrainConfig's default."""
+    if args.training_opponents is not None and args.opponent is not None:
+        raise ValueError("--opponent is short for one --training-opponents: give one or the other")
+    if args.training_opponents is not None:
+        return tuple(WeightedOpponent.parse(text) for text in args.training_opponents)
+    if args.opponent is not None:
+        return (WeightedOpponent.parse(args.opponent),)
+    return TrainConfig.trainingOpponents
+
+
 def runName(config: TrainConfig, network: NetworkSpec, episode: str) -> str:
-    """e.g. jack-vs-heuristic-gnn3-night-<time>; an opponent checkpoint by its run
-    folder, and a learning rate other than PPO's default after the shape."""
-    label = config.opponentLabel
+    """e.g. jack-vs-heuristic-gnn3-night-<time>, after the run's label; an
+    opponent checkpoint by its run folder, and a learning rate other than PPO's
+    default after the shape."""
+    label = config.against
     against = Path(label).parent.name if isCheckpoint(label) else label
     name = f"{config.side.value}-vs-{against}-{network.label}-{episode}"
+    if config.runLabel:
+        name = f"{config.runLabel}-{name}"
     if config.fixedSeed is not None:
         name += f"-fixed{config.fixedSeed}"
     if config.init:
@@ -152,24 +186,25 @@ def startCheckpoint(config: TrainConfig) -> Checkpoint | None:
 
 
 def run(request: TrainRequest) -> TrainResult:
-    """Train `config.side` against the request's frozen opponent; returns the
-    run's checkpoints and rates. Every env, worker and writer it opens is
-    closed when it ends, also on an error."""
+    """Train `config.side` against the config's frozen training opponents,
+    evaluated against its eval opponents; returns the run's checkpoints and
+    rates. Every env, worker and writer it opens is closed when it ends, also
+    on an error."""
     started = time.time()
     config = request.config
     episode = _checkedEpisode(request.game, config)
     init = startCheckpoint(config)
     network = init.network if init is not None else config.network or NetworkSpec()
-    settings = EnvSettings(episode, config.fixedSeed, config.rewards)
-    makeEnv = envFactory(request.game, config.side, request.opponent, settings)
+    envs = RunEnvs.of(request.game, config, episode)
     torch.manual_seed(config.seed)
-    bar = _passBar(makeEnv, request, episode)
+    bar = _passBar(envs.evaluation, request, episode)
     with ExitStack() as resources:
-        learner = Learner.build(resources, makeEnv, request, network, init)
-        runId = (request.runPrefix + "-" if request.runPrefix else "") + runName(config, network, episode)
+        learner = Learner.build(resources, envs, request, network, init)
+        runId = runName(config, network, episode)
         outputs = RunOutputs.open(resources, request, network, runId)
         outputs.recordBaseline(bar)
-        evaluation = EvaluationTracker(learner.testEnvs, outputs.writer, config.side, bar)
+        labels = [opponent.label for opponent in config.evaluated]
+        evaluation = EvaluationTracker(learner.testEnvs, outputs.writer, config.side, bar, labels)
         bestRate = learner.algorithm.run_training(_trainerParams(learner, evaluation, outputs, bar)).best_score
         log.info(
             f"{'PASS' if bar.passed(bestRate) else 'FAIL'}: best {config.metric} rate {bestRate:.1%}, "
@@ -202,13 +237,14 @@ def _checkedEpisode(game: Game, config: TrainConfig) -> str:
 
 
 def _passBar(makeEnv: EnvFactory, request: TrainRequest, episode: str) -> PassBar:
-    """What the run is judged by: a random learner's rate against the same
-    opponent, and the pass mark (the config's, or that plus its target)."""
+    """What the run is judged by: a random learner's rate against the same eval
+    opponents, and the pass mark (the config's, or that plus its target)."""
     config, side = request.config, request.config.side
     baseline = randomRate(makeEnv, side, config.metric, config.evalEpisodes)
     passAt = config.passAt if config.passAt is not None else baseline + config.target
     log.info(
-        f"a random {side.value} has a {config.metric} rate of {baseline:.1%} against {request.opponent.name} "
+        f"a random {side.value} has a {config.metric} rate of {baseline:.1%} against "
+        f"{', '.join(opponent.label for opponent in config.evaluated)} "
         f"({episode}); pass at {passAt:.1%}"
     )
     return PassBar(config.metric, baseline, passAt)

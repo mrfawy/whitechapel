@@ -11,7 +11,6 @@ from tianshou.data.types import RolloutBatchProtocol
 from tianshou.env import DummyVectorEnv
 from torch.distributions import Categorical, kl_divergence
 
-from whitechapel import agents
 from whitechapel.agents.networks import AuxiliaryLearner, NetworkSpec
 from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_side import ToySide
@@ -20,17 +19,20 @@ from whitechapel.train.auxiliary_step import AuxiliaryStep
 from whitechapel.train.auxiliary_training_stats import AuxiliaryTrainingStats
 from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.envs import envFactory
+from whitechapel.train.policy_mix import PolicyMix
 from whitechapel.train.ppo import ppo
 from whitechapel.train.ppo_with_auxiliary import PPOWithAuxiliary
 from whitechapel.train.single_agent_env import SingleAgentEnv
 from whitechapel.train.train_config import TrainConfig
+from whitechapel.train.weighted_opponent import WeightedOpponent
 
 HIDDEN = 16
 MAX_GRAD_NORM = 0.5  # PPO's default
 
 
 def chaserEnv() -> SingleAgentEnv:
-    return envFactory(GAME, ToySide.chaser, agents.makePolicy(GAME, ToySide.runner, "greedy"), EnvSettings("full"))()
+    greedy = PolicyMix.of(GAME, ToySide.runner, [WeightedOpponent("greedy")])
+    return envFactory(GAME, ToySide.chaser, greedy, EnvSettings("full"))()
 
 
 def networks(env: SingleAgentEnv, *, auxiliary: bool):

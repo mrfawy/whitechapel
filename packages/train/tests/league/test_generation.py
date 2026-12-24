@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 import torch
 
-from packages.train.tests.league.fakes import FakeTrainer, specOf
+from packages.train.tests.league.fakes import FakeTrainer
 from packages.train.tests.league.helpers import (
     GAME,
     baseOf,
@@ -52,8 +52,7 @@ def test_a_generation_trains_the_mains_then_the_main_exploiters_then_the_league_
     assert [(c.generation, c.side, c.role) for c in calls] == [
         (1, side, role) for role in ROLES_IN_ORDER for side in ToySide
     ]
-    assert [c.mix.side for c in calls] == [ToySide.chaser, ToySide.runner] * 3
-    assert [c.runPrefix for c in calls] == [
+    assert [c.runLabel for c in calls] == [
         f"league-order-g1{suffix}" for suffix in ("", "-exploiter", "-league-exploiter") for _ in ToySide
     ]
 
@@ -111,10 +110,9 @@ def test_with_only_the_nash_share_a_main_trains_against_the_other_sides_equilibr
     lg.run(generations=1)
     runnerCall, chaserCall = callsOf(lg.fakeTrainer, Role.main)
     # the pennies equilibrium of the bots; the tracker, without weight, is left out
-    assert [specOf(m) for m in runnerCall.mix.members] == ["greedy", "random"]
-    assert runnerCall.mix.weights == pytest.approx([0.7, 0.3])
-    assert [specOf(m) for m in chaserCall.mix.members] == ["greedy", "random"]
-    assert chaserCall.mix.weights == pytest.approx([0.4, 0.6])
+    assert mixOf(runnerCall) == pytest.approx({"greedy": 0.7, "random": 0.3})
+    assert mixOf(chaserCall) == pytest.approx({"greedy": 0.4, "random": 0.6})
+    assert [o.spec for o in runnerCall.opponents] == ["greedy", "random"]  # in the population's order
     assert any("against greedy 70%, random 30%" in line for line in caplog.messages)
 
 
@@ -232,7 +230,7 @@ def test_the_trainer_gets_the_league_training_args(tmp_path):
         assert c.seed == 40 + 6 * call.generation + 2 * ROLES_IN_ORDER.index(call.role) + side
         assert c.init == present(lg.registry.generations.response(call.generation, call.side, call.role)).init
         assert c.network is None  # a run's network is its start checkpoint's
-        assert call.runPrefix == f"league-args-g{call.generation}{call.role.runSuffix}"
+        assert call.runLabel == f"league-args-g{call.generation}{call.role.runSuffix}"
 
 
 def test_a_league_run_evaluates_only_at_its_start_and_end_by_default(tmp_path):
@@ -313,7 +311,6 @@ def test_a_main_exploiter_trains_against_the_other_sides_new_main(tmp_path, capl
             present(present(r.generations.response(call.generation, call.side.opponent, Role.main)).championId)
         )
         assert target.generation == call.generation  # the main that trained in this generation
-        assert call.mix.side == call.side.opponent
         assert mixOf(call) == pytest.approx({target.spec: 1.0})
         verdict = present(
             r.generations.verdict(present(r.generations.response(call.generation, call.side, Role.exploiter)).id)

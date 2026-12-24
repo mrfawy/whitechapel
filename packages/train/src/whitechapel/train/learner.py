@@ -10,8 +10,9 @@ from torch import nn
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.train.device import trainingDevice
-from whitechapel.train.envs import EnvFactory, vectorEnv
+from whitechapel.train.envs import vectorEnv
 from whitechapel.train.ppo import ppo
+from whitechapel.train.run_envs import RunEnvs
 from whitechapel.train.train_request import TrainRequest
 
 log = logging.getLogger(__name__)
@@ -35,15 +36,16 @@ class Learner:
     def build(
         cls,
         resources: ExitStack,
-        makeEnv: EnvFactory,
+        envs: RunEnvs,
         request: TrainRequest,
         network: NetworkSpec,
         init: Checkpoint | None,
     ) -> "Learner":
         """The learner of `network`'s shape (from `init`'s weights, if any), on the
-        training device; its envs and the probe that sized it close with `resources`."""
+        training device, its collectors on the run's training and evaluation
+        envs; those and the probe that sized it close with `resources`."""
         game, config, side = request.game, request.config, request.config.side
-        probe = makeEnv()
+        probe = envs.training()
         resources.callback(probe.close)
         actor, critic = network.build(probe.observation_space, int(probe.action_space.n), game.graph(side))
         if init is not None:
@@ -54,11 +56,11 @@ class Learner:
         log.info(f"the learner trains on {device}")
         gamma = (config.rewards or game.defaultRewards()).gamma(side)
         algorithm = ppo(actor, critic, probe, config, gamma)
-        envs = vectorEnv(makeEnv, config.envs)
-        resources.callback(envs.close)
-        envs.seed(config.seed)
-        testEnvs = vectorEnv(makeEnv, config.envs)
+        trainingEnvs = vectorEnv(envs.training, config.envs)
+        resources.callback(trainingEnvs.close)
+        trainingEnvs.seed(config.seed)
+        testEnvs = vectorEnv(envs.evaluation, config.envs)
         resources.callback(testEnvs.close)
         testEnvs.seed(config.seed + TEST_SEED_OFFSET)
-        collector = Collector(algorithm, envs, VectorReplayBuffer(config.ppo.buffer, config.envs))
+        collector = Collector(algorithm, trainingEnvs, VectorReplayBuffer(config.ppo.buffer, config.envs))
         return cls(actor, critic, algorithm, collector, Collector(algorithm, testEnvs), testEnvs)

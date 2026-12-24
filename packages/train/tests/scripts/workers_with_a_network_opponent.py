@@ -16,7 +16,6 @@ from pathlib import Path
 
 import numpy as np
 
-from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec, batch
 from whitechapel.toy.toy_env import ToyEnv
@@ -24,7 +23,9 @@ from whitechapel.toy.toy_game import ToyGame
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.envs import vectorEnv
+from whitechapel.train.policy_mix import PolicyMix
 from whitechapel.train.single_agent_env import SingleAgentEnv
+from whitechapel.train.weighted_opponent import WeightedOpponent
 
 
 def main(checkpoint: Path):
@@ -40,9 +41,8 @@ def main(checkpoint: Path):
         actor(batch(env.observe(ToySide.chaser)))
     Checkpoint.of(ToySide.chaser, network, actor, critic, {}).save(checkpoint)
 
-    makeEnv = functools.partial(
-        SingleAgentEnv, game, ToySide.runner, makePolicy(game, ToySide.chaser, str(checkpoint)), EnvSettings("short")
-    )
+    opponent = PolicyMix.of(game, ToySide.chaser, [WeightedOpponent(str(checkpoint))])
+    makeEnv = functools.partial(SingleAgentEnv, game, ToySide.runner, opponent, EnvSettings("short"))
     envs = vectorEnv(makeEnv, 2)
     obs, _ = envs.reset()
     for _ in range(10):

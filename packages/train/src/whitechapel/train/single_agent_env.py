@@ -1,8 +1,9 @@
 """One side learns, the other is a frozen opponent playing inside the env (doc/rl-review.md R6.3).
 
 Turns a game's two-sided AEC env into a plain single-agent `gymnasium.Env` for
-the learning side. The opponent's turns happen inside `step()`, so the learner
-only ever sees its own turns, with the rewards that accumulated since its last action.
+the learning side. The opponent (a mix of the run's opponents, one drawn per
+game) plays its turns inside `step()`, so the learner only ever sees its own
+turns, with the rewards that accumulated since its last action.
 """
 
 import random
@@ -13,9 +14,9 @@ from gymnasium import spaces
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.game import Game
 from whitechapel.core.observation_keys import EPISODE_END
-from whitechapel.core.policy import Policy
 from whitechapel.core.side import Side
 from whitechapel.train.env_settings import EnvSettings
+from whitechapel.train.policy_mix import PolicyMix
 from whitechapel.train.tally import Tally
 
 
@@ -27,21 +28,22 @@ class SingleAgentEnv(gymnasium.Env):
     opponent play for the same learner actions). A pipeline check: a working
     learner should master one fixed game quickly (doc/rl-review.md R6.1).
 
-    `tally` counts the finished episodes since it was last replaced; evaluation
-    replaces and reads it in the worker processes."""
+    `tallies` count the finished episodes since they were last replaced, one
+    for each opponent of the mix in its order, and `tally` all of them
+    together; evaluation replaces and reads them in the worker processes."""
 
     def __init__(
         self,
         game: Game,
         side: Side,
-        opponent: Policy,
+        opponent: PolicyMix,
         settings: EnvSettings,
     ):
         self.game, self.side, self.opponent = game, side, opponent
         if opponent.side != side.opponent:
             raise ValueError(f"opponent {opponent} doesn't play {side.opponent.value}")
         self.fixedSeed = settings.fixedSeed
-        self.tally = Tally()
+        self.tallies = [Tally() for _ in opponent.members]
         self.env = game.env(settings.episode, game.observationReads(side) | opponent.reads, settings.rewards)
         observations, actions = self.env.observation_space(side), self.env.action_space(side)
         if not isinstance(observations, spaces.Dict) or not isinstance(actions, spaces.Discrete):
@@ -49,6 +51,11 @@ class SingleAgentEnv(gymnasium.Env):
         self.observation_space: spaces.Dict = observations
         self.action_space: spaces.Discrete = actions
         self.rng = random.Random()
+
+    @property
+    def tally(self) -> Tally:
+        """Every opponent's finished episodes together."""
+        return sum(self.tallies, Tally())
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):
         if self.fixedSeed is not None:
@@ -76,7 +83,7 @@ class SingleAgentEnv(gymnasium.Env):
 
     def _record(self, end: EpisodeEnd) -> dict:
         """Count a finished episode; its info for the training library."""
-        self.tally.add(end)
+        self.tallies[self.opponent.drawn].add(end)
         return self._info(won=end.winner == self.side)
 
     @staticmethod

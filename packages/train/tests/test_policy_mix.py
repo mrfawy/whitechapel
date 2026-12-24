@@ -1,5 +1,5 @@
-"""The league's opponent mix (train/policy_mix.py): one of several
-policies of a side per episode, drawn by weight."""
+"""A training run's opponents (train/policy_mix.py): one of several policies
+of a side per episode, drawn by weight."""
 
 import functools
 import pickle
@@ -19,6 +19,7 @@ from whitechapel.toy.toy_env import TRAIL, ToyEnv
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.matches import matches
 from whitechapel.train.policy_mix import PolicyMix
+from whitechapel.train.weighted_opponent import WeightedOpponent
 
 # the mix hands the game on to its member; a FixedPolicy never reads it
 NO_GAME = cast(ToyEnv, None)
@@ -53,6 +54,17 @@ def test_policy_mix_draws_follow_the_weights():
         counts[mix.act(NO_GAME, rng)] += 1
     assert [c / 2000 for c in counts] == pytest.approx([0.2, 0.3, 0.5], abs=0.035)
     assert [m.episodes for m in members] == counts  # only the drawn member starts an episode
+
+
+def test_weighted_opponents_become_a_mix_of_their_specs_drawn_by_their_weights():
+    mix = PolicyMix.of(GAME, ToySide.chaser, [WeightedOpponent("random", 1.0), WeightedOpponent("tracker", 3.0)])
+    assert [m.name for m in mix.members] == ["random", "tracker"] and mix.weights == [0.25, 0.75]
+    rng, counts = random.Random(2), [0, 0]
+    for _ in range(2000):
+        mix.startEpisode(rng)
+        counts[mix.drawn] += 1
+        assert mix.current is mix.members[mix.drawn]
+    assert [c / 2000 for c in counts] == pytest.approx([0.25, 0.75], abs=0.035)
 
 
 def test_policy_mix_normalises_weights_and_never_draws_a_zero_weight():

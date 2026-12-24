@@ -1,36 +1,20 @@
-import math
-
-from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.engine import Engine
-from whitechapel.env.rl.game_facts import hideoutSpot, jackSpot
-from whitechapel.env.rl.shaping.jack_routes import JackRoutes
+from whitechapel.env.rl.shaping import terms
 from whitechapel.env.rl.shaping.shaper import Shaper
+from whitechapel.env.rl.shaping.shaper_registry import SHAPERS
 from whitechapel.env.rl.side import Side
 
-SLACK_SCALE = 2.0  # track spaces: the slack a sigmoid step spans
 
-
+@SHAPERS.register(Side.police, "block")
 class PoliceBlock(Shaper):
-    """Police: has the whole formation cut Jack off from home? phi = sigmoid(-slack
-    / SLACK_SCALE), the slack his moves left minus the fewest he needs to get home
-    with every officer frozen where it stands (JackRoutes): ~1 cut off, ~0 easily
-    home. Every officer counts through the crossings the formation holds, not
-    only the nearest one (doc/stalled-learning.md, "formation potentials")."""
+    """Police: phi = P_block, whether the whole formation has cut Jack off from
+    home with every officer frozen where it stands (terms.blocked). Measured in
+    doc/stalled-learning.md ("formation potentials")."""
 
-    side = Side.police
-    name = "policeBlock"
+    def scaleFactor(self) -> float:
+        # matched to the route shaper's movement (doc/stalled-learning.md): the route's formula moves about 0.011 a
+        # police decision, ~0.003 at its 0.25; P_block's moves about 0.005, so 0.5 gives it the same ~0.003
+        return 0.5
 
-    def __init__(self, weight: float):
-        super().__init__(weight)
-        self.routes = JackRoutes(loadBoard())
-
-    def potential(self, game: Engine) -> float:
-        facade = game.trackingFacade
-        held = frozenset(o.id for o in facade.policeLocations())
-        tokens = facade.tokens()
-        needed = self.routes.fewestMovesHome(jackSpot(game), hideoutSpot(game), held, tokens)
-        return _sigmoid(-(tokens.movesLeft - needed) / SLACK_SCALE)
-
-
-def _sigmoid(x: float) -> float:
-    return 1 / (1 + math.exp(-max(-50.0, min(50.0, x))))
+    def formula(self, game: Engine) -> float:
+        return terms.blocked(game)

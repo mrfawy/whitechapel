@@ -14,12 +14,12 @@ class FakeTrainer:
     """Stands in for training.train.run: the snapshot is a copy of the
     checkpoint training starts from (init), saved as <checkpoints>/<run>/last.pt
     (the request's folder, else `root`) with
-    run = "<runPrefix>-<side>", as a real run is named after its prefix and side.
+    run = "<runLabel>-<side>", as a real run is named after its label and side.
 
     `rate`: the run's last evaluation rate, a number or `rate(generation, side,
     role)`. `failOnce`: (generation, side, role) triples whose first run crashes.
-    `calls` records every call (also the crashed ones): config, mix, runPrefix,
-    generation, side, role."""
+    `calls` records every call (also the crashed ones): config, opponents (the
+    run's training opponents), runLabel, generation, side, role."""
 
     def __init__(
         self,
@@ -37,14 +37,14 @@ class FakeTrainer:
     def __call__(self, request: LeagueTrainRequest) -> TrainResult:
         config, generation, role = request.config, request.generation, request.role
         side = config.side
-        call = SimpleNamespace(config=config, mix=request.opponent, runPrefix=request.runPrefix)
+        call = SimpleNamespace(config=config, opponents=config.trainingOpponents, runLabel=config.runLabel)
         self.calls.append(SimpleNamespace(**vars(call), generation=generation, side=side, role=role))
         if (generation, side, role) in self.failOnce:
             self.failOnce.discard((generation, side, role))
             raise RuntimeError("training crashed")
         if config.init is None:
             raise ValueError("a league run starts from a checkpoint")
-        run = f"{request.runPrefix}-{side.value}"
+        run = f"{config.runLabel}-{side.value}"
         path = (request.checkpoints or self.root) / run / "last.pt"
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(checkpointPath(config.init), path)

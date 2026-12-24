@@ -4,8 +4,8 @@ Two agents, `Side.jack` and `Side.police`. Only the side whose turn it is acts; 
 agent acts for officers 1-5 one after another (R9). The rules come from the game
 FSM (`Engine`); this module only translates between the FSM and RL:
   - observations and action masks: `env/rl/encoding.py` (R2)
-  - rewards: the outcome, plus shaping from `env/rl/potentials.py` and its shapers in `env/rl/shaping/`
-    (R5), weighted by `env/rl/reward_config.py`; the outcome and shaping parts are in `infos[agent]`
+  - rewards: the outcome, plus shaping from `env/rl/potentials.py`: each side's shaper in `env/rl/shaping/`
+    (R5), named by `env/rl/reward_config.py`; the outcome and shaping parts are in `infos[agent]`
   - illegal actions raise ValueError (fail loudly, never silently)
   - the PettingZoo bookkeeping, the outcome reward and the shaping between a
     side's own decisions are TurnBasedEnv's (core/turn_based_env.py)
@@ -15,20 +15,17 @@ FSM (`Engine`); this module only translates between the FSM and RL:
 Options:
   episode:      what one episode is (Episode): the whole game, or night 1 only (R6
                 stage 0), where Jack escaping that night is a Jack win.
-  rewardConfig: the reward weights and discounts (RewardConfig's defaults, for the
-                belief tracked: `forBelief`).
+  rewardConfig: the outcomes, each side's shaper and the discounts (RewardConfig's
+                defaults when None).
   render_mode:  None only: the env draws nothing (gymnasium's API asks for the
                 option). A game is watched on the board with `make play`.
   belief:       the police belief's settings; None tracks none, which makes the
                 env ~12x faster. Only for runs where nobody reads the belief (Jack
                 learning against belief-free bots): police observations then raise,
-                and the shapers that read the belief must be off (the default here).
-  shapers:      a list of `Shaper`s replacing the default ones from `rewardConfig`,
-                to try other shaping functions.
+                and the shaping's belief terms are 0 (env/rl/shaping/terms.py).
 """
 
 import random
-from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
@@ -45,7 +42,6 @@ from whitechapel.env.rl.game_facts import activeActor
 from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.potentials import Potentials
 from whitechapel.env.rl.reward_config import RewardConfig
-from whitechapel.env.rl.shaping import Shaper
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.turn_view import TurnView
 
@@ -62,12 +58,11 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         rewardConfig: RewardConfig | None = None,
         render_mode: str | None = None,
         belief: BeliefSettings | None = BeliefSettings(),
-        shapers: Sequence[Shaper] | None = None,
     ):
         if render_mode is not None:
             raise ValueError(f"render_mode {render_mode!r}: the env draws nothing (None); watch a game with make play")
         if rewardConfig is None:
-            rewardConfig = RewardConfig().forBelief(belief)
+            rewardConfig = RewardConfig()
         super().__init__((Side.jack, Side.police), rewardConfig)
         self.rewardConfig = rewardConfig
         self.belief = belief
@@ -78,9 +73,7 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         self.steps = 0
         board = GraphFacade()  # the spaces come from the board, the same in every game
         self.encoding = Encoding(board)
-        self.potentials = Potentials(shapers) if shapers is not None else Potentials.fromConfig(self.rewardConfig)
-        if belief is None and self.potentials.readsBelief:
-            raise ValueError("a reward shaper reads the police belief: set its weight to 0 or track the belief")
+        self.potentials = Potentials(rewardConfig)
         self._obsSpaces = {a: self.encoding.observationSpace(a) for a in self.possible_agents}
         self._actSpaces = {a: self.encoding.actionSpace(a) for a in self.possible_agents}
 

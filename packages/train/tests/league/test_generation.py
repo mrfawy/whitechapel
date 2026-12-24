@@ -1,6 +1,7 @@
 """A generation: the mains, the main exploiters, the league exploiters, their
 runs, verdicts and snapshots (League.generation, doc/rl-review.md R6.3)."""
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -40,7 +41,9 @@ from whitechapel.train.league.mixes import MIN_WEIGHT, mainMix, verificationWeig
 from whitechapel.train.league.models import PlayerKind, Role
 from whitechapel.train.league.progress import pool, strengthPoints
 from whitechapel.train.league.registry import Registry
+from whitechapel.train.objective import Objective
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.ppo_schedule import PPOSchedule
 
 ROLES_IN_ORDER = [Role.main, Role.exploiter, Role.leagueExploiter]
 
@@ -92,7 +95,7 @@ def test_each_side_has_its_own_budgets_and_a_budget_of_zero_freezes_a_side(tmp_p
     assert [(c.generation, c.side, c.role) for c in calls] == [
         (g, side, role) for g in (1, 2) for role in ROLES_IN_ORDER for side in ToySide
     ]
-    budgets = {(c.side, c.role): c.config.decisions for c in calls}
+    budgets = {(c.side, c.role): c.config.schedule.budget for c in calls}
     assert budgets == {
         **{(ToySide.runner, role): 0 for role in ROLES_IN_ORDER},
         (ToySide.chaser, Role.main): 300,
@@ -172,7 +175,7 @@ def test_the_first_generations_learners_all_start_from_the_base_networks(tmp_pat
     r = lg.registry
     assert len(lg.fakeTrainer.calls) == 6
     for call in lg.fakeTrainer.calls:
-        assert call.config.init == baseOf(tmp_path, call.side)
+        assert call.config.start == baseOf(tmp_path, call.side)
         response = present(r.generations.response(1, call.side, call.role))
         assert (response.parentId, response.init) == (None, baseOf(tmp_path, call.side))
     assert all(
@@ -196,7 +199,7 @@ def test_later_generations_mains_continue_from_the_sides_latest_main(tmp_path):
             present(present(r.generations.response(call.generation - 1, call.side, Role.main)).championId)
         )
         assert previous.role == Role.main
-        assert call.config.init == previous.path
+        assert call.config.start == previous.path
         response = present(r.generations.response(call.generation, call.side, Role.main))
         assert (response.parentId, response.init) == (previous.id, previous.path)
         assert r.population.player(present(response.championId)).parentId == previous.id
@@ -212,7 +215,8 @@ def test_the_base_networks_shape_is_the_leagues(tmp_path):
 
 
 def test_the_trainer_gets_the_league_training_args(tmp_path):
-    lg = newLeague(tmp_path, name="args", **budgets(4000, 3000), epoch=5000, envs=3, trainEval=4, seed=40)
+    schedules = {side.value: PPOSchedule(evalEvery=5000, patience=3) for side in ToySide}
+    lg = newLeague(tmp_path, name="args", **budgets(4000, 3000), schedules=schedules, envs=3, trainEval=4, seed=40)
     lg.run(generations=2)
     # seed + 6 * generation, + 2 per role (main, main exploiter, league exploiter), + 1 for the chaser
     calls = lg.fakeTrainer.calls
@@ -222,25 +226,26 @@ def test_the_trainer_gets_the_league_training_args(tmp_path):
         c = call.config
         assert c.side == call.side and c.episode == GAME.episodes[-1]
         assert c.opponentLabel == against[call.role]
-        assert c.fullBudget  # a run trains for the whole budget
         budget = 4000 if call.role == Role.main else 3000  # the main's own budget
-        assert c.decisions == budget and c.epoch == min(5000, budget)
-        assert c.envs == 3 and c.evalEpisodes == 4
+        # a run trains the role's budget by PPO, evaluated and stopped by its side's schedule
+        assert c.schedule == PPOSchedule(budget=budget, evalEvery=5000, patience=3)
+        assert c.objective == Objective.ppo and c.envs == 3 and c.evalGames == 4
         side = 0 if call.side == ToySide.runner else 1
         assert c.seed == 40 + 6 * call.generation + 2 * ROLES_IN_ORDER.index(call.role) + side
-        assert c.init == present(lg.registry.generations.response(call.generation, call.side, call.role)).init
+        assert c.start == present(lg.registry.generations.response(call.generation, call.side, call.role)).init
         assert c.network is None  # a run's network is its start checkpoint's
         assert call.runLabel == f"league-args-g{call.generation}{call.role.runSuffix}"
 
 
-def test_a_league_run_evaluates_only_at_its_start_and_end_by_default(tmp_path):
+def test_a_league_run_takes_its_sides_schedule_and_its_roles_budget_by_default(tmp_path):
     lg = newLeague(tmp_path, **budgets(9000, 3000))
     lg.run(generations=1)
-    assert {(call.role == Role.main, call.config.epoch) for call in lg.fakeTrainer.calls} == {
-        (True, 9000),
-        (False, 3000),
+    spent = {(call.role == Role.main, call.config.schedule.budget) for call in lg.fakeTrainer.calls}
+    assert spent == {(True, 9000), (False, 3000)}
+    assert {replace(call.config.schedule, budget=0) for call in lg.fakeTrainer.calls} == {
+        replace(PPOSchedule(), budget=0)
     }
-    assert {call.config.evalEpisodes for call in lg.fakeTrainer.calls} == {100}
+    assert {call.config.evalGames for call in lg.fakeTrainer.calls} == {100}
 
 
 # ---------- the Nash mix's pairs ----------
@@ -267,9 +272,15 @@ def test_pairs_in_the_nash_mix_play_more_games_continuing_their_seeds(tmp_path):
     for m in lg.registry.matches.all():
         played[(m.firstId, m.secondId)] = played.get((m.firstId, m.secondId), 0) + m.games
     assert set(played.values()) <= {10, 30} and 30 in played.values()
-    lg = newLeague(tmp_path / "small-epoch", **budgets(3000, 3000), epoch=1000)
+
+
+def test_each_sides_runs_take_its_own_schedule_and_ppo_settings(tmp_path):
+    chaserEvery = {"chaser": PPOSchedule(evalEvery=1000)}
+    lg = newLeague(tmp_path / "per-side-schedule", **budgets(3000, 3000), schedules=chaserEvery)  # fmt: skip
     lg.run(generations=1)
-    assert lg.fakeTrainer.calls[0].config.epoch == 1000
+    every = {(call.config.side, call.config.schedule.evalEvery) for call in lg.fakeTrainer.calls}
+    assert every == {(ToySide.chaser, 1000), (ToySide.runner, PPOSchedule().evalEvery)}  # each side its own
+    assert all(call.config.schedule.patience == PPOSchedule().patience for call in lg.fakeTrainer.calls)
     assert all(call.config.ppo == PPOConfig() for call in lg.fakeTrainer.calls)
     # each side's runs take its own PPO settings: a long game wants larger batches than a short one
     chasers = PPOConfig(learningRate=1e-4, gaeLambda=0.99, collectSteps=4096, buffer=4096)

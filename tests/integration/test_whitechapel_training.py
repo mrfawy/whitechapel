@@ -11,13 +11,18 @@ from tensorboard.backend.event_processing.event_accumulator import EventAccumula
 from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
+from whitechapel.core.config_arguments import parseWithConfig
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.train import paths, showdown, train
+from whitechapel.train.league import __main__ as league
 from whitechapel.train.network_select.__main__ import configOf as networkSelectConfigOf
 from whitechapel.train.network_select.__main__ import parseArgs as networkSelectArgs
+from whitechapel.train.objective import Objective
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.ppo_schedule import PPOSchedule
+from whitechapel.train.run_side_options import runSideOf
 from whitechapel.train.train_config import TrainConfig
 from whitechapel.train.train_request import TrainRequest
 from whitechapel.train.weighted_opponent import WeightedOpponent
@@ -41,30 +46,65 @@ def test_the_repos_train_config_is_a_train_config_and_a_typed_flag_wins():
     assert train.parseArgs(GAME, ["--config", config("train.toml")]).game == GAME_OPTION[1]  # the file names the game
 
 
+def experiment(name: str) -> Path:
+    return CONFIG / "experiments" / "police-shapers" / f"{name}.toml"
+
+
 def test_the_police_shapers_experiments_runs_differ_in_their_shaper_alone():
     def configOf(name: str) -> TrainConfig:
-        file = CONFIG / "experiments" / "police-shapers" / f"{name}.toml"
-        return train.configOf(GAME, train.parseArgs(GAME, ["--config", str(file)]))
+        return train.configOf(GAME, train.parseArgs(GAME, ["--config", str(experiment(name))]))
 
-    runs = {name: configOf(name) for name in ("none", "pursuit", "formation", "none-seed1")}
-    shapers = {"none": "none", "pursuit": "pursuit", "formation": "formation", "none-seed1": "none"}
+    names = ("none", "pursuit", "formation")
+    runs = {name: configOf(name) for name in names}
     assert {name: run.rewards for name, run in runs.items()} == {
-        name: RewardConfig(policeShaper=shaper) for name, shaper in shapers.items()
+        name: RewardConfig(policeShaper=name) for name in names
     }
-    assert {name: run.runLabel for name, run in runs.items()} == {name: f"police-shapers-{name}" for name in runs}
+    assert {name: run.runLabel for name, run in runs.items()} == {name: f"police-shapers-{name}" for name in names}
     baseline = runs["none"]
-    assert (baseline.seed, runs["none-seed1"].seed) == (0, 1)
-    for run in runs.values():  # the same run but for its shaper, its label and its seed
+    for run in runs.values():  # the same run but for its shaper and its label (and its fresh seed)
         assert replace(run, rewards=baseline.rewards, runLabel=baseline.runLabel, seed=baseline.seed) == baseline
-    assert baseline.side == Side.police and baseline.trainingOpponents == (
-        WeightedOpponent("training/leagues/fast4/deploy/jack.pt"),
-    )
+    assert baseline.side == Side.police and baseline.objective == Objective.ppo
+    assert baseline.start == "training/leagues/fast4/base/police.pt"
+    assert baseline.trainingOpponents == (WeightedOpponent("training/leagues/fast4/deploy/jack.pt"),)
     assert [o.label for o in baseline.evaluated] == [
         "fast4-deploy-jack",
         "fast3-deploy-jack",
         "fast1-deploy-jack",
         "evasive",
     ]
+    assert (baseline.evalGames, baseline.envs, baseline.episode) == (300, 3, "game")
+    assert baseline.schedule == PPOSchedule(budget=150_000, evalEvery=50_000)  # patience: its default
+    ppo = baseline.ppo
+    assert (ppo.collectSteps, ppo.buffer, ppo.gaeLambda) == (8192, 8192, 0.99)
+
+
+def test_the_police_shapers_experiments_jack_table_is_complete_though_unused():
+    for name in ("none", "pursuit", "formation"):
+        jack = runSideOf(GAME, train.parseArgs(GAME, ["--config", str(experiment(name))]), Side.jack)
+        assert jack.start == "training/leagues/fast4/deploy/jack.pt" and jack.network is None
+        assert jack.rewards == RewardConfig(jackShaper="home", gammaJack=0.99)
+
+
+def test_every_config_file_of_the_trainer_loads():
+    # each command reads its own: a key renamed in the code and left behind in a file fails here
+    runs = [CONFIG / "train.toml", *sorted((CONFIG / "experiments").rglob("*.toml"))]
+    for file in runs:
+        assert train.configOf(GAME, train.parseArgs(GAME, ["--config", str(file)])).side in GAME.sides
+    parser = league.commandParser(GAME)
+    assert (
+        league.leagueConfigOf(GAME, parseWithConfig(parser, ["--config", config("league.toml")]), parser).name
+        == "fast5"
+    )
+    assert networkSelectConfigOf(
+        GAME, networkSelectArgs(GAME, [*GAME_OPTION, "--config", config("network_select.toml")])
+    )
+    assert showdown.parseArgs([*GAME_OPTION, "--config", config("showdown.toml")]).leagues
+    assert {file.name for file in CONFIG.glob("*.toml")} == {
+        "train.toml",
+        "league.toml",
+        "network_select.toml",
+        "showdown.toml",
+    }
 
 
 def test_the_repos_showdown_config_names_leagues_and_none_is_an_error():
@@ -82,7 +122,7 @@ def test_the_repos_network_select_config_is_a_selection():
     assert "gnn2x64h64" in [c.network.name for c in loaded.of(Side.police)]
     settings = (loaded.games, loaded.epsilon, loaded.finalists, loaded.dropAfter, loaded.stableRounds)
     assert settings == (100, 0.2, 2, 2, 2)
-    assert all(loaded.roles[side.value].teacher and loaded.roles[side.value].pool for side in GAME.sides)
+    assert all(loaded.imitateOf(side).teacher and loaded.roles[side.value].pool for side in GAME.sides)
     # srv's memory: one run at a time, since two 256-wide police learners ran it out
     assert (loaded.parallel, loaded.envs) == (1, 4)
 
@@ -97,12 +137,11 @@ def test_a_short_whitechapel_run_trains_evaluates_and_saves_both_networks(tmp_pa
         runLabel="smoke",
         episode="night",
         fixedSeed=3,
-        fullBudget=True,
-        decisions=2048,
-        epoch=2048,
         envs=1,
-        evalEpisodes=2,
+        evalGames=2,
+        seed=0,
         network=NetworkSpec.of("mlp", hidden=8),
+        schedule=PPOSchedule(budget=2048, evalEvery=2048, patience=0),
     )
     result = train.run(TrainRequest(game=GAME, config=config))
     assert result.run.startswith("smoke-jack-vs-random-mlp-night-fixed3-")
@@ -127,13 +166,12 @@ def test_a_short_police_run_with_auxiliary_heads_trains_and_saves_them(tmp_path:
         side=Side.police,
         episode="night",
         fixedSeed=3,
-        fullBudget=True,
-        decisions=512,
-        epoch=512,
         envs=1,
-        evalEpisodes=1,
+        evalGames=1,
+        seed=0,
         network=NetworkSpec.of("gnn", hidden=8, layers=1, auxiliary=True),
         ppo=PPOConfig(collectSteps=256, buffer=256, batchSize=64),
+        schedule=PPOSchedule(budget=512, evalEvery=512, patience=0),
     )
     result = train.run(TrainRequest(game=GAME, config=config))
     events = EventAccumulator(str(tmp_path / "tb" / result.run))

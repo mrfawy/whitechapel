@@ -11,10 +11,11 @@ import pytest
 
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.toy.toy import GAME, GAME_OPTION
+from whitechapel.toy.toy_rewards import ToyRewards
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths
 from whitechapel.train.estimate import NOISE_Z
-from whitechapel.train.imitation.imitation_result import ImitationResult
+from whitechapel.train.imitate_config import ImitateConfig
 from whitechapel.train.network_select import network_select
 from whitechapel.train.network_select.__main__ import configOf, parseArgs
 from whitechapel.train.network_select.candidate_grid import candidateGrid
@@ -24,22 +25,29 @@ from whitechapel.train.network_select.report_cells import meanOf
 from whitechapel.train.network_select.round_record import RoundRecord
 from whitechapel.train.network_select.selection_workers import SelectionWorkers
 from whitechapel.train.network_select.training_record import TrainingRecord
+from whitechapel.train.objective import Objective
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.ppo_schedule import PPOSchedule
 from whitechapel.train.side_roles import SideRoles
 from whitechapel.train.tally import Tally
 from whitechapel.train.train_result import TrainResult
 
 
 class FakeImitator:
-    """Saves a new network of the candidate's shape as its copy."""
+    """Stands in for the warm-up's trainer of imitate runs: saves a new network of
+    the candidate's shape as the run's last checkpoint."""
 
     def __init__(self):
         self.calls = []
 
-    def __call__(self, game, task, out):
-        self.calls.append(SimpleNamespace(stage=task.stage, side=task.side, network=task.network, seed=task.seed))
-        Checkpoint.new(game, task.side, task.network, {}).save(out)
-        return ImitationResult(rate=0.8, teacherRate=0.85, agreement=0.55, passShare=0.8)
+    def __call__(self, request):
+        self.calls.append(request.config)
+        last = request.checkpoints / request.config.runLabel / "last.pt"
+        last.parent.mkdir(parents=True)
+        Checkpoint.new(request.game, request.config.side, request.config.network, {}).save(last)
+        return TrainResult(
+            request.config.runLabel, last, last, 0.8, 0.1, 0.8, seconds=60.0, teacherRate=0.85, agreement=0.55
+        )
 
 
 class FakeTrainer:
@@ -54,10 +62,8 @@ class FakeTrainer:
         self.calls.append(request)
         folder = request.checkpoints / request.config.runLabel
         folder.mkdir(parents=True)
-        shutil.copyfile(request.config.init, folder / "last.pt")
-        return TrainResult(
-            request.config.runLabel, folder / "last.pt", folder / "last.pt", 0.5, 0.2, 0.0, 0.5, (), 120.0
-        )
+        shutil.copyfile(request.config.start, folder / "last.pt")
+        return TrainResult(request.config.runLabel, folder / "last.pt", folder / "last.pt", 0.5, 0.2, 0.5, (), 120.0)
 
 
 def runnerId(spec: str) -> str:
@@ -109,7 +115,8 @@ def config(**overrides) -> NetworkSelectConfig:
         "maxRounds": 2,
         "parallel": 1,
         # each side's candidates copy its greedy bot, from its games against the other side's pool
-        "roles": {side.value: SideRoles(teacher="greedy", pool=("greedy", "random")) for side in GAME.sides},
+        "roles": {side.value: SideRoles(pool=("greedy", "random")) for side in GAME.sides},
+        "imitate": {side.value: ImitateConfig(teacher="greedy") for side in GAME.sides},
     }
     return NetworkSelectConfig(**{**settings, **overrides})
 
@@ -163,8 +170,10 @@ def test_every_candidate_copies_its_sides_teacher_from_the_master_seed(tmp_path)
         (ToySide.chaser, 2),
     ]
     assert {c.seed for c in fakes.imitator.calls} == {7}
-    teachers = [c.stage.teacher for c in fakes.imitator.calls]
+    teachers = [c.imitate.teacher for c in fakes.imitator.calls]
     assert teachers == ["greedy"] * 5  # each side's teacher
+    assert all(c.objective == Objective.imitate for c in fakes.imitator.calls)  # a warm-up is an imitate run
+    assert [o.spec for o in fakes.imitator.calls[0].trainingOpponents] == ["greedy", "random"]  # the chaser's pool
 
 
 def test_round_0_plays_every_pairing_on_the_same_games_and_finds_the_nash_mixes(tmp_path):
@@ -186,16 +195,16 @@ def test_every_candidate_trains_the_same_budget_on_from_its_checkpoint_against_t
     roundOne = [r for r in fakes.trainer.calls if "-r1-" in r.config.runLabel]
     names = sorted(r.config.runLabel.split("-r1-")[1] for r in roundOne)
     assert names == ["chaser-1", "chaser-2", "runner-1", "runner-2", "runner-3"]
-    assert {r.config.decisions for r in fakes.trainer.calls} == {1_000} and all(r.config.fullBudget for r in roundOne)
+    assert {r.config.schedule for r in fakes.trainer.calls} == {PPOSchedule(budget=1_000, evalEvery=1_000, patience=0)}
     for request in roundOne:
         name = request.config.runLabel.split("-r1-")[1]
-        assert request.config.init == first.checkpoints[name]
+        assert request.config.start == first.checkpoints[name]
         opponents = ToySide.chaser if name.startswith("runner") else ToySide.runner
         weights = [opponent.weight for opponent in request.config.trainingOpponents]
         assert weights == pytest.approx([w for w in first.opponentMix(opponents, 0.2) if w > 0])
     later = [r for r in fakes.trainer.calls if "-r2-" in r.config.runLabel]
     after = RoundRecord.load(run.roundPath(1), GAME.sides)
-    assert all(r.config.init == after.checkpoints[r.config.runLabel.split("-r2-")[1]] for r in later)
+    assert all(r.config.start == after.checkpoints[r.config.runLabel.split("-r2-")[1]] for r in later)
     assert len(fakes.matches.jobs[1]) == 6  # every pairing again: every candidate trained
 
 
@@ -347,14 +356,15 @@ def test_a_config_file_is_a_selection(tmp_path):
         '[runner.actor]\nnet = "gnn"\nlayers = 2\nhidden = [64, 256]\nhead-width = [64, 128]\n'
         '[chaser.actor]\nnet = "gnn"\nlayers = 2\nhidden = 64\nhead-width = 64\n'
         "[chaser.critic]\nhidden = 32\n"
-        '[runner]\nteacher = "greedy"\npool = ["greedy", "random"]\n'
+        '[runner]\npool = ["greedy", "random"]\n[runner.imitate]\nteacher = "greedy"\n[chaser.rewards]\ngamma = 0.9\n'
     )
     loaded = configOf(GAME, parseArgs(GAME, [*GAME_OPTION, "--config", str(file)]))
     assert len(loaded.of(ToySide.runner)) == 4 and len(loaded.of(ToySide.chaser)) == 1
     assert [c.network.name for c in loaded.of(ToySide.chaser)] == ["gnn2x64h64+gnn2x32h64"]
     assert (loaded.name, loaded.games, loaded.finalists) == ("toy", 100, 2)
-    assert loaded.roles["runner"] == SideRoles(teacher="greedy", pool=("greedy", "random"))
-    assert loaded.roles["chaser"] == SideRoles()
+    assert loaded.roles["runner"] == SideRoles(pool=("greedy", "random"))
+    assert loaded.imitateOf(ToySide.runner) == ImitateConfig(teacher="greedy") and loaded.roles["chaser"] == SideRoles()
+    assert loaded.rewardsOf(ToySide.chaser) == ToyRewards(gammaChaser=0.9)
 
 
 def test_the_selections_results_are_kept_apart_from_its_code():

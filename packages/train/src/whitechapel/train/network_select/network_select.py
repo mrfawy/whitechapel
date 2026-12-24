@@ -1,7 +1,6 @@
 import json
 import logging
 import shutil
-import time
 from dataclasses import replace
 from pathlib import Path
 
@@ -12,9 +11,9 @@ from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN
 from whitechapel.core.side import Side
 from whitechapel.train import nash, parallel_runs, paths
-from whitechapel.train.curriculum.stages import warmUpStage
-from whitechapel.train.imitation.imitation_stage import ImitationStage
-from whitechapel.train.imitation.imitation_task import ImitationTask
+from whitechapel.train.curriculum.stages import warmUpRun
+from whitechapel.train.curriculum.verdict import copyPassed
+from whitechapel.train.curriculum.warm_up_side import WarmUpSide
 from whitechapel.train.imitation.shared_demonstrations import SharedDemonstrations
 from whitechapel.train.matches.match_job import MatchJob
 from whitechapel.train.network_select.candidate import Candidate
@@ -24,8 +23,10 @@ from whitechapel.train.network_select.network_select_report import networkSelect
 from whitechapel.train.network_select.round_record import RoundRecord
 from whitechapel.train.network_select.selection_workers import SelectionWorkers
 from whitechapel.train.network_select.training_record import TrainingRecord
+from whitechapel.train.ppo_schedule import PPOSchedule
 from whitechapel.train.run_job import RunJob
 from whitechapel.train.train_config import TrainConfig
+from whitechapel.train.train_request import TrainRequest
 from whitechapel.train.weighted_opponent import WeightedOpponent
 
 log = logging.getLogger(__name__)
@@ -45,7 +46,8 @@ class NetworkSelect:
     4. until the mixes are stable or the rounds run out.
 
     Every step is saved as it ends, so a stopped selection resumes at the step
-    it was on. The imitator, trainer and match player are injected
+    it was on. The trainers of the warm-up's imitate runs (one recording per
+    side, shared) and of the PPO rounds, and the match player, are injected
     (SelectionWorkers; tests pass fakes)."""
 
     def __init__(
@@ -78,9 +80,8 @@ class NetworkSelect:
     def run(self) -> str:
         """The selection to its end; returns why it ended."""
         self.keepCandidates()
-        stages = {side: warmUpStage(self.game, side, self.config.roles) for side in self.game.sides}
         for candidate in self.config.candidates:
-            self.warmUp(candidate, stages[candidate.side])
+            self.warmUp(candidate)
         rounds = self.rounds()
         if not rounds:
             start = {candidate.id: str(self.warmUpPath(candidate)) for candidate in self.config.candidates}
@@ -106,27 +107,36 @@ class NetworkSelect:
                 f"network selection {self.config.name} has other candidates ({path}): a new grid needs a new name"
             )
 
-    def warmUp(self, candidate: Candidate, stage: ImitationStage) -> CopyRecord:
-        """The candidate's warm-up copy of the side's teacher, made once."""
+    def warmUp(self, candidate: Candidate) -> CopyRecord:
+        """The candidate's warm-up copy of the side's teacher, made once: an
+        imitate run, as a league's warm-up is (curriculum/stages.py)."""
         out = self.warmUpPath(candidate)
         record = out.with_suffix(".json")
         if record.exists():
             return CopyRecord.load(record)
         log.info(f"{candidate.id} ({candidate.network.name}): the warm-up copy")
-        started = time.time()
+        side, config = candidate.side, self.config
+        warm = WarmUpSide(candidate.network, config.imitateOf(side), rewards=config.rewardsOf(side))
+        run = warmUpRun(self.game, side, warm, config.pools.get(side.opponent.value, ()), config.seed)
         result = self.imitator(
-            self.game, ImitationTask(stage, candidate.side, candidate.network, self.config.seed), out
+            TrainRequest(
+                game=self.game,
+                config=replace(run, runLabel=f"{config.name}-warm-up-{candidate.id}"),
+                checkpoints=self.folder / "runs",
+            )
         )
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(result.last, out)
         checkpoint = Checkpoint.load(out)
         weights = sum(t.numel() for t in [*checkpoint.actor.values(), *checkpoint.critic.values()])
         copied = CopyRecord(
             candidate.network.name,
             weights,
-            result.rate,
-            result.teacherRate,
-            result.agreement,
-            result.passed,
-            (time.time() - started) / 60,
+            result.lastRate,
+            result.teacherRate or 0.0,
+            result.agreement or 0.0,
+            copyPassed(result),
+            result.seconds / 60,
         )
         copied.save(record)
         return copied
@@ -167,7 +177,7 @@ class NetworkSelect:
             out.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(result.last, out)
             record = TrainingRecord(
-                candidate.id, number, job.config.decisions, result.run, str(out), result.seconds / 60
+                candidate.id, number, job.config.schedule.budget, result.run, str(out), result.seconds / 60
             )
             record.save(self.trainingPath(number, candidate))
             checkpoints[candidate.id] = str(out)
@@ -185,21 +195,20 @@ class NetworkSelect:
         )
 
     def trainConfig(self, number: int, candidate: Candidate, last: RoundRecord) -> TrainConfig:
-        """A candidate's run: whole games, the whole budget, evaluated once at its end."""
+        """A candidate's run: PPO on whole games, the whole budget (patience 0:
+        all are compared at the same experience), evaluated once at its end."""
         config = self.config
         return TrainConfig(
             side=candidate.side,
             opponentLabel="nash-mix",
             episode=self.game.episodes[-1],
-            fullBudget=True,
-            decisions=config.budget,
-            epoch=config.budget,
             envs=config.envs,
-            evalEpisodes=config.games,
+            evalGames=config.games,
             seed=config.trainSeed(number, candidate),
-            rewards=self.game.defaultRewards(),  # on the run's record
-            init=last.checkpoints[candidate.id],
+            rewards=config.rewardsOf(candidate.side) or self.game.defaultRewards(),  # on the run's record
+            start=last.checkpoints[candidate.id],
             ppo=config.ppoOf(candidate.side),
+            schedule=PPOSchedule(budget=config.budget, evalEvery=config.budget, patience=0),
         )
 
     def evaluate(self, number: int, checkpoints: dict[str, str], history: list[RoundRecord]) -> RoundRecord:

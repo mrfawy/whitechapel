@@ -1,11 +1,11 @@
 """A config dataclass's options (its fields made with `option`, core/option.py)
 added to a command's parser, and read back as the config's values.
 
-    addOptions(parser, TrainConfig)                      # --decisions, --eval-episodes, ...
+    addOptions(parser, TrainConfig)                      # --objective, --eval-games, ...
     addOptions(parser, LeagueSide, prefix="police", side="police", opponent="jack")   # --police-main-budget
     config = TrainConfig(side=..., **optionsOf(TrainConfig, args))
 
-A field's flag is its name in kebab case (evalEpisodes: --eval-episodes), after
+A field's flag is its name in kebab case (evalGames: --eval-games), after
 the prefix; config files name it the same way (config_arguments.py: `[police]
 main-budget`). Its type comes from its annotation: a bool is --flag/--no-flag, a
 tuple or list takes any number of values, `X | None` takes an X, an enum takes

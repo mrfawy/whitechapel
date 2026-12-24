@@ -1,15 +1,13 @@
 """The toy game (the toy package): what the trainer's and the networks' tests rely on."""
 
-import argparse
 import pickle
 import random
-from dataclasses import fields, replace
 from typing import Any, cast
 
 import pytest
 from pettingzoo.test import api_test
 
-from whitechapel.core.config_options import addOptions, optionFields, optionsOf
+from whitechapel.core.config_options import optionFields
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.metrics import WIN
 from whitechapel.core.observation_keys import EPISODE_END
@@ -71,12 +69,14 @@ def test_an_episode_ends_with_its_winner_and_whether_the_runner_was_caught():
     assert env.ended() == (EpisodeEnd(ToySide.chaser), {"caught": False})
 
 
-def test_every_reward_weight_and_discount_is_an_option():
-    assert optionFields(ToyRewards) == list(fields(ToyRewards)) and GAME.defaultRewards() == ToyRewards()
-    parser = argparse.ArgumentParser()
-    addOptions(parser, ToyRewards)
-    rewards = replace(GAME.defaultRewards(), **optionsOf(ToyRewards, parser.parse_args(["--runner-distance", "0.5"])))
-    assert rewards == ToyRewards(runnerDistance=0.5) and rewards.gamma(ToySide.chaser) == ToyRewards().gammaChaser
+def test_a_sides_reward_keys_set_its_own_fields_and_the_games_keys_pass_through():
+    assert GAME.rewardsFor(ToySide.chaser, {}) == GAME.defaultRewards() == ToyRewards()
+    runner = GAME.rewardsFor(ToySide.runner, {"distance": 0.5, "gamma": 0.9, "outcome": 2.0})
+    assert runner == ToyRewards(runnerDistance=0.5, gammaRunner=0.9, outcome=2.0)
+    assert GAME.rewardsFor(ToySide.chaser, {"gamma": 0.8}).gamma(ToySide.chaser) == 0.8
+    assert [f.name for f in optionFields(GAME.rewardOptions().side)] == ["gamma", "distance"]
+    with pytest.raises(ValueError, match="chaser's rewards have no distance"):
+        GAME.rewardsFor(ToySide.chaser, {"distance": 0.5})  # only the runner is shaped
     with pytest.raises(TypeError, match="ToyRewards"):
         GAME.env("short", frozenset(), rewards=cast(Any, object()))  # not a game's rewards, on purpose
 

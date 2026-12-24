@@ -7,7 +7,7 @@ league_workers.py       LeagueWorkers: the trainer, match player and policy make
 learner_slot.py         LearnerSlot: one learner's run (generation, side, role)
 opponent_mix.py         OpponentMix: a learner's opponents and their weights
 league_config.py        LeagueConfig: how a league runs (the command line's options)
-league_side.py          LeagueSide: one side's table (its roles, budgets and base network)
+league_side.py          LeagueSide: one side's table (pool, budgets, base network, rewards, PPO and warm-up settings)
 registry.py, models/    the league's records in sqlite (SQLAlchemy ORM): four record sets over one session,
                         population (player_records.py), matches, benchmarks, generations (runs and verdicts)
 meta_game.py            the table of match results and its Nash equilibrium (train/nash.py)

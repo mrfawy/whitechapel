@@ -1,6 +1,10 @@
+from collections.abc import Mapping
+from typing import Any
+
 from whitechapel.core.game_registry import GAMES
 from whitechapel.core.graph_spec import GraphSpec
 from whitechapel.core.metrics import WIN
+from whitechapel.core.reward_options import RewardOptions
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
 from whitechapel.core.turn_based_env import TurnBasedEnv
@@ -9,7 +13,9 @@ from whitechapel.toy.toy_board import ROUNDS
 from whitechapel.toy.toy_env import CATCH, TRAIL, ToyEnv
 from whitechapel.toy.toy_graph import graphSpec
 from whitechapel.toy.toy_rewards import ToyRewards
+from whitechapel.toy.toy_shared_reward_options import ToySharedRewardOptions
 from whitechapel.toy.toy_side import ToySide
+from whitechapel.toy.toy_side_reward_options import ToySideRewardOptions
 
 WARM_UPS = {
     ToySide.runner: WarmUp(decisions=300),
@@ -43,6 +49,12 @@ class ToyGame:
 
     def defaultRewards(self) -> ToyRewards:
         return ToyRewards()
+
+    def rewardOptions(self) -> RewardOptions:
+        return RewardOptions(shared=ToySharedRewardOptions, side=ToySideRewardOptions)
+
+    def rewardsFor(self, side: Side, settings: Mapping[str, Any]) -> ToyRewards:
+        return ToyRewards.forSide(side, settings)
 
     def actionKind(self, env: TurnBasedEnv, side: Side, action: int) -> str:
         """Every toy action is a move (staying put included)."""

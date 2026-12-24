@@ -1,7 +1,9 @@
-"""The training run (train/train.py) and its pieces."""
+"""The training run (train/train.py): its two-layer run definition, its
+objectives (ppo_run.py, imitation/imitate.py) and their pieces."""
 
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -22,15 +24,25 @@ from whitechapel.train import paths, train
 from whitechapel.train.auxiliary_config import AuxiliaryConfig
 from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.envs import envFactory, randomRate
+from whitechapel.train.evaluation_log import EvaluationLog
 from whitechapel.train.evaluation_tracker import EvaluationTracker
-from whitechapel.train.pass_bar import PassBar
+from whitechapel.train.imitate_config import ImitateConfig
+from whitechapel.train.match_evaluation import gameShares
+from whitechapel.train.objective import Objective
+from whitechapel.train.patience import Patience
 from whitechapel.train.policy_mix import PolicyMix
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.ppo_schedule import PPOSchedule
+from whitechapel.train.run_name import runName
+from whitechapel.train.start_checkpoint import startCheckpoint
 from whitechapel.train.tally import Tally
-from whitechapel.train.train import parseArgs, runName, startCheckpoint
+from whitechapel.train.train import parseArgs
 from whitechapel.train.train_config import TrainConfig
 from whitechapel.train.train_request import TrainRequest
 from whitechapel.train.weighted_opponent import WeightedOpponent
+from whitechapel.train.win_record import WinRecord
+
+SEED = ["--seed", "0"]  # a run's seed is fresh unless given: configs compared need the same
 
 
 def makePolicy(side: ToySide, spec: str) -> Policy:
@@ -44,7 +56,14 @@ def alone(policy: Policy) -> PolicyMix:
 
 def configOf(*flags: str) -> TrainConfig:
     """The TrainConfig the training command makes of these flags, on the toy game."""
-    return train.configOf(GAME, parseArgs(GAME, [*GAME_OPTION, *flags]))
+    return train.configOf(GAME, parseArgs(GAME, [*GAME_OPTION, *SEED, *flags]))
+
+
+def runConfig(tmp_path: Path, text: str) -> Path:
+    """A run config file of `text`, on the toy game."""
+    file = tmp_path / "run.toml"
+    file.write_text(f'game = "{GAME_OPTION[1]}"\n{text}')
+    return file
 
 
 def test_a_rate_has_a_key_in_checkpoints_and_tensorboard():
@@ -66,53 +85,102 @@ def test_random_baseline_counts_real_outcomes():
 
 def test_the_command_line_becomes_a_train_config():
     config = configOf(
-        *["--side", "chaser", "--opponent", "greedy", "--episode", "full", "--metric", "catch", "--pass-at", "0.7"],
-        *["--decisions", "5000", "--epoch", "1000", "--envs", "2", "--eval-episodes", "8", "--seed", "4"],
-        *["--fixed-seed", "3", "--runner-distance", "0.5", "--actor-net", "gat"],
-        *["--actor-layers", "2", "--actor-hidden", "32", "--full-budget", "--learning-rate", "1e-4"],
+        *["--side", "chaser", "--opponent", "greedy", "--episode", "full", "--metric", "catch"],
+        *["--chaser-ppo-budget", "5000", "--chaser-ppo-eval-every", "1000", "--chaser-ppo-patience", "3"],
+        *["--envs", "2", "--eval-games", "8", "--seed", "4", "--fixed-seed", "3", "--chaser-actor-net", "gat"],
+        *["--chaser-actor-layers", "2", "--chaser-actor-hidden", "32", "--chaser-ppo-learning-rate", "1e-4"],
     )
     assert config == TrainConfig(
         side=ToySide.chaser,
         trainingOpponents=(WeightedOpponent("greedy"),),
         episode="full",
         metric=CATCH,
-        passAt=0.7,
-        fullBudget=True,
-        decisions=5000,
-        epoch=1000,
         envs=2,
-        evalEpisodes=8,
+        evalGames=8,
         seed=4,
         fixedSeed=3,
-        rewards=ToyRewards(runnerDistance=0.5),
+        rewards=ToyRewards(),
         network=NetworkSpec.of("gat", hidden=32, layers=2),
         ppo=PPOConfig(learningRate=1e-4),
+        schedule=PPOSchedule(budget=5000, evalEvery=1000, patience=3),
     )
     defaults = configOf()
-    # the flags' defaults are TrainConfig's, the game's first side, shortest episode and default rewards
-    assert defaults == TrainConfig(side=ToySide.runner, episode="short", rewards=ToyRewards(), network=NetworkSpec())
+    # the flags' defaults are TrainConfig's, the game's first side and default rewards; a PPO run's
+    # episode is the game's shortest once it runs
+    assert defaults == TrainConfig(side=ToySide.runner, seed=0, rewards=ToyRewards(), network=NetworkSpec())
+    assert defaults.objective == Objective.ppo and defaults.schedule == PPOSchedule(300_000, 50_000, 3)
     assert defaults.network == NetworkSpec.of("gnn", hidden=64, layers=3)  # the decided defaults
-    assert configOf("--actor-net", "mlp").network == NetworkSpec.of("mlp", hidden=256)
-    flags = ["--actor-layers", "2", "--actor-hidden", "32", "--actor-head-width", "64", "--actor-head-layers", "3"]
-    assert configOf(*flags).network == NetworkSpec.of("gnn", hidden=32, layers=2, headWidth=64, headLayers=3)
+    assert configOf("--runner-actor-net", "mlp").network == NetworkSpec.of("mlp", hidden=256)
+    flags = ["--runner-actor-layers", "2", "--runner-actor-hidden", "32", "--runner-actor-head-width", "64"]
+    shape = configOf(*flags, "--runner-actor-head-layers", "3").network
+    assert shape == NetworkSpec.of("gnn", hidden=32, layers=2, headWidth=64, headLayers=3)
 
 
-def test_every_ppo_setting_and_reward_weight_is_an_option():
-    config = configOf("--gae-lambda", "0.98", "--batch-size", "128", "--gamma-chaser", "0.9", "--outcome", "2")
+def test_a_run_without_a_seed_draws_a_fresh_one_and_keeps_it():
+    unseeded = [train.configOf(GAME, parseArgs(GAME, GAME_OPTION)).seed for _ in range(3)]
+    assert len(set(unseeded)) > 1  # each command line its own (three draws in a billion all alike: no)
+    assert configOf("--seed", "7").seed == 7 and configOf("--seed", "7").record()["seed"] == 7
+
+
+def test_the_run_takes_the_table_of_the_side_it_trains(tmp_path):
+    file = runConfig(
+        tmp_path,
+        "[runner.ppo]\ngae-lambda = 0.9\nbudget = 1000\n[runner.rewards]\ndistance = 0.5\n[runner.actor]\nhidden = 16\n"
+        "[chaser.ppo]\ngae-lambda = 0.99\nbudget = 2000\n[chaser.rewards]\ngamma = 0.8\n[chaser.actor]\nlayers = 1\n",
+    )
+    runner = configOf("--config", str(file))
+    assert runner.side == ToySide.runner and runner.ppo == PPOConfig(gaeLambda=0.9)
+    assert runner.schedule.budget == 1000 and runner.rewards == ToyRewards(runnerDistance=0.5)
+    assert runner.network == NetworkSpec.of(hidden=16)
+    chaser = configOf("--config", str(file), "--side", "chaser")  # training the other side reads its table
+    assert chaser.side == ToySide.chaser and chaser.ppo == PPOConfig(gaeLambda=0.99)
+    assert chaser.schedule.budget == 2000 and chaser.rewards == ToyRewards(gammaChaser=0.8)
+    assert chaser.network == NetworkSpec.of(layers=1)
+
+
+def test_the_unused_sides_table_is_checked_too(tmp_path):
+    file = runConfig(tmp_path, "[chaser.rewards]\ndistance = 0.5\n")  # the chaser has no shaping
+    with pytest.raises(ValueError, match="chaser's rewards have no distance"):
+        configOf("--config", str(file))  # a runner's run
+
+
+def test_a_ppo_run_and_an_imitate_run_are_one_config_shape(tmp_path):
+    file = runConfig(
+        tmp_path,
+        'side = "chaser"\ntraining-opponents = ["greedy", "random"]\neval-games = 40\n'
+        '[chaser.imitate]\nteacher = "oracle"\nmax-rounds = 3\n[chaser.ppo]\nbudget = 4000\n',
+    )
+    ppo, imitate = configOf("--config", str(file)), configOf("--config", str(file), "--objective", "imitate")
+    assert (ppo.objective, imitate.objective) == (Objective.ppo, Objective.imitate)
+    assert replace(ppo, objective=Objective.imitate) == imitate  # the same run definition, by another objective
+    assert imitate.imitate == ImitateConfig(teacher="oracle", maxRounds=3) and imitate.evalGames == 40
+
+
+def test_an_imitate_run_needs_a_teacher_and_unweighted_opponents():
+    with pytest.raises(ValueError, match=r"set teacher in the \[runner.imitate\] table"):
+        configOf("--objective", "imitate")
+    with pytest.raises(ValueError, match="plays its training opponents in turn"):
+        configOf("--objective", "imitate", "--runner-imitate-teacher", "greedy", "--training-opponents", "x:2", "y")
+
+
+def test_every_ppo_setting_and_reward_key_is_an_option():
+    config = configOf("--runner-ppo-gae-lambda", "0.98", "--runner-ppo-batch-size", "128", "--rewards-outcome", "2")
     assert config.ppo == PPOConfig(gaeLambda=0.98, batchSize=128)
-    assert config.rewards == ToyRewards(gammaChaser=0.9, outcome=2.0)
+    assert config.rewards == ToyRewards(outcome=2.0)
+    assert configOf("--runner-rewards-gamma", "0.9").rewards == ToyRewards(gammaRunner=0.9)
 
 
 def test_the_auxiliary_heads_and_their_step_are_options():
-    config = configOf("--actor-auxiliary", "--auxiliary-passes", "1", "--auxiliary-clone-weight", "0.5")
+    config = configOf(
+        "--runner-actor-auxiliary", "--runner-auxiliary-passes", "1", "--runner-auxiliary-clone-weight", "0.5"
+    )
     assert config.network == NetworkSpec.of("gnn", auxiliary=True)
     assert config.auxiliary == AuxiliaryConfig(passes=1, cloneWeight=0.5)
-    assert configOf("--learning-rate", "1e-4").auxiliary == AuxiliaryConfig()  # PPO's settings are its own
+    assert configOf("--runner-ppo-learning-rate", "1e-4").auxiliary == AuxiliaryConfig()  # PPO's settings are its own
 
 
 def test_a_config_file_is_a_train_config_and_a_typed_flag_wins(tmp_path):
-    file = tmp_path / "train.toml"
-    file.write_text(f'game = "{GAME_OPTION[1]}"\nside = "chaser"\nopponent = "greedy"\nepisode = "full"\n')
+    file = runConfig(tmp_path, 'side = "chaser"\nopponent = "greedy"\nepisode = "full"\n')
     assert configOf("--config", str(file)).trainingOpponents == (WeightedOpponent("greedy"),)
     assert configOf("--config", str(file)).side == ToySide.chaser
     assert configOf("--config", str(file), "--opponent", "random").trainingOpponents == (WeightedOpponent("random"),)
@@ -130,10 +198,11 @@ def test_the_training_and_eval_opponents_are_specs_with_optional_weights():
 
 
 def test_the_opponents_are_lists_in_a_config_file(tmp_path):
-    file = tmp_path / "train.toml"
-    file.write_text('training-opponents = ["greedy"]\neval-opponents = ["greedy:2", "random"]\nrun-label = "try"\n')
+    file = runConfig(
+        tmp_path, 'training-opponents = ["greedy"]\neval-opponents = ["greedy:2", "random"]\nrun-label = "t"\n'
+    )
     config = configOf("--config", str(file))
-    assert config.trainingOpponents == (WeightedOpponent("greedy"),) and config.runLabel == "try"
+    assert config.trainingOpponents == (WeightedOpponent("greedy"),) and config.runLabel == "t"
     assert config.evalOpponents == (WeightedOpponent("greedy", 2.0), WeightedOpponent("random"))
 
 
@@ -146,29 +215,33 @@ def test_an_opponent_and_training_opponents_together_or_a_bad_weight_are_refused
         configOf("--training-opponents")
 
 
-def test_full_budget_flag_disables_the_early_stop():
-    assert configOf("--full-budget").fullBudget
-    assert not configOf().fullBudget
-    assert not configOf("--full-budget", "--no-full-budget").fullBudget
+def test_a_schedule_refuses_negative_settings_and_evaluations_no_decisions_apart():
+    with pytest.raises(ValueError, match="0 or more"):
+        PPOSchedule(patience=-1)
+    with pytest.raises(ValueError, match="at least 1 decision apart"):
+        PPOSchedule(budget=100, evalEvery=0)
+    assert PPOSchedule(budget=0, evalEvery=0).budget == 0  # a frozen side: nothing to evaluate between
 
 
 def test_the_critic_options_take_the_actors_values_unless_set():
-    assert configOf("--actor-hidden", "32").network == NetworkSpec.of(hidden=32)  # no critic of its own
-    network = configOf("--actor-hidden", "32", "--actor-head-width", "64", "--critic-layers", "1").network
+    assert configOf("--runner-actor-hidden", "32").network == NetworkSpec.of(hidden=32)  # no critic of its own
+    flags = ["--runner-actor-hidden", "32", "--runner-actor-head-width", "64", "--runner-critic-layers", "1"]
+    network = configOf(*flags).network
     assert network == NetworkSpec.of(hidden=32, headWidth=64, critic=NetworkSpec.of(hidden=32, layers=1, headWidth=64))
 
 
 def test_a_critic_of_another_kind_takes_only_the_actors_values_its_kind_has():
-    network = configOf("--actor-hidden", "32", "--actor-head-width", "64", "--critic-net", "mlp").network
-    assert network == NetworkSpec.of(hidden=32, headWidth=64, critic=NetworkSpec.of("mlp", hidden=32))
+    flags = ["--runner-actor-hidden", "32", "--runner-actor-head-width", "64", "--runner-critic-net", "mlp"]
+    assert configOf(*flags).network == NetworkSpec.of(hidden=32, headWidth=64, critic=NetworkSpec.of("mlp", hidden=32))
     with pytest.raises(ValueError, match="a mlp network has no layers: its shape is hidden"):
-        configOf("--actor-net", "mlp", "--actor-layers", "2")  # a value the kind has no field for is an error
+        configOf("--runner-actor-net", "mlp", "--runner-actor-layers", "2")  # a value the kind has no field for
 
 
 def test_a_run_starts_from_a_new_network_or_a_checkpoint_not_both():
-    assert configOf("--init", "x.pt", "--actor-net", "mlp").network is None  # the checkpoint's network wins
+    config = configOf("--runner-start", "x.pt", "--runner-actor-net", "mlp")
+    assert config.start == "x.pt" and config.network is None  # the checkpoint's network wins
     with pytest.raises(ValueError, match="not both"):
-        TrainConfig(side=ToySide.runner, network=NetworkSpec(), init="x.pt")
+        TrainConfig(side=ToySide.runner, network=NetworkSpec(), start="x.pt")
 
 
 def test_a_run_refuses_an_episode_or_metric_the_game_does_not_have():
@@ -181,6 +254,7 @@ def test_a_config_records_plain_values():
     config = TrainConfig(side=ToySide.runner, episode="short", rewards=ToyRewards(), network=NetworkSpec.of("gat"))
     record = config.record()
     assert record["side"] == "runner" and record["episode"] == "short" and record["metric"] == "win"
+    assert record["objective"] == "ppo" and record["seed"] == config.seed
     shape = {"layers": 3, "hidden": 64, "headWidth": 0, "headLayers": 2, "auxiliary": False}
     assert record["network"] == {"kind": "gat", "shape": shape, "critic": None}  # None: the critic has the actor's
     assert record["ppo"] == {
@@ -195,6 +269,8 @@ def test_a_config_records_plain_values():
         "repetitions": 4,
         "batchSize": 256,
     }
+    assert record["schedule"] == {"budget": 300_000, "evalEvery": 50_000, "patience": 3}
+    assert record["imitate"] == {"teacher": None, "maxRounds": 1}
     assert record["rewards"]["runnerDistance"] == 0.0 and PPOConfig().learningRate == 3e-4
     assert record["auxiliary"] == {"passes": 2, "learningRate": 3e-4, "weight": 1.0, "cloneWeight": 1.0}
     assert record["trainingOpponents"] == [{"spec": "random", "weight": 1.0}] and record["evalOpponents"] == []
@@ -206,24 +282,29 @@ def test_run_names_say_what_is_trained():
     assert name.startswith("chaser-vs-runner-run-gnn2-full-")
     fixed = runName(TrainConfig(side=ToySide.runner, fixedSeed=3), NetworkSpec.of("mlp"), "short")
     assert fixed.startswith("runner-vs-random-mlp-short-fixed3-")
-    slower = TrainConfig(side=ToySide.runner, init="x.pt", ppo=PPOConfig(learningRate=1e-4))
+    slower = TrainConfig(side=ToySide.runner, start="x.pt", ppo=PPOConfig(learningRate=1e-4))
     assert runName(slower, NetworkSpec(), "short").startswith(
         "runner-vs-random-gnn3-short-init-lr0.0001-"
     )  # PPO's default rate is left out
     labelled = TrainConfig(side=ToySide.runner, trainingOpponents=(WeightedOpponent("greedy"),), runLabel="shapers-a")
     assert runName(labelled, NetworkSpec(), "short").startswith("shapers-a-runner-vs-greedy-gnn3-short-")
+    copy = TrainConfig(side=ToySide.runner, objective=Objective.imitate, imitate=ImitateConfig(teacher="greedy"))
+    assert runName(copy, NetworkSpec(), "full").startswith("runner-vs-random-gnn3-full-imitate-")
 
 
-def test_init_takes_the_checkpoints_shape_and_side(tmp_path):
+def test_start_takes_the_checkpoints_shape_and_side(tmp_path):
     path = tmp_path / "runner.pt"
     Checkpoint.new(GAME, ToySide.runner, NetworkSpec.of("gnn", hidden=16, layers=1), {"run": "r0"}).save(path)
 
-    config = configOf("--init", str(path), "--actor-layers", "3", "--actor-hidden", "64")
+    config = configOf("--runner-start", str(path), "--runner-actor-layers", "3", "--runner-actor-hidden", "64")
     ck = startCheckpoint(config)
     assert ck is not None and ck.network == NetworkSpec.of("gnn", hidden=16, layers=1) and ck.meta["run"] == "r0"
     assert "-init-" in runName(config, ck.network, "short")
     with pytest.raises(ValueError, match="runner checkpoint"):
-        startCheckpoint(TrainConfig(side=ToySide.chaser, init=str(path)))
+        startCheckpoint(TrainConfig(side=ToySide.chaser, start=str(path)))
+
+
+# ---------- evaluations and patience ----------
 
 
 class TalliesOfTwoEnvs:
@@ -249,30 +330,92 @@ class Scalars:
         self.written.append((tag, value, step))
 
 
+def tracker(envs: TalliesOfTwoEnvs, labels: list[str], patience: int = 0) -> tuple[EvaluationTracker, Scalars]:
+    writer = Scalars()
+    evaluations = EvaluationLog(writer, ToySide.chaser, WIN, baseline=0.1, labels=labels)
+    return EvaluationTracker(envs, evaluations, Patience(patience)), writer
+
+
 def test_an_evaluation_reads_the_test_envs_tallies_and_resets_them_before_the_next():
     played = [[Tally(3, {"runner": 1, "chaser": 2}, {CATCH: 2})], [Tally(2, {"runner": 1, "chaser": 1})]]
-    envs, writer = TalliesOfTwoEnvs(played), Scalars()
-    tracker = EvaluationTracker(envs, writer, ToySide.chaser, PassBar(WIN, baseline=0.1, passAt=0.5), ["greedy"])
-    tracker.beforeTest(epoch=1, decisions=2048)
+    envs = TalliesOfTwoEnvs(played)
+    evaluation, writer = tracker(envs, ["greedy"])
+    evaluation.beforeTest(epoch=1, decisions=2048)
     assert envs.attributes == {"tallies": [[Tally()], [Tally()]]}
     envs.attributes["tallies"] = played
-    assert tracker.evaluate(None) == pytest.approx(3 / 5) and tracker.lastRate == pytest.approx(3 / 5)
-    assert writer.written[0] == ("eval/win_rate", pytest.approx(0.6), 2048) and tracker.decisions == 2048
-    tracker.beforeTest(epoch=0, decisions=None)  # the evaluation before any training
-    assert tracker.decisions == 0
-    assert tracker.curve == [(2048, pytest.approx(0.6))]  # every evaluation, for the run's records
+    assert evaluation.evaluate(None) == pytest.approx(3 / 5) and evaluation.log.lastRate == pytest.approx(3 / 5)
+    assert writer.written[0] == ("eval/win_rate", pytest.approx(0.6), 2048) and evaluation.log.decisions == 2048
+    evaluation.beforeTest(epoch=0, decisions=None)  # the evaluation before any training
+    assert evaluation.decisions == 0
+    assert evaluation.log.curve == [(2048, pytest.approx(0.6))]  # every evaluation, for the run's records
 
 
 def test_an_evaluation_reports_each_opponents_rate_and_all_their_games_together():
     greedy, random = Tally(4, {"chaser": 3, "runner": 1}), Tally(6, {"chaser": 1, "runner": 5})
-    envs, writer = TalliesOfTwoEnvs([[greedy, random], [Tally(), Tally()]]), Scalars()
-    tracker = EvaluationTracker(envs, writer, ToySide.chaser, PassBar(WIN, 0.1, 0.5), ["greedy", "y-z-w"])
-    assert tracker.evaluate(None) == pytest.approx(4 / 10)  # every game, the opponents drawn by weight
+    evaluation, writer = tracker(TalliesOfTwoEnvs([[greedy, random], [Tally(), Tally()]]), ["greedy", "y-z-w"])
+    assert evaluation.evaluate(None) == pytest.approx(4 / 10)  # every game, the opponents drawn by weight
     assert writer.written == [
         ("eval/win_rate", pytest.approx(0.4), 0),
         ("eval/greedy/win_rate", pytest.approx(0.75), 0),
         ("eval/y-z-w/win_rate", pytest.approx(1 / 6), 0),
     ]
+
+
+def evaluated(rates: list[float], patience: int, games: int = 400) -> Patience:
+    """A patience that saw evaluations of these rates, 50,000 decisions apart, `games` games each."""
+    seen = Patience(patience)
+    for k, rate in enumerate(rates):
+        seen.observe(50_000 * k, WinRecord(rate * games, games))
+    return seen
+
+
+def test_patience_stops_a_run_whose_evaluations_gain_nothing_beyond_noise():
+    stalled = evaluated([0.40, 0.42, 0.39], patience=2)  # within noise of the best (about 0.035 on 400 games)
+    assert stalled.exhausted
+    assert stalled.stopReason(150_000) == (
+        "no progress since 0 decisions: 2 evaluations in a row without a gain beyond noise"
+    )
+    assert not evaluated([0.40, 0.42], patience=2).exhausted  # one evaluation without a gain: on
+
+
+def test_patience_keeps_a_run_whose_evaluations_gain():
+    climbing = evaluated([0.30, 0.40, 0.41, 0.50, 0.49], patience=2)
+    assert not climbing.exhausted and climbing.gainedAt == 150_000
+    assert climbing.stopReason(200_000) == "budget spent (200,000 decisions)"
+
+
+def test_patience_lets_slow_steady_progress_add_up_against_the_last_gain():
+    # 4 points an evaluation, each within noise of the one before (about 0.07 on 400 games): against the highest
+    # rate seen it would stop at 0.48; against the last gain (0.40) the 0.48 clears it
+    steady = evaluated([0.40, 0.44, 0.48], patience=2)
+    assert not steady.exhausted and steady.gainedAt == 100_000
+
+
+def test_patience_measures_against_the_last_gain_not_the_last_evaluation():
+    # a gain to 0.48, then a fall and a return to it: neither beats 0.48
+    assert evaluated([0.40, 0.48, 0.30, 0.47], patience=2).exhausted
+
+
+def test_a_patience_of_zero_trains_the_whole_budget():
+    assert not evaluated([0.5] * 10, patience=0).exhausted
+
+
+def test_the_tracker_stops_the_run_once_its_patience_runs_out():
+    envs = TalliesOfTwoEnvs([[Tally(200, {"chaser": 100, "runner": 100})], [Tally()]])
+    evaluation, _ = tracker(envs, ["greedy"], patience=1)
+    evaluation.evaluate(None)  # the first: the best so far
+    assert not evaluation.stop(0.5)
+    envs.attributes["tallies"] = [[Tally(200, {"chaser": 101, "runner": 99})], [Tally()]]
+    evaluation.evaluate(None)
+    assert evaluation.stop(0.5)  # no gain beyond noise, once: a patience of 1 is spent
+
+
+def test_the_eval_games_are_shared_by_weight_in_whole_games():
+    assert gameShares(300, [1, 1, 1, 1]) == [75, 75, 75, 75]
+    assert gameShares(10, [1, 1, 1]) == [4, 3, 3] and gameShares(10, [3, 1]) == [8, 2]  # remainders round up
+
+
+# ---------- whole runs ----------
 
 
 @pytest.mark.slow
@@ -295,7 +438,7 @@ def test_workers_with_a_network_opponent_do_not_hang(tmp_path):
 
 @pytest.mark.slow
 def test_a_short_run_trains_evaluates_and_saves_both_networks(tmp_path, monkeypatch):
-    # the whole run() wiring: PPO, the worker envs, evaluation, TensorBoard, checkpoints
+    # the whole ppo run's wiring: PPO, the worker envs, evaluation, TensorBoard, checkpoints
     monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
     monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
     config = TrainConfig(
@@ -303,12 +446,11 @@ def test_a_short_run_trains_evaluates_and_saves_both_networks(tmp_path, monkeypa
         runLabel="smoke",
         episode="short",
         fixedSeed=3,
-        fullBudget=True,
-        decisions=2048,
-        epoch=2048,
+        seed=0,
         envs=1,
-        evalEpisodes=2,
+        evalGames=2,
         network=NetworkSpec.of("mlp", hidden=8),
+        schedule=PPOSchedule(budget=2048, evalEvery=2048, patience=0),
     )
     request = TrainRequest(game=GAME, config=config)
     result = train.run(request)
@@ -317,13 +459,34 @@ def test_a_short_run_trains_evaluates_and_saves_both_networks(tmp_path, monkeypa
     for path in (result.best, result.last):
         assert makePolicy(ToySide.runner, str(path)).side == ToySide.runner  # both load and play the runner
     assert 0.0 <= result.lastRate <= 1.0 and 0.0 <= result.randomRate <= 1.0
+    assert result.stopped == "budget spent (2,048 decisions)"
     events = EventAccumulator(str(tmp_path / "tb" / result.run))
     events.Reload()
     assert [e.step for e in events.Scalars("eval/win_rate")][0] == 0  # evaluated before any learning, then after
     assert len(events.Scalars("eval/win_rate")) >= 2
     meta = Checkpoint.load(result.last).meta
     assert meta["run"] == result.run and meta["win_rate"] == result.lastRate and meta["metric"] == "win"
-    assert meta["config"] == config.record() and meta["decisions"] >= 2048
+    assert meta["config"] == config.record() and meta["decisions"] >= 2048 and meta["stopped"] == result.stopped
+
+
+@pytest.mark.slow
+def test_a_ppo_run_stops_once_its_evaluations_gain_nothing(tmp_path, monkeypatch):
+    # a frozen-looking run: a learning rate of 0 never changes the network, so its evaluations only
+    # vary by chance, and a patience of 1 ends it at its second evaluation, long before its budget
+    monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
+    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
+    config = TrainConfig(
+        side=ToySide.runner,
+        episode="short",
+        envs=1,
+        evalGames=40,
+        seed=1,
+        network=NetworkSpec.of("mlp", hidden=8),
+        ppo=PPOConfig(learningRate=0.0, collectSteps=256, buffer=256),
+        schedule=PPOSchedule(budget=256 * 20, evalEvery=256, patience=1),
+    )
+    result = train.run(TrainRequest(game=GAME, config=config))
+    assert len(result.curve) < 21 and result.stopped.startswith("no progress since")
 
 
 @pytest.mark.slow
@@ -335,13 +498,12 @@ def test_a_run_with_auxiliary_heads_teaches_them_and_the_guard_holds_the_policy(
         side=ToySide.chaser,
         trainingOpponents=(WeightedOpponent("greedy"),),
         episode="full",
-        fullBudget=True,
-        decisions=4096,
-        epoch=4096,
         envs=1,
-        evalEpisodes=2,
+        seed=0,
+        evalGames=2,
         network=NetworkSpec.of("gnn", hidden=16, layers=1, auxiliary=True),
         ppo=PPOConfig(collectSteps=512, buffer=512, batchSize=64),
+        schedule=PPOSchedule(budget=4096, evalEvery=4096, patience=0),
     )
     result = train.run(TrainRequest(game=GAME, config=config))
     events = EventAccumulator(str(tmp_path / "tb" / result.run))
@@ -365,13 +527,12 @@ def test_a_budget_of_zero_evaluates_the_start_network_and_saves_it_unchanged(tmp
     config = TrainConfig(
         side=ToySide.runner,
         episode="short",
-        fullBudget=True,
-        decisions=0,
-        epoch=0,
         envs=1,
-        evalEpisodes=4,
-        init=str(start),
+        evalGames=4,
+        seed=0,
+        start=str(start),
         evalOpponents=(WeightedOpponent("random"), WeightedOpponent("greedy")),
+        schedule=PPOSchedule(budget=0, evalEvery=0, patience=0),
     )
     result = train.run(TrainRequest(game=GAME, config=config))
     assert [decisions for decisions, _ in result.curve] == [0]  # the evaluation of the start network, only
@@ -382,3 +543,39 @@ def test_a_budget_of_zero_evaluates_the_start_network_and_saves_it_unchanged(tmp
     assert all(torch.equal(before.actor[k], after.actor[k]) for k in before.actor)
     assert all(torch.equal(before.critic[k], after.critic[k]) for k in before.critic)
     assert Checkpoint.load(result.last).meta["decisions"] == 0
+
+
+def test_an_imitate_run_copies_its_teacher_and_is_evaluated_after_each_round(tmp_path, monkeypatch):
+    # the same run definition as a PPO run's, by the other objective: the runner copies its greedy bot
+    monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
+    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
+    file = runConfig(
+        tmp_path,
+        'objective = "imitate"\nopponent = "random"\neval-games = 6\nenvs = 1\nseed = 3\nrun-label = "copy"\n'
+        '[runner.imitate]\nteacher = "greedy"\nmax-rounds = 2\n[runner.actor]\nhidden = 16\nlayers = 1\n',
+    )
+    config = train.configOf(GAME, parseArgs(GAME, ["--config", str(file)]))
+    result = train.run(TrainRequest(game=GAME, config=config))
+    assert result.run.startswith("copy-runner-vs-random-gnn1-full-imitate-")
+    assert [decisions for decisions, _ in result.curve] == [300, 600]  # each round's decisions (Game.warmUp's)
+    assert result.teacherRate is not None and 0.0 <= result.teacherRate <= 1.0
+    assert (
+        result.agreement is not None and result.agreement > 0.3 and result.stopped == "2 rounds, the most it copies in"
+    )
+    assert result.bestRate == max(rate for _, rate in result.curve)
+    events = EventAccumulator(str(tmp_path / "tb" / result.run))
+    events.Reload()
+    assert {"eval/win_rate", "eval/random/win_rate", "eval/teacher_win_rate", "eval/random_win_rate"} <= set(
+        events.Tags()["scalars"]
+    )
+    meta = Checkpoint.load(result.last).meta
+    assert meta["rounds"] == 2 and meta["win_rate"] == result.lastRate and meta["config"] == config.record()
+    assert makePolicy(ToySide.runner, str(result.best)).side == ToySide.runner
+
+
+def test_an_imitate_run_copies_whole_games():
+    config = TrainConfig(
+        side=ToySide.runner, objective=Objective.imitate, episode="short", imitate=ImitateConfig(teacher="greedy")
+    )
+    with pytest.raises(ValueError, match="copies whole games"):
+        train.run(TrainRequest(game=GAME, config=config))

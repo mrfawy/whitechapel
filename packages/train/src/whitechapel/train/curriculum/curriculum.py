@@ -1,36 +1,41 @@
 import logging
+import shutil
+from dataclasses import replace
 from pathlib import Path
 
 from whitechapel.core.game import Game
 from whitechapel.core.side import Side
-from whitechapel.train import paths
-from whitechapel.train.imitation import imitate
-from whitechapel.train.imitation.imitation_task import ImitationTask
-from whitechapel.train.imitation.imitator import Imitator
+from whitechapel.train import paths, train
+from whitechapel.train.curriculum.verdict import PASS_SHARE, copyPassed
+from whitechapel.train.imitation.imitation_stage import ImitationStage
 from whitechapel.train.imports import playerName
+from whitechapel.train.train_config import TrainConfig
+from whitechapel.train.train_request import TrainRequest
+from whitechapel.train.trainer import Trainer
 
 log = logging.getLogger(__name__)
 
 
 class Curriculum:
-    """A side's warm-up (doc/rl-review.md R6.6): a new network copies the
-    side's sensible bot in `game`, or the league's import of the side (`task`). Its folder,
-    training/curricula/<name>/, holds the result (<side>.pt, the league's base
-    network) and its verdict (<side>.txt). A side whose network is there is
-    done: it is never trained again, so a resumed league keeps its base
-    networks."""
+    """A side's warm-up (doc/rl-review.md R6.6): an imitate run (`config`,
+    curriculum/stages.py) in `game`, whose network copies the side's teacher.
+    Its folder, training/curricula/<name>/, holds the run (runs/<run>/) and its
+    result (<side>.pt, the league's base network: the run's last network) with
+    its verdict (<side>.txt). A side whose network is there is done: it is
+    never trained again, so a resumed league keeps its base networks; a run
+    stopped midway leaves no network there."""
 
     def __init__(
         self,
         game: Game,
         name: str,
-        task: ImitationTask,
-        imitator: Imitator = imitate.run,
+        config: TrainConfig,
+        trainer: Trainer[TrainRequest] = train.run,
         root: Path | None = None,
     ):
-        self.game, self.name, self.task = game, name, task
-        self.side, self.stage = task.side, task.stage
-        self.imitator = imitator  # injectable for tests
+        self.game, self.name, self.side = game, name, config.side
+        self.config = replace(config, runLabel=f"warm-up-{name}")
+        self.trainer = trainer  # injectable for tests
         self.dir = (paths.CURRICULA if root is None else Path(root)) / name
 
     @staticmethod
@@ -48,14 +53,17 @@ class Curriculum:
         if self.result().exists():
             log.info(f"warm-up {self.name}: {self.side.value} done before, {self.result()}")
             return self.result()
-        stage = self.stage
-        log.info(f"warm-up {self.name}: a new {self.side.value} network copies {playerName(stage.teacher)}")
-        result = self.imitator(self.game, self.task, self.result())
-        verdict = "PASSED" if result.passed else "not passed"
+        teacher = self.config.imitate.teacher or ""
+        log.info(f"warm-up {self.name}: a new {self.side.value} network copies {playerName(teacher)}")
+        result = self.trainer(TrainRequest(game=self.game, config=self.config, checkpoints=self.dir / "runs"))
+        self.result().parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(result.last, self.result())
+        verdict = "PASSED" if copyPassed(result) else "not passed"
+        opponents = ", ".join(playerName(opponent.spec) for opponent in self.config.evaluated)
         line = (
-            f"{stage.name}: {verdict}, {result.rate:.0%} against {', '.join(map(playerName, stage.opponents))} "
-            f"({playerName(stage.teacher)} {result.teacherRate:.0%}, pass at {stage.passShare:.0%} of it), "
-            f"its moves {result.agreement:.0%} of the time"
+            f"{ImitationStage.nameOf(teacher)}: {verdict}, {result.lastRate:.0%} against {opponents} "
+            f"({playerName(teacher)} {result.teacherRate or 0.0:.0%}, pass at {PASS_SHARE:.0%} of it), "
+            f"its moves {result.agreement or 0.0:.0%} of the time"
         )
         self.verdictPath().write_text(line + "\n")
         log.info(f"warm-up {self.name}: {line}")

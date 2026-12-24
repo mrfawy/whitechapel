@@ -18,9 +18,9 @@ def recordLeagueRuns(runs: list) -> Callable:
 
 
 def recordWarmUps(warmUps: list) -> Callable:
-    """Stands in for the warm-up in the CLI: records (name, networks, roles, seed)."""
+    """Stands in for the warm-up in the CLI: records (name, sides, pools, seed)."""
 
-    def warmUp(game, name, networks, roles, seed):
-        warmUps.append((name, networks, roles, seed))
+    def warmUp(game, name, sides, pools, seed):
+        warmUps.append((name, sides, pools, seed))
 
     return warmUp

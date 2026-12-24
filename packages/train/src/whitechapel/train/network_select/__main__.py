@@ -30,12 +30,14 @@ from whitechapel.core.side import Side
 from whitechapel.train import paths
 from whitechapel.train.console import logToConsole, logToFile
 from whitechapel.train.game_option import addGameOption, gameOf
+from whitechapel.train.imitate_config import ImitateConfig
 from whitechapel.train.network_options import addNetworkOptions, networkOptions, rolePrefix
 from whitechapel.train.network_select.candidate import Candidate
 from whitechapel.train.network_select.candidate_grid import candidateGrid
 from whitechapel.train.network_select.network_select import NetworkSelect
 from whitechapel.train.network_select.network_select_config import NetworkSelectConfig
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.reward_tables import addRewardOptions, rewardsOf
 from whitechapel.train.side_options import addSideOptions, sideOptionsOf
 from whitechapel.train.side_roles import SideRoles
 
@@ -56,16 +58,19 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
-    """The selection's options: its settings, and per side the game declares its
-    roles, its PPO settings and the grid of its candidates' shapes (every combination of the
+    """The selection's options: its settings, the game's rewards, and per side
+    the game declares its pool, what its warm-up copies, its rewards and PPO
+    settings and the grid of its candidates' shapes (every combination of the
     values listed)."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
     p.add_argument("--name", required=True, help="its folder: training/network_selections/<name>/")
     p.add_argument("--report", action="store_true", help="print the report so far, and run nothing")
     addOptions(p, NetworkSelectConfig)
+    addRewardOptions(p, game)
     for side in game.sides:
         addOptions(p, SideRoles, prefix=side.value, side=side.value, opponent=side.opponent.value)
+        addSideOptions(p, ImitateConfig, side)
         addSideOptions(p, PPOConfig, side)
         addNetworkOptions(p, f"the {side.value} candidates'", prefix=side.value, many=True)
     return parseWithConfig(p, argv)
@@ -80,6 +85,8 @@ def configOf(game: Game, args: argparse.Namespace) -> NetworkSelectConfig:
         sides=game.sides,
         candidates=candidates,
         roles=roles,
+        imitate={side.value: sideOptionsOf(ImitateConfig, args, side) for side in game.sides},
+        rewards={side.value: rewardsOf(game, args, side) for side in game.sides},
         ppo={side.value: sideOptionsOf(PPOConfig, args, side) for side in game.sides},
         **optionsOf(NetworkSelectConfig, args),
     )

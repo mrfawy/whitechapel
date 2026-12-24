@@ -5,7 +5,6 @@ from whitechapel.core.option import option
 from whitechapel.core.side import Side
 from whitechapel.train import paths
 from whitechapel.train.league.league_side import LeagueSide
-from whitechapel.train.side_roles import SideRoles
 from whitechapel.train.train_config import TrainConfig
 
 
@@ -20,11 +19,6 @@ class LeagueConfig:
         default="default", helpText="league name: its data is in training/leagues/<name>/ (unless `location`)"
     )
     location: Path | None = None
-    # a league run keeps its last network whatever its evaluations say, so they only measure it:
-    # by default once at the start and once at the end, on enough games to tell them apart
-    epoch: int = option(
-        default=0, helpText="decisions between a training run's own evaluations (0: only at its start and end)"
-    )
     envs: int = option(default=TrainConfig.envs, helpText="worker processes per training run")
     parallelRuns: int = option(default=2, helpText="training runs at a time (the two mains, then the exploiters)")
     trainEval: int = option(default=100, helpText="games per evaluation inside a training run")
@@ -48,7 +42,8 @@ class LeagueConfig:
         helpText="only a network outside the Nash mix now and at the start of this many generations is pruned",
     )
     seed: int = option(default=0, helpText="base seed")
-    # each side's table, by side value: its roles, budgets, base network and PPO settings (train/league/league_side.py)
+    # each side's table, by side value (train/league/league_side.py): its pool, budgets, base network,
+    # rewards, PPO and warm-up settings
     sides: dict[str, LeagueSide] = field(default_factory=dict)
     # a main's opponents: shares of games (a group with nobody in it gives its share to the others)
     selfPlayShare: float = option(
@@ -86,9 +81,9 @@ class LeagueConfig:
         return self.sides.get(side.value, LeagueSide())
 
     @property
-    def roles(self) -> dict[str, SideRoles]:
-        """Each side's roles, by side value: what the warm-up copies and plays."""
-        return {value: table.roles for value, table in self.sides.items()}
+    def pools(self) -> dict[str, tuple[str, ...]]:
+        """Each side's pool, by side value: what the other side's warm-up plays."""
+        return {value: table.roles.pool for value, table in self.sides.items()}
 
     @property
     def folder(self) -> Path:

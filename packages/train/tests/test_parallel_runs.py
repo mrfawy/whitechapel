@@ -46,14 +46,12 @@ def slowOrCrashing(request: LeagueTrainRequest) -> TrainResult:
     if request.role == Role.leagueExploiter:
         raise RuntimeError("training crashed")
     time.sleep(1.0)
-    path = Path(request.config.init or "") / "last.pt"
-    return TrainResult(
-        request.config.runLabel, best=path, last=path, bestRate=0.5, randomRate=0.1, passAt=0.0, lastRate=0.5
-    )
+    path = Path(request.config.start or "") / "last.pt"
+    return TrainResult(request.config.runLabel, best=path, last=path, bestRate=0.5, randomRate=0.1, lastRate=0.5)
 
 
 def job(responseId: int, role: Role, tmp_path: Path) -> LeagueRunJob:
-    config = TrainConfig(side=ToySide.runner, init=str(tmp_path), runLabel=f"run-{responseId}")
+    config = TrainConfig(side=ToySide.runner, start=str(tmp_path), runLabel=f"run-{responseId}")
     return LeagueRunJob(config, tmp_path / "runs", responseId, 1, role)
 
 
@@ -68,7 +66,7 @@ def test_a_crashed_run_lets_the_run_beside_it_finish_then_is_raised(tmp_path):
 
 def test_a_job_becomes_the_trainers_request_with_its_run_definition():
     opponents = (WeightedOpponent("greedy", 0.75), WeightedOpponent("random", 0.25))
-    config = TrainConfig(side=ToySide.chaser, init="base.pt", trainingOpponents=opponents, runLabel="p")
+    config = TrainConfig(side=ToySide.chaser, start="base.pt", trainingOpponents=opponents, runLabel="p")
     request = LeagueRunJob(config, Path("league/runs"), 7, 3, Role.main).request(GAME)
     assert request.game is GAME and isinstance(request, LeagueTrainRequest)  # a league's job asks as a league's run
     assert (request.config, request.generation, request.role) == (config, 3, Role.main)

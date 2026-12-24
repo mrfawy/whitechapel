@@ -1,6 +1,8 @@
-from typing import Protocol
+from collections.abc import Mapping
+from typing import Any, Protocol
 
 from whitechapel.core.graph_spec import GraphSpec
+from whitechapel.core.reward_options import RewardOptions
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
 from whitechapel.core.turn_based_env import TurnBasedEnv
@@ -56,8 +58,20 @@ class Game(Protocol):
         ...
 
     def defaultRewards(self) -> RewardSettings:
-        """The game's reward settings: a dataclass whose tunable weights are
-        options (core/option.py), which a training command offers and fills in."""
+        """The game's reward settings, as they are when a run sets none."""
+        ...
+
+    def rewardOptions(self) -> RewardOptions:
+        """The reward keys a run config may set: the whole game's, and each side's
+        (named without the side), as options whose None is a key left out."""
+        ...
+
+    def rewardsFor(self, side: Side, settings: Mapping[str, Any]) -> RewardSettings:
+        """The reward settings of a run that trains `side`: the defaults, with
+        `settings` (the keys of `rewardOptions` given, by field name: the
+        game's own and the side's) in their place; ValueError for a key the
+        game or the side doesn't have, or a value it refuses (a shaper the side
+        has none of)."""
         ...
 
     def actionKind(self, env: TurnBasedEnv, side: Side, action: int) -> str:

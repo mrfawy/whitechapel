@@ -1,7 +1,7 @@
 """A config field that is also a command-line option: a config dataclass marks
 its tunable fields with `option`, and core/config_options.py turns them into a
 command's options and reads them back. The default and the help live on the
-field, so a setting is written once: `fullBudget: bool = option(default=False,
+field, so a setting is written once: `evalGames: int = option(default=100,
 helpText="...")`."""
 
 from collections.abc import Callable

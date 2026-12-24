@@ -4,9 +4,46 @@ How to run the training: set up a league, start it on the training machine, foll
 
 Every command here runs from the repository's root: `make <task>`. `make help` lists them all.
 
-## 1. The pieces
+## How the training is organised
 
-A training goes through three stages, and each leaves a folder behind:
+**A cycle: try hypotheses cheaply, then invest in the league, and back when it stalls.**
+
+```
+   hypotheses ──► experiments: short, fixed-budget runs compared side by side
+        ▲               │  a set of settings that works
+        │               ▼
+   the league stalls ◄── the league: long training, generation after generation, with what worked
+```
+
+- **Experiments are a search over hypotheses:** a change (a shaper, a PPO setting, a network) is tried as a few short runs that differ in it alone, on the same budget, and compared. They are cheap, so many ideas can be tried.
+- **The league is the long investment**, made with the settings that held up: days of generations, a warm-up first.
+- **When the league stalls** (its verdicts level, its runs flat), training goes back to experiments: a few ideas tried cheaply, then the league again with what worked. The research loop automates this cycle ([the research loop, simply](research-loop.md); on its own branch for now).
+
+**The layers.** Each layer uses the one below it and adds its own rules; none repeats another's work.
+
+```
+ research loop   between generations, agents read the verdicts, run experiments, change a config
+ league          a warm-up (imitate runs), then generations of runs (ppo), matches, Nash mixes, pruning, picks
+ experiments     a hypothesis as runs that differ in one thing; network selection; showdown (evaluations only)
+ trainer         one run: one side, one run config, by its objective (ppo or imitate); evaluations; patience
+ matches         any players against each other, on chosen seeds, in worker processes
+ the game        rules, observations, rewards, through core's protocols (Whitechapel, Connect Four, the toy chase)
+```
+
+| Layer | What it adds | How to run it | Its doc |
+|---|---|---|---|
+| **trainer** | one run of one side: PPO (play the training opponents, learn, round after round) or imitation (copy a teacher in DAgger rounds); evaluated against its eval opponents; stops early only on no progress (patience) | `make train ARGS="--config <run config>"` | [Experiments](experiments.md), "The run config" |
+| **experiments** | a hypothesis as a folder of run configs that differ in one setting, run and compared by their curves | the configs under `packages/train/config/experiments/<name>/` | [Experiments](experiments.md) |
+| **network selection** | an experiment over network shapes: each candidate warmed up, trained the same budget, and played against the other side's candidates (a payoff matrix, Nash mixes) | `make network-select` | section 8 |
+| **showdown** | runs of evaluations only (no training): players against players on the same games | `make showdown` | section 7 |
+| **league** | many runs by its rules: the warm-up's imitate runs, then per generation the mains' and exploiters' ppo runs, matches between every player, the Nash mix, pruning, the deployment pick | `make league` (`make remote-league` on srv) | sections 1–6, [The league, step by step](league-step-by-step.md) |
+| **diagnostics, probes** | beside the stack: they read what any layer made (a run's movement and critic, a league's standings) | `make league-diagnostics`, the probes | [Reading a league](diagnostics.md) |
+
+A run is the one unit everything is made of: the league's warm-up and generations, an experiment, a selection's rounds are all runs of the trainer, filled with different values. A setting that wins an experiment copies into `league.toml` under the same name (`[police.ppo] learning-rate`, `[police.rewards] shaper`).
+
+## 1. The league's pieces
+
+A league goes through three stages, and each leaves a folder behind:
 
 ```
 warm-up  ──►  league  ──►  deployment picks
@@ -45,7 +82,7 @@ Long runs go on the training machine. Your own machine is for short checks, warm
 
 ## 3. Setting up a league
 
-A league is described by `packages/train/config/league.toml`, and **one command runs all of it**: `make league` (here) or `make remote-league` (on the training machine) makes the warm-up if it isn't made (imitation, then training against the bots), then runs the league's `generations` and stops. Each key is a flag of the league command without its dashes, and a table prefixes its keys (`net` under `[jack.actor]` is `--jack-actor-net`). A key left out takes its default. `make league ARGS=--help` lists every key with its default.
+A league is described by `packages/train/config/league.toml`, and **one command runs all of it**: `make league` (here) or `make remote-league` (on the training machine) makes the warm-up if it isn't made (an imitate run per side), then runs the league's `generations` and stops. Each key is a flag of the league command without its dashes, and a table prefixes its keys (`net` under `[jack.actor]` is `--jack-actor-net`). A key left out takes its default. `make league ARGS=--help` lists every key with its default. A side's sub-tables are named as a training run's ([Experiments](experiments.md), "The run config"): `[<side>.rewards]`, `[<side>.ppo]`, `[<side>.auxiliary]`, `[<side>.imitate]`, `[<side>.actor]`, `[<side>.critic]`; the league fills every run's definition from its own keys.
 
 ```toml
 name = "fast4"              # the league's folder: training/leagues/fast4/
@@ -61,12 +98,14 @@ main-budget = 150_000       # decisions per main's run
 exploiter-budget = 100_000  # decisions per exploiter's run
 
 [police]
-teacher = "cheater"         # what the warm-up copies ...
-teacher-max-rounds = 4      # ... in up to 4 rounds, after the first on the new network's own games (DAgger); fewer if a round gains nothing
 pool = ["heuristic", "random", "training/leagues/fast3/deploy/police.pt"]
 benchmark = "cheater"       # measured against, never a player
 main-budget = 450_000
 exploiter-budget = 150_000
+
+[police.imitate]            # the warm-up, an imitate run:
+teacher = "cheater"         # what it copies ...
+max-rounds = 4              # ... in up to 4 rounds, after the first on the new network's own games (DAgger); fewer if a round gains nothing
 
 [police.ppo]                # the police's PPO settings: long games, one outcome at the end
 collect-steps = 8192        # decisions an update (about 28 police games)
@@ -95,8 +134,8 @@ head-width = 128            # the heads' width (left out: the small heads)
 | `[jack.actor]`, `[police.actor]` | gnn, 3 layers, 64 wide | the warm-up's new actors, each side its own shape |
 | `[jack.critic]`, `[police.critic]` | the actor's | the warm-up's new critics |
 | `[jack.actor]`, `[police.actor]`: `auxiliary` | false | the actor's auxiliary heads: in training only, it also learns what the side can't see, the targets its game declares (Whitechapel's police: Jack's spot; Jack declares none), trained by a step after each PPO update ([auxiliary heads](auxiliary-heads.md)). It applies to a side's `base` too: the league's copy of the base gets fresh heads (or loses them), every other weight as saved |
-| `[jack]`, `[police]`: `teacher` | none | what the side's new network copies in the warm-up; a league that makes its warm-up needs both |
-| `[jack]`, `[police]`: `teacher-max-rounds` | 1 | the most rounds the warm-up copies the teacher in: 1 from its own games; with more, each round after it from the new network's own games, which the teacher labels (DAgger, [imitation learning](imitation-learning.md)); the rounds stop sooner once one gains nothing beyond noise |
+| `[jack.imitate]`, `[police.imitate]`: `teacher` | none | what the side's new network copies in the warm-up; a league that makes its warm-up needs both |
+| `[jack.imitate]`, `[police.imitate]`: `max-rounds` | 1 | the most rounds the warm-up copies the teacher in: 1 from its own games; with more, each round after it from the new network's own games, which the teacher labels (DAgger, [imitation learning](imitation-learning.md)); the rounds stop sooner once one gains nothing beyond noise |
 | `[jack]`, `[police]`: `pool` | none | the side's fixed pool, in the population from the league's start |
 | `[jack]`, `[police]`: `benchmark` | none | what the side is measured against and never plays |
 | `[jack]`, `[police]`: `base` | the warm-up's | the side's base network, where every learner starts: an earlier league's pick, taken as it is; the side then has no warm-up (section 4) |
@@ -104,18 +143,20 @@ head-width = 128            # the heads' width (left out: the small heads)
 | `generations` | 0 (forever) | the league's length: it stops once this many are done, and a resumed league runs only the ones it lacks |
 | `[jack]`, `[police]`: `main-budget` | 150,000 | decisions per main's training run, each side its own |
 | `[jack]`, `[police]`: `exploiter-budget` | 50,000 | decisions per exploiter's training run, each side its own |
+| `[rewards]`: `outcome`, `night-outcome` | 1, 0.25 | the whole game's rewards, in every run |
+| `[jack.rewards]`, `[police.rewards]`: `shaper`, `gamma` | Jack's `home` and 0.99, the police's `pursuit` and 1 | each side's reward shaper (rl-review section 4) and discount, in its runs and its warm-up |
 | `[jack.ppo]`, `[police.ppo]` | PPO's defaults | each side's PPO settings in its runs: `learning-rate` (3e-4), `gae-lambda` (0.95), `collect-steps` (2048) and `buffer` (4096, at least `collect-steps`), `clip`, `entropy`, ... (`make league ARGS=--help` lists them) |
 | `[jack.auxiliary]`, `[police.auxiliary]` | the step's defaults | each side's auxiliary step, for an actor with auxiliary heads: `passes` (2) over each update's decisions in PPO's minibatches, its own Adam's `learning-rate` (3e-4), the targets' `weight` (1.0) and the guard's `clone-weight` (1.0), which keeps the policy where PPO left it. Its measures are in TensorBoard as `update/auxiliary/<target>/loss`, `.../one_of_n` and `update/auxiliary/kl` |
 
 **Each side's roles:** every role names policies the same way: a scripted policy by the name it is registered under (`make train ARGS=--help` lists them; registered doesn't mean used, as with the random bots), or a checkpoint `.pt`.
-- **`teacher`:** the warm-up copies it, from its games against the other side's pool. A warm-up is made once: a teacher changed later changes nothing, so a new teacher needs a new `curriculum` name.
-- **`teacher-max-rounds`:** with more than 1, the warm-up copies the teacher in up to that many rounds (DAgger), fewer if a round gains nothing beyond noise. After the first round, the new network plays its own games and the teacher says what it would do in each of its positions, so the network also learns on the positions it reaches itself. That matters most for long games and for a teacher the network can't play exactly like (fast4's police copy the cheater, which knows where Jack is) ([imitation learning](imitation-learning.md)).
+- **`teacher`** (`[<side>.imitate]`): the warm-up copies it, from its games against the other side's pool. A warm-up is made once: a teacher changed later changes nothing, so a new teacher needs a new `curriculum` name.
+- **`max-rounds`** (`[<side>.imitate]`): with more than 1, the warm-up copies the teacher in up to that many rounds (DAgger), fewer if a round gains nothing beyond noise. After the first round, the new network plays its own games and the teacher says what it would do in each of its positions, so the network also learns on the positions it reaches itself. That matters most for long games and for a teacher the network can't play exactly like (fast4's police copy the cheater, which knows where Jack is) ([imitation learning](imitation-learning.md)).
 - **`pool`:** in the population when the league starts, and never pruned. It is the other side's first opponents, the yardstick the other side's mains are measured against (the strength plots), and the lower line of the side's bounds plot. A running league keeps the population it started with.
 - **`benchmark`:** never a player, so it can know what the side can't (the same bot may be a side's `teacher`: the warm-up is not a game the league counts). It plays every player of the other side once (`pool-games` games each), and is the upper line of the side's bounds plot. It can be set or changed at any time.
 
 **Each side's PPO settings:** the two sides' games can need different ones. A police game is about 290 decisions with one outcome at its end, a Jack game about 33, so 2048 decisions an update are about 62 Jack games but only 7 police games: a side with long games wants more decisions an update (`collect-steps`, and `buffer` with it) and a `gae-lambda` nearer 1, so the outcome reaches its early decisions.
 
-**Each side's budgets:** both sides get the same by default. A side whose task is harder can get more. A budget of 0 freezes a side: `[jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
+**Each side's budgets:** both sides get the same by default, and a league run trains its role's budget unless its side's `[<side>.ppo] patience` stops it first: after that many evaluations in a row (every `eval-every` decisions) without a gain beyond noise ([Experiments](experiments.md)); the league keeps the run's last network either way (rl-review "Why whole budgets" says why stopping on no progress differs from stopping on success). A side whose task is harder can get more. A budget of 0 freezes a side: `[jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
 
 The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless an experiment calls for a change (rl-review sections 6 and 7).
 
@@ -126,26 +167,40 @@ The other keys (shares of opponents, pruning, evaluation games) are the league's
 ## 4. How each side starts
 
 Every learner of a side starts from the side's **base network**, and every reset returns to it. Each side gets its base network one of two ways, chosen per side in its table:
-- **a warm-up:** a new network copies the side's `teacher` (rl-review section 5); the league's `curriculum` names the warm-up, and makes it first if it isn't made;
+- **a warm-up:** an imitate run, whose new network copies the side's `[<side>.imitate] teacher` (rl-review section 5); the league's `curriculum` names the warm-up, and makes it first if it isn't made;
 - **an import:** `base` names an earlier league's pick, taken as it is, its shape included; the side has no warm-up.
 
 Separately, any player can join a side's **`pool`**: in the population from the league's start, never pruned, the other side's first opponents and the yardstick its mains are measured against. A side's own pick usually goes in both its pool and its teacher or base. And a side's **`benchmark`** is measured against, never played.
 
 | Scenario, for one side | Its table | What happens |
 |---|---|---|
-| A first league: start from a scripted bot | `teacher = "evasive"` | the warm-up copies the bot's own games (one round) |
-| Go on from an earlier league, on a new network shape | `teacher = "<pick>.pt"`, and the new shape under `[<side>.actor]` | the warm-up copies the pick's games: the new network starts where the old one ended (fast2, fast3) |
+| A first league: start from a scripted bot | `[<side>.imitate] teacher = "evasive"` | the warm-up copies the bot's own games (one round) |
+| Go on from an earlier league, on a new network shape | `[<side>.imitate] teacher = "<pick>.pt"`, and the new shape under `[<side>.actor]` | the warm-up copies the pick's games: the new network starts where the old one ended (fast2, fast3) |
 | Go on from an earlier league's pick as it is | `base = "<pick>.pt"` | no warm-up for the side; its learners start from the pick itself, its shape too (fast4's Jack) |
-| Copy a teacher on the new network's own positions too | `teacher = "cheater"`, `teacher-max-rounds = 4` | the warm-up copies it in rounds, after the first on the new network's own games (DAgger, [imitation learning](imitation-learning.md); fast4's police) |
+| Copy a teacher on the new network's own positions too | `[<side>.imitate] teacher = "cheater"`, `max-rounds = 4` | the warm-up copies it in rounds, after the first on the new network's own games (DAgger, [imitation learning](imitation-learning.md); fast4's police) |
 | Keep earlier players as fixed opponents and yardsticks | their checkpoints in the side's `pool` | imported into the population, never pruned |
 | Measure against a ceiling that can't be reached fairly | `benchmark = "cheater"` | it plays every player of the other side once; the upper line of the bounds plot |
 
 **The rules:**
 - **A `curriculum` is needed while any side has no `base`,** and makes only those sides' networks. With every side's `base` given there is nothing to warm up: leave `curriculum` out.
-- **A side with a `base` ignores its `teacher`,** and its `[<side>.actor]` and `[<side>.critic]`: its shape is its base network's. The one exception is the actor's `auxiliary`, which turns the base's auxiliary heads on or off (fast5's police).
-- **A warm-up is made once per side:** a side whose network exists in `training/curricula/<curriculum>/` is never made again, so a new teacher, shape or `teacher-max-rounds` needs a new `curriculum` name (section 9).
+- **A side with a `base` ignores its `[<side>.imitate]` table,** and its `[<side>.actor]` and `[<side>.critic]`: its shape is its base network's. The one exception is the actor's `auxiliary`, which turns the base's auxiliary heads on or off (fast5's police).
+- **A warm-up is made once per side:** a side whose network exists in `training/curricula/<curriculum>/` is never made again, so a new teacher, shape or `max-rounds` needs a new `curriculum` name (section 9).
 - **One teacher per side,** since copying two would blend their moves. Checkpoints can be any shape.
 - **The warm-up's opponents are the other side's pool,** in turn, one game each: a pool of strong players teaches how strong players move.
+
+**The warm-up's keys:** a side's warm-up is an imitate run ([Experiments](experiments.md), "A run"), filled from the league's config:
+
+| Key | Default | In the warm-up's run |
+|---|---|---|
+| `[<side>.imitate]`: `teacher` | none | what the new network copies |
+| `[<side>.imitate]`: `max-rounds` | 1 | the most rounds it copies in (DAgger after the first) |
+| the other side's `pool` | none | its training opponents (in turn) and its eval opponents, 100 evaluation games against each |
+| `[<side>.actor]`, `[<side>.critic]` | gnn, 3 layers, 64 wide | the new network's shape |
+| `[<side>.auxiliary]`: `weight` | 1.0 | its auxiliary heads' loss, for a shape with heads |
+| `[rewards]`, `[<side>.rewards]` | the game's | the rewards its critic's returns follow |
+| `seed` | 0 | its seed |
+
+The run lives in `training/curricula/<curriculum>/runs/<run>/`; its last network is the side's base network (`<side>.pt`), its verdict `<side>.txt`.
 
 ### Starting from an earlier league
 
@@ -159,7 +214,7 @@ Separately, any player can join a side's **`pool`**: in the population from the 
 2. **Write `packages/train/config/league.toml`:**
    - a new `name`;
    - a **new `curriculum` name** (a warm-up already made is never made again, see section 9);
-   - under `[jack]` and `[police]`, each side's pick as its `teacher` (a copy, on the new shape) or its `base` (as it is), and in its `pool`, e.g. `teacher = "training/leagues/fast1/deploy/police.pt"` (paths are relative to the repository's root);
+   - under `[jack]` and `[police]`, each side's pick as its `base` (as it is) or, under `[jack.imitate]` and `[police.imitate]`, its `teacher` (a copy, on the new shape), and in its `pool`, e.g. `teacher = "training/leagues/fast1/deploy/police.pt"` (paths are relative to the repository's root);
    - the new networks' shapes under `[jack.actor]` and `[police.actor]` (and `[jack.critic]`, `[police.critic]` for a critic of another shape);
    - `generations`, the league's length.
 3. **Make the warm-up here** (optional, but it's faster here than on srv):
@@ -198,7 +253,7 @@ At the end, the log's last line says where the pick and the report are.
 | `make remote-stop` | stops it. `make remote-league` resumes it later. |
 | `ssh -t srv tmux attach -t league` | watch it live; Ctrl-b d leaves it running |
 
-**A heavy warm-up goes first, on its own:** with `teacher-max-rounds` above 1 the warm-up keeps every round's recording in memory (about 0.6 GB per police round) and runs for hours. Make it with `make remote-warmup`, read its verdict (`training/curricula/<curriculum>/<side>.txt`), then `make remote-league`: the league finds it made, and starts in a fresh process without the warm-up's memory.
+**A heavy warm-up goes first, on its own:** with `max-rounds` above 1 the warm-up keeps every round's recording in memory (about 0.6 GB per police round) and runs for hours. Make it with `make remote-warmup`, read its verdict (`training/curricula/<curriculum>/<side>.txt`), then `make remote-league`: the league finds it made, and starts in a fresh process without the warm-up's memory.
 
 **After a crash or a reboot,** `make remote-league` again: the league records every step as it happens, resumes where it stopped and never redoes finished work. A warm-up interrupted between its rounds starts again from its first round: only its finished network is saved as `<side>.pt` (the rounds' network is `<side>-student.pt`, which a restart overwrites).
 
@@ -208,7 +263,7 @@ At the end, the log's last line says where the pick and the report are.
 
 **On your machine** (short runs): `make league` runs the league in the foreground (it starts TensorBoard too), `make league-tmux` in a tmux session, `make league-stop` stops it.
 
-**One run by hand** (one side against fixed opponents, outside a league): `packages/train/config/train.toml`, then `make train`; another file's run with `make train ARGS="--config <file>"`. Its keys are the run's definition: its opponents (`training-opponents` and `eval-opponents`, each a list of `spec` or `spec:weight`; `opponent` is short for one training opponent), its `run-label` (the start of its name), its settings, PPO's (`learning-rate`, `gae-lambda`, `clip`, ...) and the game's rewards (`jack-shaper`, `police-shaper`, `night-outcome`, `gamma-police`, ...); `make train ARGS=--help` lists them all with their defaults. Its checkpoints go to `training/checkpoints/<run>/`, its curves (each eval opponent's apart) to TensorBoard. A few such runs that differ in one thing are an experiment: [Experiments](experiments.md).
+**One run by hand** (one side, outside a league): `packages/train/config/train.toml`, then `make train`; another file's run with `make train ARGS="--config <file>"`. A run config has two layers ([Experiments](experiments.md), "The run config"). The top says what the run is: the `game`, the `side` it trains, its `objective` (`ppo`: play and learn; `imitate`: copy a teacher, as a warm-up does), its opponents (`training-opponents` and `eval-opponents`, each a list of `spec` or `spec:weight`; `opponent` is short for one training opponent), `eval-games`, `episode`, `metric`, `envs`, `seed` (left out: a fresh one), its `run-label` (the start of its name) and the whole game's `[rewards]`. Then a table per side, with a league side's key paths: `[<side>] start` (the checkpoint it starts from), `[<side>.rewards]` (`shaper`, `gamma`), `[<side>.ppo]` (`budget`, `eval-every`, `patience`, and PPO's `learning-rate`, `gae-lambda`, `clip`, ...), `[<side>.imitate]` (`teacher`, `max-rounds`), `[<side>.auxiliary]`, `[<side>.actor]` and `[<side>.critic]`. `make train ARGS=--help` lists them all with their defaults. A PPO run stops once `patience` evaluations in a row (3 by default) gain nothing beyond noise over the last gain; 0 trains the whole budget. Its checkpoints go to `training/checkpoints/<run>/`, its curves (each eval opponent's apart) to TensorBoard. A few such runs that differ in one thing are an experiment: [Experiments](experiments.md).
 
 ## 6. Checking progress
 

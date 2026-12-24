@@ -77,7 +77,7 @@ tensorboard: ## Start TensorBoard in the background (port TB_PORT, 6006 unless s
 tensorboard-stop: ## Stop the background TensorBoard
 	@$(TRAIN) -m whitechapel.train.tasks.tensorboard stop
 
-train: tensorboard ## One side against a frozen opponent (packages/train/config/train.toml)
+train: tensorboard ## One training run: a side's network by an objective, ppo or imitate (packages/train/config/train.toml)
 	$(RUN) whitechapel.train.train --config packages/train/config/train.toml $(ARGS)
 
 league: tensorboard ## The whole league (packages/train/config/league.toml): its warm-up if it isn't made, then its generations; resumes where it stopped

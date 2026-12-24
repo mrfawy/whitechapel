@@ -21,31 +21,37 @@ name = "fast5"
 generations = 10  # then it stops
 parallel-runs = 1  # one run at a time: a 128-wide learner needs most of srv's 15 GB
 envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room for the league itself
-# games per evaluation of a training run, at its start and its end: 400 tell a change of about 7 points from
-# noise, where 100 needed 14 (doc/stalled-learning.md); about 6% more time a generation
+# games per evaluation of a training run (at its start, then every eval-every decisions of its side's
+# [<side>.ppo]): 400 tell a change of about 7 points from noise, where 100 needed 14 (doc/stalled-learning.md)
 train-eval = 400
-# Each side's table, [jack] and [police]: its roles and its budgets.
+# Each side's table, [jack] and [police]: its roles and its budgets, and its sub-tables, named as a
+# run config's side's (doc/experiments.md): [<side>.rewards], [<side>.ppo], [<side>.auxiliary],
+# [<side>.imitate] (the warm-up's), [<side>.actor] and [<side>.critic].
 #
 # The roles name policies: a registered scripted policy by name (evasive, heuristic, random, ...;
 # make train ARGS=--help lists them), or a checkpoint .pt.
 #   base       the side's base network, where every learner of the side starts: an earlier
 #              league's pick, taken as it is (its shape too, but for the auxiliary heads its actor
 #              table may turn on). A side without one gets the warm-up's.
-#   teacher    what the warm-up's new network of a side without a base copies, against the other
-#              side's pool. Used when the warm-up is made; a made warm-up is kept.
-#   teacher-max-rounds  the most rounds it copies the teacher in (1 unless set): the first from
-#              the teacher's own games, each after it from the new network's own games, which the
-#              teacher labels (DAgger, doc/imitation-learning.md), so it learns on its own positions
-#              too. A cap: the rounds stop sooner once one gains nothing beyond noise.
 #   pool       the side's fixed pool: in the population from the league's start and never pruned.
 #              The other side's first opponents, the yardstick its mains are measured against (the
 #              strength plots), and the lower line of this side's bounds plot. Set when the league
 #              starts: a running league keeps its population.
 #   benchmark  what the side is measured against and never plays: it meets every player of the
 #              other side once, and is the upper line of this side's bounds plot. Any time.
+# The warm-up of a side without a base is an imitate run, its [<side>.imitate] table:
+#   teacher    what the new network copies, against the other side's pool. Used when the warm-up
+#              is made; a made warm-up is kept.
+#   max-rounds the most rounds it copies the teacher in (1 unless set): the first from the
+#              teacher's own games, each after it from the new network's own games, which the
+#              teacher labels (DAgger, doc/imitation-learning.md), so it learns on its own positions
+#              too. A cap: the rounds stop sooner once one gains nothing beyond noise.
 # The budgets are decisions per training run: a main's (main-budget), and each exploiter's
 # (exploiter-budget). 0 trains nothing: the side's runs, evaluations and snapshots go on, its
-# weights never change.
+# weights never change. A league run trains its budget unless its side's [<side>.ppo] patience stops it
+# first, once it stops making progress (doc/rl-review.md, "Why whole budgets").
+# Each side's rewards are its [<side>.rewards] table (shaper, gamma; the game's defaults unless set),
+# and the whole game's the top-level [rewards] table (outcome, night-outcome).
 # Each side's PPO settings are its [<side>.ppo] table (learning-rate, gae-lambda, collect-steps,
 # buffer, ...; PPO's defaults unless set): a side with long games and one outcome at their end
 # wants more decisions an update and a gae-lambda nearer 1 (doc/training-manual.md, section 3).
@@ -68,6 +74,11 @@ pool = [
 ]
 main-budget = 150_000
 exploiter-budget = 100_000
+
+# Jack's runs are evaluated every 50k decisions (a main at 0, 50k, 100k, 150k) and stop once 3 evaluations in a
+# row gain nothing beyond noise over their last gain (patience, its default): a flat run gives its decisions back.
+[jack.ppo]
+eval-every = 50_000
 
 # The police: fast4's pick (which copied the cheater, then trained in fast4's league), taken as it is,
 # with the auxiliary heads turned on (the actor table below): they start fresh, every other weight as
@@ -108,6 +119,11 @@ collect-steps = 32768
 buffer = 32768
 gae-lambda = 1.0
 learning-rate = 1e-4
+# a police main is evaluated every 150k decisions (7 evaluations of a 900k run, ~20 minutes each at 400
+# games on srv) and stops once 3 in a row gain nothing beyond noise over its last gain (patience, its default):
+# fast4's police mains trained ~19 hours each and won no more, so a flat one now stops after ~450k decisions
+# without gain, while one gaining ~2.3 points every 150k (14 over the run) trains on
+eval-every = 150_000
 
 # A side with a base keeps its base's shape: of its actor table, only `auxiliary` applies to it.
 # The police's actor: an auxiliary head per target the game declares for them, Jack's spot, on top of

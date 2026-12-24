@@ -3,9 +3,11 @@ command reads it as it is, on the game it names (Whitechapel)."""
 
 from pathlib import Path
 
+from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
 from whitechapel.train import paths
 from whitechapel.train.auxiliary_config import AuxiliaryConfig
+from whitechapel.train.imitate_config import ImitateConfig
 from whitechapel.train.league import __main__ as cli
 from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.testing.league_cli import recordLeagueRuns, recordWarmUps
@@ -42,6 +44,9 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     assert (ppo.collectSteps, ppo.buffer, ppo.gaeLambda, ppo.learningRate) == (32768, 32768, 1.0, 1e-4)
     assert jack.ppo == PPOConfig()
     assert police.auxiliary == jack.auxiliary == AuxiliaryConfig()  # the step's decided defaults
+    # the rewards the league trained with so far, the game's: on the new keys, nothing set
+    assert police.rewards == jack.rewards == RewardConfig()
+    assert police.imitate == jack.imitate == ImitateConfig()  # nothing to warm up: both sides have a base
     folder = tmp_path / "leagues" / config.name
     assert (folder / "league.toml").read_text() == file.read_text()
     assert (folder / "league.log").exists()

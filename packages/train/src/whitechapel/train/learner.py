@@ -39,18 +39,18 @@ class Learner:
         envs: RunEnvs,
         request: TrainRequest,
         network: NetworkSpec,
-        init: Checkpoint | None,
+        start: Checkpoint | None,
     ) -> "Learner":
-        """The learner of `network`'s shape (from `init`'s weights, if any), on the
+        """The learner of `network`'s shape (from `start`'s weights, if any), on the
         training device, its collectors on the run's training and evaluation
         envs; those and the probe that sized it close with `resources`."""
         game, config, side = request.game, request.config, request.config.side
         probe = envs.training()
         resources.callback(probe.close)
         actor, critic = network.build(probe.observation_space, int(probe.action_space.n), game.graph(side))
-        if init is not None:
-            init.loadInto(actor, critic)
-            log.info(f"starting from {config.init} ({init.meta.get('run', '?')})")
+        if start is not None:
+            start.loadInto(actor, critic)
+            log.info(f"starting from {config.start} ({start.meta.get('run', '?')})")
         device = trainingDevice()
         actor, critic = actor.to(device), critic.to(device)
         log.info(f"the learner trains on {device}")

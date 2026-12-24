@@ -1,19 +1,25 @@
-# make train runs the training run this file describes: one side against a
-# frozen opponents (doc/rl-review.md R6.1). A key left out takes its default; each
-# key is a flag of the training command without its dashes: make train ARGS=--help
-# lists them all, with the defaults.
+# make train runs the training run this file describes: one side's network changed by an objective,
+# evaluated against frozen opponents (doc/experiments.md, doc/rl-review.md R6.1). A key left out takes
+# its default; each key is a flag of the training command without its dashes, and a [table] prefixes
+# its keys (budget under [jack.ppo] is --jack-ppo-budget): make train ARGS=--help lists them all, with
+# the defaults.
+#
+# The top says what the run is: the game, the side trained (its table below is the run's), the
+# objective (ppo: play the training opponents and learn; imitate: copy [<side>.imitate]'s teacher),
+# training-opponents (a list of spec or spec:weight, one drawn per game by weight; opponent is short
+# for one) and eval-opponents (the same; left out: the training opponents), eval-games (games an
+# evaluation plays), episode, metric, envs, seed (left out: a fresh one), run-label (the start of the
+# run's name) and the whole game's rewards ([rewards]: outcome, night-outcome).
+#
+# Then a table per side, its keys without the side's name: [<side>] start (a checkpoint to start
+# from, its shape too; left out: a new network of its [<side>.actor] and [<side>.critic] shape: net,
+# layers, hidden, head-width, head-layers, auxiliary), [<side>.rewards] (shaper, gamma), [<side>.ppo]
+# (budget, eval-every, patience, and PPO's settings: learning-rate, gae-lambda, collect-steps, buffer,
+# ...), [<side>.imitate] (teacher, max-rounds) and [<side>.auxiliary] (passes, learning-rate, weight,
+# clone-weight; doc/auxiliary-heads.md). The other side's table is read and checked, unused.
 
 game = "whitechapel"  # the game to train, by the name it registers (core/game_registry.py)
 side = "jack"
+objective = "ppo"
 opponent = "heuristic"
 episode = "night"
-# a new network's shapes, in the [actor] and [critic] tables: net, layers, hidden, head-width
-# and head-layers (as in league.toml; a critic key left out takes the actor's value);
-# init = "<.pt>" starts from a checkpoint instead, with its shapes. opponent is short for one of
-# training-opponents (a list of spec or spec:weight, one drawn per game by weight), and
-# eval-opponents (the same; left out: the training opponents) is what the evaluations play;
-# run-label starts the run's name (doc/experiments.md). PPO's settings (learning-rate, gae-lambda,
-# clip, entropy, ...) and the game's rewards (jack-shaper, police-shaper, night-outcome,
-# gamma-police, ...) are keys too. auxiliary = true in [actor] gives the actor
-# auxiliary heads, trained on what the side can't see by a step after each PPO update, whose settings
-# are the [auxiliary] table (passes, learning-rate, weight, clone-weight; doc/auxiliary-heads.md).

@@ -5,11 +5,13 @@ import pytest
 from packages.train.tests.league.helpers import GAME, networkVsBots, newLeague
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.toy.toy import GAME_OPTION
+from whitechapel.toy.toy_rewards import ToyRewards
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths
 from whitechapel.train.auxiliary_config import AuxiliaryConfig
 from whitechapel.train.curriculum.curriculum import Curriculum
-from whitechapel.train.curriculum.warm_up_network import WarmUpNetwork
+from whitechapel.train.curriculum.warm_up_side import WarmUpSide
+from whitechapel.train.imitate_config import ImitateConfig
 from whitechapel.train.league import __main__ as cli
 from whitechapel.train.league.league_config import LeagueConfig
 from whitechapel.train.league.league_side import LeagueSide
@@ -30,16 +32,32 @@ def test_cli_sets_each_sides_teacher_pool_and_benchmark(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
-    roles = ["--runner-teacher", "a.pt", "--runner-pool", "greedy", "a.pt", "--chaser-benchmark", "oracle"]
+    roles = ["--runner-imitate-teacher", "a.pt", "--runner-imitate-max-rounds", "3"]
+    roles += ["--runner-pool", "greedy", "a.pt", "--chaser-benchmark", "oracle"]
     main(["--name", "cli", "--generations", "2", *roles, "--max-networks", "5"])
     main(["--name", "plain"])
     (config, generations), (plain, forever) = runs
     runner, chaser = config.side(ToySide.runner), config.side(ToySide.chaser)
-    assert runner.roles == SideRoles(teacher="a.pt", pool=("greedy", "a.pt")) and generations == 2
+    assert runner.roles == SideRoles(pool=("greedy", "a.pt")) and generations == 2
+    assert runner.imitate == ImitateConfig(teacher="a.pt", maxRounds=3) and chaser.imitate == ImitateConfig()
     assert (chaser.roles, chaser.benchmark, runner.benchmark) == (SideRoles(), "oracle", None)
     assert config.maxNetworks == 5 and config.folder == tmp_path / "leagues" / "cli"
     assert all(plain.side(side).roles == SideRoles() for side in ToySide)  # nothing unless the config says
     assert forever == 0 and plain.trainEval == 100
+
+
+def test_cli_sets_each_sides_rewards_from_the_games_keys_and_its_own(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    runs = []
+    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
+    file = tmp_path / "league.toml"
+    file.write_text('name = "rewards"\n[rewards]\noutcome = 2.0\n[runner.rewards]\ndistance = 0.5\n')
+    main(["--config", str(file), "--chaser-rewards-gamma", "0.9"])
+    [(config, _)] = runs
+    assert config.side(ToySide.runner).rewards == ToyRewards(outcome=2.0, runnerDistance=0.5)
+    assert config.side(ToySide.chaser).rewards == ToyRewards(outcome=2.0, gammaChaser=0.9)
+    with pytest.raises(ValueError, match="chaser's rewards have no distance"):
+        main(["--name", "bad", "--chaser-rewards-distance", "0.5"])  # the chaser has no shaping
 
 
 def test_cli_sets_the_base_networks_roles_shares_and_thresholds(tmp_path, monkeypatch):
@@ -135,7 +153,9 @@ def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_ne
     runs, warmUps = [], []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
-    main(["--name", "warm", "--curriculum", "warmup1", "--chaser-teacher", "a.pt", "--chaser-actor-layers", "3"])
+    main(
+        ["--name", "warm", "--curriculum", "warmup1", "--chaser-imitate-teacher", "a.pt", "--chaser-actor-layers", "3"]
+    )
     ((config, _),) = runs
     assert (
         config.base(ToySide.runner)
@@ -143,9 +163,11 @@ def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_ne
         == str(tmp_path / "curricula" / "warmup1" / "runner.pt")
     )
     assert config.base(ToySide.chaser) == str(tmp_path / "curricula" / "warmup1" / "chaser.pt")
-    networks = {ToySide.runner: WarmUpNetwork(NetworkSpec()), ToySide.chaser: WarmUpNetwork(NetworkSpec.of(layers=3))}
-    assert warmUps == [("warmup1", networks, config.roles, 0)]  # the warm-up before the league, with its roles
-    assert config.side(ToySide.chaser).roles.teacher == "a.pt"
+    networks = {
+        ToySide.runner: WarmUpSide(NetworkSpec(), rewards=ToyRewards()),
+        ToySide.chaser: WarmUpSide(NetworkSpec.of(layers=3), ImitateConfig(teacher="a.pt"), rewards=ToyRewards()),
+    }
+    assert warmUps == [("warmup1", networks, config.pools, 0)]  # the warm-up before the league, with the pools
     with pytest.raises(SystemExit):  # a warm-up with nothing to make
         main(["--name", "warm", "--curriculum", "warmup1", "--runner-base", "r.pt", "--chaser-base", "c.pt"])
 
@@ -157,7 +179,16 @@ def test_a_side_that_names_its_base_network_is_left_out_of_the_warm_up(tmp_path,
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
     main(
-        ["--name", "half", "--curriculum", "warm2", "--runner-base", "earlier/runner.pt", "--chaser-teacher", "oracle"]
+        [
+            "--name",
+            "half",
+            "--curriculum",
+            "warm2",
+            "--runner-base",
+            "earlier/runner.pt",
+            "--chaser-imitate-teacher",
+            "x",
+        ]
     )
     ((config, _),) = runs
     assert config.base(ToySide.runner) == "earlier/runner.pt"  # an earlier league's pick, as it is
@@ -173,7 +204,7 @@ def test_cli_makes_only_the_warm_up_when_asked(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
     main(["--name", "warm", "--curriculum", "warmup1", "--runner-actor-hidden", "32", "--warm-up"])
     [(name, networks, _, _)] = warmUps
-    assert name == "warmup1" and networks[ToySide.runner] == WarmUpNetwork(NetworkSpec.of(hidden=32))
+    assert name == "warmup1" and networks[ToySide.runner] == WarmUpSide(NetworkSpec.of(hidden=32), rewards=ToyRewards())
     assert not runs and not (tmp_path / "leagues" / "warm").exists()
     assert (tmp_path / "curricula" / "warmup1" / "warm-up.log").exists()  # a warm-up alone keeps its log
     with pytest.raises(SystemExit):

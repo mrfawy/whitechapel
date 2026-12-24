@@ -1,8 +1,11 @@
 """Imitation (train/imitation/, doc/rl-review.md R6.6, doc/imitation-learning.md):
 behavioural cloning from the teacher's games, and DAgger's rounds on the network's own."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
+import torch
 
 from packages.train.tests.league.helpers import saveCheckpoint
 from whitechapel.agents.checkpoint import Checkpoint
@@ -10,7 +13,9 @@ from whitechapel.agents.networks import NetworkSpec
 from whitechapel.toy.cell_feature import CellFeature
 from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_board import DISTANCES
+from whitechapel.toy.toy_rewards import ToyRewards
 from whitechapel.toy.toy_side import ToySide
+from whitechapel.train.imitate_config import ImitateConfig
 from whitechapel.train.imitation import imitate
 from whitechapel.train.imitation.demonstrations import Demonstrations
 from whitechapel.train.imitation.game_recorder import discountedReturns
@@ -21,6 +26,11 @@ from whitechapel.train.imitation.imitation_task import ImitationTask
 from whitechapel.train.imitation.recording_plan import RecordingPlan
 from whitechapel.train.imitation.shared_demonstrations import SharedDemonstrations
 from whitechapel.train.imitation.student import Student, agreement
+from whitechapel.train.objective import Objective
+from whitechapel.train.train_config import TrainConfig
+from whitechapel.train.train_request import TrainRequest
+from whitechapel.train.train_result import TrainResult
+from whitechapel.train.weighted_opponent import WeightedOpponent
 
 SMALL = NetworkSpec.of(hidden=8, layers=1)
 
@@ -28,9 +38,29 @@ SMALL = NetworkSpec.of(hidden=8, layers=1)
 def plan(
     side: ToySide, teacher: str, opponents: tuple[str, ...], *, player: str | None = None, **values
 ) -> RecordingPlan:
-    """A recording of `teacher` (or `player`, labelled by the teacher): keep 1, seed 1, gamma 0.99 unless given."""
-    settings = {"keep": 1.0, "gamma": 0.99, "seed": 1} | values
+    """A recording of `teacher` (or `player`, labelled by it): keep 1, seed 1, the game's rewards unless given."""
+    settings = {"keep": 1.0, "seed": 1} | values
     return RecordingPlan(side, teacher, player or teacher, opponents, **settings)
+
+
+class SavedRounds:
+    """Stands in for an imitate run's outputs (ImitationRun.roundDone): each
+    round's network saved in `folder`, its record kept."""
+
+    def __init__(self, task: ImitationTask, folder: Path):
+        self.task, self.folder, self.metas = task, folder, []
+
+    def __call__(self, student: Student, meta: dict) -> Path:
+        path = self.folder / f"round-{len(self.metas) + 1}.pt"
+        Checkpoint.of(self.task.side, self.task.network, student.actor, student.critic, meta).save(path)
+        self.metas.append(meta)
+        return path
+
+
+def learned(task: ImitationTask, folder: Path) -> tuple[ImitationResult, SavedRounds]:
+    """The task's imitation from its teacher's recording, every round saved in `folder`."""
+    rounds = SavedRounds(task, folder)
+    return imitate.learn(GAME, task, imitate.record(GAME, task), rounds), rounds
 
 
 def test_a_decisions_return_is_its_reward_and_the_discounted_ones_after_it():
@@ -39,7 +69,7 @@ def test_a_decisions_return_is_its_reward_and_the_discounted_ones_after_it():
 
 
 def test_the_recording_holds_the_teachers_legal_moves_and_is_the_same_for_a_seed():
-    recording = plan(ToySide.chaser, "greedy", ("greedy",), keep=0.5, gamma=0.95)
+    recording = plan(ToySide.chaser, "greedy", ("greedy",), keep=0.5, rewards=ToyRewards(gammaChaser=0.9))
     demos = Demonstrations.record(GAME, recording, 60)
     assert len(demos) == 60 and not demos.ownGames.any()  # the teacher's own games
     masks = demos.leaves[("action_mask",)]
@@ -101,46 +131,64 @@ def test_split_and_batches_cover_every_decision_once():
     assert judged.all()
 
 
+def test_a_recordings_returns_follow_the_runs_rewards():
+    # the greedy runner's moves home: a smaller discount leaves less of the win in the earlier ones
+    played = plan(ToySide.runner, "greedy", ("random",), seed=3)
+    discounted = plan(ToySide.runner, "greedy", ("random",), seed=3, rewards=ToyRewards(gammaRunner=0.5))
+    usual, lower = Demonstrations.record(GAME, played, 8).returns, Demonstrations.record(GAME, discounted, 8).returns
+    assert all(low <= high for low, high in zip(lower, usual, strict=True)) and lower.sum() < usual.sum()
+
+
 def test_imitation_trains_a_new_network_towards_the_teachers_moves(tmp_path):
     # enough decisions that its held-out tenth tells a real gain from noise (early stopping)
-    stage = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=1500, maxEpochs=12, evalGames=2)
-    out = tmp_path / "runner" / "imitate-greedy.pt"
+    stage = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=1500, maxEpochs=12)
     network = NetworkSpec.of(hidden=32, layers=2)
-    result = imitate.run(GAME, ImitationTask(stage, ToySide.runner, network, 5), out)
-    trained = Checkpoint.load(out)
+    result, rounds = learned(ImitationTask(stage, ToySide.runner, network, 5), tmp_path)
+    trained = Checkpoint.load(tmp_path / "round-1.pt")
     assert trained.side == "runner" and trained.network == network and trained.meta["stage"] == "imitate-greedy"
     fresh = Demonstrations.record(GAME, plan(ToySide.runner, "greedy", ("greedy",), seed=777), 200)
     untrained = Checkpoint.new(GAME, ToySide.runner, network, {}).player(GAME)
     assert agreement(trained.player(GAME), fresh) > agreement(untrained, fresh) + 0.2
-    assert 0.0 <= result.rate <= 1.0 and 0.0 <= result.teacherRate <= 1.0 and result.agreement > 0.3
+    assert result.agreement > 0.3 and result.stopped == "1 rounds, the most it copies in"
+    assert [meta["rounds"] for meta in rounds.metas] == [1]
+
+
+def test_an_imitate_runs_task_is_its_sides_teacher_against_its_training_opponents(tmp_path):
+    start = saveCheckpoint(tmp_path / "chaser.pt", ToySide.chaser, hidden=8, layers=1)
+    config = TrainConfig(
+        side=ToySide.chaser,
+        objective=Objective.imitate,
+        trainingOpponents=(WeightedOpponent("greedy"), WeightedOpponent("random")),
+        seed=9,
+        envs=3,
+        start=str(start),
+        imitate=ImitateConfig(teacher="oracle", maxRounds=4),
+    )
+    task = ImitationTask.of(GAME, config)
+    recording = GAME.warmUp(ToySide.chaser)  # how much the game says to record
+    assert task.stage == ImitationStage(
+        "imitate-oracle", "oracle", ("greedy", "random"), recording.decisions, keep=recording.keep, maxRounds=4
+    )
+    assert (task.side, task.seed, task.workers, task.start) == (ToySide.chaser, 9, 3, str(start))
+    assert task.network == NetworkSpec.of("gnn", hidden=8, layers=1)  # the start's shape
+    student = Student(GAME, task)
+    assert all(torch.equal(student.actor.state_dict()[k].cpu(), v) for k, v in Checkpoint.load(start).actor.items())
 
 
 @pytest.mark.slow  # three rounds of recording and training
 def test_dagger_rounds_train_on_the_networks_own_positions_too(tmp_path):
-    stage = ImitationStage(
-        "imitate-oracle", "oracle", ("greedy",), decisions=400, maxEpochs=12, evalGames=2, maxRounds=3
-    )
-    out = tmp_path / "chaser" / "imitate-oracle.pt"
+    stage = ImitationStage("imitate-oracle", "oracle", ("greedy",), decisions=400, maxEpochs=12, maxRounds=3)
     network = NetworkSpec.of(hidden=32, layers=2)
-    result = imitate.run(GAME, ImitationTask(stage, ToySide.chaser, network, 5), out)
-    trained = Checkpoint.load(out)
-    assert trained.meta["rounds"] == 3 and trained.meta["decisions"] == 3 * 400  # each round's decisions, all kept
-    assert not (tmp_path / "chaser" / "imitate-oracle-student.pt").exists()  # the rounds' student, gone
+    result, rounds = learned(ImitationTask(stage, ToySide.chaser, network, 5), tmp_path)
+    last = tmp_path / "round-3.pt"
+    meta = Checkpoint.load(last).meta
+    assert meta["rounds"] == 3 and meta["decisions"] == 3 * 400  # each round's decisions, all kept
+    assert [meta["decisions"] for meta in rounds.metas] == [400, 800, 1200]  # every round saved, then played
     # judged on the network's own positions: the oracle's answers there
-    own = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",), player=str(out), seed=555), 200)
+    own = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",), player=str(last), seed=555), 200)
     untrained = Checkpoint.new(GAME, ToySide.chaser, network, {}).player(GAME)
-    assert agreement(trained.player(GAME), own) > agreement(untrained, own) + 0.2 and result.agreement > 0.8
-
-
-def test_an_interrupted_imitation_leaves_no_network_that_looks_finished(tmp_path):
-    # round 2 fails while recording (its opponent doesn't exist): the warm-up's network must not be
-    # there, or a resumed warm-up would take a half-trained network for its result
-    first = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",)), 40)
-    stage = ImitationStage("broken", "oracle", ("no-such-runner",), decisions=40, maxEpochs=1, evalGames=2, maxRounds=2)
-    out = tmp_path / "chaser.pt"
-    with pytest.raises(ValueError, match="no-such-runner"):
-        imitate.learn(GAME, ImitationTask(stage, ToySide.chaser, SMALL, 5), out, first)
-    assert not out.exists()
+    assert agreement(Checkpoint.load(last).player(GAME), own) > agreement(untrained, own) + 0.2
+    assert result.agreement > 0.8
 
 
 def test_a_held_out_score_improves_only_beyond_noise_decision_by_decision():
@@ -161,48 +209,54 @@ def test_a_held_out_score_improves_only_beyond_noise_decision_by_decision():
 @pytest.mark.slow  # rounds of recording and training
 def test_the_rounds_and_their_epochs_stop_once_they_gain_nothing_beyond_noise(tmp_path):
     # the toy's oracle is easy to copy: far fewer rounds and epochs than the caps allow
-    stage = ImitationStage(
-        "imitate-oracle", "oracle", ("greedy",), decisions=400, maxEpochs=40, evalGames=2, maxRounds=8
-    )
-    out = tmp_path / "chaser.pt"
-    imitate.run(GAME, ImitationTask(stage, ToySide.chaser, NetworkSpec.of(hidden=32, layers=2), 5), out)
-    meta = Checkpoint.load(out).meta
+    stage = ImitationStage("imitate-oracle", "oracle", ("greedy",), decisions=400, maxEpochs=40, maxRounds=8)
+    result, rounds = learned(ImitationTask(stage, ToySide.chaser, NetworkSpec.of(hidden=32, layers=2), 5), tmp_path)
+    meta = rounds.metas[-1]
     assert 3 <= meta["rounds"] < 8 and len(meta["epochs"]) == meta["rounds"]  # round 3 is the first compared
     assert all(1 <= epochs < 40 for epochs in meta["epochs"])
+    assert result.stopped == f"round {meta['rounds']} agrees no better than round {meta['rounds'] - 1} beyond noise"
 
 
 def test_an_imitation_has_at_least_one_round():
     with pytest.raises(ValueError, match="at least one round"):
         ImitationStage("none", "greedy", ("greedy",), 10, maxRounds=0)
+    with pytest.raises(ValueError, match="at least one round"):
+        ImitateConfig(teacher="greedy", maxRounds=0)
 
 
-def test_an_imitation_passes_at_its_share_of_the_teachers_rate():
-    assert ImitationResult(rate=0.4, teacherRate=0.5, agreement=0.7, passShare=0.8).passed
-    assert not ImitationResult(rate=0.39, teacherRate=0.5, agreement=0.9, passShare=0.8).passed
+def imitateRun(side: ToySide, network: NetworkSpec) -> TrainRequest:
+    """An imitate run of `side` copying its greedy bot against the random one."""
+    config = TrainConfig(
+        side=side,
+        objective=Objective.imitate,
+        seed=0,
+        network=network,
+        imitate=ImitateConfig(teacher="greedy"),
+    )
+    return TrainRequest(game=GAME, config=config)
 
 
-def test_networks_compared_copy_the_same_recording_made_once(tmp_path):
+def test_networks_compared_copy_the_same_recording_made_once():
     recorded, learned = [], []
 
-    def record(game, stage, side, seed):
-        recorded.append((stage.name, side, seed))
+    def record(game, task):
+        recorded.append((task.stage.name, task.side, task.seed))
         return Demonstrations({}, np.zeros(0, dtype=np.int64), np.zeros(0), np.zeros(0, dtype=bool))
 
-    def learn(game, task, out, demonstrations):
-        learned.append((task.network.name, demonstrations))
-        return ImitationResult(0.5, 0.5, 0.5, 0.8)
+    def imitation(request, demonstrations):
+        learned.append((request.config.network.name, demonstrations))
+        return TrainResult("run", Path("best.pt"), Path("last.pt"), 0.5, 0.1, 0.5)
 
-    shared = SharedDemonstrations(record, learn)
-    runner, chaser = ImitationStage("a", "greedy", ("random",), 10), ImitationStage("b", "greedy", ("random",), 10)
+    shared = SharedDemonstrations(record, imitation)
     for network in (NetworkSpec.of(layers=1), NetworkSpec.of(layers=2)):
-        shared(GAME, ImitationTask(runner, ToySide.runner, network, 0), tmp_path / "x.pt")
-    shared(GAME, ImitationTask(chaser, ToySide.chaser, NetworkSpec.of(layers=1), 0), tmp_path / "y.pt")
-    assert recorded == [("a", ToySide.runner, 0), ("b", ToySide.chaser, 0)]
+        shared(imitateRun(ToySide.runner, network))
+    shared(imitateRun(ToySide.chaser, NetworkSpec.of(layers=1)))
+    assert recorded == [("imitate-greedy", ToySide.runner, 0), ("imitate-greedy", ToySide.chaser, 0)]
     assert [name for name, _ in learned] == ["gnn1x64", "gnn2x64", "gnn1x64"]
     assert learned[0][1] is learned[1][1] and learned[2][1] is not learned[0][1]
 
 
-STAGE = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=400, maxEpochs=1, evalGames=2)
+STAGE = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=400, maxEpochs=1)
 HEADS = NetworkSpec.of("gnn", hidden=16, layers=1, auxiliary=True)
 
 

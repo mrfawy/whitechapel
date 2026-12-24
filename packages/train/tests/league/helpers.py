@@ -27,6 +27,7 @@ from whitechapel.train.league.meta_game import MetaGame
 from whitechapel.train.league.models import Generation, Match, Player, PlayerKind, Role
 from whitechapel.train.league.registry import Registry
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.ppo_schedule import PPOSchedule
 from whitechapel.train.side_roles import SideRoles
 
 # each side's pool in the tests' leagues: the toy's bots, as a league.toml would list them
@@ -112,7 +113,8 @@ def newLeague(
     - `benchmarks` (default: none);
     - `bases` (default: a saved network per side; None: no base network);
     - `mainBudgets`, `exploiterBudgets` (default: the league's);
-    - `ppo` (default: PPO's defaults), `auxiliary` (default: the auxiliary step's);
+    - `ppo` (default: PPO's defaults), `schedules` (default: the PPO schedule's),
+      `auxiliary` (default: the auxiliary step's);
     - `heads` (default: none: the base networks as they are)."""
     config.setdefault("name", "test")
     config.setdefault("location", tmp_path / "league")
@@ -143,24 +145,21 @@ def _sideTables(tmp_path: Path, config: dict[str, Any]) -> dict[str, LeagueSide]
     roles = config.pop("roles", pools)
     mains, exploiters = config.pop("mainBudgets", {}), config.pop("exploiterBudgets", {})
     ppo, auxiliary, heads = config.pop("ppo", {}), config.pop("auxiliary", {}), config.pop("heads", {})
+    schedules = config.pop("schedules", {})
     return {
         side.value: LeagueSide(
             roles=roles.get(side.value, SideRoles()),
             benchmark=benchmarks.get(side.value),
             base=bases[side.value],
             ppo=ppo.get(side.value, PPOConfig()),
+            schedule=schedules.get(side.value, PPOSchedule()),
             auxiliary=auxiliary.get(side.value, AuxiliaryConfig()),
             heads=heads.get(side.value),
-            **_budgets(side, mains, exploiters),
+            mainBudget=mains.get(side.value, LeagueSide.mainBudget),
+            exploiterBudget=exploiters.get(side.value, LeagueSide.exploiterBudget),
         )
         for side in ToySide
     }
-
-
-def _budgets(side: ToySide, mains: dict[str, int], exploiters: dict[str, int]) -> dict[str, int]:
-    """The side's budgets that newLeague was given (the league's default for the others)."""
-    given = (("mainBudget", mains.get(side.value)), ("exploiterBudget", exploiters.get(side.value)))
-    return {key: value for key, value in given if value is not None}
 
 
 def saveCheckpoint(path: Path, side: ToySide, hidden: int = 8, layers: int = 2) -> Path:

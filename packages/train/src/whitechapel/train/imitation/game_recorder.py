@@ -30,7 +30,8 @@ class GameRecorder:
         reads = [game.observationReads(s) for s in game.sides] + [
             p.reads for p in (self.teacher, *self.players.values())
         ]
-        self.env = game.env(game.episodes[-1], frozenset().union(*reads))
+        self.env = game.env(game.episodes[-1], frozenset().union(*reads), plan.rewards)
+        self.gamma = (plan.rewards or game.defaultRewards()).gamma(side)
         self.keeps = np.random.default_rng([self.seed, KEEP_STREAM])
         self.labelRng = random.Random(LABEL_SEEDS + self.seed)
 
@@ -38,7 +39,7 @@ class GameRecorder:
         """The whole game: each kept decision's observation and label (asked on
         the position the move was played in), and the return that followed it."""
         taken, rewards = self._decisions()
-        returns = discountedReturns(rewards, self.plan.gamma)
+        returns = discountedReturns(rewards, self.gamma)
         kept = [(o, a, v) for (o, a), v in zip(taken, returns, strict=True) if o is not None]
         return RecordedGame.of([o for o, _, _ in kept], [a for _, a, _ in kept], [v for _, _, v in kept])
 

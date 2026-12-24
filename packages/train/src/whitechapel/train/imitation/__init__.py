@@ -1,1 +1,2 @@
-"""Imitation of the sensible bots: the warm-up's first stage in its imitation plan (doc/rl-review.md R6.6)."""
+"""The imitate objective and its pieces (doc/imitation-learning.md): a network copies a teacher,
+the warm-up's way to a base network."""

@@ -6,11 +6,11 @@ from whitechapel.core.side import Side
 
 class RewardSettings(Protocol):
     """A game's reward settings (weights and discounts): a frozen dataclass the
-    game makes (`Game.defaultRewards`), whose tunable fields are options
-    (core/option.py). The trainer records them with a run and asks each side's
-    discount; the game's environment reads the rest."""
+    game makes (`Game.defaultRewards`, `Game.rewardsFor` a run's). The trainer
+    records them with a run and asks each side's discount; the game's
+    environment reads the rest."""
 
-    __dataclass_fields__: ClassVar[dict[str, Field[Any]]]  # a dataclass: its options are its fields
+    __dataclass_fields__: ClassVar[dict[str, Field[Any]]]  # a dataclass: the run's record holds its fields
 
     @property
     def outcome(self) -> float:

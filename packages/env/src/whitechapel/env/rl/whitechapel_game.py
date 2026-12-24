@@ -1,6 +1,10 @@
+from collections.abc import Mapping
+from typing import Any
+
 from whitechapel.core.game_registry import GAMES
 from whitechapel.core.graph_spec import GraphSpec
 from whitechapel.core.metrics import WIN
+from whitechapel.core.reward_options import RewardOptions
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side as AnySide
 from whitechapel.core.turn_based_env import TurnBasedEnv
@@ -11,7 +15,9 @@ from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.graph import graphSpec
 from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.reward_config import RewardConfig
+from whitechapel.env.rl.shared_reward_options import SharedRewardOptions
 from whitechapel.env.rl.side import Side
+from whitechapel.env.rl.side_reward_options import SideRewardOptions
 
 WARM_UPS = {
     Side.jack: WarmUp(decisions=40_000),
@@ -47,6 +53,12 @@ class WhitechapelGame:
 
     def defaultRewards(self) -> RewardConfig:
         return RewardConfig()
+
+    def rewardOptions(self) -> RewardOptions:
+        return RewardOptions(shared=SharedRewardOptions, side=SideRewardOptions)
+
+    def rewardsFor(self, side: AnySide, settings: Mapping[str, Any]) -> RewardConfig:
+        return RewardConfig.forSide(side, settings)
 
     def actionKind(self, env: TurnBasedEnv, side: AnySide, action: int) -> str:
         """The police's move, search or arrest; Jack's normal, alley or coach move,

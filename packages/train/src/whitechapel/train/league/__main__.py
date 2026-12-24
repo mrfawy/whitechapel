@@ -35,8 +35,9 @@ from whitechapel.train.console import logToConsole, logToFile
 from whitechapel.train.curriculum.curriculum import Curriculum
 from whitechapel.train.curriculum.progress import warmupProgress
 from whitechapel.train.curriculum.warm_up import warmUp
-from whitechapel.train.curriculum.warm_up_network import WarmUpNetwork
+from whitechapel.train.curriculum.warm_up_side import WarmUpSide
 from whitechapel.train.game_option import addGameOption, gameOf
+from whitechapel.train.imitate_config import ImitateConfig
 from whitechapel.train.league.deployment import export
 from whitechapel.train.league.diagnostics import diagnose, runsReport
 from whitechapel.train.league.league import League
@@ -48,10 +49,19 @@ from whitechapel.train.league.registry import Registry
 from whitechapel.train.league.standings import standings
 from whitechapel.train.network_options import actorAuxiliaryOf, addNetworkOptions, networkSpecOf
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.ppo_schedule import PPOSchedule
+from whitechapel.train.reward_tables import addRewardOptions, rewardsOf
 from whitechapel.train.side_options import addSideOptions, sideOptionsOf
 from whitechapel.train.side_roles import SideRoles
 
 log = logging.getLogger(__name__)
+
+SIDE_TABLES = (
+    PPOConfig,
+    PPOSchedule,
+    AuxiliaryConfig,
+    ImitateConfig,
+)  # each side's tables of settings (side_options.py)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -64,24 +74,21 @@ def main(argv: list[str] | None = None) -> None:
         look(game, config, args)
         return
     # the warm-up makes the base networks of the sides that don't name one
-    networks = {
-        side: WarmUpNetwork(networkSpecOf(args, side.value), config.side(side).auxiliary)
-        for side in game.sides
-        if not baseGiven(args, side)
-    }
+    networks = {side: warmUpSide(config.side(side), args, side) for side in game.sides if not baseGiven(args, side)}
     if args.warm_up:
         if args.curriculum is None:
             parser.error("--warm-up makes the warm-up that --curriculum names")
         with logToFile(paths.CURRICULA / args.curriculum / "warm-up.log"):  # a warm-up alone keeps its log too
-            warmUp(game, args.curriculum, networks, config.roles, config.seed)
+            warmUp(game, args.curriculum, networks, config.pools, config.seed)
         return
     runLeague(game, config, args, networks)
 
 
 def commandParser(game: Game) -> argparse.ArgumentParser:
-    """The league command's options: what to do, the league's settings, and a
-    table per side the game declares (its roles, budgets, base network, PPO
-    and auxiliary step settings, and the warm-up's new network)."""
+    """The league command's options: what to do, the league's settings, the
+    game's rewards, and a table per side the game declares (its pool,
+    benchmark, budgets and base network, its rewards, PPO and auxiliary step
+    settings, and its warm-up's: what it copies and the new network)."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
     p.add_argument(
@@ -109,11 +116,12 @@ def commandParser(game: Game) -> argparse.ArgumentParser:
         "networks of the sides that don't name one (--<side>-base)",
     )
     addOptions(p, LeagueConfig)
+    addRewardOptions(p, game)
     for side in game.sides:
         addOptions(p, LeagueSide, prefix=side.value, side=side.value, opponent=side.opponent.value)
         addOptions(p, SideRoles, prefix=side.value, side=side.value, opponent=side.opponent.value)
-        addSideOptions(p, PPOConfig, side)
-        addSideOptions(p, AuxiliaryConfig, side)
+        for table in SIDE_TABLES:
+            addSideOptions(p, table, side)
         addNetworkOptions(p, f"the warm-up's new {side.value} player's", prefix=side.value)
     return p
 
@@ -122,7 +130,7 @@ def leagueConfigOf(game: Game, args: argparse.Namespace, parser: argparse.Argume
     """The league the options describe; with --curriculum, each side's base
     network is the warm-up's, unless the side names its own (`base`: an earlier
     league's pick, taken as it is)."""
-    sides = {side.value: sideOf(args, side) for side in game.sides}
+    sides = {side.value: sideOf(game, args, side) for side in game.sides}
     if args.curriculum is not None:
         if all(baseGiven(args, side) for side in game.sides):
             parser.error("--curriculum makes the base networks of the sides without one, and every side names one")
@@ -137,28 +145,37 @@ def leagueConfigOf(game: Game, args: argparse.Namespace, parser: argparse.Argume
 
 def baseGiven(args: argparse.Namespace, side: Side) -> bool:
     """Whether the side names its base network itself (--<side>-base)."""
-    return sideOf(args, side).base is not None
+    return LeagueSide(**optionsOf(LeagueSide, args, prefix=side.value)).base is not None
 
 
-def sideOf(args: argparse.Namespace, side: Side) -> LeagueSide:
+def warmUpSide(table: LeagueSide, args: argparse.Namespace, side: Side) -> WarmUpSide:
+    """What the side's warm-up makes: a new network of its actor's and critic's
+    shape, copying its teacher, with its auxiliary step's settings and rewards."""
+    return WarmUpSide(networkSpecOf(args, side.value), table.imitate, table.auxiliary, table.rewards)
+
+
+def sideOf(game: Game, args: argparse.Namespace, side: Side) -> LeagueSide:
     """The side's table, from its options (--<side>-...); its actor's `auxiliary`
     applies to its base network too (the base's other shape values are its own)."""
     return LeagueSide(
         roles=SideRoles(**optionsOf(SideRoles, args, prefix=side.value)),
+        rewards=rewardsOf(game, args, side),
         ppo=sideOptionsOf(PPOConfig, args, side),
+        schedule=sideOptionsOf(PPOSchedule, args, side),
+        imitate=sideOptionsOf(ImitateConfig, args, side),
         auxiliary=sideOptionsOf(AuxiliaryConfig, args, side),
         heads=actorAuxiliaryOf(args, side.value),
         **optionsOf(LeagueSide, args, prefix=side.value),
     )
 
 
-def runLeague(game: Game, config: LeagueConfig, args: argparse.Namespace, networks: dict[Side, WarmUpNetwork]) -> None:
+def runLeague(game: Game, config: LeagueConfig, args: argparse.Namespace, networks: dict[Side, WarmUpSide]) -> None:
     """The warm-up if --curriculum names one, then the league's generations,
     logged to its folder."""
     with logToFile(config.folder / "league.log"):
         try:
             if args.curriculum is not None:
-                warmUp(game, args.curriculum, networks, config.roles, config.seed)
+                warmUp(game, args.curriculum, networks, config.pools, config.seed)
             if args.config is not None:
                 keepConfig(args.config, config.folder)
             runGenerations(game, config, args.generations)

@@ -2,16 +2,16 @@ import logging
 from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
+from torch import nn
 from torch.utils.tensorboard import SummaryWriter
 
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.metrics import rateKey
 from whitechapel.train import paths
-from whitechapel.train.evaluation_tracker import EvaluationTracker
-from whitechapel.train.learner import Learner
-from whitechapel.train.pass_bar import PassBar
+from whitechapel.train.evaluation_log import EvaluationLog
 from whitechapel.train.train_request import TrainRequest
 
 log = logging.getLogger(__name__)
@@ -21,8 +21,9 @@ BEST, LAST = "best.pt", "last.pt"  # a run's checkpoints: its best evaluation's 
 
 @dataclass(frozen=True)
 class RunOutputs:
-    """Where a training run writes: its name, its checkpoints' folder
-    (<checkpoints>/<run>/) and its TensorBoard writer (training/logs/tb/<run>/)."""
+    """Where a training run writes, whatever its objective: its name, its
+    checkpoints' folder (<checkpoints>/<run>/) and its TensorBoard writer
+    (training/logs/tb/<run>/)."""
 
     runId: str
     folder: Path
@@ -40,19 +41,31 @@ class RunOutputs:
         log.info(f"run {runId}: TensorBoard (make tensorboard) and {folder}")
         return cls(runId, folder, writer, request, network)
 
-    def recordBaseline(self, bar: PassBar) -> None:
-        self.writer.add_scalar(f"eval/random_{rateKey(bar.metric)}", bar.baseline, 0)
-
-    def save(self, fileName: str, learner: Learner, evaluation: EvaluationTracker) -> None:
-        """The learner's networks as a checkpoint, with the run's record in its meta."""
+    def evaluations(self, baseline: float) -> EvaluationLog:
+        """The log of the run's evaluations, each eval opponent's apart, read
+        against `baseline`: a random learner's rate against the same opponents,
+        recorded too (eval/random_<metric>_rate)."""
         config = self.request.config
-        meta = {
+        self.writer.add_scalar(f"eval/random_{rateKey(config.metric)}", baseline, 0)
+        labels = [opponent.label for opponent in config.evaluated]
+        return EvaluationLog(self.writer, config.side, config.metric, baseline, labels)
+
+    def recordStop(self, reason: str) -> None:
+        """Why the run ended, in TensorBoard and the console."""
+        self.writer.add_text("stopped", reason)
+        log.info(f"run {self.runId} ended: {reason}")
+
+    def save(self, fileName: str, networks: tuple[nn.Module, nn.Module], evaluation: EvaluationLog, **meta: Any):
+        """The actor and critic as a checkpoint, with the run's record (and `meta`) in its meta."""
+        config = self.request.config
+        record = {
             "run": self.runId,
             "decisions": evaluation.decisions,
             rateKey(config.metric): evaluation.lastRate,
             "metric": config.metric,
             "opponent": config.against,
-            "init": config.init,
+            "init": config.start,
             "config": config.record(),
         }
-        Checkpoint.of(config.side, self.network, learner.actor, learner.critic, meta).save(self.folder / fileName)
+        actor, critic = networks
+        Checkpoint.of(config.side, self.network, actor, critic, record | meta).save(self.folder / fileName)

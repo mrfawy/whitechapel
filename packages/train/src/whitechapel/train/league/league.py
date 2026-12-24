@@ -372,8 +372,12 @@ class League:
                 f"random {result.randomRate:.0%})"
             )
 
-    def _trainConfig(self, slot: LearnerSlot, init: str, against: str) -> TrainConfig:
-        """A league run: whole games, the whole budget (a main's own), from `init`."""
+    def _trainConfig(self, slot: LearnerSlot, start: str, against: str) -> TrainConfig:
+        """A league run: PPO on whole games, the role's budget, evaluated and
+        stopped by the side's schedule (eval-every, patience: a run that gains
+        nothing beyond noise stops early; rl-review "Why whole budgets" says
+        why stopping on no progress differs from stopping on success), from
+        `start`, with the side's rewards and settings."""
         c = self.config
         seed = c.seed + 6 * slot.generation + 2 * list(Role).index(slot.role) + self._sideIndex(slot.side)
         table = c.side(slot.side)
@@ -382,15 +386,13 @@ class League:
             side=slot.side,
             opponentLabel=against,
             episode=self.game.episodes[-1],
-            fullBudget=True,
-            decisions=budget,
-            epoch=budget if c.epoch <= 0 else min(c.epoch, budget),
             envs=c.envs,
-            evalEpisodes=c.trainEval,
+            evalGames=c.trainEval,
             seed=seed,
-            rewards=self.game.defaultRewards(),  # on the run's record
-            init=init,
+            rewards=table.rewards or self.game.defaultRewards(),  # on the run's record
+            start=start,
             ppo=table.ppo,
+            schedule=replace(table.schedule, budget=budget),
             auxiliary=table.auxiliary,
         )
 

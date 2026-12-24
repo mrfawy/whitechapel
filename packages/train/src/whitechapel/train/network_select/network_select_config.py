@@ -1,7 +1,9 @@
 from dataclasses import dataclass, field
 
 from whitechapel.core.option import option
+from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
+from whitechapel.train.imitate_config import ImitateConfig
 from whitechapel.train.network_select.candidate import Candidate
 from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.side_roles import SideRoles
@@ -14,12 +16,14 @@ class NetworkSelectConfig:
     """One network selection (train/network_select/): the game's sides, its
     candidates and the protocol they share.
 
-    roles: each side's teacher and pool, by side value (train/side_roles.py):
-    a side's candidates copy its teacher in the warm-up, from the teacher's
-    games against the other side's pool, as in a league's warm-up. ppo: each
-    side's PPO settings, by side value (PPO's defaults for a side left out). seed: the master seed every other seed
-    comes from. games: per pairing of the payoff matrix. budget: the decisions
-    every candidate still in trains each round, so that all have the same
+    roles: each side's pool, and imitate: what each side's candidates copy
+    in the warm-up (its teacher and the most rounds), by side value: a side's
+    candidates copy its teacher from the teacher's games against the other
+    side's pool, as in a league's warm-up. rewards and ppo: each side's runs'
+    rewards and PPO settings, by side value (the game's and PPO's defaults for
+    a side left out). seed: the master seed every other seed comes from.
+    games: per pairing of the payoff matrix. budget: the decisions every
+    candidate still in trains each round, so that all have the same
     experience whenever they are compared. epsilon: the share of each side's
     opponent mix spread evenly over its candidates, so that the others keep
     meeting the weaker ones. A candidate clearly behind its side's best for
@@ -33,6 +37,8 @@ class NetworkSelectConfig:
     sides: tuple[Side, Side]  # the game's, in its order
     candidates: tuple[Candidate, ...]
     roles: dict[str, SideRoles] = field(default_factory=dict)
+    imitate: dict[str, ImitateConfig] = field(default_factory=dict)  # each side's warm-up, by side value
+    rewards: dict[str, RewardSettings] = field(default_factory=dict)  # each side's runs' rewards, by side value
     ppo: dict[str, PPOConfig] = field(default_factory=dict)  # each side's runs' settings, by side value
     seed: int = option(default=0, helpText="the master seed, which every other seed comes from")
     games: int = option(default=40, helpText="games per pairing of the payoff matrix")
@@ -74,6 +80,18 @@ class NetworkSelectConfig:
 
     def ppoOf(self, side: Side) -> PPOConfig:
         return self.ppo.get(side.value, PPOConfig())
+
+    def imitateOf(self, side: Side) -> ImitateConfig:
+        return self.imitate.get(side.value, ImitateConfig())
+
+    def rewardsOf(self, side: Side) -> RewardSettings | None:
+        """The side's runs' rewards; None: the game's."""
+        return self.rewards.get(side.value)
+
+    @property
+    def pools(self) -> dict[str, tuple[str, ...]]:
+        """Each side's pool, by side value: what the other side's warm-up plays."""
+        return {value: roles.pool for value, roles in self.roles.items()}
 
     def of(self, side: Side) -> tuple[Candidate, ...]:
         """The side's candidates, in their order."""

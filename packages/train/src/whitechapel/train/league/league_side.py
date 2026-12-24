@@ -1,8 +1,11 @@
 from dataclasses import dataclass
 
 from whitechapel.core.option import option
+from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.train.auxiliary_config import AuxiliaryConfig
+from whitechapel.train.imitate_config import ImitateConfig
 from whitechapel.train.ppo_config import PPOConfig
+from whitechapel.train.ppo_schedule import PPOSchedule
 from whitechapel.train.side_roles import SideRoles
 
 MAIN_BUDGET = 150_000  # decisions per main's run: the main is what gets deployed, so it gets most of the training
@@ -12,11 +15,14 @@ EXPLOITER_BUDGET = 50_000  # decisions per exploiter's run
 @dataclass(frozen=True)
 class LeagueSide:
     """One side's table of a league (`[<side>]` in league.toml, one per side the
-    game declares): its roles (teacher, pool), its benchmark, its budgets, its
-    base network and its runs' PPO settings (`[<side>.ppo]`): the two sides of a
-    game can need different ones (a long game with one outcome at its end wants
-    larger batches than a short one), and the auxiliary step's
-    (`[<side>.auxiliary]`), for an actor with auxiliary heads. The benchmark
+    game declares), its sub-tables named as a run config's side's: its pool,
+    its benchmark, its budgets, its base network, its runs' rewards
+    (`[<side>.rewards]`, the game's for the side), their PPO settings
+    (`[<side>.ppo]`): the two sides of a game can need different ones (a long
+    game with one outcome at its end wants larger batches than a short one),
+    the auxiliary step's (`[<side>.auxiliary]`), for an actor with auxiliary
+    heads, and what its warm-up copies (`[<side>.imitate]`: teacher and
+    max-rounds), for a side without a base. The benchmark
     is what the side is measured against and never plays: the upper line of
     its bounds plot (Whitechapel's police: the cheater, which knows where Jack
     is); None for none. A budget of 0
@@ -28,7 +34,10 @@ class LeagueSide:
     the base has them."""
 
     roles: SideRoles = SideRoles()
+    rewards: RewardSettings | None = None  # None: the game's
     ppo: PPOConfig = PPOConfig()
+    schedule: PPOSchedule = PPOSchedule()  # its runs' eval-every and patience; their budgets are the roles'
+    imitate: ImitateConfig = ImitateConfig()
     auxiliary: AuxiliaryConfig = AuxiliaryConfig()
     heads: bool | None = None
     benchmark: str | None = option(

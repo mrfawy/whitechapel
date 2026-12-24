@@ -129,6 +129,6 @@ def test_a_league_keeps_its_own_base_networks_and_resumes_without_its_warm_up(tm
     gone = str(tmp_path / "warm-up-deleted.pt")  # the warm-up it came from is gone
     lg = newLeague(tmp_path, leagueResetChance=1.0, bases={"runner": gone, "chaser": gone})
     lg.run(generations=1)
-    assert {c.config.init for c in lg.fakeTrainer.calls if c.role == Role.leagueExploiter} == {
+    assert {c.config.start for c in lg.fakeTrainer.calls if c.role == Role.leagueExploiter} == {
         baseOf(tmp_path, side) for side in ToySide
     }

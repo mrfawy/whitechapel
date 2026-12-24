@@ -6,6 +6,7 @@ from torch.nn import functional
 
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import AuxiliaryLearner, AuxiliaryLoss
+from whitechapel.agents.paths import checkpointPath
 from whitechapel.core.game import Game
 from whitechapel.train.device import trainingDevice
 from whitechapel.train.imitation.demonstrations import Demonstrations
@@ -20,13 +21,15 @@ VALUE_WEIGHT = 0.5  # as in PPO's loss
 
 class Student:
     """The network an imitation trains (doc/imitation-learning.md): a new
-    actor and critic of the task's shape, and their optimizer, kept across
-    DAgger's rounds so each round continues from the last."""
+    actor and critic of the task's shape, or the checkpoint's it starts from,
+    and their optimizer, kept across DAgger's rounds so each round continues
+    from the last."""
 
     def __init__(self, game: Game, task: ImitationTask):
         self.task = task
         device = trainingDevice()
-        actor, critic = Checkpoint.new(game, task.side, task.network, {}).networks(game)
+        start = Checkpoint.load(checkpointPath(task.start)) if task.start else None
+        actor, critic = (start or Checkpoint.new(game, task.side, task.network, {})).networks(game)
         self.actor, self.critic = actor.to(device), critic.to(device)
         self.optimizer = torch.optim.Adam([*self.actor.parameters(), *self.critic.parameters()], lr=LEARNING_RATE)
         self.rng = np.random.default_rng(task.seed)
@@ -85,9 +88,6 @@ class Student:
                 values = self.critic(observations).squeeze(-1).cpu().numpy()
                 errors.append(((values - returns) ** 2)[judged])
         return HoldoutScore(np.concatenate(agreed), np.concatenate(errors))
-
-    def save(self, path, meta: dict) -> None:
-        Checkpoint.of(self.task.side, self.task.network, self.actor, self.critic, meta).save(path)
 
 
 def agreement(actor: torch.nn.Module, holdout: Demonstrations) -> float:

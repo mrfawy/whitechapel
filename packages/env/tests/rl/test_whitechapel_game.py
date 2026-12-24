@@ -2,7 +2,6 @@
 
 import argparse
 import pickle
-from dataclasses import fields, replace
 
 import pytest
 
@@ -81,13 +80,32 @@ def test_a_single_night_jack_got_home_from_is_his_win():
     assert Outcome.of(None) is Outcome.JACK_ESCAPED_NIGHT and Outcome.JACK_ESCAPED_NIGHT.jackWon
 
 
-def test_every_reward_setting_and_discount_is_an_option():
-    assert optionFields(RewardConfig) == list(fields(RewardConfig)) and GAME.defaultRewards() == RewardConfig()
+def test_a_sides_reward_keys_set_its_own_fields_and_the_games_keys_pass_through():
+    assert GAME.rewardsFor(Side.police, {}) == GAME.defaultRewards() == RewardConfig()
+    police = GAME.rewardsFor(Side.police, {"shaper": "formation", "gamma": 0.99, "nightOutcome": 0.3})
+    assert police == RewardConfig(policeShaper="formation", gammaPolice=0.99, nightOutcome=0.3)
+    assert GAME.rewardsFor(Side.jack, {"shaper": "none", "gamma": 0.9}) == RewardConfig(
+        jackShaper="none", gammaJack=0.9
+    )
+
+
+def test_the_reward_keys_are_options_of_the_whole_game_and_of_each_side():
+    options = GAME.rewardOptions()
+    assert [f.name for f in optionFields(options.shared)] == ["outcome", "nightOutcome"]
+    assert [f.name for f in optionFields(options.side)] == ["shaper", "gamma"]
     parser = argparse.ArgumentParser()
-    addOptions(parser, RewardConfig)
-    args = parser.parse_args(["--police-shaper", "formation", "--gamma-police", "0.99"])
-    rewards = replace(GAME.defaultRewards(), **optionsOf(RewardConfig, args))
-    assert rewards == RewardConfig(policeShaper="formation", gammaPolice=0.99) and rewards.gamma(Side.police) == 0.99
+    addOptions(parser, options.side, prefix="police-rewards", side="police")
+    given = optionsOf(
+        options.side, parser.parse_args(["--police-rewards-shaper", "formation"]), prefix="police-rewards"
+    )
+    assert given == {"shaper": "formation", "gamma": None}  # None: left out, the side's default
+
+
+def test_a_reward_key_the_side_has_not_got_or_a_shaper_it_has_none_of_is_refused():
+    with pytest.raises(ValueError, match="police's rewards have no weight: their keys are gamma, nightOutcome"):
+        GAME.rewardsFor(Side.police, {"weight": 1.0})
+    with pytest.raises(ValueError, match="no police shaper 'home'"):
+        GAME.rewardsFor(Side.police, {"shaper": "home"})
 
 
 def test_the_config_files_name_loads_the_game():

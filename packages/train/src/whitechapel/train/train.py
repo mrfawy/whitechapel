@@ -1,7 +1,7 @@
 """One training run: one side's network changed by an objective, evaluated
 against frozen opponents, and saved. The run every selector is made of
 (doc/selectors.md): the league's runs (doc/rl-review.md R6.1) and its warm-up,
-a network selection's, a shaper selection's and a showdown's all hand the
+a network selection's and a shaper selection's all hand the
 trainer the same run definition (TrainConfig), filled with different values. By
 hand: `make train` runs the one packages/train/config/train.toml describes (its
 log: training/logs/train.log), `make train ARGS="--side police"` changes a flag

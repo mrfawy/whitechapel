@@ -17,13 +17,13 @@ Every command here runs from the repository's root: `make <task>`. `make help` l
 
 - **The network and shaper selectors search over hypotheses:** each candidate (a network shape, a shaper) is tried as runs that differ in it alone, on the same short budget, and judged against the others beyond noise. They are cheap, so many ideas can be tried.
 - **The league is the long investment**, made with the settings that held up: days of generations, a warm-up first.
-- **When the league stalls** (its verdicts level, its runs flat), training goes back to the selectors: a few ideas tried cheaply, then the league again with what won. Showdown compares leagues' picks along the way. The research loop automates this cycle (the research loop's design is on PR #71's branch, parked for now).
+- **When the league stalls** (its verdicts level, its runs flat), training goes back to the selectors: a few ideas tried cheaply, then the league again with what won. The research loop automates this cycle (the research loop's design is on PR #71's branch, parked for now).
 
 **The layers.** Each layer uses the one below it and adds its own rules; none repeats another's work.
 
 ```
  research loop   reads the selectors' verdicts, chooses which selector to run with which candidates, changes a config
- selectors       processes with rules over trainer runs: the league, the network selector, the shaper selector, showdown
+ selectors       processes with rules over trainer runs: the league, the network selector, the shaper selector
  trainer         one run: one side, one run config, by its objective (ppo or imitate); evaluations; patience
  matches         any players against each other, on chosen seeds, in worker processes
  the game        rules, observations, rewards, through core's protocols (Whitechapel, Connect Four, the toy chase)
@@ -37,10 +37,9 @@ A **selector** runs the trainer for each of its candidates (`train.run`, one sta
 | **league** | the players it creates | a warm-up (imitate runs), then per generation the mains' and exploiters' ppo runs, matches between every player, the Nash mix, pruning, the deployment pick | `make league` (`make remote-league` on srv) | sections 1–7, [the league](rl-review.md#6-phase-2-the-league-r63) |
 | **network selector** | network shapes, per side | each warmed up alike, trained the same budget a round against the other side's Nash mix, a payoff matrix, drops | `make network-select` | section 8, [Selectors](selectors.md) |
 | **shaper selector** | one side's reward shapers | one ppo run per shaper, the same run but for its shaper, each judged against the baseline beyond noise | `make shaper-select` | [Selectors](selectors.md), "The shaper selector" |
-| **showdown** | leagues' deployment picks | one evaluation-only run (budget 0) per first-side pick against every second-side pick | `make showdown` | section 7, [Selectors](selectors.md), "Showdown" |
 | **diagnostics, probes** | (beside the stack) | they read what any layer made (a run's movement and critic, a league's standings) | `make league-diagnostics`, the probes | [Reading a league](diagnostics.md) |
 
-A run is the one unit everything is made of: the league's warm-up and generations, a selection's candidates and rounds, a showdown's rows are all runs of the trainer, filled with different values. A setting that wins a selection copies into `league.toml` under the same name (`[police.rewards] shaper`, `[police.actor]`).
+A run is the one unit everything is made of: the league's warm-up and generations, a selection's candidates and rounds are all runs of the trainer, filled with different values. A setting that wins a selection copies into `league.toml` under the same name (`[police.rewards] shaper`, `[police.actor]`).
 
 ## 1. The league's pieces
 
@@ -124,7 +123,7 @@ head-width = 128            # the heads' width (left out: the small heads)
 # hidden = 32               # a key left out takes the actor's value
 ```
 
-**Actor and critic:** PPO trains two networks per side. The actor chooses the moves, and it is the network that plays once training ends. The critic estimates how good a position is, and PPO uses it only to judge the actor's moves while training. Each has its own `[<side>.actor]` or `[<side>.critic]` table with the same keys. The critic takes the actor's shape unless its table says otherwise, so an empty `[<side>.critic]` means "the same as the actor". A checkpoint records both shapes, so a league, a showdown or the board loads it whatever the shapes are.
+**Actor and critic:** PPO trains two networks per side. The actor chooses the moves, and it is the network that plays once training ends. The critic estimates how good a position is, and PPO uses it only to judge the actor's moves while training. Each has its own `[<side>.actor]` or `[<side>.critic]` table with the same keys. The critic takes the actor's shape unless its table says otherwise, so an empty `[<side>.critic]` means "the same as the actor". A checkpoint records both shapes, so a league, a run or the board loads it whatever the shapes are.
 
 **The keys you'll set most:**
 
@@ -327,7 +326,7 @@ That difference is the run's **gain**. Two 100-game evaluations differ by up to 
 1. **The picks:** `make remote-best` writes each side's deployment pick to the league's `deploy/` on the training machine and copies it here, into `training/leagues/<name>/deploy/`. The picks are valid at any time, so this works while the league runs.
 2. **Everything else** (all runs, warm-ups, logs; large): `make remote-pull`.
 3. **Watch the picks play:** `make play ARGS="--jack training/leagues/<name>/deploy/jack.pt --police training/leagues/<name>/deploy/police.pt"`, or set `jack` and `police` in `packages/ui/config/play.toml`. With `mode = "police"` or `"jack"`, the pick suggests moves at a physical board.
-4. **Compare leagues:** list them in `packages/train/config/showdown.toml` (`leagues = ["fast1", "fast2"]`), then `make showdown`: every league's deployment Jack is evaluated against every league's deployment police, about 400 games a pair, and the table (`training/showdowns/<leagues>/report.txt`) gives his win rate and each side's strongest pick. Against the same police, the better Jack wins more; against the same Jack, the better police let him win less ([Selectors](selectors.md), "Showdown"). Compare leagues trained on the same warm-up for the same number of generations (rl-review section 8).
+4. **Compare leagues:** a run config with a budget of 0 evaluates one pick against others and trains nothing: `side = "jack"`, `[jack] start` one league's deploy pick, `eval-opponents` the other leagues' police picks (`"training/leagues/fast3/deploy/police.pt:1"`, ...), `eval-games`, and `[jack.ppo] budget = 0`; then `make train ARGS="--config <file>"`. Its log and TensorBoard give the win rate against each (`eval/<label>/win_rate`). Compare leagues trained on the same warm-up for the same number of generations (rl-review section 8).
 
 ## 8. Network selection: which networks to play
 
@@ -397,7 +396,7 @@ A cloud GPU machine takes only Docker images. One file, `Dockerfile`, makes them
 | Everything back | `make remote-pull` |
 | Another league than `league.toml`'s | add `ARGS="--name <league>"` |
 | Watch picks play | `make play ARGS="--jack <jack.pt> --police <police.pt>"` |
-| Compare leagues | `make showdown` |
+| Compare leagues | `make train ARGS="--config <budget-0 run config>"` (section 7) |
 | One run by hand, another file's | `make train ARGS="--config <run config>"` |
 | A network selection there | `make remote-network-select` |
 | A shaper selection there | `make remote-shaper-select`; its report: `make shaper-select ARGS=--report` |

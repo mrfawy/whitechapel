@@ -1,9 +1,0 @@
-# make showdown plays every league's deployment Jack against every league's
-# deployment police (training/leagues/<league>/deploy/, from make remote-best): for each
-# Jack, one trainer run that trains nothing and evaluates him against every police, evenly
-# (doc/selectors.md, "Showdown"). Its table and verdicts: training/showdowns/<leagues>/report.txt.
-# make showdown ARGS=--help lists the keys.
-
-game = "whitechapel"  # the game to train, by the name it registers (core/game_registry.py)
-leagues = ["fast1", "fast2"]
-games = 400  # per pair, about: a Jack's run plays 400 for each league's police

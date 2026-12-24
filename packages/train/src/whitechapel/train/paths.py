@@ -20,8 +20,6 @@ CURRICULA = TRAINING / "curricula"  # one folder per warm-up: each side's networ
 NETWORK_SELECTIONS = TRAINING / "network_selections"
 # one folder per shaper selection: its candidates' runs/ and records (candidates/), its report and curves
 SHAPER_SELECTIONS = TRAINING / "shaper_selections"
-# one folder per showdown, named after its leagues: its runs/ (an evaluation each) and its report
-SHOWDOWNS = TRAINING / "showdowns"
 
 
 def registryPath(leagueFolder: Path) -> Path:

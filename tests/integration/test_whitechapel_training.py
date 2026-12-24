@@ -15,7 +15,7 @@ from whitechapel.core.config_arguments import parseWithConfig
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
-from whitechapel.train import paths, showdown, train
+from whitechapel.train import paths, train
 from whitechapel.train.league import __main__ as league
 from whitechapel.train.network_select.__main__ import configOf as networkSelectConfigOf
 from whitechapel.train.network_select.__main__ import parseArgs as networkSelectArgs
@@ -91,21 +91,12 @@ def test_every_config_file_of_the_trainer_loads():
     assert networkSelectConfigOf(
         GAME, networkSelectArgs(GAME, [*GAME_OPTION, "--config", config("network_select.toml")])
     )
-    assert showdown.parseArgs([*GAME_OPTION, "--config", config("showdown.toml")]).leagues
     assert {file.name for file in CONFIG.glob("*.toml")} == {
         "train.toml",
         "league.toml",
         "network_select.toml",
         "shaper_select.toml",
-        "showdown.toml",
     }
-
-
-def test_the_repos_showdown_config_names_leagues_and_none_is_an_error():
-    args = showdown.parseArgs([*GAME_OPTION, "--config", config("showdown.toml")])
-    assert args.leagues and args.games > 0
-    with pytest.raises(SystemExit):
-        showdown.parseArgs(GAME_OPTION)
 
 
 def test_the_repos_network_select_config_is_a_selection():

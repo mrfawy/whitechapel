@@ -21,7 +21,7 @@ RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
 
 .PHONY: help setup sync test test-fast test-env lint format run-server run-client play \
 	tensorboard tensorboard-stop train league warmup warmup-tmux league-tmux league-attach league-stop league-diagnostics \
-	league-status league-report league-best showdown network-select shaper-select \
+	league-status league-report league-best network-select shaper-select \
 	docker-up docker-server docker-train docker-run \
 	remote-push remote-setup remote-warmup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel \
 	remote-network-select remote-shaper-select
@@ -115,9 +115,6 @@ league-report: ## The league's progress plots (training/leagues/<name>/report/) 
 
 league-best: ## Each side's deployment pick to training/leagues/<name>/deploy/
 	@$(TRAIN) -m whitechapel.train.league --config packages/train/config/league.toml --best $(ARGS)
-
-showdown: ## The leagues' deployment picks against each other (packages/train/config/showdown.toml)
-	$(RUN) whitechapel.train.showdown --config packages/train/config/showdown.toml $(ARGS)
 
 # Docker (Dockerfile): the game server, and training with CUDA (TORCH=gpu) or CPU torch
 docker-up: ## The whole game (server and client) with docker compose

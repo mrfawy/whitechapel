@@ -1,5 +1,5 @@
-"""A training run's environments: the learner's side against the frozen
-opponent, in worker processes, and a random learner's rate as the baseline."""
+"""A training run's environments: the learner's side against its frozen
+opponents, in worker processes, and a random learner's rate as the baseline."""
 
 import functools
 import random
@@ -11,16 +11,16 @@ from tianshou.env import SubprocVectorEnv
 
 from whitechapel.core.game import Game
 from whitechapel.core.observation_keys import ACTION_MASK
-from whitechapel.core.policy import Policy
 from whitechapel.core.side import Side
 from whitechapel.train.env_settings import EnvSettings
+from whitechapel.train.policy_mix import PolicyMix
 from whitechapel.train.single_agent_env import SingleAgentEnv
 
 EnvFactory = Callable[[], SingleAgentEnv]
 BASELINE_SEED = 10_000  # the random learner's games, apart from training's
 
 
-def envFactory(game: Game, side: Side, opponent: Policy, settings: EnvSettings) -> EnvFactory:
+def envFactory(game: Game, side: Side, opponent: PolicyMix, settings: EnvSettings) -> EnvFactory:
     """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
     return functools.partial(SingleAgentEnv, game, side, opponent, settings)
 
@@ -42,7 +42,7 @@ def inWorker(makeEnv: EnvFactory) -> SingleAgentEnv:
 
 
 def randomRate(makeEnv: EnvFactory, side: Side, metric: str, episodes: int, seed: int = BASELINE_SEED) -> float:
-    """The metric for a random learner against the same opponent: the baseline."""
+    """The metric for a random learner against the same opponents: the baseline."""
     env = makeEnv()
     rng = random.Random(seed)
     for episode in range(episodes):

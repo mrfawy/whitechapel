@@ -79,6 +79,33 @@ Applied with the night outcome:
 - **The police close in** (the nearest officer's distance to Jack, 0.25) **and stand across his way home** (the nearest officer's distance to his shortest route to his hideout, 0.25). With γ 1 these guide the moves without changing which play is best.
 - **A lost game totals negative for its loser, Jack or the police** (tested). The golden games were re-recorded each time: every action and outcome is the same; only the rewards they hash changed.
 
+## Measured: formation potentials for the police
+
+A proposal: shape the police by what the officers achieve together rather than by the nearest one, with two potentials computed from the rules and the true state:
+- **P_block:** the fewest track spaces Jack needs to get home with the officers frozen where they stand (a normal move can't pass a police-held crossing; a coach and an alley ignore them but spend tokens; the last move home a normal one, G6), against the moves left: a sigmoid of the slack.
+- **P_arrest:** (a) the chance at least one officer gets an arrest in, Jack where he is; (b) the share of Jack's next spots some officer can reach.
+- **The route race,** a formation version of the route shaper: for each spot on Jack's shortest ways home, whether some officer can stand next to it before Jack gets there.
+
+**The test:** a potential helps as much as it predicts the outcome (the best potential is the true value, Ng et al. 1999), so each was scored, before any training, on how well it predicts whether Jack gets home that night: fast4's generation 6 police main against Jack's Nash mix, 400 games, scored on 12,069 police decisions of 80 held-out games (Jack got home on 87% of those nights). The share of the night's outcome a logistic fit explains, and the AUC:
+
+| Potential | Explains | AUC |
+|---|---|---|
+| P_block | 1.9% | 0.54 |
+| P_arrest (a), now | 0.2% | 0.57 |
+| P_arrest (b), his next spots | 0.6% | 0.59 |
+| the route race (share, margin) | 1.7%, 2.5% | 0.60, 0.64 |
+| the nearest officer's distance to Jack (in `pursuit`) | 2.5% | 0.62 |
+| **the nearest officer's distance to his way home (a term of `pursuit`)** | **4.4%** | **0.68** |
+| those two | 5.1% | 0.69 |
+| those two and the race | 5.5% | 0.70 |
+| all eight | 9.2% | 0.73 |
+
+**What it says:** each is weaker than the route term alone, and together they add about four points for six more hand-made potentials. P_block barely varies where these police play: with his coach and alley Jack almost always still has a way home, so a potential that hardly moves with the police's moves gives them little to learn from. Hand-made potentials, the best of them together, explain 5–9% of a night's outcome at this level of play, about what a fresh critic does; the learned prediction of Jack's spot is the richer signal (fast5's head narrowed him from ~76 spots to ~31 in its first updates).
+
+**How much each moves:** on the same decisions, the route term's formula moves about 0.011 a police decision, P_block's about 0.005 and the interception's (the race as a potential: the formation can cut every way home ahead of him) about 0.014.
+
+**Built as one shaper, measured by training:** blocking and arresting combine in `police.formation` (0.8 · P_block + 0.2 · P_arrest, arresting carrying about two thirds of the pull, scaled 2.1 to pull as hard as `pursuit`); the interception potential, flat, isn't built. The training comparison against no shaping and `pursuit` is the experiment in [Experiments](experiments.md) (`packages/train/config/experiments/police-shapers/`).
+
 ## After the list: general methods over built-in knowledge
 
 The ranked list above works inside the design we have: a hand-made belief, hand-made rewards, hand-set settings, teachers and bots. Once it is exhausted (the auxiliary head and its follow-ups have been tried, and a side still stalls or plateaus soon after), the next questions are of another kind. They follow Richard Sutton's "The Bitter Lesson" (2019): over 70 years of AI, general methods that make use of more computation, mainly **learning** and **search**, have beaten methods built on human knowledge of the domain, by a wide margin. Built-in knowledge helps first, then plateaus, and even holds back the general methods, until more compute lets them take over (chess, Go, speech, vision). The rule it gives: build methods that find structure themselves, rather than building in what we have found.

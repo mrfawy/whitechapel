@@ -2,14 +2,17 @@ import random
 from collections.abc import Sequence
 from typing import Any
 
+from whitechapel.agents import makePolicy
+from whitechapel.core.game import Game
 from whitechapel.core.policy import Policy
 from whitechapel.core.side import Side
+from whitechapel.train.weighted_opponent import WeightedOpponent
 
 
 class PolicyMix:
     """Several policies of one side, one of them per episode, drawn by weight:
-    the self-play league's opponent mix (doc/rl-review.md R6.3). It reads what
-    any member reads."""
+    a training run's opponents (doc/rl-review.md R6.3). It reads what any
+    member reads; `drawn` is the place of the member playing this episode."""
 
     def __init__(self, members: Sequence[Policy], weights: Sequence[float]):
         if not members or len(members) != len(weights):
@@ -22,7 +25,17 @@ class PolicyMix:
         total = float(sum(weights))
         self.weights = [w / total for w in weights]
         self.reads: frozenset[str] = frozenset().union(*(m.reads for m in members))
-        self.current = self.members[0]
+        self.drawn = 0
+
+    @classmethod
+    def of(cls, game: Game, side: Side, opponents: Sequence[WeightedOpponent]) -> "PolicyMix":
+        """The opponents of `side` of `game`, each made from its spec (a bot or a checkpoint), with their weights."""
+        return cls([makePolicy(game, side, o.spec) for o in opponents], [o.weight for o in opponents])
+
+    @property
+    def current(self) -> Policy:
+        """The member playing this episode."""
+        return self.members[self.drawn]
 
     @property
     def name(self) -> str:
@@ -33,7 +46,7 @@ class PolicyMix:
         return self.name
 
     def startEpisode(self, rng: random.Random) -> None:
-        self.current = rng.choices(self.members, weights=self.weights)[0]
+        self.drawn = rng.choices(range(len(self.members)), weights=self.weights)[0]
         self.current.startEpisode(rng)
 
     def act(self, env: Any, rng: random.Random) -> int:

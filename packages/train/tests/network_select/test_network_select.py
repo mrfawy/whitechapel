@@ -10,7 +10,6 @@ import numpy as np
 import pytest
 
 from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.toy.fixed_policy import FixedPolicy
 from whitechapel.toy.toy import GAME, GAME_OPTION
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths
@@ -53,10 +52,12 @@ class FakeTrainer:
         if self.failAfter is not None and len(self.calls) >= self.failAfter:
             raise RuntimeError("the machine went down")
         self.calls.append(request)
-        folder = request.checkpoints / request.runPrefix
+        folder = request.checkpoints / request.config.runLabel
         folder.mkdir(parents=True)
         shutil.copyfile(request.config.init, folder / "last.pt")
-        return TrainResult(request.runPrefix, folder / "last.pt", folder / "last.pt", 0.5, 0.2, 0.0, 0.5, (), 120.0)
+        return TrainResult(
+            request.config.runLabel, folder / "last.pt", folder / "last.pt", 0.5, 0.2, 0.0, 0.5, (), 120.0
+        )
 
 
 def runnerId(spec: str) -> str:
@@ -113,13 +114,9 @@ def config(**overrides) -> NetworkSelectConfig:
     return NetworkSelectConfig(**{**settings, **overrides})
 
 
-def makePolicy(side, spec):
-    return FixedPolicy(side, 0)
-
-
 def selection(tmp_path, trainer=None, matches=None, **overrides):
     fakes = SimpleNamespace(imitator=FakeImitator(), trainer=trainer or FakeTrainer(), matches=matches or FakeMatches())
-    workers = SelectionWorkers(fakes.imitator, fakes.trainer, fakes.matches, makePolicy)
+    workers = SelectionWorkers(fakes.imitator, fakes.trainer, fakes.matches)
     run = NetworkSelect(config(**overrides), GAME, workers, root=tmp_path)
     return run, fakes
 
@@ -186,18 +183,19 @@ def test_every_candidate_trains_the_same_budget_on_from_its_checkpoint_against_t
     run, fakes = selection(tmp_path, maxRounds=2, budget=1_000)
     run.run()
     first = RoundRecord.load(run.roundPath(0), GAME.sides)
-    roundOne = [r for r in fakes.trainer.calls if "-r1-" in r.runPrefix]
-    names = sorted(r.runPrefix.split("-r1-")[1] for r in roundOne)
+    roundOne = [r for r in fakes.trainer.calls if "-r1-" in r.config.runLabel]
+    names = sorted(r.config.runLabel.split("-r1-")[1] for r in roundOne)
     assert names == ["chaser-1", "chaser-2", "runner-1", "runner-2", "runner-3"]
     assert {r.config.decisions for r in fakes.trainer.calls} == {1_000} and all(r.config.fullBudget for r in roundOne)
     for request in roundOne:
-        name = request.runPrefix.split("-r1-")[1]
+        name = request.config.runLabel.split("-r1-")[1]
         assert request.config.init == first.checkpoints[name]
         opponents = ToySide.chaser if name.startswith("runner") else ToySide.runner
-        assert request.opponent.weights == pytest.approx(list(first.opponentMix(opponents, 0.2)))
-    later = [r for r in fakes.trainer.calls if "-r2-" in r.runPrefix]
+        weights = [opponent.weight for opponent in request.config.trainingOpponents]
+        assert weights == pytest.approx([w for w in first.opponentMix(opponents, 0.2) if w > 0])
+    later = [r for r in fakes.trainer.calls if "-r2-" in r.config.runLabel]
     after = RoundRecord.load(run.roundPath(1), GAME.sides)
-    assert all(r.config.init == after.checkpoints[r.runPrefix.split("-r2-")[1]] for r in later)
+    assert all(r.config.init == after.checkpoints[r.config.runLabel.split("-r2-")[1]] for r in later)
     assert len(fakes.matches.jobs[1]) == 6  # every pairing again: every candidate trained
 
 
@@ -216,7 +214,7 @@ def test_a_candidate_clearly_behind_for_two_rounds_is_dropped_down_to_the_finali
     assert zero.behind(ToySide.runner) == one.behind(ToySide.runner) == {"runner-1", "runner-3"}
     assert zero.dropped == {} and one.dropped == {"runner-1": 1}  # the weaker by name of two equals; two stay
     assert zero.behind(ToySide.chaser) == set()  # the chasers are even
-    roundTwo = {r.runPrefix.split("-r2-")[1] for r in fakes.trainer.calls if "-r2-" in r.runPrefix}
+    roundTwo = {r.config.runLabel.split("-r2-")[1] for r in fakes.trainer.calls if "-r2-" in r.config.runLabel}
     assert "runner-1" not in roundTwo and {"runner-2", "runner-3"} <= roundTwo
     assert all(runnerId(j.firstSpec) != "runner-1" for j in fakes.matches.jobs[2])  # its pairings aren't played
     two = RoundRecord.load(run.roundPath(2), GAME.sides)

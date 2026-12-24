@@ -79,8 +79,7 @@ def test_random_games_end_zero_sum(env, seed):  # B2
 
 
 def test_outcome_reward_is_zero_sum():
-    off = {"nightOutcome": 0, "jackDistance": 0, "policeDistance": 0, "policeRoute": 0, "policeLocation": 0}
-    env = WhitechapelEnv(rewardConfig=RewardConfig(**off, policeHideout=0))
+    env = WhitechapelEnv(rewardConfig=RewardConfig(nightOutcome=0, jackShaper="none", policeShaper="none"))
     game = play(env, 3)
     assert game.rewards[Side.jack] == -game.rewards[Side.police] and abs(game.rewards[Side.jack]) == 1
     assert (game.rewards[Side.jack] > 0) == (game.winner == Side.jack)
@@ -91,7 +90,7 @@ def test_same_seed_same_game(env):
 
 
 def test_a_games_shaping_adds_up_to_zero():  # R5: shaping only moves reward earlier, never adds any
-    env = WhitechapelEnv(rewardConfig=RewardConfig(nightOutcome=0, policeLocation=0, policeHideout=0))
+    env = WhitechapelEnv(rewardConfig=RewardConfig(nightOutcome=0))
     game = play(env, 5)
     assert abs(game.rewards[Side.jack]) == pytest.approx(1.0, abs=1e-9)  # the outcome alone
     assert game.rewards[Side.police] == pytest.approx(-game.rewards[Side.jack], abs=1e-9)
@@ -167,7 +166,7 @@ def test_single_night_mode_ends_after_night_one():
 
 def test_without_police_belief_the_game_is_the_same():
     # belief=None only skips the belief tracker; the game itself must not change
-    withBelief = play(WhitechapelEnv(rewardConfig=RewardConfig().withoutBelief()), 8)
+    withBelief = play(WhitechapelEnv(), 8)
     without = play(WhitechapelEnv(belief=None), 8)
     assert (withBelief.actions, withBelief.outcome) == (without.actions, without.outcome)
 
@@ -177,8 +176,6 @@ def test_without_police_belief_nothing_may_read_it():
     env.reset(seed=1)
     with pytest.raises(RuntimeError, match="doesn't track the police belief"):
         env.encoding.observe(Side.police, env.game)
-    with pytest.raises(ValueError, match="reads the police belief"):
-        WhitechapelEnv(belief=None, rewardConfig=RewardConfig())
 
 
 def test_jack_sees_the_distance_to_his_hideout():

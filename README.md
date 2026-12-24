@@ -48,7 +48,7 @@ make run-server        # game server (with make run-client for the React client)
 make league            # the warm-up, then the self-play league (packages/train/config/league.toml); resumes after a crash
 make league-status     # the league's players and ratings, with checkpoint paths
 make league-report     # the league's progress plots and a verdict: still learning, or stalling?
-make train             # train one side against one opponent by hand (packages/train/config/train.toml)
+make train             # one training run by hand (packages/train/config/train.toml); experiments: doc/experiments.md
 make play              # watch a game on the pygame board, or assist at a physical board (packages/ui/config/play.toml)
 make tensorboard       # training curves at http://localhost:6006
 make help              # every task

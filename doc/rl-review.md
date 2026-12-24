@@ -66,6 +66,7 @@ Item IDs in the headings (R3, R6.3, G5, …) are referenced from the code and fr
 - **When a side stops learning:** the candidate causes, ranked by what each fix is likely to buy against what it costs, and the order to work through them, are in [When a side stops learning](stalled-learning.md). First: a diagnostics report each generation writes, and bigger run evaluations.
 - **`fast4`'s generation 6, the first with steadier police updates: steadier, no stronger.** The police main's policy moved a third as much (KL 0.30 against ~1.0) and its runs won no more; its critic explained 2%. Jack's rewards paid a lost game +0.37 (fixed: a night's shaping now adds up to zero). A network learns Jack's spot far better than the belief gives it (one of 48 spots against 76), and the police actor doesn't know it (72). fast4 is stopped (during generation 6).
 - **`fast5`, running on srv since 2026-12-23** (`packages/train/config/league.toml`): fast4's picks as both sides' bases, the reward fix, and the police's auxiliary head predicting Jack's spot ([Auxiliary heads](auxiliary-heads.md)). What to watch: `update/auxiliary/jack_spot/one_of_n` falling from the belief's ~76 towards 48, and the police mains' runs ending above their start.
+- **Experiments before leagues** ([Experiments](experiments.md)): a change is tried as a few `make train` runs that differ in it alone, compared against a baseline run on two seeds. The first, `police-shapers` (`packages/train/config/experiments/police-shapers/`), asks whether the formation shaper (`formation`: blocking Jack's way home and covering where he can step) teaches the police more than no shaping and today's `pursuit`, from fast4's base against fast4's Jack.
 - **After the current list:** once it is exhausted, the next questions are of another kind: compute and general methods (learning the belief, memory, search) over built-in knowledge, after Sutton's "The Bitter Lesson". The hypotheses, their tests and when each starts are in [When a side stops learning](stalled-learning.md), "After the list".
 - **Smaller pending items:**
   - **A pass mark against another player:** a copy's verdict compares it with its teacher, which says little when no network can play like the teacher (the cheater); comparing it with another player (the heuristic bot) as well would.
@@ -181,21 +182,30 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 - **Each night's outcome:** the game is played night by night, and a night Jack gets home is an outcome of its own: +0.25 to Jack, −0.25 to the police. Not the last night, which is the game's outcome. It gives up to four outcomes a game instead of one, each decided by a quarter of the decisions (doc/stalled-learning.md).
 - **Shaping**, to guide each side's moves towards those outcomes, always **potential-based**: a reward of Φ(after) − Φ(before) between a side's own decisions, paid at once. At the end of every night (and of the game), Φ returns to its value at the side's first decision of that night, so **a night's shaping adds up to exactly zero**: it moves reward earlier, never adds any. It can't change which strategy is best (Ng et al. 1999) or what a game totals, the next night's new positions pay nothing, and a game totals its outcome and its nights' outcomes. It only makes the right direction easier to find.
 
-  | Side | Potential Φ | Weight | Why |
-  |---|---|---|---|
-  | Jack | closer to his hideout | 1.0 | his goal; at 0.1 it was too weak to guide him |
-  | police | the nearest officer closer to Jack's true position | 0.25 | closing in is how a night is won. At 1.0 with γ 0.997 it outweighed the outcome (fast3); now a night's shaping adds up to zero, so it can't. |
-  | police | the nearest officer closer to Jack's shortest way home | 0.25 | standing across his route cuts him off, as the cheater posts its officers |
-  | police | more belief on Jack's true spot | 0.1 | rewards searches that tell them something, without making clue counts the goal (a clue bonus can be farmed) |
-  | police | more belief on his true hideout | 0.05 | the same, for the hideout across nights |
+  Each side's Φ is **one shaper, named in the run's rewards** (`jack-shaper`, `police-shaper`): a formula made of the shaping terms (`env/rl/shaping/terms.py`) times its scale factor, registered by side and name (`env/rl/shaping/`). By default Jack's is `home` and the police's `pursuit`:
+
+  | Side | Shaper | Potential Φ: its terms | Weight | Why |
+  |---|---|---|---|---|
+  | Jack | `home` | closer to his hideout | 1.0 | his goal; at 0.1 it was too weak to guide him |
+  | police | `pursuit` | the nearest officer closer to Jack's true position | 0.25 | closing in is how a night is won. At 1.0 with γ 0.997 it outweighed the outcome (fast3); now a night's shaping adds up to zero, so it can't. |
+  | | | the nearest officer closer to Jack's shortest way home | 0.25 | standing across his route cuts him off, as the cheater posts its officers |
+  | | | more belief on Jack's true spot | 0.1 | rewards searches that tell them something, without making clue counts the goal (a clue bonus can be farmed) |
+  | | | more belief on his true hideout | 0.05 | the same, for the hideout across nights |
+
+  `pursuit` is scaled 1.0: its terms' weights are its formula's. On a game that tracks no belief (Jack learning against belief-free bots), its belief terms are 0. The other shapers, each a formula of its own, are for experiments ([Experiments](experiments.md)):
+
+  | Shaper | Side | Φ | Scale | Why that scale |
+  |---|---|---|---|---|
+  | `formation` | police | how well the whole formation is placed to block Jack's way home or arrest him: 0.8 · P_block (cut off from home, the officers frozen where they stand) + 0.2 · P_arrest (the share of his next spots an officer can reach) | 2.1 | pursuit's movement: pursuit moves about 0.0132 a police decision, this formula about 0.0063 |
+  | `none` | either | 0: the outcomes alone | | |
 
   Hidden information may be used in a reward, because the network that plays never sees it: the police collect the distance shaping by moving where their belief says Jack probably is.
 - **A game totals its outcome and its nights' outcomes, for each side, and the loser's total is always negative** (tested on whole games for both sides). The reward settings refuse night outcomes that could outweigh the game's: the loser can win every night but the last, so those nights must be worth less than the outcome (3 × 0.25 < 1).
 - **Win rates come from the real game outcomes**, never from reward sums, so shaping can't make a loss look like a win.
 
 **A training run (R6.1)**, the building block of both phases:
-- One side learns against a **frozen opponent**: a scripted bot, a saved network, or a mix of several with one drawn per game.
-- **Evaluation:** every so many decisions the learner plays a batch of games against the same opponent, and its win rate is logged. So is a random learner's, as the baseline.
+- One side learns against **frozen opponents**: scripted bots, saved networks, or a mix of several with one drawn per game by weight. A run's definition names them by spec (its training opponents), and the trainer makes them in the run's process; the league fills it from its rules, an experiment by hand ([Experiments](experiments.md)).
+- **Evaluation:** every so many decisions the learner plays a batch of games against its eval opponents (the training opponents unless the run names others), one drawn per game by weight, and its win rate is logged, all of them together and each one's apart. So is a random learner's against the same opponents, as the baseline.
   - Warm-up runs evaluate every 10k decisions on 40 games: a stage stops at its first pass.
   - League runs evaluate only at their start and end, on 100 games each (±10%): the last network is kept whatever the evaluations say, so they only measure how much the run learned.
 - **Pass mark:** a run passes when an evaluation reaches it. Warm-up runs stop at their first pass; league runs always train their whole budget.
@@ -563,7 +573,7 @@ Over whole games the heuristic police's hideout belief narrows night after night
 ## 11. Making a change
 
 What a change means for training:
-- **Reward weights or shaping, what a side observes, or the network kind:** earlier networks learned another task. Run a new warm-up and a new league.
+- **Reward settings or a side's shaper, what a side observes, or the network kind:** earlier networks learned another task. Try it as an experiment first ([Experiments](experiments.md)), then run a new warm-up and a new league.
   - Networks with different inputs can't be loaded into the new design at all, so old imports must go too.
 - **The warm-up's teachers or recording:** a new warm-up.
 - **League settings** (shares, budgets, match length, pruning, the exploiters' thresholds and timeouts): a running league can continue with the new settings; it keeps its population and results.

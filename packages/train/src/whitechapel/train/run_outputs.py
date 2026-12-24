@@ -51,7 +51,7 @@ class RunOutputs:
             "decisions": evaluation.decisions,
             rateKey(config.metric): evaluation.lastRate,
             "metric": config.metric,
-            "opponent": config.opponentLabel,
+            "opponent": config.against,
             "init": config.init,
             "config": config.record(),
         }

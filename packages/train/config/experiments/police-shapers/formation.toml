@@ -1,0 +1,25 @@
+# Hypothesis: shaping by how well the whole formation is placed to block Jack's way home or arrest him (police.formation) teaches the police better than today's pursuit shaping.
+# One run of the police-shapers experiment (doc/experiments.md): identical to the others but for police-shaper
+# (and none-seed1's seed). make train ARGS="--config packages/train/config/experiments/police-shapers/formation.toml"
+
+game = "whitechapel"
+side = "police"
+episode = "game"
+init = "training/leagues/fast4/base/police.pt"
+training-opponents = ["training/leagues/fast4/deploy/jack.pt"]
+eval-opponents = [
+    "training/leagues/fast4/deploy/jack.pt",
+    "training/leagues/fast3/deploy/jack.pt",
+    "training/leagues/fast1/deploy/jack.pt",
+    "evasive",
+]
+police-shaper = "formation"
+decisions = 300_000
+full-budget = true
+epoch = 50_000
+eval-episodes = 300
+envs = 3
+collect-steps = 8192
+buffer = 8192
+gae-lambda = 0.99
+run-label = "police-shapers-formation"

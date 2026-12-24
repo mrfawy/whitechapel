@@ -208,7 +208,7 @@ At the end, the log's last line says where the pick and the report are.
 
 **On your machine** (short runs): `make league` runs the league in the foreground (it starts TensorBoard too), `make league-tmux` in a tmux session, `make league-stop` stops it.
 
-**One run by hand** (one side against one fixed opponent, outside a league): `packages/train/config/train.toml`, then `make train`. Its keys are the run's settings, PPO's (`learning-rate`, `gae-lambda`, `clip`, ...) and the game's reward weights and discounts (`jack-distance`, `police-location`, `gamma-police`, ...); `make train ARGS=--help` lists them all with their defaults. Its checkpoints go to `training/checkpoints/<run>/`.
+**One run by hand** (one side against fixed opponents, outside a league): `packages/train/config/train.toml`, then `make train`; another file's run with `make train ARGS="--config <file>"`. Its keys are the run's definition: its opponents (`training-opponents` and `eval-opponents`, each a list of `spec` or `spec:weight`; `opponent` is short for one training opponent), its `run-label` (the start of its name), its settings, PPO's (`learning-rate`, `gae-lambda`, `clip`, ...) and the game's rewards (`jack-shaper`, `police-shaper`, `night-outcome`, `gamma-police`, ...); `make train ARGS=--help` lists them all with their defaults. Its checkpoints go to `training/checkpoints/<run>/`, its curves (each eval opponent's apart) to TensorBoard. A few such runs that differ in one thing are an experiment: [Experiments](experiments.md).
 
 ## 6. Checking progress
 
@@ -342,4 +342,5 @@ A cloud GPU machine takes only Docker images. One file, `Dockerfile`, makes them
 | Another league than `league.toml`'s | add `ARGS="--name <league>"` |
 | Watch picks play | `make play ARGS="--jack <jack.pt> --police <police.pt>"` |
 | Compare leagues | `make showdown` |
+| One run of an experiment | `make train ARGS="--config packages/train/config/experiments/<experiment>/<run>.toml"` |
 | A network selection there | `make remote-network-select` |

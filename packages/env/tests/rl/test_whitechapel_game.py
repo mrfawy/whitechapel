@@ -43,7 +43,7 @@ def test_only_the_police_observe_the_belief_and_the_env_runs_it_only_when_read()
     assert GAME.observationReads(Side.police) == {BELIEF} and not GAME.observationReads(Side.jack)
     assert GAME.env("game", frozenset({BELIEF})).belief is not None
     plain = GAME.env("night", frozenset())
-    assert plain.belief is None and plain.rewardConfig == RewardConfig().withoutBelief()  # nothing to shape with
+    assert plain.belief is None and plain.rewardConfig == RewardConfig()  # the shaping's belief terms are then 0
 
 
 def test_an_episode_ends_with_its_winner_and_whether_jack_was_arrested():
@@ -81,13 +81,13 @@ def test_a_single_night_jack_got_home_from_is_his_win():
     assert Outcome.of(None) is Outcome.JACK_ESCAPED_NIGHT and Outcome.JACK_ESCAPED_NIGHT.jackWon
 
 
-def test_every_reward_weight_and_discount_is_an_option():
+def test_every_reward_setting_and_discount_is_an_option():
     assert optionFields(RewardConfig) == list(fields(RewardConfig)) and GAME.defaultRewards() == RewardConfig()
     parser = argparse.ArgumentParser()
     addOptions(parser, RewardConfig)
-    args = parser.parse_args(["--jack-distance", "0.5", "--gamma-police", "0.99"])
+    args = parser.parse_args(["--police-shaper", "formation", "--gamma-police", "0.99"])
     rewards = replace(GAME.defaultRewards(), **optionsOf(RewardConfig, args))
-    assert rewards == RewardConfig(jackDistance=0.5, gammaPolice=0.99) and rewards.gamma(Side.police) == 0.99
+    assert rewards == RewardConfig(policeShaper="formation", gammaPolice=0.99) and rewards.gamma(Side.police) == 0.99
 
 
 def test_the_config_files_name_loads_the_game():

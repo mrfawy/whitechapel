@@ -2,7 +2,7 @@
 
 import pytest
 
-from packages.train.tests.league.fakes import FakeMatches, FakeTrainer, specOf
+from packages.train.tests.league.fakes import FakeMatches, FakeTrainer
 from packages.train.tests.league.helpers import (
     baseOf,
     champions,
@@ -46,8 +46,7 @@ def test_resume_after_a_crash_in_the_chaser_mains_training_trains_only_what_is_l
         (1, ToySide.chaser, Role.leagueExploiter),
     ]
     crashed, resumed = trainer.calls[1], trainer.calls[2]
-    assert [specOf(m) for m in resumed.mix.members] == [specOf(m) for m in crashed.mix.members]
-    assert resumed.mix.weights == pytest.approx(crashed.mix.weights)
+    assert resumed.opponents == crashed.opponents
     assert [g.id for g in r.generations.all()] == [1] and r.generations.all()[0].finished is not None
     assert len(r.generations.responses()) == 6 and present(r.generations.response(1, ToySide.runner)).run == runnerRun
     # the main exploiters neither exploited the mains (all even) nor timed out after one run

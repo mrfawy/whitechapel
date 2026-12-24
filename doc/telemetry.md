@@ -51,15 +51,18 @@ All fields are plain values (numbers, short strings), the same columns for every
 | `value` | the critic's estimate of the position (players with a critic) |
 | `outcome`, `events`, `shaping` | the reward this decision earned, in its three parts (`TurnBasedEnv` computes them already) |
 | `facts` | numbers the game reports about the position (below) |
+| `playerFacts` | numbers the player reports about its own decision (below) |
 
 **The game's own facts.** A `Game` method, `traceFacts(env, side) -> dict[str, float]`, gives named numbers about the position, which the framework stores without knowing what they mean. They may include what the player can't see, since traces are read offline. Whitechapel's would be: the belief's size, the rank of Jack's true spot in it, the officers' distance to Jack, each shaper term's potential. A game that reports nothing returns an empty dict.
+
+**The player's own facts.** The same pass-through for the player: a policy may report named numbers about how it decided (an auxiliary head's prediction, what a memory holds, how deep a search looked, the sub-decisions of a factored action: [Player pipeline](player-pipeline.md)). Bots and plain networks report nothing.
 
 ## Where traces are written
 
 | Who | Writes |
 |---|---|
 | `TurnBasedEnv` (core) | the game rows, each decision's reward parts, kind and facts |
-| the player (the policy that acted) | `top`, `chosen`, `entropy`, `value` |
+| the player (the policy that acted) | `top`, `chosen`, `entropy`, `value`, `playerFacts` |
 | a `TraceSink` (a core protocol) | receives the rows; the trainer's implementation writes files |
 
 The engine and the environment stay as they are otherwise: with no sink, nothing is recorded and nothing costs. `core` and `env` gain no dependency; the file format lives in `train`.

@@ -78,7 +78,7 @@ class LeagueConfig:
     # the league's own matches; its training runs trace their evaluations by TrainConfig's default
     telemetry: bool = option(
         default=TrainConfig.telemetry,
-        helpText="trace the league's matches: traces/matches-<generation>.{games,decisions}.parquet (doc/telemetry.md)",
+        helpText="trace the league's games, its runs' evaluations and its matches (doc/telemetry.md)",
     )
 
     def side(self, side: Side) -> LeagueSide:

@@ -24,8 +24,8 @@ envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room
 # games per evaluation of a training run (at its start, then every eval-every decisions of its side's
 # [<side>.ppo]): 400 tell a change of about 7 points from noise, where 100 needed 14 (doc/stalled-learning.md)
 train-eval = 400
-# telemetry (left out: on) traces the league's matches, traces/matches-<generation>; its runs trace their
-# evaluations, as every run does (doc/telemetry.md); make league-diagnostics probes each run's last one
+# telemetry (left out: on) traces the league's games: its runs' evaluations and its matches,
+# traces/matches-<generation> (doc/telemetry.md); make league-diagnostics probes each run's last evaluation
 # Each side's table, [jack] and [police]: its roles and its budgets, and its sub-tables, named as a
 # run config's side's (doc/selectors.md): [<side>.rewards], [<side>.ppo], [<side>.auxiliary],
 # [<side>.imitate] (the warm-up's), [<side>.actor] and [<side>.critic].

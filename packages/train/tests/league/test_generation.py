@@ -547,3 +547,10 @@ def _gamesPlayed(r: Registry) -> dict[tuple[int, int], int]:
     for m in r.matches.all():
         played[(m.firstId, m.secondId)] = played.get((m.firstId, m.secondId), 0) + m.games
     return played
+
+
+@pytest.mark.parametrize("telemetry", [True, False])
+def test_a_leagues_telemetry_switch_is_its_runs_too(tmp_path, telemetry):
+    lg = newLeague(tmp_path, telemetry=telemetry)
+    lg.run(generations=1)
+    assert lg.fakeTrainer.calls and all(call.config.telemetry == telemetry for call in lg.fakeTrainer.calls)

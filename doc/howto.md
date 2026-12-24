@@ -86,7 +86,7 @@ Add `ARGS="--name <league>"` to act on another league than the file's. Setup, me
 
 ## See what's in a trace and watch a game
 
-A PPO run with telemetry on (the default) traces every evaluation's games: `training/checkpoints/<run>/traces/eval-<decisions>.games.parquet` and `.decisions.parquet` ([telemetry](telemetry.md)).
+A run with telemetry on (the default), PPO or imitate, traces every evaluation's games: `training/checkpoints/<run>/traces/eval-<decisions>.games.parquet` and `.decisions.parquet` (an imitate run's teacher's too, `traces/teacher`). A league traces its matches (`training/leagues/<name>/traces/matches-<generation>`), and the pygame client every game it shows to its end (`training/play/traces/<YYYYMMDD-HHMMSS>`; `make play ARGS=--no-record` doesn't) ([telemetry](telemetry.md)).
 
 1. **The traces of a folder:** `make traces TRACE=training/checkpoints` prints a line per trace below it: its path, game and version, games, decisions and each side's wins.
 2. **A trace's games:** `make traces TRACE=training/checkpoints/<run>/traces/eval-49152` (the base path, or either of its files) prints who played it and a line per game: its number, seed, episode, each side's player, winner and decisions. `ARGS="--winner police"` or `ARGS="--player heuristic"` keeps some of them.
@@ -94,6 +94,57 @@ A PPO run with telemetry on (the default) traces every evaluation's games: `trai
 4. **Watch it:** `make replay TRACE=<trace> GAME=<n>` plays it again on the pygame board from its recorded seed and moves: pause, step, undo and redo, and the belief layer, as when watching a game. Without make: `uv run traces <path> [--game <n>]` and `uv run python -m whitechapel.ui.client --replay <trace> --game <n>`.
 
 A trace of another version of the game (`Game.version`) is refused: its games no longer play the same.
+
+## Probe a trace
+
+A probe answers one question about traced games, by replaying their positions; it plays no new games and trains nothing ([telemetry](telemetry.md#probes)).
+
+1. **The probes there are:** `make probe` (or `uv run probe`) lists each with its question and settings: `kinds`, `moved`, `agreement`, `rewards`, `critic`, and Whitechapel's `jack-spot` and `shaper-moves`.
+2. **On one trace:** `make probe PROBE=moved TRACE=training/checkpoints/<run>/traces/eval-49152` prints its answer and its numbers, and saves them beside the trace: `traces/probes/moved/eval-49152.json`. A probe's settings go in `ARGS`, after the path: `make probe PROBE=agreement TRACE=<trace> ARGS="--players heuristic cheater"`.
+3. **On a run, as a curve:** `make probe PROBE=moved TRACE=training/checkpoints/<run>` prints a line of numbers per trace below the folder, each result saved. A trace the probe can't answer (no learner, no start network) is listed as refused, and the others still run.
+4. **Several at once:** write a `[probes]` section (`active = ["moved", "critic"]`, and a `[probes.<name>]` table for a probe's settings) and run `make probe CONFIG=<file> TRACE=<path>`.
+5. **A fresh critic next to the run's:** `make probe PROBE=critic TRACE=<trace> ARGS=--fresh` also trains a new critic of the run's critic's shape on every other game of the trace and compares both on the rest (`--epochs`, `--learning-rate`, `--seed`): a run's critic far below a fresh one has learned less than its inputs allow.
+
+The probes that ask about the learner (`moved`, `agreement`, `rewards`, `critic`) take it as the side whose one player played every game: a run's network in its evaluations (when both sides kept one network, the evaluation's own, `evaluations/<decisions>.pt` for `eval-<decisions>`). `moved` needs the run's start network (a run that began from a new one has none), `rewards` and `critic` the run's reward settings, which every run's checkpoint records. A league's run diagnostics run four of them on each run's last evaluation (`make league-diagnostics`, [Reading a league](diagnostics.md)).
+
+## Add a probe
+
+A probe is one question over traced games ([telemetry](telemetry.md#probes)). The worked example is the toy one the probe framework's tests use, `packages/telemetry/tests/fakes/decisions.py` ("How many decisions each side makes per game", played on toy traces); `probes/kinds.py` is a shipped one.
+
+1. **Its settings**, one frozen dataclass in its own file, each field made with `option(default, helpText)` (`core/option.py`), so it is a flag of `make probe` and a key of a `[probes.<name>]` table at once; a probe without settings uses `NoOptions`:
+
+   ```python
+   @dataclass(frozen=True)
+   class DecisionsOptions:
+       """The settings of the Decisions probe."""
+
+       sides: list[str] = option(factory=list, helpText="the sides counted, by name (none: every side)")
+   ```
+
+2. **Its result**, a `ProbeResult` subclass in its own file with the fields its answer needs, `numbers()` (its headline numbers by name: what a folder's table and any plot read) and `text()` (the answer in a few sentences). It is saved as JSON beside the trace and read back by the probe's name.
+3. **The probe**, a `Probe` subclass registered by name. Its docstring's first paragraph is its question, which `make probe` lists; `measure` reads the context's trace and replays the positions it needs (`positions(context, row, side=...)`), asking the game (`context.game`) or a player (`context.player(side, spec)`) there, never playing new games:
+
+   ```python
+   @PROBES.register("decisions")
+   class Decisions(Probe):
+       """How many decisions each side makes per game."""
+
+       options = DecisionsOptions
+       result = DecisionsResult
+
+       def measure(self, context: ProbeContext) -> DecisionsResult:
+           counted = Counter()
+           for row in context.trace.games:
+               counted.update(position.side.value for position in positions(context, row))
+           sides = self.settings.sides or [side.value for side in context.game.sides]
+           perGame = {side: counted[side] / len(context.trace.games) for side in sides}
+           return DecisionsResult(**self.resultFields(context), perGame=perGame)
+   ```
+
+   A probe that knows no game goes in `packages/probes/src/whitechapel/probes/` (it may ask networks: `trainedPlayer`, `Learner`), a game's own in its package (Whitechapel's: `env/rl/probes/`, asking networks only through `Policy`, so the engine stays without torch). A trace it can't answer is a `ValueError` saying why.
+4. **Its entry point:** import its module in the module the package names in its `whitechapel.probes` entry points (`probes/first_probes.py`; Whitechapel's `whitechapel.env.rl.probes`), which is how it registers.
+5. **A test** on toy traces: record a few games through telemetry's `Recorder` (`packages/probes/tests/toy_traces.py`, `packages/telemetry/tests/probe_traces.py`), measure, and check the answer; `packages/probes/tests/test_result_files.py` reads every probe's result back.
+6. **Run it:** `make probe PROBE=<name> TRACE=<trace or folder> ARGS="--<setting> ..."`, or name it in a config's `[probes] active`.
 
 ## Add a bot
 

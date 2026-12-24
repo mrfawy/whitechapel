@@ -26,16 +26,18 @@ def replay(
     gameRow: GameRow,
     *,
     rewards: RewardSettings | None = None,
+    reads: frozenset[str] = frozenset(),
 ) -> Iterator[TurnBasedEnv]:
     """The game's environment at each of the traced game's decisions, in order,
     before the decision's move: one env, stepped on between them. It runs
-    every optional part a side's observation reads, so any player can be
-    asked about a position; `rewards` are the settings it was played with
-    (None: the game's defaults), which only its rewards depend on. ValueError
-    for a trace of another game or another version of it."""
+    every optional part a side's observation reads, so any network can be
+    asked about a position, and `reads` too (what the bots to be asked read,
+    `Policy.reads`); `rewards` are the settings it was played with (None: the
+    game's defaults), which only its rewards depend on. ValueError for a
+    trace of another game or another version of it."""
     checkVersion(game, trace)
-    reads = frozenset[str]().union(*(game.observationReads(side) for side in game.sides))
-    yield from replayIn(game.env(gameRow.episode, reads, rewards), trace, gameRow)
+    observed = frozenset[str]().union(*(game.observationReads(side) for side in game.sides), reads)
+    yield from replayIn(game.env(gameRow.episode, observed, rewards), trace, gameRow)
 
 
 def checkVersion(game: Game, trace: Trace) -> None:

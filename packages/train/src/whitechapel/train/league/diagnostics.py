@@ -1,46 +1,58 @@
 """Every finished training run of a league, diagnosed (doc/diagnostics.md):
-what its own record says early against late, and how its end network plays next
-to its start network. `make league-diagnostics` writes the table to
-report/runs.txt; each run's diagnosis is kept beside its checkpoints, so a run
-is diagnosed once, and a league can be diagnosed while it runs."""
+what its own record says early against late (TrainingCurves), and what the
+probes `moved`, `critic`, `rewards` and `kinds` answer on its last
+evaluation's trace (doc/telemetry.md, "Probes"). `make league-diagnostics`
+writes the table to report/runs.txt; each probe's result is kept beside the
+trace (traces/probes/<probe>/eval-<decisions>.json in the run's folder), so a
+run is probed once, and a league can be diagnosed while it runs."""
 
-import functools
+from collections import defaultdict
+from collections.abc import Sequence
 from pathlib import Path
 
-from whitechapel.core.game import Game
-from whitechapel.core.side import Side
+from whitechapel.agents.paths import checkpointPath
+from whitechapel.probes.trace_answers import TraceAnswers
+from whitechapel.telemetry.probe_registry import PROBES
 from whitechapel.train import paths
-from whitechapel.train.diagnostics.probe_job import ProbeJob
 from whitechapel.train.diagnostics.run_diagnosis import RunDiagnosis
-from whitechapel.train.diagnostics.run_probe import probe
 from whitechapel.train.diagnostics.training_curves import TrainingCurves
+from whitechapel.train.evaluation import Evaluation
 from whitechapel.train.league.models import BestResponse
 from whitechapel.train.league.registry import Registry
+from whitechapel.train.run_outputs import RunOutputs, runEvaluations
 from whitechapel.train.workers import inWorkers, oneThread
 
-PROBE_GAMES = 20  # games a run's end network plays for its diagnosis
-PROBE_SEEDS = 70_000_000  # the probes' games, apart from every other game's seeds
-DIAGNOSIS = "diagnosis.json"
+NO_EVALUATION = "its run recorded no evaluation"
 
 
-def diagnose(game: Game, registry: Registry, workers: int, games: int = PROBE_GAMES) -> list[RunDiagnosis]:
-    """Every finished run's diagnosis, in the order the runs started: kept ones
-    read back, the others made now, `workers` runs at a time."""
+def diagnose(registry: Registry, workers: int) -> list[RunDiagnosis]:
+    """Every finished run's diagnosis, in the order the runs started: the
+    probes' kept results read back, the others measured now, `workers` runs
+    at a time."""
     finished = [r for r in registry.generations.responses() if r.path is not None and r.run is not None]
-    missing = [r for r in finished if not _kept(r).exists()]
-    jobs = {_job(game, registry, r, games): r for r in missing}
-    for job, result in inWorkers(functools.partial(probe, game), list(jobs), workers, oneThread):
-        response = jobs[job]
-        run = response.run or ""
-        RunDiagnosis(
-            run,
-            response.side,
-            response.role.value,
-            response.generationId,
-            TrainingCurves.read(paths.TB_LOGS / run),
-            result,
-        ).save(_kept(response))
-    return [RunDiagnosis.load(_kept(r)) for r in finished]
+    records = [_record(response) for response in finished]
+    bases = [trace for _, _, trace in records if trace is not None]
+    answered = dict(inWorkers(probedTrace, bases, workers, oneThread))
+    return [_diagnosis(response, evaluations, trace, answered) for response, evaluations, trace in records]
+
+
+def _record(response: BestResponse) -> tuple[BestResponse, list[Evaluation], Path | None]:
+    """A finished run, its evaluations (its checkpoint's record of them) and where its last one's trace is."""
+    checkpoint = checkpointPath(response.path or "")
+    evaluations = runEvaluations(checkpoint)
+    return response, evaluations, lastTrace(checkpoint, evaluations)
+
+
+def probedTrace(base: Path) -> TraceAnswers:
+    """The diagnosis' probes on the trace at `base` (a worker's job): their kept results, or measured now."""
+    return TraceAnswers.kept([PROBES.probe(name).withSettings([]) for name in DIAGNOSIS_PROBES], base)
+
+
+def lastTrace(checkpoint: Path, evaluations: Sequence[Evaluation]) -> Path | None:
+    """Where the last evaluation's trace of the run that saved `checkpoint` is
+    (it may not be there: a run with its telemetry off traced nothing); None
+    for a run that recorded no evaluation."""
+    return RunOutputs.traceIn(checkpoint.parent, evaluations[-1].decisions) if evaluations else None
 
 
 def runsReport(diagnoses: list[RunDiagnosis]) -> str:
@@ -48,53 +60,77 @@ def runsReport(diagnoses: list[RunDiagnosis]) -> str:
     lines = [LEGEND]
     for generation in sorted({d.generation for d in diagnoses}):
         lines.append(f"generation {generation}")
-        lines += [_line(d) for d in diagnoses if d.generation == generation]
+        for diagnosis in (d for d in diagnoses if d.generation == generation):
+            lines += [_line(diagnosis), *_refusals(diagnosis)]
     return "\n".join(lines)
 
 
-LEGEND = """each training run: its own evaluations (start -> end), how far it moved its policy (the share of its
-positions where its likeliest move changed, and the divergence from its start network), its entropy, critic
-loss and training returns (first quarter of its updates -> last), and its end network's own games against
-its generation's opponents: won, the outcome and shaping parts of its returns, how much of the returns its
-critic explains, and its decisions of each kind per game (how to read it: doc/diagnostics.md)
+LEGEND = """each training run: its own evaluations (its first -> its last, by its metric), its entropy, critic loss
+and training returns (first quarter of its updates -> last, from TensorBoard), and the probes on its last
+evaluation's games (its trace): how far its network moved from its start (the share of its positions where its
+likeliest move changed, and the KL from its start network), its entropy there, how much of its returns its critic
+explains, the outcome and shaping parts of its rewards per game, and its decisions of each kind per game (how to
+read it: doc/diagnostics.md)
 """
 
 
+def _diagnosis(
+    response: BestResponse, evaluations: Sequence[Evaluation], trace: Path | None, answered: dict[Path, TraceAnswers]
+) -> RunDiagnosis:
+    run = response.run or ""
+    curves = TrainingCurves.read(paths.TB_LOGS / run, evaluations)
+    answers = answered[trace] if trace is not None else TraceAnswers({}, dict.fromkeys(DIAGNOSIS_PROBES, NO_EVALUATION))
+    return RunDiagnosis(run, response.side, response.role.value, response.generationId, curves, trace, answers)
+
+
 def _line(d: RunDiagnosis) -> str:
-    c, p = d.curves, d.probe
-    kinds = ", ".join(f"{kind} {count:.1f}" for kind, count in p.kinds.items())
-    explained = f"{p.criticExplained:.0%}" if p.criticExplained is not None else "-"
-    return (
-        f"  {d.side:7s} {d.role:17s} evaluations {_pair(c.evaluations, '.0%')} | moved {p.changed:.0%} "
-        f"(KL {p.klFromStart:.2f}) | entropy {_pair(c.entropy, '.2f')} | critic loss {_pair(c.criticLoss, '.3f')} "
-        f"| returns {_pair(c.returns, '.2f')} | its games: won {p.winRate:.0%}, outcome {p.outcome:+.2f}, "
-        f"shaping {p.shaping:+.2f}, critic explains {explained}; per game {kinds}"
+    c = d.curves
+    curves = (
+        f"evaluations {_pair(c.evaluations, '.0%')} | entropy {_pair(c.entropy, '.2f')} "
+        f"| critic loss {_pair(c.criticLoss, '.3f')} | returns {_pair(c.returns, '.2f')}"
     )
+    numbers = {name: result.numbers() for name, result in d.answers.results.items()}
+    probes = "; ".join(_probeAnswer(name, numbers.get(name), d.side) for name in DIAGNOSIS_PROBES)
+    return f"  {d.side:7s} {d.role:17s} {curves} | its last evaluation's games: {probes}"
+
+
+def _probeAnswer(name: str, numbers: dict[str, float] | None, side: str) -> str:
+    """A probe's headline numbers in a few words ("-": it refused)."""
+    if numbers is None:
+        return f"{name} -"
+    return ANSWERS[name](numbers, side)
+
+
+def _moved(numbers: dict[str, float], side: str) -> str:
+    return f"moved {numbers['changed']:.0%} (KL {numbers['klFromStart']:.2f}), entropy {numbers['entropy']:.2f}"
+
+
+def _critic(numbers: dict[str, float], side: str) -> str:
+    explained = numbers.get("explained")
+    return f"critic explains {explained:.0%}" if explained is not None else "critic explains -"
+
+
+def _rewards(numbers: dict[str, float], side: str) -> str:
+    return f"outcome {numbers[f'{side}:outcome']:+.2f}, shaping {numbers[f'{side}:shaping']:+.2f}"
+
+
+def _kinds(numbers: dict[str, float], side: str) -> str:
+    own = {name.removeprefix(f"{side}:"): value for name, value in numbers.items() if name.startswith(f"{side}:")}
+    return "per game " + (", ".join(f"{kind} {count:.1f}" for kind, count in own.items()) or "-")
+
+
+# the probes run on each run's last evaluation trace, at their defaults, each with its words in the table
+ANSWERS = {"moved": _moved, "critic": _critic, "rewards": _rewards, "kinds": _kinds}
+DIAGNOSIS_PROBES = tuple(ANSWERS)
+
+
+def _refusals(d: RunDiagnosis) -> list[str]:
+    """Why probes didn't answer, each reason once with the probes it stopped."""
+    byReason: defaultdict[str, list[str]] = defaultdict(list)
+    for name, why in d.answers.refusals.items():
+        byReason[why].append(name)
+    return [f"    not probed ({', '.join(names)}): {why}" for why, names in byReason.items()]
 
 
 def _pair(pair: tuple[float, float] | None, form: str) -> str:
     return f"{pair[0]:{form}} -> {pair[1]:{form}}" if pair is not None else "-"
-
-
-def _kept(response: BestResponse) -> Path:
-    return Path(response.path or "").parent / DIAGNOSIS
-
-
-def _job(game: Game, registry: Registry, response: BestResponse, games: int) -> ProbeJob:
-    """A run's probe: its start and end networks, against the other side's
-    players of its generation's start mix (all of them, evenly, without one)."""
-    side: Side = game.side(response.side)
-    mix = registry.generations.startMix(response.generationId)
-    others = [registry.population.player(i) for i in mix]
-    weighted = [(p.spec, mix[p.id]) for p in others if p.side == side.opponent.value and mix[p.id] > 0]
-    if not weighted:
-        weighted = [(p.spec, 1.0) for p in registry.population.players(side.opponent)]
-    return ProbeJob(
-        side,
-        response.init,
-        response.path or "",
-        tuple(spec for spec, _ in weighted),
-        tuple(weight for _, weight in weighted),
-        games,
-        PROBE_SEEDS + 1_000 * response.id,
-    )

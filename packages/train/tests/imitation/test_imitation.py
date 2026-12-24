@@ -10,6 +10,7 @@ import torch
 from packages.train.tests.league.helpers import saveCheckpoint
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
+from whitechapel.core.returns import discountedReturns
 from whitechapel.toy.cell_feature import CellFeature
 from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_board import DISTANCES
@@ -18,7 +19,6 @@ from whitechapel.toy.toy_side import ToySide
 from whitechapel.train.imitate_config import ImitateConfig
 from whitechapel.train.imitation import imitate
 from whitechapel.train.imitation.demonstrations import Demonstrations
-from whitechapel.train.imitation.game_recorder import discountedReturns
 from whitechapel.train.imitation.holdout_score import HoldoutScore
 from whitechapel.train.imitation.imitation_result import ImitationResult
 from whitechapel.train.imitation.imitation_stage import ImitationStage

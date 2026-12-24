@@ -30,6 +30,7 @@ members = [
     "whitechapel-core",
     "whitechapel-env",
     "whitechapel-play",
+    "whitechapel-probes",
     "whitechapel-telemetry",
     "whitechapel-toy",
     "whitechapel-train",
@@ -3384,6 +3385,7 @@ dependencies = [
     { name = "pettingzoo" },
     { name = "pymitter" },
     { name = "whitechapel-core" },
+    { name = "whitechapel-telemetry" },
 ]
 
 [package.metadata]
@@ -3394,6 +3396,7 @@ requires-dist = [
     { name = "pettingzoo", specifier = ">=1.24" },
     { name = "pymitter", specifier = ">=1.0" },
     { name = "whitechapel-core", editable = "packages/core" },
+    { name = "whitechapel-telemetry", editable = "packages/telemetry" },
 ]
 
 [[package]]
@@ -3409,6 +3412,31 @@ dependencies = [
 requires-dist = [
     { name = "whitechapel-core", editable = "packages/core" },
     { name = "whitechapel-env", editable = "packages/env" },
+]
+
+[[package]]
+name = "whitechapel-probes"
+version = "0.1.0"
+source = { editable = "packages/probes" }
+dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "extra == 'group-11-whitechapel-gpu'" },
+    { name = "whitechapel-agents" },
+    { name = "whitechapel-core" },
+    { name = "whitechapel-telemetry" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "torch", specifier = ">=2.2" },
+    { name = "whitechapel-agents", editable = "packages/agents" },
+    { name = "whitechapel-core", editable = "packages/core" },
+    { name = "whitechapel-telemetry", editable = "packages/telemetry" },
 ]
 
 [[package]]
@@ -3467,6 +3495,7 @@ dependencies = [
     { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "extra == 'group-11-whitechapel-gpu'" },
     { name = "whitechapel-agents" },
     { name = "whitechapel-core" },
+    { name = "whitechapel-probes" },
     { name = "whitechapel-telemetry" },
 ]
 
@@ -3482,6 +3511,7 @@ requires-dist = [
     { name = "torch", specifier = ">=2.2" },
     { name = "whitechapel-agents", editable = "packages/agents" },
     { name = "whitechapel-core", editable = "packages/core" },
+    { name = "whitechapel-probes", editable = "packages/probes" },
     { name = "whitechapel-telemetry", editable = "packages/telemetry" },
 ]
 

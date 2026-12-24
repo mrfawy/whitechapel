@@ -2,6 +2,8 @@ import random
 from collections.abc import Sequence
 from typing import Any
 
+import numpy as np
+
 from whitechapel.agents import makePolicy
 from whitechapel.core.game import Game
 from whitechapel.core.policy import Policy
@@ -54,6 +56,9 @@ class PolicyMix:
 
     def topActions(self, env: Any, k: int, rng: random.Random) -> list[tuple[int, float | None]]:
         return self.current.topActions(env, k, rng)
+
+    def auxiliary(self, env: Any) -> dict[str, np.ndarray]:
+        return self.current.auxiliary(env)
 
     def __repr__(self) -> str:
         return f"{self.name}({self.side.value})"

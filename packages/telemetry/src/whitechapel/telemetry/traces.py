@@ -6,16 +6,19 @@ import argparse
 from pathlib import Path
 
 from whitechapel.telemetry.game_filter import GameFilter
-from whitechapel.telemetry.trace_files import baseOf, gamesFile, readTrace
+from whitechapel.telemetry.trace_files import readTrace, traceAt
 from whitechapel.telemetry.trace_listing import folderListing, gameListing, traceListing
 
 DESCRIPTION = """\
-What traces hold. A trace is the evaluation games of a run (doc/telemetry.md),
-kept minimal: each game's seed, episode, players and winner, and every
-decision's side and action, so that any game can be played again exactly. It
-is two Parquet files, <trace>.games.parquet and <trace>.decisions.parquet (a
-run's are training/checkpoints/<run>/traces/eval-<decisions>.*). The games of
-a trace are numbered from 0, in the order they finished within that trace."""
+What traces hold. A trace is played games (doc/telemetry.md), kept minimal:
+each game's seed, episode, players and winner, and every decision's side and
+action, so that any game can be played again exactly. It is two Parquet
+files, <trace>.games.parquet and <trace>.decisions.parquet: a run's
+evaluations (training/checkpoints/<run>/traces/eval-<decisions>.*, an
+imitate run's teacher's traces/teacher.*), a league's matches
+(training/leagues/<name>/traces/matches-<generation>.*) and the games played
+or watched on the board (training/play/traces/<YYYYMMDD-HHMMSS>.*). The games
+of a trace are numbered from 0, in the order they finished within that trace."""
 
 EXAMPLES = """\
 examples:
@@ -52,9 +55,7 @@ def listing(path: Path, game: int | None, games: GameFilter) -> list[str]:
         if game is not None or games.filters:
             raise ValueError(f"{path} is a folder: --game, --winner and --player are for a trace")
         return folderListing(path)
-    base = baseOf(path)
-    if not path.exists() and not gamesFile(base).exists():
-        raise ValueError(f"there is no folder or trace at {path}")
+    base = traceAt(path)
     trace = readTrace(base)
     if game is None:
         return traceListing(trace, games)

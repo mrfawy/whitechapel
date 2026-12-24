@@ -33,7 +33,7 @@ def addOptions(parser: argparse.ArgumentParser, config: type, *, prefix: str = "
     hints = get_type_hints(config)
     for f in optionFields(config):
         parser.add_argument(
-            "--" + "-".join(part for part in (prefix, _kebab(f.name)) if part),
+            "--" + "-".join(part for part in (prefix, kebab(f.name)) if part),
             dest=_dest(prefix, f.name),
             help=f.metadata[HELP].format(**names) if names else f.metadata[HELP],
             **_valueArguments(hints[f.name], _default(f)),
@@ -101,7 +101,7 @@ def _withoutNone(annotation: Any) -> Any:
     return annotation
 
 
-def _kebab(name: str) -> str:
+def kebab(name: str) -> str:
     """evalGames -> eval-games."""
     return re.sub(r"([A-Z])", r"-\1", name).lower()
 

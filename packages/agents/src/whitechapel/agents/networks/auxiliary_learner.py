@@ -23,10 +23,16 @@ def isAuxiliaryWeight(name: str) -> bool:
 class AuxiliaryLearner(Protocol):
     """An actor with auxiliary heads: obs -> (masked logits, state) as every actor,
     and the heads' loss on a batch of observations, whose privileged part holds
-    the truth. Playing never calls `auxiliaryLoss`."""
+    the truth. Playing never calls `auxiliaryLoss`; `auxiliaryPredictions` is
+    what the heads predict from the side's observation alone (a probe's question,
+    `Policy.auxiliary`)."""
 
     def __call__(self, obs: Any, state: Any | None = None, info: Any | None = None) -> Any: ...
 
     def parameters(self) -> Iterator[nn.Parameter]: ...
 
     def auxiliaryLoss(self, obs: Any) -> AuxiliaryLoss: ...
+
+    def auxiliaryPredictions(self, obs: Any) -> dict[str, Any]:
+        """Each target's distribution over its nodes (a (B, nodes) tensor), by its name."""
+        ...

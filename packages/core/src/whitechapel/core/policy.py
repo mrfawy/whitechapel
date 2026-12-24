@@ -1,6 +1,8 @@
 import random
 from typing import Any, Protocol
 
+import numpy as np
+
 from whitechapel.core.side import Side
 
 
@@ -37,4 +39,11 @@ class Policy(Protocol):
     def topActions(self, env: Any, k: int, rng: random.Random) -> list[tuple[int, float | None]]:
         """Up to `k` actions it would take, the likeliest first, each with its
         probability when the policy knows one (suggestions for a person)."""
+        ...
+
+    def auxiliary(self, env: Any) -> dict[str, np.ndarray]:
+        """What it predicts of the game's hidden facts at the position, by the
+        auxiliary target's name (`GraphSpec.auxiliary`): a distribution over the
+        target's nodes. Only a network with auxiliary heads predicts any
+        (doc/auxiliary-heads.md); {} for every other policy."""
         ...

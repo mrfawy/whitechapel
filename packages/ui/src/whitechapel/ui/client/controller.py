@@ -14,6 +14,7 @@ from whitechapel.ui.belief_view import BeliefView
 from whitechapel.ui.client.input_stage import InputStage
 from whitechapel.ui.client.key_bindings import KeyBindings
 from whitechapel.ui.client.panel_line import PanelLine
+from whitechapel.ui.client.play_recorder import PlayRecorder
 from whitechapel.ui.client.setup_draft import SetupDraft
 from whitechapel.ui.client.turn_input import TurnInput
 
@@ -30,7 +31,8 @@ class Controller:
     Undo takes back the last move (a night's setup whole) and Redo plays it
     again (`Session.undo`, `redo`), in every mode and once the game is over. A
     watched game pauses when a move is taken back; stepping or resuming plays
-    the moves taken back first, then the policies move again."""
+    the moves taken back first, then the policies move again. With a
+    `recorder`, each game is written as a trace when it ends (PlayRecorder)."""
 
     def __init__(
         self,
@@ -39,9 +41,11 @@ class Controller:
         *,
         delay: float,
         clock: Callable[[], float] = time.time,
+        recorder: PlayRecorder | None = None,
     ):
         self.makeSession, self.keys = makeSession, keys
         self.delay, self.clock = delay, clock  # seconds between a watched game's moves
+        self.recorder = recorder  # writes each game that ends as a trace (None: no recording)
         self.beliefView = BeliefView.off  # kept across games
         self.newGame()
 
@@ -180,13 +184,17 @@ class Controller:
         self.beliefView = self.beliefView.next()
 
     def tick(self) -> None:
-        """Each frame: draft the setup the game waits for, and step a watched game when its move is due."""
+        """Each frame: draft the setup the game waits for, step a watched game
+        when its move is due, and record a game that has just ended."""
         rules = self.session.setupRules()
         if rules is not None and self.draft is None:
             self.draft = SetupDraft(rules)
         if self.stage == InputStage.watching and not self.paused and self.clock() >= self.nextStep:
             self.stepWatch()
             self.nextStep = self.clock() + self.delay
+        recorded = self.recorder.ended(self.session) if self.recorder is not None else None
+        if recorded is not None:
+            self.messages = [PanelLine(f"Recorded: {recorded}", palette.DIM)]
 
     # ---------- helpers ----------
 

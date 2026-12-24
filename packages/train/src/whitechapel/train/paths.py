@@ -6,9 +6,9 @@ Read these as module attributes (`paths.TB_LOGS`), so a test can move them."""
 
 from pathlib import Path
 
-from whitechapel.agents.paths import ROOT
+from whitechapel.agents import paths as agentPaths
 
-TRAINING = ROOT / "training"
+TRAINING = agentPaths.TRAINING
 LOGS = TRAINING / "logs"  # console logs
 TB_LOGS = LOGS / "tb"  # TensorBoard: one folder per training run, one per league
 CHECKPOINTS = TRAINING / "checkpoints"  # one folder per training run by hand: best.pt, last.pt

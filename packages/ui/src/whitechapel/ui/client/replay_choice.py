@@ -46,3 +46,7 @@ class ReplayChoice:
             RecordedPolicy(Side.jack, self.trace, self.game), RecordedPolicy(Side.police, self.trace, self.game)
         )
         return Session(seating, self.game.seed, singleNight=self.singleNight)
+
+    def recorder(self, folder: Path) -> None:
+        """None: a replay is a game already traced, never recorded again."""
+        return

@@ -216,7 +216,7 @@ def look(game: Game, config: LeagueConfig, args: argparse.Namespace) -> None:
         elif args.best:
             print(export(registry, game.sides, config.deployFolder))
         elif args.diagnose:
-            report = runsReport(diagnose(game, registry, config.envs))
+            report = runsReport(diagnose(registry, config.envs))
             (config.reportFolder / "runs.txt").parent.mkdir(parents=True, exist_ok=True)
             (config.reportFolder / "runs.txt").write_text(report + "\n")
             print(report)

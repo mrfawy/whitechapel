@@ -9,6 +9,7 @@ from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.engine import Engine
 from whitechapel.env.fsm.game_end import GameEnd
+from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.turn_phase import TurnPhase
 from whitechapel.env.rl.encoding import Encoding
@@ -58,7 +59,11 @@ class Session:
 
     Every command played is recorded (`history`), so a move can be taken back
     (`undo`) and played again (`redo`): to correct a move mis-entered from the
-    board, or to step back and forth through a game to study it.
+    board, or to step back and forth through a game to study it. Each move is
+    also kept as a decision in the encoding's terms (`decisions`: the side and
+    its action id, as TurnView and the RL env number them), so a game the
+    engine played as the env plays (no mirrored seat) can be traced and
+    replayed through the env (the client's recording, doc/telemetry.md).
 
     The policies' decisions are logged (at INFO, the police's at DEBUG): a
     watched game's trace.
@@ -261,6 +266,8 @@ class Session:
         self.facts = GameFacts(self.game)
         self.log = EventLog(self.game)
         self.view = TurnView(self.game, Encoding(self.game.graphFacade))
+        # each move so far in the encoding's terms: the side and its action id (None with a mirrored seat)
+        self.decisions: list[tuple[Side, int | None]] = []
         self._suggestions: tuple[tuple[int, int], list[Suggestion]] | None = None  # (played, k), the suggestions
 
     def _logStart(self) -> None:
@@ -280,6 +287,16 @@ class Session:
         self._apply(copy.copy(command))
 
     def _apply(self, command: Command):
+        side = self.sideToMove  # None: a night's setup, no decision
+        if side is not None:
+            self.decisions.append((side, self._actionOf(command)))
         # a setup has no actor of its own (nobody is active before night 1's)
         self.game.fsm.processCmd(command, Actor(actorType=self.actor or ActorType.jack))
         self.history.append(command)
+
+    def _actionOf(self, command: Command) -> int | None:
+        """The command's action id among the side to move's legal ones (TurnView's);
+        None in a game with a mirrored seat (its moves are reported, not the encoding's)."""
+        if self.seating.mode != GameMode.simulated:
+            return None
+        return next((action for action, legal in self.view.legalCommands().items() if legal == command), None)

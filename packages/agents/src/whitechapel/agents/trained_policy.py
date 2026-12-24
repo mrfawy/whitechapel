@@ -7,6 +7,7 @@ import torch
 
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import batch
+from whitechapel.agents.networks.auxiliary_learner import AuxiliaryLearner
 from whitechapel.core.game import Game
 from whitechapel.core.metrics import WIN, rateKey
 from whitechapel.core.observation_keys import ACTION_MASK
@@ -61,6 +62,15 @@ class TrainedPolicy:
         legal = np.flatnonzero(observation[ACTION_MASK])
         best = sorted(legal, key=lambda action: -probs[action])[:k]
         return [(int(action), float(probs[action])) for action in best]
+
+    def auxiliary(self, env: Any) -> dict[str, np.ndarray]:
+        """What its auxiliary heads predict at the position, a distribution over
+        each target's nodes, by the target's name; {} for a network without heads."""
+        if not isinstance(self.actor, AuxiliaryLearner):
+            return {}
+        with torch.no_grad():
+            predicted = self.actor.auxiliaryPredictions(batch(env.observe(self.side)))
+        return {name: probabilities[0].double().numpy() for name, probabilities in predicted.items()}
 
     def act(self, env: Any, rng: random.Random) -> int:
         probs = self.probabilities(env)

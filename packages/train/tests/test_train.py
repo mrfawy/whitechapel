@@ -650,6 +650,19 @@ def test_an_imitate_run_copies_its_teacher_and_is_evaluated_after_each_round(tmp
     meta = Checkpoint.load(result.last).meta
     assert meta["rounds"] == 2 and meta["win_rate"] == result.lastRate and meta["config"] == config.record()
     assert makePolicy(ToySide.runner, str(result.best)).side == ToySide.runner
+    # as a PPO run: a checkpoint and (telemetry on) a trace per evaluation, its learner named by that checkpoint
+    folder = result.last.parent
+    for decisions, rate in result.curve:
+        checkpoint = folder / "evaluations" / f"{decisions}.pt"
+        assert Checkpoint.load(checkpoint).meta["win_rate"] == rate
+        trace = readTrace(folder / "traces" / f"eval-{decisions}")
+        assert len(trace.games) == 6 and sum(game.winner == "runner" for game in trace.games) == rate * 6
+        assert {game.players["runner"] for game in trace.games} == {str(checkpoint)}
+        assert {game.players["chaser"] for game in trace.games} == {"random"}
+    teacher = readTrace(folder / "traces" / "teacher")  # the teacher's games, on the evaluations' seeds
+    assert {game.players["runner"] for game in teacher.games} == {"greedy"}
+    assert [game.seed for game in teacher.games] == [game.seed for game in trace.games]
+    assert sum(game.winner == "runner" for game in teacher.games) == result.teacherRate * 6
 
 
 def test_an_imitate_run_copies_whole_games():

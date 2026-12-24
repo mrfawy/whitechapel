@@ -7,12 +7,14 @@ from whitechapel.core.side import Side
 class MatchJob:
     """An evaluation match to play: a player of the game's first side and one of
     its second, by spec (a bot name or a checkpoint path), `games` whole games
-    from seed `seed` on."""
+    from seed `seed` on; `traced`: its games recorded as a trace too
+    (doc/telemetry.md), which the match returns with its tally."""
 
     firstSpec: str
     secondSpec: str
     games: int
     seed: int
+    traced: bool = False
 
 
 def inOrder(side: Side, first: Side, mine: str, theirs: str) -> tuple[str, str]:

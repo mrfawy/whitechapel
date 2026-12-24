@@ -532,3 +532,26 @@ def test_a_session_without_a_seed_replays_from_the_seed_it_reports():
 
     first, moves = watched(None)
     assert watched(first.seed)[1] == moves
+
+
+def test_each_move_is_kept_as_its_side_and_the_encodings_action_id_and_undo_takes_it_back_too():
+    jack, police = POLICIES.make(Side.jack, "evasive"), POLICIES.make(Side.police, "heuristic")
+    session = Session(Seating.watch(jack, police), seed=3, singleNight=True)
+    played = []
+    for _ in range(6):
+        side, legal = present(session.sideToMove), session.view.legalCommands()
+        command = present(session.step())
+        played.append((side, next(action for action, c in legal.items() if c == command)))
+    assert session.decisions == played
+    session.undo()
+    assert session.decisions == played[:-1]
+    session.redo()
+    assert session.decisions == played
+
+
+def test_with_a_mirrored_seat_the_moves_have_no_action_id():
+    s = Session(Seating.assistPolice(bot(Side.police, "heuristic")))
+    s.setup(legalSetup(s))  # the setup is no decision
+    s.play(ReportJackMove(MoveKind.normal))
+    s.play(stayPut(s))
+    assert s.decisions == [(Side.jack, None), (Side.police, None)]  # reported at the board, not the encoding's

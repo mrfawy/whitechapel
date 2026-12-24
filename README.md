@@ -52,16 +52,18 @@ Commands read their settings from their package's `config/<command>.toml`, and `
 | [Imitation learning](doc/imitation-learning.md) | how a network copies a teacher, DAgger's rounds |
 | [Auxiliary heads](doc/auxiliary-heads.md) | networks that also learn what their side can't see |
 | [Reading a league](doc/diagnostics.md) | the measurements, the run diagnostics, and what they point to |
+| [Reading a run in TensorBoard](doc/tensorboard.md) | what each chart of a training run means, which to read first and which to leave alone |
 | [Telemetry](doc/telemetry.md) | the design for game traces (what every played game records) and probes built over them |
 | [When a side stops learning](doc/stalled-learning.md) | the candidate causes, ranked, and what was measured |
 | [Guidelines](doc/guidelines.md) | how code here is written: layout, naming, limits, tests, lint |
 
 ### Using the game or the trainer in another project
 The packages install on their own from this repository (uv's `git` sources with a `subdirectory`, e.g. `packages/env`); a package needs the `whitechapel-*` packages it depends on, from the same commit:
-- **the game alone:** `whitechapel-env` with `whitechapel-core`, no torch. `whitechapel.env.rl.env.WhitechapelEnv` is a PettingZoo AEC environment ([`packages/env/README.md`](packages/env/README.md)).
+- **the game alone:** `whitechapel-env` with `whitechapel-core` and `whitechapel-telemetry` (the probe framework its own probes plug into), no torch. `whitechapel.env.rl.env.WhitechapelEnv` is a PettingZoo AEC environment ([`packages/env/README.md`](packages/env/README.md)).
 - **the trainer on another game:** `whitechapel-train` trains any game that implements `whitechapel.core.game.Game` and registers it under the `whitechapel.games` entry points; a run config names it by that name (`game = "<name>"`). [How-to](doc/howto.md#add-a-game).
 - **the trained players:** `whitechapel-agents` loads a checkpoint as a policy of its game ([`packages/agents/README.md`](packages/agents/README.md)).
-- **games' traces:** `whitechapel-telemetry` with `whitechapel-core`, no torch: reads a run's evaluation traces and replays their games ([`packages/telemetry/README.md`](packages/telemetry/README.md)).
+- **games' traces:** `whitechapel-telemetry` with `whitechapel-core`, no torch: reads a run's evaluation traces and replays their games, and holds the probe framework ([`packages/telemetry/README.md`](packages/telemetry/README.md)).
+- **probes over traces:** `whitechapel-probes` with `whitechapel-agents`, `whitechapel-telemetry` and `whitechapel-core`: the `probe` command and the probes that ask networks ([`packages/probes/README.md`](packages/probes/README.md)).
 
 `make test-env` tests core, the game and telemetry the way another project gets them: alone, without torch, with the newest dependencies they allow (CI runs it on Python 3.11 to 3.13).
 

@@ -33,13 +33,21 @@ def replay(
     asked about a position; `rewards` are the settings it was played with
     (None: the game's defaults), which only its rewards depend on. ValueError
     for a trace of another game or another version of it."""
-    if (trace.game, trace.gameVersion) != (game.name, game.version):
+    checkVersion(game, trace)
+    reads = frozenset[str]().union(*(game.observationReads(side) for side in game.sides))
+    yield from replayIn(game.env(gameRow.episode, reads, rewards), trace, gameRow)
+
+
+def checkVersion(game: Game, trace: Trace) -> None:
+    """ValueError unless the trace is of `game` at its version: the one a
+    replay plays as it was played."""
+    if trace.game != game.name:
+        raise ValueError(f"trace {trace.name} is of {trace.game}, not {game.name}")
+    if trace.gameVersion != game.version:
         raise ValueError(
             f"trace {trace.name} is of {trace.game} version {trace.gameVersion}, which no longer plays the same: "
             f"{game.name} is at version {game.version}"
         )
-    reads = frozenset[str]().union(*(game.observationReads(side) for side in game.sides))
-    yield from replayIn(game.env(gameRow.episode, reads, rewards), trace, gameRow)
 
 
 def replayIn(env: EnvT, trace: Trace, gameRow: GameRow) -> Iterator[EnvT]:

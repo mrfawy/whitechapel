@@ -8,6 +8,7 @@ dependencies = [
     "whitechapel-core",
     "whitechapel-env",
     "whitechapel-play",
+    "whitechapel-telemetry",
     "pygame>=2.5",
 ]
 
@@ -23,3 +24,4 @@ whitechapel-agents = { workspace = true }
 whitechapel-core = { workspace = true }
 whitechapel-env = { workspace = true }
 whitechapel-play = { workspace = true }
+whitechapel-telemetry = { workspace = true }

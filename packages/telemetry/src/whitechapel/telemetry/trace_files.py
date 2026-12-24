@@ -5,6 +5,7 @@ version (`Game.version`, which a replay checks), and the version of the
 trace's own format (FORMAT_VERSION), so a reader knows the files it can read
 (doc/guidelines.md, "Saved data")."""
 
+import re
 from dataclasses import asdict
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from whitechapel.telemetry.decision_row import DecisionRow
 from whitechapel.telemetry.game_row import GameRow
 from whitechapel.telemetry.trace import Trace
 from whitechapel.telemetry.trace_columns import rowsOf, schemaOf
+from whitechapel.telemetry.trace_summary import TraceSummary
 
 FORMAT_VERSION = 1  # the trace files' columns and metadata: raised when they change
 GAMES, DECISIONS = ".games.parquet", ".decisions.parquet"  # a trace's two files, after its base name
@@ -32,6 +34,25 @@ def decisionsFile(base: Path) -> Path:
     return base.with_name(base.name + DECISIONS)
 
 
+def baseOf(path: Path) -> Path:
+    """The trace's base path from either of its files, or from the base itself."""
+    for suffix in (GAMES, DECISIONS):
+        if path.name.endswith(suffix):
+            return path.with_name(path.name.removesuffix(suffix))
+    return path
+
+
+def traceBases(folder: Path) -> list[Path]:
+    """The base paths of the traces anywhere below `folder`, sorted with numbers in
+    order (eval-512 before eval-1024)."""
+    return sorted((baseOf(games) for games in folder.rglob("*" + GAMES)), key=_inNumberOrder)
+
+
+def _inNumberOrder(path: Path) -> list[tuple[int, str]]:
+    """A path's sort key: its text split into runs of digits (compared as numbers) and the rest."""
+    return [(int(part), "") if part.isdigit() else (0, part) for part in re.split(r"(\d+)", str(path))]
+
+
 def writeTrace(trace: Trace, base: Path) -> None:
     """The trace's two files (its folder made if need be)."""
     base.parent.mkdir(parents=True, exist_ok=True)
@@ -42,11 +63,10 @@ def writeTrace(trace: Trace, base: Path) -> None:
 
 def readTrace(base: Path) -> Trace:
     """The trace the two files at `base` hold; ValueError for files that aren't
-    a trace's, or are of another format version than this code's."""
+    a trace's (or missing), or are of another format version than this code's."""
+    _checkFiles(base)
     games, decisions = pq.read_table(gamesFile(base)), pq.read_table(decisionsFile(base))
-    metadata = _metadata(games, gamesFile(base))
-    if _metadata(decisions, decisionsFile(base)) != metadata:
-        raise ValueError(f"{gamesFile(base)} and {decisionsFile(base)} are of different traces")
+    metadata = _traceMetadata(base, games.schema, decisions.schema)
     return Trace(
         metadata[TRACE],
         metadata[GAME],
@@ -56,14 +76,39 @@ def readTrace(base: Path) -> Trace:
     )
 
 
+def readSummary(base: Path) -> TraceSummary:
+    """What the two files at `base` hold, without reading the decisions (only
+    their count): `readTrace`'s checks, for a listing of many traces."""
+    _checkFiles(base)
+    games = pq.read_table(gamesFile(base))
+    metadata = _traceMetadata(base, games.schema, pq.read_schema(decisionsFile(base)))
+    decisions = pq.read_metadata(decisionsFile(base)).num_rows
+    return TraceSummary(metadata[TRACE], metadata[GAME], int(metadata[GAME_VERSION]), rowsOf(GameRow, games), decisions)
+
+
 def _write(rowClass: type, rows: list, metadata: dict[str, str], file: Path) -> None:
     table = pa.Table.from_pylist([asdict(row) for row in rows], schema=schemaOf(rowClass, metadata))
     pq.write_table(table, file)
 
 
-def _metadata(table: pa.Table, file: Path) -> dict[str, str]:
+def _checkFiles(base: Path) -> None:
+    """ValueError unless both of the trace's files are there."""
+    for file in (gamesFile(base), decisionsFile(base)):
+        if not file.is_file():
+            raise ValueError(f"{base} is not a trace: there is no {file}")
+
+
+def _traceMetadata(base: Path, games: pa.Schema, decisions: pa.Schema) -> dict[str, str]:
+    """The trace's metadata, the same in both its files."""
+    metadata = _metadata(games, gamesFile(base))
+    if _metadata(decisions, decisionsFile(base)) != metadata:
+        raise ValueError(f"{gamesFile(base)} and {decisionsFile(base)} are of different traces")
+    return metadata
+
+
+def _metadata(schema: pa.Schema, file: Path) -> dict[str, str]:
     """The trace's metadata in the file, checked: a trace's, of this code's format."""
-    metadata = {key.decode(): value.decode() for key, value in (table.schema.metadata or {}).items()}
+    metadata = {key.decode(): value.decode() for key, value in (schema.metadata or {}).items()}
     if FORMAT not in metadata:
         raise ValueError(f"{file} is not a trace's file: no {FORMAT} in its metadata")
     if int(metadata[FORMAT]) != FORMAT_VERSION:

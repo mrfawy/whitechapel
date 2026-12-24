@@ -19,7 +19,7 @@ UV := uv run --all-packages
 TRAIN := $(UV) python
 RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
 
-.PHONY: help setup sync test test-fast test-env lint format run-server run-client play \
+.PHONY: help setup sync test test-fast test-env lint format run-server run-client play traces replay \
 	tensorboard tensorboard-stop train league warmup warmup-tmux league-tmux league-attach league-stop league-diagnostics \
 	league-status league-report league-best select \
 	docker-up docker-server docker-train docker-run \
@@ -72,6 +72,14 @@ run-client: ## The React client, on port 3000
 
 play: ## Watch a game on the pygame board, or get suggestions at a physical board (packages/ui/config/play.toml)
 	$(TRAIN) -m whitechapel.ui.client --config packages/ui/config/play.toml $(ARGS)
+
+# a run's traces (doc/telemetry.md): what they hold, and a traced game on the board; GAME only when set
+traces: ## What traces hold: TRACE=<folder> a line per trace, TRACE=<trace> its games, GAME=<n> a game's decisions (no TRACE: the usage)
+	@$(UV) traces $(TRACE) $(if $(GAME),--game $(GAME)) $(ARGS)
+
+replay: ## Watch a traced game again on the board: TRACE=<trace> GAME=<n> (packages/ui/config/play.toml)
+	$(TRAIN) -m whitechapel.ui.client --config packages/ui/config/play.toml \
+		$(if $(TRACE),--replay $(TRACE),$(error make replay needs TRACE=<trace> GAME=<n>)) $(if $(GAME),--game $(GAME)) $(ARGS)
 
 tensorboard: ## Start TensorBoard in the background (port TB_PORT, 6006 unless set)
 	@$(TRAIN) -m whitechapel.train.tasks.tensorboard start

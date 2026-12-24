@@ -12,6 +12,7 @@ Short recipes. Run every command from the repository's root, and use `make help`
 ## Play a game
 
 - **The pygame board:** run `make play`. It reads `packages/ui/config/play.toml`: `mode = "watch"` (two policies play), `"police"` or `"jack"` (you play that side at a physical board and get suggestions). `jack` and `police` take a bot's name or a checkpoint `.pt`. For one game only: `make play ARGS="--jack training/leagues/fast4/deploy/jack.pt"`.
+- **A traced game, played again:** `make replay TRACE=<trace> GAME=<n>` ([below](#see-whats-in-a-trace-and-watch-a-game)).
 - **The web client:** run `make run-server` and `make run-client` (port 3000), or `make docker-up` for both at once.
 
 ## Train one run
@@ -82,6 +83,17 @@ Add `ARGS="--name <league>"` to act on another league than the file's. Setup, me
 - **TensorBoard:** `make tensorboard` (http://localhost:6006), or `make tunnel` for the training machine's. A run's `eval/win_rate` is its total rate, `eval/<opponent>/win_rate` each opponent's, and the `stopped` text says why it ended. To see a selection's runs side by side, filter the runs by its name. All tags are in [architecture](architecture.md#outputs-and-telemetry).
 - **A selection:** `training/selections/<name>/report.txt` and `curves.png`, as [Selectors](selectors.md#the-report) explains.
 - **A league:** `make league-status` (standings), `make league-report` (`report/summary.txt` and plots: still learning or stalling), `make league-diagnostics` (`report/runs.txt`: why runs don't learn). How to read them: [training manual](training-manual.md#6-checking-progress), section 6, and [Reading a league](diagnostics.md).
+
+## See what's in a trace and watch a game
+
+A PPO run with telemetry on (the default) traces every evaluation's games: `training/checkpoints/<run>/traces/eval-<decisions>.games.parquet` and `.decisions.parquet` ([telemetry](telemetry.md)).
+
+1. **The traces of a folder:** `make traces TRACE=training/checkpoints` prints a line per trace below it: its path, game and version, games, decisions and each side's wins.
+2. **A trace's games:** `make traces TRACE=training/checkpoints/<run>/traces/eval-49152` (the base path, or either of its files) prints who played it and a line per game: its number, seed, episode, each side's player, winner and decisions. `ARGS="--winner police"` or `ARGS="--player heuristic"` keeps some of them.
+3. **A game's moves:** add `GAME=<n>` for its row and every decision (step, side, action), and the command that opens it on the board.
+4. **Watch it:** `make replay TRACE=<trace> GAME=<n>` plays it again on the pygame board from its recorded seed and moves: pause, step, undo and redo, and the belief layer, as when watching a game. Without make: `uv run traces <path> [--game <n>]` and `uv run python -m whitechapel.ui.client --replay <trace> --game <n>`.
+
+A trace of another version of the game (`Game.version`) is refused: its games no longer play the same.
 
 ## Add a bot
 

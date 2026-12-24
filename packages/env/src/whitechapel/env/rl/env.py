@@ -25,7 +25,6 @@ Options:
                 and the shaping's belief terms are 0 (env/rl/shaping/terms.py).
 """
 
-import random
 from typing import Any
 
 import numpy as np
@@ -68,8 +67,6 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         self.belief = belief
         self.episode = episode
         self._view: TurnView | None = None  # the game in play and its reading, from the first reset on
-        # each game's seed when a reset gives none: drawn from the stream the last seeded reset started
-        self.seeds = random.Random()
         self.steps = 0
         board = GraphFacade()  # the spaces come from the board, the same in every game
         self.encoding = Encoding(board)
@@ -97,11 +94,8 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
 
     # ---------- the rules (TurnBasedEnv): the game FSM's ----------
 
-    def newGame(self, seed: int | None) -> None:
-        if seed is not None:
-            self.seeds.seed(seed)
-        gameSeed = seed if seed is not None else self.seeds.randrange(2**31)
-        self._view = TurnView(Engine(seed=gameSeed, belief=self.belief), self.encoding)
+    def newGame(self, seed: int) -> None:
+        self._view = TurnView(Engine(seed=seed, belief=self.belief), self.encoding)
         self.steps = 0
         self.nightEnded = False  # whether the last action ended a night with Jack home
 

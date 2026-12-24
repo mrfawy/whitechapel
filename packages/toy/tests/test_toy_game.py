@@ -149,3 +149,13 @@ def test_a_shaping_moves_reward_earlier_but_never_adds_any(shapers):
 def test_every_toy_action_is_a_move():
     env = GAME.env("full", frozenset())
     assert {GAME.actionKind(env, side, action) for side in ToySide for action in range(4)} == {"move"}
+
+
+def test_a_game_the_env_drew_the_seed_of_is_the_same_game_again_from_that_seed():
+    env = ToyEnv()
+    env.reset(seed=1)
+    env.reset()
+    drawn = (env.home, dict(env.positions))
+    again = ToyEnv()
+    again.reset(seed=env.gameSeed())
+    assert (again.home, again.positions) == drawn

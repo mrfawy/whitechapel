@@ -1,3 +1,4 @@
+import random
 from abc import ABC, abstractmethod
 from typing import Any, Generic, TypeVar
 
@@ -10,6 +11,7 @@ from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
 
 SideT = TypeVar("SideT", bound=Side)
+SEEDS = 2**31  # a game's seed is below this
 
 
 class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
@@ -30,6 +32,10 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
       game totals its outcome and its event rewards, whatever the potentials.
       Each part is also in the side's info ("outcome_reward", "event_reward",
       "shaping").
+    - Every game has a seed of its own (`gameSeed()`), so it can be played
+      again from it: the reset's seed, or when a reset gives none, the next of
+      the env's own stream of seeds, which the last seeded reset started. The
+      game sets itself up from its seed alone (`newGame`).
     - At the end every side's info holds EPISODE_END, the game's EpisodeEnd,
       and the game's own extras.
     - An illegal action raises ValueError: `apply` refuses it."""
@@ -43,12 +49,15 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         self.rewardSettings = rewardSettings
         self.lastPotential: dict[SideT, float] = {}  # each side's phi at its last decision
         self.stretchStart: dict[SideT, float] = {}  # each side's phi at its first decision of the stretch
+        # each game's seed when a reset gives none: drawn from the stream the last seeded reset started
+        self.seeds = random.Random()
+        self._gameSeed: int | None = None
 
     # ---------- what a game says ----------
 
     @abstractmethod
-    def newGame(self, seed: int | None) -> None:
-        """Set up a new game (seeded: the same seed, the same game)."""
+    def newGame(self, seed: int) -> None:
+        """Set up a new game from its seed alone: the same seed, the same game."""
 
     @abstractmethod
     def sideToMove(self) -> SideT:
@@ -81,7 +90,10 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
     # ---------- the PettingZoo API, written once ----------
 
     def reset(self, seed: int | None = None, options: dict | None = None) -> None:
-        self.newGame(seed)
+        if seed is not None:
+            self.seeds.seed(seed)
+        self._gameSeed = seed if seed is not None else self.seeds.randrange(SEEDS)
+        self.newGame(self._gameSeed)
         self.agents = list(self.possible_agents)
         self.rewards = dict.fromkeys(self.agents, 0.0)
         self._cumulative_rewards = dict.fromkeys(self.agents, 0.0)
@@ -138,6 +150,12 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         shaping adds up to zero, and no jump between stretches is paid. No by
         default: the whole game is one stretch."""
         return False
+
+    def gameSeed(self) -> int:
+        """The seed of the game in play: a reset with it plays the same game again."""
+        if self._gameSeed is None:
+            raise RuntimeError("no game yet: reset the env first")
+        return self._gameSeed
 
     def rewardSinceLastTurn(self, side: SideT) -> float:
         """The side's reward since its last decision (outcome and shaping)."""

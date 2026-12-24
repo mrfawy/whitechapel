@@ -4,7 +4,9 @@ frozen, collects, learns, and is evaluated against its eval opponents every
 `evalEvery` decisions of its budget (and once before it learns), until the
 budget is spent or its patience runs out: that many evaluations in a row
 without a gain beyond noise over the last gain (train/patience.py; 0: the whole
-budget). Its checkpoints: best.pt (the best evaluation) and last.pt."""
+budget). Its checkpoints: best.pt (the best evaluation), last.pt, and one
+per evaluation (evaluations/<decisions>.pt); with its telemetry on, each
+evaluation's games are traced too (traces/, doc/telemetry.md)."""
 
 import logging
 import time
@@ -16,6 +18,10 @@ from tianshou.utils import TensorboardLogger
 
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.train.envs import randomRate
+from whitechapel.train.evaluation_checkpoints import EvaluationCheckpoints
+from whitechapel.train.evaluation_listener import EvaluationListener
+from whitechapel.train.evaluation_log import EvaluationLog
+from whitechapel.train.evaluation_traces import EvaluationTraces
 from whitechapel.train.evaluation_tracker import EvaluationTracker
 from whitechapel.train.learner import Learner
 from whitechapel.train.patience import Patience
@@ -48,7 +54,8 @@ def run(request: TrainRequest) -> TrainResult:
         learner = Learner.build(resources, envs, request, network, start)
         outputs = RunOutputs.open(resources, request, network, runName(config, network, episode))
         evaluations = outputs.evaluations(baseline)
-        tracker = EvaluationTracker(learner.testEnvs, evaluations, Patience(config.schedule.patience))
+        listeners = _evaluationListeners(learner, outputs, evaluations)
+        tracker = EvaluationTracker(learner.testEnvs, evaluations, Patience(config.schedule.patience), listeners)
         bestRate = learner.algorithm.run_training(_trainerParams(learner, tracker, outputs)).best_score
         stopped = tracker.patience.stopReason(config.schedule.budget)
         outputs.recordStop(stopped)
@@ -76,6 +83,14 @@ def _baseline(envs: RunEnvs, config: TrainConfig) -> float:
         + ", ".join(opponent.label for opponent in config.evaluated)
     )
     return baseline
+
+
+def _evaluationListeners(learner: Learner, outputs: RunOutputs, log: EvaluationLog) -> list[EvaluationListener]:
+    """What each evaluation leaves besides its rates: its network's checkpoint, and its traces when telemetry is on."""
+    checkpoints = EvaluationCheckpoints(outputs, (learner.actor, learner.critic), log)
+    if not outputs.request.config.telemetry:
+        return [checkpoints]
+    return [checkpoints, EvaluationTraces(learner.testEnvs, outputs)]
 
 
 def _trainerParams(learner: Learner, tracker: EvaluationTracker, outputs: RunOutputs) -> OnPolicyTrainerParams:

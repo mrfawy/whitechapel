@@ -62,8 +62,9 @@ The packages install on their own from this repository (uv's `git` sources with 
 - **the game alone:** `whitechapel-env` with `whitechapel-core`, no torch. `whitechapel.env.rl.env.WhitechapelEnv` is a PettingZoo AEC environment ([`packages/env/README.md`](packages/env/README.md)).
 - **the trainer on another game:** `whitechapel-train` trains any game that implements `whitechapel.core.game.Game` and registers it under the `whitechapel.games` entry points; a run config names it by that name (`game = "<name>"`). [How-to](doc/howto.md#add-a-game).
 - **the trained players:** `whitechapel-agents` loads a checkpoint as a policy of its game ([`packages/agents/README.md`](packages/agents/README.md)).
+- **games' traces:** `whitechapel-telemetry` with `whitechapel-core`, no torch: reads a run's evaluation traces and replays their games ([`packages/telemetry/README.md`](packages/telemetry/README.md)).
 
-`make test-env` tests core and the game the way another project gets them: alone, without torch, with the newest dependencies they allow (CI runs it on Python 3.11 to 3.13).
+`make test-env` tests core, the game and telemetry the way another project gets them: alone, without torch, with the newest dependencies they allow (CI runs it on Python 3.11 to 3.13).
 
 ### Contributing
 Code follows [`doc/guidelines.md`](doc/guidelines.md). `make lint` and `make test` pass before every push.

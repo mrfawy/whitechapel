@@ -63,6 +63,10 @@ class TrainConfig:
         factory=freshSeed, helpText="the run's seed: its training and evaluation games (left out: a fresh one)"
     )
     fixedSeed: int | None = option(default=None, helpText="a pipeline check: replay this one game every episode")
+    telemetry: bool = option(
+        default=True,
+        helpText="trace every evaluation's games: traces/eval-<decisions>.{games,decisions}.parquet (doc/telemetry.md)",
+    )
     rewards: RewardSettings | None = None  # None: the game's defaults
     network: NetworkSpec | None = None  # a new network of this spec (None: NetworkSpec's defaults) ...
     start: str | None = None  # ... or this checkpoint's network and weights (its shape wins)

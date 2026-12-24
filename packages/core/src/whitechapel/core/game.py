@@ -22,6 +22,15 @@ class Game(Protocol):
     def name(self) -> str: ...
 
     @property
+    def version(self) -> int:
+        """The version of how the game plays out: raised by every change after
+        which the same seed and the same moves no longer make the same game (a
+        rule, a random draw, a set-up), the change that would need the game's
+        golden games recorded again (doc/guidelines.md). A game's trace keeps
+        it, and a replay refuses a trace of another version (telemetry/replay.py)."""
+        ...
+
+    @property
     def sides(self) -> tuple[Side, Side]:
         """Both sides; the first is the rows of the league's tables."""
         ...

@@ -15,6 +15,7 @@ from whitechapel.core.side import Side
 from whitechapel.train.env_settings import EnvSettings
 from whitechapel.train.policy_mix import PolicyMix
 from whitechapel.train.single_agent_env import SingleAgentEnv
+from whitechapel.train.traced_single_agent_env import TracedSingleAgentEnv
 
 EnvFactory = Callable[[], SingleAgentEnv]
 BASELINE_SEED = 10_000  # the random learner's games, apart from training's
@@ -23,6 +24,14 @@ BASELINE_SEED = 10_000  # the random learner's games, apart from training's
 def envFactory(game: Game, side: Side, opponent: PolicyMix, settings: EnvSettings) -> EnvFactory:
     """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
     return functools.partial(SingleAgentEnv, game, side, opponent, settings)
+
+
+def tracedEnvFactory(
+    game: Game, side: Side, opponent: PolicyMix, settings: EnvSettings, opponentSpecs: tuple[str, ...]
+) -> EnvFactory:
+    """`envFactory`'s env with its games traced (TracedSingleAgentEnv), the
+    opponent's players named by `opponentSpecs`, in the mix's order."""
+    return functools.partial(TracedSingleAgentEnv, game, side, opponent, settings, opponentSpecs)
 
 
 def vectorEnv(makeEnv: EnvFactory, n: int) -> SubprocVectorEnv:

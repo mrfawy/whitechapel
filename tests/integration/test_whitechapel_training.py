@@ -78,7 +78,7 @@ def test_the_repos_shaper_selection_runs_one_run_per_shaper_differing_in_its_sha
         "evasive",
     ]
     assert (baseline.evalGames, baseline.envs, baseline.episode) == (300, 3, "game")
-    assert baseline.schedule == PPOSchedule(budget=150_000, evalEvery=50_000)  # patience: its default
+    assert baseline.schedule == PPOSchedule(budget=300_000, evalEvery=50_000)  # patience: its default
     ppo = baseline.ppo
     assert (ppo.collectSteps, ppo.buffer, ppo.gaeLambda) == (8192, 8192, 0.99)
 

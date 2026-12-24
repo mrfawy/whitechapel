@@ -4,9 +4,46 @@ How to run the training: set up a league, start it on the training machine, foll
 
 Every command here runs from the repository's root: `make <task>`. `make help` lists them all.
 
-## 1. The pieces
+## How the training is organised
 
-A training goes through three stages, and each leaves a folder behind:
+**A cycle: try hypotheses cheaply, then invest in the league, and back when it stalls.**
+
+```
+   hypotheses ──► experiments: short, fixed-budget runs compared side by side
+        ▲               │  a set of settings that works
+        │               ▼
+   the league stalls ◄── the league: long training, generation after generation, with what worked
+```
+
+- **Experiments are a search over hypotheses:** a change (a shaper, a PPO setting, a network) is tried as a few short runs that differ in it alone, on the same budget, and compared. They are cheap, so many ideas can be tried.
+- **The league is the long investment**, made with the settings that held up: days of generations, a warm-up first.
+- **When the league stalls** (its verdicts level, its runs flat), training goes back to experiments: a few ideas tried cheaply, then the league again with what worked. The research loop automates this cycle ([the research loop, simply](research-loop.md); on its own branch for now).
+
+**The layers.** Each layer uses the one below it and adds its own rules; none repeats another's work.
+
+```
+ research loop   between generations, agents read the verdicts, run experiments, change a config
+ league          a warm-up (imitate runs), then generations of runs (ppo), matches, Nash mixes, pruning, picks
+ experiments     a hypothesis as runs that differ in one thing; network selection; showdown (evaluations only)
+ trainer         one run: one side, one run config, by its objective (ppo or imitate); evaluations; patience
+ matches         any players against each other, on chosen seeds, in worker processes
+ the game        rules, observations, rewards, through core's protocols (Whitechapel, Connect Four, the toy chase)
+```
+
+| Layer | What it adds | How to run it | Its doc |
+|---|---|---|---|
+| **trainer** | one run of one side: PPO (play the training opponents, learn, round after round) or imitation (copy a teacher in DAgger rounds); evaluated against its eval opponents; stops early only on no progress (patience) | `make train ARGS="--config <run config>"` | [Experiments](experiments.md), "The run config" |
+| **experiments** | a hypothesis as a folder of run configs that differ in one setting, run and compared by their curves | the configs under `packages/train/config/experiments/<name>/` | [Experiments](experiments.md) |
+| **network selection** | an experiment over network shapes: each candidate warmed up, trained the same budget, and played against the other side's candidates (a payoff matrix, Nash mixes) | `make network-select` | section 8 |
+| **showdown** | runs of evaluations only (no training): players against players on the same games | `make showdown` | section 7 |
+| **league** | many runs by its rules: the warm-up's imitate runs, then per generation the mains' and exploiters' ppo runs, matches between every player, the Nash mix, pruning, the deployment pick | `make league` (`make remote-league` on srv) | sections 1–6, [The league, step by step](league-step-by-step.md) |
+| **diagnostics, probes** | beside the stack: they read what any layer made (a run's movement and critic, a league's standings) | `make league-diagnostics`, the probes | [Reading a league](diagnostics.md) |
+
+A run is the one unit everything is made of: the league's warm-up and generations, an experiment, a selection's rounds are all runs of the trainer, filled with different values. A setting that wins an experiment copies into `league.toml` under the same name (`[police.ppo] learning-rate`, `[police.rewards] shaper`).
+
+## 1. The league's pieces
+
+A league goes through three stages, and each leaves a folder behind:
 
 ```
 warm-up  ──►  league  ──►  deployment picks

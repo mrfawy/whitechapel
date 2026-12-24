@@ -6,12 +6,12 @@ game = "whitechapel"
 side = "police"
 objective = "ppo"
 episode = "game"
-training-opponents = ["training/leagues/fast4/deploy/jack.pt"]
+training-opponents = ["training/leagues/fast4/deploy/jack.pt:1"]  # spec:weight
 eval-opponents = [
-    "training/leagues/fast4/deploy/jack.pt",
-    "training/leagues/fast3/deploy/jack.pt",
-    "training/leagues/fast1/deploy/jack.pt",
-    "evasive",
+    "training/leagues/fast4/deploy/jack.pt:1",
+    "training/leagues/fast3/deploy/jack.pt:1",
+    "training/leagues/fast1/deploy/jack.pt:1",
+    "evasive:1",
 ]
 eval-games = 300
 envs = 3

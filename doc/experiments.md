@@ -1,6 +1,6 @@
 # Experiments
 
-How a change to the learning is tried before a league is spent on it: change a config, run, compare. Why the learning works as it does is in [`rl-review.md`](rl-review.md); how to run a league is in the [training manual](training-manual.md).
+How a change to the learning is tried before a league is spent on it: change a config, run, compare. Experiments are the search side of the training cycle: short, fixed-budget runs over hypotheses, before the long league training, and again when a league stalls ([training manual](training-manual.md), "How the training is organised", has the cycle and the layers). Why the learning works as it does is in [`rl-review.md`](rl-review.md); how to run a league is in the [training manual](training-manual.md).
 
 ## What an experiment is
 
@@ -62,6 +62,18 @@ A run config has two layers in one file. Each key is a flag of `make train` with
 | `[<side>.imitate]`: `max-rounds` | 1 | the most rounds it copies in: 1 from the teacher's own games, more on the network's own (DAgger); a cap, the rounds stop sooner once one gains nothing beyond noise. How much a round records is the game's (`Game.warmUp`) |
 | `[<side>.auxiliary]`: `passes`, `learning-rate`, `weight`, `clone-weight` | the step's defaults | the auxiliary step, for an actor with auxiliary heads ([auxiliary heads](auxiliary-heads.md)) |
 | `[<side>.actor]`, `[<side>.critic]`: `net`, `layers`, `hidden`, `head-width`, `head-layers`, `auxiliary` | gnn, 3 layers, 64 wide; the critic the actor's | a new network's shape (every network family's shape options), when there is no `start` |
+
+**Opponents and their weights.** `training-opponents` and `eval-opponents` are lists of `spec` or `spec:weight`: a bot's name or a checkpoint's path, and its share of the games (normalised: 1 each is an even mix; left out, a weight is 1). Each game's opponent is drawn by weight. A weighted mix:
+
+```toml
+training-opponents = [
+    "training/leagues/fast4/runs/league-fast4-g2-league-exploiter-jack-vs-nash-mix-gnn2h128-game-init-20261217-124127/last.pt:0.63",
+    "training/leagues/fast4/runs/league-fast4-g5-league-exploiter-jack-vs-nash-mix-gnn2h128-game-init-20261221-081527/last.pt:0.18",
+    "evasive:0.19",
+]
+```
+
+The league fills exactly this for each of its runs, from its rules: each member of the role's mix (the opponents' Nash mix, a main's self-play and verification shares, an exploiter's target and curriculum) with its weight; the run's record keeps them.
 
 ## Reading the results
 

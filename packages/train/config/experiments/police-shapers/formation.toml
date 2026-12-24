@@ -1,6 +1,6 @@
-# Hypothesis: shaping by whether the formation can cut every way home ahead of Jack teaches the police to intercept him better than no shaping.
+# Hypothesis: shaping by how well the whole formation is placed to block Jack's way home or arrest him (police.formation) teaches the police better than today's pursuit shaping.
 # One run of the police-shapers experiment (doc/experiments.md): identical to the others but for police-shaper
-# (and none-seed1's seed). make train ARGS="--config packages/train/config/experiments/police-shapers/intercept.toml"
+# (and none-seed1's seed). make train ARGS="--config packages/train/config/experiments/police-shapers/formation.toml"
 
 game = "whitechapel"
 side = "police"
@@ -13,7 +13,7 @@ eval-opponents = [
     "training/leagues/fast1/deploy/jack.pt",
     "evasive",
 ]
-police-shaper = "intercept"
+police-shaper = "formation"
 decisions = 300_000
 full-budget = true
 epoch = 50_000
@@ -22,4 +22,4 @@ envs = 3
 collect-steps = 8192
 buffer = 8192
 gae-lambda = 0.99
-run-label = "police-shapers-intercept"
+run-label = "police-shapers-formation"

@@ -11,7 +11,7 @@ class Shaper(ABC):
     learning without changing which strategy is best or what a game totals.
 
     A subclass registers itself by side and name (shaper_registry.py:
-    `@SHAPERS.register(Side.police, "route")`), so a run's RewardConfig names
+    `@SHAPERS.register(Side.police, "formation")`), so a run's RewardConfig names
     it; it says its formula, made of the terms (terms.py), and its size, a
     constant with the reason for it beside it. A side's rewards are shaped by
     the one shaper its RewardConfig names."""

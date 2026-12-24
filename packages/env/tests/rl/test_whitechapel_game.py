@@ -85,9 +85,9 @@ def test_every_reward_setting_and_discount_is_an_option():
     assert optionFields(RewardConfig) == list(fields(RewardConfig)) and GAME.defaultRewards() == RewardConfig()
     parser = argparse.ArgumentParser()
     addOptions(parser, RewardConfig)
-    args = parser.parse_args(["--police-shaper", "route", "--gamma-police", "0.99"])
+    args = parser.parse_args(["--police-shaper", "formation", "--gamma-police", "0.99"])
     rewards = replace(GAME.defaultRewards(), **optionsOf(RewardConfig, args))
-    assert rewards == RewardConfig(policeShaper="route", gammaPolice=0.99) and rewards.gamma(Side.police) == 0.99
+    assert rewards == RewardConfig(policeShaper="formation", gammaPolice=0.99) and rewards.gamma(Side.police) == 0.99
 
 
 def test_the_config_files_name_loads_the_game():

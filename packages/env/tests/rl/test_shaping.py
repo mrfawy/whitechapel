@@ -17,7 +17,7 @@ from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.observations.police_observation import PRIVILEGED_FIELDS
 from whitechapel.env.rl.potentials import Potentials
 from whitechapel.env.rl.reward_config import RewardConfig
-from whitechapel.env.rl.shaping import SHAPERS, JackHome, PolicePursuit, PoliceRoute, terms
+from whitechapel.env.rl.shaping import SHAPERS, JackHome, PoliceFormation, PolicePursuit, terms
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whole_game import playWholeGame
 
@@ -139,15 +139,15 @@ def test_every_shapers_potential_is_its_scale_factor_times_its_formula(side, nam
 
 def test_each_side_has_its_shapers_by_name():
     assert SHAPERS.names(Side.jack) == ["home", "none"]
-    assert SHAPERS.names(Side.police) == ["block", "intercept", "none", "pursuit", "route"]
-    assert isinstance(SHAPERS.make(Side.police, "route"), PoliceRoute)
+    assert SHAPERS.names(Side.police) == ["formation", "none", "pursuit"]
+    assert isinstance(SHAPERS.make(Side.police, "formation"), PoliceFormation)
 
 
 def test_a_name_the_side_has_no_shaper_for_is_refused_naming_the_sides_shapers():
-    with pytest.raises(ValueError, match="no police shaper 'home'; the registered ones are block, intercept, none"):
+    with pytest.raises(ValueError, match="no police shaper 'home'; the registered ones are formation, none, pursuit"):
         SHAPERS.make(Side.police, "home")
-    with pytest.raises(ValueError, match="no jack shaper 'route'; the registered ones are home, none"):
-        RewardConfig(jackShaper="route")
+    with pytest.raises(ValueError, match="no jack shaper 'pursuit'; the registered ones are home, none"):
+        RewardConfig(jackShaper="pursuit")
 
 
 def test_by_default_jack_heads_home_and_the_police_pursue():
@@ -183,17 +183,11 @@ def test_without_the_belief_the_pursuit_is_its_distances_alone():
     assert PolicePursuit().potential(env.game) == pytest.approx(distances)
 
 
-def test_the_route_shaper_is_a_quarter_of_minus_the_distance_to_jacks_way_home():
-    env = WhitechapelEnv()
-    env.reset(seed=5)
-    assert PoliceRoute().potential(env.game) == pytest.approx(-0.25 * terms.officerDistanceToRoute(env.game))
-
-
 def test_a_sides_potential_is_its_own_shapers():
-    env = WhitechapelEnv(rewardConfig=RewardConfig(policeShaper="route"))
+    env = WhitechapelEnv(rewardConfig=RewardConfig(policeShaper="formation"))
     env.reset(seed=3)
     assert env.potentials(Side.jack, env.game) == JackHome().potential(env.game)
-    assert env.potentials(Side.police, env.game) == PoliceRoute().potential(env.game)
+    assert env.potentials(Side.police, env.game) == PoliceFormation().potential(env.game)
 
 
 def test_no_shaping_pays_nothing():
@@ -207,8 +201,8 @@ def test_no_shaping_pays_nothing():
     assert len(paid) > 50 and not any(paid)
 
 
-def test_the_route_shaping_adds_up_to_zero_over_a_game(graphFacade):  # R5
-    env = WhitechapelEnv(rewardConfig=RewardConfig(nightOutcome=0, policeShaper="route"))
+def test_a_single_police_shaper_adds_up_to_zero_over_a_game(graphFacade):  # R5
+    env = WhitechapelEnv(rewardConfig=RewardConfig(nightOutcome=0, policeShaper="formation"))
     total = playRandomly(env, seed=7)
     assert abs(total[Side.police]) == pytest.approx(1.0, abs=1e-9)  # the outcome alone
     assert total[Side.jack] == pytest.approx(-total[Side.police], abs=1e-9)

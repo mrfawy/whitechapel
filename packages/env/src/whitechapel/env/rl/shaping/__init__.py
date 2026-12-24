@@ -5,10 +5,8 @@ Importing this package registers them all: the env package names it in the
 
 from whitechapel.env.rl.shaping.jack_home import JackHome
 from whitechapel.env.rl.shaping.no_shaping import NoShaping
-from whitechapel.env.rl.shaping.police_block import PoliceBlock
-from whitechapel.env.rl.shaping.police_intercept import PoliceIntercept
+from whitechapel.env.rl.shaping.police_formation import PoliceFormation
 from whitechapel.env.rl.shaping.police_pursuit import PolicePursuit
-from whitechapel.env.rl.shaping.police_route import PoliceRoute
 from whitechapel.env.rl.shaping.shaper import Shaper
 from whitechapel.env.rl.shaping.shaper_registry import SHAPERS
 
@@ -16,9 +14,7 @@ __all__ = [
     "SHAPERS",
     "JackHome",
     "NoShaping",
-    "PoliceBlock",
-    "PoliceIntercept",
+    "PoliceFormation",
     "PolicePursuit",
-    "PoliceRoute",
     "Shaper",
 ]

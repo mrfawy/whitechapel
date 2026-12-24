@@ -13,7 +13,7 @@ class JackRoutes:
     crossing; an alley is one space and a coach two (both legs), each ignoring
     the police and spending a token; only a normal move onto the hideout gets
     him home (G6). For the police's formation terms (terms.py: `blocked`,
-    `interception`)."""
+    `arrestCoverage`)."""
 
     def __init__(self, board: Board):
         self.board = board
@@ -47,6 +47,11 @@ class JackRoutes:
             for to, c, a, spaces in self._moves(spot, held, coach, alley):
                 _push(queue, best, (to, c, a), cost + spaces)
         return arrival
+
+    def nextSpots(self, start: int, held: frozenset[str], tokens) -> set[int]:
+        """Where Jack can be after his next turn: a normal move, or an alley or a whole coach ride his tokens allow."""
+        coach = tokens.coach if tokens.canTakeCoach else 0
+        return {to for to, _, _, _ in self._moves(start, held, coach, tokens.alley)}
 
     def _moves(self, spot: int, held: frozenset[str], coach: int, alley: int):
         """(where to, coach tokens left, alley tokens left, track spaces) for each move from `spot`."""

@@ -12,7 +12,7 @@ An experiment is **a hypothesis as a few run configs that differ in one thing**:
 - **Files:** `packages/train/config/experiments/<experiment>/<run>.toml`, each with a comment line saying the hypothesis it tests.
 
 ```
-make train ARGS="--config packages/train/config/experiments/police-shapers/route.toml"
+make train ARGS="--config packages/train/config/experiments/police-shapers/pursuit.toml"
 ```
 
 `make train` reads `packages/train/config/train.toml` unless `--config` names another file; a flag typed after it wins over the file. A run takes the machine's memory as a league's run of the same side and workers does (the [training manual](training-manual.md), section 3).
@@ -65,14 +65,13 @@ Its potential may read what the side can't see (Jack's true spot): a reward is n
 
 ## The first experiment: police shapers
 
-`packages/train/config/experiments/police-shapers/`: **does a formation shaper teach the police more than no shaping?** The police from fast4's base (`training/leagues/fast4/base/police.pt`) train 300,000 decisions of whole games against fast4's Jack pick, evaluated every 50,000 decisions on 300 games against fast4's, fast3's and fast1's Jack picks and the evasive bot (even weights), with the police's PPO settings of fast4 (8,192 decisions an update, λ 0.99).
+`packages/train/config/experiments/police-shapers/`: **does the formation shaper teach the police more than no shaping and more than today's `pursuit`?** The police from fast4's base (`training/leagues/fast4/base/police.pt`) train 300,000 decisions of whole games against fast4's Jack pick, evaluated every 50,000 decisions on 300 games against fast4's, fast3's and fast1's Jack picks and the evasive bot (even weights), with the police's PPO settings of fast4 (8,192 decisions an update, λ 0.99).
 
 | Run | `police-shaper` | Hypothesis |
 |---|---|---|
 | `none` | `none` | the baseline: the outcomes alone |
 | `none-seed1` | `none` | the baseline on seed 1: its gap to `none` is the noise |
-| `route` | `route` | the nearest officer's distance to Jack's way home, the term that best predicted a night's outcome, guides the police |
-| `block` | `block` | whether the formation has cut Jack off from home (P_block) teaches them to block him |
-| `intercept` | `intercept` | whether the formation can cut every way home ahead of him teaches them to intercept him |
+| `pursuit` | `pursuit` | today's shaping, the one the leagues train with: a new shaper must do better than it, not only better than none |
+| `formation` | `formation` | how well the whole formation is placed to block Jack's way home or arrest him teaches the police better than pursuit |
 
-The formation shapers' scales match the route shaper's movement: unscaled, the route's formula moves about 0.011 a police decision (~0.003 at its 0.25), P_block's about 0.005 (0.5) and the interception's about 0.014 (0.2), so each moves the police's rewards about 0.003 a decision. A shaper is worth a league only if it ends above both baseline seeds, by more than their gap, against the Jacks it didn't train against as well as fast4's.
+The formation shaper pulls as hard as `pursuit`, on average: its two terms are weighted so each pulls about equally (P_block moves about 0.005 a police decision, P_arrest about 0.043: 0.9 and 0.1), and its scale, 3.3, matches pursuit's movement (about 0.0133 a decision, against the formula's 0.0040; 100 games of fast4's generation 6 police against Jack's Nash mix). It moves less often (16% of police decisions, against pursuit's 43%), in larger steps: part of what the experiment tests.

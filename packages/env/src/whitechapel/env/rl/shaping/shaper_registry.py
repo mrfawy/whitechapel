@@ -2,10 +2,10 @@
 registers itself, once per side it shapes, and a run's RewardConfig names one
 per side (`jack-shaper`, `police-shaper`):
 
-    @SHAPERS.register(Side.police, "route")
-    class PoliceRoute(Shaper): ...
+    @SHAPERS.register(Side.police, "formation")
+    class PoliceFormation(Shaper): ...
 
-    shaper = SHAPERS.make(Side.police, "route")
+    shaper = SHAPERS.make(Side.police, "formation")
 
 The env package names the module that registers them in the
 "whitechapel.shapers" entry points (core/registry.py)."""

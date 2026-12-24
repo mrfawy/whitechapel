@@ -46,8 +46,8 @@ def test_the_police_shapers_experiments_runs_differ_in_their_shaper_alone():
         file = CONFIG / "experiments" / "police-shapers" / f"{name}.toml"
         return train.configOf(GAME, train.parseArgs(GAME, ["--config", str(file)]))
 
-    runs = {name: configOf(name) for name in ("none", "route", "block", "intercept", "none-seed1")}
-    shapers = {"none": "none", "route": "route", "block": "block", "intercept": "intercept", "none-seed1": "none"}
+    runs = {name: configOf(name) for name in ("none", "pursuit", "formation", "none-seed1")}
+    shapers = {"none": "none", "pursuit": "pursuit", "formation": "formation", "none-seed1": "none"}
     assert {name: run.rewards for name, run in runs.items()} == {
         name: RewardConfig(policeShaper=shaper) for name, shaper in shapers.items()
     }

@@ -4,8 +4,8 @@ true spot and hideout): a reward is never an input to the policy, and the
 police collect it by acting where their belief says Jack probably is.
 
 The distances are normalised by the board's longest path and capped at 1; the
-formation terms (`blocked`, `interception`) are between 0 and 1, ~1 when the
-police have Jack cut off."""
+formation terms (`blocked`, `arrestCoverage`) are between 0 and 1, ~1 when the
+police have Jack cut off or covered."""
 
 import math
 
@@ -84,22 +84,19 @@ def blocked(game: Engine) -> float:
     return _sigmoid(-(tokens.movesLeft - needed) / SLACK_SCALE)
 
 
-def interception(game: Engine) -> float:
-    """Can the formation cut every way home ahead of Jack? The spots on some way
-    home within his moves left that an officer can stand next to before he gets
-    there are the police's; sigmoid(-slack / SLACK_SCALE), the slack his moves
-    left minus the fewest he needs to get home avoiding them (JackRoutes), so a
-    detour around one well-placed officer counts against the formation
-    (doc/stalled-learning.md, "formation potentials")."""
+def arrestCoverage(game: Engine) -> float:
+    """P_arrest: the share of the spots Jack can move to next (normal moves past no
+    officer, and an alley or a coach while he has their tokens) that some officer
+    can reach, with one move, a crossing next to, from where it could arrest him
+    there (rulebook p. 16): 1 wherever he steps, an officer can be there."""
     board, facade = loadBoard(), game.trackingFacade
-    routes, jack, home, officers = JackRoutes(board), jackSpot(game), hideoutSpot(game), facade.policeLocations()
-    held, tokens = frozenset(o.id for o in officers), facade.tokens()
-    arrives = routes.earliestArrival(jack, held, tokens)
-    viable = arrives + board.spotDistances[:, home] <= tokens.movesLeft
-    policeTurns = np.min([np.ceil(board.crossingDistances[o.idx] / OFFICER_MOVE) for o in officers], axis=0)
-    police = frozenset(int(i) for i in np.flatnonzero(viable & (policeTurns <= arrives) & (arrives > 0)))
-    needed = routes.fewestMovesHome(jack, home, held, tokens, avoid=police)
-    return _sigmoid(-(tokens.movesLeft - needed) / SLACK_SCALE)
+    officers = facade.policeLocations()
+    held = frozenset(o.id for o in officers)
+    ahead = JackRoutes(board).nextSpots(jackSpot(game), held, facade.tokens())
+    if not ahead:
+        return 1.0
+    covered = [s for s in ahead if any(board.crossingDistances[o.idx, s] <= OFFICER_MOVE for o in officers)]
+    return len(covered) / len(ahead)
 
 
 def _officers(game: Engine) -> list[PoliceLocation]:

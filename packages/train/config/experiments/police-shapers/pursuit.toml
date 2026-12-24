@@ -1,6 +1,6 @@
-# Hypothesis: shaping by whether the whole formation has cut Jack off from home (P_block) teaches the police to block him better than no shaping.
+# Today's shaping: the police's pursuit shaper (officers closing in on Jack and on his way home, and their belief at his spot and hideout), the one the leagues train with, against which a new shaper must do better.
 # One run of the police-shapers experiment (doc/experiments.md): identical to the others but for police-shaper
-# (and none-seed1's seed). make train ARGS="--config packages/train/config/experiments/police-shapers/block.toml"
+# (and none-seed1's seed). make train ARGS="--config packages/train/config/experiments/police-shapers/pursuit.toml"
 
 game = "whitechapel"
 side = "police"
@@ -13,7 +13,7 @@ eval-opponents = [
     "training/leagues/fast1/deploy/jack.pt",
     "evasive",
 ]
-police-shaper = "block"
+police-shaper = "pursuit"
 decisions = 300_000
 full-budget = true
 epoch = 50_000
@@ -22,4 +22,4 @@ envs = 3
 collect-steps = 8192
 buffer = 8192
 gae-lambda = 0.99
-run-label = "police-shapers-block"
+run-label = "police-shapers-pursuit"

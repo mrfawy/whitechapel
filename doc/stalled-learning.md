@@ -95,7 +95,7 @@ A proposal: shape the police by what the officers achieve together rather than b
 | P_arrest (b), his next spots | 0.6% | 0.59 |
 | the route race (share, margin) | 1.7%, 2.5% | 0.60, 0.64 |
 | the nearest officer's distance to Jack (in `pursuit`) | 2.5% | 0.62 |
-| **the nearest officer's distance to his way home (in `pursuit`; the `route` shaper)** | **4.4%** | **0.68** |
+| **the nearest officer's distance to his way home (a term of `pursuit`)** | **4.4%** | **0.68** |
 | those two | 5.1% | 0.69 |
 | those two and the race | 5.5% | 0.70 |
 | all eight | 9.2% | 0.73 |
@@ -104,7 +104,7 @@ A proposal: shape the police by what the officers achieve together rather than b
 
 **How much each moves:** on the same decisions, the route term's formula moves about 0.011 a police decision, P_block's about 0.005 and the interception's (the race as a potential: the formation can cut every way home ahead of him) about 0.014.
 
-**Built as shapers, measured by training:** P_block is the `police.block` shaper (scale 0.5) and the interception `police.intercept` (0.2), each scaled to move the police's rewards as much as the `route` shaper at its 0.25 (about 0.003 a decision; rl-review section 4). Whether either teaches the police more than no shaping, or than the route alone, is the first experiment, `police-shapers` ([Experiments](experiments.md)): runs that differ in their police shaper alone, from fast4's base against fast4's Jack. Prediction is only half the question: a potential that predicts little may still guide the moves, and only training says.
+**Built as one shaper, measured by training:** blocking and arresting combine in `police.formation` (0.9 · P_block + 0.1 · P_arrest, each term pulling about equally, scaled 3.3 to pull as hard as `pursuit`); the interception potential, flat, isn't built. The training comparison against no shaping and `pursuit` is the experiment in [Experiments](experiments.md) (`packages/train/config/experiments/police-shapers/`).
 
 ## After the list: general methods over built-in knowledge
 

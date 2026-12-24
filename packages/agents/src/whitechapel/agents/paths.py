@@ -1,5 +1,6 @@
 """Where things are on disk, for the game's learning code: the root that run
-outputs and checkpoint specs are relative to, and checkpoint paths as the policies
+outputs and checkpoint specs are relative to, the folder everything training
+and play produce goes to (training/), and checkpoint paths as the policies
 take them and the league records them. The training runs' folders are in
 train/paths.py.
 
@@ -14,6 +15,8 @@ Read these as module attributes (`paths.ROOT`), so a test can move them."""
 from pathlib import Path
 
 ROOT = Path.cwd()
+TRAINING = ROOT / "training"  # what training and play produce (doc/training-manual.md, section 1)
+PLAY_TRACES = TRAINING / "play" / "traces"  # the games played or watched on the board (doc/telemetry.md)
 
 
 def checkpointPath(spec: str | Path) -> Path:

@@ -1,6 +1,6 @@
-"""How a network's policy differs from another's at one position: what a run's
-diagnostics (train/diagnostics/run_probe.py) and the `moved` probe
-(probes/moved.py) measure between a run's network and its start, the same way."""
+"""How a network's policy differs from another's at one position: what the
+`moved` probe (probes/moved.py, which a league's run diagnostics run)
+measures between a run's network and its start."""
 
 from typing import Any
 

@@ -76,7 +76,8 @@ def test_on_a_folder_a_trace_the_probe_cant_answer_is_said_and_the_others_run(tm
     lines = output(capsys, "moved", str(tmp_path))
     assert lines[1].split()[0] == "run/traces/eval-2"
     assert lines[-1] == "refused: bots/eval-0: trace eval-0 has no learner: " + (
-        "both sides have one player in every game, and both or neither are checkpoints"
+        "both sides have one player in every game, both or neither are checkpoints, "
+        "and neither is the trace's evaluation's network"
     )
 
 

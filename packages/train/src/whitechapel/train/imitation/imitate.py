@@ -12,7 +12,9 @@ the teacher's labels (cross-entropy over the legal moves), the critic the
 returns of the games played (the network's own, once it has played), so that
 the first PPO updates judge moves by a sensible value. After each round the
 network is evaluated against the run's eval opponents (imitation_run.py), and
-the teacher once on the same games.
+the teacher once on the same games; as a PPO run's, each evaluation's network
+is checkpointed (evaluations/<decisions>.pt) and, with telemetry on, its
+games traced (traces/eval-<decisions>, doc/telemetry.md).
 """
 
 import logging

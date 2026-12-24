@@ -70,7 +70,7 @@ run-server: ## The game server, on port 5000
 run-client: ## The React client, on port 3000
 	cd packages/web && npm run start
 
-play: ## Watch a game on the pygame board, or get suggestions at a physical board (packages/ui/config/play.toml)
+play: ## Watch a game on the pygame board, or get suggestions at a physical board (packages/ui/config/play.toml); a watched game ends as a trace in training/play/traces/ (ARGS=--no-record: not)
 	$(TRAIN) -m whitechapel.ui.client --config packages/ui/config/play.toml $(ARGS)
 
 # a run's traces (doc/telemetry.md): what they hold, and a traced game on the board; GAME only when set

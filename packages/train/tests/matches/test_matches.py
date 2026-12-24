@@ -1,10 +1,17 @@
 """Evaluation matches (matches.py) and the checkpoint paths the league records."""
 
+from dataclasses import replace
+
 import pytest
 
+from whitechapel.agents import paths as agentsPaths
+from whitechapel.agents.checkpoint import Checkpoint
+from whitechapel.agents.networks import NetworkSpec
 from whitechapel.agents.paths import ROOT, portable
 from whitechapel.core.metrics import WIN
 from whitechapel.core.policy_registry import POLICIES
+from whitechapel.core.testing.present import present
+from whitechapel.telemetry.replay import replay
 from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_game import CATCH
 from whitechapel.toy.toy_side import ToySide
@@ -50,7 +57,24 @@ def test_matches_in_worker_processes_give_the_same_results_as_one_by_one():
     assert parallel == oneByOne and set(parallel) == set(jobs)
     runner, chaser = POLICIES.make(ToySide.runner, "greedy"), POLICIES.make(ToySide.chaser, "random")
     expected = matches.play(GAME, runner, chaser, 2, 7)
-    assert oneByOne[jobs[0]] == expected
+    assert oneByOne[jobs[0]].tally == expected and oneByOne[jobs[0]].trace is None  # not traced
+
+
+def test_a_traced_match_plays_the_same_games_and_returns_them_as_a_trace_that_replays(tmp_path, monkeypatch):
+    monkeypatch.setattr(agentsPaths, "ROOT", tmp_path)
+    network = tmp_path / "training" / "chaser.pt"
+    Checkpoint.new(GAME, ToySide.chaser, NetworkSpec.of("mlp", hidden=8), {}).save(network)
+    job = MatchJob("greedy", str(network), games=3, seed=7)
+    untraced = matches.playJob(GAME, job)
+    traced = matches.playJob(GAME, replace(job, traced=True))
+    trace = present(traced.trace)
+    assert traced.tally == untraced.tally and len(trace.games) == 3
+    assert [game.seed for game in trace.games] == [7, 8, 9]
+    # the players as the job names them, a checkpoint relative to the root (so the trace replays on another machine)
+    assert all(game.players == {"runner": "greedy", "chaser": "training/chaser.pt"} for game in trace.games)
+    assert sum(game.winner == "runner" for game in trace.games) == traced.tally.winsOf(ToySide.runner)
+    for row in trace.games:
+        assert len(list(replay(GAME, trace, row))) == len(trace.decisionsOf(row))  # the same game, to its winner
 
 
 def test_a_probe_has_its_own_seeds():

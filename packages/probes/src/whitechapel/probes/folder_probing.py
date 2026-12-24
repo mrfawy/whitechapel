@@ -2,11 +2,10 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from whitechapel.probes.probe_listing import folderLines
-from whitechapel.probes.trace_context import TraceContext
+from whitechapel.probes.trace_answers import TraceAnswers
 from whitechapel.telemetry.probe import Probe
 from whitechapel.telemetry.probe_result import ProbeResult
-from whitechapel.telemetry.result_files import writeResult
-from whitechapel.telemetry.trace_files import readTrace, traceBases
+from whitechapel.telemetry.trace_files import traceBases
 
 
 class FolderProbing:
@@ -32,23 +31,11 @@ class FolderProbing:
 
     def _onTrace(self, base: Path) -> None:
         """Every probe on one trace, with one context: its players made once."""
-        try:
-            context = TraceContext.of(readTrace(base))
-        except ValueError as e:  # not a trace of a game at its version
-            for probe in self.probes:
-                self.refusals[probe.name].append(f"{base.relative_to(self.folder)}: {e}")
-            return
-        for probe in self.probes:
-            self._measure(probe, context, base)
-
-    def _measure(self, probe: Probe, context: TraceContext, base: Path) -> None:
-        try:
-            result = probe.measure(context)
-        except ValueError as e:  # a trace this probe can't answer: the others still run
-            self.refusals[probe.name].append(f"{base.relative_to(self.folder)}: {e}")
-            return
-        writeResult(result, base)
-        self.results[probe.name].append((base, result))
+        answers = TraceAnswers.measured(self.probes, base)
+        for name, result in answers.results.items():
+            self.results[name].append((base, result))
+        for name, why in answers.refusals.items():
+            self.refusals[name].append(f"{base.relative_to(self.folder)}: {why}")
 
 
 def apart(blocks: Sequence[list[str]]) -> list[str]:

@@ -75,6 +75,11 @@ class LeagueConfig:
     progressPlots: bool = option(
         default=True, helpText="draw the progress plots every generation: in TensorBoard, and the report in report/"
     )
+    # the league's own matches; its training runs trace their evaluations by TrainConfig's default
+    telemetry: bool = option(
+        default=TrainConfig.telemetry,
+        helpText="trace the league's matches: traces/matches-<generation>.{games,decisions}.parquet (doc/telemetry.md)",
+    )
 
     def side(self, side: Side) -> LeagueSide:
         """The side's table (none given: the defaults)."""
@@ -88,7 +93,7 @@ class LeagueConfig:
     @property
     def folder(self) -> Path:
         """Where everything the league uses and makes lives: its registry,
-        base/, imports/, runs/, report/ and deploy/ (so a league is one folder)."""
+        base/, imports/, runs/, traces/, report/ and deploy/ (so a league is one folder)."""
         return self.location if self.location is not None else paths.LEAGUES / self.name
 
     def basePath(self, side: Side) -> Path:
@@ -109,6 +114,11 @@ class LeagueConfig:
     def reportFolder(self) -> Path:
         """Its report, rewritten every generation: the progress plots, summary.txt."""
         return self.folder / "report"
+
+    @property
+    def tracesFolder(self) -> Path:
+        """Its matches' traces, one per generation (matches-<generation>; the bootstrap's matches-0)."""
+        return self.folder / "traces"
 
     @property
     def deployFolder(self) -> Path:

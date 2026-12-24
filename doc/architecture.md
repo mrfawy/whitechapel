@@ -15,7 +15,7 @@ A uv workspace, one package per job under `packages/<name>/`, all in the `whitec
   ─────────────────────────              ────────────────────────
   train ───► agents ───► core ◄───────────── env ◄── play ◄── api ◄╌╌ web (socket events)
     │          ▲          ▲  ▲                │       ▲
-    │  probes ─┘          │  └─ toy           │       ui ──► agents (loads checkpoints), telemetry (replays traces)
+    ├► probes ─┘          │  └─ toy           │       ui ──► agents (loads checkpoints), telemetry (records and replays traces)
     │     │               │                   │
     └─────┴──► telemetry ─┘ ◄─────────────────┘ (its probes plug into telemetry's framework)
 ```
@@ -27,12 +27,12 @@ An arrow points to what a package imports; the table lists every dependency. Eac
 | `core` | the protocols the game, the networks and the trainer share; the registries; config options | nothing of ours |
 | `env` | Whitechapel: rules engine (a state machine), board, police belief, PettingZoo environment, bots, reward shapers, its own probes (`jack-spot`, `shaper-moves`) | `core`, `telemetry` |
 | `agents` | the networks (GNN, GAT, MLP), checkpoints, a checkpoint as a policy | `core` |
-| `train` | the trainer, matches, selections, the league, diagnostics | `agents`, `telemetry`, `core` |
+| `train` | the trainer, matches, selections, the league, diagnostics (on probes) | `agents`, `probes`, `telemetry`, `core` |
 | `telemetry` | games' traces (a row per game and per decision): the recorder around a game's env, the Parquet files, the replay, a side's recorded moves as a policy, the `traces` command ([telemetry](telemetry.md)); the probe framework, without torch: `Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol, the `[probes]` config section | `core` |
 | `probes` | the `probe` command and its context (checkpoints made into players), and the probes that know no game: `kinds`, `moved`, `agreement`, `rewards`, `critic` | `agents`, `telemetry`, `core` |
 | `toy` | a toy chase for the framework's tests | `core` |
 | `play` | play sessions: a game with a seat per side, which every client drives | `env`, `core` |
-| `ui` | the pygame board (`make play`; a traced game played again, `make replay`) | `play`, `env`, `agents`, `telemetry`, `core` |
+| `ui` | the pygame board (`make play`, each game it shows recorded as a trace; a traced game played again, `make replay`) | `play`, `env`, `agents`, `telemetry`, `core` |
 | `api` | the Flask-SocketIO game server for the web client | `play`, `env` |
 | `web` | the React client (npm, not in the uv workspace) | `api`, over sockets |
 
@@ -76,7 +76,7 @@ Today: `env` registers the game `whitechapel`, its bots (Jack: `random`, `shorte
 
 ### 2. Matches (`train/matches/`)
 
-Whole games between two policies on fixed seeds, one `MatchJob` each, played in worker processes (`train/workers.py`) and counted as a `Tally`. The league plays its evaluation matches this way, and an imitate run its evaluations. A PPO run evaluates in its own test environments instead (`train/evaluation_tracker.py`). Policies come from specs: a bot's name or a checkpoint `.pt` (`agents.makePolicy`).
+Whole games between two policies on fixed seeds, one `MatchJob` each, played in worker processes (`train/workers.py`), each a `PlayedMatch`: its games counted as a `Tally` and, for a job marked `traced`, its games as a trace (the worker wraps its env in telemetry's `Recorder`; the players are the job's specs, checkpoints relative to the root). The league plays its evaluation matches this way, and an imitate run its evaluations (`train/match_evaluation.py`), both traced when their telemetry is on. A PPO run evaluates in its own test environments instead (`train/evaluation_tracker.py`). Policies come from specs: a bot's name or a checkpoint `.pt` (`agents.makePolicy`).
 
 ### 3. The trainer (`train/train.py`)
 
@@ -89,8 +89,8 @@ Whole games between two policies on fixed seeds, one `MatchJob` each, played in 
 
 - **Evaluations** (`train/evaluation_log.py`): each one plays `eval-games` against the eval opponents. It records the total rate and each opponent's apart.
 - **Patience** (`train/patience.py`): a PPO run stops once `patience` evaluations in a row show no gain beyond noise over the last gain. "Beyond noise" means two standard errors, everywhere (`train/estimate.py`).
-- **Checkpoints** (`agents/checkpoint.py`, the only reader and writer of `.pt` files): `best.pt` (the best evaluation), `last.pt` (the end) and, for a PPO run, `evaluations/<decisions>.pt` (each evaluation's network). Each holds the actor, the critic, their shapes and the run's record.
-- **Telemetry** (`telemetry` in the run config, on by default): a PPO run's evaluation envs are `TracedSingleAgentEnv`s (`train/traced_single_agent_env.py`), whose recorder keeps each game's seed, players, winner and moves; after each evaluation `train/evaluation_traces.py` writes them as `traces/eval-<decisions>.games.parquet` and `.decisions.parquet`. The tracker's listeners (`train/evaluation_listener.py`) save the evaluation checkpoint and the traces. Off, nothing is wrapped or written ([telemetry](telemetry.md)).
+- **Checkpoints** (`agents/checkpoint.py`, the only reader and writer of `.pt` files): `best.pt` (the best evaluation), `last.pt` (the end) and `evaluations/<decisions>.pt` (each evaluation's network; an imitate run's decisions are those it learned from). Each holds the actor, the critic, their shapes and the run's record, which holds every evaluation so far (`runEvaluations`, `train/run_outputs.py`).
+- **Telemetry** (`telemetry` in the run config, on by default): a PPO run's evaluation envs are `TracedSingleAgentEnv`s (`train/traced_single_agent_env.py`), whose recorder keeps each game's seed, players, winner and moves; after each evaluation `train/evaluation_traces.py` writes them as `traces/eval-<decisions>.games.parquet` and `.decisions.parquet`. The tracker's listeners (`train/evaluation_listener.py`) save the evaluation checkpoint and the traces. An imitate run's evaluation matches are traced jobs, written the same way (`train/imitation/imitation_run.py`), and its teacher's games as `traces/teacher`. Off, nothing is wrapped or written ([telemetry](telemetry.md)).
 - **Auxiliary heads:** when the actor has them, PPO becomes `PPOWithAuxiliary` (`train/ppo_with_auxiliary.py`), which adds a supervised step after each update ([Auxiliary heads](auxiliary-heads.md)).
 
 Selections and the league take the trainer as a parameter typed by the `Trainer` protocol (`train/trainer.py`): `train.run` by default, a fake in tests. Independent runs train side by side in worker processes (`train/parallel_runs.py`).
@@ -140,11 +140,12 @@ Everything a command writes goes under `training/` in the working directory (`tr
 
 | Layer | Folder | What is there |
 |---|---|---|
-| run by hand | `training/checkpoints/<run>/` | `best.pt`, `last.pt`, `evaluations/<decisions>.pt` (a PPO run's evaluations' networks), `traces/eval-<decisions>.games.parquet` and `.decisions.parquet` (their games, with telemetry on), `traces/probes/<probe>/eval-<decisions>.json` (a probe's result on a trace, when one is run: `make probe`); log `training/logs/train.log` |
+| run by hand | `training/checkpoints/<run>/` | `best.pt`, `last.pt`, `evaluations/<decisions>.pt` (its evaluations' networks), `traces/eval-<decisions>.games.parquet` and `.decisions.parquet` (their games, with telemetry on; an imitate run's teacher's, `traces/teacher.*`), `traces/probes/<probe>/eval-<decisions>.json` (a probe's result on a trace, when one is run: `make probe`, the league's diagnostics); log `training/logs/train.log` |
 | every run | `training/logs/tb/<run>/` | its TensorBoard curves (below) |
 | warm-up | `training/curricula/<name>/` | `<side>.pt` (the base network), `<side>.txt` (verdict), `runs/`, `warm-up.log` |
 | selection | `training/selections/<name>/` | `selection.json` (seed, kind, the values' labels), `preparations/<label>.json`, `candidates/<label>.json`, `runs/`, `report.txt`, `curves.png`, `selection.log` |
-| league | `training/leagues/<name>/` | `league.sqlite` (registry), `league.toml` (its config), `league.log`, `base/`, `imports/`, `runs/`, `report/` (`summary.txt`, plots, `runs.txt`), `deploy/` (`<side>.pt`, `pick.txt`) |
+| league | `training/leagues/<name>/` | `league.sqlite` (registry), `league.toml` (its config), `league.log`, `base/`, `imports/`, `runs/` (each run's folder, as above), `traces/matches-<generation>.*` (its matches, with telemetry on; the bootstrap's `matches-0`), `report/` (`summary.txt`, plots, `runs.txt`), `deploy/` (`<side>.pt`, `pick.txt`) |
+| the board | `training/play/traces/` | `<YYYYMMDD-HHMMSS>.games.parquet` and `.decisions.parquet`: each game played or watched in the pygame client, one trace per game (unless `--no-record`) |
 | league curves | `training/logs/tb/league-<name>/` | the league's TensorBoard curves |
 
 **TensorBoard tags.**
@@ -158,21 +159,31 @@ Everything a command writes goes under `training/` in the working directory (`tr
 | league | `train/league/league_curves.py` | `league/...`, `psro/...` (`nash_conv`, exploitability), `strength/<side>_main`, `main/<side>_rating`, `main/<side>_worst_case`, `train/<side>_<role>_rate`, `bots/...`, `yardstick/...`, `exploit/...`, images `progress/<plot>` |
 
 **Records a tool can read** (no TensorBoard needed):
-- **A run:** the `TrainResult` that `train.run` returns, and the meta of `last.pt` (run, decisions, rate, metric, opponent, start, the whole config, and for PPO why it stopped; each `evaluations/<decisions>.pt` has the same, but why it stopped), read through `agents/checkpoint.py`; a PPO run's evaluation traces, read with `telemetry/trace_files.py` (`readTrace`) and replayed with `telemetry/replay.py`; the probes' results beside them, read with `telemetry/result_files.py` (`readResult`), whose `numbers()` any reader can list or plot.
+- **A run:** the `TrainResult` that `train.run` returns, and the meta of `last.pt` (run, decisions, rate, metric, opponent, start, the whole config, every evaluation so far, and for PPO why it stopped; each `evaluations/<decisions>.pt` has the same, but why it stopped), read through `agents/checkpoint.py`; its evaluation traces, read with `telemetry/trace_files.py` (`readTrace`) and replayed with `telemetry/replay.py`; the probes' results beside them, read with `telemetry/result_files.py` (`readResult`), whose `numbers()` any reader can list or plot.
 - **A selection:** `selection.json`, `candidates/*.json` (`CandidateResult`: run, last checkpoint, why it stopped, minutes, every evaluation per opponent, its preparation), `preparations/*.json`, `report.txt`.
-- **A league:** `league.sqlite` (players, matches, benchmarks, generations, runs and verdicts; `train/league/models/`), `report/summary.txt`, `deploy/pick.txt`.
+- **A league:** `league.sqlite` (players, matches, benchmarks, generations, runs and verdicts; `train/league/models/`), `report/summary.txt`, `deploy/pick.txt`, its matches' traces (`traces/`).
 
 ### Where telemetry and probes attach
 
-**What exists today:**
-- **Probes** (`make probe`, [telemetry](telemetry.md#probes)): questions over traced games, run by hand, apart from training. The framework is `telemetry`'s (no torch): `Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol (the trace, the game, the replay, `player(side, spec)`), the `[probes]` config section. `probes` holds the command, its context (`agents.makePolicy` for players) and the game-agnostic probes; a game's own probes are in its package (Whitechapel's `jack-spot` and `shaper-moves`, `env/rl/probes/`), asking networks only through `Policy` (`auxiliary(env)` for a network's auxiliary heads).
-- **Run diagnostics** (`train/diagnostics/`): `probe(game, ProbeJob)` replays a run's end network next to its start network and returns a `PolicyProbe` (how far the policy moved, entropy, decision kinds, outcome and shaping per game, how much the critic explains). `TrainingCurves` reads a run's TensorBoard folder (entropy, critic loss, returns, evaluations, early against late).
-- **League diagnostics** (`train/league/diagnostics.py`, `make league-diagnostics`): runs those probes on every finished league run, keeps `diagnosis.json` beside its checkpoints, writes `report/runs.txt`. [Reading a league](diagnostics.md).
+**Traces** ([telemetry](telemetry.md)): the same minimal rows (a game's seed, episode, players and winner; each decision's side and action), the same recorder (`telemetry/recorder.py`) or the same rows, the same two Parquet files, for every game that is evaluated or shown:
+
+| Games | Traced by | Written to |
+|---|---|---|
+| a PPO run's evaluations | `TracedSingleAgentEnv` in its test envs, `train/evaluation_traces.py` | `<run>/traces/eval-<decisions>` |
+| an imitate run's evaluations, and its teacher's | traced `MatchJob`s (`train/match_evaluation.py`), `train/imitation/imitation_run.py` | `<run>/traces/eval-<decisions>`, `<run>/traces/teacher` |
+| a league's matches | traced `MatchJob`s, `train/league/match_traces.py` (written after every match) | `training/leagues/<name>/traces/matches-<generation>` |
+| the games on the board | `ui/client/play_recorder.py`, from the session's decisions (`Session.decisions`: TurnView's action ids) | `training/play/traces/<YYYYMMDD-HHMMSS>` |
+
+Each switch is a `telemetry` key: a run's (`TrainConfig`, on by default; a league's and a selection's runs take that default), the league's own for its matches (`LeagueConfig`, its default TrainConfig's), and the client's `--no-record`. Training games are not traced.
+
+**Probes** (`make probe`, [telemetry](telemetry.md#probes)): questions over traced games, apart from training: nothing in a run, a selector or a league's generations runs them. The framework is `telemetry`'s (no torch): `Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol (the trace, the game, the replay, `player(side, spec)`), the `[probes]` config section, the result files beside a trace (`telemetry/result_files.py`). `probes` holds the command, its context (`agents.makePolicy` for players), `TraceAnswers` (probes on one trace, their results kept) and the game-agnostic probes; a game's own probes are in its package (Whitechapel's `jack-spot` and `shaper-moves`, `env/rl/probes/`), asking networks only through `Policy` (`auxiliary(env)` for a network's auxiliary heads). [How to add one](howto.md#add-a-probe).
+
+**The league's run diagnostics** (`train/league/diagnostics.py`, `make league-diagnostics`): for every finished league run, the probes `moved`, `critic`, `rewards` and `kinds` on its last evaluation's trace (their results kept beside it, so a run is probed once), and its `TrainingCurves` (`train/diagnostics/training_curves.py`: entropy, critic loss and training returns from TensorBoard, which only training writes them to; the first and last evaluation from the run's own record); the table is `report/runs.txt`. [Reading a league](diagnostics.md).
 
 **The seams a telemetry or probing layer would use:**
 - **The `Trainer` protocol:** every run goes through `train.run`, and selections (`Selector(trainer=...)`) and the league (`LeagueWorkers.trainer`) take it as a parameter, so a wrapper passed there sees each `TrainRequest` and its `TrainResult`. The warm-up (`train/curriculum/`) calls `train.run` directly.
 - **`ScalarWriter`** (`train/scalar_writer.py`), the protocol evaluations write their rates through; and the run's TensorBoard folder, named after the run.
-- **The checkpoints:** `best.pt` and `last.pt` of every run, and each evaluation's of a PPO run, with their meta.
-- **The traces:** a PPO run's evaluation games (`traces/`), replayed position by position (`telemetry/replay.py`). `ProbeJob` takes any start and end checkpoint pair, not only a league's.
+- **The checkpoints:** `best.pt`, `last.pt` and each evaluation's of every run, with their meta (the run's evaluations among it).
+- **The traces** above, replayed position by position (`telemetry/replay.py`); and the `MatchPlayer` protocol (`train/matches/match_player.py`), through which the league's matches pass with their traces.
 - **The records above:** the selection's JSON files and the league's registry, each written as a step finishes, so a reader can follow a run in progress.
 - **`Game.actionKind`** and `GraphSpec.auxiliary`: the game-side facts a probe can ask for without knowing the game.

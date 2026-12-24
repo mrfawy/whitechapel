@@ -17,6 +17,8 @@ On the training machine: `http://srv:6006`; here: `make tensorboard`. Filter run
 
 Tags ending in `/mean`, `/std`, `/min`, `/max` are those statistics over one round (or one evaluation). `smoothed_loss/...` is a running average of the losses, for a calmer curve; read the `/mean` ones.
 
+TensorBoard holds what a run measures while it trains. What is asked of its games afterwards (how far its policy moved, how much its critic explains, its decisions of each kind) comes from their traces instead ([telemetry](telemetry.md)): a league's run diagnostics read three of the charts below from here (`update/ent_loss/mean`, `update/vf_loss/mean`, `training/returns_stat/mean`, early against late) and the rest from probes on the run's last evaluation's games ([Reading a league](diagnostics.md)).
+
 ## Look at these first
 
 | Chart | What it is | Healthy | Warning |

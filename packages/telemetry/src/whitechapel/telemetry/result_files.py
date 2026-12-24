@@ -6,8 +6,10 @@ through `PROBES` by the probe's name the result carries."""
 import json
 from pathlib import Path
 
+from whitechapel.telemetry.probe import Probe
 from whitechapel.telemetry.probe_registry import PROBES, ProbeRegistry
 from whitechapel.telemetry.probe_result import ProbeResult
+from whitechapel.telemetry.probe_settings import plainSettings
 
 PROBES_FOLDER = "probes"  # in a trace's folder, the results of the probes run on its traces
 
@@ -36,3 +38,17 @@ def readResult(path: Path, *, probes: ProbeRegistry = PROBES) -> ProbeResult:
     if not isinstance(values, dict) or "probe" not in values:
         raise ValueError(f"{path} is not a probe's result: it names no probe")
     return probes.probe(values["probe"]).result.fromPlain(values)
+
+
+def keptResult(probe: Probe, base: Path) -> ProbeResult | None:
+    """The probe's result kept beside the trace at `base`, if one is and was
+    measured with the probe's settings (a probe run again with others answers
+    another question); None otherwise, or when the file is not one this code reads."""
+    path = resultPath(base, probe.name)
+    if not path.is_file():
+        return None
+    try:
+        result = readResult(path)
+    except ValueError:  # another form of the probe's result: measured again
+        return None
+    return result if result.settings == plainSettings(probe.settings) else None

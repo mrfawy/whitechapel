@@ -17,5 +17,4 @@ class EvaluationCheckpoints:
         return
 
     def afterEvaluation(self, decisions: int) -> None:
-        path = self.outputs.evaluationCheckpoint(decisions)
-        self.outputs.save(str(path.relative_to(self.outputs.folder)), self.networks, self.log)
+        self.outputs.saveEvaluation(decisions, self.networks, self.log)

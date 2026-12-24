@@ -34,3 +34,14 @@ def test_a_trace_where_both_sides_changed_players_has_no_learner(tmp_path):
     trace = recorded(tmp_path / "eval-0", [RANDOM_RUNNER, GREEDY_RUNNER, swapped])
     with pytest.raises(ValueError, match="trace eval-0 has no learner: no side has one player in every game"):
         Learner.of(trace, GAME)
+
+
+def test_when_both_sides_kept_one_network_the_learner_is_the_evaluations_own(tmp_path):
+    # a main exploiter's evaluation against the other side's main: the exploiter's network is the evaluation's
+    runner = network(tmp_path / "run" / "evaluations" / "512.pt", ToySide.runner)
+    chaser = network(tmp_path / "main" / "last.pt", ToySide.chaser)
+    trace = recorded(tmp_path / "eval-512", [{ToySide.runner: runner, ToySide.chaser: chaser}])
+    assert Learner.of(trace, GAME) == Learner(ToySide.runner, runner)
+    other = recorded(tmp_path / "eval-1024", [{ToySide.runner: runner, ToySide.chaser: chaser}])
+    with pytest.raises(ValueError, match="neither is the trace's evaluation's network"):
+        Learner.of(other, GAME)

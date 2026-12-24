@@ -36,13 +36,17 @@ class GenerationRecords(RecordSet):
 
     def open(self) -> Generation:
         """The unfinished generation (one a crash interrupted), or a new one."""
-        query = select(Generation).where(Generation.finished.is_(None)).order_by(Generation.id).limit(1)
-        generation = self.session.scalars(query).first()
+        generation = self.unfinished()
         if generation is None:
             generation = Generation()
             self.session.add(generation)
             self._commit()
         return generation
+
+    def unfinished(self) -> Generation | None:
+        """The generation under way (or one a crash interrupted), if any: `open` without making one."""
+        query = select(Generation).where(Generation.finished.is_(None)).order_by(Generation.id).limit(1)
+        return self.session.scalars(query).first()
 
     def finish(self, generationId: int, value: float) -> None:
         generation = self.session.get_one(Generation, generationId)

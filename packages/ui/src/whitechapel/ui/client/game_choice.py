@@ -1,10 +1,12 @@
 from dataclasses import dataclass
+from pathlib import Path
 
 from whitechapel.agents import makePolicy
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.play import Session
 from whitechapel.ui.client.client_mode import ClientMode
+from whitechapel.ui.client.play_recorder import PlayRecorder
 
 
 @dataclass(frozen=True)
@@ -36,3 +38,8 @@ class GameChoice:
         seating = self.mode.seating(jackPolicy, policePolicy)
         singleNight = self.singleNight and self.mode == ClientMode.watch
         return Session(seating, self.seed, singleNight=singleNight)
+
+    def recorder(self, folder: Path) -> PlayRecorder:
+        """What records its games in `folder`, each side's player by its spec."""
+        specs = {side: spec for side, spec in ((Side.jack, self.jack), (Side.police, self.police)) if spec}
+        return PlayRecorder(specs, folder)

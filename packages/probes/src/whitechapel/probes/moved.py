@@ -21,8 +21,8 @@ class Moved(Probe):
     The learner is the trace's (probes/learner.py), a checkpoint: a run's
     evaluation network, whose meta names the checkpoint its run started from.
     At each of the learner's positions in the trace both networks are asked
-    for their probabilities over the legal moves, and compared as a run's
-    diagnostics compare them (agents/policy_change.py)."""
+    for their probabilities over the legal moves, and compared
+    (agents/policy_change.py)."""
 
     result = MovedResult
 

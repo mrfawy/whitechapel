@@ -21,6 +21,7 @@ core's protocols, and needs no torch and no trainer.
     game_filter.py     GameFilter: the games of a trace it lists
     text_table.py      rows of text in aligned columns
     player_spec.py     a player's spec in short
+    evaluation_names.py a run's evaluation's names: its trace (eval-<decisions>) and its network
 
     probe.py           Probe: a question over a trace, its settings and its result
     probe_registry.py  PROBES: the probes by name (entry points "whitechapel.probes")
@@ -32,6 +33,6 @@ core's protocols, and needs no torch and no trainer.
     settings_parser.py SettingsParser: a refused setting as a ValueError
     no_options.py      NoOptions: the settings of a probe that has none
     probes_section.py  probesOf, probesFrom: a config's [probes] section as ready probes
-    result_files.py    writeResult, readResult: a result beside its trace
+    result_files.py    writeResult, readResult, keptResult: a result beside its trace
     testing/           BotContext: a context of bots, for tests without torch
 """

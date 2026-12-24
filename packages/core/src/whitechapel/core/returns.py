@@ -1,7 +1,7 @@
 """A side's returns over a game, and how much of them a critic's values
-explain: what an imitation's recordings (train/imitation/game_recorder.py),
-a run's diagnostics (train/diagnostics/run_probe.py) and the `critic` probe
-(probes/critic.py) compute, the same way."""
+explain: what an imitation's recordings (train/imitation/game_recorder.py)
+and the `critic` probe (probes/critic.py, which a league's run diagnostics
+run) compute, the same way."""
 
 import math
 from collections.abc import Sequence

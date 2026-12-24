@@ -15,6 +15,7 @@ from whitechapel.ui.client.key_bindings import KeyBindings
 from whitechapel.ui.client.mouse_button import MouseButton
 from whitechapel.ui.client.panel_content import PanelContent
 from whitechapel.ui.client.picking import nearest
+from whitechapel.ui.client.play_recorder import PlayRecorder
 from whitechapel.ui.client.prompts import Prompts
 from whitechapel.ui.geometry import HEIGHT, PANEL, WIDTH
 
@@ -38,10 +39,19 @@ class Client:
     button that shows it, and only while that button is enabled; the keys are
     the person's (`KeyBindings`, ui/client/keys.toml). Undo and Redo are drawn
     as the usual curved arrows. The panel's text is `Prompts`', the marks over
-    the board `BoardOverlay`'s.
+    the board `BoardOverlay`'s. With a `recorder`, each game played or
+    watched is written as a trace when it ends (PlayRecorder).
     """
 
-    def __init__(self, makeSession: Callable[[], Session], title: str, keys: KeyBindings, *, delay: float):
+    def __init__(
+        self,
+        makeSession: Callable[[], Session],
+        title: str,
+        keys: KeyBindings,
+        *,
+        delay: float,
+        recorder: PlayRecorder | None = None,
+    ):
         startPygame()
         self.screen = pygame.display.set_mode(size=(WIDTH + PANEL, HEIGHT))
         pygame.display.set_caption(f"Whitechapel: {title}")
@@ -50,7 +60,7 @@ class Client:
         self.overlay = BoardOverlay(self.screen)
         self.panel = ClientPanel(self.screen)
         self.keys = keys
-        self.controller = Controller(makeSession, keys, delay=delay)
+        self.controller = Controller(makeSession, keys, delay=delay, recorder=recorder)
         self.prompts = Prompts(self.controller, title)
         self.actionButtons = ActionButtons(self.controller, keys)
         self.shown: list[Button] = []  # the buttons last drawn: what a click can hit

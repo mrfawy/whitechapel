@@ -3495,6 +3495,7 @@ dependencies = [
     { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "extra == 'group-11-whitechapel-gpu'" },
     { name = "whitechapel-agents" },
     { name = "whitechapel-core" },
+    { name = "whitechapel-probes" },
     { name = "whitechapel-telemetry" },
 ]
 
@@ -3510,6 +3511,7 @@ requires-dist = [
     { name = "torch", specifier = ">=2.2" },
     { name = "whitechapel-agents", editable = "packages/agents" },
     { name = "whitechapel-core", editable = "packages/core" },
+    { name = "whitechapel-probes", editable = "packages/probes" },
     { name = "whitechapel-telemetry", editable = "packages/telemetry" },
 ]
 

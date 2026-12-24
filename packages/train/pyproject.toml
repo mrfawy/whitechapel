@@ -7,6 +7,7 @@ requires-python = ">=3.11"
 dependencies = [
     "whitechapel-agents",
     "whitechapel-core",
+    "whitechapel-probes",  # the league's diagnostics: probes on each run's last evaluation trace
     "whitechapel-telemetry",
     "gymnasium>=0.28",
     "matplotlib>=3.8",  # the league's progress plots, a selection's curves
@@ -33,4 +34,5 @@ module-name = "whitechapel.train"
 [tool.uv.sources]
 whitechapel-agents = { workspace = true }
 whitechapel-core = { workspace = true }
+whitechapel-probes = { workspace = true }
 whitechapel-telemetry = { workspace = true }

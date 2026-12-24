@@ -1,6 +1,6 @@
 """The `probe` command (doc/telemetry.md, "Probes"): a probe run by hand on a
-trace, or on every trace below a folder, its results saved beside the traces.
-Nothing in the trainer runs it."""
+trace, or on every trace below a folder, its results saved beside the traces
+(or a config's active probes, with --config)."""
 
 import argparse
 from collections.abc import Sequence
@@ -18,7 +18,8 @@ from whitechapel.telemetry.trace_files import readTrace, traceAt
 DESCRIPTION = """\
 Probes over traces. A probe answers one question about traced games
 (doc/telemetry.md, "Probes"): it reads a trace (a run's evaluation games,
-training/checkpoints/<run>/traces/eval-<decisions>) and replays the positions
+training/checkpoints/<run>/traces/eval-<decisions>; a league's matches; the
+games played on the board) and replays the positions
 it needs, asking the game or a player there; it never plays new games. Its
 result is saved as JSON beside the trace, <trace's folder>/probes/<probe>/<trace>.json.
 The learner of a trace is the side whose one player played all its games."""

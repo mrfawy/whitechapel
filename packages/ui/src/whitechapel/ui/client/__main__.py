@@ -2,6 +2,7 @@
 
     make play                      # the game packages/ui/config/play.toml describes
     make play ARGS="--seed 3"      # a flag for this game only, over the file's
+    make play ARGS=--no-record     # the same, its games not recorded as traces
     make replay TRACE=<trace> GAME=<n>   # a traced game played again on the board
     uv run python -m whitechapel.ui.client --replay <trace> --game <n>   # the same
 
@@ -15,12 +16,17 @@ again as it was played: its seed, and each side's recorded moves; then as
 watch (pause, step, undo and redo, the belief). The trace is its base path
 (.../traces/eval-49152) or either of its files; `uv run traces <trace>` lists
 its games. --mode, --jack, --police, --seed and --single-night are the trace's.
+record: every game played or watched is written as a trace when it ends
+(training/play/traces/<YYYYMMDD-HHMMSS>, doc/telemetry.md), unless --no-record;
+a game with a mirrored seat isn't (the engine doesn't play it as the env), nor
+a replay. `uv run traces training/play/traces` lists them; --replay watches one.
 """
 
 import argparse
 import logging
 from pathlib import Path
 
+from whitechapel.agents import paths
 from whitechapel.core.config_arguments import parseWithConfig
 from whitechapel.ui.client.client import Client
 from whitechapel.ui.client.client_mode import ClientMode
@@ -64,6 +70,12 @@ def parseArgs(argv: list[str] | None = None) -> argparse.Namespace:
     )
     p.add_argument("--game", type=int, default=None, help="replay: the game's number in the trace (from 0)")
     p.add_argument(
+        "--record",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="write each game played or watched as a trace when it ends, in training/play/traces/ (not a replay)",
+    )
+    p.add_argument(
         "--keys",
         type=Path,
         default=None,
@@ -89,7 +101,10 @@ def main(argv: list[str] | None = None) -> None:
     logging.getLogger("whitechapel.play").setLevel(logging.INFO)  # a watched game's trace
     try:
         choice = chosen(args)
-        client = Client(choice.newSession, choice.title, KeyBindings.load(args.keys), delay=args.delay)
+        recorder = choice.recorder(paths.PLAY_TRACES) if args.record else None
+        client = Client(
+            choice.newSession, choice.title, KeyBindings.load(args.keys), delay=args.delay, recorder=recorder
+        )
         client.run()
     # a wrong keys file, an unknown policy, a checkpoint of the other side, a missing one; a trace
     # that isn't one, of another version, or that the game doesn't follow (RecordedPolicy)

@@ -1,8 +1,10 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from whitechapel.agents.spec import isCheckpoint
 from whitechapel.core.game import Game
 from whitechapel.core.side import Side
+from whitechapel.telemetry.evaluation_names import playedEvaluation
 from whitechapel.telemetry.trace import Trace
 
 
@@ -12,7 +14,10 @@ class Learner:
     player played every game of the trace (a run's evaluation: the run's
     network, against its eval opponents in turn). When both sides kept one
     player throughout (an evaluation against one opponent), it is the side
-    whose player is a checkpoint, if only one is."""
+    whose player is a checkpoint, if only one is, or else the side whose
+    checkpoint is the network of the evaluation the trace is
+    (telemetry/evaluation_names.py: a main exploiter's evaluation against the
+    other side's main, two networks)."""
 
     side: Side
     spec: str
@@ -23,15 +28,20 @@ class Learner:
         steady = [cls(side, spec) for side in game.sides if (spec := _onePlayer(trace, side))]
         if not steady:
             raise ValueError(f"trace {trace.name} has no learner: no side has one player in every game")
-        if len(steady) == 1:
-            return steady[0]
-        checkpoints = [learner for learner in steady if isCheckpoint(learner.spec)]
-        if len(checkpoints) == 1:
-            return checkpoints[0]
+        for narrowed in _narrowed(steady, trace.name):
+            if len(narrowed) == 1:
+                return narrowed[0]
         raise ValueError(
             f"trace {trace.name} has no learner: both sides have one player in every game, "
-            "and both or neither are checkpoints"
+            "both or neither are checkpoints, and neither is the trace's evaluation's network"
         )
+
+
+def _narrowed(steady: Sequence[Learner], trace: str) -> tuple[Sequence[Learner], ...]:
+    """The sides that kept one player, then those of them whose player is a
+    checkpoint, then those whose checkpoint is the evaluation's network."""
+    checkpoints = [learner for learner in steady if isCheckpoint(learner.spec)]
+    return steady, checkpoints, [learner for learner in checkpoints if playedEvaluation(learner.spec, trace)]
 
 
 def _onePlayer(trace: Trace, side: Side) -> str:

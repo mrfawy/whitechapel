@@ -104,7 +104,7 @@ A proposal: shape the police by what the officers achieve together rather than b
 
 **How much each moves:** on the same decisions, the route term's formula moves about 0.011 a police decision, P_block's about 0.005 and the interception's (the race as a potential: the formation can cut every way home ahead of him) about 0.014.
 
-**Built as one shaper, measured by training:** blocking and arresting combine in `police.formation` (0.9 · P_block + 0.1 · P_arrest, each term pulling about equally, scaled 3.3 to pull as hard as `pursuit`); the interception potential, flat, isn't built. The training comparison against no shaping and `pursuit` is the experiment in [Experiments](experiments.md) (`packages/train/config/experiments/police-shapers/`).
+**Built as one shaper, measured by training:** blocking and arresting combine in `police.formation` (0.8 · P_block + 0.2 · P_arrest, arresting carrying about two thirds of the pull, scaled 2.1 to pull as hard as `pursuit`); the interception potential, flat, isn't built. The training comparison against no shaping and `pursuit` is the experiment in [Experiments](experiments.md) (`packages/train/config/experiments/police-shapers/`).
 
 ## After the list: general methods over built-in knowledge
 

@@ -196,7 +196,7 @@ Illegal actions are **masked** inside the network itself, so they get probabilit
 
   | Shaper | Side | Φ | Scale | Why that scale |
   |---|---|---|---|---|
-  | `formation` | police | how well the whole formation is placed to block Jack's way home or arrest him: 0.9 · P_block (cut off from home, the officers frozen where they stand) + 0.1 · P_arrest (the share of his next spots an officer can reach) | 3.3 | pursuit's movement: pursuit moves about 0.0133 a police decision, this formula about 0.0040 |
+  | `formation` | police | how well the whole formation is placed to block Jack's way home or arrest him: 0.8 · P_block (cut off from home, the officers frozen where they stand) + 0.2 · P_arrest (the share of his next spots an officer can reach) | 2.1 | pursuit's movement: pursuit moves about 0.0132 a police decision, this formula about 0.0063 |
   | `none` | either | 0: the outcomes alone | | |
 
   Hidden information may be used in a reward, because the network that plays never sees it: the police collect the distance shaping by moving where their belief says Jack probably is.

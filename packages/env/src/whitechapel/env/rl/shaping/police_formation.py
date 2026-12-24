@@ -5,9 +5,9 @@ from whitechapel.env.rl.shaping.shaper_registry import SHAPERS
 from whitechapel.env.rl.side import Side
 
 # the terms' weights, so each pulls about as hard: P_block moves ~0.005 a police decision, P_arrest ~0.043
-# (doc/stalled-learning.md, "formation potentials"), so blocking weighs ~8.6 times arresting
-BLOCK_WEIGHT = 0.9
-ARREST_WEIGHT = 0.1
+# (doc/stalled-learning.md, "formation potentials"): at 0.8 and 0.2, arresting carries about two thirds of the pull
+BLOCK_WEIGHT = 0.8
+ARREST_WEIGHT = 0.2
 
 
 @SHAPERS.register(Side.police, "formation")
@@ -21,8 +21,8 @@ class PoliceFormation(Shaper):
 
     def scaleFactor(self) -> float:
         # matched to pursuit, today's shaping: on fast4's generation 6 police against Jack's Nash mix (100 games),
-        # pursuit moves about 0.0133 a police decision and this formula about 0.0040, so 3.3 pulls as hard
-        return 3.3
+        # pursuit moves about 0.0132 a police decision and this formula about 0.0063, so 2.1 pulls as hard
+        return 2.1
 
     def formula(self, game: Engine) -> float:
         return BLOCK_WEIGHT * terms.blocked(game) + ARREST_WEIGHT * terms.arrestCoverage(game)

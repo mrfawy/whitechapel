@@ -69,10 +69,10 @@ Telemetry is a separate concern from training: one switch in a run's config (`te
 | Who | Writes |
 |---|---|
 | a recorder wrapping the env (only when telemetry is on) | the game rows, each decision's action, legal moves, kind, reward parts (from `TurnBasedEnv`) and the game's facts |
-| the player (the policy that acted) | `top`, `chosen`, `entropy`, `value`, `playerFacts` |
+| the player (a later step) | `top`, `chosen`, `entropy`, `value`, `playerFacts`; until then a probe gets them by replay, asking the player's checkpoint |
 | a `TraceSink` (a core protocol) | receives the rows; the trainer's implementation writes files |
 
-The engine and the environment stay as they are otherwise: with no sink, nothing is recorded and nothing costs. `core` and `env` gain no dependency; the file format lives in `train`.
+**A package of its own, `telemetry`** (`packages/telemetry/`, depending on `core` and `pyarrow`): the records, the recorder, the Parquet writer and reader, and the replay. `train` uses it to write a run's traces; `ui` and the probes use it to read and replay them. `core` and `env` gain no dependency, and nothing outside it knows the file format.
 
 **Which games are traced**, set in a run's config (defaults in its config class):
 
@@ -92,6 +92,10 @@ training/leagues/<name>/traces/matches-<generation>.parquet       a league's mat
 ```
 
 Each file carries its schema's version in its metadata, so a run in progress keeps loading when the schema grows ([guidelines](guidelines.md), "Saved data"). Size: an evaluation of 300 games of about 200 decisions is about 60,000 rows, a few MB.
+
+## Replay in the UI
+
+A traced game can be watched on the board as it was played: `make play ARGS="--replay <trace folder> --game <number>"`, a mode next to `watch`, `police` and `jack`. The replay steps the game's environment from the game's seed with its recorded actions (the same replay the probes use), and the board shows each position, forwards and back. A game played or watched in the UI can be recorded the same way, so it can be replayed or probed later.
 
 ## Probes
 
@@ -127,11 +131,12 @@ A game replays exactly from its seed and its actions. It holds for Whitechapel's
 
 ## Order of work (one PR)
 
-1. **The records:** `TraceSink`, the rows written by `TurnBasedEnv` and the players, `Game.decisionFacts` and `Game.gameFacts` (empty for the toy game), the Parquet writer; every evaluation game traced; the replay test for the toy game and Whitechapel.
-2. **Probes:** `Traces`, `ProbeContext` with replay, `PROBES`, `make probe`; today's evaluations, training curves and policy probe moved onto traces; the league's diagnostics through them.
-3. **More games traced:** the training sample, the league's matches.
-4. **The rest of the probes:** critic and agreement (from PR #71's branch), and Whitechapel's facts with the hidden-state and shaper-moves probes.
-5. **Docs:** architecture's "Where telemetry and probes attach", the how-to's "Add a probe".
+1. **The records:** the `telemetry` package; a checkpoint at every evaluation (`evaluations/<decisions>.pt`); the `telemetry` switch; the recorder wrapping a PPO run's evaluation environments (what the environment shows: the games, each decision's side, player, action, legal moves, kind, reward parts, the game's facts); `Game.decisionFacts` and `Game.gameFacts` (empty for both games); the two Parquet files per evaluation; the replay, with its test for the toy game and Whitechapel; the test that an evaluation is the same with telemetry on and off.
+2. **Replay in the UI:** the `replay` mode of `make play`.
+3. **Probes:** `Traces`, `ProbeContext` with replay, `PROBES`, `make probe`; today's evaluations, training curves and policy probe moved onto traces; the league's diagnostics through them.
+4. **More games traced:** an imitate run's evaluations, the training sample, the league's matches, the UI's games; the player's columns, written by the players that move inside the recorder's reach.
+5. **The rest of the probes:** critic and agreement (from PR #71's branch), and Whitechapel's facts with the hidden-state and shaper-moves probes.
+6. **Docs:** architecture's "Where telemetry and probes attach", the how-to's "Add a probe".
 
 ## Open questions
 

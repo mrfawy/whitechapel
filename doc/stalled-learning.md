@@ -150,8 +150,8 @@ Each is a bet that compute and learning can replace something we built in, with 
 
 6. **A search over hypotheses, once there are many.**
    - **Hypothesis:** with a large space of settings (learning rates, γ, shapers, network shapes together), a sampler that proposes the next candidate from the results so far, and a pruner that stops weak candidates early by comparing them with the other candidates at the same point, find a good set with far fewer runs than a list or a grid.
-   - **How:** Optuna, as the selector's candidate source and pruner (a study is a selection, a trial a candidate's run; the trainer's evaluations report to the trial, which may stop it). The selectors' design leaves room for it: where candidates come from and when one stops are its parts.
-   - **When:** after direction 1: samplers such as TPE need tens of trials, and a run takes hours on a CPU; and with evaluations large enough (or repeated) that a sampler doesn't chase one run's luck.
+   - **How:** Optuna, as the selector's candidate source and pruner (a study is a selection, a trial a candidate's run; the trainer's evaluations report to the trial, which may stop it): a refactor of the selector base, which today works through its list of values like a grid search. The selectors' design leaves room for it: where candidates come from and when one stops are its parts.
+   - **When:** after the framework's own next steps (rl-review, "Where we are", "Next") and direction 1: samplers such as TPE need tens of trials, and a run takes hours on a CPU; and with evaluations large enough (or repeated) that a sampler doesn't chase one run's luck.
 
 ### Until then
 

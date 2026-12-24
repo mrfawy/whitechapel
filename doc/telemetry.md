@@ -33,11 +33,12 @@ All fields are plain values (numbers, short strings), the same columns for every
 | Field | What |
 |---|---|
 | `trace` | which trace it belongs to (a run's evaluation, a sample of its training, a league's match) |
-| `game`, `seed`, `episode` | the game's name, its seed, the episode played (`night`, `game`) |
-| `players` | each side's player spec (a bot's name, a checkpoint's path) |
-| `outcome` | the winner, and the game's `EpisodeEnd` (how it ended, its metrics) |
+| `game`, `seed`, `episode` | the game's number in its trace, its seed, the episode played (the game's own names, `Game.episodes`) |
+| `players` | each side's player spec (a bot's name, a checkpoint's path), keyed by the game's side names |
+| `winner`, `hits` | the winning side, and which of the game's metrics the game met (`EpisodeEnd`: `Game.metrics` after `win`; Whitechapel's `arrest`) |
 | `decisions`, `steps` | its length |
-| `stretches` | per stretch of play (Whitechapel: per night), who won it |
+| `stretchEnds` | the steps where a stretch of play ended (`TurnBasedEnv.shapingRestarts`: Whitechapel's nights; none when the game is one stretch) |
+| `facts` | numbers the game reports about the finished game (below) |
 
 **A decision** (one row per decision of every player, learner and opponents):
 
@@ -53,15 +54,21 @@ All fields are plain values (numbers, short strings), the same columns for every
 | `facts` | numbers the game reports about the position (below) |
 | `playerFacts` | numbers the player reports about its own decision (below) |
 
-**The game's own facts.** A `Game` method, `traceFacts(env, side) -> dict[str, float]`, gives named numbers about the position, which the framework stores without knowing what they mean. They may include what the player can't see, since traces are read offline. Whitechapel's would be: the belief's size, the rank of Jack's true spot in it, the officers' distance to Jack, each shaper term's potential. A game that reports nothing returns an empty dict.
+**The game's own facts.** Two optional `Game` methods give named numbers, both empty unless a game says otherwise: `decisionFacts(env, side) -> dict[str, float]` about the position at a decision, and `gameFacts(env) -> dict[str, float]` about the game once it ends (Whitechapel's: who won each night). They are numbers the framework stores without knowing what they mean, so every column of a trace is the same for every game. They may include what the player can't see, since traces are read offline. Whitechapel's decision facts would be: the belief's size, the rank of Jack's true spot in it, the officers' distance to Jack, each shaper term's potential. A game that reports nothing returns an empty dict.
 
 **The player's own facts.** The same pass-through for the player: a policy may report named numbers about how it decided (an auxiliary head's prediction, what a memory holds, how deep a search looked, the sub-decisions of a factored action: [Player pipeline](player-pipeline.md)). Bots and plain networks report nothing.
+
+## An add-on
+
+Telemetry is a separate concern from training: one switch in a run's config (`telemetry`, on by default) turns it on or off, and with it off nothing is wrapped and nothing is written. When it is on, a recorder wraps the evaluation environments and only reads: the game, its environment, the trainer and Tianshou don't know it is there. The recorder and the game's facts may read a position but never use the game's random numbers or change its state; a test plays the same evaluation with telemetry on and off and checks the outcomes, rewards and moves are the same.
+
+**The learner's own columns come back by replay.** In a PPO run's evaluation the opponent moves inside the env's worker, where the recorder is, but the learner moves in the main process. So the learner's rows hold its moves and leave `top`, `chosen`, `entropy` and `value` empty, and a probe that wants them replays the game and asks the network as it was at that evaluation: the checkpoint every evaluation saves for a run to resume from (`evaluations/<decisions>.pt` in the run's folder). Players that move inside the worker (opponents, bots) fill those columns as they play.
 
 ## Where traces are written
 
 | Who | Writes |
 |---|---|
-| `TurnBasedEnv` (core) | the game rows, each decision's reward parts, kind and facts |
+| a recorder wrapping the env (only when telemetry is on) | the game rows, each decision's action, legal moves, kind, reward parts (from `TurnBasedEnv`) and the game's facts |
 | the player (the policy that acted) | `top`, `chosen`, `entropy`, `value`, `playerFacts` |
 | a `TraceSink` (a core protocol) | receives the rows; the trainer's implementation writes files |
 
@@ -78,7 +85,8 @@ The engine and the environment stay as they are otherwise: with no sink, nothing
 **On disk**, next to what they describe, in Parquet (a columnar file every data tool reads; `pyarrow` in `train`'s dependencies):
 
 ```
-training/checkpoints/<run>/traces/eval-<decisions>.parquet       a run's evaluation after that many decisions
+training/checkpoints/<run>/traces/eval-<decisions>.games.parquet       a run's evaluation after that many decisions: its games
+training/checkpoints/<run>/traces/eval-<decisions>.decisions.parquet   and their decisions
 training/checkpoints/<run>/traces/train-<round>.parquet          a sample of its training games
 training/leagues/<name>/traces/matches-<generation>.parquet       a league's matches
 ```
@@ -119,7 +127,7 @@ A game replays exactly from its seed and its actions. It holds for Whitechapel's
 
 ## Order of work (one PR)
 
-1. **The records:** `TraceSink`, the rows written by `TurnBasedEnv` and the players, `Game.traceFacts` (empty for the toy game), the Parquet writer; every evaluation game traced; the replay test for the toy game and Whitechapel.
+1. **The records:** `TraceSink`, the rows written by `TurnBasedEnv` and the players, `Game.decisionFacts` and `Game.gameFacts` (empty for the toy game), the Parquet writer; every evaluation game traced; the replay test for the toy game and Whitechapel.
 2. **Probes:** `Traces`, `ProbeContext` with replay, `PROBES`, `make probe`; today's evaluations, training curves and policy probe moved onto traces; the league's diagnostics through them.
 3. **More games traced:** the training sample, the league's matches.
 4. **The rest of the probes:** critic and agreement (from PR #71's branch), and Whitechapel's facts with the hidden-state and shaper-moves probes.

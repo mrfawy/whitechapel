@@ -141,25 +141,49 @@ A path that isn't a folder or a trace, a file of another format, or a game the t
 
 ## Probes
 
-A probe answers one question over traces:
+A probe answers one question about traced games. It reads a trace and replays the positions it needs, asking the game or a player there; it never writes to a trace and never plays new games. Probes are separate from training: nothing in the trainer, a selector or the league runs them. They are run by hand when a question needs them, and their uniform definition (a name, settings, a result) lets a runner be wired in later without changing them.
 
 ```python
-@PROBES.register("policy-moved")
-class PolicyMoved(Probe):
-    """How far a run's policy moved: on its last evaluation's positions, how often
-    its likeliest move differs from its start network's, and their KL."""
+@PROBES.register("agreement")
+class Agreement(Probe):
+    """How often the learner picks the same move as each of the given players, at the learner's own positions."""
 
-    def measure(self, traces: Traces, context: ProbeContext) -> ProbeResult: ...
+    options = AgreementOptions  # its settings, declared with option(): players = ["heuristic"]
+
+    def measure(self, context: ProbeContext) -> AgreementResult: ...
 ```
 
-- **`Traces`** opens a run's, a selection's or a league's traces as tables, filtered by trace, side or player.
-- **`ProbeContext`** gives what a probe may need beyond the traces: `replay(game)` (the game's positions rebuilt, one environment state per decision) and `player(spec)` (a bot or a checkpoint, to ask about a position).
-- **`ProbeResult`** is named numbers and a short text, saved as JSON beside the traces it read, so a report or the research crew reads it back.
-- **`PROBES`** is a registry like the others (`core/registry.py`), with an entry-point group, so a game's package can bring probes of its own (Whitechapel's hidden-state probe).
+| Piece | What it is |
+|---|---|
+| `Probe` | a class registered by name in `PROBES` (a registry like the others, with an entry-point group, so a game's package can bring probes of its own); its docstring is its question, its settings an options class |
+| `ProbeContext` | what a probe may use: the trace, the game, `replay(game)` (the environment at each decision) and `player(spec)` (a bot or a checkpoint to ask about a position) |
+| `ProbeResult` | the parent of every probe's result: which probe, its settings, the trace, the game version; `numbers()`, the headline numbers any reader can list or plot without knowing the probe; `text()`, a few sentences; saved as JSON beside the trace (`traces/probes/<probe>/<trace>.json`) and read back through `PROBES` by the probe's name. Each probe's own result class adds the fields its answer needs |
 
-Win rates per opponent need no replay: they are the game rows. Everything about a position (decisions of each kind, outcome against shaping, entropy, the critic's explained share, how a game fact moves) is computed on the replayed positions, by asking the game or a player there: the trace's own network (its evaluation's checkpoint), another network (how far the policy moved), a bot (agreement), a fresh critic.
+**In a config**, the same shape wherever probes are named:
 
-Today's probes become registered probes: evaluations per opponent, training curves (from traces, which ends the one-tag-name problem), the policy probe, the critic and agreement probes (from PR #71's branch, which then drops its own), the hidden-state check and the shaper moves (with Whitechapel's facts). `make probe ARGS="--probe <name> --traces <folder>"` runs one; the league's diagnostics and a selection's report call them by name.
+```toml
+[probes]
+active = ["moved", "agreement"]  # the probes to run, by name
+
+[probes.agreement]               # a probe's own settings, under its name
+players = ["heuristic", "cheater"]
+```
+
+A probe without settings needs no table; a table for a probe not in `active` is kept and doesn't run; an unknown name or setting is refused when the file loads. One function reads the section into ready probes.
+
+**By hand:** `uv run probe` lists the registered probes with their questions; `uv run probe <name> <folder or trace> [--<setting> ...]` runs one (a folder: one line per trace, so a run's evaluations or a selection's candidates read as a curve); `uv run probe --config <file> <path>` runs a config's active probes. `make probe PROBE=<name> TRACE=<path>` does the same.
+
+**The package:** `packages/probes` (`core`, `telemetry`, `agents`), so probes can ask networks while `telemetry` stays without torch, and nothing about them depends on the trainer.
+
+**The first probes:**
+
+| Probe | Its question |
+|---|---|
+| `kinds` | how many decisions of each kind a side makes per game (`Game.actionKind`) |
+| `moved` | how far the learner's policy has moved from its start network, at its own positions: how often its likeliest move differs, the KL between them, its entropy |
+| `agreement` | how often the learner picks the same move as each of the given players |
+
+Later ones: outcome against shaping per game (`rewards`, with the run's reward settings from its checkpoint), how much of the return the critic explains (`critic`), and Whitechapel's own (the hidden-state check, the shaper moves); then the league's diagnostics and the training-curves reader on probes.
 
 ## What stays as it is
 

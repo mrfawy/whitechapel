@@ -1,5 +1,10 @@
 # whitechapel-train
 
-A trainer for two-sided, turn-based games: training runs that change one side's network by an objective (masked PPO against frozen opponents, with Tianshou, or imitation of a teacher in DAgger's rounds), each run one definition, and the selectors that fill it: a self-play league (PSRO with AlphaStar's main and exploiters, Nash averaging, a worst-case deployment pick, warm-ups that are imitation runs), and selections, one trial run per value of a run config's setting (a reward shaper, a network shape), each judged against a baseline (`doc/selectors.md`); a kind of selection is a `Selector` subclass named in the `whitechapel.selectors` entry points. It knows games only through `whitechapel.core.game.Game`: name your game's module in the `whitechapel.games` entry points of your package (its game class decorated `@GAMES.register`), name it with `--game`, and the same commands train it.
+The trainer for any game that implements `core`'s `Game`: one run at a time by PPO or imitation, and the selectors built on it.
 
-The commands (`python -m whitechapel.train.train`, `.league`, `.curriculum`, `.selection`) take their options from a TOML file (`--config`); they write under `training/` in the working directory. In this repository, `make train`, `make league` and the others run them with the files in `packages/train/config/` (a selection's in `packages/train/config/selections/`); `doc/training-manual.md` walks through a league.
+- `train.py` (`make train`), `train_config.py`, `ppo_run.py`, `imitation/`, `patience.py`: one run, its config, its objectives, when it stops.
+- `matches/`: games between any two players; `selection/` (`make select`): one setting varied over values; `league/`, `curriculum/` (`make league`): the self-play league and its warm-up.
+- `diagnostics/`: probes of a run's networks; `paths.py`: where everything goes under `training/`.
+- Commands read a TOML file (`--config`); this repository's are in `config/`.
+
+How it fits with the other packages: [architecture](../../doc/architecture.md); operating a league: [training manual](../../doc/training-manual.md).

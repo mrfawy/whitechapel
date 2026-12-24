@@ -1,11 +1,10 @@
 # whitechapel-core
 
-What the game, the trained players and the trainer share, with no game and no torch in it:
+What the games, the networks and the trainer share, with no game and no torch in it.
 
-- `Game` (`whitechapel.core.game`): a two-sided, turn-based game as the trainer sees it: its sides, scripted policies, PettingZoo AEC environment, episodes, metrics, rewards, warm-up and, for graph networks, its observation as a `GraphSpec`.
-- `Side`, `Policy`, `RewardSettings`, `EpisodeEnd`, `WarmUp`, `GraphSpec` (`NodeType`, `GraphHead`): the parts of that protocol.
-- `TurnBasedEnv`: the base of a game's PettingZoo environment, which leaves only the rules to the game; `ScriptedPolicy`: the base of its bots.
-- Plugins: a package names, in each kind's entry-point group (`whitechapel.games`, `whitechapel.policies`, `whitechapel.networks`), the module whose classes register themselves with that kind's registry: `@GAMES.register` (`core/game_registry.py`), `@POLICIES.register(side, name)` (`core/policy_registry.py`), each a `Registry` (`core/registry.py`); `GAMES.load(name)` makes a game by its name, `POLICIES.make(side, name)` a scripted policy.
-- `playEpisode`, the config-file loader the commands use, and `whitechapel.core.testing` (small test helpers).
+- `game.py` (`Game`), `side.py`, `policy.py`, `scripted_policy.py`: a two-sided, turn-based game as the trainer sees it, and the players of its sides.
+- `turn_based_env.py` (`TurnBasedEnv`): the base of every game's PettingZoo environment (observations, masks, rewards, shaping); `graph_spec.py` (`GraphSpec`): a side's observation as a graph.
+- `registry.py` and the registries `game_registry.py` (`GAMES`), `policy_registry.py` (`POLICIES`): plugins found through entry points.
+- `option.py`, `config_options.py`, `config_arguments.py`: a config field declared once becomes a command's flag and a TOML key; `testing/`: test helpers.
 
-Implement `Game` for your own game and `whitechapel-train` trains it; Letters from Whitechapel's implementation is `whitechapel.env.rl.whitechapel_game.WhitechapelGame`.
+How it fits with the other packages: [architecture](../../doc/architecture.md).

@@ -1,12 +1,12 @@
 # Selectors
 
-How the training chooses between settings: a **selector** runs the trainer for each of its candidates, measures the runs, and keeps the best. The trainer underneath does one stateless run at a time. Where selectors sit in the training cycle is in the [training manual](training-manual.md), "How the training is organised"; why the learning works as it does is in [`rl-review.md`](rl-review.md).
+How the training chooses between settings: a **selector** runs the trainer for each of its candidates, measures the runs, and keeps the best by a verdict beyond noise. Where selectors sit among the layers is in [architecture](architecture.md#the-layers); why the learning works as it does is in [rl-review](rl-review.md).
 
 ## What a selector is
 
-**A process with rules over trainer runs.** Each of its candidates becomes one or more runs of the trainer (`train.run`, `packages/train/src/whitechapel/train/train.py`), each a run config (`TrainConfig`) it fills from its own rules; it measures the runs and keeps the best by a verdict beyond noise: a difference above two standard errors of itself (`train/estimate.py`).
+**A process with rules over trainer runs.** Each candidate becomes one or more runs of the trainer (`train.run`, `train/train.py`), each a run config (`TrainConfig`) the selector fills by its own rules. A difference counts once it is above two standard errors of itself (`train/estimate.py`).
 
-There are two: the **league**, its own process with its own rules (generations, matches, Nash mixes, pruning: below), and the **selection**, a run config with one setting varied over values. A selection is one class, `Selector` (`packages/train/src/whitechapel/train/selection/selector.py`), which does all its work; each **kind** of selection is a small subclass that says only what differs:
+There are two: the **league**, its own process with its own rules ([architecture](architecture.md#5-the-league-trainleague), the [training manual](training-manual.md)), and the **selection**, a run config with one setting varied over values. A selection is one class, `Selector` (`train/selection/selector.py`), which does all its work. Each **kind** of selection is a small subclass that says only what differs:
 
 1. **the key it varies** (`[police.rewards] shaper`, `[police.actor]`), and how a value sets it in the shared run;
 2. **how its values parse and are labelled** (a shaper's name; a table of actor keys, labelled by the network's name);
@@ -17,23 +17,14 @@ There are two: the **league**, its own process with its own rules (generations, 
 | **`shaper`** | `[<side>.rewards] shaper` | the side's shapers, by name, checked against the game when the config loads | none |
 | **`network`** | `[<side>.actor]` | tables of actor keys (`{net = "gnn", layers = 2, hidden = 64}`), labelled by the network's name (`gnn2x64`) | a warm-up for every candidate, the baseline too |
 
-The kinds are a registry (`SELECTORS`, `selection/selector_registry.py`): a kind registers itself by name (`@SELECTORS.register("shaper")`), and its package names its module in the `whitechapel.selectors` entry points of its `pyproject.toml`. A selection's config names its kind (`selector = "shaper"`).
+The kinds are a registry (`SELECTORS`, `train/selection/selector_registry.py`): a kind registers itself by name (`@SELECTORS.register("shaper")`), and its package names its module in the `whitechapel.selectors` entry points of its `pyproject.toml`. A selection's config names its kind (`selector = "shaper"`).
 
 | Selector | Command | Folder (under `training/`) | Its verdict |
 |---|---|---|---|
 | **league** | `make league` | `leagues/<name>/` | learning or stalling; the deployment pick |
 | **selection** | `make select ARGS="--config packages/train/config/selections/<name>.toml"` | `selections/<name>/` | each candidate better, level or worse than the baseline; the best of the better |
 
-Every run of every selector goes through `train.run` (several side by side through `train/parallel_runs.py`, one worker process each), and every evaluation game through the trainer's evaluation or the matches layer: no selector has a training loop or game-playing code of its own.
-
-## A run: one side, one objective
-
-A training run is one stateless thing the trainer does for one side: it changes the side's network by an **objective**, evaluates it against its eval opponents, and saves it (`best.pt`, its best evaluation's network, and `last.pt`, the one it ends with). It returns its rates, why it stopped, and every evaluation with each eval opponent's record apart, which a selector reads.
-
-- **`ppo`** plays the training opponents, collects, learns (masked PPO), round after round, evaluated every `eval-every` decisions of its budget (and once before it learns: its start network), until the budget is spent or its patience runs out (below). The league's runs and a selection's trials are ppo runs; a budget of 0 only evaluates its start network (comparing leagues' picks: the training manual, section 7).
-- **`imitate`** copies a teacher's moves: round 1 from the teacher's own games against the training opponents (in turn), each round after it (DAgger) from the network's own games, which the teacher labels ([imitation learning](imitation-learning.md)). It evaluates after each round, against the eval opponents, and its teacher once on the same games (`eval/teacher_win_rate`). Its rounds and each round's epochs stop on their own once they gain nothing beyond noise. A league's warm-up and a network selection's warm-ups are imitate runs.
-
-**Patience: a PPO run stops on no progress.** Once `patience` evaluations in a row (3 by default) show no gain beyond noise over the reference, the last evaluation that counted as a gain (at first, the start network's), the run stops. A gain is a rate above the reference's by more than two standard errors of their difference (the trainer's one rule, the one an imitation's epochs stop by): about 7 points at 400 games, 8 at 300. The reference is fixed until a gain moves it, so slow, steady progress adds up against it (40%, 44%, 48%: the 48% gains) instead of being stopped, and a lucky high evaluation raises no bar. The slowest progress a run keeps is about that margin over `patience` evaluations: at the default 3, about 2.3 points an evaluation; 0 always trains the whole budget. The run logs why it ended ("budget spent", or "no progress since N decisions"), records it in TensorBoard (`stopped`) and in its last checkpoint, and keeps its best and last checkpoints as always. This is not the early stop the first league lost by ([rl-review](rl-review.md), "Why whole budgets"): that one stopped a run once it **passed** a hurdle, so runs that were still learning ended after a fifth of their budget, copies of their parents. Patience stops a run only once it has **stopped learning**: the budget it saves is the part that would have bought nothing. A league's runs stop by the same rule, with each side's `eval-every` in `league.toml`.
+No selector has a training loop or game-playing code of its own: every run goes through `train.run` (several side by side through `train/parallel_runs.py`), and every evaluation game through the trainer's evaluation or the matches layer.
 
 ## The run config: two layers
 
@@ -65,7 +56,7 @@ A run config has two layers in one file. Each key is a flag of `make train` with
 | `[<side>.rewards]`: `shaper`, `gamma` | Jack's `home` and 0.99, the police's `pursuit` and 1 | the side's reward shaper by name (rl-review section 4; `none`: no shaping) and its discount. The game maps them onto its own reward settings (`Game.rewardsFor`); a key the side hasn't got, or a shaper it has none of, is refused when the file loads |
 | `[<side>.ppo]`: `budget` | 300,000 | a PPO run's budget, in the learner's decisions; 0 evaluates the start network only |
 | `[<side>.ppo]`: `eval-every` | 50,000 | decisions between evaluations: the points of the learning curve. Kept as whole rounds of `collect-steps` (PPO learns only after a round's collection), and the budget buys whole spacings: 150,000 at 50,000 with rounds of 8,192 is three spacings of six rounds (147,456 decisions), so a run never trains past its budget by more than part of a round |
-| `[<side>.ppo]`: `patience` | 3 | stop once this many evaluations in a row gain nothing beyond noise over the last gain (above); 0: the whole budget |
+| `[<side>.ppo]`: `patience` | 3 | stop once this many evaluations in a row gain nothing beyond noise over the last gain (below); 0: the whole budget |
 | `[<side>.ppo]`: `learning-rate`, `gae-lambda`, `clip`, `entropy`, `value-weight`, `max-grad-norm`, `buffer`, `collect-steps`, `repetitions`, `batch-size` | PPO's defaults | PPO's settings (rl-review section 4) |
 | `[<side>.imitate]`: `teacher` | none | what an imitate run copies: a policy's name or a checkpoint `.pt` |
 | `[<side>.imitate]`: `max-rounds` | 1 | the most rounds it copies in: 1 from the teacher's own games, more on the network's own (DAgger); a cap, the rounds stop sooner once one gains nothing beyond noise. How much a round records is the game's (`Game.warmUp`) |
@@ -84,18 +75,14 @@ training-opponents = [
 
 The league fills exactly this for each of its runs, from its rules: each member of the role's mix (the opponents' Nash mix, a main's self-play and verification shares, an exploiter's target and curriculum) with its weight; the run's record keeps them.
 
-## Reading a run
+### How a run trains and ends
 
-Each run writes to TensorBoard (`make tensorboard` here, `make tunnel` for srv's) under `training/logs/tb/<run>/`, and its checkpoints to its selector's folder (`training/checkpoints/<run>/` for a run by hand).
+A run changes one side's network by its **objective**, evaluates it against its eval opponents, and saves `best.pt` (its best evaluation's network) and `last.pt` (the one it ends with). It returns its rates, why it stopped, and every evaluation with each eval opponent's record apart, which a selector reads.
 
-- **The learning curve per eval opponent:** `eval/<opponent>/win_rate`, one point per evaluation (a bot by its name, a checkpoint by the last parts of its path: `fast4-deploy-jack`). Filter TensorBoard's runs by a selection's name to see its runs side by side.
-- **The total:** `eval/win_rate`, every eval opponent's games together, the opponents drawn by weight. The run's best checkpoint and its patience go by it. `eval/random_win_rate` is a random learner's against the same opponents, and an imitation's `eval/teacher_win_rate` its teacher's.
-- **Why it ended:** the `stopped` text in TensorBoard and the console's last lines: its budget spent, or no progress since a number of decisions (patience); an imitation's rounds done.
-- **The training opponent and the others:** a run that gains against the opponent it trains against and loses against the others has learned that opponent, not the game. Against one opponent alone, an evaluation of 75 games is ±11 points, so a single opponent's curve says less than the total.
+- **`ppo`** plays the training opponents, collects, learns (masked PPO), round after round, evaluated once before it learns and every `eval-every` decisions, until the budget is spent or its patience runs out. A budget of 0 only evaluates its start network (comparing leagues' picks: the [how-to](howto.md#compare-leagues-picks)).
+- **`imitate`** copies a teacher: round 1 from the teacher's own games against the training opponents (in turn), each later round (DAgger) from the network's own games, which the teacher labels ([imitation learning](imitation-learning.md)). It evaluates after each round, and its teacher once on the same games (`eval/teacher_win_rate`). Its rounds and each round's epochs stop once they gain nothing beyond noise.
 
-## The league
-
-The long investment: a warm-up (an imitate run per side, `training/curricula/<name>/`), then generations in which each side's main and exploiters train one ppo run each against mixes the league's rules fill (the Nash mix, self-play, verification, an exploiter's target), every new player plays every other (matches, `train/matches/`), the meta-game's Nash mixes are solved, players are pruned, and the deployment pick is the side's best against the other side's Nash mix. Its verdicts: whether each side still learns (`make league-report`), and its picks (`make league-best`). Its rules step by step are in [the league](rl-review.md#6-phase-2-the-league-r63); running one is the [training manual](training-manual.md), sections 1 to 7.
+**Patience: a PPO run stops on no progress** (`train/patience.py`). Once `patience` evaluations in a row show no gain beyond noise over the reference, the run stops. The reference is the last evaluation that counted as a gain (at first, the start network's), and a gain is a rate above it by more than two standard errors of their difference: about 7 points at 400 games, 8 at 300. A fixed reference lets slow, steady progress add up (40%, 44%, 48%: the 48% gains), and a lucky high evaluation raises no bar. At the default 3 the slowest progress a run keeps is about 2.3 points an evaluation; 0 always trains the whole budget. Why it ended goes to the log, TensorBoard (`stopped`) and the last checkpoint. It stops a run that has **stopped learning**, never one that passed a hurdle: that early stop ended runs still learning ([rl-review](rl-review.md), "Why whole budgets").
 
 ## A selection
 
@@ -157,19 +144,6 @@ selection: <the best of those better> | none beats the baseline (<baseline>)
 - **The verdict:** a candidate's final rate (its last evaluation, every eval opponent's games together: the network it ends with) minus the baseline's, with two standard errors of that difference: **better** above them, **worse** below, **level** within. At 300 games a rate near 50% is ±6 points, the difference of two ±8.
 - **The choice:** the candidate with the highest final rate among those better than the baseline, or "none beats the baseline".
 - **What the noise leaves out:** the margin is the evaluation's chance (which games were played), not the training's (another seed would train another network). A verdict just past the margin is worth confirming with a second selection under another name and seed before a league is spent on it.
-
-## Adding a shaper
-
-A shaper is one formula for one side's rewards (`packages/env/src/whitechapel/env/rl/shaping/`):
-
-1. **Measure its movement first**, as [When a side stops learning](stalled-learning.md) did for the formation potentials: how well it predicts a night's outcome on recorded games, and how much it moves a decision. A formula that predicts nothing has nothing to teach.
-2. **One class, its own file:** a `Shaper` subclass registered by side and name (`@SHAPERS.register(Side.police, "name")`), with
-   - `formula(game)`: the unscaled potential, made of the terms in `terms.py` (Jack's distance home, the officers' distances to Jack and his way home, the belief at his spot and hideout, P_block, the interception); a new fact of the game is a new term there;
-   - `scaleFactor()`: its size, a constant with the reason beside it. Match its movement to an existing shaper's: a formula that moves twice as much a decision gets half the scale.
-3. **A test** that its potential is its scale factor times its formula (every registered shaper gets one: `packages/env/tests/rl/test_shaping.py`).
-4. **A shaper selection:** its name in `values` next to the baseline and today's shaper, under a new selection `name`.
-
-Its potential may read what the side can't see (Jack's true spot): a reward is never an input to the policy. Whatever the formula, a night's shaping adds up to zero (rl-review section 4), so a shaper only moves reward earlier: it can make the right moves easier to find, never change which play is best.
 
 ## Adding a selector
 

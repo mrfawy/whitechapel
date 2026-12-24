@@ -1,0 +1,146 @@
+# How-to
+
+Short recipes. Run every command from the repository's root, and use `make help` to list every task. How the pieces fit is in [architecture](architecture.md).
+
+## Set up
+
+1. Install [uv](https://docs.astral.sh/uv/) (and npm for the web client).
+2. Run `make setup`: every Python package with CPU torch, and the React client's dependencies. For Python only, run `make sync`.
+3. Copy `.env.example` to `.env` if this machine differs from the defaults (the training machine's ssh host, TensorBoard's port).
+4. Check: `make test-fast` while working, then `make lint` and `make test` before pushing. Run `make test-env` when you change `core` or `env`. The rules are in [guidelines](guidelines.md).
+
+## Play a game
+
+- **The pygame board:** run `make play`. It reads `packages/ui/config/play.toml`: `mode = "watch"` (two policies play), `"police"` or `"jack"` (you play that side at a physical board and get suggestions). `jack` and `police` take a bot's name or a checkpoint `.pt`. For one game only: `make play ARGS="--jack training/leagues/fast4/deploy/jack.pt"`.
+- **The web client:** run `make run-server` and `make run-client` (port 3000), or `make docker-up` for both at once.
+
+## Train one run
+
+1. Edit `packages/train/config/train.toml`, or write another file with the same keys.
+2. Run `make train`, or `make train ARGS="--config <file>"`. A flag typed after the file wins, and `ARGS=--help` lists every key with its default.
+
+A run config has two layers. The top says what the run is: `game`, `side`, `objective` (`ppo` or `imitate`), `training-opponents`, `eval-opponents`, `eval-games`. Then comes one table per side: `[<side>] start`, `[<side>.rewards]`, `[<side>.ppo]` (budget, `eval-every`, `patience`), `[<side>.imitate]`, `[<side>.actor]`. The reference is [Selectors](selectors.md#the-run-config-two-layers).
+
+```toml
+game = "whitechapel"
+side = "police"
+episode = "game"
+training-opponents = ["evasive:2", "training/leagues/fast4/deploy/jack.pt:1"]
+eval-games = 300
+
+[police.ppo]
+budget = 150_000
+eval-every = 50_000
+```
+
+The checkpoints go to `training/checkpoints/<run>/`, the curves to `training/logs/tb/<run>/` and the log to `training/logs/train.log`.
+
+## Compare a setting: a selection
+
+1. Copy a config in `packages/train/config/selections/` (`police-shapers-1.toml` varies the shaper, `police-networks-1.toml` the network). Give it a new `name`, set the `values` and the `baseline`.
+2. Run `make select ARGS="--config packages/train/config/selections/<name>.toml"`. The same name resumes it.
+3. Read its verdicts: `make select ARGS="--config <file> --report"`, or `training/selections/<name>/report.txt`.
+
+On the training machine, run `make remote-select` with the same `ARGS`. Then use `make remote-pull` to copy the folder back. [Selectors](selectors.md#a-selection).
+
+## Compare leagues' picks
+
+Write a run config with a budget of 0. It evaluates one checkpoint and trains nothing:
+
+```toml
+game = "whitechapel"
+side = "jack"
+episode = "game"
+eval-opponents = ["training/leagues/fast3/deploy/police.pt", "training/leagues/fast4/deploy/police.pt"]
+eval-games = 400
+
+[jack]
+start = "training/leagues/fast4/deploy/jack.pt"
+
+[jack.ppo]
+budget = 0
+```
+
+Run `make train ARGS="--config <file>"` and read `eval/<label>/win_rate` in TensorBoard or the log. Compare leagues only at equal experience ([training manual](training-manual.md#7-taking-the-result), section 7).
+
+## Run a league
+
+The league is described by `packages/train/config/league.toml`. A new `name` starts a new league, and the same name resumes it.
+
+| Where | Command |
+|---|---|
+| here | `make league` (the warm-up if it isn't made, then the generations); `make warmup` (the warm-up alone); `make league-tmux`, `make league-stop` |
+| the training machine, once | `make remote-push` (the code; never while a league runs there), `make remote-setup` |
+| the training machine | `make remote-league` (start or resume, in tmux), `make remote-stop`, `make remote-warmup` |
+| checking it | `make remote-status` (standings), `make remote-report` (plots and verdict), `make tunnel` (TensorBoard) |
+| taking the result | `make remote-best` (each side's pick to `training/leagues/<name>/deploy/`), `make remote-pull` (everything) |
+
+Add `ARGS="--name <league>"` to act on another league than the file's. Setup, memory limits and pitfalls are in the [training manual](training-manual.md).
+
+## Read results
+
+- **TensorBoard:** `make tensorboard` (http://localhost:6006), or `make tunnel` for the training machine's. A run's `eval/win_rate` is its total rate, `eval/<opponent>/win_rate` each opponent's, and the `stopped` text says why it ended. To see a selection's runs side by side, filter the runs by its name. All tags are in [architecture](architecture.md#outputs-and-telemetry).
+- **A selection:** `training/selections/<name>/report.txt` and `curves.png`, as [Selectors](selectors.md#the-report) explains.
+- **A league:** `make league-status` (standings), `make league-report` (`report/summary.txt` and plots: still learning or stalling), `make league-diagnostics` (`report/runs.txt`: why runs don't learn). How to read them: [training manual](training-manual.md#6-checking-progress), section 6, and [Reading a league](diagnostics.md).
+
+## Add a bot
+
+1. Write one file in the game's policies, for Whitechapel `packages/env/src/whitechapel/env/rl/policies/<side>/`:
+
+   ```python
+   @POLICIES.register(Side.police, "patrol")
+   class PatrolPolice(ScriptedPolicy[GameView]):
+       """What it plays, in a sentence."""
+
+       def act(self, env: GameView, rng: random.Random) -> int:
+           return rng.choice(env.legalActions())
+   ```
+
+2. Import its module in that side's `__init__.py`, which is how it registers.
+3. Add a test of what it does in `packages/env/tests/rl/test_policies.py`. That file already plays every registered bot through legal whole games.
+4. Name it anywhere a policy is taken: `opponent = "patrol"`, a league's `pool`, `make play`. A scripted policy reads only what its side may know, unless it is a benchmark ([rl-review](rl-review.md#9-the-scripted-bots-r62), section 9).
+
+## Add a shaper
+
+A shaper is one potential formula for one side's rewards (`packages/env/src/whitechapel/env/rl/shaping/`).
+
+1. **Measure it first:** how well it predicts a night's outcome on recorded games, and how much it moves a decision ([When a side stops learning](stalled-learning.md#measured-formation-potentials-for-the-police)).
+2. **One class in its own file:** a `Shaper` subclass with `@SHAPERS.register(Side.police, "name")`. Give it `formula(game)`, built from the terms in `terms.py` (a new fact of the game becomes a new term there), and `scaleFactor()`, a constant with its reason beside it, sized to move about as much as an existing shaper. Import it in `shaping/__init__.py`.
+3. **A test:** `packages/env/tests/rl/test_shaping.py` checks that every registered shaper's potential is its scale times its formula.
+4. **A shaper selection:** put its name in `values` next to `none` and today's shaper, under a new selection `name`.
+
+Shaping only moves reward earlier: a night's shaping adds up to zero (`core/turn_based_env.py`), so it can't change which play is best. The design is in [rl-review](rl-review.md#4-how-a-network-learns-r1-r5-r61), section 4.
+
+## Add a selector kind
+
+Write one file in `packages/train/src/whitechapel/train/selection/`: a `Selector` subclass with `@SELECTORS.register("<kind>")`. Then name its module in the `whitechapel.selectors` entry points of `packages/train/pyproject.toml`. The base does the rest, so the kind only says the key it varies, how its values parse and are labelled, and its preparation, if any. Test it on the toy game in `packages/train/tests/selection/`. Worked example: [Selectors](selectors.md#adding-a-selector).
+
+## Add a game
+
+The toy chase (`packages/toy/src/whitechapel/toy/`) is the worked example: one small package that implements `Game` in full.
+
+1. **Its sides:** a `str` enum with an `opponent` property (`toy_side.py`).
+2. **Its environment:** a `TurnBasedEnv` subclass (`toy_env.py`) that writes only the rules: `newGame`, `sideToMove`, `legalActions`, `apply`, `ended`, `observation`, `mask`, and optionally `potential`, `eventRewards` and `shapingRestarts`.
+3. **Its rewards:** a `RewardSettings` (`toy_rewards.py`) and the option tables a run config may set (`toy_shared_reward_options.py`, `toy_side_reward_options.py`).
+4. **For graph networks:** each side's `GraphSpec` (`toy_graph.py`). Without one (`graph` returns None), the sides get flat networks.
+5. **The game:** a class with `@GAMES.register` and a `name` (`toy_game.py`) that answers the rest of `Game`: episodes, metrics, `warmUp`, `rewardsFor`, `actionKind`, `env`.
+6. **Its bots:** `ScriptedPolicy` subclasses with `@POLICIES.register` (`random_bot.py`, `greedy_bot.py`), all imported by one module (`bots.py`).
+7. **Its entry points**, in its `pyproject.toml`:
+
+   ```toml
+   [project.entry-points."whitechapel.games"]
+   toy = "whitechapel.toy.toy_game"
+
+   [project.entry-points."whitechapel.policies"]
+   toy = "whitechapel.toy.bots"
+   ```
+
+8. **Train it:** `game = "<name>"` in a run config, a selection or a league. Test it as `packages/toy/tests/test_toy_game.py` does, with PettingZoo's `api_test` among others.
+
+## Add an auxiliary head
+
+1. Declare the target in the side's `GraphSpec.auxiliary`: an `AuxiliaryTarget(name, truth, nodeType, prior)`. The truth must be one of the spec's privileged fields (Whitechapel's police: `jack_spot` in `env/rl/graph.py`).
+2. Turn the heads on with `[<side>.actor] auxiliary = true` in a run config or a league. Tune the step under `[<side>.auxiliary]`.
+3. Watch `update/auxiliary/<target>/one_of_n` in TensorBoard.
+
+The design, its settings and checkpoints are in [Auxiliary heads](auxiliary-heads.md).

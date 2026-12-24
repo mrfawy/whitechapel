@@ -1,0 +1,170 @@
+# Architecture
+
+How the framework is put together and how a training run flows through it. Read this first; the other docs go deeper ([README](../README.md#documentation) lists them).
+
+## What it is
+
+A framework for training agents in **two-sided, turn-based games**. You describe a game through a few protocols in `core`. The trainer (`train`) and the networks (`agents`) then train both sides of it by PPO and imitation, compare settings in selections, and run self-play leagues, without knowing which game it is. The main game is **Letters from Whitechapel** (Jack against the police): its engine (`env`), play sessions (`play`), a pygame board (`ui`), a game server (`api`) and a React client (`web`). A small **toy chase** (`toy`) implements the same protocols in full, so the trainer's and the networks' tests never need Whitechapel.
+
+## The packages
+
+A uv workspace, one package per job under `packages/<name>/`, all in the `whitechapel` namespace ([guidelines](guidelines.md), "Layout").
+
+```
+  framework (knows no game)            Letters from Whitechapel
+  ─────────────────────────            ────────────────────────
+  train ──► agents ──► core ◄──────────── env ◄── play ◄── api ◄╌╌ web (socket events)
+                        ▲                          ▲
+                       toy                         ui ──► agents (loads checkpoints)
+```
+
+An arrow points to what a package imports; the table lists every dependency. Each package imports only what its `pyproject.toml` lists.
+
+| Package | Its job | Depends on |
+|---|---|---|
+| `core` | the protocols the game, the networks and the trainer share; the registries; config options | nothing of ours |
+| `env` | Whitechapel: rules engine (a state machine), board, police belief, PettingZoo environment, bots, reward shapers | `core` |
+| `agents` | the networks (GNN, GAT, MLP), checkpoints, a checkpoint as a policy | `core` |
+| `train` | the trainer, matches, selections, the league, diagnostics | `agents`, `core` |
+| `toy` | a toy chase for the framework's tests | `core` |
+| `play` | play sessions: a game with a seat per side, which every client drives | `env`, `core` |
+| `ui` | the pygame board (`make play`) | `play`, `env`, `agents`, `core` |
+| `api` | the Flask-SocketIO game server for the web client | `play`, `env` |
+| `web` | the React client (npm, not in the uv workspace) | `api`, over sockets |
+
+## The layers
+
+Bottom up. Each layer uses the one below it and adds its own rules.
+
+```
+ research loop   (parked, PR #71) runs selectors by config, reads their verdicts
+ league          its own process: generations of trainer runs, matches, Nash mixes, picks
+ selectors       one setting varied over values: one trainer run per value, a verdict each
+ trainer         one run: one side, one run config, an objective (ppo or imitate)
+ matches         any players against each other, on fixed seeds, in worker processes
+ the game        rules, observations, rewards, through core's protocols
+```
+
+### 1. The game (`core`)
+
+The trainer sees a game only through these protocols:
+
+| Protocol | File | What it is |
+|---|---|---|
+| `Game` | `core/game.py` | the game as the trainer sees it: `name`, `sides`, `episodes` (shortest first, the whole game last), `metrics` (`win` first), `env(...)`, `rewardsFor(side, settings)`, `warmUp(side)`, `graph(side)`, `actionKind(...)` |
+| `Side` | `core/side.py` | one side: a `value` (its name) and its `opponent` |
+| `Policy` | `core/policy.py` | anything that picks a side's actions: `act(env, rng)`, `topActions(...)`, `reads`. Bots subclass `ScriptedPolicy` (`core/scripted_policy.py`) |
+| `TurnBasedEnv` | `core/turn_based_env.py` | the base of every game's PettingZoo AEC environment. It writes the observation (`{observation, action_mask}`, keys in `core/observation_keys.py`), the rewards (the outcome, the game's event rewards, potential-based shaping that sums to zero over each stretch of play) and `EpisodeEnd` in the info at the end. A game writes only its rules |
+| `RewardSettings` | `core/reward_settings.py` | a game's reward weights and discounts, made by `Game.rewardsFor` from a run config's `[rewards]` and `[<side>.rewards]` keys |
+| `GraphSpec` | `core/graph_spec.py` | a side's observation as a graph, for graph networks: node types, relations, per-node action heads, privileged fields (critic only), auxiliary targets |
+
+**How a game plugs in.** A package names a module in an entry-point group of its `pyproject.toml`. Importing that module registers its classes with a registry, found through `Registry` (`core/registry.py`). Each registry imports its group's modules at its first lookup, once. Commands then name things by string: `game = "whitechapel"`, `opponent = "heuristic"`, `shaper = "pursuit"`.
+
+| Registry | Group | Registers | Lookup |
+|---|---|---|---|
+| `GAMES` (`core/game_registry.py`) | `whitechapel.games` | `@GAMES.register` on a `Game` class | `GAMES.load(name)` |
+| `POLICIES` (`core/policy_registry.py`) | `whitechapel.policies` | `@POLICIES.register(side, name)` on a bot | `POLICIES.make(side, name)` |
+| `NETWORKS` (`agents/networks/network_registry.py`) | `whitechapel.networks` | `@NETWORKS.register(name)` on a `NetworkFamily` | `NETWORKS.family(name)` |
+| `SHAPERS` (`env/rl/shaping/shaper_registry.py`) | `whitechapel.shapers` | `@SHAPERS.register(side, name)` on a `Shaper` | through `Game.rewardsFor` |
+| `SELECTORS` (`train/selection/selector_registry.py`) | `whitechapel.selectors` | `@SELECTORS.register(name)` on a `Selector` | `SELECTORS.selector(name)` |
+
+Today: `env` registers the game `whitechapel`, its bots (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`, `cheater`) and its shapers (Jack: `home`, `none`; police: `pursuit`, `formation`, `none`). `toy` registers `toy` and its bots. `agents` registers `mlp`, `gnn`, `gat`. `train` registers the selector kinds `shaper` and `network`.
+
+### 2. Matches (`train/matches/`)
+
+Whole games between two policies on fixed seeds, one `MatchJob` each, played in worker processes (`train/workers.py`) and counted as a `Tally`. The league plays its evaluation matches this way, and an imitate run its evaluations. A PPO run evaluates in its own test environments instead (`train/evaluation_tracker.py`). Policies come from specs: a bot's name or a checkpoint `.pt` (`agents.makePolicy`).
+
+### 3. The trainer (`train/train.py`)
+
+**One run, one side, one objective.** `train.run(TrainRequest) -> TrainResult` is the only way anything trains. A `TrainRequest` holds the game, the run's `TrainConfig` (`train/train_config.py`) and where its checkpoints go.
+
+| Objective | Module | What it does |
+|---|---|---|
+| `ppo` | `train/ppo_run.py` | masked PPO (Tianshou) against frozen training opponents, one drawn per game by weight. Evaluated before it learns and every `eval-every` decisions, until the budget is spent or patience runs out |
+| `imitate` | `train/imitation/imitate.py` | copies a teacher: round 1 from the teacher's games, later rounds (DAgger) from its own games labelled by the teacher. Evaluated after each round. [Imitation learning](imitation-learning.md) |
+
+- **Evaluations** (`train/evaluation_log.py`): each one plays `eval-games` against the eval opponents. It records the total rate and each opponent's apart.
+- **Patience** (`train/patience.py`): a PPO run stops once `patience` evaluations in a row show no gain beyond noise over the last gain. "Beyond noise" means two standard errors, everywhere (`train/estimate.py`).
+- **Checkpoints** (`agents/checkpoint.py`, the only reader and writer of `.pt` files): `best.pt` (the best evaluation) and `last.pt` (the end). Each holds the actor, the critic, their shapes and the run's record.
+- **Auxiliary heads:** when the actor has them, PPO becomes `PPOWithAuxiliary` (`train/ppo_with_auxiliary.py`), which adds a supervised step after each update ([Auxiliary heads](auxiliary-heads.md)).
+
+Selections and the league take the trainer as a parameter typed by the `Trainer` protocol (`train/trainer.py`): `train.run` by default, a fake in tests. Independent runs train side by side in worker processes (`train/parallel_runs.py`).
+
+### 4. Selectors (`train/selection/`)
+
+A **selection** is a run config with one setting varied over values. It makes one candidate per value, runs one trial per candidate through `train.run`, and judges each against a baseline beyond noise. `Selector` (`train/selection/selector.py`) does all of this: loading and checking the config, the shared seed, resuming, verdicts, the report. A **kind** is a small subclass registered by name. It says which key it varies, how its values parse and are labelled, and how a candidate is prepared (the `network` kind warms each candidate up first). [Selectors](selectors.md).
+
+### 5. The league (`train/league/`)
+
+The long run: its own process with its own rules, built from trainer runs. A warm-up first (an imitate run per side, `train/curriculum/`). Then, each generation: every side's main, main exploiter and league exploiter train one PPO run each against mixes the league fills. Every new player plays every other (matches). The meta-game's Nash mixes are solved (`train/nash.py`), weak players are pruned, and each side's deployment pick is updated. Its state is an sqlite registry (SQLAlchemy ORM, `train/league/models/`). It takes its trainer, match player and policy maker through `LeagueWorkers`. The design is [rl-review](rl-review.md#6-phase-2-the-league-r63); operating one is the [training manual](training-manual.md).
+
+### 6. The research loop (parked)
+
+PR #71's design. It will sit on top: run selectors from configs, read their records and verdicts, and choose the next candidates. Nothing of it is on this branch.
+
+## A run, end to end
+
+`make train` (or `make train ARGS="--config <file>"`):
+
+1. **Command.** `python -m whitechapel.train.train --config packages/train/config/train.toml`. The TOML's keys are the command's flags without dashes (`core/config_arguments.py`), and a flag typed after the file wins.
+2. **Game.** The `game` key finds the game: `GAMES.load("whitechapel")`.
+3. **Options.** `TrainConfig`'s fields are declared once with `option(default, help)` (`core/option.py`). `addOptions` and `optionsOf` (`core/config_options.py`) turn them into flags and read them back. Each side's table (`[<side>]`, `.rewards`, `.ppo`, `.imitate`, `.auxiliary`, `.actor`, `.critic`) is read the same way under the side's prefix (`train/run_side_options.py`).
+4. **Config.** `configOf` builds a frozen `TrainConfig`. It is checked at load: a shaper the side hasn't got, or an imitate run without a teacher, is refused before anything runs.
+5. **Objective.** `train.run` dispatches on `objective`. For `ppo`: open the training and evaluation environments (`train/run_envs.py`; in each, a `SingleAgentEnv` lets the frozen opponent play inside `step()`), measure a random learner as the baseline, build the learner (from `start` or a new `NetworkSpec`), evaluate, train, evaluate every `eval-every` decisions, stop on budget or patience.
+6. **Outputs.** It saves `best.pt` and `last.pt`, writes the curves to TensorBoard and returns a `TrainResult`: run name, checkpoints, rates, every evaluation per opponent, minutes, why it stopped.
+
+A run's name (`train/run_name.py`, e.g. `police-vs-heuristic-gnn2h128-game-init-<time>`, after its `run-label`) is both its TensorBoard folder and its checkpoint folder.
+
+## Plug-in points
+
+| You add | Where | How it registers |
+|---|---|---|
+| a game | a package with a `Game` class, a `TurnBasedEnv` subclass, a `Side` enum | `@GAMES.register`, module in `whitechapel.games` |
+| a bot | a `ScriptedPolicy` subclass in the game's package (Whitechapel: `env/rl/policies/<side>/`) | `@POLICIES.register(side, name)`, module in `whitechapel.policies` |
+| a shaper (Whitechapel) | a `Shaper` subclass in `env/rl/shaping/`, made of `terms.py` | `@SHAPERS.register(side, name)`, imported by `env/rl/shaping/__init__.py` |
+| a network kind | a `NetworkFamily`, its shape dataclass and modules (`agents/networks/`) | `@NETWORKS.register(name)`, module in `whitechapel.networks` |
+| a selector kind | a `Selector` subclass in `train/selection/` | `@SELECTORS.register(name)`, module in `whitechapel.selectors` |
+| an auxiliary head | an `AuxiliaryTarget` in the side's `GraphSpec.auxiliary` (Whitechapel: `env/rl/graph.py`) | none: `[<side>.actor] auxiliary = true` turns the heads on |
+
+Recipes for each are in the [how-to](howto.md).
+
+## Outputs and telemetry
+
+Everything a command writes goes under `training/` in the working directory (`train/paths.py`).
+
+| Layer | Folder | What is there |
+|---|---|---|
+| run by hand | `training/checkpoints/<run>/` | `best.pt`, `last.pt`; log `training/logs/train.log` |
+| every run | `training/logs/tb/<run>/` | its TensorBoard curves (below) |
+| warm-up | `training/curricula/<name>/` | `<side>.pt` (the base network), `<side>.txt` (verdict), `runs/`, `warm-up.log` |
+| selection | `training/selections/<name>/` | `selection.json` (seed, kind, the values' labels), `preparations/<label>.json`, `candidates/<label>.json`, `runs/`, `report.txt`, `curves.png`, `selection.log` |
+| league | `training/leagues/<name>/` | `league.sqlite` (registry), `league.toml` (its config), `league.log`, `base/`, `imports/`, `runs/`, `report/` (`summary.txt`, plots, `runs.txt`), `deploy/` (`<side>.pt`, `pick.txt`) |
+| league curves | `training/logs/tb/league-<name>/` | the league's TensorBoard curves |
+
+**TensorBoard tags.**
+
+| Family | Written by | Tags |
+|---|---|---|
+| evaluations | every run (`train/evaluation_log.py`, `train/run_outputs.py`) | `eval/<metric>_rate` (all eval games, e.g. `eval/win_rate`), `eval/<label>/<metric>_rate` (one opponent), `eval/random_<metric>_rate`, `eval/teacher_<metric>_rate` (imitation) |
+| text | every run | `config` (the run's whole config), `stopped` (why it ended) |
+| PPO | Tianshou | `train/...`, `training/...`, `update/...` (losses, entropy) |
+| auxiliary | `train/auxiliary_training_stats.py` | `update/auxiliary/<target>/loss`, `update/auxiliary/<target>/one_of_n`, `update/auxiliary/kl` |
+| league | `train/league/league_curves.py` | `league/...`, `psro/...` (`nash_conv`, exploitability), `strength/<side>_main`, `main/<side>_rating`, `main/<side>_worst_case`, `train/<side>_<role>_rate`, `bots/...`, `yardstick/...`, `exploit/...`, images `progress/<plot>` |
+
+**Records a tool can read** (no TensorBoard needed):
+- **A run:** the `TrainResult` that `train.run` returns, and the meta of `last.pt` (run, decisions, rate, metric, opponent, start, the whole config, and for PPO why it stopped), read through `agents/checkpoint.py`.
+- **A selection:** `selection.json`, `candidates/*.json` (`CandidateResult`: run, last checkpoint, why it stopped, minutes, every evaluation per opponent, its preparation), `preparations/*.json`, `report.txt`.
+- **A league:** `league.sqlite` (players, matches, benchmarks, generations, runs and verdicts; `train/league/models/`), `report/summary.txt`, `deploy/pick.txt`.
+
+### Where telemetry and probes attach
+
+**What exists today:**
+- **Run diagnostics** (`train/diagnostics/`): `probe(game, ProbeJob)` replays a run's end network next to its start network and returns a `PolicyProbe` (how far the policy moved, entropy, decision kinds, outcome and shaping per game, how much the critic explains). `TrainingCurves` reads a run's TensorBoard folder (entropy, critic loss, returns, evaluations, early against late).
+- **League diagnostics** (`train/league/diagnostics.py`, `make league-diagnostics`): runs those probes on every finished league run, keeps `diagnosis.json` beside its checkpoints, writes `report/runs.txt`. [Reading a league](diagnostics.md).
+
+**The seams a telemetry or probing layer would use:**
+- **The `Trainer` protocol:** every run goes through `train.run`, and selections (`Selector(trainer=...)`) and the league (`LeagueWorkers.trainer`) take it as a parameter, so a wrapper passed there sees each `TrainRequest` and its `TrainResult`. The warm-up (`train/curriculum/`) calls `train.run` directly.
+- **`ScalarWriter`** (`train/scalar_writer.py`), the protocol evaluations write their rates through; and the run's TensorBoard folder, named after the run.
+- **The checkpoints:** `best.pt` and `last.pt` of every run, with their meta. `ProbeJob` takes any start and end checkpoint pair, not only a league's.
+- **The records above:** the selection's JSON files and the league's registry, each written as a step finishes, so a reader can follow a run in progress.
+- **`Game.actionKind`** and `GraphSpec.auxiliary`: the game-side facts a probe can ask for without knowing the game.

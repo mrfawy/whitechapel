@@ -19,63 +19,61 @@ So, this is started as little(ahem cheaty) utility to help me play that game. Or
 The work of Richard Ernest Bellman, and Edsger W. Dijkstra stands out as foundation for some algorithms used in this tool. A modification to Bellman Equation is used to estimate Q values in RL.DP is used to estimate reward per spot
 
 ### Technologies
-- Server: Python/SocketIO/Flask (game rules as a state machine)
-- Client: ReactJS
-- AI: PettingZoo environment, Tianshou (masked PPO), PyTorch, TensorBoard
-- Graph editor : https://www.yworks.com/products/yed
+- Game rules: Python, a state machine that follows the rulebook; the police belief as a particle filter
+- Learning: a PettingZoo environment, PyTorch and PyTorch Geometric (graph networks), Tianshou (masked PPO), TensorBoard
+- Server and clients: Flask-SocketIO, ReactJS, pygame
+- Graph editor: https://www.yworks.com/products/yed
 
 ### Getting started
-The Python code is a [uv](https://docs.astral.sh/uv/) workspace (`pyproject.toml`, one `uv.lock`, Python 3.11): one package per job under `packages/`, all in the `whitechapel` namespace.
-
-| Package | What it is |
-|---|---|
-| `packages/core` (`whitechapel.core`) | the protocols the game, the trained players and the trainer share |
-| `packages/env` (`whitechapel.env`) | the game: rules engine, board, belief tracker, PettingZoo environment |
-| `packages/agents` (`whitechapel.agents`) | the networks, their checkpoints, a checkpoint as a policy |
-| `packages/play` (`whitechapel.play`) | play sessions: a game with a seat per side, which every client drives |
-| `packages/ui` (`whitechapel.ui`) | the pygame board |
-| `packages/api` (`whitechapel.api`) | the game server (Flask-SocketIO) for the web client |
-| `packages/train` (`whitechapel.train`) | the trainer: PPO runs, warm-ups, the league, selections |
-| `packages/toy` (`whitechapel.toy`) | a toy game for the trainer's tests |
-| `packages/web` | the React client (npm) |
-
-Each package keeps the settings of its commands in its own `config/` (the trainer's in `packages/train/config/`, the pygame board's in `packages/ui/config/`); what training produces goes to `training/`.
+The Python code is a [uv](https://docs.astral.sh/uv/) workspace (Python 3.11 or later): one package per job under `packages/`, all in the `whitechapel` namespace. [`doc/architecture.md`](doc/architecture.md) shows how they fit.
 
 ```bash
-make setup             # every package (CPU torch included) and the React client's dependencies
-make test              # run the tests
-make run-server        # game server (with make run-client for the React client)
-make league            # the warm-up, then the self-play league (packages/train/config/league.toml); resumes after a crash
-make league-status     # the league's players and ratings, with checkpoint paths
-make league-report     # the league's progress plots and a verdict: still learning, or stalling?
-make train             # one training run by hand (packages/train/config/train.toml)
-make select ARGS="--config packages/train/config/selections/<name>.toml"  # a selection: which value of a setting teaches best
-make play              # watch a game on the pygame board, or assist at a physical board (packages/ui/config/play.toml)
-make tensorboard       # training curves at http://localhost:6006
-make help              # every task
+make setup        # every package (CPU torch included) and the React client's dependencies
+make test-fast    # the tests without the slow ones (make test: all of them; make lint: the checks)
+make play         # watch a game on the pygame board, or get suggestions at a physical board
+make train        # one training run (packages/train/config/train.toml)
+make select ARGS="--config packages/train/config/selections/<name>.toml"  # which value of a setting trains best
+make league       # the warm-up, then the self-play league (packages/train/config/league.toml)
+make tensorboard  # training curves at http://localhost:6006
+make help         # every task
 ```
 
-The training and play commands take no arguments: their settings are in their package's `config/<command>.toml`, and `ARGS` adds a flag for one run (`make league ARGS="--envs 2"`; `ARGS=--help` lists them). This machine's settings (the training machine, TensorBoard's port) go in `.env` (see `.env.example`).
+Commands read their settings from their package's `config/<command>.toml`, and `ARGS` adds flags for one run (`ARGS=--help` lists them). What they produce goes to `training/`.
 
-How the training is organised (selectors over hypotheses on short budgets, then the long league, all on one trainer; [`doc/selectors.md`](doc/selectors.md)): [`doc/training-manual.md`](doc/training-manual.md), "How the training is organised". Taking over the training? The same manual walks through it: setting up a league (from an earlier league's picks too), running it on the training machine, following its progress, and taking its result.
+### Documentation
+
+| Doc | What it answers |
+|---|---|
+| [Architecture](doc/architecture.md) | how the framework is assembled: packages, layers, a run end to end, plug-in points, outputs and telemetry |
+| [How-to](doc/howto.md) | short recipes: set up, play, train, select, run a league, read results, add a bot, shaper, selector, game or auxiliary head |
+| [Selectors](doc/selectors.md) | the selector pattern, the run config's keys, the selection kinds and their report |
+| [Training manual](doc/training-manual.md) | operating a league: setting it up, running it on the training machine, checking it, taking its result |
+| [The learning design](doc/rl-review.md) | why the training works as it does, and where it stands (start at "Where we are") |
+| [Imitation learning](doc/imitation-learning.md) | how a network copies a teacher, DAgger's rounds |
+| [Auxiliary heads](doc/auxiliary-heads.md) | networks that also learn what their side can't see |
+| [Reading a league](doc/diagnostics.md) | the measurements, the run diagnostics, and what they point to |
+| [When a side stops learning](doc/stalled-learning.md) | the candidate causes, ranked, and what was measured |
+| [Guidelines](doc/guidelines.md) | how code here is written: layout, naming, limits, tests, lint |
 
 ### Using the game or the trainer in another project
-The packages install on their own from this repository (uv's `git` sources with a `subdirectory`, e.g. `packages/env`; a package needs the `whitechapel-*` packages it depends on from the same commit):
-- **the game alone**: `whitechapel-env` with `whitechapel-core`; no torch, Python 3.11 or later. `whitechapel.env.rl.env.WhitechapelEnv` is a PettingZoo AEC environment ([`packages/env/README.md`](packages/env/README.md)).
-- **the trainer on another game**: `whitechapel-train` trains any game that implements `whitechapel.core.game.Game` (`--game <module>:<class>`, or a name registered under the `whitechapel.games` entry points) ([`packages/train/README.md`](packages/train/README.md)).
-- **the trained players**: `whitechapel-agents` loads a checkpoint as a policy of its game ([`packages/agents/README.md`](packages/agents/README.md)).
+The packages install on their own from this repository (uv's `git` sources with a `subdirectory`, e.g. `packages/env`); a package needs the `whitechapel-*` packages it depends on, from the same commit:
+- **the game alone:** `whitechapel-env` with `whitechapel-core`, no torch. `whitechapel.env.rl.env.WhitechapelEnv` is a PettingZoo AEC environment ([`packages/env/README.md`](packages/env/README.md)).
+- **the trainer on another game:** `whitechapel-train` trains any game that implements `whitechapel.core.game.Game` and registers it under the `whitechapel.games` entry points; a run config names it by that name (`game = "<name>"`). [How-to](doc/howto.md#add-a-game).
+- **the trained players:** `whitechapel-agents` loads a checkpoint as a policy of its game ([`packages/agents/README.md`](packages/agents/README.md)).
 
 `make test-env` tests core and the game the way another project gets them: alone, without torch, with the newest dependencies they allow (CI runs it on Python 3.11 to 3.13).
 
 ### Contributing
-Code follows [`doc/guidelines.md`](doc/guidelines.md): layout, naming, the engine's rules, tests, lint and saved data. `make lint` and `make test` pass before every push.
+Code follows [`doc/guidelines.md`](doc/guidelines.md). `make lint` and `make test` pass before every push.
 
 ### Current AI work
-The training design, decisions and plan live in [`doc/rl-review.md`](doc/rl-review.md): start at "Where we are".
+The learning design, its decisions and the current leagues are in [`doc/rl-review.md`](doc/rl-review.md), from "Where we are".
 
 
 
 ### AI notes:
+The problem's analysis as a graph search and an MDP; the networks and the league that train the players are in [`doc/rl-review.md`](doc/rl-review.md).
+
 - We define $G_g$ as the original graph, then we derive $G_p$ as a graph for police movement and $G_j$ as graph for Jack movements
 - At each time step $t$ we generate $G_{nav}$ as the corresponding Navigation tree from Kill(s) to any possible spot Jack might be at any time $t$
 

@@ -1,6 +1,7 @@
 """The reward shapers, by side and name (doc/rl-review.md R5). A shaper class
 registers itself, once per side it shapes, and a run's RewardConfig names one
-per side (`jack-shaper`, `police-shaper`):
+per side (`[<side>.rewards] shaper`, the flags `--jack-rewards-shaper` and
+`--police-rewards-shaper`):
 
     @SHAPERS.register(Side.police, "formation")
     class PoliceFormation(Shaper): ...

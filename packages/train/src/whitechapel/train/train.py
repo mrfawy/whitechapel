@@ -26,7 +26,7 @@ The objectives (train/objective.py):
   ppo       masked PPO against the training opponents, evaluated every
             eval-every decisions of its budget, until the budget is spent or
             `patience` evaluations in a row gain nothing beyond noise over the
-            best (train/ppo_run.py)
+            last gain (train/ppo_run.py)
   imitate   the side's network copies its teacher from the teacher's games
             against the training opponents, then in DAgger's rounds on its own
             games, evaluated after each round (train/imitation/imitate.py)

@@ -35,7 +35,7 @@ The Python code is a [uv](https://docs.astral.sh/uv/) workspace (`pyproject.toml
 | `packages/play` (`whitechapel.play`) | play sessions: a game with a seat per side, which every client drives |
 | `packages/ui` (`whitechapel.ui`) | the pygame board |
 | `packages/api` (`whitechapel.api`) | the game server (Flask-SocketIO) for the web client |
-| `packages/train` (`whitechapel.train`) | the trainer: PPO runs, warm-ups, the league, network selection |
+| `packages/train` (`whitechapel.train`) | the trainer: PPO runs, warm-ups, the league, selections |
 | `packages/toy` (`whitechapel.toy`) | a toy game for the trainer's tests |
 | `packages/web` | the React client (npm) |
 
@@ -49,7 +49,7 @@ make league            # the warm-up, then the self-play league (packages/train/
 make league-status     # the league's players and ratings, with checkpoint paths
 make league-report     # the league's progress plots and a verdict: still learning, or stalling?
 make train             # one training run by hand (packages/train/config/train.toml)
-make shaper-select     # which reward shaper teaches a side best (packages/train/config/shaper_select.toml)
+make select ARGS="--config packages/train/config/selections/<name>.toml"  # a selection: which value of a setting teaches best
 make play              # watch a game on the pygame board, or assist at a physical board (packages/ui/config/play.toml)
 make tensorboard       # training curves at http://localhost:6006
 make help              # every task

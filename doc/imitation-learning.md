@@ -71,7 +71,7 @@ All in `packages/train/src/whitechapel/train/imitation/`:
 - `game_recorder.py`, `demonstrations.py`: playing and storing the labelled games, in worker processes.
 - `student.py`: the network being trained.
 - `imitate.py`: the imitate objective, the rounds from recording to a saved network; `imitation_run.py`: each round's network saved and evaluated, its teacher's rate on the same games.
-- `shared_demonstrations.py`: a trainer of imitate runs that records a teacher once for every network that copies it (a network selection's candidates), and hands the recording to `train.run` with each run's request.
+- `shared_demonstrations.py`: a trainer of imitate runs that records a teacher once for every network that copies it (a network selection's warm-ups), and hands the recording to `train.run` with each run's request.
 
 ## Reading
 

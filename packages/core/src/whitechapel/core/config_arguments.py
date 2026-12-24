@@ -5,11 +5,14 @@ defaults, and the defaults stay in the code that owns them.
 A key is a flag without its dashes (`eval-games = 40` is `--eval-games
 40`; an underscore counts as a dash), and a [table] prefixes its keys (`net`
 under [jack.actor] is `--jack-actor-net`). true and false are `--flag` and `--no-flag`, and a
-list is the flag with every item. The file becomes command-line arguments that
-come before the ones typed, so a flag typed for one run wins over the file, and
-argparse checks the file's values as it checks typed ones."""
+list is the flag with every item; a table in a list is one item, its JSON text, which the
+command reads back (a network selection's values: `values = [{net = "gnn", layers = 2}]`).
+The file becomes command-line arguments that come before the ones typed, so a flag typed
+for one run wins over the file, and argparse checks the file's values as it checks typed
+ones."""
 
 import argparse
+import json
 import sys
 import tomllib
 from pathlib import Path
@@ -73,10 +76,17 @@ def configArguments(table: dict[str, Any], prefix: str = "") -> list[str]:
         elif isinstance(value, bool):  # before the numbers: a bool is an int
             arguments.append(f"--{name}" if value else f"--no-{name}")
         elif isinstance(value, list):
-            arguments += [f"--{name}", *(scalar(name, item) for item in value)]
+            arguments += [f"--{name}", *(listItem(name, item) for item in value)]
         else:
             arguments.append(f"--{name}={scalar(name, value)}")  # with "=", a value may start with a dash
     return arguments
+
+
+def listItem(name: str, item: Any) -> str:
+    """One item of a list: a table as its JSON text, else a scalar."""
+    if isinstance(item, dict):
+        return json.dumps(item)
+    return scalar(name, item)
 
 
 def scalar(name: str, value: Any) -> str:

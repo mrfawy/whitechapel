@@ -1,23 +1,28 @@
 # Selectors
 
-How the training chooses between settings: a **selector** runs the trainer for each of its candidates, measures the runs, and keeps the best. The league, the network selector and the shaper selector are selectors with different candidates and rules; the trainer underneath them does one stateless run at a time. Where they sit in the training cycle is in the [training manual](training-manual.md), "How the training is organised"; why the learning works as it does is in [`rl-review.md`](rl-review.md).
+How the training chooses between settings: a **selector** runs the trainer for each of its candidates, measures the runs, and keeps the best. The trainer underneath does one stateless run at a time. Where selectors sit in the training cycle is in the [training manual](training-manual.md), "How the training is organised"; why the learning works as it does is in [`rl-review.md`](rl-review.md).
 
 ## What a selector is
 
-**A process with rules over trainer runs.** Each of its candidates becomes one or more runs of the trainer (`train.run`, `packages/train/src/whitechapel/train/train.py`), each a run config (`TrainConfig`) it fills from its own rules; it measures the runs (their evaluations, or matches between their networks: `train/matches/`) and keeps the best by a verdict beyond noise.
+**A process with rules over trainer runs.** Each of its candidates becomes one or more runs of the trainer (`train.run`, `packages/train/src/whitechapel/train/train.py`), each a run config (`TrainConfig`) it fills from its own rules; it measures the runs and keeps the best by a verdict beyond noise: a difference above two standard errors of itself (`train/estimate.py`).
 
-| Selector | Its candidates | Its rules | Command | Folder (under `training/`) | Its verdict |
-|---|---|---|---|---|---|
-| **league** | the players it creates, generation after generation | a warm-up (imitate runs), then per generation the roles' ppo runs, matches between every player, Nash mixes, pruning | `make league` | `leagues/<name>/` | learning or stalling; the deployment pick |
-| **network selector** | network shapes, per side | a warm-up copy each, then rounds of the same budget against the other side's Nash mix, a payoff matrix, drops | `make network-select` | `network_selections/<name>/` | the candidates level with the best, the cheapest of them |
-| **shaper selector** | one side's reward shapers | one ppo run per shaper, the same run but for its shaper | `make shaper-select` | `shaper_selections/<name>/` | better, level or worse than the baseline; the best of the better |
+There are two: the **league**, its own process with its own rules (generations, matches, Nash mixes, pruning: below), and the **selection**, a run config with one setting varied over values. A selection is one class, `Selector` (`packages/train/src/whitechapel/train/selection/selector.py`), which does all its work; each **kind** of selection is a small subclass that says only what differs:
 
-They read alike, so that a person or the research loop can run any of them by its config and read its report:
+1. **the key it varies** (`[police.rewards] shaper`, `[police.actor]`), and how a value sets it in the shared run;
+2. **how its values parse and are labelled** (a shaper's name; a table of actor keys, labelled by the network's name);
+3. **its preparation** before a trial: a run whose network the trial starts from (none by default).
 
-- **A config**, `packages/train/config/<selector>.toml`: the selector's keys, and the run settings its runs share (the shaper selector's is a whole run config, below). `make <command> ARGS=--help` lists the keys with their defaults.
-- **A command** with a Makefile target; it resumes where it stopped (a candidate's finished run is kept in its folder and never run again).
-- **A folder** under `training/` (`packages/train/src/whitechapel/train/paths.py` names it), with its runs' checkpoints and its records.
-- **A report** with a verdict (`report.txt` in its folder, printed too), where "beyond noise" is the trainer's one rule: a difference above two standard errors of itself (`train/estimate.py`).
+| Kind | It varies | Its values and labels | Its preparation |
+|---|---|---|---|
+| **`shaper`** | `[<side>.rewards] shaper` | the side's shapers, by name, checked against the game when the config loads | none |
+| **`network`** | `[<side>.actor]` | tables of actor keys (`{net = "gnn", layers = 2, hidden = 64}`), labelled by the network's name (`gnn2x64`) | a warm-up for every candidate, the baseline too |
+
+The kinds are a registry (`SELECTORS`, `selection/selector_registry.py`): a kind registers itself by name (`@SELECTORS.register("shaper")`), and its package names its module in the `whitechapel.selectors` entry points of its `pyproject.toml`. A selection's config names its kind (`selector = "shaper"`).
+
+| Selector | Command | Folder (under `training/`) | Its verdict |
+|---|---|---|---|
+| **league** | `make league` | `leagues/<name>/` | learning or stalling; the deployment pick |
+| **selection** | `make select ARGS="--config packages/train/config/selections/<name>.toml"` | `selections/<name>/` | each candidate better, level or worse than the baseline; the best of the better |
 
 Every run of every selector goes through `train.run` (several side by side through `train/parallel_runs.py`, one worker process each), and every evaluation game through the trainer's evaluation or the matches layer: no selector has a training loop or game-playing code of its own.
 
@@ -25,14 +30,14 @@ Every run of every selector goes through `train.run` (several side by side throu
 
 A training run is one stateless thing the trainer does for one side: it changes the side's network by an **objective**, evaluates it against its eval opponents, and saves it (`best.pt`, its best evaluation's network, and `last.pt`, the one it ends with). It returns its rates, why it stopped, and every evaluation with each eval opponent's record apart, which a selector reads.
 
-- **`ppo`** plays the training opponents, collects, learns (masked PPO), round after round, evaluated every `eval-every` decisions of its budget (and once before it learns: its start network), until the budget is spent or its patience runs out (below). The league's runs, the network selector's rounds and the shaper selector's candidates are ppo runs; a budget of 0 only evaluates its start network (comparing leagues' picks: the training manual, section 7).
-- **`imitate`** copies a teacher's moves: round 1 from the teacher's own games against the training opponents (in turn), each round after it (DAgger) from the network's own games, which the teacher labels ([imitation learning](imitation-learning.md)). It evaluates after each round, against the eval opponents, and its teacher once on the same games (`eval/teacher_win_rate`). Its rounds and each round's epochs stop on their own once they gain nothing beyond noise. A league's warm-up and a network selector's warm-up copies are imitate runs.
+- **`ppo`** plays the training opponents, collects, learns (masked PPO), round after round, evaluated every `eval-every` decisions of its budget (and once before it learns: its start network), until the budget is spent or its patience runs out (below). The league's runs and a selection's trials are ppo runs; a budget of 0 only evaluates its start network (comparing leagues' picks: the training manual, section 7).
+- **`imitate`** copies a teacher's moves: round 1 from the teacher's own games against the training opponents (in turn), each round after it (DAgger) from the network's own games, which the teacher labels ([imitation learning](imitation-learning.md)). It evaluates after each round, against the eval opponents, and its teacher once on the same games (`eval/teacher_win_rate`). Its rounds and each round's epochs stop on their own once they gain nothing beyond noise. A league's warm-up and a network selection's warm-ups are imitate runs.
 
 **Patience: a PPO run stops on no progress.** Once `patience` evaluations in a row (3 by default) show no gain beyond noise over the reference, the last evaluation that counted as a gain (at first, the start network's), the run stops. A gain is a rate above the reference's by more than two standard errors of their difference (the trainer's one rule, the one an imitation's epochs stop by): about 7 points at 400 games, 8 at 300. The reference is fixed until a gain moves it, so slow, steady progress adds up against it (40%, 44%, 48%: the 48% gains) instead of being stopped, and a lucky high evaluation raises no bar. The slowest progress a run keeps is about that margin over `patience` evaluations: at the default 3, about 2.3 points an evaluation; 0 always trains the whole budget. The run logs why it ended ("budget spent", or "no progress since N decisions"), records it in TensorBoard (`stopped`) and in its last checkpoint, and keeps its best and last checkpoints as always. This is not the early stop the first league lost by ([rl-review](rl-review.md), "Why whole budgets"): that one stopped a run once it **passed** a hurdle, so runs that were still learning ended after a fifth of their budget, copies of their parents. Patience stops a run only once it has **stopped learning**: the budget it saves is the part that would have bought nothing. A league's runs stop by the same rule, with each side's `eval-every` in `league.toml`.
 
 ## The run config: two layers
 
-A run config has two layers in one file. Each key is a flag of `make train` without its dashes, and a table prefixes its keys (`budget` under `[police.ppo]` is `--police-ppo-budget`); `make train ARGS=--help` lists them all with their defaults. `make train` runs one (`packages/train/config/train.toml`, or another file's with `ARGS="--config <file>"`; a flag typed after it wins over the file); a shaper selection's config is one too. A run takes the machine's memory as a league's run of the same side and workers does (the [training manual](training-manual.md), section 3).
+A run config has two layers in one file. Each key is a flag of `make train` without its dashes, and a table prefixes its keys (`budget` under `[police.ppo]` is `--police-ppo-budget`); `make train ARGS=--help` lists them all with their defaults. `make train` runs one (`packages/train/config/train.toml`, or another file's with `ARGS="--config <file>"`; a flag typed after it wins over the file); a selection's config is one too, with the selector's keys beside it. A run takes the machine's memory as a league's run of the same side and workers does (the [training manual](training-manual.md), section 3).
 
 **The top: what this run is.**
 
@@ -92,24 +97,55 @@ Each run writes to TensorBoard (`make tensorboard` here, `make tunnel` for srv's
 
 The long investment: a warm-up (an imitate run per side, `training/curricula/<name>/`), then generations in which each side's main and exploiters train one ppo run each against mixes the league's rules fill (the Nash mix, self-play, verification, an exploiter's target), every new player plays every other (matches, `train/matches/`), the meta-game's Nash mixes are solved, players are pruned, and the deployment pick is the side's best against the other side's Nash mix. Its verdicts: whether each side still learns (`make league-report`), and its picks (`make league-best`). Its rules step by step are in [the league](rl-review.md#6-phase-2-the-league-r63); running one is the [training manual](training-manual.md), sections 1 to 7.
 
-## The network selector
+## A selection
 
-Which networks to play, before a league commits to one: each side's candidates are every combination of the shape values its tables list (`packages/train/config/network_select.toml`). Each candidate is warmed up alike (an imitate run copying the side's teacher, every candidate of a side from the same recording), then trains in rounds, the same budget each, against the other side's Nash mix; after each round every candidate plays every one of the other side's on fixed games (a payoff matrix), the Nash mixes are recomputed, and a candidate clearly behind its side's best for `drop-after` rounds in a row is dropped. The rounds stop once the mixes are stable or after `max-rounds`. Its verdict: the candidates level with the best on their mean over the rounds, and the cheapest of them to train, the pick when nobody is clearly better. Its keys and report: the [training manual](training-manual.md), section 8.
+One setting tried at a few values on a short budget, everything else the same: `make select ARGS="--config packages/train/config/selections/<name>.toml"` runs it (`make remote-select` with the same `ARGS` on srv, in tmux session `select`), and `--report` after the file in `ARGS` prints its report so far.
 
-## The shaper selector
+**One candidate per value.** A candidate's trial is the shared run with its value set, labelled `<name>-<label>`. Every candidate's runs, preparation and trial, have the same seed, so they play the same games until their value sets them apart; the seed is kept with the kind and the labels when the selection starts (`selection.json`), so a resumed selection plays the games it started with, and other values (or another kind) under the same name are refused.
 
-Which of a side's reward shapers teaches it best, on a short budget: `packages/train/config/shaper_select.toml`, `make shaper-select` (`make remote-shaper-select` on srv), `make shaper-select ARGS=--report` for its report so far.
+**In order:** every candidate's preparation, if its kind has one (one after another, in the command's process), then the trials, `parallel` at a time. Each finished preparation and trial is recorded at once (`preparations/<label>.json`, `candidates/<label>.json`), so a stopped selection resumes with what is not done, and never runs a recorded one again. The runs' checkpoints are under `runs/`.
 
-- **Its config is a run config** (above: every key of `make train`'s, which every candidate's run shares) **and the selector's own keys:** `name` (its folder, `training/shaper_selections/<name>/`, and the start of its runs' labels), `shapers` (the trained side's, by name), `baseline` (one of them, the one the others are measured against: usually `none`) and `parallel` (runs at a time, each with the run config's `envs` workers twice over). The file sets no `[<side>.rewards] shaper` itself: each candidate's is its own, and the side's other reward keys (`gamma`) are every candidate's.
-- **One run per shaper, differing in it alone:** each candidate's run is the run config with the side's shaper set to its own (through the game's `Game.rewardsFor`, which refuses a shaper the side has none of when the file loads) and its label `<name>-<shaper>`. Every run has the same seed, so they start on the same games; the seed is kept with the shapers when the selection starts (`selection.json`), so a resumed selection plays the games it started with, and other shapers need a new name.
-- **Resumable:** each finished run's record (`candidates/<shaper>.json`: its run, its last checkpoint, why it stopped, every evaluation with each eval opponent's record) is kept in the folder, and a resumed selection runs only the candidates without one. The runs' checkpoints are under `runs/`.
-- **The verdict:** a candidate's final rate (its last evaluation, every eval opponent's games together: the network it ends with) minus the baseline's, with two standard errors of that difference: **better** above them, **worse** below, **level** within. At 300 games a rate near 50% is ±6 points, the difference of two ±8. **The selection** is the candidate with the highest final rate among those better than the baseline, or "none beats the baseline".
-- **What the noise leaves out:** the margin is the evaluation's chance (which games were played), not the training's (another seed would train another network). A verdict just past the margin is worth confirming with a second selection under another name and seed before a league is spent on it.
+**Checked when the config loads:** at least 2 values, each label once, the baseline one of them; the shared run a ppo run with no `run-label` (the selection labels its runs) that does not set the varied key itself; each value parsed and its run built (a shaper the side hasn't got, an actor key no network has, a warm-up without a teacher are refused before anything runs).
 
-**The report** (`report.txt`, printed when the selection ends): what every candidate's run is, then per candidate its run, its minutes and why it stopped, its evaluations (every `eval-every`: the total and each eval opponent's rate, each ± two standard errors), its final rate, and its gain over the baseline with the gain's noise and the verdict; last the selection. `curves.png` beside it draws each candidate's total rate by the decisions it trained, one line each.
+### The selector config
+
+**A run config** (above: every key of `make train`'s), which every candidate's run shares, **and the selector's own keys:**
+
+| Key | Default | What it does |
+|---|---|---|
+| `selector` | | the kind, by the name it registers: `shaper`, `network` |
+| `name` | | its folder, `training/selections/<name>/`, and the start of its runs' labels |
+| `values` | | the values its kind's key takes, one candidate each: strings, numbers or tables, as the kind reads them (a table in a list reaches the command as its JSON text) |
+| `baseline` | | the label of the value the others are measured against |
+| `parallel` | 1 | trial runs at a time, each with the run config's `envs` workers twice over |
+
+### The shaper kind
+
+`selector = "shaper"`, `values` the trained side's shaper names (`["none", "pursuit", "formation"]`), each its own label. A candidate's rewards are the game's for the side with the shared run's reward keys (`gamma`) and its shaper (`Game.rewardsFor`, which refuses a shaper the side has none of when the file loads); the file sets no `[<side>.rewards] shaper` itself. No preparation: the trial starts where the shared run does (its `start`, or a new network). A shaper that wins goes into a league under the same key, `[<side>.rewards] shaper`.
+
+### The network kind
+
+`selector = "network"`, `values` tables of `[<side>.actor]` keys (`net`, `layers`, `hidden`, `head-width`, `head-layers`, `auxiliary`), the keys left out the kind's defaults:
+
+```toml
+values = [
+    { net = "gnn", layers = 2, hidden = 64, head-width = 64 },
+    { net = "gnn", layers = 3, hidden = 128, head-width = 128 },
+]
+baseline = "gnn2x64h64"
+```
+
+Each is labelled by its network's name (`NetworkSpec.name`: `gnn2x64h64`, layers, width and heads). The critic has the actor's shape unless the shared run's `[<side>.critic]` says otherwise (its keys then apply to every candidate, and the name shows it: `gnn2x64h64+gnn2x32`). The shared run sets no `[<side>.actor]` key and no `[<side>] start` (a checkpoint fixes the shape).
+
+**Its preparation, a warm-up:** a network with random weights learns little by PPO against strong opponents, so every candidate, the baseline too, first copies the side's teacher the same way: an imitate run (`[<side>.imitate]`: its `teacher` and `max-rounds`) from the teacher's games against the shared run's training opponents, evaluated as the trial is. The teacher is recorded once for every candidate (`SharedDemonstrations`), so all copy the same decisions; each trial then starts from its warm-up's network. A warm-up takes most of an hour on srv; the report gives each one's rate beside its teacher's, so a shape that copied badly shows before its trial is read. A shape that wins goes into a league as `[<side>.actor]`.
+
+### The report
+
+`report.txt` in its folder, printed when the selection ends: what every candidate's trial is (and its preparation), then per candidate its run, minutes and why it stopped, its preparation (run, minutes, rate, an imitation's teacher rate and agreement), its evaluations (every `eval-every`: the total and each eval opponent's rate, each ± two standard errors), its final rate, and its gain over the baseline with the gain's noise and the verdict; last the choice. `curves.png` beside it draws each candidate's total rate by the decisions its trial trained, one line each.
 
 ```
-<shaper>: run <its run>, <minutes> minutes; stopped: <budget spent | no progress since N decisions ...>
+<label>: run <its run>, <minutes> minutes; stopped: <budget spent | no progress since N decisions ...>
+  warm-up: run <its run>, <minutes> minutes, its rate <rate>, its teacher's <rate>, agreeing on <share> of its moves; ...
     decisions       total  fast4-deploy-jack  fast3-deploy-jack  fast1-deploy-jack     evasive
             0   <rate> ± <noise>      ...
        50,000   ...
@@ -118,7 +154,9 @@ Which of a side's reward shapers teaches it best, on a short budget: `packages/t
 selection: <the best of those better> | none beats the baseline (<baseline>)
 ```
 
-A shaper that wins goes into a league under the same key, `[<side>.rewards] shaper`.
+- **The verdict:** a candidate's final rate (its last evaluation, every eval opponent's games together: the network it ends with) minus the baseline's, with two standard errors of that difference: **better** above them, **worse** below, **level** within. At 300 games a rate near 50% is ±6 points, the difference of two ±8.
+- **The choice:** the candidate with the highest final rate among those better than the baseline, or "none beats the baseline".
+- **What the noise leaves out:** the margin is the evaluation's chance (which games were played), not the training's (another seed would train another network). A verdict just past the margin is worth confirming with a second selection under another name and seed before a league is spent on it.
 
 ## Adding a shaper
 
@@ -129,24 +167,50 @@ A shaper is one formula for one side's rewards (`packages/env/src/whitechapel/en
    - `formula(game)`: the unscaled potential, made of the terms in `terms.py` (Jack's distance home, the officers' distances to Jack and his way home, the belief at his spot and hideout, P_block, the interception); a new fact of the game is a new term there;
    - `scaleFactor()`: its size, a constant with the reason beside it. Match its movement to an existing shaper's: a formula that moves twice as much a decision gets half the scale.
 3. **A test** that its potential is its scale factor times its formula (every registered shaper gets one: `packages/env/tests/rl/test_shaping.py`).
-4. **A shaper selection:** its name in `shapers` next to the baseline and today's shaper, under a new selection `name`.
+4. **A shaper selection:** its name in `values` next to the baseline and today's shaper, under a new selection `name`.
 
 Its potential may read what the side can't see (Jack's true spot): a reward is never an input to the policy. Whatever the formula, a night's shaping adds up to zero (rl-review section 4), so a shaper only moves reward earlier: it can make the right moves easier to find, never change which play is best.
 
 ## Adding a selector
 
-A new kind of candidate (a PPO setting, an opponent mix) is a new selector, built as the others are, in `packages/train/src/whitechapel/train/<name>_select/` (the shaper selector is the smallest to copy):
+A new setting to select over is a new kind: one file in `packages/train/src/whitechapel/train/selection/`, a `Selector` subclass registered by name, its module named in the `whitechapel.selectors` entry points of `packages/train/pyproject.toml`. The base does everything else (the config, the seed, the trials, resuming, the verdicts, the report), so a kind is a few short methods: `variedKey` (the key, as a config names it), `isVariedSet` (whether the shared run sets it), `valueOf` (one value from its text; `valuesOf` when an item stands for several), `labelOf`, `runWith` (the shared run with the value set), and, for a kind that prepares its candidates, `preparationName`, `preparationOf` (the preparation's run) and `preparerOf` (what trains it).
 
-1. **A config class** whose tunable fields are options (`core/option.py`), with the run settings its runs share as a run config (`train.addRunOptions` and `train.configOf`, so no run key is defined twice), checked when it loads.
-2. **A command** (`__main__.py`: `--config`, `--report`) and a Makefile target; its folder in `train/paths.py`.
-3. **Its runs:** one `TrainConfig` per candidate's run, labelled `<name>-<candidate>`, handed to `train.run` through `train/parallel_runs.py` (`trainJobs`), the trainer injected so its tests pass fakes. It knows no game: what a game decides comes through `core`'s protocols (`Game.rewardsFor`, `Game.sides`, ...).
-4. **Its records**, one per finished candidate in its folder, so it resumes without running one again; and what it must keep from its start to stay comparable (its seed, its candidates), refusing a change.
-5. **Its report** with a verdict beyond noise (`train/estimate.py`, `WinRecord`), saved and printed; a plot if a curve says more than the numbers.
-6. **Tests on the toy game** (`whitechapel.toy`): its runs differ only as its rules say, it resumes, its verdicts from fixed results. A section here.
+A learning-rate selector, for example, would be registered as `learning-rate` and vary `[<side>.ppo] learning-rate`. Its values are numbers, or a range that stands for several: `values = [{from = 1e-4, to = 1e-3, count = 4, scale = "log"}]`, four rates from 1e-4 to 1e-3 evenly spaced on a log scale. The base reads each item of `values` as one value (`valueOf`) unless the kind's `valuesOf` reads an item as several, so the range is the kind's alone. A sketch (`rangeOf` the rates of a range table):
 
-## The first shaper selection: police shapers
+```python
+@SELECTORS.register("learning-rate")
+class LearningRateSelector(Selector):
+    """Which PPO learning rate the trained side learns best with."""
 
-`packages/train/config/shaper_select.toml`, `police-shapers-1`: **does the formation shaper teach the police more than no shaping and more than today's `pursuit`?** The police from fast4's base (`[police] start = "training/leagues/fast4/base/police.pt"`) train by PPO up to 150,000 decisions of whole games against fast4's Jack pick, evaluated every 50,000 decisions on 300 games against fast4's, fast3's and fast1's Jack picks and the evasive bot (even weights), with the police's PPO settings of fast4 (8,192 decisions an update, λ 0.99) and the default patience (3).
+    def variedKey(self) -> str:
+        return f"[{self.shared.side.value}.ppo] learning-rate"
+
+    def isVariedSet(self, args) -> bool:
+        return sideOptionsOf(PPOConfig, args, self.shared.side).learningRate != PPOConfig().learningRate
+
+    def valuesOf(self, args) -> tuple[float, ...]:
+        """Each item a rate, or a range table of them (from, to, count, scale)."""
+        rates: list[float] = []
+        for text in self.keys.values:
+            item = json.loads(text)
+            rates += rangeOf(item) if isinstance(item, dict) else [self.valueOf(args, text)]
+        return tuple(rates)
+
+    def valueOf(self, args, text: str) -> float:
+        return float(text)
+
+    def labelOf(self, value: float) -> str:
+        return f"lr{value:g}"
+
+    def runWith(self, args, value: float) -> TrainConfig:
+        return replace(self.shared, ppo=replace(self.shared.ppo, learningRate=value))
+```
+
+Its tests play the toy game (`whitechapel.toy`), as the selection's do (`packages/train/tests/selection/`, where a kind made in the tests, varying `gae-lambda`, runs through the base unchanged): its candidates differ only in its key and label, and what it refuses at load. A section here, and a config in `packages/train/config/selections/`.
+
+## The first selections
+
+**`police-shapers-1`** (`packages/train/config/selections/police-shapers-1.toml`): **does the formation shaper teach the police more than no shaping and more than today's `pursuit`?** The police from fast4's base (`[police] start = "training/leagues/fast4/base/police.pt"`) train by PPO up to 150,000 decisions of whole games against fast4's Jack pick, evaluated every 50,000 decisions on 300 games against fast4's, fast3's and fast1's Jack picks and the evasive bot (even weights), with the police's PPO settings of fast4 (8,192 decisions an update, λ 0.99) and the default patience (3).
 
 | Shaper | Hypothesis |
 |---|---|
@@ -155,3 +219,11 @@ A new kind of candidate (a PPO setting, an opponent mix) is a new selector, buil
 | `formation` | how well the whole formation is placed to block Jack's way home or arrest him teaches the police better than pursuit |
 
 The formation shaper pulls as hard as `pursuit`, on average: its two terms are weighted 0.8 and 0.2 (P_block moves about 0.005 a police decision, P_arrest about 0.043, so arresting carries about two thirds of the pull), and its scale, 2.1, matches pursuit's movement (about 0.0132 a decision, against the formula's 0.0063; 100 games of fast4's generation 6 police against Jack's Nash mix). It moves less often (16% of police decisions, against pursuit's 43%), in larger steps: part of what the selection tests.
+
+**`police-networks-1`** (`packages/train/config/selections/police-networks-1.toml`): **which network do the police learn best with, at the same budget and after the same warm-up?** Every candidate copies fast4's police pick (`[police.imitate] teacher`) in its games against fast4's Jack, then trains the shaper selection's run (without its start) from its copy.
+
+| Network | Hypothesis |
+|---|---|
+| `gnn2x64h64` | the baseline: `arch-3`'s pick, the cheapest that no other beat |
+| `gnn2x128h128` | fast4's and fast5's police: twice as wide, heads 128 |
+| `gnn3x128h128` | one message-passing layer more sees further across the board, which coordinating officers needs |

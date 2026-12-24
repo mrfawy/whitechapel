@@ -1,6 +1,6 @@
-"""A shaper selection's learning curves (curves.png in its folder): one line per
-candidate, its total rate (every eval opponent's games) by the decisions it
-trained, so a candidate that learns faster or further shows at a glance.
+"""A selection's learning curves (curves.png in its folder): one line per
+candidate, its total rate (every eval opponent's games) by the decisions its
+trial trained, so a candidate that learns faster or further shows at a glance.
 
 Built with matplotlib's object API (no pyplot), as the league's plots are: no
 display needed and no global state left behind."""
@@ -8,25 +8,24 @@ display needed and no global state left behind."""
 from matplotlib.figure import Figure
 from matplotlib.ticker import StrMethodFormatter
 
-from whitechapel.train.shaper_select.candidate_result import CandidateResult
-from whitechapel.train.shaper_select.shaper_select_config import ShaperSelectConfig
+from whitechapel.train.selection.candidate_result import CandidateResult
+from whitechapel.train.selection.selection_plan import SelectionPlan
 
-# categorical hues in a fixed order, a candidate's by its place among the shapers (checked for colour blindness)
+# categorical hues in a fixed order, a candidate's by its place among the values (checked for colour blindness)
 COLORS = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948")
 MARKERS = ("o", "s", "^", "D", "v", "P", "X", "*")  # with the hue, so no line is told by its colour alone
 
 
-def curvesFigure(config: ShaperSelectConfig, results: dict[str, CandidateResult]) -> Figure:
+def curvesFigure(plan: SelectionPlan, results: dict[str, CandidateResult]) -> Figure:
     """Each candidate run so far as a line, in the legend by its hue and marker
     (the report is the same numbers as a table)."""
     figure = Figure(figsize=(8.0, 4.5))
     ax = figure.add_subplot()
-    for place, shaper in enumerate(config.shapers):
-        if shaper not in results:
+    for place, label in enumerate(plan.labels):
+        if label not in results:
             continue
-        decisions = [evaluation.decisions for evaluation in results[shaper].evaluations]
-        rates = [evaluation.total.rate for evaluation in results[shaper].evaluations]
-        label = f"{shaper} (baseline)" if shaper == config.baseline else shaper
+        decisions = [evaluation.decisions for evaluation in results[label].evaluations]
+        rates = [evaluation.total.rate for evaluation in results[label].evaluations]
         ax.plot(
             decisions,
             rates,
@@ -34,10 +33,10 @@ def curvesFigure(config: ShaperSelectConfig, results: dict[str, CandidateResult]
             marker=MARKERS[place % len(MARKERS)],
             linewidth=2,
             markersize=6,
-            label=label,
+            label=f"{label} (baseline)" if label == plan.baseline else label,
         )
-    run = config.run
-    ax.set_title(f"shaper selection {config.name}: {run.side.value}'s {run.metric} rate against its eval opponents")
+    run = plan.shared
+    ax.set_title(f"{plan.kind} selection {plan.name}: {run.side.value}'s {run.metric} rate against its eval opponents")
     ax.set_xlabel("decisions trained")
     ax.xaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
     ax.set_ylabel(f"{run.metric} rate, every eval opponent")

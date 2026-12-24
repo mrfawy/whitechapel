@@ -16,10 +16,9 @@ CHECKPOINTS = TRAINING / "checkpoints"  # one folder per training run by hand: b
 # report, base/ (its base networks), imports/, runs/ (its training runs), deploy/ (its pick)
 LEAGUES = TRAINING / "leagues"
 CURRICULA = TRAINING / "curricula"  # one folder per warm-up: each side's network and verdict
-# one folder per network selection: warm-up/, rounds/, training/, its report
-NETWORK_SELECTIONS = TRAINING / "network_selections"
-# one folder per shaper selection: its candidates' runs/ and records (candidates/), its report and curves
-SHAPER_SELECTIONS = TRAINING / "shaper_selections"
+# one folder per selection, whatever its kind: its candidates' runs/ and records (candidates/,
+# preparations/), its seed and values (selection.json), its report and curves
+SELECTIONS = TRAINING / "selections"
 
 
 def registryPath(leagueFolder: Path) -> Path:

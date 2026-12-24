@@ -1,8 +1,8 @@
 """One training run: one side's network changed by an objective, evaluated
 against frozen opponents, and saved. The run every selector is made of
 (doc/selectors.md): the league's runs (doc/rl-review.md R6.1) and its warm-up,
-a network selection's and a shaper selection's all hand the
-trainer the same run definition (TrainConfig), filled with different values. By
+a selection's trials and warm-ups all hand the trainer the same
+run definition (TrainConfig), filled with different values. By
 hand: `make train` runs the one packages/train/config/train.toml describes (its
 log: training/logs/train.log), `make train ARGS="--side police"` changes a flag
 for one run, and `make train ARGS="--config <file>"` runs another file's.
@@ -101,7 +101,7 @@ def addRunOptions(parser: argparse.ArgumentParser, game: Game) -> None:
     """A run config's options: what the run is (the game, its choices of side,
     opponents, episode and metric, then TrainConfig's options and the whole
     game's rewards), and each side's table. A command that runs the trainer by
-    a run config (a shaper selection) adds them as they are, and reads them
+    a run config (a selection) adds them as they are, and reads them
     back with configOf."""
     addGameOption(parser)
     sides = [s.value for s in game.sides]

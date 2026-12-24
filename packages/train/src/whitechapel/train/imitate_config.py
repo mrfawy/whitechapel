@@ -11,8 +11,8 @@ class ImitateConfig:
     rounds: 1 copies the teacher's own games; with more, each round after it is
     on the network's own games, which the teacher labels (DAgger). A cap: the
     rounds stop sooner once one gains nothing beyond noise. A run config's
-    `[<side>.imitate]` table, and a league's or a network selection's, whose
-    warm-up is an imitate run."""
+    `[<side>.imitate]` table, and a league's, whose warm-up is an imitate run
+    (a network selection's warm-ups copy the run config's)."""
 
     table: ClassVar[str] = "imitate"  # its table after the side (side_options.py)
 

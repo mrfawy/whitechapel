@@ -9,13 +9,13 @@ Every command here runs from the repository's root: `make <task>`. `make help` l
 **A cycle: selectors over hypotheses on short budgets, then the league, and back when it stalls.**
 
 ```
-   hypotheses ──► the network and shaper selectors: one run per candidate, the same budget, a verdict each
+   hypotheses ──► selections (a network shape, a shaper): one run per value, the same budget, a verdict each
         ▲               │  the settings that won
         │               ▼
    the league stalls ◄── the league: long training, generation after generation, with what won
 ```
 
-- **The network and shaper selectors search over hypotheses:** each candidate (a network shape, a shaper) is tried as runs that differ in it alone, on the same short budget, and judged against the others beyond noise. They are cheap, so many ideas can be tried.
+- **Selections search over hypotheses:** each candidate (a network shape, a shaper) is tried as a run that differs in it alone, on the same short budget, and judged against a baseline beyond noise. They are cheap, so many ideas can be tried.
 - **The league is the long investment**, made with the settings that held up: days of generations, a warm-up first.
 - **When the league stalls** (its verdicts level, its runs flat), training goes back to the selectors: a few ideas tried cheaply, then the league again with what won. The research loop automates this cycle (the research loop's design is on PR #71's branch, parked for now).
 
@@ -23,7 +23,7 @@ Every command here runs from the repository's root: `make <task>`. `make help` l
 
 ```
  research loop   reads the selectors' verdicts, chooses which selector to run with which candidates, changes a config
- selectors       processes with rules over trainer runs: the league, the network selector, the shaper selector
+ selectors       processes with rules over trainer runs: the league, and selections of each kind (shaper, network)
  trainer         one run: one side, one run config, by its objective (ppo or imitate); evaluations; patience
  matches         any players against each other, on chosen seeds, in worker processes
  the game        rules, observations, rewards, through core's protocols (Whitechapel, Connect Four, the toy chase)
@@ -35,11 +35,10 @@ A **selector** runs the trainer for each of its candidates (`train.run`, one sta
 |---|---|---|---|---|
 | **trainer** | (one run) | one side, PPO (play the training opponents, learn, round after round) or imitation (copy a teacher in DAgger rounds); evaluated against its eval opponents; stops early only on no progress (patience) | `make train ARGS="--config <run config>"` | [Selectors](selectors.md), "A run" and "The run config" |
 | **league** | the players it creates | a warm-up (imitate runs), then per generation the mains' and exploiters' ppo runs, matches between every player, the Nash mix, pruning, the deployment pick | `make league` (`make remote-league` on srv) | sections 1–7, [the league](rl-review.md#6-phase-2-the-league-r63) |
-| **network selector** | network shapes, per side | each warmed up alike, trained the same budget a round against the other side's Nash mix, a payoff matrix, drops | `make network-select` | section 8, [Selectors](selectors.md) |
-| **shaper selector** | one side's reward shapers | one ppo run per shaper, the same run but for its shaper, each judged against the baseline beyond noise | `make shaper-select` | [Selectors](selectors.md), "The shaper selector" |
+| **selection** | the values of one setting of a run config: a kind (`shaper`, `network`) says which | one candidate per value, each prepared alike (the network kind's warm-up), then one ppo run each, the same run but for its value, judged against the baseline beyond noise | `make select ARGS="--config <selection config>"` (`make remote-select` on srv) | section 8, [Selectors](selectors.md), "A selection" |
 | **diagnostics, probes** | (beside the stack) | they read what any layer made (a run's movement and critic, a league's standings) | `make league-diagnostics`, the probes | [Reading a league](diagnostics.md) |
 
-A run is the one unit everything is made of: the league's warm-up and generations, a selection's candidates and rounds are all runs of the trainer, filled with different values. A setting that wins a selection copies into `league.toml` under the same name (`[police.rewards] shaper`, `[police.actor]`).
+A run is the one unit everything is made of: the league's warm-up and generations, a selection's warm-ups and trials are all runs of the trainer, filled with different values. A setting that wins a selection copies into `league.toml` under the same name (`[police.rewards] shaper`, `[police.actor]`).
 
 ## 1. The league's pieces
 
@@ -160,7 +159,7 @@ head-width = 128            # the heads' width (left out: the small heads)
 
 The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless a selection calls for a change (rl-review sections 6 and 7).
 
-**On `srv`, fit the runs to its 15 GB** with `parallel-runs` (runs at a time) and `envs` (each run's workers, about 0.5 GB each, plus as many again for its evaluation games). Two 64-wide learners (`gnn2x64h64`) with 3 workers each peak at 12 GB; one 128-wide police learner (`gnn2x128h128`) with 6 workers peaks at 10.9 GB, so a 128-wide league trains one run at a time with 5. A 256-wide police learner alone takes up to 6.4 GB. srv runs one league or network selection at a time.
+**On `srv`, fit the runs to its 15 GB** with `parallel-runs` (runs at a time) and `envs` (each run's workers, about 0.5 GB each, plus as many again for its evaluation games). Two 64-wide learners (`gnn2x64h64`) with 3 workers each peak at 12 GB; one 128-wide police learner (`gnn2x128h128`) with 6 workers peaks at 10.9 GB, so a 128-wide league trains one run at a time with 5. A 256-wide police learner alone takes up to 6.4 GB. srv runs one league or selection at a time.
 
 **A fast league, to check the pipeline:** small networks on both sides (`net = "gnn"`, `layers = 2`, `hidden = 32`) and the default budgets. The warm-up takes about 20 minutes a side on 8 cores; on srv a generation of the small networks takes about 2 hours.
 
@@ -328,45 +327,37 @@ That difference is the run's **gain**. Two 100-game evaluations differ by up to 
 3. **Watch the picks play:** `make play ARGS="--jack training/leagues/<name>/deploy/jack.pt --police training/leagues/<name>/deploy/police.pt"`, or set `jack` and `police` in `packages/ui/config/play.toml`. With `mode = "police"` or `"jack"`, the pick suggests moves at a physical board.
 4. **Compare leagues:** a run config with a budget of 0 evaluates one pick against others and trains nothing: `side = "jack"`, `[jack] start` one league's deploy pick, `eval-opponents` the other leagues' police picks (`"training/leagues/fast3/deploy/police.pt:1"`, ...), `eval-games`, and `[jack.ppo] budget = 0`; then `make train ARGS="--config <file>"`. Its log and TensorBoard give the win rate against each (`eval/<label>/win_rate`). Compare leagues trained on the same warm-up for the same number of generations (rl-review section 8).
 
-## 8. Network selection: which networks to play
+## 8. Selections: which setting to train with
 
-Separate from leagues: the network selector compares candidate networks for both sides by playing them against each other, before a league commits to one ([Selectors](selectors.md), "The network selector"). It's described by `packages/train/config/network_select.toml`:
+Separate from leagues: a selection tries one setting of a run config at a few values, before a league commits to one ([Selectors](selectors.md), "A selection"). Its config is a file in `packages/train/config/selections/`: a run config, which every candidate shares, and the selector's keys (`selector`, the kind; `name`, its folder `training/selections/<name>/`; `values`; `baseline`; `parallel`). The same name resumes it; other values need a new name.
 
-- `name`: its folder, `training/network_selections/<name>/`. The same name resumes it; other candidates need a new name.
-- `[jack.actor]` and `[police.actor]`: the candidates, every combination of the values listed (`layers = [2, 3]` with `hidden = [64, 128]` is 4 candidates), with the keys of `league.toml`'s tables. `[jack.critic]` and `[police.critic]` list critic values the same way and multiply the candidates; a critic key left out takes each candidate's actor value.
-- `[jack]`, `[police]`: each side's `teacher`, which its candidates copy in the warm-up, and its `pool`, which the other side's teacher plays while it is copied (as in a league).
-- `[jack.ppo]`, `[police.ppo]`: each side's PPO settings in its candidates' runs (as in a league).
-- `games`: per pairing of the payoff matrix. `budget`: decisions every candidate still in trains each round. `epsilon`: the share of each side's opponent mix spread evenly over its candidates.
-- `finalists` and `drop-after`: a candidate clearly behind its side's best `drop-after` rounds in a row is dropped, down to `finalists` a side.
-- `max-rounds`, `stable-below` and `stable-rounds`: when the rounds end. `seed`: the master seed.
-- `envs` and `parallel`: worker processes per training run, and runs at a time. On srv, 4 and 1: a 256-wide police learner takes up to 6.4 GB, and two of them side by side ran srv's 14 GB out.
+**Which network to play** is a network selection (`selector = "network"`, `packages/train/config/selections/police-networks-1.toml`):
 
-The cost grows with the candidates: each needs its warm-up copy (most of an hour on srv), round 0 plays every Jack against every police candidate, and every candidate trains in each round until it is dropped. List fewer values, or a smaller `budget`, to keep the first rounds short.
+- `values`: the candidate shapes, each a table of `[<side>.actor]` keys (`{net = "gnn", layers = 2, hidden = 64, head-width = 64}`), labelled by the network's name (`gnn2x64h64`); `baseline` one of the labels. The critic has each candidate's actor shape unless the file's `[<side>.critic]` says otherwise.
+- `[<side>.imitate]`: the `teacher` every candidate copies in its warm-up, from the teacher's games against the file's `training-opponents`; recorded once for all of them.
+- The rest is the trial every candidate trains from its warm-up: the side, its opponents, `[<side>.ppo]` (budget, eval-every, PPO's settings), `eval-games`, `envs`. No `[<side>] start`: a checkpoint fixes the shape.
 
-Its folder holds `report.txt`, the payoff matrix and mixes of each round (`rounds/`), each training (`training/`), and every candidate's checkpoint after every round it trained (`checkpoints/`). The report gives, per candidate:
-- its win rate against the other side's Nash mix, round by round;
-- the mean over the rounds after training, with its margin. A single round is noisy, so the candidates are ranked by this mean;
-- its Nash share, or when it was dropped;
-- its training so far, and its minutes per round.
+The cost grows with the candidates: each needs its warm-up (most of an hour on srv for a 128-wide police) and its trial (the budget, once). On srv, `envs = 3` and `parallel = 1`: a 128-wide police learner with 6 workers peaked at 10.9 GB.
 
-Under each side's table, one line answers the selection's question: which candidates the rounds can't tell from the best, and the cheapest of them to train. When nobody is clearly better, that cheapest one is the pick, e.g.
+Its folder holds `report.txt` and `curves.png`, `selection.json` (its seed and values), each finished warm-up's record (`preparations/`) and trial's (`candidates/`), and every run's checkpoints (`runs/`). The report gives, per candidate, its warm-up's rate beside its teacher's, its trial's evaluations, its final rate and its verdict against the baseline (better, level or worse beyond noise); last line, the choice:
 ```
-police: level with the best (police-3) on the mean of 4 rounds: police-1, police-2, police-3, police-4; the cheapest of them: police-1 (gnn2x64h64, 42 minutes a round)
+selection: gnn2x128h128, the highest final rate (58%) of those better than the baseline (gnn2x128h128)
 ```
+or `selection: none beats the baseline (gnn2x64h64)`, in which case the baseline stays. A shape that wins goes into `league.toml` as `[<side>.actor]`, under a new `curriculum` name (a new shape needs a new warm-up).
 
 | Command | What it does |
 |---|---|
-| `make network-select` | runs it here, or resumes it; `ARGS=--report` prints its report |
-| `make remote-network-select` | copies `packages/train/config/` to the training machine and runs it there in tmux, session `network-select` |
+| `make select ARGS="--config packages/train/config/selections/<name>.toml"` | runs it here, or resumes it; `--report` after the file prints its report |
+| `make remote-select ARGS="--config packages/train/config/selections/<name>.toml"` | copies `packages/train/config/` to the training machine and runs it there in tmux, session `select` |
 
-Its report on the training machine: `training/network_selections/<name>/report.txt` there (`make remote-pull` copies the folders back).
+Its report on the training machine: `training/selections/<name>/report.txt` there (`make remote-pull` copies the folders back).
 
 ## 9. Pitfalls
 
 - **A warm-up is made once.** A side whose network exists in `curricula/<name>/` is never made again, even if its `[<side>.actor]` or `[<side>.critic]` changed. A new shape needs a new `curriculum` name.
 - **A league's name is its identity.** The same name resumes the league with the settings the file has now; a new name starts from nothing. Don't reuse a name for a different league.
 - **Don't `make remote-push` while a league runs there.** Stop it, push, then `make remote-league`.
-- **One league or selection at a time on srv,** a league with `envs = 3`, a network selection with `envs = 4` and `parallel = 1`, a shaper selection with `envs = 3` and `parallel = 1`.
+- **One league or selection at a time on srv,** a league with `envs = 3`, a selection with `envs = 3` and `parallel = 1` (a 128-wide police learner with 6 workers peaks at 10.9 GB).
 - **Imports must exist on the machine that runs the league,** at the paths `league.toml` names (relative to the repository's root, where the commands run).
 - **A league can't start from random weights:** each side's base network is a warm-up's or an earlier league's (`base`); a network with random weights doesn't learn against the league's opponents (rl-review section 10).
 - **Compare at equal experience:** two leagues are compared after the same warm-up and the same number of generations, not after the same time.
@@ -398,5 +389,5 @@ A cloud GPU machine takes only Docker images. One file, `Dockerfile`, makes them
 | Watch picks play | `make play ARGS="--jack <jack.pt> --police <police.pt>"` |
 | Compare leagues | `make train ARGS="--config <budget-0 run config>"` (section 7) |
 | One run by hand, another file's | `make train ARGS="--config <run config>"` |
-| A network selection there | `make remote-network-select` |
-| A shaper selection there | `make remote-shaper-select`; its report: `make shaper-select ARGS=--report` |
+| A selection there | `make remote-select ARGS="--config packages/train/config/selections/<name>.toml"` |
+| A selection's report | `make select ARGS="--config <its file> --report"` (after `make remote-pull`, for srv's) |

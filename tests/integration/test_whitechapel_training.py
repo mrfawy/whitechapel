@@ -12,19 +12,17 @@ from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.config_arguments import parseWithConfig
+from whitechapel.core.testing.present import present
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.train import paths, train
 from whitechapel.train.league import __main__ as league
-from whitechapel.train.network_select.__main__ import configOf as networkSelectConfigOf
-from whitechapel.train.network_select.__main__ import parseArgs as networkSelectArgs
 from whitechapel.train.objective import Objective
 from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.ppo_schedule import PPOSchedule
-from whitechapel.train.shaper_select.__main__ import configOf as shaperSelectConfigOf
-from whitechapel.train.shaper_select.__main__ import parseArgs as shaperSelectArgs
-from whitechapel.train.shaper_select.shaper_select_config import ShaperSelectConfig
+from whitechapel.train.selection import __main__ as selection
+from whitechapel.train.selection.selector import Selector
 from whitechapel.train.train_config import TrainConfig
 from whitechapel.train.train_request import TrainRequest
 from whitechapel.train.weighted_opponent import WeightedOpponent
@@ -48,19 +46,25 @@ def test_the_repos_train_config_is_a_train_config_and_a_typed_flag_wins():
     assert train.parseArgs(GAME, ["--config", config("train.toml")]).game == GAME_OPTION[1]  # the file names the game
 
 
-def shaperSelection() -> ShaperSelectConfig:
-    return shaperSelectConfigOf(GAME, shaperSelectArgs(GAME, ["--config", config("shaper_select.toml")]))
+def selectionOf(name: str) -> Selector:
+    return selection.selectorOf(GAME, selection.parseArgs(GAME, ["--config", config(f"selections/{name}.toml")]))
 
 
 def test_the_repos_shaper_selection_runs_one_run_per_shaper_differing_in_its_shaper_alone():
-    selection = shaperSelection()
+    shapers = selectionOf("police-shapers-1")
     names = ("none", "pursuit", "formation")
-    assert (selection.name, selection.shapers, selection.baseline) == ("police-shapers-1", names, "none")
-    runs = {name: selection.runOf(name) for name in names}
+    assert (shapers.keys.selector, shapers.keys.name, shapers.labels, shapers.keys.baseline) == (
+        "shaper",
+        "police-shapers-1",
+        names,
+        "none",
+    )
+    runs = {candidate.label: candidate.run for candidate in shapers.candidates}
     assert {name: run.rewards for name, run in runs.items()} == {
         name: RewardConfig(policeShaper=name) for name in names
     }
     assert {name: run.runLabel for name, run in runs.items()} == {name: f"police-shapers-1-{name}" for name in names}
+    assert all(candidate.preparation is None for candidate in shapers.candidates)
     baseline = runs["none"]
     for run in runs.values():  # the same run, its seed too, but for its shaper and its label
         assert replace(run, rewards=baseline.rewards, runLabel=baseline.runLabel) == baseline
@@ -79,37 +83,40 @@ def test_the_repos_shaper_selection_runs_one_run_per_shaper_differing_in_its_sha
     assert (ppo.collectSteps, ppo.buffer, ppo.gaeLambda) == (8192, 8192, 0.99)
 
 
+def test_the_repos_network_selection_warms_up_every_shape_alike_then_trains_it_from_there():
+    networks = selectionOf("police-networks-1")
+    assert (networks.keys.selector, networks.keys.baseline) == ("network", "gnn2x64h64")
+    assert networks.labels == ("gnn2x64h64", "gnn2x128h128", "gnn3x128h128")
+    baseline = networks.candidates[0]
+    for candidate in networks.candidates:  # the same runs but for the network and the labels
+        assert candidate.run.network is not None and candidate.run.network.name == candidate.label
+        assert replace(candidate.run, network=baseline.run.network, runLabel=baseline.run.runLabel) == baseline.run
+        warmUp = present(candidate.preparation)
+        assert (
+            warmUp.objective == Objective.imitate and warmUp.runLabel == f"police-networks-1-{candidate.label}-warm-up"
+        )
+        assert warmUp.imitate.teacher == "training/leagues/fast4/deploy/police.pt"
+    assert baseline.run.start is None and baseline.run.side == Side.police
+    assert baseline.run.trainingOpponents == (WeightedOpponent("training/leagues/fast4/deploy/jack.pt"),)
+    assert baseline.run.schedule == PPOSchedule(budget=150_000, evalEvery=50_000)
+    assert (networks.keys.parallel, baseline.run.envs, baseline.run.evalGames) == (1, 3, 300)
+
+
 def test_every_config_file_of_the_trainer_loads():
     # each command reads its own: a key renamed in the code and left behind in a file fails here
     assert train.configOf(GAME, train.parseArgs(GAME, ["--config", config("train.toml")])).side in GAME.sides
-    assert shaperSelection().run.side in GAME.sides
+    assert all(selectionOf(file.stem).shared.side in GAME.sides for file in (CONFIG / "selections").glob("*.toml"))
     parser = league.commandParser(GAME)
     assert (
         league.leagueConfigOf(GAME, parseWithConfig(parser, ["--config", config("league.toml")]), parser).name
         == "fast5"
     )
-    assert networkSelectConfigOf(
-        GAME, networkSelectArgs(GAME, [*GAME_OPTION, "--config", config("network_select.toml")])
-    )
-    assert {file.name for file in CONFIG.glob("*.toml")} == {
+    assert {str(file.relative_to(CONFIG)) for file in CONFIG.rglob("*.toml")} == {
         "train.toml",
         "league.toml",
-        "network_select.toml",
-        "shaper_select.toml",
+        "selections/police-shapers-1.toml",
+        "selections/police-networks-1.toml",
     }
-
-
-def test_the_repos_network_select_config_is_a_selection():
-    loaded = networkSelectConfigOf(
-        GAME, networkSelectArgs(GAME, [*GAME_OPTION, "--config", config("network_select.toml")])
-    )
-    assert len(loaded.of(Side.jack)) == len(loaded.of(Side.police)) == 4
-    assert "gnn2x64h64" in [c.network.name for c in loaded.of(Side.police)]
-    settings = (loaded.games, loaded.epsilon, loaded.finalists, loaded.dropAfter, loaded.stableRounds)
-    assert settings == (100, 0.2, 2, 2, 2)
-    assert all(loaded.imitateOf(side).teacher and loaded.roles[side.value].pool for side in GAME.sides)
-    # srv's memory: one run at a time, since two 256-wide police learners ran it out
-    assert (loaded.parallel, loaded.envs) == (1, 4)
 
 
 @pytest.mark.slow

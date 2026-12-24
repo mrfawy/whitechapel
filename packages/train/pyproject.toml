@@ -1,14 +1,14 @@
 [project]
 name = "whitechapel-train"
 version = "0.1.0"
-description = "The trainer: PPO runs, the warm-up curriculum, imitation, the self-play league, network selection"
+description = "The trainer: PPO runs, the warm-up curriculum, imitation, the self-play league, selections"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "whitechapel-agents",
     "whitechapel-core",
     "gymnasium>=0.28",
-    "matplotlib>=3.8",  # the league's progress plots
+    "matplotlib>=3.8",  # the league's progress plots, a selection's curves
     "numpy>=1.26",
     "scipy>=1.11",  # the league's Nash solver
     "sqlalchemy>=2.0",
@@ -16,6 +16,11 @@ dependencies = [
     "tianshou>=2.0",
     "torch>=2.2",
 ]
+
+# the kinds of selector this package registers (train/selection/selector_registry.py)
+[project.entry-points."whitechapel.selectors"]
+shaper = "whitechapel.train.selection.shaper_selector"
+network = "whitechapel.train.selection.network_selector"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]

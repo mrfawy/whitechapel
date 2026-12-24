@@ -1,0 +1,129 @@
+# Telemetry: game traces and probes
+
+The design for what played games leave behind, and how measurements are built on it. It is the ground the research loop (PR #71) will stand on: its crew writes new probes over the same traces instead of new ways of playing games. How the framework is put together is in [Architecture](architecture.md).
+
+## Why
+
+Every played game (a training rollout, an evaluation, a league match) leaves only counts behind: wins and games, and TensorBoard curves. So every probe after the first replays games of its own and rebuilds the same raw facts in its own way:
+
+| Probe | Measures | Its own games |
+|---|---|---|
+| evaluations (every run) | win rate per eval opponent | plays them, keeps only the counts |
+| training curves (`train/diagnostics/training_curves.py`) | entropy, critic loss, training return early against late, first and last evaluation | none: reads TensorBoard (by one tag name, so a run measured by another metric reads as unevaluated) |
+| policy probe (`train/diagnostics/run_probe.py`) | how far the policy moved from its start (changed moves, KL), entropy, decisions of each kind, outcome against shaping per game, how much of the return the critic explains | replays new games, asking the start network at each decision |
+| critic probe (PR #71's branch) | the critic's explained share on held-out games, and a fresh critic's | replays games, records returns and values |
+| agreement probe (PR #71's branch) | how often a network picks a bot's or teacher's move | replays games, asks both at each decision |
+| hidden-state check (a one-off script) | how well the belief or a learned head locates Jack | replays games, reads the hidden truth |
+| shaper moves (a one-off script) | how much each shaper's potential moves a decision, and how often | replays games, computes the potentials |
+
+The facts they rebuild are the same few: who acted, what was legal, what was chosen and how likely it was, the critic's value, the reward split into its parts, the decision's kind, and facts of the game a player can't see. A framework can't know in advance which question comes next, so it records those facts once, for every game it plays, and lets measurements be written over them.
+
+## The idea
+
+1. **Games emit traces:** a small record per game and per decision, written by the code every game already goes through, the same for every game.
+2. **Positions are recovered by replay, not stored.** A game's engine is deterministic given its seed and its moves (the golden games rely on it), so a trace keeps the seed and the actions, and any position can be rebuilt exactly. Observations, which are large, are never written.
+3. **Probes are functions over traces**, registered by name: they read traces, and replay positions when they need to ask another player about them.
+
+## What a trace holds
+
+All fields are plain values (numbers, short strings), the same columns for every game.
+
+**A game** (one row per game):
+
+| Field | What |
+|---|---|
+| `trace` | which trace it belongs to (a run's evaluation, a sample of its training, a league's match) |
+| `game`, `seed`, `episode` | the game's name, its seed, the episode played (`night`, `game`) |
+| `players` | each side's player spec (a bot's name, a checkpoint's path) |
+| `outcome` | the winner, and the game's `EpisodeEnd` (how it ended, its metrics) |
+| `decisions`, `steps` | its length |
+| `stretches` | per stretch of play (Whitechapel: per night), who won it |
+
+**A decision** (one row per decision of every player, learner and opponents):
+
+| Field | What |
+|---|---|
+| `step`, `side`, `player` | when, which side, which player |
+| `action`, `legal` | the move chosen, how many were legal |
+| `kind` | the decision's kind in the game's words (`Game.actionKind`: move, search, arrest) |
+| `top` | the player's likeliest moves with their probabilities (`Policy.topActions`, a few of them; a bot without probabilities gives its moves alone) |
+| `chosen`, `entropy` | the chosen move's probability, the entropy over the legal moves (networks) |
+| `value` | the critic's estimate of the position (players with a critic) |
+| `outcome`, `events`, `shaping` | the reward this decision earned, in its three parts (`TurnBasedEnv` computes them already) |
+| `facts` | numbers the game reports about the position (below) |
+
+**The game's own facts.** A `Game` method, `traceFacts(env, side) -> dict[str, float]`, gives named numbers about the position, which the framework stores without knowing what they mean. They may include what the player can't see, since traces are read offline. Whitechapel's would be: the belief's size, the rank of Jack's true spot in it, the officers' distance to Jack, each shaper term's potential. A game that reports nothing returns an empty dict.
+
+## Where traces are written
+
+| Who | Writes |
+|---|---|
+| `TurnBasedEnv` (core) | the game rows, each decision's reward parts, kind and facts |
+| the player (the policy that acted) | `top`, `chosen`, `entropy`, `value` |
+| a `TraceSink` (a core protocol) | receives the rows; the trainer's implementation writes files |
+
+The engine and the environment stay as they are otherwise: with no sink, nothing is recorded and nothing costs. `core` and `env` gain no dependency; the file format lives in `train`.
+
+**Which games are traced**, set in a run's config (defaults in its config class):
+
+| Games | Traced | Why |
+|---|---|---|
+| every evaluation game | all | a few hundred a time; they are what every verdict rests on |
+| training games | a sample (one in `trace-every`, e.g. 20) | training plays millions of decisions |
+| league matches | all | they are the meta-game |
+
+**On disk**, next to what they describe, in Parquet (a columnar file every data tool reads; `pyarrow` in `train`'s dependencies):
+
+```
+training/checkpoints/<run>/traces/eval-<decisions>.parquet       a run's evaluation after that many decisions
+training/checkpoints/<run>/traces/train-<round>.parquet          a sample of its training games
+training/leagues/<name>/traces/matches-<generation>.parquet       a league's matches
+```
+
+Each file carries its schema's version in its metadata, so a run in progress keeps loading when the schema grows ([guidelines](guidelines.md), "Saved data"). Size: an evaluation of 300 games of about 200 decisions is about 60,000 rows, a few MB.
+
+## Probes
+
+A probe answers one question over traces:
+
+```python
+@PROBES.register("policy-moved")
+class PolicyMoved(Probe):
+    """How far a run's policy moved: on its last evaluation's positions, how often
+    its likeliest move differs from its start network's, and their KL."""
+
+    def measure(self, traces: Traces, context: ProbeContext) -> ProbeResult: ...
+```
+
+- **`Traces`** opens a run's, a selection's or a league's traces as tables, filtered by trace, side or player.
+- **`ProbeContext`** gives what a probe may need beyond the traces: `replay(game)` (the game's positions rebuilt, one environment state per decision) and `player(spec)` (a bot or a checkpoint, to ask about a position).
+- **`ProbeResult`** is named numbers and a short text, saved as JSON beside the traces it read, so a report or the research crew reads it back.
+- **`PROBES`** is a registry like the others (`core/registry.py`), with an entry-point group, so a game's package can bring probes of its own (Whitechapel's hidden-state probe).
+
+Most probes need no replay: win rates per opponent, outcome against shaping, decisions of each kind, entropy, the critic's explained share, and how a game fact moves are all columns of the traces. Replay is for asking someone else: another network (how far the policy moved), a bot (agreement), a fresh critic.
+
+Today's probes become registered probes: evaluations per opponent, training curves (from traces, which ends the one-tag-name problem), the policy probe, the critic and agreement probes (from PR #71's branch, which then drops its own), the hidden-state check and the shaper moves (with Whitechapel's facts). `make probe ARGS="--probe <name> --traces <folder>"` runs one; the league's diagnostics and a selection's report call them by name.
+
+## What stays as it is
+
+- **TensorBoard** keeps the live curves of a run while it trains; traces are for questions asked afterwards.
+- **The verdicts** (a run's evaluations, patience, a selection's, the league's) are computed as today; their games are now traced too.
+- **Checkpoints** stay the only way a network is saved (`agents/checkpoint.py`).
+
+## The requirement replay rests on
+
+A game replays exactly from its seed and its actions. It holds for Whitechapel's engine (its golden games), and must hold for every game's environment: a test per game plays games, replays them from their traces, and checks every position and reward is the same. A game that can't replay still traces; its probes then can't ask about positions.
+
+## Order of work (one PR)
+
+1. **The records:** `TraceSink`, the rows written by `TurnBasedEnv` and the players, `Game.traceFacts` (empty for the toy game), the Parquet writer; every evaluation game traced; the replay test for the toy game and Whitechapel.
+2. **Probes:** `Traces`, `ProbeContext` with replay, `PROBES`, `make probe`; today's evaluations, training curves and policy probe moved onto traces; the league's diagnostics through them.
+3. **More games traced:** the training sample, the league's matches.
+4. **The rest of the probes:** critic and agreement (from PR #71's branch), and Whitechapel's facts with the hidden-state and shaper-moves probes.
+5. **Docs:** architecture's "Where telemetry and probes attach", the how-to's "Add a probe".
+
+## Open questions
+
+- **The training sample's rate:** one game in 20 is a guess; measuring the cost per traced game in step 1 sets it.
+- **How many top moves** a decision keeps (3 is the guess): enough for agreement and how decided a player is, without a column per legal move.
+- **Whether a training game's `value`** is the one PPO computes when it learns (after the game) or one asked for while it plays (an extra critic call per decision).

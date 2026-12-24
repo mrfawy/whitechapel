@@ -5,7 +5,7 @@ from whitechapel.core.option import option
 
 @dataclass(frozen=True)
 class SideRoles:
-    """The side's pool, in its table of league.toml and network_select.toml
+    """The side's pool, in its table of league.toml
     (`[jack]`, `[police]` for Whitechapel: one table per side the game declares):
     policy specs, each a registered name or a checkpoint .pt (agents.makePolicy).
     An option, added once per side.

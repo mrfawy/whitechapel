@@ -39,7 +39,7 @@ The police stopped improving after their first generation, and the run diagnosti
 | **core** | `AuxiliaryTarget(name, truth, nodeType, prior)` and `GraphSpec.auxiliary: tuple[AuxiliaryTarget, ...] = ()`: a target's name, the field of the observation's privileged part that holds the truth (one value per node, the true node 1), the node type it ranges over (the first, which the privileged fields are per node of), and optionally the column of that node type's features to use as the prior. Validated where the spec is made; the name is in the head's weights, so never renamed | | |
 | **env, toy** (the games) | each side's targets in its graph spec; nothing else | the police: `jack_spot` (truth `jack_location`, over spots, prior the `location_belief` column). Jack: none | the chaser: `home` (truth `home`, over cells, no prior) |
 | **agents** (the networks) | a graph network's shape gets `auxiliary` (on or off, off by default): on, the actor is an `AuxiliaryGraphActor`, with one head per declared target (`auxiliaryHeads.<target>` in its weights; a side with no targets gets a plain `GraphActor`). A network with heads is an `AuxiliaryLearner` (`agents/networks/auxiliary_learner.py`): it answers `auxiliaryLoss(obs) -> AuxiliaryLoss` (the total, each target's part by name and its "one of N", and the actor's logits from the same pass, so the guard needs no second one). Positions whose truth is all zeros (unknown) are left out | | |
-| **train** (the trainer) | when the actor answers `auxiliaryLoss`, the learner's PPO is `PPOWithAuxiliary`: Tianshou's PPO, whose update runs PPO's own update unchanged, then the auxiliary step on the same batch. Without heads, Tianshou's `PPO` itself, as before | | |
+| **train** (the trainer) | when the actor answers `auxiliaryLoss`, the learner's PPO is `PPOWithAuxiliary`: Tianshou's PPO, whose update runs PPO's own update unchanged, then the auxiliary step on the same batch. Without heads, Tianshou's `PPO` itself | | |
 
 The trainer never learns what a target means: it calls `auxiliaryLoss`, steps, and logs the parts by their names.
 
@@ -69,11 +69,11 @@ A warm-up network whose shape has heads learns their targets while it copies its
 
     the move loss (the teacher's moves) + the value loss + weight · the heads' loss
 
-in one pass of the actor, the truth coming from the recording's privileged part, which the critic's warm-up already keeps. No guard is needed: the move loss itself holds the policy to the teacher. `weight` is the side's `[<side>.auxiliary] weight`, the same key as the league's step (`passes`, `learning-rate` and `clone-weight` are the league's only). The epoch's log line adds each head's "one of N". A warm-up network without heads trains exactly as before. So a league that warms up gets a network whose representation tracks the hidden facts from its first run; a league that starts from earlier picks (as fast5 does) learns them in its runs.
+in one pass of the actor, the truth coming from the recording's privileged part, which the critic's warm-up already keeps. No guard is needed: the move loss itself holds the policy to the teacher. `weight` is the side's `[<side>.auxiliary] weight`, the same key as the league's step (`passes`, `learning-rate` and `clone-weight` are the league's only). The epoch's log line adds each head's "one of N". A warm-up network without heads trains on the move and value losses alone. So a league that warms up gets a network whose representation tracks the hidden facts from its first run; a league that starts from earlier picks (as fast5 does) learns them in its runs.
 
 ### Checkpoints
 
-- **A checkpoint with heads** saves them in the actor's weights, and `"auxiliary": true` with its shape (a checkpoint without heads has no such key, as before); playing loads them and never runs them.
+- **A checkpoint with heads** saves them in the actor's weights, and `"auxiliary": true` with its shape (a checkpoint without heads has no such key); playing loads them and never runs them.
 - **A checkpoint without heads** (every existing one, fast4's picks) loads into a network with heads: the heads and α start fresh, every other weight as saved. That is the one allowed difference between a checkpoint and the network it loads into, named in `agents/checkpoint.py`, so a league can start from fast4's picks with heads on; any other weight missing or left over is still an error.
 - **A network without heads** loads a checkpoint with heads by dropping them, so a trained network can be played anywhere.
 
@@ -86,17 +86,17 @@ in one pass of the actor, the truth coming from the recording's privileged part,
 
 - **core:** a spec with targets validates them (an unknown node type or a missing truth field is refused at load time).
 - **agents** (on the toy game): a network with heads builds one per target and computes its loss; the prior's column enters the scores; a checkpoint without heads loads into a network with them (fresh heads, every other weight the same) and the reverse.
-- **train** (on the toy game): a run with heads takes the auxiliary step (its loss falls on the chaser's `home`), and the guard holds the policy (the KL after the step stays small); a run without heads trains exactly as now. A warm-up student with heads learns its target alongside the teacher's moves; one without reports no heads; the league hands each side's warm-up its heads and its `[<side>.auxiliary]` settings.
+- **train** (on the toy game): a run with heads takes the auxiliary step (its loss falls on the chaser's `home`), and the guard holds the policy (the KL after the step stays small); a run without heads trains as plain PPO. A warm-up student with heads learns its target alongside the teacher's moves; one without reports no heads; the league hands each side's warm-up its heads and its `[<side>.auxiliary]` settings.
 - **env:** the police's targets name real fields and columns, and Jack declares none.
 - **integration:** a short Whitechapel run with heads trains and saves.
 
-## Decided
+## Design choices
 
 - **Jack's spot only.** The police keep reading the hideout belief as an input, from the rule-based model; a `hideout` target is the same mechanism (truth `hideout`, prior `hideout_belief`) for when that model proves too weak. Predicting the hideout could help the police guard it, or stand across Jack's way there.
 - **The step's defaults** as in the table above.
-- **The first league to use it:** `fast5` (`packages/train/config/league.toml`), from fast4's picks, the police's heads on, Jack unchanged, on `dev`'s code (with the reward fix).
+- **The first league to use it:** `fast5` (`packages/train/config/league.toml`), from fast4's picks, the police's heads on, Jack unchanged.
 
-## Later, not in this change
+## Open directions
 
 - **A probe in the run diagnostics:** the hidden-state check made generic, what a network's own vectors know about each declared target (frozen vectors, a new head), next to the prior's own score. It would show whether the actor's representation took the lesson in (the check's 72 against 48).
 - **The hideout target**, as above.

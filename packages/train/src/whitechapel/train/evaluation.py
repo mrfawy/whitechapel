@@ -10,7 +10,7 @@ class Evaluation:
     the learner's, its record against each eval opponent, by the opponent's
     label (WeightedOpponent.label), in the run's order of them; `total` is all
     their games together, the run's rate. A selection reads a run's per
-    opponent (a shaper selection's report)."""
+    opponent (a selection's report)."""
 
     decisions: int
     opponents: dict[str, WinRecord]

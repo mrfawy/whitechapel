@@ -1,6 +1,10 @@
 # whitechapel-env
 
-Letters from Whitechapel as code: the rules engine (a state machine that follows the rulebook), the board, the police's belief tracker, and the game as a turn-based PettingZoo (AEC) environment for reinforcement learning. It needs no torch.
+Letters from Whitechapel: the rules engine (a state machine that follows the rulebook), the board, the police's belief tracker, and the game as a PettingZoo (AEC) environment. It needs no torch.
+
+- `engine.py`, `fsm/`, `commands/`, `events/`, `components/`: the engine and the board; `board/`: its data.
+- `rl/env.py` (`WhitechapelEnv`), `rl/whitechapel_game.py` (`WhitechapelGame`, registered as `whitechapel`), `rl/graph.py`: the environment, the game as the trainer sees it, each side's graph.
+- `rl/policies/`: the bots; `rl/shaping/`: the reward shapers. Both register by side and name, through the entry points in `pyproject.toml`.
 
 ```python
 from whitechapel.env.rl.env import WhitechapelEnv
@@ -8,10 +12,7 @@ from whitechapel.env.rl.episode import Episode
 
 env = WhitechapelEnv(Episode.night)  # one night per episode; the whole game by default
 env.reset(seed=3)
-side = env.agent_selection  # Side.jack or Side.police
-observation = env.observe(side)  # {"observation": node tables and globals, "action_mask": ...}
+observation = env.observe(env.agent_selection)  # {"observation": ..., "action_mask": ...}
 ```
 
-The two agents are Jack and the police (one agent for the five officers, in turn). Illegal actions raise. The options (rewards and shaping, the belief tracker) are in the module's docstring; the design is in the repository's `doc/rl-review.md`.
-
-The scripted policies are in `whitechapel.env.rl.policies`. For the trainer (`whitechapel-train`), the package names the game (`WhitechapelGame`, registered as `whitechapel`) in the `whitechapel.games` entry points and its scripted policies in `whitechapel.policies`.
+How it fits with the other packages: [architecture](../../doc/architecture.md); the learning design: [rl-review](../../doc/rl-review.md).

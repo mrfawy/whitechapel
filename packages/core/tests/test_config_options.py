@@ -81,10 +81,3 @@ def test_an_enum_option_offers_its_values_and_gives_the_enum():
     assert "{flat,graph}" in parser.format_help()
     with pytest.raises(SystemExit):
         parser.parse_args(["--actor-kind", "tree"])
-
-
-def test_many_values_per_option_make_a_grid():
-    parser = argparse.ArgumentParser()
-    addOptions(parser, Shape, prefix="critic", many=True, role="critic")
-    args = parser.parse_args(["--critic-width", "64", "256"])
-    assert optionsOf(Shape, args, prefix="critic", many=True) == {"kind": [None], "width": [64, 256]}

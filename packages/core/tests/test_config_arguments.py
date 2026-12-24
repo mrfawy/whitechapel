@@ -38,7 +38,12 @@ def test_a_value_that_is_no_flag_value_is_refused():
     with pytest.raises(ValueError, match="when: datetime.date"):
         configArguments({"when": datetime.date(2026, 12, 2)})  # TOML has dates; no flag takes one
     with pytest.raises(ValueError, match="imports: "):
-        configArguments({"imports": [{"path": "a.pt"}]})
+        configArguments({"imports": [datetime.date(2026, 12, 2)]})
+
+
+def test_a_table_in_a_list_is_one_item_its_json_text():
+    table = {"values": [{"net": "gnn", "layers": 2}, {"net": "mlp", "auxiliary": True}]}
+    assert configArguments(table) == ["--values", '{"net": "gnn", "layers": 2}', '{"net": "mlp", "auxiliary": true}']
 
 
 def test_the_file_sets_the_options_and_a_typed_flag_wins(tmp_path):

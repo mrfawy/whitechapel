@@ -3,7 +3,7 @@ default) plays its side against the run's training opponents, which stay
 frozen, collects, learns, and is evaluated against its eval opponents every
 `evalEvery` decisions of its budget (and once before it learns), until the
 budget is spent or its patience runs out: that many evaluations in a row
-without a gain beyond noise over the best (train/patience.py; 0: the whole
+without a gain beyond noise over the last gain (train/patience.py; 0: the whole
 budget). Its checkpoints: best.pt (the best evaluation) and last.pt."""
 
 import logging

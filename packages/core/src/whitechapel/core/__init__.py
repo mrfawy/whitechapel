@@ -18,4 +18,9 @@ Nothing here imports the game, torch or the trainer.
       registry.py          Registry: the common code of every registry of plugins
       game_registry.py     GameRegistry, GAMES: the games by name
       config_arguments.py  a command's options read from a TOML file
+      option.py            option(): a config field with its default and help, declared once
+      config_options.py    addOptions, optionsOf: a config class's fields as a command's options
+      side_registry.py     SideRegistry: the common code of the registries by side and name
+      scripted_policy.py   ScriptedPolicy: the base of every game's bots
+      auxiliary_target.py  AuxiliaryTarget: a fact a network may also learn to predict
 """

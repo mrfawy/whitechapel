@@ -4,9 +4,7 @@ league's --jack-actor-net, a table [jack.actor] in its file). The options are
 `net`, the kind (agents/networks/network_registry.py), and the shape fields of
 every registered kind; a kind takes the ones its shape has. An option left out
 takes the kind's default, and a critic's takes its actor's value, so the critic
-has the actor's shape unless its options say otherwise. The training, warm-up
-and league commands take one shape; a network selection a grid of them
-(`many`)."""
+has the actor's shape unless its options say otherwise."""
 
 import argparse
 from dataclasses import fields, make_dataclass
@@ -51,11 +49,11 @@ def networkSpec(actor: dict[str, Any], critic: dict[str, Any]) -> NetworkSpec:
     return _spec(actor, critic=_spec({NET: criticKind, **own}))
 
 
-def addNetworkOptions(parser: argparse.ArgumentParser, whose: str, prefix: str = "", *, many: bool = False) -> None:
+def addNetworkOptions(parser: argparse.ArgumentParser, whose: str, prefix: str = "") -> None:
     """The actor's and the critic's options of `whose` networks (e.g. "the new
     player's"), under `prefix` if any (the league's jack: --jack-actor-net)."""
     for role in ROLES:
-        addOptions(parser, networkOptions(), prefix=rolePrefix(prefix, role), many=many, whose=whose, role=role)
+        addOptions(parser, networkOptions(), prefix=rolePrefix(prefix, role), whose=whose, role=role)
 
 
 def networkSpecOf(args: argparse.Namespace, prefix: str = "") -> NetworkSpec:

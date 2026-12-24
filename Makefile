@@ -21,10 +21,10 @@ RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
 
 .PHONY: help setup sync test test-fast test-env lint format run-server run-client play \
 	tensorboard tensorboard-stop train league warmup warmup-tmux league-tmux league-attach league-stop league-diagnostics \
-	league-status league-report league-best network-select shaper-select \
+	league-status league-report league-best select \
 	docker-up docker-server docker-train docker-run \
 	remote-push remote-setup remote-warmup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel \
-	remote-network-select remote-shaper-select
+	remote-select
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -101,11 +101,8 @@ league-diagnostics: ## Diagnose every finished training run of the league (each 
 league-stop: ## Stop the league (make league or league-tmux resumes it)
 	@$(TRAIN) -m whitechapel.train.tasks.tmux_session stop league
 
-network-select: tensorboard ## Which networks to play (packages/train/config/network_select.toml); resumes; ARGS=--report prints its report
-	$(RUN) whitechapel.train.network_select --config packages/train/config/network_select.toml $(ARGS)
-
-shaper-select: tensorboard ## Which reward shaper teaches a side best (packages/train/config/shaper_select.toml); resumes; ARGS=--report prints its report
-	$(RUN) whitechapel.train.shaper_select --config packages/train/config/shaper_select.toml $(ARGS)
+select: tensorboard ## A selection, one trial run per value of a setting (ARGS="--config packages/train/config/selections/<name>.toml"); resumes; --report in ARGS prints its report
+	$(RUN) whitechapel.train.selection $(ARGS)
 
 league-status: ## The league's players and ratings, best first
 	@$(TRAIN) -m whitechapel.train.league --config packages/train/config/league.toml --status $(ARGS)
@@ -174,20 +171,15 @@ remote-best: ## The league's deployment picks there, copied to training/leagues/
 	$(call on-remote,league-best)
 	$(PULL_LOOKS)
 
-remote-network-select: ## Copy packages/train/config/ there, then run (or resume) make network-select there in tmux session network-select
+remote-select: ## Copy packages/train/config/ there, then run (or resume) make select with ARGS there in tmux session select
 	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && \
-		$(TRAIN) -m whitechapel.train.tasks.tmux_session start network-select make network-select TB_HOST=0.0.0.0'
+		$(TRAIN) -m whitechapel.train.tasks.tmux_session start select make select ARGS="$(ARGS)" TB_HOST=0.0.0.0'
 
-remote-shaper-select: ## Copy packages/train/config/ there, then run (or resume) make shaper-select there in tmux session shaper-select
-	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
-	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && \
-		$(TRAIN) -m whitechapel.train.tasks.tmux_session start shaper-select make shaper-select TB_HOST=0.0.0.0'
-
-remote-pull: ## Copy every training result back: whole league folders, warm-ups, network and shaper selections, runs by hand, logs
+remote-pull: ## Copy every training result back: whole league folders, warm-ups, selections, runs by hand, logs
 	mkdir -p training
-	ssh $(REMOTE) 'mkdir -p $(REMOTE_DIR)/training/shaper_selections'  # there before the first selection is
-	rsync -az $(TRAINING)/leagues $(TRAINING)/curricula $(TRAINING)/network_selections $(TRAINING)/shaper_selections \
+	ssh $(REMOTE) 'mkdir -p $(REMOTE_DIR)/training/selections'  # there before the first selection is
+	rsync -az $(TRAINING)/leagues $(TRAINING)/curricula $(TRAINING)/selections \
 		$(TRAINING)/checkpoints $(TRAINING)/logs training/
 
 tunnel: ## The training machine's TensorBoard at http://localhost:TUNNEL_PORT (Ctrl-C closes it)

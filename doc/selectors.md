@@ -143,7 +143,7 @@ selection: <the best of those better> | none beats the baseline (<baseline>)
 
 - **The verdict:** a candidate's final rate (its last evaluation, every eval opponent's games together: the network it ends with) minus the baseline's, with two standard errors of that difference: **better** above them, **worse** below, **level** within. At 300 games a rate near 50% is ±6 points, the difference of two ±8.
 - **The choice:** the candidate with the highest final rate among those better than the baseline, or "none beats the baseline".
-- **What the noise leaves out:** the margin is the evaluation's chance (which games were played), not the training's (another seed would train another network). A verdict just past the margin is worth confirming with a second selection under another name and seed before a league is spent on it.
+- **What the noise leaves out:** the margin is the evaluation's chance (which games were played), not the training's (another seed would train another network). A verdict just past the margin is worth confirming with a second selection under another name and seed before a league is spent on it. How far apart two runs of the same settings land is not measured yet (it would take the baseline twice, under two seeds, in one selection: one run more); until it is, treat a win within a few points of the margin as narrow and repeat it before it goes into a league.
 
 ## Adding a selector
 

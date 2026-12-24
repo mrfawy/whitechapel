@@ -38,7 +38,11 @@ Each run has a name, e.g. jack-vs-heuristic-gnn3-night-<time> (after
                                  eval/<opponent>/<metric>_rate (each one's) and
                                  eval/random_<metric>_rate, the run's config (PPO's
                                  settings too) and why it stopped, as text
-  training/checkpoints/<run>/    best.pt (best evaluation rate), last.pt
+  training/checkpoints/<run>/    best.pt (best evaluation rate), last.pt, and for a
+                                 PPO run evaluations/<decisions>.pt (each evaluation's
+                                 network) and, with --telemetry (on unless
+                                 --no-telemetry), traces/eval-<decisions>.games.parquet
+                                 and .decisions.parquet (its games: doc/telemetry.md)
 The console gets one line per evaluation. Watch a checkpoint play: jack (or police) in packages/ui/config/play.toml.
 """
 

@@ -59,7 +59,7 @@ class Learner:
         trainingEnvs = vectorEnv(envs.training, config.envs)
         resources.callback(trainingEnvs.close)
         trainingEnvs.seed(config.seed)
-        testEnvs = vectorEnv(envs.evaluation, config.envs)
+        testEnvs = vectorEnv(envs.tests, config.envs)
         resources.callback(testEnvs.close)
         testEnvs.seed(config.seed + TEST_SEED_OFFSET)
         collector = Collector(algorithm, trainingEnvs, VectorReplayBuffer(config.ppo.buffer, config.envs))

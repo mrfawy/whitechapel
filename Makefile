@@ -41,12 +41,14 @@ test: ## Run the tests
 test-fast: ## The tests without the slow statistical ones
 	$(UV) pytest -q -m "not slow"
 
-# core, the game and the toy game, each workspace member with only its own dependencies (no
-# torch, no trainer), on Python PY (CI runs it on every version they support): the toy brings
-# core, whose tests play it
-test-env: ## The game and core alone, without torch or the trainer (PY=3.13 for another Python)
+# core, the game, the toy game and telemetry, each workspace member with only its own dependencies
+# (no torch, no trainer), on Python PY (CI runs it on every version they support): the toy brings
+# core, whose tests play it, and is added to telemetry's, whose tests play it too
+test-env: ## The game, core and telemetry alone, without torch or the trainer (PY=3.13 for another Python)
 	uv run --isolated --package whitechapel-toy --python $(PY) --with pytest \
 		pytest -q -p no:cacheprovider packages/core/tests packages/toy/tests
+	uv run --isolated --package whitechapel-telemetry --python $(PY) --with pytest --with-editable packages/toy \
+		pytest -q -p no:cacheprovider packages/telemetry/tests
 	uv run --isolated --package whitechapel-env --python $(PY) --with pytest \
 		pytest -q -p no:cacheprovider packages/env/tests
 

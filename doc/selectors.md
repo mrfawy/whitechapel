@@ -184,7 +184,7 @@ Its tests play the toy game (`whitechapel.toy`), as the selection's do (`package
 
 ## The first selections
 
-**`police-shapers-1`** (`packages/train/config/selections/police-shapers-1.toml`): **does the formation shaper teach the police more than no shaping and more than today's `pursuit`?** The police from fast4's base (`[police] start = "training/leagues/fast4/base/police.pt"`) train by PPO up to 150,000 decisions of whole games against fast4's Jack pick, evaluated every 50,000 decisions on 300 games against fast4's, fast3's and fast1's Jack picks and the evasive bot (even weights), with the police's PPO settings of fast4 (8,192 decisions an update, λ 0.99) and the default patience (3).
+**`police-shapers-1`** (`packages/train/config/selections/police-shapers-1.toml`): **does the formation shaper teach the police more than no shaping and more than today's `pursuit`?** The police from fast4's base (`[police] start = "training/leagues/fast4/base/police.pt"`) train by PPO up to 300,000 decisions of whole games against fast4's Jack pick, evaluated every 50,000 decisions (patience does the stopping: a flat candidate ends after about 147,000) on 300 games against fast4's, fast3's and fast1's Jack picks and the evasive bot (even weights), with the police's PPO settings of fast4 (8,192 decisions an update, λ 0.99) and the default patience (3).
 
 | Shaper | Hypothesis |
 |---|---|

@@ -52,6 +52,7 @@ Commands read their settings from their package's `config/<command>.toml`, and `
 | [Imitation learning](doc/imitation-learning.md) | how a network copies a teacher, DAgger's rounds |
 | [Auxiliary heads](doc/auxiliary-heads.md) | networks that also learn what their side can't see |
 | [Reading a league](doc/diagnostics.md) | the measurements, the run diagnostics, and what they point to |
+| [Player pipeline](doc/player-pipeline.md) | the design for modelling choices (observation, action structure, move choice, learning objective) as registered adapters |
 | [Telemetry](doc/telemetry.md) | the design for game traces (what every played game records) and probes built over them |
 | [When a side stops learning](doc/stalled-learning.md) | the candidate causes, ranked, and what was measured |
 | [Guidelines](doc/guidelines.md) | how code here is written: layout, naming, limits, tests, lint |

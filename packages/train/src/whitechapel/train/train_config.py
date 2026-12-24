@@ -52,7 +52,7 @@ class TrainConfig:
     # the opponent in the run's name and record: "league-mix" or "main" in the
     # league; None: the training opponent's spec (or "mix" for several)
     opponentLabel: str | None = None
-    runLabel: str = option(default="", helpText="the start of the run's name: what the run of an experiment tests")
+    runLabel: str = option(default="", helpText="the start of the run's name: what the run is for")
     episode: str | None = None  # None: the game's shortest (a PPO run's) or its whole game (an imitation's)
     metric: str = WIN
     envs: int = option(default=7, helpText="worker processes, for training and again for evaluation")

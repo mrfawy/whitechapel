@@ -125,12 +125,13 @@ def test_a_run_without_a_seed_draws_a_fresh_one_and_keeps_it():
 def test_the_run_takes_the_table_of_the_side_it_trains(tmp_path):
     file = runConfig(
         tmp_path,
-        "[runner.ppo]\ngae-lambda = 0.9\nbudget = 1000\n[runner.rewards]\ndistance = 0.5\n[runner.actor]\nhidden = 16\n"
+        '[runner.ppo]\ngae-lambda = 0.9\nbudget = 1000\n[runner.rewards]\nshaper = "home"\n'
+        "[runner.actor]\nhidden = 16\n"
         "[chaser.ppo]\ngae-lambda = 0.99\nbudget = 2000\n[chaser.rewards]\ngamma = 0.8\n[chaser.actor]\nlayers = 1\n",
     )
     runner = configOf("--config", str(file))
     assert runner.side == ToySide.runner and runner.ppo == PPOConfig(gaeLambda=0.9)
-    assert runner.schedule.budget == 1000 and runner.rewards == ToyRewards(runnerDistance=0.5)
+    assert runner.schedule.budget == 1000 and runner.rewards == ToyRewards(runnerShaper="home")
     assert runner.network == NetworkSpec.of(hidden=16)
     chaser = configOf("--config", str(file), "--side", "chaser")  # training the other side reads its table
     assert chaser.side == ToySide.chaser and chaser.ppo == PPOConfig(gaeLambda=0.99)
@@ -139,8 +140,8 @@ def test_the_run_takes_the_table_of_the_side_it_trains(tmp_path):
 
 
 def test_the_unused_sides_table_is_checked_too(tmp_path):
-    file = runConfig(tmp_path, "[chaser.rewards]\ndistance = 0.5\n")  # the chaser has no shaping
-    with pytest.raises(ValueError, match="chaser's rewards have no distance"):
+    file = runConfig(tmp_path, '[chaser.rewards]\nshaper = "home"\n')  # the runner's shaper
+    with pytest.raises(ValueError, match="the chaser has no shaper 'home'"):
         configOf("--config", str(file))  # a runner's run
 
 
@@ -271,7 +272,7 @@ def test_a_config_records_plain_values():
     }
     assert record["schedule"] == {"budget": 300_000, "evalEvery": 50_000, "patience": 3}
     assert record["imitate"] == {"teacher": None, "maxRounds": 1}
-    assert record["rewards"]["runnerDistance"] == 0.0 and PPOConfig().learningRate == 3e-4
+    assert record["rewards"]["runnerShaper"] == "none" and PPOConfig().learningRate == 3e-4
     assert record["auxiliary"] == {"passes": 2, "learningRate": 3e-4, "weight": 1.0, "cloneWeight": 1.0}
     assert record["trainingOpponents"] == [{"spec": "random", "weight": 1.0}] and record["evalOpponents"] == []
 
@@ -348,6 +349,12 @@ def test_an_evaluation_reads_the_test_envs_tallies_and_resets_them_before_the_ne
     evaluation.beforeTest(epoch=0, decisions=None)  # the evaluation before any training
     assert evaluation.decisions == 0
     assert evaluation.log.curve == [(2048, pytest.approx(0.6))]  # every evaluation, for the run's records
+
+
+def test_eval_opponents_that_share_a_label_are_refused():
+    # a run's records tell its eval opponents apart by label: two alike would merge into one
+    with pytest.raises(ValueError, match="these repeat"):
+        EvaluationLog(Scalars(), ToySide.chaser, WIN, baseline=0.1, labels=["greedy", "greedy"])
 
 
 def test_an_evaluation_reports_each_opponents_rate_and_all_their_games_together():
@@ -536,6 +543,8 @@ def test_a_budget_of_zero_evaluates_the_start_network_and_saves_it_unchanged(tmp
     )
     result = train.run(TrainRequest(game=GAME, config=config))
     assert [decisions for decisions, _ in result.curve] == [0]  # the evaluation of the start network, only
+    [evaluation] = result.evaluations  # each eval opponent's record apart, for a selector to read
+    assert set(evaluation.opponents) == {"random", "greedy"} and evaluation.total.games >= 4
     events = EventAccumulator(str(tmp_path / "tb" / result.run))
     events.Reload()
     assert {"eval/win_rate", "eval/random/win_rate", "eval/greedy/win_rate"} <= set(events.Tags()["scalars"])
@@ -579,3 +588,12 @@ def test_an_imitate_run_copies_whole_games():
     )
     with pytest.raises(ValueError, match="copies whole games"):
         train.run(TrainRequest(game=GAME, config=config))
+
+
+def test_a_run_evaluates_on_whole_rounds_and_never_trains_much_past_its_budget():
+    # PPO learns after a round's collect-steps: the spacing is whole rounds, and the budget buys whole spacings
+    schedule = PPOSchedule(budget=150_000, evalEvery=50_000)
+    assert schedule.epochDecisions(8192) == 6 * 8192 and schedule.epochs(8192) == 3  # 147,456 decisions
+    small = PPOSchedule(budget=2048, evalEvery=1024)
+    assert small.epochDecisions(2048) == 2048 and small.epochs(2048) == 1  # one round, not two
+    assert PPOSchedule(budget=0, evalEvery=0).epochs(2048) == 0

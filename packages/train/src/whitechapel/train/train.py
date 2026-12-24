@@ -1,12 +1,11 @@
 """One training run: one side's network changed by an objective, evaluated
-against frozen opponents, and saved. The run every tool is made of: the
-league's runs (doc/rl-review.md R6.1), its warm-up, a network selection's and
-the experiments' (doc/experiments.md) all hand the trainer the same run
-definition (TrainConfig), filled with different values. By hand: `make train`
-runs the one packages/train/config/train.toml describes (its log:
-training/logs/train.log), `make train ARGS="--side police"` changes a flag for
-one run, and `make train ARGS="--config <file>"` runs another file's (an
-experiment's run: packages/train/config/experiments/).
+against frozen opponents, and saved. The run every selector is made of
+(doc/selectors.md): the league's runs (doc/rl-review.md R6.1) and its warm-up,
+a network selection's, a shaper selection's and a showdown's all hand the
+trainer the same run definition (TrainConfig), filled with different values. By
+hand: `make train` runs the one packages/train/config/train.toml describes (its
+log: training/logs/train.log), `make train ARGS="--side police"` changes a flag
+for one run, and `make train ARGS="--config <file>"` runs another file's.
 
 A run config has two layers. The top says what the run is: the `--game`, the
 `--side` trained, the `--objective`, its `--training-opponents` (one drawn per
@@ -92,15 +91,23 @@ def run(request: TrainRequest) -> TrainResult:
 
 
 def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
-    """The training command's options: what the run is (the game's choices of
-    side, opponents, episode and metric, then TrainConfig's options and the
-    whole game's rewards), and each side's table."""
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    addGameOption(p)
+    """The training command's options: a run config's (addRunOptions)."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    addRunOptions(parser, game)
+    return parseWithConfig(parser, argv)
+
+
+def addRunOptions(parser: argparse.ArgumentParser, game: Game) -> None:
+    """A run config's options: what the run is (the game, its choices of side,
+    opponents, episode and metric, then TrainConfig's options and the whole
+    game's rewards), and each side's table. A command that runs the trainer by
+    a run config (a shaper selection) adds them as they are, and reads them
+    back with configOf."""
+    addGameOption(parser)
     sides = [s.value for s in game.sides]
-    p.add_argument("--side", choices=sides, default=sides[0], help="the side trained: its table is the run's")
+    parser.add_argument("--side", choices=sides, default=sides[0], help="the side trained: its table is the run's")
     bots = "; ".join(f"{side.value}: {', '.join(POLICIES.names(side))}" for side in game.sides)
-    p.add_argument(
+    parser.add_argument(
         "--training-opponents",
         nargs="*",
         default=None,
@@ -108,26 +115,25 @@ def parseArgs(game: Game, argv: list[str] | None = None) -> argparse.Namespace:
         help=f"the other side's policies it trains against, one drawn per game by weight (even when left out): "
         f"each a name ({bots}) or a checkpoint .pt; random by default",
     )
-    p.add_argument("--opponent", default=None, help="short for one training opponent")
-    p.add_argument(
+    parser.add_argument("--opponent", default=None, help="short for one training opponent")
+    parser.add_argument(
         "--eval-opponents",
         nargs="*",
         default=[],
         metavar="SPEC[:WEIGHT]",
         help="the policies its evaluations play, as the training opponents (none: the training opponents)",
     )
-    p.add_argument(
+    parser.add_argument(
         "--episode",
         choices=game.episodes,
         default=None,
         help="what an episode is, shortest first (left out: a PPO run's the shortest, an imitation's the whole game)",
     )
-    p.add_argument("--metric", choices=game.metrics, default=WIN, help="the rate the learner is measured by")
-    addOptions(p, TrainConfig)
-    addRewardOptions(p, game)
+    parser.add_argument("--metric", choices=game.metrics, default=WIN, help="the rate the learner is measured by")
+    addOptions(parser, TrainConfig)
+    addRewardOptions(parser, game)
     for side in game.sides:
-        addRunSideOptions(p, side)
-    return parseWithConfig(p, argv)
+        addRunSideOptions(parser, side)
 
 
 def configOf(game: Game, args: argparse.Namespace) -> TrainConfig:

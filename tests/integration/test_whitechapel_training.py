@@ -22,7 +22,9 @@ from whitechapel.train.network_select.__main__ import parseArgs as networkSelect
 from whitechapel.train.objective import Objective
 from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.ppo_schedule import PPOSchedule
-from whitechapel.train.run_side_options import runSideOf
+from whitechapel.train.shaper_select.__main__ import configOf as shaperSelectConfigOf
+from whitechapel.train.shaper_select.__main__ import parseArgs as shaperSelectArgs
+from whitechapel.train.shaper_select.shaper_select_config import ShaperSelectConfig
 from whitechapel.train.train_config import TrainConfig
 from whitechapel.train.train_request import TrainRequest
 from whitechapel.train.weighted_opponent import WeightedOpponent
@@ -46,23 +48,22 @@ def test_the_repos_train_config_is_a_train_config_and_a_typed_flag_wins():
     assert train.parseArgs(GAME, ["--config", config("train.toml")]).game == GAME_OPTION[1]  # the file names the game
 
 
-def experiment(name: str) -> Path:
-    return CONFIG / "experiments" / "police-shapers" / f"{name}.toml"
+def shaperSelection() -> ShaperSelectConfig:
+    return shaperSelectConfigOf(GAME, shaperSelectArgs(GAME, ["--config", config("shaper_select.toml")]))
 
 
-def test_the_police_shapers_experiments_runs_differ_in_their_shaper_alone():
-    def configOf(name: str) -> TrainConfig:
-        return train.configOf(GAME, train.parseArgs(GAME, ["--config", str(experiment(name))]))
-
+def test_the_repos_shaper_selection_runs_one_run_per_shaper_differing_in_its_shaper_alone():
+    selection = shaperSelection()
     names = ("none", "pursuit", "formation")
-    runs = {name: configOf(name) for name in names}
+    assert (selection.name, selection.shapers, selection.baseline) == ("police-shapers-1", names, "none")
+    runs = {name: selection.runOf(name) for name in names}
     assert {name: run.rewards for name, run in runs.items()} == {
         name: RewardConfig(policeShaper=name) for name in names
     }
-    assert {name: run.runLabel for name, run in runs.items()} == {name: f"police-shapers-{name}" for name in names}
+    assert {name: run.runLabel for name, run in runs.items()} == {name: f"police-shapers-1-{name}" for name in names}
     baseline = runs["none"]
-    for run in runs.values():  # the same run but for its shaper and its label (and its fresh seed)
-        assert replace(run, rewards=baseline.rewards, runLabel=baseline.runLabel, seed=baseline.seed) == baseline
+    for run in runs.values():  # the same run, its seed too, but for its shaper and its label
+        assert replace(run, rewards=baseline.rewards, runLabel=baseline.runLabel) == baseline
     assert baseline.side == Side.police and baseline.objective == Objective.ppo
     assert baseline.start == "training/leagues/fast4/base/police.pt"
     assert baseline.trainingOpponents == (WeightedOpponent("training/leagues/fast4/deploy/jack.pt"),)
@@ -78,18 +79,10 @@ def test_the_police_shapers_experiments_runs_differ_in_their_shaper_alone():
     assert (ppo.collectSteps, ppo.buffer, ppo.gaeLambda) == (8192, 8192, 0.99)
 
 
-def test_the_police_shapers_experiments_jack_table_is_complete_though_unused():
-    for name in ("none", "pursuit", "formation"):
-        jack = runSideOf(GAME, train.parseArgs(GAME, ["--config", str(experiment(name))]), Side.jack)
-        assert jack.start == "training/leagues/fast4/deploy/jack.pt" and jack.network is None
-        assert jack.rewards == RewardConfig(jackShaper="home", gammaJack=0.99)
-
-
 def test_every_config_file_of_the_trainer_loads():
     # each command reads its own: a key renamed in the code and left behind in a file fails here
-    runs = [CONFIG / "train.toml", *sorted((CONFIG / "experiments").rglob("*.toml"))]
-    for file in runs:
-        assert train.configOf(GAME, train.parseArgs(GAME, ["--config", str(file)])).side in GAME.sides
+    assert train.configOf(GAME, train.parseArgs(GAME, ["--config", config("train.toml")])).side in GAME.sides
+    assert shaperSelection().run.side in GAME.sides
     parser = league.commandParser(GAME)
     assert (
         league.leagueConfigOf(GAME, parseWithConfig(parser, ["--config", config("league.toml")]), parser).name
@@ -103,6 +96,7 @@ def test_every_config_file_of_the_trainer_loads():
         "train.toml",
         "league.toml",
         "network_select.toml",
+        "shaper_select.toml",
         "showdown.toml",
     }
 

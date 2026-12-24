@@ -25,7 +25,7 @@ envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room
 # [<side>.ppo]): 400 tell a change of about 7 points from noise, where 100 needed 14 (doc/stalled-learning.md)
 train-eval = 400
 # Each side's table, [jack] and [police]: its roles and its budgets, and its sub-tables, named as a
-# run config's side's (doc/experiments.md): [<side>.rewards], [<side>.ppo], [<side>.auxiliary],
+# run config's side's (doc/selectors.md): [<side>.rewards], [<side>.ppo], [<side>.auxiliary],
 # [<side>.imitate] (the warm-up's), [<side>.actor] and [<side>.critic].
 #
 # The roles name policies: a registered scripted policy by name (evasive, heuristic, random, ...;

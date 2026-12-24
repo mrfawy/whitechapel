@@ -1,4 +1,4 @@
-"""The ppo objective (doc/experiments.md): the learner (masked PPO, GNN by
+"""The ppo objective (doc/selectors.md): the learner (masked PPO, GNN by
 default) plays its side against the run's training opponents, which stay
 frozen, collects, learns, and is evaluated against its eval opponents every
 `evalEvery` decisions of its budget (and once before it learns), until the
@@ -62,7 +62,7 @@ def run(request: TrainRequest) -> TrainResult:
         bestRate,
         baseline,
         evaluations.lastRate,
-        tuple(evaluations.curve),
+        tuple(evaluations.evaluations),
         time.time() - started,
         stopped,
     )
@@ -81,7 +81,12 @@ def _baseline(envs: RunEnvs, config: TrainConfig) -> float:
 def _trainerParams(learner: Learner, tracker: EvaluationTracker, outputs: RunOutputs) -> OnPolicyTrainerParams:
     """Tianshou's training loop for the run, as its config says."""
     config = outputs.request.config
-    schedule = config.schedule
+    schedule, rounds = config.schedule, config.ppo.collectSteps
+    spacing, evaluations = schedule.epochDecisions(rounds), schedule.epochs(rounds)
+    log.info(
+        f"trains up to {spacing * evaluations:,} decisions of its budget of {schedule.budget:,}: an evaluation every "
+        f"{spacing:,} (whole rounds of {rounds:,}; eval-every {schedule.evalEvery:,}), {evaluations} after the start's"
+    )
     return OnPolicyTrainerParams(
         training_collector=learner.collector,
         test_collector=learner.testCollector,
@@ -91,8 +96,8 @@ def _trainerParams(learner: Learner, tracker: EvaluationTracker, outputs: RunOut
         save_best_fn=lambda _: outputs.save(BEST, (learner.actor, learner.critic), tracker.log),
         stop_fn=tracker.stop,
         # a budget of 0 trains nothing: the run's first evaluation, of its start network, is its only one
-        max_epochs=max(1, schedule.budget // schedule.evalEvery) if schedule.budget > 0 else 0,
-        epoch_num_steps=schedule.evalEvery,
+        max_epochs=schedule.epochs(config.ppo.collectSteps),
+        epoch_num_steps=schedule.epochDecisions(config.ppo.collectSteps),
         collection_step_num_env_steps=config.ppo.collectSteps,
         update_step_num_repetitions=config.ppo.repetitions,
         batch_size=config.ppo.batchSize,

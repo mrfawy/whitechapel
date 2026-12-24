@@ -104,7 +104,7 @@ A proposal: shape the police by what the officers achieve together rather than b
 
 **How much each moves:** on the same decisions, the route term's formula moves about 0.011 a police decision, P_block's about 0.005 and the interception's (the race as a potential: the formation can cut every way home ahead of him) about 0.014.
 
-**Built as one shaper, measured by training:** blocking and arresting combine in `police.formation` (0.8 · P_block + 0.2 · P_arrest, arresting carrying about two thirds of the pull, scaled 2.1 to pull as hard as `pursuit`); the interception potential, flat, isn't built. The training comparison against no shaping and `pursuit` is the experiment in [Experiments](experiments.md) (`packages/train/config/experiments/police-shapers/`).
+**Built as one shaper, measured by training:** blocking and arresting combine in `police.formation` (0.8 · P_block + 0.2 · P_arrest, arresting carrying about two thirds of the pull, scaled 2.1 to pull as hard as `pursuit`); the interception potential, flat, isn't built. The training comparison against no shaping and `pursuit` is the first shaper selection ([Selectors](selectors.md), `packages/train/config/shaper_select.toml`).
 
 ## After the list: general methods over built-in knowledge
 
@@ -147,6 +147,11 @@ Each is a bet that compute and learning can replace something we built in, with 
    - **Hypothesis:** self-play from a random start reaches past a teacher's copy, given the compute.
    - **Test:** one league without a warm-up, against one with, at equal experience.
    - **When:** last: it needs the compute of direction 1 most.
+
+6. **A search over hypotheses, once there are many.**
+   - **Hypothesis:** with a large space of settings (learning rates, γ, shapers, network shapes together), a sampler that proposes the next candidate from the results so far, and a pruner that stops weak candidates early by comparing them with the other candidates at the same point, find a good set with far fewer runs than a list or a grid.
+   - **How:** Optuna, as the selector's candidate source and pruner (a study is a selection, a trial a candidate's run; the trainer's evaluations report to the trial, which may stop it). The selectors' design leaves room for it: where candidates come from and when one stops are its parts.
+   - **When:** after direction 1: samplers such as TPE need tens of trials, and a run takes hours on a CPU; and with evaluations large enough (or repeated) that a sampler doesn't chase one run's luck.
 
 ### Until then
 

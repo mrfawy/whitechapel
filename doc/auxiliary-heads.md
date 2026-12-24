@@ -50,7 +50,7 @@ After PPO's update of a batch of decisions:
 2. **For `passes` passes over the batch, in minibatches** of PPO's size: `loss = weight · auxiliaryLoss(obs).total + cloneWeight · KL(before ‖ now)`, one optimizer step each, over the actor's parameters (its graph network, its heads and α), clipped as PPO's.
 3. **Logged per update:** each target's loss, and its accuracy as "one of N" (exp of the mean −log p of the truth), and the guard's KL, the means over the step's minibatches, next to the PPO losses in TensorBoard: `update/auxiliary/<target>/loss`, `update/auxiliary/<target>/one_of_n`, `update/auxiliary/kl`.
 
-Its settings are `AuxiliaryConfig` (`train/auxiliary_config.py`, beside PPO's, defaults in one place): in a league each side's `[<side>.auxiliary]` table (`--police-auxiliary-passes`, ...), in `make train` its `[auxiliary]` table (`--auxiliary-passes`, ...):
+Its settings are `AuxiliaryConfig` (`train/auxiliary_config.py`, beside PPO's, defaults in one place): each side's `[<side>.auxiliary]` table (`--police-auxiliary-passes`, ...), in a league's config and a run config alike ([Selectors](selectors.md), "The run config"):
 
 | Key | Default | What it tunes, and why this default |
 |---|---|---|
@@ -61,7 +61,7 @@ Its settings are `AuxiliaryConfig` (`train/auxiliary_config.py`, beside PPO's, d
 
 Its minibatches are PPO's (`batch-size`, 256).
 
-The heads are turned on by the network's spec (`[<side>.actor] auxiliary = true`, `--actor-auxiliary` in `make train`), so a checkpoint records whether it has them. A league side with a `base` keeps its base's shape, but its actor table's `auxiliary` turns the base's heads on or off: the league's copy of the base (`base/<side>.pt`) is made with them.
+The heads are turned on by the network's spec (`[<side>.actor] auxiliary = true`, `--police-actor-auxiliary` on a command line), so a checkpoint records whether it has them. A league side with a `base` keeps its base's shape, but its actor table's `auxiliary` turns the base's heads on or off: the league's copy of the base (`base/<side>.pt`) is made with them.
 
 ### In the warm-up
 

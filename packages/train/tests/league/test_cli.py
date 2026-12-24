@@ -51,13 +51,13 @@ def test_cli_sets_each_sides_rewards_from_the_games_keys_and_its_own(tmp_path, m
     runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     file = tmp_path / "league.toml"
-    file.write_text('name = "rewards"\n[rewards]\noutcome = 2.0\n[runner.rewards]\ndistance = 0.5\n')
+    file.write_text('name = "rewards"\n[rewards]\noutcome = 2.0\n[runner.rewards]\nshaper = "home"\n')
     main(["--config", str(file), "--chaser-rewards-gamma", "0.9"])
     [(config, _)] = runs
-    assert config.side(ToySide.runner).rewards == ToyRewards(outcome=2.0, runnerDistance=0.5)
+    assert config.side(ToySide.runner).rewards == ToyRewards(outcome=2.0, runnerShaper="home")
     assert config.side(ToySide.chaser).rewards == ToyRewards(outcome=2.0, gammaChaser=0.9)
-    with pytest.raises(ValueError, match="chaser's rewards have no distance"):
-        main(["--name", "bad", "--chaser-rewards-distance", "0.5"])  # the chaser has no shaping
+    with pytest.raises(ValueError, match="the chaser has no shaper 'home'"):
+        main(["--name", "bad", "--chaser-rewards-shaper", "home"])  # the runner's shaper
 
 
 def test_cli_sets_the_base_networks_roles_shares_and_thresholds(tmp_path, monkeypatch):

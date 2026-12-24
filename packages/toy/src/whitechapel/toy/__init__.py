@@ -13,7 +13,7 @@ optional part of the env that one of its bots also reads.
     toy_side.py        ToySide: runner, chaser
     toy_board.py       the graph, the homes, the rounds of each episode
     toy_graph.py       each side's GraphSpec
-    toy_rewards.py     ToyRewards: the outcome, the runner's shaping, the discounts
+    toy_rewards.py     ToyRewards: the outcome, each side's shaper by name, the discounts
     toy_env.py         ToyEnv: the PettingZoo AEC environment
     toy_game.py        ToyGame: the game as the trainer sees it
     random_bot.py, greedy_bot.py, tracker_bot.py   the bots; oracle_bot.py, a stand-in benchmark

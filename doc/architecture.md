@@ -15,7 +15,7 @@ A uv workspace, one package per job under `packages/<name>/`, all in the `whitec
   ─────────────────────────            ────────────────────────
   train ──► agents ──► core ◄──────────── env ◄── play ◄── api ◄╌╌ web (socket events)
     │                   ▲                          ▲
-    └──► telemetry ─────┤                          ui ──► agents (loads checkpoints)
+    └──► telemetry ─────┤                          ui ──► agents (loads checkpoints), telemetry (replays traces)
                         │
                        toy
 ```
@@ -28,10 +28,10 @@ An arrow points to what a package imports; the table lists every dependency. Eac
 | `env` | Whitechapel: rules engine (a state machine), board, police belief, PettingZoo environment, bots, reward shapers | `core` |
 | `agents` | the networks (GNN, GAT, MLP), checkpoints, a checkpoint as a policy | `core` |
 | `train` | the trainer, matches, selections, the league, diagnostics | `agents`, `telemetry`, `core` |
-| `telemetry` | games' traces (a row per game and per decision): the recorder around a game's env, the Parquet files, the replay ([telemetry](telemetry.md)) | `core` |
+| `telemetry` | games' traces (a row per game and per decision): the recorder around a game's env, the Parquet files, the replay, a side's recorded moves as a policy, the `traces` command ([telemetry](telemetry.md)) | `core` |
 | `toy` | a toy chase for the framework's tests | `core` |
 | `play` | play sessions: a game with a seat per side, which every client drives | `env`, `core` |
-| `ui` | the pygame board (`make play`) | `play`, `env`, `agents`, `core` |
+| `ui` | the pygame board (`make play`; a traced game played again, `make replay`) | `play`, `env`, `agents`, `telemetry`, `core` |
 | `api` | the Flask-SocketIO game server for the web client | `play`, `env` |
 | `web` | the React client (npm, not in the uv workspace) | `api`, over sockets |
 

@@ -37,6 +37,13 @@ class Trace:
         self.games.append(game)
         self.decisions.extend(decisions)
 
+    def gameNumbered(self, number: int) -> GameRow:
+        """The game of that number; ValueError for a number the trace has no game of."""
+        if not 0 <= number < len(self.games):
+            games = len(self.games)
+            raise ValueError(f"trace {self.name} has {games} games, numbered from 0: there is no game {number}")
+        return self.games[number]
+
     def decisionsOf(self, game: GameRow) -> list[DecisionRow]:
         """The game's decisions, in their order."""
         return sorted((d for d in self.decisions if d.game == game.game), key=lambda d: d.step)

@@ -42,3 +42,10 @@ def test_traces_of_different_games_do_not_join():
     other = Trace("", "toy", GAME.version + 1)
     with pytest.raises(ValueError, match="one game"):
         Trace.joined("t", [oneGame("", [1]), other])
+
+
+def test_a_game_is_found_by_its_number_or_its_absence_said():
+    trace = oneGame("t", [5, 6])
+    assert trace.gameNumbered(1).seed == 6
+    with pytest.raises(ValueError, match="trace t has 2 games, numbered from 0: there is no game 2"):
+        trace.gameNumbered(2)

@@ -10,6 +10,9 @@ dependencies = [
     "pyarrow>=15",
 ]
 
+[project.scripts]
+traces = "whitechapel.telemetry.traces:main"  # what traces hold: uv run traces <folder or trace>
+
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]
 build-backend = "uv_build"

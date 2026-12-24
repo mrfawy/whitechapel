@@ -37,6 +37,13 @@ def test_a_trace_of_another_version_of_the_game_is_refused():
         next(replay(GAME, older, older.games[0]))
 
 
+def test_a_trace_of_another_game_is_refused():
+    trace, _ = traced()
+    other = replace(trace, game="chess")
+    with pytest.raises(ValueError, match="is of chess, not toy"):
+        next(replay(GAME, other, other.games[0]))
+
+
 def test_a_game_that_ends_otherwise_is_refused():
     trace, _ = traced()
     row = trace.games[0]

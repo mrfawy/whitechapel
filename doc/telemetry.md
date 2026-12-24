@@ -56,7 +56,7 @@ Telemetry is a separate concern from training: one switch in a run's config (`te
 | a recorder wrapping the env (only when telemetry is on) | each finished game's row and its decisions, into a `Trace` (`telemetry/trace.py`) in the env's worker |
 | the PPO run (`train/evaluation_traces.py`) | before each evaluation, a new trace and the learner's spec in every test env; after it, their traces joined into one and written as the evaluation's two files |
 
-**A package of its own, `telemetry`** (`packages/telemetry/`, depending on `core`, `pettingzoo` and `pyarrow`): the records, the recorder, the Parquet writer and reader (`telemetry/trace_files.py`), and the replay (`telemetry/replay.py`: `replay(game, trace, gameRow)` yields the env at each decision). `train` uses it to write a run's traces; `ui` and the probes will use it to read and replay them. `core` and `env` gain no dependency, and nothing outside it knows the file format.
+**A package of its own, `telemetry`** (`packages/telemetry/`, depending on `core`, `pettingzoo` and `pyarrow`): the records, the recorder, the Parquet writer and reader (`telemetry/trace_files.py`), and the replay (`telemetry/replay.py`: `replay(game, trace, gameRow)` yields the env at each decision). `train` uses it to write a run's traces, and `ui` to replay them on the board; the probes will read and replay them too. `core` and `env` gain no dependency, and nothing outside it knows the file format.
 
 **Which games are traced:** evaluation games only, all of them (a few hundred a time; they are what every verdict rests on): a PPO run's evaluations now, later an imitate run's and the league's matches. Training games are not traced.
 
@@ -73,7 +73,71 @@ Size: an evaluation of 300 games of about 200 decisions is about 60,000 decision
 
 ## Replay in the UI
 
-A traced game can be watched on the board as it was played: `make play ARGS="--replay <trace folder> --game <number>"`, a mode next to `watch`, `police` and `jack`. The replay steps the game's environment from the game's seed with its recorded actions (the same replay the probes use), and the board shows each position, forwards and back. A game played or watched in the UI can be recorded the same way, so it can be replayed or probed later.
+A traced Whitechapel game can be watched on the pygame board as it was played: `make replay TRACE=<trace> GAME=<n>` (`uv run python -m whitechapel.ui.client --replay <trace> --game <n>`, which also takes the other keys of `packages/ui/config/play.toml`), the trace being its base path (`.../traces/eval-49152`) or either of its files. The client reads the trace, refuses one of another game or of another version of Whitechapel's (`Game.version`), and opens a play session from the game's recorded seed, its episode the session's single night (`night`) or whole game, with a `RecordedPolicy` (`telemetry/recorded_policy.py`) in each seat. The rest is the watch mode: the board, the belief layer, the log, pause, step, undo and redo. The window's title names the trace, the game's number and both players.
+
+A `RecordedPolicy` is a core `Policy` that plays one side's recorded moves of one game, in order, in whatever drives the game (the game's env, a play session's view), so it knows no game. At each decision it checks that its side is to move and that the recorded move is legal there; where it isn't, the code plays another game than the one recorded, and it raises a ValueError naming the game and the step.
+
+It rests on a play session's engine playing the env's game: the same seed and the same moves make the same game in both (the session's engine runs the belief, which draws from its own generator, never from the game's). A test (`tests/integration/test_session_replay.py`) records games through the env (the golden games' seeds and bots, and more; whole games and first nights) and replays each in a session with recorded seats: every recorded decision is played, the session's commands are the ones the env applied, and the winner is the same.
+
+## Seeing what a trace holds
+
+`uv run traces <path>` (`make traces TRACE=<path> [GAME=<n>]`, or `python -m whitechapel.telemetry`) prints what traces hold, as plain text in aligned columns. It reads the trace files alone, so it lists any game's traces; it never writes. Without a path it prints its usage. It has three levels:
+
+- **A folder:** a line per trace anywhere below it (`*.games.parquet` with its `.decisions.parquet`), sorted by path: the path from the folder, the game and its version, the games, the decisions, each side's wins.
+
+  ```
+  $ make traces TRACE=training/checkpoints
+  trace                    game  version  games  decisions  wins
+  <run>/traces/eval-0      toy         1     20        161  runner 5, chaser 15
+  <run>/traces/eval-1024   toy         1     20        131  runner 17, chaser 3
+  <run>/traces/eval-2048   toy         1     20         77  runner 19, chaser 1
+
+  3 traces
+  ```
+
+- **A trace** (its base path, or either of its files): a header (the trace's name, its game and version, the format's version, its games and decisions, and each side's players with the games each played: a PPO run's learner plays them all), then a line per game: its number, seed, episode, each side's player in short (a checkpoint's last path parts, a bot's name), the winner and its decisions. `--winner <side>` keeps the games a side won, `--player <text>` those where some side's player spec contains the text; the last line says how many games matched.
+
+  ```
+  $ make traces TRACE=training/checkpoints/<run>/traces/eval-2048 ARGS="--player greedy"
+  trace      eval-2048
+  game       toy, version 1
+  format     1
+  games      20
+  decisions  77
+  players    runner  training/checkpoints/<run>/evaluations/2048.pt  20  games
+             chaser  random                                          12  games
+             chaser  greedy                                           8  games
+
+  game        seed  episode  runner                         chaser  winner  decisions
+     1  1985212732  full     <run>/evaluations/2048.pt      greedy  runner          3
+     6  1618213898  full     <run>/evaluations/2048.pt      greedy  runner          3
+  ...
+  8 of 20 games
+  ```
+
+- **A game** (`GAME=<n>`, `--game <n>`; numbered from 0, in the order the trace's games finished): the game's row, every decision (step, side, action), and how to watch it on the board.
+
+  ```
+  $ make traces TRACE=training/checkpoints/<run>/traces/eval-2048 GAME=1
+  trace      eval-2048
+  game       1 of 20 (numbered from 0)
+  seed       1985212732
+  episode    full
+  runner     training/checkpoints/<run>/evaluations/2048.pt
+  chaser     greedy
+  winner     runner
+  decisions  3
+
+  step  side    action
+     0  runner       7
+     1  chaser       0
+     2  runner       6
+
+  Watch it on the board: make replay TRACE=training/checkpoints/<run>/traces/eval-2048 GAME=1
+    or: uv run python -m whitechapel.ui.client --replay training/checkpoints/<run>/traces/eval-2048 --game 1
+  ```
+
+A path that isn't a folder or a trace, a file of another format, or a game the trace doesn't have is said in one sentence, with exit code 1.
 
 ## Probes
 
@@ -110,7 +174,7 @@ A game replays exactly from its seed and its actions. It holds for Whitechapel's
 ## Order of work (one PR)
 
 1. **The records:** the `telemetry` package (the game and decision rows, the recorder, the Parquet writer and reader, the replay, with its tests for the toy game and Whitechapel); each game's seed kept by `TurnBasedEnv`; `Game.version` in each trace file; a checkpoint at every evaluation (`evaluations/<decisions>.pt`); the `telemetry` switch; the recorder wrapping a PPO run's evaluation environments and the two Parquet files per evaluation; the test that an evaluation is the same with telemetry on and off.
-2. **Replay in the UI:** the `replay` mode of `make play`.
+2. **Replay in the UI:** `RecordedPolicy`; the client's replay (`make replay`), with the test that a session plays a traced game as the env played it; the `traces` command (`make traces`).
 3. **Probes:** `Traces`, `ProbeContext` with replay, `PROBES`, `make probe`; today's evaluations, training curves and policy probe moved onto traces; the league's diagnostics through them.
 4. **More games traced:** an imitate run's evaluations, the league's matches, the UI's games.
 5. **The rest of the probes:** critic and agreement (from PR #71's branch), and Whitechapel's measures of a position (the belief, Jack's hidden spot, the shapers' terms) with the hidden-state and shaper-moves probes.

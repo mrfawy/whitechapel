@@ -3495,6 +3495,7 @@ dependencies = [
     { name = "whitechapel-core" },
     { name = "whitechapel-env" },
     { name = "whitechapel-play" },
+    { name = "whitechapel-telemetry" },
 ]
 
 [package.metadata]
@@ -3504,6 +3505,7 @@ requires-dist = [
     { name = "whitechapel-core", editable = "packages/core" },
     { name = "whitechapel-env", editable = "packages/env" },
     { name = "whitechapel-play", editable = "packages/play" },
+    { name = "whitechapel-telemetry", editable = "packages/telemetry" },
 ]
 
 [[package]]

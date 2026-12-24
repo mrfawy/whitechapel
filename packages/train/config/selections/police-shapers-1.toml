@@ -32,7 +32,9 @@ envs = 3
 start = "training/leagues/fast4/base/police.pt"  # every candidate from fast4's base police
 
 [police.ppo]
-budget = 150_000
+# a budget large enough that patience (3, the default) does the stopping: a flat candidate stops
+# after 3 evaluations without a gain (about 147k decisions), one still learning trains on to 300k
+budget = 300_000
 eval-every = 50_000
 collect-steps = 8192
 buffer = 8192

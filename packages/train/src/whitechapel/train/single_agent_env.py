@@ -10,6 +10,7 @@ import random
 
 import gymnasium
 from gymnasium import spaces
+from pettingzoo import AECEnv
 
 from whitechapel.core.episode_end import EpisodeEnd
 from whitechapel.core.game import Game
@@ -30,7 +31,11 @@ class SingleAgentEnv(gymnasium.Env):
 
     `tallies` count the finished episodes since they were last replaced, one
     for each opponent of the mix in its order, and `tally` all of them
-    together; evaluation replaces and reads them in the worker processes."""
+    together; evaluation replaces and reads them in the worker processes.
+
+    `env` is the game's env, which the players read and act on; `moves` is
+    what its resets and moves go through: the env itself, or a wrapper that
+    watches them (a recorder of its games: train/traced_single_agent_env.py)."""
 
     def __init__(
         self,
@@ -45,6 +50,7 @@ class SingleAgentEnv(gymnasium.Env):
         self.fixedSeed = settings.fixedSeed
         self.tallies = [Tally() for _ in opponent.members]
         self.env = game.env(settings.episode, game.observationReads(side) | opponent.reads, settings.rewards)
+        self.moves: AECEnv = self.env
         observations, actions = self.env.observation_space(side), self.env.action_space(side)
         if not isinstance(observations, spaces.Dict) or not isinstance(actions, spaces.Discrete):
             raise ValueError(f"{game.name}'s learners need dict observations and discrete actions")
@@ -77,7 +83,7 @@ class SingleAgentEnv(gymnasium.Env):
         return self._observation(), self._info()
 
     def _start(self, seed: int | None):
-        self.env.reset(seed=seed)
+        self.moves.reset(seed=seed)
         self.opponent.startEpisode(self.rng)
         self._opponentPlays()
 
@@ -94,7 +100,7 @@ class SingleAgentEnv(gymnasium.Env):
         return {"won": float(won)}
 
     def step(self, action):
-        self.env.step(int(action))
+        self.moves.step(int(action))
         self._opponentPlays()
         reward = self.env.rewardSinceLastTurn(self.side)
         done = self.env.terminations[self.side]
@@ -112,4 +118,4 @@ class SingleAgentEnv(gymnasium.Env):
 
     def _opponentPlays(self):
         while not self.env.terminations[self.side] and self.env.agent_selection != self.side:
-            self.env.step(self.opponent.act(self.env, self.rng))
+            self.moves.step(self.opponent.act(self.env, self.rng))

@@ -1,0 +1,21 @@
+[project]
+name = "whitechapel-telemetry"
+version = "0.1.0"
+description = "What played games leave behind: their traces (a row per game and per decision), recorded, saved in Parquet and replayed"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "whitechapel-core",
+    "pettingzoo>=1.24",
+    "pyarrow>=15",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "whitechapel.telemetry"
+
+[tool.uv.sources]
+whitechapel-core = { workspace = true }

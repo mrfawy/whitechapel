@@ -38,7 +38,7 @@ class CountGame(TurnBasedEnv[CountSide]):
         super().__init__((CountSide.first, CountSide.second), CountRewards())
         self.count = 0
 
-    def newGame(self, seed: int | None) -> None:
+    def newGame(self, seed: int) -> None:
         self.count = 0
 
     def sideToMove(self) -> CountSide:

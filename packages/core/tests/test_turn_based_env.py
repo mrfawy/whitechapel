@@ -52,3 +52,21 @@ def test_the_jump_between_stretches_pays_nothing():
     # the first side decides at 0 (phi 0) in the first stretch, at 2 (phi 0.2) in the second: nothing is paid for it
     infos, _ = playToEnd(CountGame())
     assert all(i.get("shaping", 0.0) == 0.0 for i in infos[CountSide.first])
+
+
+def test_a_game_has_the_seed_of_its_reset_or_the_next_of_the_envs_stream_the_last_seeded_reset_started():
+    def seeds(env: CountGame) -> list[int]:
+        env.reset(seed=3)
+        drawn = [env.gameSeed()]
+        for _ in range(3):
+            env.reset()
+            drawn.append(env.gameSeed())
+        return drawn
+
+    first = seeds(CountGame())
+    assert first[0] == 3 and seeds(CountGame()) == first and len(set(first[1:])) == 3
+
+
+def test_an_env_has_no_seed_before_its_first_game():
+    with pytest.raises(RuntimeError, match="reset"):
+        CountGame().gameSeed()

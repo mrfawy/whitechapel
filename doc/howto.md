@@ -120,10 +120,10 @@ Write one file in `packages/train/src/whitechapel/train/selection/`: a `Selector
 The toy chase (`packages/toy/src/whitechapel/toy/`) is the worked example: one small package that implements `Game` in full.
 
 1. **Its sides:** a `str` enum with an `opponent` property (`toy_side.py`).
-2. **Its environment:** a `TurnBasedEnv` subclass (`toy_env.py`) that writes only the rules: `newGame`, `sideToMove`, `legalActions`, `apply`, `ended`, `observation`, `mask`, and optionally `potential`, `eventRewards` and `shapingRestarts`.
+2. **Its environment:** a `TurnBasedEnv` subclass (`toy_env.py`) that writes only the rules: `newGame` (the game set up from its seed alone, so it replays from it), `sideToMove`, `legalActions`, `apply`, `ended`, `observation`, `mask`, and optionally `potential`, `eventRewards` and `shapingRestarts`.
 3. **Its rewards:** a `RewardSettings` (`toy_rewards.py`) and the option tables a run config may set (`toy_shared_reward_options.py`, `toy_side_reward_options.py`).
 4. **For graph networks:** each side's `GraphSpec` (`toy_graph.py`). Without one (`graph` returns None), the sides get flat networks.
-5. **The game:** a class with `@GAMES.register` and a `name` (`toy_game.py`) that answers the rest of `Game`: episodes, metrics, `warmUp`, `rewardsFor`, `actionKind`, `env`.
+5. **The game:** a class with `@GAMES.register`, a `name` and a `version` (1, raised whenever a change makes the same seed and moves play another game) (`toy_game.py`) that answers the rest of `Game`: episodes, metrics, `warmUp`, `rewardsFor`, `actionKind`, `env`.
 6. **Its bots:** `ScriptedPolicy` subclasses with `@POLICIES.register` (`random_bot.py`, `greedy_bot.py`), all imported by one module (`bots.py`).
 7. **Its entry points**, in its `pyproject.toml`:
 

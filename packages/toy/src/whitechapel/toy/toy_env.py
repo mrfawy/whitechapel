@@ -61,7 +61,7 @@ class ToyEnv(TurnBasedEnv[ToySide]):
 
     # ---------- the rules (TurnBasedEnv) ----------
 
-    def newGame(self, seed: int | None) -> None:
+    def newGame(self, seed: int) -> None:
         rng = random.Random(seed)
         self.home = rng.choice(HOMES)
         runner = rng.choice([node for node in range(NODES) if node != self.home])

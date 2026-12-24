@@ -16,6 +16,7 @@ from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.metrics import WIN, rateKey
 from whitechapel.core.policy import Policy
+from whitechapel.telemetry.trace_files import readTrace
 from whitechapel.toy.toy import GAME, GAME_OPTION
 from whitechapel.toy.toy_game import CATCH
 from whitechapel.toy.toy_rewards import ToyRewards
@@ -351,6 +352,31 @@ def test_an_evaluation_reads_the_test_envs_tallies_and_resets_them_before_the_ne
     assert evaluation.log.curve == [(2048, pytest.approx(0.6))]  # every evaluation, for the run's records
 
 
+class Told:
+    """Stands in for an evaluation's listener: what it was told, in order."""
+
+    def __init__(self):
+        self.told = []
+
+    def beforeEvaluation(self, decisions):
+        self.told.append(("before", decisions))
+
+    def afterEvaluation(self, decisions):
+        self.told.append(("after", decisions))
+
+
+def test_the_listeners_are_told_before_each_evaluation_and_after_it_is_recorded():
+    envs, listener = TalliesOfTwoEnvs([[Tally(2, {"runner": 1, "chaser": 1})], [Tally()]]), Told()
+    evaluation = EvaluationTracker(
+        envs, EvaluationLog(Scalars(), ToySide.chaser, WIN, 0.1, ["greedy"]), Patience(0), [listener]
+    )
+    evaluation.beforeTest(epoch=0, decisions=None)
+    envs.attributes["tallies"] = [[Tally(2, {"runner": 1, "chaser": 1})], [Tally()]]
+    evaluation.evaluate(None)
+    evaluation.beforeTest(epoch=1, decisions=256)
+    assert listener.told == [("before", 0), ("after", 0), ("before", 256)] and evaluation.log.decisions == 0
+
+
 def test_eval_opponents_that_share_a_label_are_refused():
     # a run's records tell its eval opponents apart by label: two alike would merge into one
     with pytest.raises(ValueError, match="these repeat"):
@@ -552,6 +578,50 @@ def test_a_budget_of_zero_evaluates_the_start_network_and_saves_it_unchanged(tmp
     assert all(torch.equal(before.actor[k], after.actor[k]) for k in before.actor)
     assert all(torch.equal(before.critic[k], after.critic[k]) for k in before.critic)
     assert Checkpoint.load(result.last).meta["decisions"] == 0
+
+
+@pytest.mark.slow
+def test_a_ppo_run_checkpoints_and_traces_every_evaluation_and_plays_them_the_same_without_telemetry(
+    tmp_path, monkeypatch
+):
+    # telemetry only reads: the same seed, the same evaluations with it on or off; on, each evaluation's games are
+    # traced, the learner named by the evaluation's checkpoint, which every run saves
+    monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
+    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
+    config = TrainConfig(
+        side=ToySide.runner,
+        runLabel="traced",
+        trainingOpponents=(WeightedOpponent("greedy"),),
+        evalOpponents=(WeightedOpponent("greedy"), WeightedOpponent("random")),
+        episode="full",
+        envs=2,
+        evalGames=12,
+        seed=5,
+        network=NetworkSpec.of("mlp", hidden=8),
+        ppo=PPOConfig(collectSteps=256, buffer=256),
+        schedule=PPOSchedule(budget=512, evalEvery=256, patience=0),
+    )
+    traced = train.run(TrainRequest(game=GAME, config=config))
+    untraced = train.run(TrainRequest(game=GAME, config=replace(config, telemetry=False, runLabel="untraced")))
+    assert traced.evaluations == untraced.evaluations and len(traced.evaluations) == 3
+    folder = traced.last.parent
+    for evaluation in traced.evaluations:
+        checkpoint = folder / "evaluations" / f"{evaluation.decisions}.pt"
+        trace = readTrace(folder / "traces" / f"eval-{evaluation.decisions}")
+        assert trace.name == f"eval-{evaluation.decisions}" and len(trace.games) == evaluation.total.games
+        assert sum(game.winner == "runner" for game in trace.games) == evaluation.total.wins
+        assert {game.players["runner"] for game in trace.games} == {str(checkpoint)}
+        assert {game.players["chaser"] for game in trace.games} == {"greedy", "random"}
+        assert {d.game for d in trace.decisions} == {game.game for game in trace.games}
+    lastMeta = Checkpoint.load(traced.last).meta
+    lastMeta.pop("stopped")  # what only the run's end knows
+    assert Checkpoint.load(folder / "evaluations" / f"{traced.curve[-1][0]}.pt").meta == lastMeta
+    assert sorted(path.name for path in (untraced.last.parent / "evaluations").iterdir()) == [
+        "0.pt",
+        "256.pt",
+        "512.pt",
+    ]
+    assert not (untraced.last.parent / "traces").exists()
 
 
 def test_an_imitate_run_copies_its_teacher_and_is_evaluated_after_each_round(tmp_path, monkeypatch):

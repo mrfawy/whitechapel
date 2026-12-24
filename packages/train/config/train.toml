@@ -9,7 +9,8 @@
 # training-opponents (a list of spec or spec:weight, one drawn per game by weight; opponent is short
 # for one) and eval-opponents (the same; left out: the training opponents), eval-games (games an
 # evaluation plays), episode, metric, envs, seed (left out: a fresh one), run-label (the start of the
-# run's name) and the whole game's rewards ([rewards]: outcome, night-outcome).
+# run's name), telemetry (trace every evaluation's games: doc/telemetry.md; on unless false) and the
+# whole game's rewards ([rewards]: outcome, night-outcome).
 #
 # Then a table per side, its keys without the side's name: [<side>] start (a checkpoint to start
 # from, its shape too; left out: a new network of its [<side>.actor] and [<side>.critic] shape: net,

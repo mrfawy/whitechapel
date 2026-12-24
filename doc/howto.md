@@ -95,6 +95,17 @@ A PPO run with telemetry on (the default) traces every evaluation's games: `trai
 
 A trace of another version of the game (`Game.version`) is refused: its games no longer play the same.
 
+## Probe a trace
+
+A probe answers one question about traced games, by replaying their positions; it plays no new games and trains nothing ([telemetry](telemetry.md#probes)).
+
+1. **The probes there are:** `make probe` (or `uv run probe`) lists each with its question and settings: `kinds`, `moved`, `agreement`, `rewards`, `critic`, and Whitechapel's `jack-spot` and `shaper-moves`.
+2. **On one trace:** `make probe PROBE=moved TRACE=training/checkpoints/<run>/traces/eval-49152` prints its answer and its numbers, and saves them beside the trace: `traces/probes/moved/eval-49152.json`. A probe's settings go in `ARGS`, after the path: `make probe PROBE=agreement TRACE=<trace> ARGS="--players heuristic cheater"`.
+3. **On a run, as a curve:** `make probe PROBE=moved TRACE=training/checkpoints/<run>` prints a line of numbers per trace below the folder, each result saved. A trace the probe can't answer (no learner, no start network) is listed as refused, and the others still run.
+4. **Several at once:** write a `[probes]` section (`active = ["moved", "critic"]`, and a `[probes.<name>]` table for a probe's settings) and run `make probe CONFIG=<file> TRACE=<path>`.
+
+The probes that ask about the learner (`moved`, `agreement`, `rewards`, `critic`) take it as the side whose one player played every game: a run's network in its evaluations. `moved` needs the run's start network (a run that began from a new one has none), `rewards` and `critic` the run's reward settings, which every run's checkpoint records.
+
 ## Add a bot
 
 1. Write one file in the game's policies, for Whitechapel `packages/env/src/whitechapel/env/rl/policies/<side>/`:

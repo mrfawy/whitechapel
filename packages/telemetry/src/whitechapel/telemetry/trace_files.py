@@ -42,6 +42,15 @@ def baseOf(path: Path) -> Path:
     return path
 
 
+def traceAt(path: Path) -> Path:
+    """The base path of the trace `path` names (its base, or either of its files);
+    ValueError when there is no trace there, nor a file of one."""
+    base = baseOf(path)
+    if not path.exists() and not gamesFile(base).exists():
+        raise ValueError(f"there is no folder or trace at {path}")
+    return base
+
+
 def traceBases(folder: Path) -> list[Path]:
     """The base paths of the traces anywhere below `folder`, sorted with numbers in
     order (eval-512 before eval-1024)."""

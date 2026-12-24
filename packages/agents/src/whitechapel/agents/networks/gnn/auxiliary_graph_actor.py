@@ -58,13 +58,28 @@ class AuxiliaryGraphActor(GraphActor):
         parts = {name: loss.item() for name, loss in losses.items()}
         return AuxiliaryLoss(total, self._maskedLogits(obs, h, globals_), parts)
 
+    def auxiliaryPredictions(self, obs) -> dict[str, torch.Tensor]:
+        """Each target's distribution over its nodes, (B, nodes), from what the
+        side observes alone: what the heads predict where it plays."""
+        nodes, globals_ = nodeInputs(obs, self.graph, privileged=False, device=deviceOf(self))
+        byType = self.net.byType(self.net(nodes, globals_))
+        tables = dict(zip((t.name for t in self.graph.nodeTypes), nodes, strict=True))
+        return {
+            target.name: self._logp(target, byType[target.nodeType], tables[target.nodeType]).exp()
+            for target in self.graph.auxiliary
+        }
+
     def _targetLoss(self, target: AuxiliaryTarget, h: torch.Tensor, features: torch.Tensor, obs) -> torch.Tensor | None:
         """The target's mean -log p of the truth where it is known; None where it is known nowhere."""
-        head = getattr(self, AUXILIARY_HEADS)[target.name]
-        prior = features[:, :, target.prior] if target.prior is not None else None
-        logp = head(h, prior)
+        logp = self._logp(target, h, features)
         truth = asTensor(obs[OBSERVATION][PRIVILEGED][target.truth], h.device)
         known = truth.sum(dim=1) > 0
         if not bool(known.any()):
             return None
         return -(logp * truth).sum(dim=1)[known].mean()
+
+    def _logp(self, target: AuxiliaryTarget, h: torch.Tensor, features: torch.Tensor) -> torch.Tensor:
+        """The target's head on its node type's embeddings and features: (B, nodes) log-probabilities."""
+        head = getattr(self, AUXILIARY_HEADS)[target.name]
+        prior = features[:, :, target.prior] if target.prior is not None else None
+        return head(h, prior)

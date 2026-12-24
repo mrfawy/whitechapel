@@ -1,4 +1,3 @@
-import math
 import random
 from collections import Counter
 
@@ -8,16 +7,15 @@ import torch
 from whitechapel.agents import makePolicy
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks.tensors import batch
+from whitechapel.agents.policy_change import policyChange
 from whitechapel.agents.trained_policy import TrainedPolicy
 from whitechapel.core.game import Game
-from whitechapel.core.observation_keys import ACTION_MASK, EPISODE_END
+from whitechapel.core.observation_keys import ACTION_MASK, EPISODE_END, OUTCOME_REWARD
 from whitechapel.core.policy import Policy
+from whitechapel.core.returns import discountedReturns, explainedShare
 from whitechapel.core.turn_based_env import TurnBasedEnv
 from whitechapel.train.diagnostics.policy_probe import PolicyProbe
 from whitechapel.train.diagnostics.probe_job import ProbeJob
-from whitechapel.train.imitation.game_recorder import discountedReturns
-
-TINY = 1e-12  # a probability floor, so a move one network never plays doesn't make the divergence infinite
 
 
 class RunProbe:
@@ -57,7 +55,7 @@ class RunProbe:
             kinds={kind: count / games for kind, count in sorted(self.kinds.items())},
             outcome=float(np.mean(self.outcomes)),
             shaping=float(np.mean(self.totals) - np.mean(self.outcomes)),
-            criticExplained=_explained(self.values, self.returns) if self.critic is not None else None,
+            criticExplained=explainedShare(self.values, self.returns) if self.critic is not None else None,
             winRate=self.wins / games,
         )
 
@@ -82,14 +80,14 @@ class RunProbe:
             if rewards:
                 rewards[-1] += env.rewards[side]
         self.returns += discountedReturns(rewards, self.gamma)
-        self.outcomes.append(env.infos[side].get("outcome_reward", 0.0))
+        self.outcomes.append(env.infos[side].get(OUTCOME_REWARD, 0.0))
         self.totals.append(sum(rewards))
         self.wins += env.infos[side][EPISODE_END].winner == side
 
     def _look(self, env: TurnBasedEnv) -> None:
         """One of the side's positions: the two networks compared, and the critic's value."""
         observation = env.observe(self.job.side)
-        self.positions.append(_compare(self.end, self.start, env, observation[ACTION_MASK]))
+        self.positions.append(policyChange(self.end, self.start, env, observation[ACTION_MASK]))
         if self.critic is not None:
             with torch.no_grad():
                 self.values.append(float(self.critic(batch(observation)).squeeze()))
@@ -114,19 +112,6 @@ def _trained(game: Game, job: ProbeJob, spec: str) -> TrainedPolicy:
     return policy
 
 
-def _compare(
-    end: TrainedPolicy, start: TrainedPolicy, env: TurnBasedEnv, mask: np.ndarray
-) -> tuple[float, float, float]:
-    """At one position: whether the likeliest legal move changed, the KL of the
-    end network's legal-move probabilities from the start's, and their entropy."""
-    legal = np.flatnonzero(mask)
-    p = np.maximum(end.probabilities(env)[legal], TINY)
-    q = np.maximum(start.probabilities(env)[legal], TINY)
-    p, q = p / p.sum(), q / q.sum()
-    changed = float(np.argmax(p) != np.argmax(q))
-    return changed, float(np.sum(p * np.log(p / q))), float(-np.sum(p * np.log(p)))
-
-
 def _critic(game: Game, path: str):
     """The end network's critic, ready to judge; None if its checkpoint's critic can't be rebuilt."""
     try:
@@ -135,11 +120,3 @@ def _critic(game: Game, path: str):
         return None
     critic.eval()
     return critic
-
-
-def _explained(values: list[float], returns: list[float]) -> float | None:
-    """1 - Var(returns - values) / Var(returns): how much of the returns the critic explains."""
-    spread = float(np.var(returns))
-    if not values or spread == 0 or math.isnan(spread):
-        return None
-    return 1.0 - float(np.var(np.array(returns) - np.array(values))) / spread

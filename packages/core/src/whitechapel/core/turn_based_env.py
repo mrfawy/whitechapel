@@ -6,7 +6,14 @@ import numpy as np
 from pettingzoo import AECEnv
 
 from whitechapel.core.episode_end import EpisodeEnd
-from whitechapel.core.observation_keys import ACTION_MASK, EPISODE_END, OBSERVATION
+from whitechapel.core.observation_keys import (
+    ACTION_MASK,
+    EPISODE_END,
+    EVENT_REWARD,
+    OBSERVATION,
+    OUTCOME_REWARD,
+    SHAPING,
+)
 from whitechapel.core.reward_settings import RewardSettings
 from whitechapel.core.side import Side
 
@@ -30,8 +37,8 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
       each side's potential returns to its value at the side's first decision
       of the stretch, so every stretch's shaping adds up to exactly zero, and a
       game totals its outcome and its event rewards, whatever the potentials.
-      Each part is also in the side's info ("outcome_reward", "event_reward",
-      "shaping").
+      Each part is also in the side's info (OUTCOME_REWARD, EVENT_REWARD,
+      SHAPING: core/observation_keys.py).
     - Every game has a seed of its own (`gameSeed()`), so it can be played
       again from it: the reset's seed, or when a reset gives none, the next of
       the env's own stream of seeds, which the last seeded reset started. The
@@ -124,7 +131,7 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         self.infos = {s: {} for s in self.agents}
         for s, reward in self.eventRewards().items():
             self.rewards[s] += reward
-            self.infos[s]["event_reward"] = reward
+            self.infos[s][EVENT_REWARD] = reward
         if self.shapingRestarts():
             for s in self.agents:
                 self._closeStretch(s)  # and count again from the side's next decision
@@ -173,7 +180,7 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         for side in self.agents:
             outcome = self.rewardSettings.outcome * (1.0 if side == end.winner else -1.0)
             self.rewards[side] += outcome
-            self.infos[side] |= {EPISODE_END: end, "outcome_reward": outcome, **extras}
+            self.infos[side] |= {EPISODE_END: end, OUTCOME_REWARD: outcome, **extras}
             self._closeStretch(side)  # the game's end ends the last stretch
             self.terminations[side] = True
 
@@ -190,4 +197,4 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         if side in self.lastPotential:
             shaping = potentialNow - self.lastPotential[side]
             self.rewards[side] += shaping
-            self.infos[side]["shaping"] = shaping
+            self.infos[side][SHAPING] = shaping

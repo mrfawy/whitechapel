@@ -11,13 +11,13 @@ A framework for training agents in **two-sided, turn-based games**. You describe
 A uv workspace, one package per job under `packages/<name>/`, all in the `whitechapel` namespace ([guidelines](guidelines.md), "Layout").
 
 ```
-  framework (knows no game)            Letters from Whitechapel
-  ─────────────────────────            ────────────────────────
-  train ──► agents ──► core ◄──────────── env ◄── play ◄── api ◄╌╌ web (socket events)
-    │                   ▲                          ▲
-    └──► telemetry ─────┤                          ui ──► agents (loads checkpoints), telemetry (replays traces)
-                        │
-                       toy
+  framework (knows no game)              Letters from Whitechapel
+  ─────────────────────────              ────────────────────────
+  train ───► agents ───► core ◄───────────── env ◄── play ◄── api ◄╌╌ web (socket events)
+    │          ▲          ▲  ▲                │       ▲
+    │  probes ─┘          │  └─ toy           │       ui ──► agents (loads checkpoints), telemetry (replays traces)
+    │     │               │                   │
+    └─────┴──► telemetry ─┘ ◄─────────────────┘ (its probes plug into telemetry's framework)
 ```
 
 An arrow points to what a package imports; the table lists every dependency. Each package imports only what its `pyproject.toml` lists.
@@ -25,10 +25,11 @@ An arrow points to what a package imports; the table lists every dependency. Eac
 | Package | Its job | Depends on |
 |---|---|---|
 | `core` | the protocols the game, the networks and the trainer share; the registries; config options | nothing of ours |
-| `env` | Whitechapel: rules engine (a state machine), board, police belief, PettingZoo environment, bots, reward shapers | `core` |
+| `env` | Whitechapel: rules engine (a state machine), board, police belief, PettingZoo environment, bots, reward shapers, its own probes (`jack-spot`, `shaper-moves`) | `core`, `telemetry` |
 | `agents` | the networks (GNN, GAT, MLP), checkpoints, a checkpoint as a policy | `core` |
 | `train` | the trainer, matches, selections, the league, diagnostics | `agents`, `telemetry`, `core` |
-| `telemetry` | games' traces (a row per game and per decision): the recorder around a game's env, the Parquet files, the replay, a side's recorded moves as a policy, the `traces` command ([telemetry](telemetry.md)) | `core` |
+| `telemetry` | games' traces (a row per game and per decision): the recorder around a game's env, the Parquet files, the replay, a side's recorded moves as a policy, the `traces` command ([telemetry](telemetry.md)); the probe framework, without torch: `Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol, the `[probes]` config section | `core` |
+| `probes` | the `probe` command and its context (checkpoints made into players), and the probes that know no game: `kinds`, `moved`, `agreement`, `rewards`, `critic` | `agents`, `telemetry`, `core` |
 | `toy` | a toy chase for the framework's tests | `core` |
 | `play` | play sessions: a game with a seat per side, which every client drives | `env`, `core` |
 | `ui` | the pygame board (`make play`; a traced game played again, `make replay`) | `play`, `env`, `agents`, `telemetry`, `core` |
@@ -128,6 +129,7 @@ A run's name (`train/run_name.py`, e.g. `police-vs-heuristic-gnn2h128-game-init-
 | a shaper (Whitechapel) | a `Shaper` subclass in `env/rl/shaping/`, made of `terms.py` | `@SHAPERS.register(side, name)`, imported by `env/rl/shaping/__init__.py` |
 | a network kind | a `NetworkFamily`, its shape dataclass and modules (`agents/networks/`) | `@NETWORKS.register(name)`, module in `whitechapel.networks` |
 | a selector kind | a `Selector` subclass in `train/selection/` | `@SELECTORS.register(name)`, module in `whitechapel.selectors` |
+| a probe | a `Probe` subclass with its options and its `ProbeResult` subclass: a game-agnostic one in `probes/`, a game's own in its package (Whitechapel: `env/rl/probes/`) | `@PROBES.register(name)`, module in `whitechapel.probes` |
 | an auxiliary head | an `AuxiliaryTarget` in the side's `GraphSpec.auxiliary` (Whitechapel: `env/rl/graph.py`) | none: `[<side>.actor] auxiliary = true` turns the heads on |
 
 Recipes for each are in the [how-to](howto.md).
@@ -138,7 +140,7 @@ Everything a command writes goes under `training/` in the working directory (`tr
 
 | Layer | Folder | What is there |
 |---|---|---|
-| run by hand | `training/checkpoints/<run>/` | `best.pt`, `last.pt`, `evaluations/<decisions>.pt` (a PPO run's evaluations' networks), `traces/eval-<decisions>.games.parquet` and `.decisions.parquet` (their games, with telemetry on); log `training/logs/train.log` |
+| run by hand | `training/checkpoints/<run>/` | `best.pt`, `last.pt`, `evaluations/<decisions>.pt` (a PPO run's evaluations' networks), `traces/eval-<decisions>.games.parquet` and `.decisions.parquet` (their games, with telemetry on), `traces/probes/<probe>/eval-<decisions>.json` (a probe's result on a trace, when one is run: `make probe`); log `training/logs/train.log` |
 | every run | `training/logs/tb/<run>/` | its TensorBoard curves (below) |
 | warm-up | `training/curricula/<name>/` | `<side>.pt` (the base network), `<side>.txt` (verdict), `runs/`, `warm-up.log` |
 | selection | `training/selections/<name>/` | `selection.json` (seed, kind, the values' labels), `preparations/<label>.json`, `candidates/<label>.json`, `runs/`, `report.txt`, `curves.png`, `selection.log` |
@@ -156,13 +158,14 @@ Everything a command writes goes under `training/` in the working directory (`tr
 | league | `train/league/league_curves.py` | `league/...`, `psro/...` (`nash_conv`, exploitability), `strength/<side>_main`, `main/<side>_rating`, `main/<side>_worst_case`, `train/<side>_<role>_rate`, `bots/...`, `yardstick/...`, `exploit/...`, images `progress/<plot>` |
 
 **Records a tool can read** (no TensorBoard needed):
-- **A run:** the `TrainResult` that `train.run` returns, and the meta of `last.pt` (run, decisions, rate, metric, opponent, start, the whole config, and for PPO why it stopped; each `evaluations/<decisions>.pt` has the same, but why it stopped), read through `agents/checkpoint.py`; a PPO run's evaluation traces, read with `telemetry/trace_files.py` (`readTrace`) and replayed with `telemetry/replay.py`.
+- **A run:** the `TrainResult` that `train.run` returns, and the meta of `last.pt` (run, decisions, rate, metric, opponent, start, the whole config, and for PPO why it stopped; each `evaluations/<decisions>.pt` has the same, but why it stopped), read through `agents/checkpoint.py`; a PPO run's evaluation traces, read with `telemetry/trace_files.py` (`readTrace`) and replayed with `telemetry/replay.py`; the probes' results beside them, read with `telemetry/result_files.py` (`readResult`), whose `numbers()` any reader can list or plot.
 - **A selection:** `selection.json`, `candidates/*.json` (`CandidateResult`: run, last checkpoint, why it stopped, minutes, every evaluation per opponent, its preparation), `preparations/*.json`, `report.txt`.
 - **A league:** `league.sqlite` (players, matches, benchmarks, generations, runs and verdicts; `train/league/models/`), `report/summary.txt`, `deploy/pick.txt`.
 
 ### Where telemetry and probes attach
 
 **What exists today:**
+- **Probes** (`make probe`, [telemetry](telemetry.md#probes)): questions over traced games, run by hand, apart from training. The framework is `telemetry`'s (no torch): `Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol (the trace, the game, the replay, `player(side, spec)`), the `[probes]` config section. `probes` holds the command, its context (`agents.makePolicy` for players) and the game-agnostic probes; a game's own probes are in its package (Whitechapel's `jack-spot` and `shaper-moves`, `env/rl/probes/`), asking networks only through `Policy` (`auxiliary(env)` for a network's auxiliary heads).
 - **Run diagnostics** (`train/diagnostics/`): `probe(game, ProbeJob)` replays a run's end network next to its start network and returns a `PolicyProbe` (how far the policy moved, entropy, decision kinds, outcome and shaping per game, how much the critic explains). `TrainingCurves` reads a run's TensorBoard folder (entropy, critic loss, returns, evaluations, early against late).
 - **League diagnostics** (`train/league/diagnostics.py`, `make league-diagnostics`): runs those probes on every finished league run, keeps `diagnosis.json` beside its checkpoints, writes `report/runs.txt`. [Reading a league](diagnostics.md).
 

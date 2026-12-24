@@ -56,7 +56,7 @@ Telemetry is a separate concern from training: one switch in a run's config (`te
 | a recorder wrapping the env (only when telemetry is on) | each finished game's row and its decisions, into a `Trace` (`telemetry/trace.py`) in the env's worker |
 | the PPO run (`train/evaluation_traces.py`) | before each evaluation, a new trace and the learner's spec in every test env; after it, their traces joined into one and written as the evaluation's two files |
 
-**A package of its own, `telemetry`** (`packages/telemetry/`, depending on `core`, `pettingzoo` and `pyarrow`): the records, the recorder, the Parquet writer and reader (`telemetry/trace_files.py`), and the replay (`telemetry/replay.py`: `replay(game, trace, gameRow)` yields the env at each decision). `train` uses it to write a run's traces, and `ui` to replay them on the board; the probes will read and replay them too. `core` and `env` gain no dependency, and nothing outside it knows the file format.
+**A package of its own, `telemetry`** (`packages/telemetry/`, depending on `core`, `pettingzoo` and `pyarrow`): the records, the recorder, the Parquet writer and reader (`telemetry/trace_files.py`), and the replay (`telemetry/replay.py`: `replay(game, trace, gameRow)` yields the env at each decision). `train` uses it to write a run's traces, `ui` to replay them on the board, and the probes to read and replay them (the probe framework is in it too: [Probes](#probes)). `core` gains no dependency, and nothing outside it knows the file format.
 
 **Which games are traced:** evaluation games only, all of them (a few hundred a time; they are what every verdict rests on): a PPO run's evaluations now, later an imitate run's and the league's matches. Training games are not traced.
 
@@ -148,18 +148,21 @@ A probe answers one question about traced games. It reads a trace and replays th
 class Agreement(Probe):
     """How often the learner picks the same move as each of the given players, at the learner's own positions."""
 
-    options = AgreementOptions  # its settings, declared with option(): players = ["heuristic"]
+    options = AgreementOptions  # its settings, declared with option(): players = ["random"]
+    result = AgreementResult
 
     def measure(self, context: ProbeContext) -> AgreementResult: ...
 ```
 
 | Piece | What it is |
 |---|---|
-| `Probe` | a class registered by name in `PROBES` (a registry like the others, with an entry-point group, so a game's package can bring probes of its own); its docstring is its question, its settings an options class |
-| `ProbeContext` | what a probe may use: the trace, the game, `replay(game)` (the environment at each decision) and `player(spec)` (a bot or a checkpoint to ask about a position) |
-| `ProbeResult` | the parent of every probe's result: which probe, its settings, the trace, the game version; `numbers()`, the headline numbers any reader can list or plot without knowing the probe; `text()`, a few sentences; saved as JSON beside the trace (`traces/probes/<probe>/<trace>.json`) and read back through `PROBES` by the probe's name. Each probe's own result class adds the fields its answer needs |
+| `Probe` (`telemetry/probe.py`) | a class registered by name in `PROBES` (`telemetry/probe_registry.py`, a registry like the others, entry-point group `whitechapel.probes`, so a game's package brings probes of its own); its docstring's first paragraph is its question, `options` its settings class (`option()` fields, read like a command's options), `result` its result class |
+| `ProbeContext` (`telemetry/probe_context.py`) | a protocol, what a probe may use: `trace`, `game`, `replay(gameRow, reads=, rewards=)` (the env at each decision, running what the players to be asked read, paid by those reward settings) and `player(side, spec)` (a bot or a checkpoint to ask about a position: a bot's name such as `random` plays both sides, so the side is named). `positions(context, gameRow, side=)` (`telemetry/trace_positions.py`) walks a game's decisions, each with its env |
+| `ProbeResult` (`telemetry/probe_result.py`) | the parent of every probe's result: which probe, its settings, the trace, the game and its version; `numbers()`, the headline numbers any reader can list or plot without knowing the probe; `text()`, a few sentences; saved as JSON beside the trace (`traces/probes/<probe>/<trace>.json`, `telemetry/result_files.py`) and read back through `PROBES` by the probe's name. Each probe's own result class adds the fields its answer needs |
 
-**In a config**, the same shape wherever probes are named:
+**The learner** of a trace (`probes/learner.py`) is the side whose one player played every game (a run's evaluation: its network, against its eval opponents in turn); when both sides kept one player, the side whose player is a checkpoint, if only one is. A trace without one is refused by the probes that ask about the learner.
+
+**In a config**, the same shape wherever probes are named (`telemetry/probes_section.py`):
 
 ```toml
 [probes]
@@ -169,21 +172,25 @@ active = ["moved", "agreement"]  # the probes to run, by name
 players = ["heuristic", "cheater"]
 ```
 
-A probe without settings needs no table; a table for a probe not in `active` is kept and doesn't run; an unknown name or setting is refused when the file loads. One function reads the section into ready probes.
+A probe without settings needs no table; a table for a probe not in `active` is checked and doesn't run; an unknown name or setting, anywhere in the section, is refused when the file loads. One function (`probesFrom`) reads the section into ready probes.
 
-**By hand:** `uv run probe` lists the registered probes with their questions; `uv run probe <name> <folder or trace> [--<setting> ...]` runs one (a folder: one line per trace, so a run's evaluations or a selection's candidates read as a curve); `uv run probe --config <file> <path>` runs a config's active probes. `make probe PROBE=<name> TRACE=<path>` does the same.
+**By hand:** `uv run probe` lists the registered probes with their questions and settings; `uv run probe <name> <folder or trace> [--<setting> ...]` runs one, its settings after the path (a trace: its text and numbers; a folder: a line of numbers per trace below it, so a run's evaluations or a selection's candidates read as a curve, and a trace the probe can't answer is listed as refused while the others run); `uv run probe --config <file> <path>` runs a config's active probes. Every result is saved beside its trace. `make probe PROBE=<name> TRACE=<path> [ARGS=...]` or `make probe CONFIG=<file> TRACE=<path>` does the same.
 
-**The package:** `packages/probes` (`core`, `telemetry`, `agents`), so probes can ask networks while `telemetry` stays without torch, and nothing about them depends on the trainer.
+**The packages:** the framework is `telemetry`'s and needs no torch, so a game's probes stay without it: they ask a network only through its `Policy` (`topActions`, and `auxiliary(env)`, what a network's auxiliary heads predict, {} for any other player). `packages/probes` (`core`, `telemetry`, `agents`) holds the `probe` command, its context (`probes/trace_context.py`: players made by `agents.makePolicy`, once each) and the probes that know no game; Whitechapel's own are in `env` (`env/rl/probes/`, named in env's `whitechapel.probes` entry point). Tests without torch use `telemetry.testing`'s `BotContext`.
 
-**The first probes:**
+**The probes:**
 
-| Probe | Its question |
-|---|---|
-| `kinds` | how many decisions of each kind a side makes per game (`Game.actionKind`) |
-| `moved` | how far the learner's policy has moved from its start network, at its own positions: how often its likeliest move differs, the KL between them, its entropy |
-| `agreement` | how often the learner picks the same move as each of the given players |
+| Probe | Package | Its question |
+|---|---|---|
+| `kinds` | `probes` | how many decisions of each kind each side makes per game (`Game.actionKind`) |
+| `moved` | `probes` | how far the learner's policy has moved from its start network (its checkpoint's `init`), at its own positions: how often its likeliest move differs, the KL between them, its entropy (as `train/diagnostics/run_probe.py`: `agents/policy_change.py`) |
+| `agreement` | `probes` | how often the learner picks the same move as each of the given players (`players`, `random` by default: what chance gives), each asked its top action with a generator seeded by the game's seed and the step |
+| `rewards` | `probes` | each side's reward per game by its parts (outcome, events, shaping, and the shaping's sizes summed, since a game's shaping adds up to zero), paid with the learner's run's reward settings (its checkpoint's recorded `config.rewards`), per side and the learner's per opponent |
+| `critic` | `probes` | how much of the learner's returns its critic explains at its positions, 1 - Var(returns - values) / Var(returns), its returns discounted by its run's gamma (`core/returns.py`, as the run diagnostics) |
+| `jack-spot` | `env` | how well the police locate Jack at their positions: his true spot's rank and the "one of N" (exp of the mean -log p of the truth, the auxiliary heads' `one_of_n`) under their belief, and under their network's `jack_spot` head when it has one; over the trace and per night |
+| `shaper-moves` | `env` | for every registered shaper of each side, its potential's mean change per decision of its side within a night, and the share of decisions it moves at |
 
-Later ones: outcome against shaping per game (`rewards`, with the run's reward settings from its checkpoint), how much of the return the critic explains (`critic`), and Whitechapel's own (the hidden-state check, the shaper moves); then the league's diagnostics and the training-curves reader on probes.
+Later ones: a fresh critic trained on the same positions, next to the run's (`critic`); the league's diagnostics and the training-curves reader on probes.
 
 ## What stays as it is
 
@@ -199,7 +206,7 @@ A game replays exactly from its seed and its actions. It holds for Whitechapel's
 
 1. **The records:** the `telemetry` package (the game and decision rows, the recorder, the Parquet writer and reader, the replay, with its tests for the toy game and Whitechapel); each game's seed kept by `TurnBasedEnv`; `Game.version` in each trace file; a checkpoint at every evaluation (`evaluations/<decisions>.pt`); the `telemetry` switch; the recorder wrapping a PPO run's evaluation environments and the two Parquet files per evaluation; the test that an evaluation is the same with telemetry on and off.
 2. **Replay in the UI:** `RecordedPolicy`; the client's replay (`make replay`), with the test that a session plays a traced game as the env played it; the `traces` command (`make traces`).
-3. **Probes:** `Traces`, `ProbeContext` with replay, `PROBES`, `make probe`; today's evaluations, training curves and policy probe moved onto traces; the league's diagnostics through them.
+3. **Probes:** the framework in `telemetry` (`Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol, `positions`, the `[probes]` section, the result files), `Policy.auxiliary`, the `probes` package (the `probe` command, `make probe`, its context, and `kinds`, `moved`, `agreement`, `rewards`, `critic`), and Whitechapel's `jack-spot` and `shaper-moves` in `env`. No runner: probes are run by hand.
 4. **More games traced:** an imitate run's evaluations, the league's matches, the UI's games.
-5. **The rest of the probes:** critic and agreement (from PR #71's branch), and Whitechapel's measures of a position (the belief, Jack's hidden spot, the shapers' terms) with the hidden-state and shaper-moves probes.
+5. **Probes in the loop:** today's evaluations, training curves and run diagnostics read from traces and probes; the league's diagnostics through them; a fresh-critic comparison in `critic`; a runner that takes a config's `[probes]`.
 6. **Docs:** architecture's "Where telemetry and probes attach", the how-to's "Add a probe".

@@ -6,7 +6,7 @@ import re
 from collections.abc import Sequence
 
 GAP = "  "  # between two columns
-NUMBER = re.compile(r"-?[\d,]+")  # a count with thousands separators, a seed, a step
+NUMBER = re.compile(r"-?[\d,]+(\.\d+)?")  # a count with thousands separators, a seed, a step, a share
 
 
 def aligned(rows: Sequence[Sequence[str]]) -> list[str]:

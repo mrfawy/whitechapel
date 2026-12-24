@@ -7,6 +7,7 @@ import numpy as np
 
 from whitechapel.agents import makePolicy
 from whitechapel.core.game import Game
+from whitechapel.core.returns import discountedReturns
 from whitechapel.train.imitation.recorded_game import RecordedGame
 from whitechapel.train.imitation.recording_plan import RecordingPlan
 
@@ -83,12 +84,3 @@ class GameRecorder:
 def recordGame(game: Game, plan: RecordingPlan, index: int) -> RecordedGame:
     """Game `index` of the plan (a worker's job)."""
     return GameRecorder(game, plan, index).play()
-
-
-def discountedReturns(rewards: list[float], gamma: float) -> list[float]:
-    """Each decision's return: its reward plus the discounted returns after it."""
-    returns, following = [], 0.0
-    for reward in reversed(rewards):
-        following = reward + gamma * following
-        returns.append(following)
-    return returns[::-1]

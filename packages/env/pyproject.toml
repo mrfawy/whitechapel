@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "whitechapel-core",
+    "whitechapel-telemetry",
     "gymnasium>=0.28",
     "networkx>=3.2",
     "numpy>=1.26",
@@ -24,6 +25,10 @@ whitechapel = "whitechapel.env.rl.policies"
 [project.entry-points."whitechapel.shapers"]
 whitechapel = "whitechapel.env.rl.shaping"
 
+# the module whose import registers Whitechapel's own probes, jack-spot and shaper-moves (telemetry/probe_registry.py)
+[project.entry-points."whitechapel.probes"]
+whitechapel = "whitechapel.env.rl.probes"
+
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]
 build-backend = "uv_build"
@@ -33,3 +38,4 @@ module-name = "whitechapel.env"
 
 [tool.uv.sources]
 whitechapel-core = { workspace = true }
+whitechapel-telemetry = { workspace = true }

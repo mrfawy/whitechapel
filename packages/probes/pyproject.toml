@@ -1,0 +1,32 @@
+[project]
+name = "whitechapel-probes"
+version = "0.1.0"
+description = "Probes: questions answered over traced games, by replaying their positions and asking the game or a player there"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "whitechapel-agents",
+    "whitechapel-core",
+    "whitechapel-telemetry",
+    "numpy>=1.26",
+    "torch>=2.2",
+]
+
+[project.scripts]
+probe = "whitechapel.probes.probe_command:main"  # a probe over traces: uv run probe <name> <folder or trace>
+
+# the module whose import registers this package's probes, kinds, moved and agreement (probes/probe_registry.py)
+[project.entry-points."whitechapel.probes"]
+probes = "whitechapel.probes.first_probes"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "whitechapel.probes"
+
+[tool.uv.sources]
+whitechapel-agents = { workspace = true }
+whitechapel-core = { workspace = true }
+whitechapel-telemetry = { workspace = true }

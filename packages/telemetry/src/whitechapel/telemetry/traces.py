@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 
 from whitechapel.telemetry.game_filter import GameFilter
-from whitechapel.telemetry.trace_files import baseOf, gamesFile, readTrace
+from whitechapel.telemetry.trace_files import readTrace, traceAt
 from whitechapel.telemetry.trace_listing import folderListing, gameListing, traceListing
 
 DESCRIPTION = """\
@@ -52,9 +52,7 @@ def listing(path: Path, game: int | None, games: GameFilter) -> list[str]:
         if game is not None or games.filters:
             raise ValueError(f"{path} is a folder: --game, --winner and --player are for a trace")
         return folderListing(path)
-    base = baseOf(path)
-    if not path.exists() and not gamesFile(base).exists():
-        raise ValueError(f"there is no folder or trace at {path}")
+    base = traceAt(path)
     trace = readTrace(base)
     if game is None:
         return traceListing(trace, games)

@@ -1,6 +1,8 @@
 import random
 from abc import ABC, abstractmethod
-from typing import Generic, TypeVar
+from typing import Any, Generic, TypeVar
+
+import numpy as np
 
 from whitechapel.core.policy_registry import POLICIES
 from whitechapel.core.side import Side
@@ -44,6 +46,10 @@ class ScriptedPolicy(ABC, Generic[ViewT]):
     def topActions(self, env: ViewT, k: int, rng: random.Random) -> list[tuple[int, float | None]]:
         """Its one action, with no probability, from its own generator seeded from `rng`."""
         return [(self.act(env, random.Random(rng.random())), None)]
+
+    def auxiliary(self, env: Any) -> dict[str, np.ndarray]:
+        """Nothing: rules predict no hidden facts."""
+        return {}
 
     def __repr__(self) -> str:
         return f"{self.name}({self.side.value})"

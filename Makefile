@@ -19,7 +19,7 @@ UV := uv run --all-packages
 TRAIN := $(UV) python
 RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
 
-.PHONY: help setup sync test test-fast test-env lint format run-server run-client play traces replay \
+.PHONY: help setup sync test test-fast test-env lint format run-server run-client play traces replay probe \
 	tensorboard tensorboard-stop train league warmup warmup-tmux league-tmux league-attach league-stop league-diagnostics \
 	league-status league-report league-best select \
 	docker-up docker-server docker-train docker-run \
@@ -80,6 +80,10 @@ traces: ## What traces hold: TRACE=<folder> a line per trace, TRACE=<trace> its 
 replay: ## Watch a traced game again on the board: TRACE=<trace> GAME=<n> (packages/ui/config/play.toml)
 	$(TRAIN) -m whitechapel.ui.client --config packages/ui/config/play.toml \
 		$(if $(TRACE),--replay $(TRACE),$(error make replay needs TRACE=<trace> GAME=<n>)) $(if $(GAME),--game $(GAME)) $(ARGS)
+
+# a probe over traces (doc/telemetry.md, "Probes"), run by hand: its results go beside the traces
+probe: ## A probe over traces: PROBE=<name> TRACE=<folder or trace>, or CONFIG=<file> TRACE=<path> for its [probes]; ARGS="--players heuristic" (nothing: the usage)
+	@$(UV) probe $(if $(CONFIG),--config $(CONFIG)) $(PROBE) $(TRACE) $(ARGS)
 
 tensorboard: ## Start TensorBoard in the background (port TB_PORT, 6006 unless set)
 	@$(TRAIN) -m whitechapel.train.tasks.tensorboard start

@@ -37,12 +37,8 @@ HEADS = {
 GLOBAL_ACTIONS = {Side.jack: len(JACK_DECISIONS), Side.police: 0}  # Jack declares or stays silent
 # what each side's network may learn to predict: the police, Jack's spot, on top of their belief
 # (the name is in trained weights: never renamed); Jack sees everything he could predict
-AUXILIARY = {
-    Side.jack: (),
-    Side.police: (
-        AuxiliaryTarget("jack_spot", "jack_location", "spot", POLICE_SPOT_FEATURES.index("location_belief")),
-    ),
-}
+JACK_SPOT = AuxiliaryTarget("jack_spot", "jack_location", "spot", POLICE_SPOT_FEATURES.index("location_belief"))
+AUXILIARY = {Side.jack: (), Side.police: (JACK_SPOT,)}
 
 
 @cache

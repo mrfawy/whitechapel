@@ -1,6 +1,8 @@
 import random
 from typing import Any
 
+import numpy as np
+
 from whitechapel.core.side import Side
 from whitechapel.telemetry.game_row import GameRow
 from whitechapel.telemetry.trace import Trace
@@ -56,6 +58,10 @@ class RecordedPolicy:
     def topActions(self, env: Any, k: int, rng: random.Random) -> list[tuple[int, float | None]]:
         """The next recorded move, the one move it would play, with no probability."""
         return [(self._next(env), None)]
+
+    def auxiliary(self, env: Any) -> dict[str, np.ndarray]:
+        """Nothing: the moves are recorded, not predicted."""
+        return {}
 
     def _next(self, env: Any) -> int:
         """The next recorded move, if the game is where the trace was when it was played."""

@@ -2,9 +2,9 @@ from collections import Counter
 
 from packages.telemetry.tests.fakes.decisions_options import DecisionsOptions
 from packages.telemetry.tests.fakes.decisions_result import DecisionsResult
-from whitechapel.telemetry.probe import Probe
-from whitechapel.telemetry.probe_context import ProbeContext
-from whitechapel.telemetry.trace_positions import positions
+from thoth.telemetry.probe import Probe
+from thoth.telemetry.probe_context import ProbeContext
+from thoth.telemetry.trace_positions import positions
 
 
 class Decisions(Probe):

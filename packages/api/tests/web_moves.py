@@ -4,7 +4,7 @@ Jack heads home, the officers stay put and search."""
 from collections.abc import Callable
 
 from packages.api.tests.socket_player import SocketPlayer
-from whitechapel.core.testing.bounded import steps
+from thoth.core.testing.bounded import steps
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 
 board = GraphFacade()

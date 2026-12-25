@@ -10,16 +10,16 @@ from typing import cast
 import pytest
 
 from packages.train.tests.league.helpers import POOLS
-from whitechapel import agents
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.toy.fixed_policy import FixedPolicy
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_env import TRAIL, ToyEnv
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.matches import matches
-from whitechapel.train.policy_mix import PolicyMix
-from whitechapel.train.weighted_opponent import WeightedOpponent
+from thoth import agents
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.networks import NetworkSpec
+from thoth.train.matches import matches
+from thoth.train.policy_mix import PolicyMix
+from thoth.train.weighted_opponent import WeightedOpponent
+from toychase.fixed_policy import FixedPolicy
+from toychase.toy import GAME
+from toychase.toy_env import TRAIL, ToyEnv
+from toychase.toy_side import ToySide
 
 # the mix hands the game on to its member; a FixedPolicy never reads it
 NO_GAME = cast(ToyEnv, None)

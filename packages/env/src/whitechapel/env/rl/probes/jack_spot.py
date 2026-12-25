@@ -2,18 +2,18 @@ from collections import defaultdict
 
 import numpy as np
 
-from whitechapel.core.observation_keys import OBSERVATION, PRIVILEGED
+from thoth.core.observation_keys import OBSERVATION, PRIVILEGED
+from thoth.telemetry.position import Position
+from thoth.telemetry.probe import Probe
+from thoth.telemetry.probe_context import ProbeContext
+from thoth.telemetry.probe_registry import PROBES
+from thoth.telemetry.trace_positions import positions
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.graph import JACK_SPOT, NODE_TYPES
 from whitechapel.env.rl.observations.police_observation import POLICE_SPOT_FEATURES
 from whitechapel.env.rl.probes.jack_spot_result import JackSpotResult
 from whitechapel.env.rl.probes.spot_scores import SpotScores
 from whitechapel.env.rl.side import Side
-from whitechapel.telemetry.position import Position
-from whitechapel.telemetry.probe import Probe
-from whitechapel.telemetry.probe_context import ProbeContext
-from whitechapel.telemetry.probe_registry import PROBES
-from whitechapel.telemetry.trace_positions import positions
 
 BELIEF, HEAD = "belief", "head"  # the two sources scored: the police's belief, their network's head
 # the observation's table of the target's nodes (the spots), and its column of the belief: the head's prior

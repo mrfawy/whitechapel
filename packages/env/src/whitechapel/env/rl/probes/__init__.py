@@ -1,5 +1,5 @@
 """Whitechapel's own probes (doc/telemetry.md, "Probes"), registered as this
-package imports them: the env package names it in the "whitechapel.probes"
+package imports them: the env package names it in the "thoth.probes"
 entry points. They need no torch: a network is asked only through the
 context's player (`Policy.auxiliary`).
 

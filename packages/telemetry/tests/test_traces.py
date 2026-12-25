@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 
 from packages.telemetry.tests.toy_games import play, recorder
-from whitechapel.telemetry.game_row import GameRow
-from whitechapel.telemetry.trace import Trace
-from whitechapel.telemetry.trace_files import decisionsFile, gamesFile, writeTrace
-from whitechapel.telemetry.traces import main
+from thoth.telemetry.game_row import GameRow
+from thoth.telemetry.trace import Trace
+from thoth.telemetry.trace_files import decisionsFile, gamesFile, writeTrace
+from thoth.telemetry.traces import main
 
 SEEDS = (1, None, None, 7)  # the games of each trace: two seeds given, two drawn by the env
 

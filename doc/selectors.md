@@ -17,7 +17,7 @@ There are two: the **league**, its own process with its own rules ([architecture
 | **`shaper`** | `[<side>.rewards] shaper` | the side's shapers, by name, checked against the game when the config loads | none |
 | **`network`** | `[<side>.actor]` | tables of actor keys (`{net = "gnn", layers = 2, hidden = 64}`), labelled by the network's name (`gnn2x64`) | a warm-up for every candidate, the baseline too |
 
-The kinds are a registry (`SELECTORS`, `train/selection/selector_registry.py`): a kind registers itself by name (`@SELECTORS.register("shaper")`), and its package names its module in the `whitechapel.selectors` entry points of its `pyproject.toml`. A selection's config names its kind (`selector = "shaper"`).
+The kinds are a registry (`SELECTORS`, `train/selection/selector_registry.py`): a kind registers itself by name (`@SELECTORS.register("shaper")`), and its package names its module in the `thoth.selectors` entry points of its `pyproject.toml`. A selection's config names its kind (`selector = "shaper"`).
 
 | Selector | Command | Folder (under `training/`) | Its verdict |
 |---|---|---|---|
@@ -158,7 +158,7 @@ selection: <the best of those better> | none beats the baseline (<baseline>)
 
 ## Adding a selector
 
-A new setting to select over is a new kind: one file in `packages/train/src/whitechapel/train/selection/`, a `Selector` subclass registered by name, its module named in the `whitechapel.selectors` entry points of `packages/train/pyproject.toml`. The base does everything else (the config, the seed, the trials, resuming, the verdicts, the report), so a kind is a few short methods: `variedKey` (the key, as a config names it), `isVariedSet` (whether the shared run sets it), `valueOf` (one value from its text; `valuesOf` when an item stands for several), `labelOf`, `runWith` (the shared run with the value set), and, for a kind that prepares its candidates, `preparationName`, `preparationOf` (the preparation's run) and `preparerOf` (what trains it).
+A new setting to select over is a new kind: one file in `packages/train/src/thoth/train/selection/`, a `Selector` subclass registered by name, its module named in the `thoth.selectors` entry points of `packages/train/pyproject.toml`. The base does everything else (the config, the seed, the trials, resuming, the verdicts, the report), so a kind is a few short methods: `variedKey` (the key, as a config names it), `isVariedSet` (whether the shared run sets it), `valueOf` (one value from its text; `valuesOf` when an item stands for several), `labelOf`, `runWith` (the shared run with the value set), and, for a kind that prepares its candidates, `preparationName`, `preparationOf` (the preparation's run) and `preparerOf` (what trains it).
 
 A learning-rate selector, for example, would be registered as `learning-rate` and vary `[<side>.ppo] learning-rate`. Its values are numbers, or a range that stands for several: `values = [{from = 1e-4, to = 1e-3, count = 4, scale = "log"}]`, four rates from 1e-4 to 1e-3 evenly spaced on a log scale. The base reads each item of `values` as one value (`valueOf`) unless the kind's `valuesOf` reads an item as several, so the range is the kind's alone. A sketch (`rangeOf` the rates of a range table):
 
@@ -191,7 +191,7 @@ class LearningRateSelector(Selector):
         return replace(self.shared, ppo=replace(self.shared.ppo, learningRate=value))
 ```
 
-Its tests play the toy game (`whitechapel.toy`), as the selection's do (`packages/train/tests/selection/`, where a kind made in the tests, varying `gae-lambda`, runs through the base unchanged): its candidates differ only in its key and label, and what it refuses at load. A section here, and a config in `packages/train/config/selections/`.
+Its tests play the toy game (`toychase`), as the selection's do (`packages/train/tests/selection/`, where a kind made in the tests, varying `gae-lambda`, runs through the base unchanged): its candidates differ only in its key and label, and what it refuses at load. A section here, and a config in `packages/train/config/selections/`.
 
 ## The first selections
 

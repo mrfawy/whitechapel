@@ -11,20 +11,20 @@ from tianshou.data.types import RolloutBatchProtocol
 from tianshou.env import DummyVectorEnv
 from torch.distributions import Categorical, kl_divergence
 
-from whitechapel.agents.networks import AuxiliaryLearner, NetworkSpec
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.auxiliary_config import AuxiliaryConfig
-from whitechapel.train.auxiliary_step import AuxiliaryStep
-from whitechapel.train.auxiliary_training_stats import AuxiliaryTrainingStats
-from whitechapel.train.env_settings import EnvSettings
-from whitechapel.train.envs import envFactory
-from whitechapel.train.policy_mix import PolicyMix
-from whitechapel.train.ppo import ppo
-from whitechapel.train.ppo_with_auxiliary import PPOWithAuxiliary
-from whitechapel.train.single_agent_env import SingleAgentEnv
-from whitechapel.train.train_config import TrainConfig
-from whitechapel.train.weighted_opponent import WeightedOpponent
+from thoth.agents.networks import AuxiliaryLearner, NetworkSpec
+from thoth.train.auxiliary_config import AuxiliaryConfig
+from thoth.train.auxiliary_step import AuxiliaryStep
+from thoth.train.auxiliary_training_stats import AuxiliaryTrainingStats
+from thoth.train.env_settings import EnvSettings
+from thoth.train.envs import envFactory
+from thoth.train.policy_mix import PolicyMix
+from thoth.train.ppo import ppo
+from thoth.train.ppo_with_auxiliary import PPOWithAuxiliary
+from thoth.train.single_agent_env import SingleAgentEnv
+from thoth.train.train_config import TrainConfig
+from thoth.train.weighted_opponent import WeightedOpponent
+from toychase.toy import GAME
+from toychase.toy_side import ToySide
 
 HIDDEN = 16
 MAX_GRAD_NORM = 0.5  # PPO's default

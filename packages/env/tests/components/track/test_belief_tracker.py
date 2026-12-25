@@ -6,7 +6,7 @@ from pymitter import EventEmitter
 
 from packages.env.tests.components.track.fake_move_context import FakeMoveContext
 from packages.env.tests.jack_moves import headHome
-from whitechapel.core.testing.present import present
+from thoth.core.testing.present import present
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType

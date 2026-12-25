@@ -13,13 +13,13 @@ from packages.train.tests.league.helpers import (
     startMixes,
     transientPlayers,
 )
-from whitechapel.core.testing.present import present
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league.equilibrium import Equilibrium
-from whitechapel.train.league.mixes import MIN_WEIGHT
-from whitechapel.train.league.models import PlayerKind, Role
-from whitechapel.train.league.pruning import pruned
-from whitechapel.train.league.side_equilibrium import SideEquilibrium
+from thoth.core.testing.present import present
+from thoth.train.league.equilibrium import Equilibrium
+from thoth.train.league.mixes import MIN_WEIGHT
+from thoth.train.league.models import PlayerKind, Role
+from thoth.train.league.pruning import pruned
+from thoth.train.league.side_equilibrium import SideEquilibrium
+from toychase.toy_side import ToySide
 
 
 def test_pruned_are_the_lowest_rated_of_the_networks_settled_outside_the_mix():

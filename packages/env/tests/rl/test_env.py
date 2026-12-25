@@ -5,8 +5,8 @@ import pytest
 from pettingzoo.test import api_test
 
 from packages.env.tests.rl.rule_policy import RulePolicy
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.testing.present import present
+from thoth.core.policy_registry import POLICIES
+from thoth.core.testing.present import present
 from whitechapel.env.commands.jack_commands import JackMove
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from whitechapel.env.components.graph.board_loader import loadBoard

@@ -89,7 +89,7 @@ It rests on a play session's engine playing the env's game: the same seed and th
 
 ## Seeing what a trace holds
 
-`uv run traces <path>` (`make traces TRACE=<path> [GAME=<n>]`, or `python -m whitechapel.telemetry`) prints what traces hold, as plain text in aligned columns. It reads the trace files alone, so it lists any game's traces; it never writes. Without a path it prints its usage. It has three levels:
+`uv run traces <path>` (`make traces TRACE=<path> [GAME=<n>]`, or `python -m thoth.telemetry`) prints what traces hold, as plain text in aligned columns. It reads the trace files alone, so it lists any game's traces; it never writes. Without a path it prints its usage. It has three levels:
 
 - **A folder:** a line per trace anywhere below it (a run's, a league's with its runs', the board's) (`*.games.parquet` with its `.decisions.parquet`), sorted by path: the path from the folder, the game and its version, the games, the decisions, each side's wins.
 
@@ -164,7 +164,7 @@ class Agreement(Probe):
 
 | Piece | What it is |
 |---|---|
-| `Probe` (`telemetry/probe.py`) | a class registered by name in `PROBES` (`telemetry/probe_registry.py`, a registry like the others, entry-point group `whitechapel.probes`, so a game's package brings probes of its own); its docstring's first paragraph is its question, `options` its settings class (`option()` fields, read like a command's options), `result` its result class |
+| `Probe` (`telemetry/probe.py`) | a class registered by name in `PROBES` (`telemetry/probe_registry.py`, a registry like the others, entry-point group `thoth.probes`, so a game's package brings probes of its own); its docstring's first paragraph is its question, `options` its settings class (`option()` fields, read like a command's options), `result` its result class |
 | `ProbeContext` (`telemetry/probe_context.py`) | a protocol, what a probe may use: `trace`, `game`, `replay(gameRow, reads=, rewards=)` (the env at each decision, running what the players to be asked read, paid by those reward settings) and `player(side, spec)` (a bot or a checkpoint to ask about a position: a bot's name such as `random` plays both sides, so the side is named). `positions(context, gameRow, side=)` (`telemetry/trace_positions.py`) walks a game's decisions, each with its env |
 | `ProbeResult` (`telemetry/probe_result.py`) | the parent of every probe's result: which probe, its settings, the trace, the game and its version; `numbers()`, the headline numbers any reader can list or plot without knowing the probe; `text()`, a few sentences; saved as JSON beside the trace (`traces/probes/<probe>/<trace>.json`, `telemetry/result_files.py`) and read back through `PROBES` by the probe's name. Each probe's own result class adds the fields its answer needs |
 
@@ -184,7 +184,7 @@ A probe without settings needs no table; a table for a probe not in `active` is 
 
 **By hand:** `uv run probe` lists the registered probes with their questions and settings; `uv run probe <name> <folder or trace> [--<setting> ...]` runs one, its settings after the path (a trace: its text and numbers; a folder: a line of numbers per trace below it, so a run's evaluations or a selection's candidates read as a curve, and a trace the probe can't answer is listed as refused while the others run); `uv run probe --config <file> <path>` runs a config's active probes. Every result is saved beside its trace. `make probe PROBE=<name> TRACE=<path> [ARGS=...]` or `make probe CONFIG=<file> TRACE=<path>` does the same.
 
-**The packages:** the framework is `telemetry`'s and needs no torch, so a game's probes stay without it: they ask a network only through its `Policy` (`topActions`, and `auxiliary(env)`, what a network's auxiliary heads predict, {} for any other player). `packages/probes` (`core`, `telemetry`, `agents`) holds the `probe` command, its context (`probes/trace_context.py`: players made by `agents.makePolicy`, once each) and the probes that know no game; Whitechapel's own are in `env` (`env/rl/probes/`, named in env's `whitechapel.probes` entry point). Tests without torch use `telemetry.testing`'s `BotContext`.
+**The packages:** the framework is `telemetry`'s and needs no torch, so a game's probes stay without it: they ask a network only through its `Policy` (`topActions`, and `auxiliary(env)`, what a network's auxiliary heads predict, {} for any other player). `packages/probes` (`core`, `telemetry`, `agents`) holds the `probe` command, its context (`probes/trace_context.py`: players made by `agents.makePolicy`, once each) and the probes that know no game; Whitechapel's own are in `env` (`env/rl/probes/`, named in env's `thoth.probes` entry point). Tests without torch use `telemetry.testing`'s `BotContext`.
 
 **The probes:**
 

@@ -18,7 +18,7 @@ The league's own measurements say **whether** a side improves. The run diagnosti
 
 ## For any game
 
-Every measurement here is the trainer's, and the trainer knows no game: it works per side, for whatever sides a game declares, and the examples below are Whitechapel's only because it is the game we train. What a game supplies, all through `core`'s protocols, is what it already must to be trained: its environment (`TurnBasedEnv`, which writes the winner and each side's outcome reward), and `Game.actionKind`, which names each decision's kind in the game's words for the "per game" counts. The diagnostics' tests play the toy game (`whitechapel.toy`), so they stay game-free.
+Every measurement here is the trainer's, and the trainer knows no game: it works per side, for whatever sides a game declares, and the examples below are Whitechapel's only because it is the game we train. What a game supplies, all through `core`'s protocols, is what it already must to be trained: its environment (`TurnBasedEnv`, which writes the winner and each side's outcome reward), and `Game.actionKind`, which names each decision's kind in the game's words for the "per game" counts. The diagnostics' tests play the toy game (`toychase`), so they stay game-free.
 
 ## The run diagnostics
 

@@ -4,12 +4,12 @@ critic explains at its positions."""
 import pytest
 
 from packages.probes.tests.toy_traces import network, recorded
-from whitechapel.core.returns import discountedReturns
-from whitechapel.probes.critic import Critic
-from whitechapel.probes.critic_options import CriticOptions
-from whitechapel.probes.trace_context import TraceContext
-from whitechapel.toy.toy_rewards import HOME, ToyRewards
-from whitechapel.toy.toy_side import ToySide
+from thoth.core.returns import discountedReturns
+from thoth.probes.critic import Critic
+from thoth.probes.critic_options import CriticOptions
+from thoth.probes.trace_context import TraceContext
+from toychase.toy_rewards import HOME, ToyRewards
+from toychase.toy_side import ToySide
 
 CRITIC = Critic(CriticOptions())
 SEEDS = tuple(range(3, 23))  # 20 games: 10 to train a fresh critic on, 10 to judge both on

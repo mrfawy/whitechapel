@@ -3,12 +3,12 @@ trace, a probe that can't answer refused with why, and kept results read back
 instead of measured again."""
 
 from packages.probes.tests.toy_traces import BOTS, network, recorded
-from whitechapel.probes.kinds import Kinds
-from whitechapel.probes.moved import Moved
-from whitechapel.probes.trace_answers import TraceAnswers
-from whitechapel.telemetry.no_options import NoOptions
-from whitechapel.telemetry.result_files import resultPath
-from whitechapel.toy.toy_side import ToySide
+from thoth.probes.kinds import Kinds
+from thoth.probes.moved import Moved
+from thoth.probes.trace_answers import TraceAnswers
+from thoth.telemetry.no_options import NoOptions
+from thoth.telemetry.result_files import resultPath
+from toychase.toy_side import ToySide
 
 PROBES = [Kinds(NoOptions()), Moved(NoOptions())]
 

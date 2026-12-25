@@ -5,10 +5,10 @@ import random
 import numpy as np
 import pytest
 
-from whitechapel.core.observation_keys import EPISODE_END
-from whitechapel.core.policy import Policy as AnyPolicy
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.scripted_policy import ScriptedPolicy
+from thoth.core.observation_keys import EPISODE_END
+from thoth.core.policy import Policy as AnyPolicy
+from thoth.core.policy_registry import POLICIES
+from thoth.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.rl.env import WhitechapelEnv

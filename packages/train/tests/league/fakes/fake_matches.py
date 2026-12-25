@@ -1,11 +1,11 @@
 from collections.abc import Callable, Iterator
 
-from whitechapel.core.episode_end import EpisodeEnd
-from whitechapel.core.game import Game
-from whitechapel.toy.toy_game import CATCH
-from whitechapel.train.matches.match_job import MatchJob
-from whitechapel.train.matches.played_match import PlayedMatch
-from whitechapel.train.tally import Tally
+from thoth.core.episode_end import EpisodeEnd
+from thoth.core.game import Game
+from thoth.train.matches.match_job import MatchJob
+from thoth.train.matches.played_match import PlayedMatch
+from thoth.train.tally import Tally
+from toychase.toy_game import CATCH
 
 
 class FakeMatches:

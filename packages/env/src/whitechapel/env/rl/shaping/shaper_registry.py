@@ -14,8 +14,8 @@ The env package names the module that registers them in the
 from collections.abc import Callable
 from typing import TypeVar
 
-from whitechapel.core.side import Side
-from whitechapel.core.side_registry import SideRegistry
+from thoth.core.side import Side
+from thoth.core.side_registry import SideRegistry
 from whitechapel.env.rl.shaping.shaper import Shaper
 
 ShaperClass = TypeVar("ShaperClass", bound=type[Shaper])

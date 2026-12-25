@@ -7,9 +7,9 @@ import warnings
 import pygame
 import pytest
 
-from whitechapel.agents import makePolicy
-from whitechapel.core.testing.bounded import steps
-from whitechapel.core.testing.present import present
+from thoth.agents import makePolicy
+from thoth.core.testing.bounded import steps
+from thoth.core.testing.present import present
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.graph.jack_location import JackLocation

@@ -18,10 +18,10 @@ from functools import cache
 
 import numpy as np
 
-from whitechapel.core.auxiliary_target import AuxiliaryTarget
-from whitechapel.core.graph_head import GraphHead
-from whitechapel.core.graph_spec import GraphSpec
-from whitechapel.core.node_type import NodeType
+from thoth.core.auxiliary_target import AuxiliaryTarget
+from thoth.core.graph_head import GraphHead
+from thoth.core.graph_spec import GraphSpec
+from thoth.core.node_type import NodeType
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.rl.actions.jack_actions import JACK_DECISIONS, JACK_MOVE_KINDS
 from whitechapel.env.rl.actions.police_actions import POLICE_SPOT_ACTIONS

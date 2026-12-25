@@ -5,12 +5,12 @@ from itertools import product
 
 from packages.train.tests.league.fakes import TracedTrainer
 from packages.train.tests.league.helpers import networkVsBots, newLeague
-from whitechapel.telemetry.result_files import resultPath
-from whitechapel.toy.toy import GAME_OPTION
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train import paths
-from whitechapel.train.league import __main__ as cli
-from whitechapel.train.league.diagnostics import DIAGNOSIS_PROBES, NO_EVALUATION, diagnose, runsReport
+from thoth.telemetry.result_files import resultPath
+from thoth.train import paths
+from thoth.train.league import __main__ as cli
+from thoth.train.league.diagnostics import DIAGNOSIS_PROBES, NO_EVALUATION, diagnose, runsReport
+from toychase.toy import GAME_OPTION
+from toychase.toy_side import ToySide
 
 
 def test_every_finished_run_is_probed_once_on_its_last_evaluation_and_reported_by_generation(tmp_path):

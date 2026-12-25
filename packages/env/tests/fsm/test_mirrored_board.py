@@ -6,8 +6,8 @@ import random
 import numpy as np
 import pytest
 
-from whitechapel.core.testing.bounded import steps
-from whitechapel.core.testing.present import present
+from thoth.core.testing.bounded import steps
+from thoth.core.testing.present import present
 from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.commands.jack_commands import MoveJackNormal, ReportJackEscape, ReportJackMove, ReportJackStuck
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch

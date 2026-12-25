@@ -3,7 +3,7 @@
 import random
 
 from packages.env.tests.jack_moves import headHome
-from whitechapel.core.testing.bounded import steps
+from thoth.core.testing.bounded import steps
 from whitechapel.env.commands.command import Command
 from whitechapel.env.commands.jack_commands import JackMove, SkipDeclare
 from whitechapel.env.commands.police_commands import MovePolice, PoliceSearch

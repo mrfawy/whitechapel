@@ -7,9 +7,9 @@ from dataclasses import replace
 import pytest
 
 from packages.telemetry.tests.toy_games import SHAPED, Played, play, position, recorder, rewards
-from whitechapel.telemetry.replay import replay
-from whitechapel.telemetry.trace import Trace
-from whitechapel.toy.toy import GAME
+from thoth.telemetry.replay import replay
+from thoth.telemetry.trace import Trace
+from toychase.toy import GAME
 
 
 def traced() -> tuple[Trace, list[Played]]:

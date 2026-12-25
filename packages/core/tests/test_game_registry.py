@@ -1,9 +1,9 @@
-"""The games by name (core/game_registry.py), from their packages' "whitechapel.games" entry points."""
+"""The games by name (core/game_registry.py), from their packages' "thoth.games" entry points."""
 
 import pytest
 
-from whitechapel.core.game_registry import GAMES
-from whitechapel.toy.toy_game import ToyGame
+from thoth.core.game_registry import GAMES
+from toychase.toy_game import ToyGame
 
 
 def test_a_game_is_the_name_it_registers_from_its_plugin():

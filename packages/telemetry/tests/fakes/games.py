@@ -1,6 +1,6 @@
 from packages.telemetry.tests.fakes.games_result import GamesResult
-from whitechapel.telemetry.probe import Probe
-from whitechapel.telemetry.probe_context import ProbeContext
+from thoth.telemetry.probe import Probe
+from thoth.telemetry.probe_context import ProbeContext
 
 
 class Games(Probe):

@@ -2,9 +2,9 @@
 # one lock, and the configuration every package shares (lint, tests, torch's build).
 # Development installs every package: uv sync --all-packages (make sync).
 [project]
-name = "whitechapel"
+name = "thoth"
 version = "0.1.0"
-description = "Letters from Whitechapel: rules engine, AI training, game server and clients"
+description = "THOTH, a framework to train agents in two-sided turn-based games, with Letters from Whitechapel as its main game"
 requires-python = ">=3.11"
 dependencies = []
 
@@ -82,9 +82,9 @@ ignore = [
 [tool.ruff.lint.flake8-bugbear]
 # frozen dataclasses: safe as default arguments
 extend-immutable-calls = [
-    "whitechapel.agents.networks.network_spec.NetworkSpec",
-    "whitechapel.agents.networks.NetworkSpec",
-    "whitechapel.agents.networks.gnn.graph_shape.GraphShape",
+    "thoth.agents.networks.network_spec.NetworkSpec",
+    "thoth.agents.networks.NetworkSpec",
+    "thoth.agents.networks.gnn.graph_shape.GraphShape",
     "whitechapel.env.components.track.belief.belief_settings.BeliefSettings",
 ]
 

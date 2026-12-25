@@ -6,12 +6,12 @@ from collections import Counter
 import pytest
 
 from packages.probes.tests.toy_traces import network, recorded
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.probes.rewards import Rewards
-from whitechapel.probes.trace_context import TraceContext
-from whitechapel.telemetry.no_options import NoOptions
-from whitechapel.toy.toy_rewards import HOME, PURSUIT, ToyRewards
-from whitechapel.toy.toy_side import ToySide
+from thoth.agents.checkpoint import Checkpoint
+from thoth.probes.rewards import Rewards
+from thoth.probes.trace_context import TraceContext
+from thoth.telemetry.no_options import NoOptions
+from toychase.toy_rewards import HOME, PURSUIT, ToyRewards
+from toychase.toy_side import ToySide
 
 REWARDS = Rewards(NoOptions())
 SHAPED = ToyRewards(runnerShaper=HOME, chaserShaper=PURSUIT)

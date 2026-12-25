@@ -7,16 +7,16 @@ from pathlib import Path
 
 import torch
 
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.make_policy import makePolicy
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.core.play_episode import playEpisode
-from whitechapel.telemetry.recorder import Recorder
-from whitechapel.telemetry.trace import Trace
-from whitechapel.telemetry.trace_files import writeTrace
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_rewards import ToyRewards
-from whitechapel.toy.toy_side import ToySide
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.make_policy import makePolicy
+from thoth.agents.networks import NetworkSpec
+from thoth.core.play_episode import playEpisode
+from thoth.telemetry.recorder import Recorder
+from thoth.telemetry.trace import Trace
+from thoth.telemetry.trace_files import writeTrace
+from toychase.toy import GAME
+from toychase.toy_rewards import ToyRewards
+from toychase.toy_side import ToySide
 
 EPISODE = "full"
 READS = frozenset[str]().union(*(GAME.observationReads(side) for side in GAME.sides))

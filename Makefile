@@ -45,9 +45,9 @@ test-fast: ## The tests without the slow statistical ones
 # (no torch, no trainer), on Python PY (CI runs it on every version they support): the toy brings
 # core, whose tests play it, and is added to telemetry's, whose tests play it too
 test-env: ## The game, core and telemetry alone, without torch or the trainer (PY=3.13 for another Python)
-	uv run --isolated --package whitechapel-toy --python $(PY) --with pytest \
+	uv run --isolated --package toy-chase --python $(PY) --with pytest \
 		pytest -q -p no:cacheprovider packages/core/tests packages/toy/tests
-	uv run --isolated --package whitechapel-telemetry --python $(PY) --with pytest --with-editable packages/toy \
+	uv run --isolated --package thoth-telemetry --python $(PY) --with pytest --with-editable packages/toy \
 		pytest -q -p no:cacheprovider packages/telemetry/tests
 	uv run --isolated --package whitechapel-env --python $(PY) --with pytest \
 		pytest -q -p no:cacheprovider packages/env/tests
@@ -86,46 +86,46 @@ probe: ## A probe over traces: PROBE=<name> TRACE=<folder or trace>, or CONFIG=<
 	@$(UV) probe $(if $(CONFIG),--config $(CONFIG)) $(PROBE) $(TRACE) $(ARGS)
 
 tensorboard: ## Start TensorBoard in the background (port TB_PORT, 6006 unless set)
-	@$(TRAIN) -m whitechapel.train.tasks.tensorboard start
+	@$(TRAIN) -m thoth.train.tasks.tensorboard start
 
 tensorboard-stop: ## Stop the background TensorBoard
-	@$(TRAIN) -m whitechapel.train.tasks.tensorboard stop
+	@$(TRAIN) -m thoth.train.tasks.tensorboard stop
 
 train: tensorboard ## One training run: a side's network by an objective, ppo or imitate (packages/train/config/train.toml)
-	$(RUN) whitechapel.train.train --config packages/train/config/train.toml $(ARGS)
+	$(RUN) thoth.train.train --config packages/train/config/train.toml $(ARGS)
 
 league: tensorboard ## The whole league (packages/train/config/league.toml): its warm-up if it isn't made, then its generations; resumes where it stopped
-	$(RUN) whitechapel.train.league --config packages/train/config/league.toml $(ARGS)
+	$(RUN) thoth.train.league --config packages/train/config/league.toml $(ARGS)
 
 warmup: ## Only the league's warm-up (packages/train/config/league.toml); its log: training/curricula/<curriculum>/warm-up.log
-	$(RUN) whitechapel.train.league --config packages/train/config/league.toml --warm-up $(ARGS)
+	$(RUN) thoth.train.league --config packages/train/config/league.toml --warm-up $(ARGS)
 
 warmup-tmux: ## The league's warm-up alone, in a detached tmux session (warmup), which survives logout
-	@$(TRAIN) -m whitechapel.train.tasks.tmux_session start warmup make warmup ARGS="$(ARGS)"
+	@$(TRAIN) -m thoth.train.tasks.tmux_session start warmup make warmup ARGS="$(ARGS)"
 
 league-tmux: tensorboard ## The league in a detached tmux session, which survives logout
-	@$(TRAIN) -m whitechapel.train.tasks.tmux_session start league make league ARGS="$(ARGS)"
+	@$(TRAIN) -m thoth.train.tasks.tmux_session start league make league ARGS="$(ARGS)"
 
 league-attach: ## Watch the league's tmux session (detach: Ctrl-b d)
 	tmux attach -t league
 
 league-diagnostics: ## Diagnose every finished training run of the league (each once): training/leagues/<name>/report/runs.txt (after make remote-pull, for srv's league)
-	$(RUN) whitechapel.train.league --config packages/train/config/league.toml --diagnose $(ARGS)
+	$(RUN) thoth.train.league --config packages/train/config/league.toml --diagnose $(ARGS)
 
 league-stop: ## Stop the league (make league or league-tmux resumes it)
-	@$(TRAIN) -m whitechapel.train.tasks.tmux_session stop league
+	@$(TRAIN) -m thoth.train.tasks.tmux_session stop league
 
 select: tensorboard ## A selection, one trial run per value of a setting (ARGS="--config packages/train/config/selections/<name>.toml"); resumes; --report in ARGS prints its report
-	$(RUN) whitechapel.train.selection $(ARGS)
+	$(RUN) thoth.train.selection $(ARGS)
 
 league-status: ## The league's players and ratings, best first
-	@$(TRAIN) -m whitechapel.train.league --config packages/train/config/league.toml --status $(ARGS)
+	@$(TRAIN) -m thoth.train.league --config packages/train/config/league.toml --status $(ARGS)
 
 league-report: ## The league's progress plots (training/leagues/<name>/report/) and a verdict: learning or stalling
-	@$(TRAIN) -m whitechapel.train.league --config packages/train/config/league.toml --report $(ARGS)
+	@$(TRAIN) -m thoth.train.league --config packages/train/config/league.toml --report $(ARGS)
 
 league-best: ## Each side's deployment pick to training/leagues/<name>/deploy/
-	@$(TRAIN) -m whitechapel.train.league --config packages/train/config/league.toml --best $(ARGS)
+	@$(TRAIN) -m thoth.train.league --config packages/train/config/league.toml --best $(ARGS)
 
 # Docker (Dockerfile): the game server, and training with CUDA (TORCH=gpu) or CPU torch
 docker-up: ## The whole game (server and client) with docker compose
@@ -188,7 +188,7 @@ remote-best: ## The league's deployment picks there, copied to training/leagues/
 remote-select: ## Copy packages/train/config/ there, then run (or resume) make select with ARGS there in tmux session select
 	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && \
-		$(TRAIN) -m whitechapel.train.tasks.tmux_session start select make select ARGS="$(ARGS)" TB_HOST=0.0.0.0'
+		$(TRAIN) -m thoth.train.tasks.tmux_session start select make select ARGS="$(ARGS)" TB_HOST=0.0.0.0'
 
 remote-pull: ## Copy every training result back: whole league folders, warm-ups, selections, runs by hand, logs
 	mkdir -p training

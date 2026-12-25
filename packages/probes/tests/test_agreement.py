@@ -2,10 +2,10 @@
 move is each player's likeliest, at the learner's positions."""
 
 from packages.probes.tests.toy_traces import network, recorded
-from whitechapel.probes.agreement import Agreement
-from whitechapel.probes.agreement_options import AgreementOptions
-from whitechapel.probes.trace_context import TraceContext
-from whitechapel.toy.toy_side import ToySide
+from thoth.probes.agreement import Agreement
+from thoth.probes.agreement_options import AgreementOptions
+from thoth.probes.trace_context import TraceContext
+from toychase.toy_side import ToySide
 
 
 def evaluated(tmp_path, runner: str):

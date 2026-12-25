@@ -5,11 +5,11 @@ can't do said in one sentence."""
 import pytest
 
 from packages.probes.tests.toy_traces import network, recorded
-from whitechapel.probes.moved_result import MovedResult
-from whitechapel.probes.probe_command import main
-from whitechapel.telemetry.probe_registry import PROBES
-from whitechapel.telemetry.result_files import readResult, resultPath
-from whitechapel.toy.toy_side import ToySide
+from thoth.probes.moved_result import MovedResult
+from thoth.probes.probe_command import main
+from thoth.telemetry.probe_registry import PROBES
+from thoth.telemetry.result_files import readResult, resultPath
+from toychase.toy_side import ToySide
 
 REGISTERED = ", ".join(PROBES.names())
 IN_FILE = "and the settings in the file's tables"

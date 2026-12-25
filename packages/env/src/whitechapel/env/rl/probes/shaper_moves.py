@@ -1,11 +1,11 @@
+from thoth.telemetry.probe import Probe
+from thoth.telemetry.probe_context import ProbeContext
+from thoth.telemetry.probe_registry import PROBES
+from thoth.telemetry.trace_positions import positions
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.probes.shaper_moves_result import ShaperMovesResult
 from whitechapel.env.rl.probes.shaper_tally import ShaperTally
 from whitechapel.env.rl.side import Side
-from whitechapel.telemetry.probe import Probe
-from whitechapel.telemetry.probe_context import ProbeContext
-from whitechapel.telemetry.probe_registry import PROBES
-from whitechapel.telemetry.trace_positions import positions
 
 
 @PROBES.register("shaper-moves")

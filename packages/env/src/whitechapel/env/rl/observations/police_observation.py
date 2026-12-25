@@ -1,7 +1,7 @@
 import numpy as np
 from gymnasium import spaces
 
-from whitechapel.core.observation_keys import PRIVILEGED
+from thoth.core.observation_keys import PRIVILEGED
 from whitechapel.env.components.track.actor_type import OFFICERS, ActorType, officersBefore
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.components.track.nights import NIGHTS

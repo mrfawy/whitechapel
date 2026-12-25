@@ -6,16 +6,16 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from packages.train.tests.league.helpers import addChampion, snapshotPlayer
-from whitechapel.core.testing.present import present
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train import paths
-from whitechapel.train.league.benchmark_result import BenchmarkResult
-from whitechapel.train.league.equilibrium import Equilibrium
-from whitechapel.train.league.finished_run import FinishedRun
-from whitechapel.train.league.learner_slot import LearnerSlot
-from whitechapel.train.league.match_result import MatchResult
-from whitechapel.train.league.models import BestResponse, Milestone, PlayerKind, Role
-from whitechapel.train.league.registry import Registry
+from thoth.core.testing.present import present
+from thoth.train import paths
+from thoth.train.league.benchmark_result import BenchmarkResult
+from thoth.train.league.equilibrium import Equilibrium
+from thoth.train.league.finished_run import FinishedRun
+from thoth.train.league.learner_slot import LearnerSlot
+from thoth.train.league.match_result import MatchResult
+from thoth.train.league.models import BestResponse, Milestone, PlayerKind, Role
+from thoth.train.league.registry import Registry
+from toychase.toy_side import ToySide
 
 
 def test_registry_players_are_unique_per_side_and_a_failed_insert_rolls_back(tmp_path):

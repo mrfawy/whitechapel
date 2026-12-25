@@ -4,11 +4,11 @@ import numpy as np
 import pytest
 
 from packages.train.tests.league.helpers import PENNIES_TABLE, matchesOf, metaGameOf, transientPlayers
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train import nash
-from whitechapel.train.league.meta_game import MetaGame
-from whitechapel.train.league.mixes import MIN_WEIGHT, inMix
-from whitechapel.train.league.models import Match
+from thoth.train import nash
+from thoth.train.league.meta_game import MetaGame
+from thoth.train.league.mixes import MIN_WEIGHT, inMix
+from thoth.train.league.models import Match
+from toychase.toy_side import ToySide
 
 
 def test_meta_game_aggregates_every_match_of_a_pair():

@@ -1,11 +1,11 @@
 """Play sessions with a network seat (doc/rl-review.md R12): play's own
 tests use bots only, without agents."""
 
-from whitechapel.agents import makePolicy
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.agents.trained_policy import TrainedPolicy
-from whitechapel.core.testing.present import present
+from thoth.agents import makePolicy
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.networks import NetworkSpec
+from thoth.agents.trained_policy import TrainedPolicy
+from thoth.core.testing.present import present
 from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.commands.jack_commands import ReportJackMove
 from whitechapel.env.commands.police_commands import MovePolice

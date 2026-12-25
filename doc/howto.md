@@ -141,8 +141,8 @@ A probe is one question over traced games ([telemetry](telemetry.md#probes)). Th
            return DecisionsResult(**self.resultFields(context), perGame=perGame)
    ```
 
-   A probe that knows no game goes in `packages/probes/src/whitechapel/probes/` (it may ask networks: `trainedPlayer`, `Learner`), a game's own in its package (Whitechapel's: `env/rl/probes/`, asking networks only through `Policy`, so the engine stays without torch). A trace it can't answer is a `ValueError` saying why.
-4. **Its entry point:** import its module in the module the package names in its `whitechapel.probes` entry points (`probes/first_probes.py`; Whitechapel's `whitechapel.env.rl.probes`), which is how it registers.
+   A probe that knows no game goes in `packages/probes/src/thoth/probes/` (it may ask networks: `trainedPlayer`, `Learner`), a game's own in its package (Whitechapel's: `env/rl/probes/`, asking networks only through `Policy`, so the engine stays without torch). A trace it can't answer is a `ValueError` saying why.
+4. **Its entry point:** import its module in the module the package names in its `thoth.probes` entry points (`probes/first_probes.py`; Whitechapel's `whitechapel.env.rl.probes`), which is how it registers.
 5. **A test** on toy traces: record a few games through telemetry's `Recorder` (`packages/probes/tests/toy_traces.py`, `packages/telemetry/tests/probe_traces.py`), measure, and check the answer; `packages/probes/tests/test_result_files.py` reads every probe's result back.
 6. **Run it:** `make probe PROBE=<name> TRACE=<trace or folder> ARGS="--<setting> ..."`, or name it in a config's `[probes] active`.
 
@@ -176,11 +176,11 @@ Shaping only moves reward earlier: a night's shaping adds up to zero (`core/turn
 
 ## Add a selector kind
 
-Write one file in `packages/train/src/whitechapel/train/selection/`: a `Selector` subclass with `@SELECTORS.register("<kind>")`. Then name its module in the `whitechapel.selectors` entry points of `packages/train/pyproject.toml`. The base does the rest, so the kind only says the key it varies, how its values parse and are labelled, and its preparation, if any. Test it on the toy game in `packages/train/tests/selection/`. Worked example: [Selectors](selectors.md#adding-a-selector).
+Write one file in `packages/train/src/thoth/train/selection/`: a `Selector` subclass with `@SELECTORS.register("<kind>")`. Then name its module in the `thoth.selectors` entry points of `packages/train/pyproject.toml`. The base does the rest, so the kind only says the key it varies, how its values parse and are labelled, and its preparation, if any. Test it on the toy game in `packages/train/tests/selection/`. Worked example: [Selectors](selectors.md#adding-a-selector).
 
 ## Add a game
 
-The toy chase (`packages/toy/src/whitechapel/toy/`) is the worked example: one small package that implements `Game` in full.
+A game is a plug-in: its own package under `packages/<name>/`, in a namespace of its own (never `thoth`), that depends on `thoth-core` (and `thoth-telemetry` for probes of its own) and registers into the framework's entry-point groups, `thoth.games`, `thoth.policies` and `thoth.probes`. The framework never imports it: a run finds it by the name it registers. The toy chase (`packages/toy/`, distribution `toy-chase`, the package `toychase` in `src/toychase/`) is the worked example: one small package that implements `Game` in full.
 
 1. **Its sides:** a `str` enum with an `opponent` property (`toy_side.py`).
 2. **Its environment:** a `TurnBasedEnv` subclass (`toy_env.py`) that writes only the rules: `newGame` (the game set up from its seed alone, so it replays from it), `sideToMove`, `legalActions`, `apply`, `ended`, `observation`, `mask`, and optionally `potential`, `eventRewards` and `shapingRestarts`.
@@ -191,11 +191,11 @@ The toy chase (`packages/toy/src/whitechapel/toy/`) is the worked example: one s
 7. **Its entry points**, in its `pyproject.toml`:
 
    ```toml
-   [project.entry-points."whitechapel.games"]
-   toy = "whitechapel.toy.toy_game"
+   [project.entry-points."thoth.games"]
+   toy = "toychase.toy_game"
 
-   [project.entry-points."whitechapel.policies"]
-   toy = "whitechapel.toy.bots"
+   [project.entry-points."thoth.policies"]
+   toy = "toychase.bots"
    ```
 
 8. **Train it:** `game = "<name>"` in a run config, a selection or a league. Test it as `packages/toy/tests/test_toy_game.py` does, with PettingZoo's `api_test` among others.

@@ -9,10 +9,10 @@ from pathlib import Path
 import pytest
 
 from packages.train.tests.selection.helpers import LAMBDAS, SHAPERS, SHARED, FakeTrainer, evaluations, loaded
-from whitechapel.toy.toy import GAME_OPTION
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.selection.__main__ import main
-from whitechapel.train.selection.candidate_result import CandidateResult
+from thoth.train.selection.__main__ import main
+from thoth.train.selection.candidate_result import CandidateResult
+from toychase.toy import GAME_OPTION
+from toychase.toy_side import ToySide
 
 
 def lambdas(tmp_path: Path, *flags: str, trainer=None):
@@ -122,7 +122,7 @@ def test_none_beats_the_baseline_or_the_choice_waits(tmp_path):
 
 
 def test_the_command_prints_the_report_without_running(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr("whitechapel.train.paths.SELECTIONS", tmp_path)
+    monkeypatch.setattr("thoth.train.paths.SELECTIONS", tmp_path)
     config = tmp_path / "shapers.toml"
     config.write_text(SHAPERS)
     main([*GAME_OPTION, "--config", str(config), "--report"])

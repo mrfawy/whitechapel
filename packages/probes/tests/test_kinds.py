@@ -4,9 +4,9 @@ game, as the game names them (`Game.actionKind`: every toy move is a "move")."""
 from collections import Counter
 
 from packages.probes.tests.toy_traces import BOTS, recorded
-from whitechapel.probes.kinds import Kinds
-from whitechapel.probes.trace_context import TraceContext
-from whitechapel.telemetry.no_options import NoOptions
+from thoth.probes.kinds import Kinds
+from thoth.probes.trace_context import TraceContext
+from thoth.telemetry.no_options import NoOptions
 
 
 def test_each_sides_decisions_are_counted_by_kind_per_game(tmp_path):

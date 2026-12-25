@@ -1,6 +1,6 @@
 import random
 
-from whitechapel.core.policy_registry import POLICIES
+from thoth.core.policy_registry import POLICIES
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.rl.actions.jack_actions import JACK_MOVE_KINDS
 from whitechapel.env.rl.game_facts import hideoutSpot

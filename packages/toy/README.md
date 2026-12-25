@@ -1,4 +1,4 @@
-# whitechapel-toy
+# toy-chase
 
 A toy chase on an 8-node graph that implements `core`'s `Game` in full, so the trainer's and the networks' tests need no Whitechapel. Only tests use it.
 

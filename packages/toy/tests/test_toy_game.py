@@ -7,19 +7,19 @@ from typing import Any, cast
 import pytest
 from pettingzoo.test import api_test
 
-from whitechapel.core.config_options import optionFields
-from whitechapel.core.episode_end import EpisodeEnd
-from whitechapel.core.metrics import WIN
-from whitechapel.core.observation_keys import EPISODE_END
-from whitechapel.core.play_episode import playEpisode
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.warm_up import WarmUp
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_board import DISTANCES, NODES, ROUNDS
-from whitechapel.toy.toy_env import TRAIL, ToyEnv
-from whitechapel.toy.toy_game import CATCH
-from whitechapel.toy.toy_rewards import ToyRewards
-from whitechapel.toy.toy_side import ToySide
+from thoth.core.config_options import optionFields
+from thoth.core.episode_end import EpisodeEnd
+from thoth.core.metrics import WIN
+from thoth.core.observation_keys import EPISODE_END
+from thoth.core.play_episode import playEpisode
+from thoth.core.policy_registry import POLICIES
+from thoth.core.warm_up import WarmUp
+from toychase.toy import GAME
+from toychase.toy_board import DISTANCES, NODES, ROUNDS
+from toychase.toy_env import TRAIL, ToyEnv
+from toychase.toy_game import CATCH
+from toychase.toy_rewards import ToyRewards
+from toychase.toy_side import ToySide
 
 
 def test_the_sides_episodes_and_metrics_the_runner_first_and_the_whole_game_last():

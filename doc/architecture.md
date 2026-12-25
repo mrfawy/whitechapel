@@ -4,15 +4,15 @@ How the framework is put together and how a training run flows through it. Read 
 
 ## What it is
 
-A framework for training agents in **two-sided, turn-based games**. You describe a game through a few protocols in `core`. The trainer (`train`) and the networks (`agents`) then train both sides of it by PPO and imitation, compare settings in selections, and run self-play leagues, without knowing which game it is. The main game is **Letters from Whitechapel** (Jack against the police): its engine (`env`), play sessions (`play`), a pygame board (`ui`), a game server (`api`) and a React client (`web`). A small **toy chase** (`toy`) implements the same protocols in full, so the trainer's and the networks' tests never need Whitechapel.
+**THOTH** is a framework for training agents in **two-sided, turn-based games**, and it imports no game: a game is a plug-in, a package of its own that describes the game through a few protocols in `core` and registers it. The trainer (`train`) and the networks (`agents`) then train both sides of it by PPO and imitation, compare settings in selections, and run self-play leagues, without knowing which game it is. The main game is **Letters from Whitechapel** (Jack against the police): its engine (`env`), play sessions (`play`), a pygame board (`ui`), a game server (`api`) and a React client (`web`). A small **toy chase** (`toy`) implements the same protocols in full, so the framework's tests never need Whitechapel.
 
 ## The packages
 
-A uv workspace, one package per job under `packages/<name>/`, all in the `whitechapel` namespace ([guidelines](guidelines.md), "Layout").
+A uv workspace, one package per job under `packages/<name>/`, in two kinds of namespace ([guidelines](guidelines.md), "Layout"): the framework's packages in `thoth` (`thoth.core`, `thoth.telemetry`, `thoth.agents`, `thoth.probes`, `thoth.train`), and each game's in its own: Whitechapel's in `whitechapel` (`whitechapel.env`, `whitechapel.play`, `whitechapel.ui`, `whitechapel.api`), the toy chase in `toychase`. No framework module imports a game's (`tests/test_framework_imports_no_game.py` checks it).
 
 ```
-  framework (knows no game)              Letters from Whitechapel
-  ─────────────────────────              ────────────────────────
+  THOTH, the framework (thoth.*)         Letters from Whitechapel (whitechapel.*)
+  ──────────────────────────────         ────────────────────────────────────────
   train ───► agents ───► core ◄───────────── env ◄── play ◄── api ◄╌╌ web (socket events)
     │          ▲          ▲  ▲                │       ▲
     ├► probes ─┘          │  └─ toy           │       ui ──► agents (loads checkpoints), telemetry (records and replays traces)
@@ -30,7 +30,7 @@ An arrow points to what a package imports; the table lists every dependency. Eac
 | `train` | the trainer, matches, selections, the league, diagnostics (on probes) | `agents`, `probes`, `telemetry`, `core` |
 | `telemetry` | games' traces (a row per game and per decision): the recorder around a game's env, the Parquet files, the replay, a side's recorded moves as a policy, the `traces` command ([telemetry](telemetry.md)); the probe framework, without torch: `Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol, the `[probes]` config section | `core` |
 | `probes` | the `probe` command and its context (checkpoints made into players), and the probes that know no game: `kinds`, `moved`, `agreement`, `rewards`, `critic` | `agents`, `telemetry`, `core` |
-| `toy` | a toy chase for the framework's tests | `core` |
+| `toy` | the toy chase (`toychase`), a game for the framework's tests | `core` |
 | `play` | play sessions: a game with a seat per side, which every client drives | `env`, `core` |
 | `ui` | the pygame board (`make play`, each game it shows recorded as a trace; a traced game played again, `make replay`) | `play`, `env`, `agents`, `telemetry`, `core` |
 | `api` | the Flask-SocketIO game server for the web client | `play`, `env` |
@@ -62,17 +62,18 @@ The trainer sees a game only through these protocols:
 | `RewardSettings` | `core/reward_settings.py` | a game's reward weights and discounts, made by `Game.rewardsFor` from a run config's `[rewards]` and `[<side>.rewards]` keys |
 | `GraphSpec` | `core/graph_spec.py` | a side's observation as a graph, for graph networks: node types, relations, per-node action heads, privileged fields (critic only), auxiliary targets |
 
-**How a game plugs in.** A package names a module in an entry-point group of its `pyproject.toml`. Importing that module registers its classes with a registry, found through `Registry` (`core/registry.py`). Each registry imports its group's modules at its first lookup, once. Commands then name things by string: `game = "whitechapel"`, `opponent = "heuristic"`, `shaper = "pursuit"`.
+**How a game plugs in.** A package names a module in one of the framework's entry-point groups (`thoth.*`) in its `pyproject.toml`. Importing that module registers its classes with a registry, found through `Registry` (`core/registry.py`). Each registry imports its group's modules at its first lookup, once. Commands then name things by string: `game = "whitechapel"`, `opponent = "heuristic"`, `shaper = "pursuit"`.
 
 | Registry | Group | Registers | Lookup |
 |---|---|---|---|
-| `GAMES` (`core/game_registry.py`) | `whitechapel.games` | `@GAMES.register` on a `Game` class | `GAMES.load(name)` |
-| `POLICIES` (`core/policy_registry.py`) | `whitechapel.policies` | `@POLICIES.register(side, name)` on a bot | `POLICIES.make(side, name)` |
-| `NETWORKS` (`agents/networks/network_registry.py`) | `whitechapel.networks` | `@NETWORKS.register(name)` on a `NetworkFamily` | `NETWORKS.family(name)` |
-| `SHAPERS` (`env/rl/shaping/shaper_registry.py`) | `whitechapel.shapers` | `@SHAPERS.register(side, name)` on a `Shaper` | through `Game.rewardsFor` |
-| `SELECTORS` (`train/selection/selector_registry.py`) | `whitechapel.selectors` | `@SELECTORS.register(name)` on a `Selector` | `SELECTORS.selector(name)` |
+| `GAMES` (`core/game_registry.py`) | `thoth.games` | `@GAMES.register` on a `Game` class | `GAMES.load(name)` |
+| `POLICIES` (`core/policy_registry.py`) | `thoth.policies` | `@POLICIES.register(side, name)` on a bot | `POLICIES.make(side, name)` |
+| `NETWORKS` (`agents/networks/network_registry.py`) | `thoth.networks` | `@NETWORKS.register(name)` on a `NetworkFamily` | `NETWORKS.family(name)` |
+| `SHAPERS` (`env/rl/shaping/shaper_registry.py`), Whitechapel's own, not the framework's | `whitechapel.shapers` | `@SHAPERS.register(side, name)` on a `Shaper` | through `Game.rewardsFor` |
+| `SELECTORS` (`train/selection/selector_registry.py`) | `thoth.selectors` | `@SELECTORS.register(name)` on a `Selector` | `SELECTORS.selector(name)` |
+| `PROBES` (`telemetry/probe_registry.py`) | `thoth.probes` | `@PROBES.register(name)` on a `Probe` | `PROBES.probe(name)` |
 
-Today: `env` registers the game `whitechapel`, its bots (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`, `cheater`) and its shapers (Jack: `home`, `none`; police: `pursuit`, `formation`, `none`). `toy` registers `toy` and its bots. `agents` registers `mlp`, `gnn`, `gat`. `train` registers the selector kinds `shaper` and `network`.
+Today: `env` registers the game `whitechapel`, its bots (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`, `cheater`), its shapers (Jack: `home`, `none`; police: `pursuit`, `formation`, `none`) and its probes (`jack-spot`, `shaper-moves`). `toy` registers `toy` and its bots. `agents` registers `mlp`, `gnn`, `gat`. `train` registers the selector kinds `shaper` and `network`. `probes` registers `kinds`, `moved`, `agreement`, `rewards`, `critic`.
 
 ### 2. Matches (`train/matches/`)
 
@@ -111,7 +112,7 @@ PR #71's design. It will sit on top: run selectors from configs, read their reco
 
 `make train` (or `make train ARGS="--config <file>"`):
 
-1. **Command.** `python -m whitechapel.train.train --config packages/train/config/train.toml`. The TOML's keys are the command's flags without dashes (`core/config_arguments.py`), and a flag typed after the file wins.
+1. **Command.** `python -m thoth.train.train --config packages/train/config/train.toml`. The TOML's keys are the command's flags without dashes (`core/config_arguments.py`), and a flag typed after the file wins.
 2. **Game.** The `game` key finds the game: `GAMES.load("whitechapel")`.
 3. **Options.** `TrainConfig`'s fields are declared once with `option(default, help)` (`core/option.py`). `addOptions` and `optionsOf` (`core/config_options.py`) turn them into flags and read them back. Each side's table (`[<side>]`, `.rewards`, `.ppo`, `.imitate`, `.auxiliary`, `.actor`, `.critic`) is read the same way under the side's prefix (`train/run_side_options.py`).
 4. **Config.** `configOf` builds a frozen `TrainConfig`. It is checked at load: a shaper the side hasn't got, or an imitate run without a teacher, is refused before anything runs.
@@ -124,12 +125,12 @@ A run's name (`train/run_name.py`, e.g. `police-vs-heuristic-gnn2h128-game-init-
 
 | You add | Where | How it registers |
 |---|---|---|
-| a game | a package with a `Game` class, a `TurnBasedEnv` subclass, a `Side` enum | `@GAMES.register`, module in `whitechapel.games` |
-| a bot | a `ScriptedPolicy` subclass in the game's package (Whitechapel: `env/rl/policies/<side>/`) | `@POLICIES.register(side, name)`, module in `whitechapel.policies` |
+| a game | a package with a `Game` class, a `TurnBasedEnv` subclass, a `Side` enum | `@GAMES.register`, module in `thoth.games` |
+| a bot | a `ScriptedPolicy` subclass in the game's package (Whitechapel: `env/rl/policies/<side>/`) | `@POLICIES.register(side, name)`, module in `thoth.policies` |
 | a shaper (Whitechapel) | a `Shaper` subclass in `env/rl/shaping/`, made of `terms.py` | `@SHAPERS.register(side, name)`, imported by `env/rl/shaping/__init__.py` |
-| a network kind | a `NetworkFamily`, its shape dataclass and modules (`agents/networks/`) | `@NETWORKS.register(name)`, module in `whitechapel.networks` |
-| a selector kind | a `Selector` subclass in `train/selection/` | `@SELECTORS.register(name)`, module in `whitechapel.selectors` |
-| a probe | a `Probe` subclass with its options and its `ProbeResult` subclass: a game-agnostic one in `probes/`, a game's own in its package (Whitechapel: `env/rl/probes/`) | `@PROBES.register(name)`, module in `whitechapel.probes` |
+| a network kind | a `NetworkFamily`, its shape dataclass and modules (`agents/networks/`) | `@NETWORKS.register(name)`, module in `thoth.networks` |
+| a selector kind | a `Selector` subclass in `train/selection/` | `@SELECTORS.register(name)`, module in `thoth.selectors` |
+| a probe | a `Probe` subclass with its options and its `ProbeResult` subclass: a game-agnostic one in `probes/`, a game's own in its package (Whitechapel: `env/rl/probes/`) | `@PROBES.register(name)`, module in `thoth.probes` |
 | an auxiliary head | an `AuxiliaryTarget` in the side's `GraphSpec.auxiliary` (Whitechapel: `env/rl/graph.py`) | none: `[<side>.actor] auxiliary = true` turns the heads on |
 
 Recipes for each are in the [how-to](howto.md).

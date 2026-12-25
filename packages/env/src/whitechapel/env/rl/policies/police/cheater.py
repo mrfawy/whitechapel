@@ -1,4 +1,4 @@
-from whitechapel.core.policy_registry import POLICIES
+from thoth.core.policy_registry import POLICIES
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.rl.game_facts import activeActor

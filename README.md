@@ -1,22 +1,6 @@
-# Whitechapel
+# THOTH
 
-### Why?
->It’s not a sense of justice. Figuring out difficult cases is my hobby. If you measured good and evil deeds by current laws, I would be responsible for many crimes. The same way you all like to solve mysteries and riddles, or clear video games more quickly. For me too, its simply prolonging something I enjoy doing. It’s not justice at all. And if it means being able to clear a case, I don’t play fair, I’m a dishonest, cheating human being who hates losing .. L Lawliet 
-
-So, this is started as little(ahem cheaty) utility to help me play that game. Or at least how it started, now it's MARL (Multi-Agent reinforcement learning) with DP(Dynamic programming) graph problem.
-
-- The goal is to give a human player few tools to help him/her plan a strategy without the need for memorization of possible spots Jack might be located an any given time.According to this [thread](https://www.reddit.com/r/boardgames/comments/3e8sjo/what_are_your_tips_for_the_police_in_letters_from/), it seems human players do think that memorizing/guessing is the spirit of the game, and they scolded one player for reducing the need of memory by marking spots on several copies of the map!. 
-- Tools for planning shortest paths, looking into the future, keeping track of the last possible hideouts given the last night(s), graph min-cuts to see the minimum number of spots to search to cut a set of nodes from source.
-
-- Some tools were made by human player feedback, like showing at which move(s) a spot was searched.
-
-- The idea is to give the players all the tools they need, watch how they integrate them to drive a plan , and then make the machine learn/derive similar or more efficient plan, given game constraints.
-
-- For those human players who may call it cheating, well check the quote above.
-
-### Standing on the shoulders of the Giants
-
-The work of Richard Ernest Bellman, and Edsger W. Dijkstra stands out as foundation for some algorithms used in this tool. A modification to Bellman Equation is used to estimate Q values in RL.DP is used to estimate reward per spot
+THOTH is a framework to train agents in two-sided, turn-based games. A game is a plug-in: its own package, which describes the game through the framework's protocols and registers it, and the framework trains both its sides by PPO and imitation, compares settings in selections, runs self-play leagues and records every evaluated game as a trace, without importing any game. Its main game is **Letters from Whitechapel** (Jack against the police), with its rules engine, a pygame board, a game server and a React client; its test game is the **toy chase**, a small game the framework's own tests play.
 
 ### Technologies
 - Game rules: Python, a state machine that follows the rulebook; the police belief as a particle filter
@@ -25,7 +9,7 @@ The work of Richard Ernest Bellman, and Edsger W. Dijkstra stands out as foundat
 - Graph editor: https://www.yworks.com/products/yed
 
 ### Getting started
-The Python code is a [uv](https://docs.astral.sh/uv/) workspace (Python 3.11 or later): one package per job under `packages/`, all in the `whitechapel` namespace. [`doc/architecture.md`](doc/architecture.md) shows how they fit.
+The Python code is a [uv](https://docs.astral.sh/uv/) workspace (Python 3.11 or later): one package per job under `packages/`. The framework's packages are in the `thoth` namespace (`thoth.core`, `thoth.train`, ...), and each game is in its own: Whitechapel's in `whitechapel` (`whitechapel.env`, `whitechapel.play`, ...), the toy chase in `toychase`. [`doc/architecture.md`](doc/architecture.md) shows how they fit.
 
 ```bash
 make setup        # every package (CPU torch included) and the React client's dependencies
@@ -58,17 +42,37 @@ Commands read their settings from their package's `config/<command>.toml`, and `
 | [Guidelines](doc/guidelines.md) | how code here is written: layout, naming, limits, tests, lint |
 
 ### Using the game or the trainer in another project
-The packages install on their own from this repository (uv's `git` sources with a `subdirectory`, e.g. `packages/env`); a package needs the `whitechapel-*` packages it depends on, from the same commit:
-- **the game alone:** `whitechapel-env` with `whitechapel-core` and `whitechapel-telemetry` (the probe framework its own probes plug into), no torch. `whitechapel.env.rl.env.WhitechapelEnv` is a PettingZoo AEC environment ([`packages/env/README.md`](packages/env/README.md)).
-- **the trainer on another game:** `whitechapel-train` trains any game that implements `whitechapel.core.game.Game` and registers it under the `whitechapel.games` entry points; a run config names it by that name (`game = "<name>"`). [How-to](doc/howto.md#add-a-game).
-- **the trained players:** `whitechapel-agents` loads a checkpoint as a policy of its game ([`packages/agents/README.md`](packages/agents/README.md)).
-- **games' traces:** `whitechapel-telemetry` with `whitechapel-core`, no torch: reads a run's evaluation traces and replays their games, and holds the probe framework ([`packages/telemetry/README.md`](packages/telemetry/README.md)).
-- **probes over traces:** `whitechapel-probes` with `whitechapel-agents`, `whitechapel-telemetry` and `whitechapel-core`: the `probe` command and the probes that ask networks ([`packages/probes/README.md`](packages/probes/README.md)).
+The packages install on their own from this repository (uv's `git` sources with a `subdirectory`, e.g. `packages/env`); a package needs the workspace packages it depends on (`thoth-*`, `whitechapel-*`), from the same commit:
+- **the game alone:** `whitechapel-env` with `thoth-core` and `thoth-telemetry` (the probe framework its own probes plug into), no torch. `whitechapel.env.rl.env.WhitechapelEnv` is a PettingZoo AEC environment ([`packages/env/README.md`](packages/env/README.md)).
+- **the trainer on another game:** `thoth-train` trains any game that implements `thoth.core.game.Game` and registers it under the `thoth.games` entry points; a run config names it by that name (`game = "<name>"`). [How-to](doc/howto.md#add-a-game).
+- **the trained players:** `thoth-agents` loads a checkpoint as a policy of its game ([`packages/agents/README.md`](packages/agents/README.md)).
+- **games' traces:** `thoth-telemetry` with `thoth-core`, no torch: reads a run's evaluation traces and replays their games, and holds the probe framework ([`packages/telemetry/README.md`](packages/telemetry/README.md)).
+- **probes over traces:** `thoth-probes` with `thoth-agents`, `thoth-telemetry` and `thoth-core`: the `probe` command and the probes that ask networks ([`packages/probes/README.md`](packages/probes/README.md)).
 
 `make test-env` tests core, the game and telemetry the way another project gets them: alone, without torch, with the newest dependencies they allow (CI runs it on Python 3.11 to 3.13).
 
 ### Contributing
 Code follows [`doc/guidelines.md`](doc/guidelines.md). `make lint` and `make test` pass before every push.
+
+## Letters from Whitechapel
+
+### Why?
+>It’s not a sense of justice. Figuring out difficult cases is my hobby. If you measured good and evil deeds by current laws, I would be responsible for many crimes. The same way you all like to solve mysteries and riddles, or clear video games more quickly. For me too, its simply prolonging something I enjoy doing. It’s not justice at all. And if it means being able to clear a case, I don’t play fair, I’m a dishonest, cheating human being who hates losing .. L Lawliet 
+
+So, this is started as little(ahem cheaty) utility to help me play that game. Or at least how it started, now it's MARL (Multi-Agent reinforcement learning) with DP(Dynamic programming) graph problem.
+
+- The goal is to give a human player few tools to help him/her plan a strategy without the need for memorization of possible spots Jack might be located an any given time.According to this [thread](https://www.reddit.com/r/boardgames/comments/3e8sjo/what_are_your_tips_for_the_police_in_letters_from/), it seems human players do think that memorizing/guessing is the spirit of the game, and they scolded one player for reducing the need of memory by marking spots on several copies of the map!. 
+- Tools for planning shortest paths, looking into the future, keeping track of the last possible hideouts given the last night(s), graph min-cuts to see the minimum number of spots to search to cut a set of nodes from source.
+
+- Some tools were made by human player feedback, like showing at which move(s) a spot was searched.
+
+- The idea is to give the players all the tools they need, watch how they integrate them to drive a plan , and then make the machine learn/derive similar or more efficient plan, given game constraints.
+
+- For those human players who may call it cheating, well check the quote above.
+
+### Standing on the shoulders of the Giants
+
+The work of Richard Ernest Bellman, and Edsger W. Dijkstra stands out as foundation for some algorithms used in this tool. A modification to Bellman Equation is used to estimate Q values in RL.DP is used to estimate reward per spot
 
 ### Current AI work
 The learning design, its decisions and the current leagues are in [`doc/rl-review.md`](doc/rl-review.md), from "Where we are".

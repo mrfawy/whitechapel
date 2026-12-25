@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 
-from whitechapel.agents.networks import (
+from thoth.agents.networks import (
     Critic,
     MaskedActor,
     NetworkSpec,
@@ -15,10 +15,10 @@ from whitechapel.agents.networks import (
     flatten,
     inputSize,
 )
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_board import NODES
-from whitechapel.toy.toy_env import TRAIL, ToyEnv
-from whitechapel.toy.toy_side import ToySide
+from toychase.toy import GAME
+from toychase.toy_board import NODES
+from toychase.toy_env import TRAIL, ToyEnv
+from toychase.toy_side import ToySide
 
 
 def observeTurn(env: ToyEnv, side: ToySide, seed: int) -> dict:

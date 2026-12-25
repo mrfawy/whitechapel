@@ -2,7 +2,7 @@
 game, whole games included (seeded: packages/api/tests/conftest.py)."""
 
 from packages.api.tests.web_moves import board, first, headHome, jackLoc, named, nextCommand, playUntil
-from whitechapel.core.testing.bounded import steps
+from thoth.core.testing.bounded import steps
 
 
 def onHideout(state, commands) -> bool:

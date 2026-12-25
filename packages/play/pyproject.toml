@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Play sessions: a game of Whitechapel with a seat per side, the engine every client drives"
 requires-python = ">=3.11"
 dependencies = [
-    "whitechapel-core",
+    "thoth-core",
     "whitechapel-env",
 ]
 
@@ -16,5 +16,5 @@ build-backend = "uv_build"
 module-name = "whitechapel.play"
 
 [tool.uv.sources]
-whitechapel-core = { workspace = true }
+thoth-core = { workspace = true }
 whitechapel-env = { workspace = true }

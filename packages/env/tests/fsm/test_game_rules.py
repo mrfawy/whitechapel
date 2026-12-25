@@ -5,8 +5,8 @@ an entered setup so every position is known."""
 import pytest
 
 from packages.env.tests.blocked_spot import blockedSpot
-from whitechapel.core.testing.bounded import steps
-from whitechapel.core.testing.present import present
+from thoth.core.testing.bounded import steps
+from thoth.core.testing.present import present
 from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.commands.jack_commands import MoveJackNormal, ReportJackEscape, ReportJackMove
 from whitechapel.env.commands.police_commands import MovePolice, PoliceSearch

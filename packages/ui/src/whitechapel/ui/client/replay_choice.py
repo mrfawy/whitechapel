@@ -1,16 +1,16 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from thoth.telemetry.game_row import GameRow
+from thoth.telemetry.player_spec import shortSpec
+from thoth.telemetry.recorded_policy import RecordedPolicy
+from thoth.telemetry.replay import checkVersion
+from thoth.telemetry.trace import Trace
+from thoth.telemetry.trace_files import baseOf, readTrace
 from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.play import Seating, Session
-from whitechapel.telemetry.game_row import GameRow
-from whitechapel.telemetry.player_spec import shortSpec
-from whitechapel.telemetry.recorded_policy import RecordedPolicy
-from whitechapel.telemetry.replay import checkVersion
-from whitechapel.telemetry.trace import Trace
-from whitechapel.telemetry.trace_files import baseOf, readTrace
 
 
 @dataclass(frozen=True)

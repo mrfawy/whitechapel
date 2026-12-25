@@ -2,16 +2,16 @@ import shutil
 from pathlib import Path
 
 from packages.train.tests.league.fakes.fake_trainer import FakeTrainer
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.telemetry.evaluation_names import evaluationNetwork
-from whitechapel.telemetry.trace import Trace
-from whitechapel.telemetry.trace_files import writeTrace
-from whitechapel.train.evaluation import Evaluation
-from whitechapel.train.league.league_train_request import LeagueTrainRequest
-from whitechapel.train.matches import matches
-from whitechapel.train.matches.match_job import MatchJob, inOrder
-from whitechapel.train.run_outputs import RECORDED, RunOutputs
-from whitechapel.train.train_result import TrainResult
+from thoth.agents.checkpoint import Checkpoint
+from thoth.telemetry.evaluation_names import evaluationNetwork
+from thoth.telemetry.trace import Trace
+from thoth.telemetry.trace_files import writeTrace
+from thoth.train.evaluation import Evaluation
+from thoth.train.league.league_train_request import LeagueTrainRequest
+from thoth.train.matches import matches
+from thoth.train.matches.match_job import MatchJob, inOrder
+from thoth.train.run_outputs import RECORDED, RunOutputs
+from thoth.train.train_result import TrainResult
 
 SEED = 90_000  # its evaluation's games
 

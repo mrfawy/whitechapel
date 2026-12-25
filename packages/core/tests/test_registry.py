@@ -3,11 +3,11 @@ that name what is registered."""
 
 import pytest
 
-from whitechapel.core.registry import Registry
+from thoth.core.registry import Registry
 
 
 def test_a_registry_whose_group_no_package_names_is_empty_until_added_to():
-    things = Registry[str, int]("thing", "whitechapel.nothing")
+    things = Registry[str, int]("thing", "thoth.nothing")
     assert things.registeredKeys() == []
     with pytest.raises(ValueError, match="no thing 'a'; the registered ones are none"):
         things.get("a")

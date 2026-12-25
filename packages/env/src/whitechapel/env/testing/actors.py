@@ -1,7 +1,7 @@
 """Who acts, as a test expects someone to: the lookup returns None before the
 first setup, which fails the test instead."""
 
-from whitechapel.core.testing.present import present
+from thoth.core.testing.present import present
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.components.track.tracking_facade import TrackingFacade

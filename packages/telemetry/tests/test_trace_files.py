@@ -7,7 +7,7 @@ import pyarrow.parquet as pq
 import pytest
 
 from packages.telemetry.tests.toy_games import play, recorder
-from whitechapel.telemetry.trace_files import (
+from thoth.telemetry.trace_files import (
     FORMAT,
     FORMAT_VERSION,
     baseOf,
@@ -18,8 +18,8 @@ from whitechapel.telemetry.trace_files import (
     traceBases,
     writeTrace,
 )
-from whitechapel.telemetry.trace_summary import TraceSummary
-from whitechapel.toy.toy import GAME
+from thoth.telemetry.trace_summary import TraceSummary
+from toychase.toy import GAME
 
 
 def recorded(name: str):

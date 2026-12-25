@@ -4,9 +4,9 @@ player played every game, or the checkpoint's when both sides kept one."""
 import pytest
 
 from packages.probes.tests.toy_traces import network, recorded
-from whitechapel.probes.learner import Learner
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_side import ToySide
+from thoth.probes.learner import Learner
+from toychase.toy import GAME
+from toychase.toy_side import ToySide
 
 RANDOM_RUNNER = {ToySide.runner: "random", ToySide.chaser: "greedy"}
 GREEDY_RUNNER = {ToySide.runner: "greedy", ToySide.chaser: "greedy"}

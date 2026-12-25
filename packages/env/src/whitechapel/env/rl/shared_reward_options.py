@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from whitechapel.core.option import option
+from thoth.core.option import option
 
 
 @dataclass(frozen=True)

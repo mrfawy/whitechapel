@@ -1,7 +1,7 @@
 import random
 
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.scripted_policy import ScriptedPolicy
+from thoth.core.policy_registry import POLICIES
+from thoth.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.rl.policies.game_view import GameView
 from whitechapel.env.rl.side import Side
 

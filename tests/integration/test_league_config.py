@@ -3,14 +3,14 @@ command reads it as it is, on the game it names (Whitechapel)."""
 
 from pathlib import Path
 
+from thoth.train import paths
+from thoth.train.auxiliary_config import AuxiliaryConfig
+from thoth.train.imitate_config import ImitateConfig
+from thoth.train.league import __main__ as cli
+from thoth.train.ppo_config import PPOConfig
+from thoth.train.testing.league_cli import recordLeagueRuns, recordWarmUps
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
-from whitechapel.train import paths
-from whitechapel.train.auxiliary_config import AuxiliaryConfig
-from whitechapel.train.imitate_config import ImitateConfig
-from whitechapel.train.league import __main__ as cli
-from whitechapel.train.ppo_config import PPOConfig
-from whitechapel.train.testing.league_cli import recordLeagueRuns, recordWarmUps
 
 
 def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp_path, monkeypatch):

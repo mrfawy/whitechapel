@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from whitechapel.telemetry.probe_result import ProbeResult
+from thoth.telemetry.probe_result import ProbeResult
 
 
 @dataclass(frozen=True)

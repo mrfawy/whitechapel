@@ -4,11 +4,11 @@ version = "0.1.0"
 description = "The pygame board: watch a game, or get suggestions at a physical board"
 requires-python = ">=3.11"
 dependencies = [
-    "whitechapel-agents",
-    "whitechapel-core",
+    "thoth-agents",
+    "thoth-core",
     "whitechapel-env",
     "whitechapel-play",
-    "whitechapel-telemetry",
+    "thoth-telemetry",
     "pygame>=2.5",
 ]
 
@@ -20,8 +20,8 @@ build-backend = "uv_build"
 module-name = "whitechapel.ui"
 
 [tool.uv.sources]
-whitechapel-agents = { workspace = true }
-whitechapel-core = { workspace = true }
+thoth-agents = { workspace = true }
+thoth-core = { workspace = true }
 whitechapel-env = { workspace = true }
 whitechapel-play = { workspace = true }
-whitechapel-telemetry = { workspace = true }
+thoth-telemetry = { workspace = true }

@@ -12,9 +12,9 @@ from packages.train.tests.league.helpers import (
     newLeague,
     penniesScore,
 )
-from whitechapel.core.testing.present import present
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league.models import Role
+from thoth.core.testing.present import present
+from thoth.train.league.models import Role
+from toychase.toy_side import ToySide
 
 
 def test_resume_after_a_crash_in_the_chaser_mains_training_trains_only_what_is_left(tmp_path, caplog):

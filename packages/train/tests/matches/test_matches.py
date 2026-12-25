@@ -4,20 +4,20 @@ from dataclasses import replace
 
 import pytest
 
-from whitechapel.agents import paths as agentsPaths
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.agents.paths import ROOT, portable
-from whitechapel.core.metrics import WIN
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.testing.present import present
-from whitechapel.telemetry.replay import replay
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_game import CATCH
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league import match_seeds
-from whitechapel.train.matches import matches
-from whitechapel.train.matches.match_job import MatchJob
+from thoth.agents import paths as agentsPaths
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.networks import NetworkSpec
+from thoth.agents.paths import ROOT, portable
+from thoth.core.metrics import WIN
+from thoth.core.policy_registry import POLICIES
+from thoth.core.testing.present import present
+from thoth.telemetry.replay import replay
+from thoth.train.league import match_seeds
+from thoth.train.matches import matches
+from thoth.train.matches.match_job import MatchJob
+from toychase.toy import GAME
+from toychase.toy_game import CATCH
+from toychase.toy_side import ToySide
 
 
 def test_matches_are_reproducible():

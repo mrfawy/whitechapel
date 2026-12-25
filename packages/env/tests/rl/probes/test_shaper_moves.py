@@ -4,11 +4,11 @@ registered shaper's potential moves a decision of its side."""
 import pytest
 
 from packages.env.tests.rl.probes.whitechapel_traces import context
+from thoth.telemetry.no_options import NoOptions
+from thoth.telemetry.probe_registry import PROBES
 from whitechapel.env.rl.probes.shaper_moves import ShaperMoves
 from whitechapel.env.rl.shaping import SHAPERS
 from whitechapel.env.rl.side import Side
-from whitechapel.telemetry.no_options import NoOptions
-from whitechapel.telemetry.probe_registry import PROBES
 
 
 @pytest.fixture(scope="module")

@@ -1,14 +1,14 @@
 [project]
-name = "whitechapel-train"
+name = "thoth-train"
 version = "0.1.0"
 description = "The trainer: PPO runs, the warm-up curriculum, imitation, the self-play league, selections"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "whitechapel-agents",
-    "whitechapel-core",
-    "whitechapel-probes",  # the league's diagnostics: probes on each run's last evaluation trace
-    "whitechapel-telemetry",
+    "thoth-agents",
+    "thoth-core",
+    "thoth-probes",  # the league's diagnostics: probes on each run's last evaluation trace
+    "thoth-telemetry",
     "gymnasium>=0.28",
     "matplotlib>=3.8",  # the league's progress plots, a selection's curves
     "numpy>=1.26",
@@ -20,19 +20,19 @@ dependencies = [
 ]
 
 # the kinds of selector this package registers (train/selection/selector_registry.py)
-[project.entry-points."whitechapel.selectors"]
-shaper = "whitechapel.train.selection.shaper_selector"
-network = "whitechapel.train.selection.network_selector"
+[project.entry-points."thoth.selectors"]
+shaper = "thoth.train.selection.shaper_selector"
+network = "thoth.train.selection.network_selector"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "whitechapel.train"
+module-name = "thoth.train"
 
 [tool.uv.sources]
-whitechapel-agents = { workspace = true }
-whitechapel-core = { workspace = true }
-whitechapel-probes = { workspace = true }
-whitechapel-telemetry = { workspace = true }
+thoth-agents = { workspace = true }
+thoth-core = { workspace = true }
+thoth-probes = { workspace = true }
+thoth-telemetry = { workspace = true }

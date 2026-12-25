@@ -30,8 +30,8 @@ from typing import Any
 import numpy as np
 from gymnasium import spaces
 
-from whitechapel.core.episode_end import EpisodeEnd
-from whitechapel.core.turn_based_env import TurnBasedEnv
+from thoth.core.episode_end import EpisodeEnd
+from thoth.core.turn_based_env import TurnBasedEnv
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.engine import Engine

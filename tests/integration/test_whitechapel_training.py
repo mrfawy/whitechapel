@@ -8,24 +8,24 @@ from pathlib import Path
 import pytest
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
-from whitechapel.agents import makePolicy
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.core.config_arguments import parseWithConfig
-from whitechapel.core.testing.present import present
+from thoth.agents import makePolicy
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.networks import NetworkSpec
+from thoth.core.config_arguments import parseWithConfig
+from thoth.core.testing.present import present
+from thoth.train import paths, train
+from thoth.train.league import __main__ as league
+from thoth.train.objective import Objective
+from thoth.train.ppo_config import PPOConfig
+from thoth.train.ppo_schedule import PPOSchedule
+from thoth.train.selection import __main__ as selection
+from thoth.train.selection.selector import Selector
+from thoth.train.train_config import TrainConfig
+from thoth.train.train_request import TrainRequest
+from thoth.train.weighted_opponent import WeightedOpponent
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
-from whitechapel.train import paths, train
-from whitechapel.train.league import __main__ as league
-from whitechapel.train.objective import Objective
-from whitechapel.train.ppo_config import PPOConfig
-from whitechapel.train.ppo_schedule import PPOSchedule
-from whitechapel.train.selection import __main__ as selection
-from whitechapel.train.selection.selector import Selector
-from whitechapel.train.train_config import TrainConfig
-from whitechapel.train.train_request import TrainRequest
-from whitechapel.train.weighted_opponent import WeightedOpponent
 
 GAME = WhitechapelGame()
 GAME_OPTION = ["--game", "whitechapel"]

@@ -65,7 +65,7 @@ The [training manual](training-manual.md), section 4, shows the common ways a si
 
 ## In the code
 
-All in `packages/train/src/whitechapel/train/imitation/`:
+All in `packages/train/src/thoth/train/imitation/`:
 - `imitation_stage.py`: what one imitate run copies (teacher, opponents, how much, how many rounds); `imitation_task.py` makes it from the run's config.
 - `recording_plan.py`: who plays and who labels a recording.
 - `game_recorder.py`, `demonstrations.py`: playing and storing the labelled games, in worker processes.

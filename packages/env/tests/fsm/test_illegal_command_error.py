@@ -3,8 +3,8 @@ and leaves the game as it was (doc/guidelines.md, The engine)."""
 
 import pytest
 
-from whitechapel.core.testing.bounded import steps
-from whitechapel.core.testing.present import present
+from thoth.core.testing.bounded import steps
+from thoth.core.testing.present import present
 from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.commands.jack_commands import DeclareEscape, MoveJackNormal, ReportJackStuck
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch

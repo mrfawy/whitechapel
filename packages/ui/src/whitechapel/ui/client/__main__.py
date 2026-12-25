@@ -26,8 +26,8 @@ import argparse
 import logging
 from pathlib import Path
 
-from whitechapel.agents import paths
-from whitechapel.core.config_arguments import parseWithConfig
+from thoth.agents import paths
+from thoth.core.config_arguments import parseWithConfig
 from whitechapel.ui.client.client import Client
 from whitechapel.ui.client.client_mode import ClientMode
 from whitechapel.ui.client.game_choice import GameChoice

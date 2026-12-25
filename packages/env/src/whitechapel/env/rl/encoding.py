@@ -24,7 +24,7 @@ from collections.abc import Collection
 import numpy as np
 from gymnasium import spaces
 
-from whitechapel.core.observation_keys import ACTION_MASK, OBSERVATION
+from thoth.core.observation_keys import ACTION_MASK, OBSERVATION
 from whitechapel.env.commands.command import Command
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.engine import Engine

@@ -3,13 +3,13 @@ recorded through telemetry's recorder (no torch, no trainer)."""
 
 from collections.abc import Sequence
 
-from whitechapel.core.play_episode import playEpisode
-from whitechapel.core.policy_registry import POLICIES
+from thoth.core.play_episode import playEpisode
+from thoth.core.policy_registry import POLICIES
+from thoth.telemetry.recorder import Recorder
+from thoth.telemetry.testing.bot_context import BotContext
+from thoth.telemetry.trace import Trace
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
-from whitechapel.telemetry.recorder import Recorder
-from whitechapel.telemetry.testing.bot_context import BotContext
-from whitechapel.telemetry.trace import Trace
 
 GAME = WhitechapelGame()
 NIGHT = "night"  # an episode of one night: a test's games stay short

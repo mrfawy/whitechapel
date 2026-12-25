@@ -1,7 +1,7 @@
 import random
 from collections.abc import Callable
 
-from whitechapel.core.scripted_policy import ScriptedPolicy
+from thoth.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.side import Side
 

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from whitechapel.core.policy import Policy
+from thoth.core.policy import Policy
 from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.rl.side import Side
 from whitechapel.play.seat import Seat

@@ -8,19 +8,19 @@ import numpy as np
 import pytest
 import torch
 
-from whitechapel.agents.networks import AuxiliaryLearner, NetworkSpec, batch
-from whitechapel.agents.networks.gnn import AuxiliaryGraphActor
-from whitechapel.agents.networks.gnn.graph_shape import GraphShape
-from whitechapel.core.auxiliary_target import AuxiliaryTarget
-from whitechapel.core.graph_head import GraphHead
-from whitechapel.core.graph_spec import GraphSpec
-from whitechapel.core.observation_keys import OBSERVATION, PRIVILEGED
-from whitechapel.toy.cell_feature import CellFeature
-from whitechapel.toy.toy_board import LINKS, NODES
-from whitechapel.toy.toy_env import ToyEnv
-from whitechapel.toy.toy_graph import graphSpec
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.toy.turns import observeTurn
+from thoth.agents.networks import AuxiliaryLearner, NetworkSpec, batch
+from thoth.agents.networks.gnn import AuxiliaryGraphActor
+from thoth.agents.networks.gnn.graph_shape import GraphShape
+from thoth.core.auxiliary_target import AuxiliaryTarget
+from thoth.core.graph_head import GraphHead
+from thoth.core.graph_spec import GraphSpec
+from thoth.core.observation_keys import OBSERVATION, PRIVILEGED
+from toychase.cell_feature import CellFeature
+from toychase.toy_board import LINKS, NODES
+from toychase.toy_env import ToyEnv
+from toychase.toy_graph import graphSpec
+from toychase.toy_side import ToySide
+from toychase.turns import observeTurn
 
 HIDDEN = 16
 

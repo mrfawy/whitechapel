@@ -5,10 +5,10 @@ import numpy as np
 import pytest
 
 from packages.train.tests.league.helpers import PENNIES_TABLE, metaGameOf, onlyShares
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league.exploitation import exploited, struggling
-from whitechapel.train.league.league_config import LeagueConfig
-from whitechapel.train.league.mixes import blend, curriculumWeights, exploiterMix, mainMix, verificationWeights
+from thoth.train.league.exploitation import exploited, struggling
+from thoth.train.league.league_config import LeagueConfig
+from thoth.train.league.mixes import blend, curriculumWeights, exploiterMix, mainMix, verificationWeights
+from toychase.toy_side import ToySide
 
 
 def test_a_mains_mix_has_alphastars_shares_self_play_nash_and_verification():

@@ -7,21 +7,21 @@ from contextlib import ExitStack
 import pytest
 from torch.utils.tensorboard import SummaryWriter
 
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.core.episode_end import EpisodeEnd
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_game import CATCH
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train import paths
-from whitechapel.train.diagnostics.training_curves import ENTROPY, TrainingCurves
-from whitechapel.train.evaluation import Evaluation
-from whitechapel.train.run_outputs import LAST, RunOutputs, runEvaluations
-from whitechapel.train.tally import Tally
-from whitechapel.train.train_config import TrainConfig
-from whitechapel.train.train_request import TrainRequest
-from whitechapel.train.weighted_opponent import WeightedOpponent
-from whitechapel.train.win_record import WinRecord
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.networks import NetworkSpec
+from thoth.core.episode_end import EpisodeEnd
+from thoth.train import paths
+from thoth.train.diagnostics.training_curves import ENTROPY, TrainingCurves
+from thoth.train.evaluation import Evaluation
+from thoth.train.run_outputs import LAST, RunOutputs, runEvaluations
+from thoth.train.tally import Tally
+from thoth.train.train_config import TrainConfig
+from thoth.train.train_request import TrainRequest
+from thoth.train.weighted_opponent import WeightedOpponent
+from thoth.train.win_record import WinRecord
+from toychase.toy import GAME
+from toychase.toy_game import CATCH
+from toychase.toy_side import ToySide
 
 
 def test_a_runs_curves_are_its_first_and_last_quarter_and_its_first_and_last_evaluation(tmp_path):

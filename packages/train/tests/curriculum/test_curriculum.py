@@ -7,23 +7,23 @@ from pathlib import Path
 import pytest
 
 from packages.train.tests.league.helpers import saveCheckpoint
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.toy.toy import GAME, GAME_OPTION
-from whitechapel.toy.toy_game import ToyGame
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.curriculum import __main__ as cli
-from whitechapel.train.curriculum import warm_up
-from whitechapel.train.curriculum.curriculum import Curriculum
-from whitechapel.train.curriculum.progress import warmupProgress
-from whitechapel.train.curriculum.stages import warmUpRun
-from whitechapel.train.curriculum.warm_up_side import WarmUpSide
-from whitechapel.train.imitate_config import ImitateConfig
-from whitechapel.train.objective import Objective
-from whitechapel.train.train_config import TrainConfig
-from whitechapel.train.train_request import TrainRequest
-from whitechapel.train.train_result import TrainResult
-from whitechapel.train.weighted_opponent import WeightedOpponent
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.networks import NetworkSpec
+from thoth.train.curriculum import __main__ as cli
+from thoth.train.curriculum import warm_up
+from thoth.train.curriculum.curriculum import Curriculum
+from thoth.train.curriculum.progress import warmupProgress
+from thoth.train.curriculum.stages import warmUpRun
+from thoth.train.curriculum.warm_up_side import WarmUpSide
+from thoth.train.imitate_config import ImitateConfig
+from thoth.train.objective import Objective
+from thoth.train.train_config import TrainConfig
+from thoth.train.train_request import TrainRequest
+from thoth.train.train_result import TrainResult
+from thoth.train.weighted_opponent import WeightedOpponent
+from toychase.toy import GAME, GAME_OPTION
+from toychase.toy_game import ToyGame
+from toychase.toy_side import ToySide
 
 SMALL = NetworkSpec.of(hidden=8, layers=1)
 POOL = ("greedy", "random")  # each side copies its greedy bot, from its games against the other side's pool

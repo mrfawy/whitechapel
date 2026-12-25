@@ -6,7 +6,7 @@ import pytest
 
 from packages.telemetry.tests.fakes import Decisions, DecisionsOptions, Games, fakeProbes
 from packages.telemetry.tests.probe_traces import toyContext
-from whitechapel.telemetry.no_options import NoOptions
+from thoth.telemetry.no_options import NoOptions
 
 
 def test_a_probe_is_found_by_the_name_it_registers_under_and_knows_it():

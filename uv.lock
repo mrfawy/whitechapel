@@ -2,38 +2,38 @@ version = 1
 revision = 5
 requires-python = ">=3.11"
 resolution-markers = [
-    "python_full_version >= '3.12' and sys_platform == 'win32' and extra != 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'",
-    "python_full_version >= '3.12' and sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'",
-    "python_full_version >= '3.12' and sys_platform == 'win32' and extra == 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version >= '3.12' and sys_platform != 'darwin' and sys_platform != 'win32' and extra == 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version >= '3.12' and sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version >= '3.12' and sys_platform == 'win32' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version >= '3.12' and sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version < '3.12' and sys_platform == 'win32' and extra != 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'",
-    "python_full_version < '3.12' and sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'",
-    "python_full_version < '3.12' and sys_platform == 'win32' and extra == 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version < '3.12' and sys_platform != 'darwin' and sys_platform != 'win32' and extra == 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version < '3.12' and sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version < '3.12' and sys_platform == 'win32' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version < '3.12' and sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
+    "python_full_version >= '3.12' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'",
+    "python_full_version >= '3.12' and sys_platform != 'win32' and extra != 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'",
+    "python_full_version < '3.12' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'",
+    "python_full_version < '3.12' and sys_platform != 'win32' and extra != 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'",
+    "python_full_version >= '3.12' and sys_platform == 'win32' and extra == 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version >= '3.12' and sys_platform != 'darwin' and sys_platform != 'win32' and extra == 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version < '3.12' and sys_platform == 'win32' and extra == 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version < '3.12' and sys_platform != 'darwin' and sys_platform != 'win32' and extra == 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version >= '3.12' and sys_platform == 'darwin' and extra == 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version < '3.12' and sys_platform == 'darwin' and extra == 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version >= '3.12' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version >= '3.12' and sys_platform != 'win32' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version < '3.12' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version < '3.12' and sys_platform != 'win32' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
 ]
 conflicts = [[
-    { package = "whitechapel", group = "cpu" },
-    { package = "whitechapel", group = "gpu" },
+    { package = "thoth", group = "cpu" },
+    { package = "thoth", group = "gpu" },
 ]]
 
 [manifest]
 members = [
-    "whitechapel",
-    "whitechapel-agents",
+    "thoth",
+    "thoth-agents",
+    "thoth-core",
+    "thoth-probes",
+    "thoth-telemetry",
+    "thoth-train",
+    "toy-chase",
     "whitechapel-api",
-    "whitechapel-core",
     "whitechapel-env",
     "whitechapel-play",
-    "whitechapel-probes",
-    "whitechapel-telemetry",
-    "whitechapel-toy",
-    "whitechapel-train",
     "whitechapel-ui",
 ]
 
@@ -529,7 +529,7 @@ name = "cuda-bindings"
 version = "13.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cuda-pathfinder", marker = "(sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "cuda-pathfinder", marker = "extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-gpu'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/12/09/74e159fbe67b081cca842871addce6d2b493f9bb48ce85124f023eb5f1c9/cuda_bindings-13.5.0-cp311-cp311-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:71c15ed97099a8ef416515d80ddd10770e0f6339234e16855a526d2896516631", size = 7434875, upload-time = "2026-11-05T12:05:50.666Z" },
@@ -580,40 +580,40 @@ wheels = [
 
 [package.optional-dependencies]
 cublas = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
 ]
 cufft = [
-    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
 ]
 cufile = [
-    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
 ]
 cusolver = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
-    { name = "nvidia-cusolver", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
+    { name = "nvidia-cusolver", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' or extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'" },
+    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' or platform_machine == 'AMD64' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'" },
 ]
 
 [[package]]
@@ -1690,13 +1690,13 @@ name = "numpy"
 version = "2.4.6"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version < '3.12' and sys_platform == 'win32' and extra != 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'",
-    "python_full_version < '3.12' and sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'",
-    "python_full_version < '3.12' and sys_platform == 'win32' and extra == 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version < '3.12' and sys_platform != 'darwin' and sys_platform != 'win32' and extra == 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version < '3.12' and sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version < '3.12' and sys_platform == 'win32' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version < '3.12' and sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
+    "python_full_version < '3.12' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'",
+    "python_full_version < '3.12' and sys_platform != 'win32' and extra != 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'",
+    "python_full_version < '3.12' and sys_platform == 'win32' and extra == 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version < '3.12' and sys_platform != 'darwin' and sys_platform != 'win32' and extra == 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version < '3.12' and sys_platform == 'darwin' and extra == 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version < '3.12' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version < '3.12' and sys_platform != 'win32' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/d0/ad/fed0499ce6a338d2a03ebae59cd15093910c8875328855781952abf6c2fe/numpy-2.4.6.tar.gz", hash = "sha256:f3a3570c4a2a16746ac2c31a7c7c7b0c186b95ce902e33db6f28094ed7387dda", size = 20735807, upload-time = "2026-05-18T23:37:14.07Z" }
 wheels = [
@@ -1778,13 +1778,13 @@ name = "numpy"
 version = "2.5.5"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
-    "python_full_version >= '3.12' and sys_platform == 'win32' and extra != 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'",
-    "python_full_version >= '3.12' and sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu'",
-    "python_full_version >= '3.12' and sys_platform == 'win32' and extra == 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version >= '3.12' and sys_platform != 'darwin' and sys_platform != 'win32' and extra == 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version >= '3.12' and sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version >= '3.12' and sys_platform == 'win32' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
-    "python_full_version >= '3.12' and sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu'",
+    "python_full_version >= '3.12' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'",
+    "python_full_version >= '3.12' and sys_platform != 'win32' and extra != 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu'",
+    "python_full_version >= '3.12' and sys_platform == 'win32' and extra == 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version >= '3.12' and sys_platform != 'darwin' and sys_platform != 'win32' and extra == 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version >= '3.12' and sys_platform == 'darwin' and extra == 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version >= '3.12' and sys_platform == 'win32' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
+    "python_full_version >= '3.12' and sys_platform != 'win32' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/4e/3a/8770c288c47f0b5c2a786d3c20e79f66fd245f2d42cd232d7cd5e00e83e5/numpy-2.5.5.tar.gz", hash = "sha256:5cddc243c75114ba845f01b1f87aca1572dbf7b6c2d88636ed3e1d2bccd7f1bf", size = 20873892, upload-time = "2026-11-15T21:32:28.607Z" }
 wheels = [
@@ -1860,7 +1860,7 @@ name = "nvidia-cublas"
 version = "13.4.1.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-nvrtc", marker = "(sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-cuda-nvrtc", marker = "extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-gpu'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d0/a0/5cd9d4b08a8320f7ca150ee0d66c97e98092922e338336cb4b62da7500c3/nvidia_cublas-13.4.1.3-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:4eb1472bf92b741e7cf24da7978dde251b58ddec2092d9f6a04f3623eb4e9a15", size = 513048232, upload-time = "2026-07-16T09:45:07.751Z" },
@@ -1914,7 +1914,7 @@ name = "nvidia-cudnn-cu13"
 version = "9.26.0.51"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas", marker = "(sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-cublas", marker = "extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-gpu'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c5/1c/01e1dd3dec6ffe0baaff7e722b8946d867353d05a01301f128f1730fde0b/nvidia_cudnn_cu13-9.26.0.51-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:8e5b4f5eccff721416f70ecf4353172fc4d5cdd8ca869fe6f983a4a5b0147b20", size = 595329497, upload-time = "2026-09-10T16:45:39.945Z" },
@@ -1927,7 +1927,7 @@ name = "nvidia-cufft"
 version = "12.2.0.57"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink", marker = "(sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-nvjitlink", marker = "extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-gpu'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/07/8d/f650e6d527f9d22b5ded906c000eaebb037721c06d4ecd906df62f300979/nvidia_cufft-12.2.0.57-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:1ed438568ae1088ba2c25789d10205d4104b8b140b7bd942e39a787947a0fb74", size = 218244742, upload-time = "2026-07-16T09:47:08.76Z" },
@@ -1949,9 +1949,9 @@ name = "nvidia-cusolver"
 version = "12.2.0.11"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas", marker = "(sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-cusparse", marker = "(sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-nvjitlink", marker = "(sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-cublas", marker = "extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-gpu'" },
+    { name = "nvidia-cusparse", marker = "extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-gpu'" },
+    { name = "nvidia-nvjitlink", marker = "extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-gpu'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/df/9e6b603f1d64040ce3e076e9bce1b78e2d588d0aabc9783f351cecd861ab/nvidia_cusolver-12.2.0.11-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:8be097fca28de6be0990ab216ee9b804dd51077e1d1d83acf6c9850650bdc64d", size = 250383075, upload-time = "2026-07-16T09:50:16.355Z" },
@@ -1964,7 +1964,7 @@ name = "nvidia-cusparse"
 version = "12.7.10.12"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink", marker = "(sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-nvjitlink", marker = "extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-gpu'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/35/abbd278fb6d039fcfb5175efa10a21007a11878bec59920d84854b47d766/nvidia_cusparse-12.7.10.12-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:597eff2cd83e3ab1d1e3a0dce9c9c879d77cf64ec2659bfdb5af6a5d02e7aaa9", size = 169043093, upload-time = "2026-07-16T09:51:37.058Z" },
@@ -2007,7 +2007,7 @@ name = "nvidia-nvshmem-cu13"
 version = "3.7.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cuda-cccl", marker = "(sys_platform != 'win32' and extra != 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "nvidia-cuda-cccl", marker = "extra != 'group-5-thoth-cpu' or extra == 'group-5-thoth-gpu'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/81/11/1767ef120299972822a43aceffbc81ac813aad2089d817e36e4e12aa4c9c/nvidia_nvshmem_cu13-3.7.2-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:0e748308b9e0a8a8d81859353f3e6c98fbe85a85f652a915a2ba60149a0bd124", size = 135174619, upload-time = "2026-07-17T19:24:15.404Z" },
@@ -2957,6 +2957,163 @@ wheels = [
 ]
 
 [[package]]
+name = "thoth"
+version = "0.1.0"
+source = { virtual = "." }
+default-groups = ["cpu", "dev"]
+
+[package.dev-dependencies]
+cpu = [
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+]
+dev = [
+    { name = "pytest" },
+]
+gpu = [
+    { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" } },
+]
+lint = [
+    { name = "pyright" },
+    { name = "ruff" },
+    { name = "xenon" },
+]
+
+[package.metadata]
+
+[package.metadata.requires-dev]
+cpu = [{ name = "torch", specifier = ">=2.2", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "thoth", group = "cpu" } }]
+dev = [{ name = "pytest", specifier = ">=8" }]
+gpu = [{ name = "torch", specifier = ">=2.2", index = "https://download.pytorch.org/whl/cu132", conflict = { package = "thoth", group = "gpu" } }]
+lint = [
+    { name = "pyright", specifier = ">=1.1.400" },
+    { name = "ruff", specifier = ">=0.17" },
+    { name = "xenon", specifier = ">=0.9.3" },
+]
+
+[[package]]
+name = "thoth-agents"
+version = "0.1.0"
+source = { editable = "packages/agents" }
+dependencies = [
+    { name = "gymnasium" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "thoth-core" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "extra == 'group-5-thoth-gpu'" },
+    { name = "torch-geometric" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "gymnasium", specifier = ">=0.28" },
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "thoth-core", editable = "packages/core" },
+    { name = "torch", specifier = ">=2.2" },
+    { name = "torch-geometric", specifier = ">=2.5" },
+]
+
+[[package]]
+name = "thoth-core"
+version = "0.1.0"
+source = { editable = "packages/core" }
+dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pettingzoo" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "pettingzoo", specifier = ">=1.24" },
+]
+
+[[package]]
+name = "thoth-probes"
+version = "0.1.0"
+source = { editable = "packages/probes" }
+dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "thoth-agents" },
+    { name = "thoth-core" },
+    { name = "thoth-telemetry" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "extra == 'group-5-thoth-gpu'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "thoth-agents", editable = "packages/agents" },
+    { name = "thoth-core", editable = "packages/core" },
+    { name = "thoth-telemetry", editable = "packages/telemetry" },
+    { name = "torch", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "thoth-telemetry"
+version = "0.1.0"
+source = { editable = "packages/telemetry" }
+dependencies = [
+    { name = "pettingzoo" },
+    { name = "pyarrow" },
+    { name = "thoth-core" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pettingzoo", specifier = ">=1.24" },
+    { name = "pyarrow", specifier = ">=15" },
+    { name = "thoth-core", editable = "packages/core" },
+]
+
+[[package]]
+name = "thoth-train"
+version = "0.1.0"
+source = { editable = "packages/train" }
+dependencies = [
+    { name = "gymnasium" },
+    { name = "matplotlib" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "scipy" },
+    { name = "sqlalchemy" },
+    { name = "tensorboard" },
+    { name = "thoth-agents" },
+    { name = "thoth-core" },
+    { name = "thoth-probes" },
+    { name = "thoth-telemetry" },
+    { name = "tianshou" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "extra == 'group-5-thoth-gpu'" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "gymnasium", specifier = ">=0.28" },
+    { name = "matplotlib", specifier = ">=3.8" },
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "scipy", specifier = ">=1.11" },
+    { name = "sqlalchemy", specifier = ">=2.0" },
+    { name = "tensorboard", specifier = ">=2.16" },
+    { name = "thoth-agents", editable = "packages/agents" },
+    { name = "thoth-core", editable = "packages/core" },
+    { name = "thoth-probes", editable = "packages/probes" },
+    { name = "thoth-telemetry", editable = "packages/telemetry" },
+    { name = "tianshou", specifier = ">=2.0" },
+    { name = "torch", specifier = ">=2.2" },
+]
+
+[[package]]
 name = "tianshou"
 version = "2.0.1"
 source = { registry = "https://pypi.org/simple" }
@@ -2974,10 +3131,10 @@ dependencies = [
     { name = "pettingzoo" },
     { name = "sensai-utils" },
     { name = "tensorboard" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "extra == 'group-11-whitechapel-gpu'" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "extra == 'group-5-thoth-gpu'" },
     { name = "tqdm" },
     { name = "virtualenv" },
 ]
@@ -2995,13 +3152,13 @@ resolution-markers = [
     "python_full_version < '3.12' and sys_platform == 'darwin'",
 ]
 dependencies = [
-    { name = "filelock", marker = "(sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "fsspec", marker = "(sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "jinja2", marker = "(sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "networkx", marker = "(sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "setuptools", marker = "(sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "sympy", marker = "(sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "typing-extensions", marker = "(sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "filelock", marker = "(sys_platform == 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "fsspec", marker = "(sys_platform == 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "jinja2", marker = "(sys_platform == 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "networkx", marker = "(sys_platform == 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "setuptools", marker = "(sys_platform == 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "sympy", marker = "(sys_platform == 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "typing-extensions", marker = "(sys_platform == 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0-cp311-cp311-macosx_14_0_arm64.whl", hash = "sha256:e808b63d616a43b326e1a5677d45a2e5babe7a8ce27edb03ddb48e7dd9b6d663", upload-time = "2026-10-28T13:16:57Z" },
@@ -3024,20 +3181,20 @@ resolution-markers = [
     "python_full_version < '3.12' and sys_platform != 'win32'",
 ]
 dependencies = [
-    { name = "cuda-bindings", marker = "(python_full_version < '3.15' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "filelock", marker = "(extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "fsspec", marker = "(extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "jinja2", marker = "(extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "networkx", marker = "(extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "setuptools", marker = "(extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "sympy", marker = "(extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "triton", marker = "(python_full_version < '3.16' and sys_platform == 'linux' and extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "typing-extensions", marker = "(extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "cuda-bindings", marker = "(python_full_version < '3.15' and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "filelock", marker = "(extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "fsspec", marker = "(extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "jinja2", marker = "(extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "networkx", marker = "(extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "setuptools", marker = "(extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "sympy", marker = "(extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "triton", marker = "(python_full_version < '3.16' and sys_platform == 'linux' and extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "typing-extensions", marker = "(extra != 'group-5-thoth-cpu' and extra != 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2d/a5/fa947e2bbb072933f8c0ad5e02bd11126bcfc2b624fe234ac29a7b63600c/torch-2.15.0-cp311-cp311-macosx_14_0_arm64.whl", hash = "sha256:e808b63d616a43b326e1a5677d45a2e5babe7a8ce27edb03ddb48e7dd9b6d663", size = 138527954, upload-time = "2026-10-28T15:16:30.29Z" },
@@ -3081,13 +3238,13 @@ resolution-markers = [
     "python_full_version < '3.12' and sys_platform != 'darwin' and sys_platform != 'win32'",
 ]
 dependencies = [
-    { name = "filelock", marker = "(sys_platform != 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "fsspec", marker = "(sys_platform != 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "jinja2", marker = "(sys_platform != 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "networkx", marker = "(sys_platform != 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "setuptools", marker = "(sys_platform != 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "sympy", marker = "(sys_platform != 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "typing-extensions", marker = "(sys_platform != 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
+    { name = "filelock", marker = "(sys_platform != 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "fsspec", marker = "(sys_platform != 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "jinja2", marker = "(sys_platform != 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "networkx", marker = "(sys_platform != 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "setuptools", marker = "(sys_platform != 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "sympy", marker = "(sys_platform != 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "typing-extensions", marker = "(sys_platform != 'darwin' and extra == 'group-5-thoth-cpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp311-cp311-linux_s390x.whl", hash = "sha256:ef0bd617c9439a54d698d95fb7c3f63efcc48c29efdd42b177e87d862cb574fa", upload-time = "2026-10-28T13:17:54Z" },
@@ -3132,20 +3289,20 @@ resolution-markers = [
     "python_full_version < '3.12' and sys_platform != 'win32'",
 ]
 dependencies = [
-    { name = "cuda-bindings", marker = "(python_full_version < '3.15' and sys_platform == 'linux' and extra == 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' or extra == 'group-11-whitechapel-cpu') and extra == 'group-11-whitechapel-gpu'" },
-    { name = "filelock", marker = "extra == 'group-11-whitechapel-gpu'" },
-    { name = "fsspec", marker = "extra == 'group-11-whitechapel-gpu'" },
-    { name = "jinja2", marker = "extra == 'group-11-whitechapel-gpu'" },
-    { name = "networkx", marker = "extra == 'group-11-whitechapel-gpu'" },
-    { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' or extra == 'group-11-whitechapel-cpu') and extra == 'group-11-whitechapel-gpu'" },
-    { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' or extra == 'group-11-whitechapel-cpu') and extra == 'group-11-whitechapel-gpu'" },
-    { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' or extra == 'group-11-whitechapel-cpu') and extra == 'group-11-whitechapel-gpu'" },
-    { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' or extra == 'group-11-whitechapel-cpu') and extra == 'group-11-whitechapel-gpu'" },
-    { name = "setuptools", marker = "extra == 'group-11-whitechapel-gpu'" },
-    { name = "sympy", marker = "extra == 'group-11-whitechapel-gpu'" },
-    { name = "triton", marker = "(python_full_version < '3.16' and sys_platform == 'linux' and extra == 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "typing-extensions", marker = "extra == 'group-11-whitechapel-gpu'" },
+    { name = "cuda-bindings", marker = "(python_full_version < '3.15' and sys_platform == 'linux' and extra == 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' or extra == 'group-5-thoth-cpu') and extra == 'group-5-thoth-gpu'" },
+    { name = "filelock", marker = "extra == 'group-5-thoth-gpu'" },
+    { name = "fsspec", marker = "extra == 'group-5-thoth-gpu'" },
+    { name = "jinja2", marker = "extra == 'group-5-thoth-gpu'" },
+    { name = "networkx", marker = "extra == 'group-5-thoth-gpu'" },
+    { name = "nvidia-cudnn-cu13", marker = "(sys_platform == 'linux' or extra == 'group-5-thoth-cpu') and extra == 'group-5-thoth-gpu'" },
+    { name = "nvidia-cusparselt-cu13", marker = "(sys_platform == 'linux' or extra == 'group-5-thoth-cpu') and extra == 'group-5-thoth-gpu'" },
+    { name = "nvidia-nccl-cu13", marker = "(sys_platform == 'linux' or extra == 'group-5-thoth-cpu') and extra == 'group-5-thoth-gpu'" },
+    { name = "nvidia-nvshmem-cu13", marker = "(sys_platform == 'linux' or extra == 'group-5-thoth-cpu') and extra == 'group-5-thoth-gpu'" },
+    { name = "setuptools", marker = "extra == 'group-5-thoth-gpu'" },
+    { name = "sympy", marker = "extra == 'group-5-thoth-gpu'" },
+    { name = "triton", marker = "(python_full_version < '3.16' and sys_platform == 'linux' and extra == 'group-5-thoth-gpu') or (extra == 'group-5-thoth-cpu' and extra == 'group-5-thoth-gpu')" },
+    { name = "typing-extensions", marker = "extra == 'group-5-thoth-gpu'" },
 ]
 wheels = [
     { url = "https://download-r2.pytorch.org/whl/cu132/torch-2.15.0%2Bcu132-cp311-cp311-manylinux_2_28_aarch64.whl", hash = "sha256:eab225d21ae03c21981417fedbfda1cd3e73bf3ea51bd24fb187b77f5bf8fb28", upload-time = "2026-10-28T13:20:51Z" },
@@ -3190,6 +3347,26 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/c1/d7/f754447893b8d275d479ffbce36e35d873b3df906eb380d810d239ffe66a/torch_geometric-2.8.1.tar.gz", hash = "sha256:3d4431567fcf4865a29cfec25c52484382dd38fd46a45fb4f9d473545d64b812", size = 929429, upload-time = "2026-10-12T11:47:39.023Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/7c/24/486ae77b41d129b6a5035dd9f028141ec8d520c210a0c3fb803434f18b5f/torch_geometric-2.8.1-py3-none-any.whl", hash = "sha256:b628de243c0893f3435b6eca9a7bbc07f3219293ed27c974b8929aaae42e65d0", size = 1325471, upload-time = "2026-10-12T11:47:35.803Z" },
+]
+
+[[package]]
+name = "toy-chase"
+version = "0.1.0"
+source = { editable = "packages/toy" }
+dependencies = [
+    { name = "gymnasium" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "pettingzoo" },
+    { name = "thoth-core" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "gymnasium", specifier = ">=0.28" },
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "pettingzoo", specifier = ">=1.24" },
+    { name = "thoth-core", editable = "packages/core" },
 ]
 
 [[package]]
@@ -3273,66 +3450,6 @@ wheels = [
 ]
 
 [[package]]
-name = "whitechapel"
-version = "0.1.0"
-source = { virtual = "." }
-default-groups = ["cpu", "dev"]
-
-[package.dev-dependencies]
-cpu = [
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-]
-dev = [
-    { name = "pytest" },
-]
-gpu = [
-    { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" } },
-]
-lint = [
-    { name = "pyright" },
-    { name = "ruff" },
-    { name = "xenon" },
-]
-
-[package.metadata]
-
-[package.metadata.requires-dev]
-cpu = [{ name = "torch", specifier = ">=2.2", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "whitechapel", group = "cpu" } }]
-dev = [{ name = "pytest", specifier = ">=8" }]
-gpu = [{ name = "torch", specifier = ">=2.2", index = "https://download.pytorch.org/whl/cu132", conflict = { package = "whitechapel", group = "gpu" } }]
-lint = [
-    { name = "pyright", specifier = ">=1.1.400" },
-    { name = "ruff", specifier = ">=0.17" },
-    { name = "xenon", specifier = ">=0.9.3" },
-]
-
-[[package]]
-name = "whitechapel-agents"
-version = "0.1.0"
-source = { editable = "packages/agents" }
-dependencies = [
-    { name = "gymnasium" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "extra == 'group-11-whitechapel-gpu'" },
-    { name = "torch-geometric" },
-    { name = "whitechapel-core" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "gymnasium", specifier = ">=0.28" },
-    { name = "numpy", specifier = ">=1.26" },
-    { name = "torch", specifier = ">=2.2" },
-    { name = "torch-geometric", specifier = ">=2.5" },
-    { name = "whitechapel-core", editable = "packages/core" },
-]
-
-[[package]]
 name = "whitechapel-api"
 version = "0.1.0"
 source = { editable = "packages/api" }
@@ -3358,22 +3475,6 @@ requires-dist = [
 ]
 
 [[package]]
-name = "whitechapel-core"
-version = "0.1.0"
-source = { editable = "packages/core" }
-dependencies = [
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "pettingzoo" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "numpy", specifier = ">=1.26" },
-    { name = "pettingzoo", specifier = ">=1.24" },
-]
-
-[[package]]
 name = "whitechapel-env"
 version = "0.1.0"
 source = { editable = "packages/env" }
@@ -3384,8 +3485,8 @@ dependencies = [
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pettingzoo" },
     { name = "pymitter" },
-    { name = "whitechapel-core" },
-    { name = "whitechapel-telemetry" },
+    { name = "thoth-core" },
+    { name = "thoth-telemetry" },
 ]
 
 [package.metadata]
@@ -3395,8 +3496,8 @@ requires-dist = [
     { name = "numpy", specifier = ">=1.26" },
     { name = "pettingzoo", specifier = ">=1.24" },
     { name = "pymitter", specifier = ">=1.0" },
-    { name = "whitechapel-core", editable = "packages/core" },
-    { name = "whitechapel-telemetry", editable = "packages/telemetry" },
+    { name = "thoth-core", editable = "packages/core" },
+    { name = "thoth-telemetry", editable = "packages/telemetry" },
 ]
 
 [[package]]
@@ -3404,115 +3505,14 @@ name = "whitechapel-play"
 version = "0.1.0"
 source = { editable = "packages/play" }
 dependencies = [
-    { name = "whitechapel-core" },
+    { name = "thoth-core" },
     { name = "whitechapel-env" },
 ]
 
 [package.metadata]
 requires-dist = [
-    { name = "whitechapel-core", editable = "packages/core" },
+    { name = "thoth-core", editable = "packages/core" },
     { name = "whitechapel-env", editable = "packages/env" },
-]
-
-[[package]]
-name = "whitechapel-probes"
-version = "0.1.0"
-source = { editable = "packages/probes" }
-dependencies = [
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "extra == 'group-11-whitechapel-gpu'" },
-    { name = "whitechapel-agents" },
-    { name = "whitechapel-core" },
-    { name = "whitechapel-telemetry" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "numpy", specifier = ">=1.26" },
-    { name = "torch", specifier = ">=2.2" },
-    { name = "whitechapel-agents", editable = "packages/agents" },
-    { name = "whitechapel-core", editable = "packages/core" },
-    { name = "whitechapel-telemetry", editable = "packages/telemetry" },
-]
-
-[[package]]
-name = "whitechapel-telemetry"
-version = "0.1.0"
-source = { editable = "packages/telemetry" }
-dependencies = [
-    { name = "pettingzoo" },
-    { name = "pyarrow" },
-    { name = "whitechapel-core" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "pettingzoo", specifier = ">=1.24" },
-    { name = "pyarrow", specifier = ">=15" },
-    { name = "whitechapel-core", editable = "packages/core" },
-]
-
-[[package]]
-name = "whitechapel-toy"
-version = "0.1.0"
-source = { editable = "packages/toy" }
-dependencies = [
-    { name = "gymnasium" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "pettingzoo" },
-    { name = "whitechapel-core" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "gymnasium", specifier = ">=0.28" },
-    { name = "numpy", specifier = ">=1.26" },
-    { name = "pettingzoo", specifier = ">=1.24" },
-    { name = "whitechapel-core", editable = "packages/core" },
-]
-
-[[package]]
-name = "whitechapel-train"
-version = "0.1.0"
-source = { editable = "packages/train" }
-dependencies = [
-    { name = "gymnasium" },
-    { name = "matplotlib" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "scipy" },
-    { name = "sqlalchemy" },
-    { name = "tensorboard" },
-    { name = "tianshou" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform == 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "(extra != 'group-11-whitechapel-cpu' and extra != 'group-11-whitechapel-gpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "torch", version = "2.15.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "(sys_platform != 'darwin' and extra == 'group-11-whitechapel-cpu') or (extra == 'group-11-whitechapel-cpu' and extra == 'group-11-whitechapel-gpu')" },
-    { name = "torch", version = "2.15.0+cu132", source = { registry = "https://download.pytorch.org/whl/cu132" }, marker = "extra == 'group-11-whitechapel-gpu'" },
-    { name = "whitechapel-agents" },
-    { name = "whitechapel-core" },
-    { name = "whitechapel-probes" },
-    { name = "whitechapel-telemetry" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "gymnasium", specifier = ">=0.28" },
-    { name = "matplotlib", specifier = ">=3.8" },
-    { name = "numpy", specifier = ">=1.26" },
-    { name = "scipy", specifier = ">=1.11" },
-    { name = "sqlalchemy", specifier = ">=2.0" },
-    { name = "tensorboard", specifier = ">=2.16" },
-    { name = "tianshou", specifier = ">=2.0" },
-    { name = "torch", specifier = ">=2.2" },
-    { name = "whitechapel-agents", editable = "packages/agents" },
-    { name = "whitechapel-core", editable = "packages/core" },
-    { name = "whitechapel-probes", editable = "packages/probes" },
-    { name = "whitechapel-telemetry", editable = "packages/telemetry" },
 ]
 
 [[package]]
@@ -3521,21 +3521,21 @@ version = "0.1.0"
 source = { editable = "packages/ui" }
 dependencies = [
     { name = "pygame" },
-    { name = "whitechapel-agents" },
-    { name = "whitechapel-core" },
+    { name = "thoth-agents" },
+    { name = "thoth-core" },
+    { name = "thoth-telemetry" },
     { name = "whitechapel-env" },
     { name = "whitechapel-play" },
-    { name = "whitechapel-telemetry" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "pygame", specifier = ">=2.5" },
-    { name = "whitechapel-agents", editable = "packages/agents" },
-    { name = "whitechapel-core", editable = "packages/core" },
+    { name = "thoth-agents", editable = "packages/agents" },
+    { name = "thoth-core", editable = "packages/core" },
+    { name = "thoth-telemetry", editable = "packages/telemetry" },
     { name = "whitechapel-env", editable = "packages/env" },
     { name = "whitechapel-play", editable = "packages/play" },
-    { name = "whitechapel-telemetry", editable = "packages/telemetry" },
 ]
 
 [[package]]

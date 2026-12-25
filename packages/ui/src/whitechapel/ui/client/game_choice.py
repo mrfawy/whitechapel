@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from whitechapel.agents import makePolicy
+from thoth.agents import makePolicy
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.play import Session

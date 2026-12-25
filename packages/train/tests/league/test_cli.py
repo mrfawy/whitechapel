@@ -3,24 +3,24 @@
 import pytest
 
 from packages.train.tests.league.helpers import GAME, networkVsBots, newLeague
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.toy.toy import GAME_OPTION
-from whitechapel.toy.toy_rewards import ToyRewards
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train import paths
-from whitechapel.train.auxiliary_config import AuxiliaryConfig
-from whitechapel.train.curriculum.curriculum import Curriculum
-from whitechapel.train.curriculum.warm_up_side import WarmUpSide
-from whitechapel.train.imitate_config import ImitateConfig
-from whitechapel.train.league import __main__ as cli
-from whitechapel.train.league.league_config import LeagueConfig
-from whitechapel.train.league.league_side import LeagueSide
-from whitechapel.train.league.models import PlayerKind
-from whitechapel.train.league.registry import Registry
-from whitechapel.train.league.standings import standings
-from whitechapel.train.ppo_config import PPOConfig
-from whitechapel.train.side_roles import SideRoles
-from whitechapel.train.testing.league_cli import recordLeagueRuns, recordWarmUps
+from thoth.agents.networks import NetworkSpec
+from thoth.train import paths
+from thoth.train.auxiliary_config import AuxiliaryConfig
+from thoth.train.curriculum.curriculum import Curriculum
+from thoth.train.curriculum.warm_up_side import WarmUpSide
+from thoth.train.imitate_config import ImitateConfig
+from thoth.train.league import __main__ as cli
+from thoth.train.league.league_config import LeagueConfig
+from thoth.train.league.league_side import LeagueSide
+from thoth.train.league.models import PlayerKind
+from thoth.train.league.registry import Registry
+from thoth.train.league.standings import standings
+from thoth.train.ppo_config import PPOConfig
+from thoth.train.side_roles import SideRoles
+from thoth.train.testing.league_cli import recordLeagueRuns, recordWarmUps
+from toychase.toy import GAME_OPTION
+from toychase.toy_rewards import ToyRewards
+from toychase.toy_side import ToySide
 
 
 def main(argv: list[str]) -> None:

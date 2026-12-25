@@ -4,7 +4,7 @@ import logging
 
 import pytest
 
-from whitechapel.train import paths
+from thoth.train import paths
 
 
 @pytest.fixture(autouse=True)
@@ -16,4 +16,4 @@ def tensorBoardInTmp(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def leagueLog(caplog):
     """The league's log lines are in caplog.messages."""
-    caplog.set_level(logging.INFO, logger="whitechapel.train")
+    caplog.set_level(logging.INFO, logger="thoth.train")

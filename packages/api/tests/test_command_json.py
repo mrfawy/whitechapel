@@ -5,8 +5,8 @@ import random
 
 import pytest
 
+from thoth.core.testing.bounded import steps
 from whitechapel.api.command_json import commandAsJson, commandFromJson
-from whitechapel.core.testing.bounded import steps
 from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.play.seating import Seating

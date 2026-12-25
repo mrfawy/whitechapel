@@ -7,9 +7,9 @@ import pytest
 import torch
 from torch_geometric.nn import GATv2Conv
 
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec, batch
-from whitechapel.agents.networks.gnn import (
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.networks import NetworkSpec, batch
+from thoth.agents.networks.gnn import (
     AttentionLayer,
     GraphActor,
     GraphCritic,
@@ -18,15 +18,15 @@ from whitechapel.agents.networks.gnn import (
     edges,
     neighbourMean,
 )
-from whitechapel.agents.networks.gnn.graph_shape import GraphShape
-from whitechapel.core.graph_head import GraphHead
-from whitechapel.core.graph_spec import GraphSpec
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_board import LINKS, NODES
-from whitechapel.toy.toy_env import FEATURES, ToyEnv
-from whitechapel.toy.toy_graph import graphSpec
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.toy.turns import observeTurn
+from thoth.agents.networks.gnn.graph_shape import GraphShape
+from thoth.core.graph_head import GraphHead
+from thoth.core.graph_spec import GraphSpec
+from toychase.toy import GAME
+from toychase.toy_board import LINKS, NODES
+from toychase.toy_env import FEATURES, ToyEnv
+from toychase.toy_graph import graphSpec
+from toychase.toy_side import ToySide
+from toychase.turns import observeTurn
 
 
 def board() -> torch.Tensor:

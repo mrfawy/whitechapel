@@ -2,9 +2,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from typing import Any
 
-from whitechapel.core.reward_fields import rewardsWith
-from whitechapel.core.reward_options import SHAPER
-from whitechapel.core.side import Side as AnySide
+from thoth.core.reward_fields import rewardsWith
+from thoth.core.reward_options import SHAPER
+from thoth.core.side import Side as AnySide
 from whitechapel.env.components.track.nights import LAST_NIGHT
 from whitechapel.env.rl.shaping.shaper_registry import SHAPERS
 from whitechapel.env.rl.shared_reward_options import SharedRewardOptions

@@ -3,10 +3,10 @@
 import random
 
 from packages.telemetry.tests.toy_games import PLAYERS, plainEnv, play, recorder
-from whitechapel.core.observation_keys import EPISODE_END
-from whitechapel.telemetry.decision_row import DecisionRow
-from whitechapel.telemetry.game_row import GameRow
-from whitechapel.toy.toy_side import ToySide
+from thoth.core.observation_keys import EPISODE_END
+from thoth.telemetry.decision_row import DecisionRow
+from thoth.telemetry.game_row import GameRow
+from toychase.toy_side import ToySide
 
 
 def test_a_finished_game_is_a_row_of_its_seed_players_and_winner_and_a_row_per_move():

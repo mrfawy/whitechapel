@@ -3,8 +3,8 @@
 
 import pytest
 
-from whitechapel.train.estimate import NOISE_Z, Estimate
-from whitechapel.train.win_record import WinRecord
+from thoth.train.estimate import NOISE_Z, Estimate
+from thoth.train.win_record import WinRecord
 
 
 def test_a_win_record_is_a_rate_with_its_binomial_variance():

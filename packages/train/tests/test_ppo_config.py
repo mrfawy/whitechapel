@@ -2,7 +2,7 @@
 
 import pytest
 
-from whitechapel.train.ppo_config import PPOConfig
+from thoth.train.ppo_config import PPOConfig
 
 
 def test_the_buffer_holds_what_an_update_collects():

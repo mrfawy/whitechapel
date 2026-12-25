@@ -1,12 +1,12 @@
 """This package's probes, found by name through its entry point
 (telemetry/probe_registry.py), each knowing its name and its question."""
 
-from whitechapel.probes.agreement import Agreement
-from whitechapel.probes.critic import Critic
-from whitechapel.probes.kinds import Kinds
-from whitechapel.probes.moved import Moved
-from whitechapel.probes.rewards import Rewards
-from whitechapel.telemetry.probe_registry import PROBES
+from thoth.probes.agreement import Agreement
+from thoth.probes.critic import Critic
+from thoth.probes.kinds import Kinds
+from thoth.probes.moved import Moved
+from thoth.probes.rewards import Rewards
+from thoth.telemetry.probe_registry import PROBES
 
 FIRST = {"kinds": Kinds, "moved": Moved, "agreement": Agreement, "rewards": Rewards, "critic": Critic}
 

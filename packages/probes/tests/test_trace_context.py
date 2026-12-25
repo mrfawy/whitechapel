@@ -6,12 +6,12 @@ from dataclasses import replace
 import pytest
 
 from packages.probes.tests.toy_traces import BOTS, network, recorded
-from whitechapel.agents.trained_policy import TrainedPolicy
-from whitechapel.probes.trace_context import TraceContext
-from whitechapel.telemetry.trace import Trace
-from whitechapel.telemetry.trace_positions import positions
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_side import ToySide
+from thoth.agents.trained_policy import TrainedPolicy
+from thoth.probes.trace_context import TraceContext
+from thoth.telemetry.trace import Trace
+from thoth.telemetry.trace_positions import positions
+from toychase.toy import GAME
+from toychase.toy_side import ToySide
 
 
 def test_a_player_is_a_bot_or_a_network_made_once_per_side_and_spec(tmp_path):

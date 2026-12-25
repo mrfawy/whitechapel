@@ -1,4 +1,4 @@
-# whitechapel-agents
+# thoth-agents
 
 The trained players: the networks, their checkpoints, and a checkpoint as a policy. It knows no game, only `core`'s protocols.
 

@@ -5,8 +5,8 @@ description = "Letters from Whitechapel: the rules engine, the board, the belief
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "whitechapel-core",
-    "whitechapel-telemetry",
+    "thoth-core",
+    "thoth-telemetry",
     "gymnasium>=0.28",
     "networkx>=3.2",
     "numpy>=1.26",
@@ -16,17 +16,17 @@ dependencies = [
 
 # the game, by the name the commands' configs give it (core/game_registry.py)
 # the modules whose import registers the game, its scripted policies and its reward shapers (core/registry.py)
-[project.entry-points."whitechapel.games"]
+[project.entry-points."thoth.games"]
 whitechapel = "whitechapel.env.rl.whitechapel_game"
 
-[project.entry-points."whitechapel.policies"]
+[project.entry-points."thoth.policies"]
 whitechapel = "whitechapel.env.rl.policies"
 
 [project.entry-points."whitechapel.shapers"]
 whitechapel = "whitechapel.env.rl.shaping"
 
 # the module whose import registers Whitechapel's own probes, jack-spot and shaper-moves (telemetry/probe_registry.py)
-[project.entry-points."whitechapel.probes"]
+[project.entry-points."thoth.probes"]
 whitechapel = "whitechapel.env.rl.probes"
 
 [build-system]
@@ -37,5 +37,5 @@ build-backend = "uv_build"
 module-name = "whitechapel.env"
 
 [tool.uv.sources]
-whitechapel-core = { workspace = true }
-whitechapel-telemetry = { workspace = true }
+thoth-core = { workspace = true }
+thoth-telemetry = { workspace = true }

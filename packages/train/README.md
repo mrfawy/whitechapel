@@ -1,4 +1,4 @@
-# whitechapel-train
+# thoth-train
 
 The trainer for any game that implements `core`'s `Game`: one run at a time by PPO or imitation, and the selectors built on it.
 

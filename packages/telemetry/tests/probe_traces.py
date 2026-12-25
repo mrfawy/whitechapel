@@ -3,9 +3,9 @@
 import random
 
 from packages.telemetry.tests.toy_games import play, recorder
-from whitechapel.telemetry.testing.bot_context import BotContext
-from whitechapel.telemetry.trace import Trace
-from whitechapel.toy.toy import GAME
+from thoth.telemetry.testing.bot_context import BotContext
+from thoth.telemetry.trace import Trace
+from toychase.toy import GAME
 
 SEEDS = (5, None, 12, None)
 

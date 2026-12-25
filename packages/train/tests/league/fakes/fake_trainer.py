@@ -3,11 +3,11 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from types import SimpleNamespace
 
-from whitechapel.agents.paths import checkpointPath
-from whitechapel.core.side import Side
-from whitechapel.train.league.league_train_request import LeagueTrainRequest
-from whitechapel.train.league.models import Role
-from whitechapel.train.train_result import TrainResult
+from thoth.agents.paths import checkpointPath
+from thoth.core.side import Side
+from thoth.train.league.league_train_request import LeagueTrainRequest
+from thoth.train.league.models import Role
+from thoth.train.train_result import TrainResult
 
 
 class FakeTrainer:

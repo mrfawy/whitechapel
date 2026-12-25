@@ -6,7 +6,7 @@ from pymitter import EventEmitter
 
 from packages.env.tests.components.track.fake_move_context import FakeMoveContext
 from packages.env.tests.jack_moves import headHome
-from whitechapel.core.testing.present import present
+from thoth.core.testing.present import present
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
@@ -188,7 +188,7 @@ def play_games(n, seed):
         turns = []
         while g.end() is None:
             actor = activeActor(trackingFacade)
-            commands = g.fsm.getAvailableCommands(actor)  # a pure query (S1)
+            commands = g.fsm.getAvailableCommands(actor)  # a pure query
             if actor.actorType == ActorType.jack:
                 b = trackingFacade.belief.locationBelief()
                 turns.append((b[present(trackingFacade.jackLocation()).idx], b.sum()))
@@ -200,7 +200,8 @@ def play_games(n, seed):
 
 
 def test_true_location_and_hideout_never_ruled_out():
-    """The invariant from doc/rl-review.md B4: the truth always keeps probability > 0."""
+    """The truth always keeps probability > 0: a belief that ruled it out would mislead the
+    police for the rest of the night."""
     nights = 0
     for turns, nightEnds in play_games(6, seed=1):
         for pTrue, total in turns:

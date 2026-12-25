@@ -1,4 +1,4 @@
-"""The pygame client (doc/rl-review.md R12).
+"""The pygame client.
 
     make play                      # the game packages/ui/config/play.toml describes
     make play ARGS="--seed 3"      # a flag for this game only, over the file's
@@ -11,13 +11,13 @@ or step one move at a time. The console traces Jack's decisions and the result.
 police: you play the police at a physical board and enter what Jack does there;
 the police policy (optional) suggests your moves. jack: you play Jack and enter
 what the police do; the Jack policy (optional) suggests your moves.
-replay: --replay <trace> --game <n> watches game n of a trace (doc/telemetry.md)
+replay: --replay <trace> --game <n> watches game n of a trace
 again as it was played: its seed, and each side's recorded moves; then as
 watch (pause, step, undo and redo, the belief). The trace is its base path
 (.../traces/eval-49152) or either of its files; `uv run traces <trace>` lists
 its games. --mode, --jack, --police, --seed and --single-night are the trace's.
 record: every game played or watched is written as a trace when it ends
-(training/play/traces/<YYYYMMDD-HHMMSS>, doc/telemetry.md), unless --no-record;
+(training/play/traces/<YYYYMMDD-HHMMSS>), unless --no-record;
 a game with a mirrored seat isn't (the engine doesn't play it as the env), nor
 a replay. `uv run traces training/play/traces` lists them; --replay watches one.
 """
@@ -26,8 +26,8 @@ import argparse
 import logging
 from pathlib import Path
 
-from whitechapel.agents import paths
-from whitechapel.core.config_arguments import parseWithConfig
+from thoth.agents import paths
+from thoth.core.config_arguments import parseWithConfig
 from whitechapel.ui.client.client import Client
 from whitechapel.ui.client.client_mode import ClientMode
 from whitechapel.ui.client.game_choice import GameChoice

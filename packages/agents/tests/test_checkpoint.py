@@ -4,12 +4,12 @@ and the older files that still load."""
 import pytest
 import torch
 
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_env import ToyEnv
-from whitechapel.toy.toy_graph import graphSpec
-from whitechapel.toy.toy_side import ToySide
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.networks import NetworkSpec
+from toychase.toy import GAME
+from toychase.toy_env import ToyEnv
+from toychase.toy_graph import graphSpec
+from toychase.toy_side import ToySide
 
 
 def test_a_checkpoint_without_its_network_shape_fails_to_load(tmp_path):

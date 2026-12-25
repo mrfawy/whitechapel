@@ -1,4 +1,4 @@
-"""The pygame client (doc/rl-review.md R12), driven like a person would: clicks on
+"""The pygame client, driven like a person would: clicks on
 highlighted board locations and on panel buttons, under a headless display."""
 
 import re
@@ -7,9 +7,9 @@ import warnings
 import pygame
 import pytest
 
-from whitechapel.agents import makePolicy
-from whitechapel.core.testing.bounded import steps
-from whitechapel.core.testing.present import present
+from thoth.agents import makePolicy
+from thoth.core.testing.bounded import steps
+from thoth.core.testing.present import present
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.graph.jack_location import JackLocation

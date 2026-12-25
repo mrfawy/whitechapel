@@ -27,6 +27,6 @@ class MoveTracker:
     def onMoveAdvanced(self, ev: MoveAdvanced):
         # Jack's pawn moves one space right (move_track.py). Once square 15 is used,
         # Jack is out of moves; whether that loses depends on him declaring escape,
-        # so EscapeTheNight decides (rulebook p. 18, doc/rl-review.md G5, G6).
+        # so EscapeTheNight decides (rulebook p. 18).
         self.currentMove += 1
         log.debug("move track: %d, %d moves left", self.currentMove, self.getMovesLeft())

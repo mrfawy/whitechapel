@@ -38,7 +38,7 @@ class JackSelectedHideout(Event):
 
 @dataclass(frozen=True)
 class JackArrivedHideout(Event):
-    """Jack declared his escape on his hideout; the night ends (G6). Public."""
+    """Jack declared his escape on his hideout; the night ends (rulebook pp. 16, 18). Public."""
 
     id: ClassVar[str] = "jack.hideout.arrived"
 

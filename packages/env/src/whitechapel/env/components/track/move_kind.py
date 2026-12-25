@@ -2,7 +2,7 @@ from enum import Enum
 
 
 class MoveKind(str, Enum):
-    """How Jack moved. Public: the police see the token on the move track (G4)."""
+    """How Jack moved. Public: the police see the token on the move track (rulebook pp. 14, 19-21)."""
 
     normal = "normal"
     alley = "alley"

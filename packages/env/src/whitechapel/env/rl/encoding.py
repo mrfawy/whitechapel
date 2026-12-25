@@ -1,4 +1,4 @@
-"""Actions and observations of the RL env (doc/rl-review.md R2), by side: the
+"""Actions and observations of the RL env, by side: the
 one place a side is looked up.
 
 Actions point at board nodes; everything illegal is masked out.
@@ -10,9 +10,9 @@ with S spots (195) and C crossings (234), indexed by `JackLocation.idx` and
 
 Observations are per-node feature tables plus global features, ready for a plain
 network (flatten) or a graph network (one row per node), each side's its own
-(rl/observations/): Jack sees only what a Jack player sees (B8); the police see
+(rl/observations/): Jack sees only what a Jack player sees; the police see
 the public information and their belief, and `privileged` holds the hidden truth
-for the police *critic* only (R5). Never feed it to the actor.
+for the police *critic* only. Never feed it to the actor.
 
 The action order, the column order and both privileged orders (agents/networks:
 `flatten` sorts the privileged keys, `nodeInputs` takes them in PRIVILEGED_FIELDS'
@@ -24,7 +24,7 @@ from collections.abc import Collection
 import numpy as np
 from gymnasium import spaces
 
-from whitechapel.core.observation_keys import ACTION_MASK, OBSERVATION
+from thoth.core.observation_keys import ACTION_MASK, OBSERVATION
 from whitechapel.env.commands.command import Command
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.engine import Engine

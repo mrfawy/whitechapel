@@ -16,16 +16,16 @@ from pathlib import Path
 
 import numpy as np
 
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec, batch
-from whitechapel.toy.toy_env import ToyEnv
-from whitechapel.toy.toy_game import ToyGame
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.env_settings import EnvSettings
-from whitechapel.train.envs import vectorEnv
-from whitechapel.train.policy_mix import PolicyMix
-from whitechapel.train.single_agent_env import SingleAgentEnv
-from whitechapel.train.weighted_opponent import WeightedOpponent
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.networks import NetworkSpec, batch
+from thoth.train.env_settings import EnvSettings
+from thoth.train.envs import vectorEnv
+from thoth.train.policy_mix import PolicyMix
+from thoth.train.single_agent_env import SingleAgentEnv
+from thoth.train.weighted_opponent import WeightedOpponent
+from toychase.toy_env import ToyEnv
+from toychase.toy_game import ToyGame
+from toychase.toy_side import ToySide
 
 
 def main(checkpoint: Path):

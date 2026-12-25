@@ -1,10 +1,10 @@
 import functools
 
-from whitechapel import agents
-from whitechapel.core.policy import Policy
-from whitechapel.core.side import Side
-from whitechapel.toy.toy import GAME
-from whitechapel.train.policy_maker import PolicyMaker
+from thoth import agents
+from thoth.core.policy import Policy
+from thoth.core.side import Side
+from thoth.train.policy_maker import PolicyMaker
+from toychase.toy import GAME
 
 
 class CachedPolicies:

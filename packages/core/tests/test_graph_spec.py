@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from whitechapel.core.auxiliary_target import AuxiliaryTarget
-from whitechapel.core.graph_head import GraphHead
-from whitechapel.core.graph_spec import GraphSpec
-from whitechapel.core.node_type import NodeType
+from thoth.core.auxiliary_target import AuxiliaryTarget
+from thoth.core.graph_head import GraphHead
+from thoth.core.graph_spec import GraphSpec
+from thoth.core.node_type import NodeType
 
 NODES = (NodeType("spot", "spots"), NodeType("crossing", "crossings"))
 LINKS = (np.array([[0, 1], [1, 2]]),)

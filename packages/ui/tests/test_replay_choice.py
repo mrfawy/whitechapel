@@ -8,16 +8,16 @@ from pathlib import Path
 import pygame
 import pytest
 
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.testing.bounded import steps
-from whitechapel.core.testing.present import present
+from thoth.core.policy_registry import POLICIES
+from thoth.core.testing.bounded import steps
+from thoth.core.testing.present import present
+from thoth.telemetry.recorded_policy import RecordedPolicy
+from thoth.telemetry.recorder import Recorder
+from thoth.telemetry.trace import Trace
+from thoth.telemetry.trace_files import gamesFile, writeTrace
 from whitechapel.env.rl.env import MAX_STEPS
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
-from whitechapel.telemetry.recorded_policy import RecordedPolicy
-from whitechapel.telemetry.recorder import Recorder
-from whitechapel.telemetry.trace import Trace
-from whitechapel.telemetry.trace_files import gamesFile, writeTrace
 from whitechapel.ui.client.__main__ import chosen, parseArgs
 from whitechapel.ui.client.client import Client
 from whitechapel.ui.client.key_bindings import KeyBindings

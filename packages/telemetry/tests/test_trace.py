@@ -2,10 +2,10 @@
 
 import pytest
 
-from whitechapel.telemetry.decision_row import DecisionRow
-from whitechapel.telemetry.game_row import GameRow
-from whitechapel.telemetry.trace import Trace
-from whitechapel.toy.toy import GAME
+from thoth.telemetry.decision_row import DecisionRow
+from thoth.telemetry.game_row import GameRow
+from thoth.telemetry.trace import Trace
+from toychase.toy import GAME
 
 
 def oneGame(name: str, seeds: list[int]) -> Trace:

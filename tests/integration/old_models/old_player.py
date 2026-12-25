@@ -4,8 +4,8 @@ from sqlalchemy import ForeignKey, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from tests.integration.old_models.old_base import OldBase
+from thoth.train.league.models import PlayerKind, Role
 from whitechapel.env.rl.side import Side
-from whitechapel.train.league.models import PlayerKind, Role
 
 
 class OldPlayer(OldBase):

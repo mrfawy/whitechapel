@@ -1,10 +1,10 @@
 """Finished games counted (train/tally.py): a match's result and a training run's evaluation."""
 
-from whitechapel.core.episode_end import EpisodeEnd
-from whitechapel.core.metrics import WIN
-from whitechapel.toy.toy_game import CATCH
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.tally import Tally
+from thoth.core.episode_end import EpisodeEnd
+from thoth.core.metrics import WIN
+from thoth.train.tally import Tally
+from toychase.toy_game import CATCH
+from toychase.toy_side import ToySide
 
 
 def test_a_tally_counts_games_wins_by_side_and_the_games_own_metrics():

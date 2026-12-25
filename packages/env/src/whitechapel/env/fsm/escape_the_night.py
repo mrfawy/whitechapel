@@ -40,7 +40,7 @@ class EscapeTheNight(NightPhase):
         from the start. Modelled as two consecutive decisions.
     After a normal move onto his hideout, Jack decides at once: declare his escape
     (the night ends) or stay silent (his turn ends; the police don't learn
-    anything). A special move onto the hideout can't be declared (G6). Running out
+    anything). A special move onto the hideout can't be declared (rulebook pp. 16, 18). Running out
     of moves without declaring loses, right after the last move (p. 18).
 
     A reported Jack's turn is ReportedEscapeTheNight's.
@@ -81,7 +81,7 @@ class EscapeTheNight(NightPhase):
         return TurnPhase.jackCoach if self.coachStart is not None else TurnPhase.jackMoves
 
     def getAvailableCommands(self, actor: Actor) -> list[Command]:
-        """Jack's legal moves. A pure query: never changes the game (S1)."""
+        """Jack's legal moves. A pure query: never changes the game."""
         if actor != self.trackingFacade.activeActor():
             return []
         if self.declarePending:

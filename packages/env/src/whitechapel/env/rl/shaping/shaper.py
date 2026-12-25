@@ -4,7 +4,7 @@ from whitechapel.env.engine import Engine
 
 
 class Shaper(ABC):
-    """One shaping formula for one side (doc/rl-review.md R5): its potential
+    """One shaping formula for one side: its potential
     phi(game) is `scaleFactor() * formula(game)`. The env turns potentials into
     rewards, F = phi(next decision) - phi(this decision), and over every night
     the shaping adds up to zero (core/turn_based_env.py), so it speeds up

@@ -7,10 +7,10 @@ from pathlib import Path
 import pytest
 
 from packages.telemetry.tests.toy_games import play, recorder
-from whitechapel.telemetry.game_row import GameRow
-from whitechapel.telemetry.trace import Trace
-from whitechapel.telemetry.trace_files import decisionsFile, gamesFile, writeTrace
-from whitechapel.telemetry.traces import main
+from thoth.telemetry.game_row import GameRow
+from thoth.telemetry.trace import Trace
+from thoth.telemetry.trace_files import decisionsFile, gamesFile, writeTrace
+from thoth.telemetry.traces import main
 
 SEEDS = (1, None, None, 7)  # the games of each trace: two seeds given, two drawn by the env
 
@@ -35,7 +35,7 @@ def test_without_arguments_it_says_what_a_trace_is_and_how_to_use_it(capsys):
     text = "\n".join(output(capsys))
     assert text.startswith("usage: traces")
     assert "numbered from 0, in the order they finished" in text
-    assert "make replay TRACE=<trace> GAME=<n>" in text and "--replay <trace> --game <n>" in text
+    assert "whitechapel.ui" not in text  # the framework names no game's viewer
 
 
 def test_a_folder_is_a_line_per_trace_below_it_sorted_by_path(tmp_path, capsys):
@@ -101,10 +101,11 @@ def test_a_game_is_its_row_its_decisions_and_how_to_watch_it(tmp_path, capsys):
     assert [line.split() for line in lines[header + 1 : header + 1 + len(decisions)]] == [
         [str(d.step), d.side, str(d.action)] for d in decisions
     ]
-    assert lines[-2:] == [
-        f"Watch it on the board: make replay TRACE={base} GAME=3",
-        f"  or: uv run python -m whitechapel.ui.client --replay {base} --game 3",
-    ]
+    assert lines[-1].split() == [
+        str(decisions[-1].step),
+        decisions[-1].side,
+        str(decisions[-1].action),
+    ]  # nothing after
 
 
 def test_large_counts_have_thousands_separators(tmp_path, capsys):

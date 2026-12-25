@@ -7,8 +7,8 @@ from enum import Enum
 
 import pytest
 
-from whitechapel.core.config_options import addOptions, optionFields, optionsOf
-from whitechapel.core.option import option
+from thoth.core.config_options import addOptions, optionFields, optionsOf
+from thoth.core.option import option
 
 
 @dataclass(frozen=True)

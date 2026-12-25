@@ -5,8 +5,8 @@ refused, anywhere in it, as the file loads."""
 import pytest
 
 from packages.telemetry.tests.fakes import DecisionsOptions, fakeProbes
-from whitechapel.telemetry.no_options import NoOptions
-from whitechapel.telemetry.probes_section import probesFrom, probesOf
+from thoth.telemetry.no_options import NoOptions
+from thoth.telemetry.probes_section import probesFrom, probesOf
 
 
 def test_the_active_probes_come_in_order_with_their_tables_settings():

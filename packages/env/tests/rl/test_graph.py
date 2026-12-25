@@ -1,10 +1,10 @@
-"""Whitechapel's observations as graphs (env/rl/graph.py, doc/rl-review.md R3): the
+"""Whitechapel's observations as graphs (env/rl/graph.py): the
 nodes, the kinds of link and the actions scored where they point."""
 
 import numpy as np
 from gymnasium import spaces
 
-from whitechapel.core.observation_keys import OBSERVATION, PRIVILEGED
+from thoth.core.observation_keys import OBSERVATION, PRIVILEGED
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.rl.actions.jack_actions import JACK_MOVE_KINDS
 from whitechapel.env.rl.env import WhitechapelEnv

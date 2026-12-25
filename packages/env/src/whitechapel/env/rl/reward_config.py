@@ -2,9 +2,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from typing import Any
 
-from whitechapel.core.reward_fields import rewardsWith
-from whitechapel.core.reward_options import SHAPER
-from whitechapel.core.side import Side as AnySide
+from thoth.core.reward_fields import rewardsWith
+from thoth.core.reward_options import SHAPER
+from thoth.core.side import Side as AnySide
 from whitechapel.env.components.track.nights import LAST_NIGHT
 from whitechapel.env.rl.shaping.shaper_registry import SHAPERS
 from whitechapel.env.rl.shared_reward_options import SharedRewardOptions
@@ -19,7 +19,7 @@ SIDE_FIELDS = {
 
 @dataclass(frozen=True)
 class RewardConfig:
-    """The rewards (doc/rl-review.md R5): the outcomes, each side's shaper by
+    """The rewards: the outcomes, each side's shaper by
     name (env/rl/shaping/, registered by side) and the discounts. A run sets
     them by keys (`forSide`): the whole game's (shared_reward_options.py) and
     its side's (side_reward_options.py), whose defaults are these.
@@ -30,8 +30,8 @@ class RewardConfig:
     (every night but the last) are worth less than the outcome: checked here."""
 
     outcome: float = 1.0  # +- this to the winner and the loser at the end
-    # the game is played night by night: each night Jack gets home is an outcome of its own
-    # (doc/stalled-learning.md), + to Jack and - to the police; the last night's is the game's outcome
+    # the game is played night by night: each night Jack gets home is an outcome of its own,
+    # + to Jack and - to the police; the last night's is the game's outcome
     nightOutcome: float = 0.25
     jackShaper: str = "home"  # Jack's reward shaper, by name (none: no shaping)
     policeShaper: str = "pursuit"  # the police's

@@ -3,9 +3,9 @@ tests play them."""
 
 from collections.abc import Callable
 
-from whitechapel.core.observation_keys import EPISODE_END
-from whitechapel.core.play_episode import playEpisode
-from whitechapel.core.policy import Policy
+from thoth.core.observation_keys import EPISODE_END
+from thoth.core.play_episode import playEpisode
+from thoth.core.policy import Policy
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.played_game import PlayedGame
 from whitechapel.env.rl.side import Side

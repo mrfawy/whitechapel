@@ -9,13 +9,13 @@ from packages.train.tests.league.helpers import (
     saveCheckpoint,
     standingsRows,
 )
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train import paths
-from whitechapel.train.league.match_result import MatchResult
-from whitechapel.train.league.meta_game import MetaGame
-from whitechapel.train.league.models import PlayerKind
-from whitechapel.train.league.registry import Registry
-from whitechapel.train.league.standings import standings
+from thoth.train import paths
+from thoth.train.league.match_result import MatchResult
+from thoth.train.league.meta_game import MetaGame
+from thoth.train.league.models import PlayerKind
+from thoth.train.league.registry import Registry
+from thoth.train.league.standings import standings
+from toychase.toy_side import ToySide
 
 
 def test_standings_list_each_side_best_first_with_worst_case_role_and_path(tmp_path):

@@ -13,13 +13,13 @@ from packages.train.tests.league.helpers import (
     saveCheckpoint,
     weightsNow,
 )
-from whitechapel.agents import makePolicy
-from whitechapel.agents.paths import portable
-from whitechapel.core.testing.present import present
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league.models import Milestone, PlayerKind
-from whitechapel.train.matches import matches
-from whitechapel.train.side_roles import SideRoles
+from thoth.agents import makePolicy
+from thoth.agents.paths import portable
+from thoth.core.testing.present import present
+from thoth.train.league.models import Milestone, PlayerKind
+from thoth.train.matches import matches
+from thoth.train.side_roles import SideRoles
+from toychase.toy_side import ToySide
 
 
 def test_bootstrap_adds_each_sides_pool_and_only_it(tmp_path):

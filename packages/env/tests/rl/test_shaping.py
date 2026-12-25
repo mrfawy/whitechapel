@@ -1,13 +1,13 @@
-"""Reward shaping (doc/rl-review.md R5): the terms, the shapers made of them, and the env using them."""
+"""Reward shaping: the terms, the shapers made of them, and the env using them."""
 
 import random
 
 import numpy as np
 import pytest
 
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.testing.bounded import steps
-from whitechapel.core.testing.present import present
+from thoth.core.policy_registry import POLICIES
+from thoth.core.testing.bounded import steps
+from thoth.core.testing.present import present
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
@@ -201,7 +201,7 @@ def test_no_shaping_pays_nothing():
     assert len(paid) > 50 and not any(paid)
 
 
-def test_a_single_police_shaper_adds_up_to_zero_over_a_game(graphFacade):  # R5
+def test_a_single_police_shaper_adds_up_to_zero_over_a_game(graphFacade):
     env = WhitechapelEnv(rewardConfig=RewardConfig(nightOutcome=0, policeShaper="formation"))
     total = playRandomly(env, seed=7)
     assert abs(total[Side.police]) == pytest.approx(1.0, abs=1e-9)  # the outcome alone
@@ -209,7 +209,7 @@ def test_a_single_police_shaper_adds_up_to_zero_over_a_game(graphFacade):  # R5
 
 
 def test_a_game_totals_its_outcome_and_nights_for_each_side_and_the_loser_always_negative():
-    # R5: shaping only moves reward earlier, over every night it adds up to zero, so a game totals its outcome and
+    # shaping only moves reward earlier, over every night it adds up to zero, so a game totals its outcome and
     # the nights Jack got home before the last (+ to Jack, - to the police), and the loser's total is negative
     config = RewardConfig()
     winners = set()

@@ -5,10 +5,10 @@ import random
 import numpy as np
 import pytest
 
-from whitechapel.core.observation_keys import EPISODE_END
-from whitechapel.core.policy import Policy as AnyPolicy
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.scripted_policy import ScriptedPolicy
+from thoth.core.observation_keys import EPISODE_END
+from thoth.core.policy import Policy as AnyPolicy
+from thoth.core.policy_registry import POLICIES
+from thoth.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.rl.env import WhitechapelEnv
@@ -108,7 +108,7 @@ def beliefLogScore(wanderMix, games=30):
 
 @pytest.mark.slow
 def test_belief_follows_a_wandering_jack():
-    # B4: a Jack who hides where he's going (wanders, then heads home late) must
+    # a Jack who hides where he's going (wanders, then heads home late) must
     # keep real probability on his true spot. A move model that assumes he always
     # heads home (wanderMix=0) scores clearly worse here.
     assert beliefLogScore(0.3) > beliefLogScore(0.0) + 0.15

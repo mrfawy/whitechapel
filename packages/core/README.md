@@ -1,4 +1,4 @@
-# whitechapel-core
+# thoth-core
 
 What the games, the networks and the trainer share, with no game and no torch in it.
 

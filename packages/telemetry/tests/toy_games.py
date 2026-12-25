@@ -7,14 +7,14 @@ from typing import Any
 import numpy as np
 from pettingzoo import AECEnv
 
-from whitechapel.core.policy import Policy
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.testing.bounded import steps
-from whitechapel.core.turn_based_env import TurnBasedEnv
-from whitechapel.telemetry.recorder import Recorder
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_rewards import HOME, PURSUIT, ToyRewards
-from whitechapel.toy.toy_side import ToySide
+from thoth.core.policy import Policy
+from thoth.core.policy_registry import POLICIES
+from thoth.core.testing.bounded import steps
+from thoth.core.turn_based_env import TurnBasedEnv
+from thoth.telemetry.recorder import Recorder
+from toychase.toy import GAME
+from toychase.toy_rewards import HOME, PURSUIT, ToyRewards
+from toychase.toy_side import ToySide
 
 PLAYERS = {"runner": "random", "chaser": "greedy"}  # the players' specs, as a trace names them
 SHAPED = ToyRewards(runnerShaper=HOME, chaserShaper=PURSUIT)  # rewards with shaping, so that positions pay

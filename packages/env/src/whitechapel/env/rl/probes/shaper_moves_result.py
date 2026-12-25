@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
-from whitechapel.telemetry.probe_result import ProbeResult
-from whitechapel.telemetry.text_table import count
+from thoth.telemetry.probe_result import ProbeResult
+from thoth.telemetry.text_table import count
 
 
 @dataclass(frozen=True)

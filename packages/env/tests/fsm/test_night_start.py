@@ -4,7 +4,7 @@
 import pytest
 
 from packages.env.tests.jack_moves import headHome
-from whitechapel.core.testing.bounded import steps
+from thoth.core.testing.bounded import steps
 from whitechapel.env.components.track.nights import NIGHTS
 from whitechapel.env.engine import Engine
 from whitechapel.env.events.jack_events import JackSelectedHideout

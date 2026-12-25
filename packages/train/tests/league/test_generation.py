@@ -1,5 +1,5 @@
 """A generation: the mains, the main exploiters, the league exploiters, their
-runs, verdicts and snapshots (League.generation, doc/rl-review.md R6.3)."""
+runs, verdicts and snapshots (League.generation)."""
 
 from dataclasses import replace
 from typing import Any
@@ -30,20 +30,20 @@ from packages.train.tests.league.helpers import (
     solveNow,
     weightsNow,
 )
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.paths import checkpointPath, portable
-from whitechapel.core.testing.present import present
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.auxiliary_config import AuxiliaryConfig
-from whitechapel.train.league import match_seeds
-from whitechapel.train.league.meta_game import MetaGame
-from whitechapel.train.league.mixes import MIN_WEIGHT, mainMix, verificationWeights
-from whitechapel.train.league.models import PlayerKind, Role
-from whitechapel.train.league.progress import pool, strengthPoints
-from whitechapel.train.league.registry import Registry
-from whitechapel.train.objective import Objective
-from whitechapel.train.ppo_config import PPOConfig
-from whitechapel.train.ppo_schedule import PPOSchedule
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.paths import checkpointPath, portable
+from thoth.core.testing.present import present
+from thoth.train.auxiliary_config import AuxiliaryConfig
+from thoth.train.league import match_seeds
+from thoth.train.league.meta_game import MetaGame
+from thoth.train.league.mixes import MIN_WEIGHT, mainMix, verificationWeights
+from thoth.train.league.models import PlayerKind, Role
+from thoth.train.league.progress import pool, strengthPoints
+from thoth.train.league.registry import Registry
+from thoth.train.objective import Objective
+from thoth.train.ppo_config import PPOConfig
+from thoth.train.ppo_schedule import PPOSchedule
+from toychase.toy_side import ToySide
 
 ROLES_IN_ORDER = [Role.main, Role.exploiter, Role.leagueExploiter]
 

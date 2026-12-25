@@ -10,36 +10,36 @@ import pytest
 import torch
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
-from whitechapel import agents
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.core.metrics import WIN, rateKey
-from whitechapel.core.policy import Policy
-from whitechapel.core.testing.present import present
-from whitechapel.telemetry.trace_files import readTrace
-from whitechapel.toy.toy import GAME, GAME_OPTION
-from whitechapel.toy.toy_game import CATCH
-from whitechapel.toy.toy_rewards import ToyRewards
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train import paths, train
-from whitechapel.train.auxiliary_config import AuxiliaryConfig
-from whitechapel.train.evaluation_log import EvaluationLog
-from whitechapel.train.evaluation_matches import EvaluationMatches, chunks, evaluationSeed, gameShares
-from whitechapel.train.imitate_config import ImitateConfig
-from whitechapel.train.matches import matches
-from whitechapel.train.matches.match_job import MatchJob
-from whitechapel.train.objective import Objective
-from whitechapel.train.patience import Patience
-from whitechapel.train.ppo_config import PPOConfig
-from whitechapel.train.ppo_schedule import PPOSchedule
-from whitechapel.train.run_name import runName
-from whitechapel.train.start_checkpoint import startCheckpoint
-from whitechapel.train.tally import Tally
-from whitechapel.train.train import parseArgs
-from whitechapel.train.train_config import TrainConfig
-from whitechapel.train.train_request import TrainRequest
-from whitechapel.train.weighted_opponent import WeightedOpponent
-from whitechapel.train.win_record import WinRecord
+from thoth import agents
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.networks import NetworkSpec
+from thoth.core.metrics import WIN, rateKey
+from thoth.core.policy import Policy
+from thoth.core.testing.present import present
+from thoth.telemetry.trace_files import readTrace
+from thoth.train import paths, train
+from thoth.train.auxiliary_config import AuxiliaryConfig
+from thoth.train.evaluation_log import EvaluationLog
+from thoth.train.evaluation_matches import EvaluationMatches, chunks, evaluationSeed, gameShares
+from thoth.train.imitate_config import ImitateConfig
+from thoth.train.matches import matches
+from thoth.train.matches.match_job import MatchJob
+from thoth.train.objective import Objective
+from thoth.train.patience import Patience
+from thoth.train.ppo_config import PPOConfig
+from thoth.train.ppo_schedule import PPOSchedule
+from thoth.train.run_name import runName
+from thoth.train.start_checkpoint import startCheckpoint
+from thoth.train.tally import Tally
+from thoth.train.train import parseArgs
+from thoth.train.train_config import TrainConfig
+from thoth.train.train_request import TrainRequest
+from thoth.train.weighted_opponent import WeightedOpponent
+from thoth.train.win_record import WinRecord
+from toychase.toy import GAME, GAME_OPTION
+from toychase.toy_game import CATCH
+from toychase.toy_rewards import ToyRewards
+from toychase.toy_side import ToySide
 
 SEED = ["--seed", "0"]  # a run's seed is fresh unless given: configs compared need the same
 
@@ -733,3 +733,21 @@ def test_a_run_evaluates_on_whole_rounds_and_never_trains_much_past_its_budget()
     small = PPOSchedule(budget=2048, evalEvery=1024)
     assert small.epochDecisions(2048) == 2048 and small.epochs(2048) == 1  # one round, not two
     assert PPOSchedule(budget=0, evalEvery=0).epochs(2048) == 0
+
+
+def test_a_ppo_run_learns_with_an_mlp_network(tmp_path, monkeypatch):
+    # the critic reads the privileged observation; flattening it must sort a batch's keys, not its values
+    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
+    config = TrainConfig(
+        side=ToySide.chaser,
+        trainingOpponents=(WeightedOpponent("greedy"),),
+        episode="full",
+        envs=1,
+        seed=0,
+        evalGames=2,
+        network=NetworkSpec.of("mlp", hidden=16),
+        ppo=PPOConfig(collectSteps=256, buffer=256, batchSize=64),
+        schedule=PPOSchedule(budget=256, evalEvery=256, patience=0),
+    )
+    result = train.run(TrainRequest(game=GAME, config=config, checkpoints=tmp_path / "runs"))
+    assert result.last.exists() and len(result.evaluations) == 2

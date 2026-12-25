@@ -3,9 +3,9 @@
 import pytest
 
 from packages.train.tests.selection.helpers import LambdaSelector
-from whitechapel.train.selection.network_selector import NetworkSelector
-from whitechapel.train.selection.selector_registry import SELECTORS
-from whitechapel.train.selection.shaper_selector import ShaperSelector
+from thoth.train.selection.network_selector import NetworkSelector
+from thoth.train.selection.selector_registry import SELECTORS
+from thoth.train.selection.shaper_selector import ShaperSelector
 
 
 def test_the_registry_finds_each_kind_by_the_name_it_registers():

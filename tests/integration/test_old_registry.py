@@ -5,11 +5,11 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from tests.integration.old_models import OldBase, OldMatch, OldPlayer
+from thoth.train import paths
+from thoth.train.league.match_result import MatchResult
+from thoth.train.league.models import PlayerKind
+from thoth.train.league.registry import Registry
 from whitechapel.env.rl.side import Side
-from whitechapel.train import paths
-from whitechapel.train.league.match_result import MatchResult
-from whitechapel.train.league.models import PlayerKind
-from whitechapel.train.league.registry import Registry
 
 
 def test_a_registry_written_by_the_old_models_opens_and_reads_the_same(tmp_path):

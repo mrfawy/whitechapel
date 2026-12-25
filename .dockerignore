@@ -16,6 +16,7 @@ training
 models
 research
 doc
+packages/*/doc
 
 Dockerfile
 .dockerignore

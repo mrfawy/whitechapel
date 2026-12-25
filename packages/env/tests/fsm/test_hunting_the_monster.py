@@ -30,7 +30,7 @@ def test_the_officers_move_in_turn_then_clues_and_suspicion(engine, trackingFaca
     assert isinstance(fsm.currentState, CluesAndSuspicion)
 
 
-def test_officers_may_stay_put(engine, trackingFacade, fsm):  # G1: rulebook p. 16, move 0, 1 or 2 crossings
+def test_officers_may_stay_put(engine, trackingFacade, fsm):  # rulebook p. 16, move 0, 1 or 2 crossings
     engine.placeOfficers(random.sample(engine.graphFacade.crossings(), 5))
     fsm.switchToState(hunting(engine))
     for officer in OFFICERS:
@@ -42,7 +42,7 @@ def test_officers_may_stay_put(engine, trackingFacade, fsm):  # G1: rulebook p. 
     assert isinstance(fsm.currentState, CluesAndSuspicion)
 
 
-def test_no_listener_buildup_across_rounds(engine, events, trackingFacade, fsm):  # S9
+def test_no_listener_buildup_across_rounds(engine, events, trackingFacade, fsm):
     engine.placeOfficers(random.sample(engine.graphFacade.crossings(), 5))
     counts = []
     for _ in range(3):

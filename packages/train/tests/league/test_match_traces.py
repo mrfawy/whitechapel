@@ -5,13 +5,13 @@ written after every match and continued when a generation resumes."""
 from itertools import product
 
 from packages.train.tests.league.helpers import GAME, newLeague
-from whitechapel.core.testing.present import present
-from whitechapel.telemetry.replay import replay
-from whitechapel.telemetry.trace_files import gamesFile, readTrace
-from whitechapel.train.league.match_traces import MatchTraces
-from whitechapel.train.league.matchmaker import Matchmaker
-from whitechapel.train.matches import matches
-from whitechapel.train.matches.match_job import MatchJob
+from thoth.core.testing.present import present
+from thoth.telemetry.replay import replay
+from thoth.telemetry.trace_files import gamesFile, readTrace
+from thoth.train.league.match_traces import MatchTraces
+from thoth.train.league.matchmaker import Matchmaker
+from thoth.train.matches import matches
+from thoth.train.matches.match_job import MatchJob
 
 
 def played(seed: int):

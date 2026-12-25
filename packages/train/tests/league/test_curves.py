@@ -12,13 +12,13 @@ from packages.train.tests.league.helpers import (
     ratesByRole,
     tensorBoardEvents,
 )
-from whitechapel.core.testing.present import present
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league.meta_game import MetaGame
-from whitechapel.train.league.mixes import MIN_WEIGHT
-from whitechapel.train.league.models import PlayerKind, Role
-from whitechapel.train.league.progress import exploitability
-from whitechapel.train.league.registry import Registry
+from thoth.core.testing.present import present
+from thoth.train.league.meta_game import MetaGame
+from thoth.train.league.mixes import MIN_WEIGHT
+from thoth.train.league.models import PlayerKind, Role
+from thoth.train.league.progress import exploitability
+from thoth.train.league.registry import Registry
+from toychase.toy_side import ToySide
 
 
 def test_tensorboard_records_the_league_curves(tmp_path):

@@ -1,5 +1,5 @@
 """Whitechapel's observations as graphs (core.graph_spec.GraphSpec), for the
-graph networks (doc/rl-review.md R3).
+graph networks.
 
 Nodes are the 195 spots and 234 crossings (spot idx i -> node i, crossing idx j
 -> node S + j). Messages travel along three kinds of link:
@@ -11,17 +11,17 @@ JACK_MOVE_KINDS) and declare / stay silent from the pooled nodes; the police's
 1 per crossing (move) and 2 per spot (search, arrest), the encoding's order.
 The police critic also reads the privileged truth (Jack's spot and hideout)
 as extra spot features, and the police's network may learn, in training, where
-Jack is (an auxiliary target, doc/auxiliary-heads.md): per spot, from the
+Jack is (an auxiliary target): per spot, from the
 truth `jack_location`, correcting the belief."""
 
 from functools import cache
 
 import numpy as np
 
-from whitechapel.core.auxiliary_target import AuxiliaryTarget
-from whitechapel.core.graph_head import GraphHead
-from whitechapel.core.graph_spec import GraphSpec
-from whitechapel.core.node_type import NodeType
+from thoth.core.auxiliary_target import AuxiliaryTarget
+from thoth.core.graph_head import GraphHead
+from thoth.core.graph_spec import GraphSpec
+from thoth.core.node_type import NodeType
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.rl.actions.jack_actions import JACK_DECISIONS, JACK_MOVE_KINDS
 from whitechapel.env.rl.actions.police_actions import POLICE_SPOT_ACTIONS

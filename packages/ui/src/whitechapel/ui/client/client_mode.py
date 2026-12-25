@@ -1,6 +1,6 @@
 from enum import Enum
 
-from whitechapel.core.policy import Policy
+from thoth.core.policy import Policy
 from whitechapel.play import Seating
 
 

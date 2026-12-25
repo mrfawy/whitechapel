@@ -1,0 +1,11 @@
+from dataclasses import dataclass
+
+from thoth.core.option import option
+
+
+@dataclass(frozen=True)
+class FlatShape:
+    """The flat network's shape (kind mlp): the observation
+    as one vector through an MLP of this width."""
+
+    hidden: int = option(default=256, helpText="{whose} {role}'s width")

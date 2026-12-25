@@ -1,14 +1,14 @@
 from collections.abc import Mapping
 from typing import Any
 
-from whitechapel.core.game_registry import GAMES
-from whitechapel.core.graph_spec import GraphSpec
-from whitechapel.core.metrics import WIN
-from whitechapel.core.reward_options import RewardOptions
-from whitechapel.core.reward_settings import RewardSettings
-from whitechapel.core.side import Side as AnySide
-from whitechapel.core.turn_based_env import TurnBasedEnv
-from whitechapel.core.warm_up import WarmUp
+from thoth.core.game_registry import GAMES
+from thoth.core.graph_spec import GraphSpec
+from thoth.core.metrics import WIN
+from thoth.core.reward_options import RewardOptions
+from thoth.core.reward_settings import RewardSettings
+from thoth.core.side import Side as AnySide
+from thoth.core.turn_based_env import TurnBasedEnv
+from thoth.core.warm_up import WarmUp
 from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.rl.env import ARREST, WhitechapelEnv
 from whitechapel.env.rl.episode import Episode

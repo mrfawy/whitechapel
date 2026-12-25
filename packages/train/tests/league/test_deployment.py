@@ -5,11 +5,11 @@ from pathlib import Path
 import pytest
 
 from packages.train.tests.league.helpers import GAME, generationOf, networkVsBots, newLeague
-from whitechapel.core.testing.present import present
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league.deployment import deploymentScores, export
-from whitechapel.train.league.models import Role
-from whitechapel.train.league.standings import standings
+from thoth.core.testing.present import present
+from thoth.train.league.deployment import deploymentScores, export
+from thoth.train.league.models import Role
+from thoth.train.league.standings import standings
+from toychase.toy_side import ToySide
 
 
 def test_deployment_scores_rate_every_active_main_against_every_opponent_it_played(tmp_path):

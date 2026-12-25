@@ -5,10 +5,10 @@ no head's figures."""
 import pytest
 
 from packages.env.tests.rl.probes.whitechapel_traces import context
+from thoth.telemetry.no_options import NoOptions
+from thoth.telemetry.probe_registry import PROBES
 from whitechapel.env.rl.probes.jack_spot import JackSpot
 from whitechapel.env.rl.side import Side
-from whitechapel.telemetry.no_options import NoOptions
-from whitechapel.telemetry.probe_registry import PROBES
 
 
 @pytest.fixture(scope="module")

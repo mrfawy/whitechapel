@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from whitechapel.core.policy import Policy
+from thoth.core.policy import Policy
 from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.rl.side import Side
 from whitechapel.play.seat import Seat
@@ -9,7 +9,7 @@ from whitechapel.play.seat_assignment import SeatAssignment
 
 @dataclass(frozen=True)
 class Seating:
-    """Who sits where in a session, each side with its policy (doc/rl-review.md R12).
+    """Who sits where in a session, each side with its policy.
 
     The modes are seatings: `watch` (policy vs policy), `assistPolice` (human
     police vs mirrored Jack), `assistJack` (human Jack vs mirrored police),

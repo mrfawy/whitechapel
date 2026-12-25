@@ -4,8 +4,8 @@ from whitechapel.env.rl.shaping.shaper import Shaper
 from whitechapel.env.rl.shaping.shaper_registry import SHAPERS
 from whitechapel.env.rl.side import Side
 
-# the terms' weights, so each pulls about as hard: P_block moves ~0.005 a police decision, P_arrest ~0.043
-# (doc/stalled-learning.md, "formation potentials"): at 0.8 and 0.2, arresting carries about two thirds of the pull
+# the terms' weights, so each pulls about as hard: P_block moves ~0.005 a police decision, P_arrest ~0.043:
+# at 0.8 and 0.2, arresting carries about two thirds of the pull
 BLOCK_WEIGHT = 0.8
 ARREST_WEIGHT = 0.2
 

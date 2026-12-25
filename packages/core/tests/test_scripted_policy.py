@@ -6,10 +6,10 @@ from typing import Any, cast
 
 import pytest
 
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.toy.fixed_policy import FixedPolicy
-from whitechapel.toy.greedy_bot import GreedyBot
-from whitechapel.toy.toy_side import ToySide
+from thoth.core.policy_registry import POLICIES
+from toychase.fixed_policy import FixedPolicy
+from toychase.greedy_bot import GreedyBot
+from toychase.toy_side import ToySide
 
 
 def test_a_scripted_policy_is_named_as_it_is_registered():

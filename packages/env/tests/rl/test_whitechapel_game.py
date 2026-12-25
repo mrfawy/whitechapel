@@ -6,14 +6,14 @@ import pickle
 import pytest
 
 from packages.env.tests.rl.whitechapel import GAME
-from whitechapel.core.config_options import addOptions, optionFields, optionsOf
-from whitechapel.core.episode_end import EpisodeEnd
-from whitechapel.core.game_registry import GAMES
-from whitechapel.core.metrics import WIN
-from whitechapel.core.observation_keys import EPISODE_END
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.testing.bounded import steps
-from whitechapel.core.warm_up import WarmUp
+from thoth.core.config_options import addOptions, optionFields, optionsOf
+from thoth.core.episode_end import EpisodeEnd
+from thoth.core.game_registry import GAMES
+from thoth.core.metrics import WIN
+from thoth.core.observation_keys import EPISODE_END
+from thoth.core.policy_registry import POLICIES
+from thoth.core.testing.bounded import steps
+from thoth.core.warm_up import WarmUp
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.rl.env import WhitechapelEnv

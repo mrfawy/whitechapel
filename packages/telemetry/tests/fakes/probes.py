@@ -3,7 +3,7 @@ installed packages register is never mixed with them."""
 
 from packages.telemetry.tests.fakes.decisions import Decisions
 from packages.telemetry.tests.fakes.games import Games
-from whitechapel.telemetry.probe_registry import ProbeRegistry
+from thoth.telemetry.probe_registry import ProbeRegistry
 
 
 def fakeProbes() -> ProbeRegistry:

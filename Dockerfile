@@ -1,5 +1,5 @@
 # The game server and the training image, from one Dockerfile at the repository's
-# root (doc/training-manual.md, section 10).
+# root.
 #
 #   docker build --target server -t whitechapel-server .
 #   docker build --target train -t whitechapel-train .                    # CUDA torch (GPU)

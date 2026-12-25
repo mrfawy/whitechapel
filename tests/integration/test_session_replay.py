@@ -1,5 +1,5 @@
-"""Traced Whitechapel games watched again in a play session (the UI's replay,
-doc/telemetry.md "Replay in the UI"): recorded through the game's env, then
+"""Traced Whitechapel games watched again in a play session (the UI's replay):
+recorded through the game's env, then
 played by a session from the recorded seed with a RecordedPolicy in each
 seat. The session's engine must play the env's game: the same commands, the
 same winner. The golden games' seeds and bots, and a few more, whole games
@@ -9,9 +9,12 @@ import random
 
 import pytest
 
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.testing.bounded import steps
-from whitechapel.core.testing.present import present
+from thoth.core.policy_registry import POLICIES
+from thoth.core.testing.bounded import steps
+from thoth.core.testing.present import present
+from thoth.telemetry.recorded_policy import RecordedPolicy
+from thoth.telemetry.recorder import Recorder
+from thoth.telemetry.trace import Trace
 from whitechapel.env.commands.command import Command
 from whitechapel.env.rl.env import MAX_STEPS
 from whitechapel.env.rl.episode import Episode
@@ -19,9 +22,6 @@ from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.env.testing.replay import GAMES
 from whitechapel.play import Seating, Session
-from whitechapel.telemetry.recorded_policy import RecordedPolicy
-from whitechapel.telemetry.recorder import Recorder
-from whitechapel.telemetry.trace import Trace
 
 GAME = WhitechapelGame()
 MORE = [(11, "evasive", "heuristic"), (12, "shortest_path", "random")]  # (seed, Jack, police)

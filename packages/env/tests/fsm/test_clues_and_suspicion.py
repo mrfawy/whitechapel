@@ -1,4 +1,4 @@
-"""Clues and Suspicion per the rulebook (p. 17; doc/rl-review.md G2, G3, S2)."""
+"""Clues and Suspicion per the rulebook (p. 17)."""
 
 import pytest
 
@@ -125,7 +125,7 @@ def test_search_ends_when_no_spot_is_left():
     assert activeActor(trackingFacade).actorType == ActorType.police_2
 
 
-def test_search_on_a_non_adjacent_spot_is_rejected():  # S2
+def test_search_on_a_non_adjacent_spot_is_rejected():
     _, graphFacade, trackingFacade, s, seen = cluesPhase()
     with pytest.raises(IllegalCommandError):
         s.processCmd(command(PoliceSearch, trackingFacade, graphFacade, "n406"), activeActor(trackingFacade))

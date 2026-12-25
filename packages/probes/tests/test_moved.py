@@ -4,10 +4,10 @@ from the start its checkpoint records, at the learner's positions."""
 import pytest
 
 from packages.probes.tests.toy_traces import network, recorded
-from whitechapel.probes.moved import Moved
-from whitechapel.probes.trace_context import TraceContext
-from whitechapel.telemetry.no_options import NoOptions
-from whitechapel.toy.toy_side import ToySide
+from thoth.probes.moved import Moved
+from thoth.probes.trace_context import TraceContext
+from thoth.telemetry.no_options import NoOptions
+from toychase.toy_side import ToySide
 
 MOVED = Moved(NoOptions())
 

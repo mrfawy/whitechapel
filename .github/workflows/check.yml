@@ -1,5 +1,5 @@
 # Lint and test the Python packages (packages/*, tests/integration/) on every pull
-# request and on pushes to dev and main (doc/guidelines.md).
+# request and on pushes to dev and main.
 name: check
 
 on:

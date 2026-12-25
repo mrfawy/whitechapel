@@ -7,11 +7,11 @@ from dataclasses import replace
 import pytest
 
 from packages.telemetry.tests.toy_games import plainEnv, play, recorder
-from whitechapel.core.observation_keys import EPISODE_END
-from whitechapel.core.play_episode import playEpisode
-from whitechapel.telemetry.recorded_policy import RecordedPolicy
-from whitechapel.telemetry.trace import Trace
-from whitechapel.toy.toy_side import ToySide
+from thoth.core.observation_keys import EPISODE_END
+from thoth.core.play_episode import playEpisode
+from thoth.telemetry.recorded_policy import RecordedPolicy
+from thoth.telemetry.trace import Trace
+from toychase.toy_side import ToySide
 
 
 def traced() -> Trace:

@@ -11,32 +11,36 @@ How code in this repository is written. Every change follows them, so the code s
 
 ## Layout
 
-- **A uv workspace of small packages, one job each**, under `packages/<name>/`: its `pyproject.toml`, its code in `src/whitechapel/<name>/`, its tests in `tests/`, and the settings of its commands in `config/<command>.toml` (only its own: nothing collects every package's settings in one place). They share one namespace, `whitechapel` (no `src/whitechapel/__init__.py`), one lock and one configuration (the root `pyproject.toml`).
+- **A uv workspace of small packages, one job each**, under `packages/<name>/`: its `pyproject.toml`, its code under `src/`, its tests in `tests/`, and the settings of its commands in `config/<command>.toml` (only its own: nothing collects every package's settings in one place). They share one lock and one configuration (the root `pyproject.toml`), and come in two kinds of namespace:
+  - **the framework, `thoth`**: the packages that train any two-sided, turn-based game and import none. Their code is in `src/thoth/<name>/`, their distributions are `thoth-<name>`, and `thoth` is a namespace package (no `src/thoth/__init__.py`).
+  - **each game, its own**: a game is a plug-in, its packages in a namespace of their own, registering into the framework's entry-point groups (`thoth.games`, `thoth.policies`, `thoth.probes`, ...). Whitechapel's are in the namespace `whitechapel` (code in `src/whitechapel/<name>/`, no `src/whitechapel/__init__.py`, distributions `whitechapel-<name>`); the toy chase is the package `toychase` (`src/toychase/`, distribution `toy-chase`).
 
-  | Package | Its job |
-  |---|---|
-  | `core` | the protocols the game, the networks and the trainer share (`Game`, `Side`, `Policy`, ...) and helpers with no game in them |
-  | `env` | the game: the engine (`components/`, `events/`, `commands/`, `fsm/`, `game.py`), its board data (`board/`), its PettingZoo environment (`rl/`) and its own probes (`rl/probes/`) |
-  | `agents` | the networks, their checkpoints, a checkpoint as a policy |
-  | `play` | play sessions: a game with a seat per side, the one engine every client drives |
-  | `ui` | the pygame board, with the images it draws (`images/`) |
-  | `api` | the game server for the web client (Flask-SocketIO, `app.py`) |
-  | `train` | the trainer: runs, warm-ups, imitation, the league, selections, and the tasks around them (`tasks/`) |
-  | `telemetry` | what played games leave behind: their traces, recorded around a game's environment, saved in Parquet and replayed; and the probe framework (`Probe`, `PROBES`, `ProbeResult`, `ProbeContext`), without torch |
-  | `probes` | the `probe` command, its context (checkpoints made into players) and the game-agnostic probes over traces |
-  | `toy` | a toy game that implements `Game` in full, for the trainer's and the networks' tests; a development member nothing depends on |
+  | Package | Imported as | Its job |
+  |---|---|---|
+  | `core` | `thoth.core` | the protocols the game, the networks and the trainer share (`Game`, `Side`, `Policy`, ...) and helpers with no game in them |
+  | `telemetry` | `thoth.telemetry` | what played games leave behind: their traces, recorded around a game's environment, saved in Parquet and replayed; and the probe framework (`Probe`, `PROBES`, `ProbeResult`, `ProbeContext`), without torch |
+  | `agents` | `thoth.agents` | the networks, their checkpoints, a checkpoint as a policy |
+  | `probes` | `thoth.probes` | the `probe` command, its context (checkpoints made into players) and the game-agnostic probes over traces |
+  | `train` | `thoth.train` | the trainer: runs, warm-ups, imitation, the league, selections, and the tasks around them (`tasks/`) |
+  | `env` | `whitechapel.env` | Whitechapel: the engine (`components/`, `events/`, `commands/`, `fsm/`, `game.py`), its board data (`board/`), its PettingZoo environment (`rl/`) and its own probes (`rl/probes/`) |
+  | `play` | `whitechapel.play` | Whitechapel's play sessions: a game with a seat per side, the one engine every client drives |
+  | `ui` | `whitechapel.ui` | Whitechapel's pygame board, with the images it draws (`images/`) |
+  | `api` | `whitechapel.api` | Whitechapel's game server for the web client (Flask-SocketIO, `app.py`) |
+  | `toy` | `toychase` | the toy chase, a game that implements `Game` in full, for the framework's tests; a development member nothing depends on |
 
-- **A docstring cites a file by its package and its path inside it**: `env/rl/encoding.py` is `packages/env/src/whitechapel/env/rl/encoding.py`. Run outputs are cited from the root (`training/leagues/<name>/`).
+- **A docstring cites a file by its package and its path inside its namespace**: `env/rl/encoding.py` is `packages/env/src/whitechapel/env/rl/encoding.py`, `core/registry.py` is `packages/core/src/thoth/core/registry.py`, and `toy/toy_graph.py` is `packages/toy/src/toychase/toy_graph.py`. Run outputs are cited from the root (`training/leagues/<name>/`).
 - **One class per file**, the file named after the class in snake_case (`IllegalCommandError` lives in `env/fsm/illegal_command_error.py`). Dataclasses, enums, protocols and config classes count as classes. The exception: the engine's catalog files (`env/events/*_events.py`, `env/commands/*_commands.py`) group their many small events and commands.
 - **Within a package, modules with one job each.** When a file grows a second responsibility, split it; when a package grows a second job, it becomes another package.
 - **A package imports only what its `pyproject.toml` lists**, and the dependencies go one way:
   - `core` depends on no other package.
+  - `agents` and `telemetry` depend on `core` only; `probes` on `agents`, `telemetry` and `core`; `train` on `agents`, `probes`, `telemetry` and `core`.
+  - **The framework imports no game.** No module of `core`, `telemetry`, `agents`, `probes` or `train` imports `whitechapel` or `toychase` (checked by `tests/test_framework_imports_no_game.py`, which reads their imports); their tests play the toy chase.
   - **The engine stands alone:** `env` depends on `core` and `telemetry` (the probe framework its own probes plug into), so the game and its environment run without torch, a client or the trainer.
-  - `agents` and `telemetry` depend on `core` only; `play` on `env` and `core`, and takes its policies ready made; `probes` on `agents`, `telemetry` and `core`, and like the trainer knows no game.
-  - `ui` and `api` present: `ui` depends on `play`, `env`, `agents` and `core`; `api` on `play` and `env`. Presentation (JSON for the web client, colours, labels) lives in the package that presents; what every client shows alike (the officers' colours, the labels) is in `play`.
-- **The trainer and the networks know no game.** `train` depends on `agents`, `telemetry` and `core`, and like them reaches a game only through `core`: the protocols (`Game`, `Side`, `Policy`, `RewardSettings`, and `GraphSpec` for graph networks: Whitechapel's graph is `env/rl/graph.py`), and `TurnBasedEnv`, the base of every game's environment, which writes the PettingZoo bookkeeping, the rewards and the keys of `core/observation_keys.py` once, so a game says only its rules. A game's package names its modules in the entry-point groups of its `pyproject.toml`, one per kind (`whitechapel.games`, `whitechapel.policies`; `core/registry.py`), and those modules' classes register themselves (`@GAMES.register` under the game's `name`, `@POLICIES.register` for its bots). Every training command names its game (`--game`, the `game` key of its config). A Whitechapel fact the trainer needs (a metric, how its warm-up records) is a `Game` method, not a literal in `train`. Scripted policies register themselves by side and name (`core/policy_registry.py`), and which ones a league copies, plays or measures against is in its config (each side's teacher, pool and benchmark), never in `train`.
+  - `play` depends on `env` and `core`, and takes its policies ready made.
+  - `ui` and `api` present: `ui` depends on `play`, `env`, `agents`, `telemetry` and `core`; `api` on `play` and `env`. Presentation (JSON for the web client, colours, labels) lives in the package that presents; what every client shows alike (the officers' colours, the labels) is in `play`.
+- **The trainer and the networks know no game.** `train`, `agents` and `probes` reach a game only through `core`: the protocols (`Game`, `Side`, `Policy`, `RewardSettings`, and `GraphSpec` for graph networks: Whitechapel's graph is `env/rl/graph.py`), and `TurnBasedEnv`, the base of every game's environment, which writes the PettingZoo bookkeeping, the rewards and the keys of `core/observation_keys.py` once, so a game says only its rules. A game's package names its modules in the framework's entry-point groups in its `pyproject.toml`, one per kind (`thoth.games`, `thoth.policies`, `thoth.probes`; `core/registry.py`), and those modules' classes register themselves (`@GAMES.register` under the game's `name`, `@POLICIES.register` for its bots). Every training command names its game (`--game`, the `game` key of its config). A Whitechapel fact the trainer needs (a metric, how its warm-up records) is a `Game` method, not a literal in `train`. Scripted policies register themselves by side and name (`core/policy_registry.py`), and which ones a league copies, plays or measures against is in its config (each side's teacher, pool and benchmark), never in `train`.
 - **Tests mirror the source layout** (`env/components/graph/board.py` is tested in `packages/env/tests/components/graph/`).
-- **The trainer's and the networks' tests play the toy game** (`whitechapel.toy`), never Whitechapel, and Whitechapel's tests use neither `train` nor `agents`; the few tests that check them together are in `tests/integration/` at the root.
+- **The framework's tests play the toy chase** (`toychase`), never Whitechapel, and Whitechapel's tests use neither `train` nor `agents`; the few tests that check them together are in `tests/integration/` at the root.
 - **No programs embedded in strings** (no Python source passed to `python -c`, no SQL text). A script is its own file (tests run theirs from `packages/train/tests/scripts/`).
 
 ## Naming
@@ -142,11 +146,11 @@ Code here is read far more often than it is written, so it is written for its ne
 - **One set of dependency ranges.** Every package declares the same Python and dependency ranges, with no upper bound unless something is known to break; the one `uv.lock` fixes the versions every package and machine uses.
 - **Inject collaborators through protocols** (`Game`, `Trainer`, `MatchPlayer`, `PolicyMaker`, `ScalarWriter`) so that tests pass fakes instead of patching the code under test. Monkeypatching is kept for process-level seams: redirecting `paths` to a temporary folder, or replacing a CLI's entry point.
 - **Tests pin behaviour, not implementation.** A test drives the code through what its callers use (public methods, commands, events, saved files) and checks what they see, never a private field or the order of internal calls, so a refactor that keeps the behaviour keeps every test passing. One behaviour per test, its name a sentence saying it (`test_a_wrong_name_says_so`).
-- **Every bug fix comes with a test** that fails without it. Every game rule has a test; the rulebook (`doc/Letters_From_whitechapel_rulebook.pdf`) is the reference, cited by page.
-- **Tests run from the root** (`make test`), with pytest's importlib import mode, so test files of the same name in different packages don't clash. Test directories have no `__init__.py`; only a folder of helpers that re-exports them has one (`packages/train/tests/league/fakes/`). A test imports the helpers of its own package's tests as `packages.<name>.tests.<module>` (the root is on pytest's path), and helpers that several packages' tests use from an installed package, never from another package's `tests/`: `whitechapel.core.testing` (`steps()`, `present()`), `whitechapel.env.testing` (`activeActor()`, `actingActor()`, the golden replay), `whitechapel.train.testing` (the league CLI's stand-ins).
-- **Engine tests are deterministic**: `random` is seeded, and loops are bounded (`whitechapel.core.testing.bounded`). The engine's fixtures live in `packages/env/tests/engine_parts.py` and `packages/env/tests/conftest.py`. Statistical tests that play many games carry the `slow` marker.
+- **Every bug fix comes with a test** that fails without it. Every game rule has a test; the rulebook (`packages/env/doc/Letters_From_whitechapel_rulebook.pdf`) is the reference, cited by page.
+- **Tests run from the root** (`make test`), with pytest's importlib import mode, so test files of the same name in different packages don't clash. Test directories have no `__init__.py`; only a folder of helpers that re-exports them has one (`packages/train/tests/league/fakes/`). A test imports the helpers of its own package's tests as `packages.<name>.tests.<module>` (the root is on pytest's path), and helpers that several packages' tests use from an installed package, never from another package's `tests/`: `thoth.core.testing` (`steps()`, `present()`), `whitechapel.env.testing` (`activeActor()`, `actingActor()`, the golden replay), `thoth.train.testing` (the league CLI's stand-ins).
+- **Engine tests are deterministic**: `random` is seeded, and loops are bounded (`thoth.core.testing.bounded`). The engine's fixtures live in `packages/env/tests/engine_parts.py` and `packages/env/tests/conftest.py`. Statistical tests that play many games carry the `slow` marker.
 - **The golden games (`packages/env/tests/golden/games.json`) are never re-recorded.** They pin whole games. If a change alters them, the change is wrong, or it changes the rules and needs an explicit decision; that decision also raises the game's `version` (`Game.version`, `WhitechapelGame.version`), since a trace recorded before it no longer replays (`telemetry/replay.py` refuses it). Any game's `version` goes up with every change after which the same seed and moves make another game.
-- **Tests narrow Optionals** with `present()` (`whitechapel.core.testing.present`) and `activeActor()` (`whitechapel.env.testing.actors`). A deliberately wrong type, as in a test of bad input, goes through `typing.cast(Any, ...)` with a comment.
+- **Tests narrow Optionals** with `present()` (`thoth.core.testing.present`) and `activeActor()` (`whitechapel.env.testing.actors`). A deliberately wrong type, as in a test of bad input, goes through `typing.cast(Any, ...)` with a comment.
 
 ## Lint configuration
 
@@ -163,5 +167,5 @@ Code here is read far more often than it is written, so it is written for its ne
 ## Documentation
 
 - **Docs describe the current design**, not its history: no changelogs, ticked task lists or "was/now" notes. Git history records the changes.
-- `doc/rl-review.md` is the learning design; it starts at "Where we are".
-- **Comments and docstrings say why**, and cite the rulebook page when they encode a rule.
+- `doc/learning-design.md` is the framework's learning design and `doc/roadmap.md` its next steps; a game's own (its problem, its bots, where its training stands) is in its package's `doc/` (Whitechapel's: `packages/env/doc/learning.md`, which starts at "Where it stands").
+- **Comments and docstrings say why, in their own words.** Code never cites a design doc or its sections: the docs point at the code, not the other way round. The one source code cites is the rulebook, by page, when it encodes a rule.

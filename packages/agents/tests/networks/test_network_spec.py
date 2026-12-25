@@ -4,11 +4,11 @@
 
 import pytest
 
-from whitechapel.agents.networks import NETWORKS, FlatFamily, FlatShape, NetworkSpec
-from whitechapel.agents.networks.gnn import GraphShape
-from whitechapel.toy.toy_env import ToyEnv
-from whitechapel.toy.toy_graph import graphSpec
-from whitechapel.toy.toy_side import ToySide
+from thoth.agents.networks import NETWORKS, FlatFamily, FlatShape, NetworkSpec
+from thoth.agents.networks.gnn import GraphShape
+from toychase.toy_env import ToyEnv
+from toychase.toy_graph import graphSpec
+from toychase.toy_side import ToySide
 
 
 def test_the_kinds_are_registered_by_name_and_an_unknown_one_is_refused():

@@ -27,7 +27,7 @@ def test_the_police_graph_holds_the_crossings_only():
     assert set(board.gPolice.graph.nodes) == {n for n in board.g.nodes if isCrossing(board.g, n)}
 
 
-def test_every_crossing_lets_an_officer_stay_put():  # G1: a move of 0 crossings
+def test_every_crossing_lets_an_officer_stay_put():  # rulebook p. 16: a move of 0 crossings
     pg = board.gPolice.graph
     assert sum(1 for n in pg.nodes if pg.has_edge(n, n)) == len(pg.nodes) == 234
 

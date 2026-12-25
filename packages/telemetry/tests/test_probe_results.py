@@ -5,8 +5,8 @@ import pytest
 
 from packages.telemetry.tests.fakes import Decisions, DecisionsOptions, Games, fakeProbes
 from packages.telemetry.tests.probe_traces import toyContext
-from whitechapel.telemetry.no_options import NoOptions
-from whitechapel.telemetry.result_files import readResult, resultPath, writeResult
+from thoth.telemetry.no_options import NoOptions
+from thoth.telemetry.result_files import readResult, resultPath, writeResult
 
 
 def test_a_result_goes_in_its_traces_folder_under_its_probe(tmp_path):

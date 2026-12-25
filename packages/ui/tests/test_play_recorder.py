@@ -9,20 +9,20 @@ from pathlib import Path
 
 import pytest
 
-from whitechapel.agents import makePolicy
-from whitechapel.core.testing.bounded import steps
-from whitechapel.core.testing.present import present
+from thoth.agents import makePolicy
+from thoth.core.testing.bounded import steps
+from thoth.core.testing.present import present
+from thoth.telemetry.game_row import GameRow
+from thoth.telemetry.recorded_policy import RecordedPolicy
+from thoth.telemetry.replay import checkVersion, replayIn
+from thoth.telemetry.trace import Trace
+from thoth.telemetry.trace_files import gamesFile, readTrace, traceBases
 from whitechapel.env.commands.command import Command
 from whitechapel.env.rl.env import MAX_STEPS
 from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.play import Seating, Session
-from whitechapel.telemetry.game_row import GameRow
-from whitechapel.telemetry.recorded_policy import RecordedPolicy
-from whitechapel.telemetry.replay import checkVersion, replayIn
-from whitechapel.telemetry.trace import Trace
-from whitechapel.telemetry.trace_files import gamesFile, readTrace, traceBases
 from whitechapel.ui.client.__main__ import chosen, parseArgs
 from whitechapel.ui.client.controller import Controller
 from whitechapel.ui.client.key_bindings import KeyBindings

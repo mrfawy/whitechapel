@@ -1,4 +1,4 @@
-"""The reward shapers, by side and name (doc/rl-review.md R5). A shaper class
+"""The reward shapers, by side and name. A shaper class
 registers itself, once per side it shapes, and a run's RewardConfig names one
 per side (`[<side>.rewards] shaper`, the flags `--jack-rewards-shaper` and
 `--police-rewards-shaper`):
@@ -14,8 +14,8 @@ The env package names the module that registers them in the
 from collections.abc import Callable
 from typing import TypeVar
 
-from whitechapel.core.side import Side
-from whitechapel.core.side_registry import SideRegistry
+from thoth.core.side import Side
+from thoth.core.side_registry import SideRegistry
 from whitechapel.env.rl.shaping.shaper import Shaper
 
 ShaperClass = TypeVar("ShaperClass", bound=type[Shaper])

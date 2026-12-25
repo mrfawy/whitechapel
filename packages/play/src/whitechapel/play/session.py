@@ -30,7 +30,7 @@ TRACE_LEVELS = {Side.jack: logging.INFO, Side.police: logging.DEBUG}  # five off
 
 
 class Session:
-    """A game with a seat per side (doc/rl-review.md R12): the engine every
+    """A game with a seat per side: the engine every
     client drives, whatever draws it.
 
     - A **policy** seat moves by itself (`step`, `advance`).
@@ -63,7 +63,7 @@ class Session:
     also kept as a decision in the encoding's terms (`decisions`: the side and
     its action id, as TurnView and the RL env number them), so a game the
     engine played as the env plays (no mirrored seat) can be traced and
-    replayed through the env (the client's recording, doc/telemetry.md).
+    replayed through the env (the client's recording).
 
     The policies' decisions are logged (at INFO, the police's at DEBUG): a
     watched game's trace.

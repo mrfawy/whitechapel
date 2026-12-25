@@ -1,0 +1,31 @@
+from dataclasses import dataclass, field
+
+from thoth.train.league.models import Role
+from thoth.train.win_record import WinRecord
+
+
+@dataclass(frozen=True)
+class StrengthPoint:
+    """A snapshot's strength: its wins over its games
+    against the fixed pool (the other side's pool), by the
+    generation it joined."""
+
+    playerId: int
+    generation: int
+    role: Role
+    wins: int
+    games: int
+    active: bool = field(kw_only=True)
+
+    @property
+    def record(self) -> WinRecord:
+        return WinRecord(self.wins, self.games)
+
+    @property
+    def rate(self) -> float:
+        return self.record.rate
+
+    @property
+    def interval(self) -> tuple[float, float]:
+        """The rate's interval (Wilson's, sound near 0% and 100%)."""
+        return self.record.interval()

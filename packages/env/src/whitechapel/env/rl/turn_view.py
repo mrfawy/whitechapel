@@ -1,4 +1,4 @@
-from whitechapel.core.observation_keys import ACTION_MASK, OBSERVATION
+from thoth.core.observation_keys import ACTION_MASK, OBSERVATION
 from whitechapel.env.commands.command import Command
 from whitechapel.env.components.track.actor_type import ActorType
 from whitechapel.env.engine import Engine

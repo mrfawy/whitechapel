@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from whitechapel.agents.paths import ROOT
-from whitechapel.train.imports import importName, playerName
+from thoth.agents.paths import ROOT
+from thoth.train.imports import importName, playerName
 
 
 def test_an_imports_name_is_its_league_and_side_its_run_folder_or_its_file_name():

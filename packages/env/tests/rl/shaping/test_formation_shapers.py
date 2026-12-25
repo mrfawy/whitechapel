@@ -7,7 +7,7 @@ import random
 import numpy as np
 import pytest
 
-from whitechapel.core.policy_registry import POLICIES
+from thoth.core.policy_registry import POLICIES
 from whitechapel.env.components.graph.board_loader import loadBoard
 from whitechapel.env.components.track.jack_tokens import JackTokens
 from whitechapel.env.rl.env import WhitechapelEnv

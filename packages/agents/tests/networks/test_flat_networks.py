@@ -1,4 +1,4 @@
-"""The flat networks (agents/networks: MaskedActor, Critic, flatten; doc/rl-review.md B6, R1, R5)."""
+"""The flat networks (agents/networks: MaskedActor, Critic, flatten)."""
 
 import random
 
@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 
-from whitechapel.agents.networks import (
+from thoth.agents.networks import (
     Critic,
     MaskedActor,
     NetworkSpec,
@@ -15,10 +15,10 @@ from whitechapel.agents.networks import (
     flatten,
     inputSize,
 )
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_board import NODES
-from whitechapel.toy.toy_env import TRAIL, ToyEnv
-from whitechapel.toy.toy_side import ToySide
+from toychase.toy import GAME
+from toychase.toy_board import NODES
+from toychase.toy_env import TRAIL, ToyEnv
+from toychase.toy_side import ToySide
 
 
 def observeTurn(env: ToyEnv, side: ToySide, seed: int) -> dict:
@@ -32,7 +32,7 @@ def observeTurn(env: ToyEnv, side: ToySide, seed: int) -> dict:
 
 
 @pytest.mark.parametrize("side", [ToySide.runner, ToySide.chaser])
-def test_actor_never_picks_illegal_actions(side):  # R1 safety net
+def test_actor_never_picks_illegal_actions(side):  # the mask is the safety net
     env = ToyEnv(trail=True)
     actor = MaskedActor(env.observation_space(side), int(env.action_space(side).n))
     rng = random.Random(2)
@@ -49,7 +49,7 @@ def test_actor_never_picks_illegal_actions(side):  # R1 safety net
         obs = observeTurn(env, side, seed=rng.randrange(1000)) if all(env.terminations.values()) else env.observe(side)
 
 
-def test_privileged_truth_reaches_the_critic_but_not_the_actor():  # R5
+def test_privileged_truth_reaches_the_critic_but_not_the_actor():
     env = ToyEnv(trail=True)
     space = env.observation_space(ToySide.chaser)
     keys = flatKeys(space, None)

@@ -2,17 +2,17 @@
 back through PROBES as its own class (telemetry/result_files.py)."""
 
 from packages.probes.tests.toy_traces import network, recorded
-from whitechapel.probes.agreement import Agreement
-from whitechapel.probes.agreement_options import AgreementOptions
-from whitechapel.probes.critic import Critic
-from whitechapel.probes.critic_options import CriticOptions
-from whitechapel.probes.kinds import Kinds
-from whitechapel.probes.moved import Moved
-from whitechapel.probes.rewards import Rewards
-from whitechapel.probes.trace_context import TraceContext
-from whitechapel.telemetry.no_options import NoOptions
-from whitechapel.telemetry.result_files import keptResult, readResult, resultPath, writeResult
-from whitechapel.toy.toy_side import ToySide
+from thoth.probes.agreement import Agreement
+from thoth.probes.agreement_options import AgreementOptions
+from thoth.probes.critic import Critic
+from thoth.probes.critic_options import CriticOptions
+from thoth.probes.kinds import Kinds
+from thoth.probes.moved import Moved
+from thoth.probes.rewards import Rewards
+from thoth.probes.trace_context import TraceContext
+from thoth.telemetry.no_options import NoOptions
+from thoth.telemetry.result_files import keptResult, readResult, resultPath, writeResult
+from toychase.toy_side import ToySide
 
 
 def test_every_probes_result_reads_back_equal_as_its_own_class(tmp_path):

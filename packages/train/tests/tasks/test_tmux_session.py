@@ -2,7 +2,7 @@
 
 import subprocess
 
-from whitechapel.train.tasks.tmux_session import TmuxSession
+from thoth.train.tasks.tmux_session import TmuxSession
 
 
 class FakeTmux:

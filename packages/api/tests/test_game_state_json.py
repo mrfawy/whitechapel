@@ -1,7 +1,7 @@
 """The game's state as the web client reads it (api/game_state_json.py)."""
 
+from thoth.core.testing.present import present
 from whitechapel.api.game_state_json import gameStateJson
-from whitechapel.core.testing.present import present
 from whitechapel.play import Seating, Session
 from whitechapel.play.officer_colors import OFFICER_COLORS
 

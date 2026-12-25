@@ -1,4 +1,4 @@
-"""Play sessions (doc/rl-review.md R12): watch, assist the police, assist Jack."""
+"""Play sessions: watch, assist the police, assist Jack."""
 
 import hashlib
 import logging
@@ -8,10 +8,10 @@ from typing import TypeVar
 import numpy as np
 import pytest
 
-from whitechapel.core.policy import Policy
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.testing.bounded import steps
-from whitechapel.core.testing.present import present
+from thoth.core.policy import Policy
+from thoth.core.policy_registry import POLICIES
+from thoth.core.testing.bounded import steps
+from thoth.core.testing.present import present
 from whitechapel.env.commands.command import Command
 from whitechapel.env.commands.game_commands import NightSetup
 from whitechapel.env.commands.jack_commands import (

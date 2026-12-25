@@ -1,4 +1,4 @@
-"""Move track V IV III II I | 1..15 (indices 0..19), doc/rl-review.md G5."""
+"""Move track V IV III II I | 1..15 (indices 0..19), rulebook pp. 6, 13-14, 18."""
 
 import pytest
 from pymitter import EventEmitter

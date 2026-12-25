@@ -9,7 +9,7 @@ NIGHTS = (
 )
 FIRST_NIGHT = 0  # the night Jack chooses his hideout (rulebook p. 11)
 LAST_NIGHT = len(NIGHTS) - 1
-NEW_CROSSINGS_PER_NIGHT = 2  # officers that may start off last night's crossings (rulebook p. 11, G7)
+NEW_CROSSINGS_PER_NIGHT = 2  # officers that may start off last night's crossings (rulebook p. 11)
 # the most tokens any night gives
 MOST_COACH_MOVES = max(n.coachMoves for n in NIGHTS)
 MOST_ALLEY_MOVES = max(n.alleyMoves for n in NIGHTS)

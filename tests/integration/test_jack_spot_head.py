@@ -5,17 +5,17 @@ its jack_spot head is scored at the same positions as the belief it starts from.
 import pytest
 import torch
 
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.make_policy import makePolicy
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.core.play_episode import playEpisode
-from whitechapel.core.policy_registry import POLICIES
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.make_policy import makePolicy
+from thoth.agents.networks import NetworkSpec
+from thoth.core.play_episode import playEpisode
+from thoth.core.policy_registry import POLICIES
+from thoth.probes.trace_context import TraceContext
+from thoth.telemetry.no_options import NoOptions
+from thoth.telemetry.recorder import Recorder
 from whitechapel.env.rl.probes.jack_spot import JackSpot
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
-from whitechapel.probes.trace_context import TraceContext
-from whitechapel.telemetry.no_options import NoOptions
-from whitechapel.telemetry.recorder import Recorder
 
 GAME = WhitechapelGame()
 NIGHT = "night"

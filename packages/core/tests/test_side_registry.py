@@ -3,12 +3,12 @@ policies and the reward shapers are; the toy game's sides stand in for any game'
 
 import pytest
 
-from whitechapel.core.side_registry import SideRegistry
-from whitechapel.toy.toy_side import ToySide
+from thoth.core.side_registry import SideRegistry
+from toychase.toy_side import ToySide
 
 
 def things() -> SideRegistry[str]:
-    registry = SideRegistry[str]("thing", "whitechapel.nothing")
+    registry = SideRegistry[str]("thing", "thoth.nothing")
     registry.addNamed(ToySide.runner, "fast", "hare")
     registry.addNamed(ToySide.runner, "slow", "tortoise")
     registry.addNamed(ToySide.chaser, "slow", "tortoise")

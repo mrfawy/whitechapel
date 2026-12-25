@@ -24,7 +24,7 @@ TURN_MARKS = (InputStage.boardCheck, InputStage.choosing, InputStage.turn)  # th
 
 
 class Client:
-    """The pygame client (doc/rl-review.md R12) on a play session: the window,
+    """The pygame client on a play session: the window,
     its events and its drawing; what the person does is the `controller`'s.
 
     - watch: two policies play; pause, or step one move at a time.

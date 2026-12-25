@@ -5,7 +5,7 @@ import datetime
 
 import pytest
 
-from whitechapel.core.config_arguments import configArguments, knownWithConfig, parseWithConfig
+from thoth.core.config_arguments import configArguments, knownWithConfig, parseWithConfig
 
 
 def parser() -> argparse.ArgumentParser:

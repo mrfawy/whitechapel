@@ -8,8 +8,8 @@ import random
 
 import numpy as np
 
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.testing.bounded import steps
+from thoth.core.policy_registry import POLICIES
+from thoth.core.testing.bounded import steps
 from whitechapel.env.rl.env import MAX_STEPS, WhitechapelEnv
 from whitechapel.env.rl.side import Side
 

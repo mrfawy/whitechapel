@@ -2,9 +2,9 @@
 (telemetry/trace_positions.py), through a probe's context."""
 
 from packages.telemetry.tests.probe_traces import toyContext
-from whitechapel.telemetry.trace_positions import positions
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_side import ToySide
+from thoth.telemetry.trace_positions import positions
+from toychase.toy import GAME
+from toychase.toy_side import ToySide
 
 
 def test_a_games_positions_are_its_decisions_in_order_each_before_its_move():

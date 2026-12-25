@@ -7,18 +7,18 @@ from pathlib import Path
 
 import numpy as np
 
-from whitechapel.toy.toy import GAME, GAME_OPTION
-from whitechapel.train.evaluation import Evaluation
-from whitechapel.train.imitation.demonstrations import Demonstrations
-from whitechapel.train.objective import Objective
-from whitechapel.train.ppo_config import PPOConfig
-from whitechapel.train.selection.__main__ import parseArgs, selectorOf
-from whitechapel.train.selection.selector import Selector
-from whitechapel.train.selection.selector_registry import SELECTORS
-from whitechapel.train.side_options import sideOptionsOf
-from whitechapel.train.train_config import TrainConfig
-from whitechapel.train.train_result import TrainResult
-from whitechapel.train.win_record import WinRecord
+from thoth.train.evaluation import Evaluation
+from thoth.train.imitation.demonstrations import Demonstrations
+from thoth.train.objective import Objective
+from thoth.train.ppo_config import PPOConfig
+from thoth.train.selection.__main__ import parseArgs, selectorOf
+from thoth.train.selection.selector import Selector
+from thoth.train.selection.selector_registry import SELECTORS
+from thoth.train.side_options import sideOptionsOf
+from thoth.train.train_config import TrainConfig
+from thoth.train.train_result import TrainResult
+from thoth.train.win_record import WinRecord
+from toychase.toy import GAME, GAME_OPTION
 
 # the run every candidate shares: the runner against the greedy chaser, short
 SHARED = (

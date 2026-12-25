@@ -7,16 +7,16 @@ import pytest
 
 from packages.train.tests.league.fakes import FakeTrainer
 from packages.train.tests.league.helpers import GAME, newLeague
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train import parallel_runs
-from whitechapel.train.league.league_run_job import LeagueRunJob
-from whitechapel.train.league.league_train_request import LeagueTrainRequest
-from whitechapel.train.league.models import Role
-from whitechapel.train.run_job import RunJob
-from whitechapel.train.train_config import TrainConfig
-from whitechapel.train.train_request import TrainRequest
-from whitechapel.train.train_result import TrainResult
-from whitechapel.train.weighted_opponent import WeightedOpponent
+from thoth.train import parallel_runs
+from thoth.train.league.league_run_job import LeagueRunJob
+from thoth.train.league.league_train_request import LeagueTrainRequest
+from thoth.train.league.models import Role
+from thoth.train.run_job import RunJob
+from thoth.train.train_config import TrainConfig
+from thoth.train.train_request import TrainRequest
+from thoth.train.train_result import TrainResult
+from thoth.train.weighted_opponent import WeightedOpponent
+from toychase.toy_side import ToySide
 
 
 def records(tmp_path: Path, parallelRuns: int) -> dict:

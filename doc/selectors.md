@@ -1,6 +1,6 @@
 # Selectors
 
-How the training chooses between settings: a **selector** runs the trainer for each of its candidates, measures the runs, and keeps the best by a verdict beyond noise. Where selectors sit among the layers is in [architecture](architecture.md#the-layers); why the learning works as it does is in [rl-review](rl-review.md).
+How the training chooses between settings: a **selector** runs the trainer for each of its candidates, measures the runs, and keeps the best by a verdict beyond noise. Where selectors sit among the layers is in [architecture](architecture.md#the-layers); why the learning works as it does is in the [learning design](learning-design.md).
 
 ## What a selector is
 
@@ -17,7 +17,7 @@ There are two: the **league**, its own process with its own rules ([architecture
 | **`shaper`** | `[<side>.rewards] shaper` | the side's shapers, by name, checked against the game when the config loads | none |
 | **`network`** | `[<side>.actor]` | tables of actor keys (`{net = "gnn", layers = 2, hidden = 64}`), labelled by the network's name (`gnn2x64`) | a warm-up for every candidate, the baseline too |
 
-The kinds are a registry (`SELECTORS`, `train/selection/selector_registry.py`): a kind registers itself by name (`@SELECTORS.register("shaper")`), and its package names its module in the `whitechapel.selectors` entry points of its `pyproject.toml`. A selection's config names its kind (`selector = "shaper"`).
+The kinds are a registry (`SELECTORS`, `train/selection/selector_registry.py`): a kind registers itself by name (`@SELECTORS.register("shaper")`), and its package names its module in the `thoth.selectors` entry points of its `pyproject.toml`. A selection's config names its kind (`selector = "shaper"`).
 
 | Selector | Command | Folder (under `training/`) | Its verdict |
 |---|---|---|---|
@@ -54,11 +54,11 @@ A run config has two layers in one file. Each key is a flag of `make train` with
 | Key | Default | What it does |
 |---|---|---|
 | `[<side>]`: `start` | none | the checkpoint the run starts from (its network shape too); left out, a new network of the side's `[<side>.actor]` and `[<side>.critic]` shape |
-| `[<side>.rewards]`: `shaper`, `gamma` | Jack's `home` and 0.99, the police's `pursuit` and 1 | the side's reward shaper by name (rl-review section 4; `none`: no shaping) and its discount. The game maps them onto its own reward settings (`Game.rewardsFor`); a key the side hasn't got, or a shaper it has none of, is refused when the file loads |
+| `[<side>.rewards]`: `shaper`, `gamma` | Jack's `home` and 0.99, the police's `pursuit` and 1 | the side's reward shaper by name (learning design, section 3; `none`: no shaping) and its discount. The game maps them onto its own reward settings (`Game.rewardsFor`); a key the side hasn't got, or a shaper it has none of, is refused when the file loads |
 | `[<side>.ppo]`: `budget` | 300,000 | a PPO run's budget, in the learner's decisions; 0 evaluates the start network only |
 | `[<side>.ppo]`: `eval-every` | 50,000 | decisions between evaluations: the points of the learning curve. Kept as whole rounds of `collect-steps` (PPO learns only after a round's collection), and the budget buys whole spacings: 150,000 at 50,000 with rounds of 8,192 is three spacings of six rounds (147,456 decisions), so a run never trains past its budget by more than part of a round |
 | `[<side>.ppo]`: `patience` | 3 | stop once this many evaluations in a row gain nothing beyond noise over the last gain (below); 0: the whole budget |
-| `[<side>.ppo]`: `learning-rate`, `gae-lambda`, `clip`, `entropy`, `value-weight`, `max-grad-norm`, `buffer`, `collect-steps`, `repetitions`, `batch-size` | PPO's defaults | PPO's settings (rl-review section 4) |
+| `[<side>.ppo]`: `learning-rate`, `gae-lambda`, `clip`, `entropy`, `value-weight`, `max-grad-norm`, `buffer`, `collect-steps`, `repetitions`, `batch-size` | PPO's defaults | PPO's settings (learning design, section 3) |
 | `[<side>.imitate]`: `teacher` | none | what an imitate run copies: a policy's name or a checkpoint `.pt` |
 | `[<side>.imitate]`: `max-rounds` | 1 | the most rounds it copies in: 1 from the teacher's own games, more on the network's own (DAgger); a cap, the rounds stop sooner once one gains nothing beyond noise. How much a round records is the game's (`Game.warmUp`) |
 | `[<side>.auxiliary]`: `passes`, `learning-rate`, `weight`, `clone-weight` | the step's defaults | the auxiliary step, for an actor with auxiliary heads ([auxiliary heads](auxiliary-heads.md)) |
@@ -93,7 +93,7 @@ With `telemetry` on, the matches are traced (`traces/eval-<decisions>`, the lear
 - **`ppo`** plays the training opponents, collects, learns (masked PPO), round after round, evaluated once before it learns and every `eval-every` decisions, until the budget is spent or its patience runs out. The run drives Tianshou's epochs itself, an epoch the decisions between two evaluations; Tianshou evaluates nothing. A budget of 0 only evaluates its start network (comparing leagues' picks: the [how-to](howto.md#compare-leagues-picks)).
 - **`imitate`** copies a teacher: round 1 from the teacher's own games against the training opponents (in turn), each later round (DAgger) from the network's own games, which the teacher labels ([imitation learning](imitation-learning.md)). It evaluates after each round, and its teacher once on the same games (`eval/teacher_win_rate`). Its rounds and each round's epochs stop once they gain nothing beyond noise.
 
-**Patience: a PPO run stops on no progress** (`train/patience.py`). Once `patience` evaluations in a row show no gain beyond noise over the reference, the run stops. The reference is the last evaluation that counted as a gain (at first, the start network's), and a gain is a rate above it by more than two standard errors of their difference: about 7 points at 400 games, 8 at 300. A fixed reference lets slow, steady progress add up (40%, 44%, 48%: the 48% gains), and a lucky high evaluation raises no bar. At the default 3 the slowest progress a run keeps is about 2.3 points an evaluation; 0 always trains the whole budget. Why it ended goes to the log, TensorBoard (`stopped`) and the last checkpoint. It stops a run that has **stopped learning**, never one that passed a hurdle: that early stop ended runs still learning ([rl-review](rl-review.md), "Why whole budgets").
+**Patience: a PPO run stops on no progress** (`train/patience.py`). Once `patience` evaluations in a row show no gain beyond noise over the reference, the run stops. The reference is the last evaluation that counted as a gain (at first, the start network's), and a gain is a rate above it by more than two standard errors of their difference: about 7 points at 400 games, 8 at 300. A fixed reference lets slow, steady progress add up (40%, 44%, 48%: the 48% gains), and a lucky high evaluation raises no bar. At the default 3 the slowest progress a run keeps is about 2.3 points an evaluation; 0 always trains the whole budget. Why it ended goes to the log, TensorBoard (`stopped`) and the last checkpoint. It stops a run that has **stopped learning**, never one that passed a hurdle: that early stop ended runs still learning ([learning design](learning-design.md#5-phase-2-the-league), section 5).
 
 ## A selection
 
@@ -158,7 +158,7 @@ selection: <the best of those better> | none beats the baseline (<baseline>)
 
 ## Adding a selector
 
-A new setting to select over is a new kind: one file in `packages/train/src/whitechapel/train/selection/`, a `Selector` subclass registered by name, its module named in the `whitechapel.selectors` entry points of `packages/train/pyproject.toml`. The base does everything else (the config, the seed, the trials, resuming, the verdicts, the report), so a kind is a few short methods: `variedKey` (the key, as a config names it), `isVariedSet` (whether the shared run sets it), `valueOf` (one value from its text; `valuesOf` when an item stands for several), `labelOf`, `runWith` (the shared run with the value set), and, for a kind that prepares its candidates, `preparationName`, `preparationOf` (the preparation's run) and `preparerOf` (what trains it).
+A new setting to select over is a new kind: one file in `packages/train/src/thoth/train/selection/`, a `Selector` subclass registered by name, its module named in the `thoth.selectors` entry points of `packages/train/pyproject.toml`. The base does everything else (the config, the seed, the trials, resuming, the verdicts, the report), so a kind is a few short methods: `variedKey` (the key, as a config names it), `isVariedSet` (whether the shared run sets it), `valueOf` (one value from its text; `valuesOf` when an item stands for several), `labelOf`, `runWith` (the shared run with the value set), and, for a kind that prepares its candidates, `preparationName`, `preparationOf` (the preparation's run) and `preparerOf` (what trains it).
 
 A learning-rate selector, for example, would be registered as `learning-rate` and vary `[<side>.ppo] learning-rate`. Its values are numbers, or a range that stands for several: `values = [{from = 1e-4, to = 1e-3, count = 4, scale = "log"}]`, four rates from 1e-4 to 1e-3 evenly spaced on a log scale. The base reads each item of `values` as one value (`valueOf`) unless the kind's `valuesOf` reads an item as several, so the range is the kind's alone. A sketch (`rangeOf` the rates of a range table):
 
@@ -191,7 +191,7 @@ class LearningRateSelector(Selector):
         return replace(self.shared, ppo=replace(self.shared.ppo, learningRate=value))
 ```
 
-Its tests play the toy game (`whitechapel.toy`), as the selection's do (`packages/train/tests/selection/`, where a kind made in the tests, varying `gae-lambda`, runs through the base unchanged): its candidates differ only in its key and label, and what it refuses at load. A section here, and a config in `packages/train/config/selections/`.
+Its tests play the toy game (`toychase`), as the selection's do (`packages/train/tests/selection/`, where a kind made in the tests, varying `gae-lambda`, runs through the base unchanged): its candidates differ only in its key and label, and what it refuses at load. A section here, and a config in `packages/train/config/selections/`.
 
 ## The first selections
 

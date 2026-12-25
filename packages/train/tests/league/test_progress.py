@@ -17,9 +17,8 @@ from packages.train.tests.league.helpers import (
     saveCheckpoint,
     tensorBoardEvents,
 )
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.league.models import Role
-from whitechapel.train.league.progress import (
+from thoth.train.league.models import Role
+from thoth.train.league.progress import (
     CATEGORIES,
     boundsRows,
     exploitability,
@@ -29,9 +28,10 @@ from whitechapel.train.league.progress import (
     strengthPoints,
     summary,
 )
-from whitechapel.train.league.progress_plots import progressFigures, writeReport
-from whitechapel.train.league.standings import standings
-from whitechapel.train.league.strength_point import StrengthPoint
+from thoth.train.league.progress_plots import progressFigures, writeReport
+from thoth.train.league.standings import standings
+from thoth.train.league.strength_point import StrengthPoint
+from toychase.toy_side import ToySide
 
 NAMES = [
     "runner_bounds",

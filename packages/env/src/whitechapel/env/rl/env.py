@@ -1,20 +1,20 @@
 """Letters from Whitechapel as a turn-based PettingZoo (AEC) environment.
 
 Two agents, `Side.jack` and `Side.police`. Only the side whose turn it is acts; the police
-agent acts for officers 1-5 one after another (R9). The rules come from the game
+agent acts for officers 1-5 one after another. The rules come from the game
 FSM (`Engine`); this module only translates between the FSM and RL:
-  - observations and action masks: `env/rl/encoding.py` (R2)
-  - rewards: the outcome, plus shaping from `env/rl/potentials.py`: each side's shaper in `env/rl/shaping/`
-    (R5), named by `env/rl/reward_config.py`; the outcome and shaping parts are in `infos[agent]`
+  - observations and action masks: `env/rl/encoding.py`
+  - rewards: the outcome, plus shaping from `env/rl/potentials.py`: each side's shaper in `env/rl/shaping/`,
+    named by `env/rl/reward_config.py`; the outcome and shaping parts are in `infos[agent]`
   - illegal actions raise ValueError (fail loudly, never silently)
   - the PettingZoo bookkeeping, the outcome reward and the shaping between a
     side's own decisions are TurnBasedEnv's (core/turn_based_env.py)
   - a game longer than MAX_STEPS raises RuntimeError: it can't happen under the
-    rules, so it would be a bug (S3)
+    rules, so it would be a bug
 
 Options:
-  episode:      what one episode is (Episode): the whole game, or night 1 only (R6
-                stage 0), where Jack escaping that night is a Jack win.
+  episode:      what one episode is (Episode): the whole game, or night 1 only
+                (stage 0), where Jack escaping that night is a Jack win.
   rewardConfig: the outcomes, each side's shaper and the discounts (RewardConfig's
                 defaults when None).
   render_mode:  None only: the env draws nothing (gymnasium's API asks for the
@@ -30,8 +30,8 @@ from typing import Any
 import numpy as np
 from gymnasium import spaces
 
-from whitechapel.core.episode_end import EpisodeEnd
-from whitechapel.core.turn_based_env import TurnBasedEnv
+from thoth.core.episode_end import EpisodeEnd
+from thoth.core.turn_based_env import TurnBasedEnv
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.engine import Engine
@@ -119,7 +119,7 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
 
     def ended(self) -> tuple[EpisodeEnd, dict[str, Any]] | None:
         """How the game ended, with its `Outcome` in the info ("outcome"); a
-        single night ends when Jack gets home (S4)."""
+        single night ends when Jack gets home."""
         if not self._over():
             return None
         outcome = Outcome.of(self.game.end())

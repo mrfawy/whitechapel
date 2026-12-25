@@ -2,7 +2,7 @@
 
 import pytest
 
-from whitechapel.train.tasks.tensorboard import TensorBoard
+from thoth.train.tasks.tensorboard import TensorBoard
 
 
 class FakeProcesses:

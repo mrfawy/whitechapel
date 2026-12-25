@@ -1,4 +1,4 @@
-"""Declaring escape is Jack's decision (rulebook pp. 16, 18-19; doc/rl-review.md G6)."""
+"""Declaring escape is Jack's decision (rulebook pp. 16, 18-19)."""
 
 import numpy as np
 

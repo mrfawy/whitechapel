@@ -1,4 +1,4 @@
-"""Coach, alley and the night-3 double event (rulebook pp. 14, 19-21; doc/rl-review.md G4)."""
+"""Coach, alley and the night-3 double event (rulebook pp. 14, 19-21)."""
 
 import random
 from typing import TypeVar

@@ -6,8 +6,8 @@ from dataclasses import replace
 import pytest
 
 from packages.train.tests.selection.helpers import SHAPERS, FakeTrainer, loaded
-from whitechapel.toy.toy_rewards import ToyRewards
-from whitechapel.toy.toy_side import ToySide
+from toychase.toy_rewards import ToyRewards
+from toychase.toy_side import ToySide
 
 
 def test_each_shaper_is_a_candidate_whose_run_differs_only_in_its_rewards_and_label(tmp_path):

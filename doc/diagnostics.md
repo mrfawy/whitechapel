@@ -1,6 +1,6 @@
 # Reading a league: the measurements, and what they point to
 
-For whoever decides what to try next: rewards and shaping, network shapes, PPO's settings, the warm-up, the league itself. A league runs for days, so a change should come from what the measurements say, not from a guess. This guide says what each measurement is, how it is made, how noisy it is, and which levers a pattern of readings points to. Its worked example is fast4 (`doc/stalled-learning.md` keeps the full story).
+For whoever decides what to try next: rewards and shaping, network shapes, PPO's settings, the warm-up, the league itself. A league runs for days, so a change should come from what the measurements say, not from a guess. This guide says what each measurement is, how it is made, how noisy it is, and which levers a pattern of readings points to. Its worked example is Whitechapel's league fast4.
 
 ## The toolbox
 
@@ -18,7 +18,7 @@ The league's own measurements say **whether** a side improves. The run diagnosti
 
 ## For any game
 
-Every measurement here is the trainer's, and the trainer knows no game: it works per side, for whatever sides a game declares, and the examples below are Whitechapel's only because it is the game we train. What a game supplies, all through `core`'s protocols, is what it already must to be trained: its environment (`TurnBasedEnv`, which writes the winner and each side's outcome reward), and `Game.actionKind`, which names each decision's kind in the game's words for the "per game" counts. The diagnostics' tests play the toy game (`whitechapel.toy`), so they stay game-free.
+Every measurement here is the trainer's, and the trainer knows no game: it works per side, for whatever sides a game declares, and the examples below are Whitechapel's only because it is the game we train. What a game supplies, all through `core`'s protocols, is what it already must to be trained: its environment (`TurnBasedEnv`, which writes the winner and each side's outcome reward), and `Game.actionKind`, which names each decision's kind in the game's words for the "per game" counts. The diagnostics' tests play the toy game (`toychase`), so they stay game-free.
 
 ## The run diagnostics
 

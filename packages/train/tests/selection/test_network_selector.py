@@ -7,9 +7,9 @@ from dataclasses import replace
 import pytest
 
 from packages.train.tests.selection.helpers import NETWORKS, FakeRecorder, FakeTrainer, loaded
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.train.imitation.shared_demonstrations import SharedDemonstrations
-from whitechapel.train.objective import Objective
+from thoth.agents.networks import NetworkSpec
+from thoth.train.imitation.shared_demonstrations import SharedDemonstrations
+from thoth.train.objective import Objective
 
 
 def selectionOf(tmp_path, *flags, trainer=None, recorder=None):

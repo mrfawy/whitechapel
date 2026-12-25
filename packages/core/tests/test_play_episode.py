@@ -1,10 +1,10 @@
 """One episode between two policies (core/play_episode.py), on the toy game."""
 
-from whitechapel.core.play_episode import playEpisode
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_env import TRAIL
-from whitechapel.toy.toy_side import ToySide
+from thoth.core.play_episode import playEpisode
+from thoth.core.policy_registry import POLICIES
+from toychase.toy import GAME
+from toychase.toy_env import TRAIL
+from toychase.toy_side import ToySide
 
 
 def test_an_episode_is_played_to_its_end_and_replays_from_its_seed():

@@ -1,4 +1,4 @@
-"""Imitation (train/imitation/, doc/rl-review.md R6.6, doc/imitation-learning.md):
+"""Imitation (train/imitation/):
 behavioural cloning from the teacher's games, and DAgger's rounds on the network's own."""
 
 from pathlib import Path
@@ -8,29 +8,29 @@ import pytest
 import torch
 
 from packages.train.tests.league.helpers import saveCheckpoint
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.core.returns import discountedReturns
-from whitechapel.toy.cell_feature import CellFeature
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_board import DISTANCES
-from whitechapel.toy.toy_rewards import ToyRewards
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train.imitate_config import ImitateConfig
-from whitechapel.train.imitation import imitate
-from whitechapel.train.imitation.demonstrations import Demonstrations
-from whitechapel.train.imitation.holdout_score import HoldoutScore
-from whitechapel.train.imitation.imitation_result import ImitationResult
-from whitechapel.train.imitation.imitation_stage import ImitationStage
-from whitechapel.train.imitation.imitation_task import ImitationTask
-from whitechapel.train.imitation.recording_plan import RecordingPlan
-from whitechapel.train.imitation.shared_demonstrations import SharedDemonstrations
-from whitechapel.train.imitation.student import Student, agreement
-from whitechapel.train.objective import Objective
-from whitechapel.train.train_config import TrainConfig
-from whitechapel.train.train_request import TrainRequest
-from whitechapel.train.train_result import TrainResult
-from whitechapel.train.weighted_opponent import WeightedOpponent
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.networks import NetworkSpec
+from thoth.core.returns import discountedReturns
+from thoth.train.imitate_config import ImitateConfig
+from thoth.train.imitation import imitate
+from thoth.train.imitation.demonstrations import Demonstrations
+from thoth.train.imitation.holdout_score import HoldoutScore
+from thoth.train.imitation.imitation_result import ImitationResult
+from thoth.train.imitation.imitation_stage import ImitationStage
+from thoth.train.imitation.imitation_task import ImitationTask
+from thoth.train.imitation.recording_plan import RecordingPlan
+from thoth.train.imitation.shared_demonstrations import SharedDemonstrations
+from thoth.train.imitation.student import Student, agreement
+from thoth.train.objective import Objective
+from thoth.train.train_config import TrainConfig
+from thoth.train.train_request import TrainRequest
+from thoth.train.train_result import TrainResult
+from thoth.train.weighted_opponent import WeightedOpponent
+from toychase.cell_feature import CellFeature
+from toychase.toy import GAME
+from toychase.toy_board import DISTANCES
+from toychase.toy_rewards import ToyRewards
+from toychase.toy_side import ToySide
 
 SMALL = NetworkSpec.of(hidden=8, layers=1)
 

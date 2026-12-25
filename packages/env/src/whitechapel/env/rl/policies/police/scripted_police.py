@@ -1,7 +1,7 @@
 import random
 from abc import abstractmethod
 
-from whitechapel.core.scripted_policy import ScriptedPolicy
+from thoth.core.scripted_policy import ScriptedPolicy
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
 from whitechapel.env.rl.policies.game_view import GameView
 from whitechapel.env.rl.side import Side

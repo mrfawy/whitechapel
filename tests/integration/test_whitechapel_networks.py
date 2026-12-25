@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 import torch
 
-from whitechapel.agents.networks import MaskedActor, batch, flatKeys, inputSize
-from whitechapel.agents.networks.gnn import GraphActor
-from whitechapel.agents.networks.gnn.graph_shape import GraphShape
+from thoth.agents.networks import MaskedActor, batch, flatKeys, inputSize
+from thoth.agents.networks.gnn import GraphActor
+from thoth.agents.networks.gnn.graph_shape import GraphShape
 from whitechapel.env.rl.actions.jack_actions import JACK_MOVE_KINDS
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.graph import graphSpec

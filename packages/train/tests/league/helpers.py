@@ -9,26 +9,26 @@ from typing import Any
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
 from packages.train.tests.league.fakes import FakeMatches, FakeTrainer, ScriptedLeague
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.agents.paths import portable
-from whitechapel.core.side import Side as AnySide
-from whitechapel.core.testing.present import present
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_side import ToySide
-from whitechapel.train import paths
-from whitechapel.train.auxiliary_config import AuxiliaryConfig
-from whitechapel.train.league.equilibrium import Equilibrium
-from whitechapel.train.league.finished_run import FinishedRun
-from whitechapel.train.league.league_config import LeagueConfig
-from whitechapel.train.league.league_side import LeagueSide
-from whitechapel.train.league.learner_slot import LearnerSlot
-from whitechapel.train.league.meta_game import MetaGame
-from whitechapel.train.league.models import Generation, Match, Player, PlayerKind, Role
-from whitechapel.train.league.registry import Registry
-from whitechapel.train.ppo_config import PPOConfig
-from whitechapel.train.ppo_schedule import PPOSchedule
-from whitechapel.train.side_roles import SideRoles
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.networks import NetworkSpec
+from thoth.agents.paths import portable
+from thoth.core.side import Side as AnySide
+from thoth.core.testing.present import present
+from thoth.train import paths
+from thoth.train.auxiliary_config import AuxiliaryConfig
+from thoth.train.league.equilibrium import Equilibrium
+from thoth.train.league.finished_run import FinishedRun
+from thoth.train.league.league_config import LeagueConfig
+from thoth.train.league.league_side import LeagueSide
+from thoth.train.league.learner_slot import LearnerSlot
+from thoth.train.league.meta_game import MetaGame
+from thoth.train.league.models import Generation, Match, Player, PlayerKind, Role
+from thoth.train.league.registry import Registry
+from thoth.train.ppo_config import PPOConfig
+from thoth.train.ppo_schedule import PPOSchedule
+from thoth.train.side_roles import SideRoles
+from toychase.toy import GAME
+from toychase.toy_side import ToySide
 
 # each side's pool in the tests' leagues: the toy's bots, as a league.toml would list them
 POOLS = {ToySide.runner: ["greedy", "random"], ToySide.chaser: ["greedy", "random", "tracker"]}

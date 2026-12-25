@@ -2,16 +2,16 @@
 
 import pytest
 
-from whitechapel import agents
-from whitechapel.agents.checkpoint import Checkpoint
-from whitechapel.agents.networks import NetworkSpec
-from whitechapel.agents.trained_policy import TrainedPolicy
-from whitechapel.core.observation_keys import EPISODE_END
-from whitechapel.core.play_episode import playEpisode
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.toy.toy import GAME
-from whitechapel.toy.toy_board import NODES
-from whitechapel.toy.toy_side import ToySide
+from thoth import agents
+from thoth.agents.checkpoint import Checkpoint
+from thoth.agents.networks import NetworkSpec
+from thoth.agents.trained_policy import TrainedPolicy
+from thoth.core.observation_keys import EPISODE_END
+from thoth.core.play_episode import playEpisode
+from thoth.core.policy_registry import POLICIES
+from toychase.toy import GAME
+from toychase.toy_board import NODES
+from toychase.toy_side import ToySide
 
 
 def test_checkpoint_round_trip_plays_legal_moves(tmp_path):

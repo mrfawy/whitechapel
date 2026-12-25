@@ -2,17 +2,17 @@ from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 
-from whitechapel.agents.paths import portable
-from whitechapel.agents.spec import isCheckpoint
+from thoth.agents.paths import portable
+from thoth.agents.spec import isCheckpoint
+from thoth.telemetry.decision_row import DecisionRow
+from thoth.telemetry.game_row import GameRow
+from thoth.telemetry.trace import Trace
+from thoth.telemetry.trace_files import gamesFile, writeTrace
 from whitechapel.env.fsm.game_mode import GameMode
 from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.play import Seat, Session
-from whitechapel.telemetry.decision_row import DecisionRow
-from whitechapel.telemetry.game_row import GameRow
-from whitechapel.telemetry.trace import Trace
-from whitechapel.telemetry.trace_files import gamesFile, writeTrace
 
 HUMAN = "human"  # a person's seat, among a recorded game's players
 STAMP = "%Y%m%d-%H%M%S"  # a recorded game's trace is named after the time it ended
@@ -21,7 +21,7 @@ GAME = 0  # a recorded game's number in its trace: one game per trace
 
 class PlayRecorder:
     """The games played or watched in the client, each written as a trace of
-    its own when it ends (doc/telemetry.md, the same minimal rows as a run's):
+    its own when it ends (the same minimal rows as a run's):
     the session's seed and episode, its players (each seat's policy spec, a
     checkpoint relative to the root, or "human" for a person's seat), each
     decision's side and action id (Session.decisions, TurnView's ids), and the

@@ -1,12 +1,12 @@
-"""The PettingZoo env (doc/rl-review.md S6, R2, R5, B2, B3, B8)."""
+"""The PettingZoo env."""
 
 import numpy as np
 import pytest
 from pettingzoo.test import api_test
 
 from packages.env.tests.rl.rule_policy import RulePolicy
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.testing.present import present
+from thoth.core.policy_registry import POLICIES
+from thoth.core.testing.present import present
 from whitechapel.env.commands.jack_commands import JackMove
 from whitechapel.env.commands.police_commands import MovePolice, PoliceArrest, PoliceSearch
 from whitechapel.env.components.graph.board_loader import loadBoard
@@ -41,7 +41,7 @@ def test_pettingzoo_api(env):
     api_test(env, num_cycles=200)
 
 
-def test_only_the_side_to_move_gets_legal_actions(env):  # B3
+def test_only_the_side_to_move_gets_legal_actions(env):
     env.reset(seed=0)
     for _ in range(60):
         agent = env.agent_selection
@@ -58,7 +58,7 @@ def test_illegal_action_raises(env):
         env.step(int(np.flatnonzero(mask == 0)[0]))
 
 
-def test_jack_sees_no_beliefs_police_critic_gets_the_truth(env):  # B8, R5
+def test_jack_sees_no_beliefs_police_critic_gets_the_truth(env):
     env.reset(seed=0)
     jack = env.observe(Side.jack)["observation"]
     police = env.observe(Side.police)["observation"]
@@ -71,7 +71,7 @@ def test_jack_sees_no_beliefs_police_critic_gets_the_truth(env):  # B8, R5
 
 
 @pytest.mark.parametrize("seed", range(8))
-def test_random_games_end_zero_sum(env, seed):  # B2
+def test_random_games_end_zero_sum(env, seed):
     game = play(env, seed)
     assert game.outcome in {Outcome.JACK_ESCAPED, Outcome.JACK_ARRESTED, Outcome.JACK_OUT_OF_MOVES}
     assert game.winner == (Side.jack if game.outcome == Outcome.JACK_ESCAPED else Side.police)
@@ -89,7 +89,7 @@ def test_same_seed_same_game(env):
     assert play(env, 42).actions == play(env, 42).actions
 
 
-def test_a_games_shaping_adds_up_to_zero():  # R5: shaping only moves reward earlier, never adds any
+def test_a_games_shaping_adds_up_to_zero():  # shaping only moves reward earlier, never adds any
     env = WhitechapelEnv(rewardConfig=RewardConfig(nightOutcome=0))
     game = play(env, 5)
     assert abs(game.rewards[Side.jack]) == pytest.approx(1.0, abs=1e-9)  # the outcome alone

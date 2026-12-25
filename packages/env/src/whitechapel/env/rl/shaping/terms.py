@@ -75,8 +75,7 @@ def blocked(game: Engine) -> float:
     SLACK_SCALE), the slack his moves left minus the fewest he needs to get home
     with every officer frozen where it stands (JackRoutes): ~1 cut off, ~0
     easily home. Every officer counts through the crossings the formation
-    holds, not only the nearest one (doc/stalled-learning.md, "formation
-    potentials")."""
+    holds, not only the nearest one."""
     facade = game.trackingFacade
     held = frozenset(o.id for o in facade.policeLocations())
     tokens = facade.tokens()

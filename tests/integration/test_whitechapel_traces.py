@@ -8,16 +8,16 @@ from typing import Any
 
 import pytest
 
-from whitechapel.core.policy_registry import POLICIES
-from whitechapel.core.testing.bounded import steps
+from thoth.core.policy_registry import POLICIES
+from thoth.core.testing.bounded import steps
+from thoth.telemetry.recorder import Recorder
+from thoth.telemetry.replay import replay
+from thoth.telemetry.trace import Trace
 from whitechapel.env.rl.env import MAX_STEPS
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.env.testing.replay import GAMES, digest
 from whitechapel.env.testing.replay import replay as goldenGame
-from whitechapel.telemetry.recorder import Recorder
-from whitechapel.telemetry.replay import replay
-from whitechapel.telemetry.trace import Trace
 
 GAME = WhitechapelGame()
 EPISODE = "game"

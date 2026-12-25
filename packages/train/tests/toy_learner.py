@@ -1,7 +1,7 @@
 """The toy env inside a learner's env, for the trainer's tests."""
 
-from whitechapel.toy.toy_env import ToyEnv
-from whitechapel.train.single_agent_env import SingleAgentEnv
+from thoth.train.single_agent_env import SingleAgentEnv
+from toychase.toy_env import ToyEnv
 
 
 def toyEnv(learner: SingleAgentEnv) -> ToyEnv:

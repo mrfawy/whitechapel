@@ -1,10 +1,6 @@
 # The queue
 
-How training work is asked for and done: whoever decides what to try (a person, or the research loop's crew) puts jobs in a queue; runners take them and run them; every job leaves a result that can be read, measured and diagnosed. Deciding *what* to try is apart from *when, where and how* it runs.
-
-## The crew's task
-
-Come up with ways to train, try them short (a run) or long (a league), read the results, and decide what to try next. The crew writes configs and orders the queue; it never starts, places or watches a process. The ruler it decides by is the [benchmark](benchmark.md).
+How training work is asked for and done: whoever decides what to try (a person, or the research loop's crew) puts jobs in a queue; runners take them and run them; every job leaves a result that can be read, measured and diagnosed. Deciding *what* to try is apart from *when, where and how* it runs. How to use it to decide what to train next is in [the research guide](research-guide.md).
 
 ## The pieces
 
@@ -60,7 +56,7 @@ uv run runner [--parallel <n>]                             # take jobs until the
 **Selectors.** A comparison is a group of jobs that differ in one thing (related labels: `police-shapers-none`, `police-shapers-pursuit`, `police-shapers-formation`), added together and measured with the benchmark; the queue keeps every job, its state and its result. Who runs an experiment keeps its why (the hypothesis, what was concluded): a person in their notes, the research loop's crew in its own record. With the queue built:
 
 - the `selection` package, the `SELECTORS` registry and its `thoth.selectors` entry-point group, `make select` and `make remote-select`, and `doc/selectors.md` go; its run-config reference becomes `doc/runs.md`;
-- `police-shapers-1` and `police-networks-1` become folders of plain run configs, one per candidate; `police-networks-1`'s warm-ups become imitate jobs, and its PPO jobs start from their agents.
+- the two selections' configs (`police-shapers-1`, `police-networks-1`) go with them; their experiments, if run again, are plain run configs added as jobs.
 
 **A run's folder named by its start time.** A run's folder is its label, `training/runs/<label>/`, so another job can name its agent before it exists and a job is never run twice.
 

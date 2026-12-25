@@ -1,6 +1,6 @@
 # Benchmark
 
-The fixed ruler that decides whether a change made progress. It is not a new procedure: it is the framework's one evaluation with a fixed pool of opponents.
+The fixed ruler that decides whether a change made progress. It is not a new procedure: it is the framework's one evaluation with a fixed pool of opponents. How to use it to decide what to train next is in [the research guide](research-guide.md).
 
 ## One evaluation, three uses
 
@@ -39,15 +39,6 @@ uv run benchmark promote --add <agent> [--retire <member>]
 ```
 
 It shows the new member's own score (as strong as the members it joins), writes the next version beside the current one, and measures the current best agents on it, so their history carries on. Scores compare only within a version. The research loop never changes a benchmark; it only measures with it.
-
-## The research loop's goal
-
-A fixed compute budget, in training decisions, spent on trials, to find the agent that scores best on the benchmark:
-
-- **a run or a selection**: cheap, tests a setting or a component against fixed opponents;
-- **a league** of a set number of generations: costly, tests a whole plan and makes stronger opponents than its pool; each generation's pick is measured, so a league that stalls is seen early and stopped.
-
-Each trial declares its budget; patience returns what a run doesn't need. A trial's agent is kept only if its benchmark score beats the kept best beyond noise. Training luck (another seed trains another agent) is the trials' concern: a promising change is worth repeating under another seed.
 
 ## The first benchmarks
 

@@ -39,12 +39,13 @@ A run config has two layers in one file. Each key is a flag of `make train` with
 | `objective` | `ppo` | `ppo` (play and learn) or `imitate` (copy the side's teacher) |
 | `training-opponents` | `["random"]` | what it trains against, one drawn per game by weight: each `spec` or `spec:weight`, a bot's name or a checkpoint `.pt`; weights left out are even (an imitation's teacher plays them in turn: no weights). `opponent = "x"` is short for one |
 | `eval-opponents` | the training opponents | what its evaluations play, the same way |
-| `eval-games` | 100 | games an evaluation plays, whatever the objective, shared among the eval opponents by weight (300 over 4 opponents: about 75 each, ±11 points on each one's rate, ±6 on the total) |
+| `eval-games` | 100 | games an evaluation plays, whatever the objective, each eval opponent its exact share by weight in whole games (300 over 4 even opponents: 75 each, ±11 points on each one's rate, ±6 on the total) |
 | `episode` | a PPO run's: the game's shortest; an imitation's: the whole game | `night` or `game` for Whitechapel (an imitation copies whole games) |
 | `metric` | `win` | the rate the run is measured by (`arrest` for Whitechapel's police) |
-| `envs` | 7 | worker processes, for training and again for evaluation |
+| `envs` | 7 | worker processes the run trains in |
+| `eval-workers` | `envs` | worker processes an evaluation plays its games in: each eval opponent's games are split among them, so all of them play even against one opponent |
 | `seed` | a fresh one | the run's seed, its training and evaluation games: set it to repeat a run; left out, each run draws its own, kept in its record (TensorBoard's config text, the checkpoints' meta) |
-| `fixed-seed` | none | a pipeline check: replay this one game every episode |
+| `fixed-seed` | none | a pipeline check: replay this one game every training episode (its evaluations play the run's evaluation games, as every run's) |
 | `run-label` | none | the start of the run's name (`<label>-police-vs-...-<time>`), so two runs started in the same second never collide; a selector labels its runs itself |
 | `[rewards]`: `outcome`, `night-outcome` | 1, 0.25 | the whole game's rewards: the outcome, and each night Jack gets home |
 
@@ -79,7 +80,17 @@ The league fills exactly this for each of its runs, from its rules: each member 
 
 A run changes one side's network by its **objective**, evaluates it against its eval opponents, and saves `best.pt` (its best evaluation's network) and `last.pt` (the one it ends with). It returns its rates, why it stopped, and every evaluation with each eval opponent's record apart, which a selector reads.
 
-- **`ppo`** plays the training opponents, collects, learns (masked PPO), round after round, evaluated once before it learns and every `eval-every` decisions, until the budget is spent or its patience runs out. A budget of 0 only evaluates its start network (comparing leagues' picks: the [how-to](howto.md#compare-leagues-picks)).
+**The evaluation is one, whatever the objective** (`train/run_evaluator.py`): the network is saved as the evaluation's checkpoint (`evaluations/<decisions>.pt`) and plays matches (`train/evaluation_matches.py`, the matches layer) against each eval opponent:
+
+- **exact shares:** each eval opponent plays its share of `eval-games` by weight, in whole games (weights 2 and 1 over 300 games: 200 and 100);
+- **seeds from the run's seed:** each opponent's game g on the seed drawn from the run's `seed` and the opponent's place in `eval-opponents`, plus g, so runs of one seed (a selection's candidates, a warm-up and its trial) play the same evaluation games, every evaluation of a run the same ones, and the side's `random` bot (the baseline, `eval/random_<metric>_rate`, played once) and an imitation's teacher those too;
+- **the run's episode:** each game is the run's `episode` (a run on nights is evaluated on nights);
+- **sampled moves,** as the network plays in training, from each game's own random stream (a network seeds its sampling at each game's start from the game's seed), so a game's moves depend only on its seed and its players;
+- in `eval-workers` worker processes (left out: the run's `envs`): each opponent's games split into as many runs of consecutive games as there are workers (near-equal, the first ones taking the remainder; fewer runs when it has fewer games), each a match, joined back in game order. The records and traces are the same however many workers play them.
+
+With `telemetry` on, the matches are traced (`traces/eval-<decisions>`, the learner named by its checkpoint).
+
+- **`ppo`** plays the training opponents, collects, learns (masked PPO), round after round, evaluated once before it learns and every `eval-every` decisions, until the budget is spent or its patience runs out. The run drives Tianshou's epochs itself, an epoch the decisions between two evaluations; Tianshou evaluates nothing. A budget of 0 only evaluates its start network (comparing leagues' picks: the [how-to](howto.md#compare-leagues-picks)).
 - **`imitate`** copies a teacher: round 1 from the teacher's own games against the training opponents (in turn), each later round (DAgger) from the network's own games, which the teacher labels ([imitation learning](imitation-learning.md)). It evaluates after each round, and its teacher once on the same games (`eval/teacher_win_rate`). Its rounds and each round's epochs stop once they gain nothing beyond noise.
 
 **Patience: a PPO run stops on no progress** (`train/patience.py`). Once `patience` evaluations in a row show no gain beyond noise over the reference, the run stops. The reference is the last evaluation that counted as a gain (at first, the start network's), and a gain is a rate above it by more than two standard errors of their difference: about 7 points at 400 games, 8 at 300. A fixed reference lets slow, steady progress add up (40%, 44%, 48%: the 48% gains), and a lucky high evaluation raises no bar. At the default 3 the slowest progress a run keeps is about 2.3 points an evaluation; 0 always trains the whole budget. Why it ended goes to the log, TensorBoard (`stopped`) and the last checkpoint. It stops a run that has **stopped learning**, never one that passed a hurdle: that early stop ended runs still learning ([rl-review](rl-review.md), "Why whole budgets").
@@ -104,7 +115,7 @@ One setting tried at a few values on a short budget, everything else the same: `
 | `name` | | its folder, `training/selections/<name>/`, and the start of its runs' labels |
 | `values` | | the values its kind's key takes, one candidate each: strings, numbers or tables, as the kind reads them (a table in a list reaches the command as its JSON text) |
 | `baseline` | | the label of the value the others are measured against |
-| `parallel` | 1 | trial runs at a time, each with the run config's `envs` workers twice over |
+| `parallel` | 1 | trial runs at a time, each with the run config's `envs` workers, and `eval-workers` more while it evaluates |
 
 ### The shaper kind
 

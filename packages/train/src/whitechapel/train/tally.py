@@ -9,8 +9,7 @@ from whitechapel.train.win_record import WinRecord
 @dataclass
 class Tally:
     """Finished games counted: how many, each side's wins (by its `value`), and
-    how many met each of the game's own metrics. A training run's test envs keep
-    one each, and a match returns one."""
+    how many met each of the game's own metrics. A match returns one."""
 
     games: int = 0
     wins: dict[str, int] = field(default_factory=dict)

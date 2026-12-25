@@ -13,6 +13,8 @@ from whitechapel.core.metrics import WIN, rateKey
 from whitechapel.core.observation_keys import ACTION_MASK
 from whitechapel.core.side import Side
 
+SAMPLING_SEED_BITS = 64  # the seed of a game's sampling, drawn from the game's stream
+
 
 class TrainedPolicy:
     """A trained network (a checkpoint, agents/checkpoint.py) as a policy
@@ -21,11 +23,15 @@ class TrainedPolicy:
     observation and action mask.
 
     greedy: always the most likely action; otherwise sample, as in training.
-    Sampling uses its own generator (seeded with `seed`) and leaves the shared
-    `rng` alone, so the opponent's random choices don't depend on this policy.
+    Sampling uses its own generator, seeded at each game's start from that
+    game's random stream (`startEpisode`'s rng, which the game's seed starts),
+    so a game's moves depend only on its seed and its players: never on the
+    games played before it, or on which worker or match played it. Its moves
+    draw nothing from the shared `rng`, so the opponent's random choices don't
+    depend on them.
     """
 
-    def __init__(self, game: Game, path: str | Path, side: Side, *, greedy: bool = False, seed: int = 0):
+    def __init__(self, game: Game, path: str | Path, side: Side, *, greedy: bool = False):
         self.path = Path(path)
         checkpoint = Checkpoint.load(self.path)
         if checkpoint.side != side.value:
@@ -34,7 +40,7 @@ class TrainedPolicy:
         self.actor, self.meta = checkpoint.player(game), checkpoint.meta
         self.reads = game.observationReads(side)  # what its observation needs the env to run
         self.greedy = greedy
-        self.rng = np.random.default_rng(seed)  # picklable, unlike a torch generator
+        self.rng = np.random.default_rng(0)  # picklable, unlike a torch generator; each game seeds it (startEpisode)
 
     @property
     def name(self) -> str:
@@ -49,7 +55,8 @@ class TrainedPolicy:
         return f"{self.name} (run {self.meta.get('run')}, {metric} rate {self.meta.get(rateKey(metric), 0):.0%})"
 
     def startEpisode(self, rng: random.Random) -> None:
-        return
+        """The game's sampling seeded from the game's own stream: one draw of it."""
+        self.rng = np.random.default_rng(rng.getrandbits(SAMPLING_SEED_BITS))
 
     def probabilities(self, env: Any) -> np.ndarray:
         """The network's probability for every action (illegal ones ~0)."""

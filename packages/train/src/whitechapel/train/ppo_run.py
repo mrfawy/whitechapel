@@ -4,9 +4,12 @@ frozen, collects, learns, and is evaluated against its eval opponents every
 `evalEvery` decisions of its budget (and once before it learns), until the
 budget is spent or its patience runs out: that many evaluations in a row
 without a gain beyond noise over the last gain (train/patience.py; 0: the whole
-budget). Its checkpoints: best.pt (the best evaluation), last.pt, and one
-per evaluation (evaluations/<decisions>.pt); with its telemetry on, each
-evaluation's games are traced too (traces/, doc/telemetry.md)."""
+budget). The run drives Tianshou's epochs itself, an epoch the decisions
+between two evaluations, and is evaluated as every objective is
+(train/run_evaluator.py): one checkpoint per evaluation
+(evaluations/<decisions>.pt), best.pt (the best evaluation's) and, with its
+telemetry on, each evaluation's games traced (traces/, doc/telemetry.md);
+last.pt at the end."""
 
 import logging
 import time
@@ -17,20 +20,14 @@ from tianshou.trainer import OnPolicyTrainerParams
 from tianshou.utils import TensorboardLogger
 
 from whitechapel.agents.networks import NetworkSpec
-from whitechapel.train.envs import randomRate
-from whitechapel.train.evaluation_checkpoints import EvaluationCheckpoints
-from whitechapel.train.evaluation_listener import EvaluationListener
-from whitechapel.train.evaluation_log import EvaluationLog
-from whitechapel.train.evaluation_traces import EvaluationTraces
-from whitechapel.train.evaluation_tracker import EvaluationTracker
+from whitechapel.train.envs import trainingEnvs
 from whitechapel.train.learner import Learner
 from whitechapel.train.patience import Patience
-from whitechapel.train.run_envs import RunEnvs
 from whitechapel.train.run_episode import checkedEpisode
+from whitechapel.train.run_evaluator import RunEvaluator
 from whitechapel.train.run_name import runName
 from whitechapel.train.run_outputs import BEST, LAST, RunOutputs
 from whitechapel.train.start_checkpoint import startCheckpoint
-from whitechapel.train.train_config import TrainConfig
 from whitechapel.train.train_request import TrainRequest
 from whitechapel.train.train_result import TrainResult
 
@@ -47,54 +44,42 @@ def run(request: TrainRequest) -> TrainResult:
     episode = checkedEpisode(request.game, config, request.game.episodes[0])
     start = startCheckpoint(config)
     network = start.network if start is not None else config.network or NetworkSpec()
-    envs = RunEnvs.of(request.game, config, episode)
     torch.manual_seed(config.seed)
-    baseline = _baseline(envs, config)
     with ExitStack() as resources:
-        learner = Learner.build(resources, envs, request, network, start)
+        learner = Learner.build(resources, trainingEnvs(request.game, config, episode), request, network, start)
         outputs = RunOutputs.open(resources, request, network, runName(config, network, episode))
-        evaluations = outputs.evaluations(baseline)
-        listeners = _evaluationListeners(learner, outputs, evaluations)
-        tracker = EvaluationTracker(learner.testEnvs, evaluations, Patience(config.schedule.patience), listeners)
-        bestRate = learner.algorithm.run_training(_trainerParams(learner, tracker, outputs)).best_score
-        stopped = tracker.patience.stopReason(config.schedule.budget)
+        evaluator = RunEvaluator.open(outputs, episode)
+        stopped = _train(learner, evaluator, outputs)
         outputs.recordStop(stopped)
-        log.info(f"best {config.metric} rate {bestRate:.1%} (random {baseline:.1%})")
-        outputs.save(LAST, (learner.actor, learner.critic), evaluations, stopped=stopped)
+        result = evaluator.result(time.time() - started, stopped)
+        log.info(f"best {config.metric} rate {result.bestRate:.1%} (random {result.randomRate:.1%})")
+        outputs.save(LAST, learner.networks, evaluator.evaluations, stopped=stopped)
         log.info(f"saved {outputs.folder / BEST} and {LAST}")
-    return TrainResult(
-        outputs.runId,
-        outputs.folder / BEST,
-        outputs.folder / LAST,
-        bestRate,
-        baseline,
-        evaluations.lastRate,
-        tuple(evaluations.evaluations),
-        time.time() - started,
-        stopped,
-    )
+    return result
 
 
-def _baseline(envs: RunEnvs, config: TrainConfig) -> float:
-    """A random learner's rate against the same eval opponents: what the run's rates are read against."""
-    baseline = randomRate(envs.evaluation, config.side, config.metric, config.evalGames)
-    log.info(
-        f"a random {config.side.value} has a {config.metric} rate of {baseline:.1%} against "
-        + ", ".join(opponent.label for opponent in config.evaluated)
-    )
-    return baseline
+def _train(learner: Learner, evaluator: RunEvaluator, outputs: RunOutputs) -> str:
+    """The start network evaluated, then Tianshou's epochs, each followed by an
+    evaluation, until the schedule's epochs are done or the patience runs out;
+    why it stopped."""
+    config = outputs.request.config
+    schedule = config.schedule
+    patience = Patience(schedule.patience)
+    trainer = learner.algorithm.create_trainer(_trainerParams(learner, outputs))
+    trainer.reset()  # the training envs start their games, the counts start from 0
+    patience.observe(0, evaluator.evaluate(0, learner.networks))
+    for _ in range(schedule.epochs(config.ppo.collectSteps)):
+        if patience.exhausted:
+            break
+        decisions = trainer.execute_epoch().info_stat.train_step  # the learner's decisions so far
+        patience.observe(decisions, evaluator.evaluate(decisions, learner.networks))
+    return patience.stopReason(schedule.budget)
 
 
-def _evaluationListeners(learner: Learner, outputs: RunOutputs, log: EvaluationLog) -> list[EvaluationListener]:
-    """What each evaluation leaves besides its rates: its network's checkpoint, and its traces when telemetry is on."""
-    checkpoints = EvaluationCheckpoints(outputs, (learner.actor, learner.critic), log)
-    if not outputs.request.config.telemetry:
-        return [checkpoints]
-    return [checkpoints, EvaluationTraces(learner.testEnvs, outputs)]
-
-
-def _trainerParams(learner: Learner, tracker: EvaluationTracker, outputs: RunOutputs) -> OnPolicyTrainerParams:
-    """Tianshou's training loop for the run, as its config says."""
+def _trainerParams(learner: Learner, outputs: RunOutputs) -> OnPolicyTrainerParams:
+    """Tianshou's training, as the run's config says: an epoch is the decisions
+    between two evaluations. Tianshou tests nothing (no test collector): the
+    run evaluates, saves its best and stops by itself (`_train`)."""
     config = outputs.request.config
     schedule, rounds = config.schedule, config.ppo.collectSteps
     spacing, evaluations = schedule.epochDecisions(rounds), schedule.epochs(rounds)
@@ -104,16 +89,8 @@ def _trainerParams(learner: Learner, tracker: EvaluationTracker, outputs: RunOut
     )
     return OnPolicyTrainerParams(
         training_collector=learner.collector,
-        test_collector=learner.testCollector,
-        test_step_num_episodes=config.evalGames,
-        test_fn=tracker.beforeTest,
-        compute_score_fn=tracker.evaluate,
-        save_best_fn=lambda _: outputs.save(BEST, (learner.actor, learner.critic), tracker.log),
-        stop_fn=tracker.stop,
-        # a budget of 0 trains nothing: the run's first evaluation, of its start network, is its only one
-        max_epochs=schedule.epochs(config.ppo.collectSteps),
-        epoch_num_steps=schedule.epochDecisions(config.ppo.collectSteps),
-        collection_step_num_env_steps=config.ppo.collectSteps,
+        epoch_num_steps=spacing,
+        collection_step_num_env_steps=rounds,
         update_step_num_repetitions=config.ppo.repetitions,
         batch_size=config.ppo.batchSize,
         test_in_training=False,

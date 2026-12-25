@@ -79,3 +79,17 @@ def test_a_traced_match_plays_the_same_games_and_returns_them_as_a_trace_that_re
 
 def test_a_probe_has_its_own_seeds():
     assert match_seeds.probeSeed(3, 12) == 50_030_012 != match_seeds.matchSeed(3, 12)
+
+
+def test_a_network_plays_a_game_the_same_whether_it_is_a_matchs_first_or_a_later_one(tmp_path):
+    # its sampling is seeded by each game's own stream: what it drew in the games before changes nothing
+    network = tmp_path / "chaser.pt"
+    Checkpoint.new(GAME, ToySide.chaser, NetworkSpec.of("mlp", hidden=8), {}).save(network)
+    later = present(matches.playJob(GAME, MatchJob("random", str(network), games=3, seed=7, traced=True)).trace)
+    first = present(matches.playJob(GAME, MatchJob("random", str(network), games=1, seed=9, traced=True)).trace)
+    [third] = [row for row in later.games if row.seed == 9]
+    [alone] = first.games
+    assert (third.winner, [(d.side, d.action) for d in later.decisionsOf(third)]) == (
+        alone.winner,
+        [(d.side, d.action) for d in first.decisionsOf(alone)],
+    )

@@ -12,7 +12,7 @@ selector = "shaper"  # the kind: it varies [police.rewards] shaper
 name = "police-shapers-1"  # its folder, training/selections/police-shapers-1/
 values = ["none", "pursuit", "formation"]  # the police's shapers, by name
 baseline = "none"  # the outcomes alone: a shaper must beat it beyond noise
-parallel = 1  # trial runs at a time, each with envs workers twice over (training and evaluation)
+parallel = 1  # trial runs at a time, each with envs workers, and as many again while it evaluates
 
 game = "whitechapel"
 side = "police"

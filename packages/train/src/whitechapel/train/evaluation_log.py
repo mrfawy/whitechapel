@@ -13,9 +13,9 @@ log = logging.getLogger(__name__)
 
 
 class EvaluationLog:
-    """A training run's evaluations as they are measured, whatever plays them
-    (a PPO run's test envs, an imitation's matches): from the real outcomes, each
-    eval opponent's games counted apart in the order of `labels`. The rate is
+    """A training run's evaluations as they are measured, whatever its
+    objective (train/run_evaluator.py): from the real outcomes of its
+    evaluation games, each eval opponent's counted apart in the order of `labels`. The rate is
     that of all their games together (eval/<metric>_rate in TensorBoard), and
     each opponent's is written too (eval/<label>/<metric>_rate); the console
     gets a line. `decisions` and `lastRate` are the latest evaluation's,

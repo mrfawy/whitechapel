@@ -8,7 +8,7 @@ import pytest
 from packages.train.tests.toy_learner import toyEnv
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
-from whitechapel.core.metrics import WIN
+from whitechapel.core.observation_keys import EPISODE_END
 from whitechapel.toy.fixed_policy import FixedPolicy
 from whitechapel.toy.toy import GAME
 from whitechapel.toy.toy_board import DISTANCES
@@ -39,8 +39,7 @@ def test_learner_only_sees_its_own_turns(side):
         assert env.env.agent_selection == side and obs["action_mask"].sum() > 0
         obs, reward, done, trunc, info = env.step(rng.choice(np.flatnonzero(obs["action_mask"])))
         if done:
-            assert info["won"] in (0.0, 1.0) and env.tally.games == 1
-            assert info["won"] == env.tally.rate(WIN, side)  # the info is the learner's
+            assert info["won"] == float(env.env.infos[side][EPISODE_END].winner == side)  # the info is the learner's
             assert abs(reward) >= 0.5  # the +-1 outcome is in the last reward
             return
         assert info == {"won": 0.0}  # the same keys on every step
@@ -63,7 +62,6 @@ def test_fixed_seed_replays_the_same_game():
     for start, trace, won in games[1:]:
         assert all(np.array_equal(start[k], games[0][0][k]) for k in start)
         assert trace == games[0][1] and won == games[0][2]
-    assert env.tally.games == 3 and env.tally.rate(WIN, ToySide.runner) in (0.0, 1.0)
 
 
 def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
@@ -87,19 +85,33 @@ def test_the_env_runs_what_the_learner_and_the_opponent_read_and_no_more():
     assert toyEnv(SingleAgentEnv(GAME, ToySide.runner, PolicyMix([reader], [1.0]), EnvSettings("full"))).keepsTrail
 
 
-def test_each_opponents_games_are_counted_apart_and_together():
+def test_each_game_draws_one_opponent_of_the_mix():
     env = SingleAgentEnv(GAME, ToySide.runner, opponents(ToySide.chaser, "random", "greedy"), EnvSettings("short"))
-    obs, _ = env.reset(seed=1)
-    rng = np.random.default_rng(1)
-    for _ in range(2000):
-        obs, _, done, _, _ = env.step(rng.choice(np.flatnonzero(obs["action_mask"])))
-        if done:
-            obs, _ = env.reset()
-        if min(tally.games for tally in env.tallies) >= 3:
-            break
-    random, greedy = env.tallies
-    assert random.games >= 3 and greedy.games >= 3  # one opponent drawn a game, each by its weight
-    assert env.tally == random + greedy
+    drawn = [0, 0]
+    for game in range(20):
+        env.reset(seed=game)
+        drawn[env.opponent.drawn] += 1
+    assert min(drawn) >= 3 and sum(drawn) == 20  # one opponent a game, each by its weight
+
+
+def played(env: SingleAgentEnv, seed: int | None) -> tuple[int, list[tuple[int, float]]]:
+    """A game after a reset with `seed` (None: the env's next), the learner taking its first legal move each
+    turn: the game's seed, and each move with the reward after it."""
+    obs, _ = env.reset(seed=seed)
+    seen, done = [], False
+    while not done:
+        action = int(np.flatnonzero(obs["action_mask"])[0])
+        obs, reward, done, _, _ = env.step(action)
+        seen.append((action, round(float(reward), 6)))
+    return env.env.gameSeed(), seen
+
+
+def test_a_training_game_depends_only_on_its_seed_and_the_learners_moves():
+    # the opponent draws from the game's own stream, not from one the games before it advanced
+    env = learner(ToySide.runner, opponent="random", episode="full")
+    played(env, 1)
+    seed, later = played(env, None)  # the env's next game
+    assert played(learner(ToySide.runner, opponent="random", episode="full"), seed) == (seed, later)
 
 
 def runnerHomeInOneStep() -> int:
@@ -112,14 +124,13 @@ def runnerHomeInOneStep() -> int:
     raise AssertionError("no such seed")
 
 
-def test_an_episode_the_opponent_ends_before_the_learners_first_turn_is_counted_and_skipped():
+def test_an_episode_the_opponent_ends_before_the_learners_first_turn_is_skipped():
     # the runner moves first: next to its home, the greedy runner steps home before
-    # the chaser ever decides. The learner gets a game it can play; the lost one
-    # still counts in the evaluation tallies.
+    # the chaser ever decides. The learner gets another game, one it can play.
     env = learner(ToySide.chaser, opponent="greedy", episode="short")
-    obs, _ = env.reset(seed=runnerHomeInOneStep())
-    assert not env.env.terminations[ToySide.chaser] and obs["action_mask"].any()
-    assert env.tally.games == env.tally.winsOf(ToySide.runner) >= 1  # every game that ended at once counted
+    seed = runnerHomeInOneStep()
+    obs, _ = env.reset(seed=seed)
+    assert not env.env.terminations[ToySide.chaser] and obs["action_mask"].any() and env.env.gameSeed() != seed
     env.step(int(np.flatnonzero(obs["action_mask"])[0]))  # and the game goes on
 
 

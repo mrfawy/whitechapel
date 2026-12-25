@@ -11,8 +11,8 @@ class Trace:
     """A trace's rows: its finished games and their decisions, numbered from 0
     in the order they finished, and the game they are of (its name and its
     `Game.version`, which a replay checks). A recorder adds each game as it
-    ends; whoever owns the recorder replaces its trace with a new one to start
-    another (a run's evaluation: one per evaluation, in every test env)."""
+    ends; traces are joined into one (a run's evaluation: its matches' traces,
+    in game order)."""
 
     name: str
     game: str
@@ -50,7 +50,7 @@ class Trace:
 
     @classmethod
     def joined(cls, name: str, traces: Sequence["Trace"]) -> "Trace":
-        """One trace named `name` of the games of `traces` (each test env's), in
+        """One trace named `name` of the games of `traces` (each match's), in
         their order, numbered again from 0; ValueError for traces of different games."""
         kinds = {(trace.game, trace.gameVersion) for trace in traces}
         if len(kinds) != 1:

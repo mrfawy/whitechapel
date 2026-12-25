@@ -11,23 +11,24 @@ would have done, and trains on everything recorded so far. The actor learns
 the teacher's labels (cross-entropy over the legal moves), the critic the
 returns of the games played (the network's own, once it has played), so that
 the first PPO updates judge moves by a sensible value. After each round the
-network is evaluated against the run's eval opponents (imitation_run.py), and
-the teacher once on the same games; as a PPO run's, each evaluation's network
-is checkpointed (evaluations/<decisions>.pt) and, with telemetry on, its
-games traced (traces/eval-<decisions>, doc/telemetry.md).
+network is evaluated against the run's eval opponents as a PPO run's is
+(imitation_run.py, train/run_evaluator.py): its network checkpointed
+(evaluations/<decisions>.pt) and, with telemetry on, its games traced
+(traces/eval-<decisions>, doc/telemetry.md); the teacher plays the same games
+once.
 """
 
 import logging
 import time
 from collections.abc import Callable
 from contextlib import ExitStack
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import torch
 
 from whitechapel.core.game import Game
-from whitechapel.train.envs import randomRate
 from whitechapel.train.imitation.demonstrations import Demonstrations
 from whitechapel.train.imitation.holdout_score import HoldoutScore
 from whitechapel.train.imitation.imitation_result import ImitationResult
@@ -36,10 +37,10 @@ from whitechapel.train.imitation.imitation_task import ImitationTask
 from whitechapel.train.imitation.recording_plan import RecordingPlan
 from whitechapel.train.imitation.student import Student
 from whitechapel.train.imports import playerName
-from whitechapel.train.run_envs import RunEnvs
 from whitechapel.train.run_episode import checkedEpisode
+from whitechapel.train.run_evaluator import RunEvaluator
 from whitechapel.train.run_name import runName
-from whitechapel.train.run_outputs import BEST, LAST, RunOutputs
+from whitechapel.train.run_outputs import RunOutputs
 from whitechapel.train.train_request import TrainRequest
 from whitechapel.train.train_result import TrainResult
 
@@ -65,28 +66,16 @@ def run(request: TrainRequest) -> TrainResult:
     if episode != game.episodes[-1]:
         raise ValueError(f"an imitate run copies whole games ({game.episodes[-1]}), not {episode!r}")
     task = ImitationTask.of(game, config)
-    baseline = randomRate(RunEnvs.of(game, config, episode).evaluation, config.side, config.metric, config.evalGames)
     with ExitStack() as resources:
         outputs = RunOutputs.open(resources, request, task.network, runName(config, task.network, episode))
-        evaluations = outputs.evaluations(baseline)
-        imitation = ImitationRun(game, outputs, evaluations)
+        evaluator = RunEvaluator.open(outputs, episode)
+        imitation = ImitationRun(evaluator)
         teacherRate = imitation.teacherRate(task.stage.teacher)
         recorded = request.demonstrations if request.demonstrations is not None else record(game, task)
         copied = learn(game, task, recorded, imitation.roundDone)
         outputs.recordStop(copied.stopped)
-    return TrainResult(
-        outputs.runId,
-        outputs.folder / BEST,
-        outputs.folder / LAST,
-        imitation.bestRate or 0.0,
-        baseline,
-        evaluations.lastRate,
-        tuple(evaluations.evaluations),
-        time.time() - started,
-        copied.stopped,
-        teacherRate,
-        copied.agreement,
-    )
+    result = evaluator.result(time.time() - started, copied.stopped)
+    return replace(result, teacherRate=teacherRate, agreement=copied.agreement)
 
 
 def record(game: Game, task: ImitationTask) -> Demonstrations:

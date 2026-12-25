@@ -111,7 +111,9 @@ def newLeague(
     - `roles` (default: the side's POOLS, and the `imports`, checkpoints, that
       play the side);
     - `benchmarks` (default: none);
-    - `bases` (default: a saved network per side; None: no base network);
+    - `bases` (default: a saved network per side; None: no base; "new": a new
+      network of the side's `networks`);
+    - `networks` (default: NetworkSpec's): a new base's shape;
     - `mainBudgets`, `exploiterBudgets` (default: the league's);
     - `ppo` (default: PPO's defaults), `schedules` (default: the PPO schedule's),
       `auxiliary` (default: the auxiliary step's);
@@ -145,6 +147,7 @@ def _sideTables(tmp_path: Path, config: dict[str, Any]) -> dict[str, LeagueSide]
     roles = config.pop("roles", pools)
     mains, exploiters = config.pop("mainBudgets", {}), config.pop("exploiterBudgets", {})
     ppo, auxiliary, heads = config.pop("ppo", {}), config.pop("auxiliary", {}), config.pop("heads", {})
+    shapes = config.pop("networks", {})
     schedules = config.pop("schedules", {})
     return {
         side.value: LeagueSide(
@@ -154,6 +157,7 @@ def _sideTables(tmp_path: Path, config: dict[str, Any]) -> dict[str, LeagueSide]
             ppo=ppo.get(side.value, PPOConfig()),
             schedule=schedules.get(side.value, PPOSchedule()),
             auxiliary=auxiliary.get(side.value, AuxiliaryConfig()),
+            network=shapes.get(side.value, NetworkSpec()),
             heads=heads.get(side.value),
             mainBudget=mains.get(side.value, LeagueSide.mainBudget),
             exploiterBudget=exploiters.get(side.value, LeagueSide.exploiterBudget),

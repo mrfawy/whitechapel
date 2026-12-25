@@ -46,7 +46,7 @@ def test_a_pool_refuses_a_name_nothing_registered_and_a_checkpoint_of_the_other_
     with pytest.raises(ValueError, match="no runner policy 'nope'"):
         newLeague(tmp_path / "a", roles={"runner": SideRoles(pool=("nope",))}).bootstrap()
     chaser = str(saveCheckpoint(tmp_path / "seeds" / "chaser.pt", ToySide.chaser))
-    with pytest.raises(ValueError, match="plays chaser, not runner"):
+    with pytest.raises(ValueError, match="plays chaser, not toy's runner: it can't be in the runner pool"):
         newLeague(tmp_path / "b", roles={"runner": SideRoles(pool=(chaser,))}).bootstrap()
 
 

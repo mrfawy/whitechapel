@@ -5,12 +5,11 @@
 # Connect Four is symmetric: the league keeps one population, red's, whose players play either seat.
 # Its main, main exploiter and league exploiter train against that same population (self-play), its
 # meta-game is the population against itself, and its deployment pick is one player (deploy/red.pt).
-# So there is one table, [red]. The warm-up copies the greedy bot against red's pool, in either seat,
-# into a new flat network; every learner starts from it.
+# So there is one table, [red]. Its base is a new flat network (the shape of [red.actor]): the league
+# is self-play from scratch, and every learner starts from that network.
 
 game = "connect_four"
 name = "c4"
-curriculum = "c4"  # the warm-up: training/curricula/c4/red.pt, made first if it isn't
 generations = 1
 parallel-runs = 1
 envs = 2
@@ -20,12 +19,10 @@ support-games = 40
 pool-games = 40
 
 [red]
+base = "new"
 pool = ["random", "greedy"]
 main-budget = 8_192
 exploiter-budget = 4_096
-
-[red.imitate]
-teacher = "greedy"
 
 [red.actor]
 net = "mlp"

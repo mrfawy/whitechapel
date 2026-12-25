@@ -27,11 +27,10 @@ def test_the_repos_connect_four_configs_train_one_player_for_both_seats():
     config = train.configOf(GAME, train.parseArgs(GAME, ["--config", str(CONFIG / "train.toml")]))
     assert config.side == ConnectFourSide.red and config.network == NetworkSpec.of("mlp", hidden=128)
     parser = league.commandParser(GAME)
-    leagueConfig = league.leagueConfigOf(
-        GAME, parseWithConfig(parser, ["--config", str(CONFIG / "league.toml")]), parser
-    )
+    leagueConfig = league.leagueConfigOf(GAME, parseWithConfig(parser, ["--config", str(CONFIG / "league.toml")]))
     assert list(leagueConfig.sides) == [side.value for side in populations(GAME)] == ["red"]
-    assert leagueConfig.side(ConnectFourSide.red).imitate.teacher == "greedy"
+    red = leagueConfig.side(ConnectFourSide.red)
+    assert red.base == "new" and red.network == config.network  # self-play from a new network, the run's shape
 
 
 @pytest.mark.slow

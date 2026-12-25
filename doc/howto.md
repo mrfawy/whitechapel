@@ -37,6 +37,8 @@ eval-every = 50_000
 
 The checkpoints go to `training/checkpoints/<run>/`, the curves to `training/logs/tb/<run>/` and the log to `training/logs/train.log`.
 
+**A warm-up** is an imitate run: `make train ARGS="--config packages/train/config/warm-up.toml"` copies the cheater into a new police network. Its `last.pt` can be a league side's `base` ([training manual](training-manual.md#making-a-base-with-a-warm-up)).
+
 ## Compare a setting: a selection
 
 1. Copy a config in `packages/train/config/selections/` (`police-shapers-1.toml` varies the shaper, `police-networks-1.toml` the network). Give it a new `name`, set the `values` and the `baseline`.
@@ -67,13 +69,13 @@ Run `make train ARGS="--config <file>"` and read `eval/<label>/win_rate` in Tens
 
 ## Run a league
 
-The league is described by `packages/train/config/league.toml`. A new `name` starts a new league, and the same name resumes it.
+The league is described by `packages/train/config/league.toml`. A new `name` starts a new league, and the same name resumes it. Every side names its `base`: a checkpoint (an earlier league's pick, a warm-up's `last.pt`) or `"new"`, a new network of its `[<side>.actor]` shape.
 
 | Where | Command |
 |---|---|
-| here | `make league` (the warm-up if it isn't made, then the generations); `make warmup` (the warm-up alone); `make league-tmux`, `make league-stop` |
+| here | `make league` (the generations, from each side's base); `make league-tmux`, `make league-stop` |
 | the training machine, once | `make remote-push` (the code; never while a league runs there), `make remote-setup` |
-| the training machine | `make remote-league` (start or resume, in tmux), `make remote-stop`, `make remote-warmup` |
+| the training machine | `make remote-league` (start or resume, in tmux), `make remote-stop` |
 | checking it | `make remote-status` (standings), `make remote-report` (plots and verdict), `make tunnel` (TensorBoard) |
 | taking the result | `make remote-best` (each side's pick to `training/leagues/<name>/deploy/`), `make remote-pull` (everything) |
 

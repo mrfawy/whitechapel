@@ -11,7 +11,7 @@ Nothing here imports the game, torch or the trainer.
       episode_end.py       EpisodeEnd: who won an episode (or nobody: a draw), and what else it met
       seats.py             who plays which seat: a side's own, or either in a symmetric game
       graph_spec.py        GraphSpec (NodeType, GraphHead): a side's observation as a graph
-      warm_up.py           WarmUp: how a side's warm-up records its teacher
+      warm_up.py           WarmUp: how an imitate run records a side's teacher
       policy_registry.py   PolicyRegistry, POLICIES: the scripted policies of every game, by side and name
       metrics.py           the rates learners are measured by
       turn_based_env.py    TurnBasedEnv: every game's environment, the rules left to the game

@@ -184,12 +184,6 @@ def test_the_first_generations_learners_all_start_from_the_base_networks(tmp_pat
     assert not (tmp_path / "league" / "plain-runner.pt").exists()
 
 
-def test_a_league_without_base_networks_refuses_to_run(tmp_path):
-    lg = newLeague(tmp_path, bases={"runner": None})
-    with pytest.raises(ValueError, match="warm-up's networks"):
-        lg.run(generations=1)
-
-
 def test_later_generations_mains_continue_from_the_sides_latest_main(tmp_path):
     lg = newLeague(tmp_path)
     lg.run(generations=3)

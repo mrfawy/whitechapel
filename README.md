@@ -23,7 +23,7 @@ make test-fast    # the tests without the slow ones (make test: all of them; mak
 make play         # Letters from Whitechapel on its pygame board: watch, or get suggestions at a physical board
 make train        # one training run (packages/train/config/train.toml)
 make select ARGS="--config packages/train/config/selections/<name>.toml"  # which value of a setting trains best
-make league       # the warm-up, then the self-play league (packages/train/config/league.toml)
+make league       # the self-play league, each side from its base (packages/train/config/league.toml)
 make tensorboard  # training curves at http://localhost:6006
 make help         # every task
 ```

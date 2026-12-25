@@ -62,9 +62,9 @@ class Game(Protocol):
         ...
 
     def warmUp(self, side: Side) -> WarmUp:
-        """How the side's warm-up records its teacher: the game knows how many of
-        its decisions make a recording, and how alike they are (the teacher
-        itself, and whom it plays, are the config's)."""
+        """How an imitate run (a warm-up) records the side's teacher: the game
+        knows how many of its decisions make a recording, and how alike they
+        are (the teacher itself, and whom it plays, are the config's)."""
         ...
 
     def observationReads(self, side: Side) -> frozenset[str]:

@@ -1,7 +1,7 @@
 # make league (and make remote-league) runs the league this file describes from
-# start to end: its warm-up first if that isn't made yet, then `generations`
-# generations. A new name starts a new league; the same name resumes it. After
-# every generation, training/leagues/<name>/ holds the results so far: report/
+# start to end: `generations` generations, each side starting from its base. A
+# new name starts a new league; the same name resumes it. After every
+# generation, training/leagues/<name>/ holds the results so far: report/
 # (summary.txt, the verdict and standings, and the progress plots) and deploy/
 # (each side's pick). A key left out takes its default. Each key is a flag of
 # the league command without its dashes, and a [table] prefixes its keys (net
@@ -27,28 +27,24 @@ envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room
 train-eval = 400
 # telemetry (left out: on) traces the league's games: its runs' evaluations and its matches,
 # traces/matches-<generation>; make league-diagnostics probes each run's last evaluation
-# Each side's table, [jack] and [police]: its roles and its budgets, and its sub-tables, named as a
-# run config's side's: [<side>.rewards], [<side>.ppo], [<side>.auxiliary],
-# [<side>.imitate] (the warm-up's), [<side>.actor] and [<side>.critic].
+# Each side's table, [jack] and [police]: its base, its roles and its budgets, and its sub-tables,
+# named as a run config's side's: [<side>.rewards], [<side>.ppo], [<side>.auxiliary],
+# [<side>.actor] and [<side>.critic].
 #
+#   base       where every learner of the side starts, and every reset returns to; every league
+#              names it. A checkpoint .pt (an earlier league's pick, or the network of an imitate
+#              run: packages/train/config/warm-up.toml makes one), taken as it is: its shape too,
+#              but for the auxiliary heads its actor table may turn on. Or "new": a new network of
+#              the shape of the side's [<side>.actor] and [<side>.critic] tables. The league keeps
+#              its own copy (base/<side>.pt), made when it starts.
 # The roles name policies: a registered scripted policy by name (evasive, heuristic, random, ...;
 # make train ARGS=--help lists them), or a checkpoint .pt.
-#   base       the side's base network, where every learner of the side starts: an earlier
-#              league's pick, taken as it is (its shape too, but for the auxiliary heads its actor
-#              table may turn on). A side without one gets the warm-up's.
 #   pool       the side's fixed pool: in the population from the league's start and never pruned.
 #              The other side's first opponents, the yardstick its mains are measured against (the
 #              strength plots), and the lower line of this side's bounds plot. Set when the league
 #              starts: a running league keeps its population.
 #   benchmark  what the side is measured against and never plays: it meets every player of the
 #              other side once, and is the upper line of this side's bounds plot. Any time.
-# The warm-up of a side without a base is an imitate run, its [<side>.imitate] table:
-#   teacher    what the new network copies, against the other side's pool. Used when the warm-up
-#              is made; a made warm-up is kept.
-#   max-rounds the most rounds it copies the teacher in (1 unless set): the first from the
-#              teacher's own games, each after it from the new network's own games, which the
-#              teacher labels (DAgger), so it learns on its own positions
-#              too. A cap: the rounds stop sooner once one gains nothing beyond noise.
 # The budgets are decisions per training run: a main's (main-budget), and each exploiter's
 # (exploiter-budget). 0 trains nothing: the side's runs, evaluations and snapshots go on, its
 # weights never change. A league run trains its budget unless its side's [<side>.ppo] patience stops it
@@ -128,7 +124,7 @@ learning-rate = 1e-4
 # without gain, while one gaining ~2.3 points every 150k (14 over the run) trains on
 eval-every = 150_000
 
-# A side with a base keeps its base's shape: of its actor table, only `auxiliary` applies to it.
+# A side whose base is a checkpoint keeps its shape: of its actor table, only `auxiliary` applies to it.
 # The police's actor: an auxiliary head per target the game declares for them, Jack's spot, on top of
 # their belief; trained beside PPO, never played. Jack declares none, so no [jack.actor].
 [police.actor]

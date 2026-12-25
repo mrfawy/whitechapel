@@ -43,7 +43,8 @@ class League:
     every snapshot that joined. The table of match results between the two
     populations is the meta-game; its Nash equilibrium gives each side's mix and
     every player's rating (Nash averaging). Every learner starts from its
-    side's base network (the warm-up's), and every reset returns to it.
+    side's base (a checkpoint, or a new network of its shape: LeagueSide), and
+    every reset returns to it.
 
     Each generation:
       1. the start mix: the Nash mix the generation starts from, recorded
@@ -102,7 +103,8 @@ class League:
         self.matchmaker = Matchmaker(config, registry, game, workers.playMatches)
 
     def run(self, generations: int = 0):
-        """Run `generations` generations (0: forever)."""
+        """Run `generations` generations (0: forever), from each side's base."""
+        self.population.addBases()
         self.bootstrap()
         with LeagueCurves(
             self.game, paths.TB_LOGS / f"league-{self.config.name}", plots=self.config.progressPlots

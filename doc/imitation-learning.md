@@ -1,8 +1,8 @@
 # Imitation learning
 
-Before a league starts, each side needs a **base network**: the network every learner of that side starts from. A network with random weights almost never wins against decent opponents, so it gets no outcome to learn from. The warm-up solves this by **imitation**: a new network first learns to play like a **teacher**, and reinforcement learning (the league) then improves on it. AlphaStar starts its agents the same way.
+Every league side starts from a **base**: the network every learner of that side starts from. A new network with random weights almost never wins against decent opponents, so it gets no outcome to learn from. A **warm-up** solves this by **imitation**: a new network first learns to play like a **teacher**, and reinforcement learning (the league) then improves on it. AlphaStar starts its agents the same way.
 
-Imitation is one of a training run's two objectives ([Selectors](selectors.md#how-a-run-trains-and-ends)): an **imitate run** changes its side's network by copying the teacher, where a ppo run learns from playing. A league's warm-up is an imitate run per side, filled from the league's config; one by hand is `make train` with `objective = "imitate"`.
+Imitation is one of a training run's two objectives ([Selectors](selectors.md#how-a-run-trains-and-ends)): an **imitate run** changes its side's network by copying the teacher, where a ppo run learns from playing. A warm-up is an imitate run by hand, `make train` with `objective = "imitate"` (`packages/train/config/warm-up.toml` is one); its last network (`last.pt`) is what a league side's `base` names.
 
 Everything here is generic: the trainer knows no game. The teacher is any policy a game registers (a scripted bot) or a checkpoint (an earlier league's network).
 
@@ -10,7 +10,7 @@ Everything here is generic: the trainer knows no game. The teacher is any policy
 
 - **Teacher:** whatever the student imitates, any policy: a scripted bot, an earlier network, or a bot that plays with information the student doesn't have. A league config names it by its registered name (`evasive`, `cheater`, `oracle`, ...) or by a checkpoint.
 - **Student:** the new network.
-- **Opponents:** the run's training opponents, played in turn: in a warm-up, the other side's pool.
+- **Opponents:** the run's training opponents, played in turn: strong players, so the teacher shows how to play against them.
 - **Label:** the teacher's choice at a position, what the student learns to predict.
 
 ## One round: copying the teacher's games
@@ -50,16 +50,16 @@ What copying can't give the student is play that needs Jack's true position: whe
 
 ## Using it
 
-In a run config, the side's `[<side>.imitate]` table, and in a league config (`packages/train/config/league.toml`) the same table per side, for its warm-up:
+In a run config, the side's `[<side>.imitate]` table:
 
 | Key | Meaning |
 |---|---|
 | `teacher` | what the side's network copies |
 | `max-rounds` | the most rounds: 1 (default) copies the teacher's games; more allows DAgger rounds on the student's own games, which stop sooner once a round gains nothing |
 
-How much a round records is the game's (`Game.warmUp`); the epochs' cap and the early stopping above are the trainer's. In a league, the other side's `pool` is the warm-up's training and eval opponents, and a side's `base` skips its warm-up: its learners start from that checkpoint as it is. In a run config, `[<side>] start` starts the copy from a checkpoint instead of a new network.
+How much a round records is the game's (`Game.warmUp`); the epochs' cap and the early stopping above are the trainer's. A league starts from the copy by naming its `last.pt` as the side's `base`. In a run config, `[<side>] start` starts the copy from a checkpoint instead of a new network.
 
-The [training manual](training-manual.md), section 4, shows the common ways a side starts. `fast4`'s police used `teacher = "cheater"` with `max-rounds = 4`.
+The [training manual](training-manual.md), section 4, shows the common ways a side starts. `packages/train/config/warm-up.toml` copies the cheater into new police networks this way. `fast4`'s police used `teacher = "cheater"` with `max-rounds = 4`.
 
 **Agreement is a diagnostic, not the goal.** It pools easy decisions with hard ones: a Whitechapel police search has about 4 choices, a move about 13. So an agreement figure says the copy is still learning, not how well it plays. The test is its win rate.
 

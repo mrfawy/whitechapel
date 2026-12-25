@@ -21,11 +21,11 @@ It depends on `thoth-core`, `thoth-telemetry` (the viewer replays traces), Petti
 
 ## Train it
 
-The configs are in `packages/train/config/connect-four/`. Each warms up by imitating `greedy`, then trains by self-play, with small budgets that run in minutes on a laptop:
+The configs are in `packages/train/config/connect-four/`, with small budgets that run in minutes on a laptop. The league is self-play from scratch: its one population's base is `new`, a flat network of `[red.actor]`'s shape:
 
 ```sh
 make train ARGS="--config packages/train/config/connect-four/train.toml"    # one PPO run against random and greedy
-make league ARGS="--config packages/train/config/connect-four/league.toml"  # warm-up (copies greedy), then self-play
+make league ARGS="--config packages/train/config/connect-four/league.toml"  # self-play from a new network
 ```
 
 A run's checkpoints and traces go to `training/checkpoints/<run>/`, and a league's to `training/leagues/<name>/` (its pick is `deploy/red.pt`: it plays either seat). `make traces TRACE=training/checkpoints` lists the traces, including the draws.

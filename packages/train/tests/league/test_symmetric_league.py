@@ -34,6 +34,7 @@ from toychase.toy import TICTACTOE
 
 CROSS, NOUGHT = TicTacToeSide.cross, TicTacToeSide.nought
 EVAL_GAMES = 9  # a pair's match: 5 games with one first, 4 with the other
+SHAPE = NetworkSpec.of("mlp", hidden=8)  # the board has no graph
 
 
 def strength(spec: str) -> float:
@@ -47,12 +48,15 @@ def firstSeatsShare(cross: str, nought: str) -> float:
     return 1.0 / (1.0 + np.exp(strength(nought) - strength(cross)))
 
 
-def symmetricLeague(tmp_path: Path, **config) -> tuple[League, FakeTrainer]:
+def symmetricLeague(tmp_path: Path, base: str | None = None, **config) -> tuple[League, FakeTrainer]:
     """A league of the toy tic-tac-toe with scripted matches and training, its
-    registry open, and its trainer, which keeps its calls."""
-    base = tmp_path / "base" / "cross.pt"
-    Checkpoint.new(TICTACTOE, CROSS, NetworkSpec.of("mlp", hidden=8), {"run": "base"}).save(base)
-    side = LeagueSide(roles=SideRoles(pool=("random",)), base=str(base), mainBudget=100, exploiterBudget=50)
+    registry open, and its trainer, which keeps its calls; its base `base`
+    (default: a saved network; "new": a new flat one)."""
+    if base is None:
+        saved = tmp_path / "base" / "cross.pt"
+        Checkpoint.new(TICTACTOE, CROSS, SHAPE, {"run": "base"}).save(saved)
+        base = str(saved)
+    side = LeagueSide(roles=SideRoles(pool=("random",)), base=base, network=SHAPE, mainBudget=100, exploiterBudget=50)
     leagueConfig = LeagueConfig(
         name="ttt",
         location=tmp_path / "league",
@@ -83,6 +87,15 @@ def test_a_generation_trains_one_populations_three_roles_against_that_same_popul
     newMain = league.registry.population.latestChampion(CROSS, Role.main)
     assert newMain is not None and [opponent.spec for opponent in exploiter.opponents] == [newMain.spec]
     assert [opponent.spec for opponent in main.opponents] == ["random"]  # the start mix: the pool alone
+
+
+def test_a_symmetric_league_from_a_new_base_starts_its_one_population_from_a_new_network(tmp_path):
+    league, trainer = symmetricLeague(tmp_path, base="new")
+    league.run(generations=1)
+    base = Checkpoint.load(tmp_path / "league" / "base" / "cross.pt")
+    assert (base.side, base.network) == (CROSS.value, SHAPE)
+    main = next(call for call in trainer.calls if call.role == Role.main)
+    assert main.config.start == str(tmp_path / "league" / "base" / "cross.pt")
 
 
 def test_every_pair_meets_in_both_seatings_the_games_shared(tmp_path):

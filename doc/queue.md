@@ -9,12 +9,12 @@ There is **one study per game**: its constraints, `packages/train/config/researc
 | Piece | Its one job |
 |---|---|
 | **the queue** | the study's jobs and their state, in a SQLite database (`training/research/<game>/queue.sqlite`, through SQLAlchemy, one model per file: `research/models/`) |
-| **a job** | a run config or a league config, exactly as written for `make train` or `make league`, with the recipe it started from (`--parent`), what it changed (`--change`) and the git commit it was added on. It runs with its config overlaid by the study's constraints, and that overlaid config is what it records: the config its results came from. The research loop's crew adds runs; a person adds leagues, and the outer loop does |
+| **a job** | a run config or a league config, exactly as written for `make train` or `make league`, with the recipe it started from (`--parent`), what it changed (`--change`) and the git commit it was added on. It runs with its config overlaid by the study's constraints, and that overlaid config is what it records: the config its results came from. The research loop's crew adds runs; a person adds leagues |
 | **runners** | each takes the first job on the board that can start, runs it in a process of its own, records its result, and takes the next; several may share a queue |
 | **a result** | the job's folder, `training/research/<game>/runs/<label>/` for a run or `training/research/<game>/leagues/<name>/` for a league: what the job produced, as `make train` and `make league` leave it, and its process's console output (`job.log`) |
 | **the log** | every judged attempt of the study, in the same database: its population, the job (with the recipe it started from, what it changed and its commit), its agent's benchmark score with noise, the difference from the kept best with noise, kept or discarded |
 | **the keep rule** | a script the runner applies to every done job: its agents measured on the benchmark, each kept if its score exceeds its population's kept best beyond the difference's noise (a population's first: kept), else discarded; a kept agent becomes its population's kept best |
-| **the outer loop** | a script run by the runner after each judged job: it adds a league job when a population's kept best stops improving, and proposes benchmark promotions for a person to approve ([research guide](research-guide.md#the-outer-loop)) |
+| **after a league** | the one scripted step after a job: when a league job ends, its picks go to the benchmark's showdown as challenger candidates (`benchmark promote`), joining the active pool if they rank among the best ([research guide](research-guide.md#after-a-league)) |
 
 ## A job's life
 

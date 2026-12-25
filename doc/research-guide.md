@@ -12,12 +12,11 @@ The crew's work is thinking: reading results and the log, and deciding what to t
 
 A study's constraints are one file, `packages/train/config/research/<game>.toml` (the game by the name it registers: `whitechapel`, `connect_four`), written by the person. The crew is told what it holds and may never change it.
 
-It is **a partial run config that always wins**: the same keys and tables as a run config (`[police.ppo] budget`, `eval-games`, ...), empty by default. A key it sets is fixed for every job: the runner lays the constraints over each job's config before running it, whatever the job's config says, so a mistake or an ignored instruction can't change it. A job records the config it ran with, the overlaid one: the config its results came from. Outside the run config's keys it holds three:
+It is **a partial run config that always wins**: the same keys and tables as a run config (`[police.ppo] budget`, `eval-games`, ...), empty by default. A key it sets is fixed for every job: the runner lays the constraints over each job's config before running it, whatever the job's config says, so a mistake or an ignored instruction can't change it. A job records the config it ran with, the overlaid one: the config its results came from. Outside the run config's keys it holds two:
 
 | Key | What |
 |---|---|
-| `game` | the game being researched |
-| `benchmark` | the ruler's version (`benchmarks/<game>/v<n>.toml`) |
+| `game` | the game being researched (its benchmark is the game's: [the benchmark](benchmark.md), measured on its active pool) |
 | `total-budget` | what the study may spend, in training decisions (`queue list` shows what is spent of it) |
 
 What a study's constraints usually fix is every run's length (`budget`, `patience`, `eval-every`, `eval-games`), so every run trains and is judged alike: moderate to large, so slow learners can show themselves, and counted in decisions, so comparable across machines. Each job records a fingerprint of the file it ran under, and the gate refuses a crew commit that touches it.
@@ -64,20 +63,16 @@ Every attempt goes into the log (`queue --game <game> log [<population>]`): its 
 | How good is its agent, and where? | `benchmark --game <game> <agent>` | the mean over the pool with its noise, its worst member, each member's rate: a gain against one opponent only is a narrow one |
 | Why did it play as it did? | its traces, with probes (`probe <name> training/research/<game>/runs/<label>`; `queue show <job>` says where) | `moved` (how far its policy moved from its start), `agreement` (how often it plays like a given player), `rewards` (outcome against shaping), `critic` (how much of the return its critic explains), `kinds` (its decisions by kind), and the game's own probes |
 
-## The outer loop
+## After a league
 
-Scripted, with its rules in the harness; the runner runs it after each job it judges, and it needs no judgment:
-
-1. **A league** is added to the queue when a population has gone `[league] after` attempts without progress (none kept, and no league's pick since its last kept one), no league is waiting or running, and every population has a kept best: its sides take the kept recipes as their settings (their `[<side>.ppo]`, `[<side>.rewards]`, ... tables, without a run's `budget`) and the kept agents as their bases, its pools the benchmark's members, for `[league] generations` generations of its roles' budgets, every run evaluated on the harness's `eval-games`.
-2. **Its pick** (each population's `deploy/<side>.pt`) is measured on the benchmark and kept if it beats the kept best, by the same rule; the crew carries on from it.
-3. **A promotion is proposed** when the kept best scores above `promote-at` on the benchmark (the pool no longer tells agents apart): the members it would add (kept agents at least as strong as the strongest member of their side's pool) and those it would retire (members every measured agent beats), with the kept best's and the candidates' scores on fresh seeds. It is written to `training/research/<game>/proposal.txt`, never to a benchmark: **a person approves it** (`benchmark promote`), and only then is the next version written; the study measures on it once its harness names it. Older strong members stay, so the ruler can't drift in a circle with self-play.
+A league is a decision, not a rule: when the crew's runs have found something promising, a person (later, perhaps, a supervisor) adds a league job, its sides from the kept recipes and its bases the kept agents. It runs until it ends on its own (it stalls, or reaches its generations). When it ends, its picks are judged by the keep rule like any agent, and go to the benchmark as challenger candidates (`benchmark promote` with its picks): if they rank among the best, they join the active pool, and the crew carries on against a harder ruler. That one step is scripted; nothing else is automatic.
 
 ## Caveats
 
 - **Noise.** An evaluation's total over 300 games is about ±6 points, one opponent's share of it (75 games) about ±11. A difference between two scores is wider than either. Small gaps mean nothing.
 - **Training luck.** Two runs with the same settings and different seeds train different agents. A change kept by a small margin is worth repeating under another seed before it is built on.
-- **Late bloomers.** Patience stops a run that gains nothing beyond noise for `patience` evaluations in a row; slow, steady progress adds up and keeps a run going, but a run that is flat for a while and then improves can be stopped before it does. The harness's run length is chosen with that in mind; it is the same for every run.
-- **Selecting on the ruler.** Every keep decision uses the benchmark's games, and hundreds of decisions can select agents for those games. At each milestone (a proposed promotion, a report), the kept best is also measured on fresh seeds, against the same members: a gain that holds there is real.
+- **Late bloomers.** Patience stops a run that gains nothing beyond noise for `patience` evaluations in a row; slow, steady progress adds up and keeps a run going, but a run that is flat for a while and then improves can be stopped before it does. The constraints' run length is chosen with that in mind; it is the same for every run.
+- **Selecting on the ruler.** Every keep decision uses the benchmark's games, and hundreds of decisions can select agents for those games. At each milestone (a promotion, a report), the kept best is also measured on fresh seeds, against the same members: a gain that holds there is real.
 - **A run's own evaluation guides it; it doesn't judge it.** Its eval opponents are whatever its config names; only the benchmark compares agents of different jobs.
 - **Training against the ruler.** An agent trained against benchmark members can score well against them without playing better in general. The benchmark lists the members an agent trained against beside its score.
 - **Warm-ups help only with a teacher worth copying.** An imitate run reports how often its copy agrees with the teacher and both win rates on the same games. A copy that agrees little (near one move in the number of legal moves) learned almost nothing: start from a new network instead. A strong teacher that plays in ways the network can follow (Letters from Whitechapel's police copying the cheater) gives a much better start than nothing.

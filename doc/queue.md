@@ -57,8 +57,12 @@ uv run runner [--parallel <n>]                             # take jobs until the
 
 ## What it replaces
 
-- **Selectors** (`make select`, the selection kinds and their registry): a comparison is several jobs that differ in one thing, measured with the benchmark.
-- **A run's folder named by its start time**: a run's folder is its label, `training/runs/<label>/`, so another job can name its agent before it exists and a job is never run twice.
+**Selectors.** A comparison is a group of jobs that differ in one thing (related labels: `police-shapers-none`, `police-shapers-pursuit`, `police-shapers-formation`), added together and measured with the benchmark; the queue keeps every job, its state and its result. Who runs an experiment keeps its why (the hypothesis, what was concluded): a person in their notes, the research loop's crew in its own record. With the queue built:
+
+- the `selection` package, the `SELECTORS` registry and its `thoth.selectors` entry-point group, `make select` and `make remote-select`, and `doc/selectors.md` go; its run-config reference becomes `doc/runs.md`;
+- `police-shapers-1` and `police-networks-1` become folders of plain run configs, one per candidate; `police-networks-1`'s warm-ups become imitate jobs, and its PPO jobs start from their agents.
+
+**A run's folder named by its start time.** A run's folder is its label, `training/runs/<label>/`, so another job can name its agent before it exists and a job is never run twice.
 
 `make train` still runs one config at once, outside the queue; `make league` the same for a league.
 

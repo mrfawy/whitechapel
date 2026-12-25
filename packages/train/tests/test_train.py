@@ -733,3 +733,21 @@ def test_a_run_evaluates_on_whole_rounds_and_never_trains_much_past_its_budget()
     small = PPOSchedule(budget=2048, evalEvery=1024)
     assert small.epochDecisions(2048) == 2048 and small.epochs(2048) == 1  # one round, not two
     assert PPOSchedule(budget=0, evalEvery=0).epochs(2048) == 0
+
+
+def test_a_ppo_run_learns_with_an_mlp_network(tmp_path, monkeypatch):
+    # the critic reads the privileged observation; flattening it must sort a batch's keys, not its values
+    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
+    config = TrainConfig(
+        side=ToySide.chaser,
+        trainingOpponents=(WeightedOpponent("greedy"),),
+        episode="full",
+        envs=1,
+        seed=0,
+        evalGames=2,
+        network=NetworkSpec.of("mlp", hidden=16),
+        ppo=PPOConfig(collectSteps=256, buffer=256, batchSize=64),
+        schedule=PPOSchedule(budget=256, evalEvery=256, patience=0),
+    )
+    result = train.run(TrainRequest(game=GAME, config=config, checkpoints=tmp_path / "runs"))
+    assert result.last.exists() and len(result.evaluations) == 2

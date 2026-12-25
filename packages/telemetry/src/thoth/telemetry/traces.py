@@ -17,7 +17,7 @@ files, <trace>.games.parquet and <trace>.decisions.parquet: a run's
 evaluations (training/checkpoints/<run>/traces/eval-<decisions>.*, an
 imitate run's teacher's traces/teacher.*), a league's matches
 (training/leagues/<name>/traces/matches-<generation>.*) and the games played
-or watched on the board (training/play/traces/<YYYYMMDD-HHMMSS>.*). The games
+or watched on a game's board (training/play/traces/<YYYYMMDD-HHMMSS>.*). The games
 of a trace are numbered from 0, in the order they finished within that trace."""
 
 EXAMPLES = """\
@@ -31,9 +31,8 @@ examples:
   make traces TRACE=<folder or trace> [GAME=<n>] [ARGS="--winner police"]
                                               the same, through make
 
-watch a game on the board:
-  make replay TRACE=<trace> GAME=<n>
-  uv run python -m whitechapel.ui.client --replay <trace> --game <n>"""
+replay a game: telemetry's replay(game, trace, row) rebuilds every position of it,
+and RecordedPolicy plays its recorded moves; a game's own viewer may build on them"""
 
 
 def parser() -> argparse.ArgumentParser:
@@ -61,7 +60,7 @@ def listing(path: Path, game: int | None, games: GameFilter) -> list[str]:
         return traceListing(trace, games)
     if games.filters:
         raise ValueError("--winner and --player choose among a trace's games: not with --game")
-    return gameListing(trace, base, game)
+    return gameListing(trace, game)
 
 
 def main(argv: list[str] | None = None) -> None:

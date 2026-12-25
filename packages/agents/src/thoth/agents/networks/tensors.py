@@ -46,7 +46,7 @@ def flatten(
         p = o[PRIVILEGED]
         # sorted keys, gymnasium's Dict order; nodeInputs takes PRIVILEGED's order
         # instead. Both orders are baked into trained weights: keep each as it is.
-        parts += [asTensor(p[k], device) for k in sorted(p)]
+        parts += [asTensor(p[k], device) for k in sorted(p.keys())]  # a Batch iterates its values
     return torch.cat(parts, dim=1)
 
 

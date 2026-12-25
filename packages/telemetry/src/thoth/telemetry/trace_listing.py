@@ -3,7 +3,6 @@ a folder's traces a line each, a trace's games a line each, a game's
 decisions a line each. Plain text in aligned columns, read from the trace
 files alone: it knows no game, so its sides are the names the trace gives."""
 
-import shlex
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from itertools import chain
@@ -20,9 +19,6 @@ FOLDER_COLUMNS = ["trace", "game", "version", "games", "decisions", "wins"]
 GAME_COLUMNS = ["seed", "episode"]  # after the game's number, before each side's player
 DECISION_COLUMNS = ["step", "side", "action"]
 PLAYERS = "players"  # the header's label of the players' lines
-# how to watch a game on the board: the Makefile's target, and the command it runs
-REPLAY_TARGET = "make replay TRACE={trace} GAME={game}"
-REPLAY_COMMAND = "uv run python -m whitechapel.ui.client --replay {trace} --game {game}"
 
 
 def folderListing(folder: Path) -> list[str]:
@@ -46,8 +42,8 @@ def traceListing(trace: Trace, games: GameFilter) -> list[str]:
     return [*_header(trace), "", *table, "", matched or f"{count(len(trace.games))} games"]
 
 
-def gameListing(trace: Trace, base: Path, number: int) -> list[str]:
-    """Game `number`'s row and its decisions, then how to watch it on the board."""
+def gameListing(trace: Trace, number: int) -> list[str]:
+    """Game `number`'s row and its decisions."""
     game = trace.gameNumbered(number)
     decisions = trace.decisionsOf(game)
     facts = [
@@ -60,7 +56,7 @@ def gameListing(trace: Trace, base: Path, number: int) -> list[str]:
         ["decisions", count(len(decisions))],
     ]
     steps = aligned([DECISION_COLUMNS, *([str(d.step), d.side, str(d.action)] for d in decisions)])
-    return [*aligned(facts), "", *steps, "", *_watch(base, number)]
+    return [*aligned(facts), "", *steps]
 
 
 def sidesOf(games: Iterable[GameRow]) -> list[str]:
@@ -114,12 +110,6 @@ def _games(number: int) -> str:
 def _gameRow(game: GameRow, sides: Sequence[str], decisions: int) -> list[str]:
     players = [shortSpec(game.players.get(side, "")) for side in sides]
     return [str(game.game), str(game.seed), game.episode, *players, game.winner, count(decisions)]
-
-
-def _watch(base: Path, number: int) -> list[str]:
-    """How to watch the game on the board."""
-    names = {"trace": shlex.quote(str(base)), "game": number}
-    return [f"Watch it on the board: {REPLAY_TARGET.format(**names)}", f"  or: {REPLAY_COMMAND.format(**names)}"]
 
 
 def _traces(number: int) -> str:

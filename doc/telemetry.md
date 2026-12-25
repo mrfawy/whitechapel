@@ -123,7 +123,7 @@ It rests on a play session's engine playing the env's game: the same seed and th
   8 of 20 games
   ```
 
-- **A game** (`GAME=<n>`, `--game <n>`; numbered from 0, in the order the trace's games finished): the game's row, every decision (step, side, action), and how to watch it on the board.
+- **A game** (`GAME=<n>`, `--game <n>`; numbered from 0, in the order the trace's games finished): the game's row and every decision (step, side, action). How a game is watched is the game's own business: the framework knows no board, only the seed and the moves (`replay`, `RecordedPolicy`), which a game's viewer builds on (Whitechapel's board replays a trace: `make replay TRACE=<trace> GAME=<n>`).
 
   ```
   $ make traces TRACE=training/checkpoints/<run>/traces/eval-2048 GAME=1
@@ -141,8 +141,6 @@ It rests on a play session's engine playing the env's game: the same seed and th
      1  chaser       0
      2  runner       6
 
-  Watch it on the board: make replay TRACE=training/checkpoints/<run>/traces/eval-2048 GAME=1
-    or: uv run python -m whitechapel.ui.client --replay training/checkpoints/<run>/traces/eval-2048 --game 1
   ```
 
 A path that isn't a folder or a trace, a file of another format, or a game the trace doesn't have is said in one sentence, with exit code 1.

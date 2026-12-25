@@ -1,5 +1,5 @@
 """The research loop's tests: every output under tmp_path (TensorBoard, the
-benchmarks and bots' scores, the harnesses, the studies)."""
+benchmarks' configs, logs and bots' scores, the constraints, the studies)."""
 
 import pytest
 
@@ -11,6 +11,6 @@ from thoth.train import paths as trainPaths
 def outputsInTmp(tmp_path, monkeypatch):
     monkeypatch.setattr(trainPaths, "TB_LOGS", tmp_path / "tb")
     monkeypatch.setattr(trainPaths, "BENCHMARKS", tmp_path / "benchmarks")
-    monkeypatch.setattr(trainPaths, "BOT_SCORES", tmp_path / "scores")
-    monkeypatch.setattr(paths, "HARNESSES", tmp_path / "harnesses")
+    monkeypatch.setattr(trainPaths, "BENCHMARK_RECORDS", tmp_path / "records")
+    monkeypatch.setattr(paths, "CONSTRAINTS", tmp_path / "constraints")
     monkeypatch.setattr(paths, "STUDIES", tmp_path / "studies")

@@ -1,48 +1,44 @@
-import argparse
 from pathlib import Path
 from typing import Any
 
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.paths import portable
-from thoth.core.config_arguments import parsedTable
 from thoth.core.seats import populationOf
 from thoth.core.side import Side
 from thoth.research.checked_job import CheckedJob
+from thoth.research.constraints import Constraints
 from thoth.research.models import Job
+from thoth.research.run_config import runConfig
 from thoth.research.study_setup import StudySetup
 from thoth.telemetry.evaluation_names import EVALUATION_NETWORKS
 from thoth.train import train
+from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler
 from thoth.train.evaluation import Evaluation
 from thoth.train.run_outputs import LAST, TRACES, runEvaluations
-from thoth.train.train_config import TrainConfig
 from thoth.train.train_request import TrainRequest
 
 
 class RunJobType:
-    """A run job: a run config (`make train`'s), its folder runs/<label>/ (the
-    run's checkpoints, evaluations and traces), trained by train.run. It
-    declares its budget; its run length must be the harness's."""
+    """A run job: a run config (`make train`'s), run under the study's
+    constraints, laid over it; its folder runs/<label>/ (the run's
+    checkpoints, evaluations and traces), trained by train.run. It declares
+    its budget."""
 
-    def config(self, setup: StudySetup, table: dict[str, Any]) -> TrainConfig:
-        """The run its table describes (a mistake in it: ValueError)."""
-        parser = argparse.ArgumentParser(prog="a run config")
-        train.addRunOptions(parser, setup.game)
-        return train.configOf(setup.game, parsedTable(parser, table))
+    def constrained(self, constraints: Constraints, table: dict[str, Any]) -> dict[str, Any]:
+        """Its config with every key the constraints set at their value."""
+        return constraints.overlaid(table)
 
     def checked(self, setup: StudySetup, table: dict[str, Any]) -> CheckedJob:
-        config = self.config(setup, table)
+        config = runConfig(setup.game, table)
         if not config.runLabel:
             raise ValueError("a run job is named by its run-label: give it one")
-        differences = setup.harness.run.differences(config)
-        if differences:
-            raise ValueError(f"{config.runLabel}: the harness fixes every run's length: {'; '.join(differences)}")
         return CheckedJob(config.runLabel, config.schedule.budget)
 
     def folder(self, setup: StudySetup, label: str) -> Path:
         return setup.runsFolder / label
 
     def execute(self, setup: StudySetup, job: Job) -> None:
-        config = self.config(setup, job.table)
+        config = runConfig(setup.game, job.table)
         train.run(TrainRequest(game=setup.game, config=config, folder=self.folder(setup, job.label)))
 
     def decisions(self, setup: StudySetup, job: Job) -> int:
@@ -51,8 +47,11 @@ class RunJobType:
 
     def agents(self, setup: StudySetup, job: Job) -> list[tuple[Side, str]]:
         """Its last network, of its side's population."""
-        side = populationOf(setup.game, self.config(setup, job.table).side)
+        side = populationOf(setup.game, runConfig(setup.game, job.table).side)
         return [(side, portable(self.folder(setup, job.label) / LAST))]
+
+    def afterJudged(self, setup: StudySetup, job: Job, ruler: BenchmarkRuler) -> None:
+        """Nothing: a run's agent is judged, and that is all."""
 
     def brief(self, setup: StudySetup, job: Job) -> list[str]:
         """Its evaluations so far, and where its traces are."""

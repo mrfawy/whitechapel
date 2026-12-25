@@ -1,7 +1,7 @@
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from thoth.research.models import Attempt, JobKind
+from thoth.research.models import Attempt
 
 
 class StudyLog:
@@ -34,15 +34,3 @@ class StudyLog:
     def keptBest(self, population: str) -> Attempt | None:
         kept = self.kept(population)
         return kept[-1] if kept else None
-
-    def sinceProgress(self, population: str) -> list[Attempt]:
-        """The population's attempts after its last kept one and after its last
-        league's pick: those that count towards the next league."""
-        attempts = self.attempts(population)
-        last = max((place for place, attempt in enumerate(attempts) if _endsAStretch(attempt)), default=-1)
-        return attempts[last + 1 :]
-
-
-def _endsAStretch(attempt: Attempt) -> bool:
-    """Whether the attempt restarts the count of attempts without progress: kept, or a league's."""
-    return attempt.kept or attempt.job.kind == JobKind.league

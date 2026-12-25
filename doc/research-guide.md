@@ -12,14 +12,14 @@ The crew's work is thinking: reading results and the log, and deciding what to t
 
 A study's constraints are one file, `packages/train/config/research/<game>.toml` (the game by the name it registers: `whitechapel`, `connect_four`), written by the person. The crew is told what it holds and may never change it.
 
-It is **a partial run config that always wins**: the same keys and tables as a run config (`[police.ppo] budget`, `eval-games`, ...), empty by default. A key it sets is fixed for every job: the runner lays the constraints over each job's config before running it, whatever the job's config says, so a mistake or an ignored instruction can't change it. A job records the config it ran with, the overlaid one: the config its results came from. Outside the run config's keys it holds two:
+It is **a partial run config that always wins**: the same keys and tables as a run config (`[police.ppo] budget`, `eval-games`, ...), empty by default. A key it sets is fixed for every run job: the runner lays the constraints over each run job's config before running it, whatever the job's config says, so a mistake or an ignored instruction can't change it (a league's config is not a run config: it runs as written). A job records the config it ran with, the overlaid one: the config its results came from. Outside the run config's keys it holds two:
 
 | Key | What |
 |---|---|
 | `game` | the game being researched (its benchmark is the game's: [the benchmark](benchmark.md), measured on its active pool) |
 | `total-budget` | what the study may spend, in training decisions (`queue list` shows what is spent of it) |
 
-What a study's constraints usually fix is every run's length (`budget`, `patience`, `eval-every`, `eval-games`), so every run trains and is judged alike: moderate to large, so slow learners can show themselves, and counted in decisions, so comparable across machines. Each job records a fingerprint of the file it ran under, and the gate refuses a crew commit that touches it.
+What a study's constraints usually fix is every run's length (`budget`, `patience`, `eval-every`, `eval-games`), so every run trains and is judged alike: moderate to large, so slow learners can show themselves, and counted in decisions, so comparable across machines. Each job records a fingerprint of the file it ran under, so a change to it shows in the record (refusing a crew commit that touches the file belongs to the crew's own tooling, with the research loop).
 
 Fixed beyond the file: the game's rules, its outcome reward and its metric (who won), the evaluation and how noise is computed, the keep rule (below).
 
@@ -51,7 +51,7 @@ Add runs to the [queue](queue.md) (`queue --game <game> add <config> --parent <l
 
 When a run finishes, its agent (its `last.pt`) is measured on the benchmark and compared with its population's kept best: **kept if its score exceeds the kept best's beyond the difference's noise, discarded otherwise**; a population's first finished agent is kept, there being nothing to compare it with. The rule is a script (the runner applies it to every run of the study; `make train` by hand isn't judged); the crew proposes, it decides.
 
-Every attempt goes into the log (`queue --game <game> log [<population>]`): its population (a side; a symmetric game's first seat), the job, the recipe it started from (the `--parent` it was added with), what it changed (its `--change`), the commit it was added on (`+` when the tree had changes), its score with noise on the benchmark version, the difference from the kept best with noise, kept or discarded, and the decisions it trained. The kept attempts form each population's line of progress; the log is what the crew reads to decide what to try next.
+Every attempt goes into the log (`queue --game <game> log [<population>]`): its population (a side; a symmetric game's first seat), the job, the recipe it started from (the `--parent` it was added with), what it changed (its `--change`), the commit it was added on (`+` when the tree had changes), its score with noise on the benchmark's active pool (and the log record that pool came from), the difference from the kept best with noise, kept or discarded, and the decisions it trained. The kept attempts form each population's line of progress; the log is what the crew reads to decide what to try next.
 
 ## Reading results
 

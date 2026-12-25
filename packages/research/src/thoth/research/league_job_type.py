@@ -1,3 +1,4 @@
+import logging
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -7,13 +8,18 @@ from thoth.core.config_arguments import parsedTable
 from thoth.core.seats import populations
 from thoth.core.side import Side
 from thoth.research.checked_job import CheckedJob
+from thoth.research.constraints import Constraints
 from thoth.research.models import Job
 from thoth.research.study_setup import StudySetup
 from thoth.train import paths
+from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler
+from thoth.train.benchmark.showdown import Showdown
 from thoth.train.console import logToFile
 from thoth.train.league import __main__ as league
 from thoth.train.league.league_config import LeagueConfig
 from thoth.train.league.registry import Registry
+
+log = logging.getLogger(__name__)
 
 PICK = "pick.txt"  # in a league's deploy folder: its picks in words
 
@@ -24,7 +30,15 @@ class LeagueJobType:
     its folder leagues/<label>/ (its name). It declares its cost before it
     starts: its generations times one generation's budget, its roles' run
     budgets summed; and it is counted so once it ends, for the generations it
-    finished. Its agents are each population's pick (deploy/<side>.pt)."""
+    finished. Its agents are each population's pick (deploy/<side>.pt);
+    once they are judged, they go to the benchmark's showdown as challenger
+    candidates, the league's name in the record if the slots change. The
+    study's constraints are a run config's: a league's config is not one, and
+    runs as written."""
+
+    def constrained(self, constraints: Constraints, table: dict[str, Any]) -> dict[str, Any]:
+        """Its config as written."""
+        return table
 
     def config(self, setup: StudySetup, table: dict[str, Any]) -> tuple[LeagueConfig, int]:
         """The league its table describes, in the study's folder, and its generations."""
@@ -70,6 +84,16 @@ class LeagueJobType:
         config, _ = self.config(setup, job.table)
         picks = [(side, config.deployFolder / f"{side.value}.pt") for side in populations(setup.game)]
         return [(side, portable(pick)) for side, pick in picks if pick.exists()]
+
+    def afterJudged(self, setup: StudySetup, job: Job, ruler: BenchmarkRuler) -> None:
+        """Its picks promoted: the showdown for the benchmark's challenger
+        slots, with them as candidates, appended to its log if the slots change."""
+        showdown = Showdown(ruler)
+        pools = showdown.pools(self.agents(setup, job))
+        place = showdown.promote(pools, job.label)
+        outcome = "the slots unchanged" if place is None else f"appended as record {place} of the benchmark's log"
+        lines = [line for pool in pools for line in pool.lines()]
+        log.info("\n".join([f"{job.label}: its picks in the benchmark's showdown, {outcome}", *lines]))
 
     def brief(self, setup: StudySetup, job: Job) -> list[str]:
         """Its generations done and its picks."""

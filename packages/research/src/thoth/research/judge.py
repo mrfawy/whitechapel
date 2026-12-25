@@ -15,9 +15,10 @@ log = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class Judge:
     """The keep rule applied to a finished job: each agent it produced
-    measured on the study's benchmark with `ruler` (each score cached beside
-    its agent), compared with its population's kept best (measured on the same
-    version), kept or discarded by the rule (keep_rule.py), and logged."""
+    measured on the benchmark's active pool with `ruler` (each score cached
+    beside its agent), compared with its population's kept best measured on
+    the same pool (again, if a promotion changed it since), kept or discarded
+    by the rule (keep_rule.py), and logged."""
 
     study: Study
     ruler: BenchmarkRuler
@@ -37,7 +38,7 @@ class Judge:
             jobId=job.id,
             population=side.value,
             agent=agent,
-            version=self.ruler.benchmark.version,
+            pool=self.ruler.pool.logRecord,
             score=score.value,
             scoreVariance=score.variance,
             best=None if best is None else best.agent,

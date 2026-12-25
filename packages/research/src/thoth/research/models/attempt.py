@@ -10,12 +10,13 @@ from thoth.train.estimate import Estimate
 
 class Attempt(Base):
     """One row of a study's log: an agent a finished job produced (a run's
-    last.pt, a league's pick of a population), measured on the benchmark
-    version and judged by the keep rule against its population's kept best
-    (`best`, None for the population's first): its score and the difference
-    with their variances (the noise), and whether it was kept. The job holds
-    the recipe it started from, what it changed, its commit and its
-    decisions."""
+    last.pt, a league's pick of a population), measured on the benchmark's
+    active pool (`pool`: the benchmark log's record it came from, 0 for the
+    anchors alone) and judged by the keep rule against its population's kept
+    best (`best`, None for the population's first) measured on the same pool:
+    its score and the difference with their variances (the noise), and
+    whether it was kept. The job holds the recipe it started from, what it
+    changed, its commit and its decisions."""
 
     __tablename__ = "attempts"
 
@@ -24,7 +25,7 @@ class Attempt(Base):
     job: Mapped[Job] = relationship(lazy="joined")
     population: Mapped[str]  # its population's side value (a symmetric game's first seat)
     agent: Mapped[str]
-    version: Mapped[int]
+    pool: Mapped[int]
     score: Mapped[float]
     scoreVariance: Mapped[float]
     best: Mapped[str | None]  # the kept best it was compared with

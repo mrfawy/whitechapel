@@ -9,13 +9,13 @@ Every command here runs from the repository's root: `make <task>`. `make help` l
 **A cycle: a study's runs try ideas at a fixed length, kept only when they beat the best on the benchmark, a league trains long from what was kept, and a stalled league sends training back to runs.**
 
 ```
-   hypotheses ──► a study's runs (a network shape, a shaper): the harness's length, kept or discarded on the benchmark
+   hypotheses ──► a study's runs (a network shape, a shaper): the constraints' length, kept or discarded on the benchmark
         ▲               │  the settings that won
         │               ▼
    the league stalls ◄── the league: long training, generation after generation, with what won
 ```
 
-Everything is made of trainer runs: a warm-up (an imitate run whose network a league can start from), the league's generations, a study's jobs. A setting that is kept goes into `league.toml` under the same key (`[police.rewards] shaper`, `[police.actor]`), or into the league a study's outer loop starts. The layers (game, matches, trainer, benchmark, league, research loop) and what each writes are in [architecture](architecture.md); a study is in [the queue](queue.md). This manual is about the league.
+Everything is made of trainer runs: a warm-up (an imitate run whose network a league can start from), the league's generations, a study's jobs. A setting that is kept goes into `league.toml` under the same key (`[police.rewards] shaper`, `[police.actor]`), or into a league job a person adds to the study, whose picks then go to the benchmark's showdown. The layers (game, matches, trainer, benchmark, league, research loop) and what each writes are in [architecture](architecture.md); a study is in [the queue](queue.md). This manual is about the league.
 
 ## 1. The league's pieces
 
@@ -297,7 +297,7 @@ That difference is the run's **gain**. Two 100-game evaluations differ by up to 
 Separate from leagues by hand: a game's study tries settings in run jobs of one length, each judged on the benchmark, before a league commits to one. Starting one is in the [how-to](howto.md#start-a-study); its queue, runner and log are in [the queue](queue.md).
 
 - **On srv,** `envs = 3` in the run configs and a runner with `--parallel 1`: a 128-wide police learner with 6 workers peaked at 10.9 GB. A warm-up before a run is a job of its own, the run waiting for it: most of an hour for a 128-wide police.
-- **Its result:** `make remote-queue ARGS="--game whitechapel log"`, and `training/research/whitechapel/` (`make remote-pull` copies it back). A kept shape goes into a new league: its agent as the side's `base`, or `base = "new"` with the shape under `[<side>.actor]`; a shaper as `[<side>.rewards] shaper`.
+- **Its result:** `make remote-queue ARGS="--game whitechapel log"`, and `training/research/whitechapel/` and the benchmark's log `training/benchmarks/whitechapel/` (`make remote-pull` copies them back). A kept shape goes into a new league: its agent as the side's `base`, or `base = "new"` with the shape under `[<side>.actor]`; a shaper as `[<side>.rewards] shaper`.
 
 ## 9. Pitfalls
 

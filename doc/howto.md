@@ -41,21 +41,21 @@ The checkpoints go to `training/checkpoints/<run>/`, the curves to `training/log
 
 ## Start a study
 
-One study per game: its harness fixes the ruler and every run's length, a queue holds its jobs, a runner takes them and keeps what improves ([research guide](research-guide.md), [the queue](queue.md), [the benchmark](benchmark.md)).
+One study per game: its constraints fix what every run must have, a board holds its jobs, a runner takes them and keeps what improves on the game's benchmark ([research guide](research-guide.md), [the queue](queue.md), [the benchmark](benchmark.md)).
 
-1. **Its benchmark:** `packages/train/config/benchmarks/<game>/v1.toml`, each population's pool (`[<side>] pool`: bots by name, checkpoints by path, `spec:weight` for a weight), `games` a member, `seed`, `fresh-seed`. Never edited once written. Whitechapel's and Connect Four's are there.
-2. **Its harness:** `packages/train/config/research/<game>.toml`: `game`, `benchmark = 1`, `total-budget`, `promote-at`, every run's `[run]` length (`budget`, `patience`, `eval-every`, `eval-games`) and the outer loop's `[league]` (`after`, `generations`, `main-budget`, `exploiter-budget`). `whitechapel.toml` and `connect_four.toml` are the first two.
-3. **Add runs:** a run config each (as for `make train`), with a `run-label` and the harness's run length:
+1. **Its benchmark:** `packages/train/config/benchmarks/<game>.toml`, each population's anchors (`[<side>] anchors`: bots by name, checkpoints by path, `spec:weight` for a weight), `challengers` (the slots beside them that promotions fill), `games` a member, `seed`, `fresh-seed`. Never changed once written; its log, `training/benchmarks/<game>/log.jsonl`, is the benchmark's own. Whitechapel's and Connect Four's are there.
+2. **Its constraints:** `packages/train/config/research/<game>.toml`: `game`, `total-budget`, and any keys of a run config, which always win over a job's (usually every run's length: `[<side>.ppo] budget`, `patience`, `eval-every`, and `eval-games`). Left out, a key is the job's own. `whitechapel.toml` and `connect_four.toml` are the first two.
+3. **Add runs:** a run config each (as for `make train`), with a `run-label`:
 
    ```
    make queue ARGS="--game connect_four add c4-mlp.toml c4-mlp-greedy.toml --parent c4-mlp --change 'greedy opponents'"
    ```
 
-   A run that starts from another job's agent (`start = "training/research/<game>/runs/<label>/last.pt"`) waits for that job. `make queue ARGS="--game <game> list"` shows every job.
-4. **Run a runner:** `make runner ARGS="--game <game>"` (`--parallel 2` for two jobs at a time). It ends once no job can start. On the training machine: `make remote-queue ARGS="..."` to add jobs there, `make remote-runner ARGS="--game <game>"` to start one in tmux, `make remote-pull` to copy `training/research/` back.
-5. **Read the log:** `make queue ARGS="--game <game> log"`: each run's score on the benchmark with its noise, its difference from the kept best, kept or discarded. `make queue ARGS="--game <game> show <job>"` for one job, `make benchmark ARGS="--game <game> <agent> --baseline <agent>"` to measure any agent.
+   Jobs go to the end of the board; `next <job>` moves a waiting one to the front, `cancel <job>` removes a waiting one or stops a running one cleanly. A run that starts from another job's agent (`start = "training/research/<game>/runs/<label>/last.pt"`) waits for that job. `make queue ARGS="--game <game> list"` shows every job.
+4. **Run a runner:** `make runner ARGS="--game <game>"` (`--parallel 2` for two jobs at a time). It ends once no job can start; started again, it returns to waiting the jobs a runner of this machine that is gone left running. On the training machine: `make remote-queue ARGS="..."` to add jobs there, `make remote-runner ARGS="--game <game>"` to start one in tmux, `make remote-pull` to copy `training/research/` and `training/benchmarks/` back.
+5. **Read the log:** `make queue ARGS="--game <game> log"`: each run's score on the benchmark's active pool with its noise, its difference from the kept best, kept or discarded. `make queue ARGS="--game <game> show <job>"` for one job (its config as it ran), `make benchmark ARGS="--game <game> <agent>"` to measure any agent.
 
-The runner adds a league when a population stops improving, and writes a promotion's proposal to `training/research/<game>/proposal.txt` when the kept best scores above `promote-at`. To approve it: `make benchmark ARGS="--game <game> promote --add <agent> [--retire <member>]"`, then `benchmark = 2` in the harness.
+When a league job ends, the runner judges its picks and sends them to the benchmark's showdown: they take challenger slots if they rank among the best. A person can do the same with any agents: `make benchmark ARGS="--game <game> propose <agent>..."` shows the showdown, `promote` appends it to the log when the slots change.
 
 **Comparing a setting** is a group of run jobs that differ in it alone (one seed, related labels: `police-shapers-none`, `police-shapers-pursuit`), added together, each judged on the benchmark.
 

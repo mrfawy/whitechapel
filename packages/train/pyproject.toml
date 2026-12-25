@@ -19,6 +19,9 @@ dependencies = [
     "torch>=2.2",
 ]
 
+[project.scripts]
+benchmark = "thoth.train.benchmark.__main__:main"  # agents measured on a game's benchmark; propose, promote
+
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]
 build-backend = "uv_build"

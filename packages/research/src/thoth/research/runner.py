@@ -1,14 +1,12 @@
 import logging
-import os
-import socket
 import time
 
 from thoth.research.job_launcher import JobLauncher, LaunchedJob
 from thoth.research.job_types import JOB_TYPES
 from thoth.research.judge import Judge
 from thoth.research.models import Job, JobState
-from thoth.research.outer_loop import OuterLoop
 from thoth.research.process_launcher import errorOf, launchProcess
+from thoth.research.runner_process import RunnerProcess
 from thoth.research.runner_settings import RunnerSettings
 from thoth.research.study import Study
 from thoth.train.stop_flag import StopFlag
@@ -19,23 +17,25 @@ POLL_SECONDS = 5  # how often a runner looks whether a job has ended
 
 
 class Runner:
-    """Takes a study's jobs until none can start: claims the next one
-    (atomically: two runners never take one job), starts it (each in a
-    process of its own, `parallel` at a time), and when one ends records it,
-    done with the decisions it trained or failed with its error; a done job's
-    agents are judged by the keep rule and logged (Judge), and the outer loop
-    follows (OuterLoop); a done job a dead runner left unjudged is judged
-    first. It ends once nothing runs and no job can start:
-    every job done or failed, or waiting for one that failed."""
+    """Takes a study's jobs until none can start: claims the next one on the
+    board (atomically: two runners never take one job), starts it under the
+    study's constraints as they are then (each in a process of its own,
+    `parallel` at a time), and when one ends records it, done with the
+    decisions it trained or failed with its error; a done job's agents are
+    judged by the keep rule and logged (Judge), and what its kind does after
+    that follows (a league's picks go to the benchmark's showdown). As it
+    starts, it returns to waiting the running jobs whose runner's process is
+    gone, and judges the done jobs a gone runner left unjudged. It ends once
+    nothing runs and no job can start: every job done or failed, or waiting
+    for one that failed."""
 
     def __init__(self, study: Study, settings: RunnerSettings, launch: JobLauncher = launchProcess):
         self.study, self.settings, self.launch = study, settings, launch
-        self.name = f"{socket.gethostname()}:{os.getpid()}"
-        self.ruler = study.setup.ruler(settings.workers)
+        self.name = RunnerProcess.current().text
 
     def run(self) -> int:
-        """The jobs it can take, taken (the done jobs no runner judged first);
-        how many ended."""
+        """The jobs it can take, taken (the gone runners' jobs first); how many ended."""
+        self.returnOrphans()
         self.judgeUnjudged()
         running: dict[str, LaunchedJob] = {}
         ended = 0
@@ -55,6 +55,12 @@ class Runner:
             job = self.study.queue.claim(self.name)
             if job is None:
                 return
+            try:
+                job = self.study.start(job)
+            except ValueError as e:
+                self.study.queue.fail(job.label, f"under the study's constraints: {e}")
+                log.info(f"{job.label}: failed to start under the study's constraints: {e}")
+                continue
             log.info(f"{job.label}: started, a {job.kind.value} of {job.cost:,} decisions")
             running[job.label] = self.launch(self.study, job)
 
@@ -69,7 +75,7 @@ class Runner:
             time.sleep(POLL_SECONDS)
 
     def record(self, label: str, code: int) -> None:
-        """An ended job recorded; a done one judged, then the outer loop."""
+        """An ended job recorded; a done one judged."""
         job = self.study.queue.job(label)
         jobType, setup = JOB_TYPES[job.kind], self.study.setup
         StopFlag(jobType.folder(setup, label)).lower()
@@ -82,9 +88,25 @@ class Runner:
         self.judge(job)
 
     def judge(self, job: Job) -> None:
-        """A done job's agents judged and logged, then the outer loop."""
-        Judge(self.study, self.ruler).judged(job)
-        OuterLoop(self.study, self.ruler).afterJob()
+        """A done job's agents judged and logged on the benchmark's active pool
+        as it is now, then what its kind does after that."""
+        ruler = self.study.setup.ruler(self.settings.workers)
+        Judge(self.study, ruler).judged(job)
+        JOB_TYPES[job.kind].afterJudged(self.study.setup, job, ruler)
+
+    def returnOrphans(self) -> None:
+        """The running jobs whose runner's process is gone, waiting again, to
+        be started again. One a runner on another host claimed stays running:
+        its process can't be looked for from here."""
+        for job in self.study.queue.jobs():
+            if job.state != JobState.running or job.runner is None:
+                continue
+            claimant = RunnerProcess.parse(job.runner)
+            if not claimant.onThisHost:
+                log.info(f"{job.label}: claimed by a runner on {claimant.host}, left running")
+            elif claimant.gone:
+                self.study.queue.returned(job.label)
+                log.info(f"{job.label}: its runner {job.runner} is gone: waiting again")
 
     def judgeUnjudged(self) -> None:
         """The done jobs with no attempt in the log judged, in order: a runner

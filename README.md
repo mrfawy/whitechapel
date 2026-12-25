@@ -22,7 +22,7 @@ make setup        # every package (CPU torch included) and the React client's de
 make test-fast    # the tests without the slow ones (make test: all of them; make lint: the checks)
 make play         # Letters from Whitechapel on its pygame board: watch, or get suggestions at a physical board
 make train        # one training run (packages/train/config/train.toml)
-make queue ARGS="--game <game> add <run config>"  # a study's runs (its harness: packages/train/config/research/<game>.toml)
+make queue ARGS="--game <game> add <run config>"  # a study's runs (its constraints: packages/train/config/research/<game>.toml)
 make runner ARGS="--game <game>"   # takes them, keeps each one that beats the best on the benchmark; make queue ARGS="--game <game> log"
 make league       # the self-play league, each side from its base (packages/train/config/league.toml)
 make tensorboard  # training curves at http://localhost:6006
@@ -41,8 +41,8 @@ Commands read their settings from their package's `config/<command>.toml`, and `
 | [How-to](doc/howto.md) | short recipes: set up, play, train, start a study, run a league, read results, add a bot, shaper, game or auxiliary head |
 | [Runs](doc/runs.md) | the run config's keys, and how a run trains and ends |
 | [Research guide](doc/research-guide.md) | for the research loop: the goal, what is fixed and what can be tried, how to read results |
-| [The queue](doc/queue.md) | a study's jobs, the runners, the keep rule and its log, the outer loop |
-| [The benchmark](doc/benchmark.md) | a game's fixed ruler: measuring agents, its versions and promotions |
+| [The queue](doc/queue.md) | a study's board of jobs, the runners, the keep rule and its log, a league's picks to the benchmark |
+| [The benchmark](doc/benchmark.md) | a game's fixed ruler: measuring agents on its anchors and challengers, the showdown for its slots |
 | [Training manual](doc/training-manual.md) | operating a league: setting it up, running it on the training machine, checking it, taking its result |
 | [Imitation learning](doc/imitation-learning.md) | how a network copies a teacher, DAgger's rounds |
 | [Auxiliary heads](doc/auxiliary-heads.md) | networks that also learn what their side can't see |

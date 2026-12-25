@@ -12,7 +12,7 @@ HEADER = [
     "from",
     "change",
     "commit",
-    "version",
+    "pool",
     "score",
     "difference",
     "verdict",
@@ -22,10 +22,10 @@ HEADER = [
 
 def logListing(study: Study, population: str | None = None) -> str:
     """Every attempt (of `population`, when given), in order: its population,
-    its job, the recipe it started from, what it changed, its commit, its
-    score with its noise and its difference from the kept best with its
-    noise on the version it was measured on, kept or discarded, the decisions
-    its job trained."""
+    its job, the recipe it started from, what it changed, its commit, the
+    benchmark's pool it was measured on (its log record), its score with its
+    noise and its difference from the kept best with its noise, kept or
+    discarded, the decisions its job trained."""
     attempts = study.log.attempts(population)
     if not attempts:
         return "no attempts yet"
@@ -42,7 +42,7 @@ def _row(number: int, attempt: Attempt) -> list[str]:
         job.parent or "-",
         job.change or "-",
         job.commitText,
-        f"v{attempt.version}",
+        str(attempt.pool),
         percent(attempt.scoreEstimate),
         "first" if difference is None else points(difference),
         "kept" if attempt.kept else "discarded",

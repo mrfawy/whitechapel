@@ -1,32 +1,22 @@
-# Letters from Whitechapel's study: what is fixed while the crew finds the best way to train each
-# side, Jack and the police. Written by a person; the crew never changes it. Each key is an option
-# of the study (a [table] prefixes its keys); left out, a key takes its default.
-#
-# The ruler: every score of the study is measured on this benchmark version
-# (packages/train/config/benchmarks/whitechapel/v<n>.toml). A promotion writes the next version;
-# the study measures on it once this names it.
+# Letters from Whitechapel's study: its constraints, written by a person; the crew is told what
+# they hold and never changes them. Besides `game` and `total-budget`, every key is a run
+# config's (packages/train/config/train.toml), and it always wins: the runner lays these over
+# every run job's config as the job starts, whatever the job's config says, and the job records
+# the config it ran with. Left out, a key is the job's own.
 game = "whitechapel"
-benchmark = 1
-# what the study may spend, in training decisions
-total-budget = 6_000_000
-# a promotion of the benchmark is proposed once a side's kept best scores above this mean on it:
-# the pool no longer tells that side's agents apart
-promote-at = 0.8
+total-budget = 6_000_000  # what the study may spend, in training decisions
 
-# Every run's length, the same for all: the queue refuses a run whose config says otherwise.
-# Moderate to large, so a slow learner can show itself: 6 evaluations of 300 games, each about
-# ±6 points, and patience 3 (a flat run stops after 150k decisions without a gain beyond noise).
-[run]
+# Every run's length, the same for all, so each trains and is judged alike: moderate to large, so
+# a slow learner can show itself: 6 evaluations of 300 games, each about ±6 points, and patience 3
+# (a flat run stops after 150k decisions without a gain beyond noise).
+eval-games = 300
+
+[police.ppo]
 budget = 300_000
 patience = 3
 eval-every = 50_000
-eval-games = 300
 
-# The outer loop's league: added once a side's kept best has gone `after` attempts without an
-# improvement, its sides from the kept bests (their recipes, their agents as bases), for
-# `generations` generations of these run budgets.
-[league]
-after = 5
-generations = 3
-main-budget = 150_000
-exploiter-budget = 50_000
+[jack.ppo]
+budget = 300_000
+patience = 3
+eval-every = 50_000

@@ -3,60 +3,60 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from thoth.core.episode_end import DRAWN
 from thoth.train.estimate import Estimate
 from thoth.train.win_record import WinRecord
-
-EVEN = Estimate(DRAWN, 0.0)  # an even record: what an agent that beats a member is above
 
 
 @dataclass(frozen=True)
 class BenchmarkScore:
-    """An agent measured on a benchmark's version (on its own games, or on
-    fresh ones): its record against each member of its side's pool, by the
-    member's label in the pool's order, and the members it trained against
-    (from its checkpoint's record: an overlap of training and ruler shows).
-    Its mean is every member's games together (each member's share of them
-    by its weight), with the binomial noise of the trainer's one rule
-    (train/estimate.py)."""
+    """An agent measured on a benchmark's active pool (on its own games, or
+    on fresh ones): the pool's fingerprint and the log record it came from,
+    its record against each member, by the member's label in the pool's order
+    (the anchors first, their labels apart), and the members it trained
+    against (from its checkpoint's record: an overlap of training and ruler
+    shows). Its means are the games of every member together (each member's
+    share of them by its weight), or of the anchors alone, which never change,
+    with the binomial noise of the trainer's one rule (train/estimate.py)."""
 
     agent: str
     side: str
-    version: int
+    pool: str
+    logRecord: int
     fresh: bool
     members: dict[str, WinRecord]
+    anchors: tuple[str, ...]
     trainedAgainst: tuple[str, ...] = ()
 
-    @property
-    def total(self) -> WinRecord:
-        return sum(self.members.values(), WinRecord(0, 0))
-
     def estimate(self) -> Estimate:
-        """The mean over the pool, with its variance."""
-        return self.total.estimate()
+        """The mean over the whole pool, with its variance: what decisions are made from."""
+        return sum(self.members.values(), WinRecord(0, 0)).estimate()
+
+    def anchorsEstimate(self) -> Estimate:
+        """The mean over the anchors alone, with its variance: comparable across the whole log."""
+        return sum((self.members[label] for label in self.anchors), WinRecord(0, 0)).estimate()
 
     @property
     def worst(self) -> str:
         """The member it does worst against, by label."""
         return min(self.members, key=lambda label: self.members[label].rate)
 
-    def beats(self, member: str) -> bool:
-        """Whether its record against `member` is above an even one beyond noise."""
-        return self.members[member].estimate().clearlyAbove(EVEN)
-
     def line(self) -> str:
-        """Its mean with its noise, its worst member, each member's rate and what it trained against."""
+        """Both its means with their noise, its worst member, each member's
+        rate, what it trained against, and the log record its pool came from."""
         members = ", ".join(f"{label} {record.rate:.1%}" for label, record in self.members.items())
         trained = f"; trained against {', '.join(self.trainedAgainst)}" if self.trainedAgainst else ""
-        return f"{percent(self.estimate())} (worst {self.worst}; {members}{trained})"
+        means = f"pool {percent(self.estimate())}, anchors {percent(self.anchorsEstimate())}"
+        return f"{means} (worst {self.worst}; {members}{trained}; pool of log record {self.logRecord})"
 
     def record(self) -> dict[str, Any]:
         return {
             "agent": self.agent,
             "side": self.side,
-            "version": self.version,
+            "pool": self.pool,
+            "logRecord": self.logRecord,
             "fresh": self.fresh,
             "members": {label: [record.wins, record.games] for label, record in self.members.items()},
+            "anchors": list(self.anchors),
             "trainedAgainst": list(self.trainedAgainst),
         }
 
@@ -66,9 +66,11 @@ class BenchmarkScore:
         return cls(
             record["agent"],
             record["side"],
-            record["version"],
+            record["pool"],
+            record["logRecord"],
             record["fresh"],
             members,
+            tuple(record["anchors"]),
             tuple(record["trainedAgainst"]),
         )
 

@@ -11,8 +11,8 @@ from connectfour.connect_four_side import ConnectFourSide
 from thoth.agents.networks import NetworkSpec
 from thoth.core.config_arguments import parseWithConfig
 from thoth.core.seats import populations
-from thoth.research.harness import Harness
-from thoth.research.run_length import RunLength
+from thoth.research.constraints import Constraints
+from thoth.research.run_config import runConfig
 from thoth.train import paths, train
 from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.league import __main__ as league
@@ -36,13 +36,22 @@ def test_the_repos_connect_four_configs_train_one_player_for_both_seats():
     assert red.base == "new" and red.network == config.network  # self-play from a new network, the run's shape
 
 
-def test_the_repos_connect_four_study_measures_one_population_against_the_bots():
-    harness = Harness.forGame("connect_four")
-    assert harness.run == RunLength(budget=100_000, patience=3, evalEvery=20_000, evalGames=200)
-    assert (harness.benchmark, harness.totalBudget) == (1, 2_000_000)
-    benchmark = Benchmark.load(GAME, harness.benchmark)
-    assert list(benchmark.pools) == ["red"] and benchmark.games == 200
-    yellow = [member.label for member in benchmark.pool(GAME, ConnectFourSide.yellow)]
+def test_the_repos_connect_four_study_constrains_every_runs_length_whatever_a_job_says():
+    constraints = Constraints.forGame(GAME)
+    assert (constraints.game, constraints.totalBudget) == ("connect_four", 2_000_000)
+    run = runConfig(GAME, constraints.overlaid({"game": "connect_four", "red": {"ppo": {"patience": 9}}}))
+    assert (run.schedule.budget, run.schedule.patience, run.schedule.evalEvery, run.evalGames) == (
+        100_000,
+        3,
+        20_000,
+        200,
+    )
+
+
+def test_the_repos_connect_four_benchmark_anchors_one_population_with_the_bots():
+    benchmark = Benchmark.load(GAME)
+    assert list(benchmark.anchors) == ["red"] and benchmark.games == 200
+    yellow = [member.label for member in benchmark.anchorsOf(GAME, ConnectFourSide.yellow)]
     assert yellow == ["random", "greedy"]  # either seat's agent: the one population's pool
 
 

@@ -9,7 +9,7 @@ There is **one study per game**: its constraints, `packages/train/config/researc
 | Piece | Its one job |
 |---|---|
 | **the queue** | the study's jobs and their state, in a SQLite database (`training/research/<game>/queue.sqlite`, through SQLAlchemy, one model per file: `research/models/`) |
-| **a job** | a run config or a league config, exactly as written for `make train` or `make league`, with the recipe it started from (`--parent`), what it changed (`--change`) and the git commit it was added on. It runs with its config overlaid by the study's constraints, and that overlaid config is what it records: the config its results came from. The research loop's crew adds runs; a person adds leagues |
+| **a job** | a run config or a league config, exactly as written for `make train` or `make league`, with the recipe it started from (`--parent`), what it changed (`--change`) and the git commit it was added on. A run job runs with its config overlaid by the study's constraints, and that overlaid config is what it records: the config its results came from. The research loop's crew adds runs; a person adds leagues |
 | **runners** | each takes the first job on the board that can start, runs it in a process of its own, records its result, and takes the next; several may share a queue |
 | **a result** | the job's folder, `training/research/<game>/runs/<label>/` for a run or `training/research/<game>/leagues/<name>/` for a league: what the job produced, as `make train` and `make league` leave it, and its process's console output (`job.log`) |
 | **the log** | every judged attempt of the study, in the same database: its population, the job (with the recipe it started from, what it changed and its commit), its agent's benchmark score with noise, the difference from the kept best with noise, kept or discarded |
@@ -24,10 +24,10 @@ waiting ──► running ──► done
    └───────────┴──► failed (its error kept)
 ```
 
-- **Added** to the end of the board; a label (a run's `run-label`, a league's `name`) is its identity: a second job with the same label is refused, and a run without a `run-label` too. The job records the git commit it is added on, and whether the tree had changes (on the training machine, which has no git, the commit `make remote-push` sent), and a fingerprint of the constraints file. Its declared cost is a run's budget, or a league's.
+- **Added** to the end of the board; a label (a run's `run-label`, a league's `name`) is its identity: a second job with the same label is refused, and a run without a `run-label` too. The job records the git commit it is added on, and whether the tree had changes (on the training machine, which has no git, the commit `make remote-push` sent). Its declared cost is a run's budget (under the constraints), or a league's.
 - **Waiting** jobs are taken in the board's order; `queue next` moves one to the front, `queue cancel` removes it (not one another job waits for).
 - **A job that names another job's agent** anywhere in its config (`start = "training/research/<game>/runs/<label>/last.pt"`, a league side's `base`, an opponent) waits until that job is done; so a warm-up and the PPO run after it are two jobs added together. A job that names a label the queue hasn't got is refused.
-- **Running**: claimed by one runner, atomically (one conditional update of its row), so two runners never take the same job. Its config is overlaid by the constraints as it starts. A job whose runner's process is gone is returned to waiting by the next runner that starts, and it starts again. `queue cancel` on a running job stops it cleanly: a run at its next evaluation, an imitation before its next round, a league after its current generation, done with what it produced, and judged as any done job (`train/stop_flag.py`: a file `stop` in its folder).
+- **Running**: claimed by one runner, atomically (one conditional update of its row), so two runners never take the same job. Its config is overlaid by the constraints as they are when it starts, and it records that config and a fingerprint of the constraints file. A job whose runner's process is gone is returned to waiting by the next runner that starts, and it starts again. `queue cancel` on a running job stops it cleanly: a run at its next evaluation, an imitation before its next round, a league after its current generation, done with what it produced, and judged as any done job (`train/stop_flag.py`: a file `stop` in its folder).
 - **Done** or **failed**: the decisions it trained are recorded (a run's: its last evaluation's; a league's: the generations it finished times one generation's budget), so the queue knows what has been spent. A failed job keeps the end of its log as its error; the jobs that wait for it never start.
 
 ## What a result holds
@@ -37,7 +37,7 @@ Everything a run or a league leaves, in its folder, read with the tools that rea
 | To know | Read |
 |---|---|
 | how it learned | its evaluations: the run's records (in its checkpoints) and its TensorBoard curves |
-| how good its agent is | `queue list` and `queue log`, or `benchmark --game <game> training/research/<game>/runs/<label>/last.pt` (measured once per version, kept beside the agent) |
+| how good its agent is | `queue list` and `queue log`, or `benchmark --game <game> training/research/<game>/runs/<label>/last.pt` (measured once per pool, kept beside the agent) |
 | why it did what it did | its traces (`traces training/research/<game>/runs/<label>/traces`) and probes over them (`probe <probe> training/research/<game>/runs/<label>`) |
 | a league's progress | its folder's `report/` (the progress plots, `summary.txt`) and `deploy/pick.txt`; `queue show <job>` gives its generations and picks |
 

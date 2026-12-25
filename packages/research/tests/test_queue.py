@@ -1,20 +1,22 @@
-"""A study's queue (research/study.py, job_queue.py, queue_command.py): jobs
-added checked, taken by priority, chained by the agents they name, claimed by
-one runner only, released and stopped."""
+"""A study's board (research/study.py, job_queue.py, queue_command.py): jobs
+added checked at the end, taken in the board's order, one moved to the front,
+chained by the agents they name, claimed by one runner only, cancelled
+waiting or running, listed and shown."""
 
 import argparse
 
 import pytest
 
-from packages.research.tests.study_parts import doneJob, runTable, toyStudy
+from packages.research.tests.study_parts import doneJob, runTable, toyStudy, writeConstraints
 from thoth.agents.paths import portable
 from thoth.core.testing.present import present
 from thoth.research import paths, queue_command
 from thoth.research.job_listing import jobShown, jobsListing
 from thoth.research.models import JobKind, JobState
 from thoth.research.study import Study
-from thoth.train import paths as trainPaths
+from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.stop_flag import StopFlag
+from toychase.toy import GAME
 
 
 @pytest.fixture
@@ -23,23 +25,15 @@ def study(tmp_path):
         yield opened
 
 
+def labels(jobs) -> list[str]:
+    return [job.label for job in jobs]
+
+
 def test_a_run_config_is_a_job_named_by_its_run_label_that_declares_its_budget(study):
     job = study.add(runTable("a"), parent=None, change="the first")
-    assert (job.label, job.kind, job.state, job.priority, job.cost) == ("a", JobKind.run, JobState.waiting, 0, 512)
+    assert (job.label, job.kind, job.state, job.cost) == ("a", JobKind.run, JobState.waiting, 512)
     assert job.table == runTable("a") and job.change == "the first" and job.commit  # the commit it was added on
-    assert [listed.label for listed in study.queue.jobs()] == ["a"]
-
-
-def test_a_run_whose_length_is_not_the_harnesss_is_refused(study):
-    table = runTable("long")
-    table["runner"]["ppo"]["budget"] = 1024
-    with pytest.raises(
-        ValueError, match=r"the harness fixes every run's length: \[runner.ppo\] budget is 1,024, not 512"
-    ):
-        study.add(table)
-    with pytest.raises(ValueError, match="eval-games is 8, not 4"):
-        study.add(runTable("more", extra={"eval-games": 8}))
-    assert study.queue.jobs() == []
+    assert labels(study.queue.jobs()) == ["a"]
 
 
 def test_a_job_needs_a_label_of_its_own_and_the_studys_game(study):
@@ -61,12 +55,11 @@ def test_a_job_names_the_recipe_it_starts_from_by_a_jobs_label(study):
 
 def test_a_job_that_starts_from_another_jobs_agent_waits_until_that_job_is_done(study):
     study.add(runTable("warm-up"))
-    start = portable(study.setup.runsFolder / "warm-up" / "last.pt")
     then = runTable("then")
-    then["runner"]["start"] = start
+    then["runner"]["start"] = portable(study.setup.runsFolder / "warm-up" / "last.pt")
     del then["runner"]["actor"]  # a checkpoint brings its own network
     assert study.add(then).waitingFor == ["warm-up"]
-    assert [job.label for job in study.queue.startable()] == ["warm-up"]
+    assert labels(study.queue.startable()) == ["warm-up"]
     assert present(study.queue.claim("runner one")).label == "warm-up"
     assert study.queue.claim("runner one") is None  # "then" still waits
     study.queue.finish("warm-up", 512)
@@ -80,13 +73,17 @@ def test_a_job_naming_an_agent_no_job_makes_is_refused(study):
         study.add(table)
 
 
-def test_a_runner_takes_the_highest_priority_first_then_the_oldest(study):
-    for label, priority in (("old", 0), ("urgent", 2), ("new", 0), ("later", -1)):
-        study.add(runTable(label), priority=priority)
-    assert [job.label for job in study.queue.startable()] == ["urgent", "old", "new", "later"]
-    study.queue.reprioritised("later", 3)
-    study.queue.reprioritised("urgent", -3)
-    assert [job.label for job in study.queue.startable()] == ["later", "old", "new", "urgent"]
+def test_jobs_are_taken_in_the_order_they_were_added_and_next_moves_one_to_the_front(study):
+    for label in ("first", "second", "third"):
+        study.add(runTable(label))
+    assert labels(study.queue.startable()) == ["first", "second", "third"]
+    assert queue_command.nexted(study, argparse.Namespace(job="third")) == "third: the next to start"
+    assert labels(study.queue.startable()) == ["third", "first", "second"]
+    study.add(runTable("fourth"))
+    assert labels(study.queue.startable()) == ["third", "first", "second", "fourth"]  # added at the end
+    study.queue.claim("runner")
+    with pytest.raises(ValueError, match="only a waiting job is moved to the front: third is running"):
+        study.queue.toFront("third")
 
 
 def test_two_runners_never_take_one_job(tmp_path, study):
@@ -98,49 +95,49 @@ def test_two_runners_never_take_one_job(tmp_path, study):
     assert (job.state, job.runner) == (JobState.running, "runner one")
 
 
-def test_a_running_job_whose_runner_died_is_released_to_be_started_again(study):
-    study.add(runTable("a"))
-    study.queue.claim("runner one")
-    study.queue.release("a")
-    assert study.queue.job("a").state == JobState.waiting
-    assert present(study.queue.claim("runner two")).runner == "runner two"
-    study.queue.finish("a", 512)
-    with pytest.raises(ValueError, match="only a running job is released: a is done"):
-        study.queue.release("a")
+def cancel(study: Study, label: str) -> str:
+    return queue_command.cancelled(study, argparse.Namespace(job=label))
 
 
-def test_only_a_waiting_job_is_removed_and_none_another_waits_for(study):
+def test_cancelling_a_waiting_job_removes_it_unless_another_job_waits_for_it(study):
     study.add(runTable("a"))
-    then = runTable("then", extra={"training-opponents": [portable(study.setup.runsFolder / "a" / "last.pt")]})
-    study.add(then)
-    with pytest.raises(ValueError, match="then wait for a: remove them first"):
-        queue_command.removed(study, argparse.Namespace(job="a"))
-    queue_command.removed(study, argparse.Namespace(job="then"))
+    study.add(runTable("then", extra={"training-opponents": [portable(study.setup.runsFolder / "a" / "last.pt")]}))
+    with pytest.raises(ValueError, match="then wait for a: cancel them first"):
+        cancel(study, "a")
+    assert cancel(study, "then") == "then: removed"
+    assert cancel(study, "a") == "a: removed" and study.queue.jobs() == []
+
+
+def test_cancelling_a_running_job_raises_its_stop_flag_and_an_ended_one_is_refused(study):
+    study.add(runTable("a"))
     study.queue.claim("runner")
-    with pytest.raises(ValueError, match="only a waiting job is removed: a is running"):
-        study.queue.remove("a")
-    assert [job.label for job in study.queue.jobs()] == ["a"]
-
-
-def test_a_running_job_is_stopped_by_its_flag_and_a_waiting_one_is_not(study):
-    study.add(runTable("a"))
-    with pytest.raises(ValueError, match="only a running job is stopped: a is waiting"):
-        queue_command.stopped(study, argparse.Namespace(job="a"))
-    study.queue.claim("runner")
-    queue_command.stopped(study, argparse.Namespace(job="a"))
-    assert StopFlag(study.setup.runsFolder / "a").raised
+    assert cancel(study, "a").startswith("a: stopping")
+    assert StopFlag(study.setup.runsFolder / "a").raised and study.queue.job("a").state == JobState.running
     assert "running, stopping" in jobsListing(study, study.setup.ruler(1))
+    study.queue.finish("a", 256)
+    with pytest.raises(ValueError, match="only a waiting or running job is cancelled: a is done"):
+        cancel(study, "a")
 
 
-def test_the_list_says_each_jobs_state_and_decisions_and_show_says_one_in_full(study):
-    doneJob(study, runTable("a"), decisions=500)
-    study.add(runTable("c"))
+def test_the_list_shows_what_runs_what_waits_in_order_and_what_ended(study):
+    doneJob(study, runTable("done"), decisions=500)
+    study.add(runTable("later"))
+    study.add(runTable("sooner"))
+    study.queue.toFront("sooner")
+    study.add(runTable("running"))
+    study.queue.claimed("running", "runner")
     listing = jobsListing(study, study.setup.ruler(1)).splitlines()
-    assert listing[0] == "toy's study, benchmark v1: 500 of 10,000 decisions spent"
-    assert listing[2].split()[:5] == ["a", "run", "done", "0", "500"] and listing[3].split()[4] == "(512)"
+    assert listing[0] == "toy's study, the benchmark's pool of log record 0: 500 of 10,000 decisions spent"
+    assert [line.split()[0] for line in listing[2:]] == ["running", "sooner", "later", "done"]
+    assert listing[5].split()[:4] == ["done", "run", "done", "500"] and listing[4].split()[3] == "(512)"
+
+
+def test_show_says_one_job_in_full(study):
+    study.add(runTable("c"), change="a change")
     shown = jobShown(study, study.setup.ruler(1), study.queue.job("c"))
-    assert shown.startswith("c: a run job, waiting, priority 0") and '"run-label": "c"' in shown
+    assert shown.startswith("c: a run job, waiting\n") and ": a change" in shown
     assert "evaluations (decisions: win rate): none yet" in shown
+    assert 'its config:\n{\n "game": "toy"' in shown and '"run-label": "c"' in shown
 
 
 def test_a_league_config_is_a_job_named_by_its_league_that_declares_its_generations_budgets(study):
@@ -158,13 +155,12 @@ def test_a_league_config_is_a_job_named_by_its_league_that_declares_its_generati
         study.add(table | {"name": "forever", "generations": 0})
 
 
-def test_a_study_opens_from_its_harness_file(tmp_path):
-    (paths.HARNESSES).mkdir(parents=True)
-    (paths.HARNESSES / "toy.toml").write_text('game = "toy"\n[run]\nbudget = 512\n')
-    (trainPaths.BENCHMARKS / "toy").mkdir(parents=True)
-    (trainPaths.BENCHMARKS / "toy" / "v1.toml").write_text('[runner]\npool = ["greedy"]\n[chaser]\npool = ["random"]\n')
+def test_a_study_opens_from_its_constraints_and_its_benchmark_config():
+    writeConstraints(GAME)
+    Benchmark.path("toy").parent.mkdir(parents=True)
+    Benchmark.path("toy").write_text('[runner]\nanchors = ["greedy"]\n[chaser]\nanchors = ["random"]\n')
     with Study.open("toy") as opened:
-        assert opened.setup.harness.run.budget == 512 and opened.setup.folder == paths.STUDIES / "toy"
-    (paths.HARNESSES / "tictactoe.toml").write_text('game = "toy"\n')
-    with pytest.raises(ValueError, match="is toy's harness, not tictactoe's"):
-        Study.open("tictactoe")
+        assert opened.setup.constraints().totalBudget == 10_000 and opened.setup.folder == paths.STUDIES / "toy"
+    (paths.CONSTRAINTS / "toy.toml").write_text('game = "tictactoe"\n')
+    with pytest.raises(ValueError, match="is the study of tictactoe, not of toy"):
+        Study.open("toy")

@@ -10,13 +10,16 @@ from thoth.research.models.job_state import JobState
 
 
 class Job(Base):
-    """One job of a study: a run or league config exactly as written (its
-    table, as JSON), with its label (a run's run-label, a league's name: its
-    identity and its folder's name), its priority, its state, the jobs whose
-    agents it names and so waits for, the recipe it started from (`parent`, a
-    job's label) and what it changed (`change`), the git commit it was added
-    on (and whether the tree had changes), the decisions it declares
-    (`cost`) and those it trained once it ended, and a failure's error."""
+    """One job of a study: a run or league config (its table, as JSON: as
+    written until it starts, then as it ran, overlaid by the study's
+    constraints, whose fingerprint it records), with its label (a run's
+    run-label, a league's name: its identity and its folder's name), its place
+    on the board (waiting jobs are taken lowest first), its state, the jobs
+    whose agents it names and so waits for, the recipe it started from
+    (`parent`, a job's label) and what it changed (`change`), the git commit
+    it was added on (and whether the tree had changes), the decisions it
+    declares (`cost`) and those it trained once it ended, and a failure's
+    error."""
 
     __tablename__ = "jobs"
 
@@ -24,7 +27,7 @@ class Job(Base):
     label: Mapped[str] = mapped_column(unique=True)
     kind: Mapped[JobKind]
     config: Mapped[str]  # its config's table, as JSON
-    priority: Mapped[int] = mapped_column(default=0)
+    place: Mapped[int]
     state: Mapped[JobState] = mapped_column(default=JobState.waiting)
     waitsFor: Mapped[str] = mapped_column(default="[]")  # the labels of the jobs it names, as JSON
     parent: Mapped[str | None]
@@ -32,6 +35,7 @@ class Job(Base):
     commit: Mapped[str]
     dirty: Mapped[bool]
     cost: Mapped[int]
+    constraints: Mapped[str | None]  # the fingerprint of the constraints it started under
     decisions: Mapped[int | None]
     error: Mapped[str | None]
     runner: Mapped[str | None]  # host:pid of the runner that claimed it

@@ -1,10 +1,11 @@
 """A runner of a study's jobs (`make runner ARGS="--game <game>"`; `make
-remote-runner` on the training machine): it takes the queue's jobs, the
-highest priority first, then the oldest, `--parallel` at a time, each in a
-process of its own; judges each done job's agents by the keep rule and logs
-them; follows with the outer loop (a league when a population stops
-improving, a promotion's proposal); and ends once no job can start. Several
-runners may share a queue."""
+remote-runner` on the training machine): it takes the board's jobs in their
+order, `--parallel` at a time, each in a process of its own under the
+study's constraints; judges each done job's agents by the keep rule on the
+benchmark and logs them; sends a done league's picks to the benchmark's
+showdown; and ends once no job can start. Several runners may share a
+queue; one that starts returns to waiting the jobs of a runner on this host
+that is gone."""
 
 import argparse
 import logging

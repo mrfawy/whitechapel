@@ -1,23 +1,22 @@
-"""A study's queue of jobs (`uv run queue --game <game> ...`, `make queue
+"""A study's board of jobs (`uv run queue --game <game> ...`, `make queue
 ARGS="--game <game> ..."`): what is asked for, apart from when, where and how
 it runs (a runner takes the jobs: `make runner`). The study is the game's:
-its harness packages/train/config/research/<game>.toml, its records
+its constraints packages/train/config/research/<game>.toml, its records
 training/research/<game>/queue.sqlite.
 
-    queue --game <game> add <config> [<config> ...] [--priority <p>] [--parent <label>] [--change "<text>"]
-    queue --game <game> list                  every job: label, state, priority, decisions, benchmark score
+    queue --game <game> add <config> [<config> ...] [--parent <label>] [--change "<text>"]   at the end
+    queue --game <game> next <job>            a waiting job to the front
+    queue --game <game> cancel <job>          a waiting job removed; a running one stopped cleanly
+    queue --game <game> list                  what runs, what waits (in order), what ended, their scores
     queue --game <game> show <job>            one job in full
     queue --game <game> log [<population>]    the attempts the keep rule judged: kept or discarded
-    queue --game <game> promote|demote|remove <job>     a waiting job
-    queue --game <game> release <job>         a running job whose runner died, back to waiting
-    queue --game <game> stop <job>            a running job ended cleanly, done with what it produced
 
 A job is a run config or a league config, exactly as written for `make
 train` or `make league`; its label (a run's run-label, a league's name)
-names it and its folder (runs/<label>/, leagues/<label>/). A run job's
-length (budget, patience, eval-every, eval-games) is the harness's; a job
-that names another's agent (training/research/<game>/runs/<label>/last.pt)
-waits until that one is done.
+names it and its folder (runs/<label>/, leagues/<label>/). A run job runs
+with the study's constraints laid over its config, and records the config
+it ran with; a job that names another's agent
+(training/research/<game>/runs/<label>/last.pt) waits until that one is done.
 """
 
 import argparse
@@ -30,8 +29,8 @@ from thoth.research.job_listing import jobShown, jobsListing
 from thoth.research.job_types import JOB_TYPES
 from thoth.research.log_listing import logListing
 from thoth.research.models import JobState
-from thoth.research.runner_settings import RunnerSettings
 from thoth.research.study import Study
+from thoth.train.benchmark.ruler_settings import RulerSettings
 from thoth.train.console import logToConsole
 from thoth.train.stop_flag import StopFlag
 
@@ -51,12 +50,11 @@ def commandParser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--game", required=True, help="the study's game, by the name it registers")
     actions = parser.add_subparsers(dest="action", required=True)
-    add = actions.add_parser("add", help="jobs, in order, from their config files")
+    add = actions.add_parser("add", help="jobs, in order, at the end of the board, from their config files")
     add.add_argument("configs", nargs="+", type=Path, help="run or league config files")
-    add.add_argument("--priority", type=int, default=0, help="higher runs first (then the oldest)")
     add.add_argument("--parent", default=None, help="the job whose recipe these start from, by label")
     add.add_argument("--change", default=None, help="what these change from it, in a few words")
-    actions.add_parser("list", help="every job")
+    actions.add_parser("list", help="every job: what runs, what waits (in order), what ended")
     logs = actions.add_parser("log", help="the keep rule's attempts, kept or discarded")
     logs.add_argument("population", nargs="?", default=None, help="one population's (a side), or every one's")
     for action, helpText in JOB_ACTIONS.items():
@@ -71,71 +69,57 @@ def added(study: Study, args: argparse.Namespace) -> str:
             table = tomllib.loads(config.read_text())
         except (OSError, tomllib.TOMLDecodeError) as e:
             raise ValueError(f"{config}: {e}") from e
-        job = study.add(table, priority=args.priority, parent=args.parent, change=args.change)
+        job = study.add(table, parent=args.parent, change=args.change)
         waits = f", waits for {', '.join(job.waitingFor)}" if job.waitingFor else ""
-        lines.append(f"added {job.label}: a {job.kind.value} of {job.cost:,} decisions, priority {job.priority}{waits}")
+        lines.append(f"added {job.label}: a {job.kind.value} of {job.cost:,} decisions{waits}")
     return "\n".join(lines)
 
 
+def nexted(study: Study, args: argparse.Namespace) -> str:
+    study.queue.toFront(args.job)
+    return f"{args.job}: the next to start"
+
+
+def cancelled(study: Study, args: argparse.Namespace) -> str:
+    """A waiting job off the board (not one another job waits for); a running
+    one stopped cleanly through its stop flag, done with what it produced."""
+    job = study.queue.job(args.job)
+    if job.state == JobState.running:
+        StopFlag(JOB_TYPES[job.kind].folder(study.setup, job.label)).raiseFlag()
+        return f"{job.label}: stopping (a run at its next evaluation, a league after its generation), then judged"
+    if job.state != JobState.waiting:
+        raise ValueError(f"only a waiting or running job is cancelled: {job.label} is {job.state.value}")
+    waiters = [other.label for other in study.queue.jobs() if job.label in other.waitingFor]
+    if waiters:
+        raise ValueError(f"{', '.join(waiters)} wait for {job.label}: cancel them first")
+    study.queue.remove(job.label)
+    return f"{job.label}: removed"
+
+
 def listed(study: Study, args: argparse.Namespace) -> str:
-    return jobsListing(study, study.setup.ruler(RunnerSettings.workers))
+    return jobsListing(study, study.setup.ruler(RulerSettings.workers))
 
 
 def shown(study: Study, args: argparse.Namespace) -> str:
-    return jobShown(study, study.setup.ruler(RunnerSettings.workers), study.queue.job(args.job))
+    return jobShown(study, study.setup.ruler(RulerSettings.workers), study.queue.job(args.job))
 
 
 def logged(study: Study, args: argparse.Namespace) -> str:
     return logListing(study, args.population)
 
 
-def promoted(study: Study, args: argparse.Namespace) -> str:
-    return f"{args.job}: priority {study.queue.reprioritised(args.job, 1)}"
-
-
-def demoted(study: Study, args: argparse.Namespace) -> str:
-    return f"{args.job}: priority {study.queue.reprioritised(args.job, -1)}"
-
-
-def removed(study: Study, args: argparse.Namespace) -> str:
-    named = [job.label for job in study.queue.jobs() if args.job in job.waitingFor]
-    if named:
-        raise ValueError(f"{', '.join(named)} wait for {args.job}: remove them first")
-    study.queue.remove(args.job)
-    return f"{args.job}: removed"
-
-
-def released(study: Study, args: argparse.Namespace) -> str:
-    study.queue.release(args.job)
-    return f"{args.job}: waiting again; a runner starts it again"
-
-
-def stopped(study: Study, args: argparse.Namespace) -> str:
-    job = study.queue.job(args.job)
-    if job.state != JobState.running:
-        raise ValueError(f"only a running job is stopped: {job.label} is {job.state.value}")
-    StopFlag(JOB_TYPES[job.kind].folder(study.setup, job.label)).raiseFlag()
-    return f"{job.label}: stopping (a run at its next evaluation, a league after its generation)"
-
-
 JOB_ACTIONS = {
+    "next": "a waiting job to the front of the board",
+    "cancel": "a waiting job removed; a running one stopped cleanly, done with what it produced",
     "show": "one job in full",
-    "promote": "a waiting job one priority up",
-    "demote": "a waiting job one priority down",
-    "remove": "a waiting job out of the queue",
-    "release": "a running job whose runner died, back to waiting",
-    "stop": "a running job ended cleanly, done with what it produced",
 }
 ACTIONS: dict[str, Callable[[Study, argparse.Namespace], str]] = {
     "add": added,
+    "next": nexted,
+    "cancel": cancelled,
     "list": listed,
     "show": shown,
     "log": logged,
-    "promote": promoted,
-    "demote": demoted,
-    "remove": removed,
-    "release": released,
-    "stop": stopped,
 }
 
 

@@ -30,21 +30,21 @@ It measures **an agent**, for a side: the agent plays that side against that sid
 ## Measuring
 
 ```
-uv run benchmark <agent> [<agent> ...] [--side <side>] [--fresh-seeds]
+uv run benchmark --game <game> <agent> [<agent> ...] [--side <side>] [--fresh-seeds]
 ```
 
 Each agent's score: **its mean over the active pool** (every member's games together) with its noise, the number decisions are made from; **its mean over the anchors alone** with its noise, which compares across the whole log since the anchors never change; its worst member; each member's rate; the members it trained against (from its record), so an overlap between training and the ruler is visible; and the log record its pool came from. Nothing else: comparing two agents is measuring both. A checkpoint plays its own side; a bot needs `--side`.
 
-A score is kept beside its agent (a bot's in `training/benchmarks/<game>/`), under a fingerprint of the exact pool it was measured on (its members, games and seed): an agent is measured once per pool, and when a promotion changes the pool its score is simply measured again the next time it is asked for. `--fresh-seeds` measures on other games than the pool's own, against the same members: a confirmation that a gain isn't selected for the benchmark's games.
+A score is kept beside its agent (a bot's in `training/benchmarks/<game>/`), under a fingerprint of the exact pool it was measured on (its members, games and seed, fresh or not): an agent is measured once per pool, and when a promotion changes the pool its score is simply measured again the next time it is asked for. `--fresh-seeds` measures on other games than the pool's own, against the same members: a confirmation that a gain isn't selected for the benchmark's games.
 
 ## Promoting: a showdown for the challenger slots
 
 ```
-uv run benchmark propose <agent> [<agent> ...]   # the showdown: which agents would hold the challenger slots; writes nothing
-uv run benchmark promote <agent> [<agent> ...]   # the same showdown, appended to the log if the slots change
+uv run benchmark --game <game> propose <agent> [<agent> ...]                    # the showdown: which agents would hold the challenger slots; writes nothing
+uv run benchmark --game <game> promote <agent> [<agent> ...] [--source <label>]   # the same showdown, appended to the log if the slots change
 ```
 
-The candidates are the agents given and the current challengers. Each is ranked by its score as an agent of its own population against that population's active pool: a Jack that would join the police's pool is ranked by its score against the police's pool (the current best police), and in a symmetric game a player by its score against the pool itself. The best `challengers` of them hold the slots; the rest leave. The anchors stay as they are. `promote` appends a record only when the slots change.
+The candidates are the agents given and the current challengers. Each is ranked by its score as an agent of its own population against that population's active pool: a Jack that would join the police's pool is ranked by its score against the police's pool (the current best police), and in a symmetric game a player by its score against the pool itself. The best `challengers` of them hold the slots; the rest leave. The anchors stay as they are. `promote` appends a record only when the slots change; `--source` names what the candidates came from (a league's name). A bot as a candidate needs `--side`, as when measuring.
 
 There is no rule for when: a study promotes after each league it ran (its picks are the agents given), and a person may promote with agents of their choosing. Ranking by score against the whole pool, rather than against the latest champion, keeps the challengers from following self-play round a circle, and the anchors would show such a circle if it happened.
 

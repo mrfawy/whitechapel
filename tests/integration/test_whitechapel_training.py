@@ -11,8 +11,8 @@ from thoth.agents import makePolicy
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.networks import NetworkSpec
 from thoth.core.config_arguments import parseWithConfig
-from thoth.research.harness import Harness
-from thoth.research.run_length import RunLength
+from thoth.research.constraints import Constraints
+from thoth.research.run_config import runConfig
 from thoth.train import paths, train
 from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.league import __main__ as league
@@ -61,17 +61,23 @@ def test_the_repos_warm_up_is_an_imitate_run_of_the_police_copying_the_cheater_i
     assert warmUp.evalGames == 200
 
 
-def test_the_repos_whitechapel_study_fixes_every_runs_length_and_measures_on_its_first_benchmark():
-    harness = Harness.forGame("whitechapel")
-    assert (harness.benchmark, harness.totalBudget, harness.promoteAt) == (1, 6_000_000, 0.8)
-    assert harness.run == RunLength(budget=300_000, patience=3, evalEvery=50_000, evalGames=300)
-    assert (harness.league.after, harness.league.generations) == (5, 3)
-    benchmark = Benchmark.load(GAME, harness.benchmark)
-    police = [member.label for member in benchmark.pool(GAME, Side.police)]
+def test_the_repos_whitechapel_study_constrains_every_runs_length_whatever_a_job_says():
+    constraints = Constraints.forGame(GAME)
+    assert (constraints.game, constraints.totalBudget) == ("whitechapel", 6_000_000)
+    for side in (Side.police, Side.jack):
+        job = {"game": "whitechapel", "side": side.value, "eval-games": 4, side.value: {"ppo": {"budget": 1}}}
+        run = runConfig(GAME, constraints.overlaid(job))
+        length = (run.schedule.budget, run.schedule.patience, run.schedule.evalEvery, run.evalGames)
+        assert length == (300_000, 3, 50_000, 300)
+
+
+def test_the_repos_whitechapel_benchmark_anchors_each_side_against_the_best_of_the_other():
+    benchmark = Benchmark.load(GAME)
+    police = [member.label for member in benchmark.anchorsOf(GAME, Side.police)]
     assert police == ["fast4-deploy-jack", "fast3-deploy-jack", "fast1-deploy-jack", "evasive"]
-    jack = [member.label for member in benchmark.pool(GAME, Side.jack)]
+    jack = [member.label for member in benchmark.anchorsOf(GAME, Side.jack)]
     assert jack == ["fast4-deploy-police", "fast3-deploy-police", "fast1-deploy-police", "heuristic"]
-    assert (benchmark.games, benchmark.episodeOf(GAME)) == (200, "game")
+    assert (benchmark.games, benchmark.challengers, benchmark.episodeOf(GAME)) == (200, 2, "game")
 
 
 def test_every_config_file_of_the_trainer_loads():
@@ -84,9 +90,9 @@ def test_every_config_file_of_the_trainer_loads():
         "warm-up.toml",
         "league.toml",
         "research/whitechapel.toml",  # loaded above
-        "benchmarks/whitechapel/v1.toml",
+        "benchmarks/whitechapel.toml",  # loaded above
         "research/connect_four.toml",  # another game's (tests/integration/test_connect_four_training.py loads them)
-        "benchmarks/connect_four/v1.toml",
+        "benchmarks/connect_four.toml",
         "connect-four/train.toml",  # another game's (tests/integration/test_connect_four_training.py loads them)
         "connect-four/league.toml",
     }

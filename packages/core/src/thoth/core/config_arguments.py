@@ -54,7 +54,7 @@ def knownWithConfig(parser: argparse.ArgumentParser, argv: list[str] | None = No
 def parsedTable(parser: argparse.ArgumentParser, table: dict[str, Any]) -> argparse.Namespace:
     """The options a TOML table stands for (`configArguments`), parsed by
     `parser`, for a file a library reads rather than a command (a benchmark, a
-    research harness, a queued job's config): a key the parser hasn't got or a
+    study's constraints, a queued job's config): a key the parser hasn't got or a
     bad value is a ValueError, not the end of the program. `parser` is the
     caller's own, made for this table, and its options all have defaults or
     are in the table."""

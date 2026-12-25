@@ -8,9 +8,11 @@
 # objective (ppo: play the training opponents and learn; imitate: copy [<side>.imitate]'s teacher),
 # training-opponents (a list of spec or spec:weight, one drawn per game by weight; opponent is short
 # for one) and eval-opponents (the same; left out: the training opponents), eval-games (games an
-# evaluation plays), episode, metric, envs, seed (left out: a fresh one), run-label (the start of the
-# run's name), telemetry (trace every evaluation's games: doc/telemetry.md; on unless false) and the
-# whole game's rewards ([rewards]: outcome, night-outcome).
+# evaluation plays, each eval opponent its exact share by weight, on seeds drawn from the run's seed),
+# episode (the evaluations' too), metric, envs, eval-workers (an evaluation's; left out: envs), seed
+# (left out: a fresh one), run-label (the start of the run's name), telemetry (trace every
+# evaluation's games: doc/telemetry.md; on unless false) and the whole game's rewards ([rewards]:
+# outcome, night-outcome).
 #
 # Then a table per side, its keys without the side's name: [<side>] start (a checkpoint to start
 # from, its shape too; left out: a new network of its [<side>.actor] and [<side>.critic] shape: net,

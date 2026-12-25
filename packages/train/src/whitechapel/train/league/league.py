@@ -387,6 +387,7 @@ class League:
             opponentLabel=against,
             episode=self.game.episodes[-1],
             envs=c.envs,
+            evalWorkers=c.trainEvalWorkers,
             evalGames=c.trainEval,
             telemetry=c.telemetry,  # one switch for the league: its runs' evaluations and its matches
             seed=seed,

@@ -32,7 +32,7 @@ eval-opponents = [
     "evasive:1",
 ]
 eval-games = 300
-envs = 3  # workers per run, twice over: a 128-wide police learner with 6 peaked at 10.9 GB
+envs = 3  # workers per run, as many again while it evaluates: a 128-wide police learner with 6 peaked at 10.9 GB
 
 # no [police] start: every candidate starts from its warm-up
 

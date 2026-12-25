@@ -22,6 +22,10 @@ class LeagueConfig:
     envs: int = option(default=TrainConfig.envs, helpText="worker processes per training run")
     parallelRuns: int = option(default=2, helpText="training runs at a time (the two mains, then the exploiters)")
     trainEval: int = option(default=100, helpText="games per evaluation inside a training run")
+    trainEvalWorkers: int | None = option(
+        default=TrainConfig.evalWorkers,
+        helpText="worker processes per evaluation inside a training run (left out: envs)",
+    )
     evalGames: int = option(default=20, helpText="games per evaluation match (the meta-game table)")
     supportGames: int = option(
         default=60,

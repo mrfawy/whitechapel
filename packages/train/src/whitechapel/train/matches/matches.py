@@ -1,4 +1,4 @@
-"""Evaluation matches: whole games between the game's two sides, on fixed seeds."""
+"""Evaluation matches: games between the game's two sides, on fixed seeds."""
 
 import functools
 from collections.abc import Iterator
@@ -20,20 +20,21 @@ from whitechapel.train.workers import inWorkers, oneThread
 
 def play(game: Game, first: Policy, second: Policy, games: int, seed: int) -> Tally:
     """`games` whole games, seeds seed, seed+1, …; the same seeds give the same setups."""
-    return _played(_env(game, first, second), (first, second), games, seed)
+    return _played(_env(game, (first, second), game.episodes[-1]), (first, second), games, seed)
 
 
 def playJob(game: Game, job: MatchJob) -> PlayedMatch:
-    """One match, its policies made from the players' specs; a traced job's
-    games recorded as they pass (telemetry's Recorder only reads: they play
-    the same), each game's players the job's specs."""
+    """One match, its policies made from the players' specs, each game the
+    job's episode; a traced job's games recorded as they pass (telemetry's
+    Recorder only reads: they play the same), each game's players the job's specs."""
     first, second = game.sides
     players = (makePolicy(game, first, job.firstSpec), makePolicy(game, second, job.secondSpec))
-    env = _env(game, *players)
+    episode = job.episodeOf(game)
+    env = _env(game, players, episode)
     if not job.traced:
         return PlayedMatch(_played(env, players, job.games, job.seed))
     specs = {first.value: _recorded(job.firstSpec), second.value: _recorded(job.secondSpec)}
-    recorder = Recorder(env, game, game.episodes[-1], lambda: specs)
+    recorder = Recorder(env, game, episode, lambda: specs)
     return PlayedMatch(_played(recorder, players, job.games, job.seed), recorder.trace)
 
 
@@ -46,13 +47,15 @@ def playJobs(game: Game, jobs: list[MatchJob], workers: int) -> Iterator[tuple[M
     yield from inWorkers(functools.partial(playJob, game), jobs, workers, oneThread)
 
 
-def _env(game: Game, first: Policy, second: Policy) -> TurnBasedEnv:
-    """The whole game's env, running what both players read; ValueError for players not in the game's order."""
+def _env(game: Game, players: tuple[Policy, Policy], episode: str) -> TurnBasedEnv:
+    """The env of `episode` of the game, running what both players read; ValueError for players not in the
+    game's order."""
+    first, second = players
     if first.side != game.sides[0] or second.side != game.sides[1]:
         raise ValueError(
             f"a match is {game.sides[0].value} against {game.sides[1].value}, not {first} against {second}"
         )
-    return game.env(game.episodes[-1], first.reads | second.reads)
+    return game.env(episode, first.reads | second.reads)
 
 
 def _played(env: TurnBasedEnv | Recorder, players: tuple[Policy, Policy], games: int, seed: int) -> Tally:

@@ -12,7 +12,7 @@ class TrainResult:
     best: Path  # checkpoint with the best evaluation rate
     last: Path  # checkpoint at the end of the run
     bestRate: float  # the learner's best evaluation rate against the eval opponents
-    randomRate: float  # a random learner's rate against the same opponents
+    randomRate: float  # the side's random bot's rate on the same evaluation games
     lastRate: float  # the learner's rate at the run's last evaluation (the `last` checkpoint)
     evaluations: tuple[Evaluation, ...] = ()  # every evaluation, each eval opponent's record apart
     seconds: float = 0.0  # the run's wall-clock time

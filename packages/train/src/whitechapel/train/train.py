@@ -12,8 +12,9 @@ A run config has two layers. The top says what the run is: the `--game`, the
 game by weight: each spec[:weight], the game's bots by name or a checkpoint;
 `--opponent X` is short for one) and `--eval-opponents` (the training opponents
 when none are given), the games an evaluation plays (`--eval-games`), the
-episode, the metric, the workers, the seed (left out: a fresh one), and the
-whole game's rewards (`[rewards]`, --rewards-...). Then a table per side, its
+episode, the metric, the workers (`--envs`, and `--eval-workers` for the
+evaluations), the seed (left out: a fresh one), and the whole game's rewards
+(`[rewards]`, --rewards-...). Then a table per side, its
 keys without the side's name: `[<side>] start` (the checkpoint it starts from;
 left out, a new network of its `[<side>.actor]` and `[<side>.critic]` shape),
 `[<side>.rewards]` (the side's own: Whitechapel's shaper and gamma),
@@ -21,6 +22,11 @@ left out, a new network of its `[<side>.actor]` and `[<side>.critic]` shape),
 `[<side>.imitate]` (teacher, max-rounds) and `[<side>.auxiliary]` (the
 auxiliary step, for an actor with auxiliary heads; doc/auxiliary-heads.md). The
 run uses the table of its side; the other side's is read and checked, unused.
+
+Whatever the objective, an evaluation plays the run's evaluation games as
+matches (train/run_evaluator.py): each eval opponent its exact share of
+`--eval-games` by weight, on seeds drawn from the run's seed, each game the
+run's episode, the side's random bot once on the same games as the baseline.
 
 The objectives (train/objective.py):
   ppo       masked PPO against the training opponents, evaluated every
@@ -33,7 +39,7 @@ The objectives (train/objective.py):
 
 Each run has a name, e.g. jack-vs-heuristic-gnn3-night-<time> (after
 `--run-label` and a dash, when it has one), used for:
-  training/logs/tb/<run>/        TensorBoard: Tianshou's train/test/update curves,
+  training/logs/tb/<run>/        TensorBoard: Tianshou's training/update/info curves,
                                  eval/<metric>_rate (every eval opponent's games),
                                  eval/<opponent>/<metric>_rate (each one's) and
                                  eval/random_<metric>_rate, the run's config (PPO's

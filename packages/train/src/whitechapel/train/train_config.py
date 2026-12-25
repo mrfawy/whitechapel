@@ -40,8 +40,10 @@ class TrainConfig:
     The opponents are specs (WeightedOpponent), which the trainer makes into
     policies in the run's process: it trains against `trainingOpponents`, one
     drawn per game by weight (an imitation's teacher plays them in turn), and
-    evaluates against `evalOpponents` the same way (the training opponents
-    when empty). Without a seed, a run draws a fresh one, kept in its record."""
+    evaluates against `evalOpponents` (the training opponents when empty),
+    each one's exact share of `evalGames` by weight
+    (train/evaluation_matches.py). Without a seed, a run draws a fresh one,
+    kept in its record; its evaluation games come from it too."""
 
     side: Side  # the learner
     objective: Objective = option(
@@ -55,9 +57,12 @@ class TrainConfig:
     runLabel: str = option(default="", helpText="the start of the run's name: what the run is for")
     episode: str | None = None  # None: the game's shortest (a PPO run's) or its whole game (an imitation's)
     metric: str = WIN
-    envs: int = option(default=7, helpText="worker processes, for training and again for evaluation")
+    envs: int = option(default=7, helpText="worker processes the run trains in (its evaluations too, by default)")
+    evalWorkers: int | None = option(
+        default=None, helpText="worker processes an evaluation plays its games in (left out: envs)"
+    )
     evalGames: int = option(
-        default=100, helpText="games an evaluation plays, shared among the eval opponents by weight"
+        default=100, helpText="games an evaluation plays, shared among the eval opponents by weight in whole games"
     )
     seed: int = option(
         factory=freshSeed, helpText="the run's seed: its training and evaluation games (left out: a fresh one)"
@@ -94,6 +99,11 @@ class TrainConfig:
     def evaluated(self) -> tuple[WeightedOpponent, ...]:
         """The opponents its evaluations play: the eval opponents, or else the training ones."""
         return self.evalOpponents or self.trainingOpponents
+
+    @property
+    def evaluationWorkers(self) -> int:
+        """The worker processes its evaluations play in: `evalWorkers`, or else the run's `envs`."""
+        return self.envs if self.evalWorkers is None else self.evalWorkers
 
     @property
     def against(self) -> str:

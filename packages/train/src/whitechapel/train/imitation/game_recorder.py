@@ -53,6 +53,8 @@ class GameRecorder:
         rng = random.Random(self.seed)
         for s in env.possible_agents:  # the first side's episode starts first, as in every played game
             self.players[s].startEpisode(rng)
+        if self.player is not self.teacher:  # it labels another player's game, from the game's label stream
+            self.teacher.startEpisode(self.labelRng)
         taken: list[tuple[dict | None, int]] = []
         rewards: list[float] = []
         while not all(env.terminations.values()):

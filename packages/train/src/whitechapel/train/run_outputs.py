@@ -53,7 +53,7 @@ class RunOutputs:
 
     def evaluations(self, baseline: float) -> EvaluationLog:
         """The log of the run's evaluations, each eval opponent's apart, read
-        against `baseline`: a random learner's rate against the same opponents,
+        against `baseline`: the side's random bot's rate on the same games,
         recorded too (eval/random_<metric>_rate)."""
         config = self.request.config
         self.writer.add_scalar(f"eval/random_{rateKey(config.metric)}", baseline, 0)
@@ -75,13 +75,9 @@ class RunOutputs:
         run whose folder is `folder` goes: its two files' base (telemetry/trace_files.py)."""
         return folder / TRACES / cls.traceName(decisions)
 
-    def evaluationTrace(self, decisions: int) -> Path:
-        """Where this run's evaluation's trace goes."""
-        return self.traceIn(self.folder, decisions)
-
-    def teacherTrace(self) -> Path:
-        """Where an imitate run's teacher's evaluation games go."""
-        return self.folder / TRACES / TEACHER_TRACE
+    def trace(self, name: str) -> Path:
+        """Where this run's trace `name` goes (an evaluation's, an imitation's teacher's): its two files' base."""
+        return self.folder / TRACES / name
 
     def recordStop(self, reason: str) -> None:
         """Why the run ended, in TensorBoard and the console."""

@@ -22,7 +22,8 @@ generations = 10  # then it stops
 parallel-runs = 1  # one run at a time: a 128-wide learner needs most of srv's 15 GB
 envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room for the league itself
 # games per evaluation of a training run (at its start, then every eval-every decisions of its side's
-# [<side>.ppo]): 400 tell a change of about 7 points from noise, where 100 needed 14 (doc/stalled-learning.md)
+# [<side>.ppo]): 400 tell a change of about 7 points from noise, where 100 needed 14 (doc/stalled-learning.md);
+# played as matches, each eval opponent's split among train-eval-workers processes (left out: envs)
 train-eval = 400
 # telemetry (left out: on) traces the league's games: its runs' evaluations and its matches,
 # traces/matches-<generation> (doc/telemetry.md); make league-diagnostics probes each run's last evaluation

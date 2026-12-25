@@ -17,8 +17,7 @@ class Recorder(BaseWrapper):
     pass, into `trace` (doc/telemetry.md): what a replay can't rebuild, and
     no more. At a reset the game's seed (`TurnBasedEnv.gameSeed()`), at every
     step the side to move and its action, and once the game is over the
-    winner and each side's player, which `players` names when the game ends
-    (a mix draws its player once the game has started).
+    winner and each side's player, which `players` names when the game ends.
 
     It only reads, and only those: the game, its random numbers and its state
     are the env's alone, so a game plays the same with a recorder or without.

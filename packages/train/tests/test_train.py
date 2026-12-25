@@ -10,12 +10,12 @@ import pytest
 import torch
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
-from packages.train.tests.toy_learner import toyEnv
 from whitechapel import agents
 from whitechapel.agents.checkpoint import Checkpoint
 from whitechapel.agents.networks import NetworkSpec
 from whitechapel.core.metrics import WIN, rateKey
 from whitechapel.core.policy import Policy
+from whitechapel.core.testing.present import present
 from whitechapel.telemetry.trace_files import readTrace
 from whitechapel.toy.toy import GAME, GAME_OPTION
 from whitechapel.toy.toy_game import CATCH
@@ -23,15 +23,13 @@ from whitechapel.toy.toy_rewards import ToyRewards
 from whitechapel.toy.toy_side import ToySide
 from whitechapel.train import paths, train
 from whitechapel.train.auxiliary_config import AuxiliaryConfig
-from whitechapel.train.env_settings import EnvSettings
-from whitechapel.train.envs import envFactory, randomRate
 from whitechapel.train.evaluation_log import EvaluationLog
-from whitechapel.train.evaluation_tracker import EvaluationTracker
+from whitechapel.train.evaluation_matches import EvaluationMatches, chunks, evaluationSeed, gameShares
 from whitechapel.train.imitate_config import ImitateConfig
-from whitechapel.train.match_evaluation import gameShares
+from whitechapel.train.matches import matches
+from whitechapel.train.matches.match_job import MatchJob
 from whitechapel.train.objective import Objective
 from whitechapel.train.patience import Patience
-from whitechapel.train.policy_mix import PolicyMix
 from whitechapel.train.ppo_config import PPOConfig
 from whitechapel.train.ppo_schedule import PPOSchedule
 from whitechapel.train.run_name import runName
@@ -50,11 +48,6 @@ def makePolicy(side: ToySide, spec: str) -> Policy:
     return agents.makePolicy(GAME, side, spec)
 
 
-def alone(policy: Policy) -> PolicyMix:
-    """One opponent, as a run's opponents are made."""
-    return PolicyMix([policy], [1.0])
-
-
 def configOf(*flags: str) -> TrainConfig:
     """The TrainConfig the training command makes of these flags, on the toy game."""
     return train.configOf(GAME, parseArgs(GAME, [*GAME_OPTION, *SEED, *flags]))
@@ -69,19 +62,6 @@ def runConfig(tmp_path: Path, text: str) -> Path:
 
 def test_a_rate_has_a_key_in_checkpoints_and_tensorboard():
     assert (rateKey(WIN), rateKey(CATCH)) == ("win_rate", "catch_rate")  # checkpoint meta keys
-
-
-def test_random_baseline_counts_real_outcomes():
-    makeEnv = envFactory(GAME, ToySide.runner, alone(makePolicy(ToySide.chaser, "random")), EnvSettings("short"))
-    assert not toyEnv(makeEnv()).keepsTrail  # nobody reads it: off
-    r = randomRate(makeEnv, ToySide.runner, WIN, episodes=5)
-    assert 0.0 <= r <= 1.0
-    # the chaser learns with the trail on; the tally sees every catch
-    greedy = makePolicy(ToySide.runner, "greedy")
-    makeEnv = envFactory(GAME, ToySide.chaser, alone(greedy), EnvSettings("short", rewards=ToyRewards()))
-    assert toyEnv(makeEnv()).keepsTrail
-    catchRate = randomRate(makeEnv, ToySide.chaser, CATCH, episodes=5)
-    assert 0.0 <= catchRate <= 1.0
 
 
 def test_the_command_line_becomes_a_train_config():
@@ -309,19 +289,6 @@ def test_start_takes_the_checkpoints_shape_and_side(tmp_path):
 # ---------- evaluations and patience ----------
 
 
-class TalliesOfTwoEnvs:
-    """Stands in for the test envs (SubprocVectorEnv): two envs' attributes, set and read by name."""
-
-    def __init__(self, tallies: list[list[Tally]]):
-        self.attributes = {"tallies": tallies}
-
-    def set_env_attr(self, key, value):
-        self.attributes[key] = [value, value]
-
-    def get_env_attr(self, key):
-        return self.attributes[key]
-
-
 class Scalars:
     """Stands in for TensorBoard's SummaryWriter: the scalars written."""
 
@@ -332,49 +299,39 @@ class Scalars:
         self.written.append((tag, value, step))
 
 
-def tracker(envs: TalliesOfTwoEnvs, labels: list[str], patience: int = 0) -> tuple[EvaluationTracker, Scalars]:
-    writer = Scalars()
-    evaluations = EvaluationLog(writer, ToySide.chaser, WIN, baseline=0.1, labels=labels)
-    return EvaluationTracker(envs, evaluations, Patience(patience)), writer
-
-
-def test_an_evaluation_reads_the_test_envs_tallies_and_resets_them_before_the_next():
-    played = [[Tally(3, {"runner": 1, "chaser": 2}, {CATCH: 2})], [Tally(2, {"runner": 1, "chaser": 1})]]
-    envs = TalliesOfTwoEnvs(played)
-    evaluation, writer = tracker(envs, ["greedy"])
-    evaluation.beforeTest(epoch=1, decisions=2048)
-    assert envs.attributes == {"tallies": [[Tally()], [Tally()]]}
-    envs.attributes["tallies"] = played
-    assert evaluation.evaluate(None) == pytest.approx(3 / 5) and evaluation.log.lastRate == pytest.approx(3 / 5)
-    assert writer.written[0] == ("eval/win_rate", pytest.approx(0.6), 2048) and evaluation.log.decisions == 2048
-    evaluation.beforeTest(epoch=0, decisions=None)  # the evaluation before any training
-    assert evaluation.decisions == 0
-    assert evaluation.log.curve == [(2048, pytest.approx(0.6))]  # every evaluation, for the run's records
-
-
-class Told:
-    """Stands in for an evaluation's listener: what it was told, in order."""
+class RecordedMatches:
+    """Stands in for the matches' player (a MatchPlayer): plays the matches as
+    it does, one by one, and keeps each call's jobs and workers."""
 
     def __init__(self):
-        self.told = []
+        self.calls: list[tuple[list[MatchJob], int]] = []
 
-    def beforeEvaluation(self, decisions):
-        self.told.append(("before", decisions))
-
-    def afterEvaluation(self, decisions):
-        self.told.append(("after", decisions))
+    def __call__(self, game, jobs, workers):
+        self.calls.append((list(jobs), workers))
+        return matches.playJobs(game, jobs, 1)
 
 
-def test_the_listeners_are_told_before_each_evaluation_and_after_it_is_recorded():
-    envs, listener = TalliesOfTwoEnvs([[Tally(2, {"runner": 1, "chaser": 1})], [Tally()]]), Told()
-    evaluation = EvaluationTracker(
-        envs, EvaluationLog(Scalars(), ToySide.chaser, WIN, 0.1, ["greedy"]), Patience(0), [listener]
-    )
-    evaluation.beforeTest(epoch=0, decisions=None)
-    envs.attributes["tallies"] = [[Tally(2, {"runner": 1, "chaser": 1})], [Tally()]]
-    evaluation.evaluate(None)
-    evaluation.beforeTest(epoch=1, decisions=256)
-    assert listener.told == [("before", 0), ("after", 0), ("before", 256)] and evaluation.log.decisions == 0
+def seedsOf(recorded: RecordedMatches) -> list[list[int]]:
+    """Each call's matches' first seeds."""
+    return [[job.seed for job in jobs] for jobs, _ in recorded.calls]
+
+
+def evaluationOf(config: TrainConfig, episode: str = "full") -> tuple[EvaluationMatches, RecordedMatches]:
+    recorded = RecordedMatches()
+    return EvaluationMatches(GAME, config, episode, recorded), recorded
+
+
+def test_an_evaluation_records_each_opponents_rate_and_all_their_games_together():
+    writer = Scalars()
+    evaluations = EvaluationLog(writer, ToySide.chaser, WIN, baseline=0.1, labels=["greedy", "y-z-w"])
+    greedy, random = Tally(4, {"chaser": 3, "runner": 1}), Tally(6, {"chaser": 1, "runner": 5})
+    assert evaluations.record(2048, [greedy, random]).rate == pytest.approx(4 / 10)  # every game together
+    assert writer.written == [
+        ("eval/win_rate", pytest.approx(0.4), 2048),
+        ("eval/greedy/win_rate", pytest.approx(0.75), 2048),
+        ("eval/y-z-w/win_rate", pytest.approx(1 / 6), 2048),
+    ]
+    assert evaluations.lastRate == pytest.approx(0.4) and evaluations.curve == [(2048, pytest.approx(0.4))]
 
 
 def test_eval_opponents_that_share_a_label_are_refused():
@@ -383,15 +340,62 @@ def test_eval_opponents_that_share_a_label_are_refused():
         EvaluationLog(Scalars(), ToySide.chaser, WIN, baseline=0.1, labels=["greedy", "greedy"])
 
 
-def test_an_evaluation_reports_each_opponents_rate_and_all_their_games_together():
-    greedy, random = Tally(4, {"chaser": 3, "runner": 1}), Tally(6, {"chaser": 1, "runner": 5})
-    evaluation, writer = tracker(TalliesOfTwoEnvs([[greedy, random], [Tally(), Tally()]]), ["greedy", "y-z-w"])
-    assert evaluation.evaluate(None) == pytest.approx(4 / 10)  # every game, the opponents drawn by weight
-    assert writer.written == [
-        ("eval/win_rate", pytest.approx(0.4), 0),
-        ("eval/greedy/win_rate", pytest.approx(0.75), 0),
-        ("eval/y-z-w/win_rate", pytest.approx(1 / 6), 0),
+def test_each_eval_opponent_plays_its_exact_share_of_the_eval_games_by_weight():
+    flags = ["--side", "chaser", "--eval-opponents", "greedy:2", "random", "--eval-games", "12", "--eval-workers", "1"]
+    evaluation, recorded = evaluationOf(configOf(*flags))
+    played = evaluation.played("random", traced=False)
+    assert [tally.games for tally in played.tallies] == [8, 4]  # 2/3 and 1/3 of the 12
+    [(jobs, _)] = recorded.calls
+    assert [(job.firstSpec, job.secondSpec, job.games) for job in jobs] == [
+        ("greedy", "random", 8),
+        ("random", "random", 4),
     ]
+
+
+def test_runs_of_one_seed_evaluate_on_the_same_games_and_runs_of_another_on_others():
+    flags = ["--side", "chaser", "--eval-opponents", "greedy", "random", "--eval-games", "10", "--eval-workers", "1"]
+    first, firstPlayed = evaluationOf(configOf(*flags, "--seed", "3", "--chaser-ppo-budget", "1000"))
+    second, secondPlayed = evaluationOf(configOf(*flags, "--seed", "3", "--run-label", "another"))
+    other, otherPlayed = evaluationOf(configOf(*flags, "--seed", "4"))
+    assert first.played("tracker", traced=False) == second.played("tracker", traced=False)  # the same records
+    first.played("random", traced=False)  # another player of the run
+    other.played("tracker", traced=False)
+    [tracker, random], [again], [another] = (seedsOf(played) for played in (firstPlayed, secondPlayed, otherPlayed))
+    assert tracker == random == again != another and len(set(tracker)) == 2  # each opponent its own games
+
+
+def test_the_evaluation_workers_are_the_runs_envs_unless_set_and_reach_the_matches():
+    assert configOf("--envs", "3").evaluationWorkers == 3
+    config = configOf("--envs", "3", "--eval-workers", "2")
+    assert config.evaluationWorkers == 2 and config.envs == 3
+    evaluation, recorded = evaluationOf(config)
+    evaluation.played("random", traced=False)
+    assert [workers for _, workers in recorded.calls] == [2]
+
+
+def test_one_opponents_games_are_split_among_all_the_evaluation_workers_in_consecutive_runs():
+    config = configOf("--side", "chaser", "--eval-opponents", "greedy", "--eval-games", "10", "--eval-workers", "3")
+    evaluation, recorded = evaluationOf(config)
+    assert evaluation.played("random", traced=False).tallies[0].games == 10
+    [(jobs, workers)] = recorded.calls
+    first = evaluationSeed(config.seed, 0)
+    assert workers == 3 and [(job.seed - first, job.games) for job in jobs] == [(0, 4), (4, 3), (7, 3)]
+    assert chunks(2, 3) == [(0, 1), (1, 1)] and chunks(0, 3) == []  # no more matches than games
+
+
+def test_an_evaluation_is_the_same_whatever_its_workers_game_by_game(tmp_path):
+    # game g of an opponent is always on its seed + g, and a network samples its moves from the game's own stream:
+    # split among 3 matches or played in 1, the same games, move by move, to the same winners
+    network = tmp_path / "chaser.pt"
+    Checkpoint.new(GAME, ToySide.chaser, NetworkSpec.of("mlp", hidden=8), {}).save(network)
+    flags = ["--side", "chaser", "--eval-opponents", "greedy:2", "random", "--eval-games", "11"]
+    alone, _ = evaluationOf(configOf(*flags, "--eval-workers", "1"))
+    split, recorded = evaluationOf(configOf(*flags, "--eval-workers", "3"))
+    one, three = alone.played(str(network), traced=True), split.played(str(network), traced=True)
+    assert len(recorded.calls[0][0]) == 6  # 3 matches an opponent
+    assert one.tallies == three.tallies
+    oneTrace, threeTrace = present(one.trace("eval-0")), present(three.trace("eval-0"))
+    assert oneTrace.games == threeTrace.games and oneTrace.decisions == threeTrace.decisions
 
 
 def evaluated(rates: list[float], patience: int, games: int = 400) -> Patience:
@@ -431,16 +435,6 @@ def test_patience_measures_against_the_last_gain_not_the_last_evaluation():
 
 def test_a_patience_of_zero_trains_the_whole_budget():
     assert not evaluated([0.5] * 10, patience=0).exhausted
-
-
-def test_the_tracker_stops_the_run_once_its_patience_runs_out():
-    envs = TalliesOfTwoEnvs([[Tally(200, {"chaser": 100, "runner": 100})], [Tally()]])
-    evaluation, _ = tracker(envs, ["greedy"], patience=1)
-    evaluation.evaluate(None)  # the first: the best so far
-    assert not evaluation.stop(0.5)
-    envs.attributes["tallies"] = [[Tally(200, {"chaser": 101, "runner": 99})], [Tally()]]
-    evaluation.evaluate(None)
-    assert evaluation.stop(0.5)  # no gain beyond noise, once: a patience of 1 is spent
 
 
 def test_the_eval_games_are_shared_by_weight_in_whole_games():
@@ -570,7 +564,7 @@ def test_a_budget_of_zero_evaluates_the_start_network_and_saves_it_unchanged(tmp
     result = train.run(TrainRequest(game=GAME, config=config))
     assert [decisions for decisions, _ in result.curve] == [0]  # the evaluation of the start network, only
     [evaluation] = result.evaluations  # each eval opponent's record apart, for a selector to read
-    assert set(evaluation.opponents) == {"random", "greedy"} and evaluation.total.games >= 4
+    assert {label: record.games for label, record in evaluation.opponents.items()} == {"random": 2, "greedy": 2}
     events = EventAccumulator(str(tmp_path / "tb" / result.run))
     events.Reload()
     assert {"eval/win_rate", "eval/random/win_rate", "eval/greedy/win_rate"} <= set(events.Tags()["scalars"])
@@ -671,6 +665,65 @@ def test_an_imitate_run_copies_whole_games():
     )
     with pytest.raises(ValueError, match="copies whole games"):
         train.run(TrainRequest(game=GAME, config=config))
+
+
+def opponentsGames(recorded: RecordedMatches) -> list[list[tuple[str, int, int, str | None]]]:
+    """Each call's matches of a runner's run: each eval opponent's spec, games, first seed and episode."""
+    return [[(job.secondSpec, job.games, job.seed, job.episode) for job in jobs] for jobs, _ in recorded.calls]
+
+
+@pytest.mark.slow
+def test_a_ppo_run_and_an_imitate_run_are_evaluated_on_the_same_matches(tmp_path, monkeypatch):
+    # one evaluation for both objectives: an imitate run's teacher, a checkpoint, plays its evaluation games as a
+    # PPO run of the same seed evaluates that checkpoint at its start, the same games to the same winners
+    monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
+    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
+    network = tmp_path / "network.pt"
+    Checkpoint.new(GAME, ToySide.runner, NetworkSpec.of("mlp", hidden=8), {"run": "r0"}).save(network)
+    shared = TrainConfig(
+        side=ToySide.runner,
+        evalOpponents=(WeightedOpponent("greedy", 2.0), WeightedOpponent("random")),
+        episode="full",
+        envs=1,
+        evalGames=6,
+        seed=2,
+    )
+    ppoMatches, imitateMatches = RecordedMatches(), RecordedMatches()
+    frozen = replace(shared, start=str(network), schedule=PPOSchedule(budget=0, evalEvery=0, patience=0))
+    ppo = train.run(TrainRequest(game=GAME, config=frozen, playMatches=ppoMatches))
+    copy = replace(
+        shared, objective=Objective.imitate, imitate=ImitateConfig(teacher=str(network)), network=NetworkSpec.of("mlp")
+    )
+    imitate = train.run(TrainRequest(game=GAME, config=copy, playMatches=imitateMatches))
+    # the random baseline and the evaluation of the start (PPO); the baseline, the teacher and round 1 (imitate)
+    calls = opponentsGames(ppoMatches) + opponentsGames(imitateMatches)
+    assert len(calls) == 5 and all(call == calls[0] for call in calls)
+    assert [(spec, games) for spec, games, _, _ in calls[0]] == [("greedy", 4), ("random", 2)]
+    assert imitate.teacherRate == ppo.lastRate and imitate.randomRate == ppo.randomRate
+    games = readTrace(ppo.last.parent / "traces" / "eval-0").games
+    taught = readTrace(imitate.last.parent / "traces" / "teacher").games
+    assert [(g.seed, g.winner, g.players["chaser"]) for g in games] == [
+        (g.seed, g.winner, g.players["chaser"]) for g in taught
+    ]
+
+
+@pytest.mark.slow
+def test_a_run_on_the_games_shortest_episode_is_evaluated_on_it(tmp_path, monkeypatch):
+    # a run of nights (the toy's short episode) is measured on nights, as it trains
+    monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
+    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
+    recorded = RecordedMatches()
+    config = TrainConfig(
+        side=ToySide.runner,
+        envs=1,
+        evalGames=4,
+        seed=0,
+        network=NetworkSpec.of("mlp", hidden=8),
+        schedule=PPOSchedule(budget=0, evalEvery=0, patience=0),
+    )
+    result = train.run(TrainRequest(game=GAME, config=config, playMatches=recorded))  # a PPO run: the shortest
+    assert {episode for call in opponentsGames(recorded) for _, _, _, episode in call} == {"short"}
+    assert {game.episode for game in readTrace(result.last.parent / "traces" / "eval-0").games} == {"short"}
 
 
 def test_a_run_evaluates_on_whole_rounds_and_never_trains_much_past_its_budget():

@@ -14,6 +14,9 @@ What comes next for THOTH, the framework: the next steps in order, then the long
 - **A learning-rate kind,** with values from a range ([Selectors](selectors.md#adding-a-selector)).
 - **A distributed trainer:** actors on many machines feeding one learner, in place of today's. The trainer is one component behind `train.run`, and how it parallelises (env workers on one machine, or actors on many) is its own concern.
 - **Evaluation spacing for long leagues:** a run evaluates every `eval-every` decisions, and in a long league's long runs each evaluation costs tens of minutes; spacing them out as a run grows would keep patience's signal for less.
+- **More than one teacher, as hypotheses for the crew** (not built: each waits for a concrete reason to test it, then a selection against a single teacher):
+  - **A mixture of teachers:** `teacher` as weighted specs (`spec:weight`, parsed as opponents are), each game's teacher drawn by weight, who plays round 1's game and labels the DAgger rounds' positions; the teacher's evaluation one per teacher. The catch: the network sees only the position, so where teachers disagree it learns their weighted average, which can mix two plans move by move and play worse than either in a long, planned game; it helps when the teachers mostly agree. About a day's work, contained in the imitation package.
+  - **A teacher per kind of decision:** a teacher for each of the game's decision kinds (`Game.actionKind`; for Whitechapel's police, the heuristic for moves and the cheater for searches and arrests), so each decision has one coherent teacher and nothing is averaged; one teacher plays the game, the others only label. A little less work than the mixture.
 
 ## Long-term directions
 

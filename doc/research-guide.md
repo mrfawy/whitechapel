@@ -8,31 +8,32 @@ For the research loop's crew, and the person who runs it. What the goal is, what
 
 The crew's work is thinking: reading results and the log, and deciding what to try next. Everything that runs, measures, keeps, discards or changes the ruler is a script with its settings in one place, so the system evolves on its own, in a way that can be predicted, repeated and built on.
 
-## The harness: what is fixed
+## The constraints
 
-A game's harness is one file, `packages/train/config/research/<game>.toml` (the game by the name it registers: `whitechapel`, `connect_four`), written by the person and not changed by the crew. It holds:
+A study's constraints are one file, `packages/train/config/research/<game>.toml` (the game by the name it registers: `whitechapel`, `connect_four`), written by the person. The crew is told what it holds and may never change it.
 
-| Fixed | What |
+It is **a partial run config that always wins**: the same keys and tables as a run config (`[police.ppo] budget`, `eval-games`, ...), empty by default. A key it sets is fixed for every job: the runner lays the constraints over each job's config before running it, whatever the job's config says, so a mistake or an ignored instruction can't change it. A job records the config it ran with, the overlaid one: the config its results came from. Outside the run config's keys it holds three:
+
+| Key | What |
 |---|---|
-| the game | its rules, its outcome reward and its metric (who won) |
-| the ruler | the benchmark and its version (`benchmark = <n>`), the evaluation, how noise is computed |
-| the run's length | its `[run]` table: every run's `budget`, `patience`, `eval-every` and `eval-games`, the same for every run, moderate to large, so slow learners can show themselves and results are comparable. Counted in decisions, so comparable across machines too |
-| the keep rule | below |
-| the total budget | `total-budget`: what the loop may spend, in training decisions (`queue list` shows what is spent of it) |
-| the outer loop's rules | its `[league]` table (`after`: attempts without progress before a league; its `generations`, `main-budget`, `exploiter-budget`) and `promote-at`, the kept best's mean above which a promotion is proposed (below) |
+| `game` | the game being researched |
+| `benchmark` | the ruler's version (`benchmarks/<game>/v<n>.toml`) |
+| `total-budget` | what the study may spend, in training decisions (`queue list` shows what is spent of it) |
 
-The queue refuses a run job whose run length differs from the harness's. The first two: `whitechapel.toml` (runs of 300,000 decisions, an evaluation of 300 games every 50,000, patience 3; 6,000,000 decisions in all) and `connect_four.toml` (100,000, 200 games every 20,000, patience 3; 2,000,000 in all); both start a league of 3 generations after 5 attempts without progress, and propose a promotion above a mean of 80%.
+What a study's constraints usually fix is every run's length (`budget`, `patience`, `eval-every`, `eval-games`), so every run trains and is judged alike: moderate to large, so slow learners can show themselves, and counted in decisions, so comparable across machines. Each job records a fingerprint of the file it ran under, and the gate refuses a crew commit that touches it.
+
+Fixed beyond the file: the game's rules, its outcome reward and its metric (who won), the evaluation and how noise is computed, the keep rule (below).
 
 ## What can be tried
 
-**In a run config** (every key in [the run config](runs.md#the-run-config-two-layers), but the harness's):
+**In a run config** (every key in [the run config](runs.md#the-run-config-two-layers); a key the constraints set is theirs):
 
 | Lever | Keys |
 |---|---|
 | how the network learns | `objective`: `ppo` (play and learn from the outcome) or `imitate` (copy a teacher's moves, in DAgger rounds) |
 | where it starts | `[<side>] start`: a new network (left out), any checkpoint, or another job's agent (`training/research/<game>/runs/<label>/last.pt`) |
 | whom it trains against | `training-opponents`: bots by name and checkpoints, each with a weight (`spec:weight`), one drawn per game |
-| PPO's settings | `[<side>.ppo]`: learning rate, rollout size, λ, γ, ... (not the harness's length keys) |
+| PPO's settings | `[<side>.ppo]`: learning rate, rollout size, λ, γ, ... |
 | the shaping | `[<side>.rewards] shaper` (a game's registered shapers) and the shaping weights |
 | the network | `[<side>.actor]`, `[<side>.critic]`: its kind and shape; `auxiliary` heads where the game defines targets |
 | what it copies (imitate) | `[<side>.imitate] teacher`, `max-rounds` |

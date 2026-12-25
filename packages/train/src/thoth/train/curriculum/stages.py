@@ -1,4 +1,4 @@
-"""What each side's warm-up is (doc/rl-review.md R6.6): an imitate run."""
+"""What each side's warm-up is: an imitate run."""
 
 from thoth.core.game import Game
 from thoth.core.side import Side

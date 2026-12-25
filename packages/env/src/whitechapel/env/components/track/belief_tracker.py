@@ -1,7 +1,7 @@
 """Police beliefs about Jack, computed only from public information.
 
-Replaces the old NavTracker heuristic (doc/rl-review.md, items B4 and B7). `paths()`
-gives the web client the routes the particles took, as NavTracker's nav graph did.
+Replaces the old NavTracker heuristic. `paths()` gives the web client the routes
+the particles took, as NavTracker's nav graph did.
 
 Location belief: a particle filter. Each particle is one "imaginary Jack" for the
 current night: his current spot, the spots he has visited tonight, a hideout
@@ -183,7 +183,7 @@ class BeliefTracker:
     def onJackArrivedHideout(self, ev: JackArrivedHideout):
         # Public: Jack declared his escape, so he is standing on his hideout now.
         # Standing on it earlier is no evidence against it: he may have stayed
-        # silent then, or got there by a special move (G6).
+        # silent then, or got there by a special move (rulebook pp. 16, 18).
         if self.particles is None:
             return
         p, prior = self.particles, self._hideout

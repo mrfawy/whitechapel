@@ -1,7 +1,7 @@
 # The project's tasks, run from the repository's root; make help lists them.
 # The training and play commands read their settings from their package's config/<command>.toml;
 # ARGS adds flags for one run (make league ARGS="--envs 2", ARGS=--help lists them).
-# What they produce goes to training/ (doc/training-manual.md, section 1). This
+# What they produce goes to training/. This
 # machine's settings (the training machine, TensorBoard's port and host) are in
 # .env (see .env.example).
 -include .env
@@ -53,7 +53,7 @@ test-env: ## The game, core and telemetry alone, without torch or the trainer (P
 		pytest -q -p no:cacheprovider packages/env/tests
 
 # xenon: no function above cyclomatic complexity 10 (radon's rank B), counting every
-# decision but assert (doc/guidelines.md, Readability); the Python of pytest's testpaths
+# decision but assert; the Python of pytest's testpaths
 lint: ## Check the code (ruff, pyright and xenon); run before pushing
 	$(UV) --group lint ruff check .
 	$(UV) --group lint ruff format --check .
@@ -73,7 +73,7 @@ run-client: ## The React client, on port 3000
 play: ## Watch a game on the pygame board, or get suggestions at a physical board (packages/ui/config/play.toml); a watched game ends as a trace in training/play/traces/ (ARGS=--no-record: not)
 	$(TRAIN) -m whitechapel.ui.client --config packages/ui/config/play.toml $(ARGS)
 
-# a run's traces (doc/telemetry.md): what they hold, and a traced game on the board; GAME only when set
+# a run's traces: what they hold, and a traced game on the board; GAME only when set
 traces: ## What traces hold: TRACE=<folder> a line per trace, TRACE=<trace> its games, GAME=<n> a game's decisions (no TRACE: the usage)
 	@$(UV) traces $(TRACE) $(if $(GAME),--game $(GAME)) $(ARGS)
 
@@ -81,7 +81,7 @@ replay: ## Watch a traced game again on the board: TRACE=<trace> GAME=<n> (packa
 	$(TRAIN) -m whitechapel.ui.client --config packages/ui/config/play.toml \
 		$(if $(TRACE),--replay $(TRACE),$(error make replay needs TRACE=<trace> GAME=<n>)) $(if $(GAME),--game $(GAME)) $(ARGS)
 
-# a probe over traces (doc/telemetry.md, "Probes"), run by hand: its results go beside the traces
+# a probe over traces, run by hand: its results go beside the traces
 probe: ## A probe over traces: PROBE=<name> TRACE=<folder or trace>, or CONFIG=<file> TRACE=<path> for its [probes]; ARGS="--players heuristic" (nothing: the usage)
 	@$(UV) probe $(if $(CONFIG),--config $(CONFIG)) $(PROBE) $(TRACE) $(ARGS)
 
@@ -140,7 +140,7 @@ docker-train: ## Build the training image (TORCH=gpu or cpu)
 docker-run: ## A task in the CPU training image (make docker-run ARGS=league); results in training/
 	HOST_UID=$$(id -u) HOST_GID=$$(id -g) docker compose run --rm --service-ports train $(ARGS)
 
-# The training machine (doc/training-manual.md, section 2): code goes there with
+# The training machine: code goes there with
 # rsync and results come back with rsync; it needs uv, not git.
 # $(call on-remote,<task>): a task of this Makefile, run on the training machine, with ARGS
 # (make remote-best ARGS="--name fast1": another league than packages/train/config/league.toml's)

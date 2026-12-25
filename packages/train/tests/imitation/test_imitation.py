@@ -1,4 +1,4 @@
-"""Imitation (train/imitation/, doc/rl-review.md R6.6, doc/imitation-learning.md):
+"""Imitation (train/imitation/):
 behavioural cloning from the teacher's games, and DAgger's rounds on the network's own."""
 
 from pathlib import Path

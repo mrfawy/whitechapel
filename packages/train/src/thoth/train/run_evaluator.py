@@ -19,7 +19,7 @@ BASELINE = "random"  # the bot of the learner's side its rates are read against,
 
 
 class RunEvaluator:
-    """A training run's evaluations, the same for every objective (doc/selectors.md):
+    """A training run's evaluations, the same for every objective:
     each plays the run's evaluation games (EvaluationMatches) with the network
     being evaluated, from the evaluation's checkpoint (evaluations/<decisions>.pt,
     which a probe replays), and records each eval opponent's games in the

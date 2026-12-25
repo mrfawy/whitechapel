@@ -1,5 +1,5 @@
-"""The `probe` command and the probes that know no game (doc/telemetry.md,
-"Probes"). The framework they plug into is telemetry's (Probe, PROBES,
+"""The `probe` command and the probes that know no game. The
+framework they plug into is telemetry's (Probe, PROBES,
 ProbeResult, ProbeContext), without torch; this package brings the context
 that makes checkpoints into players, and the probes that ask networks.
 They are run by hand (the `probe` command), and by a league's run

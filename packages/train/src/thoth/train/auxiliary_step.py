@@ -12,7 +12,7 @@ GUARD = "kl"  # the logged measure of the guard: KL(policy before the step || no
 
 
 class AuxiliaryStep:
-    """The training step of an actor's auxiliary heads (doc/auxiliary-heads.md),
+    """The training step of an actor's auxiliary heads,
     run after PPO's update on the same decisions: `passes` passes over them in
     minibatches, each an optimizer step (its own Adam, over every weight of the
     actor: its graph network, its heads) on

@@ -1,4 +1,4 @@
-"""Whitechapel's observations as graphs (env/rl/graph.py, doc/rl-review.md R3): the
+"""Whitechapel's observations as graphs (env/rl/graph.py): the
 nodes, the kinds of link and the actions scored where they point."""
 
 import numpy as np

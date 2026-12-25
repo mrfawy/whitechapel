@@ -1,4 +1,4 @@
-"""Driving the engine from a physical board (doc/rl-review.md R12, GameMode):
+"""Driving the engine from a physical board (GameMode):
 an entered setup, and a reported Jack whose position the engine never knows."""
 
 import random
@@ -129,7 +129,7 @@ def test_an_illegal_setup_is_refused(breakIt, message):
     assert game.fsm.currentState is hell  # nothing happened
 
 
-def test_later_nights_keep_the_officers_near_last_nights_crossings():  # G7
+def test_later_nights_keep_the_officers_near_last_nights_crossings():  # rulebook pp. 10-11
     random.seed(1)
     game = Engine(mode=ENTERED)
     act(game, setupFor(game))

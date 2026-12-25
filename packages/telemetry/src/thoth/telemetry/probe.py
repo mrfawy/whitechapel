@@ -9,7 +9,7 @@ from thoth.telemetry.probe_settings import plainSettings, settingsOf
 
 
 class Probe(ABC):
-    """A question about traced games (doc/telemetry.md, "Probes"), answered
+    """A question about traced games, answered
     over one trace: it reads the trace and replays the positions it needs,
     asking the game or a player there (`ProbeContext`); it never writes to a
     trace and never plays new games.

@@ -26,7 +26,7 @@ class Game(Protocol):
         """The version of how the game plays out: raised by every change after
         which the same seed and the same moves no longer make the same game (a
         rule, a random draw, a set-up), the change that would need the game's
-        golden games recorded again (doc/guidelines.md). A game's trace keeps
+        golden games recorded again. A game's trace keeps
         it, and a replay refuses a trace of another version (telemetry/replay.py)."""
         ...
 

@@ -2,8 +2,7 @@
 (a row per game) and <base>.decisions.parquet (a row per decision). Each one's
 metadata says what it holds: the trace's name, its game and the game's
 version (`Game.version`, which a replay checks), and the version of the
-trace's own format (FORMAT_VERSION), so a reader knows the files it can read
-(doc/guidelines.md, "Saved data")."""
+trace's own format (FORMAT_VERSION), so a reader knows the files it can read."""
 
 import re
 from dataclasses import asdict

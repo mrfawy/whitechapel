@@ -6,7 +6,7 @@ from thoth.core.side import Side
 
 @dataclass(frozen=True)
 class RecordingPlan:
-    """Whose games a recording plays and who labels them (doc/imitation-learning.md).
+    """Whose games a recording plays and who labels them.
 
     `player` plays `side` against each of `opponents` in turn (game g on seed
     `seed + g`); at each of the side's decisions, kept with probability `keep`,

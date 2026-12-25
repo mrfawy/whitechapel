@@ -7,7 +7,7 @@ SMALL_HEAD_LAYERS = 2  # a head's hidden layers when it has no width to set
 
 @dataclass(frozen=True)
 class GraphShape:
-    """A graph network's shape (kinds gnn and gat, doc/rl-review.md R3).
+    """A graph network's shape (kinds gnn and gat).
 
     headWidth, headLayers: the heads turn the node embeddings into move scores
     (actor) or a value (critic); with a width, each is `headLayers` hidden layers
@@ -17,7 +17,7 @@ class GraphShape:
 
     auxiliary: the actor also gets a head per auxiliary target its game declares
     (GraphSpec.auxiliary), trained beside PPO on what the side can't see and
-    never played (doc/auxiliary-heads.md); a side with no targets has none. The
+    never played; a side with no targets has none. The
     critic has none either way."""
 
     layers: int = option(default=3, helpText="{whose} {role}'s message-passing layers (0: the per-node head)")

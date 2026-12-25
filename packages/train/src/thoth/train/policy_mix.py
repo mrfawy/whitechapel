@@ -13,7 +13,7 @@ from thoth.train.weighted_opponent import WeightedOpponent
 
 class PolicyMix:
     """Several policies of one side, one of them per episode, drawn by weight:
-    a training run's opponents (doc/rl-review.md R6.3). It reads what any
+    a training run's opponents. It reads what any
     member reads; `drawn` is the place of the member playing this episode."""
 
     def __init__(self, members: Sequence[Policy], weights: Sequence[float]):

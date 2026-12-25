@@ -4,7 +4,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class AuxiliaryTarget:
     """A hidden fact of the game a side's network may learn to predict from what
-    the side observes, in training only (doc/auxiliary-heads.md): which node of
+    the side observes, in training only: which node of
     `nodeType` the truth is on.
 
     name: the target's name; it names the head's weights and the target's

@@ -94,7 +94,7 @@ def policeGraph(board: nx.Graph) -> nx.Graph:
     circles. Mostly that run is one circle; at 26–28 and 45–47 a street joins two
     circles directly, with no crossing between, and a step passes both.
 
-    Every crossing is also joined to itself: an officer may stay put (G1).
+    Every crossing is also joined to itself: an officer may stay put (rulebook p. 16).
 
     The order of each crossing's neighbours is the order of its legal moves, which
     seeded games replay: it follows the board file's order."""

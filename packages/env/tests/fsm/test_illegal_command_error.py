@@ -1,5 +1,5 @@
 """An illegal command raises IllegalCommandError, with the legal options, in every phase,
-and leaves the game as it was (doc/guidelines.md, The engine)."""
+and leaves the game as it was."""
 
 import pytest
 

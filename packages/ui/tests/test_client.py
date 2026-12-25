@@ -1,4 +1,4 @@
-"""The pygame client (doc/rl-review.md R12), driven like a person would: clicks on
+"""The pygame client, driven like a person would: clicks on
 highlighted board locations and on panel buttons, under a headless display."""
 
 import re

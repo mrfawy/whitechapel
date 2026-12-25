@@ -9,7 +9,7 @@ class StartMix(Base):
     the mix that generation's mains train against. Every active player has a
     row for each generation, zero weights included, so the league knows how
     long a player has been outside the mix (pruning) and what a new main was
-    trained to beat (exploitability), doc/rl-review.md R6.3."""
+    trained to beat (exploitability)."""
 
     __tablename__ = "start_mixes"
 

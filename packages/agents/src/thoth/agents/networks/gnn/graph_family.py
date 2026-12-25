@@ -14,7 +14,7 @@ AUXILIARY = "auxiliary"  # a checkpoint's key: the actor has auxiliary heads
 
 
 class GraphFamily:
-    """The graph networks (doc/rl-review.md R3): GraphActor and GraphCritic over
+    """The graph networks: GraphActor and GraphCritic over
     the game's observation graph, their nodes combining their neighbours by the
     kind's `aggregation`."""
 

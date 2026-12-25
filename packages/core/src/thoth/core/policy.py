@@ -44,6 +44,6 @@ class Policy(Protocol):
     def auxiliary(self, env: Any) -> dict[str, np.ndarray]:
         """What it predicts of the game's hidden facts at the position, by the
         auxiliary target's name (`GraphSpec.auxiliary`): a distribution over the
-        target's nodes. Only a network with auxiliary heads predicts any
-        (doc/auxiliary-heads.md); {} for every other policy."""
+        target's nodes. Only a network with auxiliary heads predicts any;
+        {} for every other policy."""
         ...

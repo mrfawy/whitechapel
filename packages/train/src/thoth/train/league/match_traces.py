@@ -8,7 +8,7 @@ BOOTSTRAP = 0  # the generation the bootstrap's matches are traced under, before
 
 
 class MatchTraces:
-    """A league's matches traced (its telemetry on, doc/telemetry.md): each
+    """A league's matches traced (its telemetry on): each
     match's games added to the trace of the generation it is played in,
     traces/matches-<generation> in the league's folder (the bootstrap's:
     matches-0), and the trace written again after every match, so a crash

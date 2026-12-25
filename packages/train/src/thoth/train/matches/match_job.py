@@ -9,7 +9,7 @@ class MatchJob:
     """An evaluation match to play: a player of the game's first side and one of
     its second, by spec (a bot name or a checkpoint path), `games` games from
     seed `seed` on, each one `episode` of the game (None: its whole game);
-    `traced`: its games recorded as a trace too (doc/telemetry.md), which the
+    `traced`: its games recorded as a trace too, which the
     match returns with its tally."""
 
     firstSpec: str

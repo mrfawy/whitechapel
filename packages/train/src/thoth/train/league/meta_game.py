@@ -14,7 +14,7 @@ class MetaGame:
     """The table of results between the two populations: `wins[r, c]` is the
     share of games that the first side's player `rows[r]` won against the
     second side's `columns[c]`, over all their matches (PSRO's empirical
-    meta-game, doc/rl-review.md R6.3). A player's side is the list that holds
+    meta-game). A player's side is the list that holds
     it, so the table needs no game."""
 
     rows: list[Player]

@@ -25,7 +25,7 @@ class GraphSpec:
       of the first type: what only the critic reads, as extra features of
       those nodes; never reordered (trained weights depend on the order).
     auxiliary: the hidden facts a network may learn to predict in training,
-      each from a privileged field (AuxiliaryTarget; doc/auxiliary-heads.md).
+      each from a privileged field (AuxiliaryTarget).
 
     Compared and hashed by identity: a game gives each side's spec once, and
     the networks cache what they build from it."""

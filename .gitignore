@@ -1,6 +1,6 @@
 # editors
 .idea/
-doc/board/board.webp-autosave.kra
+packages/env/doc/board/board.webp-autosave.kra
 
 # Python
 __pycache__/
@@ -15,7 +15,7 @@ packages/web/node_modules/
 packages/web/build/
 packages/web/package-lock.json
 
-# what training produces (doc/training-manual.md), and the networks kept from it
+# what training produces, and the networks kept from it
 /training/
 /models/
 

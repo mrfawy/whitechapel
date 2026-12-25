@@ -1,4 +1,4 @@
-"""Auxiliary heads (agents/networks/gnn/auxiliary_graph_actor.py, doc/auxiliary-heads.md),
+"""Auxiliary heads (agents/networks/gnn/auxiliary_graph_actor.py),
 on the toy game: the chaser may learn where home is (its truth, which only its
 critic reads), the runner has nothing to learn."""
 

@@ -1,10 +1,10 @@
-"""Run a selection (train/selection/, doc/selectors.md): `make select
+"""Run a selection (train/selection/): `make select
 ARGS="--config packages/train/config/selections/<name>.toml"` runs the one the
 file describes, or resumes it (the same name with the same values); `--report`
 after it prints its report so far and runs nothing.
 
-Its config is a run config (`make train`'s keys, doc/selectors.md "The run
-config"), which every candidate's run shares, and the selector's own keys: the
+Its config is a run config (`make train`'s keys), which every candidate's run
+shares, and the selector's own keys: the
 kind of selector, the selection's name, the values its kind's key takes, the
 baseline among them (by label) and the runs at a time:
 

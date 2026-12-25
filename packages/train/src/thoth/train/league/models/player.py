@@ -12,7 +12,7 @@ class Player(Base):
     """A member of the league's population: a scripted bot or a network.
 
     `rating` and `weight` come from the Nash equilibrium of the table of match
-    results (doc/rl-review.md R6.3): `weight` is the player's probability in its
+    results: `weight` is the player's probability in its
     side's equilibrium mix, `rating` its win rate against the other side's mix
     (Nash averaging). Both are recomputed whenever the table changes."""
 

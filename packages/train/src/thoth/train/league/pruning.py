@@ -1,4 +1,4 @@
-"""Which networks a side retires (doc/rl-review.md R6.3)."""
+"""Which networks a side retires."""
 
 from thoth.train.league.mixes import inMix
 from thoth.train.league.models import Player

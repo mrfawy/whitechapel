@@ -1,4 +1,4 @@
-"""The imitate objective (doc/imitation-learning.md, doc/selectors.md): a
+"""The imitate objective: a
 network copies a teacher, whatever policy the run's `[<side>.imitate]` table
 names (a scripted bot or a checkpoint), from the teacher's games against the
 run's training opponents; the warm-up's way to a league's base network, which
@@ -14,7 +14,7 @@ the first PPO updates judge moves by a sensible value. After each round the
 network is evaluated against the run's eval opponents as a PPO run's is
 (imitation_run.py, train/run_evaluator.py): its network checkpointed
 (evaluations/<decisions>.pt) and, with telemetry on, its games traced
-(traces/eval-<decisions>, doc/telemetry.md); the teacher plays the same games
+(traces/eval-<decisions>); the teacher plays the same games
 once.
 """
 
@@ -92,7 +92,7 @@ def learn(game: Game, task: ImitationTask, first: Demonstrations, roundDone: Rou
     """Train the network on the teacher's recorded decisions (round 1), then
     for each later round of the stage let it play its own games, have the
     teacher label its positions, and train on everything recorded so far
-    (DAgger, doc/imitation-learning.md); `roundDone` saves each round's network
+    (DAgger); `roundDone` saves each round's network
     and says where it is, for the next round to play.
 
     The stage's rounds and epochs are caps (early stopping, with the trainer's

@@ -108,7 +108,7 @@ def beliefLogScore(wanderMix, games=30):
 
 @pytest.mark.slow
 def test_belief_follows_a_wandering_jack():
-    # B4: a Jack who hides where he's going (wanders, then heads home late) must
+    # a Jack who hides where he's going (wanders, then heads home late) must
     # keep real probability on his true spot. A move model that assumes he always
     # heads home (wanderMix=0) scores clearly worse here.
     assert beliefLogScore(0.3) > beliefLogScore(0.0) + 0.15

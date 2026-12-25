@@ -6,7 +6,7 @@ from thoth.train.win_record import WinRecord
 
 @dataclass(frozen=True)
 class StrengthPoint:
-    """A snapshot's strength (doc/rl-review.md R6.4): its wins over its games
+    """A snapshot's strength: its wins over its games
     against the fixed pool (the other side's pool), by the
     generation it joined."""
 

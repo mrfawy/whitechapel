@@ -15,7 +15,7 @@ class CheaterPolice(ScriptedPolice):
     their pool): the upper line its police are measured against, how far play
     from the belief is from play with near-perfect knowledge. A warm-up may name
     it as the police's teacher, copied in rounds on the new network's own
-    positions (DAgger, doc/imitation-learning.md). It breaks the rule that a
+    positions (DAgger). It breaks the rule that a
     policy reads only what its side knows, which is why it only measures and
     teaches.
 

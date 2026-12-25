@@ -1,4 +1,4 @@
-"""The self-play league (doc/rl-review.md R6.3), one class per file.
+"""The self-play league, one class per file.
 
 league.py               League: bootstrap, then generation after generation, its learners' runs
 population.py           Population: the players, base networks, who joins and who is retired, the meta-game

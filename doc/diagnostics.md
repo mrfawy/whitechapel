@@ -1,6 +1,6 @@
 # Reading a league: the measurements, and what they point to
 
-For whoever decides what to try next: rewards and shaping, network shapes, PPO's settings, the warm-up, the league itself. A league runs for days, so a change should come from what the measurements say, not from a guess. This guide says what each measurement is, how it is made, how noisy it is, and which levers a pattern of readings points to. Its worked example is fast4 (`doc/stalled-learning.md` keeps the full story).
+For whoever decides what to try next: rewards and shaping, network shapes, PPO's settings, the warm-up, the league itself. A league runs for days, so a change should come from what the measurements say, not from a guess. This guide says what each measurement is, how it is made, how noisy it is, and which levers a pattern of readings points to. Its worked example is Whitechapel's league fast4.
 
 ## The toolbox
 

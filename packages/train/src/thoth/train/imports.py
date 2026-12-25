@@ -1,6 +1,6 @@
-"""Checkpoints from earlier runs or leagues in a config's roles (doc/rl-review.md
-R6.3, R6.6), usually an earlier league's deployment picks: a side's pool, its
-teacher or its benchmark. Their names in logs, standings and the warm-up."""
+"""Checkpoints from earlier runs or leagues in a config's roles, usually an earlier
+league's deployment picks: a side's pool, its teacher or its benchmark. Their
+names in logs, standings and the warm-up."""
 
 from pathlib import Path
 

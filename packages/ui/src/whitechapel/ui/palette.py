@@ -1,4 +1,4 @@
-"""Every colour the pygame client draws with (doc/rl-review.md R12).
+"""Every colour the pygame client draws with.
 
 The map is mostly brown and yellow, so markers are strong, saturated colours
 drawn with a dark or white outline (ui/marks.py), never

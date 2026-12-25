@@ -1,4 +1,4 @@
-"""One side learns, the other is a frozen opponent playing inside the env (doc/rl-review.md R6.3).
+"""One side learns, the other is a frozen opponent playing inside the env.
 
 Turns a game's two-sided AEC env into a plain single-agent `gymnasium.Env` for
 the learning side. The opponent (a mix of the run's opponents, one drawn per
@@ -24,7 +24,7 @@ class SingleAgentEnv(gymnasium.Env):
 
     fixedSeed: replay the same game every episode (same setup, and the same
     opponent play for the same learner actions). A pipeline check: a working
-    learner should master one fixed game quickly (doc/rl-review.md R6.1).
+    learner should master one fixed game quickly.
 
     It is the training's env: a run's evaluations play matches instead
     (train/evaluation_matches.py)."""

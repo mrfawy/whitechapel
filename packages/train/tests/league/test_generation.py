@@ -1,5 +1,5 @@
 """A generation: the mains, the main exploiters, the league exploiters, their
-runs, verdicts and snapshots (League.generation, doc/rl-review.md R6.3)."""
+runs, verdicts and snapshots (League.generation)."""
 
 from dataclasses import replace
 from typing import Any

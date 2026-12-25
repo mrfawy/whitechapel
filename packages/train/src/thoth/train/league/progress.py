@@ -1,4 +1,4 @@
-"""The data behind the league's progress plots (doc/rl-review.md R6.4), from
+"""The data behind the league's progress plots, from
 the registry's records alone: does the league still learn, or has it stalled?
 
 - Strength: each snapshot's win rate against a fixed pool, the other side's
@@ -22,7 +22,7 @@ from thoth.train.league.registry import Registry
 from thoth.train.league.strength_point import StrengthPoint
 from thoth.train.win_record import WinRecord
 
-SUMMARY_WINDOW = 3  # generations the verdict looks back over (doc/rl-review.md R6.4)
+SUMMARY_WINDOW = 3  # generations the verdict looks back over
 # the pool's bots and checkpoints, then the snapshots by role
 CATEGORIES = ["bots", "checkpoints", Role.main.value, Role.exploiter.value, Role.leagueExploiter.value]
 
@@ -154,7 +154,7 @@ def summary(game: Game, registry: Registry, window: int = SUMMARY_WINDOW) -> str
     """Is the league still learning? Per side, the latest main against its fixed
     pool now and `window` generations earlier, its exploitability, and whether
     its snapshots of the last `window` generations rate above its older players;
-    then a verdict by the rule of doc/rl-review.md R6.4."""
+    then a verdict (`verdict`)."""
     finished = registry.generations.all(finishedOnly=True)
     gains = {g: (first, second) for g, first, second in exploitability(game, registry)}
     lastGains = gains.get(finished[-1].id, (None, None)) if finished else (None, None)
@@ -190,7 +190,7 @@ def _sideSummary(
 
 
 def verdict(finished: int, window: int, improving: list[bool], ahead: list[bool]) -> str:
-    """The rule of doc/rl-review.md R6.4: still learning while a main rises beyond
+    """The stop rule: still learning while a main rises beyond
     noise or a side's newest players rate above its older ones."""
     if finished <= window or not improving:
         return f"too early to tell (fewer than {window + 1} generations)"

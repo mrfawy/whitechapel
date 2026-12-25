@@ -1,6 +1,6 @@
 """Engine rules the phase tests don't pin down on their own (rulebook pages in
-brackets; doc/rl-review.md Appendix A), played through the whole engine with
-an entered setup so every position is known."""
+brackets), played through the whole engine with an entered setup so every
+position is known."""
 
 import pytest
 
@@ -65,7 +65,7 @@ def stayPut(game: Engine):
 
 
 @pytest.mark.parametrize("timeOfCrime", [1, 2, 3, 4, 5])
-def test_the_time_of_the_crime_gives_jack_15_to_19_moves(timeOfCrime):  # G5 [13]
+def test_the_time_of_the_crime_gives_jack_15_to_19_moves(timeOfCrime):  # [13]
     game = Engine(mode=ENTERED)
     act(game, setupFor(game, timeOfCrime=timeOfCrime))
     assert game.trackingFacade.movesLeft() == 14 + timeOfCrime

@@ -1,4 +1,4 @@
-"""One side learning against frozen opponents (train/single_agent_env.py, doc/rl-review.md R6.3)."""
+"""One side learning against frozen opponents (train/single_agent_env.py)."""
 
 import pickle
 
@@ -47,7 +47,7 @@ def test_learner_only_sees_its_own_turns(side):
 
 
 def test_fixed_seed_replays_the_same_game():
-    # the pipeline check (R6.1) needs every episode to be the same game
+    # the pipeline check needs every episode to be the same game
     env = learner(ToySide.runner, episode="short", fixedSeed=3)
     games = []
     for _ in range(3):

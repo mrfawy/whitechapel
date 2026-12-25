@@ -14,7 +14,7 @@ from thoth.telemetry.trace import Trace
 
 class Recorder(BaseWrapper):
     """A game's environment (a TurnBasedEnv) that records its games as they
-    pass, into `trace` (doc/telemetry.md): what a replay can't rebuild, and
+    pass, into `trace`: what a replay can't rebuild, and
     no more. At a reset the game's seed (`TurnBasedEnv.gameSeed()`), at every
     step the side to move and its action, and once the game is over the
     winner and each side's player, which `players` names when the game ends.

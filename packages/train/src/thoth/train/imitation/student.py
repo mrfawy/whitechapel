@@ -20,7 +20,7 @@ VALUE_WEIGHT = 0.5  # as in PPO's loss
 
 
 class Student:
-    """The network an imitation trains (doc/imitation-learning.md): a new
+    """The network an imitation trains: a new
     actor and critic of the task's shape, or the checkpoint's it starts from,
     and their optimizer, kept across DAgger's rounds so each round continues
     from the last."""
@@ -38,7 +38,7 @@ class Student:
         """One pass over the recording: the actor learns the teacher's labels on
         every decision, the critic the returns of the decisions it is judged on
         (Demonstrations.judged), and an actor with auxiliary heads also learns
-        their targets from the recording's truth (doc/auxiliary-heads.md): its
+        their targets from the recording's truth: its
         loss is added, weighted, to the move loss. Returns the mean losses."""
         self.actor.train()
         self.critic.train()

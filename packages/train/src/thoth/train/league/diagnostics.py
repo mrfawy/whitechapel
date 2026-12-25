@@ -1,7 +1,7 @@
-"""Every finished training run of a league, diagnosed (doc/diagnostics.md):
+"""Every finished training run of a league, diagnosed:
 what its own record says early against late (TrainingCurves), and what the
 probes `moved`, `critic`, `rewards` and `kinds` answer on its last
-evaluation's trace (doc/telemetry.md, "Probes"). `make league-diagnostics`
+evaluation's trace. `make league-diagnostics`
 writes the table to report/runs.txt; each probe's result is kept beside the
 trace (traces/probes/<probe>/eval-<decisions>.json in the run's folder), so a
 run is probed once, and a league can be diagnosed while it runs."""
@@ -69,8 +69,7 @@ LEGEND = """each training run: its own evaluations (its first -> its last, by it
 and training returns (first quarter of its updates -> last, from TensorBoard), and the probes on its last
 evaluation's games (its trace): how far its network moved from its start (the share of its positions where its
 likeliest move changed, and the KL from its start network), its entropy there, how much of its returns its critic
-explains, the outcome and shaping parts of its rewards per game, and its decisions of each kind per game (how to
-read it: doc/diagnostics.md)
+explains, the outcome and shaping parts of its rewards per game, and its decisions of each kind per game
 """
 
 

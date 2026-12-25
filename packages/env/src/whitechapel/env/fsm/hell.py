@@ -31,7 +31,7 @@ class Hell(NightPhase):
     """A night's setup: the tokens, the Time of the Crime, the murder(s) and the
     officers' crossings (rulebook pp. 10-12, 21).
 
-    For training it's drawn at random from the game's own generator (G5, G7),
+    For training it's drawn at random from the game's own generator (rulebook pp. 6, 10-11, 13-14, 18),
     Jack's hideout included on night 1. With an entered setup
     (`GameMode.setupEntered`, a physical board mirrored) the state waits for a
     `NightSetup` command, checked against the same rules (`setupErrors`). Both
@@ -83,7 +83,7 @@ class Hell(NightPhase):
     def policeCrossings(self) -> list[PoliceLocation]:
         """Where officers may start: the yellow crossings on night 1; later, the five
         positions from the end of the previous night plus yellow crossings not
-        occupied then, at most two of them (rulebook p. 11, G7)."""
+        occupied then, at most two of them (rulebook p. 11)."""
         yellow, prior = self.graphFacade.yellowCrossings(), self.priorPolice()
         if not prior:
             return yellow
@@ -93,7 +93,7 @@ class Hell(NightPhase):
         """The crossings the next officer may start on, given the officers placed
         so far: an allowed crossing nobody stands on, and once
         NEW_CROSSINGS_PER_NIGHT of them are off last night's crossings, only
-        those (rulebook p. 11, G7)."""
+        those (rulebook p. 11)."""
         allowed = [c for c in self.policeCrossings() if c not in placed]
         prior = self.priorPolice()
         if prior and self._newCrossings(placed) >= NEW_CROSSINGS_PER_NIGHT:
@@ -169,7 +169,7 @@ class Hell(NightPhase):
         Time of the Crime, the murders, then the officers, in that order, so a
         seeded game always draws the same."""
         hideout = self.rng.choice(self.hideouts()) if self.needsHideout() else None
-        # Time of the Crime (G5): I to V with the configured weights
+        # Time of the Crime (rulebook pp. 6, 13-14, 18): I to V with the configured weights
         timeOfCrime = self.rng.choices(TIMES_OF_CRIME, weights=self.night.timeOfCrimeWeights)[0]
         spots = self.murderSpots()
         murders = (

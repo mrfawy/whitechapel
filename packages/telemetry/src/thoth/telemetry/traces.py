@@ -1,5 +1,5 @@
-"""The `traces` command: what traces hold, read only (doc/telemetry.md,
-"Seeing what a trace holds"). It reads the trace files alone: it never writes
+"""The `traces` command: what traces hold, read only. It reads
+the trace files alone: it never writes
 and never loads a game, so it lists any game's traces."""
 
 import argparse
@@ -10,7 +10,7 @@ from thoth.telemetry.trace_files import readTrace, traceAt
 from thoth.telemetry.trace_listing import folderListing, gameListing, traceListing
 
 DESCRIPTION = """\
-What traces hold. A trace is played games (doc/telemetry.md), kept minimal:
+What traces hold. A trace is played games, kept minimal:
 each game's seed, episode, players and winner, and every decision's side and
 action, so that any game can be played again exactly. It is two Parquet
 files, <trace>.games.parquet and <trace>.decisions.parquet: a run's

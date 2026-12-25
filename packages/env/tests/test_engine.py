@@ -1,4 +1,4 @@
-"""Whole games through the engine (env/engine.py) and its FSM, seeded so they are reproducible (doc/rl-review.md S8)."""
+"""Whole games through the engine (env/engine.py) and its FSM, seeded so they are reproducible."""
 
 import random
 
@@ -15,7 +15,7 @@ from whitechapel.env.testing.actors import activeActor
 
 
 def play(game: Engine, jackPolicy):
-    """Police stay put (always legal, G1) and only search, so Jack is never arrested.
+    """Police stay put (always legal, rulebook p. 16) and only search, so Jack is never arrested.
 
     Returns the number of moves Jack made in each night.
     """
@@ -65,7 +65,7 @@ def test_jack_runs_out_of_moves():
     movesAllowed = trackingFacade.movesLeft()  # 15 when killing at I
     moves = play(game, avoidHideout)
     assert game.end() is GameEnd.jackStuck and isinstance(game.fsm.currentState, GameEndState)
-    assert moves == {0: movesAllowed}  # exactly the moves the track allows (G5)
+    assert moves == {0: movesAllowed}  # exactly the moves the track allows (rulebook pp. 6, 13-14, 18)
     assert 15 <= movesAllowed <= 19
 
 

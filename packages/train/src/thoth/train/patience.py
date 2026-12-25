@@ -12,7 +12,7 @@ class Patience:
     stop). A fixed reference, not the highest rate seen, so slow, steady
     progress adds up against it instead of being stopped (40%, 44%, 48% gains
     at 48%), and a lucky high evaluation raises no bar. It stops on no
-    progress, never on success (doc/selectors.md)."""
+    progress, never on success."""
 
     def __init__(self, evaluations: int):
         self.evaluations = evaluations

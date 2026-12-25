@@ -1,4 +1,4 @@
-"""The warm-up (train/curriculum/, doc/rl-review.md R6.6): per side, an imitate
+"""The warm-up (train/curriculum/): per side, an imitate
 run whose new network copies the side's teacher, from its games against the
 other side's pool."""
 

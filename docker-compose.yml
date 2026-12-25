@@ -1,6 +1,6 @@
 # The game: docker compose up (server, client).
 # Training on this machine: make docker-run ARGS=league (its settings: packages/train/config/league.toml)
-# (CPU torch; for a GPU machine build the image with make docker-train TORCH=gpu, doc/training-manual.md section 10)
+# (CPU torch; for a GPU machine build the image with make docker-train TORCH=gpu)
 
 services:
   server:

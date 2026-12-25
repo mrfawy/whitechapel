@@ -1,4 +1,4 @@
-"""How a run's evaluation is named, in its traces and its checkpoints (doc/telemetry.md): the
+"""How a run's evaluation is named, in its traces and its checkpoints: the
 evaluation after <decisions> decisions is the trace eval-<decisions>, and the network it played
 evaluations/<decisions>.pt in the run's folder, which the trace names as its learner's player. The
 trainer writes them by these names (train/run_outputs.py), and a trace's learner is told by them

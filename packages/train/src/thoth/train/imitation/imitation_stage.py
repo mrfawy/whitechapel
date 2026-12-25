@@ -5,7 +5,7 @@ from thoth.train.imports import playerName
 
 @dataclass(frozen=True)
 class ImitationStage:
-    """What an imitate run copies, and how much (doc/imitation-learning.md), as
+    """What an imitate run copies, and how much, as
     AlphaStar's agents start from a network trained on human games: a new
     network learns the `teacher`'s moves (a scripted policy or a network)
     against `opponents` (the run's training opponents, in turn), and its critic

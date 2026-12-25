@@ -9,7 +9,7 @@ shape keys are the actor's, and the critic's too unless "criticNet" holds the
 critic's own, in the same keys:
     "criticNet": {"net": "mlp", "hidden": 32}
 `meta` records the run (name, config, rate) for later reference. A graph actor
-with auxiliary heads (doc/auxiliary-heads.md) has "auxiliary": True too, and
+with auxiliary heads has "auxiliary": True too, and
 its heads' weights in "actor".
 
 A checkpoint's weights load into a network of its shape exactly, with one

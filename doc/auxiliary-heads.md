@@ -4,7 +4,7 @@ A side's network can have extra heads, used only in training, that predict hidde
 
 ## Why
 
-The police stopped improving after their first generation, and the run diagnostics point at the learning signal ([When a side stops learning](stalled-learning.md)):
+The police stopped improving after their first generation, and the run diagnostics point at the learning signal:
 - **Each game teaches little.** Even a critic that knows where Jack is explains about 10% of how a game ends; the network's own explains 2%. When PPO judges a move, most of what it sees is luck.
 - **They can't climb a fixed hill.** A main exploiter, training against one fixed Jack, ends no better than its start, though other police players beat that Jack more often.
 - **They play like the heuristic bot,** which reads the same belief: the networks extract nothing from their inputs beyond it.

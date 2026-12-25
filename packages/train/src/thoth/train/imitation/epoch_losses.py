@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 class EpochLosses:
     """One epoch of an imitation (imitation/student.py): the mean move and value
     losses, and, for a student with auxiliary heads, how sure each head is of
-    its truth, as "one of N" (doc/auxiliary-heads.md), by the target's name."""
+    its truth, as "one of N", by the target's name."""
 
     move: float
     value: float

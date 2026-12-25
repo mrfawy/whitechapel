@@ -1,4 +1,4 @@
-"""Pluggable rewards (doc/rl-review.md R5, B2).
+"""Pluggable rewards.
 outcome:  zero-sum, +1 for the winner and -1 for the loser, at game end (the env).
 shaping:  potential-based, F = phi(next decision) - phi(this decision), which
           speeds up learning without changing which strategy is best. At the end

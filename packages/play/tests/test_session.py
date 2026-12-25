@@ -1,4 +1,4 @@
-"""Play sessions (doc/rl-review.md R12): watch, assist the police, assist Jack."""
+"""Play sessions: watch, assist the police, assist Jack."""
 
 import hashlib
 import logging

@@ -1,4 +1,4 @@
-"""The opponents a league learner trains against, as weights by player id (doc/rl-review.md R6.3)."""
+"""The opponents a league learner trains against, as weights by player id."""
 
 from thoth.train.league.league_config import LeagueConfig
 

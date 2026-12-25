@@ -1,4 +1,4 @@
-"""A training run's curves (train/diagnostics/training_curves.py, doc/diagnostics.md):
+"""A training run's curves (train/diagnostics/training_curves.py):
 TensorBoard's training-time signals early against late, and its first and last
 evaluation from its own record."""
 

@@ -1,4 +1,4 @@
-"""A warm-up copy's verdict (doc/training-manual.md, section 4): it passes once
+"""A warm-up copy's verdict: it passes once
 it wins PASS_SHARE of what its teacher wins on the same evaluation games."""
 
 from thoth.train.train_result import TrainResult

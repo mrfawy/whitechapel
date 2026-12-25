@@ -1,4 +1,4 @@
-"""The framework knows no game (doc/guidelines.md, Layout): no module of its
+"""The framework knows no game: no module of its
 packages imports a game's, and none of them depends on a game's distribution.
 A game reaches the framework only by registering into its entry-point groups."""
 

@@ -1,6 +1,6 @@
 """One training run: one side's network changed by an objective, evaluated
-against frozen opponents, and saved. The run every selector is made of
-(doc/selectors.md): the league's runs (doc/rl-review.md R6.1) and its warm-up,
+against frozen opponents, and saved. The run every selector is made of:
+the league's runs and its warm-up,
 a selection's trials and warm-ups all hand the trainer the same
 run definition (TrainConfig), filled with different values. By
 hand: `make train` runs the one packages/train/config/train.toml describes (its
@@ -20,7 +20,7 @@ left out, a new network of its `[<side>.actor]` and `[<side>.critic]` shape),
 `[<side>.rewards]` (the side's own: Whitechapel's shaper and gamma),
 `[<side>.ppo]` (PPO's settings, the budget, eval-every and patience),
 `[<side>.imitate]` (teacher, max-rounds) and `[<side>.auxiliary]` (the
-auxiliary step, for an actor with auxiliary heads; doc/auxiliary-heads.md). The
+auxiliary step, for an actor with auxiliary heads). The
 run uses the table of its side; the other side's is read and checked, unused.
 
 Whatever the objective, an evaluation plays the run's evaluation games as
@@ -48,7 +48,7 @@ Each run has a name, e.g. jack-vs-heuristic-gnn3-night-<time> (after
                                  PPO run evaluations/<decisions>.pt (each evaluation's
                                  network) and, with --telemetry (on unless
                                  --no-telemetry), traces/eval-<decisions>.games.parquet
-                                 and .decisions.parquet (its games: doc/telemetry.md)
+                                 and .decisions.parquet (its games)
 The console gets one line per evaluation. Watch a checkpoint play: jack (or police) in packages/ui/config/play.toml.
 """
 

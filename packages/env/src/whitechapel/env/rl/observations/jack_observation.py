@@ -31,7 +31,7 @@ JACK_GLOBALS = [f"night_{n}" for n in range(len(NIGHTS))] + [
 
 
 class JackObservation:
-    """What Jack observes: only what a Jack player sees (B8)."""
+    """What Jack observes: only what a Jack player sees."""
 
     def __init__(self, board: BoardFeatures):
         self.board = board

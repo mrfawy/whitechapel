@@ -42,7 +42,7 @@ POLICE_GLOBALS = (
     + [f"active_officer_{i + 1}" for i in range(len(OFFICERS))]
     + [f"jack_last_move_{k.value}" for k in MoveKind]
 )
-# the police critic's hidden truth, one value per spot (R5): never the actor's input
+# the police critic's hidden truth, one value per spot: never the actor's input
 PRIVILEGED_FIELDS = [
     "jack_location",
     "hideout",
@@ -53,7 +53,7 @@ PRIVILEGED_FIELDS = [
 
 class PoliceObservation:
     """What the police observe: the public information and their belief, and,
-    apart under PRIVILEGED, the hidden truth for their critic only (R5)."""
+    apart under PRIVILEGED, the hidden truth for their critic only."""
 
     def __init__(self, board: BoardFeatures):
         self.board = board
@@ -97,7 +97,7 @@ class PoliceObservation:
                     _lastMove(trackingFacade),
                 ]
             ),
-            # hidden truth, for the police critic only (R5); never the actor's input
+            # hidden truth, for the police critic only; never the actor's input
             PRIVILEGED: self._privileged(trackingFacade),
         }
 

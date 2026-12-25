@@ -6,7 +6,7 @@ from thoth.core.option import option
 
 @dataclass(frozen=True)
 class AuxiliaryConfig:
-    """The auxiliary step's settings (doc/auxiliary-heads.md): after each PPO
+    """The auxiliary step's settings: after each PPO
     update of a learner whose actor has auxiliary heads, `passes` passes over
     the same decisions, in PPO's minibatches, each step on `weight` times the
     heads' loss plus `cloneWeight` times the KL from the policy before the step

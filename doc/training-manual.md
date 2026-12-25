@@ -1,6 +1,6 @@
 # Training manual
 
-How to run the training: set up a league, start it on the training machine, follow its progress, and take its result. It's written for someone who takes over the training. Why the training works this way (the networks, the league's roles, how progress is judged) is in [`rl-review.md`](rl-review.md); this manual points to its sections where they help.
+How to run the training: set up a league, start it on the training machine, follow its progress, and take its result. It's written for someone who takes over the training. Why the training works this way (the networks, the league's roles, how progress is judged) is in the [learning design](learning-design.md); this manual points to its sections where they help.
 
 Every command here runs from the repository's root: `make <task>`. `make help` lists them all.
 
@@ -28,14 +28,14 @@ warm-up  ──►  league  ──►  deployment picks
 
 | Word | What it is | Where it lives (under `training/`) |
 |---|---|---|
-| **warm-up** (also *curriculum*) | each side's first network, made by copying its teacher's moves (rl-review section 5) | `curricula/<name>/jack.pt`, `police.pt`, and a verdict per side (`jack.txt`, `police.txt`) |
-| **league** | self-play: each side's networks train against the other side's whole population, one *generation* after another (rl-review section 6) | `leagues/<name>/` |
+| **warm-up** (also *curriculum*) | each side's first network, made by copying its teacher's moves (learning design, section 4) | `curricula/<name>/jack.pt`, `police.pt`, and a verdict per side (`jack.txt`, `police.txt`) |
+| **league** | self-play: each side's networks train against the other side's whole population, one *generation* after another (learning design, section 5) | `leagues/<name>/` |
 | **generation** | one round of the league: per side a main and two exploiters each train one run, then everyone plays the new players | rows in `leagues/<name>/league.sqlite` |
 | **main** | the network each side would deploy; the exploiters look for its weaknesses | `leagues/<name>/runs/<run>/last.pt` |
 | **teacher** | what a side's new network copies in the warm-up: a scripted policy by name, or a checkpoint (usually an earlier league's pick) | named in the config's `[jack]`, `[police]` tables |
 | **pool** | a side's fixed pool: scripted policies and checkpoints in the population from the league's start, never pruned; the yardstick the other side is measured against | the config's tables; checkpoints copied to `leagues/<name>/imports/` |
 | **benchmark** | what a side is measured against and never plays: the upper line of its bounds plot (the police: the cheater, which knows where Jack is) | the config's tables |
-| **deployment pick** | per side, the main hardest to beat by anything the league produced (rl-review section 8) | `leagues/<name>/deploy/` |
+| **deployment pick** | per side, the main hardest to beat by anything the league produced (learning design, section 7) | `leagues/<name>/deploy/` |
 
 A league is one folder: everything it uses and makes is in `leagues/<name>/`, so it can be copied, archived or deleted as a whole.
 
@@ -89,7 +89,7 @@ buffer = 8192               # at least collect-steps
 gae-lambda = 0.99
 
 [police.actor]              # the warm-up's new police network: the network that plays
-net = "gnn"                 # gnn, gat or mlp (rl-review section 3)
+net = "gnn"                 # gnn, gat or mlp (learning design, section 2)
 layers = 2                  # message-passing layers
 hidden = 128                # width
 head-width = 128            # the heads' width (left out: the small heads)
@@ -121,7 +121,7 @@ head-width = 128            # the heads' width (left out: the small heads)
 | `[jack]`, `[police]`: `main-budget` | 150,000 | decisions per main's training run, each side its own |
 | `[jack]`, `[police]`: `exploiter-budget` | 50,000 | decisions per exploiter's training run, each side its own |
 | `[rewards]`: `outcome`, `night-outcome` | 1, 0.25 | the whole game's rewards, in every run |
-| `[jack.rewards]`, `[police.rewards]`: `shaper`, `gamma` | Jack's `home` and 0.99, the police's `pursuit` and 1 | each side's reward shaper (rl-review section 4) and discount, in its runs and its warm-up |
+| `[jack.rewards]`, `[police.rewards]`: `shaper`, `gamma` | Jack's `home` and 0.99, the police's `pursuit` and 1 | each side's reward shaper (learning design, section 3) and discount, in its runs and its warm-up |
 | `[jack.ppo]`, `[police.ppo]` | PPO's defaults | each side's PPO settings in its runs: `learning-rate` (3e-4), `gae-lambda` (0.95), `collect-steps` (2048) and `buffer` (4096, at least `collect-steps`), `clip`, `entropy`, ... (`make league ARGS=--help` lists them) |
 | `[jack.auxiliary]`, `[police.auxiliary]` | the step's defaults | each side's auxiliary step, for an actor with auxiliary heads: `passes` (2) over each update's decisions in PPO's minibatches, its own Adam's `learning-rate` (3e-4), the targets' `weight` (1.0) and the guard's `clone-weight` (1.0), which keeps the policy where PPO left it. Its measures are in TensorBoard as `update/auxiliary/<target>/loss`, `.../one_of_n` and `update/auxiliary/kl` |
 
@@ -133,9 +133,9 @@ head-width = 128            # the heads' width (left out: the small heads)
 
 **Each side's PPO settings:** the two sides' games can need different ones. A police game is about 290 decisions with one outcome at its end, a Jack game about 33, so 2048 decisions an update are about 62 Jack games but only 7 police games: a side with long games wants more decisions an update (`collect-steps`, and `buffer` with it) and a `gae-lambda` nearer 1, so the outcome reaches its early decisions.
 
-**Each side's budgets:** both sides get the same by default, and a league run trains its role's budget unless its side's `[<side>.ppo] patience` stops it first: after that many evaluations in a row (every `eval-every` decisions) without a gain beyond noise ([Selectors](selectors.md#how-a-run-trains-and-ends)); the league keeps the run's last network either way (rl-review "Why whole budgets" says why stopping on no progress differs from stopping on success). A side whose task is harder can get more. A budget of 0 freezes a side: `[jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
+**Each side's budgets:** both sides get the same by default, and a league run trains its role's budget unless its side's `[<side>.ppo] patience` stops it first: after that many evaluations in a row (every `eval-every` decisions) without a gain beyond noise ([Selectors](selectors.md#how-a-run-trains-and-ends)); the league keeps the run's last network either way (the learning design, section 5, says why stopping on no progress differs from stopping on success). A side whose task is harder can get more. A budget of 0 freezes a side: `[jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
 
-The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless a selection calls for a change (rl-review sections 6 and 7).
+The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless a selection calls for a change (learning design, sections 5 and 6).
 
 **On `srv`, fit the runs to its 15 GB** with `parallel-runs` (runs at a time) and `envs` (each run's workers, about 0.5 GB each, plus `train-eval-workers`, left out as many again, while it plays its evaluation games). Two 64-wide learners (`gnn2x64h64`) with 3 workers each peak at 12 GB; one 128-wide police learner (`gnn2x128h128`) with 6 workers peaks at 10.9 GB, so a 128-wide league trains one run at a time with 5. A 256-wide police learner alone takes up to 6.4 GB. srv runs one league or selection at a time.
 
@@ -144,7 +144,7 @@ The other keys (shares of opponents, pruning, evaluation games) are the league's
 ## 4. How each side starts
 
 Every learner of a side starts from the side's **base network**, and every reset returns to it. Each side gets its base network one of two ways, chosen per side in its table:
-- **a warm-up:** an imitate run, whose new network copies the side's `[<side>.imitate] teacher` (rl-review section 5); the league's `curriculum` names the warm-up, and makes it first if it isn't made;
+- **a warm-up:** an imitate run, whose new network copies the side's `[<side>.imitate] teacher` (learning design, section 4); the league's `curriculum` names the warm-up, and makes it first if it isn't made;
 - **an import:** `base` names an earlier league's pick, taken as it is, its shape included; the side has no warm-up.
 
 Separately, any player can join a side's **`pool`**: in the population from the league's start, never pruned, the other side's first opponents and the yardstick its mains are measured against. A side's own pick usually goes in both its pool and its teacher or base. And a side's **`benchmark`** is measured against, never played.
@@ -281,7 +281,7 @@ The verdict is **too early to tell** (fewer than 4 generations), **still learnin
 | `jack_nash_mix.png`, `police_nash_mix.png` | do newer players beat older ones (a diagonal is healthy)? |
 | `payoff.png` | Jack's win rate for every pair: where the counters and cycles are |
 
-How to read each plot, and the table of what they mean together, is rl-review section 7, "The league: is there still something to learn?".
+How to read each plot, and the table of what they mean together, is in the learning design, section 6, ["The league: is there still something to learn?"](learning-design.md#the-league-is-there-still-something-to-learn).
 
 **The runs' diagnoses:** `make league-diagnostics` (`ARGS="--name fast4"` for another league than the file's; for srv's league, after `make remote-pull`) writes `report/runs.txt`: for every finished training run, its first and last evaluation (from its own record), its entropy, critic loss and training returns early against late (from TensorBoard), and the probes `moved`, `critic`, `rewards` and `kinds` on its last evaluation's traced games: how far it moved its policy from its start (the share of its positions where its likeliest move changed, and the KL), how much of its returns its critic explains, the outcome and shaping parts of its rewards, its decisions of each kind per game. Each probe's result is kept beside the run's trace, so a run is probed once and the command can be run on a league that's running. How each number is made and what it points to is [Reading a league](diagnostics.md).
 
@@ -294,7 +294,7 @@ How to read each plot, and the table of what they mean together, is rl-review se
 [g7 jack main]       0 decisions  win rate 31%
 [g7 jack main] 150,000 decisions  win rate 45%
 ```
-That difference is the run's **gain**. Two 100-game evaluations differ by up to about ±14 points by chance, so look at gains over several runs: steadily above that, the runs learn; around 0, they're too short; losses run after run, training undoes something (rl-review section 7, "A run: did its training help?").
+That difference is the run's **gain**. Two 100-game evaluations differ by up to about ±14 points by chance, so look at gains over several runs: steadily above that, the runs learn; around 0, they're too short; losses run after run, training undoes something (learning design, section 6, ["A run: did its training help?"](learning-design.md#a-run-did-its-training-help)).
 
 **Any win rate** over n games is uncertain by about ±1/√n: ±20% over 20 games, ±10% over 100, ±5% over 400. Differences inside that band mean nothing.
 
@@ -303,7 +303,7 @@ That difference is the run's **gain**. Two 100-game evaluations differ by up to 
 1. **The picks:** `make remote-best` writes each side's deployment pick to the league's `deploy/` on the training machine and copies it here, into `training/leagues/<name>/deploy/`. The picks are valid at any time, so this works while the league runs.
 2. **Everything else** (all runs, warm-ups, logs; large): `make remote-pull`.
 3. **Watch the picks play:** `make play ARGS="--jack training/leagues/<name>/deploy/jack.pt --police training/leagues/<name>/deploy/police.pt"`, or set `jack` and `police` in `packages/ui/config/play.toml`. With `mode = "police"` or `"jack"`, the pick suggests moves at a physical board.
-4. **Compare leagues:** a run config with a budget of 0 evaluates one pick against others and trains nothing: `side = "jack"`, `[jack] start` one league's deploy pick, `eval-opponents` the other leagues' police picks (`"training/leagues/fast3/deploy/police.pt:1"`, ...), `eval-games`, and `[jack.ppo] budget = 0`; then `make train ARGS="--config <file>"`. Its log and TensorBoard give the win rate against each (`eval/<label>/win_rate`). Compare leagues trained on the same warm-up for the same number of generations (rl-review section 8).
+4. **Compare leagues:** a run config with a budget of 0 evaluates one pick against others and trains nothing: `side = "jack"`, `[jack] start` one league's deploy pick, `eval-opponents` the other leagues' police picks (`"training/leagues/fast3/deploy/police.pt:1"`, ...), `eval-games`, and `[jack.ppo] budget = 0`; then `make train ARGS="--config <file>"`. Its log and TensorBoard give the win rate against each (`eval/<label>/win_rate`). Compare leagues trained on the same warm-up for the same number of generations (learning design, section 7).
 
 ## 8. Selections: which setting to train with
 
@@ -319,7 +319,7 @@ Separate from leagues: a selection tries one setting of a run config at a few va
 - **Don't `make remote-push` while a league runs there.** Stop it, push, then `make remote-league`.
 - **One league or selection at a time on srv,** a league with `envs = 3`, a selection with `envs = 3` and `parallel = 1` (a 128-wide police learner with 6 workers peaks at 10.9 GB).
 - **Imports must exist on the machine that runs the league,** at the paths `league.toml` names (relative to the repository's root, where the commands run).
-- **A league can't start from random weights:** each side's base network is a warm-up's or an earlier league's (`base`); a network with random weights doesn't learn against the league's opponents (rl-review section 10).
+- **A league can't start from random weights:** each side's base network is a warm-up's or an earlier league's (`base`); a network with random weights doesn't learn against the league's opponents (learning design, section 9).
 - **Compare at equal experience:** two leagues are compared after the same warm-up and the same number of generations, not after the same time.
 
 ## 10. Training in Docker (a GPU machine)

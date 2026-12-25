@@ -1,4 +1,4 @@
-"""Run the self-play league (doc/rl-review.md R6.3), or look at it.
+"""Run the self-play league, or look at it.
 
 `make league` runs the league that packages/train/config/league.toml describes from
 start to end: first its warm-up (imitation, then training against the bots), if

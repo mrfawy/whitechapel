@@ -28,7 +28,7 @@ RUNS = "runs"  # the folder of a selection's runs' checkpoints
 
 
 class Selector(ABC):
-    """A run config with one setting varied over values (doc/selectors.md):
+    """A run config with one setting varied over values:
     one candidate per value, the shared run with that value set; each prepared
     the same way (a kind's preparation, none by default), then trained by one
     trial run of the trainer, `parallel` at a time; each judged against the

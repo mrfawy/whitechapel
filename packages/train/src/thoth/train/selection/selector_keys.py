@@ -7,8 +7,8 @@ FEWEST_VALUES = 2  # the baseline and one to measure against it
 
 @dataclass(frozen=True)
 class SelectorKeys:
-    """A selection's own keys, next to the run config every candidate shares
-    (doc/selectors.md, "The selector config"): the kind of selector, by the
+    """A selection's own keys, next to the run config every candidate shares:
+    the kind of selector, by the
     name it registers (selector_registry.py); the selection's `name` (its
     folder, and the start of its runs' labels); the `values` its kind's key
     takes, one candidate each, as text the kind parses (a table, in a config

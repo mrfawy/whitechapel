@@ -1,4 +1,4 @@
-"""A network that also learns what its side can't see (doc/auxiliary-heads.md):
+"""A network that also learns what its side can't see:
 the trainer finds it by its `auxiliaryLoss` and adds a training step for its
 heads, without knowing what they predict. Its heads' weights are under
 AUXILIARY_HEADS, so a checkpoint can tell them from the rest

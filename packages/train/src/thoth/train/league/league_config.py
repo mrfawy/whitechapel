@@ -10,7 +10,7 @@ from thoth.train.train_config import TrainConfig
 
 @dataclass
 class LeagueConfig:
-    """How a league runs (doc/rl-review.md R6.3). Its data lives in `folder`.
+    """How a league runs. Its data lives in `folder`.
     The fields made with `option` are the command line's options; the shares
     and thresholds are AlphaStar's, measured against the Nash mix where the
     game is lopsided."""
@@ -82,7 +82,7 @@ class LeagueConfig:
     # the league's own matches; its training runs trace their evaluations by TrainConfig's default
     telemetry: bool = option(
         default=TrainConfig.telemetry,
-        helpText="trace the league's games, its runs' evaluations and its matches (doc/telemetry.md)",
+        helpText="trace the league's games, its runs' evaluations and its matches",
     )
 
     def side(self, side: Side) -> LeagueSide:

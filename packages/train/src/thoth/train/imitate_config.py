@@ -6,7 +6,7 @@ from thoth.core.option import option
 
 @dataclass(frozen=True)
 class ImitateConfig:
-    """What an imitate run copies (doc/imitation-learning.md): its `teacher`, a
+    """What an imitate run copies: its `teacher`, a
     policy spec (a registered name, or a checkpoint .pt), in up to `maxRounds`
     rounds: 1 copies the teacher's own games; with more, each round after it is
     on the network's own games, which the teacher labels (DAgger). A cap: the

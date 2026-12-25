@@ -7,7 +7,7 @@ from torch import nn
 from thoth.agents.networks.network_registry import NETWORKS
 from thoth.core.graph_spec import GraphSpec
 
-DEFAULT_KIND = "gnn"  # a player's network unless its options name another (doc/rl-review.md R3)
+DEFAULT_KIND = "gnn"  # a player's network unless its options name another
 AUXILIARY = "auxiliary"  # the shape field of a kind that can have auxiliary heads (gnn/graph_shape.py)
 
 
@@ -53,7 +53,7 @@ class NetworkSpec:
         return cls(kind, shape(**values), critic)
 
     def withAuxiliary(self, *, auxiliary: bool) -> "NetworkSpec":
-        """This spec with the actor's auxiliary heads on or off (doc/auxiliary-heads.md),
+        """This spec with the actor's auxiliary heads on or off,
         the rest as it is: the one change a trained network takes, since the heads
         never play. A kind whose shape has no heads (mlp) has them off, and can't have them on."""
         if AUXILIARY in {f.name for f in fields(self.shape)}:

@@ -11,7 +11,7 @@ from thoth.telemetry.trace import Trace
 
 
 class ProbeContext(Protocol):
-    """What a probe may use (doc/telemetry.md, "Probes"): the trace, its game,
+    """What a probe may use: the trace, its game,
     each traced game played again, and the players it may ask about a
     position. A probe reaches networks only through `player`, so the
     framework and any game's probes need no torch: the `probe` command's

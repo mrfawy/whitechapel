@@ -1,5 +1,5 @@
 """The training runs' folders, all under training/ in the root (the working
-directory, agents/paths.py; doc/training-manual.md, section 1), and
+directory, agents/paths.py), and
 the league registry's file name.
 
 Read these as module attributes (`paths.TB_LOGS`), so a test can move them."""

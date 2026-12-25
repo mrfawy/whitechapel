@@ -1,4 +1,4 @@
-"""The ppo objective (doc/selectors.md): the learner (masked PPO, GNN by
+"""The ppo objective: the learner (masked PPO, GNN by
 default) plays its side against the run's training opponents, which stay
 frozen, collects, learns, and is evaluated against its eval opponents every
 `evalEvery` decisions of its budget (and once before it learns), until the
@@ -8,7 +8,7 @@ budget). The run drives Tianshou's epochs itself, an epoch the decisions
 between two evaluations, and is evaluated as every objective is
 (train/run_evaluator.py): one checkpoint per evaluation
 (evaluations/<decisions>.pt), best.pt (the best evaluation's) and, with its
-telemetry on, each evaluation's games traced (traces/, doc/telemetry.md);
+telemetry on, each evaluation's games traced (traces/);
 last.pt at the end."""
 
 import logging

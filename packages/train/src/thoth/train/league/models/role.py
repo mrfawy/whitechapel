@@ -2,7 +2,7 @@ from enum import Enum
 
 
 class Role(str, Enum):
-    """A trained network's job in the league (doc/rl-review.md R6.3, after
+    """A trained network's job in the league (after
     AlphaStar's league). The registry stores a role by its member name, so
     the names stay; the values are the labels the logs and standings show.
 

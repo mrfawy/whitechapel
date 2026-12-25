@@ -10,7 +10,7 @@ from thoth.train.imitate_config import ImitateConfig
 class WarmUpSide:
     """What the warm-up makes for a side: the new network's shape, what it
     copies (its `[<side>.imitate]` table: the teacher and the most rounds), the
-    settings of its auxiliary heads' loss (doc/auxiliary-heads.md), which count
+    settings of its auxiliary heads' loss, which count
     only when the shape turns the heads on, and the rewards its critic's returns
     follow (None: the game's)."""
 

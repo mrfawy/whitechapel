@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class GameRow:
-    """One played game of a trace (doc/telemetry.md, "What a trace holds"):
+    """One played game of a trace:
     only what a replay can't rebuild, in plain values.
 
     trace: the trace it belongs to (a run's evaluation: eval-<decisions>);

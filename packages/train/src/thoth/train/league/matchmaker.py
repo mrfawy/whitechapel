@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 
 
 class Matchmaker:
-    """A league's evaluation matches (doc/rl-review.md R6.3), each recorded as
+    """A league's evaluation matches, each recorded as
     soon as it's played, so an interrupted round plays only what's left: a match
     for every pair that hasn't met, more games where the equilibrium and the
     progress plots need them, the benchmarks', and a learner's probes. With

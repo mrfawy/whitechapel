@@ -1,5 +1,5 @@
 """Graph networks over a side's observation graph (core.graph_spec.GraphSpec,
-the game's: Whitechapel's is env/rl/graph.py; doc/rl-review.md R3), one class per file.
+the game's: Whitechapel's is env/rl/graph.py), one class per file.
 
 Nodes are the graph's node types in its order. Messages travel along each kind
 of link (`GraphSpec.relations`) with its own weights. `adjacency()` makes the
@@ -22,8 +22,7 @@ headLayers) shape the heads: width 0 keeps the small heads, a width gives each
 scorer and the value `headLayers` hidden layers of it.
 AuxiliaryGraphActor: a GraphActor with a head per auxiliary target the graph
 declares (AuxiliaryHead: per node, from its embedding and the target's prior),
-when its shape says `auxiliary`; trained on the truth, never played
-(doc/auxiliary-heads.md).
+when its shape says `auxiliary`; trained on the truth, never played.
 GraphCritic: pooled nodes + globals -> value; it also gets the `privileged`
 truth, where the side's observation has it, as extra features of the first
 node type; the actor never reads it.

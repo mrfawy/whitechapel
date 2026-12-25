@@ -18,4 +18,4 @@ class Night:
     priorPolice: tuple[PoliceLocation, ...] = ()  # where the officers ended last night
     priorMurders: tuple[JackLocation, ...] = ()  # every murder before tonight's
     mode: GameMode = GameMode.simulated  # how the game is driven
-    timeOfCrimeWeights: tuple[float, ...] = TIME_OF_CRIME_WEIGHTS  # the Time of the Crime's draw, I to V (G5)
+    timeOfCrimeWeights: tuple[float, ...] = TIME_OF_CRIME_WEIGHTS  # the Time of the Crime, I to V (rulebook p. 13)

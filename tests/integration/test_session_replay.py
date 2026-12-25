@@ -1,5 +1,5 @@
-"""Traced Whitechapel games watched again in a play session (the UI's replay,
-doc/telemetry.md "Replay in the UI"): recorded through the game's env, then
+"""Traced Whitechapel games watched again in a play session (the UI's replay):
+recorded through the game's env, then
 played by a session from the recorded seed with a RecordedPolicy in each
 seat. The session's engine must play the env's game: the same commands, the
 same winner. The golden games' seeds and bots, and a few more, whole games

@@ -1,4 +1,4 @@
-"""A training run's diagnosis (doc/diagnostics.md): its training curves
+"""A training run's diagnosis: its training curves
 (TensorBoard's training-time signals, and its own record of its
 evaluations) and the probes' answers on its last evaluation's trace.
 

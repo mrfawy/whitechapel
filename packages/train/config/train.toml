@@ -1,5 +1,5 @@
 # make train runs the training run this file describes: one side's network changed by an objective,
-# evaluated against frozen opponents (doc/selectors.md, doc/rl-review.md R6.1). A key left out takes
+# evaluated against frozen opponents. A key left out takes
 # its default; each key is a flag of the training command without its dashes, and a [table] prefixes
 # its keys (budget under [jack.ppo] is --jack-ppo-budget): make train ARGS=--help lists them all, with
 # the defaults.
@@ -11,7 +11,7 @@
 # evaluation plays, each eval opponent its exact share by weight, on seeds drawn from the run's seed),
 # episode (the evaluations' too), metric, envs, eval-workers (an evaluation's; left out: envs), seed
 # (left out: a fresh one), run-label (the start of the run's name), telemetry (trace every
-# evaluation's games: doc/telemetry.md; on unless false) and the whole game's rewards ([rewards]:
+# evaluation's games; on unless false) and the whole game's rewards ([rewards]:
 # outcome, night-outcome).
 #
 # Then a table per side, its keys without the side's name: [<side>] start (a checkpoint to start
@@ -19,7 +19,7 @@
 # layers, hidden, head-width, head-layers, auxiliary), [<side>.rewards] (shaper, gamma), [<side>.ppo]
 # (budget, eval-every, patience, and PPO's settings: learning-rate, gae-lambda, collect-steps, buffer,
 # ...), [<side>.imitate] (teacher, max-rounds) and [<side>.auxiliary] (passes, learning-rate, weight,
-# clone-weight; doc/auxiliary-heads.md). The other side's table is read and checked, unused.
+# clone-weight). The other side's table is read and checked, unused.
 
 game = "whitechapel"  # the game to train, by the name it registers (core/game_registry.py)
 side = "jack"

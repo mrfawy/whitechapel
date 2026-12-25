@@ -33,6 +33,8 @@ Commands read their settings from their package's `config/<command>.toml`, and `
 
 | Doc | What it answers |
 |---|---|
+| [Learning design](doc/learning-design.md) | why the training works as it does: the networks, how they learn, the warm-up, the league, how progress is judged, what gets deployed |
+| [Roadmap](doc/roadmap.md) | what comes next for the framework, and its long-term directions |
 | [Architecture](doc/architecture.md) | how the framework is assembled: packages, layers, a run end to end, plug-in points, outputs and telemetry |
 | [How-to](doc/howto.md) | short recipes: set up, play, train, select, run a league, read results, add a bot, shaper, selector, game or auxiliary head |
 | [Selectors](doc/selectors.md) | the selector pattern, the run config's keys, the selection kinds and their report |
@@ -44,7 +46,7 @@ Commands read their settings from their package's `config/<command>.toml`, and `
 | [Telemetry](doc/telemetry.md) | the design for game traces (what every played game records) and probes built over them |
 | [Guidelines](doc/guidelines.md) | how code here is written: layout, naming, limits, tests, lint |
 
-Letters from Whitechapel's own: [its README](packages/env/README.md) (the game, its packages, the story behind the project), [the learning design](doc/rl-review.md) (why its training works as it does, and where it stands: start at "Where we are"), [when a side stops learning](doc/stalled-learning.md) (the candidate causes, ranked, and what was measured).
+Letters from Whitechapel's own: [its README](packages/env/README.md) (the game, its packages, the story behind the project), [training its players](packages/env/doc/learning.md) (what each side sees and does, its rewards and bots, its clients, and where its training stands: start at "Where it stands"), [when a side stops learning](packages/env/doc/stalled-learning.md) (what was measured, the causes still open, what to try next), and [the rulebook](packages/env/doc/Letters_From_whitechapel_rulebook.pdf).
 
 ### Using the game or the trainer in another project
 The packages install on their own from this repository (uv's `git` sources with a `subdirectory`, e.g. `packages/env`); a package needs the workspace packages it depends on (`thoth-*`, `whitechapel-*`), from the same commit:

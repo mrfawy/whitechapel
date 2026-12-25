@@ -6,7 +6,7 @@ from typing import Any, Self
 
 @dataclass(frozen=True)
 class ProbeResult(ABC):
-    """What a probe answered about one trace (doc/telemetry.md, "Probes"): the
+    """What a probe answered about one trace: the
     parent of every probe's result, which adds the fields its answer needs.
 
     probe: the probe's name (`PROBES`, which finds the class that reads the

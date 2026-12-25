@@ -2,7 +2,7 @@ from enum import Enum
 
 
 class GameMode(str, Enum):
-    """How a game is driven (doc/rl-review.md R12).
+    """How a game is driven.
 
     simulated: the training simulation, a random setup each night and a Jack
     the engine moves.

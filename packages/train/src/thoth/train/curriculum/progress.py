@@ -1,4 +1,4 @@
-"""How far the warm-ups on this machine have come (doc/rl-review.md R6.6): what
+"""How far the warm-ups on this machine have come: what
 `make league-status` shows while a league waits for its warm-up."""
 
 from pathlib import Path

@@ -5,7 +5,7 @@ PRIOR_FLOOR = 1e-6  # a prior of 0 counts as this: its log stays finite, and the
 
 
 class AuxiliaryHead(nn.Module):
-    """One auxiliary target's head (doc/auxiliary-heads.md): the node embeddings
+    """One auxiliary target's head: the node embeddings
     of its node type -> a log-distribution over those nodes, where the truth is.
 
     Each node's score is a linear function of its embedding, and with a prior

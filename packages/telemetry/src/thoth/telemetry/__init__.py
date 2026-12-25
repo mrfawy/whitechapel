@@ -1,9 +1,9 @@
-"""What played games leave behind (doc/telemetry.md): a trace, a row per game
+"""What played games leave behind: a trace, a row per game
 and per decision, only what a replay can't rebuild (a game's seed, players
 and winner; each decision's side and move), the same columns for every game;
 recorded by wrapping a game's environment, saved as two Parquet files, and
 replayed from each game's seed and moves; and the framework probes over
-traces are built on (doc/telemetry.md, "Probes"). It knows games only through
+traces are built on. It knows games only through
 core's protocols, and needs no torch and no trainer.
 
     game_row.py        GameRow: one game of a trace

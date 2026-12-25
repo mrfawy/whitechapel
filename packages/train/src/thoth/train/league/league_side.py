@@ -30,7 +30,7 @@ class LeagueSide:
     weights never change. Every learner of the side starts from its base network
     and every reset returns to it: the warm-up's, unless given here. `heads`
     turns the base network's auxiliary heads on or off (the side's actor table's
-    `auxiliary`; doc/auxiliary-heads.md), the one change a base takes; None: as
+    `auxiliary`), the one change a base takes; None: as
     the base has them."""
 
     roles: SideRoles = SideRoles()

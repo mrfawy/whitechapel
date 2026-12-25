@@ -1,5 +1,4 @@
-"""The [probes] section of a config, wherever probes are named
-(doc/telemetry.md, "Probes"):
+"""The [probes] section of a config, wherever probes are named:
 
     [probes]
     active = ["moved", "agreement"]  # the probes to run, by name

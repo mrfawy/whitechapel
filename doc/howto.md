@@ -161,18 +161,18 @@ A probe is one question over traced games ([telemetry](telemetry.md#probes)). Th
 
 2. Import its module in that side's `__init__.py`, which is how it registers.
 3. Add a test of what it does in `packages/env/tests/rl/test_policies.py`. That file already plays every registered bot through legal whole games.
-4. Name it anywhere a policy is taken: `opponent = "patrol"`, a league's `pool`, `make play`. A scripted policy reads only what its side may know, unless it is a benchmark ([rl-review](rl-review.md#9-the-scripted-bots-r62), section 9).
+4. Name it anywhere a policy is taken: `opponent = "patrol"`, a league's `pool`, `make play`. A scripted policy reads only what its side may know, unless it is a benchmark ([learning design](learning-design.md#8-scripted-policies), section 8).
 
 ## Add a shaper
 
 A shaper is one potential formula for one side's rewards (`packages/env/src/whitechapel/env/rl/shaping/`).
 
-1. **Measure it first:** how well it predicts a night's outcome on recorded games, and how much it moves a decision ([When a side stops learning](stalled-learning.md#measured-formation-potentials-for-the-police)).
+1. **Measure it first:** how well it predicts a night's outcome on recorded games, and how much it moves a decision ([learning design](learning-design.md#rewards), "Measuring a shaper before training it").
 2. **One class in its own file:** a `Shaper` subclass with `@SHAPERS.register(Side.police, "name")`. Give it `formula(game)`, built from the terms in `terms.py` (a new fact of the game becomes a new term there), and `scaleFactor()`, a constant with its reason beside it, sized to move about as much as an existing shaper. Import it in `shaping/__init__.py`.
 3. **A test:** `packages/env/tests/rl/test_shaping.py` checks that every registered shaper's potential is its scale times its formula.
 4. **A shaper selection:** put its name in `values` next to `none` and today's shaper, under a new selection `name`.
 
-Shaping only moves reward earlier: a night's shaping adds up to zero (`core/turn_based_env.py`), so it can't change which play is best. The design is in [rl-review](rl-review.md#4-how-a-network-learns-r1-r5-r61), section 4.
+Shaping only moves reward earlier: a night's shaping adds up to zero (`core/turn_based_env.py`), so it can't change which play is best. The design is in the [learning design](learning-design.md#3-how-a-network-learns), section 3.
 
 ## Add a selector kind
 

@@ -70,7 +70,7 @@ class TrainConfig:
     fixedSeed: int | None = option(default=None, helpText="a pipeline check: replay this one game every episode")
     telemetry: bool = option(
         default=True,
-        helpText="trace every evaluation's games: traces/eval-<decisions>.{games,decisions}.parquet (doc/telemetry.md)",
+        helpText="trace every evaluation's games: traces/eval-<decisions>.{games,decisions}.parquet",
     )
     rewards: RewardSettings | None = None  # None: the game's defaults
     network: NetworkSpec | None = None  # a new network of this spec (None: NetworkSpec's defaults) ...

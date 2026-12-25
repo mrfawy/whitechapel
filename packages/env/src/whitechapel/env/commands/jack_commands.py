@@ -38,12 +38,12 @@ class MoveJackCoach(JackMove):
 
 @dataclass
 class DeclareEscape(Command):
-    """Jack declares his escape: he just made a normal move onto his hideout (G6)."""
+    """Jack declares his escape: he just made a normal move onto his hideout (rulebook pp. 16, 18)."""
 
 
 @dataclass
 class SkipDeclare(Command):
-    """Jack stays silent on his hideout; his turn ends. Invisible to the police (G6)."""
+    """Jack stays silent on his hideout; his turn ends. Invisible to the police (rulebook pp. 16, 18)."""
 
 
 @dataclass

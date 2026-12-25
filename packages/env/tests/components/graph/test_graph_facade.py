@@ -49,7 +49,7 @@ def test_getPossibleNormalMoves_BlockedAll():
     assert len(res) == 0
 
 
-# from crossing n81, one police move reaches these (n81 itself: staying put, G1)
+# from crossing n81, one police move reaches these (n81 itself: staying put, rulebook p. 16)
 N81_MOVES = [
     "n81", "n74", "n70", "n72", "n64", "n61", "n58", "n60",
     "n65", "n56", "n77", "n79", "n78", "n76", "n73", "n67",

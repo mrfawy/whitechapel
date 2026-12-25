@@ -1,4 +1,4 @@
-"""Graph networks (agents/networks/gnn, over a game's GraphSpec; doc/rl-review.md R3), on the toy game."""
+"""Graph networks (agents/networks/gnn, over a game's GraphSpec), on the toy game."""
 
 from typing import cast
 
@@ -124,7 +124,7 @@ def test_sparse_links_compute_the_same_as_the_dense_matrices():
         assert torch.allclose(neighbourMean(sparse, h), torch.einsum("nm,bmh->bnh", A[r], h), atol=1e-5)
 
 
-# ---------- GATv2 attention (R3) ----------
+# ---------- GATv2 attention ----------
 
 
 def test_edge_lists_hold_exactly_the_links():

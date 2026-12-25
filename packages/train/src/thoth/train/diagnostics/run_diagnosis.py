@@ -7,7 +7,7 @@ from thoth.train.diagnostics.training_curves import TrainingCurves
 
 @dataclass(frozen=True)
 class RunDiagnosis:
-    """What a league's training run did (doc/diagnostics.md): its own record,
+    """What a league's training run did: its own record,
     early against late (TrainingCurves), and the probes' answers on its last
     evaluation's trace (`trace`, its base path; None when the run recorded no
     evaluation): how far its network moved from its start, how much of its

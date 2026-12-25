@@ -1,4 +1,4 @@
-"""Reward shaping (doc/rl-review.md R5): one Shaper class per formula, each made
+"""Reward shaping: one Shaper class per formula, each made
 of the terms (terms.py) and registered by side and name (shaper_registry.py).
 Importing this package registers them all: the env package names it in the
 "whitechapel.shapers" entry points."""

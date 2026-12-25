@@ -1,4 +1,4 @@
-"""The warm-up (doc/rl-review.md R6.6): per side, a new network copies the
+"""The warm-up: per side, a new network copies the
 side's teacher (a scripted policy, or an earlier league's best main) before the
 league, from the teacher's games against the other side's pool: an imitate
 run (train/curriculum/stages.py) whose last network is the league's base.

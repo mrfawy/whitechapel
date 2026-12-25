@@ -1,4 +1,4 @@
-"""The kinds of selector, by name (doc/selectors.md). A Selector subclass
+"""The kinds of selector, by name. A Selector subclass
 registers itself, and a selection's config names its kind (`selector = "shaper"`):
 
     @SELECTORS.register("shaper")

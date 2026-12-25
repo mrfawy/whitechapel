@@ -1,4 +1,4 @@
-"""The league's progress plots (doc/rl-review.md R6.4): matplotlib figures for
+"""The league's progress plots: matplotlib figures for
 TensorBoard and the league's report/ (every generation, and `make
 league-report`), after AlphaStar's league plots and PSRO's diagnostics. Each
 answers one question about whether the league still learns.

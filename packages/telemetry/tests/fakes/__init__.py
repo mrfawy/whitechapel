@@ -1,4 +1,4 @@
-"""The telemetry tests' own probes (doc/guidelines.md: a folder of helpers that re-exports them)."""
+"""The telemetry tests' own probes (a folder of helpers that re-exports them)."""
 
 from packages.telemetry.tests.fakes.decisions import Decisions
 from packages.telemetry.tests.fakes.decisions_options import DecisionsOptions

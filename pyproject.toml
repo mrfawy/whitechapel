@@ -1,4 +1,4 @@
-# The workspace: one package per job under packages/ (doc/guidelines.md, Layout),
+# The workspace: one package per job under packages/,
 # one lock, and the configuration every package shares (lint, tests, torch's build).
 # Development installs every package: uv sync --all-packages (make sync).
 [project]
@@ -16,7 +16,7 @@ gpu = ["torch>=2.2"]
 dev = [
     "pytest>=8",
 ]
-# code checks: make lint (doc/guidelines.md)
+# code checks: make lint
 lint = [
     "ruff>=0.17",
     "pyright>=1.1.400",
@@ -63,7 +63,7 @@ select = [
     "BLE",     # no blind `except Exception`
     "PLW0603", # no `global` statement
     "SLF001",  # no reading another object's private names: a facade answers instead
-    # a function's and a class's size (doc/guidelines.md, Readability; limits in
+    # a function's and a class's size (limits in
     # [tool.ruff.lint.pylint]); complexity is xenon's, in make lint
     "PLR0904", "PLR0911", "PLR0913", "PLR0914", "PLR0915", "PLR0916", "PLR1702",
 ]
@@ -71,7 +71,7 @@ select = [
 # and no other preview rule or behaviour comes with them
 preview = true
 explicit-preview-rules = true
-# The project's naming convention (doc/guidelines.md): camelCase functions, methods,
+# The project's naming convention: camelCase functions, methods,
 # variables and fields; PascalCase classes; snake_case files.
 ignore = [
     "N802", "N803", "N806", "N812", "N815", "N816",
@@ -89,7 +89,7 @@ extend-immutable-calls = [
 ]
 
 [tool.ruff.lint.pylint]
-# the limits of doc/guidelines.md (Readability), each stated here, where it is enforced
+# the size limits of the code guidelines, each stated here, where it is enforced
 max-args = 5            # PLR0913, self not counted
 max-returns = 6         # PLR0911
 max-statements = 30     # PLR0915
@@ -104,7 +104,6 @@ exclude = ["**/__pycache__", "**/node_modules", ".venv"]
 pythonVersion = "3.11"
 typeCheckingMode = "basic"
 # every rule at basic mode's own severity, none downgraded, and no inline ignores
-# (doc/guidelines.md, Lint configuration)
 
 # torch from PyTorch's own indexes: the CPU build, or the CUDA build for the GPU
 # image (the wheels bring their CUDA libraries; the host needs only the NVIDIA driver)

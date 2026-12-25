@@ -6,11 +6,11 @@
 # (each side's pick). A key left out takes its default. Each key is a flag of
 # the league command without its dashes, and a [table] prefixes its keys (net
 # under [jack.actor] is --jack-actor-net): make league ARGS=--help lists them
-# all, with the defaults. (doc/training-manual.md, section 3)
+# all, with the defaults.
 
 # fast5: both sides go on from fast4's picks, as they are, on the code with the reward fix (shaping
 # only moves reward earlier, never adds any: a side's games total their outcome and their nights), and
-# the police's network also learns where Jack is (doc/auxiliary-heads.md). fast4's police stopped
+# the police's network also learns where Jack is. fast4's police stopped
 # improving after their first generation: each game teaches little (a critic explains ~10% of how a
 # game ends at best), and their network extracts nothing from its inputs beyond the belief. Now an
 # auxiliary head on the police's actor predicts Jack's spot, on top of the belief, from the truth the
@@ -22,13 +22,13 @@ generations = 10  # then it stops
 parallel-runs = 1  # one run at a time: a 128-wide learner needs most of srv's 15 GB
 envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room for the league itself
 # games per evaluation of a training run (at its start, then every eval-every decisions of its side's
-# [<side>.ppo]): 400 tell a change of about 7 points from noise, where 100 needed 14 (doc/stalled-learning.md);
+# [<side>.ppo]): 400 tell a change of about 7 points from noise, where 100 needed 14;
 # played as matches, each eval opponent's split among train-eval-workers processes (left out: envs)
 train-eval = 400
 # telemetry (left out: on) traces the league's games: its runs' evaluations and its matches,
-# traces/matches-<generation> (doc/telemetry.md); make league-diagnostics probes each run's last evaluation
+# traces/matches-<generation>; make league-diagnostics probes each run's last evaluation
 # Each side's table, [jack] and [police]: its roles and its budgets, and its sub-tables, named as a
-# run config's side's (doc/selectors.md): [<side>.rewards], [<side>.ppo], [<side>.auxiliary],
+# run config's side's: [<side>.rewards], [<side>.ppo], [<side>.auxiliary],
 # [<side>.imitate] (the warm-up's), [<side>.actor] and [<side>.critic].
 #
 # The roles name policies: a registered scripted policy by name (evasive, heuristic, random, ...;
@@ -47,20 +47,21 @@ train-eval = 400
 #              is made; a made warm-up is kept.
 #   max-rounds the most rounds it copies the teacher in (1 unless set): the first from the
 #              teacher's own games, each after it from the new network's own games, which the
-#              teacher labels (DAgger, doc/imitation-learning.md), so it learns on its own positions
+#              teacher labels (DAgger), so it learns on its own positions
 #              too. A cap: the rounds stop sooner once one gains nothing beyond noise.
 # The budgets are decisions per training run: a main's (main-budget), and each exploiter's
 # (exploiter-budget). 0 trains nothing: the side's runs, evaluations and snapshots go on, its
 # weights never change. A league run trains its budget unless its side's [<side>.ppo] patience stops it
-# first, once it stops making progress (doc/rl-review.md, "Why whole budgets").
+# first, once it stops making progress (stopping on success instead, a hurdle passed, would end runs
+# still learning).
 # Each side's rewards are its [<side>.rewards] table (shaper, gamma; the game's defaults unless set),
 # and the whole game's the top-level [rewards] table (outcome, night-outcome).
 # Each side's PPO settings are its [<side>.ppo] table (learning-rate, gae-lambda, collect-steps,
 # buffer, ...; PPO's defaults unless set): a side with long games and one outcome at their end
-# wants more decisions an update and a gae-lambda nearer 1 (doc/training-manual.md, section 3).
+# wants more decisions an update and a gae-lambda nearer 1.
 # Each side's auxiliary step, for an actor with auxiliary heads (`auxiliary = true` in its actor
 # table), is its [<side>.auxiliary] table (passes, learning-rate, weight, clone-weight; the defaults
-# unless set; doc/auxiliary-heads.md).
+# unless set).
 #
 # Jack: fast4's pick, taken as it is. Its pool is the police mains' yardstick: the best Jacks there
 # are, fast1's, fast3's and fast4's picks, and the best Jack bot; the weaker bots (random,
@@ -90,21 +91,20 @@ eval-every = 50_000
 # is about 290 decisions with one outcome at its end, and a position tells little about how a game
 # ends (a critic explains ~10% at best). Measured in fast4's generations 2-5: each run changed the
 # police's likeliest move on ~45% of their positions and won no more, so an update was mostly noise
-# the policy followed (doc/stalled-learning.md); fast4's PPO settings, which answer that, stay:
+# the policy followed; fast4's PPO settings, which answer that, stay:
 # - collect-steps 32768: about 110 games an update, 4 times fast4's first 28, so an update averages
 #   four times the outcomes, and its noise halves;
 # - learning-rate 1e-4, a third of PPO's default: the policy moves less on each update's noise;
 # - gae-lambda 1: every decision is judged by its real return, the game's outcome included, and
 #   the critic learns from real returns, not from its own guesses. Measured in fast4: a police
 #   critic trained on its own guesses (0.99) explained none of the returns; one trained on the real
-#   returns explains about 10%, which is as much as a position tells (doc/stalled-learning.md);
+#   returns explains about 10%, which is as much as a position tells;
 # - clip and entropy as PPO's defaults: the police's entropy held (about 0.7), so nothing calls
 #   for more exploration.
 # Budgets, for enough of those larger updates: the main's 900k make about 27 (about 3,000 games;
 # ~19 hours at the ~13 decisions a second a police run trains on srv); an exploiter's 300k about 9.
 # The auxiliary step adds two passes of the actor over each update's decisions: its settings are the
-# [police.auxiliary] table's defaults (2 passes, learning-rate 3e-4, weight 1, clone-weight 1;
-# doc/auxiliary-heads.md).
+# [police.auxiliary] table's defaults (2 passes, learning-rate 3e-4, weight 1, clone-weight 1).
 [police]
 base = "training/leagues/fast4/deploy/police.pt"
 pool = [

@@ -16,7 +16,7 @@ from thoth.core.observation_keys import OBSERVATION, PRIVILEGED
 
 class AuxiliaryGraphActor(GraphActor):
     """A GraphActor with a head per auxiliary target its graph declares
-    (GraphSpec.auxiliary, doc/auxiliary-heads.md), on the node embeddings the
+    (GraphSpec.auxiliary), on the node embeddings the
     actor computes anyway, so learning the targets shapes what it plays from.
     It plays as a GraphActor does: only training asks for `auxiliaryLoss`, the
     one place the truth (the observation's privileged part) is read. The heads

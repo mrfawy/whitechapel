@@ -1,4 +1,4 @@
-"""The probes, by name (doc/telemetry.md, "Probes"). A Probe subclass
+"""The probes, by name. A Probe subclass
 registers itself, and the `probe` command or a config's [probes] section
 names it:
 

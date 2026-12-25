@@ -1,6 +1,6 @@
-"""The trained players: networks, their checkpoints, and a checkpoint as a policy
-(doc/rl-review.md R6.2). This is the torch half of the learning code; the game's
-environment and scripted policies (env/rl/) need none of it.
+"""The trained players: networks, their checkpoints, and a checkpoint as a policy.
+This is the torch half of the learning code; the game's environment and scripted
+policies (env/rl/) need none of it.
 
     agents/
       networks/          the actor and critic networks (NetworkSpec)

@@ -1,4 +1,4 @@
-"""The `probe` command (doc/telemetry.md, "Probes"): a probe run by hand on a
+"""The `probe` command: a probe run by hand on a
 trace, or on every trace below a folder, its results saved beside the traces
 (or a config's active probes, with --config)."""
 
@@ -16,8 +16,8 @@ from thoth.telemetry.result_files import writeResult
 from thoth.telemetry.trace_files import readTrace, traceAt
 
 DESCRIPTION = """\
-Probes over traces. A probe answers one question about traced games
-(doc/telemetry.md, "Probes"): it reads a trace (a run's evaluation games,
+Probes over traces. A probe answers one question about traced games:
+it reads a trace (a run's evaluation games,
 training/checkpoints/<run>/traces/eval-<decisions>; a league's matches; the
 games played on the board) and replays the positions
 it needs, asking the game or a player there; it never plays new games. Its

@@ -1,4 +1,4 @@
-"""The scripted policies of every game, by side and name (doc/rl-review.md R6.2).
+"""The scripted policies of every game, by side and name.
 
 A game's policy class registers itself, once per side it can play, and is then
 made by name: a config file or a flag names it, and `agents.makePolicy` makes

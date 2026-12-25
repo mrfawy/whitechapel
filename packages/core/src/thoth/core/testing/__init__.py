@@ -1,4 +1,4 @@
-"""Helpers for the tests of every package (doc/guidelines.md, Dependencies and tests).
+"""Helpers for the tests of every package.
 They fail a test with an AssertionError, as pytest reports a failed assert, so
 core needs no pytest.
 

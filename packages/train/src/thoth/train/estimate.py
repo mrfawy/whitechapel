@@ -2,7 +2,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-# "Beyond noise" is two standard errors (doc/rl-review.md, section 7): every
+# "Beyond noise" is two standard errors: every
 # margin, interval and "clearly above" in the trainer uses this one value.
 NOISE_Z = 2.0
 

@@ -17,7 +17,7 @@ class Registry:
     context manager: `with Registry(path) as registry:` closes it at the end.
 
     Every write is one transaction (one commit), so a crash leaves the file
-    consistent and the league resumes from it (doc/rl-review.md R6.3).
+    consistent and the league resumes from it.
     """
 
     def __init__(self, path: Path):

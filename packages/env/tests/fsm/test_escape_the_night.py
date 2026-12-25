@@ -43,11 +43,11 @@ def test_declaring_escape_starts_the_next_night_until_the_last(engine, events, g
         fsm.switchToState(escape(engine))
         assert trackingFacade.night() == night
         fsm.processCmd(MoveJackNormal(to=goal), JACK)
-        assert trackingFacade.night() == night  # the night only ends when Jack declares (G6)
+        assert trackingFacade.night() == night  # the night only ends when Jack declares (rulebook pp. 16, 18)
         fsm.processCmd(DeclareEscape(), JACK)
         if night < 3:
             assert trackingFacade.night() == night + 1
-            # night 3 (index 2) starts with the police: the double event (G4)
+            # night 3 (index 2) starts with the police: the double event (rulebook pp. 14, 19-21)
             expected = HuntingTheMonster if night + 1 == 2 else EscapeTheNight
             assert isinstance(fsm.currentState, expected)
         else:
@@ -62,7 +62,7 @@ def jackCutOff(engine) -> None:
     engine.placeOfficers(around)
 
 
-def test_legal_move_query_never_changes_the_game(engine, fsm):  # S1
+def test_legal_move_query_never_changes_the_game(engine, fsm):
     jackCutOff(engine)
     state = escape(engine)
     fsm.currentState = state  # inspect the state without entering it
@@ -71,7 +71,7 @@ def test_legal_move_query_never_changes_the_game(engine, fsm):  # S1
     assert fsm.currentState is state  # asking did not end the game
 
 
-def test_no_legal_move_at_turn_start_ends_the_game(engine, fsm):  # S1
+def test_no_legal_move_at_turn_start_ends_the_game(engine, fsm):
     jackCutOff(engine)
     fsm.switchToState(escape(engine))
     assert isinstance(fsm.currentState, GameEndState)

@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 
 
 class Curriculum:
-    """A side's warm-up (doc/rl-review.md R6.6): an imitate run (`config`,
+    """A side's warm-up: an imitate run (`config`,
     curriculum/stages.py) in `game`, whose network copies the side's teacher.
     Its folder, training/curricula/<name>/, holds the run (runs/<run>/) and its
     result (<side>.pt, the league's base network: the run's last network) with

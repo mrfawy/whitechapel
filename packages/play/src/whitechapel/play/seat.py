@@ -2,7 +2,7 @@ from enum import Enum
 
 
 class Seat(str, Enum):
-    """Who plays a side in a session (doc/rl-review.md R12).
+    """Who plays a side in a session.
 
     policy: a bot or a network, inside the tool.
     human: the person at the tool, with suggestions from a policy if one is set.

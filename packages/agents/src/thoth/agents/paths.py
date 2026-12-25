@@ -15,8 +15,8 @@ Read these as module attributes (`paths.ROOT`), so a test can move them."""
 from pathlib import Path
 
 ROOT = Path.cwd()
-TRAINING = ROOT / "training"  # what training and play produce (doc/training-manual.md, section 1)
-PLAY_TRACES = TRAINING / "play" / "traces"  # the games played or watched on the board (doc/telemetry.md)
+TRAINING = ROOT / "training"  # what training and play produce
+PLAY_TRACES = TRAINING / "play" / "traces"  # the games played or watched on the board
 
 
 def checkpointPath(spec: str | Path) -> Path:

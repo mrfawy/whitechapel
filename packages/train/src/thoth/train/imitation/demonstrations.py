@@ -11,7 +11,7 @@ from thoth.train.workers import inWorkers, oneThread
 
 
 class Demonstrations:
-    """Recorded decisions labelled by a teacher (doc/imitation-learning.md): per
+    """Recorded decisions labelled by a teacher: per
     decision, the observation the side saw (the action mask included; the
     privileged part too, for the critic), the teacher's label, the discounted
     return that followed in the game played, from the same rewards the learner

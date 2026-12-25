@@ -9,7 +9,7 @@ from thoth.train.auxiliary_training_stats import AuxiliaryTrainingStats
 
 
 class PPOWithAuxiliary(PPO):
-    """Tianshou's PPO for an actor with auxiliary heads (doc/auxiliary-heads.md):
+    """Tianshou's PPO for an actor with auxiliary heads:
     each update is PPO's own, unchanged, then the auxiliary step on the same
     decisions, in PPO's minibatch size. Its stats are PPO's with the step's
     measures."""

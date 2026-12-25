@@ -1,4 +1,4 @@
-"""Policies: whatever chooses a side's actions (doc/rl-review.md R6.2).
+"""Policies: whatever chooses a side's actions.
 
 Every scripted policy is a `ScriptedPolicy` (core/scripted_policy.py) reading a
 `GameView` (game_view.py): `side`, `act(env, rng) -> action` and `reads`.

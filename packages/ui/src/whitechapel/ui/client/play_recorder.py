@@ -21,7 +21,7 @@ GAME = 0  # a recorded game's number in its trace: one game per trace
 
 class PlayRecorder:
     """The games played or watched in the client, each written as a trace of
-    its own when it ends (doc/telemetry.md, the same minimal rows as a run's):
+    its own when it ends (the same minimal rows as a run's):
     the session's seed and episode, its players (each seat's policy spec, a
     checkpoint relative to the root, or "human" for a person's seat), each
     decision's side and action id (Session.decisions, TurnView's ids), and the

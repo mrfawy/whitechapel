@@ -1,4 +1,4 @@
-"""Each side's observation (doc/rl-review.md R2, B8, R5): per-node feature
+"""Each side's observation: per-node feature
 tables plus global features, all in [0, 1]. JackObservation holds only what a
 Jack player sees; PoliceObservation the public record and the belief, with the
 hidden truth apart for the police critic only. Both read the board's features

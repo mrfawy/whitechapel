@@ -102,7 +102,7 @@ A **selection** is a run config with one setting varied over values. It makes on
 
 ### 5. The league (`train/league/`)
 
-The long run: its own process with its own rules, built from trainer runs. A warm-up first (an imitate run per side, `train/curriculum/`). Then, each generation: every side's main, main exploiter and league exploiter train one PPO run each against mixes the league fills. Every new player plays every other (matches). The meta-game's Nash mixes are solved (`train/nash.py`), weak players are pruned, and each side's deployment pick is updated. Its state is an sqlite registry (SQLAlchemy ORM, `train/league/models/`). It takes its trainer, match player and policy maker through `LeagueWorkers`. The design is [rl-review](rl-review.md#6-phase-2-the-league-r63); operating one is the [training manual](training-manual.md).
+The long run: its own process with its own rules, built from trainer runs. A warm-up first (an imitate run per side, `train/curriculum/`). Then, each generation: every side's main, main exploiter and league exploiter train one PPO run each against mixes the league fills. Every new player plays every other (matches). The meta-game's Nash mixes are solved (`train/nash.py`), weak players are pruned, and each side's deployment pick is updated. Its state is an sqlite registry (SQLAlchemy ORM, `train/league/models/`). It takes its trainer, match player and policy maker through `LeagueWorkers`. The design is the [learning design](learning-design.md#5-phase-2-the-league), section 5; operating one is the [training manual](training-manual.md).
 
 ### 6. The research loop (parked)
 

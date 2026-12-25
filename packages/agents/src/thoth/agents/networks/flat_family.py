@@ -13,7 +13,7 @@ from thoth.core.graph_spec import GraphSpec
 
 @NETWORKS.register("mlp")
 class FlatFamily:
-    """The flat networks (doc/rl-review.md B6): MaskedActor and Critic. They read
+    """The flat networks: MaskedActor and Critic. They read
     the observation's parts in the game's graph order when it has one."""
 
     shape: ClassVar[type] = FlatShape

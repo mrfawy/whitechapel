@@ -1,4 +1,4 @@
-"""The auxiliary heads' training step (train/auxiliary_step.py, doc/auxiliary-heads.md)
+"""The auxiliary heads' training step (train/auxiliary_step.py)
 and the PPO that runs it (train/ppo.py), on the toy game: the chaser may learn
 where home is."""
 

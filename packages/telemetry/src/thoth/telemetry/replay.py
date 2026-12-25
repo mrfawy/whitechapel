@@ -1,6 +1,6 @@
 """A traced game played again: its environment reset with the game's seed and
 stepped with its recorded moves, so every position comes back exactly as it
-was played (doc/telemetry.md, "The requirement replay rests on"). It checks
+was played. It checks
 on the way that it is the same game: the trace is of this game at its version
 (`Game.version`), each move is the recorded side's and legal (the env refuses
 an illegal one), and the game ends where the trace does, won by its winner."""

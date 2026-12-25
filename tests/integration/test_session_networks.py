@@ -1,4 +1,4 @@
-"""Play sessions with a network seat (doc/rl-review.md R12): play's own
+"""Play sessions with a network seat: play's own
 tests use bots only, without agents."""
 
 from thoth.agents import makePolicy

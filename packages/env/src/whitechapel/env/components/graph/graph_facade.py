@@ -11,7 +11,7 @@ class GraphFacade:
     comes from the Board (board.py), which index-level code reads directly."""
 
     def __init__(self):
-        # the board never changes: one per process, shared by every game (doc/rl-review.md P1)
+        # the board never changes: one per process, shared by every game
         self._board = loadBoard()
 
     # ---------- the graphs themselves (the web client draws and searches them) ----------
@@ -94,7 +94,7 @@ class GraphFacade:
     def policeMoves(self, at: PoliceLocation, policeLocations: list[PoliceLocation]) -> list[PoliceLocation]:
         """An officer's moves (rulebook p. 16): up to two crossings along the
         streets, onto a crossing no other officer holds. Staying put is one of them:
-        the police graph joins every crossing to itself (board_loader, G1)."""
+        the police graph joins every crossing to itself (board_loader, rulebook p. 16)."""
         others = [loc for loc in policeLocations if loc != at]
         return [c for c in self.neighbouringCrossings(at) if c not in others]
 

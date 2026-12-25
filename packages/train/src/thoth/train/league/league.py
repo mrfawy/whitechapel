@@ -33,7 +33,7 @@ log = logging.getLogger(__name__)
 
 
 class League:
-    """The self-play league (doc/rl-review.md R6.3): a population, the meta-game
+    """The self-play league: a population, the meta-game
     over it (PSRO, Lanctot et al. 2017), and per side AlphaStar's three
     learners (Vinyals et al. 2019): a main, a main exploiter and a league
     exploiter, with the Nash mix in place of AlphaStar's PFSP.
@@ -375,8 +375,8 @@ class League:
     def _trainConfig(self, slot: LearnerSlot, start: str, against: str) -> TrainConfig:
         """A league run: PPO on whole games, the role's budget, evaluated and
         stopped by the side's schedule (eval-every, patience: a run that gains
-        nothing beyond noise stops early; rl-review "Why whole budgets" says
-        why stopping on no progress differs from stopping on success), from
+        nothing beyond noise stops early: stopping on success, a hurdle passed,
+        would end runs still learning), from
         `start`, with the side's rewards and settings."""
         c = self.config
         seed = c.seed + 6 * slot.generation + 2 * list(Role).index(slot.role) + self._sideIndex(slot.side)

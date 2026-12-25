@@ -4,12 +4,12 @@ The board game as a THOTH plug-in: Jack against the police, its rules, its playe
 
 | Package | What it is |
 |---|---|
-| `packages/env` (`whitechapel.env`, this one) | the rules engine (a state machine that follows the rulebook, `doc/Letters_From_whitechapel_rulebook.pdf`), the board, the police's belief tracker (a particle filter), the game as a PettingZoo environment, its bots, its reward shapers, its probes |
+| `packages/env` (`whitechapel.env`, this one) | the rules engine (a state machine that follows the rulebook, [`doc/Letters_From_whitechapel_rulebook.pdf`](doc/Letters_From_whitechapel_rulebook.pdf)), the board, the police's belief tracker (a particle filter), the game as a PettingZoo environment, its bots, its reward shapers, its probes |
 | `packages/play` (`whitechapel.play`) | play sessions: a game with a seat per side, which every client drives |
 | `packages/ui` (`whitechapel.ui`) | the pygame board: watch two players, play a side with suggestions at a physical board, replay a trace (`make play`, `make replay TRACE=<trace> GAME=<n>`) |
 | `packages/api` (`whitechapel.api`), `packages/web` | the game server (Flask-SocketIO) and the React client |
 
-Its docs: [the learning design](../../doc/rl-review.md) (why its training works as it does, and where it stands), [when a side stops learning](../../doc/stalled-learning.md), [the training manual](../../doc/training-manual.md) (its leagues), [auxiliary heads](../../doc/auxiliary-heads.md).
+Its docs: [training its players](doc/learning.md) (what each side sees and does, its rewards, bots and clients, and where its training stands), [when a side stops learning](doc/stalled-learning.md), the board's images and data (`doc/board/`), the framework's [learning design](../../doc/learning-design.md), [the training manual](../../doc/training-manual.md) (its leagues), [auxiliary heads](../../doc/auxiliary-heads.md).
 
 ## The engine and the environment
 
@@ -29,7 +29,7 @@ env.reset(seed=3)
 observation = env.observe(env.agent_selection)  # {"observation": ..., "action_mask": ...}
 ```
 
-How it fits with the other packages: [architecture](../../doc/architecture.md); the learning design: [rl-review](../../doc/rl-review.md).
+How it fits with the other packages: [architecture](../../doc/architecture.md); its training: [training its players](doc/learning.md).
 
 ## Why this project
 
@@ -52,12 +52,12 @@ So, this is started as little(ahem cheaty) utility to help me play that game. Or
 The work of Richard Ernest Bellman, and Edsger W. Dijkstra stands out as foundation for some algorithms used in this tool. A modification to Bellman Equation is used to estimate Q values in RL.DP is used to estimate reward per spot
 
 ### Current AI work
-The learning design, its decisions and the current leagues are in [`doc/rl-review.md`](../../doc/rl-review.md), from "Where we are".
+Where the training stands, and what comes next, is in [`doc/learning.md`](doc/learning.md), from "Where it stands".
 
 
 
 ### AI notes:
-The problem's analysis as a graph search and an MDP; the networks and the league that train the players are in [`doc/rl-review.md`](../../doc/rl-review.md).
+The problem's analysis as a graph search and an MDP; the networks and the league that train the players are in the [learning design](../../doc/learning-design.md) and [`doc/learning.md`](doc/learning.md).
 
 - We define $G_g$ as the original graph, then we derive $G_p$ as a graph for police movement and $G_j$ as graph for Jack movements
 - At each time step $t$ we generate $G_{nav}$ as the corresponding Navigation tree from Kill(s) to any possible spot Jack might be at any time $t$
@@ -91,7 +91,7 @@ The problem's analysis as a graph search and an MDP; the networks and the league
 Current work is investigating using functional approximation techniques and/or involving deep neural network. Which makes me wander, if there's such an optimal policy to place all the 5 agents at the same time during all the steps of the game, why it's not so trivial for the machine while some humans can have intuition about this function shape. From what I noticed, the human player use some guessing and some logical deductions. Can we capture the semantic of the problem with some metric that put this intuition into a formula easy enough for the machines. Or better, apply Temporal difference based learning $TD(\lambda)$ so the machine can just learn by playing and figure the rules/plan by itself. I'd like to call it the common-sense formula. But alas, common sense is not so common after all.  
 
 # Early design notes
-The ideas below came before the current design in [`doc/rl-review.md`](../../doc/rl-review.md).
+The ideas below came before the current design ([`doc/learning.md`](doc/learning.md)).
 
 apply PPO (Schulman et al. 2017). The premise of cliping with better sample efficency might prove useful for theis problem.
 Reformulation:

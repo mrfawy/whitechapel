@@ -1,5 +1,5 @@
 """Letters from Whitechapel: the game itself and its learning environment. Nothing
-here imports torch, the trainer or a client (doc/guidelines.md, The engine).
+here imports torch, the trainer or a client.
 
     env/
       engine.py                 Engine: the engine wired together (core.Game is a game as the trainer sees it)

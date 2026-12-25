@@ -1,4 +1,4 @@
-"""Which networks to deploy (doc/rl-review.md R6.3).
+"""Which networks to deploy.
 
 The pick, per side, is the active main snapshot with the highest worst case: its
 lowest win rate against any opponent it has ever played, so every exploiter the

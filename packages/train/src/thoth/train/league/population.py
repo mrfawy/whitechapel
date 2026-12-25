@@ -21,7 +21,7 @@ log = logging.getLogger(__name__)
 
 
 class Population:
-    """A league's players and the meta-game over them (doc/rl-review.md R6.3):
+    """A league's players and the meta-game over them:
     each side's pool, added once; each side's base network; who joins and who
     is retired; and the table of results with its equilibrium."""
 

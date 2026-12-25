@@ -15,8 +15,8 @@ from whitechapel.play import Seating, Session
 
 @dataclass(frozen=True)
 class ReplayChoice:
-    """A traced game the person watches again (`--replay`, `--game`,
-    doc/telemetry.md "Replay in the UI"): a watched game whose seats play the
+    """A traced game the person watches again (`--replay`, `--game`):
+    a watched game whose seats play the
     trace's recorded moves (RecordedPolicy), from the game's recorded seed,
     its episode the session's single night or whole game. The rest is
     watching: pause, step, undo and redo, the belief on the board."""

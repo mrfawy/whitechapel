@@ -1,0 +1,27 @@
+# One Connect Four run, a few minutes on a laptop:
+#   make train ARGS="--config packages/train/config/connect-four/train.toml"
+# The keys are those of packages/train/config/train.toml (make train ARGS=--help lists them).
+#
+# Connect Four is symmetric: the run trains one player for both seats. `side` names the seat it is
+# kept as (by convention the first, red); each training game draws the learner's seat, and each
+# evaluation plays every opponent half its games from each seat (eval/seat/<seat>/win_rate). A draw
+# counts as half a win. The network is flat (mlp): the game has no graph.
+
+game = "connect_four"
+side = "red"
+objective = "ppo"
+training-opponents = ["random"]
+eval-opponents = ["random", "greedy"]
+eval-games = 100
+envs = 2
+run-label = "c4"
+
+[red.actor]
+net = "mlp"
+hidden = 128
+
+[red.ppo]
+budget = 16_384
+eval-every = 4_096
+collect-steps = 1_024
+buffer = 2_048

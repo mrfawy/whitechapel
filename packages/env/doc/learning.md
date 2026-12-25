@@ -1,6 +1,6 @@
 # Letters from Whitechapel: training its players
 
-The game's half of the learning design: the problem, what each side sees and does, its rewards, its bots, its clients, and where the training stands. How the framework trains any game (the networks, PPO, the warm-up, the league, how progress is judged) is the [learning design](../../../doc/learning-design.md); why a side stops learning, and what was measured, is [When a side stops learning](stalled-learning.md). The rulebook, the reference for every rule, is [`Letters_From_whitechapel_rulebook.pdf`](Letters_From_whitechapel_rulebook.pdf).
+The game's half of the learning design: the problem, what each side sees and does, its rewards, its bots, its clients, and where the training stands. How the framework trains any game (the networks, PPO, where a side starts, the league, how progress is judged) is the [learning design](../../../doc/learning-design.md); why a side stops learning, and what was measured, is [When a side stops learning](stalled-learning.md). The rulebook, the reference for every rule, is [`Letters_From_whitechapel_rulebook.pdf`](Letters_From_whitechapel_rulebook.pdf).
 
 ## Where it stands
 

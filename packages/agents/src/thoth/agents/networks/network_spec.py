@@ -14,7 +14,7 @@ AUXILIARY = "auxiliary"  # the shape field of a kind that can have auxiliary hea
 @dataclass(frozen=True)
 class NetworkSpec:
     """Which networks a player gets: the actor's kind and shape, and the
-    critic's. Training, the curriculum and the league take one and hand it on
+    critic's. Training and the league take one and hand it on
     without looking inside, so the networks are swapped here and nowhere else.
 
     `kind` is a registered kind of network (network_registry.py: mlp, gnn,

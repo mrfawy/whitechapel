@@ -43,9 +43,9 @@ class Critic(Probe):
         checkpoint = Checkpoint.load(network.path)
         settings = runRewards(context.game, network)
         gamma = settings.gamma(learner.side)
-        judge = LearnerCritic(learner.side, _critic(context.game, checkpoint, network.path), settings, gamma)
+        judge = LearnerCritic(_critic(context.game, checkpoint, network.path), settings, gamma)
         keep = self.settings.fresh
-        games = [judge.judged(context, row, observations=keep) for row in context.trace.games]
+        games = [judge.judged(context, row, learner.seatIn(row), observations=keep) for row in context.trace.games]
         values = list(chain.from_iterable(judged.values for judged in games))
         returns = list(chain.from_iterable(judged.returns for judged in games))
         fresh = (

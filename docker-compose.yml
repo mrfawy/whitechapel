@@ -39,7 +39,6 @@ services:
       - ./training/checkpoints:/app/training/checkpoints
       - ./training/logs:/app/training/logs
       - ./training/leagues:/app/training/leagues
-      - ./training/curricula:/app/training/curricula
 
 # a separate network: the default one conflicts with the VPN
 networks:

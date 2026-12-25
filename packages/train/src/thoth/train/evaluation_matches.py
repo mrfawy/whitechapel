@@ -2,7 +2,9 @@
 objective: a player, by spec, against each of the run's eval opponents, the
 eval games shared among them by weight in whole games, each opponent's on seeds
 drawn from the run's seed and the opponent's place, each game the run's
-episode, split among the run's evaluation workers. Any two players of a run (its network after each evaluation, its
+episode, split among the run's evaluation workers. In a symmetric game each
+opponent's games are shared between the seats as evenly as whole games allow,
+the first seat's first. Any two players of a run (its network after each evaluation, its
 random baseline, an imitation's teacher), and any two runs of one seed (a
 selection's candidates), play the same games."""
 
@@ -14,6 +16,8 @@ from dataclasses import dataclass
 import numpy as np
 
 from thoth.core.game import Game
+from thoth.core.seats import seatsOf
+from thoth.core.side import Side
 from thoth.core.turn_based_env import SEEDS
 from thoth.train.evaluation_games import EvaluationGames
 from thoth.train.matches import matches
@@ -23,7 +27,8 @@ from thoth.train.matches.played_match import PlayedMatch
 from thoth.train.tally import Tally
 from thoth.train.train_config import TrainConfig
 
-Chunk = tuple[int, int]  # a match's place in an evaluation: its eval opponent's, then its own among that one's
+# a match's place in an evaluation: its eval opponent's, the player's seat's (in seatsOf's order), its own among those
+Chunk = tuple[int, int, int]
 
 
 @dataclass(frozen=True)
@@ -43,13 +48,18 @@ class EvaluationMatches:
     episode: str
     playMatches: MatchPlayer = matches.playJobs
 
+    @property
+    def seats(self) -> tuple[Side, ...]:
+        """The seats the run's player takes: its side, or both of a symmetric game."""
+        return seatsOf(self.game, self.config.side)
+
     def played(self, player: str, *, traced: bool) -> EvaluationGames:
         """`player` playing the run's side against each of its eval opponents:
         each one's games, in their order, and their traces when `traced`."""
         jobs = dict(self._jobs(player, traced=traced))
         workers = self.config.evaluationWorkers
         played = {jobs[job]: match for job, match in self.playMatches(self.game, list(jobs), workers)}
-        return _evaluation(played, len(self.config.evaluated))
+        return self._evaluation(played)
 
     def _jobs(self, player: str, *, traced: bool) -> list[tuple[MatchJob, Chunk]]:
         """Each eval opponent's matches, with their places."""
@@ -57,12 +67,30 @@ class EvaluationMatches:
         shares = gameShares(config.evalGames, [opponent.weight for opponent in config.evaluated])
         jobs = []
         for index, (opponent, games) in enumerate(zip(config.evaluated, shares, strict=True)):
-            specs = inOrder(config.side, self.game.sides[0], player, opponent.spec)
             seed = evaluationSeed(config.seed, index)
-            for chunk, (first, count) in enumerate(chunks(games, config.evaluationWorkers)):
-                job = MatchJob(*specs, count, seed + first, traced=traced, episode=self.episode)
-                jobs.append((job, (index, chunk)))
+            for place, (offset, count) in enumerate(chunks(games, len(self.seats))):
+                specs = inOrder(self.seats[place], self.game.sides[0], player, opponent.spec)
+                for chunk, (first, played) in enumerate(chunks(count, config.evaluationWorkers)):
+                    job = MatchJob(*specs, played, seed + offset + first, traced=traced, episode=self.episode)
+                    jobs.append((job, (index, place, chunk)))
         return jobs
+
+    def _evaluation(self, played: dict[Chunk, PlayedMatch]) -> EvaluationGames:
+        """The matches joined in game order: each eval opponent's games counted
+        (an opponent given no games, an empty tally) and each seat's, as the
+        run's side counts them, and the traces of the opponents in their order,
+        each one's matches in theirs."""
+        side = self.config.side
+        tallies, traces = [Tally() for _ in self.config.evaluated], []
+        seats = {seat.value: Tally() for seat in self.seats}
+        for (opponent, place, _), match in sorted(played.items(), key=lambda item: item[0]):
+            seat = self.seats[place]
+            seen = match.tally.seenFrom(seat, side)
+            tallies[opponent] += seen
+            seats[seat.value] += seen
+            if match.trace is not None:
+                traces.append(match.trace)
+        return EvaluationGames(tallies, traces, seats)
 
 
 def chunks(games: int, workers: int) -> list[tuple[int, int]]:
@@ -93,15 +121,3 @@ def gameShares(total: int, weights: Sequence[float]) -> list[int]:
     for k in byRemainder[: total - sum(shares)]:
         shares[k] += 1
     return shares
-
-
-def _evaluation(played: dict[Chunk, PlayedMatch], opponents: int) -> EvaluationGames:
-    """The matches joined in game order: each eval opponent's games counted
-    (an opponent given no games, an empty tally), and the traces of the
-    opponents in their order, each one's matches in theirs."""
-    tallies, traces = [Tally() for _ in range(opponents)], []
-    for (opponent, _), match in sorted(played.items(), key=lambda item: item[0]):
-        tallies[opponent] += match.tally
-        if match.trace is not None:
-            traces.append(match.trace)
-    return EvaluationGames(tallies, traces)

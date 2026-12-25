@@ -1,6 +1,6 @@
 """Checkpoints from earlier runs or leagues in a config's roles, usually an earlier
 league's deployment picks: a side's pool, its teacher or its benchmark. Their
-names in logs, standings and the warm-up."""
+names in logs, standings and an imitate run's report."""
 
 from pathlib import Path
 

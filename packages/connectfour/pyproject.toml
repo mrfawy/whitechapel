@@ -1,0 +1,37 @@
+[project]
+name = "connect-four"
+version = "0.1.0"
+description = "Connect Four for THOTH: PettingZoo's connect_four_v3 as a symmetric game, its bots, and a viewer to watch, replay and play it"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "thoth-core",
+    "thoth-telemetry",
+    "gymnasium>=0.28",
+    "numpy>=1.26",
+    "pettingzoo>=1.24",
+    "pygame>=2.5",
+]
+
+[project.optional-dependencies]
+# the viewer's players from checkpoints (a .pt): torch's half of the framework
+networks = ["thoth-agents"]
+
+# the modules whose import registers the game and its bots (core/registry.py)
+[project.entry-points."thoth.games"]
+connect_four = "connectfour.connect_four_game"
+
+[project.entry-points."thoth.policies"]
+connect_four = "connectfour.bots"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "connectfour"
+
+[tool.uv.sources]
+thoth-agents = { workspace = true }
+thoth-core = { workspace = true }
+thoth-telemetry = { workspace = true }

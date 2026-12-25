@@ -1,8 +1,8 @@
 """The imitate objective: a
 network copies a teacher, whatever policy the run's `[<side>.imitate]` table
 names (a scripted bot or a checkpoint), from the teacher's games against the
-run's training opponents; the warm-up's way to a league's base network, which
-reinforcement learning then improves on. AlphaStar starts its agents the same
+run's training opponents: a warm-up, whose network can be a league's base,
+which reinforcement learning then improves on. AlphaStar starts its agents the same
 way, from a network trained on human games.
 
 Round 1 records the teacher's own games (behavioural cloning). Each later

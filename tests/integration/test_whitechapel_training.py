@@ -46,6 +46,23 @@ def test_the_repos_train_config_is_a_train_config_and_a_typed_flag_wins():
     assert train.parseArgs(GAME, ["--config", config("train.toml")]).game == GAME_OPTION[1]  # the file names the game
 
 
+def test_the_repos_warm_up_is_an_imitate_run_of_the_police_copying_the_cheater_into_a_new_network():
+    warmUp = train.configOf(GAME, train.parseArgs(GAME, ["--config", config("warm-up.toml")]))
+    assert (warmUp.side, warmUp.objective, warmUp.runLabel, warmUp.episode) == (
+        Side.police,
+        Objective.imitate,
+        "warm-up",
+        "game",
+    )
+    assert (warmUp.imitate.teacher, warmUp.imitate.maxRounds) == ("cheater", 4)
+    assert warmUp.trainingOpponents == (
+        WeightedOpponent("training/leagues/fast4/deploy/jack.pt"),
+        WeightedOpponent("training/leagues/fast3/deploy/jack.pt"),
+    )
+    assert warmUp.start is None and warmUp.network == NetworkSpec.of("gnn", layers=2, hidden=128, headWidth=128)
+    assert warmUp.evalGames == 200
+
+
 def selectionOf(name: str) -> Selector:
     return selection.selectorOf(GAME, selection.parseArgs(GAME, ["--config", config(f"selections/{name}.toml")]))
 
@@ -107,15 +124,15 @@ def test_every_config_file_of_the_trainer_loads():
     assert train.configOf(GAME, train.parseArgs(GAME, ["--config", config("train.toml")])).side in GAME.sides
     assert all(selectionOf(file.stem).shared.side in GAME.sides for file in (CONFIG / "selections").glob("*.toml"))
     parser = league.commandParser(GAME)
-    assert (
-        league.leagueConfigOf(GAME, parseWithConfig(parser, ["--config", config("league.toml")]), parser).name
-        == "fast5"
-    )
+    assert league.leagueConfigOf(GAME, parseWithConfig(parser, ["--config", config("league.toml")])).name == "fast5"
     assert {str(file.relative_to(CONFIG)) for file in CONFIG.rglob("*.toml")} == {
         "train.toml",
+        "warm-up.toml",
         "league.toml",
         "selections/police-shapers-1.toml",
         "selections/police-networks-1.toml",
+        "connect-four/train.toml",  # another game's (tests/integration/test_connect_four_training.py loads them)
+        "connect-four/league.toml",
     }
 
 

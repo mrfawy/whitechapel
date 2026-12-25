@@ -15,7 +15,6 @@ CHECKPOINTS = TRAINING / "checkpoints"  # one folder per training run by hand: b
 # one folder per league, everything it uses and makes (LeagueConfig): its registry, its
 # report, base/ (its base networks), imports/, runs/ (its training runs), deploy/ (its pick)
 LEAGUES = TRAINING / "leagues"
-CURRICULA = TRAINING / "curricula"  # one folder per warm-up: each side's network and verdict
 # one folder per selection, whatever its kind: its candidates' runs/ and records (candidates/,
 # preparations/), its seed and values (selection.json), its report and curves
 SELECTIONS = TRAINING / "selections"

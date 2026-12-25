@@ -6,14 +6,13 @@ from thoth.train.win_record import WinRecord
 
 @dataclass(frozen=True)
 class StrengthPoint:
-    """A snapshot's strength: its wins over its games
-    against the fixed pool (the other side's pool), by the
-    generation it joined."""
+    """A snapshot's strength: its wins (a draw counting half) over its games
+    against the fixed pool (its rivals' pool), by the generation it joined."""
 
     playerId: int
     generation: int
     role: Role
-    wins: int
+    wins: float
     games: int
     active: bool = field(kw_only=True)
 

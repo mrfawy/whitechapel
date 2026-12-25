@@ -61,7 +61,7 @@ Its settings are `AuxiliaryConfig` (`train/auxiliary_config.py`, beside PPO's, d
 
 Its minibatches are PPO's (`batch-size`, 256).
 
-The heads are turned on by the network's spec (`[<side>.actor] auxiliary = true`, `--police-actor-auxiliary` on a command line), so a checkpoint records whether it has them. A league side with a `base` keeps its base's shape, but its actor table's `auxiliary` turns the base's heads on or off: the league's copy of the base (`base/<side>.pt`) is made with them.
+The heads are turned on by the network's spec (`[<side>.actor] auxiliary = true`, `--police-actor-auxiliary` on a command line), so a checkpoint records whether it has them. A league side whose `base` is a checkpoint keeps its shape, but its actor table's `auxiliary` turns the base's heads on or off (a `new` base takes them from its shape): the league's copy of the base (`base/<side>.pt`) is made with them.
 
 ### In the warm-up
 
@@ -69,7 +69,7 @@ A warm-up network whose shape has heads learns their targets while it copies its
 
     the move loss (the teacher's moves) + the value loss + weight · the heads' loss
 
-in one pass of the actor, the truth coming from the recording's privileged part, which the critic's warm-up already keeps. No guard is needed: the move loss itself holds the policy to the teacher. `weight` is the side's `[<side>.auxiliary] weight`, the same key as the league's step (`passes`, `learning-rate` and `clone-weight` are the league's only). The epoch's log line adds each head's "one of N". A warm-up network without heads trains on the move and value losses alone. So a league that warms up gets a network whose representation tracks the hidden facts from its first run; a league that starts from earlier picks (as fast5 does) learns them in its runs.
+in one pass of the actor, the truth coming from the recording's privileged part, which the critic's warm-up already keeps. No guard is needed: the move loss itself holds the policy to the teacher. `weight` is the side's `[<side>.auxiliary] weight`, the same key as the league's step (`passes`, `learning-rate` and `clone-weight` are the league's only). The epoch's log line adds each head's "one of N". A warm-up network without heads trains on the move and value losses alone. So a league whose base is a warm-up's network with heads gets a representation that tracks the hidden facts from its first run; a league that starts from earlier picks (as fast5 does) learns them in its runs.
 
 ### Checkpoints
 

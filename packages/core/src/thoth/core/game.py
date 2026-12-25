@@ -11,7 +11,8 @@ from thoth.core.warm_up import WarmUp
 
 class Game(Protocol):
     """A two-sided, turn-based game as the trainer sees it: its sides, its
-    environment (PettingZoo AEC), and how an episode ended. The trainer (train/)
+    environment (PettingZoo AEC), and how an episode ended (a win, or a draw
+    in a game that has them). The trainer (train/)
     knows games only through this, so it trains any game that implements it;
     Whitechapel's is env/rl/whitechapel_game.py. Its scripted policies register
     themselves by name (core/policy_registry.py) when its package is imported.
@@ -35,6 +36,15 @@ class Game(Protocol):
         """Both sides; the first is the rows of the league's tables."""
         ...
 
+    @property
+    def symmetric(self) -> bool:
+        """Whether its two sides are seats alike (Connect Four's): the same
+        moves, observations and rewards from either, the first to move aside.
+        Then one player plays both seats, a run trains its side's network from
+        either and a league keeps one population of the first seat
+        (core/seats.py). False for a game whose sides differ (Whitechapel's)."""
+        ...
+
     def side(self, name: str) -> Side:
         """A side by its `value`; ValueError for a name the game doesn't have."""
         ...
@@ -52,9 +62,9 @@ class Game(Protocol):
         ...
 
     def warmUp(self, side: Side) -> WarmUp:
-        """How the side's warm-up records its teacher: the game knows how many of
-        its decisions make a recording, and how alike they are (the teacher
-        itself, and whom it plays, are the config's)."""
+        """How an imitate run (a warm-up) records the side's teacher: the game
+        knows how many of its decisions make a recording, and how alike they
+        are (the teacher itself, and whom it plays, are the config's)."""
         ...
 
     def observationReads(self, side: Side) -> frozenset[str]:

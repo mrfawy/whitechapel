@@ -6,7 +6,7 @@ from thoth.train.estimate import NOISE_Z, Estimate
 
 @dataclass(frozen=True)
 class WinRecord:
-    """Wins over games, from one player's side."""
+    """Wins over games, from one player's side (a draw counting half a win)."""
 
     wins: float
     games: int

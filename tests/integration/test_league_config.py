@@ -5,23 +5,21 @@ from pathlib import Path
 
 from thoth.train import paths
 from thoth.train.auxiliary_config import AuxiliaryConfig
-from thoth.train.imitate_config import ImitateConfig
 from thoth.train.league import __main__ as cli
 from thoth.train.ppo_config import PPOConfig
-from thoth.train.testing.league_cli import recordLeagueRuns, recordWarmUps
+from thoth.train.testing.league_cli import recordLeagueRuns
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
 
 
 def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
-    runs, warmUps = [], []
+    runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
-    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
     file = Path(__file__).resolve().parents[2] / "packages" / "train" / "config" / "league.toml"
     cli.main(["--config", str(file), "--generations", "1"])  # the file names the game, as in make league
     ((config, generations),) = runs
-    assert generations == 1 and not warmUps  # every side names its base: nothing to warm up
+    assert generations == 1
     # fast5: both sides go on from fast4's picks; the police's network also learns where Jack is
     jack, police = config.side(Side.jack), config.side(Side.police)
     assert config.name == "fast5"
@@ -46,7 +44,6 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     assert police.auxiliary == jack.auxiliary == AuxiliaryConfig()  # the step's decided defaults
     # the rewards the league trained with so far, the game's: on the new keys, nothing set
     assert police.rewards == jack.rewards == RewardConfig()
-    assert police.imitate == jack.imitate == ImitateConfig()  # nothing to warm up: both sides have a base
     folder = tmp_path / "leagues" / config.name
     assert (folder / "league.toml").read_text() == file.read_text()
     assert (folder / "league.log").exists()

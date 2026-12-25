@@ -8,8 +8,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FRAMEWORK = ("core", "telemetry", "agents", "probes", "train")
-GAME_NAMESPACES = frozenset({"whitechapel", "toychase"})
-GAME_DISTRIBUTIONS = ("whitechapel", "toy-chase")
+GAME_NAMESPACES = frozenset({"whitechapel", "toychase", "connectfour"})
+GAME_DISTRIBUTIONS = ("whitechapel", "toy-chase", "connect-four")
 
 
 def frameworkSources() -> list[Path]:

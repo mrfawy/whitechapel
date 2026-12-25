@@ -11,6 +11,7 @@ from thoth.agents.networks.auxiliary_learner import AuxiliaryLearner
 from thoth.core.game import Game
 from thoth.core.metrics import WIN, rateKey
 from thoth.core.observation_keys import ACTION_MASK
+from thoth.core.seats import playsAs
 from thoth.core.side import Side
 
 SAMPLING_SEED_BITS = 64  # the seed of a game's sampling, drawn from the game's stream
@@ -20,7 +21,8 @@ class TrainedPolicy:
     """A trained network (a checkpoint, agents/checkpoint.py) as a policy
     (core.policy.Policy). It plays from its side's observation, as in
     training: in any environment of its game whose `observe(side)` gives the
-    observation and action mask.
+    observation and action mask. In a symmetric game it plays either seat,
+    whichever seat it was trained from (core/seats.py).
 
     greedy: always the most likely action; otherwise sample, as in training.
     Sampling uses its own generator, seeded at each game's start from that
@@ -34,7 +36,7 @@ class TrainedPolicy:
     def __init__(self, game: Game, path: str | Path, side: Side, *, greedy: bool = False):
         self.path = Path(path)
         checkpoint = Checkpoint.load(self.path)
-        if checkpoint.side != side.value:
+        if not playsAs(game, checkpoint.side, side):
             raise ValueError(f"{path} plays {checkpoint.side}, not {side.value}")
         self.side = side
         self.actor, self.meta = checkpoint.player(game), checkpoint.meta

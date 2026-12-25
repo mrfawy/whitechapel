@@ -1,5 +1,6 @@
 import random
 from collections import Counter
+from collections.abc import Sequence
 
 from thoth.core.policy import Policy
 from thoth.core.turn_based_env import TurnBasedEnv
@@ -19,7 +20,7 @@ class Agreement(Probe):
     the learner's own positions.
 
     The learner is the trace's (probes/learner.py), and its move at each of its
-    positions the recorded one. Each player is made for the learner's side,
+    positions the recorded one. Each player is made for the learner's seat,
     starts each game as a player does, and is asked its likeliest move there
     (`topActions(env, 1, rng)`), with a generator seeded from the game's seed
     and the decision's step, so the probe answers the same every time. A bot
@@ -30,10 +31,10 @@ class Agreement(Probe):
 
     def measure(self, context: ProbeContext) -> AgreementResult:
         learner = Learner.of(context.trace, context.game)
-        players = {spec: context.player(learner.side, spec) for spec in self.settings.players}
+        specs = self.settings.players
         agreeing: Counter[str] = Counter()
-        positions = sum(_agreeing(context, row, learner, players, agreeing) for row in context.trace.games)
-        shares = {spec: agreeing[spec] / positions if positions else 0.0 for spec in players}
+        positions = sum(_agreeing(context, row, learner, specs, agreeing) for row in context.trace.games)
+        shares = {spec: agreeing[spec] / positions if positions else 0.0 for spec in specs}
         return AgreementResult(
             **self.resultFields(context),
             side=learner.side.value,
@@ -44,15 +45,18 @@ class Agreement(Probe):
 
 
 def _agreeing(
-    context: ProbeContext, row: GameRow, learner: Learner, players: dict[str, Policy], agreeing: Counter[str]
+    context: ProbeContext, row: GameRow, learner: Learner, specs: Sequence[str], agreeing: Counter[str]
 ) -> int:
-    """One game's positions of the learner: each player that would play the
-    recorded move counted in `agreeing`; how many positions there were."""
+    """One game's positions of the learner: each player (made for the seat the
+    learner played) that would play the recorded move counted in `agreeing`;
+    how many positions there were."""
+    seat = learner.seatIn(row)
+    players = {spec: context.player(seat, spec) for spec in specs}
     for player in players.values():
         player.startEpisode(random.Random(row.seed))
     reads = frozenset[str]().union(*(player.reads for player in players.values()))
     asked = 0
-    for position in positions(context, row, side=learner.side, reads=reads):
+    for position in positions(context, row, side=seat, reads=reads):
         asked += 1
         seed = f"{row.seed}/{position.decision.step}"  # the position's own generator, the same for every player
         choices = {spec: _likeliest(player, position.env, seed) for spec, player in players.items()}

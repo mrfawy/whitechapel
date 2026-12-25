@@ -34,7 +34,7 @@ EXPOSE 5000
 CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "100", "whitechapel.api.app:createApp()"]
 
 
-# ---------- training: the warm-up and the league ----------
+# ---------- training: runs and the league ----------
 # Run it like make at the repository's root: docker run whitechapel-train league (its settings: packages/train/config/league.toml)
 FROM base AS train
 # TORCH=gpu: the CUDA build (the host needs the NVIDIA driver and container toolkit; docker run --gpus all)
@@ -48,7 +48,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 COPY . .
 # what training produces, each kept on a volume at its usual place (the league records
 # checkpoint paths relative to the root, /app here, so they stay valid when copied back)
-VOLUME ["/app/training/checkpoints", "/app/training/logs", "/app/training/leagues", "/app/training/curricula"]
+VOLUME ["/app/training/checkpoints", "/app/training/logs", "/app/training/leagues"]
 # TensorBoard, reachable from outside the container
 ENV TB_HOST=0.0.0.0
 EXPOSE 6006

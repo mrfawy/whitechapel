@@ -4,7 +4,7 @@ import numpy as np
 
 from thoth.train import nash
 from thoth.train.league.equilibrium import Equilibrium
-from thoth.train.league.match_totals import MatchTotals
+from thoth.train.league.match_totals import EVEN, MatchTotals
 from thoth.train.league.mixes import inMix
 from thoth.train.league.models import Match, Player
 
@@ -14,8 +14,10 @@ class MetaGame:
     """The table of results between the two populations: `wins[r, c]` is the
     share of games that the first side's player `rows[r]` won against the
     second side's `columns[c]`, over all their matches (PSRO's empirical
-    meta-game). A player's side is the list that holds
-    it, so the table needs no game."""
+    meta-game), a draw counting half. A player's side is the list that holds
+    it, so the table needs no game. In a symmetric game the rows and the
+    columns are the one population, each player's record against another
+    from either seat, and against itself an even game (EVEN)."""
 
     rows: list[Player]
     columns: list[Player]
@@ -25,7 +27,7 @@ class MetaGame:
     def isComplete(rows: list[Player], columns: list[Player], matches: list[Match]) -> bool:
         """Whether every pair of these players has played (a table can be made)."""
         totals = MatchTotals(matches)
-        return all(totals.record(row.id, column.id).games for row in rows for column in columns)
+        return all(totals.rate(row.id, column.id) is not None for row in rows for column in columns)
 
     @classmethod
     def of(cls, rows: list[Player], columns: list[Player], matches: list[Match]) -> "MetaGame":
@@ -34,21 +36,25 @@ class MetaGame:
         wins = np.zeros((len(rows), len(columns)))
         for r, row in enumerate(rows):
             for c, column in enumerate(columns):
-                record = totals.record(row.id, column.id)
-                if record.games == 0:
+                rate = totals.rate(row.id, column.id)
+                if rate is None:
                     raise ValueError(f"{row.name} and {column.name} haven't played")
-                wins[r, c] = record.rate
+                wins[r, c] = rate
         return cls(rows, columns, wins)
 
     def solve(self) -> Equilibrium:
         """The equilibrium, keyed by the players' side values: a table to solve
-        has players on both sides."""
+        has players on both sides. One population against itself (a symmetric
+        game's) has one mix, the rows', and its players' ratings against it."""
         if not self.rows or not self.columns:
             raise ValueError("an equilibrium needs players on both sides")
         rowMix, columnMix, value = nash.solve(self.wins)
         rowRatings = self.wins @ columnMix  # each row player's win rate against the columns' mix
         columnRatings = 1.0 - rowMix @ self.wins  # each column player's win rate against the rows' mix
         rowSide, columnSide = self.rows[0].side, self.columns[0].side
+        if rowSide == columnSide:
+            mix = self._byId(self.rows, rowMix)
+            return Equilibrium({rowSide: mix}, {rowSide: self._byId(self.rows, self.wins @ rowMix)}, value)
         return Equilibrium(
             weights={rowSide: self._byId(self.rows, rowMix), columnSide: self._byId(self.columns, columnMix)},
             ratings={rowSide: self._byId(self.rows, rowRatings), columnSide: self._byId(self.columns, columnRatings)},
@@ -78,11 +84,13 @@ class MetaGame:
         return self.payoff(player, mix) - value
 
     def worstCase(self, player: Player) -> float:
-        """`player`'s lowest win rate against any member of the other side."""
-        return min(self.winRate(player, o) for o in self.opponents(player))
+        """`player`'s lowest win rate against any other member of the other side's
+        population (a symmetric game's player alone in its population: its even
+        game against itself)."""
+        return min((self.winRate(player, o) for o in self.opponents(player) if o.id != player.id), default=EVEN)
 
     def opponents(self, player: Player) -> list[Player]:
-        """The other side's players in the table."""
+        """The other side's players in the table (a symmetric game's: its whole population, itself among them)."""
         return self.columns if self.isRow(player) else self.rows
 
     def isRow(self, player: Player) -> bool:

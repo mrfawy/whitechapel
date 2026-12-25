@@ -184,12 +184,6 @@ def test_the_first_generations_learners_all_start_from_the_base_networks(tmp_pat
     assert not (tmp_path / "league" / "plain-runner.pt").exists()
 
 
-def test_a_league_without_base_networks_refuses_to_run(tmp_path):
-    lg = newLeague(tmp_path, bases={"runner": None})
-    with pytest.raises(ValueError, match="warm-up's networks"):
-        lg.run(generations=1)
-
-
 def test_later_generations_mains_continue_from_the_sides_latest_main(tmp_path):
     lg = newLeague(tmp_path)
     lg.run(generations=3)
@@ -537,8 +531,8 @@ def test_the_mains_play_their_fixed_pool_on_more_games_and_the_exploiters_dont(t
 def _poolPairs(r: Registry, side: ToySide, playerId: int) -> list[tuple[int, int]]:
     """The player's pairs with its fixed pool, the runner first."""
     if side == ToySide.runner:
-        return [(playerId, opponent.id) for opponent in pool(r, side)]
-    return [(opponent.id, playerId) for opponent in pool(r, side)]
+        return [(playerId, opponent.id) for opponent in pool(GAME, r, side)]
+    return [(opponent.id, playerId) for opponent in pool(GAME, r, side)]
 
 
 def _gamesPlayed(r: Registry) -> dict[tuple[int, int], int]:

@@ -32,7 +32,7 @@ MAX_GRAD_NORM = 0.5  # PPO's default
 
 def chaserEnv() -> SingleAgentEnv:
     greedy = PolicyMix.of(GAME, ToySide.runner, [WeightedOpponent("greedy")])
-    return envFactory(GAME, ToySide.chaser, greedy, EnvSettings("full"))()
+    return envFactory(GAME, ToySide.chaser, [greedy], EnvSettings("full"))()
 
 
 def networks(env: SingleAgentEnv, *, auxiliary: bool):

@@ -15,7 +15,7 @@ There are two: the **league**, its own process with its own rules ([architecture
 | Kind | It varies | Its values and labels | Its preparation |
 |---|---|---|---|
 | **`shaper`** | `[<side>.rewards] shaper` | the side's shapers, by name, checked against the game when the config loads | none |
-| **`network`** | `[<side>.actor]` | tables of actor keys (`{net = "gnn", layers = 2, hidden = 64}`), labelled by the network's name (`gnn2x64`) | a warm-up for every candidate, the baseline too |
+| **`network`** | `[<side>.actor]` | tables of actor keys (`{net = "gnn", layers = 2, hidden = 64}`), labelled by the network's name (`gnn2x64`) | with a teacher in the shared run, a warm-up for every candidate, the baseline too; without, none |
 
 The kinds are a registry (`SELECTORS`, `train/selection/selector_registry.py`): a kind registers itself by name (`@SELECTORS.register("shaper")`), and its package names its module in the `thoth.selectors` entry points of its `pyproject.toml`. A selection's config names its kind (`selector = "shaper"`).
 
@@ -93,7 +93,7 @@ With `telemetry` on, the matches are traced (`traces/eval-<decisions>`, the lear
 - **`ppo`** plays the training opponents, collects, learns (masked PPO), round after round, evaluated once before it learns and every `eval-every` decisions, until the budget is spent or its patience runs out. The run drives Tianshou's epochs itself, an epoch the decisions between two evaluations; Tianshou evaluates nothing. A budget of 0 only evaluates its start network (comparing leagues' picks: the [how-to](howto.md#compare-leagues-picks)).
 - **`imitate`** copies a teacher: round 1 from the teacher's own games against the training opponents (in turn), each later round (DAgger) from the network's own games, which the teacher labels ([imitation learning](imitation-learning.md)). It evaluates after each round, and its teacher once on the same games (`eval/teacher_win_rate`). Its rounds and each round's epochs stop once they gain nothing beyond noise.
 
-**Patience: a PPO run stops on no progress** (`train/patience.py`). Once `patience` evaluations in a row show no gain beyond noise over the reference, the run stops. The reference is the last evaluation that counted as a gain (at first, the start network's), and a gain is a rate above it by more than two standard errors of their difference: about 7 points at 400 games, 8 at 300. A fixed reference lets slow, steady progress add up (40%, 44%, 48%: the 48% gains), and a lucky high evaluation raises no bar. At the default 3 the slowest progress a run keeps is about 2.3 points an evaluation; 0 always trains the whole budget. Why it ended goes to the log, TensorBoard (`stopped`) and the last checkpoint. It stops a run that has **stopped learning**, never one that passed a hurdle: that early stop ended runs still learning ([learning design](learning-design.md#5-phase-2-the-league), section 5).
+**Patience: a PPO run stops on no progress** (`train/patience.py`). Once `patience` evaluations in a row show no gain beyond noise over the reference, the run stops. The reference is the last evaluation that counted as a gain (at first, the start network's), and a gain is a rate above it by more than two standard errors of their difference: about 7 points at 400 games, 8 at 300. A fixed reference lets slow, steady progress add up (40%, 44%, 48%: the 48% gains), and a lucky high evaluation raises no bar. At the default 3 the slowest progress a run keeps is about 2.3 points an evaluation; 0 always trains the whole budget. Why it ended goes to the log, TensorBoard (`stopped`) and the last checkpoint. It stops a run that has **stopped learning**, never one that passed a hurdle: that early stop ended runs still learning ([learning design](learning-design.md#5-the-league), section 5).
 
 ## A selection
 
@@ -103,7 +103,7 @@ One setting tried at a few values on a short budget, everything else the same: `
 
 **In order:** every candidate's preparation, if its kind has one (one after another, in the command's process), then the trials, `parallel` at a time. Each finished preparation and trial is recorded at once (`preparations/<label>.json`, `candidates/<label>.json`), so a stopped selection resumes with what is not done, and never runs a recorded one again. The runs' checkpoints are under `runs/`.
 
-**Checked when the config loads:** at least 2 values, each label once, the baseline one of them; the shared run a ppo run with no `run-label` (the selection labels its runs) that does not set the varied key itself; each value parsed and its run built (a shaper the side hasn't got, an actor key no network has, a warm-up without a teacher are refused before anything runs).
+**Checked when the config loads:** at least 2 values, each label once, the baseline one of them; the shared run a ppo run with no `run-label` (the selection labels its runs) that does not set the varied key itself; each value parsed and its run built (a shaper the side hasn't got, an actor key no network has are refused before anything runs).
 
 ### The selector config
 
@@ -135,7 +135,7 @@ baseline = "gnn2x64h64"
 
 Each is labelled by its network's name (`NetworkSpec.name`: `gnn2x64h64`, layers, width and heads). The critic has the actor's shape unless the shared run's `[<side>.critic]` says otherwise (its keys then apply to every candidate, and the name shows it: `gnn2x64h64+gnn2x32`). The shared run sets no `[<side>.actor]` key and no `[<side>] start` (a checkpoint fixes the shape).
 
-**Its preparation, a warm-up:** a network with random weights learns little by PPO against strong opponents, so every candidate, the baseline too, first copies the side's teacher the same way: an imitate run (`[<side>.imitate]`: its `teacher` and `max-rounds`) from the teacher's games against the shared run's training opponents, evaluated as the trial is. The teacher is recorded once for every candidate (`SharedDemonstrations`), so all copy the same decisions; each trial then starts from its warm-up's network. A warm-up takes most of an hour on srv; the report gives each one's rate beside its teacher's, so a shape that copied badly shows before its trial is read. A shape that wins goes into a league as `[<side>.actor]`.
+**Its preparation, a warm-up when the shared run names a teacher** (`[<side>.imitate] teacher`): a network with random weights learns little by PPO against strong opponents, so every candidate, the baseline too, first copies the teacher the same way: an imitate run (`[<side>.imitate]`: its `teacher` and `max-rounds`) from the teacher's games against the shared run's training opponents, evaluated as the trial is. The teacher is recorded once for every candidate (`SharedDemonstrations`), so all copy the same decisions; each trial then starts from its warm-up's network. A warm-up takes most of an hour on srv; the report gives each one's rate beside its teacher's, so a shape that copied badly shows before its trial is read. Without a teacher no candidate is warmed up: every trial starts from a new network of its shape, against opponents it can learn from. A shape that wins goes into a league: a warm-up of that shape as a side's `base`, or `base = "new"` with the shape as `[<side>.actor]`.
 
 ### The report
 
@@ -205,7 +205,7 @@ Its tests play the toy game (`toychase`), as the selection's do (`packages/train
 
 The formation shaper pulls as hard as `pursuit`, on average: its two terms are weighted 0.8 and 0.2 (P_block moves about 0.005 a police decision, P_arrest about 0.043, so arresting carries about two thirds of the pull), and its scale, 2.1, matches pursuit's movement (about 0.0132 a decision, against the formula's 0.0063; 100 games of fast4's generation 6 police against Jack's Nash mix). It moves less often (16% of police decisions, against pursuit's 43%), in larger steps: part of what the selection tests.
 
-**`police-networks-1`** (`packages/train/config/selections/police-networks-1.toml`): **which network do the police learn best with, at the same budget and after the same warm-up?** Every candidate copies fast4's police pick (`[police.imitate] teacher`) in its games against fast4's Jack, then trains the shaper selection's run (without its start) from its copy.
+**`police-networks-1`** (`packages/train/config/selections/police-networks-1.toml`): **which network do the police learn best with, at the same budget and after the same warm-up?** Its shared run names a teacher, so every candidate is warmed up: it copies fast4's police pick (`[police.imitate] teacher`) in its games against fast4's Jack, then trains the shaper selection's run (without its start) from its copy.
 
 | Network | Hypothesis |
 |---|---|

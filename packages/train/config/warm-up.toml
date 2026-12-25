@@ -1,0 +1,32 @@
+# A warm-up: an imitate run whose network a league can start from. Make it with
+#   make train ARGS="--config packages/train/config/warm-up.toml"
+# and name its result, training/checkpoints/<run>/last.pt (the run's name is in its log), as a
+# league side's base (`[police] base = "training/checkpoints/<run>/last.pt"` in league.toml). The keys
+# are those of packages/train/config/train.toml (make train ARGS=--help lists them).
+#
+# The police copy the cheater, which knows where Jack is: where it would go, given what the police
+# see, against real Jacks (fast4's and fast3's picks, in turn). A new 128-wide network learns it in
+# up to 4 rounds (DAgger): the first from the cheater's own games, each after it from the network's
+# own games, which the cheater labels, so it also learns on the positions it gets itself into. The
+# rounds stop sooner once one gains nothing beyond noise. Each round is evaluated on 100 whole games
+# against each Jack, the cheater on the same games, so the copy's rate reads against its teacher's.
+
+game = "whitechapel"
+side = "police"
+objective = "imitate"
+run-label = "warm-up"
+episode = "game"
+training-opponents = ["training/leagues/fast4/deploy/jack.pt", "training/leagues/fast3/deploy/jack.pt"]
+eval-games = 200  # 100 against each Jack
+seed = 0
+
+[police.imitate]
+teacher = "cheater"
+max-rounds = 4
+
+# the new network's shape: the critic is the actor's (no [police.critic])
+[police.actor]
+net = "gnn"
+layers = 2
+hidden = 128
+head-width = 128

@@ -1,6 +1,6 @@
 # Reading a league: the measurements, and what they point to
 
-For whoever decides what to try next: rewards and shaping, network shapes, PPO's settings, the warm-up, the league itself. A league runs for days, so a change should come from what the measurements say, not from a guess. This guide says what each measurement is, how it is made, how noisy it is, and which levers a pattern of readings points to. Its worked example is Whitechapel's league fast4.
+For whoever decides what to try next: rewards and shaping, network shapes, PPO's settings, the bases and their warm-ups, the league itself. A league runs for days, so a change should come from what the measurements say, not from a guess. This guide says what each measurement is, how it is made, how noisy it is, and which levers a pattern of readings points to. Its worked example is Whitechapel's league fast4.
 
 ## The toolbox
 
@@ -12,7 +12,7 @@ For whoever decides what to try next: rewards and shaping, network shapes, PPO's
 | **Training curves** | TensorBoard (`make tunnel`; [Reading a run in TensorBoard](tensorboard.md)) | Inside one run, update by update: returns, entropy, the critic's loss, the run's own evaluations | the run's log |
 | **Run diagnostics** | `make remote-pull`, then `make league-diagnostics ARGS="--name <league>"` | For every finished run: did it win more, did it move its policy, how does its last network play, does its critic know anything | each run's record of its evaluations, its TensorBoard log, and probes on its last evaluation's traced games |
 | **Probes** | `make probe PROBE=<name> TRACE=<trace or folder>` ([telemetry](telemetry.md#probes)) | Any question over traced games, by hand: a run's evaluations as a curve, a fresh critic next to the run's (`critic --fresh`), how often a network plays a bot's move (`agreement`) | the traces, replayed |
-| **Warm-up verdict** | `training/curricula/<curriculum>/<side>.txt` | Does the copy play as well as its teacher (or, for a teacher no network can match, as a fair player)? | the warm-up's evaluation games |
+| **Warm-up verdict** | the imitate run's log (`training/logs/train.log`) | Does the copy play as well as its teacher (or, for a teacher no network can match, as a fair player)? | the warm-up's evaluation games, the teacher on the same games |
 
 The league's own measurements say **whether** a side improves. The run diagnostics say **why not**, when it doesn't: they are the ones to read before changing anything.
 

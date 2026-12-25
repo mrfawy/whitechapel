@@ -13,14 +13,11 @@ class SideRoles:
     pool: the side's fixed pool. In a league's population from its start and
       never pruned: the other side's first opponents, the yardstick the other
       side's mains are measured against, and the lower line of the side's bounds
-      plot. The other side's teacher plays them while it is copied (the
-      warm-up's training opponents).
-    What a side's warm-up copies is its `[<side>.imitate]` table (ImitateConfig);
-    a league's side also has a benchmark (LeagueSide), which only a league
+      plot.
+    A league's side also has a benchmark (LeagueSide), which only a league
     measures against."""
 
     pool: tuple[str, ...] = option(
         default=(),
-        helpText="{side}'s fixed pool: policy names or checkpoints, in a league from its start and never pruned; "
-        "the {opponent} teacher plays them",
+        helpText="{side}'s fixed pool: policy names or checkpoints, in a league from its start and never pruned",
     )

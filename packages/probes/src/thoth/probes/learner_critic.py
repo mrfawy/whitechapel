@@ -17,20 +17,19 @@ from thoth.telemetry.trace_positions import positions
 @dataclass(frozen=True)
 class LearnerCritic:
     """A learner's critic judging its positions in traced games (the `critic`
-    probe): the learner's side, its critic (eval mode), and its run's reward
-    settings and gamma, which its returns follow."""
+    probe): its critic (eval mode), and its run's reward settings and gamma,
+    which its returns follow."""
 
-    side: Side
     critic: nn.Module
     rewards: RewardSettings
     gamma: float
 
-    def judged(self, context: ProbeContext, row: GameRow, *, observations: bool = False) -> JudgedGame:
-        """One game: the critic's value at each of the side's positions, the
-        discounted return from each (the side's rewards from each of its
-        decisions to its next, the steps between included), and, with
-        `observations`, a copy of its observation there (for a fresh critic)."""
-        side = self.side
+    def judged(self, context: ProbeContext, row: GameRow, side: Side, *, observations: bool = False) -> JudgedGame:
+        """One game: the critic's value at each of the positions of `side`
+        (the seat the learner played), the discounted return from each (the
+        side's rewards from each of its decisions to its next, the steps
+        between included), and, with `observations`, a copy of its
+        observation there (for a fresh critic)."""
         values: list[float] = []
         rewards: list[float] = []
         seen: list[dict] = []

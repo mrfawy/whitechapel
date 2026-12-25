@@ -1,6 +1,7 @@
 """The network selector (train/selection/network_selector.py): one candidate per
-actor shape, each warmed up alike from one recording of the teacher, then
-trained from its warm-up."""
+actor shape, each warmed up alike from one recording of the teacher when the
+shared run names one, then trained from its warm-up; without a teacher, each
+trained from a new network."""
 
 from dataclasses import replace
 
@@ -59,13 +60,24 @@ def test_a_resumed_selection_neither_warms_up_nor_trains_a_finished_candidate_ag
     assert trainer.runs(Objective.imitate) == []
 
 
-def test_a_start_an_actor_key_in_the_shared_run_or_no_teacher_is_refused_at_load(tmp_path):
+def test_without_a_teacher_no_candidate_is_warmed_up_and_each_trains_from_a_new_network(tmp_path):
+    trainer, recorder = FakeTrainer(), FakeRecorder()
+    preparer = SharedDemonstrations(record=recorder, trainer=trainer)
+    selection = loaded(tmp_path, NETWORKS.replace('teacher = "greedy"', ""), trainer=trainer, preparer=preparer)
+    assert all(candidate.preparation is None for candidate in selection.candidates)
+    report = selection.run()
+    assert recorder.tasks == [] and trainer.runs(Objective.imitate) == []
+    trials = trainer.runs(Objective.ppo)
+    assert [trial.network for trial in trials] == [c.run.network for c in selection.candidates]
+    assert all(trial.start is None for trial in trials)
+    assert "warm-up" not in report
+
+
+def test_a_start_or_an_actor_key_in_the_shared_run_is_refused_at_load(tmp_path):
     with pytest.raises(ValueError, match=r"give the shared run no \[runner\] start"):
         selectionOf(tmp_path, "--runner-start", "a.pt")
     with pytest.raises(ValueError, match=r"a network selection sets \[runner.actor\] for each candidate"):
         selectionOf(tmp_path, "--runner-actor-hidden", "16")
-    with pytest.raises(ValueError, match="an imitate run copies a teacher"):
-        loaded(tmp_path, NETWORKS.replace('teacher = "greedy"', ""))
 
 
 def test_a_value_that_is_no_actor_table_is_refused_at_load(tmp_path):

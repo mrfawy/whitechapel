@@ -9,7 +9,8 @@ from thoth.agents.trained_policy import TrainedPolicy
 from thoth.core.observation_keys import EPISODE_END
 from thoth.core.play_episode import playEpisode
 from thoth.core.policy_registry import POLICIES
-from toychase.toy import GAME
+from toychase.tictactoe_side import TicTacToeSide
+from toychase.toy import GAME, TICTACTOE
 from toychase.toy_board import NODES
 from toychase.toy_side import ToySide
 
@@ -50,3 +51,13 @@ def test_a_network_without_heads_and_a_bot_predict_nothing(tmp_path):
     Checkpoint.new(GAME, ToySide.runner, NetworkSpec.of("mlp", hidden=16), {}).save(path)
     assert agents.makePolicy(GAME, ToySide.runner, str(path)).auxiliary(env) == {}
     assert POLICIES.make(ToySide.runner, "random").auxiliary(env) == {}
+
+
+def test_a_checkpoint_of_a_symmetric_game_plays_either_seat(tmp_path):
+    path = tmp_path / "cross.pt"
+    Checkpoint.new(TICTACTOE, TicTacToeSide.cross, NetworkSpec.of("mlp", hidden=16), {}).save(path)
+    players = {seat: agents.makePolicy(TICTACTOE, seat, str(path)) for seat in TICTACTOE.sides}
+    assert {seat: player.side for seat, player in players.items()} == {seat: seat for seat in TICTACTOE.sides}
+    env = TICTACTOE.env("game", frozenset())
+    episode = playEpisode(env, players, seed=3)  # each from its own seat's observation, legal moves only
+    assert {side for side, _ in episode.actions} == set(TICTACTOE.sides)

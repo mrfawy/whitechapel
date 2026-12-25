@@ -42,7 +42,7 @@ def main(checkpoint: Path):
     Checkpoint.of(ToySide.chaser, network, actor, critic, {}).save(checkpoint)
 
     opponent = PolicyMix.of(game, ToySide.chaser, [WeightedOpponent(str(checkpoint))])
-    makeEnv = functools.partial(SingleAgentEnv, game, ToySide.runner, opponent, EnvSettings("short"))
+    makeEnv = functools.partial(SingleAgentEnv, game, ToySide.runner, [opponent], EnvSettings("short"))
     envs = vectorEnv(makeEnv, 2)
     obs, _ = envs.reset()
     for _ in range(10):

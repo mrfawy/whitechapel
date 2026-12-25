@@ -4,7 +4,7 @@ from pathlib import Path
 from thoth.core.option import option
 from thoth.core.side import Side
 from thoth.train import paths
-from thoth.train.league.league_side import LeagueSide
+from thoth.train.league.league_side import NEW_BASE, LeagueSide
 from thoth.train.train_config import TrainConfig
 
 
@@ -46,8 +46,8 @@ class LeagueConfig:
         helpText="only a network outside the Nash mix now and at the start of this many generations is pruned",
     )
     seed: int = option(default=0, helpText="base seed")
-    # each side's table, by side value (train/league/league_side.py): its pool, budgets, base network,
-    # rewards, PPO and warm-up settings
+    # each side's table, by side value (train/league/league_side.py): its pool, budgets, base,
+    # rewards and PPO settings
     sides: dict[str, LeagueSide] = field(default_factory=dict)
     # a main's opponents: shares of games (a group with nobody in it gives its share to the others)
     selfPlayShare: float = option(
@@ -90,18 +90,14 @@ class LeagueConfig:
         return self.sides.get(side.value, LeagueSide())
 
     @property
-    def pools(self) -> dict[str, tuple[str, ...]]:
-        """Each side's pool, by side value: what the other side's warm-up plays."""
-        return {value: table.roles.pool for value, table in self.sides.items()}
-
-    @property
     def folder(self) -> Path:
         """Where everything the league uses and makes lives: its registry,
         base/, imports/, runs/, traces/, report/ and deploy/ (so a league is one folder)."""
         return self.location if self.location is not None else paths.LEAGUES / self.name
 
     def basePath(self, side: Side) -> Path:
-        """The league's own copy of the side's base network (base/<side>.pt)."""
+        """The league's own copy of the side's base (base/<side>.pt): the
+        checkpoint's copy, or the new network it made."""
         return self.folder / "base" / f"{side.value}.pt"
 
     @property
@@ -130,12 +126,12 @@ class LeagueConfig:
         return self.folder / "deploy"
 
     def base(self, side: Side) -> str:
-        """Where the side's base network comes from (the warm-up's, or its
-        table's `base`); the league copies it to `basePath` the first time."""
+        """The side's base, as its table names it (a checkpoint, or NEW_BASE);
+        the league makes its own copy, `basePath`, the first time."""
         base = self.side(side).base
         if base is None:
             raise ValueError(
-                f"the league starts from the warm-up's networks: no {side.value} base network "
-                f"(--curriculum NAME, or --{side.value}-base)"
+                f"the league names no {side.value} base: set base in its [{side.value}] table, "
+                f'a checkpoint or "{NEW_BASE}" (a new network of its shape)'
             )
         return base

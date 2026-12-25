@@ -19,11 +19,11 @@ UV := uv run --all-packages
 TRAIN := $(UV) python
 RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
 
-.PHONY: help setup sync test test-fast test-env lint format run-server run-client play traces replay probe \
-	tensorboard tensorboard-stop train league warmup warmup-tmux league-tmux league-attach league-stop league-diagnostics \
+.PHONY: help setup sync test test-fast test-env lint format run-server run-client play connect-four traces replay probe \
+	tensorboard tensorboard-stop train league league-tmux league-attach league-stop league-diagnostics \
 	league-status league-report league-best select \
 	docker-up docker-server docker-train docker-run \
-	remote-push remote-setup remote-warmup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel \
+	remote-push remote-setup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel \
 	remote-select
 
 help: ## Show this help
@@ -41,16 +41,19 @@ test: ## Run the tests
 test-fast: ## The tests without the slow statistical ones
 	$(UV) pytest -q -m "not slow"
 
-# core, the game, the toy game and telemetry, each workspace member with only its own dependencies
+# core, the games, the toy games and telemetry, each workspace member with only its own dependencies
 # (no torch, no trainer), on Python PY (CI runs it on every version they support): the toy brings
-# core, whose tests play it, and is added to telemetry's, whose tests play it too
-test-env: ## The game, core and telemetry alone, without torch or the trainer (PY=3.13 for another Python)
+# core, whose tests play it, and is added to telemetry's, whose tests play it too; Connect Four
+# without its networks extra
+test-env: ## The games, core and telemetry alone, without torch or the trainer (PY=3.13 for another Python)
 	uv run --isolated --package toy-chase --python $(PY) --with pytest \
 		pytest -q -p no:cacheprovider packages/core/tests packages/toy/tests
 	uv run --isolated --package thoth-telemetry --python $(PY) --with pytest --with-editable packages/toy \
 		pytest -q -p no:cacheprovider packages/telemetry/tests
 	uv run --isolated --package whitechapel-env --python $(PY) --with pytest \
 		pytest -q -p no:cacheprovider packages/env/tests
+	uv run --isolated --package connect-four --python $(PY) --with pytest \
+		pytest -q -p no:cacheprovider packages/connectfour/tests
 
 # xenon: no function above cyclomatic complexity 10 (radon's rank B), counting every
 # decision but assert; the Python of pytest's testpaths
@@ -73,6 +76,9 @@ run-client: ## The React client, on port 3000
 play: ## Watch a game on the pygame board, or get suggestions at a physical board (packages/ui/config/play.toml); a watched game ends as a trace in training/play/traces/ (ARGS=--no-record: not)
 	$(TRAIN) -m whitechapel.ui.client --config packages/ui/config/play.toml $(ARGS)
 
+connect-four: ## Connect Four on PettingZoo's board: watch two players, ARGS="--replay <trace> --game <n>", or ARGS="--play red --yellow <spec>" (ARGS=--help)
+	$(TRAIN) -m connectfour.viewer $(ARGS)
+
 # a run's traces: what they hold, and a traced game on the board; GAME only when set
 traces: ## What traces hold: TRACE=<folder> a line per trace, TRACE=<trace> its games, GAME=<n> a game's decisions (no TRACE: the usage)
 	@$(UV) traces $(TRACE) $(if $(GAME),--game $(GAME)) $(ARGS)
@@ -94,14 +100,8 @@ tensorboard-stop: ## Stop the background TensorBoard
 train: tensorboard ## One training run: a side's network by an objective, ppo or imitate (packages/train/config/train.toml)
 	$(RUN) thoth.train.train --config packages/train/config/train.toml $(ARGS)
 
-league: tensorboard ## The whole league (packages/train/config/league.toml): its warm-up if it isn't made, then its generations; resumes where it stopped
+league: tensorboard ## The whole league (packages/train/config/league.toml): its generations, each side from its base; resumes where it stopped
 	$(RUN) thoth.train.league --config packages/train/config/league.toml $(ARGS)
-
-warmup: ## Only the league's warm-up (packages/train/config/league.toml); its log: training/curricula/<curriculum>/warm-up.log
-	$(RUN) thoth.train.league --config packages/train/config/league.toml --warm-up $(ARGS)
-
-warmup-tmux: ## The league's warm-up alone, in a detached tmux session (warmup), which survives logout
-	@$(TRAIN) -m thoth.train.tasks.tmux_session start warmup make warmup ARGS="$(ARGS)"
 
 league-tmux: tensorboard ## The league in a detached tmux session, which survives logout
 	@$(TRAIN) -m thoth.train.tasks.tmux_session start league make league ARGS="$(ARGS)"
@@ -170,10 +170,6 @@ remote-league: ## Copy packages/train/config/ there, then start (or resume) its 
 remote-status: ## The league's standings there
 	@$(call on-remote,league-status)
 
-remote-warmup: ## Copy packages/train/config/ there, then make the league's warm-up alone there in tmux session warmup (a heavy warm-up: its memory is gone before the league starts)
-	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
-	$(call on-remote,warmup-tmux)
-
 remote-stop: ## Stop the league there (remote-league resumes it)
 	$(call on-remote,league-stop)
 
@@ -190,10 +186,10 @@ remote-select: ## Copy packages/train/config/ there, then run (or resume) make s
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && \
 		$(TRAIN) -m thoth.train.tasks.tmux_session start select make select ARGS="$(ARGS)" TB_HOST=0.0.0.0'
 
-remote-pull: ## Copy every training result back: whole league folders, warm-ups, selections, runs by hand, logs
+remote-pull: ## Copy every training result back: whole league folders, selections, runs by hand, logs
 	mkdir -p training
 	ssh $(REMOTE) 'mkdir -p $(REMOTE_DIR)/training/selections'  # there before the first selection is
-	rsync -az $(TRAINING)/leagues $(TRAINING)/curricula $(TRAINING)/selections \
+	rsync -az $(TRAINING)/leagues $(TRAINING)/selections \
 		$(TRAINING)/checkpoints $(TRAINING)/logs training/
 
 tunnel: ## The training machine's TensorBoard at http://localhost:TUNNEL_PORT (Ctrl-C closes it)

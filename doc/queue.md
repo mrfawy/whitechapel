@@ -7,7 +7,7 @@ How training work is asked for and done: whoever decides what to try (a person, 
 | Piece | Its one job |
 |---|---|
 | **the queue** | the jobs and their state, in a SQLite database (`training/queue.sqlite`, through SQLAlchemy, one model per file) |
-| **a job** | a run config or a league config, exactly as written for `make train` or `make league`, with a priority |
+| **a job** | a run config or a league config, exactly as written for `make train` or `make league`, with a priority. The research loop's crew adds runs; a person adds leagues |
 | **runners** | each takes the highest-priority job that can start, runs it, records its result, and takes the next; several may share a queue |
 | **a result** | the job's folder, `training/runs/<label>/` for a run or `training/leagues/<name>/` for a league: what the job produced, as today |
 
@@ -38,6 +38,10 @@ Everything a run or a league leaves today, in its folder, read with the tools th
 
 `queue show <job>` gathers them for one job: its state, config, decisions spent, its evaluations in brief, its benchmark score if measured, and where its traces and probe results are.
 
+## A league job
+
+One job: a runner runs the whole league, as `make league` does (its generations, its runs in its own workers, its matches and picks), up to its number of generations. Its cost is declared before it starts: its generations times one generation's budget (its roles' run budgets summed). A released league job resumes at the generation it reached, as a league does.
+
 ## Commands
 
 ```
@@ -46,6 +50,7 @@ uv run queue list                                          # every job: label, s
 uv run queue show <job>
 uv run queue promote <job> | demote <job> | remove <job>
 uv run queue release <job>                                 # a running job whose runner died, back to waiting
+uv run queue stop <job>                                    # end a running job cleanly (a run at its next evaluation, a league after its current generation), done with what it produced
 uv run runner [--parallel <n>]                             # take jobs until the queue has none that can start
 ```
 
@@ -67,3 +72,4 @@ uv run runner [--parallel <n>]                             # take jobs until the
 - Runners on other machines (a GPU machine, a notebook session): the queue shared beyond one machine.
 - A run that resumes from its last evaluation, so a released job continues instead of starting again.
 - A budget the queue enforces: no job starts once the loop's total is spent.
+- A league that adds its generations' runs to the queue as jobs, so they spread over every runner, instead of running them in its own workers.

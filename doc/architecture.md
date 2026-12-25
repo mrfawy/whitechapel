@@ -4,11 +4,11 @@ How the framework is put together and how a training run flows through it. Read 
 
 ## What it is
 
-**THOTH** is a framework for training agents in **two-sided, turn-based games**, and it imports no game: a game is a plug-in, a package of its own that describes the game through a few protocols in `core` and registers it. The trainer (`train`) and the networks (`agents`) then train both sides of it by PPO and imitation, compare settings in selections, and run self-play leagues, without knowing which game it is. The main game is **Letters from Whitechapel** (Jack against the police): its engine (`env`), play sessions (`play`), a pygame board (`ui`), a game server (`api`) and a React client (`web`). A small **toy chase** (`toy`) implements the same protocols in full, so the framework's tests never need Whitechapel.
+**THOTH** is a framework for training agents in **two-sided, turn-based games**, and it imports no game: a game is a plug-in, a package of its own that describes the game through a few protocols in `core` and registers it. The trainer (`train`) and the networks (`agents`) then train both sides of it by PPO and imitation, compare settings in selections, and run self-play leagues, without knowing which game it is. The main game is **Letters from Whitechapel** (Jack against the police): its engine (`env`), play sessions (`play`), a pygame board (`ui`), a game server (`api`) and a React client (`web`). **Connect Four** (`connectfour`) is PettingZoo's `connect_four_v3` wrapped as a plug-in: a symmetric game, where one player plays both seats, and one that can end in a draw. The **toy games** (`toy`: the toy chase, and a toy tic-tac-toe that is symmetric and can draw) implement the same protocols in full, so the framework's tests never need a real game.
 
 ## The packages
 
-A uv workspace, one package per job under `packages/<name>/`, in two kinds of namespace ([guidelines](guidelines.md), "Layout"): the framework's packages in `thoth` (`thoth.core`, `thoth.telemetry`, `thoth.agents`, `thoth.probes`, `thoth.train`), and each game's in its own: Whitechapel's in `whitechapel` (`whitechapel.env`, `whitechapel.play`, `whitechapel.ui`, `whitechapel.api`), the toy chase in `toychase`. No framework module imports a game's (`tests/test_framework_imports_no_game.py` checks it).
+A uv workspace, one package per job under `packages/<name>/`, in two kinds of namespace ([guidelines](guidelines.md), "Layout"): the framework's packages in `thoth` (`thoth.core`, `thoth.telemetry`, `thoth.agents`, `thoth.probes`, `thoth.train`), and each game's in its own: Whitechapel's in `whitechapel` (`whitechapel.env`, `whitechapel.play`, `whitechapel.ui`, `whitechapel.api`), Connect Four in `connectfour`, the toy games in `toychase`. No framework module imports a game's (`tests/test_framework_imports_no_game.py` checks it).
 
 ```
   THOTH, the framework (thoth.*)         Letters from Whitechapel (whitechapel.*)
@@ -18,6 +18,8 @@ A uv workspace, one package per job under `packages/<name>/`, in two kinds of na
     ├► probes ─┘          │  └─ toy           │       ui ──► agents (loads checkpoints), telemetry (records and replays traces)
     │     │               │                   │
     └─────┴──► telemetry ─┘ ◄─────────────────┘ (its probes plug into telemetry's framework)
+                     ▲    ▲
+                     └────┴── connectfour (Connect Four; agents only for its viewer's checkpoints)
 ```
 
 An arrow points to what a package imports; the table lists every dependency. Each package imports only what its `pyproject.toml` lists.
@@ -30,7 +32,8 @@ An arrow points to what a package imports; the table lists every dependency. Eac
 | `train` | the trainer, matches, selections, the league, diagnostics (on probes) | `agents`, `probes`, `telemetry`, `core` |
 | `telemetry` | games' traces (a row per game and per decision): the recorder around a game's env, the Parquet files, the replay, a side's recorded moves as a policy, the `traces` command ([telemetry](telemetry.md)); the probe framework, without torch: `Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol, the `[probes]` config section | `core` |
 | `probes` | the `probe` command and its context (checkpoints made into players), and the probes that know no game: `kinds`, `moved`, `agreement`, `rewards`, `critic` | `agents`, `telemetry`, `core` |
-| `toy` | the toy chase (`toychase`), a game for the framework's tests | `core` |
+| `toy` | the toy games (`toychase`) for the framework's tests: the toy chase, and a toy tic-tac-toe (symmetric, with draws) | `core` |
+| `connectfour` | Connect Four (`connectfour`): PettingZoo's `connect_four_v3` as a symmetric game, its bots (`random`, `greedy`), and a viewer on PettingZoo's own board (`make connect-four`: watch, replay a trace, play a seat) | `core`, `telemetry`; `agents` for checkpoints (its `networks` extra) |
 | `play` | play sessions: a game with a seat per side, which every client drives | `env`, `core` |
 | `ui` | the pygame board (`make play`, each game it shows recorded as a trace; a traced game played again, `make replay`) | `play`, `env`, `agents`, `telemetry`, `core` |
 | `api` | the Flask-SocketIO game server for the web client | `play`, `env` |
@@ -55,11 +58,11 @@ The trainer sees a game only through these protocols:
 
 | Protocol | File | What it is |
 |---|---|---|
-| `Game` | `core/game.py` | the game as the trainer sees it: `name`, `version` (how it plays out: a trace replays only at its game's version), `sides`, `episodes` (shortest first, the whole game last), `metrics` (`win` first), `env(...)`, `rewardsFor(side, settings)`, `warmUp(side)`, `graph(side)`, `actionKind(...)` |
+| `Game` | `core/game.py` | the game as the trainer sees it: `name`, `version` (how it plays out: a trace replays only at its game's version), `sides`, `symmetric` (whether one player plays both seats: `core/seats.py`), `episodes` (shortest first, the whole game last), `metrics` (`win` first), `env(...)`, `rewardsFor(side, settings)`, `warmUp(side)`, `graph(side)`, `actionKind(...)` |
 | `Side` | `core/side.py` | one side: a `value` (its name) and its `opponent` |
 | `Policy` | `core/policy.py` | anything that picks a side's actions: `act(env, rng)`, `topActions(...)`, `reads`. Bots subclass `ScriptedPolicy` (`core/scripted_policy.py`) |
-| `TurnBasedEnv` | `core/turn_based_env.py` | the base of every game's PettingZoo AEC environment. It keeps each game's seed (`gameSeed()`: the reset's, or one it draws from its own stream), so a game replays from its seed and moves. It writes the observation (`{observation, action_mask}`, keys in `core/observation_keys.py`), the rewards (the outcome, the game's event rewards, potential-based shaping that sums to zero over each stretch of play) and `EpisodeEnd` in the info at the end. A game writes only its rules |
-| `RewardSettings` | `core/reward_settings.py` | a game's reward weights and discounts, made by `Game.rewardsFor` from a run config's `[rewards]` and `[<side>.rewards]` keys |
+| `TurnBasedEnv` | `core/turn_based_env.py` | the base of every game's PettingZoo AEC environment. It keeps each game's seed (`gameSeed()`: the reset's, or one it draws from its own stream), so a game replays from its seed and moves. It writes the observation (`{observation, action_mask}`, keys in `core/observation_keys.py`), the rewards (the outcome, 0 to both after a draw, the game's event rewards, potential-based shaping that sums to zero over each stretch of play) and `EpisodeEnd` in the info at the end (its `winner` None for a draw). A game writes only its rules |
+| `RewardSettings` | `core/reward_settings.py` | a game's reward weights and discounts, made by `Game.rewardsFor` from a run config's `[rewards]` and `[<side>.rewards]` keys; `OutcomeRewards` (`core/outcome_rewards.py`) is the one for a game rewarded by its outcome alone (Connect Four's, tic-tac-toe's) |
 | `GraphSpec` | `core/graph_spec.py` | a side's observation as a graph, for graph networks: node types, relations, per-node action heads, privileged fields (critic only), auxiliary targets |
 
 **How a game plugs in.** A package names a module in one of the framework's entry-point groups (`thoth.*`) in its `pyproject.toml`. Importing that module registers its classes with a registry, found through `Registry` (`core/registry.py`). Each registry imports its group's modules at its first lookup, once. Commands then name things by string: `game = "whitechapel"`, `opponent = "heuristic"`, `shaper = "pursuit"`.
@@ -73,7 +76,7 @@ The trainer sees a game only through these protocols:
 | `SELECTORS` (`train/selection/selector_registry.py`) | `thoth.selectors` | `@SELECTORS.register(name)` on a `Selector` | `SELECTORS.selector(name)` |
 | `PROBES` (`telemetry/probe_registry.py`) | `thoth.probes` | `@PROBES.register(name)` on a `Probe` | `PROBES.probe(name)` |
 
-Today: `env` registers the game `whitechapel`, its bots (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`, `cheater`), its shapers (Jack: `home`, `none`; police: `pursuit`, `formation`, `none`) and its probes (`jack-spot`, `shaper-moves`). `toy` registers `toy` and its bots. `agents` registers `mlp`, `gnn`, `gat`. `train` registers the selector kinds `shaper` and `network`. `probes` registers `kinds`, `moved`, `agreement`, `rewards`, `critic`.
+Today: `env` registers the game `whitechapel`, its bots (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`, `cheater`), its shapers (Jack: `home`, `none`; police: `pursuit`, `formation`, `none`) and its probes (`jack-spot`, `shaper-moves`). `toy` registers `toy` and `tictactoe` and their bots. `connectfour` registers `connect_four` and its bots (`random`, `greedy`). `agents` registers `mlp`, `gnn`, `gat`. `train` registers the selector kinds `shaper` and `network`. `probes` registers `kinds`, `moved`, `agreement`, `rewards`, `critic`.
 
 ### 2. Matches (`train/matches/`)
 
@@ -88,7 +91,7 @@ Games between two policies on fixed seeds, one `MatchJob` each (its games are on
 | `ppo` | `train/ppo_run.py` | masked PPO (Tianshou) against frozen training opponents, one drawn per game by weight. The run drives Tianshou's epochs itself (`Trainer.reset`, then `execute_epoch` for each spacing of `eval-every` decisions; Tianshou has no test collector): evaluated before it learns and after every epoch, until the budget is spent or patience runs out |
 | `imitate` | `train/imitation/imitate.py` | copies a teacher: round 1 from the teacher's games, later rounds (DAgger) from its own games labelled by the teacher. Evaluated after each round. [Imitation learning](imitation-learning.md) |
 
-- **Evaluations** (`train/run_evaluator.py`, the same for both objectives): each one saves the network as `evaluations/<decisions>.pt` and plays it in `eval-games` games against the eval opponents (`train/evaluation_matches.py`): each opponent its exact share by weight, its game g on the seed drawn from the run's seed and the opponent's place plus g (runs of one seed play the same games), each game the run's episode, moves sampled as in training from the game's own stream (`TrainedPolicy` seeds its sampling at each game's start), each opponent's games split into near-equal runs of consecutive games, a match each, over the `eval-workers` worker processes and joined back in game order: the same records and traces however many workers play them. The side's `random` bot plays the same games once, the baseline. The log (`train/evaluation_log.py`) records the total rate and each opponent's apart.
+- **Evaluations** (`train/run_evaluator.py`, the same for both objectives): each one saves the network as `evaluations/<decisions>.pt` and plays it in `eval-games` games against the eval opponents (`train/evaluation_matches.py`): each opponent its exact share by weight, its game g on the seed drawn from the run's seed and the opponent's place plus g (runs of one seed play the same games), each game the run's episode, moves sampled as in training from the game's own stream (`TrainedPolicy` seeds its sampling at each game's start), each opponent's games split into near-equal runs of consecutive games, a match each, over the `eval-workers` worker processes and joined back in game order: the same records and traces however many workers play them. The side's `random` bot plays the same games once, the baseline. The log (`train/evaluation_log.py`) records the total rate and each opponent's apart. In a symmetric game the player takes either seat: each opponent's games are shared between the seats (the first seat's first), counted as the run's side counts them (`Tally.seenFrom`), and each seat's rate is logged too.
 - **Patience** (`train/patience.py`): a PPO run stops once `patience` evaluations in a row show no gain beyond noise over the last gain. "Beyond noise" means two standard errors, everywhere (`train/estimate.py`).
 - **Checkpoints** (`agents/checkpoint.py`, the only reader and writer of `.pt` files): `best.pt` (the best evaluation), `last.pt` (the end) and `evaluations/<decisions>.pt` (each evaluation's network; an imitate run's decisions are those it learned from). Each holds the actor, the critic, their shapes and the run's record, which holds every evaluation so far (`runEvaluations`, `train/run_outputs.py`).
 - **Telemetry** (`telemetry` in the run config, on by default): an evaluation's matches are traced jobs, whose recorder keeps each game's seed, episode, players, winner and moves; the run's evaluator (`train/run_evaluator.py`) writes them as `traces/eval-<decisions>.games.parquet` and `.decisions.parquet`, the learner named by the evaluation's checkpoint, whatever the objective; an imitate run's teacher's games as `traces/teacher`. Off, nothing is wrapped or written ([telemetry](telemetry.md)).
@@ -102,7 +105,7 @@ A **selection** is a run config with one setting varied over values. It makes on
 
 ### 5. The league (`train/league/`)
 
-The long run: its own process with its own rules, built from trainer runs. A warm-up first (an imitate run per side, `train/curriculum/`). Then, each generation: every side's main, main exploiter and league exploiter train one PPO run each against mixes the league fills. Every new player plays every other (matches). The meta-game's Nash mixes are solved (`train/nash.py`), weak players are pruned, and each side's deployment pick is updated. Its state is an sqlite registry (SQLAlchemy ORM, `train/league/models/`). It takes its trainer, match player and policy maker through `LeagueWorkers`. The design is the [learning design](learning-design.md#5-phase-2-the-league), section 5; operating one is the [training manual](training-manual.md).
+The long run: its own process with its own rules, built from trainer runs. A warm-up first (an imitate run per side, `train/curriculum/`). Then, each generation: every side's main, main exploiter and league exploiter train one PPO run each against mixes the league fills. Every new player plays every other (matches). The meta-game's Nash mixes are solved (`train/nash.py`), weak players are pruned, and each side's deployment pick is updated. A symmetric game's league has one population (`core/seats.py`: `populations`, `rivalOf`): its three learners train against it, every pair meets in both seatings (`Matchmaker.seatings`), and its table is the population against itself. Its state is an sqlite registry (SQLAlchemy ORM, `train/league/models/`). It takes its trainer, match player and policy maker through `LeagueWorkers`. The design is the [learning design](learning-design.md#5-phase-2-the-league), section 5; operating one is the [training manual](training-manual.md).
 
 ### 6. The research loop (parked)
 
@@ -125,7 +128,7 @@ A run's name (`train/run_name.py`, e.g. `police-vs-heuristic-gnn2h128-game-init-
 
 | You add | Where | How it registers |
 |---|---|---|
-| a game | a package with a `Game` class, a `TurnBasedEnv` subclass, a `Side` enum | `@GAMES.register`, module in `thoth.games` |
+| a game | a package with a `Game` class, a `TurnBasedEnv` subclass (its own rules, or an existing PettingZoo game adapted: `connectfour/connect_four_env.py`), a `Side` enum | `@GAMES.register`, module in `thoth.games` |
 | a bot | a `ScriptedPolicy` subclass in the game's package (Whitechapel: `env/rl/policies/<side>/`) | `@POLICIES.register(side, name)`, module in `thoth.policies` |
 | a shaper (Whitechapel) | a `Shaper` subclass in `env/rl/shaping/`, made of `terms.py` | `@SHAPERS.register(side, name)`, imported by `env/rl/shaping/__init__.py` |
 | a network kind | a `NetworkFamily`, its shape dataclass and modules (`agents/networks/`) | `@NETWORKS.register(name)`, module in `thoth.networks` |
@@ -153,7 +156,7 @@ Everything a command writes goes under `training/` in the working directory (`tr
 
 | Family | Written by | Tags |
 |---|---|---|
-| evaluations | every run (`train/evaluation_log.py`, `train/run_outputs.py`) | `eval/<metric>_rate` (all eval games, e.g. `eval/win_rate`), `eval/<label>/<metric>_rate` (one opponent), `eval/random_<metric>_rate`, `eval/teacher_<metric>_rate` (imitation) |
+| evaluations | every run (`train/evaluation_log.py`, `train/run_outputs.py`) | `eval/<metric>_rate` (all eval games, e.g. `eval/win_rate`), `eval/<label>/<metric>_rate` (one opponent), `eval/seat/<seat>/<metric>_rate` (a symmetric game's: the games from one seat), `eval/random_<metric>_rate`, `eval/teacher_<metric>_rate` (imitation) |
 | text | every run | `config` (the run's whole config), `stopped` (why it ended) |
 | PPO | Tianshou | `train/...`, `training/...`, `update/...` (losses, entropy) |
 | auxiliary | `train/auxiliary_training_stats.py` | `update/auxiliary/<target>/loss`, `update/auxiliary/<target>/one_of_n`, `update/auxiliary/kl` |

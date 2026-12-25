@@ -6,6 +6,7 @@ from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.paths import checkpointPath, portable
 from thoth.agents.spec import isCheckpoint
 from thoth.core.game import Game
+from thoth.core.seats import playsAs, populations, rivalOf
 from thoth.core.side import Side
 from thoth.train.imports import importName
 from thoth.train.league.equilibrium import Equilibrium
@@ -23,10 +24,13 @@ log = logging.getLogger(__name__)
 class Population:
     """A league's players and the meta-game over them:
     each side's pool, added once; each side's base network; who joins and who
-    is retired; and the table of results with its equilibrium."""
+    is retired; and the table of results with its equilibrium. Its sides are
+    the game's populations (core/seats.py): both sides, or a symmetric game's
+    one, whose table is the population against itself."""
 
     def __init__(self, config: LeagueConfig, registry: Registry, game: Game, makePolicy: PolicyMaker):
         self.config, self.registry, self.game, self.makePolicy = config, registry, game, makePolicy
+        self.sides = populations(game)
 
     # ---------- the pools ----------
 
@@ -35,7 +39,7 @@ class Population:
         league copies. A player already there isn't added again, so an
         interrupted bootstrap adds only what's missing."""
         known = {(p.side, p.name) for p in self.registry.population.players(activeOnly=False)}
-        for side in self.game.sides:
+        for side in self.sides:
             for spec in self.config.side(side).roles.pool:
                 if isCheckpoint(spec):
                     self._importCheckpoint(side, spec, known)
@@ -50,7 +54,7 @@ class Population:
     def _importCheckpoint(self, side: Side, spec: str, known: set[tuple[str, str]]) -> None:
         path = checkpointPath(spec)
         plays = Checkpoint.load(path).side
-        if plays != side.value:
+        if not playsAs(self.game, plays, side):
             raise ValueError(f"{spec} plays {plays}, not {side.value}: it can't be in the {side.value} pool")
         name = importName(path)
         if (side.value, name) not in known:
@@ -79,11 +83,12 @@ class Population:
     # ---------- the meta-game ----------
 
     def table(self) -> MetaGame:
-        """The meta-game of the active population (every pair must have played)."""
-        first, second = self.game.sides
+        """The meta-game of the active population (every pair must have played):
+        the first population's players against their rivals."""
+        first = self.sides[0]
         return MetaGame.of(
             self.registry.population.players(first),
-            self.registry.population.players(second),
+            self.registry.population.players(rivalOf(self.game, first)),
             self.registry.matches.all(),
         )
 
@@ -94,15 +99,16 @@ class Population:
         return equilibrium
 
     def startMix(self, generation: int) -> dict[int, float]:
-        """The Nash mix the generation starts from (both sides, by player id):
+        """The Nash mix the generation starts from (every population's, by player id):
         what its mains and league exploiters train against. Solved and recorded
         once, before anyone of this generation joins, so a resumed generation
         trains against the same mix."""
         mix = self.registry.generations.startMix(generation)
         if not mix:
-            equilibrium = self.table().solve()
-            first, second = self.game.sides
-            mix = {**equilibrium.weights[first.value], **equilibrium.weights[second.value]}
+            weights = self.table().solve().weights
+            mix = {}
+            for side in self.sides:
+                mix |= weights[side.value]
             self.registry.generations.recordStartMix(generation, mix)
         return mix
 

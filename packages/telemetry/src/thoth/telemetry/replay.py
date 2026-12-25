@@ -3,7 +3,7 @@ stepped with its recorded moves, so every position comes back exactly as it
 was played. It checks
 on the way that it is the same game: the trace is of this game at its version
 (`Game.version`), each move is the recorded side's and legal (the env refuses
-an illegal one), and the game ends where the trace does, won by its winner."""
+an illegal one), and the game ends where the trace does, won by its winner (or drawn)."""
 
 from collections.abc import Iterator
 from typing import TypeVar
@@ -14,7 +14,7 @@ from thoth.core.game import Game
 from thoth.core.observation_keys import EPISODE_END
 from thoth.core.reward_settings import RewardSettings
 from thoth.core.turn_based_env import TurnBasedEnv
-from thoth.telemetry.game_row import GameRow
+from thoth.telemetry.game_row import GameRow, winnerName
 from thoth.telemetry.trace import Trace
 
 EnvT = TypeVar("EnvT", bound=AECEnv)
@@ -64,6 +64,6 @@ def replayIn(env: EnvT, trace: Trace, gameRow: GameRow) -> Iterator[EnvT]:
         env.step(row.action)
     if not all(env.terminations.values()):
         raise ValueError(f"game {gameRow.game} of {trace.name} doesn't replay: it goes on after {len(decisions)} steps")
-    winner = env.infos[env.possible_agents[0]][EPISODE_END].winner.value
+    winner = winnerName(env.infos[env.possible_agents[0]][EPISODE_END])
     if winner != gameRow.winner:
         raise ValueError(f"game {gameRow.game} of {trace.name} doesn't replay: {winner} won, not {gameRow.winner}")

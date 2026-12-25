@@ -6,7 +6,7 @@ How code in this repository is written. Every change follows them, so the code s
 
 - `make lint` gives 0 errors and 0 warnings (ruff lint and format, pyright, xenon).
 - `make test` passes (`make test-fast` while working; CI runs both lint and tests on every pull request).
-- `make test-env` passes when a change touches `core`, `env` or `telemetry`: each runs with only its own dependencies, without torch or the trainer (CI runs it on Python 3.11 to 3.13).
+- `make test-env` passes when a change touches `core`, `env`, `connectfour` or `telemetry`: each runs with only its own dependencies, without torch or the trainer (CI runs it on Python 3.11 to 3.13).
 - Work happens on a feature branch, merged into `dev` through a pull request.
 
 ## Layout
@@ -26,7 +26,8 @@ How code in this repository is written. Every change follows them, so the code s
   | `play` | `whitechapel.play` | Whitechapel's play sessions: a game with a seat per side, the one engine every client drives |
   | `ui` | `whitechapel.ui` | Whitechapel's pygame board, with the images it draws (`images/`) |
   | `api` | `whitechapel.api` | Whitechapel's game server for the web client (Flask-SocketIO, `app.py`) |
-  | `toy` | `toychase` | the toy chase, a game that implements `Game` in full, for the framework's tests; a development member nothing depends on |
+  | `toy` | `toychase` | the toy games for the framework's tests: the toy chase, a game that implements `Game` in full, and a toy tic-tac-toe (symmetric, with draws); a development member nothing depends on |
+| `connectfour` | `connectfour` | Connect Four: PettingZoo's `connect_four_v3` adapted as a symmetric game, its bots and its viewer |
 
 - **A docstring cites a file by its package and its path inside its namespace**: `env/rl/encoding.py` is `packages/env/src/whitechapel/env/rl/encoding.py`, `core/registry.py` is `packages/core/src/thoth/core/registry.py`, and `toy/toy_graph.py` is `packages/toy/src/toychase/toy_graph.py`. Run outputs are cited from the root (`training/leagues/<name>/`).
 - **One class per file**, the file named after the class in snake_case (`IllegalCommandError` lives in `env/fsm/illegal_command_error.py`). Dataclasses, enums, protocols and config classes count as classes. The exception: the engine's catalog files (`env/events/*_events.py`, `env/commands/*_commands.py`) group their many small events and commands.
@@ -34,9 +35,10 @@ How code in this repository is written. Every change follows them, so the code s
 - **A package imports only what its `pyproject.toml` lists**, and the dependencies go one way:
   - `core` depends on no other package.
   - `agents` and `telemetry` depend on `core` only; `probes` on `agents`, `telemetry` and `core`; `train` on `agents`, `probes`, `telemetry` and `core`.
-  - **The framework imports no game.** No module of `core`, `telemetry`, `agents`, `probes` or `train` imports `whitechapel` or `toychase` (checked by `tests/test_framework_imports_no_game.py`, which reads their imports); their tests play the toy chase.
+  - **The framework imports no game.** No module of `core`, `telemetry`, `agents`, `probes` or `train` imports `whitechapel`, `connectfour` or `toychase` (checked by `tests/test_framework_imports_no_game.py`, which reads their imports); their tests play the toy chase.
   - **The engine stands alone:** `env` depends on `core` and `telemetry` (the probe framework its own probes plug into), so the game and its environment run without torch, a client or the trainer.
   - `play` depends on `env` and `core`, and takes its policies ready made.
+  - `connectfour` depends on `core` and `telemetry`; `agents` is its optional `networks` extra, which only its viewer's checkpoints need, so the game runs without torch.
   - `ui` and `api` present: `ui` depends on `play`, `env`, `agents`, `telemetry` and `core`; `api` on `play` and `env`. Presentation (JSON for the web client, colours, labels) lives in the package that presents; what every client shows alike (the officers' colours, the labels) is in `play`.
 - **The trainer and the networks know no game.** `train`, `agents` and `probes` reach a game only through `core`: the protocols (`Game`, `Side`, `Policy`, `RewardSettings`, and `GraphSpec` for graph networks: Whitechapel's graph is `env/rl/graph.py`), and `TurnBasedEnv`, the base of every game's environment, which writes the PettingZoo bookkeeping, the rewards and the keys of `core/observation_keys.py` once, so a game says only its rules. A game's package names its modules in the framework's entry-point groups in its `pyproject.toml`, one per kind (`thoth.games`, `thoth.policies`, `thoth.probes`; `core/registry.py`), and those modules' classes register themselves (`@GAMES.register` under the game's `name`, `@POLICIES.register` for its bots). Every training command names its game (`--game`, the `game` key of its config). A Whitechapel fact the trainer needs (a metric, how its warm-up records) is a `Game` method, not a literal in `train`. Scripted policies register themselves by side and name (`core/policy_registry.py`), and which ones a league copies, plays or measures against is in its config (each side's teacher, pool and benchmark), never in `train`.
 - **Tests mirror the source layout** (`env/components/graph/board.py` is tested in `packages/env/tests/components/graph/`).

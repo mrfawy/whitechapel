@@ -1,17 +1,19 @@
 """The data behind the league's progress plots, from
 the registry's records alone: does the league still learn, or has it stalled?
 
-- Strength: each snapshot's win rate against a fixed pool, the other side's
-  pool (its config's), which is never pruned, so the yardstick never moves.
-- Bounds: per generation, the side's main against the other side's Nash mix,
+- Strength: each snapshot's win rate against a fixed pool, its rivals' pool
+  (its config's: the other side's, or in a symmetric game its own
+  population's), which is never pruned, so the yardstick never moves.
+- Bounds: per generation, the side's main against its rivals' Nash mix,
   between the best of its own pool (below) and its benchmark (above).
 - Exploitability: how much the league exploiter (PSRO's best response) gains
-  on the Nash mix it trained against; NashConv is both sides' gains.
+  on the Nash mix it trained against; NashConv is every population's gains.
 - The Nash mix per generation, by player id and by role.
 - The payoff table of the current population.
 """
 
 from thoth.core.game import Game
+from thoth.core.seats import populations, rivalOf
 from thoth.core.side import Side
 from thoth.train.estimate import Estimate
 from thoth.train.league.benchmark_totals import BenchmarkTotals
@@ -23,6 +25,8 @@ from thoth.train.league.strength_point import StrengthPoint
 from thoth.train.win_record import WinRecord
 
 SUMMARY_WINDOW = 3  # generations the verdict looks back over
+# a finished generation's number, and each population's league exploiter's gain (None: not measured)
+ExploitabilityRow = tuple[int, *tuple[float | None, ...]]
 # the pool's bots and checkpoints, then the snapshots by role
 CATEGORIES = ["bots", "checkpoints", Role.main.value, Role.exploiter.value, Role.leagueExploiter.value]
 
@@ -34,21 +38,23 @@ def category(player: Player) -> str:
     return player.role.value if player.role is not None else "checkpoints"
 
 
-def pool(registry: Registry, side: Side) -> list[Player]:
-    """The fixed pool `side`'s players are measured against: the other side's pool
+def pool(game: Game, registry: Registry, side: Side) -> list[Player]:
+    """The fixed pool `side`'s players are measured against: its rivals' pool
     (bots, by name, and checkpoints, its config's when the league started)."""
     return [
         p
-        for p in registry.population.players(side.opponent, activeOnly=False)
+        for p in registry.population.players(rivalOf(game, side), activeOnly=False)
         if category(p) in ("bots", "checkpoints")
     ]
 
 
 def strength(game: Game, registry: Registry, totals: MatchTotals, player: Player) -> StrengthPoint:
     """`player`'s results against its fixed pool."""
-    record = sum((totals.record(player.id, o.id) for o in pool(registry, game.side(player.side))), WinRecord(0, 0))
+    record = sum(
+        (totals.record(player.id, o.id) for o in pool(game, registry, game.side(player.side))), WinRecord(0, 0)
+    )
     role = player.role or Role.main
-    return StrengthPoint(player.id, player.generation or 0, role, int(record.wins), record.games, active=player.active)
+    return StrengthPoint(player.id, player.generation or 0, role, record.wins, record.games, active=player.active)
 
 
 def strengthPoints(game: Game, registry: Registry, side: Side) -> list[StrengthPoint]:
@@ -61,29 +67,32 @@ def strengthPoints(game: Game, registry: Registry, side: Side) -> list[StrengthP
     ]
 
 
-def exploitability(game: Game, registry: Registry) -> list[tuple[int, float | None, float | None]]:
-    """Per finished generation: how much each side's league exploiter (the
-    game's first side's, then its second's) beats the
-    other side's part of the start mix it trained against, beyond what its own
-    side's part of that mix does (PSRO's NashConv term; None without a league
-    exploiter). A true best response would gain at least this much: it is a
-    lower bound, and its trend is what counts."""
+def exploitability(game: Game, registry: Registry) -> list[ExploitabilityRow]:
+    """Per finished generation, its number and how much each population's
+    league exploiter (the game's first side's, then its second's; a symmetric
+    game's one) beats its rivals' part of the start mix it trained against,
+    beyond what its own side's part of that mix does (PSRO's NashConv term;
+    None without a league exploiter). A true best response would gain at
+    least this much: it is a lower bound, and its trend is what counts."""
     totals = MatchTotals(registry.matches.all())
     rows = []
     for generation in registry.generations.all(finishedOnly=True):
-        first, second = (_leagueExploiterGain(registry, totals, generation.id, side) for side in game.sides)
-        rows.append((generation.id, first, second))
+        gains = (_leagueExploiterGain(game, registry, totals, generation.id, side) for side in populations(game))
+        rows.append((generation.id, *gains))
     return rows
 
 
-def _leagueExploiterGain(registry: Registry, totals: MatchTotals, generation: int, side: Side) -> float | None:
+def _leagueExploiterGain(
+    game: Game, registry: Registry, totals: MatchTotals, generation: int, side: Side
+) -> float | None:
     """What the side's league exploiter of the generation gains on its start mix (exploitability)."""
     mix = registry.generations.startMix(generation)
     response = registry.generations.response(generation, side, Role.leagueExploiter)
     if not mix or response is None or response.championId is None:
         return None
+    rival = rivalOf(game, side).value
     own = {i: w for i, w in mix.items() if inMix(w) and registry.population.player(i).side == side.value}
-    theirs = {i: w for i, w in mix.items() if inMix(w) and registry.population.player(i).side != side.value}
+    theirs = {i: w for i, w in mix.items() if inMix(w) and registry.population.player(i).side == rival}
     return totals.payoff({response.championId: 1.0}, theirs) - totals.payoff(own, theirs)
 
 
@@ -115,8 +124,8 @@ def nashByCategory(registry: Registry, side: Side) -> list[tuple[int, dict[str, 
     return result
 
 
-def newestLead(registry: Registry, side: Side, generations: int) -> tuple[float, float, bool] | None:
-    """The side's best rating (win rate against the other side's Nash mix) among
+def newestLead(game: Game, registry: Registry, side: Side, generations: int) -> tuple[float, float, bool] | None:
+    """The side's best rating (win rate against its rivals' Nash mix) among
     its snapshots of the last `generations` generations, the best among its
     older players (earlier snapshots, its pool), and whether the first is
     ahead beyond noise; None without both. Holding the Nash mix is not enough:
@@ -128,7 +137,7 @@ def newestLead(registry: Registry, side: Side, generations: int) -> tuple[float,
         return None
     newest, older = split
     totals = MatchTotals(registry.matches.all())
-    mix = {p.id: p.weight for p in registry.population.players(side.opponent) if inMix(p.weight)}
+    mix = {p.id: p.weight for p in registry.population.players(rivalOf(game, side)) if inMix(p.weight)}
     best = max(newest, key=lambda p: p.rating)
     rival = max(older, key=lambda p: p.rating)
     ahead = Estimate(best.rating, totals.variance(best.id, mix)).clearlyAbove(
@@ -156,10 +165,12 @@ def summary(game: Game, registry: Registry, window: int = SUMMARY_WINDOW) -> str
     its snapshots of the last `window` generations rate above its older players;
     then a verdict (`verdict`)."""
     finished = registry.generations.all(finishedOnly=True)
-    gains = {g: (first, second) for g, first, second in exploitability(game, registry)}
-    lastGains = gains.get(finished[-1].id, (None, None)) if finished else (None, None)
+    sides = populations(game)
+    gains = {g: tuple(sideGains) for g, *sideGains in exploitability(game, registry)}
+    noGains = (None,) * len(sides)
+    lastGains = gains.get(finished[-1].id, noGains) if finished else noGains
     lines, improving, ahead = [], [], []
-    for side, gain in zip(game.sides, lastGains, strict=True):
+    for side, gain in zip(sides, lastGains, strict=True):
         line, rose, leads = _sideSummary(game, registry, side, window, gain)
         lines.append(line)
         improving += [rose] if rose is not None else []
@@ -179,12 +190,13 @@ def _sideSummary(
     now = mains[-1]
     then = next((p for p in reversed(mains) if p.generation <= now.generation - window), mains[0])
     rose = now.record.estimate().clearlyAbove(then.record.estimate())
-    lead = newestLead(registry, side, window)
+    lead = newestLead(game, registry, side, window)
+    rival = rivalOf(game, side)
     line = (
         mainCell(side, now, then, rose=rose)
         + (f"; exploitability {gain:+.0%}" if gain is not None else "")
-        + newestCell(side, window, lead)
-        + benchmarkCell(side, benchmarkRate(registry, side))
+        + newestCell(rival, window, lead)
+        + benchmarkCell(side, rival, benchmarkRate(game, registry, side))
     )
     return line, rose, lead[2] if lead is not None else None
 
@@ -209,27 +221,30 @@ def mainCell(side: Side, now: StrengthPoint, then: StrengthPoint, *, rose: bool)
     )
 
 
-def benchmarkRate(registry: Registry, side: Side) -> tuple[str, float] | None:
+def benchmarkRate(game: Game, registry: Registry, side: Side) -> tuple[str, float] | None:
     """The side's benchmark (the one that played last) and its win rate against
-    the other side's Nash mix now; None without one, or before it has met the
+    its rivals' Nash mix now; None without one, or before it has met the
     whole mix."""
     name, benchmark = _benchmarkTotals(registry, side)
     if name is None:
         return None
-    rate = benchmark.against({p.id: p.weight for p in registry.population.players(side.opponent)})
+    rate = benchmark.against({p.id: p.weight for p in registry.population.players(rivalOf(game, side))})
     return (name, rate) if rate is not None else None
 
 
-def boundsRows(registry: Registry, side: Side) -> list[tuple[int, float | None, float | None, float | None]]:
-    """Per generation, three win rates against the other side's Nash mix that the
+def boundsRows(
+    game: Game, registry: Registry, side: Side
+) -> list[tuple[int, float | None, float | None, float | None]]:
+    """Per generation, three win rates against its rivals' Nash mix that the
     generation ended with (generation 0: the bootstrap's): the side's main of that
     generation, the best of the side's pool (the lower line) and the side's
     benchmark (the upper line). None where there is none, or it hasn't met the
     whole mix."""
     totals = MatchTotals(registry.matches.all())
-    ids, rows = nashRows(registry, side.opponent)
+    rival = rivalOf(game, side)
+    ids, rows = nashRows(registry, rival)
     mains = {p.generation: p for p in registry.population.players(side, activeOnly=False) if p.role == Role.main}
-    ownPool = pool(registry, side.opponent)
+    ownPool = pool(game, registry, rival)
     _, benchmark = _benchmarkTotals(registry, side)
     result = []
     for g, weights in rows:
@@ -247,20 +262,21 @@ def _benchmarkTotals(registry: Registry, side: Side) -> tuple[str | None, Benchm
     return name, BenchmarkTotals(registry.benchmarks.of(side, name) if name is not None else [])
 
 
-def benchmarkCell(side: Side, benchmark: tuple[str, float] | None) -> str:
+def benchmarkCell(side: Side, rival: Side, benchmark: tuple[str, float] | None) -> str:
     """The summary's words on the side's benchmark: the ceiling its players are measured against."""
     if benchmark is None:
         return ""
     name, rate = benchmark
-    return f"; the {name} bot, which knows what {side.value} can't, {rate:.0%} against {side.opponent.value}'s Nash mix"
+    return f"; the {name} bot, which knows what {side.value} can't, {rate:.0%} against {rival.value}'s Nash mix"
 
 
-def newestCell(side: Side, window: int, lead: tuple[float, float, bool] | None) -> str:
-    """The summary's words on the side's newest players against its older ones (newestLead)."""
+def newestCell(rival: Side, window: int, lead: tuple[float, float, bool] | None) -> str:
+    """The summary's words on the side's newest players against its older ones
+    (newestLead), against the Nash mix of `rival`, the side's rivals."""
     if lead is None:
         return ""
     new, old, leads = lead
     return (
-        f"; best of the last {window} generations {new:.0%} against {side.opponent.value}'s Nash mix, "
+        f"; best of the last {window} generations {new:.0%} against {rival.value}'s Nash mix, "
         f"best older player {old:.0%}" + (" (ahead beyond noise)" if leads else " (level with it)")
     )

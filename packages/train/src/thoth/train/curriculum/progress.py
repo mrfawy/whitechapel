@@ -7,7 +7,7 @@ from thoth.core.side import Side
 from thoth.train import paths
 
 
-def warmupProgress(sides: tuple[Side, Side], root: Path | None = None) -> list[str]:
+def warmupProgress(sides: tuple[Side, ...], root: Path | None = None) -> list[str]:
     """Per warm-up (curriculum folder), per side of `sides`: done (with its
     verdict, when there is one) or not yet. The first side's network is made
     first, then the second's."""

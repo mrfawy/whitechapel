@@ -2,12 +2,13 @@
 training opponents, in worker processes."""
 
 import functools
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 import torch
 from tianshou.env import SubprocVectorEnv
 
 from thoth.core.game import Game
+from thoth.core.seats import seatsOf
 from thoth.core.side import Side
 from thoth.train.env_settings import EnvSettings
 from thoth.train.policy_mix import PolicyMix
@@ -20,15 +21,16 @@ EnvFactory = Callable[[], SingleAgentEnv]
 def trainingEnvs(game: Game, config: TrainConfig, episode: str) -> EnvFactory:
     """The run's training env: its learner against its training opponents,
     made from their specs, a mix drawn from by weight once a game, each game
-    one `episode`."""
+    one `episode`; in a symmetric game the learner takes either seat, and the
+    mix the other (a mix made for each)."""
     side = config.side
-    opponents = PolicyMix.of(game, side.opponent, config.trainingOpponents)
+    opponents = [PolicyMix.of(game, seat.opponent, config.trainingOpponents) for seat in seatsOf(game, side)]
     return envFactory(game, side, opponents, EnvSettings(episode, config.fixedSeed, config.rewards))
 
 
-def envFactory(game: Game, side: Side, opponent: PolicyMix, settings: EnvSettings) -> EnvFactory:
+def envFactory(game: Game, side: Side, opponents: Sequence[PolicyMix], settings: EnvSettings) -> EnvFactory:
     """A picklable env constructor (SubprocVectorEnv sends it to the workers)."""
-    return functools.partial(SingleAgentEnv, game, side, opponent, settings)
+    return functools.partial(SingleAgentEnv, game, side, opponents, settings)
 
 
 def vectorEnv(makeEnv: EnvFactory, n: int) -> SubprocVectorEnv:

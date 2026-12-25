@@ -1,0 +1,37 @@
+# A Connect Four league, small enough for a laptop (one generation in minutes):
+#   make league ARGS="--config packages/train/config/connect-four/league.toml"
+# The keys are those of packages/train/config/league.toml (make league ARGS="--game connect_four --help").
+#
+# Connect Four is symmetric: the league keeps one population, red's, whose players play either seat.
+# Its main, main exploiter and league exploiter train against that same population (self-play), its
+# meta-game is the population against itself, and its deployment pick is one player (deploy/red.pt).
+# So there is one table, [red]. The warm-up copies the greedy bot against red's pool, in either seat,
+# into a new flat network; every learner starts from it.
+
+game = "connect_four"
+name = "c4"
+curriculum = "c4"  # the warm-up: training/curricula/c4/red.pt, made first if it isn't
+generations = 1
+parallel-runs = 1
+envs = 2
+train-eval = 100
+eval-games = 20  # a pair's match, shared between the seats
+support-games = 40
+pool-games = 40
+
+[red]
+pool = ["random", "greedy"]
+main-budget = 8_192
+exploiter-budget = 4_096
+
+[red.imitate]
+teacher = "greedy"
+
+[red.actor]
+net = "mlp"
+hidden = 128
+
+[red.ppo]
+eval-every = 4_096
+collect-steps = 1_024
+buffer = 2_048

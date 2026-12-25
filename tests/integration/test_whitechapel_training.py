@@ -116,6 +116,8 @@ def test_every_config_file_of_the_trainer_loads():
         "league.toml",
         "selections/police-shapers-1.toml",
         "selections/police-networks-1.toml",
+        "connect-four/train.toml",  # another game's (tests/integration/test_connect_four_training.py loads them)
+        "connect-four/league.toml",
     }
 
 

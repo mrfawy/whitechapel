@@ -28,6 +28,7 @@ from pathlib import Path
 from thoth.core.config_arguments import parseWithConfig
 from thoth.core.config_options import addOptions, optionsOf
 from thoth.core.game import Game
+from thoth.core.seats import populations, rivalOf
 from thoth.core.side import Side
 from thoth.train import paths
 from thoth.train.auxiliary_config import AuxiliaryConfig
@@ -73,8 +74,10 @@ def main(argv: list[str] | None = None) -> None:
     if any((args.status, args.best, args.report, args.diagnose)):  # a look at the league, not a run
         look(game, config, args)
         return
-    # the warm-up makes the base networks of the sides that don't name one
-    networks = {side: warmUpSide(config.side(side), args, side) for side in game.sides if not baseGiven(args, side)}
+    # the warm-up makes the base networks of the populations that don't name one
+    networks = {
+        side: warmUpSide(config.side(side), args, side) for side in populations(game) if not baseGiven(args, side)
+    }
     if args.warm_up:
         if args.curriculum is None:
             parser.error("--warm-up makes the warm-up that --curriculum names")
@@ -88,7 +91,9 @@ def commandParser(game: Game) -> argparse.ArgumentParser:
     """The league command's options: what to do, the league's settings, the
     game's rewards, and a table per side the game declares (its pool,
     benchmark, budgets and base network, its rewards, PPO and auxiliary step
-    settings, and its warm-up's: what it copies and the new network)."""
+    settings, and its warm-up's: what it copies and the new network): every
+    population's (core/seats.py), so a symmetric game's league has one table,
+    its first seat's."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
     p.add_argument(
@@ -117,9 +122,10 @@ def commandParser(game: Game) -> argparse.ArgumentParser:
     )
     addOptions(p, LeagueConfig)
     addRewardOptions(p, game)
-    for side in game.sides:
-        addOptions(p, LeagueSide, prefix=side.value, side=side.value, opponent=side.opponent.value)
-        addOptions(p, SideRoles, prefix=side.value, side=side.value, opponent=side.opponent.value)
+    for side in populations(game):
+        rival = rivalOf(game, side).value
+        addOptions(p, LeagueSide, prefix=side.value, side=side.value, opponent=rival)
+        addOptions(p, SideRoles, prefix=side.value, side=side.value, opponent=rival)
         for table in SIDE_TABLES:
             addSideOptions(p, table, side)
         addNetworkOptions(p, f"the warm-up's new {side.value} player's", prefix=side.value)
@@ -130,15 +136,15 @@ def leagueConfigOf(game: Game, args: argparse.Namespace, parser: argparse.Argume
     """The league the options describe; with --curriculum, each side's base
     network is the warm-up's, unless the side names its own (`base`: an earlier
     league's pick, taken as it is)."""
-    sides = {side.value: sideOf(game, args, side) for side in game.sides}
+    sides = {side.value: sideOf(game, args, side) for side in populations(game)}
     if args.curriculum is not None:
-        if all(baseGiven(args, side) for side in game.sides):
+        if all(baseGiven(args, side) for side in populations(game)):
             parser.error("--curriculum makes the base networks of the sides without one, and every side names one")
         sides = {
             side.value: replace(sides[side.value], base=str(Curriculum.resultOf(args.curriculum, side)))
             if not baseGiven(args, side)
             else sides[side.value]
-            for side in game.sides
+            for side in populations(game)
         }
     return LeagueConfig(sides=sides, **optionsOf(LeagueConfig, args))
 
@@ -208,13 +214,13 @@ def remaining(registry: Registry, generations: int) -> int | None:
 def look(game: Game, config: LeagueConfig, args: argparse.Namespace) -> None:
     """Print the league's standings, deployment pick, report or runs' diagnoses, as `args` asks."""
     if not paths.registryPath(config.folder).exists():
-        print(notStarted(config.name, game.sides))  # a look must not create the league
+        print(notStarted(config.name, populations(game)))  # a look must not create the league
         return
     with Registry(paths.registryPath(config.folder)) as registry:
         if args.status:
-            print(standings(registry, game.sides))
+            print(standings(registry, populations(game)))
         elif args.best:
-            print(export(registry, game.sides, config.deployFolder))
+            print(export(registry, populations(game), config.deployFolder))
         elif args.diagnose:
             report = runsReport(diagnose(registry, config.envs))
             (config.reportFolder / "runs.txt").parent.mkdir(parents=True, exist_ok=True)
@@ -234,7 +240,7 @@ def keepConfig(file: Path, folder: Path) -> None:
         shutil.copyfile(file, kept)
 
 
-def notStarted(name: str, sides: tuple[Side, Side]) -> str:
+def notStarted(name: str, sides: tuple[Side, ...]) -> str:
     """What the status shows before league `name` has records: the warm-ups' progress."""
     lines = [f"league {name} hasn't started: no records yet (a league starts once its warm-up is done)"]
     return "\n".join(lines + (warmupProgress(sides) or ["no warm-ups on this machine"]))

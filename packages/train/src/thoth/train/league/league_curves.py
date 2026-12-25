@@ -3,6 +3,7 @@ from pathlib import Path
 from torch.utils.tensorboard import SummaryWriter
 
 from thoth.core.game import Game
+from thoth.core.seats import populations
 from thoth.core.side import Side
 from thoth.train.league.equilibrium import Equilibrium
 from thoth.train.league.match_totals import MatchTotals
@@ -21,6 +22,7 @@ class LeagueCurves:
 
     def __init__(self, game: Game, folder: Path, *, plots: bool = True):
         self.game = game
+        self.sides = populations(game)  # both sides, or a symmetric game's one population
         self.writer = SummaryWriter(str(folder))
         self.plots = plots  # the progress plots as images, besides the scalars
 
@@ -36,7 +38,7 @@ class LeagueCurves:
         gains, exploits = self._gains(registry, g, table)
         totals = MatchTotals(registry.matches.all())
         w.add_scalar("league/value", equilibrium.value, g)
-        for side in self.game.sides:
+        for side in self.sides:
             self._population(registry, g, side, equilibrium)
             self._trainingRates(registry, g, side)
             self._main(registry, g, side, equilibrium, table)
@@ -61,11 +63,11 @@ class LeagueCurves:
         without a start mix), and PSRO's exploitability: each league exploiter's,
         a pure best response's, gain on that mix."""
         startMix = registry.generations.startMix(g)
-        sides = self.game.sides
+        sides = self.sides
         gains = (
             {side: table.gain(self._latest(registry, side, Role.main), startMix) for side in sides} if startMix else {}
         )
-        row = next((r[1:] for r in exploitability(self.game, registry) if r[0] == g), (None, None))
+        row = next((r[1:] for r in exploitability(self.game, registry) if r[0] == g), (None,) * len(sides))
         return gains, dict(zip(sides, row, strict=True))
 
     def _population(self, registry: Registry, g: int, side: Side, equilibrium: Equilibrium) -> None:
@@ -124,8 +126,9 @@ class LeagueCurves:
 
 
 def _nashConv(gains: dict[Side, float], exploits: dict[Side, float | None]) -> float | None:
-    """NashConv: both league exploiters' gains, both best responses' (the mains' without league exploiters)."""
+    """NashConv: every population's league exploiter's gain, every best
+    response's (the mains' without league exploiters)."""
     found = [gain for gain in exploits.values() if gain is not None]
-    if len(found) == 2:
+    if found and len(found) == len(exploits):
         return sum(found)
     return sum(gains.values()) if gains else None

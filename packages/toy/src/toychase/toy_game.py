@@ -33,6 +33,7 @@ class ToyGame:
     name = "toy"
     version = 1  # how it plays out (core.game.Game.version)
     sides: tuple[ToySide, ToySide] = (ToySide.runner, ToySide.chaser)
+    symmetric = False  # its sides differ: a population each
     episodes: tuple[str, ...] = tuple(ROUNDS)
     metrics: tuple[str, ...] = (WIN, CATCH)
 

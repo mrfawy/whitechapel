@@ -9,7 +9,7 @@ from itertools import chain
 from pathlib import Path
 
 from thoth.telemetry.game_filter import GameFilter
-from thoth.telemetry.game_row import GameRow
+from thoth.telemetry.game_row import DRAW, GameRow
 from thoth.telemetry.player_spec import shortSpec
 from thoth.telemetry.text_table import GAP, aligned, count
 from thoth.telemetry.trace import Trace
@@ -60,15 +60,18 @@ def gameListing(trace: Trace, number: int) -> list[str]:
 
 
 def sidesOf(games: Iterable[GameRow]) -> list[str]:
-    """The sides the games name (their players', their winners), in the order they first come."""
+    """The sides the games name (their players', their winners; a draw names
+    none), in the order they first come."""
     names = chain.from_iterable((*game.players, game.winner) for game in games)
-    return list(dict.fromkeys(names))
+    return [name for name in dict.fromkeys(names) if name != DRAW]
 
 
 def wins(games: Sequence[GameRow]) -> str:
-    """Each side's wins, as "jack 120, police 180"."""
+    """Each side's wins, as "jack 120, police 180", then the draws when there
+    are any: "red 40, yellow 52, draw 8"."""
     winners = Counter(game.winner for game in games)
-    return ", ".join(f"{side} {count(winners[side])}" for side in sidesOf(games)) or "-"
+    drawn = [f"{DRAW} {count(winners[DRAW])}"] if winners[DRAW] else []
+    return ", ".join([*(f"{side} {count(winners[side])}" for side in sidesOf(games)), *drawn]) or "-"
 
 
 def _folderRow(folder: Path, base: Path) -> list[str]:

@@ -19,7 +19,7 @@ UV := uv run --all-packages
 TRAIN := $(UV) python
 RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
 
-.PHONY: help setup sync test test-fast test-env lint format run-server run-client play traces replay probe \
+.PHONY: help setup sync test test-fast test-env lint format run-server run-client play connect-four traces replay probe \
 	tensorboard tensorboard-stop train league warmup warmup-tmux league-tmux league-attach league-stop league-diagnostics \
 	league-status league-report league-best select \
 	docker-up docker-server docker-train docker-run \
@@ -41,16 +41,19 @@ test: ## Run the tests
 test-fast: ## The tests without the slow statistical ones
 	$(UV) pytest -q -m "not slow"
 
-# core, the game, the toy game and telemetry, each workspace member with only its own dependencies
+# core, the games, the toy games and telemetry, each workspace member with only its own dependencies
 # (no torch, no trainer), on Python PY (CI runs it on every version they support): the toy brings
-# core, whose tests play it, and is added to telemetry's, whose tests play it too
-test-env: ## The game, core and telemetry alone, without torch or the trainer (PY=3.13 for another Python)
+# core, whose tests play it, and is added to telemetry's, whose tests play it too; Connect Four
+# without its networks extra
+test-env: ## The games, core and telemetry alone, without torch or the trainer (PY=3.13 for another Python)
 	uv run --isolated --package toy-chase --python $(PY) --with pytest \
 		pytest -q -p no:cacheprovider packages/core/tests packages/toy/tests
 	uv run --isolated --package thoth-telemetry --python $(PY) --with pytest --with-editable packages/toy \
 		pytest -q -p no:cacheprovider packages/telemetry/tests
 	uv run --isolated --package whitechapel-env --python $(PY) --with pytest \
 		pytest -q -p no:cacheprovider packages/env/tests
+	uv run --isolated --package connect-four --python $(PY) --with pytest \
+		pytest -q -p no:cacheprovider packages/connectfour/tests
 
 # xenon: no function above cyclomatic complexity 10 (radon's rank B), counting every
 # decision but assert; the Python of pytest's testpaths
@@ -72,6 +75,9 @@ run-client: ## The React client, on port 3000
 
 play: ## Watch a game on the pygame board, or get suggestions at a physical board (packages/ui/config/play.toml); a watched game ends as a trace in training/play/traces/ (ARGS=--no-record: not)
 	$(TRAIN) -m whitechapel.ui.client --config packages/ui/config/play.toml $(ARGS)
+
+connect-four: ## Connect Four on PettingZoo's board: watch two players, ARGS="--replay <trace> --game <n>", or ARGS="--play red --yellow <spec>" (ARGS=--help)
+	$(TRAIN) -m connectfour.viewer $(ARGS)
 
 # a run's traces: what they hold, and a traced game on the board; GAME only when set
 traces: ## What traces hold: TRACE=<folder> a line per trace, TRACE=<trace> its games, GAME=<n> a game's decisions (no TRACE: the usage)

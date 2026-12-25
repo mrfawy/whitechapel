@@ -25,6 +25,17 @@ What comes next for the framework is in the [roadmap](roadmap.md); how the piece
 - **An episode is what the game says it is:** usually the whole game, since what a side does early decides what the other learns later (Pardo et al. 2018 on why a time limit isn't the end of a game).
 - **Self-play** is the only source of strong opponents: expert games rarely exist, and scripted bots stop being a challenge once a network beats them.
 
+### Draws and symmetric games
+
+- **A draw counts as half a win.** A game may end with no winner (`EpisodeEnd.winner` is None: Connect Four's full board). Neither side gets an outcome reward, and every win rate counts the draw as half a win for each side: evaluations, matches, the league's table, its Nash mixes and ratings, the selections' verdicts and the probes. A trace records the winner as `draw`. Whitechapel and the toy chase never draw.
+- **A symmetric game has one player for both seats.** When both sides are seats alike (`Game.symmetric`, `core/seats.py`), with the same moves, observations and rewards from either and only the first move apart, a side's network plays either seat. The framework then keeps one population instead of two:
+  - **a run** names a seat as its `side` (by convention the first) and trains one player for both. Each training game draws the learner's seat evenly from the game's seed, and the training opponent takes the other seat;
+  - **an evaluation** plays each opponent half its games from each seat. It is recorded in total and per opponent as for any game, and per seat as well (`eval/seat/<seat>/<metric>_rate`), which shows how much the first move is worth;
+  - **a league** keeps one population, of the first seat, which plays against itself (section 5). It has one main, one main exploiter and one league exploiter, their opponents drawn from that same population. Every pair of players meets in both seatings, with the match's games shared between them; the table is the population against itself, even on its diagonal, and the deployment pick is one player;
+  - **a trace's learner** is the player that played every game, in whichever seat, and the probes ask it from the seat it played in each game.
+
+  A two-sided game such as Whitechapel keeps one population per side, unchanged.
+
 ## 2. The networks
 
 **Three kinds,** named in a player's options (`net`): `gnn` and `gat`, graph networks over the game's graph (`GraphSpec`), and `mlp`, a flat network over the flattened observation.

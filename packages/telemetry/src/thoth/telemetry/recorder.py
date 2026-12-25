@@ -7,7 +7,7 @@ from thoth.core.game import Game
 from thoth.core.observation_keys import EPISODE_END
 from thoth.core.turn_based_env import TurnBasedEnv
 from thoth.telemetry.decision_row import DecisionRow
-from thoth.telemetry.game_row import GameRow
+from thoth.telemetry.game_row import GameRow, winnerName
 from thoth.telemetry.open_game import OpenGame
 from thoth.telemetry.trace import Trace
 
@@ -17,7 +17,7 @@ class Recorder(BaseWrapper):
     pass, into `trace`: what a replay can't rebuild, and
     no more. At a reset the game's seed (`TurnBasedEnv.gameSeed()`), at every
     step the side to move and its action, and once the game is over the
-    winner and each side's player, which `players` names when the game ends.
+    winner (or a draw) and each side's player, which `players` names when the game ends.
 
     It only reads, and only those: the game, its random numbers and its state
     are the env's alone, so a game plays the same with a recorder or without.
@@ -52,7 +52,7 @@ class Recorder(BaseWrapper):
         """The game just ended: its rows into the trace."""
         env, number = self.recorded, self.trace.nextGame
         end = env.infos[env.possible_agents[0]][EPISODE_END]
-        row = GameRow(self.trace.name, number, playing.seed, self._episode, dict(self._players()), end.winner.value)
+        row = GameRow(self.trace.name, number, playing.seed, self._episode, dict(self._players()), winnerName(end))
         moves = [DecisionRow(number, step, side, action) for step, (side, action) in enumerate(playing.moves)]
         self.trace.add(row, moves)
         self._playing = None

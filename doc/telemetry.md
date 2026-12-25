@@ -34,7 +34,7 @@ Only what a replay can't rebuild: a game's seed, who played it, and the moves. E
 | `trace` | which trace it belongs to (a run's evaluation: `eval-<decisions>`; a league's matches: `matches-<generation>`; a game on the board: the time it ended) |
 | `game`, `seed`, `episode` | the game's number in its trace, its seed (`TurnBasedEnv.gameSeed()`), the episode played (the game's own names, `Game.episodes`) |
 | `players` | each side's player spec (a bot's name, a checkpoint's path relative to the root, `human` for a person's seat on the board), keyed by the game's side names |
-| `winner` | the winning side: kept as a check, since a replay that plays the same game must end with the same winner |
+| `winner` | the winning side, or `draw` for a game without one: kept as a check, since a replay that plays the same game must end with the same winner |
 
 **A decision** (one row per decision of every player, learner and opponents, `telemetry/decision_row.py`): `game`, `step` (from 0), `side` and `action`. Nothing else.
 
@@ -103,7 +103,7 @@ It rests on a play session's engine playing the env's game: the same seed and th
   3 traces
   ```
 
-- **A trace** (its base path, or either of its files): a header (the trace's name, its game and version, the format's version, its games and decisions, and each side's players with the games each played: a run's learner plays them all), then a line per game: its number, seed, episode, each side's player in short (a checkpoint's last path parts, a bot's name), the winner and its decisions. `--winner <side>` keeps the games a side won, `--player <text>` those where some side's player spec contains the text; the last line says how many games matched.
+- **A trace** (its base path, or either of its files): a header (the trace's name, its game and version, the format's version, its games and decisions, and each side's players with the games each played: a run's learner plays them all), then a line per game: its number, seed, episode, each side's player in short (a checkpoint's last path parts, a bot's name), the winner and its decisions. `--winner <side>` keeps the games a side won (`--winner draw` the drawn ones), `--player <text>` those where some side's player spec contains the text; the last line says how many games matched.
 
   ```
   $ make traces TRACE=training/checkpoints/<run>/traces/eval-2048 ARGS="--player greedy"
@@ -166,7 +166,7 @@ class Agreement(Probe):
 | `ProbeContext` (`telemetry/probe_context.py`) | a protocol, what a probe may use: `trace`, `game`, `replay(gameRow, reads=, rewards=)` (the env at each decision, running what the players to be asked read, paid by those reward settings) and `player(side, spec)` (a bot or a checkpoint to ask about a position: a bot's name such as `random` plays both sides, so the side is named). `positions(context, gameRow, side=)` (`telemetry/trace_positions.py`) walks a game's decisions, each with its env |
 | `ProbeResult` (`telemetry/probe_result.py`) | the parent of every probe's result: which probe, its settings, the trace, the game and its version; `numbers()`, the headline numbers any reader can list or plot without knowing the probe; `text()`, a few sentences; saved as JSON beside the trace (`traces/probes/<probe>/<trace>.json`, `telemetry/result_files.py`) and read back through `PROBES` by the probe's name. Each probe's own result class adds the fields its answer needs |
 
-**The learner** of a trace (`probes/learner.py`) is the side whose one player played every game (a run's evaluation: its network, against its eval opponents in turn); when both sides kept one player, the side whose player is a checkpoint, if only one is, or else the one whose checkpoint is the network of the evaluation the trace is (`eval-<decisions>` and `evaluations/<decisions>.pt`: a main exploiter's evaluation against the other side's main). A trace without one (a league's matches) is refused by the probes that ask about the learner.
+**The learner** of a trace (`probes/learner.py`) is the side whose one player played every game (a run's evaluation: its network, against its eval opponents in turn); when both sides kept one player, the side whose player is a checkpoint, if only one is, or else the one whose checkpoint is the network of the evaluation the trace is (`eval-<decisions>` and `evaluations/<decisions>.pt`: a main exploiter's evaluation against the other side's main). In a symmetric game (`Game.symmetric`) it is the player that played every game, in whichever seat (a run's evaluation plays half its games from each), narrowed the same way, and the probes ask it from the seat it played in each game (`Learner.seatIn`). A trace without one (a league's matches) is refused by the probes that ask about the learner.
 
 **In a config**, the same shape wherever probes are named (`telemetry/probes_section.py`):
 

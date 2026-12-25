@@ -55,7 +55,7 @@ class RunEvaluator:
         record over every eval game."""
         checkpoint = self.outputs.saveEvaluation(decisions, networks, self.evaluations, **meta)  # the matches play it
         played = self.played(portable(checkpoint), RunOutputs.traceName(decisions))
-        record = self.evaluations.record(decisions, played.tallies)
+        record = self.evaluations.record(decisions, played.tallies, played.seats)
         self.outputs.saveEvaluation(
             decisions, networks, self.evaluations, **meta
         )  # its record holds this evaluation now

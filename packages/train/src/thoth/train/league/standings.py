@@ -7,18 +7,21 @@ from thoth.train.league.registry import Registry
 PICKS_SHOWN = 5  # the mains listed per side for deployment
 
 
-def standings(registry: Registry, sides: tuple[Side, Side]) -> str:
-    """The population, best first per side: each player's rating (its win rate
-    against the other side's equilibrium mix), its weight in its own side's mix,
+def standings(registry: Registry, sides: tuple[Side, ...]) -> str:
+    """The population, best first per side of `sides` (the game's populations:
+    both sides, or a symmetric game's one): each player's rating (its win rate
+    against its rivals' equilibrium mix), its weight in its own side's mix,
     its worst case (lowest win rate against any opponent), its role, and the
     checkpoint path (to play it, e.g. in packages/ui/config/play.toml); then each side's best
     mains for deployment (train/league/deployment.py)."""
-    first, second = sides
-    firsts, seconds = registry.population.players(first), registry.population.players(second)
+    first, last = sides[0], sides[-1]
+    firsts, lasts = registry.population.players(first), registry.population.players(last)
     matches = registry.matches.all()
     # while some pairs haven't played yet (a generation in progress) there's no table
-    table = MetaGame.of(firsts, seconds, matches) if MetaGame.isComplete(firsts, seconds, matches) else None
-    lines = [*_population(first, firsts, table), *_population(second, seconds, table)]
+    table = MetaGame.of(firsts, lasts, matches) if MetaGame.isComplete(firsts, lasts, matches) else None
+    lines = []
+    for side in sides:
+        lines += _population(side, registry.population.players(side), table)
     for side in sides:
         lines += _deploymentPick(registry, side)
     finished = registry.generations.all(finishedOnly=True)

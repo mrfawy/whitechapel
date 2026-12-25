@@ -39,7 +39,8 @@ class Rewards(Probe):
             parts = _gameParts(context, row, settings)
             for side, sideParts in parts.items():
                 bySide[side].append(sideParts)
-            byOpponent[row.players.get(learner.side.opponent.value, "")].append(parts[learner.side.value])
+            seat = learner.seatIn(row)
+            byOpponent[row.players.get(seat.opponent.value, "")].append(parts[seat.value])
         return RewardsResult(
             **self.resultFields(context),
             side=learner.side.value,

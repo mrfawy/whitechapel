@@ -537,8 +537,8 @@ def test_the_mains_play_their_fixed_pool_on_more_games_and_the_exploiters_dont(t
 def _poolPairs(r: Registry, side: ToySide, playerId: int) -> list[tuple[int, int]]:
     """The player's pairs with its fixed pool, the runner first."""
     if side == ToySide.runner:
-        return [(playerId, opponent.id) for opponent in pool(r, side)]
-    return [(opponent.id, playerId) for opponent in pool(r, side)]
+        return [(playerId, opponent.id) for opponent in pool(GAME, r, side)]
+    return [(opponent.id, playerId) for opponent in pool(GAME, r, side)]
 
 
 def _gamesPlayed(r: Registry) -> dict[tuple[int, int], int]:

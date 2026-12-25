@@ -28,7 +28,8 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
 
     - Observations are {OBSERVATION: observation(side), ACTION_MASK: mask(side,
       legal)}, the legal actions only for the side to move.
-    - Rewards: the outcome at the end (+-`outcome` of the reward settings), the
+    - Rewards: the outcome at the end (+-`outcome` of the reward settings, 0
+      to both sides after a draw), the
       game's rewards for events on the way (`eventRewards`: Whitechapel's nights),
       and potential-based shaping between a side's own decisions, F = phi(now)
       - phi(at its last decision) (Ng et al. 1999). Shaping only moves reward
@@ -178,7 +179,7 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
 
     def _finish(self, end: EpisodeEnd, extras: dict[str, Any]) -> None:
         for side in self.agents:
-            outcome = self.rewardSettings.outcome * (1.0 if side == end.winner else -1.0)
+            outcome = self.rewardSettings.outcome * end.outcomeSign(side)
             self.rewards[side] += outcome
             self.infos[side] |= {EPISODE_END: end, OUTCOME_REWARD: outcome, **extras}
             self._closeStretch(side)  # the game's end ends the last stretch

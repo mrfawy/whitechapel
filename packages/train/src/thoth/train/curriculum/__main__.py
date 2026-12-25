@@ -16,6 +16,7 @@ import argparse
 
 from thoth.core.config_arguments import parseWithConfig
 from thoth.core.config_options import addOptions, optionsOf
+from thoth.core.seats import populations
 from thoth.train.console import logToConsole
 from thoth.train.curriculum.warm_up import warmUp
 from thoth.train.curriculum.warm_up_side import WarmUpSide
@@ -37,7 +38,7 @@ def main(argv: list[str] | None = None) -> None:
         "--side",
         choices=[s.value for s in game.sides] + ["both"],
         default="both",
-        help=f"whose network (both: {first.value}'s, then {second.value}'s)",
+        help=f"whose network (both: {first.value}'s, then {second.value}'s; a symmetric game's one population's)",
     )
     p.add_argument("--seed", type=int, default=0)
     addNetworkOptions(p, "the new player's")
@@ -45,7 +46,7 @@ def main(argv: list[str] | None = None) -> None:
         addOptions(p, SideRoles, prefix=side.value, side=side.value, opponent=side.opponent.value)
         addSideOptions(p, ImitateConfig, side)
     args = parseWithConfig(p, argv)
-    sides = list(game.sides) if args.side == "both" else [game.side(args.side)]
+    sides = list(populations(game)) if args.side == "both" else [game.side(args.side)]
     pools = {side.value: SideRoles(**optionsOf(SideRoles, args, prefix=side.value)).pool for side in game.sides}
     made = {side: WarmUpSide(networkSpecOf(args), sideOptionsOf(ImitateConfig, args, side)) for side in sides}
     warmUp(game, args.name, made, pools, args.seed)

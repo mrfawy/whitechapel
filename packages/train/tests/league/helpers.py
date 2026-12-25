@@ -239,7 +239,7 @@ def snapshotPlayer(
     return player
 
 
-def transientPlayers(side: ToySide, count: int, firstId: int) -> list[Player]:
+def transientPlayers(side: AnySide, count: int, firstId: int) -> list[Player]:
     """Players outside any database: MetaGame only needs their ids."""
     return [
         Player(id=firstId + i, side=side.value, kind=PlayerKind.bot, name=f"{side.value}-{i}") for i in range(count)

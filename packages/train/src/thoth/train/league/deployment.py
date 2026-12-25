@@ -32,9 +32,10 @@ def deploymentScores(registry: Registry, side: Side) -> list[DeploymentScore]:
     return sorted(scores, key=lambda s: (-s.worstCase, -s.average, s.player.id))
 
 
-def export(registry: Registry, sides: tuple[Side, Side], dest: Path) -> str:
-    """Copy each side's pick to `dest` as <side>.pt (jack.pt and police.pt), with
-    a summary in pick.txt; returns the summary."""
+def export(registry: Registry, sides: tuple[Side, ...], dest: Path) -> str:
+    """Copy each side's pick to `dest` as <side>.pt (jack.pt and police.pt; a
+    symmetric game's one, for its one population), with a summary in
+    pick.txt; returns the summary."""
     dest.mkdir(parents=True, exist_ok=True)
     lines = [
         f"deployment pick, {datetime.now():%Y-%m-%d %H:%M}: per side, the active main with the highest "

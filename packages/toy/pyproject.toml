@@ -1,7 +1,7 @@
 [project]
 name = "toy-chase"
 version = "0.1.0"
-description = "A toy chase that implements the game protocol in full, for the tests of the trainer and the networks"
+description = "A toy chase that implements the game protocol in full, and a toy tic-tac-toe (symmetric, with draws), for the tests of the framework"
 requires-python = ">=3.11"
 dependencies = [
     "thoth-core",
@@ -13,6 +13,7 @@ dependencies = [
 # the modules whose import registers the game and its bots, for the trainer's tests (core/registry.py)
 [project.entry-points."thoth.games"]
 toy = "toychase.toy_game"
+tictactoe = "toychase.tictactoe_game"
 
 [project.entry-points."thoth.policies"]
 toy = "toychase.bots"

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from packages.telemetry.tests.drawn_games import drawnAndWon
 from packages.telemetry.tests.toy_games import play, recorder
 from thoth.telemetry.game_row import GameRow
 from thoth.telemetry.trace import Trace
@@ -132,3 +133,12 @@ def test_a_path_or_game_it_cant_read_is_one_sentence_and_exit_code_1(tmp_path, c
     with pytest.raises(SystemExit) as stopped:
         main([argument.format(tmp=tmp_path) for argument in argv])
     assert stopped.value.code == message.format(tmp=tmp_path)  # SystemExit with a message: printed, exit code 1
+
+
+def test_the_draws_are_counted_apart_from_the_sides_wins_and_can_be_kept(tmp_path, capsys):
+    writeTrace(drawnAndWon(), tmp_path / "eval-0")
+    assert output(capsys, str(tmp_path))[1].split()[-6:] == ["cross", "1,", "nought", "0,", "draw", "1"]
+    lines = output(capsys, str(tmp_path / "eval-0"))
+    assert lines[8].split() == ["game", "seed", "episode", "cross", "nought", "winner", "decisions"]  # no "draw" side
+    assert lines[9].split() == ["0", "5", "game", "ordered", "ordered", "draw", "9"]
+    assert output(capsys, str(tmp_path / "eval-0"), "--winner", "draw")[-1] == "1 of 2 games"

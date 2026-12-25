@@ -1,11 +1,15 @@
 """The side a trace's probes measure (probes/learner.py): the side whose one
 player played every game, or the checkpoint's when both sides kept one."""
 
+from dataclasses import replace
+
 import pytest
 
+from packages.probes.tests.seated_traces import seatedNetwork, seatedTrace
 from packages.probes.tests.toy_traces import network, recorded
 from thoth.probes.learner import Learner
-from toychase.toy import GAME
+from toychase.tictactoe_side import TicTacToeSide
+from toychase.toy import GAME, TICTACTOE
 from toychase.toy_side import ToySide
 
 RANDOM_RUNNER = {ToySide.runner: "random", ToySide.chaser: "greedy"}
@@ -45,3 +49,19 @@ def test_when_both_sides_kept_one_network_the_learner_is_the_evaluations_own(tmp
     other = recorded(tmp_path / "eval-1024", [{ToySide.runner: runner, ToySide.chaser: chaser}])
     with pytest.raises(ValueError, match="neither is the trace's evaluation's network"):
         Learner.of(other, GAME)
+
+
+def test_a_symmetric_games_learner_is_the_player_of_every_game_in_whichever_seat(tmp_path):
+    learner = seatedNetwork(tmp_path / "run" / "evaluations" / "0.pt")
+    trace = seatedTrace(tmp_path / "eval-0", learner)
+    found = Learner.of(trace, TICTACTOE)
+    assert (found.side, found.spec) == (TicTacToeSide.cross, learner)
+    assert [found.seatIn(row) for row in trace.games] == [TicTacToeSide.cross, TicTacToeSide.nought] * 3
+
+
+def test_a_symmetric_trace_whose_one_player_played_both_seats_of_a_game_has_no_learner(tmp_path):
+    learner = seatedNetwork(tmp_path / "run" / "evaluations" / "0.pt")
+    trace = seatedTrace(tmp_path / "eval-0", learner)
+    selfPlay = replace(trace.games[0], players={"cross": learner, "nought": learner})
+    with pytest.raises(ValueError, match="played both seats of game 0"):
+        Learner.of(replace(trace, games=[selfPlay, *trace.games[1:]]), TICTACTOE)

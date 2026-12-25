@@ -7,8 +7,8 @@ RequestT = TypeVar("RequestT", bound=TrainRequest, contravariant=True)
 
 
 class Trainer(Protocol[RequestT]):
-    """What trains a network for every selector (the league and its warm-up, a
-    selection's trials and preparations): train.train.run, or a stand-in in
+    """What trains a network for every selector (the league, a selection's
+    trials and preparations): train.train.run, or a stand-in in
     tests. Each hands it its own kind of TrainRequest, which may also say what
     the run is for (a league's generation and role)."""
 

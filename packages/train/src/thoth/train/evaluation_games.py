@@ -7,11 +7,14 @@ from thoth.train.tally import Tally
 @dataclass(frozen=True)
 class EvaluationGames:
     """A run's evaluation games played (train/evaluation_matches.py): each eval
-    opponent's games counted, in the run's order of them, and, when they were
+    opponent's games counted, in the run's order of them, and each seat's
+    (by its value: the run's side, or in a symmetric game either seat), every
+    tally as the run's side counts it (Tally.seenFrom); and, when they were
     traced, each match's trace in the same order (none otherwise)."""
 
     tallies: list[Tally]
     traces: list[Trace] = field(default_factory=list)
+    seats: dict[str, Tally] = field(default_factory=dict)
 
     @property
     def total(self) -> Tally:

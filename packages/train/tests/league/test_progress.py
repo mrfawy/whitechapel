@@ -91,8 +91,8 @@ def test_the_fixed_pool_is_the_other_sides_pool_its_bots_and_checkpoints(tmp_pat
     lg = newLeague(tmp_path, imports=[str(imported)])
     lg.run(generations=1)
     r = lg.registry
-    assert [p.name for p in pool(r, ToySide.runner)] == POOLS[ToySide.chaser] + ["import-old-chaser"]
-    assert [p.name for p in pool(r, ToySide.chaser)] == POOLS[ToySide.runner]
+    assert [p.name for p in pool(GAME, r, ToySide.runner)] == POOLS[ToySide.chaser] + ["import-old-chaser"]
+    assert [p.name for p in pool(GAME, r, ToySide.chaser)] == POOLS[ToySide.runner]
 
 
 def test_strength_is_each_snapshots_record_against_the_fixed_pool(tmp_path):
@@ -106,7 +106,7 @@ def test_strength_is_each_snapshots_record_against_the_fixed_pool(tmp_path):
         expected = (
             1.4 / 3 if side == ToySide.runner else 0.8
         )  # the runner networks: 30%, 80%, 30% against the chaser bots
-        assert all(p.rate == pytest.approx(expected) and p.games == 10 * len(pool(r, side)) for p in points)
+        assert all(p.rate == pytest.approx(expected) and p.games == 10 * len(pool(GAME, r, side)) for p in points)
         assert all(p.interval[0] < p.rate < p.interval[1] for p in points)
 
 
@@ -230,12 +230,12 @@ def test_a_sides_benchmark_plays_every_player_of_the_other_side_once_and_the_sum
 def test_the_bounds_are_the_main_between_the_best_of_its_pool_and_its_benchmark(tmp_path):
     lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=10, benchmarks={"chaser": "oracle"})
     lg.run(generations=2)
-    rows = boundsRows(lg.registry, ToySide.chaser)
+    rows = boundsRows(GAME, lg.registry, ToySide.chaser)
     assert [g for g, *_ in rows] == [0, 1, 2]
     assert rows[0][1] is None and all(main is not None for _, main, _, _ in rows[1:])  # no main before generation 1
     assert all(benchmark == pytest.approx(0.8) for *_, benchmark in rows)  # the upper line
     assert all(best is not None and best <= 0.8 for _, _, best, _ in rows)  # the lower line: the best bot
-    assert all(benchmark is None for *_, benchmark in boundsRows(lg.registry, ToySide.runner))  # none to draw
+    assert all(benchmark is None for *_, benchmark in boundsRows(GAME, lg.registry, ToySide.runner))  # none to draw
 
 
 def test_without_pool_games_no_benchmark_plays(tmp_path):

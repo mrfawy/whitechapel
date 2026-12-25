@@ -14,11 +14,13 @@ from matplotlib.colors import TwoSlopeNorm
 from matplotlib.figure import Figure
 
 from thoth.core.game import Game
+from thoth.core.seats import populations, rivalOf
 from thoth.core.side import Side
 from thoth.train.league.meta_game import MetaGame
 from thoth.train.league.models import PlayerKind, Role
 from thoth.train.league.progress import (
     CATEGORIES,
+    ExploitabilityRow,
     boundsRows,
     exploitability,
     nashByCategory,
@@ -36,7 +38,7 @@ CATEGORY_COLORS = ["tab:gray", "tab:green", "tab:blue", "tab:red", "tab:orange"]
 
 def strengthFigure(game: Game, registry: Registry, side: Side) -> Figure:
     """Is the main getting stronger? Each snapshot's win rate against a fixed
-    pool (the other side's pool), by the generation it joined: the mains as a
+    pool (its rivals' pool), by the generation it joined: the mains as a
     line with its band (two standard errors), the exploiters as markers (hollow once pruned)."""
     figure = Figure(figsize=(8.0, 4.5))
     ax = figure.add_subplot()
@@ -44,7 +46,7 @@ def strengthFigure(game: Game, registry: Registry, side: Side) -> Figure:
     _plotMains(ax, [p for p in points if p.role == Role.main])
     for role in (Role.exploiter, Role.leagueExploiter):
         _plotSnapshots(ax, role, [p for p in points if p.role == role])
-    ax.set_title(f"{side.value}: win rate against the {side.opponent.value} pool (rises while it learns)")
+    ax.set_title(f"{side.value}: win rate against the {rivalOf(game, side).value} pool (rises while it learns)")
     ax.set_xlabel("generation it joined")
     ax.set_ylabel("win rate")
     ax.set_ylim(-0.02, 1.02)
@@ -72,15 +74,15 @@ def _plotSnapshots(ax: Axes, role: Role, snapshots: list[StrengthPoint]) -> None
         ax.plot(p.generation, p.rate, marker=marker, color=color, markerfacecolor=face, linestyle="", label=label)
 
 
-def boundsFigure(registry: Registry, side: Side) -> Figure:
+def boundsFigure(game: Game, registry: Registry, side: Side) -> Figure:
     """How close is the side to the best it could play? Per generation, its main
-    against the other side's Nash mix, between the best of its own pool (the
+    against its rivals' Nash mix, between the best of its own pool (the
     lower line: what its sensible scripted players and earlier picks reach) and
     its benchmark (the upper line: a player that knows what the side can't, so
     very strong, though not perfect)."""
     figure = Figure(figsize=(8.0, 4.5))
     ax = figure.add_subplot()
-    rows = boundsRows(registry, side)
+    rows = boundsRows(game, registry, side)
 
     def line(rates: list[tuple[int, float | None]]) -> tuple[list[int], list[float]]:
         points = [(g, r) for g, r in rates if r is not None]
@@ -95,7 +97,7 @@ def boundsFigure(registry: Registry, side: Side) -> Figure:
     x, y = line([(g, benchmark) for g, _, _, benchmark in rows])
     if x:
         ax.plot(x, y, color="black", linestyle="--", label="benchmark (upper line)")
-    ax.set_title(f"{side.value}: against the {side.opponent.value} Nash mix, between its pool and its benchmark")
+    ax.set_title(f"{side.value}: against the {rivalOf(game, side).value} Nash mix, between its pool and its benchmark")
     ax.set_xlabel("generation")
     ax.set_ylabel("win rate")
     ax.set_ylim(-0.02, 1.02)
@@ -107,19 +109,19 @@ def boundsFigure(registry: Registry, side: Side) -> Figure:
 
 
 def exploitabilityFigure(game: Game, registry: Registry) -> Figure:
-    """Is there more to learn? How much each side's league exploiter (a best
-    response to the start mix) gains on it, and NashConv, their sum: it falls
-    towards 0 as the league converges."""
+    """Is there more to learn? How much each population's league exploiter (a
+    best response to the start mix) gains on it, and NashConv, their sum: it
+    falls towards 0 as the league converges."""
     figure = Figure(figsize=(8.0, 4.5))
     ax = figure.add_subplot()
-    rows = exploitability(game, registry)
-    for i, side in enumerate(game.sides):
+    rows, sides = exploitability(game, registry), populations(game)
+    for i, side in enumerate(sides):
         points = [(g, gains[i]) for g, *gains in rows if gains[i] is not None]
         if points:
             ax.plot(*zip(*points, strict=True), marker="o", label=f"{side.value} best response's gain")
-    total = [(g, first + second) for g, first, second in rows if first is not None and second is not None]
+    total = _nashConvPoints(rows, len(sides))
     if total:
-        ax.plot(*zip(*total, strict=True), color="black", marker="o", linewidth=2, label="NashConv (both)")
+        ax.plot(*zip(*total, strict=True), color="black", marker="o", linewidth=2, label="NashConv (all)")
     ax.axhline(0.0, color="grey", linestyle="--")
     ax.set_title("Exploitability: what a best response still gains on the Nash mix (falls towards 0)")
     ax.set_xlabel("generation")
@@ -128,6 +130,12 @@ def exploitabilityFigure(game: Game, registry: Registry) -> Figure:
     ax.legend(loc="best", fontsize="small")
     figure.tight_layout()
     return figure
+
+
+def _nashConvPoints(rows: list[ExploitabilityRow], populations: int) -> list[tuple[int, float]]:
+    """NashConv per generation (its gains summed): the generations whose every population's gain was measured."""
+    measured = [(g, [gain for gain in gains if gain is not None]) for g, *gains in rows]
+    return [(g, sum(found)) for g, found in measured if len(found) == populations]
 
 
 def nashByRoleFigure(registry: Registry, side: Side) -> Figure:
@@ -173,9 +181,11 @@ def nashMixFigure(registry: Registry, side: Side) -> Figure:
 
 def payoffFigure(game: Game, registry: Registry) -> Figure:
     """Where are the counters and cycles? The first side's win rate for every
-    pair of the current population, coloured around the game's value: red cells
-    favour the first side more than the equilibrium does, blue ones the second."""
-    first, second = game.sides
+    pair of the current population (a symmetric game's: the row player's, from
+    either seat), coloured around the game's value: red cells favour the rows
+    more than the equilibrium does, blue ones the columns."""
+    first = game.sides[0]
+    second = rivalOf(game, first)
     firsts, seconds = registry.population.players(first), registry.population.players(second)
     figure = Figure(figsize=(max(6.0, 0.3 * len(seconds) + 3.0), max(4.0, 0.3 * len(firsts) + 2.0)))
     ax = figure.add_subplot()
@@ -205,11 +215,12 @@ def _label(player) -> str:
 
 def progressFigures(game: Game, registry: Registry) -> dict[str, Figure]:
     """Every progress plot by name, the most telling first."""
-    figures = {f"{side.value}_bounds": boundsFigure(registry, side) for side in game.sides}
-    figures |= {f"{side.value}_strength": strengthFigure(game, registry, side) for side in game.sides}
+    sides = populations(game)
+    figures = {f"{side.value}_bounds": boundsFigure(game, registry, side) for side in sides}
+    figures |= {f"{side.value}_strength": strengthFigure(game, registry, side) for side in sides}
     figures["exploitability"] = exploitabilityFigure(game, registry)
-    figures |= {f"{side.value}_nash_by_role": nashByRoleFigure(registry, side) for side in game.sides}
-    figures |= {f"{side.value}_nash_mix": nashMixFigure(registry, side) for side in game.sides}
+    figures |= {f"{side.value}_nash_by_role": nashByRoleFigure(registry, side) for side in sides}
+    figures |= {f"{side.value}_nash_mix": nashMixFigure(registry, side) for side in sides}
     figures["payoff"] = payoffFigure(game, registry)
     return figures
 
@@ -226,6 +237,8 @@ def writeReport(game: Game, registry: Registry, folder: Path) -> list[Path]:
         written.append(path)
     text = folder / "summary.txt"
     finished = len(registry.generations.all(finishedOnly=True))
-    text.write_text(f"after {finished} generations\n{summary(game, registry)}\n\n{standings(registry, game.sides)}\n")
+    text.write_text(
+        f"after {finished} generations\n{summary(game, registry)}\n\n{standings(registry, populations(game))}\n"
+    )
     written.append(text)
     return written

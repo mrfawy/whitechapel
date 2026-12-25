@@ -1,7 +1,7 @@
 [project]
 name = "thoth-train"
 version = "0.1.0"
-description = "The trainer: PPO runs, the warm-up curriculum, imitation, the self-play league, selections"
+description = "The trainer: PPO runs, imitation, the self-play league, selections"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

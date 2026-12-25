@@ -1,6 +1,6 @@
 # THOTH
 
-THOTH is a framework to train agents in two-sided, turn-based games. A game is a plug-in: its own package, which describes the game through the framework's protocols and registers it, and the framework trains both its sides by PPO and imitation, compares settings in selections, runs self-play leagues and records every evaluated game as a trace, without importing any game. Its main game is **Letters from Whitechapel** (Jack against the police), with its rules engine, a pygame board, a game server and a React client; its test game is the **toy chase**, a small game the framework's own tests play.
+THOTH is a framework to train agents in two-sided, turn-based games, symmetric or not, with or without draws. A game is a plug-in: its own package, which describes the game through the framework's protocols and registers it, and the framework trains both its sides by PPO and imitation, compares settings in selections, runs self-play leagues and records every evaluated game as a trace, without importing any game. Its main game is **Letters from Whitechapel** (Jack against the police), with its rules engine, a pygame board, a game server and a React client; **Connect Four** shows how an existing PettingZoo game plugs in; and the **toy games** are small games the framework's own tests play.
 
 ### Technologies
 - Games: PettingZoo's turn-based (AEC) environments, through the framework's `TurnBasedEnv`
@@ -11,10 +11,11 @@ THOTH is a framework to train agents in two-sided, turn-based games. A game is a
 | Game | Package | |
 |---|---|---|
 | **Letters from Whitechapel** (Jack against the police) | `whitechapel` (`packages/env`, `play`, `ui`, `api`, `web`) | the main game: its rules engine, a pygame board, a game server and a React client ([its README](packages/env/README.md)) |
-| **The toy chase** | `toychase` (`packages/toy`) | a small game the framework's own tests play |
+| **Connect Four** | `connectfour` (`packages/connectfour`) | PettingZoo's `connect_four_v3` as a plug-in: a symmetric game (one player for both seats) that can end in a draw, its bots and a viewer on PettingZoo's own board (`make connect-four`) ([its README](packages/connectfour/README.md)) |
+| **The toy games** | `toychase` (`packages/toy`) | small games the framework's own tests play: the toy chase, and a toy tic-tac-toe (symmetric, with draws) |
 
 ### Getting started
-The Python code is a [uv](https://docs.astral.sh/uv/) workspace (Python 3.11 or later): one package per job under `packages/`. The framework's packages are in the `thoth` namespace (`thoth.core`, `thoth.train`, ...), and each game is in its own: Whitechapel's in `whitechapel` (`whitechapel.env`, `whitechapel.play`, ...), the toy chase in `toychase`. [`doc/architecture.md`](doc/architecture.md) shows how they fit.
+The Python code is a [uv](https://docs.astral.sh/uv/) workspace (Python 3.11 or later): one package per job under `packages/`. The framework's packages are in the `thoth` namespace (`thoth.core`, `thoth.train`, ...), and each game is in its own: Whitechapel's in `whitechapel` (`whitechapel.env`, `whitechapel.play`, ...), Connect Four in `connectfour`, the toy games in `toychase`. [`doc/architecture.md`](doc/architecture.md) shows how they fit.
 
 ```bash
 make setup        # every package (CPU torch included) and the React client's dependencies
@@ -22,7 +23,7 @@ make test-fast    # the tests without the slow ones (make test: all of them; mak
 make play         # Letters from Whitechapel on its pygame board: watch, or get suggestions at a physical board
 make train        # one training run (packages/train/config/train.toml)
 make select ARGS="--config packages/train/config/selections/<name>.toml"  # which value of a setting trains best
-make league       # the warm-up, then the self-play league (packages/train/config/league.toml)
+make league       # the self-play league, each side from its base (packages/train/config/league.toml)
 make tensorboard  # training curves at http://localhost:6006
 make help         # every task
 ```
@@ -56,7 +57,7 @@ The packages install on their own from this repository (uv's `git` sources with 
 - **games' traces:** `thoth-telemetry` with `thoth-core`, no torch: reads a run's evaluation traces and replays their games, and holds the probe framework ([`packages/telemetry/README.md`](packages/telemetry/README.md)).
 - **probes over traces:** `thoth-probes` with `thoth-agents`, `thoth-telemetry` and `thoth-core`: the `probe` command and the probes that ask networks ([`packages/probes/README.md`](packages/probes/README.md)).
 
-`make test-env` tests core, the game and telemetry the way another project gets them: alone, without torch, with the newest dependencies they allow (CI runs it on Python 3.11 to 3.13).
+`make test-env` tests core, the games and telemetry the way another project gets them: alone, without torch, with the newest dependencies they allow (CI runs it on Python 3.11 to 3.13).
 
 ### Contributing
 Code follows [`doc/guidelines.md`](doc/guidelines.md). `make lint` and `make test` pass before every push.

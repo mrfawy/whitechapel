@@ -37,6 +37,7 @@ class WhitechapelGame:
     name = "whitechapel"
     version = 1  # how it plays out (core.game.Game.version): raised with every re-recording of the golden games
     sides: tuple[Side, Side] = (Side.jack, Side.police)
+    symmetric = False  # its sides differ: a population each
     episodes: tuple[str, ...] = tuple(episode.value for episode in Episode)
     metrics: tuple[str, ...] = (WIN, ARREST)
 

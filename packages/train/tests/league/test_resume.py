@@ -118,7 +118,7 @@ def test_resume_after_a_crash_in_the_matches_plays_only_the_missing_pairs(tmp_pa
     assert [g.id for g in r.generations.all()] == [1] and r.generations.all()[0].finished is not None
 
 
-def test_a_league_keeps_its_own_base_networks_and_resumes_without_its_warm_up(tmp_path):
+def test_a_league_keeps_its_own_bases_and_resumes_without_the_checkpoints_they_came_from(tmp_path):
     lg = newLeague(tmp_path, leagueResetChance=1.0)  # the league exploiters reset: they need the base again
     lg.run(generations=1)
     for side in ToySide:
@@ -126,7 +126,7 @@ def test_a_league_keeps_its_own_base_networks_and_resumes_without_its_warm_up(tm
             tmp_path / "base" / f"{side.value}.pt"
         ).read_bytes()
     lg.registry.close()
-    gone = str(tmp_path / "warm-up-deleted.pt")  # the warm-up it came from is gone
+    gone = str(tmp_path / "base-deleted.pt")  # the checkpoints they came from are gone
     lg = newLeague(tmp_path, leagueResetChance=1.0, bases={"runner": gone, "chaser": gone})
     lg.run(generations=1)
     assert {c.config.start for c in lg.fakeTrainer.calls if c.role == Role.leagueExploiter} == {

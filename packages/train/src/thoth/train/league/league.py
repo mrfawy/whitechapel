@@ -6,6 +6,7 @@ from dataclasses import replace
 from thoth import agents
 from thoth.agents.paths import portable
 from thoth.core.game import Game
+from thoth.core.seats import populations, rivalOf
 from thoth.core.side import Side
 from thoth.train import parallel_runs, paths
 from thoth.train.league.deployment import export
@@ -42,7 +43,8 @@ class League:
     every snapshot that joined. The table of match results between the two
     populations is the meta-game; its Nash equilibrium gives each side's mix and
     every player's rating (Nash averaging). Every learner starts from its
-    side's base network (the warm-up's), and every reset returns to it.
+    side's base (a checkpoint, or a new network of its shape: LeagueSide), and
+    every reset returns to it.
 
     Each generation:
       1. the start mix: the Nash mix the generation starts from, recorded
@@ -76,6 +78,13 @@ class League:
     recorded in the registry (each run, probe, check and reset decision), so
     the league resumes after a crash and makes the same decisions.
 
+    In a symmetric game (`Game.symmetric`, core/seats.py) there is one
+    population, of the game's first seat, whose players play either seat: its
+    one main, main exploiter and league exploiter train against that same
+    population (self-play: "the other side's" is its own), its table is the
+    population against itself, and its deployment pick is one player. A
+    two-sided game keeps a population per side.
+
     The league plays `game`: its first side is the table's rows and its whole
     game is every run's and match's episode. The registry is the caller's to
     open and close. Its players and their meta-game are its Population, its
@@ -86,14 +95,16 @@ class League:
     def __init__(self, config: LeagueConfig, registry: Registry, game: Game, workers: LeagueWorkers | None = None):
         workers = workers or LeagueWorkers()
         self.config, self.registry, self.game = config, registry, game
-        self.first, self.second = game.sides
+        self.first = game.sides[0]
+        self.populations = populations(game)  # both sides, or a symmetric game's one (core/seats.py)
         self.trainer = workers.trainer
         self.makePolicy: PolicyMaker = workers.makePolicy or functools.partial(agents.makePolicy, game)
         self.population = Population(config, registry, game, self.makePolicy)
         self.matchmaker = Matchmaker(config, registry, game, workers.playMatches)
 
     def run(self, generations: int = 0):
-        """Run `generations` generations (0: forever)."""
+        """Run `generations` generations (0: forever), from each side's base."""
+        self.population.addBases()
         self.bootstrap()
         with LeagueCurves(
             self.game, paths.TB_LOGS / f"league-{self.config.name}", plots=self.config.progressPlots
@@ -111,11 +122,12 @@ class League:
         if self.registry.generations.passed(Milestone.bootstrapped):
             return
         self.population.addPools()
-        log.info(f"bootstrap: a match between every {self.first.value} and every {self.second.value} player")
+        rival = self._rival(self.first)
+        log.info(f"bootstrap: a match between every {self.first.value} and every {rival.value} player")
         self.matchmaker.playMissing()
         self.population.solveAndStore()
         self.registry.generations.mark(Milestone.bootstrapped)
-        log.info(standings(self.registry, self.game.sides))
+        log.info(standings(self.registry, self.populations))
 
     # ---------- generations ----------
 
@@ -128,12 +140,12 @@ class League:
         roles = self._exploiterRoles()
         self._trainAll([self._exploiterJob(slot) for slot in self._untrained(generation, roles)])
         for role in roles:
-            for side in self.game.sides:
+            for side in self.populations:
                 self._judge(LearnerSlot(generation.id, side, role))
         self.matchmaker.playMissing()
         self.matchmaker.playPool()
         self.matchmaker.playSupport(self.population.solveAndStore())
-        for side in self.game.sides:
+        for side in self.populations:
             self.population.prune(side, self.population.solveAndStore(), generation.id)
         self._finish(generation, curves)
 
@@ -143,7 +155,7 @@ class League:
         generation started with (even after a crash)."""
         startMix = self.population.startMix(generation.id)
         self._trainAll([self._mainJob(slot, startMix) for slot in self._untrained(generation, [Role.main])])
-        for side in self.game.sides:
+        for side in self.populations:
             self.population.join(LearnerSlot(generation.id, side, Role.main))
 
     def _exploiterRoles(self) -> list[Role]:
@@ -153,7 +165,7 @@ class League:
 
     def _untrained(self, generation: Generation, roles: list[Role]) -> list[LearnerSlot]:
         """The slots of these roles, both sides each, whose run isn't on record yet."""
-        slots = [LearnerSlot(generation.id, side, role) for role in roles for side in self.game.sides]
+        slots = [LearnerSlot(generation.id, side, role) for role in roles for side in self.populations]
         return [slot for slot in slots if not self._trained(slot)]
 
     def _finish(self, generation: Generation, curves: LeagueCurves):
@@ -162,14 +174,14 @@ class League:
         self.matchmaker.playBenchmarks()
         self.registry.generations.finish(generation.id, equilibrium.value)
         log.info(f"generation {generation.id} done: {self.first.value}'s equilibrium win rate {equilibrium.value:.0%}")
-        log.info(standings(self.registry, self.game.sides))
+        log.info(standings(self.registry, self.populations))
         curves.record(self.registry, generation.id, equilibrium, self.population.table())
         self._results()
 
     def _results(self):
         """What a person looks at while the league runs: each side's deployment
         pick, and the report, rewritten every generation."""
-        log.info(export(self.registry, self.game.sides, self.config.deployFolder))
+        log.info(export(self.registry, self.populations, self.config.deployFolder))
         if self.config.progressPlots:
             writeReport(self.game, self.registry, self.config.reportFolder)
             log.info(f"report: {self.config.reportFolder}")
@@ -187,8 +199,8 @@ class League:
         side = slot.side
         parent = self.registry.population.latestChampion(side, Role.main)
         init = self._pathOf(parent) if parent is not None else self.population.base(side)
-        opponents = self.registry.population.players(side.opponent)
-        otherMain = self.registry.population.latestChampion(side.opponent, Role.main)
+        opponents = self.registry.population.players(self._rival(side))
+        otherMain = self.registry.population.latestChampion(self._rival(side), Role.main)
         verification = self._verification(parent, opponents, otherMain) if parent is not None else {}
         weights = mainMix(
             otherMain.id if otherMain is not None else None,
@@ -237,9 +249,9 @@ class League:
         struggles, part of its games go to past mains it has a chance against."""
         side = slot.side
         parent, init = self._exploiterStart(side, Role.exploiter)
-        target = self._newMain(slot.generation, side.opponent)
+        target = self._newMain(slot.generation, self._rival(side))
         mixRate = self._mixRate(slot.generation, side, target)
-        opponents = self.registry.population.players(side.opponent)
+        opponents = self.registry.population.players(self._rival(side))
         probe = self.matchmaker.probes(slot.generation, side, init, [target])[target.id]
         curriculum: dict[int, float] = {}
         if struggling(probe, mixRate, self.config.struggleShare):
@@ -264,7 +276,7 @@ class League:
         """The check match against the target main: the snapshot joins if it has
         exploited the main or its timeout has run out, and then it resets."""
         side, generation = slot.side, slot.generation
-        target = self._newMain(generation, side.opponent)
+        target = self._newMain(generation, self._rival(side))
         verdict = self.registry.generations.verdict(response.id)
         mixRate = verdict.mixRate if verdict is not None and verdict.mixRate is not None else None
         if mixRate is None:
@@ -294,7 +306,7 @@ class League:
         side = slot.side
         parent, init = self._exploiterStart(side, Role.leagueExploiter)
         nash = self.population.startMix(slot.generation)
-        opponents = self.registry.population.players(side.opponent)
+        opponents = self.registry.population.players(self._rival(side))
         mix = OpponentMix(opponents, {o.id: nash.get(o.id, 0.0) for o in opponents})
         return self._job(self._start(slot, parent, init, mix), mix, "nash-mix")
 
@@ -399,6 +411,10 @@ class League:
         )
 
     # ---------- helpers ----------
+
+    def _rival(self, side: Side) -> Side:
+        """The population the side's learners train against: the other side's, or a symmetric game's own."""
+        return rivalOf(self.game, side)
 
     def _sideIndex(self, side: Side) -> int:
         """The side's place in the game's order, which a run's seed and a reset draw count in."""

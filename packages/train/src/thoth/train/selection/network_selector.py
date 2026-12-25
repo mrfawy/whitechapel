@@ -27,13 +27,15 @@ class NetworkSelector(Selector):
     run's `[<side>.critic]` says otherwise. A candidate's label is its
     network's name (NetworkSpec.name: gnn2x64h64).
 
-    A new network can't be judged by PPO from random weights against strong
-    opponents, so every candidate, the baseline too, is warmed up the same
-    way first: an imitate run copying the side's `[<side>.imitate]` teacher
-    from its games against the shared run's training opponents, evaluated as
-    the trial is, from one recording of the teacher for all of them
-    (SharedDemonstrations); its trial then starts from the warm-up's network.
-    The shared run has no `[<side>] start`: a checkpoint fixes the shape."""
+    Every candidate, the baseline too, starts alike. When the shared run names
+    a teacher (`[<side>.imitate] teacher`), each is warmed up first, since a
+    new network can't be judged by PPO from random weights against strong
+    opponents: an imitate run copying the teacher from its games against the
+    shared run's training opponents, evaluated as the trial is, from one
+    recording of the teacher for all of them (SharedDemonstrations); its trial
+    then starts from the warm-up's network. Without a teacher, every trial
+    starts from a new network of its shape. The shared run has no
+    `[<side>] start`: a checkpoint fixes the shape."""
 
     preparationName = "warm-up"
 
@@ -48,7 +50,7 @@ class NetworkSelector(Selector):
         super().checkShared(args)
         if self.shared.start is not None:
             raise ValueError(
-                f"a network selection's candidates start from their warm-ups: give the shared run no "
+                f"a network selection's candidates start from networks of their own shape: give the shared run no "
                 f"[{self.shared.side.value}] start (a checkpoint fixes the shape)"
             )
 
@@ -79,8 +81,11 @@ class NetworkSelector(Selector):
     def runWith(self, args: argparse.Namespace, value: NetworkSpec) -> TrainConfig:
         return replace(self.shared, network=value)
 
-    def preparationOf(self, run: TrainConfig) -> TrainConfig:
-        """The candidate's warm-up: its trial's run as an imitate run (no teacher: ValueError at load)."""
+    def preparationOf(self, run: TrainConfig) -> TrainConfig | None:
+        """The candidate's warm-up, when the shared run names a teacher: its
+        trial's run as an imitate run; None without one."""
+        if run.imitate.teacher is None:
+            return None
         return replace(run, objective=Objective.imitate)
 
     def preparerOf(self, trainer: Trainer[TrainRequest]) -> Trainer[TrainRequest]:

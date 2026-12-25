@@ -1,16 +1,8 @@
-"""The league's tests: TensorBoard under tmp_path, the log lines in caplog."""
+"""The league's tests: the log lines in caplog (TensorBoard under tmp_path: ../conftest.py)."""
 
 import logging
 
 import pytest
-
-from thoth.train import paths
-
-
-@pytest.fixture(autouse=True)
-def tensorBoardInTmp(tmp_path, monkeypatch):
-    """League runs write their TensorBoard scalars under tmp_path, never training/logs/tb."""
-    monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
 
 
 @pytest.fixture(autouse=True)

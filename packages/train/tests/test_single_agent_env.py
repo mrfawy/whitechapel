@@ -1,6 +1,7 @@
 """One side learning against frozen opponents (train/single_agent_env.py)."""
 
 import pickle
+from collections import Counter
 
 import numpy as np
 import pytest
@@ -10,14 +11,19 @@ from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.networks import NetworkSpec
 from thoth.core.observation_keys import EPISODE_END
 from thoth.train.env_settings import EnvSettings
+from thoth.train.envs import trainingEnvs
 from thoth.train.policy_mix import PolicyMix
 from thoth.train.single_agent_env import SingleAgentEnv
+from thoth.train.train_config import TrainConfig
 from thoth.train.weighted_opponent import WeightedOpponent
 from toychase.fixed_policy import FixedPolicy
-from toychase.toy import GAME
+from toychase.tictactoe_side import TicTacToeSide
+from toychase.toy import GAME, TICTACTOE
 from toychase.toy_board import DISTANCES
 from toychase.toy_env import TRAIL, ToyEnv
 from toychase.toy_side import ToySide
+
+CROSS, NOUGHT = TicTacToeSide.cross, TicTacToeSide.nought
 
 
 def opponents(side: ToySide, *specs: str) -> PolicyMix:
@@ -27,7 +33,7 @@ def opponents(side: ToySide, *specs: str) -> PolicyMix:
 
 def learner(side: ToySide, opponent: str = "random", episode: str = "full", fixedSeed: int | None = None):
     """`side` learning against the other side's `opponent`, as a training run's envs do."""
-    return SingleAgentEnv(GAME, side, opponents(side.opponent, opponent), EnvSettings(episode, fixedSeed))
+    return SingleAgentEnv(GAME, side, [opponents(side.opponent, opponent)], EnvSettings(episode, fixedSeed))
 
 
 @pytest.mark.parametrize("side", [ToySide.runner, ToySide.chaser])
@@ -66,12 +72,12 @@ def test_fixed_seed_replays_the_same_game():
 
 def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
     with pytest.raises(ValueError, match="doesn't play chaser"):
-        SingleAgentEnv(GAME, ToySide.runner, opponents(ToySide.runner, "greedy"), EnvSettings("full"))
+        SingleAgentEnv(GAME, ToySide.runner, [opponents(ToySide.runner, "greedy")], EnvSettings("full"))
 
     path = tmp_path / "runner.pt"
     Checkpoint.new(GAME, ToySide.runner, NetworkSpec.of("mlp", hidden=8), {}).save(path)
     runner = pickle.loads(pickle.dumps(opponents(ToySide.runner, str(path))))  # SubprocVectorEnv pickles opponents
-    env = SingleAgentEnv(GAME, ToySide.chaser, runner, EnvSettings("full"))
+    env = SingleAgentEnv(GAME, ToySide.chaser, [runner], EnvSettings("full"))
     obs, _ = pickle.loads(pickle.dumps(env)).reset(seed=2)  # and the env itself, with its game
     assert obs["action_mask"].sum() > 0
 
@@ -82,11 +88,11 @@ def test_the_env_runs_what_the_learner_and_the_opponent_read_and_no_more():
     assert not toyEnv(learner(ToySide.runner)).keepsTrail
     assert toyEnv(learner(ToySide.runner, opponent="tracker")).keepsTrail
     reader = FixedPolicy(ToySide.chaser, 0, reads=frozenset({TRAIL}))
-    assert toyEnv(SingleAgentEnv(GAME, ToySide.runner, PolicyMix([reader], [1.0]), EnvSettings("full"))).keepsTrail
+    assert toyEnv(SingleAgentEnv(GAME, ToySide.runner, [PolicyMix([reader], [1.0])], EnvSettings("full"))).keepsTrail
 
 
 def test_each_game_draws_one_opponent_of_the_mix():
-    env = SingleAgentEnv(GAME, ToySide.runner, opponents(ToySide.chaser, "random", "greedy"), EnvSettings("short"))
+    env = SingleAgentEnv(GAME, ToySide.runner, [opponents(ToySide.chaser, "random", "greedy")], EnvSettings("short"))
     drawn = [0, 0]
     for game in range(20):
         env.reset(seed=game)
@@ -138,3 +144,29 @@ def test_a_fixed_game_that_ends_before_the_learners_first_turn_is_an_error():
     env = learner(ToySide.chaser, opponent="greedy", episode="short", fixedSeed=runnerHomeInOneStep())
     with pytest.raises(RuntimeError, match="before the learner's first decision"):
         env.reset()
+
+
+def test_in_a_symmetric_game_the_learner_takes_either_seat_drawn_evenly_from_each_games_seed():
+    env = trainingEnvs(TICTACTOE, TrainConfig(side=CROSS, seed=0), "game")()
+    assert {seat: mix.side for seat, mix in env.opponents.items()} == {CROSS: NOUGHT, NOUGHT: CROSS}
+    seats = Counter()
+    for game in range(100):
+        env.reset(seed=game)
+        assert env.env.agent_selection == env.seat and env.opponent.side == env.seat.opponent
+        seats[env.seat] += 1
+    assert 35 <= seats[CROSS] <= 65 and seats[CROSS] + seats[NOUGHT] == 100
+
+
+def test_in_a_symmetric_game_the_learner_is_paid_from_its_seat():
+    env = trainingEnvs(TICTACTOE, TrainConfig(side=CROSS, seed=0), "game")()
+    finished = set()
+    for game in range(40):
+        obs, _ = env.reset(seed=game)
+        done, reward, info = False, 0.0, {}
+        while not done:
+            obs, reward, done, _, info = env.step(int(np.flatnonzero(obs["action_mask"])[0]))
+        end = env.env.infos[env.seat][EPISODE_END]
+        assert reward == end.outcomeSign(env.seat)  # the outcome of the seat it played, 0 for a draw
+        assert info["won"] == float(end.winner == env.seat)
+        finished.add(env.seat)
+    assert finished == {CROSS, NOUGHT}

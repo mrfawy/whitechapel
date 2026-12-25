@@ -41,7 +41,7 @@ def parser() -> argparse.ArgumentParser:
     )
     p.add_argument("path", type=Path, nargs="?", help="a folder, or a trace: its base path or either of its files")
     p.add_argument("--game", type=int, default=None, help="a trace's game, by its number: its decisions")
-    p.add_argument("--winner", default=None, help="a trace's games that this side won")
+    p.add_argument("--winner", default=None, help="a trace's games that this side won (draw: the drawn ones)")
     p.add_argument("--player", default=None, help="a trace's games where some side's player spec contains this text")
     return p
 

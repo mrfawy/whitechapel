@@ -3,8 +3,9 @@
 # same ARGS on the training machine); --report after it in ARGS prints its report. The same name
 # resumes it; other values need a new name. The file is a run config (make train's keys),
 # which every candidate's run shares, and the selector's
-# own keys. Each candidate is warmed up first (an imitate run copying [police.imitate]'s
-# teacher), then trains that run from its warm-up with [police.actor] set to its value.
+# own keys. Since the shared run names a teacher ([police.imitate]), each candidate is warmed up
+# first (an imitate run copying it), then trains that run from its warm-up with [police.actor] set
+# to its value; without a teacher, each would train from a new network.
 
 # Which network do the police learn best with, at the same budget?
 selector = "network"  # the kind: it varies [police.actor]
@@ -36,7 +37,7 @@ envs = 3  # workers per run, as many again while it evaluates: a 128-wide police
 # no [police] start: every candidate starts from its warm-up
 
 [police.imitate]
-teacher = "training/leagues/fast4/deploy/police.pt"  # what every warm-up copies
+teacher = "training/leagues/fast4/deploy/police.pt"  # what every warm-up copies: with it, they warm up
 
 [police.ppo]
 budget = 150_000

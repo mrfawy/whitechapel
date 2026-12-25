@@ -2,10 +2,11 @@
 
 import random
 
+from packages.telemetry.tests.drawn_games import drawnAndWon
 from packages.telemetry.tests.toy_games import PLAYERS, plainEnv, play, recorder
 from thoth.core.observation_keys import EPISODE_END
 from thoth.telemetry.decision_row import DecisionRow
-from thoth.telemetry.game_row import GameRow
+from thoth.telemetry.game_row import DRAW, GameRow
 from toychase.toy_side import ToySide
 
 
@@ -45,3 +46,9 @@ def test_a_game_plays_the_same_with_a_recorder_or_without():
     for seed in (11, None, None, 12, None):
         assert play(plain, rngPlain, seed) == play(recording, rngRecorded, seed)
     assert len(recording.trace.games) == 5
+
+
+def test_a_drawn_game_is_recorded_with_a_draw_for_its_winner():
+    trace = drawnAndWon()
+    assert [game.winner for game in trace.games] == [DRAW, "cross"]
+    assert [len(trace.decisionsOf(game)) for game in trace.games] == [9, 5]

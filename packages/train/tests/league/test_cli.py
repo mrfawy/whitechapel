@@ -6,9 +6,6 @@ from packages.train.tests.league.helpers import GAME, networkVsBots, newLeague
 from thoth.agents.networks import NetworkSpec
 from thoth.train import paths
 from thoth.train.auxiliary_config import AuxiliaryConfig
-from thoth.train.curriculum.curriculum import Curriculum
-from thoth.train.curriculum.warm_up_side import WarmUpSide
-from thoth.train.imitate_config import ImitateConfig
 from thoth.train.league import __main__ as cli
 from thoth.train.league.league_config import LeagueConfig
 from thoth.train.league.league_side import LeagueSide
@@ -17,10 +14,12 @@ from thoth.train.league.registry import Registry
 from thoth.train.league.standings import standings
 from thoth.train.ppo_config import PPOConfig
 from thoth.train.side_roles import SideRoles
-from thoth.train.testing.league_cli import recordLeagueRuns, recordWarmUps
+from thoth.train.testing.league_cli import recordLeagueRuns
 from toychase.toy import GAME_OPTION
 from toychase.toy_rewards import ToyRewards
 from toychase.toy_side import ToySide
+
+NEW_BASES = ["--runner-base", "new", "--chaser-base", "new"]  # every league names its bases
 
 
 def main(argv: list[str]) -> None:
@@ -28,18 +27,16 @@ def main(argv: list[str]) -> None:
     cli.main([*GAME_OPTION, *argv])
 
 
-def test_cli_sets_each_sides_teacher_pool_and_benchmark(tmp_path, monkeypatch):
+def test_cli_sets_each_sides_pool_and_benchmark(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
-    roles = ["--runner-imitate-teacher", "a.pt", "--runner-imitate-max-rounds", "3"]
-    roles += ["--runner-pool", "greedy", "a.pt", "--chaser-benchmark", "oracle"]
-    main(["--name", "cli", "--generations", "2", *roles, "--max-networks", "5"])
-    main(["--name", "plain"])
+    roles = ["--runner-pool", "greedy", "a.pt", "--chaser-benchmark", "oracle"]
+    main(["--name", "cli", "--generations", "2", *roles, "--max-networks", "5", *NEW_BASES])
+    main(["--name", "plain", *NEW_BASES])
     (config, generations), (plain, forever) = runs
     runner, chaser = config.side(ToySide.runner), config.side(ToySide.chaser)
     assert runner.roles == SideRoles(pool=("greedy", "a.pt")) and generations == 2
-    assert runner.imitate == ImitateConfig(teacher="a.pt", maxRounds=3) and chaser.imitate == ImitateConfig()
     assert (chaser.roles, chaser.benchmark, runner.benchmark) == (SideRoles(), "oracle", None)
     assert config.maxNetworks == 5 and config.folder == tmp_path / "leagues" / "cli"
     assert all(plain.side(side).roles == SideRoles() for side in ToySide)  # nothing unless the config says
@@ -52,15 +49,15 @@ def test_cli_sets_each_sides_rewards_from_the_games_keys_and_its_own(tmp_path, m
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     file = tmp_path / "league.toml"
     file.write_text('name = "rewards"\n[rewards]\noutcome = 2.0\n[runner.rewards]\nshaper = "home"\n')
-    main(["--config", str(file), "--chaser-rewards-gamma", "0.9"])
+    main(["--config", str(file), "--chaser-rewards-gamma", "0.9", *NEW_BASES])
     [(config, _)] = runs
     assert config.side(ToySide.runner).rewards == ToyRewards(outcome=2.0, runnerShaper="home")
     assert config.side(ToySide.chaser).rewards == ToyRewards(outcome=2.0, gammaChaser=0.9)
     with pytest.raises(ValueError, match="the chaser has no shaper 'home'"):
-        main(["--name", "bad", "--chaser-rewards-shaper", "home"])  # the runner's shaper
+        main(["--name", "bad", "--chaser-rewards-shaper", "home", *NEW_BASES])  # the runner's shaper
 
 
-def test_cli_sets_the_base_networks_roles_shares_and_thresholds(tmp_path, monkeypatch):
+def test_cli_sets_the_bases_roles_shares_and_thresholds(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
@@ -85,15 +82,15 @@ def test_cli_sets_the_base_networks_roles_shares_and_thresholds(tmp_path, monkey
             "0",
         ]
     )
-    main(["--name", "defaults"])
-    main(["--name", "on", "--no-league-exploiters", "--league-exploiters"])  # the last one counts
+    main(["--name", "defaults", *NEW_BASES])
+    main(["--name", "on", "--no-league-exploiters", "--league-exploiters", *NEW_BASES])  # the last one counts
     (config, _), (defaults, _), (on, _) = runs
     assert not config.mainExploiters and config.leagueExploiters
     assert [config.base(side) for side in ToySide] == ["seeds/runner.pt", "seeds/chaser.pt"]
     assert (config.exploitGap, config.exploiterTimeout, config.leagueResetChance) == (0.5, 3, 0.5)
     assert (config.selfPlayShare, config.nashShare, config.verificationShare) == (0.35, 0.6, 0.0)
     assert defaults.mainExploiters and defaults.leagueExploiters
-    assert all(defaults.side(side).base is None for side in ToySide)
+    assert [defaults.base(side) for side in ToySide] == ["new", "new"]
     assert (defaults.selfPlayShare, defaults.nashShare, defaults.verificationShare) == (0.35, 0.5, 0.15)
     assert (defaults.exploitGap, defaults.struggleShare, defaults.curriculumShare) == (0.4, 0.4, 0.5)
     assert (defaults.exploiterTimeout, defaults.leagueResetChance) == (2, 0.25)
@@ -104,8 +101,8 @@ def test_cli_sets_each_sides_budgets_and_defaults_them_to_the_same(tmp_path, mon
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
-    main(["--name", "chasers", "--runner-main-budget", "0", "--runner-exploiter-budget", "0"])
-    main(["--name", "even"])
+    main(["--name", "chasers", "--runner-main-budget", "0", "--runner-exploiter-budget", "0", *NEW_BASES])
+    main(["--name", "even", *NEW_BASES])
     (chasers, _), (even, _) = runs
 
     def budgetsOf(config: LeagueConfig) -> list[tuple[int, int]]:
@@ -121,7 +118,7 @@ def test_cli_sets_each_sides_ppo_settings_from_a_config_files_side_table(tmp_pat
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     file = tmp_path / "league.toml"
     file.write_text('name = "sides"\n[chaser.ppo]\ngae-lambda = 0.99\ncollect-steps = 16384\nbuffer = 16384\n')
-    main(["--config", str(file), "--runner-ppo-learning-rate", "1e-4"])
+    main(["--config", str(file), "--runner-ppo-learning-rate", "1e-4", *NEW_BASES])
     [(config, _)] = runs
     assert config.side(ToySide.chaser).ppo == PPOConfig(gaeLambda=0.99, collectSteps=16384, buffer=16384)
     assert config.side(ToySide.runner).ppo == PPOConfig(learningRate=1e-4)
@@ -134,7 +131,17 @@ def test_cli_sets_each_sides_auxiliary_step_and_whether_its_base_has_heads(tmp_p
     file = tmp_path / "league.toml"
     file.write_text('name = "heads"\n[chaser.auxiliary]\npasses = 1\nclone-weight = 0.5\n')
     file.write_text(file.read_text() + "[chaser.actor]\nauxiliary = true\n")
-    main(["--config", str(file), "--runner-auxiliary-learning-rate", "1e-4", "--chaser-base", "seeds/chaser.pt"])
+    main(
+        [
+            "--config",
+            str(file),
+            "--runner-auxiliary-learning-rate",
+            "1e-4",
+            *NEW_BASES,
+            "--chaser-base",
+            "seeds/chaser.pt",
+        ]
+    )
     [(config, _)] = runs
     chaser, runner = config.side(ToySide.chaser), config.side(ToySide.runner)
     assert chaser.auxiliary == AuxiliaryConfig(passes=1, cloneWeight=0.5)
@@ -147,68 +154,27 @@ def test_a_budget_is_never_negative():
         LeagueSide(mainBudget=-1)
 
 
-def test_cli_makes_the_curriculums_warm_up_and_takes_its_networks_as_the_base_networks(tmp_path, monkeypatch):
+def test_a_new_base_is_a_network_of_the_sides_actor_and_critic_shape(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
-    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
-    runs, warmUps = [], []
+    runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
-    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
-    main(
-        ["--name", "warm", "--curriculum", "warmup1", "--chaser-imitate-teacher", "a.pt", "--chaser-actor-layers", "3"]
-    )
-    ((config, _),) = runs
-    assert (
-        config.base(ToySide.runner)
-        == str(Curriculum.resultOf("warmup1", ToySide.runner))
-        == str(tmp_path / "curricula" / "warmup1" / "runner.pt")
-    )
-    assert config.base(ToySide.chaser) == str(tmp_path / "curricula" / "warmup1" / "chaser.pt")
-    networks = {
-        ToySide.runner: WarmUpSide(NetworkSpec(), rewards=ToyRewards()),
-        ToySide.chaser: WarmUpSide(NetworkSpec.of(layers=3), ImitateConfig(teacher="a.pt"), rewards=ToyRewards()),
-    }
-    assert warmUps == [("warmup1", networks, config.pools, 0)]  # the warm-up before the league, with the pools
-    with pytest.raises(SystemExit):  # a warm-up with nothing to make
-        main(["--name", "warm", "--curriculum", "warmup1", "--runner-base", "r.pt", "--chaser-base", "c.pt"])
+    shape = ["--runner-actor-net", "mlp", "--runner-actor-hidden", "16", "--chaser-actor-layers", "3"]
+    main(["--name", "new", *NEW_BASES, *shape, "--chaser-critic-hidden", "4"])
+    [(config, _)] = runs
+    runner, chaser = config.side(ToySide.runner), config.side(ToySide.chaser)
+    assert runner.network == NetworkSpec.of("mlp", hidden=16)
+    assert chaser.network == NetworkSpec.of(layers=3, critic=NetworkSpec.of(layers=3, hidden=4))
 
 
-def test_a_side_that_names_its_base_network_is_left_out_of_the_warm_up(tmp_path, monkeypatch):
+def test_a_league_that_names_no_base_is_refused_before_its_folder_is_made(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
-    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
-    runs, warmUps = [], []
+    runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
-    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
-    main(
-        [
-            "--name",
-            "half",
-            "--curriculum",
-            "warm2",
-            "--runner-base",
-            "earlier/runner.pt",
-            "--chaser-imitate-teacher",
-            "x",
-        ]
-    )
-    ((config, _),) = runs
-    assert config.base(ToySide.runner) == "earlier/runner.pt"  # an earlier league's pick, as it is
-    assert config.base(ToySide.chaser) == str(tmp_path / "curricula" / "warm2" / "chaser.pt")
-    assert [list(networks) for _, networks, _, _ in warmUps] == [[ToySide.chaser]]  # only the chaser warms up
-
-
-def test_cli_makes_only_the_warm_up_when_asked(tmp_path, monkeypatch):
-    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
-    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
-    runs, warmUps = [], []
-    monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
-    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
-    main(["--name", "warm", "--curriculum", "warmup1", "--runner-actor-hidden", "32", "--warm-up"])
-    [(name, networks, _, _)] = warmUps
-    assert name == "warmup1" and networks[ToySide.runner] == WarmUpSide(NetworkSpec.of(hidden=32), rewards=ToyRewards())
-    assert not runs and not (tmp_path / "leagues" / "warm").exists()
-    assert (tmp_path / "curricula" / "warmup1" / "warm-up.log").exists()  # a warm-up alone keeps its log
-    with pytest.raises(SystemExit):
-        main(["--name", "warm", "--warm-up"])  # no warm-up named
+    with pytest.raises(
+        ValueError, match=r'names no chaser base: set base in its \[chaser\] table, a checkpoint or "new"'
+    ):
+        main(["--name", "baseless", "--runner-base", "new"])
+    assert not runs and not (tmp_path / "leagues" / "baseless").exists()
 
 
 def test_cli_status_prints_the_standings(tmp_path, monkeypatch, capsys):
@@ -235,32 +201,11 @@ def test_cli_best_exports_the_pick(tmp_path, monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("look", ["--status", "--report", "--best"])
-def test_a_look_at_a_league_that_hasnt_started_shows_its_warm_up_and_creates_nothing(
-    tmp_path, monkeypatch, capsys, look
-):
+def test_a_look_at_a_league_that_hasnt_started_says_so_and_creates_nothing(tmp_path, monkeypatch, capsys, look):
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
-    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
-    warm = tmp_path / "curricula" / "warmup1"
-    warm.mkdir(parents=True)
-    (warm / "runner.pt").write_bytes(b"")  # the runner's copy is made; the chaser's isn't yet
-    (warm / "runner.txt").write_text("imitate-greedy: PASSED, 40% against greedy, random\n")
-    main(["--name", "waiting", look])
-    lines = capsys.readouterr().out.splitlines()
-    assert lines[0].startswith("league waiting hasn't started")
-    assert lines[1:] == [
-        "warm-up warmup1:",
-        "  runner: done",
-        "    imitate-greedy: PASSED, 40% against greedy, random",
-        "  chaser: not yet",
-    ]
+    main(["--name", "waiting", look])  # a look needs no base
+    assert capsys.readouterr().out.splitlines() == ["league waiting hasn't started: no records yet"]
     assert not (tmp_path / "leagues" / "waiting").exists()  # no empty league left behind
-
-
-def test_a_look_without_any_warm_up_says_so(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
-    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
-    main(["--name", "none", "--status"])
-    assert capsys.readouterr().out.splitlines()[1:] == ["no warm-ups on this machine"]
 
 
 def test_a_league_runs_until_it_has_its_generations(tmp_path):
@@ -279,15 +224,3 @@ def test_every_generation_leaves_the_pick_and_the_report_for_a_person_to_look_at
     summary = (lg.config.reportFolder / "summary.txt").read_text()
     assert summary.startswith("after 1 generations") and "verdict:" in summary
     assert (lg.config.reportFolder / "payoff.png").exists()
-
-
-def test_the_warm_up_gets_each_sides_auxiliary_settings_and_heads(tmp_path, monkeypatch):
-    monkeypatch.setattr(paths, "CURRICULA", tmp_path / "curricula")
-    warmUps = []
-    monkeypatch.setattr(cli, "warmUp", recordWarmUps(warmUps))
-    heads = ["--chaser-actor-net", "gnn", "--chaser-actor-auxiliary", "--chaser-auxiliary-weight", "0.5"]
-    main(["--name", "warm", "--curriculum", "warmup1", *heads, "--warm-up"])
-    [(_, networks, _, _)] = warmUps
-    chaser = networks[ToySide.chaser]
-    assert chaser.network.shape.auxiliary and chaser.auxiliary.weight == 0.5
-    assert not networks[ToySide.runner].network.shape.auxiliary  # the runner keeps its plain network

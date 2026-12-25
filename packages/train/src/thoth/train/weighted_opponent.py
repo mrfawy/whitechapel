@@ -32,6 +32,11 @@ class WeightedOpponent:
             raise ValueError(f"an opponent is spec or spec:weight, not {text!r}: {e}") from e
 
     @property
+    def text(self) -> str:
+        """The opponent as a config file gives it (`parse`'s): its spec, with its weight when not 1."""
+        return self.spec if self.weight == 1 else f"{self.spec}{WEIGHT_MARK}{self.weight:g}"
+
+    @property
     def label(self) -> str:
         """The opponent in a run's logs and TensorBoard tags: a bot by its name, a
         checkpoint by the last parts of its path (training/leagues/fast4/deploy/jack.pt:

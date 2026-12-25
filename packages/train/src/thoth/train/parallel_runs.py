@@ -2,7 +2,7 @@
 
 A training run keeps only part of the machine busy: its env workers wait on the
 learner's network between steps. Runs that don't depend on each other (a
-league's two mains, then its exploiters; a selection's trials) train side
+league's two mains, then its exploiters) train side
 by side, each in its own worker process (which starts its own env
 workers): train/workers.py."""
 

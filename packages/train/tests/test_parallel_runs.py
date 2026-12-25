@@ -71,4 +71,4 @@ def test_a_job_becomes_the_trainers_request_with_its_run_definition():
     assert request.game is GAME and isinstance(request, LeagueTrainRequest)  # a league's job asks as a league's run
     assert (request.config, request.generation, request.role) == (config, 3, Role.main)
     assert request.checkpoints == Path("league/runs") and request.config.trainingOpponents == opponents
-    assert type(RunJob(config, Path("selection/runs")).request(GAME)) is TrainRequest
+    assert type(RunJob(config, Path("league/runs")).request(GAME)) is TrainRequest

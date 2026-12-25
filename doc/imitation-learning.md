@@ -2,7 +2,7 @@
 
 Every league side starts from a **base**: the network every learner of that side starts from. A new network with random weights almost never wins against decent opponents, so it gets no outcome to learn from. A **warm-up** solves this by **imitation**: a new network first learns to play like a **teacher**, and reinforcement learning (the league) then improves on it. AlphaStar starts its agents the same way.
 
-Imitation is one of a training run's two objectives ([Selectors](selectors.md#how-a-run-trains-and-ends)): an **imitate run** changes its side's network by copying the teacher, where a ppo run learns from playing. A warm-up is an imitate run by hand, `make train` with `objective = "imitate"` (`packages/train/config/warm-up.toml` is one); its last network (`last.pt`) is what a league side's `base` names.
+Imitation is one of a training run's two objectives ([runs](runs.md#how-a-run-trains-and-ends)): an **imitate run** changes its side's network by copying the teacher, where a ppo run learns from playing. A warm-up is an imitate run by hand, `make train` with `objective = "imitate"` (`packages/train/config/warm-up.toml` is one); its last network (`last.pt`) is what a league side's `base` names.
 
 Everything here is generic: the trainer knows no game. The teacher is any policy a game registers (a scripted bot) or a checkpoint (an earlier league's network).
 
@@ -71,7 +71,6 @@ All in `packages/train/src/thoth/train/imitation/`:
 - `game_recorder.py`, `demonstrations.py`: playing and storing the labelled games, in worker processes.
 - `student.py`: the network being trained.
 - `imitate.py`: the imitate objective, the rounds from recording to a saved network; `imitation_run.py`: each round's network saved and evaluated, its teacher's rate on the same games.
-- `shared_demonstrations.py`: a trainer of imitate runs that records a teacher once for every network that copies it (a network selection's warm-ups), and hands the recording to `train.run` with each run's request.
 
 ## Reading
 

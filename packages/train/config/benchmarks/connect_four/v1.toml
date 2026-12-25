@@ -1,0 +1,14 @@
+# connect_four's benchmark, version 1: never edited once written; a promotion
+# writes the next version. The first: the game's two bots, to be promoted from as stronger agents
+# appear.
+#
+# Connect Four is symmetric: one population, red's, whose agents play either seat, half of each
+# member's games from each. Each member plays `games` games, on seeds from `seed`; `fresh-seed`
+# gives other games against the same members (benchmark --fresh-seeds). A draw counts half a win.
+
+games = 200
+seed = 0
+fresh-seed = 1
+
+[red]
+pool = ["random", "greedy"]

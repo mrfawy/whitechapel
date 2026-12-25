@@ -1,6 +1,6 @@
 # THOTH
 
-THOTH is a framework to train agents in two-sided, turn-based games, symmetric or not, with or without draws. A game is a plug-in: its own package, which describes the game through the framework's protocols and registers it, and the framework trains both its sides by PPO and imitation, compares settings in selections, runs self-play leagues and records every evaluated game as a trace, without importing any game. Its main game is **Letters from Whitechapel** (Jack against the police), with its rules engine, a pygame board, a game server and a React client; **Connect Four** shows how an existing PettingZoo game plugs in; and the **toy games** are small games the framework's own tests play.
+THOTH is a framework to train agents in two-sided, turn-based games, symmetric or not, with or without draws. A game is a plug-in: its own package, which describes the game through the framework's protocols and registers it, and the framework trains both its sides by PPO and imitation, runs self-play leagues, records every evaluated game as a trace, and runs a study per game (a queue of runs, runners, a fixed benchmark that keeps only what improves), without importing any game. Its main game is **Letters from Whitechapel** (Jack against the police), with its rules engine, a pygame board, a game server and a React client; **Connect Four** shows how an existing PettingZoo game plugs in; and the **toy games** are small games the framework's own tests play.
 
 ### Technologies
 - Games: PettingZoo's turn-based (AEC) environments, through the framework's `TurnBasedEnv`
@@ -22,7 +22,8 @@ make setup        # every package (CPU torch included) and the React client's de
 make test-fast    # the tests without the slow ones (make test: all of them; make lint: the checks)
 make play         # Letters from Whitechapel on its pygame board: watch, or get suggestions at a physical board
 make train        # one training run (packages/train/config/train.toml)
-make select ARGS="--config packages/train/config/selections/<name>.toml"  # which value of a setting trains best
+make queue ARGS="--game <game> add <run config>"  # a study's runs (its harness: packages/train/config/research/<game>.toml)
+make runner ARGS="--game <game>"   # takes them, keeps each one that beats the best on the benchmark; make queue ARGS="--game <game> log"
 make league       # the self-play league, each side from its base (packages/train/config/league.toml)
 make tensorboard  # training curves at http://localhost:6006
 make help         # every task
@@ -37,8 +38,11 @@ Commands read their settings from their package's `config/<command>.toml`, and `
 | [Learning design](doc/learning-design.md) | why the training works as it does: the networks, how they learn, the warm-up, the league, how progress is judged, what gets deployed |
 | [Roadmap](doc/roadmap.md) | what comes next for the framework, and its long-term directions |
 | [Architecture](doc/architecture.md) | how the framework is assembled: packages, layers, a run end to end, plug-in points, outputs and telemetry |
-| [How-to](doc/howto.md) | short recipes: set up, play, train, select, run a league, read results, add a bot, shaper, selector, game or auxiliary head |
-| [Selectors](doc/selectors.md) | the selector pattern, the run config's keys, the selection kinds and their report |
+| [How-to](doc/howto.md) | short recipes: set up, play, train, start a study, run a league, read results, add a bot, shaper, game or auxiliary head |
+| [Runs](doc/runs.md) | the run config's keys, and how a run trains and ends |
+| [Research guide](doc/research-guide.md) | for the research loop: the goal, what is fixed and what can be tried, how to read results |
+| [The queue](doc/queue.md) | a study's jobs, the runners, the keep rule and its log, the outer loop |
+| [The benchmark](doc/benchmark.md) | a game's fixed ruler: measuring agents, its versions and promotions |
 | [Training manual](doc/training-manual.md) | operating a league: setting it up, running it on the training machine, checking it, taking its result |
 | [Imitation learning](doc/imitation-learning.md) | how a network copies a teacher, DAgger's rounds |
 | [Auxiliary heads](doc/auxiliary-heads.md) | networks that also learn what their side can't see |

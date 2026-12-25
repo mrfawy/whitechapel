@@ -1,7 +1,7 @@
 [project]
 name = "thoth-train"
 version = "0.1.0"
-description = "The trainer: PPO runs, imitation, the self-play league, selections"
+description = "The trainer: PPO runs, imitation, the self-play league, the benchmark"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -10,7 +10,7 @@ dependencies = [
     "thoth-probes",  # the league's diagnostics: probes on each run's last evaluation trace
     "thoth-telemetry",
     "gymnasium>=0.28",
-    "matplotlib>=3.8",  # the league's progress plots, a selection's curves
+    "matplotlib>=3.8",  # the league's progress plots
     "numpy>=1.26",
     "scipy>=1.11",  # the league's Nash solver
     "sqlalchemy>=2.0",
@@ -18,11 +18,6 @@ dependencies = [
     "tianshou>=2.0",
     "torch>=2.2",
 ]
-
-# the kinds of selector this package registers (train/selection/selector_registry.py)
-[project.entry-points."thoth.selectors"]
-shaper = "thoth.train.selection.shaper_selector"
-network = "thoth.train.selection.network_selector"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]

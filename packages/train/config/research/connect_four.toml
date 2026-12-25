@@ -1,0 +1,26 @@
+# Connect Four's study: what is fixed while the crew finds the best way to train its one population
+# (one player for both seats). Written by a person; the crew never changes it. Each key is an
+# option of the study (a [table] prefixes its keys); left out, a key takes its default.
+#
+# The ruler: every score of the study is measured on this benchmark version
+# (packages/train/config/benchmarks/connect_four/v<n>.toml). A promotion writes the next version;
+# the study measures on it once this names it.
+game = "connect_four"
+benchmark = 1
+total-budget = 2_000_000  # what the study may spend, in training decisions
+promote-at = 0.8  # a promotion is proposed once the kept best scores above this mean on the benchmark
+
+# Every run's length, the same for all: the queue refuses a run whose config says otherwise.
+[run]
+budget = 100_000
+patience = 3
+eval-every = 20_000
+eval-games = 200
+
+# The outer loop's league: added once the kept best has gone `after` attempts without an
+# improvement, from the kept best's recipe and agent, for `generations` generations.
+[league]
+after = 5
+generations = 3
+main-budget = 50_000
+exploiter-budget = 20_000

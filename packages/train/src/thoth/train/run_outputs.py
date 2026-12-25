@@ -44,7 +44,7 @@ class RunOutputs:
     @classmethod
     def open(cls, resources: ExitStack, request: TrainRequest, network: NetworkSpec, runId: str) -> "RunOutputs":
         """The run's outputs, its writer closed with `resources`."""
-        folder = (request.checkpoints or paths.CHECKPOINTS) / runId
+        folder = request.runFolder(runId)
         writer = SummaryWriter(str(paths.TB_LOGS / runId))
         resources.callback(writer.close)
         writer.add_text("config", str(request.config.record()))

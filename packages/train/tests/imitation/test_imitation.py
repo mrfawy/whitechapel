@@ -19,12 +19,9 @@ from thoth.train.imitation.imitation_result import ImitationResult
 from thoth.train.imitation.imitation_stage import ImitationStage
 from thoth.train.imitation.imitation_task import ImitationTask
 from thoth.train.imitation.recording_plan import RecordingPlan
-from thoth.train.imitation.shared_demonstrations import SharedDemonstrations
 from thoth.train.imitation.student import Student, agreement
 from thoth.train.objective import Objective
 from thoth.train.train_config import TrainConfig
-from thoth.train.train_request import TrainRequest
-from thoth.train.train_result import TrainResult
 from thoth.train.weighted_opponent import WeightedOpponent
 from toychase.cell_feature import CellFeature
 from toychase.toy import GAME
@@ -222,38 +219,6 @@ def test_an_imitation_has_at_least_one_round():
         ImitationStage("none", "greedy", ("greedy",), 10, maxRounds=0)
     with pytest.raises(ValueError, match="at least one round"):
         ImitateConfig(teacher="greedy", maxRounds=0)
-
-
-def imitateRun(side: ToySide, network: NetworkSpec) -> TrainRequest:
-    """An imitate run of `side` copying its greedy bot against the random one."""
-    config = TrainConfig(
-        side=side,
-        objective=Objective.imitate,
-        seed=0,
-        network=network,
-        imitate=ImitateConfig(teacher="greedy"),
-    )
-    return TrainRequest(game=GAME, config=config)
-
-
-def test_networks_compared_copy_the_same_recording_made_once():
-    recorded, learned = [], []
-
-    def record(game, task):
-        recorded.append((task.stage.name, task.side, task.seed))
-        return Demonstrations({}, np.zeros(0, dtype=np.int64), np.zeros(0), np.zeros(0, dtype=bool))
-
-    def trainer(request):
-        learned.append((request.config.network.name, request.demonstrations))
-        return TrainResult("run", Path("best.pt"), Path("last.pt"), 0.5, 0.1, 0.5)
-
-    shared = SharedDemonstrations(record, trainer)
-    for network in (NetworkSpec.of(layers=1), NetworkSpec.of(layers=2)):
-        shared(imitateRun(ToySide.runner, network))
-    shared(imitateRun(ToySide.chaser, NetworkSpec.of(layers=1)))
-    assert recorded == [("imitate-greedy", ToySide.runner, 0), ("imitate-greedy", ToySide.chaser, 0)]
-    assert [name for name, _ in learned] == ["gnn1x64", "gnn2x64", "gnn1x64"]
-    assert learned[0][1] is learned[1][1] and learned[2][1] is not learned[0][1]
 
 
 STAGE = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=400, maxEpochs=1)

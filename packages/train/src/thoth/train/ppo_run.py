@@ -2,7 +2,8 @@
 default) plays its side against the run's training opponents, which stay
 frozen, collects, learns, and is evaluated against its eval opponents every
 `evalEvery` decisions of its budget (and once before it learns), until the
-budget is spent or its patience runs out: that many evaluations in a row
+budget is spent, its stop flag is raised (train/stop_flag.py) or its patience
+runs out: that many evaluations in a row
 without a gain beyond noise over the last gain (train/patience.py; 0: the whole
 budget). The run drives Tianshou's epochs itself, an epoch the decisions
 between two evaluations, and is evaluated as every objective is
@@ -28,6 +29,7 @@ from thoth.train.run_evaluator import RunEvaluator
 from thoth.train.run_name import runName
 from thoth.train.run_outputs import BEST, LAST, RunOutputs
 from thoth.train.start_checkpoint import startCheckpoint
+from thoth.train.stop_flag import StopFlag
 from thoth.train.train_request import TrainRequest
 from thoth.train.train_result import TrainResult
 
@@ -60,18 +62,21 @@ def run(request: TrainRequest) -> TrainResult:
 
 def _train(learner: Learner, evaluator: RunEvaluator, outputs: RunOutputs) -> str:
     """The start network evaluated, then Tianshou's epochs, each followed by an
-    evaluation, until the schedule's epochs are done or the patience runs out;
-    why it stopped."""
+    evaluation, until the schedule's epochs are done, the patience runs out or
+    the run's stop flag is raised (train/stop_flag.py); why it stopped."""
     config = outputs.request.config
     schedule = config.schedule
-    patience = Patience(schedule.patience)
+    patience, stop = Patience(schedule.patience), StopFlag(outputs.folder)
     trainer = learner.algorithm.create_trainer(_trainerParams(learner, outputs))
     trainer.reset()  # the training envs start their games, the counts start from 0
-    patience.observe(0, evaluator.evaluate(0, learner.networks))
+    decisions = 0  # the learner's decisions so far
+    patience.observe(decisions, evaluator.evaluate(decisions, learner.networks))
     for _ in range(schedule.epochs(config.ppo.collectSteps)):
         if patience.exhausted:
             break
-        decisions = trainer.execute_epoch().info_stat.train_step  # the learner's decisions so far
+        if stop.raised:
+            return stop.reason(decisions)
+        decisions = trainer.execute_epoch().info_stat.train_step
         patience.observe(decisions, evaluator.evaluate(decisions, learner.networks))
     return patience.stopReason(schedule.budget)
 

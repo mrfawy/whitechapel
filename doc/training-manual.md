@@ -6,16 +6,16 @@ Every command here runs from the repository's root: `make <task>`. `make help` l
 
 ## How the training is organised
 
-**A cycle: selections try ideas on short budgets, the league trains long with what won, and a stalled league sends training back to selections.**
+**A cycle: a study's runs try ideas at a fixed length, kept only when they beat the best on the benchmark, a league trains long from what was kept, and a stalled league sends training back to runs.**
 
 ```
-   hypotheses ──► selections (a network shape, a shaper): one run per value, the same budget, a verdict each
+   hypotheses ──► a study's runs (a network shape, a shaper): the harness's length, kept or discarded on the benchmark
         ▲               │  the settings that won
         │               ▼
    the league stalls ◄── the league: long training, generation after generation, with what won
 ```
 
-Everything is made of trainer runs: a warm-up (an imitate run whose network a league can start from), the league's generations, a selection's warm-ups and trials. A setting that wins a selection goes into `league.toml` under the same key (`[police.rewards] shaper`, `[police.actor]`). The layers (game, matches, trainer, selectors, league) and what each writes are in [architecture](architecture.md); selections are in [Selectors](selectors.md). This manual is about the league.
+Everything is made of trainer runs: a warm-up (an imitate run whose network a league can start from), the league's generations, a study's jobs. A setting that is kept goes into `league.toml` under the same key (`[police.rewards] shaper`, `[police.actor]`), or into the league a study's outer loop starts. The layers (game, matches, trainer, benchmark, league, research loop) and what each writes are in [architecture](architecture.md); a study is in [the queue](queue.md). This manual is about the league.
 
 ## 1. The league's pieces
 
@@ -59,7 +59,7 @@ Long runs go on the training machine. Your own machine is for short checks, shor
 
 ## 3. Setting up a league
 
-A league is described by `packages/train/config/league.toml`, and **one command runs all of it**: `make league` (here) or `make remote-league` (on the training machine) starts each side from its `base`, runs the league's `generations` and stops. Each key is a flag of the league command without its dashes, and a table prefixes its keys (`net` under `[jack.actor]` is `--jack-actor-net`). A key left out takes its default. `make league ARGS=--help` lists every key with its default. A side's sub-tables are named as a training run's ([Selectors](selectors.md), "The run config"): `[<side>.rewards]`, `[<side>.ppo]`, `[<side>.auxiliary]`, `[<side>.actor]`, `[<side>.critic]`; the league fills every run's definition from its own keys.
+A league is described by `packages/train/config/league.toml`, and **one command runs all of it**: `make league` (here) or `make remote-league` (on the training machine) starts each side from its `base`, runs the league's `generations` and stops. Each key is a flag of the league command without its dashes, and a table prefixes its keys (`net` under `[jack.actor]` is `--jack-actor-net`). A key left out takes its default. `make league ARGS=--help` lists every key with its default. A side's sub-tables are named as a training run's ([runs](runs.md#the-run-config-two-layers)): `[<side>.rewards]`, `[<side>.ppo]`, `[<side>.auxiliary]`, `[<side>.actor]`, `[<side>.critic]`; the league fills every run's definition from its own keys.
 
 ```toml
 name = "fast4"              # the league's folder: training/leagues/fast4/
@@ -130,11 +130,11 @@ head-width = 128            # the heads' width (left out: the small heads)
 
 **Each side's PPO settings:** the two sides' games can need different ones. A police game is about 290 decisions with one outcome at its end, a Jack game about 33, so 2048 decisions an update are about 62 Jack games but only 7 police games: a side with long games wants more decisions an update (`collect-steps`, and `buffer` with it) and a `gae-lambda` nearer 1, so the outcome reaches its early decisions.
 
-**Each side's budgets:** both sides get the same by default, and a league run trains its role's budget unless its side's `[<side>.ppo] patience` stops it first: after that many evaluations in a row (every `eval-every` decisions) without a gain beyond noise ([Selectors](selectors.md#how-a-run-trains-and-ends)); the league keeps the run's last network either way (the learning design, section 5, says why stopping on no progress differs from stopping on success). A side whose task is harder can get more. A budget of 0 freezes a side: `[jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
+**Each side's budgets:** both sides get the same by default, and a league run trains its role's budget unless its side's `[<side>.ppo] patience` stops it first: after that many evaluations in a row (every `eval-every` decisions) without a gain beyond noise ([runs](runs.md#how-a-run-trains-and-ends)); the league keeps the run's last network either way (the learning design, section 5, says why stopping on no progress differs from stopping on success). A side whose task is harder can get more. A budget of 0 freezes a side: `[jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
 
-The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless a selection calls for a change (learning design, sections 5 and 6).
+The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless a study's runs call for a change (learning design, sections 5 and 6).
 
-**On `srv`, fit the runs to its 15 GB** with `parallel-runs` (runs at a time) and `envs` (each run's workers, about 0.5 GB each, plus `train-eval-workers`, left out as many again, while it plays its evaluation games). Two 64-wide learners (`gnn2x64h64`) with 3 workers each peak at 12 GB; one 128-wide police learner (`gnn2x128h128`) with 6 workers peaks at 10.9 GB, so a 128-wide league trains one run at a time with 5. A 256-wide police learner alone takes up to 6.4 GB. srv runs one league or selection at a time.
+**On `srv`, fit the runs to its 15 GB** with `parallel-runs` (runs at a time) and `envs` (each run's workers, about 0.5 GB each, plus `train-eval-workers`, left out as many again, while it plays its evaluation games). Two 64-wide learners (`gnn2x64h64`) with 3 workers each peak at 12 GB; one 128-wide police learner (`gnn2x128h128`) with 6 workers peaks at 10.9 GB, so a 128-wide league trains one run at a time with 5. A 256-wide police learner alone takes up to 6.4 GB. srv runs one league or runner at a time.
 
 **A fast league, to check the pipeline:** `base = "new"` with small networks on both sides (`net = "gnn"`, `layers = 2`, `hidden = 32`) and the default budgets, or warm-ups of them, about 20 minutes a side on 8 cores; on srv a generation of the small networks takes about 2 hours.
 
@@ -160,7 +160,7 @@ Separately, any player can join a side's **`pool`**: in the population from the 
 
 ### Making a base with a warm-up
 
-A warm-up is an imitate run ([Selectors](selectors.md#how-a-run-trains-and-ends)) like any run by hand; `packages/train/config/warm-up.toml` is one (Whitechapel's police copying the cheater against fast4's and fast3's Jacks, into a new 128-wide network, in up to 4 rounds):
+A warm-up is an imitate run ([runs](runs.md#how-a-run-trains-and-ends)) like any run by hand; `packages/train/config/warm-up.toml` is one (Whitechapel's police copying the cheater against fast4's and fast3's Jacks, into a new 128-wide network, in up to 4 rounds):
 
 ```bash
 make train ARGS="--config packages/train/config/warm-up.toml"
@@ -227,7 +227,7 @@ At the end, the log's last line says where the pick and the report are.
 
 **On your machine** (short runs): `make league` runs the league in the foreground (it starts TensorBoard too), `make league-tmux` in a tmux session, `make league-stop` stops it.
 
-**One run by hand** (one side, outside a league): `make train`, recipe in the [how-to](howto.md#train-one-run); its keys are in [Selectors](selectors.md#the-run-config-two-layers).
+**One run by hand** (one side, outside a league): `make train`, recipe in the [how-to](howto.md#train-one-run); its keys are in [runs](runs.md#the-run-config-two-layers).
 
 ## 6. Checking progress
 
@@ -288,23 +288,23 @@ That difference is the run's **gain**. Two 100-game evaluations differ by up to 
 ## 7. Taking the result
 
 1. **The picks:** `make remote-best` writes each side's deployment pick to the league's `deploy/` on the training machine and copies it here, into `training/leagues/<name>/deploy/`. The picks are valid at any time, so this works while the league runs.
-2. **Everything else** (all runs, selections, logs; large): `make remote-pull`.
+2. **Everything else** (all runs, studies, logs; large): `make remote-pull`.
 3. **Watch the picks play:** `make play ARGS="--jack training/leagues/<name>/deploy/jack.pt --police training/leagues/<name>/deploy/police.pt"`, or set `jack` and `police` in `packages/ui/config/play.toml`. With `mode = "police"` or `"jack"`, the pick suggests moves at a physical board.
 4. **Compare leagues:** a run config with a budget of 0 evaluates one pick against others and trains nothing: `side = "jack"`, `[jack] start` one league's deploy pick, `eval-opponents` the other leagues' police picks (`"training/leagues/fast3/deploy/police.pt:1"`, ...), `eval-games`, and `[jack.ppo] budget = 0`; then `make train ARGS="--config <file>"`. Its log and TensorBoard give the win rate against each (`eval/<label>/win_rate`). Compare leagues trained from the same bases for the same number of generations (learning design, section 7).
 
-## 8. Selections: which setting to train with
+## 8. A study: which setting to train with
 
-Separate from leagues: a selection tries one setting of a run config at a few values before a league commits to one. Running one is in the [how-to](howto.md#compare-a-setting-a-selection); its config, kinds and report are in [Selectors](selectors.md#a-selection).
+Separate from leagues by hand: a game's study tries settings in run jobs of one length, each judged on the benchmark, before a league commits to one. Starting one is in the [how-to](howto.md#start-a-study); its queue, runner and log are in [the queue](queue.md).
 
-- **On srv,** `envs = 3` and `parallel = 1`: a 128-wide police learner with 6 workers peaked at 10.9 GB. A network selection whose shared run names a teacher warms every candidate up first: most of an hour each for a 128-wide police.
-- **Its result:** `training/selections/<name>/report.txt` there (`make remote-pull` copies the folders back). A shape that wins goes into a new league: a warm-up of that shape as the side's `base`, or `base = "new"` with the shape under `[<side>.actor]`; a shaper as `[<side>.rewards] shaper`.
+- **On srv,** `envs = 3` in the run configs and a runner with `--parallel 1`: a 128-wide police learner with 6 workers peaked at 10.9 GB. A warm-up before a run is a job of its own, the run waiting for it: most of an hour for a 128-wide police.
+- **Its result:** `make remote-queue ARGS="--game whitechapel log"`, and `training/research/whitechapel/` (`make remote-pull` copies it back). A kept shape goes into a new league: its agent as the side's `base`, or `base = "new"` with the shape under `[<side>.actor]`; a shaper as `[<side>.rewards] shaper`.
 
 ## 9. Pitfalls
 
 - **A league keeps the base it started with.** Its copy in `base/<side>.pt` is made once; a `base` changed later changes nothing for a running league. A new base needs a new league name.
 - **A league's name is its identity.** The same name resumes the league with the settings the file has now; a new name starts from nothing. Don't reuse a name for a different league.
 - **Don't `make remote-push` while a league runs there.** Stop it, push, then `make remote-league`.
-- **One league or selection at a time on srv,** a league with `envs = 3`, a selection with `envs = 3` and `parallel = 1` (a 128-wide police learner with 6 workers peaks at 10.9 GB).
+- **One league or runner at a time on srv,** a league with `envs = 3`, a runner with `--parallel 1` over runs with `envs = 3` (a 128-wide police learner with 6 workers peaks at 10.9 GB).
 - **Imports must exist on the machine that runs the league,** at the paths `league.toml` names (relative to the repository's root, where the commands run).
 - **`new` needs a game a new network can learn in:** a network with random weights doesn't learn against strong opponents, so a side whose pool is strong starts from a warm-up's network or an earlier league's pick instead (learning design, section 9).
 - **Compare at equal experience:** two leagues are compared from the same bases and after the same number of generations, not after the same time.
@@ -336,5 +336,5 @@ A cloud GPU machine takes only Docker images. One file, `Dockerfile`, makes them
 | Watch picks play | `make play ARGS="--jack <jack.pt> --police <police.pt>"` |
 | Compare leagues | `make train ARGS="--config <budget-0 run config>"` (section 7) |
 | One run by hand, another file's | `make train ARGS="--config <run config>"` |
-| A selection there | `make remote-select ARGS="--config packages/train/config/selections/<name>.toml"` |
-| A selection's report | `make select ARGS="--config <its file> --report"` (after `make remote-pull`, for srv's) |
+| A study's jobs there | `make remote-queue ARGS="--game <game> add <config>"`, then `make remote-runner ARGS="--game <game>"` |
+| A study's log | `make remote-queue ARGS="--game <game> log"` |

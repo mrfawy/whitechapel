@@ -44,7 +44,7 @@ Only what a replay can't rebuild: a game's seed, who played it, and the moves. E
 
 ## An add-on
 
-Telemetry is a separate concern from training. Each switch turns it on or off, and with it off nothing is wrapped and nothing is written: a run's `telemetry` (`TrainConfig`, on by default; a selection's runs take that default), a league's `telemetry` (`LeagueConfig`, its default TrainConfig's), one switch for both its runs' evaluations and its matches, and the pygame client's `--record`/`--no-record` (on by default). When it is on, a recorder (`telemetry/recorder.py`) wraps the game's environment and only reads: the game, its environment and the trainer don't know it is there (a run's evaluations are matches, so Tianshou never sees a traced game). It asks the env for the game's seed, the side to move, the winner, and is told each move; it never uses the game's random numbers or changes its state. A test plays the same run with telemetry on and off and checks its evaluations are the same, another the same match traced and not, and the toy and Whitechapel games play the same move for move with a recorder or without.
+Telemetry is a separate concern from training. Each switch turns it on or off, and with it off nothing is wrapped and nothing is written: a run's `telemetry` (`TrainConfig`, on by default), a league's `telemetry` (`LeagueConfig`, its default TrainConfig's), one switch for both its runs' evaluations and its matches, and the pygame client's `--record`/`--no-record` (on by default). When it is on, a recorder (`telemetry/recorder.py`) wraps the game's environment and only reads: the game, its environment and the trainer don't know it is there (a run's evaluations are matches, so Tianshou never sees a traced game). It asks the env for the game's seed, the side to move, the winner, and is told each move; it never uses the game's random numbers or changes its state. A test plays the same run with telemetry on and off and checks its evaluations are the same, another the same match traced and not, and the toy and Whitechapel games play the same move for move with a recorder or without.
 
 **The players' own columns come back by replay.** A trace keeps no player's probabilities, entropy, critic value or own facts: a probe that wants them replays the game and asks the player at each position. For a run's learner, that is the network as it was at that evaluation: the checkpoint every evaluation saves, whatever the run's objective (`evaluations/<decisions>.pt` in the run's folder, with last.pt's meta; also where a run could resume from), which the learner's player spec in the trace names (the names: `telemetry/evaluation_names.py`).
 
@@ -147,7 +147,7 @@ A path that isn't a folder or a trace, a file of another format, or a game the t
 
 ## Probes
 
-A probe answers one question about traced games. It reads a trace and replays the positions it needs, asking the game or a player there; it never writes to a trace and never plays new games. Probes are separate from training: nothing in a run, a selector or the league's generations runs them. They are run by hand when a question needs them (the `probe` command, or a config's `[probes]` with `--config`), and by the league's run diagnostics (`make league-diagnostics`, below); their uniform definition (a name, settings, a result) is what lets any caller run them.
+A probe answers one question about traced games. It reads a trace and replays the positions it needs, asking the game or a player there; it never writes to a trace and never plays new games. Probes are separate from training: nothing in a run, a study's runner or the league's generations runs them. They are run by hand when a question needs them (the `probe` command, or a config's `[probes]` with `--config`), and by the league's run diagnostics (`make league-diagnostics`, below); their uniform definition (a name, settings, a result) is what lets any caller run them.
 
 ```python
 @PROBES.register("agreement")
@@ -180,7 +180,7 @@ players = ["heuristic", "cheater"]
 
 A probe without settings needs no table; a table for a probe not in `active` is checked and doesn't run; an unknown name or setting, anywhere in the section, is refused when the file loads. One function (`probesFrom`) reads the section into ready probes.
 
-**By hand:** `uv run probe` lists the registered probes with their questions and settings; `uv run probe <name> <folder or trace> [--<setting> ...]` runs one, its settings after the path (a trace: its text and numbers; a folder: a line of numbers per trace below it, so a run's evaluations or a selection's candidates read as a curve, and a trace the probe can't answer is listed as refused while the others run); `uv run probe --config <file> <path>` runs a config's active probes. Every result is saved beside its trace. `make probe PROBE=<name> TRACE=<path> [ARGS=...]` or `make probe CONFIG=<file> TRACE=<path>` does the same.
+**By hand:** `uv run probe` lists the registered probes with their questions and settings; `uv run probe <name> <folder or trace> [--<setting> ...]` runs one, its settings after the path (a trace: its text and numbers; a folder: a line of numbers per trace below it, so a run's evaluations or a study's runs read as a curve, and a trace the probe can't answer is listed as refused while the others run); `uv run probe --config <file> <path>` runs a config's active probes. Every result is saved beside its trace. `make probe PROBE=<name> TRACE=<path> [ARGS=...]` or `make probe CONFIG=<file> TRACE=<path>` does the same.
 
 **The packages:** the framework is `telemetry`'s and needs no torch, so a game's probes stay without it: they ask a network only through its `Policy` (`topActions`, and `auxiliary(env)`, what a network's auxiliary heads predict, {} for any other player). `packages/probes` (`core`, `telemetry`, `agents`) holds the `probe` command, its context (`probes/trace_context.py`: players made by `agents.makePolicy`, once each) and the probes that know no game; Whitechapel's own are in `env` (`env/rl/probes/`, named in env's `thoth.probes` entry point). Tests without torch use `telemetry.testing`'s `BotContext`.
 
@@ -201,7 +201,7 @@ A probe without settings needs no table; a table for a probe not in `active` is 
 ## What stays as it is
 
 - **TensorBoard** keeps the live curves of a run while it trains; traces are for questions asked afterwards.
-- **The verdicts** (a run's evaluations, patience, a selection's, the league's) are computed from the games' counts as they are played; the traces sit beside them, for the questions asked afterwards.
+- **The verdicts** (a run's evaluations, patience, the benchmark's scores, the league's) are computed from the games' counts as they are played; the traces sit beside them, for the questions asked afterwards.
 - **Checkpoints** stay the only way a network is saved (`agents/checkpoint.py`).
 
 ## The requirement replay rests on

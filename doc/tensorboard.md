@@ -1,8 +1,8 @@
 # Reading a run in TensorBoard
 
-What each section of a training run's TensorBoard means, which charts to look at first, and which to leave alone. Every PPO run writes the same tags (one TensorBoard run per training run, named after it); a league adds its own (`league/...`, the [training manual](training-manual.md), section 6). How runs, selections and the league fit together is in [Architecture](architecture.md).
+What each section of a training run's TensorBoard means, which charts to look at first, and which to leave alone. Every PPO run writes the same tags (one TensorBoard run per training run, named after it); a league adds its own (`league/...`, the [training manual](training-manual.md), section 6). How runs, studies and the league fit together is in [Architecture](architecture.md).
 
-On the training machine: `http://srv:6006`; here: `make tensorboard`. Filter runs by name (a selection's candidates share its name, `police-shapers-1-...`).
+On the training machine: `http://srv:6006`; here: `make tensorboard`. Filter runs by name (a comparison's runs share the start of their labels, `police-shapers-...`).
 
 ## The sections
 

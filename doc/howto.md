@@ -21,7 +21,7 @@ Short recipes. Run every command from the repository's root, and use `make help`
 1. Edit `packages/train/config/train.toml`, or write another file with the same keys.
 2. Run `make train`, or `make train ARGS="--config <file>"`. A flag typed after the file wins, and `ARGS=--help` lists every key with its default.
 
-A run config has two layers. The top says what the run is: `game`, `side`, `objective` (`ppo` or `imitate`), `training-opponents`, `eval-opponents`, `eval-games`. Then comes one table per side: `[<side>] start`, `[<side>.rewards]`, `[<side>.ppo]` (budget, `eval-every`, `patience`), `[<side>.imitate]`, `[<side>.actor]`. The reference is [Selectors](selectors.md#the-run-config-two-layers).
+A run config has two layers. The top says what the run is: `game`, `side`, `objective` (`ppo` or `imitate`), `training-opponents`, `eval-opponents`, `eval-games`. Then comes one table per side: `[<side>] start`, `[<side>.rewards]`, `[<side>.ppo]` (budget, `eval-every`, `patience`), `[<side>.imitate]`, `[<side>.actor]`. The reference is [runs](runs.md#the-run-config-two-layers).
 
 ```toml
 game = "whitechapel"
@@ -39,13 +39,25 @@ The checkpoints go to `training/checkpoints/<run>/`, the curves to `training/log
 
 **A warm-up** is an imitate run: `make train ARGS="--config packages/train/config/warm-up.toml"` copies the cheater into a new police network. Its `last.pt` can be a league side's `base` ([training manual](training-manual.md#making-a-base-with-a-warm-up)).
 
-## Compare a setting: a selection
+## Start a study
 
-1. Copy a config in `packages/train/config/selections/` (`police-shapers-1.toml` varies the shaper, `police-networks-1.toml` the network). Give it a new `name`, set the `values` and the `baseline`.
-2. Run `make select ARGS="--config packages/train/config/selections/<name>.toml"`. The same name resumes it.
-3. Read its verdicts: `make select ARGS="--config <file> --report"`, or `training/selections/<name>/report.txt`.
+One study per game: its harness fixes the ruler and every run's length, a queue holds its jobs, a runner takes them and keeps what improves ([research guide](research-guide.md), [the queue](queue.md), [the benchmark](benchmark.md)).
 
-On the training machine, run `make remote-select` with the same `ARGS`. Then use `make remote-pull` to copy the folder back. [Selectors](selectors.md#a-selection).
+1. **Its benchmark:** `packages/train/config/benchmarks/<game>/v1.toml`, each population's pool (`[<side>] pool`: bots by name, checkpoints by path, `spec:weight` for a weight), `games` a member, `seed`, `fresh-seed`. Never edited once written. Whitechapel's and Connect Four's are there.
+2. **Its harness:** `packages/train/config/research/<game>.toml`: `game`, `benchmark = 1`, `total-budget`, `promote-at`, every run's `[run]` length (`budget`, `patience`, `eval-every`, `eval-games`) and the outer loop's `[league]` (`after`, `generations`, `main-budget`, `exploiter-budget`). `whitechapel.toml` and `connect_four.toml` are the first two.
+3. **Add runs:** a run config each (as for `make train`), with a `run-label` and the harness's run length:
+
+   ```
+   make queue ARGS="--game connect_four add c4-mlp.toml c4-mlp-greedy.toml --parent c4-mlp --change 'greedy opponents'"
+   ```
+
+   A run that starts from another job's agent (`start = "training/research/<game>/runs/<label>/last.pt"`) waits for that job. `make queue ARGS="--game <game> list"` shows every job.
+4. **Run a runner:** `make runner ARGS="--game <game>"` (`--parallel 2` for two jobs at a time). It ends once no job can start. On the training machine: `make remote-queue ARGS="..."` to add jobs there, `make remote-runner ARGS="--game <game>"` to start one in tmux, `make remote-pull` to copy `training/research/` back.
+5. **Read the log:** `make queue ARGS="--game <game> log"`: each run's score on the benchmark with its noise, its difference from the kept best, kept or discarded. `make queue ARGS="--game <game> show <job>"` for one job, `make benchmark ARGS="--game <game> <agent> --baseline <agent>"` to measure any agent.
+
+The runner adds a league when a population stops improving, and writes a promotion's proposal to `training/research/<game>/proposal.txt` when the kept best scores above `promote-at`. To approve it: `make benchmark ARGS="--game <game> promote --add <agent> [--retire <member>]"`, then `benchmark = 2` in the harness.
+
+**Comparing a setting** is a group of run jobs that differ in it alone (one seed, related labels: `police-shapers-none`, `police-shapers-pursuit`), added together, each judged on the benchmark.
 
 ## Compare leagues' picks
 
@@ -83,8 +95,8 @@ Add `ARGS="--name <league>"` to act on another league than the file's. Setup, me
 
 ## Read results
 
-- **TensorBoard:** `make tensorboard` (http://localhost:6006), or `make tunnel` for the training machine's. A run's `eval/win_rate` is its total rate, `eval/<opponent>/win_rate` each opponent's, and the `stopped` text says why it ended. To see a selection's runs side by side, filter the runs by its name. All tags are in [architecture](architecture.md#outputs-and-telemetry).
-- **A selection:** `training/selections/<name>/report.txt` and `curves.png`, as [Selectors](selectors.md#the-report) explains.
+- **TensorBoard:** `make tensorboard` (http://localhost:6006), or `make tunnel` for the training machine's. A run's `eval/win_rate` is its total rate, `eval/<opponent>/win_rate` each opponent's, and the `stopped` text says why it ended. To see related runs side by side, filter the runs by their labels. All tags are in [architecture](architecture.md#outputs-and-telemetry).
+- **A study:** `make queue ARGS="--game <game> log"` and `list`, as [the queue](queue.md#what-a-result-holds) explains.
 - **A league:** `make league-status` (standings), `make league-report` (`report/summary.txt` and plots: still learning or stalling), `make league-diagnostics` (`report/runs.txt`: why runs don't learn). How to read them: [training manual](training-manual.md#6-checking-progress), section 6, and [Reading a league](diagnostics.md).
 
 ## See what's in a trace and watch a game
@@ -173,13 +185,9 @@ A shaper is one potential formula for one side's rewards (`packages/env/src/whit
 1. **Measure it first:** how well it predicts a night's outcome on recorded games, and how much it moves a decision ([learning design](learning-design.md#rewards), "Measuring a shaper before training it").
 2. **One class in its own file:** a `Shaper` subclass with `@SHAPERS.register(Side.police, "name")`. Give it `formula(game)`, built from the terms in `terms.py` (a new fact of the game becomes a new term there), and `scaleFactor()`, a constant with its reason beside it, sized to move about as much as an existing shaper. Import it in `shaping/__init__.py`.
 3. **A test:** `packages/env/tests/rl/test_shaping.py` checks that every registered shaper's potential is its scale times its formula.
-4. **A shaper selection:** put its name in `values` next to `none` and today's shaper, under a new selection `name`.
+4. **Compare it:** run jobs in the game's study that differ in `[<side>.rewards] shaper` alone, next to `none` and today's shaper ([Start a study](#start-a-study)).
 
 Shaping only moves reward earlier: a night's shaping adds up to zero (`core/turn_based_env.py`), so it can't change which play is best. The design is in the [learning design](learning-design.md#3-how-a-network-learns), section 3.
-
-## Add a selector kind
-
-Write one file in `packages/train/src/thoth/train/selection/`: a `Selector` subclass with `@SELECTORS.register("<kind>")`. Then name its module in the `thoth.selectors` entry points of `packages/train/pyproject.toml`. The base does the rest, so the kind only says the key it varies, how its values parse and are labelled, and its preparation, if any. Test it on the toy game in `packages/train/tests/selection/`. Worked example: [Selectors](selectors.md#adding-a-selector).
 
 ## Add a game
 
@@ -201,7 +209,7 @@ A game is a plug-in: its own package under `packages/<name>/`, in a namespace of
    toy = "toychase.bots"
    ```
 
-8. **Train it:** `game = "<name>"` in a run config, a selection or a league. Test it as `packages/toy/tests/test_toy_game.py` does, with PettingZoo's `api_test` among others.
+8. **Train it:** `game = "<name>"` in a run config or a league, or a study of its own ([Start a study](#start-a-study)). Test it as `packages/toy/tests/test_toy_game.py` does, with PettingZoo's `api_test` among others.
 
 ### Wrap an existing PettingZoo game
 

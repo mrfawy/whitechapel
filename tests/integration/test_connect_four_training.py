@@ -11,7 +11,10 @@ from connectfour.connect_four_side import ConnectFourSide
 from thoth.agents.networks import NetworkSpec
 from thoth.core.config_arguments import parseWithConfig
 from thoth.core.seats import populations
+from thoth.research.harness import Harness
+from thoth.research.run_length import RunLength
 from thoth.train import paths, train
+from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.league import __main__ as league
 from thoth.train.ppo_config import PPOConfig
 from thoth.train.ppo_schedule import PPOSchedule
@@ -31,6 +34,16 @@ def test_the_repos_connect_four_configs_train_one_player_for_both_seats():
     assert list(leagueConfig.sides) == [side.value for side in populations(GAME)] == ["red"]
     red = leagueConfig.side(ConnectFourSide.red)
     assert red.base == "new" and red.network == config.network  # self-play from a new network, the run's shape
+
+
+def test_the_repos_connect_four_study_measures_one_population_against_the_bots():
+    harness = Harness.forGame("connect_four")
+    assert harness.run == RunLength(budget=100_000, patience=3, evalEvery=20_000, evalGames=200)
+    assert (harness.benchmark, harness.totalBudget) == (1, 2_000_000)
+    benchmark = Benchmark.load(GAME, harness.benchmark)
+    assert list(benchmark.pools) == ["red"] and benchmark.games == 200
+    yellow = [member.label for member in benchmark.pool(GAME, ConnectFourSide.yellow)]
+    assert yellow == ["random", "greedy"]  # either seat's agent: the one population's pool
 
 
 @pytest.mark.slow

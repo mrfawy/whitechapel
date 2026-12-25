@@ -25,3 +25,5 @@ packages/web/package-lock.json
 
 # the machine's own settings (.env.example)
 .env
+# the commit make remote-push sent, for the training machine's jobs
+.pushed-commit

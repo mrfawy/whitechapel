@@ -7,7 +7,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FRAMEWORK = ("core", "telemetry", "agents", "probes", "train")
+FRAMEWORK = ("core", "telemetry", "agents", "probes", "train", "research")
 GAME_NAMESPACES = frozenset({"whitechapel", "toychase", "connectfour"})
 GAME_DISTRIBUTIONS = ("whitechapel", "toy-chase", "connect-four")
 

@@ -1,0 +1,31 @@
+[project]
+name = "thoth-research"
+version = "0.1.0"
+description = "The research loop's tools: a study per game, its queue of jobs and the runners that take them, the keep rule and its log, the outer loop"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "thoth-agents",
+    "thoth-core",
+    "thoth-telemetry",  # its text tables
+    "thoth-train",
+    "sqlalchemy>=2.0",
+]
+
+[project.scripts]
+queue = "thoth.research.queue_command:main"  # a study's jobs: uv run queue --game <game> add|list|show|log|...
+runner = "thoth.research.runner_command:main"  # takes a study's jobs until none can start
+benchmark = "thoth.research.benchmark_command:main"  # agents measured on a game's benchmark; propose, promote
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "thoth.research"
+
+[tool.uv.sources]
+thoth-agents = { workspace = true }
+thoth-core = { workspace = true }
+thoth-telemetry = { workspace = true }
+thoth-train = { workspace = true }

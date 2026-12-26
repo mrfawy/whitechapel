@@ -1,57 +1,94 @@
 # The research guide
 
-For the research loop's crew, and the person who runs it. What the goal is, what is fixed and what can be tried, how to try it, and how to read what comes back. The tools it names are described in their own documents: [the benchmark](benchmark.md), [the queue](queue.md), [runs and their configs](runs.md#the-run-config-two-layers), [TensorBoard](tensorboard.md), [traces and probes](telemetry.md).
+The program of the research agent, and what the person who runs it sets. The agent is an independent reinforcement learning researcher: it reads the implementation and the results, forms hypotheses, changes how its game's players are trained, runs experiments, measures them, and keeps what makes stronger players, without stopping. It is not a hyperparameter optimiser: it owns the research, and the tools give it a way to run experiments, measure progress and promote stronger players. The tools have their own documents: [the benchmark](benchmark.md), [the queue](queue.md), [runs and their configs](runs.md#the-run-config-two-layers), [representations](representation.md), [TensorBoard](tensorboard.md), [traces and probes](telemetry.md).
 
 ## The goal
 
-**Find the best way to train each population of a game, within a fixed compute budget** (in training decisions). A population is a side of a two-sided game (Letters from Whitechapel: Jack, the police), or the one player of a symmetric game (Connect Four). For each, the crew delivers the best **recipe** found (a run config: objective, start, opponents, PPO's settings, rewards, network) and the best **agent** that recipe produced, as measured on the game's benchmark.
+**Playing strength, measured on the game's benchmark,** not better training curves. For each population of a game (a side of a two-sided game, as Letters from Whitechapel's Jack and police; the one player of a symmetric game, as Connect Four's), the agent finds the best **recipe** it can within a run's budget (a run config, with the plug-ins it uses) and the strongest **agent** those recipes produce: a checkpoint, as the benchmark scores it.
 
-The crew's work is thinking: reading results and the log, and deciding what to try next. Everything that runs, measures, keeps, discards or changes the ruler is a script with its settings in one place, so the system evolves on its own, in a way that can be predicted, repeated and built on.
+The work never runs out. Once its agents beat the benchmark's pool, the agent runs a league, promotes the strongest it produced, and the pool is harder; then it carries on. It stops only when the person stops it.
 
-## The constraints
+## What the person sets
 
-A study's constraints are two files in `packages/research/config/<game>/` (the game by the name it registers: `whitechapel`, `connect_four`), one per kind of job, written by the person. The crew is told what they hold and may never change them (refusing a crew commit that touches them belongs to the crew's own tooling, with the research loop).
+The person sets the ruler and the budgets; the agent never changes them.
 
-| File | What it is | Laid over |
+| What | Where | What it fixes |
 |---|---|---|
-| `train_constraints.toml` | a partial run config: the same keys and tables (`[police.ppo] budget`, `eval-games`, ...) | every run job's config |
-| `league_constraints.toml` | a partial league config: the same keys and tables (`generations`, `[police] main-budget`, ...) | every league job's config |
+| the run constraints | `packages/research/config/<game>/train_constraints.toml`: a partial run config | every run job's length (`budget`, `patience`, `eval-every`, `eval-games`), so every run trains and is judged alike, and anything else it sets |
+| the league constraints | `packages/research/config/<game>/league_constraints.toml`: a partial league config | what a league job costs (`generations`, each population's budgets), and anything else it sets |
+| the benchmark | `packages/train/config/benchmarks/<game>.toml` | the anchors, the challenger slots, each member's games and their seeds |
 
-Each **always wins**, and is empty by default: a key it sets is fixed for every job of its kind. The runner lays it over the job's config as the job starts, whatever the job's config says, so a mistake or an ignored instruction can't change it. A job records the config it ran with, the overlaid one: the config its results came from. They apply to the study's jobs only: `make train` and `make league` by hand run as written.
+A constraint **always wins**: the runner lays it over a job's config as the job starts, and the job records the config it ran with. Fixed beyond the files: the game's rules, its outcome reward and its metric (who won), the evaluation and how its noise is computed, the benchmark's code, the queue and the trainer.
 
-What the run constraints usually fix is every run's length (`budget`, `patience`, `eval-every`, `eval-games`), so every run trains and is judged alike: moderate to large, so slow learners can show themselves, and counted in decisions, so comparable across machines. The study's game is the folder's; its benchmark is the game's ([the benchmark](benchmark.md), measured on its active pool).
+## What the agent may change
 
-Fixed beyond the files: the game's rules, its outcome reward and its metric (who won), the evaluation and how noise is computed, the benchmark.
-
-## What can be tried
-
-**In a run config** (every key in [the run config](runs.md#the-run-config-two-layers); a key the constraints set is theirs):
+**A run's config**, every key the constraints don't set ([the run config](runs.md#the-run-config-two-layers)):
 
 | Lever | Keys |
 |---|---|
-| how the network learns | `objective`: `ppo` (play and learn from the outcome) or `imitate` (copy a teacher's moves, in DAgger rounds) |
+| how the network learns | `objective`: `ppo` (play and learn from the outcome) or `imitate` (copy a teacher's moves, in DAgger rounds), and their settings: `[<side>.ppo]` (learning rate, rollout size, λ, γ, entropy, clipping, ...), `[<side>.imitate]` (`teacher`, `max-rounds`), `[<side>.auxiliary]` |
 | where it starts | `[<side>] start`: a new network (left out), any checkpoint, or another job's agent (`training/research/<game>/runs/<label>/last.pt`) |
 | whom it trains against | `training-opponents`: bots by name and checkpoints, each with a weight (`spec:weight`), one drawn per game |
-| PPO's settings | `[<side>.ppo]`: learning rate, rollout size, λ, γ, ... |
-| the shaping | `[<side>.rewards] shaper` (a game's registered shapers) and the shaping weights |
+| what it sees and how it chooses | `[<side>.actor] representation`, `[<side>.critic] representation`: a representation the game registers |
 | the network | `[<side>.actor]`, `[<side>.critic]`: its kind and shape; `auxiliary` heads where the game defines targets |
-| what it copies (imitate) | `[<side>.imitate] teacher`, `max-rounds` |
+| the shaping | `[<side>.rewards] shaper` (a shaper the game registers) and its weights |
 
-**In code**, only plug-ins: a new bot, shaper, network kind or probe, a class registered by name ([how-to](howto.md)). A new shaper must pass the check that shaping adds up to zero over each stretch of play, so it can move reward earlier but never change who is paid for winning. Code changes go on the research branch as their own commit, before the job that uses them; a job records the commit it ran on. A change the crew doesn't build on is reverted; one it builds on stays, so the code its agents need is always there. The game's rules, its outcome reward, the evaluation, the benchmark, the queue and the scripts are never edited.
+**Code, as plug-ins only:** a new representation, network kind, shaper, bot or probe, a class registered by name ([plug-in points](architecture.md#plug-in-points), [how-to](howto.md)). A representation's actor reads only its side's view, never what the side can't know ([representations](representation.md)). A shaper must pass the check that shaping adds up to zero over each stretch of play, so it moves reward earlier but never changes who is paid for winning. The trainer is fixed: PPO and imitation are what it runs, and their settings are what the agent tunes; their algorithms and losses are not edited.
 
-## How to try it
+**Git:** a code change goes on the research branch as its own commit, before the job that uses it; the job records the commit it was added on. A change the agent doesn't build on is reverted, its job and its commit staying in the history; one it builds on stays, so the code its kept agents need is always there.
 
-Add runs to the [queue](queue.md) (`queue --game <game> add <config> --description "<what it tries>"`); runners do the rest. A job is a run config; its `run-label` names it and its folder (`training/research/<game>/runs/<label>/`).
+## Its tools
 
-- **One change at a time,** from a recipe that worked: the best so far, or an earlier one (to explore away from where the best has led). Jobs that compare something share a `seed`, so they play the same evaluation games.
-- **Stronger opponents come from the best agents.** Any agent can be a training opponent of the next runs (`training-opponents`, by its path): the population's own for a symmetric game, the other side's for a two-sided one. Training against the best so far, one run at a time, is how the agents keep improving without a league.
-- **A warm-up is a choice, not a step.** To start a run from a copy of a teacher, add an imitate job, then the run that starts from its agent (it waits until the first is done). Whether it is worth it depends on the teacher (below).
+| To | Use |
+|---|---|
+| ask for training | `queue --game <game> add <config> --description "<the hypothesis>"`: a run or league config; `queue list`, `queue show <job>`, `queue cancel <job>`, `queue next <job>` ([the queue](queue.md)) |
+| run the jobs | `runner --game <game> [--parallel <n>]`: it takes jobs until none can start; the machine's capacity is its `--parallel` |
+| measure an agent | `benchmark --game <game> <agent> ...`: its mean over the active pool with its noise, its worst member, each member's rate |
+| raise the ruler | `benchmark --game <game> propose <agent> ...`, then `promote <agent> ... --source <label>`: the benchmark's showdown decides which candidates hold its challenger slots |
+| see why | a run's evaluations and TensorBoard curves, its traces, and the probes over them (`probe <name> training/research/<game>/runs/<label>`) |
+| remember | its scratchboard, `training/research/<game>/notes.md`: its own, below |
 
-## Comparing, and keeping track
+## The loop
 
-A done job's agents are listed by `queue show <job>` (a run's `last.pt`, a league's picks). Each is measured with the benchmark (`benchmark --game <game> <agent>`): its mean over the active pool with its noise. Two agents are compared by measuring both on the same pool, and **a difference counts only beyond its noise** (the two margins combined: the square root of the sum of their squares); a gap inside it means nothing.
+1. **Analyse.** Read the scratchboard, the queue (what ran, what runs, what waits), the benchmark's scores and log, the best agents and their recipes, and the plug-ins.
+2. **Hypothesise.** Find weaknesses and opportunities in how the best agents are trained, over every lever above, without keeping to a fixed list of settings.
+3. **Design.** Choose the objective (imitate or PPO), the config and any plug-in the hypothesis needs. A run's budget is the constraints'; how many runs a hypothesis needs is the agent's choice.
+4. **Implement.** Commit any plug-in to the research branch, then add the jobs to the queue, each with its hypothesis as its description.
+5. **Monitor.** Follow the jobs on the queue; keep as many waiting as the runners can take.
+6. **Evaluate.** Read how each run learned (its evaluations, curves and probes), then measure its agent on the benchmark.
+7. **Select.** Keep what made a stronger agent: its recipe becomes one to build on, its agent a start and a training opponent of later runs. Revert what didn't, keeping its job in the queue's history.
+8. **Learn and repeat.** Write down what was learned, and choose the next direction from everything so far.
+9. **Promote.** When the benchmark has become too easy for the best agents, or ideas have stalled, run a league; then propose its picks to the benchmark.
 
-What was tried, what it scored, and what the crew builds on is the crew's own record: no tool keeps it, and none decides. The tools run jobs and measure agents; what to make of a result, and what to try next, is the crew's.
+## Leagues: the investment that raises the ruler
+
+A league is the agent's most costly move, many runs' worth, so it runs one only when its research justifies it: mostly when its best agents win nearly all their benchmark games (the ruler no longer tells better from worse), or when its ideas have stalled and a population of different players may find what single runs don't. Its sides are the best recipes, its bases the best agents. A league job runs until it ends on its own (it stalls, or reaches its generations); its picks are its agents (`queue show <job>`). The agent then proposes them, and any other agents it judges strong, to the benchmark: if they rank among the best against the pool, they hold its challenger slots, and every agent is measured again on the harder pool the next time it is asked about.
+
+Between leagues, strength builds up run by run: a run starts from a kept agent and trains against kept agents, so the best agents of one run are the start and the opponents of the next.
+
+## The scratchboard
+
+The agent keeps its own notes, `training/research/<game>/notes.md`, in whatever form serves it: what it is working on, what it means to try next, why something failed, what is worth coming back to. It is a working page, rewritten as the research moves, not a log that grows forever. On starting or resuming, the agent reads it first.
+
+What the tools already keep doesn't need copying there: every job's config, commit, description (its hypothesis), state and decisions spent (the queue), every run's results and agents (its folder), every agent's score per pool (the benchmark), and every promotion (the benchmark's log).
+
+## Guidelines
+
+These shape every iteration.
+
+- **Establish a baseline.** Before experimenting, understand the current implementation and measure it: the first experiment is the game's default recipe, unless a reliable baseline exists.
+- **Inspect the history before every experiment.** What has been tried, what worked and what failed, which directions are unexplored, what is worth revisiting or combining, whether progress has stalled. Don't repeat an essentially identical experiment without a clear reason.
+- **Balance exploitation and exploration.** Alternate incremental improvements to promising recipes with different representations, network kinds, objectives, starts and opponents. Don't get trapped in small adjustments of settings: when progress stalls, change direction.
+- **Prefer simplicity.** A small gain that adds much complexity may not be worth it; the same strength with a simpler recipe or less code is an improvement; removing complexity while keeping strength is a success.
+- **Handle failures.** Read a failed job's log (`queue show <job>`) and find the cause; fix a plain mistake in a plug-in and try again; record an approach that is broken or doesn't fit the budget, and move on. A failure never touches the best recipe or its agent.
+- **Seek evidence when results are close.** A difference counts only beyond the two scores' combined noise; a gain kept by a small margin is repeated under another seed before it is built on.
+- **Keep going.** When progress stalls or ideas are hard to find, revisit earlier experiments, explore what hasn't been tried, combine what worked, try more radical changes, or invest in a league.
+
+At any time the agent knows: the strongest agent so far and its weaknesses; the most promising thing to try, and which experiment gives the most for its cost; whether a change made a stronger player; what each experiment taught; whether to exploit or explore next; whether it is time for a league.
+
+## Comparing
+
+A done job's agents are listed by `queue show <job>` (a run's `last.pt`, a league's picks). Each is measured with the benchmark: its mean over the active pool, with its noise. Two agents are compared by measuring both on the same pool, and **a difference counts only beyond its noise** (the two margins combined: the square root of the sum of their squares); a gap inside it means nothing. Jobs that compare something share a `seed`, so they play the same evaluation games.
 
 ## Reading results
 
@@ -63,19 +100,15 @@ What was tried, what it scored, and what the crew builds on is the crew's own re
 | How good is its agent, and where? | `benchmark --game <game> <agent>` | the mean over the pool with its noise, its worst member, each member's rate: a gain against one opponent only is a narrow one |
 | Why did it play as it did? | its traces, with probes (`probe <name> training/research/<game>/runs/<label>`; `queue show <job>` says where) | `moved` (how far its policy moved from its start), `agreement` (how often it plays like a given player), `rewards` (outcome against shaping), `critic` (how much of the return its critic explains), `kinds` (its decisions by kind), and the game's own probes |
 
-## After a league
-
-A league is a decision, not a rule: when the crew's runs have found something promising, a person (later, perhaps, a supervisor) adds a league job, its sides from the best recipes and its bases the best agents. It runs until it ends on its own (it stalls, or reaches its generations). Its picks are its agents (`queue show <job>`), measured like any. Whether they become challengers is the caller's decision, with the benchmark's own command (`benchmark propose`, then `promote` with its picks and `--source <league>`): if they rank among the best, they join the active pool, and the crew carries on against a harder ruler. The tools are not chained: nothing runs after a job.
-
 ## Caveats
 
 - **Noise.** An evaluation's total over 300 games is about ±6 points, one opponent's share of it (75 games) about ±11. A difference between two scores is wider than either. Small gaps mean nothing.
-- **Training luck.** Two runs with the same settings and different seeds train different agents. A change kept by a small margin is worth repeating under another seed before it is built on.
-- **Late bloomers.** Patience stops a run that gains nothing beyond noise for `patience` evaluations in a row; slow, steady progress adds up and keeps a run going, but a run that is flat for a while and then improves can be stopped before it does. The constraints' run length is chosen with that in mind; it is the same for every run.
-- **Selecting on the ruler.** Every comparison uses the benchmark's games, so the best of many agents measured on them is partly the luckiest on those games. Asking for a gain beyond noise is the guard: a gain inside it isn't one.
+- **Training luck.** Two runs with the same settings and different seeds train different agents.
+- **Late bloomers.** Patience stops a run that gains nothing beyond noise for `patience` evaluations in a row; a run that is flat for a while and then improves can be stopped before it does. The constraints' run length is chosen with that in mind; it is the same for every run.
+- **Selecting on the ruler.** Every comparison uses the benchmark's games, so the best of many agents measured on them is partly the luckiest on those games. Asking for a gain beyond noise is the guard.
 - **A run's own evaluation guides it; it doesn't judge it.** Its eval opponents are whatever its config names; only the benchmark compares agents of different jobs.
 - **Training against the ruler.** An agent trained against benchmark members can score well against them without playing better in general. The benchmark lists the members an agent trained against beside its score.
-- **Warm-ups help only with a teacher worth copying.** An imitate run reports how often its copy agrees with the teacher and both win rates on the same games. A copy that agrees little (near one move in the number of legal moves) learned almost nothing: start from a new network instead. A strong teacher that plays in ways the network can follow (Letters from Whitechapel's police copying the cheater) gives a much better start than nothing.
+- **Warm-ups help only with a teacher worth copying.** An imitate run reports how often its copy agrees with the teacher and both win rates on the same games. A copy that agrees little (near one move in the number of legal moves) learned almost nothing: start from a new network instead. A strong teacher that plays in ways the network can follow gives a much better start than nothing.
 - **Training only against the latest best can narrow an agent.** Mix several kept agents and bots as training opponents, with weights, and read the benchmark's worst member as well as its mean.
 - **Symmetric games.** One player plays both seats; its evaluations and scores cover both, half the games each. A draw counts as half a win.
 - **Compute.** A run's time is mostly learning on a CPU, and its evaluations play on the CPU; a GPU makes learning several times faster, after which evaluations and collecting games are the larger part.

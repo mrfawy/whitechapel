@@ -1,6 +1,6 @@
 # The queue
 
-How training work is asked for and done: whoever decides what to try (a person, or the research loop's crew) puts jobs in a game's queue; runners take them and run them; every job leaves a result that can be read, measured and diagnosed. Deciding *what* to try is apart from *when, where and how* it runs. How to use it to decide what to train next is in [the research guide](research-guide.md). Its code is the `research` package (`thoth.research`).
+How training work is asked for and done: whoever decides what to try (a person, or the research agent) puts jobs in a game's queue; runners take them and run them; every job leaves a result that can be read, measured and diagnosed. Deciding *what* to try is apart from *when, where and how* it runs. How to use it to decide what to train next is in [the research guide](research-guide.md). Its code is the `research` package (`thoth.research`).
 
 ## The pieces
 
@@ -9,7 +9,7 @@ There is **one study per game**: its constraints, `packages/research/config/<gam
 | Piece | Its one job |
 |---|---|
 | **the queue** | the study's jobs and their state, in a SQLite database (`training/research/<game>/queue.sqlite`, through SQLAlchemy, one model per file: `research/models/`) |
-| **a job** | a run config or a league config, exactly as written for `make train` or `make league`, with a few words on what it tries (`--description`) and the git commit it was added on. A run job runs with its config overlaid by the study's constraints, and that overlaid config is what it records: the config its results came from. The research loop's crew adds runs; a person adds leagues |
+| **a job** | a run config or a league config, exactly as written for `make train` or `make league`, with a few words on what it tries (`--description`) and the git commit it was added on. A run job runs with its config overlaid by the study's constraints, and that overlaid config is what it records: the config its results came from. The research agent adds both, a league when its research justifies the cost ([the research guide](research-guide.md#leagues-the-investment-that-raises-the-ruler)) |
 | **runners** | each takes the first job on the board that can start, runs it in a process of its own, records it done or failed, and takes the next; several may share a queue. Nothing else: measuring its agents is the [benchmark](benchmark.md)'s, run by whoever wants it |
 | **a result** | the job's folder, `training/research/<game>/runs/<label>/` for a run or `training/research/<game>/leagues/<name>/` for a league: what the job produced, as `make train` and `make league` leave it, and its process's console output (`job.log`) |
 
@@ -61,7 +61,7 @@ uv run runner --game <game> [--parallel <n>]   # take jobs until the board has n
 
 ## Comparisons
 
-A comparison is a group of jobs that differ in one thing (related labels: `police-shapers-none`, `police-shapers-pursuit`, `police-shapers-formation`), added together with one seed and measured with the benchmark; the queue keeps every job, its state and its result. Who runs an experiment keeps its why (the hypothesis, what was concluded): a person in their notes, the research loop's crew in its own record.
+A comparison is a group of jobs that differ in one thing (related labels: `police-shapers-none`, `police-shapers-pursuit`, `police-shapers-formation`), added together with one seed and measured with the benchmark; the queue keeps every job, its state and its result. Who runs an experiment keeps its why (the hypothesis, what was concluded): a person in their notes, the research agent in its scratchboard.
 
 A study's run's folder is its label, `training/research/<game>/runs/<label>/`, so another job can name its agent before it exists and a job is never run twice. `make train` still runs one config at once, outside the queue, into `training/checkpoints/<run>/`, judged by no one; `make league` the same for a league.
 

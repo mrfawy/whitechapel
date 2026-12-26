@@ -41,6 +41,7 @@ from thoth.train.run_episode import checkedEpisode
 from thoth.train.run_evaluator import RunEvaluator
 from thoth.train.run_name import runName
 from thoth.train.run_outputs import RunOutputs
+from thoth.train.stop_flag import StopFlag
 from thoth.train.train_request import TrainRequest
 from thoth.train.train_result import TrainResult
 
@@ -57,9 +58,8 @@ def run(request: TrainRequest) -> TrainResult:
     """Copy the run's teacher into its side's network over the rounds, each
     evaluated against the run's eval opponents; returns its checkpoints (the
     best round's, and the last), its rates next to its teacher's, its agreement
-    and why its rounds ended. Round 1 copies the request's demonstrations when
-    the caller has recorded them already (SharedDemonstrations); otherwise the
-    run records them."""
+    and why its rounds ended (a raised stop flag in its folder ends them after
+    the round under way: train/stop_flag.py)."""
     started = time.time()
     game, config = request.game, request.config
     episode = checkedEpisode(game, config, game.episodes[-1])
@@ -71,8 +71,7 @@ def run(request: TrainRequest) -> TrainResult:
         evaluator = RunEvaluator.open(outputs, episode)
         imitation = ImitationRun(evaluator)
         teacherRate = imitation.teacherRate(task.stage.teacher)
-        recorded = request.demonstrations if request.demonstrations is not None else record(game, task)
-        copied = learn(game, task, recorded, imitation.roundDone)
+        copied = learn(game, task, record(game, task), imitation.roundDone, StopFlag(outputs.folder))
         outputs.recordStop(copied.stopped)
     result = evaluator.result(time.time() - started, copied.stopped)
     return replace(result, teacherRate=teacherRate, agreement=copied.agreement)
@@ -88,12 +87,15 @@ def record(game: Game, task: ImitationTask) -> Demonstrations:
     return Demonstrations.record(game, _plan(task, stage.teacher, task.seed), stage.decisions, task.workers)
 
 
-def learn(game: Game, task: ImitationTask, first: Demonstrations, roundDone: RoundDone) -> ImitationResult:
+def learn(
+    game: Game, task: ImitationTask, first: Demonstrations, roundDone: RoundDone, stop: StopFlag | None = None
+) -> ImitationResult:
     """Train the network on the teacher's recorded decisions (round 1), then
     for each later round of the stage let it play its own games, have the
     teacher label its positions, and train on everything recorded so far
     (DAgger); `roundDone` saves each round's network
-    and says where it is, for the next round to play.
+    and says where it is, for the next round to play; a raised `stop` flag
+    ends the rounds before the next one.
 
     The stage's rounds and epochs are caps (early stopping, with the trainer's
     one rule for noise): a round stops after EPOCH_PATIENCE epochs in a row
@@ -112,6 +114,9 @@ def learn(game: Game, task: ImitationTask, first: Demonstrations, roundDone: Rou
     playing = roundDone(student, _meta(stage.name, len(training) + len(holdout), epochs))
     stopped = f"{stage.maxRounds} rounds, the most it copies in"
     for number in range(2, stage.maxRounds + 1):
+        if stop is not None and stop.raised:
+            stopped = StopFlag.reason(len(training) + len(holdout))
+            break
         plan = _plan(task, str(playing), task.seed + ROUND_SEEDS * (number - 1))
         log.info(f"{stage.name} round {number}/{stage.maxRounds}: recording the network's own games")
         own = Demonstrations.record(game, plan, stage.decisions, task.workers)

@@ -6,10 +6,11 @@ A key is a flag without its dashes (`eval-games = 40` is `--eval-games
 40`; an underscore counts as a dash), and a [table] prefixes its keys (`net`
 under [jack.actor] is `--jack-actor-net`). true and false are `--flag` and `--no-flag`, and a
 list is the flag with every item; a table in a list is one item, its JSON text, which the
-command reads back (a network selection's values: `values = [{net = "gnn", layers = 2}]`).
+command reads back (`values = [{net = "gnn", layers = 2}]`).
 The file becomes command-line arguments that come before the ones typed, so a flag typed
 for one run wins over the file, and argparse checks the file's values as it checks typed
-ones."""
+ones. A key is a whole option's name: argparse's abbreviations are off, so a key that is only the
+start of one (`generation` for `generations`) is refused as no such key, not read as the option."""
 
 import argparse
 import json
@@ -27,6 +28,7 @@ CONFIG_HELP = (
 def parseWithConfig(parser: argparse.ArgumentParser, argv: list[str] | None = None) -> argparse.Namespace:
     """Parse `argv` with `parser`, after the options of the file named by --config."""
     parser.add_argument("--config", type=Path, default=None, help=CONFIG_HELP)
+    _wholeNames(parser)
     typed = sys.argv[1:] if argv is None else list(argv)
     config, fromFile = _fromFile(parser, typed)
     # the file's options are checked with the typed ones: an option the command
@@ -46,8 +48,28 @@ def knownWithConfig(parser: argparse.ArgumentParser, argv: list[str] | None = No
     sides and settings become options)."""
     typed = sys.argv[1:] if argv is None else list(argv)
     parser.add_argument("--config", type=Path, default=None)
+    _wholeNames(parser)
     _, fromFile = _fromFile(parser, typed)
     known, _ = parser.parse_known_args(fromFile + typed)
+    return known
+
+
+def parsedTable(parser: argparse.ArgumentParser, table: dict[str, Any]) -> argparse.Namespace:
+    """The options a TOML table stands for (`configArguments`), parsed by
+    `parser`, for a file a library reads rather than a command (a benchmark, a
+    study's constraints, a queued job's config): a key the parser hasn't got or a
+    bad value is a ValueError, not the end of the program. `parser` is the
+    caller's own, made for this table, and its options all have defaults or
+    are in the table."""
+    parser.exit_on_error = False
+    _wholeNames(parser)
+    try:
+        known, unknown = parser.parse_known_args(configArguments(table))
+    except argparse.ArgumentError as e:
+        raise ValueError(str(e)) from e
+    if unknown:
+        keys = [argument.removeprefix("--").split("=")[0] for argument in unknown if argument.startswith("--")]
+        raise ValueError(f"no such key: {', '.join(keys) or ' '.join(unknown)}")
     return known
 
 
@@ -55,7 +77,7 @@ def _fromFile(parser: argparse.ArgumentParser, typed: list[str]) -> tuple[Path |
     """The file --config names, and the arguments its options stand for. The
     file is found with a parser of its own: an option `parser` requires may be
     in the file."""
-    finder = argparse.ArgumentParser(add_help=False)
+    finder = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     finder.add_argument("--config", type=Path, default=None)
     found, _ = finder.parse_known_args(typed)
     if found.config is None:
@@ -64,6 +86,12 @@ def _fromFile(parser: argparse.ArgumentParser, typed: list[str]) -> tuple[Path |
         return found.config, configArguments(tomllib.loads(found.config.read_text()))
     except (OSError, tomllib.TOMLDecodeError, ValueError) as e:
         parser.error(f"{found.config}: {e}")
+
+
+def _wholeNames(parser: argparse.ArgumentParser) -> None:
+    """Options by their whole names only: argparse's default reads the start
+    of one as the option, so a mistyped key that is a prefix would pass."""
+    parser.allow_abbrev = False
 
 
 def configArguments(table: dict[str, Any], prefix: str = "") -> list[str]:

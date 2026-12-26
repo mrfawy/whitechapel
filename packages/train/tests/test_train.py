@@ -563,7 +563,7 @@ def test_a_budget_of_zero_evaluates_the_start_network_and_saves_it_unchanged(tmp
     )
     result = train.run(TrainRequest(game=GAME, config=config))
     assert [decisions for decisions, _ in result.curve] == [0]  # the evaluation of the start network, only
-    [evaluation] = result.evaluations  # each eval opponent's record apart, for a selector to read
+    [evaluation] = result.evaluations  # each eval opponent's record apart
     assert {label: record.games for label, record in evaluation.opponents.items()} == {"random": 2, "greedy": 2}
     events = EventAccumulator(str(tmp_path / "tb" / result.run))
     events.Reload()

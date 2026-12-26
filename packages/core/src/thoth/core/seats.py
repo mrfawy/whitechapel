@@ -34,6 +34,12 @@ def populations(game: Game) -> tuple[Side, ...]:
     return game.sides[:1] if game.symmetric else tuple(game.sides)
 
 
+def populationOf(game: Game, side: Side) -> Side:
+    """The population a player of `side` belongs to: its side's, or in a
+    symmetric game the one population, its first seat's."""
+    return game.sides[0] if game.symmetric else side
+
+
 def rivalOf(game: Game, side: Side) -> Side:
     """The population a side's players play against: the other side's, or in a
     symmetric game their own."""

@@ -21,13 +21,13 @@ What comes next for the framework is in the [roadmap](roadmap.md); how the piece
 
 **How it's framed:**
 - **Two learners, zero-sum:** a win for one side is a loss for the other. Each side has its own networks, because in an asymmetric game the two sides see and do different things.
-- **The game says its rules, the framework the rest:** a game implements the `Game` protocol and its environment on `TurnBasedEnv` (`core/turn_based_env.py`): each side's observation and legal actions, its rewards and shapers, what the critic may see beyond the actor (its privileged observation), the hidden facts an auxiliary head may predict, and, for graph networks, its graph. The trainer, the league and the selectors know no game ([architecture](architecture.md)).
+- **The game says its rules, the framework the rest:** a game implements the `Game` protocol and its environment on `TurnBasedEnv` (`core/turn_based_env.py`): each side's observation and legal actions, its rewards and shapers, what the critic may see beyond the actor (its privileged observation), the hidden facts an auxiliary head may predict, and, for graph networks, its graph. The trainer, the league and the research loop know no game ([architecture](architecture.md)).
 - **An episode is what the game says it is:** usually the whole game, since what a side does early decides what the other learns later (Pardo et al. 2018 on why a time limit isn't the end of a game).
 - **Self-play** is the only source of strong opponents: expert games rarely exist, and scripted bots stop being a challenge once a network beats them.
 
 ### Draws and symmetric games
 
-- **A draw counts as half a win.** A game may end with no winner (`EpisodeEnd.winner` is None: Connect Four's full board). Neither side gets an outcome reward, and every win rate counts the draw as half a win for each side: evaluations, matches, the league's table, its Nash mixes and ratings, the selections' verdicts and the probes. A trace records the winner as `draw`. Whitechapel and the toy chase never draw.
+- **A draw counts as half a win.** A game may end with no winner (`EpisodeEnd.winner` is None: Connect Four's full board). Neither side gets an outcome reward, and every win rate counts the draw as half a win for each side: evaluations, matches, the league's table, its Nash mixes and ratings, the benchmark's scores and the probes. A trace records the winner as `draw`. Whitechapel and the toy chase never draw.
 - **A symmetric game has one player for both seats.** When both sides are seats alike (`Game.symmetric`, `core/seats.py`), with the same moves, observations and rewards from either and only the first move apart, a side's network plays either seat. The framework then keeps one population instead of two:
   - **a run** names a seat as its `side` (by convention the first) and trains one player for both. Each training game draws the learner's seat evenly from the game's seed, and the training opponent takes the other seat;
   - **an evaluation** plays each opponent half its games from each seat. It is recorded in total and per opponent as for any game, and per seat as well (`eval/seat/<seat>/<metric>_rate`), which shows how much the first move is worth;
@@ -51,7 +51,7 @@ What comes next for the framework is in the [roadmap](roadmap.md); how the piece
 **Each layer** combines a node's own state with what it receives over each kind of link; with k layers a node sees k links around it.
 - **Averaging** the neighbours (`gnn`, GraphSAGE's pattern).
 - **Attention** (GATv2, Brody et al. 2022; `gat`): each node learns how much each neighbour matters. It costs about 65% more weights and 4× the computation.
-- Which kind, how many layers and how wide is decided by a network selection ([Selectors](selectors.md#the-network-kind)): trained networks compared at **equal experience** (section 6), each against a baseline beyond noise.
+- Which kind, how many layers and how wide is decided by comparing runs that differ in it alone, in the game's study ([the queue](queue.md#comparisons)): trained networks compared at **equal experience** (section 6), each on the benchmark beyond noise.
 
 **The output:** the same small scorer turns every node's vector into the scores of the actions at that node. Then the mask, then the probabilities. It's the graph version of AlphaZero's per-square outputs and of pointer networks.
 
@@ -82,19 +82,19 @@ What comes next for the framework is in the [roadmap](roadmap.md); how the piece
 - **The outcome:** +1 to the winner, −1 to the loser, at the end of the game.
 - **Event rewards:** a game may reward events on the way (`eventRewards`), zero-sum. *Example:* Whitechapel pays each night Jack gets home, ±0.25, so a game has up to four outcomes instead of one. The game's reward settings refuse event rewards that could outweigh the outcome: a loser's total must stay negative.
 - **Shaping**, to guide each side's moves towards those outcomes, always **potential-based**: a reward of Φ(after) − Φ(before) between a side's own decisions, paid at once (Ng et al. 1999). Where a stretch of play ends (the game's end, or where the game says one does: `shapingRestarts`), Φ returns to its value at the side's first decision of the stretch, so **a stretch's shaping adds up to exactly zero**: it moves reward earlier, never adds any (`core/turn_based_env.py`). It can't change which strategy is best or what a game totals; it only makes the right direction easier to find.
-- **Each side's Φ is one shaper,** named in the run's rewards (`[<side>.rewards] shaper`): a formula registered by side and name in the game's shaper registry, with `none` (the outcomes alone) always available. Which shaper teaches best is decided by a shaper selection ([Selectors](selectors.md)).
+- **Each side's Φ is one shaper,** named in the run's rewards (`[<side>.rewards] shaper`): a formula registered by side and name in the game's shaper registry, with `none` (the outcomes alone) always available. Which shaper teaches best is decided by comparing runs that differ in it alone, in the game's study ([the queue](queue.md#comparisons)).
 - **Hidden information may be used in a reward,** because the network that plays never sees it.
 - **A game totals its outcome and its event rewards, and the loser's total is always negative** (a game's tests check it on whole games, for both sides).
 - **Win rates come from the real game outcomes**, never from reward sums, so shaping can't make a loss look like a win.
 
-**Measuring a shaper before training it:** a potential helps as much as it predicts the outcome (the best potential is the true value), so a new one is first scored on recorded games: how much of the stretch's outcome a logistic fit on it explains, and its AUC, next to the shapers already in use; and how much it moves a decision, so its scale can match theirs. Only then is it trained, in a shaper selection. *Example:* Whitechapel's formation potentials were scored this way and predicted less than the route term already in `pursuit`.
+**Measuring a shaper before training it:** a potential helps as much as it predicts the outcome (the best potential is the true value), so a new one is first scored on recorded games: how much of the stretch's outcome a logistic fit on it explains, and its AUC, next to the shapers already in use; and how much it moves a decision, so its scale can match theirs. Only then is it trained, in runs compared on the benchmark. *Example:* Whitechapel's formation potentials were scored this way and predicted less than the route term already in `pursuit`.
 
 ### A training run
 
-A training run is the building block of everything else: a warm-up, a selection's trials, every league learner's step:
-- One side's network is changed by an **objective**: `ppo` learns from playing **frozen opponents** (scripted policies, saved networks, or a mix of several with one drawn per game by weight), `imitate` copies a teacher's moves from its games against them (section 4). A run's definition names them by spec, and the trainer makes them in the run's process; each selector fills it from its rules, and a run by hand from a file ([Selectors](selectors.md)).
+A training run is the building block of everything else: a warm-up, a study's jobs, every league learner's step:
+- One side's network is changed by an **objective**: `ppo` learns from playing **frozen opponents** (scripted policies, saved networks, or a mix of several with one drawn per game by weight), `imitate` copies a teacher's moves from its games against them (section 4). A run's definition names them by spec, and the trainer makes them in the run's process; the league fills it from its rules, and a run by hand or a study's job from a file ([runs](runs.md)).
 - **Evaluation:** at its start and every `eval-every` decisions (an imitation: after each round), the learner plays a batch of games against its eval opponents (the training opponents unless the run names others), each its exact share by weight, on seeds drawn from the run's seed, as matches whatever the objective. Its win rate is logged, all together and per opponent, next to the side's random bot's on the same games as the baseline.
-- **Patience:** a PPO run stops once `patience` evaluations in a row show no gain beyond noise over its last gain (section 6's rule; [Selectors](selectors.md#how-a-run-trains-and-ends)); 0 trains the whole budget. A run stops only once it stops making progress, never on success (section 8).
+- **Patience:** a PPO run stops once `patience` evaluations in a row show no gain beyond noise over its last gain (section 6's rule; [runs](runs.md#how-a-run-trains-and-ends)); 0 trains the whole budget. A run stops only once it stops making progress, never on success (section 8).
 - **Two networks are kept:** the best evaluation's and the last. The best is not trustworthy as "the result": the first evaluation, before any learning, counts too, and the best of several noisy evaluations favours a lucky one. So the league always keeps the **last**.
 
 ## 4. Starting a side
@@ -391,7 +391,7 @@ What earlier attempts taught, in the framework's terms; the measurements behind 
 ## 10. Making a change
 
 What a change means for training:
-- **Reward settings or a side's shaper, what a side observes, or the network kind:** earlier networks learned another task. Try it in a selection first ([Selectors](selectors.md)), then a new league, from new bases (a new warm-up, or `new`). Networks with different inputs can't be loaded into the new design at all, so old imports must go too.
+- **Reward settings or a side's shaper, what a side observes, or the network kind:** earlier networks learned another task. Try it in runs of the game's study first ([the queue](queue.md)), then a new league, from new bases (a new warm-up, or `new`). Networks with different inputs can't be loaded into the new design at all, so old imports must go too.
 - **A warm-up's teacher or recording:** a new warm-up, and a league from its network.
 - **League settings** (shares, budgets, match length, pruning, the exploiters' thresholds and timeouts): a running league can continue with the new settings; it keeps its population and results.
 - **A new scripted policy:** new leagues include it from the start.

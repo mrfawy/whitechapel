@@ -2,7 +2,6 @@
 and one short training run of it (the trainer's own tests run on the toy game,
 packages/train/tests/)."""
 
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -12,18 +11,18 @@ from thoth.agents import makePolicy
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.networks import NetworkSpec
 from thoth.core.config_arguments import parseWithConfig
-from thoth.core.testing.present import present
+from thoth.research.job_types import constraintsOf
+from thoth.research.models import JobKind
+from thoth.research.run_config import runConfig
 from thoth.train import paths, train
+from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.league import __main__ as league
 from thoth.train.objective import Objective
 from thoth.train.ppo_config import PPOConfig
 from thoth.train.ppo_schedule import PPOSchedule
-from thoth.train.selection import __main__ as selection
-from thoth.train.selection.selector import Selector
 from thoth.train.train_config import TrainConfig
 from thoth.train.train_request import TrainRequest
 from thoth.train.weighted_opponent import WeightedOpponent
-from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 
@@ -63,74 +62,36 @@ def test_the_repos_warm_up_is_an_imitate_run_of_the_police_copying_the_cheater_i
     assert warmUp.evalGames == 200
 
 
-def selectionOf(name: str) -> Selector:
-    return selection.selectorOf(GAME, selection.parseArgs(GAME, ["--config", config(f"selections/{name}.toml")]))
+def test_the_repos_whitechapel_study_constrains_every_runs_length_whatever_a_job_says():
+    constraints = constraintsOf(GAME, JobKind.run)
+    assert constraintsOf(GAME, JobKind.league).table == {}  # a league job runs as written
+    for side in (Side.police, Side.jack):
+        job = {"game": "whitechapel", "side": side.value, "eval-games": 4, side.value: {"ppo": {"budget": 1}}}
+        run = runConfig(GAME, constraints.overlaid(job))
+        length = (run.schedule.budget, run.schedule.patience, run.schedule.evalEvery, run.evalGames)
+        assert length == (300_000, 3, 50_000, 300)
 
 
-def test_the_repos_shaper_selection_runs_one_run_per_shaper_differing_in_its_shaper_alone():
-    shapers = selectionOf("police-shapers-1")
-    names = ("none", "pursuit", "formation")
-    assert (shapers.keys.selector, shapers.keys.name, shapers.labels, shapers.keys.baseline) == (
-        "shaper",
-        "police-shapers-1",
-        names,
-        "none",
-    )
-    runs = {candidate.label: candidate.run for candidate in shapers.candidates}
-    assert {name: run.rewards for name, run in runs.items()} == {
-        name: RewardConfig(policeShaper=name) for name in names
-    }
-    assert {name: run.runLabel for name, run in runs.items()} == {name: f"police-shapers-1-{name}" for name in names}
-    assert all(candidate.preparation is None for candidate in shapers.candidates)
-    baseline = runs["none"]
-    for run in runs.values():  # the same run, its seed too, but for its shaper and its label
-        assert replace(run, rewards=baseline.rewards, runLabel=baseline.runLabel) == baseline
-    assert baseline.side == Side.police and baseline.objective == Objective.ppo
-    assert baseline.start == "training/leagues/fast4/base/police.pt"
-    assert baseline.trainingOpponents == (WeightedOpponent("training/leagues/fast4/deploy/jack.pt"),)
-    assert [o.label for o in baseline.evaluated] == [
-        "fast4-deploy-jack",
-        "fast3-deploy-jack",
-        "fast1-deploy-jack",
-        "evasive",
-    ]
-    assert (baseline.evalGames, baseline.envs, baseline.episode) == (300, 3, "game")
-    assert baseline.schedule == PPOSchedule(budget=300_000, evalEvery=50_000)  # patience: its default
-    ppo = baseline.ppo
-    assert (ppo.collectSteps, ppo.buffer, ppo.gaeLambda) == (8192, 8192, 0.99)
-
-
-def test_the_repos_network_selection_warms_up_every_shape_alike_then_trains_it_from_there():
-    networks = selectionOf("police-networks-1")
-    assert (networks.keys.selector, networks.keys.baseline) == ("network", "gnn2x64h64")
-    assert networks.labels == ("gnn2x64h64", "gnn2x128h128", "gnn3x128h128")
-    baseline = networks.candidates[0]
-    for candidate in networks.candidates:  # the same runs but for the network and the labels
-        assert candidate.run.network is not None and candidate.run.network.name == candidate.label
-        assert replace(candidate.run, network=baseline.run.network, runLabel=baseline.run.runLabel) == baseline.run
-        warmUp = present(candidate.preparation)
-        assert (
-            warmUp.objective == Objective.imitate and warmUp.runLabel == f"police-networks-1-{candidate.label}-warm-up"
-        )
-        assert warmUp.imitate.teacher == "training/leagues/fast4/deploy/police.pt"
-    assert baseline.run.start is None and baseline.run.side == Side.police
-    assert baseline.run.trainingOpponents == (WeightedOpponent("training/leagues/fast4/deploy/jack.pt"),)
-    assert baseline.run.schedule == PPOSchedule(budget=150_000, evalEvery=50_000)
-    assert (networks.keys.parallel, baseline.run.envs, baseline.run.evalGames) == (1, 3, 300)
+def test_the_repos_whitechapel_benchmark_anchors_each_side_against_the_best_of_the_other():
+    benchmark = Benchmark.load(GAME)
+    police = [member.label for member in benchmark.anchorsOf(GAME, Side.police)]
+    assert police == ["fast4-deploy-jack", "fast3-deploy-jack", "fast1-deploy-jack", "evasive"]
+    jack = [member.label for member in benchmark.anchorsOf(GAME, Side.jack)]
+    assert jack == ["fast4-deploy-police", "fast3-deploy-police", "fast1-deploy-police", "heuristic"]
+    assert (benchmark.games, benchmark.challengers, benchmark.episodeOf(GAME)) == (200, 2, "game")
 
 
 def test_every_config_file_of_the_trainer_loads():
     # each command reads its own: a key renamed in the code and left behind in a file fails here
     assert train.configOf(GAME, train.parseArgs(GAME, ["--config", config("train.toml")])).side in GAME.sides
-    assert all(selectionOf(file.stem).shared.side in GAME.sides for file in (CONFIG / "selections").glob("*.toml"))
     parser = league.commandParser(GAME)
     assert league.leagueConfigOf(GAME, parseWithConfig(parser, ["--config", config("league.toml")])).name == "fast5"
     assert {str(file.relative_to(CONFIG)) for file in CONFIG.rglob("*.toml")} == {
         "train.toml",
         "warm-up.toml",
         "league.toml",
-        "selections/police-shapers-1.toml",
-        "selections/police-networks-1.toml",
+        "benchmarks/whitechapel.toml",  # loaded above
+        "benchmarks/connect_four.toml",
         "connect-four/train.toml",  # another game's (tests/integration/test_connect_four_training.py loads them)
         "connect-four/league.toml",
     }

@@ -11,7 +11,11 @@ from connectfour.connect_four_side import ConnectFourSide
 from thoth.agents.networks import NetworkSpec
 from thoth.core.config_arguments import parseWithConfig
 from thoth.core.seats import populations
+from thoth.research.job_types import constraintsOf
+from thoth.research.models import JobKind
+from thoth.research.run_config import runConfig
 from thoth.train import paths, train
+from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.league import __main__ as league
 from thoth.train.ppo_config import PPOConfig
 from thoth.train.ppo_schedule import PPOSchedule
@@ -31,6 +35,25 @@ def test_the_repos_connect_four_configs_train_one_player_for_both_seats():
     assert list(leagueConfig.sides) == [side.value for side in populations(GAME)] == ["red"]
     red = leagueConfig.side(ConnectFourSide.red)
     assert red.base == "new" and red.network == config.network  # self-play from a new network, the run's shape
+
+
+def test_the_repos_connect_four_study_constrains_every_runs_length_whatever_a_job_says():
+    constraints = constraintsOf(GAME, JobKind.run)
+    assert constraintsOf(GAME, JobKind.league).table == {}  # a league job runs as written
+    run = runConfig(GAME, constraints.overlaid({"game": "connect_four", "red": {"ppo": {"patience": 9}}}))
+    assert (run.schedule.budget, run.schedule.patience, run.schedule.evalEvery, run.evalGames) == (
+        100_000,
+        3,
+        20_000,
+        200,
+    )
+
+
+def test_the_repos_connect_four_benchmark_anchors_one_population_with_the_bots():
+    benchmark = Benchmark.load(GAME)
+    assert list(benchmark.anchors) == ["red"] and benchmark.games == 200
+    yellow = [member.label for member in benchmark.anchorsOf(GAME, ConnectFourSide.yellow)]
+    assert yellow == ["random", "greedy"]  # either seat's agent: the one population's pool
 
 
 @pytest.mark.slow

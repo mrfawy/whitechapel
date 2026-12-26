@@ -27,6 +27,7 @@ from thoth.train.league.progress_plots import writeReport
 from thoth.train.league.registry import Registry
 from thoth.train.league.standings import standings
 from thoth.train.policy_maker import PolicyMaker
+from thoth.train.stop_flag import StopFlag
 from thoth.train.train_config import TrainConfig
 from thoth.train.weighted_opponent import WeightedOpponent
 
@@ -103,14 +104,17 @@ class League:
         self.matchmaker = Matchmaker(config, registry, game, workers.playMatches)
 
     def run(self, generations: int = 0):
-        """Run `generations` generations (0: forever), from each side's base."""
+        """Run `generations` generations (0: forever), from each side's base;
+        a raised stop flag in the league's folder (train/stop_flag.py) ends
+        it after the generation under way."""
         self.population.addBases()
         self.bootstrap()
+        stop = StopFlag(self.config.folder)
         with LeagueCurves(
             self.game, paths.TB_LOGS / f"league-{self.config.name}", plots=self.config.progressPlots
         ) as curves:
             done = 0
-            while generations == 0 or done < generations:
+            while (generations == 0 or done < generations) and not stop.raised:
                 self.generation(curves)
                 done += 1
 

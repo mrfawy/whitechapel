@@ -6,7 +6,7 @@ episode, split among the run's evaluation workers. In a symmetric game each
 opponent's games are shared between the seats as evenly as whole games allow,
 the first seat's first. Any two players of a run (its network after each evaluation, its
 random baseline, an imitation's teacher), and any two runs of one seed (a
-selection's candidates), play the same games."""
+study's jobs compared), play the same games."""
 
 import itertools
 import math

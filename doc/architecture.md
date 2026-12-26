@@ -4,22 +4,22 @@ How the framework is put together and how a training run flows through it. Read 
 
 ## What it is
 
-**THOTH** is a framework for training agents in **two-sided, turn-based games**, and it imports no game: a game is a plug-in, a package of its own that describes the game through a few protocols in `core` and registers it. The trainer (`train`) and the networks (`agents`) then train both sides of it by PPO and imitation, compare settings in selections, and run self-play leagues, without knowing which game it is. The main game is **Letters from Whitechapel** (Jack against the police): its engine (`env`), play sessions (`play`), a pygame board (`ui`), a game server (`api`) and a React client (`web`). **Connect Four** (`connectfour`) is PettingZoo's `connect_four_v3` wrapped as a plug-in: a symmetric game, where one player plays both seats, and one that can end in a draw. The **toy games** (`toy`: the toy chase, and a toy tic-tac-toe that is symmetric and can draw) implement the same protocols in full, so the framework's tests never need a real game.
+**THOTH** is a framework for training agents in **two-sided, turn-based games**, and it imports no game: a game is a plug-in, a package of its own that describes the game through a few protocols in `core` and registers it. The trainer (`train`) and the networks (`agents`) then train both sides of it by PPO and imitation and run self-play leagues, and the research loop's tools (`research`) queue runs, measure their agents on a game's benchmark and keep what improves, without knowing which game it is. The main game is **Letters from Whitechapel** (Jack against the police): its engine (`env`), play sessions (`play`), a pygame board (`ui`), a game server (`api`) and a React client (`web`). **Connect Four** (`connectfour`) is PettingZoo's `connect_four_v3` wrapped as a plug-in: a symmetric game, where one player plays both seats, and one that can end in a draw. The **toy games** (`toy`: the toy chase, and a toy tic-tac-toe that is symmetric and can draw) implement the same protocols in full, so the framework's tests never need a real game.
 
 ## The packages
 
-A uv workspace, one package per job under `packages/<name>/`, in two kinds of namespace ([guidelines](guidelines.md), "Layout"): the framework's packages in `thoth` (`thoth.core`, `thoth.telemetry`, `thoth.agents`, `thoth.probes`, `thoth.train`), and each game's in its own: Whitechapel's in `whitechapel` (`whitechapel.env`, `whitechapel.play`, `whitechapel.ui`, `whitechapel.api`), Connect Four in `connectfour`, the toy games in `toychase`. No framework module imports a game's (`tests/test_framework_imports_no_game.py` checks it).
+A uv workspace, one package per job under `packages/<name>/`, in two kinds of namespace ([guidelines](guidelines.md), "Layout"): the framework's packages in `thoth` (`thoth.core`, `thoth.telemetry`, `thoth.agents`, `thoth.probes`, `thoth.train`, `thoth.research`), and each game's in its own: Whitechapel's in `whitechapel` (`whitechapel.env`, `whitechapel.play`, `whitechapel.ui`, `whitechapel.api`), Connect Four in `connectfour`, the toy games in `toychase`. No framework module imports a game's (`tests/test_framework_imports_no_game.py` checks it).
 
 ```
   THOTH, the framework (thoth.*)         Letters from Whitechapel (whitechapel.*)
   ──────────────────────────────         ────────────────────────────────────────
-  train ───► agents ───► core ◄───────────── env ◄── play ◄── api ◄╌╌ web (socket events)
-    │          ▲          ▲  ▲                │       ▲
-    ├► probes ─┘          │  └─ toy           │       ui ──► agents (loads checkpoints), telemetry (records and replays traces)
-    │     │               │                   │
-    └─────┴──► telemetry ─┘ ◄─────────────────┘ (its probes plug into telemetry's framework)
-                     ▲    ▲
-                     └────┴── connectfour (Connect Four; agents only for its viewer's checkpoints)
+  research ──► train ───► agents ───► core ◄── env ◄── play ◄── api ◄╌╌ web (socket events)
+               │          ▲          ▲  ▲     │       ▲
+               ├► probes ─┘          │  └─ toy │       ui ──► agents (loads checkpoints), telemetry (records and replays traces)
+               │     │               │         │
+               └─────┴──► telemetry ─┘ ◄───────┘ (its probes plug into telemetry's framework)
+                                ▲    ▲
+                                └────┴── connectfour (Connect Four; agents only for its viewer's checkpoints)
 ```
 
 An arrow points to what a package imports; the table lists every dependency. Each package imports only what its `pyproject.toml` lists.
@@ -29,7 +29,8 @@ An arrow points to what a package imports; the table lists every dependency. Eac
 | `core` | the protocols the game, the networks and the trainer share; the registries; config options | nothing of ours |
 | `env` | Whitechapel: rules engine (a state machine), board, police belief, PettingZoo environment, bots, reward shapers, its own probes (`jack-spot`, `shaper-moves`) | `core`, `telemetry` |
 | `agents` | the networks (GNN, GAT, MLP), checkpoints, a checkpoint as a policy | `core` |
-| `train` | the trainer, matches, selections, the league, diagnostics (on probes) | `agents`, `probes`, `telemetry`, `core` |
+| `train` | the trainer, matches, the league, the benchmark (`train/benchmark/`: a game's fixed ruler, an agent measured on its active pool, the showdown for its challenger slots; the `benchmark` command), diagnostics (on probes) | `agents`, `probes`, `telemetry`, `core` |
+| `research` | the research loop's tools: a study per game (its constraints), its board of jobs and the runners that take them; the `queue` and `runner` commands | `train`, `agents`, `telemetry`, `core` |
 | `telemetry` | games' traces (a row per game and per decision): the recorder around a game's env, the Parquet files, the replay, a side's recorded moves as a policy, the `traces` command ([telemetry](telemetry.md)); the probe framework, without torch: `Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol, the `[probes]` config section | `core` |
 | `probes` | the `probe` command and its context (checkpoints made into players), and the probes that know no game: `kinds`, `moved`, `agreement`, `rewards`, `critic` | `agents`, `telemetry`, `core` |
 | `toy` | the toy games (`toychase`) for the framework's tests: the toy chase, and a toy tic-tac-toe (symmetric, with draws) | `core` |
@@ -44,9 +45,9 @@ An arrow points to what a package imports; the table lists every dependency. Eac
 Bottom up. Each layer uses the one below it and adds its own rules.
 
 ```
- research loop   (parked, PR #71) runs selectors by config, reads their verdicts
+ research loop   a study per game: a board of run and league jobs, runners
  league          its own process: generations of trainer runs, matches, Nash mixes, picks
- selectors       one setting varied over values: one trainer run per value, a verdict each
+ benchmark       a game's fixed ruler: an agent's matches against anchors and challengers, its score cached beside it
  trainer         one run: one side, one run config, an objective (ppo or imitate)
  matches         any players against each other, on fixed seeds, in worker processes
  the game        rules, observations, rewards, through core's protocols
@@ -73,10 +74,9 @@ The trainer sees a game only through these protocols:
 | `POLICIES` (`core/policy_registry.py`) | `thoth.policies` | `@POLICIES.register(side, name)` on a bot | `POLICIES.make(side, name)` |
 | `NETWORKS` (`agents/networks/network_registry.py`) | `thoth.networks` | `@NETWORKS.register(name)` on a `NetworkFamily` | `NETWORKS.family(name)` |
 | `SHAPERS` (`env/rl/shaping/shaper_registry.py`), Whitechapel's own, not the framework's | `whitechapel.shapers` | `@SHAPERS.register(side, name)` on a `Shaper` | through `Game.rewardsFor` |
-| `SELECTORS` (`train/selection/selector_registry.py`) | `thoth.selectors` | `@SELECTORS.register(name)` on a `Selector` | `SELECTORS.selector(name)` |
 | `PROBES` (`telemetry/probe_registry.py`) | `thoth.probes` | `@PROBES.register(name)` on a `Probe` | `PROBES.probe(name)` |
 
-Today: `env` registers the game `whitechapel`, its bots (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`, `cheater`), its shapers (Jack: `home`, `none`; police: `pursuit`, `formation`, `none`) and its probes (`jack-spot`, `shaper-moves`). `toy` registers `toy` and `tictactoe` and their bots. `connectfour` registers `connect_four` and its bots (`random`, `greedy`). `agents` registers `mlp`, `gnn`, `gat`. `train` registers the selector kinds `shaper` and `network`. `probes` registers `kinds`, `moved`, `agreement`, `rewards`, `critic`.
+Today: `env` registers the game `whitechapel`, its bots (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`, `cheater`), its shapers (Jack: `home`, `none`; police: `pursuit`, `formation`, `none`) and its probes (`jack-spot`, `shaper-moves`). `toy` registers `toy` and `tictactoe` and their bots. `connectfour` registers `connect_four` and its bots (`random`, `greedy`). `agents` registers `mlp`, `gnn`, `gat`. `probes` registers `kinds`, `moved`, `agreement`, `rewards`, `critic`.
 
 ### 2. Matches (`train/matches/`)
 
@@ -84,11 +84,11 @@ Games between two policies on fixed seeds, one `MatchJob` each (its games are on
 
 ### 3. The trainer (`train/train.py`)
 
-**One run, one side, one objective.** `train.run(TrainRequest) -> TrainResult` is the only way anything trains. A `TrainRequest` holds the game, the run's `TrainConfig` (`train/train_config.py`), where its checkpoints go and what plays its evaluation matches.
+**One run, one side, one objective.** `train.run(TrainRequest) -> TrainResult` is the only way anything trains. A `TrainRequest` holds the game, the run's `TrainConfig` (`train/train_config.py`), where its checkpoints go (its run's folder itself, for a study's job named by its label) and what plays its evaluation matches.
 
 | Objective | Module | What it does |
 |---|---|---|
-| `ppo` | `train/ppo_run.py` | masked PPO (Tianshou) against frozen training opponents, one drawn per game by weight. The run drives Tianshou's epochs itself (`Trainer.reset`, then `execute_epoch` for each spacing of `eval-every` decisions; Tianshou has no test collector): evaluated before it learns and after every epoch, until the budget is spent or patience runs out |
+| `ppo` | `train/ppo_run.py` | masked PPO (Tianshou) against frozen training opponents, one drawn per game by weight. The run drives Tianshou's epochs itself (`Trainer.reset`, then `execute_epoch` for each spacing of `eval-every` decisions; Tianshou has no test collector): evaluated before it learns and after every epoch, until the budget is spent, patience runs out or its stop flag is raised (`train/stop_flag.py`) |
 | `imitate` | `train/imitation/imitate.py` | copies a teacher: round 1 from the teacher's games, later rounds (DAgger) from its own games labelled by the teacher. Evaluated after each round. [Imitation learning](imitation-learning.md) |
 
 - **Evaluations** (`train/run_evaluator.py`, the same for both objectives): each one saves the network as `evaluations/<decisions>.pt` and plays it in `eval-games` games against the eval opponents (`train/evaluation_matches.py`): each opponent its exact share by weight, its game g on the seed drawn from the run's seed and the opponent's place plus g (runs of one seed play the same games), each game the run's episode, moves sampled as in training from the game's own stream (`TrainedPolicy` seeds its sampling at each game's start), each opponent's games split into near-equal runs of consecutive games, a match each, over the `eval-workers` worker processes and joined back in game order: the same records and traces however many workers play them. The side's `random` bot plays the same games once, the baseline. The log (`train/evaluation_log.py`) records the total rate and each opponent's apart. In a symmetric game the player takes either seat: each opponent's games are shared between the seats (the first seat's first), counted as the run's side counts them (`Tally.seenFrom`), and each seat's rate is logged too.
@@ -97,19 +97,19 @@ Games between two policies on fixed seeds, one `MatchJob` each (its games are on
 - **Telemetry** (`telemetry` in the run config, on by default): an evaluation's matches are traced jobs, whose recorder keeps each game's seed, episode, players, winner and moves; the run's evaluator (`train/run_evaluator.py`) writes them as `traces/eval-<decisions>.games.parquet` and `.decisions.parquet`, the learner named by the evaluation's checkpoint, whatever the objective; an imitate run's teacher's games as `traces/teacher`. Off, nothing is wrapped or written ([telemetry](telemetry.md)).
 - **Auxiliary heads:** when the actor has them, PPO becomes `PPOWithAuxiliary` (`train/ppo_with_auxiliary.py`), which adds a supervised step after each update ([Auxiliary heads](auxiliary-heads.md)).
 
-Selections and the league take the trainer as a parameter typed by the `Trainer` protocol (`train/trainer.py`): `train.run` by default, a fake in tests. Independent runs train side by side in worker processes (`train/parallel_runs.py`).
+The league takes the trainer as a parameter typed by the `Trainer` protocol (`train/trainer.py`): `train.run` by default, a fake in tests. Independent runs train side by side in worker processes (`train/parallel_runs.py`). A run's config is referenced in [runs](runs.md).
 
-### 4. Selectors (`train/selection/`)
+### 4. The benchmark (`train/benchmark/`)
 
-A **selection** is a run config with one setting varied over values. It makes one candidate per value, runs one trial per candidate through `train.run`, and judges each against a baseline beyond noise. `Selector` (`train/selection/selector.py`) does all of this: loading and checking the config, the shared seed, resuming, verdicts, the report. A **kind** is a small subclass registered by name. It says which key it varies, how its values parse and are labelled, and how a candidate is prepared (the `network` kind warms each candidate up first when the shared run names a teacher). [Selectors](selectors.md).
+A game's fixed ruler: its config (`packages/train/config/benchmarks/<game>.toml`, `Benchmark`, never changed: each population's anchors, its challenger slots, the games a member plays, the seeds and the episode) and its log (`training/benchmarks/<game>/log.jsonl`, `BenchmarkLog`: one `Promotion` per change of the slots, appended). The active pool (`ActivePool`) is the anchors and the latest record's challengers. `BenchmarkRuler` measures an agent on it as a run's evaluation is played (`EvaluationMatches`, with the pool, its games and seed: no second evaluation), and keeps its score beside it (`BenchmarkScore`, per member, its means over the pool and over the anchors with their noise) under the pool's fingerprint, so a changed pool measures it again. `Showdown` ranks the candidates for each pool's challenger slots (the agents given and the current challengers, each by its score against its own population's pool) and appends a record when the slots change. The `benchmark` command (`train/benchmark/__main__.py`) measures, proposes and promotes; it knows no study. [The benchmark](benchmark.md).
 
 ### 5. The league (`train/league/`)
 
 The long run: its own process with its own rules, built from trainer runs. Each side starts from the base its config names (`LeagueSide.base`: a checkpoint, or `new`, a new network of the side's shape), copied or made once into the league's `base/` when it starts (`Population.addBases`); whether a side starts from a warm-up is decided by whoever names its base, a warm-up being an imitate run like any other. Then, each generation: every side's main, main exploiter and league exploiter train one PPO run each against mixes the league fills. Every new player plays every other (matches). The meta-game's Nash mixes are solved (`train/nash.py`), weak players are pruned, and each side's deployment pick is updated. A symmetric game's league has one population (`core/seats.py`: `populations`, `rivalOf`): its three learners train against it, every pair meets in both seatings (`Matchmaker.seatings`), and its table is the population against itself. Its state is an sqlite registry (SQLAlchemy ORM, `train/league/models/`). It takes its trainer, match player and policy maker through `LeagueWorkers`. The design is the [learning design](learning-design.md#5-the-league), section 5; operating one is the [training manual](training-manual.md).
 
-### 6. The research loop (parked)
+### 6. The research loop (`research`)
 
-PR #71's design. It will sit on top: run selectors from configs, read their records and verdicts, and choose the next candidates. Nothing of it is on this branch.
+One study per game (`Study`): its constraints (`packages/research/config/<game>/`, `Constraints`: one file per kind of job, a partial run or league config that always wins), its folder `training/research/<game>/`, and its board in one sqlite file through the SQLAlchemy ORM (`research/models/`, `JobQueue`). A job is a run or league config as written; what each kind does is a table (`research/job_types.py`). A `Runner` returns to waiting the jobs of a runner that is gone, claims jobs atomically in the board's order, lays the constraints of its kind over a job's config as it starts (the job records the config it runs with), runs each in a process of its own (`train.run` for a run, the league's `runGenerations` for a league), and records it done or failed. Measuring its agents is the benchmark's, a tool of its own; the crew's thinking, what to make of results and what to try next, is the only part left to agents. [The queue](queue.md), [the research guide](research-guide.md).
 
 ## A run, end to end
 
@@ -132,7 +132,6 @@ A run's name (`train/run_name.py`, e.g. `police-vs-heuristic-gnn2h128-game-init-
 | a bot | a `ScriptedPolicy` subclass in the game's package (Whitechapel: `env/rl/policies/<side>/`) | `@POLICIES.register(side, name)`, module in `thoth.policies` |
 | a shaper (Whitechapel) | a `Shaper` subclass in `env/rl/shaping/`, made of `terms.py` | `@SHAPERS.register(side, name)`, imported by `env/rl/shaping/__init__.py` |
 | a network kind | a `NetworkFamily`, its shape dataclass and modules (`agents/networks/`) | `@NETWORKS.register(name)`, module in `thoth.networks` |
-| a selector kind | a `Selector` subclass in `train/selection/` | `@SELECTORS.register(name)`, module in `thoth.selectors` |
 | a probe | a `Probe` subclass with its options and its `ProbeResult` subclass: a game-agnostic one in `probes/`, a game's own in its package (Whitechapel: `env/rl/probes/`) | `@PROBES.register(name)`, module in `thoth.probes` |
 | an auxiliary head | an `AuxiliaryTarget` in the side's `GraphSpec.auxiliary` (Whitechapel: `env/rl/graph.py`) | none: `[<side>.actor] auxiliary = true` turns the heads on |
 
@@ -146,7 +145,9 @@ Everything a command writes goes under `training/` in the working directory (`tr
 |---|---|---|
 | run by hand | `training/checkpoints/<run>/` | `best.pt`, `last.pt`, `evaluations/<decisions>.pt` (its evaluations' networks), `traces/eval-<decisions>.games.parquet` and `.decisions.parquet` (their games, with telemetry on; an imitate run's teacher's, `traces/teacher.*`), `traces/probes/<probe>/eval-<decisions>.json` (a probe's result on a trace, when one is run: `make probe`, the league's diagnostics); log `training/logs/train.log` |
 | every run | `training/logs/tb/<run>/` | its TensorBoard curves (below) |
-| selection | `training/selections/<name>/` | `selection.json` (seed, kind, the values' labels), `preparations/<label>.json`, `candidates/<label>.json`, `runs/`, `report.txt`, `curves.png`, `selection.log` |
+| study | `training/research/<game>/` | `queue.sqlite` (its jobs and its log), `runs/<label>/` (each run job's folder, as a run's above, and `job.log`), `leagues/<label>/` (each league job's, as a league's below), `runner.log` |
+| benchmark | `training/benchmarks/<game>/` | `log.jsonl` (its promotions, appended), the bots' scores |
+| benchmark scores | beside each agent; a bot's in `training/benchmarks/<game>/` | `<agent>.benchmark-<game>-<fingerprint>.json` (the fingerprint of the exact pool): its record against each member |
 | league | `training/leagues/<name>/` | `league.sqlite` (registry), `league.toml` (its config), `league.log`, `base/` (each side's base, `<side>.pt`), `imports/`, `runs/` (each run's folder, as above), `traces/matches-<generation>.*` (its matches, with telemetry on; the bootstrap's `matches-0`), `report/` (`summary.txt`, plots, `runs.txt`), `deploy/` (`<side>.pt`, `pick.txt`) |
 | the board | `training/play/traces/` | `<YYYYMMDD-HHMMSS>.games.parquet` and `.decisions.parquet`: each game played or watched in the pygame client, one trace per game (unless `--no-record`) |
 | league curves | `training/logs/tb/league-<name>/` | the league's TensorBoard curves |
@@ -163,7 +164,8 @@ Everything a command writes goes under `training/` in the working directory (`tr
 
 **Records a tool can read** (no TensorBoard needed):
 - **A run:** the `TrainResult` that `train.run` returns, and the meta of `last.pt` (run, decisions, rate, metric, opponent, start, the whole config, every evaluation so far, and for PPO why it stopped; each `evaluations/<decisions>.pt` has the same, but why it stopped), read through `agents/checkpoint.py`; its evaluation traces, read with `telemetry/trace_files.py` (`readTrace`) and replayed with `telemetry/replay.py`; the probes' results beside them, read with `telemetry/result_files.py` (`readResult`), whose `numbers()` any reader can list or plot.
-- **A selection:** `selection.json`, `candidates/*.json` (`CandidateResult`: run, last checkpoint, why it stopped, minutes, every evaluation per opponent, its preparation), `preparations/*.json`, `report.txt`.
+- **A study:** `queue.sqlite` (its jobs; `research/models/`).
+- **A benchmark:** `log.jsonl` (each promotion's challengers with their showdown scores, whom they replaced, where they came from; `train/benchmark/promotion.py`).
 - **A league:** `league.sqlite` (players, matches, benchmarks, generations, runs and verdicts; `train/league/models/`), `report/summary.txt`, `deploy/pick.txt`, its matches' traces (`traces/`).
 
 ### Where telemetry and probes attach
@@ -176,16 +178,16 @@ Everything a command writes goes under `training/` in the working directory (`tr
 | a league's matches | traced `MatchJob`s, `train/league/match_traces.py` (written after every match) | `training/leagues/<name>/traces/matches-<generation>` |
 | the games on the board | `ui/client/play_recorder.py`, from the session's decisions (`Session.decisions`: TurnView's action ids) | `training/play/traces/<YYYYMMDD-HHMMSS>` |
 
-Each switch is a `telemetry` key: a run's (`TrainConfig`, on by default; a selection's runs take that default), a league's (`LeagueConfig`, its default TrainConfig's), which covers both its runs' evaluations and its matches, and the client's `--no-record`. Training games are not traced.
+Each switch is a `telemetry` key: a run's (`TrainConfig`, on by default; a study's runs take it from their config), a league's (`LeagueConfig`, its default TrainConfig's), which covers both its runs' evaluations and its matches, and the client's `--no-record`. Training games are not traced.
 
-**Probes** (`make probe`, [telemetry](telemetry.md#probes)): questions over traced games, apart from training: nothing in a run, a selector or a league's generations runs them. The framework is `telemetry`'s (no torch): `Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol (the trace, the game, the replay, `player(side, spec)`), the `[probes]` config section, the result files beside a trace (`telemetry/result_files.py`). `probes` holds the command, its context (`agents.makePolicy` for players), `TraceAnswers` (probes on one trace, their results kept) and the game-agnostic probes; a game's own probes are in its package (Whitechapel's `jack-spot` and `shaper-moves`, `env/rl/probes/`), asking networks only through `Policy` (`auxiliary(env)` for a network's auxiliary heads). [How to add one](howto.md#add-a-probe).
+**Probes** (`make probe`, [telemetry](telemetry.md#probes)): questions over traced games, apart from training: nothing in a run, a study's runner or a league's generations runs them. The framework is `telemetry`'s (no torch): `Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol (the trace, the game, the replay, `player(side, spec)`), the `[probes]` config section, the result files beside a trace (`telemetry/result_files.py`). `probes` holds the command, its context (`agents.makePolicy` for players), `TraceAnswers` (probes on one trace, their results kept) and the game-agnostic probes; a game's own probes are in its package (Whitechapel's `jack-spot` and `shaper-moves`, `env/rl/probes/`), asking networks only through `Policy` (`auxiliary(env)` for a network's auxiliary heads). [How to add one](howto.md#add-a-probe).
 
 **The league's run diagnostics** (`train/league/diagnostics.py`, `make league-diagnostics`): for every finished league run, the probes `moved`, `critic`, `rewards` and `kinds` on its last evaluation's trace (their results kept beside it, so a run is probed once), and its `TrainingCurves` (`train/diagnostics/training_curves.py`: entropy, critic loss and training returns from TensorBoard, which only training writes them to; the first and last evaluation from the run's own record); the table is `report/runs.txt`. [Reading a league](diagnostics.md).
 
 **The seams a telemetry or probing layer would use:**
-- **The `Trainer` protocol:** every run goes through `train.run`, and selections (`Selector(trainer=...)`) and the league (`LeagueWorkers.trainer`) take it as a parameter, so a wrapper passed there sees each `TrainRequest` and its `TrainResult`.
+- **The `Trainer` protocol:** every run goes through `train.run`, and the league (`LeagueWorkers.trainer`) takes it as a parameter, so a wrapper passed there sees each `TrainRequest` and its `TrainResult`.
 - **`ScalarWriter`** (`train/scalar_writer.py`), the protocol evaluations write their rates through; and the run's TensorBoard folder, named after the run.
 - **The checkpoints:** `best.pt`, `last.pt` and each evaluation's of every run, with their meta (the run's evaluations among it).
 - **The traces** above, replayed position by position (`telemetry/replay.py`); and the `MatchPlayer` protocol (`train/matches/match_player.py`), through which the league's matches pass with their traces.
-- **The records above:** the selection's JSON files and the league's registry, each written as a step finishes, so a reader can follow a run in progress.
+- **The records above:** a study's database and the league's registry, each written as a step finishes, so a reader can follow a job in progress.
 - **`Game.actionKind`** and `GraphSpec.auxiliary`: the game-side facts a probe can ask for without knowing the game.

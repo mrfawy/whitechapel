@@ -13,7 +13,7 @@ The game's half of the learning design: the problem, what each side sees and doe
 - **Hand-made shaping is near its limit:** the best potentials, together, explain 5–9% of a night's outcome at this level of play; the nearest officer's distance to Jack's way home (a term of `pursuit`) is the strongest alone. The formation potentials predicted less ([measured](stalled-learning.md#formation-potentials-for-the-police)).
 
 **What runs now:**
-- **`police-shapers-1` on srv** (`packages/train/config/selections/police-shapers-1.toml`): does `formation` teach the police more than no shaping and `pursuit`, from fast4's base against fast4's Jack? Its baseline, no shaping, learned from 40% to 67% over 295k decisions; `pursuit` reached 71% at 197k; `formation` runs last.
+- **`police-shapers-1` on srv** (a selection, on the code srv has; on this code the same comparison is three run jobs of Whitechapel's study): does `formation` teach the police more than no shaping and `pursuit`, from fast4's base against fast4's Jack? Its baseline, no shaping, learned from 40% to 67% over 295k decisions; `pursuit` reached 71% at 197k; `formation` runs last.
 - **fast5 is stopped** after its first generation's mains: its police main, from fast4's trained pick with the auxiliary head, held level (56% to 57% over 918k decisions) while the head narrowed Jack to one of about 28 spots. The warm-up copy learning in the selection and the trained pick holding level in fast5 point at the starting network; the selection's three candidates and then a selection over `start` alone would tell. `packages/train/config/league.toml` still describes fast5.
 
 **Open items, in order:**

@@ -50,7 +50,7 @@ After PPO's update of a batch of decisions:
 2. **For `passes` passes over the batch, in minibatches** of PPO's size: `loss = weight · auxiliaryLoss(obs).total + cloneWeight · KL(before ‖ now)`, one optimizer step each, over the actor's parameters (its graph network, its heads and α), clipped as PPO's.
 3. **Logged per update:** each target's loss, and its accuracy as "one of N" (exp of the mean −log p of the truth), and the guard's KL, the means over the step's minibatches, next to the PPO losses in TensorBoard: `update/auxiliary/<target>/loss`, `update/auxiliary/<target>/one_of_n`, `update/auxiliary/kl`.
 
-Its settings are `AuxiliaryConfig` (`train/auxiliary_config.py`, beside PPO's, defaults in one place): each side's `[<side>.auxiliary]` table (`--police-auxiliary-passes`, ...), in a league's config and a run config alike ([Selectors](selectors.md), "The run config"):
+Its settings are `AuxiliaryConfig` (`train/auxiliary_config.py`, beside PPO's, defaults in one place): each side's `[<side>.auxiliary]` table (`--police-auxiliary-passes`, ...), in a league's config and a run config alike ([runs](runs.md#the-run-config-two-layers)):
 
 | Key | Default | What it tunes, and why this default |
 |---|---|---|

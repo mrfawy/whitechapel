@@ -9,8 +9,8 @@ class Evaluation:
     """One evaluation of a run (train/evaluation_log.py): after `decisions` of
     the learner's, its record against each eval opponent, by the opponent's
     label (WeightedOpponent.label), in the run's order of them; `total` is all
-    their games together, the run's rate. A selection reads a run's per
-    opponent (a selection's report)."""
+    their games together, the run's rate. A study's `queue show` reads a
+    run's in brief."""
 
     decisions: int
     opponents: dict[str, WinRecord]
@@ -21,7 +21,7 @@ class Evaluation:
         return sum(self.opponents.values(), WinRecord(0, 0))
 
     def record(self) -> dict[str, Any]:
-        """The evaluation as plain values, for a selection's records on disk."""
+        """The evaluation as plain values, for a checkpoint's record."""
         return {
             "decisions": self.decisions,
             "opponents": {label: [record.wins, record.games] for label, record in self.opponents.items()},

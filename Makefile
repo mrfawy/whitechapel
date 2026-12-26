@@ -21,10 +21,10 @@ RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
 
 .PHONY: help setup sync test test-fast test-env lint format run-server run-client play connect-four traces replay probe \
 	tensorboard tensorboard-stop train league league-tmux league-attach league-stop league-diagnostics \
-	league-status league-report league-best select \
+	league-status league-report league-best queue runner benchmark \
 	docker-up docker-server docker-train docker-run \
 	remote-push remote-setup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel \
-	remote-select
+	remote-queue remote-runner
 
 help: ## Show this help
 	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -115,9 +115,6 @@ league-diagnostics: ## Diagnose every finished training run of the league (each 
 league-stop: ## Stop the league (make league or league-tmux resumes it)
 	@$(TRAIN) -m thoth.train.tasks.tmux_session stop league
 
-select: tensorboard ## A selection, one trial run per value of a setting (ARGS="--config packages/train/config/selections/<name>.toml"); resumes; --report in ARGS prints its report
-	$(RUN) thoth.train.selection $(ARGS)
-
 league-status: ## The league's players and ratings, best first
 	@$(TRAIN) -m thoth.train.league --config packages/train/config/league.toml --status $(ARGS)
 
@@ -126,6 +123,17 @@ league-report: ## The league's progress plots (training/leagues/<name>/report/) 
 
 league-best: ## Each side's deployment pick to training/leagues/<name>/deploy/
 	@$(TRAIN) -m thoth.train.league --config packages/train/config/league.toml --best $(ARGS)
+
+# a game's study (its constraints: packages/research/config/<game>/): its board of jobs
+# and the runners that take them; and a game's benchmark. Each names its game, ARGS="--game <game> ..."
+queue: ## A study's board: ARGS="--game <game> add <config>... | next <job> | cancel <job> | list | show <job> | log | clear"
+	@$(UV) queue $(ARGS)
+
+runner: tensorboard ## Take a study's jobs until none can start (ARGS="--game <game> [--parallel n]"): each recorded done or failed
+	$(RUN) thoth.research.runner_command $(ARGS)
+
+benchmark: ## A game's benchmark: ARGS="--game <game> <agent>... [--side s]", or propose|promote <agent>...
+	$(RUN) thoth.train.benchmark $(ARGS)
 
 # Docker (Dockerfile): the game server, and training with CUDA (TORCH=gpu) or CPU torch
 docker-up: ## The whole game (server and client) with docker compose
@@ -157,7 +165,9 @@ PUSH_EXCLUDES := --exclude .git --exclude .env --exclude .pytest_cache --exclude
 PULL_LOOKS := rsync -azm --include '*/' --include 'deploy/***' --include 'report/***' --exclude '*' \
 	$(TRAINING)/leagues training/
 
+# it writes the commit it sends, which a study's jobs record there (the training machine has no git)
 remote-push: ## Copy the code to the training machine (not while a league runs there)
+	echo "$$(git rev-parse HEAD)$$(test -z "$$(git status --porcelain)" || echo ' dirty')" > .pushed-commit
 	rsync -az --delete $(PUSH_EXCLUDES) ./ $(REMOTE):$(REMOTE_DIR)/
 
 remote-setup: ## Install the packages there
@@ -181,15 +191,21 @@ remote-best: ## The league's deployment picks there, copied to training/leagues/
 	$(call on-remote,league-best)
 	$(PULL_LOOKS)
 
-remote-select: ## Copy packages/train/config/ there, then run (or resume) make select with ARGS there in tmux session select
+remote-queue: ## Copy the trainer's and the studies' configs there, then act on a study's queue there (ARGS as make queue's)
 	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
-	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && \
-		$(TRAIN) -m thoth.train.tasks.tmux_session start select make select ARGS="$(ARGS)" TB_HOST=0.0.0.0'
+	rsync -az packages/research/config/ $(REMOTE):$(REMOTE_DIR)/packages/research/config/
+	@$(call on-remote,queue)
 
-remote-pull: ## Copy every training result back: whole league folders, selections, runs by hand, logs
+remote-runner: ## Copy the trainer's and the studies' configs there, then start a runner of a study there in tmux session runner (ARGS as make runner's)
+	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
+	rsync -az packages/research/config/ $(REMOTE):$(REMOTE_DIR)/packages/research/config/
+	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && \
+		$(TRAIN) -m thoth.train.tasks.tmux_session start runner make runner ARGS="$(ARGS)" TB_HOST=0.0.0.0'
+
+remote-pull: ## Copy every training result back: whole league folders, studies, benchmark logs, runs by hand, logs
 	mkdir -p training
-	ssh $(REMOTE) 'mkdir -p $(REMOTE_DIR)/training/selections'  # there before the first selection is
-	rsync -az $(TRAINING)/leagues $(TRAINING)/selections \
+	ssh $(REMOTE) 'mkdir -p $(REMOTE_DIR)/training/research $(REMOTE_DIR)/training/benchmarks'  # there before the first study is
+	rsync -az $(TRAINING)/leagues $(TRAINING)/research $(TRAINING)/benchmarks \
 		$(TRAINING)/checkpoints $(TRAINING)/logs training/
 
 tunnel: ## The training machine's TensorBoard at http://localhost:TUNNEL_PORT (Ctrl-C closes it)

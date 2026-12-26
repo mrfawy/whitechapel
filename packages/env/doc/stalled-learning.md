@@ -61,7 +61,7 @@ Each was scored, before any training, on how well it predicts whether Jack gets 
 
 **What it says:** each is weaker than the route term alone, and together they add about four points for six more hand-made potentials. P_block barely varies where these police play: with his coach and alley Jack almost always still has a way home, so a potential that hardly moves with the police's moves gives them little to learn from. Hand-made potentials, the best of them together, explain 5–9% of a night's outcome at this level of play, about what a fresh critic does; the learned prediction of Jack's spot is the richer signal.
 
-**Built as one shaper, measured by training:** blocking and arresting combine in `formation` (0.8 · P_block + 0.2 · P_arrest, scaled 2.1 to pull as hard as `pursuit`; on the same decisions the route term moves about 0.011 a police decision and P_block about 0.005). The comparison against no shaping and `pursuit` is the selection `police-shapers-1` (`packages/train/config/selections/police-shapers-1.toml`).
+**Built as one shaper, measured by training:** blocking and arresting combine in `formation` (0.8 · P_block + 0.2 · P_arrest, scaled 2.1 to pull as hard as `pursuit`; on the same decisions the route term moves about 0.011 a police decision and P_block about 0.005). The comparison against no shaping and `pursuit` is `police-shapers-1`, running on srv; on this code, run jobs of Whitechapel's study that differ in the shaper alone.
 
 ## The causes still open
 

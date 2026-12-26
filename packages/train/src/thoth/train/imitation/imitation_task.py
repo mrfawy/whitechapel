@@ -50,8 +50,3 @@ class ImitationTask:
         return cls(
             stage, config.side, network, config.seed, config.auxiliary, config.rewards, config.start, config.envs
         )
-
-    @property
-    def recording(self) -> tuple[ImitationStage, Side, int, RewardSettings | None]:
-        """What decides the teacher's recording: tasks alike in it can share one."""
-        return self.stage, self.side, self.seed, self.rewards

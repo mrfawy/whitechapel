@@ -29,6 +29,7 @@ members = [
     "thoth-agents",
     "thoth-core",
     "thoth-probes",
+    "thoth-research",
     "thoth-telemetry",
     "thoth-train",
     "toy-chase",
@@ -3087,6 +3088,27 @@ requires-dist = [
     { name = "thoth-core", editable = "packages/core" },
     { name = "thoth-telemetry", editable = "packages/telemetry" },
     { name = "torch", specifier = ">=2.2" },
+]
+
+[[package]]
+name = "thoth-research"
+version = "0.1.0"
+source = { editable = "packages/research" }
+dependencies = [
+    { name = "sqlalchemy" },
+    { name = "thoth-agents" },
+    { name = "thoth-core" },
+    { name = "thoth-telemetry" },
+    { name = "thoth-train" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "sqlalchemy", specifier = ">=2.0" },
+    { name = "thoth-agents", editable = "packages/agents" },
+    { name = "thoth-core", editable = "packages/core" },
+    { name = "thoth-telemetry", editable = "packages/telemetry" },
+    { name = "thoth-train", editable = "packages/train" },
 ]
 
 [[package]]

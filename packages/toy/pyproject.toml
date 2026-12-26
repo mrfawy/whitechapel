@@ -18,6 +18,12 @@ tictactoe = "toychase.tictactoe_game"
 [project.entry-points."thoth.policies"]
 toy = "toychase.bots"
 
+[project.entry-points."thoth.actor_representations"]
+toy = "toychase.representations"
+
+[project.entry-points."thoth.critic_representations"]
+toy = "toychase.representations"
+
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]
 build-backend = "uv_build"

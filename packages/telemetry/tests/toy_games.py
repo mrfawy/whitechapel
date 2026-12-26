@@ -7,6 +7,7 @@ from typing import Any
 import numpy as np
 from pettingzoo import AECEnv
 
+from thoth.core.default_reads import defaultReads
 from thoth.core.policy import Policy
 from thoth.core.policy_registry import POLICIES
 from thoth.core.testing.bounded import steps
@@ -19,9 +20,7 @@ from toychase.toy_side import ToySide
 PLAYERS = {"runner": "random", "chaser": "greedy"}  # the players' specs, as a trace names them
 SHAPED = ToyRewards(runnerShaper=HOME, chaserShaper=PURSUIT)  # rewards with shaping, so that positions pay
 MOST_STEPS = 100  # a toy game is much shorter
-READS = GAME.observationReads(
-    ToySide.chaser
-)  # what both sides' observations read: the runner's trail, as a replay runs
+READS = defaultReads(GAME)  # what both sides' observations read: the runner's trail, as a replay runs
 
 
 @dataclass

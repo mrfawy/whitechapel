@@ -7,6 +7,8 @@ import numpy as np
 
 from thoth.agents import makePolicy
 from thoth.core.game import Game
+from thoth.core.observed import Observed
+from thoth.core.represented_side import RepresentedSide
 from thoth.core.returns import discountedReturns
 from thoth.core.seats import learnerSeat
 from thoth.train.imitation.recorded_game import RecordedGame
@@ -20,9 +22,11 @@ class GameRecorder:
     """Game `index` of a plan: its player against its opponent (the plan's
     opponents in turn), on seed `plan.seed + index`, the side's kept decisions
     labelled by the teacher; in a symmetric game the player takes either seat,
-    drawn from the game's seed as in training (core/seats.py). The env runs
-    what either side's observation reads (the critic's privileged part
-    included) and what every policy in it reads."""
+    drawn from the game's seed as in training (core/seats.py). Each kept
+    decision is the network's observation through the plan's representations
+    (the critic's parts included), its label the choice that plays the
+    teacher's move. The env runs what that representation and every policy in
+    it reads."""
 
     def __init__(self, game: Game, plan: RecordingPlan, index: int):
         self.plan, self.seed = plan, plan.seed + index
@@ -31,10 +35,9 @@ class GameRecorder:
         self.player = self.teacher if plan.teacherPlays else makePolicy(game, seat, plan.player)
         opponent = makePolicy(game, seat.opponent, plan.opponents[index % len(plan.opponents)])
         self.players = {seat: self.player, seat.opponent: opponent}
-        reads = [game.observationReads(s) for s in game.sides] + [
-            p.reads for p in (self.teacher, *self.players.values())
-        ]
-        self.env = game.env(game.episodes[-1], frozenset().union(*reads), plan.rewards)
+        self.represented = RepresentedSide(plan.side, plan.representations)
+        reads = [p.reads for p in (self.teacher, *self.players.values())]
+        self.env = game.env(game.episodes[-1], self.represented.reads.union(*reads), plan.rewards)
         self.gamma = (plan.rewards or game.defaultRewards()).gamma(plan.side)
         self.keeps = np.random.default_rng([self.seed, KEEP_STREAM])
         self.labelRng = random.Random(LABEL_SEEDS + self.seed)
@@ -62,24 +65,22 @@ class GameRecorder:
         rewards: list[float] = []
         while not all(env.terminations.values()):
             mover = env.agent_selection
-            observation = self._kept() if mover == side else None
+            observed = self._kept() if mover == side else None
             action = self.players[mover].act(env, rng)
             if mover == side:
-                taken.append((observation, self._label(action) if observation is not None else action))
+                label = observed.indexOf(self._label(action)) if observed is not None else action
+                taken.append((None if observed is None else observed.observation, label))
                 rewards.append(0.0)
             env.step(action)
             if rewards:
                 rewards[-1] += env.rewards[side]
         return taken, rewards
 
-    def _kept(self) -> dict | None:
-        """The side's observation now, if this decision is kept."""
+    def _kept(self) -> Observed | None:
+        """The side's decision now as the network sees it, if this decision is kept."""
         if self.keeps.random() >= self.plan.keep:
             return None
-        observation = self.env.observe(self.seat)
-        if not isinstance(observation, dict):
-            raise TypeError(f"the observations are dicts, not {type(observation).__name__}")
-        return observation
+        return self.represented.trainingObserved(self.env, self.seat)
 
     def _label(self, action: int) -> int:
         """What the teacher does here: its own move when it plays, else its answer."""

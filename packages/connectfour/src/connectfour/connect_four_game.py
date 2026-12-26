@@ -38,12 +38,6 @@ class ConnectFourGame:
     def warmUp(self, side: Side) -> WarmUp:
         return WARM_UP
 
-    def observationReads(self, side: Side) -> frozenset[str]:
-        return frozenset()
-
-    def graph(self, side: Side) -> None:
-        return None
-
     def defaultRewards(self) -> OutcomeRewards:
         return OutcomeRewards()
 

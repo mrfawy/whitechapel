@@ -10,6 +10,7 @@ from typing import TypeVar
 
 from pettingzoo import AECEnv
 
+from thoth.core.default_reads import defaultReads
 from thoth.core.game import Game
 from thoth.core.observation_keys import EPISODE_END
 from thoth.core.reward_settings import RewardSettings
@@ -30,13 +31,13 @@ def replay(
 ) -> Iterator[TurnBasedEnv]:
     """The game's environment at each of the traced game's decisions, in order,
     before the decision's move: one env, stepped on between them. It runs
-    every optional part a side's observation reads, so any network can be
-    asked about a position, and `reads` too (what the bots to be asked read,
+    every optional part the game's own representations read, so any of its
+    own players can be asked about a position, and `reads` too (what the bots to be asked read,
     `Policy.reads`); `rewards` are the settings it was played with (None: the
     game's defaults), which only its rewards depend on. ValueError for a
     trace of another game or another version of it."""
     checkVersion(game, trace)
-    observed = frozenset[str]().union(*(game.observationReads(side) for side in game.sides), reads)
+    observed = defaultReads(game) | reads
     yield from replayIn(game.env(gameRow.episode, observed, rewards), trace, gameRow)
 
 

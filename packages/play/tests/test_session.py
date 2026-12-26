@@ -10,6 +10,7 @@ import pytest
 
 from thoth.core.policy import Policy
 from thoth.core.policy_registry import POLICIES
+from thoth.core.represented_side import RepresentedSide
 from thoth.core.testing.bounded import steps
 from thoth.core.testing.present import present
 from whitechapel.env.commands.command import Command
@@ -436,7 +437,7 @@ def position(s: Session) -> dict:
         h = hashlib.sha256()
         for side in Side:
             if side == Side.police or s.seating.jackKnown:
-                digest(s.view.observe(side), h)
+                digest(RepresentedSide(side).observed(s.view, side).observation, h)
         seen["observations"] = h.hexdigest()
     return seen
 

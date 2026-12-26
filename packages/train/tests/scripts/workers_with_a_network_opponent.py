@@ -33,9 +33,7 @@ def main(checkpoint: Path):
     game = ToyGame()
     env = ToyEnv(trail=True)
     network = NetworkSpec.of("gnn", hidden=16, layers=2)
-    actor, critic = network.build(
-        env.observation_space(ToySide.chaser), int(env.action_space(ToySide.chaser).n), game.graph(ToySide.chaser)
-    )
+    actor, critic = network.build(ToySide.chaser)
     env.reset(seed=1)
     for _ in range(3):  # the parent uses PyTorch first
         actor(batch(env.observe(ToySide.chaser)))

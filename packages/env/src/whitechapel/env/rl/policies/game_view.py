@@ -20,6 +20,8 @@ class GameView(Protocol):
         """The side to move's legal action indices."""
         ...
 
-    def observe(self, side: Side, /) -> dict:
-        """A side's observation and action mask."""
+    def isToMove(self, side: Side, /) -> bool: ...
+
+    def sideView(self, side: Side, /) -> object:
+        """What `side` may know of the game now (env/rl/views/): what a trained player reads."""
         ...

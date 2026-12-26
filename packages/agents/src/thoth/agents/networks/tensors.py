@@ -4,7 +4,7 @@ import numpy as np
 import torch
 
 from thoth.core.graph_spec import GraphSpec
-from thoth.core.observation_keys import OBSERVATION, PRIVILEGED
+from thoth.core.observation_keys import CRITIC, OBSERVATION, PRIVILEGED
 
 MASKED = -1e9  # logit for illegal actions: probability ~0, no NaN in the entropy
 
@@ -24,6 +24,17 @@ def batch(obs):
     if isinstance(obs, dict):
         return {k: batch(v) for k, v in obs.items()}
     return np.asarray(obs)[None]
+
+
+def criticObservation(obs):
+    """What a critic reads, as one observation: every part of the actor's, and
+    the critic's own (CRITIC, in training), without copying any
+    (core/represented_side.py)."""
+    if CRITIC not in obs:
+        return obs
+    actor, own = obs[OBSERVATION], obs[CRITIC]
+    parts = dict(actor.items()) | dict(own.items())  # items, not iteration: a Batch iterates its rows
+    return {OBSERVATION: parts}
 
 
 def flatKeys(observationSpace, graph: GraphSpec | None) -> tuple[str, ...]:

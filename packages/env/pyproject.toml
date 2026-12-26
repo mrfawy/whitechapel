@@ -22,6 +22,12 @@ whitechapel = "whitechapel.env.rl.whitechapel_game"
 [project.entry-points."thoth.policies"]
 whitechapel = "whitechapel.env.rl.policies"
 
+[project.entry-points."thoth.actor_representations"]
+whitechapel = "whitechapel.env.rl.representations"
+
+[project.entry-points."thoth.critic_representations"]
+whitechapel = "whitechapel.env.rl.representations"
+
 [project.entry-points."whitechapel.shapers"]
 whitechapel = "whitechapel.env.rl.shaping"
 

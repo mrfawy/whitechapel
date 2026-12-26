@@ -9,6 +9,7 @@ import random
 
 import pytest
 
+from thoth.core.default_reads import defaultReads
 from thoth.core.policy_registry import POLICIES
 from thoth.core.testing.bounded import steps
 from thoth.core.testing.present import present
@@ -30,7 +31,7 @@ PLAYED = [(*game, episode) for game in GAMES + MORE for episode in (Episode.game
 
 def traced(seed: int, jack: str, police: str, episode: Episode) -> tuple[Trace, list[Command]]:
     """A game the bots play through a recorder around the game's env: its trace, and the commands the env applied."""
-    reads = frozenset().union(*(GAME.observationReads(side) for side in GAME.sides))
+    reads = defaultReads(GAME)
     env = GAME.env(episode.value, reads)
     recording = Recorder(env, GAME, episode.value, lambda: {"jack": jack, "police": police})
     players = {Side.jack: POLICIES.make(Side.jack, jack), Side.police: POLICIES.make(Side.police, police)}

@@ -1,7 +1,6 @@
 import numpy as np
 
 from thoth.agents.policy_change import policyChange
-from thoth.core.observation_keys import ACTION_MASK
 from thoth.probes.learner import Learner
 from thoth.probes.moved_result import MovedResult
 from thoth.probes.trained_player import trainedPlayer
@@ -36,9 +35,8 @@ class Moved(Probe):
         for row in context.trace.games:
             seat = learner.seatIn(row)  # the learner's side, or either seat of a symmetric game
             end, start = (trainedPlayer(context, seat, spec, probe=self.name) for spec in (learner.spec, startSpec))
-            for position in positions(context, row, side=seat):
-                mask = position.env.observe(seat)[ACTION_MASK]
-                changes.append(policyChange(end, start, position.env, mask))
+            for position in positions(context, row, side=seat, reads=end.reads | start.reads):
+                changes.append(policyChange(end, start, position.env))
         changed, kl, entropy = np.mean(np.array(changes), axis=0) if changes else (0.0, 0.0, 0.0)
         return MovedResult(
             **self.resultFields(context),

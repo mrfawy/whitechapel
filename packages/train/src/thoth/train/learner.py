@@ -43,17 +43,17 @@ class Learner:
         """The learner of `network`'s shape (from `start`'s weights, if any), on the
         training device, its collector on the run's training envs (`makeEnv`'s);
         those and the probe that sized it close with `resources`."""
-        game, config, side = request.game, request.config, request.config.side
+        config, side = request.config, request.config.side
         probe = makeEnv()
         resources.callback(probe.close)
-        actor, critic = network.build(probe.observation_space, int(probe.action_space.n), game.graph(side))
+        actor, critic = network.build(side)
         if start is not None:
             start.loadInto(actor, critic)
             log.info(f"starting from {config.start} ({start.meta.get('run', '?')})")
         device = trainingDevice()
         actor, critic = actor.to(device), critic.to(device)
         log.info(f"the learner trains on {device}")
-        gamma = (config.rewards or game.defaultRewards()).gamma(side)
+        gamma = (config.rewards or request.game.defaultRewards()).gamma(side)
         algorithm = ppo(actor, critic, probe, config, gamma)
         trainingEnvs = vectorEnv(makeEnv, config.envs)
         resources.callback(trainingEnvs.close)

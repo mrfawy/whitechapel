@@ -175,7 +175,7 @@ def test_without_police_belief_nothing_may_read_it():
     env = WhitechapelEnv(belief=None)
     env.reset(seed=1)
     with pytest.raises(RuntimeError, match="doesn't track the police belief"):
-        env.encoding.observe(Side.police, env.game)
+        env.observe(Side.police)
 
 
 def test_jack_sees_the_distance_to_his_hideout():

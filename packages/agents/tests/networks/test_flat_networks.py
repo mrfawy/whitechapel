@@ -15,9 +15,10 @@ from thoth.agents.networks import (
     flatten,
     inputSize,
 )
-from toychase.toy import GAME
+from thoth.core.represented_side import RepresentedSide
 from toychase.toy_board import NODES
 from toychase.toy_env import TRAIL, ToyEnv
+from toychase.toy_graph import actorGraph
 from toychase.toy_side import ToySide
 
 
@@ -69,10 +70,10 @@ def test_without_a_graph_the_flat_networks_read_every_part_but_the_privileged_on
     space = ToyEnv().observation_space(ToySide.chaser)
     assert flatKeys(space, None) == ("cells", "globals")
     # a graph orders the parts: its node tables, then its globals
-    assert flatKeys(space, GAME.graph(ToySide.chaser)) == ("cells", "globals")
-    actor, critic = NetworkSpec.of("mlp", hidden=8).build(space, NODES, None)  # no graph needed
+    assert flatKeys(space, actorGraph()) == ("cells", "globals")
+    actor, critic = NetworkSpec.of("mlp", hidden=8).build(ToySide.chaser)
     obs = batch(observeTurn(ToyEnv(trail=True), ToySide.chaser, seed=4))
     logits, _ = actor(obs)
     assert logits.shape == (1, NODES) and critic(obs).shape == (1, 1)
     assert np.all(logits.detach().numpy()[obs["action_mask"] == 0] < -1e8)
-    assert TRAIL in GAME.observationReads(ToySide.chaser)  # the chaser's observation needs the trail on
+    assert TRAIL in RepresentedSide(ToySide.chaser).reads  # the chaser's observation needs the trail on

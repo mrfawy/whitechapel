@@ -5,8 +5,8 @@ import numpy as np
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.components.track.move_track import MOST_MOVES
 from whitechapel.env.components.track.nights import LAST_NIGHT, MOST_ALLEY_MOVES, MOST_COACH_MOVES, NIGHTS
-from whitechapel.env.engine import Engine
 from whitechapel.env.rl.observations.board_features import BoardFeatures
+from whitechapel.env.rl.views.public_view import PublicView
 
 
 @dataclass(frozen=True, eq=False)
@@ -24,15 +24,15 @@ class CommonFeatures:
     public: list[np.ndarray]
 
     @classmethod
-    def of(cls, game: Engine, board: BoardFeatures) -> "CommonFeatures":
-        trackingFacade, record = game.trackingFacade, game.trackingFacade.publicRecord
+    def of(cls, view: PublicView, board: BoardFeatures) -> "CommonFeatures":
+        record = view.record()
         officers = np.zeros((board.crossingCount, len(OFFICERS)), np.float32)
-        for officer, loc in trackingFacade.policePositions().items():
+        for officer, loc in view.officers().items():
             officers[loc.idx, OFFICERS.index(officer)] = 1
-        tokens = trackingFacade.tokens()
+        tokens = view.tokens()
         resources = np.array(
             [
-                trackingFacade.movesLeft() / MOST_MOVES,
+                view.movesLeft() / MOST_MOVES,
                 min(tokens.coach, MOST_COACH_MOVES) / MOST_COACH_MOVES,
                 min(tokens.alley, MOST_ALLEY_MOVES) / MOST_ALLEY_MOVES,
             ],
@@ -45,5 +45,5 @@ class CommonFeatures:
             board.spots(record.emptyTonight),
             board.spots(record.failedArrestsTonight),
         ]
-        night = np.eye(len(NIGHTS), dtype=np.float32)[min(trackingFacade.night(), LAST_NIGHT)]
+        night = np.eye(len(NIGHTS), dtype=np.float32)[min(view.night(), LAST_NIGHT)]
         return cls(officers, night, resources, public)

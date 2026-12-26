@@ -11,9 +11,10 @@ JACK_MOVE_KINDS) and declare / stay silent from the pooled nodes; the police's
 1 per crossing (move) and 2 per spot (search, arrest), the encoding's order.
 The police critic also reads the privileged truth (Jack's spot and hideout)
 as extra spot features, and the police's network may learn, in training, where
-Jack is (an auxiliary target): per spot, from the
-truth `jack_location`, correcting the belief."""
+Jack is (an auxiliary target): per spot, from the truth `jack_location`,
+correcting the belief (env/rl/representations/police_critic.py)."""
 
+from dataclasses import replace
 from functools import cache
 
 import numpy as np
@@ -25,7 +26,7 @@ from thoth.core.node_type import NodeType
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.rl.actions.jack_actions import JACK_DECISIONS, JACK_MOVE_KINDS
 from whitechapel.env.rl.actions.police_actions import POLICE_SPOT_ACTIONS
-from whitechapel.env.rl.observations.police_observation import POLICE_SPOT_FEATURES, PRIVILEGED_FIELDS
+from whitechapel.env.rl.observations.police_observation import POLICE_SPOT_FEATURES
 from whitechapel.env.rl.side import Side
 
 # the names are in trained weights (spotIn, crossingHead, ...): never renamed
@@ -35,18 +36,29 @@ HEADS = {
     Side.police: (GraphHead("crossing", 1), GraphHead("spot", len(POLICE_SPOT_ACTIONS))),
 }
 GLOBAL_ACTIONS = {Side.jack: len(JACK_DECISIONS), Side.police: 0}  # Jack declares or stays silent
-# what each side's network may learn to predict: the police, Jack's spot, on top of their belief
+# the police critic's hidden truth, one value per spot (in trained weights: never reordered)
+PRIVILEGED_FIELDS = (
+    "jack_location",
+    "hideout",
+    "jack_distance",
+    "hideout_distance",  # path length to Jack's spot / his hideout, / longest path
+)
+# what the police's network may learn to predict in training: Jack's spot, on top of their belief
 # (the name is in trained weights: never renamed); Jack sees everything he could predict
 JACK_SPOT = AuxiliaryTarget("jack_spot", "jack_location", "spot", POLICE_SPOT_FEATURES.index("location_belief"))
-AUXILIARY = {Side.jack: (), Side.police: (JACK_SPOT,)}
 
 
 @cache
-def graphSpec(side: Side) -> GraphSpec:
-    """The side's graph; the same object every time (the networks cache by it)."""
-    return GraphSpec(
-        NODE_TYPES, links(), HEADS[side], GLOBAL_ACTIONS[side], tuple(PRIVILEGED_FIELDS), auxiliary=AUXILIARY[side]
-    )
+def actorGraph(side: Side) -> GraphSpec:
+    """The side's own graph; the same object every time (the networks cache by it)."""
+    return GraphSpec(NODE_TYPES, links(), HEADS[side], GLOBAL_ACTIONS[side])
+
+
+@cache
+def policeCriticGraph() -> GraphSpec:
+    """The police critic's graph: theirs, with the hidden truth as extra spot
+    features, and Jack's spot as a target their network may learn."""
+    return replace(actorGraph(Side.police), privileged=PRIVILEGED_FIELDS, auxiliary=(JACK_SPOT,))
 
 
 @cache

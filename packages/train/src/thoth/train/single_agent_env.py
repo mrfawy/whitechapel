@@ -16,6 +16,8 @@ from gymnasium import spaces
 
 from thoth.core.game import Game
 from thoth.core.observation_keys import EPISODE_END
+from thoth.core.observed import Observed
+from thoth.core.represented_side import RepresentedSide
 from thoth.core.seats import learnerSeat, seatsOf
 from thoth.core.side import Side
 from thoth.train.env_settings import EnvSettings
@@ -23,8 +25,11 @@ from thoth.train.policy_mix import PolicyMix
 
 
 class SingleAgentEnv(gymnasium.Env):
-    """The game's env runs what the learner's observation and the opponents read
-    (`Game.observationReads`, `Policy.reads`), and no more.
+    """The learner sees the game through its representations (the settings',
+    core/represented_side.py): its observations are its actor's and its
+    critic's, and its actions its own choices, each played as the game's action
+    it names. The game's env runs what the learner's representation and the
+    opponents read (`Policy.reads`), and no more.
 
     opponents: one mix for each seat the learner takes (`seatsOf`: its side,
     or both seats of a symmetric game), each playing the seat across from it.
@@ -50,13 +55,12 @@ class SingleAgentEnv(gymnasium.Env):
         if len(opponents) != len(self.opponents):
             raise ValueError(f"{len(opponents)} opponent mixes for {len(self.opponents)} seats: one mix a seat")
         self.fixedSeed = settings.fixedSeed
-        observed = (game.observationReads(seat) | mix.reads for seat, mix in self.opponents.items())
-        self.env = game.env(settings.episode, frozenset[str]().union(*observed), settings.rewards)
-        observations, actions = self.env.observation_space(side), self.env.action_space(side)
-        if not isinstance(observations, spaces.Dict) or not isinstance(actions, spaces.Discrete):
-            raise ValueError(f"{game.name}'s learners need dict observations and discrete actions")
-        self.observation_space: spaces.Dict = observations
-        self.action_space: spaces.Discrete = actions
+        self.represented = RepresentedSide(side, settings.representations)
+        read = (mix.reads for mix in self.opponents.values())
+        self.env = game.env(settings.episode, self.represented.reads.union(*read), settings.rewards)
+        self.observation_space: spaces.Dict = self.represented.trainingSpace
+        self.action_space: spaces.Discrete = spaces.Discrete(self.represented.actionCount)
+        self.observed: Observed | None = None  # the learner's decision now: its observation and choices
         self.rng = random.Random()
 
     def reset(self, *, seed: int | None = None, options: dict | None = None):
@@ -98,7 +102,9 @@ class SingleAgentEnv(gymnasium.Env):
         return {"won": float(won)}
 
     def step(self, action):
-        self.env.step(int(action))
+        if self.observed is None:
+            raise RuntimeError("no game yet: reset the env first")
+        self.env.step(self.observed.gameAction(int(action)))
         self._opponentPlays()
         reward = self.env.rewardSinceLastTurn(self.seat)
         done = self.env.terminations[self.seat]
@@ -106,10 +112,9 @@ class SingleAgentEnv(gymnasium.Env):
         return self._observation(), reward, done, False, info
 
     def _observation(self) -> dict:
-        observation = self.env.observe(self.seat)
-        if not isinstance(observation, dict):
-            raise TypeError(f"{self.game.name}'s observations are dicts, not {type(observation).__name__}")
-        return observation
+        """The learner's observation now, its choices kept for its next step."""
+        self.observed = self.represented.trainingObserved(self.env, self.seat)
+        return self.observed.observation
 
     def close(self):
         self.env.close()

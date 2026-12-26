@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from thoth.core.default_reads import defaultReads
 from thoth.core.policy_registry import POLICIES
 from thoth.core.testing.bounded import steps
 from thoth.telemetry.recorder import Recorder
@@ -35,7 +36,7 @@ def position(env: Any) -> tuple[str, str]:
 
 def traced(seed: int, jack: str, police: str) -> tuple[Trace, list[tuple[str, str]], list[int]]:
     """A golden game played through a recorder, as the golden replay plays it: its trace, its positions, its moves."""
-    reads = frozenset().union(*(GAME.observationReads(side) for side in GAME.sides))
+    reads = defaultReads(GAME)
     recording = Recorder(GAME.env(EPISODE, reads), GAME, EPISODE, lambda: {"jack": jack, "police": police})
     players = {Side.jack: POLICIES.make(Side.jack, jack), Side.police: POLICIES.make(Side.police, police)}
     recording.reset(seed=seed)

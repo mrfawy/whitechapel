@@ -10,7 +10,7 @@ from thoth.agents.networks import batch
 from thoth.agents.networks.auxiliary_learner import AuxiliaryLearner
 from thoth.core.game import Game
 from thoth.core.metrics import WIN, rateKey
-from thoth.core.observation_keys import ACTION_MASK
+from thoth.core.represented_side import RepresentedSide
 from thoth.core.seats import playsAs
 from thoth.core.side import Side
 
@@ -20,9 +20,11 @@ SAMPLING_SEED_BITS = 64  # the seed of a game's sampling, drawn from the game's 
 class TrainedPolicy:
     """A trained network (a checkpoint, agents/checkpoint.py) as a policy
     (core.policy.Policy). It plays from its side's observation, as in
-    training: in any environment of its game whose `observe(side)` gives the
-    observation and action mask. In a symmetric game it plays either seat,
-    whichever seat it was trained from (core/seats.py).
+    training: through the representations its checkpoint names
+    (core/represented_side.py), in any game of its kind that gives each side's
+    view (core/viewed_game.py: the game's environment, a play session). In a
+    symmetric game it plays either seat, whichever seat it was trained from
+    (core/seats.py).
 
     greedy: always the most likely action; otherwise sample, as in training.
     Sampling uses its own generator, seeded at each game's start from that
@@ -40,7 +42,8 @@ class TrainedPolicy:
             raise ValueError(f"{path} plays {checkpoint.side}, not {side.value}")
         self.side = side
         self.actor, self.meta = checkpoint.player(game), checkpoint.meta
-        self.reads = game.observationReads(side)  # what its observation needs the env to run
+        self.represented = RepresentedSide(game.side(checkpoint.side), checkpoint.network.representations)
+        self.reads = self.represented.reads  # what its representation needs the env to run
         self.greedy = greedy
         self.rng = np.random.default_rng(0)  # picklable, unlike a torch generator; each game seeds it (startEpisode)
 
@@ -60,17 +63,18 @@ class TrainedPolicy:
         """The game's sampling seeded from the game's own stream: one draw of it."""
         self.rng = np.random.default_rng(rng.getrandbits(SAMPLING_SEED_BITS))
 
-    def probabilities(self, env: Any) -> np.ndarray:
-        """The network's probability for every action (illegal ones ~0)."""
-        return self._probabilities(env.observe(self.side))
+    def probabilities(self, env: Any) -> dict[int, float]:
+        """The network's probability of each legal game action, by the action."""
+        observed = self.represented.observed(env, self.side)
+        probs = self._probabilities(observed.observation)
+        return {observed.gameAction(choice): float(probs[choice]) for choice in observed.choices}
 
     def topActions(self, env: Any, k: int, rng: random.Random) -> list[tuple[int, float | None]]:
-        """The `k` legal actions the network finds likeliest, with their probabilities."""
-        observation = env.observe(self.side)
-        probs = self._probabilities(observation)
-        legal = np.flatnonzero(observation[ACTION_MASK])
-        best = sorted(legal, key=lambda action: -probs[action])[:k]
-        return [(int(action), float(probs[action])) for action in best]
+        """The `k` legal game actions the network finds likeliest, with their probabilities."""
+        observed = self.represented.observed(env, self.side)
+        probs = self._probabilities(observed.observation)
+        best = sorted(observed.choices, key=lambda choice: -probs[choice])[:k]
+        return [(observed.gameAction(choice), float(probs[choice])) for choice in best]
 
     def auxiliary(self, env: Any) -> dict[str, np.ndarray]:
         """What its auxiliary heads predict at the position, a distribution over
@@ -78,14 +82,14 @@ class TrainedPolicy:
         if not isinstance(self.actor, AuxiliaryLearner):
             return {}
         with torch.no_grad():
-            predicted = self.actor.auxiliaryPredictions(batch(env.observe(self.side)))
+            predicted = self.actor.auxiliaryPredictions(batch(self.represented.observed(env, self.side).observation))
         return {name: probabilities[0].double().numpy() for name, probabilities in predicted.items()}
 
     def act(self, env: Any, rng: random.Random) -> int:
-        probs = self.probabilities(env)
-        if self.greedy:
-            return int(probs.argmax())
-        return int(self.rng.choice(len(probs), p=probs))
+        observed = self.represented.observed(env, self.side)
+        probs = self._probabilities(observed.observation)
+        choice = int(probs.argmax()) if self.greedy else int(self.rng.choice(len(probs), p=probs))
+        return observed.gameAction(choice)
 
     def _probabilities(self, observation: dict) -> np.ndarray:
         with torch.no_grad():

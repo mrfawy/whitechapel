@@ -7,6 +7,8 @@ PettingZoo's; this package adapts them and adds bots and a viewer.
 
     connect_four_side.py   ConnectFourSide: red, yellow
     connect_four_env.py    ConnectFourEnv: PettingZoo's env as a TurnBasedEnv
+    connect_four_view.py   ConnectFourView: what a seat knows, the whole board
+    connect_four_representation.py   its own representation, PettingZoo's observation (registered as "default")
     connect_four_game.py   ConnectFourGame: the game as the trainer sees it
     random_bot.py          random: any column
     greedy_bot.py          greedy: wins at once if it can, else blocks the other's win, else any column

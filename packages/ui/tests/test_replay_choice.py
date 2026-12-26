@@ -8,6 +8,7 @@ from pathlib import Path
 import pygame
 import pytest
 
+from thoth.core.default_reads import defaultReads
 from thoth.core.policy_registry import POLICIES
 from thoth.core.testing.bounded import steps
 from thoth.core.testing.present import present
@@ -32,7 +33,7 @@ NIGHT = "night"  # the episodes of the test's games: first nights, short to play
 
 def traced(base: Path) -> Trace:
     """Two first nights the bots play through a recorder around the game's env, written at `base`."""
-    reads = frozenset().union(*(GAME.observationReads(side) for side in GAME.sides))
+    reads = defaultReads(GAME)
     recording = Recorder(GAME.env(NIGHT, reads), GAME, NIGHT, lambda: PLAYERS)
     recording.trace.name = base.name
     env = recording.recorded

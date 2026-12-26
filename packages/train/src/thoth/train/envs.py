@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 import torch
 from tianshou.env import SubprocVectorEnv
 
+from thoth.agents.networks import NetworkSpec
 from thoth.core.game import Game
 from thoth.core.seats import seatsOf
 from thoth.core.side import Side
@@ -18,14 +19,16 @@ from thoth.train.train_config import TrainConfig
 EnvFactory = Callable[[], SingleAgentEnv]
 
 
-def trainingEnvs(game: Game, config: TrainConfig, episode: str) -> EnvFactory:
-    """The run's training env: its learner against its training opponents,
-    made from their specs, a mix drawn from by weight once a game, each game
-    one `episode`; in a symmetric game the learner takes either seat, and the
-    mix the other (a mix made for each)."""
+def trainingEnvs(game: Game, config: TrainConfig, episode: str, network: NetworkSpec) -> EnvFactory:
+    """The run's training env: its learner (of `network`, through its
+    representations) against its training opponents, made from their specs, a
+    mix drawn from by weight once a game, each game one `episode`; in a
+    symmetric game the learner takes either seat, and the mix the other (a mix
+    made for each)."""
     side = config.side
     opponents = [PolicyMix.of(game, seat.opponent, config.trainingOpponents) for seat in seatsOf(game, side)]
-    return envFactory(game, side, opponents, EnvSettings(episode, config.fixedSeed, config.rewards))
+    settings = EnvSettings(episode, config.fixedSeed, config.rewards, network.representations)
+    return envFactory(game, side, opponents, settings)
 
 
 def envFactory(game: Game, side: Side, opponents: Sequence[PolicyMix], settings: EnvSettings) -> EnvFactory:

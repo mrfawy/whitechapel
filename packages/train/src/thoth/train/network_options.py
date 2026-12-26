@@ -1,10 +1,13 @@
 """A player's networks as options: its actor's kind and shape, and its critic's,
 each under the role's prefix (--actor-net, --actor-hidden, --critic-layers; the
 league's --jack-actor-net, a table [jack.actor] in its file). The options are
-`net`, the kind (agents/networks/network_registry.py), and the shape fields of
-every registered kind; a kind takes the ones its shape has. An option left out
-takes the kind's default, and a critic's takes its actor's value, so the critic
-has the actor's shape unless its options say otherwise."""
+`net`, the kind (agents/networks/network_registry.py), the shape fields of
+every registered kind (a kind takes the ones its shape has), and
+`representation`, what the network reads (core/representation_registry.py).
+A shape option left out takes the kind's default, and a critic's takes its
+actor's value, so the critic has the actor's shape unless its options say
+otherwise; a representation left out is the game's own, the actor's and the
+critic's each their own kind of representation."""
 
 import argparse
 from dataclasses import fields, make_dataclass
@@ -15,9 +18,11 @@ from thoth.agents.networks import DEFAULT_KIND, NETWORKS, NetworkSpec
 from thoth.agents.networks.network_spec import AUXILIARY
 from thoth.core.config_options import addOptions, optionFields, optionsOf
 from thoth.core.option import HELP, option
+from thoth.core.representation_names import DEFAULT_REPRESENTATION, RepresentationNames
 
 ROLES = ("actor", "critic")
 NET = "net"  # the option naming the kind
+REPRESENTATION = "representation"  # the option naming what the network reads
 
 
 @cache
@@ -33,6 +38,10 @@ def networkOptions() -> type:
         hints = get_type_hints(shape)
         for f in optionFields(shape):
             options.setdefault(f.name, (hints[f.name] | None, option(default=None, helpText=f.metadata[HELP])))
+    options[REPRESENTATION] = (
+        str | None,
+        option(default=None, helpText="what {whose} {role} reads: one the game registers (left out: its own)"),
+    )
     return make_dataclass("NetworkOptions", [(name, *typed) for name, typed in options.items()], frozen=True)
 
 
@@ -44,9 +53,12 @@ def networkSpec(actor: dict[str, Any], critic: dict[str, Any]) -> NetworkSpec:
     own = {
         name: actor[name] if value is None and name in shared else value
         for name, value in critic.items()
-        if name != NET
+        if name not in {NET, REPRESENTATION}
     }
-    return _spec(actor, critic=_spec({NET: criticKind, **own}))
+    names = RepresentationNames(
+        actor.get(REPRESENTATION) or DEFAULT_REPRESENTATION, critic.get(REPRESENTATION) or DEFAULT_REPRESENTATION
+    )
+    return _spec(actor, critic=_spec({NET: criticKind, **own}), representations=names)
 
 
 def addNetworkOptions(parser: argparse.ArgumentParser, whose: str, prefix: str = "") -> None:
@@ -73,7 +85,11 @@ def rolePrefix(prefix: str, role: str) -> str:
     return f"{prefix}-{role}" if prefix else role
 
 
-def _spec(options: dict[str, Any], critic: NetworkSpec | None = None) -> NetworkSpec:
+def _spec(
+    options: dict[str, Any],
+    critic: NetworkSpec | None = None,
+    representations: RepresentationNames = RepresentationNames(),
+) -> NetworkSpec:
     """One network's spec from its options: the values given, the rest its kind's defaults."""
-    values = {name: value for name, value in options.items() if name != NET and value is not None}
-    return NetworkSpec.of(options[NET] or DEFAULT_KIND, critic, **values)
+    values = {name: value for name, value in options.items() if name not in {NET, REPRESENTATION} and value is not None}
+    return NetworkSpec.of(options[NET] or DEFAULT_KIND, critic, representations, **values)

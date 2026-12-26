@@ -10,15 +10,22 @@ import torch
 from thoth.agents.networks import MaskedActor, batch, flatKeys, inputSize
 from thoth.agents.networks.gnn import GraphActor
 from thoth.agents.networks.gnn.graph_shape import GraphShape
+from thoth.core.graph_spec import GraphSpec
+from thoth.core.represented_side import RepresentedSide
+from thoth.core.testing.present import present
 from whitechapel.env.rl.actions.jack_actions import JACK_MOVE_KINDS
 from whitechapel.env.rl.env import WhitechapelEnv
-from whitechapel.env.rl.graph import graphSpec
 from whitechapel.env.rl.side import Side
+
+
+def graphOf(side: Side) -> GraphSpec:
+    """The side's actor graph, as its networks get it."""
+    return present(RepresentedSide(side).actorGraph())
 
 
 def actorOf(env, side, **shape) -> GraphActor:
     """A mean-aggregating actor of this shape (GraphShape's fields) for `side`."""
-    return GraphActor(env.observation_space(side), graphSpec(side), int(env.action_space(side).n), GraphShape(**shape))
+    return GraphActor(env.observation_space(side), graphOf(side), int(env.action_space(side).n), GraphShape(**shape))
 
 
 @pytest.fixture(scope="module")
@@ -66,9 +73,9 @@ def test_the_parts_keep_the_names_trained_weights_carry(env):
 def test_the_flat_networks_read_the_spots_the_crossings_then_the_globals(env, side):
     # the order of the flat networks' input vector, as their trained weights have it
     space = env.observation_space(side)
-    assert flatKeys(space, graphSpec(side)) == ("spots", "crossings", "globals")
+    assert flatKeys(space, graphOf(side)) == ("spots", "crossings", "globals")
     o = space["observation"]
-    assert inputSize(space, flatKeys(space, graphSpec(side))) == o["spots"].shape[0] * o["spots"].shape[1] + (
+    assert inputSize(space, flatKeys(space, graphOf(side))) == o["spots"].shape[0] * o["spots"].shape[1] + (
         o["crossings"].shape[0] * o["crossings"].shape[1] + o["globals"].shape[0]
     )
 
@@ -78,7 +85,7 @@ def test_the_critics_distance_fields_never_reach_the_actor():
     env.reset(seed=9)
     obs = batch(env.observe(Side.police))
     space = env.observation_space(Side.police)
-    actor = MaskedActor(space, int(env.action_space(Side.police).n), keys=flatKeys(space, graphSpec(Side.police)))
+    actor = MaskedActor(space, int(env.action_space(Side.police).n), keys=flatKeys(space, graphOf(Side.police)))
     before, _ = actor(obs)
     for field in ("jack_distance", "hideout_distance"):
         obs["observation"]["privileged"][field][:] = 1 - obs["observation"]["privileged"][field]

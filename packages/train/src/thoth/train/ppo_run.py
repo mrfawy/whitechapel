@@ -48,7 +48,8 @@ def run(request: TrainRequest) -> TrainResult:
     network = start.network if start is not None else config.network or NetworkSpec()
     torch.manual_seed(config.seed)
     with ExitStack() as resources:
-        learner = Learner.build(resources, trainingEnvs(request.game, config, episode), request, network, start)
+        makeEnv = trainingEnvs(request.game, config, episode, network)
+        learner = Learner.build(resources, makeEnv, request, network, start)
         outputs = RunOutputs.open(resources, request, network, runName(config, network, episode))
         evaluator = RunEvaluator.open(outputs, episode)
         stopped = _train(learner, evaluator, outputs)

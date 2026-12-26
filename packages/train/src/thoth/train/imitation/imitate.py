@@ -160,7 +160,9 @@ def _trainRound(student: Student, training: Demonstrations, holdout: Demonstrati
 def _plan(task: ImitationTask, player: str, seed: int) -> RecordingPlan:
     """The stage's recording with `player` playing the side, labelled by its teacher."""
     stage = task.stage
-    return RecordingPlan(task.side, stage.teacher, player, stage.opponents, stage.keep, seed, task.rewards)
+    return RecordingPlan(
+        task.side, stage.teacher, player, stage.opponents, stage.keep, seed, task.rewards, task.network.representations
+    )
 
 
 def _meta(stage: str, decisions: int, epochs: list[int]) -> dict[str, Any]:

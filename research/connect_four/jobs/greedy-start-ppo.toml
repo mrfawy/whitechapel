@@ -1,0 +1,17 @@
+# PPO from the greedy copy (imitate-greedy), against random and greedy: does a warm start from
+# one-move tactics turn the budget into stronger play than a run from a new network?
+game = "connect_four"
+side = "red"
+objective = "ppo"
+training-opponents = ["random:1", "greedy:1"]
+eval-opponents = ["random", "greedy"]
+envs = 2
+seed = 1
+run-label = "greedy-start-ppo"
+
+[red]
+start = "training/research/connect_four/runs/imitate-greedy/last.pt"
+
+[red.ppo]
+collect-steps = 1_024
+buffer = 2_048

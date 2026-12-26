@@ -1,4 +1,4 @@
 # Letters from Whitechapel's study: the constraints of its league jobs, written by a person; the
-# crew is told what they hold and never changes them. Every key is a league config's
+# research agent is told what they hold and never changes them. Every key is a league config's
 # (packages/train/config/league.toml), and it always wins: the runner lays these over every league
 # job's config as the job starts. Empty: a league job runs as written.

@@ -24,7 +24,7 @@ A representation may model anything the side could know under the rules, and not
 - **What runs when a trained player plays** (in evaluations, as a league opponent, on the board) is its actor's representation. It reads only **the side's view**: the game as that side may know it, written by the game and citing the rulebook. The police's view has the officers, the public record (clues, searches, murders, the move track) and the belief built from it; it has no way to ask where Jack is. A representation that wants Jack's spot can't express it.
 - **What runs only in training** reads the whole engine: the critic's representation (the critic's view is the engine itself), the auxiliary heads' targets, and the shapers (as today). A critic that knows more trains a better actor and is discarded with training, so a deployed player never depends on it.
 
-The views are the one place a leak could come from; they are small, the game's own, written by a person and never by the crew.
+The views are the one place a leak could come from; they are small, the game's own, written by a person and never by the research agent.
 
 ## The pieces
 
@@ -53,7 +53,7 @@ class GraphCriticRepresentation(CriticRepresentation, Protocol):
     ) -> GraphSpec: ...  # the actor's, extended, or its own; with the auxiliary targets
 ```
 
-- **A view** is the game's, per side (`env.sideView(side)`, and a play session's): what the side may know, including the whole public record of the game so far. It makes plain what a representation can reach, so a crew is told to use views alone and never leak what the side can't know.
+- **A view** is the game's, per side (`env.sideView(side)`, and a play session's): what the side may know, including the whole public record of the game so far. It makes plain what a representation can reach, so the research agent is told to use views alone and never leak what the side can't know.
 - **An actor's representation is a function of the view:** the same view gives the same observation. A history or a belief of its own is computed from the view's record (any caching is the representation's own), so a player that joins a game already under way, as on the board, sees what it would have seen from the start.
 - **It gives the network's observation and numbers the side's choices:** `actions` maps its own indices onto the game's legal actions, and the mask follows from it. A derived feature (threats on a Connect Four board, a belief of its own) is computed here.
 - **A graph representation also gives its graph.** Graph network families take only these; a graph network over a flat representation is refused when its networks are built, before the run trains.

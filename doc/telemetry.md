@@ -1,6 +1,6 @@
 # Telemetry: game traces and probes
 
-The design for what played games leave behind, and how measurements are built on it. It is the ground the research loop (PR #71) will stand on: its crew writes new probes over the same traces instead of new ways of playing games. How the framework is put together is in [Architecture](architecture.md).
+The design for what played games leave behind, and how measurements are built on it. It is the ground the research loop stands on: its research agent writes new probes over the same traces instead of new ways of playing games. How the framework is put together is in [Architecture](architecture.md).
 
 ## Why
 

@@ -194,9 +194,9 @@ Shaping only moves reward earlier: a night's shaping adds up to zero (`core/turn
 A game is a plug-in: its own package under `packages/<name>/`, in a namespace of its own (never `thoth`), that depends on `thoth-core` (and `thoth-telemetry` for probes of its own) and registers into the framework's entry-point groups, `thoth.games`, `thoth.policies` and `thoth.probes`. The framework never imports it: a run finds it by the name it registers. The toy chase (`packages/toy/`, distribution `toy-chase`, the package `toychase` in `src/toychase/`) is the worked example: one small package that implements `Game` in full.
 
 1. **Its sides:** a `str` enum with an `opponent` property (`toy_side.py`).
-2. **Its environment:** a `TurnBasedEnv` subclass (`toy_env.py`) that writes only the rules: `newGame` (the game set up from its seed alone, so it replays from it), `sideToMove`, `legalActions`, `apply`, `ended`, `observation`, `mask`, and optionally `potential`, `eventRewards` and `shapingRestarts`. `ended` returns an `EpisodeEnd` whose `winner` is None for a draw, if the game has draws: no side gets an outcome reward, and every win rate counts it as half a win.
+2. **Its environment:** a `TurnBasedEnv` subclass (`toy_env.py`) that writes only the rules: `newGame` (the game set up from its seed alone, so it replays from it), `sideToMove`, `legalActions`, `apply`, `ended`, `sideView` (what a side may know now: `runner_view.py`, `chaser_view.py`), and optionally `potential`, `eventRewards` and `shapingRestarts`. `ended` returns an `EpisodeEnd` whose `winner` is None for a draw, if the game has draws: no side gets an outcome reward, and every win rate counts it as half a win.
 3. **Its rewards:** a `RewardSettings` (`toy_rewards.py`) and the option tables a run config may set (`toy_shared_reward_options.py`, `toy_side_reward_options.py`). A game rewarded by its outcome alone takes core's `OutcomeRewards` (`core/outcome_rewards.py`) as it is.
-4. **For graph networks:** each side's `GraphSpec` (`toy_graph.py`). Without one (`graph` returns None), the sides get flat networks.
+4. **Its representations:** each side's own, registered as `default`: an actor's representation (`runner_representation.py`, `chaser_representation.py`: the observation and the choices, from the side's view; for graph networks its `GraphSpec` too, `toy_graph.py`) and a critic's (`chaser_critic.py` adds the hidden home; `ActorObservationCritic`, `core/actor_observation_critic.py`, reads the actor's observation alone), all imported by one module (`representations.py`). A representation without a graph gets flat networks. A symmetric game registers its representations for both seats ([representations](representation.md)).
 5. **The game:** a class with `@GAMES.register`, a `name` and a `version` (1, raised whenever a change makes the same seed and moves play another game) (`toy_game.py`) that answers the rest of `Game`: `symmetric`, episodes, metrics, `warmUp`, `rewardsFor`, `actionKind`, `env`. `symmetric` is False for a game whose sides differ. It is True when both sides are seats alike, with the same moves, observations (each from the mover's point of view) and rewards from either: then one network plays both seats, a run trains it from either seat, and a league keeps one population that plays itself ([learning design](learning-design.md#draws-and-symmetric-games)). The toy tic-tac-toe (`tictactoe_game.py`) is a small symmetric game.
 6. **Its bots:** `ScriptedPolicy` subclasses with `@POLICIES.register` (`random_bot.py`, `greedy_bot.py`), all imported by one module (`bots.py`). A symmetric game's bots register for both seats.
 7. **Its entry points**, in its `pyproject.toml`:
@@ -207,6 +207,12 @@ A game is a plug-in: its own package under `packages/<name>/`, in a namespace of
 
    [project.entry-points."thoth.policies"]
    toy = "toychase.bots"
+
+   [project.entry-points."thoth.actor_representations"]
+   toy = "toychase.representations"
+
+   [project.entry-points."thoth.critic_representations"]
+   toy = "toychase.representations"
    ```
 
 8. **Train it:** `game = "<name>"` in a run config or a league, or a study of its own ([Start a study](#start-a-study)). Test it as `packages/toy/tests/test_toy_game.py` does, with PettingZoo's `api_test` among others.
@@ -215,8 +221,8 @@ A game is a plug-in: its own package under `packages/<name>/`, in a namespace of
 
 Connect Four (`packages/connectfour/`, the package `connectfour`) is the worked example: PettingZoo's `connect_four_v3` as a plug-in, with no rules of its own.
 
-- **The environment** (`connect_four_env.py`) holds PettingZoo's raw env and adapts it to `TurnBasedEnv`: `newGame` resets it, `legalActions` reads its action mask, `apply` refuses an illegal move with a `ValueError` and then steps it, `ended` reads its terminations and rewards (no winner rewarded: a draw), and `observation` is its observation from the mover's point of view. A deterministic game replays from its moves whatever the seed.
-- **The game** (`connect_four_game.py`) is `symmetric`, with one episode and `OutcomeRewards`, and no graph, so the `mlp` network trains it as it is.
+- **The environment** (`connect_four_env.py`) holds PettingZoo's raw env and adapts it to `TurnBasedEnv`: `newGame` resets it, `legalActions` reads its action mask, `apply` refuses an illegal move with a `ValueError` and then steps it, `ended` reads its terminations and rewards (no winner rewarded: a draw), and `sideView` gives the board (`connect_four_view.py`). Its `default` representation (`connect_four_representation.py`) is PettingZoo's observation from the mover's point of view, its choices the columns. A deterministic game replays from its moves whatever the seed.
+- **The game** (`connect_four_game.py`) is `symmetric`, with one episode and `OutcomeRewards`; its representation has no graph, so the `mlp` network trains it as it is.
 - **The bots** (`random_bot.py`, `greedy_bot.py`) ask the environment, which answers by PettingZoo's own rules (`winningColumns` tries a move on a scratch game).
 - **A viewer** (`viewer.py`, `make connect-four`) draws with PettingZoo's `render_mode="human"`: it watches two players, replays a trace and lets a person play a seat ([its README](../packages/connectfour/README.md)).
 - **Its configs** are in `packages/train/config/connect-four/`: a run and a league, with small budgets.
@@ -224,7 +230,7 @@ Connect Four (`packages/connectfour/`, the package `connectfour`) is the worked 
 
 ## Add an auxiliary head
 
-1. Declare the target in the side's `GraphSpec.auxiliary`: an `AuxiliaryTarget(name, truth, nodeType, prior)`. The truth must be one of the spec's privileged fields (Whitechapel's police: `jack_spot` in `env/rl/graph.py`).
+1. Declare the target in the side's critic graph's `auxiliary` (its critic's representation's `graph`): an `AuxiliaryTarget(name, truth, nodeType, prior)`. The truth must be one of the graph's privileged fields, which the critic's representation fills (Whitechapel's police: `jack_spot` in `env/rl/graph.py`, filled by `env/rl/representations/police_critic.py`).
 2. Turn the heads on with `[<side>.actor] auxiliary = true` in a run config or a league. Tune the step under `[<side>.auxiliary]`.
 3. Watch `update/auxiliary/<target>/one_of_n` in TensorBoard.
 

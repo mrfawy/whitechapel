@@ -42,8 +42,23 @@ Connect Four is the quickest game to see the whole framework on: a run takes min
 4. **A study:** put run configs in the game's queue and let a runner take them ([how-to: start a study](doc/howto.md#start-a-study)). The study's constraints (`packages/research/config/connect_four/`) fix every run's budget, so runs compare fairly; `make study-report ARGS="--game connect_four"` shows how its agents fare.
 5. **Leagues and promotions:** once single runs beat the benchmark's pool, a self-play league from the best agent trains stronger ones, and promoting them makes the pool harder ([the benchmark](doc/benchmark.md)), so there is always a stronger player to beat.
 
-### A research agent
-Steps 4 and 5 are what a research agent does on its own, without stopping: a coding agent (as Claude Code) that forms hypotheses, writes plug-ins (a representation, a network, a shaper), queues runs and leagues, measures their agents and keeps what plays better. Its program, tools and limits are in [the research guide](doc/research-guide.md); to start one, give it a clone of the repository on the machine that trains, on a branch `research`, and the brief: *"You are the research agent for `connect_four`: read `doc/research-guide.md` and follow it."* The person sets its budgets (the study's constraints) and its ruler (the benchmark), and follows it with `make study-report ARGS="--game connect_four"`.
+### Start a research agent
+Steps 4 and 5 are what a research agent does on its own, without stopping: a coding agent (Claude Code, for one) that forms hypotheses, writes plug-ins (a representation, a network, a shaper), queues runs and leagues, measures their agents and keeps what plays better. Its program, tools and limits are in [the research guide](doc/research-guide.md). To start one on a game (here Connect Four):
+
+1. **A clone for it on the machine that trains**, on a branch of its own:
+   ```bash
+   git clone <this repository> thoth-research && cd thoth-research
+   make setup
+   git checkout -b research
+   ```
+2. **What you set, and it never changes:** the study's constraints, every run's and league's budget (`packages/research/config/connect_four/`), and the benchmark, the ruler every agent is measured on (`packages/train/config/benchmarks/connect_four.toml`).
+3. **Start the agent in the clone**, in a tmux session so it keeps going when you log out (`tmux new -s research-agent`, then `claude`), and give it this brief, nothing more:
+   ```
+   You are the research agent for connect_four: read doc/research-guide.md and follow it.
+   ```
+   It reads the guide, runs a baseline, and carries on from there. Started again later with the same brief, it picks up from its scratchboard (`training/research/connect_four/notes.md`).
+4. **Follow it:** `make study-report ARGS="--game connect_four"` writes its progress to `training/research/connect_four/report/` (every job with its hypothesis and its agents' scores, the best so far, the promotions, and a plot); `make queue ARGS="--game connect_four list"` shows what runs and waits; its commits on `research` are its plug-ins and job configs; `tmux attach -t research-agent` shows it at work.
+5. **Stop it:** end its session (`tmux kill-session -t research-agent`), stop each job still running cleanly (`make queue ARGS="--game connect_four cancel <job>"`: it ends done, with what it produced), and once none runs, the runner (`tmux kill-session -t runner`).
 
 ### Documentation
 

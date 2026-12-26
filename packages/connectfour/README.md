@@ -24,7 +24,7 @@ It depends on `thoth-core`, `thoth-telemetry` (the viewer replays traces), Petti
 The configs are in `packages/train/config/connect-four/`, with small budgets that run in minutes on a laptop. The league is self-play from scratch: its one population's base is `new`, a flat network of `[red.actor]`'s shape:
 
 ```sh
-make train ARGS="--config packages/train/config/connect-four/train.toml"    # one PPO run against random and greedy
+make train ARGS="--config packages/train/config/connect-four/train.toml"    # one PPO run against random, evaluated against random and greedy
 make league ARGS="--config packages/train/config/connect-four/league.toml"  # self-play from a new network
 ```
 

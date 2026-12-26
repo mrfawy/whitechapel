@@ -9,12 +9,14 @@ dependencies = [
     "thoth-core",
     "thoth-telemetry",  # its text tables
     "thoth-train",
+    "matplotlib>=3.8",  # the report's progress plots
     "sqlalchemy>=2.0",
 ]
 
 [project.scripts]
-queue = "thoth.research.queue_command:main"  # a study's board: uv run queue --game <game> add|next|cancel|list|show|log
-runner = "thoth.research.runner_command:main"  # takes a study's jobs until none can start
+queue = "thoth.research.queue_command:main"  # a study's board: uv run queue --game <game> add|next|cancel|list|show|clear
+runner = "thoth.research.runner_command:main"  # takes a study's jobs as they come
+study-report = "thoth.research.study_report_command:main"  # a study's progress: its jobs' agents on the benchmark, its promotions
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]

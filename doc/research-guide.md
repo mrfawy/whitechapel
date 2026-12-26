@@ -42,11 +42,23 @@ A constraint **always wins**: the runner lays it over a job's config as the job 
 | To | Use |
 |---|---|
 | ask for training | `queue --game <game> add <config> --description "<the hypothesis>"`: a run or league config; `queue list`, `queue show <job>`, `queue cancel <job>`, `queue next <job>` ([the queue](queue.md)) |
-| run the jobs | `runner --game <game> [--parallel <n>]`: it takes jobs until none can start; the machine's capacity is its `--parallel` |
+| run the jobs | `runner --game <game> [--parallel <n>] [--wait <minutes>]`: it takes each job as soon as a slot is free; the machine's capacity is its `--parallel` |
 | measure an agent | `benchmark --game <game> <agent> ...`: its mean over the active pool with its noise, its worst member, each member's rate |
 | raise the ruler | `benchmark --game <game> propose <agent> ...`, then `promote <agent> ... --source <label>`: the benchmark's showdown decides which candidates hold its challenger slots |
 | see why | a run's evaluations and TensorBoard curves, its traces, and the probes over them (`probe <name> training/research/<game>/runs/<label>`) |
 | remember | its scratchboard, `training/research/<game>/notes.md`: its own, below |
+| show its progress | `study-report --game <game>`: every done job's agents with their benchmark scores, the best so far, the promotions, and a plot, in `training/research/<game>/report/`; for the person who follows the study |
+
+## How it runs
+
+The agent works in its own clone of the repository, on the machine that trains, on the research branch (`research`), and runs every tool from the clone's root, as `uv run <tool> ...` (or `make <tool> ARGS="..."`).
+
+- **One runner, left running.** The agent starts it once in the background, in a tmux session named `runner` (`tmux new -d -s runner '<the runner command>'`), with `--parallel` the jobs the machine runs at a time and a long `--wait` (`--wait 1440`: it ends after a day with nothing to run). It takes every job as soon as a slot is free, so the agent only adds jobs. If `queue list` shows jobs waiting and none running, the runner has ended: the agent starts it again.
+- **Job configs are files**, one per job, in `packages/research/config/<game>/jobs/<label>.toml`. The agent commits them, with any plug-in they use, before adding them, so each job records a commit (`queue show`) from which its config and its code can be found.
+- **Code a job uses doesn't change under it.** A job loads the code as it is when it starts, so a plug-in that a waiting or running job uses isn't edited: a change is a new plug-in (another registered name), or waits until those jobs end.
+- **The first experiment** is the game's example run config, under the study's constraints: Connect Four's is `packages/train/config/connect-four/train.toml`, Whitechapel's `packages/train/config/train.toml`.
+- **Waiting on jobs.** A run takes minutes to hours: the agent looks at its jobs at that pace (`queue list`, `queue show <job>`), and works on the next hypothesis meanwhile.
+- **Its progress, for the person.** After measuring agents, the agent writes the study's report (`study-report --game <game>`): it reads what the queue and the benchmark keep, so an agent shows in it once the benchmark has measured it.
 
 ## The loop
 
@@ -76,7 +88,7 @@ What the tools already keep doesn't need copying there: every job's config, comm
 
 These shape every iteration.
 
-- **Establish a baseline.** Before experimenting, understand the current implementation and measure it: the first experiment is the game's default recipe, unless a reliable baseline exists.
+- **Establish a baseline.** Before experimenting, understand the current implementation and measure it: the first experiment is the game's example run config, unless a reliable baseline exists.
 - **Inspect the history before every experiment.** What has been tried, what worked and what failed, which directions are unexplored, what is worth revisiting or combining, whether progress has stalled. Don't repeat an essentially identical experiment without a clear reason.
 - **Balance exploitation and exploration.** Alternate incremental improvements to promising recipes with different representations, network kinds, objectives, starts and opponents. Don't get trapped in small adjustments of settings: when progress stalls, change direction.
 - **Prefer simplicity.** A small gain that adds much complexity may not be worth it; the same strength with a simpler recipe or less code is an improvement; removing complexity while keeping strength is a success.

@@ -16,7 +16,7 @@ from thoth.train import paths
 from thoth.train.benchmark.active_pool import ActivePool
 from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.benchmark.benchmark_log import BenchmarkLog
-from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler
+from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler, keptScores
 from thoth.train.benchmark.challenger import Challenger
 from thoth.train.benchmark.promotion import Promotion
 from thoth.train.matches import matches
@@ -166,6 +166,16 @@ def test_a_promotion_that_changes_the_pool_misses_the_cache_and_the_score_is_mea
     after = ruler(played).score(agent, ToySide.runner)
     assert len(played.jobs) > measuredJobs and list(after.members) == ["greedy", "random", "tracker"]
     assert after.anchorsEstimate().value == pytest.approx(before.estimate().value)  # the same games against them
+
+
+def test_an_agents_kept_scores_are_one_per_pool_it_was_measured_on_by_log_record(tmp_path):
+    agent = str(saveCheckpoint(tmp_path / "run" / "last.pt", ToySide.runner))
+    assert keptScores("toy", agent, ToySide.runner) == []
+    before = ruler().score(agent, ToySide.runner)
+    BenchmarkLog("toy").append(promotion({"runner": ["tracker"], "chaser": []}))
+    after = ruler().score(agent, ToySide.runner)
+    assert keptScores("toy", agent, ToySide.runner) == [before, after]
+    assert [score.logRecord for score in (before, after)] == [0, 1]
 
 
 def test_an_agent_is_measured_as_the_side_it_plays(tmp_path):

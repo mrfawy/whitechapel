@@ -63,6 +63,7 @@ def test_without_a_file_the_flags_alone_count():
     ("text", "message"),
     [
         ("envs = 3\nbudgte = 5\n", "no such option: budgte"),
+        ("env = 3\n", "no such option: env"),  # only the start of envs: a mistake, not envs
         ("envs = 'three'\n", "invalid int value"),
         ("envs = \n", "league.toml"),
     ],
@@ -109,5 +110,7 @@ def test_a_table_a_library_reads_is_parsed_with_its_mistakes_raised():
     assert parsedTable(parser(), {"envs": 2, "jack": {"layers": 3}}).envs == 2
     with pytest.raises(ValueError, match="no such key: budget"):
         parsedTable(parser(), {"budget": 3})
+    with pytest.raises(ValueError, match="no such key: env"):  # only the start of envs
+        parsedTable(parser(), {"env": 3})
     with pytest.raises(ValueError, match="invalid int value"):
         parsedTable(parser(), {"envs": "many"})

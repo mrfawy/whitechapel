@@ -46,7 +46,7 @@ A constraint **always wins**: the runner lays it over a job's config as the job 
 | measure an agent | `benchmark --game <game> <agent> ...`: its mean over the active pool with its noise, its worst member, each member's rate |
 | raise the ruler | `benchmark --game <game> propose <agent> ...`, then `promote <agent> ... --source <label>`: the benchmark's showdown decides which candidates hold its challenger slots |
 | see why | a run's evaluations and TensorBoard curves, its traces, and the probes over them (`probe <name> training/research/<game>/runs/<label>`) |
-| remember | its scratchboard, `training/research/<game>/notes.md`: its own, below |
+| remember | its scratchboard, `research/<game>/notes.md`: its own, below |
 | show its progress | `study-report --game <game>`: every done job's agents with their benchmark scores, the best so far, the promotions, and a plot, in `training/research/<game>/report/`; for the person who follows the study |
 
 ## How it runs
@@ -80,7 +80,7 @@ Between leagues, strength builds up run by run: a run starts from a kept agent a
 
 ## The scratchboard
 
-The agent keeps its own notes, `training/research/<game>/notes.md`, in whatever form serves it: what it is working on, what it means to try next, why something failed, what is worth coming back to. It is a working page, rewritten as the research moves, not a log that grows forever. On starting or resuming, the agent reads it first.
+The agent keeps its own notes, `research/<game>/notes.md`, beside its jobs, in whatever form serves it: what it is working on, what it means to try next, why something failed, what is worth coming back to. It is a working page, rewritten as the research moves, not a log that grows forever; it commits it on the research branch whenever it changes (with the jobs it adds, or alone), so git keeps what it thought before, a clone of the branch resumes from it, and the person reads it where the commits are. On starting or resuming, the agent reads it first.
 
 What the tools already keep doesn't need copying there: every job's config, commit, description (its hypothesis), state and decisions spent (the queue), every run's results and agents (its folder), every agent's score per pool (the benchmark), and every promotion (the benchmark's log).
 

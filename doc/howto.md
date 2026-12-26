@@ -53,11 +53,11 @@ One study per game: its constraints fix what every run and league must have, a b
 
    Jobs go to the end of the board; `next <job>` moves a waiting one to the front, `cancel <job>` removes a waiting one or stops a running one cleanly. A run that starts from another job's agent (`start = "training/research/<game>/runs/<label>/last.pt"`) waits for that job. `make queue ARGS="--game <game> list"` shows every job.
 4. **Run a runner:** `make runner ARGS="--game <game>"` (`--parallel 2` for two jobs at a time). It ends once no job can start; started again, it returns to waiting the jobs a runner of this machine that is gone left running. On the training machine: `make remote-queue ARGS="..."` to add jobs there, `make remote-runner ARGS="--game <game>"` to start one in tmux, `make remote-pull` to copy `training/research/` and `training/benchmarks/` back.
-5. **Read the log:** `make queue ARGS="--game <game> log"`: each run's score on the benchmark's active pool with its noise, its difference from the kept best, kept or discarded. `make queue ARGS="--game <game> show <job>"` for one job (its config as it ran), `make benchmark ARGS="--game <game> <agent>"` to measure any agent.
+5. **Read the results:** `make queue ARGS="--game <game> show <job>"` for one job (its evaluations, its agents, its config as it ran), then `make benchmark ARGS="--game <game> <agent> <other>"` to measure its agents beside the best so far: a difference counts beyond their combined noise.
 
-When a league job ends, the runner judges its picks like any agent. Promoting them, or any agents, is the benchmark's own command, run when the caller decides: `make benchmark ARGS="--game <game> propose <agent>..."` shows the showdown, `promote` appends it to the log when the slots change.
+A league job's picks are its agents, measured like any. Promoting them, or any agents, is the benchmark's own command, run when the caller decides: `make benchmark ARGS="--game <game> propose <agent>..."` shows the showdown, `promote` appends it to the log when the slots change.
 
-**Comparing a setting** is a group of run jobs that differ in it alone (one seed, related labels: `police-shapers-none`, `police-shapers-pursuit`), added together, each judged on the benchmark.
+**Comparing a setting** is a group of run jobs that differ in it alone (one seed, related labels: `police-shapers-none`, `police-shapers-pursuit`), added together, each measured on the benchmark.
 
 ## Compare leagues' picks
 

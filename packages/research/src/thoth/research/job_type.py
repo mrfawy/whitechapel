@@ -13,7 +13,7 @@ class JobType(Protocol):
     job_types.py has one of these each): the file of the study's constraints
     laid over its config, its config read and checked, its folder, running it, and once it
     is done, the decisions it trained, the agents it produced (each with its
-    population, for the keep rule), and its results in brief."""
+    population), and its results in brief."""
 
     constraintsFile: str
 

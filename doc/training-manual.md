@@ -294,7 +294,7 @@ That difference is the run's **gain**. Two 100-game evaluations differ by up to 
 
 ## 8. A study: which setting to train with
 
-Separate from leagues by hand: a game's study tries settings in run jobs of one length, each judged on the benchmark, before a league commits to one. Starting one is in the [how-to](howto.md#start-a-study); its queue, runner and log are in [the queue](queue.md).
+Separate from leagues by hand: a game's study tries settings in run jobs of one length, each measured on the benchmark, before a league commits to one. Starting one is in the [how-to](howto.md#start-a-study); its queue and runner are in [the queue](queue.md).
 
 - **On srv,** `envs = 3` in the run configs and a runner with `--parallel 1`: a 128-wide police learner with 6 workers peaked at 10.9 GB. A warm-up before a run is a job of its own, the run waiting for it: most of an hour for a 128-wide police.
 - **Its result:** `make remote-queue ARGS="--game whitechapel log"`, and `training/research/whitechapel/` and the benchmark's log `training/benchmarks/whitechapel/` (`make remote-pull` copies them back). A kept shape goes into a new league: its agent as the side's `base`, or `base = "new"` with the shape under `[<side>.actor]`; a shaper as `[<side>.rewards] shaper`.

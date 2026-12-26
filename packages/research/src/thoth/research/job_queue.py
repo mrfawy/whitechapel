@@ -2,7 +2,7 @@ import json
 from datetime import datetime
 from typing import Any, cast
 
-from sqlalchemy import CursorResult, Engine, func, select, update
+from sqlalchemy import CursorResult, Engine, delete, func, select, update
 from sqlalchemy.orm import Session
 
 from thoth.research.models import Job, JobState
@@ -105,6 +105,18 @@ class JobQueue:
         with Session(self.engine) as session:
             session.delete(session.scalars(select(Job).where(Job.label == label)).one())
             session.commit()
+
+    def clear(self) -> int:
+        """Every job off the board, at once; how many. Their folders stay (an
+        agent of one may be in a benchmark's pool). Refused while a job runs:
+        its runner would record a job that is gone."""
+        with Session(self.engine) as session, session.begin():
+            running = session.scalars(select(Job.label).where(Job.state == JobState.running)).all()
+            if running:
+                raise ValueError(f"{', '.join(running)} running: cancel them, and clear once they have ended")
+            cleared = len(session.scalars(select(Job.id)).all())
+            session.execute(delete(Job))
+        return cleared
 
     def spent(self) -> int:
         """The decisions every ended job trained."""

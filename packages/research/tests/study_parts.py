@@ -1,34 +1,19 @@
 """The research tests' parts: toy studies (the toy chase's, two-sided, and
-tic-tac-toe's, symmetric), their constraints, their run configs, and fixed
-scores."""
+tic-tac-toe's, symmetric), their constraints and their run configs."""
 
 from pathlib import Path
 from typing import Any
 
-from thoth.agents.paths import portable
 from thoth.core.game import Game
-from thoth.core.side import Side
 from thoth.research import paths
-from thoth.research.judge import Judge
 from thoth.research.league_job_type import LeagueJobType
-from thoth.research.models import Attempt, Job
+from thoth.research.models import Job
 from thoth.research.run_job_type import RunJobType
 from thoth.research.study import Study
 from thoth.research.study_setup import StudySetup
-from thoth.train.benchmark.benchmark import Benchmark
-from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler
-from thoth.train.testing.fixed_scores import fixedScore
-from thoth.train.weighted_opponent import WeightedOpponent
 from toychase.toy import GAME, TICTACTOE
 
 BUDGET, EVAL_EVERY, EVAL_GAMES = 512, 256, 4  # every toy run's
-
-TOY_BENCHMARK = Benchmark(
-    "toy",
-    {"runner": (WeightedOpponent("greedy"), WeightedOpponent("random")), "chaser": (WeightedOpponent("random"),)},
-    games=4,
-)
-TICTACTOE_BENCHMARK = Benchmark("tictactoe", {"cross": (WeightedOpponent("random"),)}, challengers=1, games=4)
 
 
 def writeConstraints(game: Game, train: str = "", league: str = "") -> None:
@@ -42,13 +27,13 @@ def writeConstraints(game: Game, train: str = "", league: str = "") -> None:
 def toyStudy(folder: Path) -> Study:
     """The toy chase's study, in `folder`, constraining nothing."""
     writeConstraints(GAME)
-    return Study(StudySetup(GAME, TOY_BENCHMARK, folder / "toy"))
+    return Study(StudySetup(GAME, folder / "toy"))
 
 
 def tictactoeStudy(folder: Path) -> Study:
     """Tic-tac-toe's study, one population, in `folder`, constraining nothing."""
     writeConstraints(TICTACTOE)
-    return Study(StudySetup(TICTACTOE, TICTACTOE_BENCHMARK, folder / "tictactoe"))
+    return Study(StudySetup(TICTACTOE, folder / "tictactoe"))
 
 
 def runTable(
@@ -77,11 +62,3 @@ def doneJob(study: Study, table: dict[str, Any], decisions: int = BUDGET, **adde
     study.queue.claimed(job.label, "a test")
     study.queue.finish(job.label, decisions)
     return study.queue.job(job.label)
-
-
-def attempted(study: Study, ruler: BenchmarkRuler, label: str, rate: float, side: Side) -> Attempt:
-    """A run job done whose last network scores `rate` as `side`, judged by the keep rule."""
-    job = doneJob(study, runTable(label, side=side.value, game=study.setup.game.name))
-    fixedScore(ruler, portable(study.setup.runsFolder / label / "last.pt"), side, rate)
-    (attempt,) = Judge(study, ruler).judged(job)
-    return attempt

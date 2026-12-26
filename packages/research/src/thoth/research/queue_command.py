@@ -7,10 +7,9 @@ training/research/<game>/queue.sqlite.
     queue --game <game> add <config> [<config> ...] [--description "<text>"]   at the end
     queue --game <game> next <job>            a waiting job to the front
     queue --game <game> cancel <job>          a waiting job removed; a running one stopped cleanly
-    queue --game <game> list                  what runs, what waits (in order), what ended, their scores
-    queue --game <game> show <job>            one job in full
-    queue --game <game> log [<population>]    the attempts the keep rule judged: kept or discarded
-    queue --game <game> clear                 every job and attempt gone (none running), their folders kept
+    queue --game <game> list                  what runs, what waits (in order), what ended
+    queue --game <game> show <job>            one job in full, with the agents it produced
+    queue --game <game> clear                 every job off the board (none running), their folders kept
 
 A job is a run config or a league config, exactly as written for `make
 train` or `make league`; its label (a run's run-label, a league's name)
@@ -29,10 +28,8 @@ from pathlib import Path
 
 from thoth.research.job_listing import jobShown, jobsListing
 from thoth.research.job_types import JOB_TYPES
-from thoth.research.log_listing import logListing
 from thoth.research.models import JobState
 from thoth.research.study import Study
-from thoth.train.benchmark.ruler_settings import RulerSettings
 from thoth.train.console import logToConsole
 from thoth.train.stop_flag import StopFlag
 
@@ -56,9 +53,7 @@ def commandParser() -> argparse.ArgumentParser:
     add.add_argument("configs", nargs="+", type=Path, help="run or league config files")
     add.add_argument("--description", default=None, help="what these try, in a few words")
     actions.add_parser("list", help="every job: what runs, what waits (in order), what ended")
-    logs = actions.add_parser("log", help="the keep rule's attempts, kept or discarded")
-    logs.add_argument("population", nargs="?", default=None, help="one population's (a side), or every one's")
-    actions.add_parser("clear", help="every job and attempt gone (none may be running); their folders stay")
+    actions.add_parser("clear", help="every job off the board (none may be running); their folders stay")
     for action, helpText in JOB_ACTIONS.items():
         actions.add_parser(action, help=helpText).add_argument("job", help="the job's label")
     return parser
@@ -88,7 +83,7 @@ def cancelled(study: Study, args: argparse.Namespace) -> str:
     job = study.queue.job(args.job)
     if job.state == JobState.running:
         StopFlag(JOB_TYPES[job.kind].folder(study.setup, job.label)).raiseFlag()
-        return f"{job.label}: stopping (a run at its next evaluation, a league after its generation), then judged"
+        return f"{job.label}: stopping (a run at its next evaluation, a league after its generation)"
     if job.state != JobState.waiting:
         raise ValueError(f"only a waiting or running job is cancelled: {job.label} is {job.state.value}")
     waiters = [other.label for other in study.queue.jobs() if job.label in other.waitingFor]
@@ -99,20 +94,15 @@ def cancelled(study: Study, args: argparse.Namespace) -> str:
 
 
 def listed(study: Study, args: argparse.Namespace) -> str:
-    return jobsListing(study, study.setup.ruler(RulerSettings.workers))
+    return jobsListing(study)
 
 
 def shown(study: Study, args: argparse.Namespace) -> str:
-    return jobShown(study, study.setup.ruler(RulerSettings.workers), study.queue.job(args.job))
-
-
-def logged(study: Study, args: argparse.Namespace) -> str:
-    return logListing(study, args.population)
+    return jobShown(study, study.queue.job(args.job))
 
 
 def cleared(study: Study, args: argparse.Namespace) -> str:
-    jobs, attempts = study.clear()
-    return f"cleared {jobs} jobs and {attempts} attempts; their folders stay in {study.setup.folder}"
+    return f"cleared {study.queue.clear()} jobs; their folders stay in {study.setup.folder}"
 
 
 JOB_ACTIONS = {
@@ -126,7 +116,6 @@ ACTIONS: dict[str, Callable[[Study, argparse.Namespace], str]] = {
     "cancel": cancelled,
     "list": listed,
     "show": shown,
-    "log": logged,
     "clear": cleared,
 }
 

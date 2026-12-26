@@ -1,10 +1,9 @@
 """A runner of a study's jobs (`make runner ARGS="--game <game>"`; `make
 remote-runner` on the training machine): it takes the board's jobs in their
 order, `--parallel` at a time, each in a process of its own under the
-study's constraints; judges each done job's agents by the keep rule on the
-benchmark and logs them; and ends once no job can start. Several runners may share a
-queue; one that starts returns to waiting the jobs of a runner on this host
-that is gone."""
+study's constraints; records each as done or failed; and ends once no job
+can start. Several runners may share a queue; one that starts returns to
+waiting the jobs of a runner on this host that is gone."""
 
 import argparse
 import logging

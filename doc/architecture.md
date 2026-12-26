@@ -30,7 +30,7 @@ An arrow points to what a package imports; the table lists every dependency. Eac
 | `env` | Whitechapel: rules engine (a state machine), board, police belief, PettingZoo environment, bots, reward shapers, its own probes (`jack-spot`, `shaper-moves`) | `core`, `telemetry` |
 | `agents` | the networks (GNN, GAT, MLP), checkpoints, a checkpoint as a policy | `core` |
 | `train` | the trainer, matches, the league, the benchmark (`train/benchmark/`: a game's fixed ruler, an agent measured on its active pool, the showdown for its challenger slots; the `benchmark` command), diagnostics (on probes) | `agents`, `probes`, `telemetry`, `core` |
-| `research` | the research loop's tools: a study per game (its constraints), its board of jobs and the runners that take them, the keep rule and its log; the `queue` and `runner` commands | `train`, `agents`, `telemetry`, `core` |
+| `research` | the research loop's tools: a study per game (its constraints), its board of jobs and the runners that take them; the `queue` and `runner` commands | `train`, `agents`, `telemetry`, `core` |
 | `telemetry` | games' traces (a row per game and per decision): the recorder around a game's env, the Parquet files, the replay, a side's recorded moves as a policy, the `traces` command ([telemetry](telemetry.md)); the probe framework, without torch: `Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol, the `[probes]` config section | `core` |
 | `probes` | the `probe` command and its context (checkpoints made into players), and the probes that know no game: `kinds`, `moved`, `agreement`, `rewards`, `critic` | `agents`, `telemetry`, `core` |
 | `toy` | the toy games (`toychase`) for the framework's tests: the toy chase, and a toy tic-tac-toe (symmetric, with draws) | `core` |
@@ -45,7 +45,7 @@ An arrow points to what a package imports; the table lists every dependency. Eac
 Bottom up. Each layer uses the one below it and adds its own rules.
 
 ```
- research loop   a study per game: a board of run and league jobs, runners, the keep rule on the benchmark
+ research loop   a study per game: a board of run and league jobs, runners
  league          its own process: generations of trainer runs, matches, Nash mixes, picks
  benchmark       a game's fixed ruler: an agent's matches against anchors and challengers, its score cached beside it
  trainer         one run: one side, one run config, an objective (ppo or imitate)
@@ -109,7 +109,7 @@ The long run: its own process with its own rules, built from trainer runs. Each 
 
 ### 6. The research loop (`research`)
 
-One study per game (`Study`): its constraints (`packages/research/config/<game>/`, `Constraints`: one file per kind of job, a partial run or league config that always wins), its folder `training/research/<game>/`, and its records in one sqlite file through the SQLAlchemy ORM (`research/models/`): the board's jobs (`JobQueue`) and the log of attempts (`StudyLog`). A job is a run or league config as written; what each kind does is a table (`research/job_types.py`). A `Runner` returns to waiting the jobs of a runner that is gone, claims jobs atomically in the board's order, lays the constraints of its kind over a job's config as it starts (the job records the config it runs with), runs each in a process of its own (`train.run` for a run, the league's `runGenerations` for a league), records it, and judges its agents by the keep rule on the benchmark's active pool (`Judge`, `research/keep_rule.py`). The crew's thinking is the only part left to agents. [The queue](queue.md), [the research guide](research-guide.md).
+One study per game (`Study`): its constraints (`packages/research/config/<game>/`, `Constraints`: one file per kind of job, a partial run or league config that always wins), its folder `training/research/<game>/`, and its board in one sqlite file through the SQLAlchemy ORM (`research/models/`, `JobQueue`). A job is a run or league config as written; what each kind does is a table (`research/job_types.py`). A `Runner` returns to waiting the jobs of a runner that is gone, claims jobs atomically in the board's order, lays the constraints of its kind over a job's config as it starts (the job records the config it runs with), runs each in a process of its own (`train.run` for a run, the league's `runGenerations` for a league), and records it done or failed. Measuring its agents is the benchmark's, a tool of its own; the crew's thinking, what to make of results and what to try next, is the only part left to agents. [The queue](queue.md), [the research guide](research-guide.md).
 
 ## A run, end to end
 
@@ -164,7 +164,7 @@ Everything a command writes goes under `training/` in the working directory (`tr
 
 **Records a tool can read** (no TensorBoard needed):
 - **A run:** the `TrainResult` that `train.run` returns, and the meta of `last.pt` (run, decisions, rate, metric, opponent, start, the whole config, every evaluation so far, and for PPO why it stopped; each `evaluations/<decisions>.pt` has the same, but why it stopped), read through `agents/checkpoint.py`; its evaluation traces, read with `telemetry/trace_files.py` (`readTrace`) and replayed with `telemetry/replay.py`; the probes' results beside them, read with `telemetry/result_files.py` (`readResult`), whose `numbers()` any reader can list or plot.
-- **A study:** `queue.sqlite` (jobs and attempts; `research/models/`), each agent's benchmark scores beside it (`BenchmarkScore`).
+- **A study:** `queue.sqlite` (its jobs; `research/models/`).
 - **A benchmark:** `log.jsonl` (each promotion's challengers with their showdown scores, whom they replaced, where they came from; `train/benchmark/promotion.py`).
 - **A league:** `league.sqlite` (players, matches, benchmarks, generations, runs and verdicts; `train/league/models/`), `report/summary.txt`, `deploy/pick.txt`, its matches' traces (`traces/`).
 

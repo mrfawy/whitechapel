@@ -22,7 +22,7 @@ How code in this repository is written. Every change follows them, so the code s
   | `agents` | `thoth.agents` | the networks, their checkpoints, a checkpoint as a policy |
   | `probes` | `thoth.probes` | the `probe` command, its context (checkpoints made into players) and the game-agnostic probes over traces |
   | `train` | `thoth.train` | the trainer: runs (ppo and imitate: a warm-up is one), the league, the benchmark, and the tasks around them (`tasks/`) |
-  | `research` | `thoth.research` | the research loop's tools: a study per game, its constraints, its queue and runners, the keep rule and its log |
+  | `research` | `thoth.research` | the research loop's tools: a study per game, its constraints, its queue and runners |
   | `env` | `whitechapel.env` | Whitechapel: the engine (`components/`, `events/`, `commands/`, `fsm/`, `game.py`), its board data (`board/`), its PettingZoo environment (`rl/`) and its own probes (`rl/probes/`) |
   | `play` | `whitechapel.play` | Whitechapel's play sessions: a game with a seat per side, the one engine every client drives |
   | `ui` | `whitechapel.ui` | Whitechapel's pygame board, with the images it draws (`images/`) |

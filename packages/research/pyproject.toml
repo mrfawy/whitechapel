@@ -1,7 +1,7 @@
 [project]
 name = "thoth-research"
 version = "0.1.0"
-description = "The research loop's tools: a study per game, its constraints, its queue of jobs and the runners that take them, the keep rule and its log"
+description = "The research loop's tools: a study per game, its constraints, its queue of jobs and the runners that take them"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

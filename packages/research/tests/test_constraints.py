@@ -65,5 +65,5 @@ def test_a_started_job_records_the_overlaid_config_it_runs_with(study):
     writeConstraints(GAME, train=BUDGET_CONSTRAINT)  # changed after it was added: it starts under them as they are
     started = study.start(present(study.queue.claim("runner")))
     assert started.table["runner"]["ppo"]["budget"] == 256 and started.cost == 256
-    shown = jobShown(study, study.setup.ruler(1), started)
+    shown = jobShown(study, started)
     assert "its config, as it ran:" in shown and '"budget": 256' in shown

@@ -21,7 +21,7 @@ Each **always wins**, and is empty by default: a key it sets is fixed for every 
 
 What the run constraints usually fix is every run's length (`budget`, `patience`, `eval-every`, `eval-games`), so every run trains and is judged alike: moderate to large, so slow learners can show themselves, and counted in decisions, so comparable across machines. The study's game is the folder's; its benchmark is the game's ([the benchmark](benchmark.md), measured on its active pool).
 
-Fixed beyond the file: the game's rules, its outcome reward and its metric (who won), the evaluation and how noise is computed, the keep rule (below).
+Fixed beyond the files: the game's rules, its outcome reward and its metric (who won), the evaluation and how noise is computed, the benchmark.
 
 ## What can be tried
 
@@ -37,27 +37,27 @@ Fixed beyond the file: the game's rules, its outcome reward and its metric (who 
 | the network | `[<side>.actor]`, `[<side>.critic]`: its kind and shape; `auxiliary` heads where the game defines targets |
 | what it copies (imitate) | `[<side>.imitate] teacher`, `max-rounds` |
 
-**In code**, only plug-ins: a new bot, shaper, network kind or probe, a class registered by name ([how-to](howto.md)). A new shaper must pass the check that shaping adds up to zero over each stretch of play, so it can move reward earlier but never change who is paid for winning. Code changes go on the research branch as their own commit, before the job that uses them; a job records the commit it ran on. A discarded job's commit is reverted; a kept one's stays, so the code the kept agents need is always there. The game's rules, its outcome reward, the evaluation, the benchmark, the queue and the scripts are never edited.
+**In code**, only plug-ins: a new bot, shaper, network kind or probe, a class registered by name ([how-to](howto.md)). A new shaper must pass the check that shaping adds up to zero over each stretch of play, so it can move reward earlier but never change who is paid for winning. Code changes go on the research branch as their own commit, before the job that uses them; a job records the commit it ran on. A change the crew doesn't build on is reverted; one it builds on stays, so the code its agents need is always there. The game's rules, its outcome reward, the evaluation, the benchmark, the queue and the scripts are never edited.
 
 ## How to try it
 
 Add runs to the [queue](queue.md) (`queue --game <game> add <config> --description "<what it tries>"`); runners do the rest. A job is a run config; its `run-label` names it and its folder (`training/research/<game>/runs/<label>/`).
 
-- **One change at a time,** from a kept recipe: the latest best, or any earlier kept recipe in the log (to explore away from where the best has led). Jobs that compare something share a `seed`, so they play the same evaluation games.
-- **Stronger opponents come from kept agents.** Every kept agent can be a training opponent of the next runs (`training-opponents`, by its path): the population's own for a symmetric game, the other side's for a two-sided one. Training against the best kept so far, one run at a time, is how the agents keep improving without a league.
+- **One change at a time,** from a recipe that worked: the best so far, or an earlier one (to explore away from where the best has led). Jobs that compare something share a `seed`, so they play the same evaluation games.
+- **Stronger opponents come from the best agents.** Any agent can be a training opponent of the next runs (`training-opponents`, by its path): the population's own for a symmetric game, the other side's for a two-sided one. Training against the best so far, one run at a time, is how the agents keep improving without a league.
 - **A warm-up is a choice, not a step.** To start a run from a copy of a teacher, add an imitate job, then the run that starts from its agent (it waits until the first is done). Whether it is worth it depends on the teacher (below).
 
-## Keeping and the log
+## Comparing, and keeping track
 
-When a run finishes, its agent (its `last.pt`) is measured on the benchmark and compared with its population's kept best: **kept if its score exceeds the kept best's beyond the difference's noise, discarded otherwise**; a population's first finished agent is kept, there being nothing to compare it with. The rule is a script (the runner applies it to every run of the study; `make train` by hand isn't judged); the crew proposes, it decides.
+A done job's agents are listed by `queue show <job>` (a run's `last.pt`, a league's picks). Each is measured with the benchmark (`benchmark --game <game> <agent>`): its mean over the active pool with its noise. Two agents are compared by measuring both on the same pool, and **a difference counts only beyond its noise** (the two margins combined: the square root of the sum of their squares); a gap inside it means nothing.
 
-Every attempt goes into the log (`queue --game <game> log [<population>]`): its population (a side; a symmetric game's first seat), the job, the commit it was added on (`+` when the tree had changes), its score with noise on the benchmark's active pool (and the log record that pool came from), the difference from the kept best with noise, kept or discarded, the decisions it trained, and the job's description. The kept attempts form each population's line of progress; the log is what the crew reads to decide what to try next.
+What was tried, what it scored, and what the crew builds on is the crew's own record: no tool keeps it, and none decides. The tools run jobs and measure agents; what to make of a result, and what to try next, is the crew's.
 
 ## Reading results
 
 | Question | Where | How to read it |
 |---|---|---|
-| Was it kept? | `queue log` | its score, the difference from the kept best with its noise, and the decision |
+| Is it better? | `benchmark --game <game> <agent> <best>` | each one's mean with its noise: better only if the difference is beyond their combined noise |
 | Did it learn? | the run's evaluations (its console lines, `eval/win_rate` in TensorBoard) | a rising curve against its eval opponents; it says why it stopped: "budget spent" or "no progress since N decisions" |
 | How did it learn? | TensorBoard: `update/ent_loss/mean` (the policy's entropy), `update/vf_loss/mean` (the critic's error), `training/returns_stat/mean` | entropy falling slowly is healthy; falling fast is a collapse; flat is no learning ([TensorBoard](tensorboard.md)) |
 | How good is its agent, and where? | `benchmark --game <game> <agent>` | the mean over the pool with its noise, its worst member, each member's rate: a gain against one opponent only is a narrow one |
@@ -65,14 +65,14 @@ Every attempt goes into the log (`queue --game <game> log [<population>]`): its 
 
 ## After a league
 
-A league is a decision, not a rule: when the crew's runs have found something promising, a person (later, perhaps, a supervisor) adds a league job, its sides from the kept recipes and its bases the kept agents. It runs until it ends on its own (it stalls, or reaches its generations). When it ends, its picks are judged by the keep rule like any agent. Whether they become challengers is the caller's decision, with the benchmark's own command (`benchmark propose`, then `promote` with its picks and `--source <league>`): if they rank among the best, they join the active pool, and the crew carries on against a harder ruler. The tools are not chained: nothing runs after a job but its judging.
+A league is a decision, not a rule: when the crew's runs have found something promising, a person (later, perhaps, a supervisor) adds a league job, its sides from the best recipes and its bases the best agents. It runs until it ends on its own (it stalls, or reaches its generations). Its picks are its agents (`queue show <job>`), measured like any. Whether they become challengers is the caller's decision, with the benchmark's own command (`benchmark propose`, then `promote` with its picks and `--source <league>`): if they rank among the best, they join the active pool, and the crew carries on against a harder ruler. The tools are not chained: nothing runs after a job.
 
 ## Caveats
 
 - **Noise.** An evaluation's total over 300 games is about ±6 points, one opponent's share of it (75 games) about ±11. A difference between two scores is wider than either. Small gaps mean nothing.
 - **Training luck.** Two runs with the same settings and different seeds train different agents. A change kept by a small margin is worth repeating under another seed before it is built on.
 - **Late bloomers.** Patience stops a run that gains nothing beyond noise for `patience` evaluations in a row; slow, steady progress adds up and keeps a run going, but a run that is flat for a while and then improves can be stopped before it does. The constraints' run length is chosen with that in mind; it is the same for every run.
-- **Selecting on the ruler.** Every keep decision uses the benchmark's games, so the best of many agents measured on them is partly the luckiest on those games. The keep rule's margin beyond noise is the guard: a gain inside it is not kept.
+- **Selecting on the ruler.** Every comparison uses the benchmark's games, so the best of many agents measured on them is partly the luckiest on those games. Asking for a gain beyond noise is the guard: a gain inside it isn't one.
 - **A run's own evaluation guides it; it doesn't judge it.** Its eval opponents are whatever its config names; only the benchmark compares agents of different jobs.
 - **Training against the ruler.** An agent trained against benchmark members can score well against them without playing better in general. The benchmark lists the members an agent trained against beside its score.
 - **Warm-ups help only with a teacher worth copying.** An imitate run reports how often its copy agrees with the teacher and both win rates on the same games. A copy that agrees little (near one move in the number of legal moves) learned almost nothing: start from a new network instead. A strong teacher that plays in ways the network can follow (Letters from Whitechapel's police copying the cheater) gives a much better start than nothing.

@@ -7,17 +7,15 @@ import argparse
 
 import pytest
 
-from packages.research.tests.study_parts import attempted, doneJob, runTable, toyStudy, writeConstraints
+from packages.research.tests.study_parts import doneJob, runTable, toyStudy, writeConstraints
 from thoth.agents.paths import portable
 from thoth.core.testing.present import present
 from thoth.research import paths, queue_command
 from thoth.research.job_listing import jobShown, jobsListing
 from thoth.research.models import JobKind, JobState
 from thoth.research.study import Study
-from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.stop_flag import StopFlag
 from toychase.toy import GAME
-from toychase.toy_side import ToySide
 
 
 @pytest.fixture
@@ -113,7 +111,7 @@ def test_cancelling_a_running_job_raises_its_stop_flag_and_an_ended_one_is_refus
     study.queue.claim("runner")
     assert cancel(study, "a").startswith("a: stopping")
     assert StopFlag(study.setup.runsFolder / "a").raised and study.queue.job("a").state == JobState.running
-    assert "running, stopping" in jobsListing(study, study.setup.ruler(1))
+    assert "running, stopping" in jobsListing(study)
     study.queue.finish("a", 256)
     with pytest.raises(ValueError, match="only a waiting or running job is cancelled: a is done"):
         cancel(study, "a")
@@ -126,15 +124,15 @@ def test_the_list_shows_what_runs_what_waits_in_order_and_what_ended(study):
     study.queue.toFront("sooner")
     study.add(runTable("running"))
     study.queue.claimed("running", "runner")
-    listing = jobsListing(study, study.setup.ruler(1)).splitlines()
-    assert listing[0] == "toy's study, the benchmark's pool of log record 0: 500 decisions spent"
+    listing = jobsListing(study).splitlines()
+    assert listing[0] == "toy's study: 500 decisions spent"
     assert [line.split()[0] for line in listing[2:]] == ["running", "sooner", "later", "done"]
     assert listing[5].split()[:4] == ["done", "run", "done", "500"] and listing[4].split()[3] == "(512)"
 
 
 def test_show_says_one_job_in_full(study):
     study.add(runTable("c"), description="a change")
-    shown = jobShown(study, study.setup.ruler(1), study.queue.job("c"))
+    shown = jobShown(study, study.queue.job("c"))
     assert shown.startswith("c: a run job, waiting\n") and ": a change" in shown
     assert "evaluations (decisions: win rate): none yet" in shown
     assert 'its config:\n{\n "game": "toy"' in shown and '"run-label": "c"' in shown
@@ -155,9 +153,7 @@ def test_a_league_config_is_a_job_named_by_its_league_that_declares_its_generati
         study.add(table | {"name": "forever", "generations": 0})
 
 
-def test_a_study_opens_from_its_constraints_and_its_benchmark_config_and_refuses_a_mistake_in_either_file():
-    Benchmark.path("toy").parent.mkdir(parents=True)
-    Benchmark.path("toy").write_text('[anchors]\nrunner = ["greedy"]\nchaser = ["random"]\n')
+def test_a_study_opens_with_its_constraints_checked_and_refuses_a_mistake_in_either_file():
     writeConstraints(GAME)
     with Study.open("toy") as opened:
         assert opened.setup.folder == paths.STUDIES / "toy"
@@ -169,17 +165,17 @@ def test_a_study_opens_from_its_constraints_and_its_benchmark_config_and_refuses
         Study.open("toy")
 
 
-def test_clear_takes_every_job_and_attempt_away_and_keeps_their_folders(study):
-    attempted(study, study.setup.ruler(1), "a", 0.6, ToySide.runner)
+def test_clear_takes_every_job_off_the_board_and_keeps_their_folders(study):
+    doneJob(study, runTable("a"))
+    (study.setup.runsFolder / "a").mkdir(parents=True)  # what it left
     study.add(runTable("b"))
-    assert study.clear() == (2, 1)
-    assert study.queue.jobs() == [] and study.log.attempts() == []
-    assert (study.setup.runsFolder / "a").exists()  # an agent of it may be in the benchmark's pool
+    assert study.queue.clear() == 2 and study.queue.jobs() == []
+    assert (study.setup.runsFolder / "a").exists()  # an agent of it may be in a benchmark's pool
 
 
 def test_clear_is_refused_while_a_job_runs(study):
     study.add(runTable("a"))
     study.queue.claim("runner")
     with pytest.raises(ValueError, match="a running: cancel them, and clear once they have ended"):
-        study.clear()
+        study.queue.clear()
     assert labels(study.queue.jobs()) == ["a"]

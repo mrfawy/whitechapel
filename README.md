@@ -41,7 +41,7 @@ Commands read their settings from their package's `config/<command>.toml`, and `
 | [How-to](doc/howto.md) | short recipes: set up, play, train, start a study, run a league, read results, add a bot, shaper, game or auxiliary head |
 | [Runs](doc/runs.md) | the run config's keys, and how a run trains and ends |
 | [Research guide](doc/research-guide.md) | for the research loop: the goal, what is fixed and what can be tried, how to read results |
-| [The queue](doc/queue.md) | a study's board of jobs, the runners, the keep rule and its log, a league's picks to the benchmark |
+| [The queue](doc/queue.md) | a study's board of jobs and the runners |
 | [The benchmark](doc/benchmark.md) | a game's fixed ruler: measuring agents on its anchors and challengers, the showdown for its slots |
 | [Training manual](doc/training-manual.md) | operating a league: setting it up, running it on the training machine, checking it, taking its result |
 | [Imitation learning](doc/imitation-learning.md) | how a network copies a teacher, DAgger's rounds |

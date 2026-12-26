@@ -1,13 +1,11 @@
 """The research loop's tools: a study per game, its constraints, its board
-of jobs, the runners that take them, the keep rule and its log. One class
-per file.
+of jobs and the runners that take them. One class per file.
 
-study.py, study_setup.py    Study: a game's benchmark, folder and records
+study.py, study_setup.py    Study: a game's folder and its board
 constraints.py              Constraints: a partial run or league config that always wins, a file a kind
-models/, job_queue.py, study_log.py   the jobs and the log, in sqlite (SQLAlchemy ORM)
+models/, job_queue.py       the jobs, in sqlite (SQLAlchemy ORM)
 job_types.py                what each kind of job does (run_job_type.py, league_job_type.py)
 runner.py                   Runner: claims jobs, starts them (process_launcher.py, job_process.py),
                             records them, returns a gone runner's (runner_process.py)
-judge.py, keep_rule.py      the keep rule applied to a finished job, and logged
 queue_command.py, runner_command.py   the commands
 """

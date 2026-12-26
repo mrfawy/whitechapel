@@ -1,8 +1,7 @@
 import json
 from typing import Any
 
-from sqlalchemy import create_engine, delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy import create_engine
 
 from thoth.core.game_registry import GAMES
 from thoth.research import paths
@@ -10,20 +9,17 @@ from thoth.research.checked_job import CheckedJob
 from thoth.research.git_commit import GitCommit
 from thoth.research.job_queue import JobQueue
 from thoth.research.job_types import JOB_TYPES, constraintsOf
-from thoth.research.models import Attempt, Base, Job, JobKind, JobState
+from thoth.research.models import Base, Job, JobKind
 from thoth.research.named_jobs import namedLabels
-from thoth.research.study_log import StudyLog
 from thoth.research.study_setup import StudySetup
-from thoth.train.benchmark.benchmark import Benchmark
 
-DATABASE = "queue.sqlite"  # in a study's folder: its queue and its log
+DATABASE = "queue.sqlite"  # in a study's folder: its board
 BUSY_SECONDS = 60  # how long a write waits for another process's to end
 
 
 class Study:
-    """One game's research: its setup (the game, its benchmark, its folder)
-    and its records, the board of its jobs and the log of its
-    attempts, in one sqlite file (training/research/<game>/queue.sqlite). A
+    """One game's research: its setup (the game, its folder) and the board of
+    its jobs, in one sqlite file (training/research/<game>/queue.sqlite). A
     context manager: `with Study.open(game) as study:` closes it at the end.
 
     A job is added as its config's table, read and checked first, under the
@@ -39,13 +35,12 @@ class Study:
         self.engine = create_engine(f"sqlite:///{setup.folder / DATABASE}", connect_args={"timeout": BUSY_SECONDS})
         Base.metadata.create_all(self.engine)
         self.queue = JobQueue(self.engine)
-        self.log = StudyLog(self.engine)
 
     @classmethod
     def open(cls, game: str) -> "Study":
-        """The study of the game registered as `game`: its constraints checked, its benchmark loaded."""
+        """The study of the game registered as `game`, its constraints checked."""
         loaded = GAMES.load(game)
-        setup = StudySetup(loaded, Benchmark.load(loaded), paths.STUDIES / game)
+        setup = StudySetup(loaded, paths.STUDIES / game)
         for kind in JobKind:
             constraintsOf(loaded, kind)  # a mistake in them: ValueError, before anything runs
         return cls(setup)
@@ -90,21 +85,6 @@ class Study:
         """A job's config under the constraints of its kind as they are now, and that config checked."""
         constrained = constraintsOf(self.setup.game, kind).overlaid(table)
         return constrained, JOB_TYPES[kind].checked(self.setup, constrained)
-
-    def clear(self) -> tuple[int, int]:
-        """Every job off the board and every attempt out of the log, at once;
-        how many of each. Their folders stay (a promotion may have put an
-        agent of one in the benchmark's pool). Refused while a job runs: its
-        runner would record a job that is gone."""
-        with Session(self.engine) as session, session.begin():
-            running = session.scalars(select(Job.label).where(Job.state == JobState.running)).all()
-            if running:
-                raise ValueError(f"{', '.join(running)} running: cancel them, and clear once they have ended")
-            attempts = len(session.scalars(select(Attempt.id)).all())
-            jobs = len(session.scalars(select(Job.id)).all())
-            session.execute(delete(Attempt))
-            session.execute(delete(Job))
-        return jobs, attempts
 
     def close(self) -> None:
         self.engine.dispose()

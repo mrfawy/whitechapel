@@ -3,8 +3,7 @@ import time
 
 from thoth.research.job_launcher import JobLauncher, LaunchedJob
 from thoth.research.job_types import JOB_TYPES
-from thoth.research.judge import Judge
-from thoth.research.models import Job, JobState
+from thoth.research.models import JobState
 from thoth.research.process_launcher import errorOf, launchProcess
 from thoth.research.runner_process import RunnerProcess
 from thoth.research.runner_settings import RunnerSettings
@@ -21,10 +20,9 @@ class Runner:
     board (atomically: two runners never take one job), starts it under the
     study's constraints as they are then (each in a process of its own,
     `parallel` at a time), and when one ends records it, done with the
-    decisions it trained or failed with its error; a done job's agents are
-    judged by the keep rule and logged (Judge). As it
-    starts, it returns to waiting the running jobs whose runner's process is
-    gone, and judges the done jobs a gone runner left unjudged. It ends once
+    decisions it trained or failed with its error, and nothing more: what to
+    make of a result is its caller's. As it starts, it returns to waiting the
+    running jobs whose runner's process is gone. It ends once
     nothing runs and no job can start: every job done or failed, or waiting
     for one that failed."""
 
@@ -35,7 +33,6 @@ class Runner:
     def run(self) -> int:
         """The jobs it can take, taken (the gone runners' jobs first); how many ended."""
         self.returnOrphans()
-        self.judgeUnjudged()
         running: dict[str, LaunchedJob] = {}
         ended = 0
         while True:
@@ -74,7 +71,7 @@ class Runner:
             time.sleep(POLL_SECONDS)
 
     def record(self, label: str, code: int) -> None:
-        """An ended job recorded; a done one judged."""
+        """An ended job recorded: done, with the decisions it trained, or failed, with its error."""
         job = self.study.queue.job(label)
         jobType, setup = JOB_TYPES[job.kind], self.study.setup
         StopFlag(jobType.folder(setup, label)).lower()
@@ -84,11 +81,6 @@ class Runner:
             return
         self.study.queue.finish(label, jobType.decisions(setup, job))
         log.info(f"{label}: done")
-        self.judge(job)
-
-    def judge(self, job: Job) -> None:
-        """A done job's agents judged and logged on the benchmark's active pool as it is now."""
-        Judge(self.study, self.study.setup.ruler(self.settings.workers)).judged(job)
 
     def returnOrphans(self) -> None:
         """The running jobs whose runner's process is gone, waiting again, to
@@ -103,13 +95,3 @@ class Runner:
             elif claimant.gone:
                 self.study.queue.returned(job.label)
                 log.info(f"{job.label}: its runner {job.runner} is gone: waiting again")
-
-    def judgeUnjudged(self) -> None:
-        """The done jobs with no attempt in the log judged, in order: a runner
-        that died after recording a job done, before judging it, leaves it to
-        the next."""
-        judged = {attempt.jobId for attempt in self.study.log.attempts()}
-        for job in self.study.queue.jobs():
-            if job.state == JobState.done and job.id not in judged:
-                log.info(f"{job.label}: done, not judged yet")
-                self.judge(job)

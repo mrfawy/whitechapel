@@ -158,12 +158,11 @@ docker-run: ## A task in the CPU training image (make docker-run ARGS=league); r
 on-remote = ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && make -s -C $(REMOTE_DIR) $(1) ARGS="$(ARGS)"'
 TRAINING := $(REMOTE):$(REMOTE_DIR)/training
 # code only: what training produces (training/) and the kept networks (models/) stay
-# there, and a push never deletes them (rsync --delete leaves excluded paths alone);
-# server/training/ holds the results of runs that started in the server/ layout until
-# they are moved to training/ there
+# there, and a push never deletes them (rsync --delete leaves excluded paths alone); the
+# papers (/research, anchored: packages/research is code) stay here
 PUSH_EXCLUDES := --exclude .git --exclude .env --exclude .pytest_cache --exclude .ruff_cache --exclude __pycache__ \
-	--exclude /.venv --exclude /training --exclude /models --exclude /server/training --exclude dist \
-	--exclude packages/web/node_modules --exclude packages/web/build --exclude research
+	--exclude /.venv --exclude /training --exclude /models --exclude dist \
+	--exclude packages/web/node_modules --exclude packages/web/build --exclude /research
 # each league's deploy/ and report/ folders, not its runs
 PULL_LOOKS := rsync -azm --include '*/' --include 'deploy/***' --include 'report/***' --exclude '*' \
 	$(TRAINING)/leagues training/

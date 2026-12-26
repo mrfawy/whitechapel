@@ -132,7 +132,7 @@ queue: ## A study's board: ARGS="--game <game> add <config>... | next <job> | ca
 runner: tensorboard ## Take a study's jobs until none can start (ARGS="--game <game> [--parallel n]"): each done job judged by the keep rule, a league's picks to the benchmark's showdown
 	$(RUN) thoth.research.runner_command $(ARGS)
 
-benchmark: ## A game's benchmark: ARGS="--game <game> <agent>... [--side s] [--fresh-seeds]", or propose|promote <agent>...
+benchmark: ## A game's benchmark: ARGS="--game <game> <agent>... [--side s]", or propose|promote <agent>...
 	$(RUN) thoth.train.benchmark $(ARGS)
 
 # Docker (Dockerfile): the game server, and training with CUDA (TORCH=gpu) or CPU torch

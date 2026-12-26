@@ -14,9 +14,7 @@ from thoth.research.runner_settings import RunnerSettings
 from thoth.research.study import Study
 from thoth.train import paths as trainPaths
 
-CONSTRAINTS = """game = "toy"
-total-budget = 2048
-eval-games = 4
+CONSTRAINTS = """eval-games = 4
 [runner.ppo]
 budget = 512
 patience = 0
@@ -67,7 +65,8 @@ def written(path: Path, text: str) -> Path:
 
 
 def test_two_runs_queued_are_taken_by_a_runner_judged_and_logged(tmp_path, capsys):
-    written(paths.CONSTRAINTS / "toy.toml", CONSTRAINTS)
+    written(paths.CONSTRAINTS / "toy" / "train_constraints.toml", CONSTRAINTS)
+    written(paths.CONSTRAINTS / "toy" / "league_constraints.toml", "")
     written(trainPaths.BENCHMARKS / "toy.toml", BENCHMARK)
     first = written(tmp_path / "first.toml", RUN.format(label="first", seed=0))
     second = written(tmp_path / "second.toml", RUN.format(label="second", seed=1))
@@ -90,4 +89,4 @@ def test_two_runs_queued_are_taken_by_a_runner_judged_and_logged(tmp_path, capsy
     assert lines[2].split()[-2] in ("kept", "discarded")
     queue_command.main(["--game", "toy", "list"])
     listing = capsys.readouterr().out
-    assert "1,024 of 2,048 decisions spent" in listing and "runner " in listing
+    assert "1,024 decisions spent" in listing and "runner " in listing

@@ -11,7 +11,8 @@ from connectfour.connect_four_side import ConnectFourSide
 from thoth.agents.networks import NetworkSpec
 from thoth.core.config_arguments import parseWithConfig
 from thoth.core.seats import populations
-from thoth.research.constraints import Constraints
+from thoth.research.job_types import constraintsOf
+from thoth.research.models import JobKind
 from thoth.research.run_config import runConfig
 from thoth.train import paths, train
 from thoth.train.benchmark.benchmark import Benchmark
@@ -37,8 +38,8 @@ def test_the_repos_connect_four_configs_train_one_player_for_both_seats():
 
 
 def test_the_repos_connect_four_study_constrains_every_runs_length_whatever_a_job_says():
-    constraints = Constraints.forGame(GAME)
-    assert (constraints.game, constraints.totalBudget) == ("connect_four", 2_000_000)
+    constraints = constraintsOf(GAME, JobKind.run)
+    assert constraintsOf(GAME, JobKind.league).table == {}  # a league job runs as written
     run = runConfig(GAME, constraints.overlaid({"game": "connect_four", "red": {"ppo": {"patience": 9}}}))
     assert (run.schedule.budget, run.schedule.patience, run.schedule.evalEvery, run.evalGames) == (
         100_000,

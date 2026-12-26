@@ -6,10 +6,9 @@ from sqlalchemy import create_engine
 from thoth.core.game_registry import GAMES
 from thoth.research import paths
 from thoth.research.checked_job import CheckedJob
-from thoth.research.constraints import Constraints
 from thoth.research.git_commit import GitCommit
 from thoth.research.job_queue import JobQueue
-from thoth.research.job_types import JOB_TYPES
+from thoth.research.job_types import JOB_TYPES, constraintsOf
 from thoth.research.models import Base, Job, JobKind
 from thoth.research.named_jobs import namedLabels
 from thoth.research.study_log import StudyLog
@@ -21,13 +20,13 @@ BUSY_SECONDS = 60  # how long a write waits for another process's to end
 
 
 class Study:
-    """One game's research: its setup (the game, its benchmark, its folder,
-    its constraints) and its records, the board of its jobs and the log of its
+    """One game's research: its setup (the game, its benchmark, its folder)
+    and its records, the board of its jobs and the log of its
     attempts, in one sqlite file (training/research/<game>/queue.sqlite). A
     context manager: `with Study.open(game) as study:` closes it at the end.
 
     A job is added as its config's table, read and checked first, under the
-    constraints as they are then: its kind (a run or a league config), its
+    constraints of its kind (job_types.py) as they are then: its kind (a run or a league config), its
     label (new to the queue), the jobs it names (in the queue: it waits for
     them), the recipe it started from (`parent`, a job in the queue), and the
     commit it is added on. It starts under the constraints as they are when
@@ -46,7 +45,8 @@ class Study:
         """The study of the game registered as `game`: its constraints checked, its benchmark loaded."""
         loaded = GAMES.load(game)
         setup = StudySetup(loaded, Benchmark.load(loaded), paths.STUDIES / game)
-        setup.constraints()  # a mistake in them: ValueError, before anything runs
+        for kind in JobKind:
+            constraintsOf(loaded, kind)  # a mistake in them: ValueError, before anything runs
         return cls(setup)
 
     def add(self, table: dict[str, Any], *, parent: str | None = None, change: str | None = None) -> Job:
@@ -55,7 +55,7 @@ class Study:
         if game != self.setup.game.name:
             raise ValueError(f"a job of {self.setup.game.name}'s study names its game, not {game!r}")
         kind = JobKind.of(table)
-        _, checked = self.constrained(kind, table, self.setup.constraints())
+        _, checked = self.constrained(kind, table)
         if self.queue.find(checked.label) is not None:
             raise ValueError(f"{checked.label} is a job of the queue already: a label names one job")
         if parent is not None:
@@ -79,20 +79,16 @@ class Study:
 
     def start(self, job: Job) -> Job:
         """A claimed job's config under the constraints as they are now,
-        recorded with their fingerprint and its cost: the config it runs with
-        (one they make wrong: ValueError)."""
-        constraints = self.setup.constraints()
-        table, checked = self.constrained(job.kind, job.table, constraints)
-        self.queue.started(job.label, table, constraints.fingerprint, checked.cost)
+        recorded with its cost: the config it runs with (one they make
+        wrong: ValueError)."""
+        table, checked = self.constrained(job.kind, job.table)
+        self.queue.started(job.label, table, checked.cost)
         return self.queue.job(job.label)
 
-    def constrained(
-        self, kind: JobKind, table: dict[str, Any], constraints: Constraints
-    ) -> tuple[dict[str, Any], CheckedJob]:
-        """A job's config under `constraints`, and that config checked."""
-        jobType = JOB_TYPES[kind]
-        constrained = jobType.constrained(constraints, table)
-        return constrained, jobType.checked(self.setup, constrained)
+    def constrained(self, kind: JobKind, table: dict[str, Any]) -> tuple[dict[str, Any], CheckedJob]:
+        """A job's config under the constraints of its kind as they are now, and that config checked."""
+        constrained = constraintsOf(self.setup.game, kind).overlaid(table)
+        return constrained, JOB_TYPES[kind].checked(self.setup, constrained)
 
     def close(self) -> None:
         self.engine.dispose()

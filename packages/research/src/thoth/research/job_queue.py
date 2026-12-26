@@ -77,9 +77,9 @@ class JobQueue:
             session.commit()
         return taken
 
-    def started(self, label: str, table: dict[str, Any], constraints: str, cost: int) -> None:
-        """A claimed job's config as it runs, the fingerprint of the constraints it runs under, and its cost."""
-        self._set(label, config=json.dumps(table), constraints=constraints, cost=cost)
+    def started(self, label: str, table: dict[str, Any], cost: int) -> None:
+        """A claimed job's config as it runs, and its cost."""
+        self._set(label, config=json.dumps(table), cost=cost)
 
     def finish(self, label: str, decisions: int) -> None:
         self._set(label, state=JobState.done, decisions=decisions, finished=datetime.now())

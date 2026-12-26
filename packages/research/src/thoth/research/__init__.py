@@ -2,8 +2,8 @@
 of jobs, the runners that take them, the keep rule and its log. One class
 per file.
 
-study.py, study_setup.py    Study: a game's benchmark, folder, constraints and records
-constraints.py              Constraints: a partial run config that always wins (run_config.py)
+study.py, study_setup.py    Study: a game's benchmark, folder and records
+constraints.py              Constraints: a partial run or league config that always wins, a file a kind
 models/, job_queue.py, study_log.py   the jobs and the log, in sqlite (SQLAlchemy ORM)
 job_types.py                what each kind of job does (run_job_type.py, league_job_type.py:
                             a league's picks to the benchmark's showdown once judged)

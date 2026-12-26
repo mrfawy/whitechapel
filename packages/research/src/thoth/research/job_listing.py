@@ -19,9 +19,7 @@ def jobsListing(study: Study, ruler: BenchmarkRuler) -> str:
     brackets, until it ends) and its agents' scores on the benchmark's active
     pool, if measured."""
     setup = study.setup
-    totalBudget = setup.constraints().totalBudget
-    budget = f" of {totalBudget:,}" if totalBudget else ""
-    spent = f"{study.queue.spent():,}{budget} decisions spent"
+    spent = f"{study.queue.spent():,} decisions spent"
     title = f"{setup.game.name}'s study, the benchmark's pool of log record {ruler.pool.logRecord}: {spent}"
     rows = [HEADER] + [_row(study, ruler, job) for job in study.queue.board()]
     return "\n".join([title, *aligned(rows)])
@@ -52,8 +50,7 @@ def scoresOf(study: Study, ruler: BenchmarkRuler, job: Job) -> str:
 def jobShown(study: Study, ruler: BenchmarkRuler, job: Job) -> str:
     """The job in full: its state, where it came from, its decisions, its
     results in brief, its benchmark scores, a failure's error, and its config
-    (once it started, the one it ran with, under the constraints whose
-    fingerprint it records)."""
+    (once it started, the one it ran with, the constraints laid over it)."""
     jobType = JOB_TYPES[job.kind]
     lines = [
         f"{job.label}: a {job.kind.value} job, {stateOf(study, job)}",
@@ -67,7 +64,7 @@ def jobShown(study: Study, ruler: BenchmarkRuler, job: Job) -> str:
     ]
     if job.error:
         lines += ["its error:", job.error]
-    config = "its config:" if job.constraints is None else f"its config, as it ran (constraints {job.constraints}):"
+    config = "its config:" if job.started is None else "its config, as it ran:"
     return "\n".join([*lines, config, json.dumps(job.table, indent=1)])
 
 

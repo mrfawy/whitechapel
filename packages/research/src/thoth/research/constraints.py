@@ -1,63 +1,42 @@
-import argparse
 import tomllib
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from thoth.core.config_arguments import parsedTable
-from thoth.core.config_options import addOptions, kebab, optionFields, optionsOf
-from thoth.core.fingerprint import fingerprint
 from thoth.core.game import Game
-from thoth.core.option import option
-from thoth.research import paths
-from thoth.research.run_config import runConfig
 
 
 @dataclass(frozen=True)
 class Constraints:
-    """What is fixed in a game's study, written by a person and never by the
-    crew (packages/train/config/research/<game>.toml): the game, the
-    decisions the study may spend, and a partial run config that always wins
-    (`run`: any of a run config's keys and tables, none by default). The
-    runner lays it over every run job's config as the job starts, whatever
-    the job's config says, so a mistake or an ignored instruction can't change
-    what it fixes. Its fingerprint, of the file's text, is recorded by every
-    job that starts under it."""
+    """A partial config of one kind of a study's jobs, written by a person and
+    never by the crew (packages/research/config/<game>/: train_constraints.toml
+    over its run jobs, league_constraints.toml over its league jobs; empty:
+    nothing fixed). It is laid over every job of its kind as the job starts,
+    whatever the job's config says, so a mistake or an ignored instruction
+    can't change what it fixes."""
 
-    game: str = option(default="", helpText="the game the study trains, by the name it registers")
-    totalBudget: int = option(default=0, helpText="the decisions the study may spend in all (0: none set)")
-    run: dict[str, Any] = field(default_factory=dict)
-    fingerprint: str = ""
+    path: Path
+    table: dict[str, Any]
 
     @classmethod
-    def load(cls, path: Path, game: Game) -> "Constraints":
-        """The constraints `path` holds, for `game`'s study, checked: its keys
-        are its own or a run config's (a key of neither, a bad value: ValueError)."""
+    def load(cls, path: Path, game: Game, parse: Callable[[Game, dict[str, Any]], object]) -> "Constraints":
+        """The constraints `path` holds for `game`, checked by `parse`, as a
+        config of their kind of job is read (a key it hasn't got, a bad value:
+        ValueError naming the file)."""
         try:
-            text = path.read_text()
-            table = tomllib.loads(text)
+            constraints = cls(path, tomllib.loads(path.read_text()))
         except (OSError, tomllib.TOMLDecodeError) as e:
             raise ValueError(f"{path}: {e}") from e
-        own = {key: table.pop(key) for key in [kebab(f.name) for f in optionFields(cls)] if key in table}
-        parser = argparse.ArgumentParser(prog=str(path))
-        addOptions(parser, cls)
-        constraints = cls(run=table, fingerprint=fingerprint(text), **optionsOf(cls, parsedTable(parser, own)))
-        if constraints.game != game.name:
-            raise ValueError(f"{path} is the study of {constraints.game or 'no game'}, not of {game.name}")
         try:
-            runConfig(game, constraints.overlaid({"game": game.name}))
+            parse(game, constraints.overlaid({"game": game.name}))
         except ValueError as e:
             raise ValueError(f"{path}: {e}") from e
         return constraints
 
-    @classmethod
-    def forGame(cls, game: Game) -> "Constraints":
-        """The constraints of the game's study, packages/train/config/research/<game>.toml."""
-        return cls.load(paths.CONSTRAINTS / f"{game.name}.toml", game)
-
     def overlaid(self, table: dict[str, Any]) -> dict[str, Any]:
-        """A run config's table with every key the constraints set at their value."""
-        return overlaid(table, self.run)
+        """A job's config with every key the constraints set at their value."""
+        return overlaid(table, self.table)
 
 
 def overlaid(table: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:

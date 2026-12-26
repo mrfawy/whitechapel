@@ -1,7 +1,7 @@
 """A study's board of jobs (`uv run queue --game <game> ...`, `make queue
 ARGS="--game <game> ..."`): what is asked for, apart from when, where and how
 it runs (a runner takes the jobs: `make runner`). The study is the game's:
-its constraints packages/train/config/research/<game>.toml, its records
+its constraints packages/research/config/<game>/, its records
 training/research/<game>/queue.sqlite.
 
     queue --game <game> add <config> [<config> ...] [--parent <label>] [--change "<text>"]   at the end
@@ -13,9 +13,10 @@ training/research/<game>/queue.sqlite.
 
 A job is a run config or a league config, exactly as written for `make
 train` or `make league`; its label (a run's run-label, a league's name)
-names it and its folder (runs/<label>/, leagues/<label>/). A run job runs
-with the study's constraints laid over its config, and records the config
-it ran with; a job that names another's agent
+names it and its folder (runs/<label>/, leagues/<label>/). A job runs with
+the study's constraints of its kind laid over its config
+(train_constraints.toml, league_constraints.toml), and records the config it
+ran with; a job that names another's agent
 (training/research/<game>/runs/<label>/last.pt) waits until that one is done.
 """
 

@@ -4,7 +4,7 @@ What comes next for THOTH, the framework: the next steps in order, then the long
 
 ## Next, in order
 
-1. **The first studies:** Connect Four's (`packages/train/config/research/connect_four.toml`), from scratch, then Whitechapel's, whose first comparisons are the shapers (no shaping, `pursuit`, `formation`) and the police's network shape, as run jobs on the benchmark ([the queue](queue.md), [the research guide](research-guide.md)). srv takes the current code (`make remote-push`, `remote-setup`) between jobs.
+1. **The first studies:** Connect Four's (`packages/research/config/connect_four/`), from scratch, then Whitechapel's, whose first comparisons are the shapers (no shaping, `pursuit`, `formation`) and the police's network shape, as run jobs on the benchmark ([the queue](queue.md), [the research guide](research-guide.md)). srv takes the current code (`make remote-push`, `remote-setup`) between jobs.
 2. **Connect Four, and symmetric games:** PettingZoo's `connect_four_v3` as a plug-in (`connectfour`: a thin `TurnBasedEnv` over it, its bots, a small board to watch and replay games), and the framework's support for symmetric games: one player for both seats, trained and evaluated from both. It is the first game the research loop learns from scratch.
 3. **The research loop's crew** ([architecture](architecture.md#6-the-research-loop-research)): agents that read a study's log and results and add its next jobs, the one part of the loop that isn't a script.
 

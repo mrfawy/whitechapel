@@ -11,7 +11,8 @@ from thoth.agents import makePolicy
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.networks import NetworkSpec
 from thoth.core.config_arguments import parseWithConfig
-from thoth.research.constraints import Constraints
+from thoth.research.job_types import constraintsOf
+from thoth.research.models import JobKind
 from thoth.research.run_config import runConfig
 from thoth.train import paths, train
 from thoth.train.benchmark.benchmark import Benchmark
@@ -62,8 +63,8 @@ def test_the_repos_warm_up_is_an_imitate_run_of_the_police_copying_the_cheater_i
 
 
 def test_the_repos_whitechapel_study_constrains_every_runs_length_whatever_a_job_says():
-    constraints = Constraints.forGame(GAME)
-    assert (constraints.game, constraints.totalBudget) == ("whitechapel", 6_000_000)
+    constraints = constraintsOf(GAME, JobKind.run)
+    assert constraintsOf(GAME, JobKind.league).table == {}  # a league job runs as written
     for side in (Side.police, Side.jack):
         job = {"game": "whitechapel", "side": side.value, "eval-games": 4, side.value: {"ppo": {"budget": 1}}}
         run = runConfig(GAME, constraints.overlaid(job))
@@ -89,9 +90,7 @@ def test_every_config_file_of_the_trainer_loads():
         "train.toml",
         "warm-up.toml",
         "league.toml",
-        "research/whitechapel.toml",  # loaded above
         "benchmarks/whitechapel.toml",  # loaded above
-        "research/connect_four.toml",  # another game's (tests/integration/test_connect_four_training.py loads them)
         "benchmarks/connect_four.toml",
         "connect-four/train.toml",  # another game's (tests/integration/test_connect_four_training.py loads them)
         "connect-four/league.toml",

@@ -10,16 +10,16 @@ The crew's work is thinking: reading results and the log, and deciding what to t
 
 ## The constraints
 
-A study's constraints are one file, `packages/train/config/research/<game>.toml` (the game by the name it registers: `whitechapel`, `connect_four`), written by the person. The crew is told what it holds and may never change it.
+A study's constraints are two files in `packages/research/config/<game>/` (the game by the name it registers: `whitechapel`, `connect_four`), one per kind of job, written by the person. The crew is told what they hold and may never change them (refusing a crew commit that touches them belongs to the crew's own tooling, with the research loop).
 
-It is **a partial run config that always wins**: the same keys and tables as a run config (`[police.ppo] budget`, `eval-games`, ...), empty by default. A key it sets is fixed for every run job: the runner lays the constraints over each run job's config before running it, whatever the job's config says, so a mistake or an ignored instruction can't change it (a league's config is not a run config: it runs as written). A job records the config it ran with, the overlaid one: the config its results came from. Outside the run config's keys it holds two:
+| File | What it is | Laid over |
+|---|---|---|
+| `train_constraints.toml` | a partial run config: the same keys and tables (`[police.ppo] budget`, `eval-games`, ...) | every run job's config |
+| `league_constraints.toml` | a partial league config: the same keys and tables (`generations`, `[police] main-budget`, ...) | every league job's config |
 
-| Key | What |
-|---|---|
-| `game` | the game being researched (its benchmark is the game's: [the benchmark](benchmark.md), measured on its active pool) |
-| `total-budget` | what the study may spend, in training decisions (`queue list` shows what is spent of it) |
+Each **always wins**, and is empty by default: a key it sets is fixed for every job of its kind. The runner lays it over the job's config as the job starts, whatever the job's config says, so a mistake or an ignored instruction can't change it. A job records the config it ran with, the overlaid one: the config its results came from. They apply to the study's jobs only: `make train` and `make league` by hand run as written.
 
-What a study's constraints usually fix is every run's length (`budget`, `patience`, `eval-every`, `eval-games`), so every run trains and is judged alike: moderate to large, so slow learners can show themselves, and counted in decisions, so comparable across machines. Each job records a fingerprint of the file it ran under, so a change to it shows in the record (refusing a crew commit that touches the file belongs to the crew's own tooling, with the research loop).
+What the run constraints usually fix is every run's length (`budget`, `patience`, `eval-every`, `eval-games`), so every run trains and is judged alike: moderate to large, so slow learners can show themselves, and counted in decisions, so comparable across machines. The study's game is the folder's; its benchmark is the game's ([the benchmark](benchmark.md), measured on its active pool).
 
 Fixed beyond the file: the game's rules, its outcome reward and its metric (who won), the evaluation and how noise is computed, the keep rule (below).
 

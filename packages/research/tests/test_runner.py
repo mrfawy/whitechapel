@@ -98,7 +98,7 @@ def test_a_job_whose_runner_is_gone_is_returned_to_waiting_and_started_again_by_
 
 def test_a_job_the_constraints_make_wrong_fails_as_it_starts(study):
     study.add(runTable("a", extra={"training-opponents": ["greedy"]}))
-    writeConstraints(GAME, 'opponent = "random"\n')  # written after it was added: the job can't have both
+    writeConstraints(GAME, train='opponent = "random"\n')  # written after it was added: the job can't have both
     launcher = Failing()
     Runner(study, RunnerSettings(workers=1), launcher).run()
     job = study.queue.job("a")

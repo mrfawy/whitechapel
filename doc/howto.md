@@ -41,10 +41,10 @@ The checkpoints go to `training/checkpoints/<run>/`, the curves to `training/log
 
 ## Start a study
 
-One study per game: its constraints fix what every run must have, a board holds its jobs, a runner takes them and keeps what improves on the game's benchmark ([research guide](research-guide.md), [the queue](queue.md), [the benchmark](benchmark.md)).
+One study per game: its constraints fix what every run and league must have, a board holds its jobs, a runner takes them and keeps what improves on the game's benchmark ([research guide](research-guide.md), [the queue](queue.md), [the benchmark](benchmark.md)).
 
 1. **Its benchmark:** `packages/train/config/benchmarks/<game>.toml`, each population's anchors (`[anchors]`, a list per side: bots by name, checkpoints by path, `spec:weight` for a weight), `challengers` (the slots beside them that promotions fill), `games` a member, `seed` (left out: 0). Never changed once written; its log, `training/benchmarks/<game>/log.jsonl`, is the benchmark's own. Whitechapel's and Connect Four's are there.
-2. **Its constraints:** `packages/train/config/research/<game>.toml`: `game`, `total-budget`, and any keys of a run config, which always win over a job's (usually every run's length: `[<side>.ppo] budget`, `patience`, `eval-every`, and `eval-games`). Left out, a key is the job's own. `whitechapel.toml` and `connect_four.toml` are the first two.
+2. **Its constraints:** `packages/research/config/<game>/`: `train_constraints.toml`, any keys of a run config, which always win over a run job's (usually every run's length: `[<side>.ppo] budget`, `patience`, `eval-every`, and `eval-games`); and `league_constraints.toml`, any keys of a league config, over a league job's. Left out, a key is the job's own; an empty file fixes nothing. Whitechapel's and Connect Four's are there.
 3. **Add runs:** a run config each (as for `make train`), with a `run-label`:
 
    ```

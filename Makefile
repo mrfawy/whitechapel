@@ -124,7 +124,7 @@ league-report: ## The league's progress plots (training/leagues/<name>/report/) 
 league-best: ## Each side's deployment pick to training/leagues/<name>/deploy/
 	@$(TRAIN) -m thoth.train.league --config packages/train/config/league.toml --best $(ARGS)
 
-# a game's study (its constraints: packages/train/config/research/<game>.toml): its board of jobs
+# a game's study (its constraints: packages/research/config/<game>/): its board of jobs
 # and the runners that take them; and a game's benchmark. Each names its game, ARGS="--game <game> ..."
 queue: ## A study's board: ARGS="--game <game> add <config>... | next <job> | cancel <job> | list | show <job> | log"
 	@$(UV) queue $(ARGS)
@@ -191,12 +191,14 @@ remote-best: ## The league's deployment picks there, copied to training/leagues/
 	$(call on-remote,league-best)
 	$(PULL_LOOKS)
 
-remote-queue: ## Copy packages/train/config/ there, then act on a study's queue there (ARGS as make queue's)
+remote-queue: ## Copy the trainer's and the studies' configs there, then act on a study's queue there (ARGS as make queue's)
 	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
+	rsync -az packages/research/config/ $(REMOTE):$(REMOTE_DIR)/packages/research/config/
 	@$(call on-remote,queue)
 
-remote-runner: ## Copy packages/train/config/ there, then start a runner of a study there in tmux session runner (ARGS as make runner's)
+remote-runner: ## Copy the trainer's and the studies' configs there, then start a runner of a study there in tmux session runner (ARGS as make runner's)
 	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
+	rsync -az packages/research/config/ $(REMOTE):$(REMOTE_DIR)/packages/research/config/
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && \
 		$(TRAIN) -m thoth.train.tasks.tmux_session start runner make runner ARGS="$(ARGS)" TB_HOST=0.0.0.0'
 

@@ -127,7 +127,7 @@ def test_the_list_shows_what_runs_what_waits_in_order_and_what_ended(study):
     study.add(runTable("running"))
     study.queue.claimed("running", "runner")
     listing = jobsListing(study, study.setup.ruler(1)).splitlines()
-    assert listing[0] == "toy's study, the benchmark's pool of log record 0: 500 of 10,000 decisions spent"
+    assert listing[0] == "toy's study, the benchmark's pool of log record 0: 500 decisions spent"
     assert [line.split()[0] for line in listing[2:]] == ["running", "sooner", "later", "done"]
     assert listing[5].split()[:4] == ["done", "run", "done", "500"] and listing[4].split()[3] == "(512)"
 
@@ -155,12 +155,15 @@ def test_a_league_config_is_a_job_named_by_its_league_that_declares_its_generati
         study.add(table | {"name": "forever", "generations": 0})
 
 
-def test_a_study_opens_from_its_constraints_and_its_benchmark_config():
-    writeConstraints(GAME)
+def test_a_study_opens_from_its_constraints_and_its_benchmark_config_and_refuses_a_mistake_in_either_file():
     Benchmark.path("toy").parent.mkdir(parents=True)
     Benchmark.path("toy").write_text('[anchors]\nrunner = ["greedy"]\nchaser = ["random"]\n')
+    writeConstraints(GAME)
     with Study.open("toy") as opened:
-        assert opened.setup.constraints().totalBudget == 10_000 and opened.setup.folder == paths.STUDIES / "toy"
-    (paths.CONSTRAINTS / "toy.toml").write_text('game = "tictactoe"\n')
-    with pytest.raises(ValueError, match="is the study of tictactoe, not of toy"):
+        assert opened.setup.folder == paths.STUDIES / "toy"
+    writeConstraints(GAME, train="[runner.ppo]\nbudgte = 1\n")
+    with pytest.raises(ValueError, match="train_constraints.toml: no such key: runner-ppo-budgte"):
+        Study.open("toy")
+    writeConstraints(GAME, league="rounds = 1\n")
+    with pytest.raises(ValueError, match="league_constraints.toml: no such key: rounds"):
         Study.open("toy")

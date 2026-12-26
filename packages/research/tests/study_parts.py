@@ -10,7 +10,9 @@ from thoth.core.game import Game
 from thoth.core.side import Side
 from thoth.research import paths
 from thoth.research.judge import Judge
+from thoth.research.league_job_type import LeagueJobType
 from thoth.research.models import Attempt, Job
+from thoth.research.run_job_type import RunJobType
 from thoth.research.study import Study
 from thoth.research.study_setup import StudySetup
 from thoth.train.benchmark.benchmark import Benchmark
@@ -20,7 +22,6 @@ from thoth.train.weighted_opponent import WeightedOpponent
 from toychase.toy import GAME, TICTACTOE
 
 BUDGET, EVAL_EVERY, EVAL_GAMES = 512, 256, 4  # every toy run's
-TOTAL_BUDGET = 10_000
 
 TOY_BENCHMARK = Benchmark(
     "toy",
@@ -30,12 +31,12 @@ TOY_BENCHMARK = Benchmark(
 TICTACTOE_BENCHMARK = Benchmark("tictactoe", {"cross": (WeightedOpponent("random"),)}, challengers=1, games=4)
 
 
-def writeConstraints(game: Game, text: str = "") -> Path:
-    """The study's constraints file: its game, its total budget, and `text`'s keys."""
-    path = paths.CONSTRAINTS / f"{game.name}.toml"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f'game = "{game.name}"\ntotal-budget = {TOTAL_BUDGET}\n{text}')
-    return path
+def writeConstraints(game: Game, train: str = "", league: str = "") -> None:
+    """The study's constraints files: over its run jobs `train`'s keys, over its league jobs `league`'s."""
+    folder = paths.CONSTRAINTS / game.name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / RunJobType.constraintsFile).write_text(train)
+    (folder / LeagueJobType.constraintsFile).write_text(league)
 
 
 def toyStudy(folder: Path) -> Study:

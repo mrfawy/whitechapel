@@ -1,3 +1,4 @@
+import argparse
 import logging
 from dataclasses import replace
 from pathlib import Path
@@ -5,10 +6,10 @@ from typing import Any
 
 from thoth.agents.paths import portable
 from thoth.core.config_arguments import parsedTable
+from thoth.core.game import Game
 from thoth.core.seats import populations
 from thoth.core.side import Side
 from thoth.research.checked_job import CheckedJob
-from thoth.research.constraints import Constraints
 from thoth.research.models import Job
 from thoth.research.study_setup import StudySetup
 from thoth.train import paths
@@ -33,16 +34,17 @@ class LeagueJobType:
     finished. Its agents are each population's pick (deploy/<side>.pt);
     once they are judged, they go to the benchmark's showdown as challenger
     candidates, the league's name in the record if the slots change. The
-    study's constraints are a run config's: a league's config is not one, and
-    runs as written."""
+    study's league constraints are laid over it (league_constraints.toml)."""
 
-    def constrained(self, constraints: Constraints, table: dict[str, Any]) -> dict[str, Any]:
-        """Its config as written."""
-        return table
+    constraintsFile = "league_constraints.toml"
+
+    def parsed(self, game: Game, table: dict[str, Any]) -> argparse.Namespace:
+        """The league command's options its table stands for."""
+        return parsedTable(league.commandParser(game), table)
 
     def config(self, setup: StudySetup, table: dict[str, Any]) -> tuple[LeagueConfig, int]:
         """The league its table describes, in the study's folder, and its generations."""
-        args = parsedTable(league.commandParser(setup.game), table)
+        args = self.parsed(setup.game, table)
         config = league.leagueConfigOf(setup.game, args)
         if args.generations == 0:
             raise ValueError(f"league {config.name}: a league job runs a set number of generations, not forever")

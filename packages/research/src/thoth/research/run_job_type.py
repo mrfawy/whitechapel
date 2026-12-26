@@ -3,10 +3,10 @@ from typing import Any
 
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.paths import portable
+from thoth.core.game import Game
 from thoth.core.seats import populationOf
 from thoth.core.side import Side
 from thoth.research.checked_job import CheckedJob
-from thoth.research.constraints import Constraints
 from thoth.research.models import Job
 from thoth.research.run_config import runConfig
 from thoth.research.study_setup import StudySetup
@@ -15,18 +15,21 @@ from thoth.train import train
 from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler
 from thoth.train.evaluation import Evaluation
 from thoth.train.run_outputs import LAST, TRACES, runEvaluations
+from thoth.train.train_config import TrainConfig
 from thoth.train.train_request import TrainRequest
 
 
 class RunJobType:
-    """A run job: a run config (`make train`'s), run under the study's
-    constraints, laid over it; its folder runs/<label>/ (the run's
+    """A run job: a run config (`make train`'s), with the study's run
+    constraints laid over it (train_constraints.toml); its folder runs/<label>/ (the run's
     checkpoints, evaluations and traces), trained by train.run. It declares
     its budget."""
 
-    def constrained(self, constraints: Constraints, table: dict[str, Any]) -> dict[str, Any]:
-        """Its config with every key the constraints set at their value."""
-        return constraints.overlaid(table)
+    constraintsFile = "train_constraints.toml"
+
+    def parsed(self, game: Game, table: dict[str, Any]) -> TrainConfig:
+        """The run its table describes."""
+        return runConfig(game, table)
 
     def checked(self, setup: StudySetup, table: dict[str, Any]) -> CheckedJob:
         config = runConfig(setup.game, table)

@@ -4,7 +4,7 @@ How training work is asked for and done: whoever decides what to try (a person, 
 
 ## The pieces
 
-There is **one study per game**: its constraints, `packages/train/config/research/<game>.toml` ([research guide](research-guide.md#the-constraints)), and its outputs, `training/research/<game>/`.
+There is **one study per game**: its constraints, `packages/research/config/<game>/` (`train_constraints.toml` over its run jobs, `league_constraints.toml` over its league jobs: [research guide](research-guide.md#the-constraints)), and its outputs, `training/research/<game>/`.
 
 | Piece | Its one job |
 |---|---|
@@ -27,7 +27,7 @@ waiting ──► running ──► done
 - **Added** to the end of the board; a label (a run's `run-label`, a league's `name`) is its identity: a second job with the same label is refused, and a run without a `run-label` too. The job records the git commit it is added on, and whether the tree had changes (on the training machine, which has no git, the commit `make remote-push` sent). Its declared cost is a run's budget (under the constraints), or a league's.
 - **Waiting** jobs are taken in the board's order; `queue next` moves one to the front, `queue cancel` removes it (not one another job waits for).
 - **A job that names another job's agent** anywhere in its config (`start = "training/research/<game>/runs/<label>/last.pt"`, a league side's `base`, an opponent) waits until that job is done; so a warm-up and the PPO run after it are two jobs added together. A job that names a label the queue hasn't got is refused.
-- **Running**: claimed by one runner, atomically (one conditional update of its row), so two runners never take the same job. Its config is overlaid by the constraints as they are when it starts, and it records that config and a fingerprint of the constraints file. A job whose runner's process is gone is returned to waiting by the next runner that starts, and it starts again. `queue cancel` on a running job stops it cleanly: a run at its next evaluation, an imitation before its next round, a league after its current generation, done with what it produced, and judged as any done job (`train/stop_flag.py`: a file `stop` in its folder).
+- **Running**: claimed by one runner, atomically (one conditional update of its row), so two runners never take the same job. Its config is overlaid by the constraints of its kind as they are when it starts, and it records that config. A job whose runner's process is gone is returned to waiting by the next runner that starts, and it starts again. `queue cancel` on a running job stops it cleanly: a run at its next evaluation, an imitation before its next round, a league after its current generation, done with what it produced, and judged as any done job (`train/stop_flag.py`: a file `stop` in its folder).
 - **Done** or **failed**: the decisions it trained are recorded (a run's: its last evaluation's; a league's: the generations it finished times one generation's budget), so the queue knows what has been spent. A failed job keeps the end of its log as its error; the jobs that wait for it never start.
 
 ## What a result holds

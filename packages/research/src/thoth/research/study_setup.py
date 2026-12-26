@@ -2,7 +2,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from thoth.core.game import Game
-from thoth.research.constraints import Constraints
 from thoth.train.benchmark.active_pool import ActivePool
 from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler
@@ -15,8 +14,8 @@ class StudySetup:
     """What a study is made of, apart from its records: the game, the game's
     benchmark, and the study's folder (training/research/<game>/), whose
     runs/ and leagues/ hold its jobs' folders, each named by the job's label.
-    Its constraints and the benchmark's active pool are read from their files
-    each time they are asked for, so a job starts under them as they are then."""
+    The benchmark's active pool is read from its log each time it is asked
+    for, so a job is judged on it as it is then."""
 
     game: Game
     benchmark: Benchmark
@@ -29,10 +28,6 @@ class StudySetup:
     @property
     def leaguesFolder(self) -> Path:
         return self.folder / LEAGUES
-
-    def constraints(self) -> Constraints:
-        """The study's constraints, as their file holds them now."""
-        return Constraints.forGame(self.game)
 
     def ruler(self, workers: int) -> BenchmarkRuler:
         """The benchmark's ruler on its active pool as the benchmark's log says

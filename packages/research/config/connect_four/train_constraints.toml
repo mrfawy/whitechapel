@@ -1,0 +1,12 @@
+# Connect Four's study: the constraints of its run jobs, written by a person; the crew is told
+# what they hold and never changes them. Every key is a run config's, and it always wins: the
+# runner lays these over every run job's config as the job starts, whatever the job's config says,
+# and the job records the config it ran with. Left out, a key is the job's own.
+
+# Every run's length, the same for all (one player for both seats: red's table).
+eval-games = 200
+
+[red.ppo]
+budget = 100_000
+patience = 3
+eval-every = 20_000

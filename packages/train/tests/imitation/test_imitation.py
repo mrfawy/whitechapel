@@ -71,7 +71,7 @@ def test_the_recording_holds_the_teachers_legal_moves_and_is_the_same_for_a_seed
     assert len(demos) == 60 and not demos.ownGames.any()  # the teacher's own games
     masks = demos.leaves[("action_mask",)]
     assert all(masks[i, a] == 1 for i, a in enumerate(demos.actions))  # every recorded move was legal
-    assert any(leaf[:2] == ("observation", "privileged") for leaf in demos.leaves)  # the critic's hidden truth
+    assert any(leaf[:2] == ("critic", "privileged") for leaf in demos.leaves)  # the critic's hidden truth
     assert all(array.dtype == np.float16 for array in demos.leaves.values())
     again = Demonstrations.record(GAME, recording, 60)
     assert np.array_equal(demos.actions, again.actions) and np.array_equal(demos.returns, again.returns)

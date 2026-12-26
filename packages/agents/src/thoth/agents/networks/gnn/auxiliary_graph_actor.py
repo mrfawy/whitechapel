@@ -8,7 +8,7 @@ from thoth.agents.networks.gnn.auxiliary_head import AuxiliaryHead
 from thoth.agents.networks.gnn.graph_actor import GraphActor
 from thoth.agents.networks.gnn.graph_shape import GraphShape
 from thoth.agents.networks.gnn.node_inputs import nodeInputs, nodeSizes
-from thoth.agents.networks.tensors import asTensor, deviceOf
+from thoth.agents.networks.tensors import asTensor, criticObservation, deviceOf
 from thoth.core.auxiliary_target import AuxiliaryTarget
 from thoth.core.graph_spec import GraphSpec
 from thoth.core.observation_keys import OBSERVATION, PRIVILEGED
@@ -19,7 +19,7 @@ class AuxiliaryGraphActor(GraphActor):
     (GraphSpec.auxiliary), on the node embeddings the
     actor computes anyway, so learning the targets shapes what it plays from.
     It plays as a GraphActor does: only training asks for `auxiliaryLoss`, the
-    one place the truth (the observation's privileged part) is read. The heads
+    one place the truth (the critic's privileged part) is read. The heads
     are `auxiliaryHeads.<target>` in its weights (auxiliary_learner.py)."""
 
     def __init__(
@@ -72,7 +72,7 @@ class AuxiliaryGraphActor(GraphActor):
     def _targetLoss(self, target: AuxiliaryTarget, h: torch.Tensor, features: torch.Tensor, obs) -> torch.Tensor | None:
         """The target's mean -log p of the truth where it is known; None where it is known nowhere."""
         logp = self._logp(target, h, features)
-        truth = asTensor(obs[OBSERVATION][PRIVILEGED][target.truth], h.device)
+        truth = asTensor(criticObservation(obs)[OBSERVATION][PRIVILEGED][target.truth], h.device)
         known = truth.sum(dim=1) > 0
         if not bool(known.any()):
             return None

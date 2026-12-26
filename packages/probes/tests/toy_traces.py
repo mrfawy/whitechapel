@@ -10,6 +10,7 @@ import torch
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.make_policy import makePolicy
 from thoth.agents.networks import NetworkSpec
+from thoth.core.default_reads import defaultReads
 from thoth.core.play_episode import playEpisode
 from thoth.telemetry.recorder import Recorder
 from thoth.telemetry.trace import Trace
@@ -19,7 +20,7 @@ from toychase.toy_rewards import ToyRewards
 from toychase.toy_side import ToySide
 
 EPISODE = "full"
-READS = frozenset[str]().union(*(GAME.observationReads(side) for side in GAME.sides))
+READS = defaultReads(GAME)
 BOTS = {ToySide.runner: "random", ToySide.chaser: "greedy"}  # a game of bots
 SEEDS = (3, 11, 17, 29)  # a trace's games
 

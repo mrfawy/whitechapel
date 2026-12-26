@@ -3,6 +3,7 @@ recorded through telemetry's recorder (no torch, no trainer)."""
 
 from collections.abc import Sequence
 
+from thoth.core.default_reads import defaultReads
 from thoth.core.play_episode import playEpisode
 from thoth.core.policy_registry import POLICIES
 from thoth.telemetry.recorder import Recorder
@@ -18,7 +19,7 @@ PLAYERS = {Side.jack: "evasive", Side.police: "heuristic"}
 
 def nights(seeds: Sequence[int], players: dict[Side, str] = PLAYERS) -> Trace:
     """A trace of a night per seed, the bots playing."""
-    reads = frozenset[str]().union(*(GAME.observationReads(side) for side in GAME.sides))
+    reads = defaultReads(GAME)
     specs = {side.value: spec for side, spec in players.items()}
     recorder = Recorder(GAME.env(NIGHT, reads), GAME, NIGHT, lambda: specs)
     recorder.trace.name = "eval-0"

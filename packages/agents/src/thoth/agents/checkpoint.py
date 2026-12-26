@@ -8,7 +8,9 @@ is the heads' width; the flat network's: {"net": "mlp", "hidden": 256}). The
 shape keys are the actor's, and the critic's too unless "criticNet" holds the
 critic's own, in the same keys:
     "criticNet": {"net": "mlp", "hidden": 32}
-`meta` records the run (name, config, rate) for later reference. A graph actor
+"representations" names what the two read, {"actor": ..., "critic": ...}
+(core/representation_registry.py); a checkpoint without it reads the game's
+own ("default"). `meta` records the run (name, config, rate) for later reference. A graph actor
 with auxiliary heads has "auxiliary": True too, and
 its heads' weights in "actor".
 
@@ -26,18 +28,20 @@ same name. To play a checkpoint, make it a policy:
 `agents.makePolicy(game, side, "path/to/best.pt")` (agents/trained_policy.py).
 """
 
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 import torch
-from gymnasium import spaces
 from torch import nn
 
 from thoth.agents.networks import NETWORKS, NetworkSpec
 from thoth.agents.networks.auxiliary_learner import isAuxiliaryWeight
 from thoth.core.game import Game
+from thoth.core.representation_names import RepresentationNames
 from thoth.core.side import Side
+
+REPRESENTATIONS = "representations"  # the file's key: what the networks read
 
 
 @dataclass
@@ -62,14 +66,15 @@ class Checkpoint:
     @classmethod
     def new(cls, game: Game, side: Side, network: NetworkSpec, meta: dict[str, Any]) -> "Checkpoint":
         """A new network of this spec for `side` of `game`, with random weights (torch's generator)."""
-        actor, critic = _build(game, side, network)
+        actor, critic = network.build(side)
         return cls.of(side, network, actor, critic, meta)
 
     @classmethod
     def load(cls, path: str | Path) -> "Checkpoint":
         saved = torch.load(path, map_location="cpu")
         critic = saved.get("criticNet")
-        network = _shapeOf(saved, None if critic is None else _shapeOf(critic, None))
+        names = RepresentationNames(**saved.get(REPRESENTATIONS, {}))
+        network = replace(_shapeOf(saved, None if critic is None else _shapeOf(critic, None)), representations=names)
         return cls(saved["side"], network, saved["actor"], saved["critic"], saved["meta"])
 
     def save(self, path: Path) -> None:
@@ -79,6 +84,7 @@ class Checkpoint:
                 "side": self.side,
                 **_shapeKeys(self.network),
                 **({} if self.network.critic is None else {"criticNet": _shapeKeys(self.network.critic)}),
+                REPRESENTATIONS: asdict(self.network.representations),
                 "actor": self.actor,
                 "critic": self.critic,
                 "meta": self.meta,
@@ -88,7 +94,7 @@ class Checkpoint:
 
     def networks(self, game: Game) -> tuple[nn.Module, nn.Module]:
         """(actor, critic) with these weights, to train on."""
-        actor, critic = _build(game, game.side(self.side), self.network)
+        actor, critic = self.network.build(game.side(self.side))
         self.loadInto(actor, critic)
         return actor, critic
 
@@ -101,7 +107,7 @@ class Checkpoint:
     def player(self, game: Game) -> nn.Module:
         """The actor with these weights, ready to play (eval mode). Only the actor
         is loaded: the critics of older checkpoints read fewer privileged fields."""
-        actor, _ = _build(game, game.side(self.side), self.network)
+        actor, _ = self.network.build(game.side(self.side))
         _load(actor, self.actor)
         actor.eval()
         return actor
@@ -120,15 +126,6 @@ def _load(module: nn.Module, weights: dict[str, Any]) -> None:
     kept = {name: value for name, value in weights.items() if name in expected or not isAuxiliaryWeight(name)}
     onlyHeadsMissing = kept.keys() <= expected and all(isAuxiliaryWeight(name) for name in expected - kept.keys())
     module.load_state_dict(kept, strict=not onlyHeadsMissing)
-
-
-def _build(game: Game, side: Side, network: NetworkSpec) -> tuple[nn.Module, nn.Module]:
-    """A new (actor, critic) of `network`'s spec, sized by the side's spaces in `game`'s env."""
-    env = game.env(game.episodes[0], game.observationReads(side))
-    observations, actions = env.observation_space(side), env.action_space(side)
-    if not isinstance(observations, spaces.Dict) or not isinstance(actions, spaces.Discrete):
-        raise ValueError(f"{game.name}'s networks need dict observations and discrete actions")
-    return network.build(observations, int(actions.n), game.graph(side))
 
 
 def _shapeKeys(network: NetworkSpec) -> dict[str, Any]:

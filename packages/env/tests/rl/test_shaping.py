@@ -14,7 +14,7 @@ from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.rl.env import WhitechapelEnv
 from whitechapel.env.rl.episode import Episode
-from whitechapel.env.rl.observations.police_observation import PRIVILEGED_FIELDS
+from whitechapel.env.rl.graph import PRIVILEGED_FIELDS
 from whitechapel.env.rl.potentials import Potentials
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.shaping import SHAPERS, JackHome, PoliceFormation, PolicePursuit, terms

@@ -5,6 +5,7 @@ import torch
 from torch import nn
 
 from thoth.agents.networks.tensors import batch
+from thoth.core.represented_side import RepresentedSide
 from thoth.core.returns import discountedReturns
 from thoth.core.reward_settings import RewardSettings
 from thoth.core.side import Side
@@ -17,10 +18,11 @@ from thoth.telemetry.trace_positions import positions
 @dataclass(frozen=True)
 class LearnerCritic:
     """A learner's critic judging its positions in traced games (the `critic`
-    probe): its critic (eval mode), and its run's reward settings and gamma,
-    which its returns follow."""
+    probe): its critic (eval mode), read through the learner's representations,
+    and its run's reward settings and gamma, which its returns follow."""
 
     critic: nn.Module
+    represented: RepresentedSide
     rewards: RewardSettings
     gamma: float
 
@@ -34,13 +36,13 @@ class LearnerCritic:
         rewards: list[float] = []
         seen: list[dict] = []
         env = None
-        for position in positions(context, row, rewards=self.rewards):
+        for position in positions(context, row, reads=self.represented.reads, rewards=self.rewards):
             env = position.env
             if rewards:
                 rewards[-1] += env.rewards[side]  # the step before's
             if position.side != side:
                 continue
-            observation = env.observe(side)
+            observation = self.represented.trainingObserved(env, side).observation
             values.append(self.value(observation))
             rewards.append(0.0)
             if observations:

@@ -52,7 +52,8 @@ def test_greedy_trained_policies_take_their_likeliest_move(tmp_path):
     s.step()  # Jack's move
     for _ in range(5):  # the officers move
         assert s.sideToMove == Side.police
-        best = s.view.legalCommands()[int(police.probabilities(s.view).argmax())]
+        probabilities = police.probabilities(s.view)  # by the game's action
+        best = s.view.legalCommands()[max(probabilities, key=probabilities.__getitem__)]
         assert s.step() == best
 
 

@@ -9,7 +9,8 @@ import pytest
 from packages.train.tests.toy_learner import toyEnv
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.networks import NetworkSpec
-from thoth.core.observation_keys import EPISODE_END
+from thoth.core.observation_keys import CRITIC, EPISODE_END, OBSERVATION
+from thoth.core.representation_names import RepresentationNames
 from thoth.train.env_settings import EnvSettings
 from thoth.train.envs import trainingEnvs
 from thoth.train.policy_mix import PolicyMix
@@ -82,6 +83,23 @@ def test_opponents_are_checked_and_can_go_to_worker_processes(tmp_path):
     assert obs["action_mask"].sum() > 0
 
 
+def test_the_learner_gets_its_critics_own_parts_apart_from_its_actors_observation():
+    obs, _ = learner(ToySide.chaser).reset(seed=1)
+    assert set(obs[OBSERVATION]) == {"cells", "globals"} and set(obs[CRITIC]) == {"privileged"}
+    obs, _ = learner(ToySide.runner).reset(seed=1)
+    assert CRITIC not in obs  # the runner's critic reads its actor's observation alone
+
+
+def test_a_learner_of_another_representation_plays_its_choices_as_the_games_moves():
+    settings = EnvSettings("short", representations=RepresentationNames("moves"))
+    env = SingleAgentEnv(GAME, ToySide.runner, [opponents(ToySide.chaser, "random")], settings)
+    obs, _ = env.reset(seed=1)
+    assert set(obs[OBSERVATION]) == {"moves", "globals"} and env.action_space.n == len(obs["action_mask"])
+    here = toyEnv(env).positions[ToySide.runner]
+    env.step(0)  # its first choice: staying where it stands
+    assert toyEnv(env).positions[ToySide.runner] == here
+
+
 def test_the_env_runs_what_the_learner_and_the_opponent_read_and_no_more():
     # the chaser observes the trail; a runner learner runs it only for an opponent that reads it
     assert toyEnv(learner(ToySide.chaser)).keepsTrail
@@ -147,7 +165,7 @@ def test_a_fixed_game_that_ends_before_the_learners_first_turn_is_an_error():
 
 
 def test_in_a_symmetric_game_the_learner_takes_either_seat_drawn_evenly_from_each_games_seed():
-    env = trainingEnvs(TICTACTOE, TrainConfig(side=CROSS, seed=0), "game")()
+    env = trainingEnvs(TICTACTOE, TrainConfig(side=CROSS, seed=0), "game", NetworkSpec())()
     assert {seat: mix.side for seat, mix in env.opponents.items()} == {CROSS: NOUGHT, NOUGHT: CROSS}
     seats = Counter()
     for game in range(100):
@@ -158,7 +176,7 @@ def test_in_a_symmetric_game_the_learner_takes_either_seat_drawn_evenly_from_eac
 
 
 def test_in_a_symmetric_game_the_learner_is_paid_from_its_seat():
-    env = trainingEnvs(TICTACTOE, TrainConfig(side=CROSS, seed=0), "game")()
+    env = trainingEnvs(TICTACTOE, TrainConfig(side=CROSS, seed=0), "game", NetworkSpec())()
     finished = set()
     for game in range(40):
         obs, _ = env.reset(seed=game)

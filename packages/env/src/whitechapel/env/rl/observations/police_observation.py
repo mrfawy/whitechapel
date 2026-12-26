@@ -1,16 +1,13 @@
 import numpy as np
 from gymnasium import spaces
 
-from thoth.core.observation_keys import PRIVILEGED
 from whitechapel.env.components.track.actor_type import OFFICERS, ActorType, officersBefore
 from whitechapel.env.components.track.move_kind import MoveKind
 from whitechapel.env.components.track.nights import NIGHTS
-from whitechapel.env.components.track.tracking_facade import TrackingFacade
-from whitechapel.env.engine import Engine
 from whitechapel.env.fsm.turn_phase import TurnPhase
-from whitechapel.env.rl.game_facts import activeActor
 from whitechapel.env.rl.observations.board_features import BoardFeatures, oneHot
 from whitechapel.env.rl.observations.common_features import CommonFeatures
+from whitechapel.env.rl.views.police_view import PoliceView
 
 # the police's part of the turn, each a one-hot column (its name in POLICE_GLOBALS)
 POLICE_PHASES = {
@@ -42,18 +39,10 @@ POLICE_GLOBALS = (
     + [f"active_officer_{i + 1}" for i in range(len(OFFICERS))]
     + [f"jack_last_move_{k.value}" for k in MoveKind]
 )
-# the police critic's hidden truth, one value per spot: never the actor's input
-PRIVILEGED_FIELDS = [
-    "jack_location",
-    "hideout",
-    "jack_distance",
-    "hideout_distance",  # path length to Jack's spot / his hideout, / longest path
-]
 
 
 class PoliceObservation:
-    """What the police observe: the public information and their belief, and,
-    apart under PRIVILEGED, the hidden truth for their critic only."""
+    """What the police observe: the public information and their belief."""
 
     def __init__(self, board: BoardFeatures):
         self.board = board
@@ -65,23 +54,22 @@ class PoliceObservation:
                 "spots": _box(board.spotCount, len(POLICE_SPOT_FEATURES)),
                 "crossings": _box(board.crossingCount, len(POLICE_CROSSING_FEATURES)),
                 "globals": _box(len(POLICE_GLOBALS)),
-                PRIVILEGED: spaces.Dict({k: _box(board.spotCount) for k in PRIVILEGED_FIELDS}),
             }
         )
 
-    def observe(self, game: Engine) -> dict[str, np.ndarray | dict[str, np.ndarray]]:
-        trackingFacade, board, phase = game.trackingFacade, self.board, game.phase()
-        common = CommonFeatures.of(game, board)
-        active = _activeOfficer(game)
-        belief = trackingFacade.belief
+    def observe(self, view: PoliceView) -> dict[str, np.ndarray]:
+        board, phase = self.board, view.phase()
+        common = CommonFeatures.of(view, board)
+        active = _activeOfficer(view)
+        belief = view.belief()
         spots = np.stack(  # the columns of POLICE_SPOT_FEATURES
             [belief.locationBelief().astype(np.float32), belief.hideoutBelief().astype(np.float32)]
             + common.public
-            + [board.spots(game.choosableSpots()), board.spots(game.searchedSpots()), board.red],
+            + [board.spots(view.choosableSpots()), board.spots(view.searchedSpots()), board.red],
             axis=1,
         )
         activeHere = common.officers[:, active] if active >= 0 else np.zeros(board.crossingCount, np.float32)
-        moved = self._movedThisTurn(trackingFacade, phase, activeActor(game).actorType)
+        moved = self._movedThisTurn(view, phase, view.actor().actorType)
         return {
             "spots": spots,
             # the columns of POLICE_CROSSING_FEATURES
@@ -94,39 +82,25 @@ class PoliceObservation:
                     common.resources,
                     _phase(phase),
                     oneHot(active, len(OFFICERS)),
-                    _lastMove(trackingFacade),
+                    _lastMove(view),
                 ]
             ),
-            # hidden truth, for the police critic only; never the actor's input
-            PRIVILEGED: self._privileged(trackingFacade),
         }
 
-    def _movedThisTurn(self, trackingFacade: TrackingFacade, phase: TurnPhase, active: ActorType) -> np.ndarray:
+    def _movedThisTurn(self, view: PoliceView, phase: TurnPhase, active: ActorType) -> np.ndarray:
         """Per crossing, whether an officer who has moved this turn stands on it:
         while moving, the officers before the active one (they move in order
         1..5); after the moves, all of them."""
         done = officersBefore(active) if phase is TurnPhase.policeMove else OFFICERS
-        positions = trackingFacade.policePositions()
+        positions = view.officers()
         moved = np.zeros(self.board.crossingCount, np.float32)
         moved[[positions[officer].idx for officer in done if officer in positions]] = 1
         return moved
 
-    def _privileged(self, trackingFacade: TrackingFacade) -> dict[str, np.ndarray]:
-        """The hidden truth for the police critic; zeros where it's unknown (a
-        reported Jack, played outside the engine: only the actor is used then)."""
-        jack, goal, board = trackingFacade.jackLocation(), trackingFacade.hideout(), self.board
-        unknown = np.zeros(board.spotCount, np.float32)
-        return {
-            "jack_location": board.spots([jack]),
-            "hideout": board.spots([goal]),
-            "jack_distance": board.distance[:, jack.idx] if jack is not None else unknown,
-            "hideout_distance": board.distance[:, goal.idx] if goal is not None else unknown,
-        }
 
-
-def _activeOfficer(game: Engine) -> int:
+def _activeOfficer(view: PoliceView) -> int:
     """The active officer's place in OFFICERS (-1: no officer is active)."""
-    actorType = activeActor(game).actorType
+    actorType = view.actor().actorType
     return OFFICERS.index(actorType) if actorType in OFFICERS else -1
 
 
@@ -135,9 +109,9 @@ def _phase(phase: TurnPhase) -> np.ndarray:
     return oneHot(list(POLICE_PHASES).index(phase) if phase in POLICE_PHASES else -1, len(POLICE_PHASES))
 
 
-def _lastMove(trackingFacade: TrackingFacade) -> np.ndarray:
+def _lastMove(view: PoliceView) -> np.ndarray:
     """The MoveKind one-hot of Jack's last move (public: the move track); zeros before his first."""
-    kind = trackingFacade.lastMoveKind()
+    kind = view.lastMoveKind()
     return oneHot(list(MoveKind).index(kind) if kind is not None else -1, len(MoveKind))
 
 

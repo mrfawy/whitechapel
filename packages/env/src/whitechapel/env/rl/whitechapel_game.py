@@ -2,7 +2,6 @@ from collections.abc import Mapping
 from typing import Any
 
 from thoth.core.game_registry import GAMES
-from thoth.core.graph_spec import GraphSpec
 from thoth.core.metrics import WIN
 from thoth.core.reward_options import RewardOptions
 from thoth.core.reward_settings import RewardSettings
@@ -12,7 +11,6 @@ from thoth.core.warm_up import WarmUp
 from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.rl.env import ARREST, WhitechapelEnv
 from whitechapel.env.rl.episode import Episode
-from whitechapel.env.rl.graph import graphSpec
 from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.shared_reward_options import SharedRewardOptions
@@ -31,8 +29,8 @@ class WhitechapelGame:
     """Letters from Whitechapel as the trainer sees it (core.game.Game).
 
     Episodes are one night or the whole game; learners are measured by their
-    win rate or by the arrest rate. The police belief runs when a police network
-    plays (it is in their observation) or a scripted policy reads it."""
+    win rate or by the arrest rate. The police belief runs when a police
+    representation (a police network) or a scripted policy reads it."""
 
     name = "whitechapel"
     version = 1  # how it plays out (core.game.Game.version): raised with every re-recording of the golden games
@@ -46,12 +44,6 @@ class WhitechapelGame:
 
     def warmUp(self, side: AnySide) -> WarmUp:
         return WARM_UPS[Side(side.value)]
-
-    def observationReads(self, side: AnySide) -> frozenset[str]:
-        return frozenset({BELIEF}) if Side(side.value) == Side.police else frozenset()
-
-    def graph(self, side: AnySide) -> GraphSpec:
-        return graphSpec(Side(side.value))
 
     def defaultRewards(self) -> RewardConfig:
         return RewardConfig()

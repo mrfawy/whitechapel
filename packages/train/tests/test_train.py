@@ -15,6 +15,7 @@ from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.networks import NetworkSpec
 from thoth.core.metrics import WIN, rateKey
 from thoth.core.policy import Policy
+from thoth.core.representation_names import RepresentationNames
 from thoth.core.testing.present import present
 from thoth.telemetry.trace_files import readTrace
 from thoth.train import paths, train
@@ -219,6 +220,13 @@ def test_a_critic_of_another_kind_takes_only_the_actors_values_its_kind_has():
         configOf("--runner-actor-net", "mlp", "--runner-actor-layers", "2")  # a value the kind has no field for
 
 
+def test_each_role_names_its_representation_and_the_critic_does_not_take_the_actors():
+    network = configOf("--runner-actor-net", "mlp", "--runner-actor-representation", "moves").network
+    assert network == NetworkSpec.of("mlp", representations=RepresentationNames("moves"))  # its critic, the game's own
+    network = configOf("--runner-critic-representation", "truth").network
+    assert present(network).representations == RepresentationNames(critic="truth")
+
+
 def test_a_run_starts_from_a_new_network_or_a_checkpoint_not_both():
     config = configOf("--runner-start", "x.pt", "--runner-actor-net", "mlp")
     assert config.start == "x.pt" and config.network is None  # the checkpoint's network wins
@@ -238,7 +246,9 @@ def test_a_config_records_plain_values():
     assert record["side"] == "runner" and record["episode"] == "short" and record["metric"] == "win"
     assert record["objective"] == "ppo" and record["seed"] == config.seed
     shape = {"layers": 3, "hidden": 64, "headWidth": 0, "headLayers": 2, "auxiliary": False}
-    assert record["network"] == {"kind": "gat", "shape": shape, "critic": None}  # None: the critic has the actor's
+    representations = {"actor": "default", "critic": "default"}  # the game's own
+    network = {"kind": "gat", "shape": shape, "critic": None, "representations": representations}
+    assert record["network"] == network  # critic None: the critic has the actor's
     assert record["ppo"] == {
         "learningRate": 3e-4,
         "gaeLambda": 0.95,

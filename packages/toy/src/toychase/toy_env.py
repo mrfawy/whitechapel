@@ -1,11 +1,9 @@
 """The toy game as a turn-based PettingZoo (AEC) environment, the runner first.
 
-Observations: {OBSERVATION: {"cells": (nodes, 4), "globals": (2,)[, PRIVILEGED]},
-ACTION_MASK: (nodes,)} (core/observation_keys.py). A cell's features: the side's own piece, the other
-side's, home (the runner's observation only), the runner's trail (the
-chaser's only). The globals: the share of the rounds left, and the episode's
-length as a share of the full game's. The chaser's observation also has the
-privileged part, {"home": (nodes,)}, for its critic.
+Each side's view (`sideView`): the runner knows its home, the chaser the
+runner's trail and not the home. The observations are the toy's own
+representations' (runner_representation.py, chaser_representation.py,
+chaser_critic.py: the chaser's critic also reads where home is).
 
 Actions: one per node, move there; legal are the neighbours and staying, and
 the runner may not step onto the chaser. An illegal action raises ValueError.
@@ -13,7 +11,7 @@ The PettingZoo bookkeeping and the rewards are TurnBasedEnv's
 (core/turn_based_env.py): this module says the rules.
 
 trail: the env keeps the runner's last nodes only when someone reads them (the
-chaser's observation, the tracker bot); without it the chaser's observation
+chaser's representation, the tracker bot); without it the chaser's view
 raises, as an optional part that isn't running must.
 """
 
@@ -21,19 +19,17 @@ import random
 from typing import Any
 
 import numpy as np
-from gymnasium import spaces
 
 from thoth.core.episode_end import EpisodeEnd
-from thoth.core.observation_keys import ACTION_MASK, OBSERVATION, PRIVILEGED
 from thoth.core.turn_based_env import TurnBasedEnv
-from toychase.cell_feature import CellFeature
+from toychase.chaser_view import ChaserView
+from toychase.runner_view import RunnerView
 from toychase.toy_board import DISTANCES, HOMES, LONGEST, NODES, ROUNDS, neighbours
 from toychase.toy_rewards import HOME, NO_SHAPING, PURSUIT, ToyRewards
 from toychase.toy_side import ToySide
 
 TRAIL = "trail"  # the optional part: the runner's last nodes
 TRAIL_LENGTH = 3
-FEATURES = len(CellFeature)
 CATCH = "catch"  # the share of games the chaser ends by landing on the runner
 
 
@@ -45,19 +41,11 @@ class ToyEnv(TurnBasedEnv[ToySide]):
         super().__init__((ToySide.runner, ToySide.chaser), self.rewardConfig)
         self.rounds = rounds
         self.keepsTrail = trail
-        self._observationSpaces = {side: self._observationSpace(side) for side in self.possible_agents}
-        self._actionSpace = spaces.Discrete(NODES)
         self.positions: dict[ToySide, int] = {}
         self.home = HOMES[0]
         self.round = 0
         self.trail: list[int] = []  # newest first
         self.toMove = ToySide.runner
-
-    def observation_space(self, agent: ToySide) -> spaces.Dict:
-        return self._observationSpaces[agent]
-
-    def action_space(self, agent: ToySide) -> spaces.Discrete:
-        return self._actionSpace
 
     # ---------- the rules (TurnBasedEnv) ----------
 
@@ -103,25 +91,13 @@ class ToyEnv(TurnBasedEnv[ToySide]):
             return EpisodeEnd(ToySide.chaser), {"caught": False}
         return None
 
-    def observation(self, side: ToySide) -> dict:
-        cells = np.zeros((NODES, FEATURES), np.float32)
-        cells[self.positions[side], CellFeature.own] = 1
-        cells[self.positions[side.opponent], CellFeature.other] = 1
-        observation: dict = {"cells": cells, "globals": self._globals()}
+    def sideView(self, side: ToySide) -> RunnerView | ChaserView:
+        """What the side knows: the runner, its home; the chaser, the runner's
+        trail (which the env keeps only when someone reads it)."""
+        own, other = self.positions[side], self.positions[side.opponent]
         if side == ToySide.runner:
-            cells[self.home, CellFeature.home] = 1
-        else:
-            for age, node in enumerate(self.trailNodes()):
-                cells[node, CellFeature.trail] = 1 - age / TRAIL_LENGTH
-            home = np.zeros(NODES, np.float32)
-            home[self.home] = 1
-            observation[PRIVILEGED] = {"home": home}
-        return observation
-
-    def mask(self, side: ToySide, legal: list[int]) -> np.ndarray:
-        mask = np.zeros(NODES, np.int8)
-        mask[legal] = 1
-        return mask
+            return RunnerView(own, other, self.home, self.clock())
+        return ChaserView(own, other, tuple(self.trailNodes()), self.clock())
 
     def potential(self, side: ToySide) -> float:
         """The side's shaping by its shaper (ToyRewards): minus its distance to
@@ -144,15 +120,6 @@ class ToyEnv(TurnBasedEnv[ToySide]):
             raise RuntimeError("the env keeps no trail: make it with the trail on")
         return list(self.trail)
 
-    def _globals(self) -> np.ndarray:
+    def clock(self) -> np.ndarray:
+        """The share of the rounds left, and the episode's length as a share of the full game's."""
         return np.array([(self.rounds - self.round) / self.rounds, self.rounds / ROUNDS["full"]], np.float32)
-
-    @staticmethod
-    def _observationSpace(side: ToySide) -> spaces.Dict:
-        parts: dict[str, spaces.Space] = {
-            "cells": spaces.Box(0, 1, (NODES, FEATURES), np.float32),
-            "globals": spaces.Box(0, 1, (2,), np.float32),
-        }
-        if side == ToySide.chaser:
-            parts[PRIVILEGED] = spaces.Dict({"home": spaces.Box(0, 1, (NODES,), np.float32)})
-        return spaces.Dict({OBSERVATION: spaces.Dict(parts), ACTION_MASK: spaces.Box(0, 1, (NODES,), np.int8)})

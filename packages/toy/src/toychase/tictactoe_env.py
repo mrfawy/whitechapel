@@ -1,26 +1,22 @@
 """The toy tic-tac-toe as a turn-based PettingZoo (AEC) environment, crosses first.
 
-Observations: {OBSERVATION: {"cells": (9, 2)}, ACTION_MASK: (9,)}: a cell's
-features are the mover's own mark and the other's, so either seat sees the
-board alike. Actions: one per cell, mark it; legal are the empty ones. A line
+Either seat sees the whole board (`sideView`); the observations are the
+game's own representation's (tictactoe_representation.py). Actions: one per
+cell, mark it; legal are the empty ones. A line
 of three wins; a full board without one is a draw. The PettingZoo bookkeeping
 and the rewards are TurnBasedEnv's (core/turn_based_env.py).
 """
 
 from typing import Any
 
-import numpy as np
-from gymnasium import spaces
-
 from thoth.core.episode_end import EpisodeEnd
-from thoth.core.observation_keys import ACTION_MASK, OBSERVATION
 from thoth.core.outcome_rewards import OutcomeRewards
 from thoth.core.turn_based_env import TurnBasedEnv
 from toychase.tictactoe_side import TicTacToeSide
+from toychase.tictactoe_view import TicTacToeView
 
-CELLS = 9
+CELLS = 9  # also the representation's: tictactoe_representation.py
 LINES = ((0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6))
-OWN, OTHER = 0, 1  # a cell's features
 
 
 class TicTacToeEnv(TurnBasedEnv[TicTacToeSide]):
@@ -29,17 +25,6 @@ class TicTacToeEnv(TurnBasedEnv[TicTacToeSide]):
     def __init__(self, rewards: OutcomeRewards | None = None):
         super().__init__((TicTacToeSide.cross, TicTacToeSide.nought), rewards or OutcomeRewards())
         self.board: list[TicTacToeSide | None] = [None] * CELLS
-        observation = spaces.Dict({"cells": spaces.Box(0, 1, (CELLS, 2), np.float32)})
-        self._observationSpace = spaces.Dict(
-            {OBSERVATION: observation, ACTION_MASK: spaces.Box(0, 1, (CELLS,), np.int8)}
-        )
-        self._actionSpace = spaces.Discrete(CELLS)
-
-    def observation_space(self, agent: TicTacToeSide) -> spaces.Dict:
-        return self._observationSpace
-
-    def action_space(self, agent: TicTacToeSide) -> spaces.Discrete:
-        return self._actionSpace
 
     def newGame(self, seed: int) -> None:
         """An empty board: every game starts alike, whatever its seed."""
@@ -73,14 +58,6 @@ class TicTacToeEnv(TurnBasedEnv[TicTacToeSide]):
                 return marks.pop()
         return None
 
-    def observation(self, side: TicTacToeSide) -> dict:
-        cells = np.zeros((CELLS, 2), np.float32)
-        for cell, mark in enumerate(self.board):
-            if mark is not None:
-                cells[cell, OWN if mark == side else OTHER] = 1
-        return {"cells": cells}
-
-    def mask(self, side: TicTacToeSide, legal: list[int]) -> np.ndarray:
-        mask = np.zeros(CELLS, np.int8)
-        mask[legal] = 1
-        return mask
+    def sideView(self, side: TicTacToeSide) -> TicTacToeView:
+        """Either seat sees the whole board."""
+        return TicTacToeView(tuple(self.board), side)

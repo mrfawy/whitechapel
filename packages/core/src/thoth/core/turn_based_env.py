@@ -3,6 +3,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Generic, TypeVar
 
 import numpy as np
+from gymnasium import spaces
 from pettingzoo import AECEnv
 
 from thoth.core.episode_end import EpisodeEnd
@@ -14,6 +15,7 @@ from thoth.core.observation_keys import (
     OUTCOME_REWARD,
     SHAPING,
 )
+from thoth.core.represented_side import RepresentedSide
 from thoth.core.reward_settings import RewardSettings
 from thoth.core.side import Side
 
@@ -27,7 +29,9 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
     (the abstract methods).
 
     - Observations are {OBSERVATION: observation(side), ACTION_MASK: mask(side,
-      legal)}, the legal actions only for the side to move.
+      legal)}, the legal actions only for the side to move: the game's own
+      representations (PettingZoo's API). A player that names others reads the
+      game through each side's view (`sideView`, core/represented_side.py).
     - Rewards: the outcome at the end (+-`outcome` of the reward settings, 0
       to both sides after a draw), the
       game's rewards for events on the way (`eventRewards`: Whitechapel's nights),
@@ -60,6 +64,9 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         # each game's seed when a reset gives none: drawn from the stream the last seeded reset started
         self.seeds = random.Random()
         self._gameSeed: int | None = None
+        self._defaults: dict[SideT, RepresentedSide] = {}  # each side's own representations, made when first asked
+        self._observationSpaces: dict[SideT, spaces.Dict] = {}
+        self._actionSpaces: dict[SideT, spaces.Discrete] = {}
 
     # ---------- what a game says ----------
 
@@ -84,12 +91,43 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         """How the episode ended, with the game's own info for each side; None while it goes on."""
 
     @abstractmethod
-    def observation(self, side: SideT) -> dict:
-        """What `side` observes (its OBSERVATION part)."""
+    def sideView(self, side: SideT) -> Any:
+        """What `side` may know of the game now, under its rules: all an actor's
+        representation reads (core/actor_representation.py)."""
 
-    @abstractmethod
-    def mask(self, side: SideT, legal: list[int]) -> np.ndarray:
-        """The side's ACTION_MASK: 1 for the actions in `legal`."""
+    # ---------- the observations: the game's own representations ----------
+
+    def observation_space(self, agent: SideT) -> spaces.Dict:
+        """The side's observations: its actor's parts and its critic's own, and its mask
+        (the same object every time, as PettingZoo asks)."""
+        if agent not in self._observationSpaces:
+            represented = self._represented(agent)
+            actor = represented.actor.observationSpace()
+            parts = spaces.Dict({**actor.spaces, **represented.criticOwnSpace.spaces})
+            self._observationSpaces[agent] = spaces.Dict(
+                {OBSERVATION: parts, ACTION_MASK: represented.actorSpace[ACTION_MASK]}
+            )
+        return self._observationSpaces[agent]
+
+    def action_space(self, agent: SideT) -> spaces.Discrete:
+        """The side's actions, the game's numbering (the same object every time)."""
+        if agent not in self._actionSpaces:
+            self._actionSpaces[agent] = spaces.Discrete(self._represented(agent).actionCount)
+        return self._actionSpaces[agent]
+
+    def _observation(self, side: SideT) -> dict:
+        """What `side` observes (its OBSERVATION part), as the game's own
+        representations make it: its actor's observation and its critic's parts."""
+        represented = self._represented(side)
+        actor = represented.actor.observation(self.sideView(side))
+        return {**actor, **represented.critic.observation(self, actor)}
+
+    def _mask(self, side: SideT, legal: list[int]) -> np.ndarray:
+        """The side's ACTION_MASK: 1 for the actions in `legal`, in the game's
+        numbering (its own representation's)."""
+        mask = np.zeros(self._represented(side).actionCount, np.int8)
+        mask[legal] = 1
+        return mask
 
     def potential(self, side: SideT) -> float:
         """The side's shaping potential phi now; no shaping by default."""
@@ -112,11 +150,14 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         self.agent_selection = self.sideToMove()
 
     def observe(self, agent: SideT) -> dict:
-        toMove = agent == self.agent_selection and not self.terminations[agent]
         return {
-            OBSERVATION: self.observation(agent),
-            ACTION_MASK: self.mask(agent, self.legalActions() if toMove else []),
+            OBSERVATION: self._observation(agent),
+            ACTION_MASK: self._mask(agent, self.legalActions() if self.isToMove(agent) else []),
         }
+
+    def isToMove(self, side: SideT) -> bool:
+        """Whether `side` decides now: its turn, in a game not over for it."""
+        return side == self.agent_selection and not self.terminations[side]
 
     def step(self, action: Any) -> None:
         side = self.agent_selection
@@ -176,6 +217,12 @@ class TurnBasedEnv(AECEnv, Generic[SideT], ABC):
         """Nothing to release."""
 
     # ---------- helpers ----------
+
+    def _represented(self, side: SideT) -> RepresentedSide:
+        """The side through the game's own representations."""
+        if side not in self._defaults:
+            self._defaults[side] = RepresentedSide(side)
+        return self._defaults[side]
 
     def _finish(self, end: EpisodeEnd, extras: dict[str, Any]) -> None:
         for side in self.agents:

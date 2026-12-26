@@ -35,15 +35,14 @@ def chaserEnv() -> SingleAgentEnv:
     return envFactory(GAME, ToySide.chaser, [greedy], EnvSettings("full"))()
 
 
-def networks(env: SingleAgentEnv, *, auxiliary: bool):
+def networks(*, auxiliary: bool):
     """A new chaser actor and critic, with auxiliary heads or without."""
-    network = NetworkSpec.of("gnn", hidden=HIDDEN, layers=1, auxiliary=auxiliary)
-    return network.build(env.observation_space, int(env.action_space.n), GAME.graph(ToySide.chaser))
+    return NetworkSpec.of("gnn", hidden=HIDDEN, layers=1, auxiliary=auxiliary).build(ToySide.chaser)
 
 
 def headed(env: SingleAgentEnv) -> AuxiliaryLearner:
     """A new chaser actor with auxiliary heads (home)."""
-    actor, _ = networks(env, auxiliary=True)
+    actor, _ = networks(auxiliary=True)
     if not isinstance(actor, AuxiliaryLearner):
         raise TypeError(f"a chaser with heads is an AuxiliaryLearner, not a {type(actor).__name__}")
     return actor
@@ -52,7 +51,7 @@ def headed(env: SingleAgentEnv) -> AuxiliaryLearner:
 def decisions(env: SingleAgentEnv, count: int, seed: int = 0) -> RolloutBatchProtocol:
     """`count` of a new chaser's decisions, as PPO's update gets them from the buffer."""
     torch.manual_seed(seed)
-    collecting = ppo(*networks(env, auxiliary=False), env, TrainConfig(side=ToySide.chaser), 0.99)
+    collecting = ppo(*networks(auxiliary=False), env, TrainConfig(side=ToySide.chaser), 0.99)
     collector = Collector(collecting, DummyVectorEnv([chaserEnv]), VectorReplayBuffer(count, 1))
     collector.reset(reset_buffer=True)
     collector.collect(n_step=count)
@@ -70,9 +69,9 @@ def moved(actor: AuxiliaryLearner, batch: RolloutBatchProtocol, before: torch.Te
 def test_an_actor_without_heads_trains_with_tianshous_ppo_and_one_with_heads_adds_the_step():
     env = chaserEnv()
     config = TrainConfig(side=ToySide.chaser)
-    plain = ppo(*networks(env, auxiliary=False), env, config, 0.99)
+    plain = ppo(*networks(auxiliary=False), env, config, 0.99)
     assert type(plain) is PPO  # exactly as without heads: PPO's own class, settings and updates
-    assert isinstance(ppo(*networks(env, auxiliary=True), env, config, 0.99), PPOWithAuxiliary)
+    assert isinstance(ppo(*networks(auxiliary=True), env, config, 0.99), PPOWithAuxiliary)
 
 
 def test_the_step_teaches_the_heads_and_logs_each_targets_parts():

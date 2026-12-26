@@ -3,7 +3,8 @@
 Two agents, `Side.jack` and `Side.police`. Only the side whose turn it is acts; the police
 agent acts for officers 1-5 one after another. The rules come from the game
 FSM (`Engine`); this module only translates between the FSM and RL:
-  - observations and action masks: `env/rl/encoding.py`
+  - each side's view: `env/rl/views/`; observations: each side's own
+    representation's (`env/rl/representations/`), actions: `env/rl/encoding.py`
   - rewards: the outcome, plus shaping from `env/rl/potentials.py`: each side's shaper in `env/rl/shaping/`,
     named by `env/rl/reward_config.py`; the outcome and shaping parts are in `infos[agent]`
   - illegal actions raise ValueError (fail loudly, never silently)
@@ -27,15 +28,11 @@ Options:
 
 from typing import Any
 
-import numpy as np
-from gymnasium import spaces
-
 from thoth.core.episode_end import EpisodeEnd
 from thoth.core.turn_based_env import TurnBasedEnv
-from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.belief.belief_settings import BeliefSettings
 from whitechapel.env.engine import Engine
-from whitechapel.env.rl.encoding import Encoding
+from whitechapel.env.rl.board_encoding import encoding
 from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.game_facts import activeActor
 from whitechapel.env.rl.outcome import Outcome
@@ -43,6 +40,8 @@ from whitechapel.env.rl.potentials import Potentials
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.turn_view import TurnView
+from whitechapel.env.rl.views.jack_view import JackView
+from whitechapel.env.rl.views.police_view import PoliceView
 
 ARREST = "arrest"  # the game's own metric: the share of games that end in Jack's arrest
 MAX_STEPS = 3000  # a full game needs at most ~1,600 steps
@@ -68,17 +67,8 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         self.episode = episode
         self._view: TurnView | None = None  # the game in play and its reading, from the first reset on
         self.steps = 0
-        board = GraphFacade()  # the spaces come from the board, the same in every game
-        self.encoding = Encoding(board)
+        self.encoding = encoding()  # the board's actions, the same in every game
         self.potentials = Potentials(rewardConfig)
-        self._obsSpaces = {a: self.encoding.observationSpace(a) for a in self.possible_agents}
-        self._actSpaces = {a: self.encoding.actionSpace(a) for a in self.possible_agents}
-
-    def observation_space(self, agent: Side) -> spaces.Dict:
-        return self._obsSpaces[agent]
-
-    def action_space(self, agent: Side) -> spaces.Discrete:
-        return self._actSpaces[agent]
 
     @property
     def view(self) -> TurnView:
@@ -127,11 +117,8 @@ class WhitechapelEnv(TurnBasedEnv[Side]):
         hits = frozenset({ARREST}) if outcome == Outcome.JACK_ARRESTED else frozenset()
         return EpisodeEnd(winner, hits), {"outcome": outcome}
 
-    def observation(self, side: Side) -> dict:
-        return self.view.observation(side)
-
-    def mask(self, side: Side, legal: list[int]) -> np.ndarray:
-        return self.encoding.mask(side, legal)
+    def sideView(self, side: Side) -> JackView | PoliceView:
+        return self.view.sideView(side)
 
     def potential(self, side: Side) -> float:
         return self.potentials(side, self.game)

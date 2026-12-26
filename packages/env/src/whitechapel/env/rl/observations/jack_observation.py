@@ -3,11 +3,10 @@ from gymnasium import spaces
 
 from whitechapel.env.components.track.actor_type import OFFICERS
 from whitechapel.env.components.track.nights import NIGHTS
-from whitechapel.env.engine import Engine
 from whitechapel.env.fsm.turn_phase import TurnPhase
-from whitechapel.env.rl.game_facts import hideoutSpot
 from whitechapel.env.rl.observations.board_features import BoardFeatures
 from whitechapel.env.rl.observations.common_features import CommonFeatures
+from whitechapel.env.rl.views.jack_view import JackView
 
 JACK_SPOT_FEATURES = [
     "jack_here",
@@ -45,23 +44,29 @@ class JackObservation:
             }
         )
 
-    def observe(self, game: Engine) -> dict[str, np.ndarray]:
-        trackingFacade, board = game.trackingFacade, self.board
-        common = CommonFeatures.of(game, board)
+    def observe(self, view: JackView) -> dict[str, np.ndarray]:
+        board = self.board
+        common = CommonFeatures.of(view, board)
         spots = np.stack(  # the columns of JACK_SPOT_FEATURES
-            [board.spots([trackingFacade.jackLocation()]), board.spots([trackingFacade.hideout()])]
+            [board.spots([view.location()]), board.spots([view.hideout()])]
             + common.public
-            + [board.red, board.distance[:, hideoutSpot(game)]],
+            + [board.red, board.distance[:, _hideoutSpot(view)]],
             axis=1,
         )
-        flags = np.array(
-            [float(trackingFacade.coachInProgress()), float(game.phase() is TurnPhase.jackDeclares)], np.float32
-        )
+        flags = np.array([float(view.coachInProgress()), float(view.phase() is TurnPhase.jackDeclares)], np.float32)
         return {
             "spots": spots,
             "crossings": np.concatenate([common.officers, board.yellow[:, None]], axis=1),
             "globals": np.concatenate([common.night, common.resources, flags]),
         }
+
+
+def _hideoutSpot(view: JackView) -> int:
+    """Jack's hideout (its spot idx)."""
+    hideout = view.hideout()
+    if hideout is None:
+        raise ValueError("Jack's hideout isn't known")
+    return hideout.idx
 
 
 def _box(*shape: int) -> spaces.Box:

@@ -13,6 +13,7 @@ from thoth.core.metrics import WIN
 from thoth.core.observation_keys import EPISODE_END
 from thoth.core.play_episode import playEpisode
 from thoth.core.policy_registry import POLICIES
+from thoth.core.represented_side import RepresentedSide
 from thoth.core.warm_up import WarmUp
 from toychase.toy import GAME
 from toychase.toy_board import DISTANCES, NODES, ROUNDS
@@ -45,7 +46,7 @@ def test_the_bots_register_by_side_and_name_and_the_warm_ups_record_as_the_game_
 
 
 def test_only_the_chaser_observes_the_trail_and_the_env_keeps_it_only_when_read():
-    assert GAME.observationReads(ToySide.chaser) == {TRAIL} and not GAME.observationReads(ToySide.runner)
+    assert RepresentedSide(ToySide.chaser).reads == {TRAIL} and not RepresentedSide(ToySide.runner).reads
     reads = [POLICIES.make(ToySide.chaser, name).reads for name in POLICIES.names(ToySide.chaser)]
     assert reads == [set(), set(), set(), {TRAIL}]
     plain = GAME.env("short", frozenset())

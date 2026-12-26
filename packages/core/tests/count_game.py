@@ -53,6 +53,9 @@ class CountGame(TurnBasedEnv[CountSide]):
     def ended(self) -> tuple[EpisodeEnd, dict[str, Any]] | None:
         return (EpisodeEnd(CountSide.first), {}) if self.count == self.END else None
 
+    def sideView(self, side: CountSide) -> int:
+        return self.count
+
     def observation(self, side: CountSide) -> dict:
         return {"count": np.array([self.count], np.float32)}
 

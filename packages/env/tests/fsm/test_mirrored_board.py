@@ -23,8 +23,9 @@ from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.fsm.turn_phase import TurnPhase
-from whitechapel.env.rl.encoding import Encoding
-from whitechapel.env.rl.side import Side
+from whitechapel.env.rl.representations.police_critic import hiddenTruth
+from whitechapel.env.rl.representations.police_representation import PoliceRepresentation
+from whitechapel.env.rl.views.police_view import PoliceView
 from whitechapel.env.testing.actors import actingActor, activeActor
 
 ENTERED = GameMode.enteredSetup
@@ -297,7 +298,8 @@ def test_the_police_observation_works_without_knowing_jack():
     game = Engine(mode=REPORTED)
     act(game, setupFor(game, hideout=False))
     act(game, ReportJackMove(MoveKind.normal))
-    obs = Encoding(game.graphFacade).observe(Side.police, game)
-    assert not obs["privileged"]["jack_location"].any() and not obs["privileged"]["jack_distance"].any()
+    obs = PoliceRepresentation().observation(PoliceView(game))
+    truth = hiddenTruth(game)  # which the critic reads: unknown
+    assert not truth["jack_location"].any() and not truth["jack_distance"].any()
     spots = obs["spots"]
     assert isinstance(spots, np.ndarray) and spots[:, 0].sum() == pytest.approx(1.0, abs=1e-3)  # the location belief

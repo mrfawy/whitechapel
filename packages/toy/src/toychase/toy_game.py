@@ -2,7 +2,6 @@ from collections.abc import Mapping
 from typing import Any
 
 from thoth.core.game_registry import GAMES
-from thoth.core.graph_spec import GraphSpec
 from thoth.core.metrics import WIN
 from thoth.core.reward_options import RewardOptions
 from thoth.core.reward_settings import RewardSettings
@@ -11,7 +10,6 @@ from thoth.core.turn_based_env import TurnBasedEnv
 from thoth.core.warm_up import WarmUp
 from toychase.toy_board import ROUNDS
 from toychase.toy_env import CATCH, TRAIL, ToyEnv
-from toychase.toy_graph import graphSpec
 from toychase.toy_rewards import ToyRewards
 from toychase.toy_shared_reward_options import ToySharedRewardOptions
 from toychase.toy_side import ToySide
@@ -27,8 +25,8 @@ WARM_UPS = {
 class ToyGame:
     """The toy chase as the trainer sees it (core.game.Game): episodes "short"
     and "full", learners measured by their win rate or the catch rate. The
-    trail runs when the chaser's observation (a chaser network) or the tracker
-    bot reads it."""
+    trail runs when the chaser's representation (a chaser network) or the
+    tracker bot reads it."""
 
     name = "toy"
     version = 1  # how it plays out (core.game.Game.version)
@@ -42,12 +40,6 @@ class ToyGame:
 
     def warmUp(self, side: Side) -> WarmUp:
         return WARM_UPS[ToySide(side.value)]
-
-    def observationReads(self, side: Side) -> frozenset[str]:
-        return frozenset({TRAIL}) if ToySide(side.value) == ToySide.chaser else frozenset()
-
-    def graph(self, side: Side) -> GraphSpec:
-        return graphSpec(ToySide(side.value))
 
     def defaultRewards(self) -> ToyRewards:
         return ToyRewards()

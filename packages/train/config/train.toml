@@ -16,7 +16,8 @@
 #
 # Then a table per side, its keys without the side's name: [<side>] start (a checkpoint to start
 # from, its shape too; left out: a new network of its [<side>.actor] and [<side>.critic] shape: net,
-# layers, hidden, head-width, head-layers, auxiliary), [<side>.rewards] (shaper, gamma), [<side>.ppo]
+# layers, hidden, head-width, head-layers, auxiliary, and representation, what it reads: one the game
+# registers, its own "default" if left out), [<side>.rewards] (shaper, gamma), [<side>.ppo]
 # (budget, eval-every, patience, and PPO's settings: learning-rate, gae-lambda, collect-steps, buffer,
 # ...), [<side>.imitate] (teacher, max-rounds) and [<side>.auxiliary] (passes, learning-rate, weight,
 # clone-weight). The other side's table is read and checked, unused.

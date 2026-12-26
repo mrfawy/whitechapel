@@ -6,8 +6,7 @@ import pytest
 
 from thoth.agents.networks import NETWORKS, FlatFamily, FlatShape, NetworkSpec
 from thoth.agents.networks.gnn import GraphShape
-from toychase.toy_env import ToyEnv
-from toychase.toy_graph import graphSpec
+from thoth.core.representation_names import RepresentationNames
 from toychase.toy_side import ToySide
 
 
@@ -67,12 +66,18 @@ def test_a_critic_has_the_actors_shape_unless_it_has_its_own():
 
 
 def test_the_critic_is_built_to_its_own_shape():
-    space = ToyEnv().observation_space(ToySide.runner)
-    actions = int(ToyEnv().action_space(ToySide.runner).n)
     spec = NetworkSpec.of(layers=1, hidden=8, critic=NetworkSpec.of("mlp", hidden=16))
-    actor, critic = spec.build(space, actions, graphSpec(ToySide.runner))
-    sameActor, _ = NetworkSpec.of(layers=1, hidden=8).build(space, actions, graphSpec(ToySide.runner))
-    flatCritic = NetworkSpec.of("mlp", hidden=16).build(space, actions, graphSpec(ToySide.runner))[1]
+    actor, critic = spec.build(ToySide.runner)
+    sameActor, _ = NetworkSpec.of(layers=1, hidden=8).build(ToySide.runner)
+    flatCritic = NetworkSpec.of("mlp", hidden=16).build(ToySide.runner)[1]
     assert type(actor) is type(sameActor) and type(critic) is type(flatCritic)
     shapes = {name: weights.shape for name, weights in flatCritic.state_dict().items()}
     assert {name: weights.shape for name, weights in critic.state_dict().items()} == shapes
+
+
+def test_a_representation_the_game_has_none_of_is_refused_when_the_networks_are_built():
+    refused = "no runner actor representation 'nowhere'; the registered ones are default, moves"
+    with pytest.raises(ValueError, match=refused):
+        NetworkSpec.of(representations=RepresentationNames("nowhere")).build(ToySide.runner)
+    with pytest.raises(ValueError, match="no runner critic representation 'nowhere'"):
+        NetworkSpec.of(representations=RepresentationNames(critic="nowhere")).build(ToySide.runner)

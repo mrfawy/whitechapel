@@ -21,26 +21,31 @@ from thoth.agents.networks.gnn import (
 from thoth.agents.networks.gnn.graph_shape import GraphShape
 from thoth.core.graph_head import GraphHead
 from thoth.core.graph_spec import GraphSpec
+from thoth.core.representation_names import RepresentationNames
+from thoth.core.represented_side import RepresentedSide
+from thoth.core.testing.present import present
 from toychase.toy import GAME
 from toychase.toy_board import LINKS, NODES
-from toychase.toy_env import FEATURES, ToyEnv
-from toychase.toy_graph import graphSpec
+from toychase.toy_cells import FEATURES
+from toychase.toy_env import ToyEnv
+from toychase.toy_graph import actorGraph, chaserCriticGraph
 from toychase.toy_side import ToySide
 from toychase.turns import observeTurn
 
 
 def board() -> torch.Tensor:
     """The links' averaging matrices."""
-    return adjacency(graphSpec(ToySide.runner), NODES)
+    return adjacency(actorGraph(), NODES)
 
 
 def boardEdges():
-    return edges(graphSpec(ToySide.runner), NODES)
+    return edges(actorGraph(), NODES)
 
 
 def actorOf(env, side, **shape) -> GraphActor:
     """A mean-aggregating actor of this shape (GraphShape's fields) for `side`."""
-    return GraphActor(env.observation_space(side), graphSpec(side), int(env.action_space(side).n), GraphShape(**shape))
+    graph = present(RepresentedSide(side).actorGraph())
+    return GraphActor(env.observation_space(side), graph, int(env.action_space(side).n), GraphShape(**shape))
 
 
 @pytest.fixture(scope="module")
@@ -90,7 +95,7 @@ def test_the_actor_ignores_the_truth_and_the_critic_uses_it(env):
     space = env.observation_space(ToySide.chaser)
     actor, critic = (
         actorOf(env, ToySide.chaser, hidden=16, layers=1),
-        GraphCritic(space, graphSpec(ToySide.chaser), GraphShape(layers=1, hidden=16)),
+        GraphCritic(space, chaserCriticGraph(), GraphShape(layers=1, hidden=16)),
     )
     other = {
         **obs,
@@ -106,7 +111,7 @@ def test_the_actor_ignores_the_truth_and_the_critic_uses_it(env):
 def test_gnn_checkpoint_round_trip(env, tmp_path):
     network = NetworkSpec.of("gnn", hidden=16, layers=2)
     side = ToySide.runner
-    actor, critic = network.build(env.observation_space(side), int(env.action_space(side).n), graphSpec(side))
+    actor, critic = network.build(side)
     path = tmp_path / "best.pt"
     Checkpoint.of(side, network, actor, critic, {"run": "t"}).save(path)
     loaded = Checkpoint.load(path)
@@ -117,7 +122,7 @@ def test_gnn_checkpoint_round_trip(env, tmp_path):
 
 def test_sparse_links_compute_the_same_as_the_dense_matrices():
     A = board()
-    net = GraphNet(graphSpec(ToySide.runner), ([FEATURES], [NODES], 2), hidden=8, layers=1)
+    net = GraphNet(actorGraph(), ([FEATURES], [NODES], 2), hidden=8, layers=1)
     h = torch.randn(3, NODES, 8)
     for r in range(A.shape[0]):
         sparse = getattr(net, f"A{r}")
@@ -161,7 +166,7 @@ def test_a_batch_is_attended_board_by_board():
 @pytest.mark.parametrize("side", list(ToySide))
 def test_gat_networks_act_legally_and_round_trip_a_checkpoint(env, side, tmp_path):
     network = NetworkSpec.of("gat", hidden=16, layers=2)
-    actor, critic = network.build(env.observation_space(side), int(env.action_space(side).n), graphSpec(side))
+    actor, critic = network.build(side)
     obs = batch(observeTurn(env, side))
     logits, _ = actor(obs)
     mask = torch.as_tensor(obs["action_mask"]) > 0
@@ -173,16 +178,14 @@ def test_gat_networks_act_legally_and_round_trip_a_checkpoint(env, side, tmp_pat
 
 
 def test_a_network_spec_builds_its_kind(env):
-    actor, _ = NetworkSpec.of("gat", hidden=8, layers=1).build(
-        env.observation_space(ToySide.runner), int(env.action_space(ToySide.runner).n), graphSpec(ToySide.runner)
-    )
+    actor, _ = NetworkSpec.of("gat", hidden=8, layers=1).build(ToySide.runner)
     assert any(isinstance(m, AttentionLayer) for m in actor.modules())
 
 
 @pytest.mark.parametrize(("side", "headLayers"), [(s, n) for n in (2, 3) for s in ToySide])
 def test_wide_heads_act_legally_and_round_trip_a_checkpoint(env, side, headLayers, tmp_path):
     network = NetworkSpec.of("gnn", hidden=8, layers=1, headWidth=24, headLayers=headLayers)
-    actor, critic = network.build(env.observation_space(side), int(env.action_space(side).n), graphSpec(side))
+    actor, critic = network.build(side)
     obs = observeTurn(env, side)
     logits, _ = actor(batch(obs))
     legal = obs["action_mask"] > 0
@@ -204,7 +207,7 @@ def test_wide_heads_act_legally_and_round_trip_a_checkpoint(env, side, headLayer
 )
 def test_a_network_makes_its_inputs_where_its_weights_are(env, side, network):
     # PyTorch's meta device stands in for a GPU: an input left on the CPU fails
-    actor, critic = network.build(env.observation_space(side), int(env.action_space(side).n), graphSpec(side))
+    actor, critic = network.build(side)
     obs = batch(observeTurn(env, side))
     logits, _ = actor.to("meta")(obs)
     assert logits.device.type == "meta" and critic.to("meta")(obs).device.type == "meta"
@@ -220,9 +223,9 @@ def test_the_parts_are_named_after_the_graphs_node_types(env):
 
 def test_a_graph_that_scores_another_number_of_actions_is_refused(env):
     space, actions = env.observation_space(ToySide.runner), int(env.action_space(ToySide.runner).n)
-    graph = graphSpec(ToySide.runner)
+    graph = actorGraph()
     twoPerCell = GraphSpec(graph.nodeTypes, graph.relations, (GraphHead("cell", 2),))
     with pytest.raises(ValueError, match="score"):
         GraphActor(space, twoPerCell, actions)
-    with pytest.raises(ValueError, match="graph"):
-        NetworkSpec.of("gnn").build(space, actions, None)
+    with pytest.raises(ValueError, match="graph"):  # a representation without a graph
+        NetworkSpec.of("gnn", representations=RepresentationNames("moves")).build(ToySide.runner)

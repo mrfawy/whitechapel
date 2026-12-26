@@ -8,6 +8,7 @@ import torch
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.make_policy import makePolicy
 from thoth.agents.networks import NetworkSpec
+from thoth.core.default_reads import defaultReads
 from thoth.core.play_episode import playEpisode
 from thoth.core.policy_registry import POLICIES
 from thoth.probes.trace_context import TraceContext
@@ -29,7 +30,7 @@ def answer(tmp_path_factory):
     path = tmp_path_factory.mktemp("run") / "evaluations" / "0.pt"
     spec = NetworkSpec.of("gnn", hidden=8, layers=1, auxiliary=True)
     Checkpoint.new(GAME, Side.police, spec, {"run": "test"}).save(path)
-    reads = frozenset[str]().union(*(GAME.observationReads(side) for side in GAME.sides))
+    reads = defaultReads(GAME)
     recorder = Recorder(GAME.env(NIGHT, reads), GAME, NIGHT, lambda: {"jack": "evasive", "police": str(path)})
     for seed in SEEDS:
         police = makePolicy(GAME, Side.police, str(path))

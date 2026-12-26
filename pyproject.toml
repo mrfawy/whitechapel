@@ -85,6 +85,7 @@ extend-immutable-calls = [
     "thoth.agents.networks.network_spec.NetworkSpec",
     "thoth.agents.networks.NetworkSpec",
     "thoth.agents.networks.gnn.graph_shape.GraphShape",
+    "thoth.core.representation_names.RepresentationNames",
     "whitechapel.env.components.track.belief.belief_settings.BeliefSettings",
 ]
 

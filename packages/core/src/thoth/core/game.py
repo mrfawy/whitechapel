@@ -1,7 +1,6 @@
 from collections.abc import Mapping
 from typing import Any, Protocol
 
-from thoth.core.graph_spec import GraphSpec
 from thoth.core.reward_options import RewardOptions
 from thoth.core.reward_settings import RewardSettings
 from thoth.core.side import Side
@@ -15,7 +14,9 @@ class Game(Protocol):
     in a game that has them). The trainer (train/)
     knows games only through this, so it trains any game that implements it;
     Whitechapel's is env/rl/whitechapel_game.py. Its scripted policies register
-    themselves by name (core/policy_registry.py) when its package is imported.
+    themselves by name (core/policy_registry.py) when its package is imported,
+    and so do its representations, its own as each side's "default"
+    (core/representation_registry.py).
 
     A game object is plain and picklable: the trainer sends it to worker processes."""
 
@@ -65,15 +66,6 @@ class Game(Protocol):
         """How an imitate run (a warm-up) records the side's teacher: the game
         knows how many of its decisions make a recording, and how alike they
         are (the teacher itself, and whom it plays, are the config's)."""
-        ...
-
-    def observationReads(self, side: Side) -> frozenset[str]:
-        """What a policy playing from the side's observation reads (`Policy.reads`)."""
-        ...
-
-    def graph(self, side: Side) -> GraphSpec | None:
-        """The side's observation as a graph, for graph networks; None: the game's
-        observations aren't graphs, and its players get flat networks."""
         ...
 
     def defaultRewards(self) -> RewardSettings:

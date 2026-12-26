@@ -25,4 +25,15 @@ Nothing here imports the game, torch or the trainer.
       side_registry.py     SideRegistry: the common code of the registries by side and name
       scripted_policy.py   ScriptedPolicy: the base of every game's bots
       auxiliary_target.py  AuxiliaryTarget: a fact a network may also learn to predict
+      actor_representation.py, graph_actor_representation.py
+                           what a side's actor sees, from its view, and how its choices are numbered
+      critic_representation.py, graph_critic_representation.py
+                           what a side's critic reads in training, from the whole game
+      representation_registry.py  ACTOR_REPRESENTATIONS, CRITIC_REPRESENTATIONS: by side and name
+      representation_names.py     RepresentationNames: the representations a player's networks read
+      represented_side.py  RepresentedSide: a side through its representations, the networks' observations
+      observed.py          Observed: a decision as the networks see it, and its choices' game actions
+      viewed_game.py       ViewedGame: a game as a trained player reads it, each side's view
+      actor_observation_critic.py  ActorObservationCritic: a critic that reads the actor's observation alone
+      default_reads.py     defaultReads: what a game's own representations read
 """

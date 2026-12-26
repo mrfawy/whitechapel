@@ -10,8 +10,9 @@ from thoth.core.node_type import NodeType
 @dataclass(frozen=True, eq=False)
 class GraphSpec:
     """A side's observation and actions as a graph, for graph networks
-    (agents/networks/gnn), from a game (`Game.graph`). Plain numpy: the game
-    needs no torch to describe it.
+    (agents/networks/gnn), from a graph representation
+    (core/graph_actor_representation.py). Plain numpy: the game needs no torch
+    to describe it.
 
     nodeTypes: in node order: node i of the first type is node i, the second
       type's nodes follow, and so on.

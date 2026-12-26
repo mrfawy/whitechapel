@@ -6,6 +6,7 @@ from torch import nn
 
 from thoth.agents.checkpoint import Checkpoint
 from thoth.core.game import Game
+from thoth.core.represented_side import RepresentedSide
 from thoth.core.returns import explainedShare
 from thoth.probes.critic_options import CriticOptions
 from thoth.probes.critic_result import CriticResult
@@ -43,7 +44,8 @@ class Critic(Probe):
         checkpoint = Checkpoint.load(network.path)
         settings = runRewards(context.game, network)
         gamma = settings.gamma(learner.side)
-        judge = LearnerCritic(_critic(context.game, checkpoint, network.path), settings, gamma)
+        represented = RepresentedSide(learner.side, checkpoint.network.representations)
+        judge = LearnerCritic(_critic(context.game, checkpoint, network.path), represented, settings, gamma)
         keep = self.settings.fresh
         games = [judge.judged(context, row, learner.seatIn(row), observations=keep) for row in context.trace.games]
         values = list(chain.from_iterable(judged.values for judged in games))

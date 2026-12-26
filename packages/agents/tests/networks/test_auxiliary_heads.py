@@ -18,7 +18,7 @@ from thoth.core.observation_keys import OBSERVATION, PRIVILEGED
 from toychase.cell_feature import CellFeature
 from toychase.toy_board import LINKS, NODES
 from toychase.toy_env import ToyEnv
-from toychase.toy_graph import graphSpec
+from toychase.toy_graph import actorGraph
 from toychase.toy_side import ToySide
 from toychase.turns import observeTurn
 
@@ -35,7 +35,7 @@ def env():
 
 
 def actorOf(env: ToyEnv, side: ToySide, network: NetworkSpec):
-    actor, _ = network.build(env.observation_space(side), int(env.action_space(side).n), graphSpec(side))
+    actor, _ = network.build(side)
     return actor
 
 
@@ -99,7 +99,7 @@ def test_the_loss_is_the_mean_minus_log_p_of_the_truth_where_it_is_known(env):
 def test_a_prior_starts_the_head_from_its_distribution(env):
     # a target whose prior is the chaser's own piece: where the prior is 0, the truth is unlikely
     graph = GraphSpec(
-        graphSpec(ToySide.chaser).nodeTypes,
+        actorGraph().nodeTypes,
         (np.array(LINKS, dtype=np.int64).T,),
         (GraphHead("cell", 1),),
         privileged=("home",),

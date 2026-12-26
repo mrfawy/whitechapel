@@ -12,6 +12,7 @@ from thoth.core.game_registry import GAMES
 from thoth.core.metrics import WIN
 from thoth.core.observation_keys import EPISODE_END
 from thoth.core.policy_registry import POLICIES
+from thoth.core.represented_side import RepresentedSide
 from thoth.core.testing.bounded import steps
 from thoth.core.warm_up import WarmUp
 from whitechapel.env.components.track.move_kind import MoveKind
@@ -39,7 +40,7 @@ def test_each_sides_warm_up_records_as_many_decisions_as_its_games_need():
 
 
 def test_only_the_police_observe_the_belief_and_the_env_runs_it_only_when_read():
-    assert GAME.observationReads(Side.police) == {BELIEF} and not GAME.observationReads(Side.jack)
+    assert RepresentedSide(Side.police).reads == {BELIEF} and not RepresentedSide(Side.jack).reads
     assert GAME.env("game", frozenset({BELIEF})).belief is not None
     plain = GAME.env("night", frozenset())
     assert plain.belief is None and plain.rewardConfig == RewardConfig()  # the shaping's belief terms are then 0

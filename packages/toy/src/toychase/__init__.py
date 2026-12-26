@@ -7,12 +7,18 @@ other package depends on.
 A chase on an 8-node graph (a ring with two chords): the runner, who moves
 first, wins by reaching its home; the chaser wins by landing on the runner, or
 when the runner runs out of rounds. The chaser doesn't know where home is (its
-critic does, as the privileged part), and it observes the runner's trail, an
+critic does: its representation reads the env), and it observes the runner's trail, an
 optional part of the env that one of its bots also reads.
 
     toy_side.py        ToySide: runner, chaser
     toy_board.py       the graph, the homes, the rounds of each episode
-    toy_graph.py       each side's GraphSpec
+    runner_view.py, chaser_view.py   RunnerView, ChaserView: what each side knows
+    toy_cells.py       the observation both sides' representations share
+    runner_representation.py, chaser_representation.py, chaser_critic.py
+                       the game's own representations (its "default")
+    runner_moves_representation.py  the runner's "moves": a choice per move, flat, numbered unlike the game
+    representations.py registers them (the toy's representation entry points)
+    toy_graph.py       the observation as a graph (GraphSpec), and the chaser critic's
     toy_rewards.py     ToyRewards: the outcome, each side's shaper by name, the discounts
     toy_env.py         ToyEnv: the PettingZoo AEC environment
     toy_game.py        ToyGame: the game as the trainer sees it
@@ -27,6 +33,7 @@ framework's tests of those:
 
     tictactoe_side.py  TicTacToeSide: cross, nought
     tictactoe_env.py   TicTacToeEnv: the PettingZoo AEC environment
+    tictactoe_view.py, tictactoe_representation.py   what a seat knows, and its own representation
     tictactoe_game.py  TicTacToeGame: the game as the trainer sees it
     any_cell_bot.py    its random bot
     turns.py           observeTurn: an observation at a side's turn

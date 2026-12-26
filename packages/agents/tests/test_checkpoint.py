@@ -6,17 +6,15 @@ import torch
 
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.networks import NetworkSpec
+from thoth.core.representation_names import RepresentationNames
 from toychase.toy import GAME
-from toychase.toy_env import ToyEnv
-from toychase.toy_graph import graphSpec
 from toychase.toy_side import ToySide
 
 
 def test_a_checkpoint_without_its_network_shape_fails_to_load(tmp_path):
-    env = ToyEnv()
     network = NetworkSpec.of("mlp", hidden=8)
     side = ToySide.runner
-    actor, critic = network.build(env.observation_space(side), int(env.action_space(side).n), graphSpec(side))
+    actor, critic = network.build(side)
     path = tmp_path / "incomplete.pt"
     saved = {"side": "runner", "hidden": 8, "actor": actor.state_dict(), "critic": critic.state_dict(), "meta": {}}
     torch.save(saved, path)
@@ -28,7 +26,8 @@ def test_a_checkpoint_file_keeps_its_keys(tmp_path):
     path = tmp_path / "ck.pt"
     Checkpoint.new(GAME, ToySide.chaser, NetworkSpec.of("gat", hidden=8, layers=1), {"run": "r"}).save(path)
     saved = torch.load(path)
-    assert set(saved) == {"side", "net", "hidden", "layers", "head", "headLayers", "actor", "critic", "meta"}
+    keys = {"side", "net", "hidden", "layers", "head", "headLayers", "representations", "actor", "critic", "meta"}
+    assert set(saved) == keys and saved["representations"] == {"actor": "default", "critic": "default"}
     shape = (saved["side"], saved["net"], saved["hidden"], saved["layers"], saved["head"], saved["headLayers"])
     assert shape == ("chaser", "gat", 8, 1, 0, 2) and saved["meta"] == {"run": "r"}
 
@@ -134,3 +133,21 @@ def test_only_the_auxiliary_heads_may_be_missing_or_left_over():
     extra = {**plain.actor, "spareHead.weight": plain.actor["cellHead.weight"]}
     with pytest.raises(RuntimeError, match="spareHead.weight"):
         Checkpoint(plain.side, plain.network, extra, plain.critic).networks(GAME)
+
+
+def test_a_checkpoint_saved_before_representations_reads_the_games_own(tmp_path):
+    path = tmp_path / "old.pt"
+    Checkpoint.new(GAME, ToySide.runner, NetworkSpec.of("mlp", hidden=8), {}).save(path)
+    saved = torch.load(path)
+    del saved["representations"]
+    torch.save(saved, path)
+    assert Checkpoint.load(path).network.representations == RepresentationNames()
+
+
+def test_a_checkpoint_keeps_the_representations_its_networks_read(tmp_path):
+    path = tmp_path / "moves.pt"
+    network = NetworkSpec.of("mlp", hidden=8, representations=RepresentationNames("moves"))
+    Checkpoint.new(GAME, ToySide.runner, network, {}).save(path)
+    loaded = Checkpoint.load(path)
+    assert loaded.network == network and loaded.network.name == "mlp8@moves"
+    loaded.networks(GAME)  # the weights fit the networks its representations size

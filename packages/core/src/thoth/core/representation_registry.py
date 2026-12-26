@@ -13,8 +13,7 @@ checkpoint records them:
 A package names the modules that register them in the
 "thoth.actor_representations" and "thoth.critic_representations" entry points
 (core/registry.py). A registered class is made with no arguments; a
-symmetric game's are registered for the side its players are kept as, and
-read from either seat."""
+symmetric game registers its representations for both seats."""
 
 from collections.abc import Callable
 from typing import Any, TypeVar

@@ -4,7 +4,7 @@ What comes next for THOTH, the framework: the next steps in order, then the long
 
 ## Next, in order
 
-1. **Representations** ([representations](representation.md)): what a side observes and how its choices are numbered as a registered class per game and side, reading only the side's view; what the critic knows as another, reading the engine, for training only. The defaults are today's encodings; then a first new representation per game, tried by hand.
+1. **Representations** ([representations](representation.md)): what a side observes and how its choices are numbered as a registered class per game and side, reading only the side's view; what the critic knows as its own representation, reading the engine, for training only. The defaults are today's encodings; then a first new representation per game, tried by hand.
 2. **The first studies:** Connect Four's (`packages/research/config/connect_four/`), from scratch, then Whitechapel's, whose first comparisons are the representations, the shapers (no shaping, `pursuit`, `formation`) and the police's network shape, as run jobs on the benchmark ([the queue](queue.md), [the research guide](research-guide.md)). srv takes the current code (`make remote-push`, `remote-setup`) between jobs.
 3. **The research loop's crew** ([architecture](architecture.md#6-the-research-loop-research)): agents that add a study's jobs, measure their agents with the benchmark and keep their own record of what they tried, the one part of the loop that isn't a script.
 

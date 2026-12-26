@@ -1,0 +1,18 @@
+# The baseline trained against greedy as well as random: random never punishes a missed block or a
+# missed win, greedy always does, so its games should teach the one-move tactics the baseline lacks.
+game = "connect_four"
+side = "red"
+objective = "ppo"
+training-opponents = ["random:1", "greedy:1"]
+eval-opponents = ["random", "greedy"]
+envs = 2
+seed = 1
+run-label = "opp-greedy"
+
+[red.actor]
+net = "mlp"
+hidden = 128
+
+[red.ppo]
+collect-steps = 1_024
+buffer = 2_048

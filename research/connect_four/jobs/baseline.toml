@@ -1,0 +1,18 @@
+# The study's baseline: Connect Four's example run (research/connect_four/train.toml) as it is,
+# under the study's constraints, on the study's comparison seed.
+game = "connect_four"
+side = "red"
+objective = "ppo"
+training-opponents = ["random"]
+eval-opponents = ["random", "greedy"]
+envs = 2
+seed = 1
+run-label = "baseline"
+
+[red.actor]
+net = "mlp"
+hidden = 128
+
+[red.ppo]
+collect-steps = 1_024
+buffer = 2_048

@@ -1,3 +1,5 @@
+<p align="center"><img src="doc/images/thoth_logo.png" alt="THOTH" width="520"></p>
+
 # THOTH
 
 THOTH is a framework to train agents in two-sided, turn-based games, symmetric or not, with or without draws. A game is a plug-in: its own package, which describes the game through the framework's protocols and registers it, and the framework trains both its sides by PPO and imitation, runs self-play leagues, records every evaluated game as a trace, and runs a study per game (a queue of jobs, runners that take them, a fixed benchmark that measures every agent, and a report of its progress), which a research agent can drive on its own, without importing any game. Its main game is **Letters from Whitechapel** (Jack against the police), with its rules engine, a pygame board, a game server and a React client; **Connect Four** shows how an existing PettingZoo game plugs in; and the **toy games** are small games the framework's own tests play.

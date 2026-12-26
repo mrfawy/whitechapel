@@ -1,5 +1,6 @@
 import logging
 import time
+from collections.abc import Callable
 
 from thoth.research.job_launcher import JobLauncher, LaunchedJob
 from thoth.research.job_types import JOB_TYPES
@@ -12,38 +13,50 @@ from thoth.train.stop_flag import StopFlag
 
 log = logging.getLogger(__name__)
 
-POLL_SECONDS = 5  # how often a runner looks whether a job has ended
+POLL_SECONDS = 5  # how often a runner looks whether a job has ended or one can start
+SECONDS_A_MINUTE = 60
 
 
 class Runner:
-    """Takes a study's jobs until none can start: claims the next one on the
-    board (atomically: two runners never take one job), starts it under the
-    study's constraints as they are then (each in a process of its own,
-    `parallel` at a time), and when one ends records it, done with the
-    decisions it trained or failed with its error, and nothing more: what to
-    make of a result is its caller's. As it starts, it returns to waiting the
-    running jobs whose runner's process is gone. It ends once
-    nothing runs and no job can start: every job done or failed, or waiting
-    for one that failed."""
+    """Takes a study's jobs as they come: claims the next one on the board
+    (atomically: two runners never take one job) whenever it runs fewer than
+    `parallel`, even while others run, starts it under the study's
+    constraints as they are then (each in a process of its own), and when one
+    ends records it, done with the decisions it trained or failed with its
+    error, and nothing more: what to make of a result is its caller's. As it
+    starts, it returns to waiting the running jobs whose runner's process is
+    gone. It ends once nothing has run or could start for `wait` minutes (0:
+    as soon as nothing runs and no job can start: every job done or failed, or
+    waiting for one that failed)."""
 
-    def __init__(self, study: Study, settings: RunnerSettings, launch: JobLauncher = launchProcess):
-        self.study, self.settings, self.launch = study, settings, launch
+    def __init__(
+        self,
+        study: Study,
+        settings: RunnerSettings,
+        launch: JobLauncher = launchProcess,
+        pause: Callable[[float], None] = time.sleep,
+    ):
+        self.study, self.settings, self.launch, self.pause = study, settings, launch, pause
         self.name = RunnerProcess.current().text
 
     def run(self) -> int:
-        """The jobs it can take, taken (the gone runners' jobs first); how many ended."""
+        """The jobs it can take, taken as they come (the gone runners' jobs first); how many ended."""
         self.returnOrphans()
         running: dict[str, LaunchedJob] = {}
-        ended = 0
+        ended, idle = 0, 0
         while True:
             self.startJobs(running)
-            if not running:
+            if running:
+                idle = 0
+            elif idle >= self.settings.wait * SECONDS_A_MINUTE:
                 log.info(f"runner {self.name}: no job can start, {ended} ended")
                 return ended
-            for label, code in self.endedJobs(running).items():
-                del running[label]
-                self.record(label, code)
-                ended += 1
+            justEnded = self.recordEnded(running)
+            ended += justEnded
+            if justEnded:
+                continue  # a slot is free: another job may start at once
+            self.pause(POLL_SECONDS)
+            idle += 0 if running else POLL_SECONDS
 
     def startJobs(self, running: dict[str, LaunchedJob]) -> None:
         """Jobs claimed and started until `parallel` run or none can start."""
@@ -60,15 +73,14 @@ class Runner:
             log.info(f"{job.label}: started, a {job.kind.value} of {job.cost:,} decisions")
             running[job.label] = self.launch(self.study, job)
 
-    @staticmethod
-    def endedJobs(running: dict[str, LaunchedJob]) -> dict[str, int]:
-        """The jobs that have ended, by label, with their exit codes, once at least one has."""
-        while True:
-            codes = {label: process.poll() for label, process in running.items()}
-            ended = {label: code for label, code in codes.items() if code is not None}
-            if ended:
-                return ended
-            time.sleep(POLL_SECONDS)
+    def recordEnded(self, running: dict[str, LaunchedJob]) -> int:
+        """The jobs that have ended recorded and taken off `running`; how many."""
+        codes = {label: process.poll() for label, process in running.items()}
+        ended = {label: code for label, code in codes.items() if code is not None}
+        for label, code in ended.items():
+            del running[label]
+            self.record(label, code)
+        return len(ended)
 
     def record(self, label: str, code: int) -> None:
         """An ended job recorded: done, with the decisions it trained, or failed, with its error."""

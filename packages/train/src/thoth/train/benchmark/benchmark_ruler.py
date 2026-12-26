@@ -64,11 +64,7 @@ class BenchmarkRuler:
 
     def scoreFile(self, agent: str, side: Side) -> Path:
         """Where the agent's score on this pool is kept."""
-        name = f"benchmark-{self.game.name}-{self.pool.fingerprint(self.game, side)}.json"
-        if isCheckpoint(agent):
-            path = Path(agent)
-            return path.with_name(f"{path.stem}.{name}")
-        return paths.BENCHMARK_RECORDS / self.game.name / f"{side.value}-{agent}.{name}"
+        return keptScoreFile(self.game.name, agent, side, self.pool.fingerprint(self.game, side))
 
     def measured(self, agent: str, side: Side) -> BenchmarkScore:
         """The agent's games as `side` against its population's pool, played now."""
@@ -126,3 +122,21 @@ class BenchmarkRuler:
 def specName(spec: str) -> str:
     """A spec as two of them compare, and as the log keeps it: a checkpoint by its path from the root."""
     return portable(spec) if isCheckpoint(spec) else spec
+
+
+def keptScoreFile(game: str, agent: str, side: Side, pool: str) -> Path:
+    """Where an agent's score as `side` on the pool of fingerprint `pool` is
+    kept: beside a checkpoint, and a bot's in the game's benchmark records."""
+    name = f"benchmark-{game}-{pool}.json"
+    if isCheckpoint(agent):
+        path = Path(agent)
+        return path.with_name(f"{path.stem}.{name}")
+    return paths.BENCHMARK_RECORDS / game / f"{side.value}-{agent}.{name}"
+
+
+def keptScores(game: str, agent: str, side: Side) -> list[BenchmarkScore]:
+    """Every score of the agent as `side` kept so far, one per pool it was
+    measured on, by the log record of its pool (none measured: empty)."""
+    pattern = keptScoreFile(game, agent, side, "*")
+    found = [BenchmarkScore.load(path) for path in pattern.parent.glob(pattern.name)]
+    return sorted(found, key=lambda score: score.logRecord)

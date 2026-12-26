@@ -1,11 +1,13 @@
 """The runner (research/runner.py): a job that fails is recorded with its
 error, the jobs waiting for it never start, and the
-runner ends once none can; a stopped job's flag is lowered once it ends; a
+runner ends once none can, or after its wait; a job added while others run
+starts in a free slot; a stopped job's flag is lowered once it ends; a
 job whose runner is gone is returned to waiting by the next runner to start."""
 
 import socket
 import subprocess
 import sys
+from collections.abc import Callable
 
 import pytest
 
@@ -13,7 +15,7 @@ from packages.research.tests.study_parts import runTable, toyStudy, writeConstra
 from thoth.agents.paths import portable
 from thoth.research.models import Job, JobState
 from thoth.research.process_launcher import jobLog
-from thoth.research.runner import Runner
+from thoth.research.runner import POLL_SECONDS, Runner
 from thoth.research.runner_process import RunnerProcess
 from thoth.research.runner_settings import RunnerSettings
 from thoth.research.study import Study
@@ -64,6 +66,65 @@ def test_a_failed_job_keeps_its_error_and_the_jobs_waiting_for_it_never_start(st
 
 def test_a_runner_with_nothing_to_start_ends_at_once(study):
     assert Runner(study, RunnerSettings(), Failing()).run() == 0
+
+
+class Lasting:
+    """Each job runs until `endAll()`, then fails (no log needed)."""
+
+    def __init__(self):
+        self.started: list[str] = []
+        self.processes: list[Running] = []
+
+    def __call__(self, study: Study, job: Job):
+        self.started.append(job.label)
+        self.processes.append(Running())
+        return self.processes[-1]
+
+    def endAll(self) -> None:
+        for process in self.processes:
+            process.code = 1
+
+
+class Running:
+    def __init__(self):
+        self.code: int | None = None
+
+    def poll(self) -> int | None:
+        return self.code
+
+
+class Clock:
+    """A runner's pause, as a script of what happens while it waits: `then[n]` after its n-th pause."""
+
+    def __init__(self, then: dict[int, Callable[[], None]]):
+        self.then, self.pauses, self.seconds = then, 0, 0.0
+
+    def __call__(self, seconds: float) -> None:
+        self.pauses += 1
+        self.seconds += seconds
+        self.then.get(self.pauses, lambda: None)()
+
+
+def test_a_job_added_while_another_runs_starts_in_the_free_slot_without_waiting_for_it(study):
+    study.add(runTable("first"))
+    launcher = Lasting()
+    startedWhileFirstRan: list[str] = []
+
+    def snapshot():
+        startedWhileFirstRan.extend(launcher.started)
+        launcher.endAll()
+
+    clock = Clock({1: lambda: study.add(runTable("later")), 2: snapshot})
+    assert Runner(study, RunnerSettings(parallel=2), launcher, clock).run() == 2
+    assert startedWhileFirstRan == ["first", "later"]
+
+
+def test_a_waiting_runner_takes_a_job_added_while_it_waits_and_ends_once_its_wait_is_over(study):
+    launcher = Failing()
+    clock = Clock({3: lambda: study.add(runTable("late"))})
+    assert Runner(study, RunnerSettings(wait=1), launcher, clock).run() == 1
+    assert launcher.started == ["late"]
+    assert clock.seconds == 3 * POLL_SECONDS + 60  # a minute of nothing to run after "late" ended
 
 
 def goneProcess() -> str:

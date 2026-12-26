@@ -3095,6 +3095,7 @@ name = "thoth-research"
 version = "0.1.0"
 source = { editable = "packages/research" }
 dependencies = [
+    { name = "matplotlib" },
     { name = "sqlalchemy" },
     { name = "thoth-agents" },
     { name = "thoth-core" },
@@ -3104,6 +3105,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "matplotlib", specifier = ">=3.8" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "thoth-agents", editable = "packages/agents" },
     { name = "thoth-core", editable = "packages/core" },

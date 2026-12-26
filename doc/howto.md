@@ -45,15 +45,15 @@ One study per game: its constraints fix what every run and league must have, a b
 
 1. **Its benchmark:** `packages/train/config/benchmarks/<game>.toml`, each population's anchors (`[anchors]`, a list per side: bots by name, checkpoints by path, `spec:weight` for a weight), `challengers` (the slots beside them that promotions fill), `games` a member, `seed` (left out: 0). Never changed once written; its log, `training/benchmarks/<game>/log.jsonl`, is the benchmark's own. Whitechapel's and Connect Four's are there.
 2. **Its constraints:** `packages/research/config/<game>/`: `train_constraints.toml`, any keys of a run config, which always win over a run job's (usually every run's length: `[<side>.ppo] budget`, `patience`, `eval-every`, and `eval-games`); and `league_constraints.toml`, any keys of a league config, over a league job's. Left out, a key is the job's own; an empty file fixes nothing. Whitechapel's and Connect Four's are there.
-3. **Add runs:** a run config each (as for `make train`), with a `run-label`:
+3. **Add runs:** a run config each (as for `make train`), with a `run-label`, kept in `packages/research/config/<game>/jobs/<label>.toml` (committed with the code it uses, so the job's recorded commit has both):
 
    ```
-   make queue ARGS="--game connect_four add c4-mlp.toml c4-mlp-greedy.toml --description 'greedy opponents'"
+   make queue ARGS="--game connect_four add packages/research/config/connect_four/jobs/c4-mlp.toml --description 'the baseline'"
    ```
 
    Jobs go to the end of the board; `next <job>` moves a waiting one to the front, `cancel <job>` removes a waiting one or stops a running one cleanly. A run that starts from another job's agent (`start = "training/research/<game>/runs/<label>/last.pt"`) waits for that job. `make queue ARGS="--game <game> list"` shows every job.
-4. **Run a runner:** `make runner ARGS="--game <game>"` (`--parallel 2` for two jobs at a time). It ends once no job can start; started again, it returns to waiting the jobs a runner of this machine that is gone left running. On the training machine: `make remote-queue ARGS="..."` to add jobs there, `make remote-runner ARGS="--game <game>"` to start one in tmux, `make remote-pull` to copy `training/research/` and `training/benchmarks/` back.
-5. **Read the results:** `make queue ARGS="--game <game> show <job>"` for one job (its evaluations, its agents, its config as it ran), then `make benchmark ARGS="--game <game> <agent> <other>"` to measure its agents beside the best so far: a difference counts beyond their combined noise.
+4. **Run a runner:** `make runner ARGS="--game <game>"` (`--parallel 2` for two jobs at a time). It takes each job as soon as a slot is free, and ends once no job can start (`--wait <minutes>`: once none could for that long); started again, it returns to waiting the jobs a runner of this machine that is gone left running. On the training machine: `make remote-queue ARGS="..."` to add jobs there, `make remote-runner ARGS="--game <game>"` to start one in tmux, `make remote-pull` to copy `training/research/` and `training/benchmarks/` back.
+5. **Read the results:** `make queue ARGS="--game <game> show <job>"` for one job (its evaluations, its agents, its config as it ran), then `make benchmark ARGS="--game <game> <agent> <other>"` to measure its agents beside the best so far: a difference counts beyond their combined noise. `make study-report ARGS="--game <game>"` shows the whole study: every job's agents with their scores, the best so far, the promotions, and a plot (`training/research/<game>/report/`).
 
 A league job's picks are its agents, measured like any. Promoting them, or any agents, is the benchmark's own command, run when the caller decides: `make benchmark ARGS="--game <game> propose <agent>..."` shows the showdown, `promote` appends it to the log when the slots change.
 

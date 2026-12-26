@@ -21,7 +21,7 @@ RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
 
 .PHONY: help setup sync test test-fast test-env lint format run-server run-client play connect-four traces replay probe \
 	tensorboard tensorboard-stop train league league-tmux league-attach league-stop league-diagnostics \
-	league-status league-report league-best queue runner benchmark \
+	league-status league-report league-best queue runner benchmark study-report \
 	docker-up docker-server docker-train docker-run \
 	remote-push remote-setup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel \
 	remote-queue remote-runner
@@ -126,14 +126,17 @@ league-best: ## Each side's deployment pick to training/leagues/<name>/deploy/
 
 # a game's study (its constraints: packages/research/config/<game>/): its board of jobs
 # and the runners that take them; and a game's benchmark. Each names its game, ARGS="--game <game> ..."
-queue: ## A study's board: ARGS="--game <game> add <config>... | next <job> | cancel <job> | list | show <job> | log | clear"
+queue: ## A study's board: ARGS="--game <game> add <config>... | next <job> | cancel <job> | list | show <job> | clear"
 	@$(UV) queue $(ARGS)
 
-runner: tensorboard ## Take a study's jobs until none can start (ARGS="--game <game> [--parallel n]"): each recorded done or failed
+runner: tensorboard ## Take a study's jobs as they come (ARGS="--game <game> [--parallel n] [--wait minutes]"): each recorded done or failed
 	$(RUN) thoth.research.runner_command $(ARGS)
 
 benchmark: ## A game's benchmark: ARGS="--game <game> <agent>... [--side s]", or propose|promote <agent>...
 	$(RUN) thoth.train.benchmark $(ARGS)
+
+study-report: ## A study's progress (training/research/<game>/report/): its jobs' agents on the benchmark, its promotions (ARGS="--game <game>")
+	@$(UV) study-report $(ARGS)
 
 # Docker (Dockerfile): the game server, and training with CUDA (TORCH=gpu) or CPU torch
 docker-up: ## The whole game (server and client) with docker compose

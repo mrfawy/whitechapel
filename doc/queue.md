@@ -10,7 +10,7 @@ There is **one study per game**: its constraints, `packages/research/config/<gam
 |---|---|
 | **the queue** | the study's jobs and their state, in a SQLite database (`training/research/<game>/queue.sqlite`, through SQLAlchemy, one model per file: `research/models/`) |
 | **a job** | a run config or a league config, exactly as written for `make train` or `make league`, with a few words on what it tries (`--description`) and the git commit it was added on. A run job runs with its config overlaid by the study's constraints, and that overlaid config is what it records: the config its results came from. The research agent adds both, a league when its research justifies the cost ([the research guide](research-guide.md#leagues-the-investment-that-raises-the-ruler)) |
-| **runners** | each takes the first job on the board that can start, runs it in a process of its own, records it done or failed, and takes the next; several may share a queue. Nothing else: measuring its agents is the [benchmark](benchmark.md)'s, run by whoever wants it |
+| **runners** | each takes the first job on the board that can start whenever it runs fewer than its `--parallel`, even while others run, runs it in a process of its own, and records it done or failed; several may share a queue. Nothing else: measuring its agents is the [benchmark](benchmark.md)'s, run by whoever wants it |
 | **a result** | the job's folder, `training/research/<game>/runs/<label>/` for a run or `training/research/<game>/leagues/<name>/` for a league: what the job produced, as `make train` and `make league` leave it, and its process's console output (`job.log`) |
 
 ## A job's life
@@ -54,10 +54,11 @@ uv run queue --game <game> cancel <job>               # a waiting job removed; a
 uv run queue --game <game> list                       # what's running, what's waiting (in order), what's done
 uv run queue --game <game> show <job>                 # one job in full, with its agents
 uv run queue --game <game> clear                      # every job off the board (none running); their folders stay
-uv run runner --game <game> [--parallel <n>]   # take jobs until the board has none that can start
+uv run runner --game <game> [--parallel <n>] [--wait <minutes>]   # take jobs as they come
+uv run study-report --game <game>              # the study's progress, in training/research/<game>/report/
 ```
 
-`make queue ARGS="..."` and `make runner ARGS="..."` do the same; `make remote-queue` and `make remote-runner` act on the training machine's queue (the runner in tmux session `runner`), and `make remote-pull` copies `training/research/` back. A runner runs `--parallel` jobs at a time, each in a process of its own, and measures agents on the benchmark in `--workers` processes; it logs to `training/research/<game>/runner.log`, and ends once nothing runs and no job can start.
+`make queue ARGS="..."` and `make runner ARGS="..."` do the same; `make remote-queue` and `make remote-runner` act on the training machine's queue (the runner in tmux session `runner`), and `make remote-pull` copies `training/research/` back. A runner runs `--parallel` jobs at a time, each in a process of its own, and starts a job as soon as a slot is free and one can start, so jobs added while it runs are taken without waiting for the others; it logs to `training/research/<game>/runner.log`, and ends once nothing has run or could start for `--wait` minutes (0, the default: as soon as nothing runs and no job can start). `study-report` writes what the study has produced so far: every done job's agents, in the order their jobs ended, with their scores on the benchmark's anchors (which compare across the whole study) and on its pool now, the best of each population, what failed, runs and waits, and the benchmark's promotions, with a plot per population; it measures nothing, so an agent shows its score once the benchmark has measured it.
 
 ## Comparisons
 

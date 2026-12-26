@@ -1,6 +1,6 @@
 """Run the self-play league, or look at it.
 
-`make league` runs the league that packages/train/config/league.toml describes from
+`make league GAME=<game>` runs the league that research/<game>/league.toml describes from
 start to end: its generations until `generations` are done (0: forever), every
 side starting from its base (`[<side>] base`: a checkpoint, or "new"). It
 resumes where it stopped. After every generation it rewrites
@@ -8,11 +8,12 @@ training/leagues/<name>/deploy/ (each side's pick, pick.txt) and report/ (the
 progress plots, and summary.txt: the verdict and the standings). The other
 targets act on the same league:
 
-    make league                    # the league, from its bases or where it stopped
-    make league-status             # its players and ratings, best first
-    make league-best               # each side's deployment pick to training/leagues/<name>/deploy/
-    make league-report             # the progress plots as PNGs in training/leagues/<name>/report/
-    make league ARGS="--envs 2"    # a flag for this run only, over the file's
+    make league GAME=<game>                    # the league, from its bases or where it stopped
+    make league-status GAME=<game>             # its players and ratings, best first
+    make league-best GAME=<game>               # each side's deployment pick to training/leagues/<name>/deploy/
+    make league-report GAME=<game>             # the progress plots as PNGs in training/leagues/<name>/report/
+    make league GAME=<game> ARGS="--envs 2"    # a flag for this run only, over the file's
+    make league CONFIG=<file>                  # another file's league
 
 The league logs to training/leagues/<name>/league.log and keeps a copy of the
 file it started with there (league.toml).

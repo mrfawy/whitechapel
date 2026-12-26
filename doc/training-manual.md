@@ -2,14 +2,14 @@
 
 How to run the training: set up a league, start it on the training machine, follow its progress, and take its result. It's written for someone who takes over the training. Why the training works this way (the networks, the league's roles, how progress is judged) is in the [learning design](learning-design.md); this manual points to its sections where they help.
 
-Every command here runs from the repository's root: `make <task>`. `make help` lists them all.
+Every command here runs from the repository's root: `make <task>`. `make help` lists them all. The league and training commands name their game, here `GAME=whitechapel` (its configs: `research/whitechapel/`), or a file, `CONFIG=<file>`.
 
 ## How the training is organised
 
-**A cycle: a study's runs try ideas at a fixed length, kept only when they beat the best on the benchmark, a league trains long from what was kept, and a stalled league sends training back to runs.**
+**A cycle: a study's runs try ideas at a fixed length, each measured on the benchmark and built on only if it plays better, a league trains long from what was kept, and a stalled league sends training back to runs.**
 
 ```
-   hypotheses ──► a study's runs (a network shape, a shaper): the constraints' length, kept or discarded on the benchmark
+   hypotheses ──► a study's runs (a network shape, a shaper): the constraints' length, measured on the benchmark
         ▲               │  the settings that won
         │               ▼
    the league stalls ◄── the league: long training, generation after generation, with what won
@@ -59,7 +59,7 @@ Long runs go on the training machine. Your own machine is for short checks, shor
 
 ## 3. Setting up a league
 
-A league is described by `packages/train/config/league.toml`, and **one command runs all of it**: `make league` (here) or `make remote-league` (on the training machine) starts each side from its `base`, runs the league's `generations` and stops. Each key is a flag of the league command without its dashes, and a table prefixes its keys (`net` under `[jack.actor]` is `--jack-actor-net`). A key left out takes its default. `make league ARGS=--help` lists every key with its default. A side's sub-tables are named as a training run's ([runs](runs.md#the-run-config-two-layers)): `[<side>.rewards]`, `[<side>.ppo]`, `[<side>.auxiliary]`, `[<side>.actor]`, `[<side>.critic]`; the league fills every run's definition from its own keys.
+A league is described by `research/whitechapel/league.toml`, and **one command runs all of it**: `make league GAME=whitechapel` (here) or `make remote-league GAME=whitechapel` (on the training machine) starts each side from its `base`, runs the league's `generations` and stops. Each key is a flag of the league command without its dashes, and a table prefixes its keys (`net` under `[jack.actor]` is `--jack-actor-net`). A key left out takes its default. `make league GAME=whitechapel ARGS=--help` lists every key with its default. A side's sub-tables are named as a training run's ([runs](runs.md#the-run-config-two-layers)): `[<side>.rewards]`, `[<side>.ppo]`, `[<side>.auxiliary]`, `[<side>.actor]`, `[<side>.critic]`; the league fills every run's definition from its own keys.
 
 ```toml
 name = "fast4"              # the league's folder: training/leagues/fast4/
@@ -121,10 +121,10 @@ head-width = 128            # the heads' width (left out: the small heads)
 | `[jack]`, `[police]`: `exploiter-budget` | 50,000 | decisions per exploiter's training run, each side its own |
 | `[rewards]`: `outcome`, `night-outcome` | 1, 0.25 | the whole game's rewards, in every run |
 | `[jack.rewards]`, `[police.rewards]`: `shaper`, `gamma` | Jack's `home` and 0.99, the police's `pursuit` and 1 | each side's reward shaper (learning design, section 3) and discount, in its runs |
-| `[jack.ppo]`, `[police.ppo]` | PPO's defaults | each side's PPO settings in its runs: `learning-rate` (3e-4), `gae-lambda` (0.95), `collect-steps` (2048) and `buffer` (4096, at least `collect-steps`), `clip`, `entropy`, ... (`make league ARGS=--help` lists them) |
+| `[jack.ppo]`, `[police.ppo]` | PPO's defaults | each side's PPO settings in its runs: `learning-rate` (3e-4), `gae-lambda` (0.95), `collect-steps` (2048) and `buffer` (4096, at least `collect-steps`), `clip`, `entropy`, ... (`make league GAME=whitechapel ARGS=--help` lists them) |
 | `[jack.auxiliary]`, `[police.auxiliary]` | the step's defaults | each side's auxiliary step, for an actor with auxiliary heads: `passes` (2) over each update's decisions in PPO's minibatches, its own Adam's `learning-rate` (3e-4), the targets' `weight` (1.0) and the guard's `clone-weight` (1.0), which keeps the policy where PPO left it. Its measures are in TensorBoard as `update/auxiliary/<target>/loss`, `.../one_of_n` and `update/auxiliary/kl` |
 
-**Each side's roles:** every role names policies the same way: a scripted policy by the name it is registered under (`make train ARGS=--help` lists them; registered doesn't mean used, as with the random bots), or a checkpoint `.pt`.
+**Each side's roles:** every role names policies the same way: a scripted policy by the name it is registered under (`make train GAME=whitechapel ARGS=--help` lists them; registered doesn't mean used, as with the random bots), or a checkpoint `.pt`.
 - **`pool`:** in the population when the league starts, and never pruned. It is the other side's first opponents, the yardstick the other side's mains are measured against (the strength plots), and the lower line of the side's bounds plot. A running league keeps the population it started with.
 - **`benchmark`:** never a player, so it can know what the side can't (the same bot may teach a warm-up: an imitate run is not a game the league counts). It plays every player of the other side once (`pool-games` games each), and is the upper line of the side's bounds plot. It can be set or changed at any time.
 
@@ -160,10 +160,10 @@ Separately, any player can join a side's **`pool`**: in the population from the 
 
 ### Making a base with a warm-up
 
-A warm-up is an imitate run ([runs](runs.md#how-a-run-trains-and-ends)) like any run by hand; `packages/train/config/warm-up.toml` is one (Whitechapel's police copying the cheater against fast4's and fast3's Jacks, into a new 128-wide network, in up to 4 rounds):
+A warm-up is an imitate run ([runs](runs.md#how-a-run-trains-and-ends)) like any run by hand; `research/whitechapel/warm-up.toml` is one (Whitechapel's police copying the cheater against fast4's and fast3's Jacks, into a new 128-wide network, in up to 4 rounds):
 
 ```bash
-make train ARGS="--config packages/train/config/warm-up.toml"
+make train CONFIG=research/whitechapel/warm-up.toml
 ```
 
 Its network is `training/checkpoints/<run>/last.pt` (the run's name is in its log, `training/logs/train.log`): name it as the side's `base`. Its keys, in the run config:
@@ -180,7 +180,7 @@ Its network is `training/checkpoints/<run>/last.pt` (the run's name is in its lo
 
 **Read its verdict before a league starts from it:** the log gives each round's win rate next to the teacher's on the same games, and how often the copy's likeliest move is the teacher's on held-out moves. A copy that wins about 80% of what its teacher wins is a fair base; one far below it would start the league below where its teacher is. A copy of the cheater can't come close (the cheater wins about every game): read its win rate next to the heuristic bot's instead.
 
-**A heavy warm-up goes on the training machine, on its own:** with `max-rounds` above 1 it keeps every round's recording in memory (about 0.6 GB per police round) and runs for hours. Run it there as any run by hand (`ssh -t srv`, then `make train ARGS=...` in a tmux session), then start the league in a fresh process. An interrupted warm-up starts again from its first round.
+**A heavy warm-up goes on the training machine, on its own:** with `max-rounds` above 1 it keeps every round's recording in memory (about 0.6 GB per police round) and runs for hours. Run it there as any run by hand (`ssh -t srv`, then `make train GAME=whitechapel ARGS=...` in a tmux session), then start the league in a fresh process. An interrupted warm-up starts again from its first round.
 
 ### Starting from an earlier league
 
@@ -190,8 +190,8 @@ Its network is `training/checkpoints/<run>/last.pt` (the run's name is in its lo
    ```bash
    make remote-best ARGS="--name fast1"
    ```
-   This picks each side's deployment network on the training machine and copies them into `training/leagues/fast1/deploy/` (`jack.pt`, `police.pt`, and `pick.txt`, which says which runs they are and their worst cases). If the old league's folder is on your machine, `make league-best ARGS="--name fast1"` does it here.
-2. **Write `packages/train/config/league.toml`:**
+   This picks each side's deployment network on the training machine and copies them into `training/leagues/fast1/deploy/` (`jack.pt`, `police.pt`, and `pick.txt`, which says which runs they are and their worst cases). If the old league's folder is on your machine, `make league-best GAME=whitechapel ARGS="--name fast1"` does it here.
+2. **Write `research/whitechapel/league.toml`:**
    - a new `name`;
    - under `[jack]` and `[police]`, each side's `base`: its pick as it is, or a warm-up's network that copied it on a new shape (section 4), and the pick in its `pool`, e.g. `base = "training/leagues/fast1/deploy/police.pt"` (paths are relative to the repository's root);
    - `generations`, the league's length.
@@ -204,7 +204,7 @@ Its network is `training/checkpoints/<run>/last.pt` (the run's name is in its lo
 
 ## 5. Running it
 
-**One command, start to end:** set `packages/train/config/league.toml`, then run `make remote-league` (or `make league` here). It makes each side's base, runs the generations and stops. While it runs, after every generation, it rewrites two folders in `training/leagues/<name>/`:
+**One command, start to end:** set `research/whitechapel/league.toml`, then run `make remote-league GAME=whitechapel` (or `make league GAME=whitechapel` here). It makes each side's base, runs the generations and stops. While it runs, after every generation, it rewrites two folders in `training/leagues/<name>/`:
 - `report/`: `summary.txt` (the verdict and the standings) and the progress plots (section 6);
 - `deploy/`: each side's pick so far (`jack.pt`, `police.pt` and `pick.txt`), ready to play (section 7).
 
@@ -215,25 +215,25 @@ At the end, the log's last line says where the pick and the report are.
 | Command | What it does |
 |---|---|
 | `make remote-push` | copies the code there. **Not while a league runs there:** the running league would load the new code midway. |
-| `make remote-league` | copies `packages/train/config/` there, then starts the league in a tmux session called `league`. If the league exists, it resumes it. |
-| `make remote-stop` | stops it. `make remote-league` resumes it later. |
+| `make remote-league GAME=whitechapel` | copies `research/` there, then starts the league in a tmux session called `league`. If the league exists, it resumes it. |
+| `make remote-stop` | stops it. `make remote-league GAME=whitechapel` resumes it later. |
 | `ssh -t srv tmux attach -t league` | watch it live; Ctrl-b d leaves it running |
 
-**After a crash or a reboot,** `make remote-league` again: the league records every step as it happens, resumes where it stopped and never redoes finished work.
+**After a crash or a reboot,** `make remote-league GAME=whitechapel` again: the league records every step as it happens, resumes where it stopped and never redoes finished work.
 
-**Taking over a league that is running or stopped:** keep its `name` and run `make remote-league`. It resumes with the settings in `packages/train/config/league.toml` as they are now, so make the file match the one the league started with: the league keeps that copy in `training/leagues/<name>/league.toml` on the training machine. To see which leagues exist there: `ssh srv ls whitechapel/training/leagues`.
+**Taking over a league that is running or stopped:** keep its `name` and run `make remote-league GAME=whitechapel`. It resumes with the settings in `research/whitechapel/league.toml` as they are now, so make the file match the one the league started with: the league keeps that copy in `training/leagues/<name>/league.toml` on the training machine. To see which leagues exist there: `ssh srv ls whitechapel/training/leagues`.
 
-**A flag for one run only:** `ARGS`, e.g. `make remote-league ARGS="--generations 3"`. A flag typed wins over the file.
+**A flag for one run only:** `ARGS`, e.g. `make remote-league GAME=whitechapel ARGS="--generations 3"`. A flag typed wins over the file.
 
-**On your machine** (short runs): `make league` runs the league in the foreground (it starts TensorBoard too), `make league-tmux` in a tmux session, `make league-stop` stops it.
+**On your machine** (short runs): `make league GAME=whitechapel` runs the league in the foreground (it starts TensorBoard too), `make league-tmux GAME=whitechapel` in a tmux session, `make league-stop` stops it.
 
-**One run by hand** (one side, outside a league): `make train`, recipe in the [how-to](howto.md#train-one-run); its keys are in [runs](runs.md#the-run-config-two-layers).
+**One run by hand** (one side, outside a league): `make train GAME=whitechapel`, recipe in the [how-to](howto.md#train-one-run); its keys are in [runs](runs.md#the-run-config-two-layers).
 
 ## 6. Checking progress
 
 From quick to thorough:
 
-**1. The standings:** `make remote-status` (or `make league-status` for a league on your machine; `ARGS="--name fast1"` for another league than the file's).
+**1. The standings:** `make remote-status GAME=whitechapel` (or `make league-status GAME=whitechapel` for a league on your machine; `ARGS="--name fast1"` for another league than the file's).
 ```
 jack:   rating  weight   worst  role
            31%     43%     25%  main             league-fast1-g9-jack-vs-...   training/leagues/fast1/runs/.../last.pt
@@ -248,7 +248,7 @@ jack:   rating  weight   worst  role
 
 Reading one: if a side's Nash mix is a single player (its `weight` 100%), every rating of the other side is a win rate against that one player.
 
-**2. The report:** the league rewrites `training/leagues/<name>/report/` after every generation: the progress plots, and `summary.txt` with the summary, the verdict and the standings. `make remote-report` copies it (and `deploy/`) from the training machine into the same folder here; `make league-report` redraws it for a league here. The summary:
+**2. The report:** the league rewrites `training/leagues/<name>/report/` after every generation: the progress plots, and `summary.txt` with the summary, the verdict and the standings. `make remote-report GAME=whitechapel` copies it (and `deploy/`) from the training machine into the same folder here; `make league-report GAME=whitechapel` redraws it for a league here. The summary:
 ```
 after 5 generations
 jack: main against its fixed pool 53% [47%, 58%] in generation 5, 57% in generation 2 (no rise beyond noise); exploitability +2%; best of the last 3 generations 42% against police's Nash mix, best older player 42% (level with it)
@@ -270,10 +270,10 @@ The verdict is **too early to tell** (fewer than 4 generations), **still learnin
 
 How to read each plot, and the table of what they mean together, is in the learning design, section 6, ["The league: is there still something to learn?"](learning-design.md#the-league-is-there-still-something-to-learn).
 
-**The runs' diagnoses:** `make league-diagnostics` (`ARGS="--name fast4"` for another league than the file's; for srv's league, after `make remote-pull`) writes `report/runs.txt`: for every finished training run, its first and last evaluation (from its own record), its entropy, critic loss and training returns early against late (from TensorBoard), and the probes `moved`, `critic`, `rewards` and `kinds` on its last evaluation's traced games: how far it moved its policy from its start (the share of its positions where its likeliest move changed, and the KL), how much of its returns its critic explains, the outcome and shaping parts of its rewards, its decisions of each kind per game. Each probe's result is kept beside the run's trace, so a run is probed once and the command can be run on a league that's running. How each number is made and what it points to is [Reading a league](diagnostics.md).
+**The runs' diagnoses:** `make league-diagnostics GAME=whitechapel` (`ARGS="--name fast4"` for another league than the file's; for srv's league, after `make remote-pull`) writes `report/runs.txt`: for every finished training run, its first and last evaluation (from its own record), its entropy, critic loss and training returns early against late (from TensorBoard), and the probes `moved`, `critic`, `rewards` and `kinds` on its last evaluation's traced games: how far it moved its policy from its start (the share of its positions where its likeliest move changed, and the KL), how much of its returns its critic explains, the outcome and shaping parts of its rewards, its decisions of each kind per game. Each probe's result is kept beside the run's trace, so a run is probed once and the command can be run on a league that's running. How each number is made and what it points to is [Reading a league](diagnostics.md).
 
 **3. TensorBoard:** the same plots after every generation (Images tab, `progress/…`, with a slider through the generations) and the scalars behind them (Scalars tab: `strength/<side>_main`, `psro/nash_conv`, `main/<side>_worst_case`, `train/<side>_<role>_rate`, …).
-- **The training machine's:** `make remote-league` starts it on srv's LAN address: http://192.168.10.72:6006. From outside the LAN, `make tunnel`, then http://localhost:6007.
+- **The training machine's:** `make remote-league GAME=whitechapel` starts it on srv's LAN address: http://192.168.10.72:6006. From outside the LAN, `make tunnel`, then http://localhost:6007.
 - **Your machine's:** `make tensorboard` (http://localhost:6006), `make tensorboard-stop`. Its records are in `training/logs/tb/`: one folder per training run, one per league (`league-<name>`).
 
 **4. The log:** `training/leagues/<name>/league.log`, e.g. `ssh srv tail -f whitechapel/training/leagues/<name>/league.log`. Each run logs its win rate at its start and end:
@@ -287,23 +287,23 @@ That difference is the run's **gain**. Two 100-game evaluations differ by up to 
 
 ## 7. Taking the result
 
-1. **The picks:** `make remote-best` writes each side's deployment pick to the league's `deploy/` on the training machine and copies it here, into `training/leagues/<name>/deploy/`. The picks are valid at any time, so this works while the league runs.
+1. **The picks:** `make remote-best GAME=whitechapel` writes each side's deployment pick to the league's `deploy/` on the training machine and copies it here, into `training/leagues/<name>/deploy/`. The picks are valid at any time, so this works while the league runs.
 2. **Everything else** (all runs, studies, logs; large): `make remote-pull`.
 3. **Watch the picks play:** `make play ARGS="--jack training/leagues/<name>/deploy/jack.pt --police training/leagues/<name>/deploy/police.pt"`, or set `jack` and `police` in `packages/ui/config/play.toml`. With `mode = "police"` or `"jack"`, the pick suggests moves at a physical board.
-4. **Compare leagues:** a run config with a budget of 0 evaluates one pick against others and trains nothing: `side = "jack"`, `[jack] start` one league's deploy pick, `eval-opponents` the other leagues' police picks (`"training/leagues/fast3/deploy/police.pt:1"`, ...), `eval-games`, and `[jack.ppo] budget = 0`; then `make train ARGS="--config <file>"`. Its log and TensorBoard give the win rate against each (`eval/<label>/win_rate`). Compare leagues trained from the same bases for the same number of generations (learning design, section 7).
+4. **Compare leagues:** a run config with a budget of 0 evaluates one pick against others and trains nothing: `side = "jack"`, `[jack] start` one league's deploy pick, `eval-opponents` the other leagues' police picks (`"training/leagues/fast3/deploy/police.pt:1"`, ...), `eval-games`, and `[jack.ppo] budget = 0`; then `make train CONFIG=<file>`. Its log and TensorBoard give the win rate against each (`eval/<label>/win_rate`). Compare leagues trained from the same bases for the same number of generations (learning design, section 7).
 
 ## 8. A study: which setting to train with
 
 Separate from leagues by hand: a game's study tries settings in run jobs of one length, each measured on the benchmark, before a league commits to one. Starting one is in the [how-to](howto.md#start-a-study); its queue and runner are in [the queue](queue.md).
 
 - **On srv,** `envs = 3` in the run configs and a runner with `--parallel 1`: a 128-wide police learner with 6 workers peaked at 10.9 GB. A warm-up before a run is a job of its own, the run waiting for it: most of an hour for a 128-wide police.
-- **Its result:** `make remote-queue ARGS="--game whitechapel log"`, and `training/research/whitechapel/` and the benchmark's log `training/benchmarks/whitechapel/` (`make remote-pull` copies them back). A kept shape goes into a new league: its agent as the side's `base`, or `base = "new"` with the shape under `[<side>.actor]`; a shaper as `[<side>.rewards] shaper`.
+- **Its result:** `make study-report ARGS="--game whitechapel"` on srv (every job's agents with their benchmark scores, and a plot), `make remote-queue ARGS="--game whitechapel list"`, and `training/research/whitechapel/` and the benchmark's log `training/benchmarks/whitechapel/` (`make remote-pull` copies them back). A kept shape goes into a new league: its agent as the side's `base`, or `base = "new"` with the shape under `[<side>.actor]`; a shaper as `[<side>.rewards] shaper`.
 
 ## 9. Pitfalls
 
 - **A league keeps the base it started with.** Its copy in `base/<side>.pt` is made once; a `base` changed later changes nothing for a running league. A new base needs a new league name.
 - **A league's name is its identity.** The same name resumes the league with the settings the file has now; a new name starts from nothing. Don't reuse a name for a different league.
-- **Don't `make remote-push` while a league runs there.** Stop it, push, then `make remote-league`.
+- **Don't `make remote-push` while a league runs there.** Stop it, push, then `make remote-league GAME=whitechapel`.
 - **One league or runner at a time on srv,** a league with `envs = 3`, a runner with `--parallel 1` over runs with `envs = 3` (a 128-wide police learner with 6 workers peaks at 10.9 GB).
 - **Imports must exist on the machine that runs the league,** at the paths `league.toml` names (relative to the repository's root, where the commands run).
 - **`new` needs a game a new network can learn in:** a network with random weights doesn't learn against strong opponents, so a side whose pool is strong starts from a warm-up's network or an earlier league's pick instead (learning design, section 9).
@@ -312,10 +312,10 @@ Separate from leagues by hand: a game's study tries settings in run jobs of one 
 ## 10. Training in Docker (a GPU machine)
 
 A cloud GPU machine takes only Docker images. One file, `Dockerfile`, makes them, with the same locked dependencies as everywhere else.
-- `make docker-train TORCH=gpu` (or `TORCH=cpu`) builds the training image. Its entry point is the training commands, so `docker run --gpus all whitechapel-train:gpu league` does what `make league` does, with `config/` mounted at `/app/config`.
+- `make docker-train TORCH=gpu` (or `TORCH=cpu`) builds the training image. Its entry point is the training commands, so `docker run --gpus all whitechapel-train:gpu league GAME=whitechapel` does what `make league GAME=whitechapel` does, with `research/` mounted at `/app/research`.
 - The result folders (leagues, logs, checkpoints of runs by hand, warm-ups among them) are volumes at their usual places, so a league's records stay valid when copied back. TensorBoard listens on port 6006.
 - Imports are checkpoints in those folders, e.g. an earlier league's picks under `training/leagues/<name>/deploy/`.
-- **Here, in the CPU image:** `make docker-run ARGS=league` (settings from `packages/train/config/`, results in `training/`, owned by you; `TB_PORT` in `.env` if 6006 is taken).
+- **Here, in the CPU image:** `make docker-run ARGS="league GAME=whitechapel"` (settings from `research/`, results in `training/`, owned by you; `TB_PORT` in `.env` if 6006 is taken).
 - A learner trains on the GPU whenever the machine has one, and on the CPU otherwise; each run's log says which (`the learner trains on cuda`). The games and the opponents stay on the CPU, so more cores still help.
 
 ## 11. Commands at a glance
@@ -324,17 +324,17 @@ A cloud GPU machine takes only Docker images. One file, `Dockerfile`, makes them
 |---|---|
 | Every task | `make help` |
 | Copy the code to the training machine / install there | `make remote-push`, `make remote-setup` |
-| Make a base by a warm-up | `make train ARGS="--config packages/train/config/warm-up.toml"` |
-| Start or resume the league there / stop it | `make remote-league`, `make remote-stop` |
+| Make a base by a warm-up | `make train CONFIG=research/whitechapel/warm-up.toml` |
+| Start or resume the league there / stop it | `make remote-league GAME=whitechapel`, `make remote-stop` |
 | Watch it live | `ssh -t srv tmux attach -t league` |
-| Standings | `make remote-status` |
-| Progress plots and verdict | `make remote-report` |
+| Standings | `make remote-status GAME=whitechapel` |
+| Progress plots and verdict | `make remote-report GAME=whitechapel` |
 | TensorBoard there, through a tunnel | `make tunnel` → http://localhost:6007 |
-| The deployment picks | `make remote-best` |
+| The deployment picks | `make remote-best GAME=whitechapel` |
 | Everything back | `make remote-pull` |
 | Another league than `league.toml`'s | add `ARGS="--name <league>"` |
 | Watch picks play | `make play ARGS="--jack <jack.pt> --police <police.pt>"` |
-| Compare leagues | `make train ARGS="--config <budget-0 run config>"` (section 7) |
-| One run by hand, another file's | `make train ARGS="--config <run config>"` |
+| Compare leagues | `make train CONFIG=<budget-0 run config>` (section 7) |
+| One run by hand, another file's | `make train CONFIG=<run config>` |
 | A study's jobs there | `make remote-queue ARGS="--game <game> add <config>"`, then `make remote-runner ARGS="--game <game>"` |
-| A study's log | `make remote-queue ARGS="--game <game> log"` |
+| A study's board / its progress | `make remote-queue ARGS="--game <game> list"`, `make study-report ARGS="--game <game>"` (where it runs) |

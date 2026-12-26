@@ -21,25 +21,25 @@ The Python code is a [uv](https://docs.astral.sh/uv/) workspace (Python 3.11 or 
 make setup        # every package (CPU torch included) and the React client's dependencies
 make test-fast    # the tests without the slow ones (make test: all of them; make lint: the checks)
 make play         # Letters from Whitechapel on its pygame board: watch, or get suggestions at a physical board
-make train        # one training run (packages/train/config/train.toml)
-make queue ARGS="--game <game> add <run config>"  # a study's jobs (its constraints: packages/research/config/<game>/)
+make train GAME=connect_four   # one training run (research/<game>/train.toml: a game's study settings)
+make queue ARGS="--game <game> add <run config>"  # a study's jobs (its constraints: research/<game>/)
 make runner ARGS="--game <game>"   # takes them as they come; make queue ARGS="--game <game> list" shows the board
 make benchmark ARGS="--game <game> <agent>"   # an agent's score on the game's fixed benchmark
 make study-report ARGS="--game <game>"        # the study's progress: every job's agents on the benchmark, a plot
-make league       # the self-play league, each side from its base (packages/train/config/league.toml)
+make league GAME=whitechapel   # the self-play league, each side from its base (research/<game>/league.toml)
 make tensorboard  # training curves at http://localhost:6006
 make help         # every task
 ```
 
-Commands read their settings from their package's `config/<command>.toml`, and `ARGS` adds flags for one run (`ARGS=--help` lists them). What they produce goes to `training/`.
+Each game's study settings are in `research/<game>/`: its example run and league (`train.toml`, `league.toml`), its benchmark (`benchmark.toml`), its study's constraints, and the research agent's jobs (`jobs/`). The training commands take them by the game's name (`GAME=<game>`, or another file with `CONFIG=<file>`), the play commands read their package's `config/<command>.toml`, and `ARGS` adds flags for one run (`ARGS=--help` lists them). What they produce goes to `training/`.
 
 ### Connect Four, from the engine to a strong player
 Connect Four is the quickest game to see the whole framework on: a run takes minutes on a laptop's CPU.
 
-1. **One run, by hand:** `make train ARGS="--config packages/train/config/connect-four/train.toml --run-label first"` trains a small network by PPO against the random bot, evaluating it against random and greedy as it goes; its checkpoints and traces are in `training/checkpoints/first-.../`.
-2. **Its score:** `make benchmark ARGS="--game connect_four training/checkpoints/first-.../last.pt"` measures it on Connect Four's benchmark (`packages/train/config/benchmarks/connect_four.toml`): its win rate against the benchmark's pool, with its noise. Every agent of every study is compared on that one ruler.
+1. **One run, by hand:** `make train GAME=connect_four ARGS="--run-label first"` trains a small network by PPO against the random bot, evaluating it against random and greedy as it goes; its checkpoints and traces are in `training/checkpoints/first-.../`.
+2. **Its score:** `make benchmark ARGS="--game connect_four training/checkpoints/first-.../last.pt"` measures it on Connect Four's benchmark (`research/connect_four/benchmark.toml`): its win rate against the benchmark's pool, with its noise. Every agent of every study is compared on that one ruler.
 3. **Watch it play:** `make connect-four ARGS="--red training/checkpoints/first-.../last.pt --yellow greedy"`.
-4. **A study:** put run configs in the game's queue and let a runner take them ([how-to: start a study](doc/howto.md#start-a-study)). The study's constraints (`packages/research/config/connect_four/`) fix every run's budget, so runs compare fairly; `make study-report ARGS="--game connect_four"` shows how its agents fare.
+4. **A study:** put run configs in the game's queue and let a runner take them ([how-to: start a study](doc/howto.md#start-a-study)). The study's constraints (`research/connect_four/`) fix every run's budget, so runs compare fairly; `make study-report ARGS="--game connect_four"` shows how its agents fare.
 5. **Leagues and promotions:** once single runs beat the benchmark's pool, a self-play league from the best agent trains stronger ones, and promoting them makes the pool harder ([the benchmark](doc/benchmark.md)), so there is always a stronger player to beat.
 
 ### Start a research agent
@@ -51,7 +51,7 @@ Steps 4 and 5 are what a research agent does on its own, without stopping: a cod
    make setup
    git checkout -b research
    ```
-2. **What you set, and it never changes:** the study's constraints, every run's and league's budget (`packages/research/config/connect_four/`), and the benchmark, the ruler every agent is measured on (`packages/train/config/benchmarks/connect_four.toml`).
+2. **What you set, and it never changes:** the study's constraints, every run's and league's budget (`research/connect_four/train_constraints.toml`, `league_constraints.toml`), and the benchmark, the ruler every agent is measured on (`research/connect_four/benchmark.toml`).
 3. **Start the agent in the clone**, in a tmux session so it keeps going when you log out (`tmux new -s research-agent`, then `claude`), and give it this brief, nothing more:
    ```
    You are the research agent for connect_four: read doc/research-guide.md and follow it.
@@ -78,6 +78,7 @@ Steps 4 and 5 are what a research agent does on its own, without stopping: a cod
 | [Reading a league](doc/diagnostics.md) | the measurements, the run diagnostics, and what they point to |
 | [Reading a run in TensorBoard](doc/tensorboard.md) | what each chart of a training run means, which to read first and which to leave alone |
 | [Telemetry](doc/telemetry.md) | the design for game traces (what every played game records) and probes built over them |
+| [Papers](doc/papers.md) | the papers read while designing the framework and Whitechapel's training, by topic |
 | [Guidelines](doc/guidelines.md) | how code here is written: layout, naming, limits, tests, lint |
 
 Letters from Whitechapel's own: [its README](packages/env/README.md) (the game, its packages, the story behind the project), [training its players](packages/env/doc/learning.md) (what each side sees and does, its rewards and bots, its clients, and where its training stands: start at "Where it stands"), [when a side stops learning](packages/env/doc/stalled-learning.md) (what was measured, the causes still open, what to try next), and [the rulebook](packages/env/doc/Letters_From_whitechapel_rulebook.pdf).

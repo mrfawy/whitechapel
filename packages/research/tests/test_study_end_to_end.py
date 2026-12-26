@@ -5,12 +5,13 @@ stand-in), and `queue list` and `queue show` saying what they did."""
 
 from pathlib import Path
 
-from thoth.research import paths, queue_command
+from thoth.research import queue_command
 from thoth.research.job_process import execute
 from thoth.research.models import Job, JobState
 from thoth.research.runner import Runner
 from thoth.research.runner_settings import RunnerSettings
 from thoth.research.study import Study
+from thoth.train import paths as trainPaths
 
 CONSTRAINTS = """eval-games = 4
 [runner.ppo]
@@ -57,8 +58,8 @@ def written(path: Path, text: str) -> Path:
 
 
 def test_two_runs_queued_are_taken_by_a_runner_and_recorded(tmp_path, capsys):
-    written(paths.CONSTRAINTS / "toy" / "train_constraints.toml", CONSTRAINTS)
-    written(paths.CONSTRAINTS / "toy" / "league_constraints.toml", "")
+    written(trainPaths.STUDY_SETTINGS / "toy" / "train_constraints.toml", CONSTRAINTS)
+    written(trainPaths.STUDY_SETTINGS / "toy" / "league_constraints.toml", "")
     first = written(tmp_path / "first.toml", RUN.format(label="first", seed=0))
     second = written(tmp_path / "second.toml", RUN.format(label="second", seed=1))
     queue_command.main(["--game", "toy", "add", str(first)])

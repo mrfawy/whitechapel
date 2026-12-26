@@ -94,7 +94,7 @@ in one pass of the actor, the truth coming from the recording's privileged part,
 
 - **Jack's spot only.** The police keep reading the hideout belief as an input, from the rule-based model; a `hideout` target is the same mechanism (truth `hideout`, prior `hideout_belief`) for when that model proves too weak. Predicting the hideout could help the police guard it, or stand across Jack's way there.
 - **The step's defaults** as in the table above.
-- **The first league to use it:** `fast5` (`packages/train/config/league.toml`), from fast4's picks, the police's heads on, Jack unchanged.
+- **The first league to use it:** `fast5` (`research/whitechapel/league.toml`), from fast4's picks, the police's heads on, Jack unchanged.
 
 ## Open directions
 

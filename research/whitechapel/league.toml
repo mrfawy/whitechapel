@@ -1,11 +1,11 @@
-# make league (and make remote-league) runs the league this file describes from
+# make league GAME=whitechapel (and make remote-league GAME=whitechapel) runs the league this file describes from
 # start to end: `generations` generations, each side starting from its base. A
 # new name starts a new league; the same name resumes it. After every
 # generation, training/leagues/<name>/ holds the results so far: report/
 # (summary.txt, the verdict and standings, and the progress plots) and deploy/
 # (each side's pick). A key left out takes its default. Each key is a flag of
 # the league command without its dashes, and a [table] prefixes its keys (net
-# under [jack.actor] is --jack-actor-net): make league ARGS=--help lists them
+# under [jack.actor] is --jack-actor-net): make league GAME=whitechapel ARGS=--help lists them
 # all, with the defaults.
 
 # fast5: both sides go on from fast4's picks, as they are, on the code with the reward fix (shaping
@@ -33,7 +33,7 @@ train-eval = 400
 #
 #   base       where every learner of the side starts, and every reset returns to; every league
 #              names it. A checkpoint .pt (an earlier league's pick, or the network of an imitate
-#              run: packages/train/config/warm-up.toml makes one), taken as it is: its shape too,
+#              run: research/whitechapel/warm-up.toml makes one), taken as it is: its shape too,
 #              but for the auxiliary heads its actor table may turn on. Or "new": a new network of
 #              the shape of the side's [<side>.actor] and [<side>.critic] tables. The league keeps
 #              its own copy (base/<side>.pt), made when it starts.

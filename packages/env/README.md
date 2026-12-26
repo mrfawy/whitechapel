@@ -6,7 +6,7 @@ The board game as a THOTH plug-in: Jack against the police, its rules, its playe
 |---|---|
 | `packages/env` (`whitechapel.env`, this one) | the rules engine (a state machine that follows the rulebook, [`doc/Letters_From_whitechapel_rulebook.pdf`](doc/Letters_From_whitechapel_rulebook.pdf)), the board, the police's belief tracker (a particle filter), the game as a PettingZoo environment, its bots, its reward shapers, its probes |
 | `packages/play` (`whitechapel.play`) | play sessions: a game with a seat per side, which every client drives |
-| `packages/ui` (`whitechapel.ui`) | the pygame board: watch two players, play a side with suggestions at a physical board, replay a trace (`make play`, `make replay TRACE=<trace> GAME=<n>`) |
+| `packages/ui` (`whitechapel.ui`) | the pygame board: watch two players, play a side with suggestions at a physical board, replay a trace (`make play`, `make replay TRACE=<trace> GAME_NUMBER=<n>`) |
 | `packages/api` (`whitechapel.api`), `packages/web` | the game server (Flask-SocketIO) and the React client |
 
 Its docs: [training its players](doc/learning.md) (what each side sees and does, its rewards, bots and clients, and where its training stands), [when a side stops learning](doc/stalled-learning.md), the board's images and data (`doc/board/`), the framework's [learning design](../../doc/learning-design.md), [the training manual](../../doc/training-manual.md) (its leagues), [auxiliary heads](../../doc/auxiliary-heads.md).

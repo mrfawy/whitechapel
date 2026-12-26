@@ -6,11 +6,11 @@ For whoever decides what to try next: rewards and shaping, network shapes, PPO's
 
 | Measurement | Command | What it answers | Made from |
 |---|---|---|---|
-| **Standings** | `make remote-status` | Who is strongest against the other side's best mix (rating), who that mix uses (weight), whose worst case is best (the deployment pick) | the league's matches |
-| **Summary and verdict** | `make remote-report`, then `training/leagues/<name>/report/summary.txt` | Are the mains improving against a fixed pool? Are the newest players better than the older ones? "Still learning" or "stalling" | the league's matches |
+| **Standings** | `make remote-status GAME=whitechapel` | Who is strongest against the other side's best mix (rating), who that mix uses (weight), whose worst case is best (the deployment pick) | the league's matches |
+| **Summary and verdict** | `make remote-report GAME=whitechapel`, then `training/leagues/<name>/report/summary.txt` | Are the mains improving against a fixed pool? Are the newest players better than the older ones? "Still learning" or "stalling" | the league's matches |
 | **Progress plots** | the same, `report/*.png` | The same over generations: strength against the fixed pool, the main between its pool and its benchmark, who holds the mixes, who beats whom | the league's matches |
 | **Training curves** | TensorBoard (`make tunnel`; [Reading a run in TensorBoard](tensorboard.md)) | Inside one run, update by update: returns, entropy, the critic's loss, the run's own evaluations | the run's log |
-| **Run diagnostics** | `make remote-pull`, then `make league-diagnostics ARGS="--name <league>"` | For every finished run: did it win more, did it move its policy, how does its last network play, does its critic know anything | each run's record of its evaluations, its TensorBoard log, and probes on its last evaluation's traced games |
+| **Run diagnostics** | `make remote-pull`, then `make league-diagnostics GAME=whitechapel ARGS="--name <league>"` | For every finished run: did it win more, did it move its policy, how does its last network play, does its critic know anything | each run's record of its evaluations, its TensorBoard log, and probes on its last evaluation's traced games |
 | **Probes** | `make probe PROBE=<name> TRACE=<trace or folder>` ([telemetry](telemetry.md#probes)) | Any question over traced games, by hand: a run's evaluations as a curve, a fresh critic next to the run's (`critic --fresh`), how often a network plays a bot's move (`agreement`) | the traces, replayed |
 | **Warm-up verdict** | the imitate run's log (`training/logs/train.log`) | Does the copy play as well as its teacher (or, for a teacher no network can match, as a fair player)? | the warm-up's evaluation games, the teacher on the same games |
 
@@ -24,7 +24,7 @@ Every measurement here is the trainer's, and the trainer knows no game: it works
 
 ### How they are made
 
-For each finished training run, `make league-diagnostics` reads two things the run left behind:
+For each finished training run, `make league-diagnostics GAME=whitechapel` reads two things the run left behind:
 
 - **Its record** (`train/diagnostics/training_curves.py`): its first and last evaluation's rate, by its own metric, from the record of its evaluations its checkpoint keeps; and, from its TensorBoard log, what only training writes there ([Reading a run in TensorBoard](tensorboard.md)): its policy's entropy, its critic's loss, its training games' returns, each its first quarter of updates against its last.
 - **Its last evaluation's games** (`traces/eval-<decisions>` in its folder, traced with telemetry on, [telemetry](telemetry.md)): the games the network of that evaluation (`evaluations/<decisions>.pt`, for a PPO run the end of its training) played against the run's own eval opponents. Four probes replay them (doc/telemetry.md, "Probes"), each at the run's positions only, never playing a new game:

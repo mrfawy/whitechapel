@@ -5,7 +5,7 @@ What comes next for THOTH, the framework: the next steps in order, then the long
 ## Next, in order
 
 1. **A first new representation per game** ([representations](representation.md)), tried by hand: a derived feature on Connect Four, a history on Whitechapel, each measured against the game's defaults.
-2. **The first studies:** Connect Four's (`packages/research/config/connect_four/`), from scratch, then Whitechapel's, whose first comparisons are the representations, the shapers (no shaping, `pursuit`, `formation`) and the police's network shape, as run jobs on the benchmark ([the queue](queue.md), [the research guide](research-guide.md)). srv takes the current code (`make remote-push`, `remote-setup`) between jobs.
+2. **The first studies:** Connect Four's (`research/connect_four/`), from scratch, then Whitechapel's, whose first comparisons are the representations, the shapers (no shaping, `pursuit`, `formation`) and the police's network shape, as run jobs on the benchmark ([the queue](queue.md), [the research guide](research-guide.md)). srv takes the current code (`make remote-push`, `remote-setup`) between jobs.
 3. **The research agent** ([the research guide](research-guide.md)): it runs the guide's loop on a study without stopping (its jobs, its benchmark measurements, its leagues and promotions, its scratchboard), the one part of the loop that isn't a script. Before it, the first studies are run by hand with the same tools, so it starts with everything it needs.
 
 **Later, not the highest priority:**

@@ -1,6 +1,6 @@
 """A game's benchmark (`uv run benchmark --game <game> ...`, `make benchmark
 ARGS="--game <game> ..."`), against its active pool: each population's
-anchors (packages/train/config/benchmarks/<game>.toml) and the challengers of
+anchors (research/<game>/benchmark.toml) and the challengers of
 its log's latest record (training/benchmarks/<game>/log.jsonl):
 
     benchmark --game <game> <agent> [<agent> ...] [--side <side>]

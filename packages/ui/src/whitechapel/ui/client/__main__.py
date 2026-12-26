@@ -3,7 +3,7 @@
     make play                      # the game packages/ui/config/play.toml describes
     make play ARGS="--seed 3"      # a flag for this game only, over the file's
     make play ARGS=--no-record     # the same, its games not recorded as traces
-    make replay TRACE=<trace> GAME=<n>   # a traced game played again on the board
+    make replay TRACE=<trace> GAME_NUMBER=<n>   # a traced game played again on the board
     uv run python -m whitechapel.ui.client --replay <trace> --game <n>   # the same
 
 watch: two policies (bots or checkpoints) play each other on the board; pause,

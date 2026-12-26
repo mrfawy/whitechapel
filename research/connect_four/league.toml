@@ -1,6 +1,6 @@
 # A Connect Four league, small enough for a laptop (one generation in minutes):
-#   make league ARGS="--config packages/train/config/connect-four/league.toml"
-# The keys are those of packages/train/config/league.toml (make league ARGS="--game connect_four --help").
+#   make league GAME=connect_four
+# The keys are a league config's (make league GAME=connect_four ARGS=--help lists them).
 #
 # Connect Four is symmetric: the league keeps one population, red's, whose players play either seat.
 # Its main, main exploiter and league exploiter train against that same population (self-play), its

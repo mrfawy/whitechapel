@@ -13,13 +13,14 @@ from thoth.core.side import Side
 from thoth.train import paths
 from thoth.train.weighted_opponent import WeightedOpponent
 
+BENCHMARK_FILE = "benchmark.toml"  # in a game's study settings (research/<game>/)
 ANCHORS = "anchors"  # the config's table of each population's anchors, by its side's value
 Pools = dict[str, tuple[WeightedOpponent, ...]]  # each population's members, by its side's value
 
 
 @dataclass(frozen=True)
 class Benchmark:
-    """A game's fixed ruler, its config (packages/train/config/benchmarks/<game>.toml),
+    """A game's fixed ruler, its config (research/<game>/benchmark.toml),
     written once and never changed: each population's anchors (`[anchors]
     <side> = [...]`; a symmetric game's one population), the challenger slots
     each pool has beside them (filled by promotions, which its log records:
@@ -47,7 +48,7 @@ class Benchmark:
     @staticmethod
     def path(game: str) -> Path:
         """The file of the game's benchmark config."""
-        return paths.BENCHMARKS / f"{game}.toml"
+        return paths.STUDY_SETTINGS / game / BENCHMARK_FILE
 
     @classmethod
     def load(cls, game: Game) -> "Benchmark":

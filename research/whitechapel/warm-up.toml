@@ -1,8 +1,8 @@
 # A warm-up: an imitate run whose network a league can start from. Make it with
-#   make train ARGS="--config packages/train/config/warm-up.toml"
+#   make train CONFIG=research/whitechapel/warm-up.toml
 # and name its result, training/checkpoints/<run>/last.pt (the run's name is in its log), as a
 # league side's base (`[police] base = "training/checkpoints/<run>/last.pt"` in league.toml). The keys
-# are those of packages/train/config/train.toml (make train ARGS=--help lists them).
+# are a run config's (make train GAME=whitechapel ARGS=--help lists them).
 #
 # The police copy the cheater, which knows where Jack is: where it would go, given what the police
 # see, against real Jacks (fast4's and fast3's picks, in turn). A new 128-wide network learns it in

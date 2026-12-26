@@ -28,7 +28,7 @@ from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 
 GAME = WhitechapelGame()
 GAME_OPTION = ["--game", "whitechapel"]
-CONFIG = Path(__file__).resolve().parents[2] / "packages" / "train" / "config"  # the trainer's config files
+CONFIG = Path(__file__).resolve().parents[2] / "research" / "whitechapel"  # its study settings
 
 
 def config(name: str) -> str:
@@ -90,10 +90,9 @@ def test_every_config_file_of_the_trainer_loads():
         "train.toml",
         "warm-up.toml",
         "league.toml",
-        "benchmarks/whitechapel.toml",  # loaded above
-        "benchmarks/connect_four.toml",
-        "connect-four/train.toml",  # another game's (tests/integration/test_connect_four_training.py loads them)
-        "connect-four/league.toml",
+        "benchmark.toml",  # loaded above
+        "train_constraints.toml",
+        "league_constraints.toml",
     }
 
 

@@ -29,7 +29,7 @@ TOY = Benchmark(
 
 @pytest.fixture(autouse=True)
 def benchmarksInTmp(tmp_path, monkeypatch):
-    monkeypatch.setattr(paths, "BENCHMARKS", tmp_path / "benchmarks")
+    monkeypatch.setattr(paths, "STUDY_SETTINGS", tmp_path / "settings")
     monkeypatch.setattr(paths, "BENCHMARK_RECORDS", tmp_path / "records")
 
 

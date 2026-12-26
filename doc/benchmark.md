@@ -20,7 +20,7 @@ Two files per game:
 
 | File | Written by | Holds | Changes |
 |---|---|---|---|
-| **its config**, `packages/train/config/benchmarks/<game>.toml` | a person, once | each population's **anchors**, under `[anchors]` by side (`police = [...]`: bots by name or checkpoints; one population for a symmetric game), `challengers` (the number of challenger slots), `games` (each member's games), `seed` (the first seed of its games; left out: 0), `episode` (left out: the game's whole game) | never |
+| **its config**, `research/<game>/benchmark.toml` | a person, once | each population's **anchors**, under `[anchors]` by side (`police = [...]`: bots by name or checkpoints; one population for a symmetric game), `challengers` (the number of challenger slots), `games` (each member's games), `seed` (the first seed of its games; left out: 0), `episode` (left out: the game's whole game) | never |
 | **its log**, `training/benchmarks/<game>/log.jsonl` | the benchmark itself | one record per promotion, appended: when, which league it came from, the challengers it chose with their showdown scores, and whom they replaced | appended only |
 
 **The active pool** of a population is its anchors and the challengers of the log's latest record; with an empty log, its anchors alone. A record's place in the log (0: the anchors alone) is only history: it says which pool a result was measured on, and nothing decides anything from it. Its code is `thoth.train.benchmark`; it knows no study: whoever uses it passes the agents it measures.

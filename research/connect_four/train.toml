@@ -1,6 +1,6 @@
 # One Connect Four run, a few minutes on a laptop:
-#   make train ARGS="--config packages/train/config/connect-four/train.toml"
-# The keys are those of packages/train/config/train.toml (make train ARGS=--help lists them).
+#   make train GAME=connect_four
+# The keys are a run config's (make train GAME=connect_four ARGS=--help lists them).
 #
 # Connect Four is symmetric: the run trains one player for both seats. `side` names the seat it is
 # kept as (by convention the first, red); each training game draws the learner's seat, and each

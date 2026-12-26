@@ -3,9 +3,9 @@ against frozen opponents, and saved. The run everything is made of: the
 league's runs, a study's jobs (in their folders, by label), and a warm-up by
 hand (an imitate run whose network a league can start from) all hand the trainer
 the same run definition (TrainConfig), filled with different values. By
-hand: `make train` runs the one packages/train/config/train.toml describes (its
-log: training/logs/train.log), `make train ARGS="--side police"` changes a flag
-for one run, and `make train ARGS="--config <file>"` runs another file's.
+hand: `make train GAME=<game>` runs the one research/<game>/train.toml
+describes (its log: training/logs/train.log), `ARGS="--side police"` changes a
+flag for one run, and `make train CONFIG=<file>` runs another file's.
 
 A run config has two layers. The top says what the run is: the `--game`, the
 `--side` trained, the `--objective`, its `--training-opponents` (one drawn per

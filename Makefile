@@ -1,6 +1,7 @@
 # The project's tasks, run from the repository's root; make help lists them.
-# The training and play commands read their settings from their package's config/<command>.toml;
-# ARGS adds flags for one run (make league ARGS="--envs 2", ARGS=--help lists them).
+# The play commands read their settings from their package's config/<command>.toml, and the
+# training commands a game's run or league config, research/<game>/ (GAME=<game>, or CONFIG=<file>);
+# ARGS adds flags for one run (make league GAME=whitechapel ARGS="--envs 2", ARGS=--help lists them).
 # What they produce goes to training/. This
 # machine's settings (the training machine, TensorBoard's port and host) are in
 # .env (see .env.example).
@@ -18,6 +19,9 @@ PY ?= 3.11
 UV := uv run --all-packages
 TRAIN := $(UV) python
 RUN := PYTHONHASHSEED=0 $(TRAIN) -u -m
+# $(call config-of,<name>): the file a training command reads: CONFIG when given, else the game's
+# research/$(GAME)/<name>.toml (train.toml, league.toml); neither given: an error saying so
+config-of = $(or $(CONFIG),$(if $(GAME),research/$(GAME)/$(1).toml,$(error name the game, GAME=<game> (its configs: research/<game>/), or the file, CONFIG=<file>)))
 
 .PHONY: help setup sync test test-fast test-env lint format run-server run-client play connect-four traces replay probe \
 	tensorboard tensorboard-stop train league league-tmux league-attach league-stop league-diagnostics \
@@ -79,13 +83,13 @@ play: ## Watch a game on the pygame board, or get suggestions at a physical boar
 connect-four: ## Connect Four on PettingZoo's board: watch two players, ARGS="--replay <trace> --game <n>", or ARGS="--play red --yellow <spec>" (ARGS=--help)
 	$(TRAIN) -m connectfour.viewer $(ARGS)
 
-# a run's traces: what they hold, and a traced game on the board; GAME only when set
-traces: ## What traces hold: TRACE=<folder> a line per trace, TRACE=<trace> its games, GAME=<n> a game's decisions (no TRACE: the usage)
-	@$(UV) traces $(TRACE) $(if $(GAME),--game $(GAME)) $(ARGS)
+# a run's traces: what they hold, and a traced game on the board; GAME_NUMBER only when set
+traces: ## What traces hold: TRACE=<folder> a line per trace, TRACE=<trace> its games, GAME_NUMBER=<n> a game's decisions (no TRACE: the usage)
+	@$(UV) traces $(TRACE) $(if $(GAME_NUMBER),--game $(GAME_NUMBER)) $(ARGS)
 
-replay: ## Watch a traced game again on the board: TRACE=<trace> GAME=<n> (packages/ui/config/play.toml)
+replay: ## Watch a traced game again on the board: TRACE=<trace> GAME_NUMBER=<n> (packages/ui/config/play.toml)
 	$(TRAIN) -m whitechapel.ui.client --config packages/ui/config/play.toml \
-		$(if $(TRACE),--replay $(TRACE),$(error make replay needs TRACE=<trace> GAME=<n>)) $(if $(GAME),--game $(GAME)) $(ARGS)
+		$(if $(TRACE),--replay $(TRACE),$(error make replay needs TRACE=<trace> GAME_NUMBER=<n>)) $(if $(GAME_NUMBER),--game $(GAME_NUMBER)) $(ARGS)
 
 # a probe over traces, run by hand: its results go beside the traces
 probe: ## A probe over traces: PROBE=<name> TRACE=<folder or trace>, or CONFIG=<file> TRACE=<path> for its [probes]; ARGS="--players heuristic" (nothing: the usage)
@@ -97,34 +101,34 @@ tensorboard: ## Start TensorBoard in the background (port TB_PORT, 6006 unless s
 tensorboard-stop: ## Stop the background TensorBoard
 	@$(TRAIN) -m thoth.train.tasks.tensorboard stop
 
-train: tensorboard ## One training run: a side's network by an objective, ppo or imitate (packages/train/config/train.toml)
-	$(RUN) thoth.train.train --config packages/train/config/train.toml $(ARGS)
+train: tensorboard ## One training run of a game (GAME=<game>: research/<game>/train.toml; CONFIG=<file>: another): a side's network by ppo or imitate
+	$(RUN) thoth.train.train --config $(call config-of,train) $(ARGS)
 
-league: tensorboard ## The whole league (packages/train/config/league.toml): its generations, each side from its base; resumes where it stopped
-	$(RUN) thoth.train.league --config packages/train/config/league.toml $(ARGS)
+league: tensorboard ## A game's league (GAME=<game>: research/<game>/league.toml; CONFIG=<file>: another): its generations; resumes where it stopped
+	$(RUN) thoth.train.league --config $(call config-of,league) $(ARGS)
 
 league-tmux: tensorboard ## The league in a detached tmux session, which survives logout
-	@$(TRAIN) -m thoth.train.tasks.tmux_session start league make league ARGS="$(ARGS)"
+	@$(TRAIN) -m thoth.train.tasks.tmux_session start league make league GAME="$(GAME)" CONFIG="$(CONFIG)" ARGS="$(ARGS)"
 
 league-attach: ## Watch the league's tmux session (detach: Ctrl-b d)
 	tmux attach -t league
 
 league-diagnostics: ## Diagnose every finished training run of the league (each once): training/leagues/<name>/report/runs.txt (after make remote-pull, for srv's league)
-	$(RUN) thoth.train.league --config packages/train/config/league.toml --diagnose $(ARGS)
+	$(RUN) thoth.train.league --config $(call config-of,league) --diagnose $(ARGS)
 
 league-stop: ## Stop the league (make league or league-tmux resumes it)
 	@$(TRAIN) -m thoth.train.tasks.tmux_session stop league
 
 league-status: ## The league's players and ratings, best first
-	@$(TRAIN) -m thoth.train.league --config packages/train/config/league.toml --status $(ARGS)
+	@$(TRAIN) -m thoth.train.league --config $(call config-of,league) --status $(ARGS)
 
 league-report: ## The league's progress plots (training/leagues/<name>/report/) and a verdict: learning or stalling
-	@$(TRAIN) -m thoth.train.league --config packages/train/config/league.toml --report $(ARGS)
+	@$(TRAIN) -m thoth.train.league --config $(call config-of,league) --report $(ARGS)
 
 league-best: ## Each side's deployment pick to training/leagues/<name>/deploy/
-	@$(TRAIN) -m thoth.train.league --config packages/train/config/league.toml --best $(ARGS)
+	@$(TRAIN) -m thoth.train.league --config $(call config-of,league) --best $(ARGS)
 
-# a game's study (its constraints: packages/research/config/<game>/): its board of jobs
+# a game's study (its settings: research/<game>/): its board of jobs
 # and the runners that take them; and a game's benchmark. Each names its game, ARGS="--game <game> ..."
 queue: ## A study's board: ARGS="--game <game> add <config>... | next <job> | cancel <job> | list | show <job> | clear"
 	@$(UV) queue $(ARGS)
@@ -148,22 +152,20 @@ docker-server: ## Build the game server's image
 docker-train: ## Build the training image (TORCH=gpu or cpu)
 	docker build --target train --build-arg TORCH=$(TORCH) -t $(IMAGE)-train:$(TORCH) .
 
-docker-run: ## A task in the CPU training image (make docker-run ARGS=league); results in training/
+docker-run: ## A task in the CPU training image (make docker-run ARGS="league GAME=whitechapel"); results in training/
 	HOST_UID=$$(id -u) HOST_GID=$$(id -g) docker compose run --rm --service-ports train $(ARGS)
 
 # The training machine: code goes there with
 # rsync and results come back with rsync; it needs uv, not git.
 # $(call on-remote,<task>): a task of this Makefile, run on the training machine, with ARGS
-# (make remote-best ARGS="--name fast1": another league than packages/train/config/league.toml's)
-on-remote = ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && make -s -C $(REMOTE_DIR) $(1) ARGS="$(ARGS)"'
+# and the game or config named (make remote-best GAME=whitechapel ARGS="--name fast1": another league than its config's)
+on-remote = ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && make -s -C $(REMOTE_DIR) $(1) GAME="$(GAME)" CONFIG="$(CONFIG)" ARGS="$(ARGS)"'
 TRAINING := $(REMOTE):$(REMOTE_DIR)/training
 # code only: what training produces (training/) and the kept networks (models/) stay
-# there, and a push never deletes them (rsync --delete leaves excluded paths alone);
-# server/training/ holds the results of runs that started in the server/ layout until
-# they are moved to training/ there
+# there, and a push never deletes them (rsync --delete leaves excluded paths alone)
 PUSH_EXCLUDES := --exclude .git --exclude .env --exclude .pytest_cache --exclude .ruff_cache --exclude __pycache__ \
-	--exclude /.venv --exclude /training --exclude /models --exclude /server/training --exclude dist \
-	--exclude packages/web/node_modules --exclude packages/web/build --exclude research
+	--exclude /.venv --exclude /training --exclude /models --exclude dist \
+	--exclude packages/web/node_modules --exclude packages/web/build
 # each league's deploy/ and report/ folders, not its runs
 PULL_LOOKS := rsync -azm --include '*/' --include 'deploy/***' --include 'report/***' --exclude '*' \
 	$(TRAINING)/leagues training/
@@ -176,8 +178,8 @@ remote-push: ## Copy the code to the training machine (not while a league runs t
 remote-setup: ## Install the packages there
 	$(call on-remote,sync)
 
-remote-league: ## Copy packages/train/config/ there, then start (or resume) its league in tmux; TensorBoard on its LAN address
-	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
+remote-league: ## Copy the games' study settings (research/) there, then start (or resume) a league there in tmux (GAME or CONFIG as make league's); TensorBoard on its LAN address
+	rsync -az research/ $(REMOTE):$(REMOTE_DIR)/research/
 	$(call on-remote,league-tmux TB_HOST=0.0.0.0)
 
 remote-status: ## The league's standings there
@@ -194,14 +196,12 @@ remote-best: ## The league's deployment picks there, copied to training/leagues/
 	$(call on-remote,league-best)
 	$(PULL_LOOKS)
 
-remote-queue: ## Copy the trainer's and the studies' configs there, then act on a study's queue there (ARGS as make queue's)
-	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
-	rsync -az packages/research/config/ $(REMOTE):$(REMOTE_DIR)/packages/research/config/
+remote-queue: ## Copy the games' study settings (research/) there, then act on a study's queue there (ARGS as make queue's)
+	rsync -az research/ $(REMOTE):$(REMOTE_DIR)/research/
 	@$(call on-remote,queue)
 
-remote-runner: ## Copy the trainer's and the studies' configs there, then start a runner of a study there in tmux session runner (ARGS as make runner's)
-	rsync -az packages/train/config/ $(REMOTE):$(REMOTE_DIR)/packages/train/config/
-	rsync -az packages/research/config/ $(REMOTE):$(REMOTE_DIR)/packages/research/config/
+remote-runner: ## Copy the games' study settings (research/) there, then start a runner of a study there in tmux session runner (ARGS as make runner's)
+	rsync -az research/ $(REMOTE):$(REMOTE_DIR)/research/
 	ssh $(REMOTE) 'export PATH=$$HOME/.local/bin:$$PATH && cd $(REMOTE_DIR) && \
 		$(TRAIN) -m thoth.train.tasks.tmux_session start runner make runner ARGS="$(ARGS)" TB_HOST=0.0.0.0'
 

@@ -14,7 +14,7 @@ The game's half of the learning design: the problem, what each side sees and doe
 
 **What runs now:**
 - **`police-shapers-1` on srv** (a selection, on the code srv has; on this code the same comparison is three run jobs of Whitechapel's study): does `formation` teach the police more than no shaping and `pursuit`, from fast4's base against fast4's Jack? Its baseline, no shaping, learned from 40% to 67% over 295k decisions; `pursuit` reached 71% at 197k; `formation` runs last.
-- **fast5 is stopped** after its first generation's mains: its police main, from fast4's trained pick with the auxiliary head, held level (56% to 57% over 918k decisions) while the head narrowed Jack to one of about 28 spots. The warm-up copy learning in the selection and the trained pick holding level in fast5 point at the starting network; the selection's three candidates and then a selection over `start` alone would tell. `packages/train/config/league.toml` still describes fast5.
+- **fast5 is stopped** after its first generation's mains: its police main, from fast4's trained pick with the auxiliary head, held level (56% to 57% over 918k decisions) while the head narrowed Jack to one of about 28 spots. The warm-up copy learning in the selection and the trained pick holding level in fast5 point at the starting network; the selection's three candidates and then a selection over `start` alone would tell. `research/whitechapel/league.toml` still describes fast5.
 
 **Open items, in order:**
 1. **`police-shapers-1`'s verdict,** then `police-networks-1` (which network the police learn best with, at the same budget).
@@ -37,7 +37,7 @@ The game's half of the learning design: the problem, what each side sees and doe
 - **Information:** Jack knows everything. The police know only the public record: crime scenes, the kind of move Jack made (normal, alley or coach), clues, empty searches and failed arrests.
 
 **How it's framed for training:**
-- **An episode is the whole game:** what Jack does on night 1 decides how much the police learn about his hideout for the later nights. Single nights remain only for training runs by hand (`episode = "night"` in `packages/train/config/train.toml`).
+- **An episode is the whole game:** what Jack does on night 1 decides how much the police learn about his hideout for the later nights. Single nights remain only for training runs by hand (`episode = "night"` in `research/whitechapel/train.toml`).
 - **The setup is random** (the murder spot, the Time of the Crime, the police placement), so the networks learn to play well whatever the setup. At a physical board the setup is entered instead (section 5).
 - **The police are one team:** one network decides for all five officers, one after another, each decision seeing what the earlier officers just did. In the real game the detectives consult openly, so they are one player with a five-part move. Deciding officer by officer keeps each choice small (about 13 options instead of 13⁵ for all five at once), the way AlphaStar splits its actions.
 - **Lopsided:** a good Jack beats the heuristic police only about 25% of the time, while police networks beat Jacks 75–90%; the league's thresholds are relative to the Nash mix for this reason.

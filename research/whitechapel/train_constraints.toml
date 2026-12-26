@@ -1,6 +1,6 @@
 # Letters from Whitechapel's study: the constraints of its run jobs, written by a person; the
 # research agent is told what they hold and never changes them. Every key is a run config's
-# (packages/train/config/train.toml), and it always wins: the runner lays these over every run job's
+# (research/whitechapel/train.toml), and it always wins: the runner lays these over every run job's
 # config as the job starts, whatever the job's config says, and the job records the config it ran
 # with. Left out, a key is the job's own.
 

@@ -10,11 +10,10 @@ dist
 # the React client: an image of its own (packages/web/Dockerfile)
 packages/web
 
-# what training produces (the training image keeps it on volumes), the kept networks,
-# the documents and the papers
+# what training produces (the training image keeps it on volumes), the kept networks
+# and the documents (research/, each game's study settings, goes in)
 training
 models
-research
 doc
 packages/*/doc
 

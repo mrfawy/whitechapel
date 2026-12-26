@@ -10,7 +10,7 @@ from thoth.core.game import Game
 @dataclass(frozen=True)
 class Constraints:
     """A partial config of one kind of a study's jobs, written by a person and
-    never by the research agent (packages/research/config/<game>/: train_constraints.toml
+    never by the research agent (research/<game>/: train_constraints.toml
     over its run jobs, league_constraints.toml over its league jobs; empty:
     nothing fixed). It is laid over every job of its kind as the job starts,
     whatever the job's config says, so a mistake or an ignored instruction

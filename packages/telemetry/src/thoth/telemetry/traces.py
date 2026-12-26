@@ -28,7 +28,7 @@ examples:
   uv run traces <trace> --winner police --player heuristic
                                               only the games police won where heuristic played
   uv run traces <trace> --game 12             game 12's row and every decision
-  make traces TRACE=<folder or trace> [GAME=<n>] [ARGS="--winner police"]
+  make traces TRACE=<folder or trace> [GAME_NUMBER=<n>] [ARGS="--winner police"]
                                               the same, through make
 
 replay a game: telemetry's replay(game, trace, row) rebuilds every position of it,

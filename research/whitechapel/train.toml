@@ -1,7 +1,7 @@
-# make train runs the training run this file describes: one side's network changed by an objective,
+# make train GAME=whitechapel runs the training run this file describes: one side's network changed by an objective,
 # evaluated against frozen opponents. A key left out takes
 # its default; each key is a flag of the training command without its dashes, and a [table] prefixes
-# its keys (budget under [jack.ppo] is --jack-ppo-budget): make train ARGS=--help lists them all, with
+# its keys (budget under [jack.ppo] is --jack-ppo-budget): make train GAME=whitechapel ARGS=--help lists them all, with
 # the defaults.
 #
 # The top says what the run is: the game, the side trained (its table below is the run's), the

@@ -10,7 +10,7 @@ What can stop Whitechapel's sides from improving in a league, what was measured,
 
 ## What was measured
 
-**The run diagnostics** (`make league-diagnostics`, fast4's generations 1–4):
+**The run diagnostics** (`make league-diagnostics GAME=whitechapel`, fast4's generations 1–4):
 - **The policy keeps moving:** every police main changed its likeliest move on about 46% of its positions per run (KL about 1.0), and Jack's runs 35–47%. A policy that stopped moving is ruled out.
 - **Entropy is flat** (police about 0.73, Jack about 1.1–1.2): the policy didn't collapse, so exploration is unlikely to be the cause.
 - **The police mains drift towards arrest-probing** (arrests a game: 21, 43, 67, 47), the habit fast3's police found: they learn something, not something that wins more.

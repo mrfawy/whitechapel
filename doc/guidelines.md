@@ -11,7 +11,7 @@ How code in this repository is written. Every change follows them, so the code s
 
 ## Layout
 
-- **A uv workspace of small packages, one job each**, under `packages/<name>/`: its `pyproject.toml`, its code under `src/`, its tests in `tests/`, and the settings of its commands in `config/<command>.toml` (only its own: nothing collects every package's settings in one place). They share one lock and one configuration (the root `pyproject.toml`), and come in two kinds of namespace:
+- **A uv workspace of small packages, one job each**, under `packages/<name>/`: its `pyproject.toml`, its code under `src/`, its tests in `tests/`, and the settings of its own commands in `config/<command>.toml` (only its own: nothing collects every package's settings in one place). What is set for a game's training is not a package's: it is the game's **study settings**, all in `research/<game>/` at the root, by the game's registered name (its example run and league configs, `train.toml` and `league.toml`; its benchmark, `benchmark.toml`; its study's constraints; the research agent's jobs, `jobs/`), which the framework finds by the game's name alone. They share one lock and one configuration (the root `pyproject.toml`), and come in two kinds of namespace:
   - **the framework, `thoth`**: the packages that train any two-sided, turn-based game and import none. Their code is in `src/thoth/<name>/`, their distributions are `thoth-<name>`, and `thoth` is a namespace package (no `src/thoth/__init__.py`).
   - **each game, its own**: a game is a plug-in, its packages in a namespace of their own, registering into the framework's entry-point groups (`thoth.games`, `thoth.policies`, `thoth.probes`, ...). Whitechapel's are in the namespace `whitechapel` (code in `src/whitechapel/<name>/`, no `src/whitechapel/__init__.py`, distributions `whitechapel-<name>`); the toy chase is the package `toychase` (`src/toychase/`, distribution `toy-chase`).
 
@@ -128,7 +128,7 @@ Code here is read far more often than it is written, so it is written for its ne
 - **Each game fact lives in one place.** The board and everything derived from it is `env/components/graph/board.py` (one cached `Board`). The officers are next to `ActorType`, the move track is `env/components/track/move_track.py`, and the nights are `env/components/track/nights.py`. A new rule that the engine and the belief tracker both need goes on `Board`, not into either of them.
 - **Each default lives in one place.** A kind of network's shape defaults are on its shape class (`GraphShape`, `FlatShape`), a run's settings in `TrainConfig`, and the evaluation rhythm is defined once. The Makefile passes a knob only when it is set; it never repeats a default.
 - **A setting is declared once, on its config's field.** A tunable field is made with `option(default, help)` (`core/option.py`), and a command adds those fields as its options and reads them back (`addOptions`, `optionsOf` in `core/config_options.py`); a per-side table is the same config added under the side's prefix. Commands write by hand only the options a game decides (its sides, episodes, metrics).
-- **Paths are defined once**: `agents/paths.py` (the root, the working directory the commands run from), `train/paths.py` (the run outputs under `training/`).
+- **Paths are defined once**: `agents/paths.py` (the root, the working directory the commands run from), `train/paths.py` (the run outputs under `training/`, and the games' study settings, `research/`).
 
 ## The engine
 

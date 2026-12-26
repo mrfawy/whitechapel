@@ -79,7 +79,7 @@ Size: an evaluation of 300 games of about 200 decisions is about 60,000 decision
 
 ## Replay in the UI
 
-A traced Whitechapel game can be watched on the pygame board as it was played: `make replay TRACE=<trace> GAME=<n>` (`uv run python -m whitechapel.ui.client --replay <trace> --game <n>`, which also takes the other keys of `packages/ui/config/play.toml`), the trace being its base path (`.../traces/eval-49152`) or either of its files. The client reads the trace, refuses one of another game or of another version of Whitechapel's (`Game.version`), and opens a play session from the game's recorded seed, its episode the session's single night (`night`) or whole game, with a `RecordedPolicy` (`telemetry/recorded_policy.py`) in each seat. The rest is the watch mode: the board, the belief layer, the log, pause, step, undo and redo. The window's title names the trace, the game's number and both players.
+A traced Whitechapel game can be watched on the pygame board as it was played: `make replay TRACE=<trace> GAME_NUMBER=<n>` (`uv run python -m whitechapel.ui.client --replay <trace> --game <n>`, which also takes the other keys of `packages/ui/config/play.toml`), the trace being its base path (`.../traces/eval-49152`) or either of its files. The client reads the trace, refuses one of another game or of another version of Whitechapel's (`Game.version`), and opens a play session from the game's recorded seed, its episode the session's single night (`night`) or whole game, with a `RecordedPolicy` (`telemetry/recorded_policy.py`) in each seat. The rest is the watch mode: the board, the belief layer, the log, pause, step, undo and redo. The window's title names the trace, the game's number and both players.
 
 A `RecordedPolicy` is a core `Policy` that plays one side's recorded moves of one game, in order, in whatever drives the game (the game's env, a play session's view), so it knows no game. At each decision it checks that its side is to move and that the recorded move is legal there; where it isn't, the code plays another game than the one recorded, and it raises a ValueError naming the game and the step.
 
@@ -89,7 +89,7 @@ It rests on a play session's engine playing the env's game: the same seed and th
 
 ## Seeing what a trace holds
 
-`uv run traces <path>` (`make traces TRACE=<path> [GAME=<n>]`, or `python -m thoth.telemetry`) prints what traces hold, as plain text in aligned columns. It reads the trace files alone, so it lists any game's traces; it never writes. Without a path it prints its usage. It has three levels:
+`uv run traces <path>` (`make traces TRACE=<path> [GAME_NUMBER=<n>]`, or `python -m thoth.telemetry`) prints what traces hold, as plain text in aligned columns. It reads the trace files alone, so it lists any game's traces; it never writes. Without a path it prints its usage. It has three levels:
 
 - **A folder:** a line per trace anywhere below it (a run's, a league's with its runs', the board's) (`*.games.parquet` with its `.decisions.parquet`), sorted by path: the path from the folder, the game and its version, the games, the decisions, each side's wins.
 
@@ -123,10 +123,10 @@ It rests on a play session's engine playing the env's game: the same seed and th
   8 of 20 games
   ```
 
-- **A game** (`GAME=<n>`, `--game <n>`; numbered from 0, in the order the trace's games finished): the game's row and every decision (step, side, action). How a game is watched is the game's own business: the framework knows no board, only the seed and the moves (`replay`, `RecordedPolicy`), which a game's viewer builds on (Whitechapel's board replays a trace: `make replay TRACE=<trace> GAME=<n>`).
+- **A game** (`GAME_NUMBER=<n>`, `--game <n>`; numbered from 0, in the order the trace's games finished): the game's row and every decision (step, side, action). How a game is watched is the game's own business: the framework knows no board, only the seed and the moves (`replay`, `RecordedPolicy`), which a game's viewer builds on (Whitechapel's board replays a trace: `make replay TRACE=<trace> GAME_NUMBER=<n>`).
 
   ```
-  $ make traces TRACE=training/checkpoints/<run>/traces/eval-2048 GAME=1
+  $ make traces TRACE=training/checkpoints/<run>/traces/eval-2048 GAME_NUMBER=1
   trace      eval-2048
   game       1 of 20 (numbered from 0)
   seed       1985212732

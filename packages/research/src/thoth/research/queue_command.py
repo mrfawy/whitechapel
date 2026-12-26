@@ -1,7 +1,7 @@
 """A study's board of jobs (`uv run queue --game <game> ...`, `make queue
 ARGS="--game <game> ..."`): what is asked for, apart from when, where and how
 it runs (a runner takes the jobs: `make runner`). The study is the game's:
-its constraints packages/research/config/<game>/, its records
+its constraints research/<game>/, its records
 training/research/<game>/queue.sqlite.
 
     queue --game <game> add <config> [<config> ...] [--description "<text>"]   at the end

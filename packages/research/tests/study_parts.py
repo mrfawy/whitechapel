@@ -5,12 +5,12 @@ from pathlib import Path
 from typing import Any
 
 from thoth.core.game import Game
-from thoth.research import paths
 from thoth.research.league_job_type import LeagueJobType
 from thoth.research.models import Job
 from thoth.research.run_job_type import RunJobType
 from thoth.research.study import Study
 from thoth.research.study_setup import StudySetup
+from thoth.train import paths as trainPaths
 from toychase.toy import GAME, TICTACTOE
 
 BUDGET, EVAL_EVERY, EVAL_GAMES = 512, 256, 4  # every toy run's
@@ -18,7 +18,7 @@ BUDGET, EVAL_EVERY, EVAL_GAMES = 512, 256, 4  # every toy run's
 
 def writeConstraints(game: Game, train: str = "", league: str = "") -> None:
     """The study's constraints files: over its run jobs `train`'s keys, over its league jobs `league`'s."""
-    folder = paths.CONSTRAINTS / game.name
+    folder = trainPaths.STUDY_SETTINGS / game.name
     folder.mkdir(parents=True, exist_ok=True)
     (folder / RunJobType.constraintsFile).write_text(train)
     (folder / LeagueJobType.constraintsFile).write_text(league)

@@ -1,4 +1,4 @@
-"""The repository's league config (packages/train/config/league.toml): the league
+"""The repository's league config (research/whitechapel/league.toml): the league
 command reads it as it is, on the game it names (Whitechapel)."""
 
 from pathlib import Path
@@ -16,7 +16,7 @@ def test_the_repos_league_config_runs_its_league_and_the_league_keeps_a_copy(tmp
     monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
     runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
-    file = Path(__file__).resolve().parents[2] / "packages" / "train" / "config" / "league.toml"
+    file = Path(__file__).resolve().parents[2] / "research" / "whitechapel" / "league.toml"
     cli.main(["--config", str(file), "--generations", "1"])  # the file names the game, as in make league
     ((config, generations),) = runs
     assert generations == 1

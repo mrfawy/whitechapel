@@ -4,7 +4,7 @@ A training run is the building block of everything else: one side's network chan
 
 ## The run config: two layers
 
-A run config has two layers in one file. Each key is a flag of `make train` without its dashes, and a table prefixes its keys (`budget` under `[police.ppo]` is `--police-ppo-budget`); `make train ARGS=--help` lists them all with their defaults. `make train` runs one (`packages/train/config/train.toml`, or another file's with `ARGS="--config <file>"`; a flag typed after it wins over the file); a study's run job is one too, added to its queue as it is (`queue add <file>`), and run with the study's constraints laid over it ([research guide](research-guide.md#the-constraints)). A run takes the machine's memory as a league's run of the same side and workers does (the [training manual](training-manual.md), section 3).
+A run config has two layers in one file. Each key is a flag of `make train` without its dashes, and a table prefixes its keys (`budget` under `[police.ppo]` is `--police-ppo-budget`); `make train ARGS=--help` lists them all with their defaults. `make train` runs one (`research/whitechapel/train.toml`, or another file's with `ARGS="--config <file>"`; a flag typed after it wins over the file); a study's run job is one too, added to its queue as it is (`queue add <file>`), and run with the study's constraints laid over it ([research guide](research-guide.md#the-constraints)). A run takes the machine's memory as a league's run of the same side and workers does (the [training manual](training-manual.md), section 3).
 
 **The top: what this run is.**
 

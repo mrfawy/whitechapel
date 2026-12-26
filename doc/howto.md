@@ -12,14 +12,14 @@ Short recipes. Run every command from the repository's root, and use `make help`
 ## Play a game
 
 - **The pygame board:** run `make play`. It reads `packages/ui/config/play.toml`: `mode = "watch"` (two policies play), `"police"` or `"jack"` (you play that side at a physical board and get suggestions). `jack` and `police` take a bot's name or a checkpoint `.pt`. For one game only: `make play ARGS="--jack training/leagues/fast4/deploy/jack.pt"`.
-- **A traced game, played again:** `make replay TRACE=<trace> GAME=<n>` ([below](#see-whats-in-a-trace-and-watch-a-game)).
+- **A traced game, played again:** `make replay TRACE=<trace> GAME_NUMBER=<n>` ([below](#see-whats-in-a-trace-and-watch-a-game)).
 - **The web client:** run `make run-server` and `make run-client` (port 3000), or `make docker-up` for both at once.
 - **Connect Four:** `make connect-four` watches two players on PettingZoo's board; `ARGS="--replay <trace> --game <n>"` replays a traced game, and `ARGS="--play red --yellow <spec>"` lets you play a seat ([its README](../packages/connectfour/README.md)).
 
 ## Train one run
 
-1. Edit `packages/train/config/train.toml`, or write another file with the same keys.
-2. Run `make train`, or `make train ARGS="--config <file>"`. A flag typed after the file wins, and `ARGS=--help` lists every key with its default.
+1. Edit a game's run config, `research/<game>/train.toml` (Whitechapel's, Connect Four's), or write another file with the same keys.
+2. Run `make train GAME=<game>`, or `make train CONFIG=<file>`. A flag typed in `ARGS` wins over the file, and `ARGS=--help` lists every key with its default.
 
 A run config has two layers. The top says what the run is: `game`, `side`, `objective` (`ppo` or `imitate`), `training-opponents`, `eval-opponents`, `eval-games`. Then comes one table per side: `[<side>] start`, `[<side>.rewards]`, `[<side>.ppo]` (budget, `eval-every`, `patience`), `[<side>.imitate]`, `[<side>.actor]`. The reference is [runs](runs.md#the-run-config-two-layers).
 
@@ -37,18 +37,18 @@ eval-every = 50_000
 
 The checkpoints go to `training/checkpoints/<run>/`, the curves to `training/logs/tb/<run>/` and the log to `training/logs/train.log`.
 
-**A warm-up** is an imitate run: `make train ARGS="--config packages/train/config/warm-up.toml"` copies the cheater into a new police network. Its `last.pt` can be a league side's `base` ([training manual](training-manual.md#making-a-base-with-a-warm-up)).
+**A warm-up** is an imitate run: `make train CONFIG=research/whitechapel/warm-up.toml` copies the cheater into a new police network. Its `last.pt` can be a league side's `base` ([training manual](training-manual.md#making-a-base-with-a-warm-up)).
 
 ## Start a study
 
 One study per game: its constraints fix what every run and league must have, a board holds its jobs, a runner takes them and keeps what improves on the game's benchmark ([research guide](research-guide.md), [the queue](queue.md), [the benchmark](benchmark.md)).
 
-1. **Its benchmark:** `packages/train/config/benchmarks/<game>.toml`, each population's anchors (`[anchors]`, a list per side: bots by name, checkpoints by path, `spec:weight` for a weight), `challengers` (the slots beside them that promotions fill), `games` a member, `seed` (left out: 0). Never changed once written; its log, `training/benchmarks/<game>/log.jsonl`, is the benchmark's own. Whitechapel's and Connect Four's are there.
-2. **Its constraints:** `packages/research/config/<game>/`: `train_constraints.toml`, any keys of a run config, which always win over a run job's (usually every run's length: `[<side>.ppo] budget`, `patience`, `eval-every`, and `eval-games`); and `league_constraints.toml`, any keys of a league config, over a league job's. Left out, a key is the job's own; an empty file fixes nothing. Whitechapel's and Connect Four's are there.
-3. **Add runs:** a run config each (as for `make train`), with a `run-label`, kept in `packages/research/config/<game>/jobs/<label>.toml` (committed with the code it uses, so the job's recorded commit has both):
+1. **Its benchmark:** `research/<game>/benchmark.toml`, each population's anchors (`[anchors]`, a list per side: bots by name, checkpoints by path, `spec:weight` for a weight), `challengers` (the slots beside them that promotions fill), `games` a member, `seed` (left out: 0). Never changed once written; its log, `training/benchmarks/<game>/log.jsonl`, is the benchmark's own. Whitechapel's and Connect Four's are there.
+2. **Its constraints:** `research/<game>/`: `train_constraints.toml`, any keys of a run config, which always win over a run job's (usually every run's length: `[<side>.ppo] budget`, `patience`, `eval-every`, and `eval-games`); and `league_constraints.toml`, any keys of a league config, over a league job's. Left out, a key is the job's own; an empty file fixes nothing. Whitechapel's and Connect Four's are there.
+3. **Add runs:** a run config each (as for `make train`), with a `run-label`, kept in `research/<game>/jobs/<label>.toml` (committed with the code it uses, so the job's recorded commit has both):
 
    ```
-   make queue ARGS="--game connect_four add packages/research/config/connect_four/jobs/c4-mlp.toml --description 'the baseline'"
+   make queue ARGS="--game connect_four add research/connect_four/jobs/c4-mlp.toml --description 'the baseline'"
    ```
 
    Jobs go to the end of the board; `next <job>` moves a waiting one to the front, `cancel <job>` removes a waiting one or stops a running one cleanly. A run that starts from another job's agent (`start = "training/research/<game>/runs/<label>/last.pt"`) waits for that job. `make queue ARGS="--game <game> list"` shows every job.
@@ -77,11 +77,11 @@ start = "training/leagues/fast4/deploy/jack.pt"
 budget = 0
 ```
 
-Run `make train ARGS="--config <file>"` and read `eval/<label>/win_rate` in TensorBoard or the log. Compare leagues only at equal experience ([training manual](training-manual.md#7-taking-the-result), section 7).
+Run `make train CONFIG=<file>` and read `eval/<label>/win_rate` in TensorBoard or the log. Compare leagues only at equal experience ([training manual](training-manual.md#7-taking-the-result), section 7).
 
 ## Run a league
 
-The league is described by `packages/train/config/league.toml`. A new `name` starts a new league, and the same name resumes it. Every side names its `base`: a checkpoint (an earlier league's pick, a warm-up's `last.pt`) or `"new"`, a new network of its `[<side>.actor]` shape.
+A game's league is described by `research/<game>/league.toml` (Whitechapel's: `research/whitechapel/league.toml`), and every command below names its game, `GAME=<game>`, or another file, `CONFIG=<file>`. A new `name` starts a new league, and the same name resumes it. Every side names its `base`: a checkpoint (an earlier league's pick, a warm-up's `last.pt`) or `"new"`, a new network of its `[<side>.actor]` shape.
 
 | Where | Command |
 |---|---|
@@ -96,8 +96,8 @@ Add `ARGS="--name <league>"` to act on another league than the file's. Setup, me
 ## Read results
 
 - **TensorBoard:** `make tensorboard` (http://localhost:6006), or `make tunnel` for the training machine's. A run's `eval/win_rate` is its total rate, `eval/<opponent>/win_rate` each opponent's, and the `stopped` text says why it ended. To see related runs side by side, filter the runs by their labels. All tags are in [architecture](architecture.md#outputs-and-telemetry).
-- **A study:** `make queue ARGS="--game <game> log"` and `list`, as [the queue](queue.md#what-a-result-holds) explains.
-- **A league:** `make league-status` (standings), `make league-report` (`report/summary.txt` and plots: still learning or stalling), `make league-diagnostics` (`report/runs.txt`: why runs don't learn). How to read them: [training manual](training-manual.md#6-checking-progress), section 6, and [Reading a league](diagnostics.md).
+- **A study:** `make study-report ARGS="--game <game>"` (every job's agents with their benchmark scores, the best so far, a plot) and `make queue ARGS="--game <game> list"`, as [the queue](queue.md#what-a-result-holds) explains.
+- **A league:** `make league-status GAME=<game>` (standings), `make league-report` (`report/summary.txt` and plots: still learning or stalling), `make league-diagnostics` (`report/runs.txt`: why runs don't learn). How to read them: [training manual](training-manual.md#6-checking-progress), section 6, and [Reading a league](diagnostics.md).
 
 ## See what's in a trace and watch a game
 
@@ -105,8 +105,8 @@ A run with telemetry on (the default), PPO or imitate, traces every evaluation's
 
 1. **The traces of a folder:** `make traces TRACE=training/checkpoints` prints a line per trace below it: its path, game and version, games, decisions and each side's wins.
 2. **A trace's games:** `make traces TRACE=training/checkpoints/<run>/traces/eval-49152` (the base path, or either of its files) prints who played it and a line per game: its number, seed, episode, each side's player, winner and decisions. `ARGS="--winner police"` or `ARGS="--player heuristic"` keeps some of them.
-3. **A game's moves:** add `GAME=<n>` for its row and every decision (step, side, action), and the command that opens it on the board.
-4. **Watch it:** `make replay TRACE=<trace> GAME=<n>` plays it again on the pygame board from its recorded seed and moves: pause, step, undo and redo, and the belief layer, as when watching a game. Without make: `uv run traces <path> [--game <n>]` and `uv run python -m whitechapel.ui.client --replay <trace> --game <n>`.
+3. **A game's moves:** add `GAME_NUMBER=<n>` for its row and every decision (step, side, action), and the command that opens it on the board.
+4. **Watch it:** `make replay TRACE=<trace> GAME_NUMBER=<n>` plays it again on the pygame board from its recorded seed and moves: pause, step, undo and redo, and the belief layer, as when watching a game. Without make: `uv run traces <path> [--game <n>]` and `uv run python -m whitechapel.ui.client --replay <trace> --game <n>`.
 
 A trace of another version of the game (`Game.version`) is refused: its games no longer play the same.
 
@@ -215,7 +215,7 @@ A game is a plug-in: its own package under `packages/<name>/`, in a namespace of
    toy = "toychase.representations"
    ```
 
-8. **Train it:** `game = "<name>"` in a run config or a league, or a study of its own ([Start a study](#start-a-study)). Test it as `packages/toy/tests/test_toy_game.py` does, with PettingZoo's `api_test` among others.
+8. **Train it:** its study settings go in `research/<name>/` at the root: a run config (`train.toml`, `game = "<name>"`) and a league (`league.toml`) for `make train GAME=<name>` and `make league GAME=<name>`, and for a study of its own a benchmark and constraints ([Start a study](#start-a-study)). Test it as `packages/toy/tests/test_toy_game.py` does, with PettingZoo's `api_test` among others.
 
 ### Wrap an existing PettingZoo game
 
@@ -225,7 +225,7 @@ Connect Four (`packages/connectfour/`, the package `connectfour`) is the worked 
 - **The game** (`connect_four_game.py`) is `symmetric`, with one episode and `OutcomeRewards`; its representation has no graph, so the `mlp` network trains it as it is.
 - **The bots** (`random_bot.py`, `greedy_bot.py`) ask the environment, which answers by PettingZoo's own rules (`winningColumns` tries a move on a scratch game).
 - **A viewer** (`viewer.py`, `make connect-four`) draws with PettingZoo's `render_mode="human"`: it watches two players, replays a trace and lets a person play a seat ([its README](../packages/connectfour/README.md)).
-- **Its configs** are in `packages/train/config/connect-four/`: a run and a league, with small budgets.
+- **Its study settings** are in `research/connect_four/`: a run and a league with small budgets (`make train GAME=connect_four`, `make league GAME=connect_four`), its benchmark, and its study's constraints.
 - **Its tests** check that its games equal PettingZoo's move for move, the draw, the replay of a traced game, the bots and the viewer's logic, without opening a window. A tiny PPO run is in `tests/integration/`, since it needs the trainer.
 
 ## Add an auxiliary head

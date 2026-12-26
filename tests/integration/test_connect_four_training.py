@@ -24,7 +24,7 @@ from thoth.train.train_request import TrainRequest
 from thoth.train.weighted_opponent import WeightedOpponent
 
 GAME = ConnectFourGame()
-CONFIG = Path(__file__).resolve().parents[2] / "packages" / "train" / "config" / "connect-four"
+CONFIG = Path(__file__).resolve().parents[2] / "research" / "connect_four"  # its study settings
 
 
 def test_the_repos_connect_four_configs_train_one_player_for_both_seats():

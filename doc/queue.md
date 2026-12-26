@@ -4,7 +4,7 @@ How training work is asked for and done: whoever decides what to try (a person, 
 
 ## The pieces
 
-There is **one study per game**: its constraints, `packages/research/config/<game>/` (`train_constraints.toml` over its run jobs, `league_constraints.toml` over its league jobs: [research guide](research-guide.md#the-constraints)), and its outputs, `training/research/<game>/`.
+There is **one study per game**: its constraints, `research/<game>/` (`train_constraints.toml` over its run jobs, `league_constraints.toml` over its league jobs: [research guide](research-guide.md#the-constraints)), and its outputs, `training/research/<game>/`.
 
 | Piece | Its one job |
 |---|---|

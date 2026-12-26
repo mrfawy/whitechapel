@@ -14,9 +14,9 @@ The person sets the ruler and the budgets; the agent never changes them.
 
 | What | Where | What it fixes |
 |---|---|---|
-| the run constraints | `packages/research/config/<game>/train_constraints.toml`: a partial run config | every run job's length (`budget`, `patience`, `eval-every`, `eval-games`), so every run trains and is judged alike, and anything else it sets |
-| the league constraints | `packages/research/config/<game>/league_constraints.toml`: a partial league config | what a league job costs (`generations`, each population's budgets), and anything else it sets |
-| the benchmark | `packages/train/config/benchmarks/<game>.toml` | the anchors, the challenger slots, each member's games and their seeds |
+| the run constraints | `research/<game>/train_constraints.toml`: a partial run config | every run job's length (`budget`, `patience`, `eval-every`, `eval-games`), so every run trains and is judged alike, and anything else it sets |
+| the league constraints | `research/<game>/league_constraints.toml`: a partial league config | what a league job costs (`generations`, each population's budgets), and anything else it sets |
+| the benchmark | `research/<game>/benchmark.toml` | the anchors, the challenger slots, each member's games and their seeds |
 
 A constraint **always wins**: the runner lays it over a job's config as the job starts, and the job records the config it ran with. Fixed beyond the files: the game's rules, its outcome reward and its metric (who won), the evaluation and how its noise is computed, the benchmark's code, the queue and the trainer.
 
@@ -54,9 +54,9 @@ A constraint **always wins**: the runner lays it over a job's config as the job 
 The agent works in its own clone of the repository, on the machine that trains, on the research branch (`research`), and runs every tool from the clone's root, as `uv run <tool> ...` (or `make <tool> ARGS="..."`).
 
 - **One runner, left running.** The agent starts it once in the background, in a tmux session named `runner` (`tmux new -d -s runner '<the runner command>'`), with `--parallel` the jobs the machine runs at a time and a long `--wait` (`--wait 1440`: it ends after a day with nothing to run). It takes every job as soon as a slot is free, so the agent only adds jobs. If `queue list` shows jobs waiting and none running, the runner has ended: the agent starts it again.
-- **Job configs are files**, one per job, in `packages/research/config/<game>/jobs/<label>.toml`. The agent commits them, with any plug-in they use, before adding them, so each job records a commit (`queue show`) from which its config and its code can be found.
+- **Job configs are files**, one per job, in `research/<game>/jobs/<label>.toml`. The agent commits them, with any plug-in they use, before adding them, so each job records a commit (`queue show`) from which its config and its code can be found.
 - **Code a job uses doesn't change under it.** A job loads the code as it is when it starts, so a plug-in that a waiting or running job uses isn't edited: a change is a new plug-in (another registered name), or waits until those jobs end.
-- **The first experiment** is the game's example run config, under the study's constraints: Connect Four's is `packages/train/config/connect-four/train.toml`, Whitechapel's `packages/train/config/train.toml`.
+- **The first experiment** is the game's example run config, under the study's constraints: Connect Four's is `research/connect_four/train.toml`, Whitechapel's `research/whitechapel/train.toml`.
 - **Waiting on jobs.** A run takes minutes to hours: the agent looks at its jobs at that pace (`queue list`, `queue show <job>`), and works on the next hypothesis meanwhile.
 - **Its progress, for the person.** After measuring agents, the agent writes the study's report (`study-report --game <game>`): it reads what the queue and the benchmark keep, so an agent shows in it once the benchmark has measured it.
 

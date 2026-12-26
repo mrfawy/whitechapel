@@ -55,8 +55,7 @@ def jobShown(study: Study, ruler: BenchmarkRuler, job: Job) -> str:
     lines = [
         f"{job.label}: a {job.kind.value} job, {stateOf(study, job)}",
         f"added {job.added:%Y-%m-%d %H:%M} on commit {job.commitText}"
-        + (f", from {job.parent}" if job.parent else "")
-        + (f": {job.change}" if job.change else ""),
+        + (f": {job.description}" if job.description else ""),
         f"decisions: {'none yet' if job.decisions is None else f'{job.decisions:,}'} (declared {job.cost:,})",
         f"its folder: {jobType.folder(study.setup, job.label)}",
         *jobType.brief(study.setup, job),

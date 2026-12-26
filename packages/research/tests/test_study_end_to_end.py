@@ -71,7 +71,7 @@ def test_two_runs_queued_are_taken_by_a_runner_judged_and_logged(tmp_path, capsy
     first = written(tmp_path / "first.toml", RUN.format(label="first", seed=0))
     second = written(tmp_path / "second.toml", RUN.format(label="second", seed=1))
     queue_command.main(["--game", "toy", "add", str(first)])
-    queue_command.main(["--game", "toy", "add", str(second), "--parent", "first", "--change", "another seed"])
+    queue_command.main(["--game", "toy", "add", str(second), "--description", "another seed"])
     assert "added second: a run of 512 decisions" in capsys.readouterr().out  # the constraints' budget
     with Study.open("toy") as study:
         assert Runner(study, RunnerSettings(parallel=1, workers=1), InThisProcess()).run() == 2
@@ -83,10 +83,10 @@ def test_two_runs_queued_are_taken_by_a_runner_judged_and_logged(tmp_path, capsy
         assert (ran["runner"]["ppo"]["budget"], ran["eval-games"]) == (512, 4)  # the config it ran with
     queue_command.main(["--game", "toy", "log"])
     lines = capsys.readouterr().out.splitlines()
-    assert lines[0].split()[:4] == ["#", "population", "job", "from"]
-    assert lines[1].split()[1:5] == ["runner", "first", "-", "-"] and lines[1].split()[-3:-1] == ["first", "kept"]
-    assert lines[2].split()[1:4] == ["runner", "second", "first"] and "another seed" in lines[2]
-    assert lines[2].split()[-2] in ("kept", "discarded")
+    assert lines[0].split()[:4] == ["#", "population", "job", "commit"] and lines[0].split()[-1] == "description"
+    assert lines[1].split()[1:3] == ["runner", "first"] and lines[1].split()[-4:] == ["first", "kept", "512", "-"]
+    assert lines[2].split()[1:3] == ["runner", "second"] and lines[2].endswith("another seed")
+    assert lines[2].split()[-4] in ("kept", "discarded")
     queue_command.main(["--game", "toy", "list"])
     listing = capsys.readouterr().out
     assert "1,024 decisions spent" in listing and "runner " in listing

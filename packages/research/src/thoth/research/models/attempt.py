@@ -15,8 +15,8 @@ class Attempt(Base):
     anchors alone) and judged by the keep rule against its population's kept
     best (`best`, None for the population's first) measured on the same pool:
     its score and the difference with their variances (the noise), and
-    whether it was kept. The job holds the recipe it started from, what it
-    changed, its commit and its decisions."""
+    whether it was kept. The job holds its description, its commit and its
+    decisions."""
 
     __tablename__ = "attempts"
 

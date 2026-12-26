@@ -126,7 +126,7 @@ league-best: ## Each side's deployment pick to training/leagues/<name>/deploy/
 
 # a game's study (its constraints: packages/research/config/<game>/): its board of jobs
 # and the runners that take them; and a game's benchmark. Each names its game, ARGS="--game <game> ..."
-queue: ## A study's board: ARGS="--game <game> add <config>... | next <job> | cancel <job> | list | show <job> | log"
+queue: ## A study's board: ARGS="--game <game> add <config>... | next <job> | cancel <job> | list | show <job> | log | clear"
 	@$(UV) queue $(ARGS)
 
 runner: tensorboard ## Take a study's jobs until none can start (ARGS="--game <game> [--parallel n]"): each done job judged by the keep rule, a league's picks to the benchmark's showdown

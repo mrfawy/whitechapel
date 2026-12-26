@@ -7,7 +7,7 @@ import argparse
 
 import pytest
 
-from packages.research.tests.study_parts import doneJob, runTable, toyStudy, writeConstraints
+from packages.research.tests.study_parts import attempted, doneJob, runTable, toyStudy, writeConstraints
 from thoth.agents.paths import portable
 from thoth.core.testing.present import present
 from thoth.research import paths, queue_command
@@ -17,6 +17,7 @@ from thoth.research.study import Study
 from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.stop_flag import StopFlag
 from toychase.toy import GAME
+from toychase.toy_side import ToySide
 
 
 @pytest.fixture
@@ -30,9 +31,9 @@ def labels(jobs) -> list[str]:
 
 
 def test_a_run_config_is_a_job_named_by_its_run_label_that_declares_its_budget(study):
-    job = study.add(runTable("a"), parent=None, change="the first")
+    job = study.add(runTable("a"), description="the first")
     assert (job.label, job.kind, job.state, job.cost) == ("a", JobKind.run, JobState.waiting, 512)
-    assert job.table == runTable("a") and job.change == "the first" and job.commit  # the commit it was added on
+    assert job.table == runTable("a") and job.description == "the first" and job.commit  # the commit it was added on
     assert labels(study.queue.jobs()) == ["a"]
 
 
@@ -46,11 +47,10 @@ def test_a_job_needs_a_label_of_its_own_and_the_studys_game(study):
         study.add(runTable("b", game="tictactoe", side="cross"))
 
 
-def test_a_job_names_the_recipe_it_starts_from_by_a_jobs_label(study):
-    study.add(runTable("a"))
-    assert study.add(runTable("b"), parent="a", change="greedy opponents").parent == "a"
-    with pytest.raises(ValueError, match="no job 'x' in the queue"):
-        study.add(runTable("c"), parent="x")
+def test_a_job_whose_folder_an_earlier_job_left_is_refused(study):
+    (study.setup.runsFolder / "b").mkdir(parents=True)
+    with pytest.raises(ValueError, match="b: its folder .* is an earlier job's: another label, or delete it"):
+        study.add(runTable("b"))
 
 
 def test_a_job_that_starts_from_another_jobs_agent_waits_until_that_job_is_done(study):
@@ -133,7 +133,7 @@ def test_the_list_shows_what_runs_what_waits_in_order_and_what_ended(study):
 
 
 def test_show_says_one_job_in_full(study):
-    study.add(runTable("c"), change="a change")
+    study.add(runTable("c"), description="a change")
     shown = jobShown(study, study.setup.ruler(1), study.queue.job("c"))
     assert shown.startswith("c: a run job, waiting\n") and ": a change" in shown
     assert "evaluations (decisions: win rate): none yet" in shown
@@ -167,3 +167,19 @@ def test_a_study_opens_from_its_constraints_and_its_benchmark_config_and_refuses
     writeConstraints(GAME, league="rounds = 1\n")
     with pytest.raises(ValueError, match="league_constraints.toml: no such key: rounds"):
         Study.open("toy")
+
+
+def test_clear_takes_every_job_and_attempt_away_and_keeps_their_folders(study):
+    attempted(study, study.setup.ruler(1), "a", 0.6, ToySide.runner)
+    study.add(runTable("b"))
+    assert study.clear() == (2, 1)
+    assert study.queue.jobs() == [] and study.log.attempts() == []
+    assert (study.setup.runsFolder / "a").exists()  # an agent of it may be in the benchmark's pool
+
+
+def test_clear_is_refused_while_a_job_runs(study):
+    study.add(runTable("a"))
+    study.queue.claim("runner")
+    with pytest.raises(ValueError, match="a running: cancel them, and clear once they have ended"):
+        study.clear()
+    assert labels(study.queue.jobs()) == ["a"]

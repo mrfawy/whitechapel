@@ -15,8 +15,8 @@ class Job(Base):
     constraints of its kind), with its label (a run's
     run-label, a league's name: its identity and its folder's name), its place
     on the board (waiting jobs are taken lowest first), its state, the jobs
-    whose agents it names and so waits for, the recipe it started from
-    (`parent`, a job's label) and what it changed (`change`), the git commit
+    whose agents it names and so waits for, a few words on what it tries
+    (`description`), the git commit
     it was added on (and whether the tree had changes), the decisions it
     declares (`cost`) and those it trained once it ended, and a failure's
     error."""
@@ -30,8 +30,7 @@ class Job(Base):
     place: Mapped[int]
     state: Mapped[JobState] = mapped_column(default=JobState.waiting)
     waitsFor: Mapped[str] = mapped_column(default="[]")  # the labels of the jobs it names, as JSON
-    parent: Mapped[str | None]
-    change: Mapped[str | None]
+    description: Mapped[str | None]
     commit: Mapped[str]
     dirty: Mapped[bool]
     cost: Mapped[int]

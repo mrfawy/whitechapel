@@ -1,7 +1,8 @@
 import json
 from typing import Any
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, delete, select
+from sqlalchemy.orm import Session
 
 from thoth.core.game_registry import GAMES
 from thoth.research import paths
@@ -9,7 +10,7 @@ from thoth.research.checked_job import CheckedJob
 from thoth.research.git_commit import GitCommit
 from thoth.research.job_queue import JobQueue
 from thoth.research.job_types import JOB_TYPES, constraintsOf
-from thoth.research.models import Base, Job, JobKind
+from thoth.research.models import Attempt, Base, Job, JobKind, JobState
 from thoth.research.named_jobs import namedLabels
 from thoth.research.study_log import StudyLog
 from thoth.research.study_setup import StudySetup
@@ -28,8 +29,8 @@ class Study:
     A job is added as its config's table, read and checked first, under the
     constraints of its kind (job_types.py) as they are then: its kind (a run or a league config), its
     label (new to the queue), the jobs it names (in the queue: it waits for
-    them), the recipe it started from (`parent`, a job in the queue), and the
-    commit it is added on. It starts under the constraints as they are when
+    them), and the commit it is added on; its folder, which its label names,
+    must not be there yet (an earlier job's, left by `clear`). It starts under the constraints as they are when
     it starts."""
 
     def __init__(self, setup: StudySetup):
@@ -49,7 +50,7 @@ class Study:
             constraintsOf(loaded, kind)  # a mistake in them: ValueError, before anything runs
         return cls(setup)
 
-    def add(self, table: dict[str, Any], *, parent: str | None = None, change: str | None = None) -> Job:
+    def add(self, table: dict[str, Any], *, description: str | None = None) -> Job:
         """The job the config's table describes, checked and added at the end of the board; the job."""
         game = table.get("game")
         if game != self.setup.game.name:
@@ -58,8 +59,9 @@ class Study:
         _, checked = self.constrained(kind, table)
         if self.queue.find(checked.label) is not None:
             raise ValueError(f"{checked.label} is a job of the queue already: a label names one job")
-        if parent is not None:
-            self.queue.job(parent)  # one the queue hasn't got: ValueError
+        folder = JOB_TYPES[kind].folder(self.setup, checked.label)
+        if folder.exists():
+            raise ValueError(f"{checked.label}: its folder {folder} is an earlier job's: another label, or delete it")
         waits = namedLabels(table, (self.setup.runsFolder, self.setup.leaguesFolder))
         for label in waits:
             self.queue.job(label)
@@ -69,8 +71,7 @@ class Study:
             kind=kind,
             config=json.dumps(table),
             waitsFor=json.dumps(waits),
-            parent=parent,
-            change=change,
+            description=description,
             commit=commit.commit,
             dirty=commit.dirty,
             cost=checked.cost,
@@ -89,6 +90,21 @@ class Study:
         """A job's config under the constraints of its kind as they are now, and that config checked."""
         constrained = constraintsOf(self.setup.game, kind).overlaid(table)
         return constrained, JOB_TYPES[kind].checked(self.setup, constrained)
+
+    def clear(self) -> tuple[int, int]:
+        """Every job off the board and every attempt out of the log, at once;
+        how many of each. Their folders stay (a promotion may have put an
+        agent of one in the benchmark's pool). Refused while a job runs: its
+        runner would record a job that is gone."""
+        with Session(self.engine) as session, session.begin():
+            running = session.scalars(select(Job.label).where(Job.state == JobState.running)).all()
+            if running:
+                raise ValueError(f"{', '.join(running)} running: cancel them, and clear once they have ended")
+            attempts = len(session.scalars(select(Attempt.id)).all())
+            jobs = len(session.scalars(select(Job.id)).all())
+            session.execute(delete(Attempt))
+            session.execute(delete(Job))
+        return jobs, attempts
 
     def close(self) -> None:
         self.engine.dispose()

@@ -48,7 +48,7 @@ One study per game: its constraints fix what every run and league must have, a b
 3. **Add runs:** a run config each (as for `make train`), with a `run-label`:
 
    ```
-   make queue ARGS="--game connect_four add c4-mlp.toml c4-mlp-greedy.toml --parent c4-mlp --change 'greedy opponents'"
+   make queue ARGS="--game connect_four add c4-mlp.toml c4-mlp-greedy.toml --description 'greedy opponents'"
    ```
 
    Jobs go to the end of the board; `next <job>` moves a waiting one to the front, `cancel <job>` removes a waiting one or stops a running one cleanly. A run that starts from another job's agent (`start = "training/research/<game>/runs/<label>/last.pt"`) waits for that job. `make queue ARGS="--game <game> list"` shows every job.

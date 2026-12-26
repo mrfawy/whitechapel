@@ -4,12 +4,13 @@ it runs (a runner takes the jobs: `make runner`). The study is the game's:
 its constraints packages/research/config/<game>/, its records
 training/research/<game>/queue.sqlite.
 
-    queue --game <game> add <config> [<config> ...] [--parent <label>] [--change "<text>"]   at the end
+    queue --game <game> add <config> [<config> ...] [--description "<text>"]   at the end
     queue --game <game> next <job>            a waiting job to the front
     queue --game <game> cancel <job>          a waiting job removed; a running one stopped cleanly
     queue --game <game> list                  what runs, what waits (in order), what ended, their scores
     queue --game <game> show <job>            one job in full
     queue --game <game> log [<population>]    the attempts the keep rule judged: kept or discarded
+    queue --game <game> clear                 every job and attempt gone (none running), their folders kept
 
 A job is a run config or a league config, exactly as written for `make
 train` or `make league`; its label (a run's run-label, a league's name)
@@ -53,11 +54,11 @@ def commandParser() -> argparse.ArgumentParser:
     actions = parser.add_subparsers(dest="action", required=True)
     add = actions.add_parser("add", help="jobs, in order, at the end of the board, from their config files")
     add.add_argument("configs", nargs="+", type=Path, help="run or league config files")
-    add.add_argument("--parent", default=None, help="the job whose recipe these start from, by label")
-    add.add_argument("--change", default=None, help="what these change from it, in a few words")
+    add.add_argument("--description", default=None, help="what these try, in a few words")
     actions.add_parser("list", help="every job: what runs, what waits (in order), what ended")
     logs = actions.add_parser("log", help="the keep rule's attempts, kept or discarded")
     logs.add_argument("population", nargs="?", default=None, help="one population's (a side), or every one's")
+    actions.add_parser("clear", help="every job and attempt gone (none may be running); their folders stay")
     for action, helpText in JOB_ACTIONS.items():
         actions.add_parser(action, help=helpText).add_argument("job", help="the job's label")
     return parser
@@ -70,7 +71,7 @@ def added(study: Study, args: argparse.Namespace) -> str:
             table = tomllib.loads(config.read_text())
         except (OSError, tomllib.TOMLDecodeError) as e:
             raise ValueError(f"{config}: {e}") from e
-        job = study.add(table, parent=args.parent, change=args.change)
+        job = study.add(table, description=args.description)
         waits = f", waits for {', '.join(job.waitingFor)}" if job.waitingFor else ""
         lines.append(f"added {job.label}: a {job.kind.value} of {job.cost:,} decisions{waits}")
     return "\n".join(lines)
@@ -109,6 +110,11 @@ def logged(study: Study, args: argparse.Namespace) -> str:
     return logListing(study, args.population)
 
 
+def cleared(study: Study, args: argparse.Namespace) -> str:
+    jobs, attempts = study.clear()
+    return f"cleared {jobs} jobs and {attempts} attempts; their folders stay in {study.setup.folder}"
+
+
 JOB_ACTIONS = {
     "next": "a waiting job to the front of the board",
     "cancel": "a waiting job removed; a running one stopped cleanly, done with what it produced",
@@ -121,6 +127,7 @@ ACTIONS: dict[str, Callable[[Study, argparse.Namespace], str]] = {
     "list": listed,
     "show": shown,
     "log": logged,
+    "clear": cleared,
 }
 
 

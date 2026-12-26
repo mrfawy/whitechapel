@@ -45,7 +45,7 @@ def test_each_finished_run_is_judged_against_its_populations_kept_best_and_logge
     assert after.differenceEstimate is not None and after.differenceEstimate.value == pytest.approx(0.02)
     assert [a.job.label for a in study.log.kept("runner")] == ["first", "better"]
     lines = logListing(study, "runner").splitlines()
-    assert [line.split()[-2] for line in lines[1:]] == ["kept", "discarded", "kept", "discarded"]
+    assert [line.split()[-3] for line in lines[1:]] == ["kept", "discarded", "kept", "discarded"]
     assert "first" in lines[1] and "+20.0" in lines[3]
     assert logListing(study, "chaser") == "no attempts yet"
 

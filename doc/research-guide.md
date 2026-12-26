@@ -41,7 +41,7 @@ Fixed beyond the file: the game's rules, its outcome reward and its metric (who 
 
 ## How to try it
 
-Add runs to the [queue](queue.md) (`queue --game <game> add <config> --parent <label> --change "<what>"`); runners do the rest. A job is a run config; its `run-label` names it and its folder (`training/research/<game>/runs/<label>/`).
+Add runs to the [queue](queue.md) (`queue --game <game> add <config> --description "<what it tries>"`); runners do the rest. A job is a run config; its `run-label` names it and its folder (`training/research/<game>/runs/<label>/`).
 
 - **One change at a time,** from a kept recipe: the latest best, or any earlier kept recipe in the log (to explore away from where the best has led). Jobs that compare something share a `seed`, so they play the same evaluation games.
 - **Stronger opponents come from kept agents.** Every kept agent can be a training opponent of the next runs (`training-opponents`, by its path): the population's own for a symmetric game, the other side's for a two-sided one. Training against the best kept so far, one run at a time, is how the agents keep improving without a league.
@@ -51,7 +51,7 @@ Add runs to the [queue](queue.md) (`queue --game <game> add <config> --parent <l
 
 When a run finishes, its agent (its `last.pt`) is measured on the benchmark and compared with its population's kept best: **kept if its score exceeds the kept best's beyond the difference's noise, discarded otherwise**; a population's first finished agent is kept, there being nothing to compare it with. The rule is a script (the runner applies it to every run of the study; `make train` by hand isn't judged); the crew proposes, it decides.
 
-Every attempt goes into the log (`queue --game <game> log [<population>]`): its population (a side; a symmetric game's first seat), the job, the recipe it started from (the `--parent` it was added with), what it changed (its `--change`), the commit it was added on (`+` when the tree had changes), its score with noise on the benchmark's active pool (and the log record that pool came from), the difference from the kept best with noise, kept or discarded, and the decisions it trained. The kept attempts form each population's line of progress; the log is what the crew reads to decide what to try next.
+Every attempt goes into the log (`queue --game <game> log [<population>]`): its population (a side; a symmetric game's first seat), the job, the commit it was added on (`+` when the tree had changes), its score with noise on the benchmark's active pool (and the log record that pool came from), the difference from the kept best with noise, kept or discarded, the decisions it trained, and the job's description. The kept attempts form each population's line of progress; the log is what the crew reads to decide what to try next.
 
 ## Reading results
 

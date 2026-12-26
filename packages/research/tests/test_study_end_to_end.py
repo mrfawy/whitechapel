@@ -24,11 +24,9 @@ eval-every = 256
 """
 BENCHMARK = """games = 8
 seed = 5
-fresh-seed = 6
-[runner]
-anchors = ["greedy", "random"]
-[chaser]
-anchors = ["random"]
+[anchors]
+runner = ["greedy", "random"]
+chaser = ["random"]
 """
 RUN = """game = "toy"
 side = "runner"

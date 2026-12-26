@@ -158,7 +158,7 @@ def test_a_league_config_is_a_job_named_by_its_league_that_declares_its_generati
 def test_a_study_opens_from_its_constraints_and_its_benchmark_config():
     writeConstraints(GAME)
     Benchmark.path("toy").parent.mkdir(parents=True)
-    Benchmark.path("toy").write_text('[runner]\nanchors = ["greedy"]\n[chaser]\nanchors = ["random"]\n')
+    Benchmark.path("toy").write_text('[anchors]\nrunner = ["greedy"]\nchaser = ["random"]\n')
     with Study.open("toy") as opened:
         assert opened.setup.constraints().totalBudget == 10_000 and opened.setup.folder == paths.STUDIES / "toy"
     (paths.CONSTRAINTS / "toy.toml").write_text('game = "tictactoe"\n')

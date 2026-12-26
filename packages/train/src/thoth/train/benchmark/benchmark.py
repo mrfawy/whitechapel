@@ -11,21 +11,20 @@ from thoth.core.option import option
 from thoth.core.seats import populationOf, populations
 from thoth.core.side import Side
 from thoth.train import paths
-from thoth.train.benchmark.benchmark_anchors import BenchmarkAnchors
 from thoth.train.weighted_opponent import WeightedOpponent
 
+ANCHORS = "anchors"  # the config's table of each population's anchors, by its side's value
 Pools = dict[str, tuple[WeightedOpponent, ...]]  # each population's members, by its side's value
 
 
 @dataclass(frozen=True)
 class Benchmark:
     """A game's fixed ruler, its config (packages/train/config/benchmarks/<game>.toml),
-    written once and never changed: each population's anchors (`[<side>]
-    anchors`, BenchmarkAnchors; a symmetric game's one population), the
-    challenger slots each pool has beside them (filled by promotions, which
-    its log records: BenchmarkLog), the games each member plays, the seed of
-    its games, the seed of a confirmation on fresh games, and what one game
-    is (left out: the game's whole game). A pool's games are `games` times its
+    written once and never changed: each population's anchors (`[anchors]
+    <side> = [...]`; a symmetric game's one population), the challenger slots
+    each pool has beside them (filled by promotions, which its log records:
+    BenchmarkLog), the games each member plays, the seed of its games, and
+    what one game is (left out: the game's whole game). A pool's games are `games` times its
     members, shared by weight in whole games, so a member of weight 1 in a
     pool of weights 1 plays `games`."""
 
@@ -34,9 +33,6 @@ class Benchmark:
     challengers: int = option(default=2, helpText="the challenger slots each pool has beside its anchors")
     games: int = option(default=200, helpText="games each member of a pool plays (at an even weight)")
     seed: int = option(default=0, helpText="the first seed of the benchmark's games")
-    freshSeed: int = option(
-        default=1, helpText="the first seed of a confirmation on other games, against the same members"
-    )
     episode: str | None = option(default=None, helpText="what one game is (left out: the game's whole game)")
 
     def __post_init__(self):
@@ -64,13 +60,15 @@ class Benchmark:
             raise ValueError(f"{game.name}'s benchmark: {e}") from e
         parser = argparse.ArgumentParser(prog=str(path))
         addOptions(parser, cls)
-        for side in populations(game):
-            addOptions(parser, BenchmarkAnchors, prefix=side.value, side=side.value)
+        for side in populations(game):  # the game decides its populations: their options are written here
+            parser.add_argument(
+                f"--{ANCHORS}-{side.value}",
+                nargs="+",
+                default=(),
+                help=f"the members of a {side.value} agent's pool that never change: each spec or spec:weight",
+            )
         args = parsedTable(parser, table)
-        anchors = {
-            side.value: _members(optionsOf(BenchmarkAnchors, args, prefix=side.value)["anchors"])
-            for side in populations(game)
-        }
+        anchors = {side.value: _members(getattr(args, f"{ANCHORS}_{side.value}")) for side in populations(game)}
         benchmark = cls(game.name, anchors, **optionsOf(cls, args))
         if benchmark.episode is not None and benchmark.episode not in game.episodes:
             raise ValueError(f"{path}: {game.name} has no episode {benchmark.episode!r}: {', '.join(game.episodes)}")

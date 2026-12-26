@@ -1,7 +1,7 @@
 """The benchmark (train/benchmark/): its config per game, its log of
 promotions and the active pool they make, an agent measured against its
 side's active pool as a run's evaluation plays, both means, each score cached
-beside its agent under the pool's fingerprint, fresh seeds."""
+beside its agent under the pool's fingerprint."""
 
 from datetime import datetime
 from pathlib import Path
@@ -37,7 +37,7 @@ def benchmarksInTmp(tmp_path, monkeypatch):
 
 def toyBenchmark(episode: str | None = None) -> Benchmark:
     anchors = {"runner": RUNNER_ANCHORS, "chaser": CHASER_ANCHORS}
-    return Benchmark("toy", anchors, challengers=2, games=4, seed=3, freshSeed=9, episode=episode)
+    return Benchmark("toy", anchors, challengers=2, games=4, seed=3, episode=episode)
 
 
 def ruler(played=matches.playJobs) -> BenchmarkRuler:
@@ -75,21 +75,21 @@ def promotion(challengers: dict[str, list[str]], source: str | None = None) -> P
 def test_a_benchmark_config_holds_each_populations_anchors_its_slots_games_seeds_and_episode():
     writeConfig(
         "toy",
-        'challengers = 2\ngames = 4\nseed = 3\nfresh-seed = 9\nepisode = "short"\n'
-        '[runner]\nanchors = ["greedy", "random"]\n[chaser]\nanchors = ["random:3", "greedy"]\n',
+        'challengers = 2\ngames = 4\nseed = 3\nepisode = "short"\n'
+        '[anchors]\nrunner = ["greedy", "random"]\nchaser = ["random:3", "greedy"]\n',
     )
     assert Benchmark.load(GAME) == toyBenchmark(episode="short")
     assert Benchmark.load(GAME).episodeOf(GAME) == "short" and toyBenchmark().episodeOf(GAME) == "full"
 
 
 def test_a_benchmark_config_with_a_mistake_is_refused():
-    writeConfig("toy", '[runner]\nanchors = ["greedy"]\n[chaser]\nanchors = ["random"]\nbudget = 3\n')
-    with pytest.raises(ValueError, match="no such key: chaser-budget"):
+    writeConfig("toy", '[anchors]\nrunner = ["greedy"]\nchaser = ["random"]\nbudget = 3\n')
+    with pytest.raises(ValueError, match="no such key: anchors-budget"):
         Benchmark.load(GAME)
-    writeConfig("toy", '[runner]\nanchors = ["greedy"]\n')
+    writeConfig("toy", '[anchors]\nrunner = ["greedy"]\n')
     with pytest.raises(ValueError, match="chaser's pool has anchors"):
         Benchmark.load(GAME)
-    writeConfig("toy", 'episode = "night"\n[runner]\nanchors = ["greedy"]\n[chaser]\nanchors = ["random"]\n')
+    writeConfig("toy", 'episode = "night"\n[anchors]\nrunner = ["greedy"]\nchaser = ["random"]\n')
     with pytest.raises(ValueError, match="toy has no episode 'night'"):
         Benchmark.load(GAME)
 
@@ -148,7 +148,7 @@ def test_a_score_is_measured_once_per_pool_and_kept_beside_its_agent(tmp_path):
     first = ruler(played).score(str(agent), ToySide.runner)
     measuredJobs = len(played.jobs)
     assert ruler(played).score(str(agent), ToySide.runner) == first and len(played.jobs) == measuredJobs
-    fingerprint = ruler().pool.fingerprint(GAME, ToySide.runner, fresh=False)
+    fingerprint = ruler().pool.fingerprint(GAME, ToySide.runner)
     assert (tmp_path / "run" / f"last.benchmark-toy-{fingerprint}.json").exists() and first.agent == portable(agent)
     ruler().score("random", ToySide.runner)
     assert (paths.BENCHMARK_RECORDS / "toy" / f"runner-random.benchmark-toy-{fingerprint}.json").exists()
@@ -166,16 +166,6 @@ def test_a_promotion_that_changes_the_pool_misses_the_cache_and_the_score_is_mea
     after = ruler(played).score(agent, ToySide.runner)
     assert len(played.jobs) > measuredJobs and list(after.members) == ["greedy", "random", "tracker"]
     assert after.anchorsEstimate().value == pytest.approx(before.estimate().value)  # the same games against them
-
-
-def test_fresh_seeds_play_other_games_against_the_same_members_and_are_kept_apart():
-    played = RecordedMatches()
-    own = ruler(played).score("greedy", ToySide.chaser)
-    ownSeeds = {job.seed for job in played.jobs}
-    fresh = ruler(played).score("greedy", ToySide.chaser, fresh=True)
-    freshSeeds = {job.seed for job in played.jobs} - ownSeeds
-    assert freshSeeds and not freshSeeds & ownSeeds and list(fresh.members) == list(own.members)
-    assert fresh.fresh and not own.fresh and fresh.pool != own.pool
 
 
 def test_an_agent_is_measured_as_the_side_it_plays(tmp_path):

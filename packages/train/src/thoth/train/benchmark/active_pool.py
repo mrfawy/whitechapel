@@ -43,18 +43,13 @@ class ActivePool:
             raise ValueError(f"{populationOf(game, side).value}'s pool has a label twice: {labels}")
         return members
 
-    def seed(self, *, fresh: bool) -> int:
-        """The first seed of its games: the benchmark's own, or a confirmation's."""
-        return self.benchmark.freshSeed if fresh else self.benchmark.seed
-
-    def fingerprint(self, game: Game, side: Side, *, fresh: bool) -> str:
+    def fingerprint(self, game: Game, side: Side) -> str:
         """What a score of an agent of `side` was measured on, in a few
-        characters: its pool's members, their games and the seed, fresh or
-        not. Another pool is another fingerprint."""
+        characters: its pool's members, their games and the seed. Another
+        pool is another fingerprint."""
         pool = {
             "members": [member.text for member in self.members(game, side)],
             "games": self.benchmark.games,
-            "seed": self.seed(fresh=fresh),
-            "fresh": fresh,
+            "seed": self.benchmark.seed,
         }
         return fingerprint(json.dumps(pool))

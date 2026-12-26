@@ -18,11 +18,10 @@ def fixedScore(ruler: BenchmarkRuler, agent: str, side: Side, rate: float) -> st
     score = BenchmarkScore(
         agent=agent,
         side=side.value,
-        pool=pool.fingerprint(game, side, fresh=False),
+        pool=pool.fingerprint(game, side),
         logRecord=pool.logRecord,
-        fresh=False,
         members=members,
         anchors=anchors,
     )
-    score.save(ruler.scoreFile(agent, side, fresh=False))
+    score.save(ruler.scoreFile(agent, side))
     return agent

@@ -147,7 +147,7 @@ Everything a command writes goes under `training/` in the working directory (`tr
 | every run | `training/logs/tb/<run>/` | its TensorBoard curves (below) |
 | study | `training/research/<game>/` | `queue.sqlite` (its jobs and its log), `runs/<label>/` (each run job's folder, as a run's above, and `job.log`), `leagues/<label>/` (each league job's, as a league's below), `runner.log` |
 | benchmark | `training/benchmarks/<game>/` | `log.jsonl` (its promotions, appended), the bots' scores |
-| benchmark scores | beside each agent; a bot's in `training/benchmarks/<game>/` | `<agent>.benchmark-<game>-<fingerprint>.json` (the fingerprint of the exact pool, fresh seeds or not): its record against each member |
+| benchmark scores | beside each agent; a bot's in `training/benchmarks/<game>/` | `<agent>.benchmark-<game>-<fingerprint>.json` (the fingerprint of the exact pool): its record against each member |
 | league | `training/leagues/<name>/` | `league.sqlite` (registry), `league.toml` (its config), `league.log`, `base/` (each side's base, `<side>.pt`), `imports/`, `runs/` (each run's folder, as above), `traces/matches-<generation>.*` (its matches, with telemetry on; the bootstrap's `matches-0`), `report/` (`summary.txt`, plots, `runs.txt`), `deploy/` (`<side>.pt`, `pick.txt`) |
 | the board | `training/play/traces/` | `<YYYYMMDD-HHMMSS>.games.parquet` and `.decisions.parquet`: each game played or watched in the pygame client, one trace per game (unless `--no-record`) |
 | league curves | `training/logs/tb/league-<name>/` | the league's TensorBoard curves |

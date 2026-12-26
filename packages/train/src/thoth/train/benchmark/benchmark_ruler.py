@@ -24,13 +24,13 @@ class BenchmarkRuler:
     agent (a checkpoint, or a bot by name) plays its side against its
     population's pool (from both seats in a symmetric game), as a run's
     evaluation plays its eval opponents (EvaluationMatches, on the
-    benchmark's seed or its fresh one), in `workers` processes. No verdicts:
+    benchmark's seed), in `workers` processes. No verdicts:
     the score, per member and in its means with their noise, is what
     decisions are made from.
 
     A score is measured once per pool, and kept beside its agent
     (<agent>.benchmark-<game>-<fingerprint>.json, the fingerprint of the exact
-    pool, fresh or not); a bot's, which has no file, in
+    pool); a bot's, which has no file, in
     training/benchmarks/<game>/. A pool a promotion changed is another
     fingerprint: the score is measured again when it is next asked for."""
 
@@ -48,33 +48,33 @@ class BenchmarkRuler:
     def benchmark(self) -> Benchmark:
         return self.pool.benchmark
 
-    def score(self, agent: str, side: Side, *, fresh: bool = False) -> BenchmarkScore:
+    def score(self, agent: str, side: Side) -> BenchmarkScore:
         """The agent's score as `side`: kept from before, or measured now and kept."""
-        cached = self.cached(agent, side, fresh=fresh)
+        cached = self.cached(agent, side)
         if cached is not None:
             return cached
-        score = self.measured(agent, side, fresh=fresh)
-        score.save(self.scoreFile(agent, side, fresh=fresh))
+        score = self.measured(agent, side)
+        score.save(self.scoreFile(agent, side))
         return score
 
-    def cached(self, agent: str, side: Side, *, fresh: bool = False) -> BenchmarkScore | None:
+    def cached(self, agent: str, side: Side) -> BenchmarkScore | None:
         """The agent's score as `side` if it has been measured on this pool; None if not."""
-        path = self.scoreFile(agent, side, fresh=fresh)
+        path = self.scoreFile(agent, side)
         return BenchmarkScore.load(path) if path.exists() else None
 
-    def scoreFile(self, agent: str, side: Side, *, fresh: bool) -> Path:
+    def scoreFile(self, agent: str, side: Side) -> Path:
         """Where the agent's score on this pool is kept."""
-        name = f"benchmark-{self.game.name}-{self.pool.fingerprint(self.game, side, fresh=fresh)}.json"
+        name = f"benchmark-{self.game.name}-{self.pool.fingerprint(self.game, side)}.json"
         if isCheckpoint(agent):
             path = Path(agent)
             return path.with_name(f"{path.stem}.{name}")
         return paths.BENCHMARK_RECORDS / self.game.name / f"{side.value}-{agent}.{name}"
 
-    def measured(self, agent: str, side: Side, *, fresh: bool = False) -> BenchmarkScore:
+    def measured(self, agent: str, side: Side) -> BenchmarkScore:
         """The agent's games as `side` against its population's pool, played now."""
         if isCheckpoint(agent):
             self._checkSide(agent, side)
-        config = self.evaluation(side, fresh=fresh)
+        config = self.evaluation(side)
         evaluation = EvaluationMatches(self.game, config, self.benchmark.episodeOf(self.game), self.playMatches)
         played = evaluation.played(agent, traced=False)
         members = {
@@ -85,25 +85,24 @@ class BenchmarkRuler:
         return BenchmarkScore(
             specName(agent),
             side.value,
-            self.pool.fingerprint(self.game, side, fresh=fresh),
+            self.pool.fingerprint(self.game, side),
             self.pool.logRecord,
-            fresh,
             members,
             anchors,
             self._trainedAgainst(agent, config),
         )
 
-    def evaluation(self, side: Side, *, fresh: bool) -> TrainConfig:
+    def evaluation(self, side: Side) -> TrainConfig:
         """The evaluation an agent of `side` plays on the pool, as a run's
         evaluations are played (train/evaluation_matches.py): its members'
-        games, on the benchmark's seed or the fresh one, untraced."""
+        games, on the benchmark's seed, untraced."""
         pool = self.pool.members(self.game, side)
         return TrainConfig(
             side=side,
             trainingOpponents=pool,
             evalOpponents=pool,
             evalGames=self.benchmark.games * len(pool),
-            seed=self.pool.seed(fresh=fresh),
+            seed=self.benchmark.seed,
             envs=self.workers,
             telemetry=False,
         )

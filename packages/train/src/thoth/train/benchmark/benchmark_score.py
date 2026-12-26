@@ -9,8 +9,7 @@ from thoth.train.win_record import WinRecord
 
 @dataclass(frozen=True)
 class BenchmarkScore:
-    """An agent measured on a benchmark's active pool (on its own games, or
-    on fresh ones): the pool's fingerprint and the log record it came from,
+    """An agent measured on a benchmark's active pool: the pool's fingerprint and the log record it came from,
     its record against each member, by the member's label in the pool's order
     (the anchors first, their labels apart), and the members it trained
     against (from its checkpoint's record: an overlap of training and ruler
@@ -22,7 +21,6 @@ class BenchmarkScore:
     side: str
     pool: str
     logRecord: int
-    fresh: bool
     members: dict[str, WinRecord]
     anchors: tuple[str, ...]
     trainedAgainst: tuple[str, ...] = ()
@@ -54,7 +52,6 @@ class BenchmarkScore:
             "side": self.side,
             "pool": self.pool,
             "logRecord": self.logRecord,
-            "fresh": self.fresh,
             "members": {label: [record.wins, record.games] for label, record in self.members.items()},
             "anchors": list(self.anchors),
             "trainedAgainst": list(self.trainedAgainst),
@@ -68,7 +65,6 @@ class BenchmarkScore:
             record["side"],
             record["pool"],
             record["logRecord"],
-            record["fresh"],
             members,
             tuple(record["anchors"]),
             tuple(record["trainedAgainst"]),

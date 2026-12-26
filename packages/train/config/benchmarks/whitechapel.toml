@@ -4,25 +4,20 @@
 #
 # The police's anchors: fast4's, fast3's and fast1's Jack picks and the best Jack bot; Jack's:
 # their police picks and the heuristic bot. Each member plays `games` games (a member's weight,
-# spec:weight, shares them otherwise), on seeds from `seed`; `fresh-seed` gives other games against
-# the same members, a confirmation (benchmark --fresh-seeds). Every game is a whole game (episode,
-# left out).
+# spec:weight, shares them otherwise), on seeds from `seed` (left out: 0). Every game is a whole
+# game (episode, left out).
 
 challengers = 2
 games = 200
-seed = 0
-fresh-seed = 1
 
-[police]
-anchors = [
+[anchors]
+police = [
     "training/leagues/fast4/deploy/jack.pt",
     "training/leagues/fast3/deploy/jack.pt",
     "training/leagues/fast1/deploy/jack.pt",
     "evasive",
 ]
-
-[jack]
-anchors = [
+jack = [
     "training/leagues/fast4/deploy/police.pt",
     "training/leagues/fast3/deploy/police.pt",
     "training/leagues/fast1/deploy/police.pt",

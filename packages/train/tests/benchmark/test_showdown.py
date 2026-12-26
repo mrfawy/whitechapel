@@ -109,7 +109,7 @@ def test_an_anchor_is_no_candidate():
 def writeToyConfig() -> None:
     path = Benchmark.path("toy")
     path.parent.mkdir(parents=True)
-    path.write_text('challengers = 1\ngames = 4\n[runner]\nanchors = ["greedy"]\n[chaser]\nanchors = ["random"]\n')
+    path.write_text('challengers = 1\ngames = 4\n[anchors]\nrunner = ["greedy"]\nchaser = ["random"]\n')
 
 
 def test_the_command_measures_an_agent_with_both_means(capsys):
@@ -117,7 +117,7 @@ def test_the_command_measures_an_agent_with_both_means(capsys):
     command.main(["--game", "toy", "random", "--side", "runner", "--workers", "1"])
     out = capsys.readouterr().out
     assert out.startswith("random as runner: pool ") and ", anchors " in out and "pool of log record 0" in out
-    with pytest.raises(SystemExit, match="random is a bot: say the side it plays with --side"):
+    with pytest.raises(SystemExit, match="random is a bot of runner and chaser: say which with --side"):
         command.main(["--game", "toy", "random"])
 
 

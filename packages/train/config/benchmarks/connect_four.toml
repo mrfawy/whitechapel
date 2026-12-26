@@ -3,13 +3,11 @@
 # them, which promotions fill (training/benchmarks/connect_four/log.jsonl).
 #
 # Connect Four is symmetric: one population, red's, whose agents play either seat, half of each
-# member's games from each. Each member plays `games` games, on seeds from `seed`; `fresh-seed`
-# gives other games against the same members (benchmark --fresh-seeds). A draw counts half a win.
+# member's games from each. Each member plays `games` games, on seeds from `seed` (left out: 0).
+# A draw counts half a win.
 
 challengers = 2
 games = 200
-seed = 0
-fresh-seed = 1
 
-[red]
-anchors = ["random", "greedy"]
+[anchors]
+red = ["random", "greedy"]

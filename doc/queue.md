@@ -14,7 +14,6 @@ There is **one study per game**: its constraints, `packages/research/config/<gam
 | **a result** | the job's folder, `training/research/<game>/runs/<label>/` for a run or `training/research/<game>/leagues/<name>/` for a league: what the job produced, as `make train` and `make league` leave it, and its process's console output (`job.log`) |
 | **the log** | every judged attempt of the study, in the same database: its population, the job (with the recipe it started from, what it changed and its commit), its agent's benchmark score with noise, the difference from the kept best with noise, kept or discarded |
 | **the keep rule** | a script the runner applies to every done job: its agents measured on the benchmark, each kept if its score exceeds its population's kept best beyond the difference's noise (a population's first: kept), else discarded; a kept agent becomes its population's kept best |
-| **after a league** | the one scripted step after a job: when a league job ends, its picks go to the benchmark's showdown as challenger candidates (`benchmark promote`), joining the active pool if they rank among the best ([research guide](research-guide.md#after-a-league)) |
 
 ## A job's life
 

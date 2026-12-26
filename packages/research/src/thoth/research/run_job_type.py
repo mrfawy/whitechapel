@@ -12,7 +12,6 @@ from thoth.research.run_config import runConfig
 from thoth.research.study_setup import StudySetup
 from thoth.telemetry.evaluation_names import EVALUATION_NETWORKS
 from thoth.train import train
-from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler
 from thoth.train.evaluation import Evaluation
 from thoth.train.run_outputs import LAST, TRACES, runEvaluations
 from thoth.train.train_config import TrainConfig
@@ -52,9 +51,6 @@ class RunJobType:
         """Its last network, of its side's population."""
         side = populationOf(setup.game, runConfig(setup.game, job.table).side)
         return [(side, portable(self.folder(setup, job.label) / LAST))]
-
-    def afterJudged(self, setup: StudySetup, job: Job, ruler: BenchmarkRuler) -> None:
-        """Nothing: a run's agent is judged, and that is all."""
 
     def brief(self, setup: StudySetup, job: Job) -> list[str]:
         """Its evaluations so far, and where its traces are."""

@@ -129,7 +129,7 @@ league-best: ## Each side's deployment pick to training/leagues/<name>/deploy/
 queue: ## A study's board: ARGS="--game <game> add <config>... | next <job> | cancel <job> | list | show <job> | log | clear"
 	@$(UV) queue $(ARGS)
 
-runner: tensorboard ## Take a study's jobs until none can start (ARGS="--game <game> [--parallel n]"): each done job judged by the keep rule, a league's picks to the benchmark's showdown
+runner: tensorboard ## Take a study's jobs until none can start (ARGS="--game <game> [--parallel n]"): each done job judged by the keep rule
 	$(RUN) thoth.research.runner_command $(ARGS)
 
 benchmark: ## A game's benchmark: ARGS="--game <game> <agent>... [--side s]", or propose|promote <agent>...

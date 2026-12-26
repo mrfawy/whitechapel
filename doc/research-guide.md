@@ -65,7 +65,7 @@ Every attempt goes into the log (`queue --game <game> log [<population>]`): its 
 
 ## After a league
 
-A league is a decision, not a rule: when the crew's runs have found something promising, a person (later, perhaps, a supervisor) adds a league job, its sides from the kept recipes and its bases the kept agents. It runs until it ends on its own (it stalls, or reaches its generations). When it ends, its picks are judged by the keep rule like any agent, and go to the benchmark as challenger candidates (`benchmark promote` with its picks): if they rank among the best, they join the active pool, and the crew carries on against a harder ruler. That one step is scripted; nothing else is automatic.
+A league is a decision, not a rule: when the crew's runs have found something promising, a person (later, perhaps, a supervisor) adds a league job, its sides from the kept recipes and its bases the kept agents. It runs until it ends on its own (it stalls, or reaches its generations). When it ends, its picks are judged by the keep rule like any agent. Whether they become challengers is the caller's decision, with the benchmark's own command (`benchmark propose`, then `promote` with its picks and `--source <league>`): if they rank among the best, they join the active pool, and the crew carries on against a harder ruler. The tools are not chained: nothing runs after a job but its judging.
 
 ## Caveats
 

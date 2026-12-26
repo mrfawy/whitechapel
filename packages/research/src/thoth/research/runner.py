@@ -22,8 +22,7 @@ class Runner:
     study's constraints as they are then (each in a process of its own,
     `parallel` at a time), and when one ends records it, done with the
     decisions it trained or failed with its error; a done job's agents are
-    judged by the keep rule and logged (Judge), and what its kind does after
-    that follows (a league's picks go to the benchmark's showdown). As it
+    judged by the keep rule and logged (Judge). As it
     starts, it returns to waiting the running jobs whose runner's process is
     gone, and judges the done jobs a gone runner left unjudged. It ends once
     nothing runs and no job can start: every job done or failed, or waiting
@@ -88,11 +87,8 @@ class Runner:
         self.judge(job)
 
     def judge(self, job: Job) -> None:
-        """A done job's agents judged and logged on the benchmark's active pool
-        as it is now, then what its kind does after that."""
-        ruler = self.study.setup.ruler(self.settings.workers)
-        Judge(self.study, ruler).judged(job)
-        JOB_TYPES[job.kind].afterJudged(self.study.setup, job, ruler)
+        """A done job's agents judged and logged on the benchmark's active pool as it is now."""
+        Judge(self.study, self.study.setup.ruler(self.settings.workers)).judged(job)
 
     def returnOrphans(self) -> None:
         """The running jobs whose runner's process is gone, waiting again, to

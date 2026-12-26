@@ -15,7 +15,7 @@ Every command here runs from the repository's root: `make <task>`. `make help` l
    the league stalls ◄── the league: long training, generation after generation, with what won
 ```
 
-Everything is made of trainer runs: a warm-up (an imitate run whose network a league can start from), the league's generations, a study's jobs. A setting that is kept goes into `league.toml` under the same key (`[police.rewards] shaper`, `[police.actor]`), or into a league job a person adds to the study, whose picks then go to the benchmark's showdown. The layers (game, matches, trainer, benchmark, league, research loop) and what each writes are in [architecture](architecture.md); a study is in [the queue](queue.md). This manual is about the league.
+Everything is made of trainer runs: a warm-up (an imitate run whose network a league can start from), the league's generations, a study's jobs. A setting that is kept goes into `league.toml` under the same key (`[police.rewards] shaper`, `[police.actor]`), or into a league job a person adds to the study, whose picks may then be promoted to the benchmark's challengers (`benchmark promote`). The layers (game, matches, trainer, benchmark, league, research loop) and what each writes are in [architecture](architecture.md); a study is in [the queue](queue.md). This manual is about the league.
 
 ## 1. The league's pieces
 

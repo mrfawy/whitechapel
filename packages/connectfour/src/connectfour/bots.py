@@ -2,6 +2,6 @@
 imports them: it is what the package names in the "thoth.policies" entry
 points (core/policy_registry.py)."""
 
-from connectfour import greedy_bot, random_bot
+from connectfour import careful_bot, greedy_bot, random_bot, searcher_bot, tactician_bot
 
-__all__ = ["greedy_bot", "random_bot"]
+__all__ = ["careful_bot", "greedy_bot", "random_bot", "searcher_bot", "tactician_bot"]

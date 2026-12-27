@@ -36,7 +36,7 @@ def played(moves: list[int]) -> ConnectFourEnv:
 def test_it_is_a_symmetric_game_of_one_episode_with_its_bots_for_either_seat():
     assert GAME.symmetric and GAME.sides == (RED, YELLOW) and GAME.name == "connect_four"
     assert GAME.episodes == ("game",) and GAME.metrics == (WIN,) and RepresentedSide(RED).actorGraph() is None
-    assert POLICIES.names(RED) == POLICIES.names(YELLOW) == ["greedy", "random"]
+    assert POLICIES.names(RED) == POLICIES.names(YELLOW) == ["careful", "greedy", "random", "searcher", "tactician"]
     assert pickle.loads(pickle.dumps(GAME.env("game", frozenset()))).possible_agents == [RED, YELLOW]
 
 

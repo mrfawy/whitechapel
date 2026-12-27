@@ -25,10 +25,13 @@ connect_four = "connectfour.connect_four_game"
 connect_four = "connectfour.bots"
 
 [project.entry-points."thoth.actor_representations"]
-connect_four = "connectfour.connect_four_representation"
+connect_four = "connectfour.representations"
 
 [project.entry-points."thoth.critic_representations"]
-connect_four = "connectfour.connect_four_representation"
+connect_four = "connectfour.representations"
+
+[project.entry-points."thoth.probes"]
+connect_four = "connectfour.probes"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]

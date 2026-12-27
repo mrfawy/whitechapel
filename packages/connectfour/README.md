@@ -1,6 +1,6 @@
 # Connect Four
 
-Connect Four as a game of THOTH: PettingZoo's `connect_four_v3` wrapped as a plug-in, registered as `connect_four`. Red moves first and yellow second. Four in a row wins, and a full board without one is a draw. PettingZoo's environment supplies the rules, the observation (the board from the mover's point of view), the action mask and the outcome. This package adapts them to the framework (`connect_four_env.py`) and adds two bots and a viewer. It is the worked example of wrapping an existing PettingZoo game ([how-to](../../doc/howto.md#add-a-game)).
+Connect Four as a game of THOTH: PettingZoo's `connect_four_v3` wrapped as a plug-in, registered as `connect_four`. Red moves first and yellow second. Four in a row wins, and a full board without one is a draw. PettingZoo's environment supplies the rules, the observation (the board from the mover's point of view), the action mask and the outcome. This package adapts them to the framework (`connect_four_env.py`) and adds bots, representations, a probe and a viewer. It is the worked example of wrapping an existing PettingZoo game ([how-to](../../doc/howto.md#add-a-game)).
 
 The game is **symmetric** (`ConnectFourGame.symmetric`): both seats see and play the board alike. One player therefore plays both seats:
 
@@ -14,7 +14,11 @@ A draw counts as half a win in every win rate.
 |---|---|
 | `connect_four_env.py` | `ConnectFourEnv`: PettingZoo's env as a `TurnBasedEnv`, with no rules of its own |
 | `connect_four_game.py` | `ConnectFourGame`: one episode (`game`), the metric `win`, rewards by the outcome alone (`OutcomeRewards`), flat networks (`mlp`) |
-| `random_bot.py`, `greedy_bot.py` | the bots: `random` plays any column; `greedy` wins at once if it can, else blocks the other seat's win, else plays any column |
+| `connect_four_representation.py` | the game's own representation (`default`): PettingZoo's observation, the board from the mover's point of view |
+| `column_threats.py`, `column_forks.py`, `board_moves.py` | what a seat's board holds one and two moves ahead: each column's wins, blocks and drops under the other's win; forks made and allowed; a board after a drop |
+| `threats_representation.py`, `tactics_representation.py`, `endgame_representation.py` | representations that add those to the board: `threats` (each column's threats), `tactics` (and its forks), `endgame` (and every empty cell that completes a four) |
+| `random_bot.py`, `greedy_bot.py`, `careful_bot.py`, `tactician_bot.py`, `searcher_bot.py` | the bots: `random` plays any column; `greedy` wins at once if it can, else blocks, else plays any column; `careful` is greedy that never drops under the other's win; `tactician` also makes forks and allows none; `searcher` plays the best drop of a four-drop alpha-beta search (`negamax.py`) |
+| `probes/` | the `blunders` probe: each player's missed wins and blocks, wins handed over, forks missed and allowed |
 | `viewer.py` | the viewer: watch, replay, play |
 
 It depends on `thoth-core`, `thoth-telemetry` (the viewer replays traces), PettingZoo and pygame. Players loaded from checkpoints need the `networks` extra (`thoth-agents`, so torch); in the workspace every package is installed anyway. The game and its bots run without torch (`make test-env` tests them that way).

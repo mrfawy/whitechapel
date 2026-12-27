@@ -170,7 +170,7 @@ def test_clear_takes_every_job_off_the_board_and_keeps_their_folders(study):
     (study.setup.runsFolder / "a").mkdir(parents=True)  # what it left
     study.add(runTable("b"))
     assert study.queue.clear() == 2 and study.queue.jobs() == []
-    assert (study.setup.runsFolder / "a").exists()  # an agent of it may be in a benchmark's pool
+    assert (study.setup.runsFolder / "a").exists()  # an agent of it may be a benchmark's member
 
 
 def test_clear_is_refused_while_a_job_runs(study):

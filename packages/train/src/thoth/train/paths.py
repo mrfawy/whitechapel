@@ -19,7 +19,7 @@ CHECKPOINTS = TRAINING / "checkpoints"  # one folder per training run by hand: b
 LEAGUES = TRAINING / "leagues"
 # a folder per game, research/<game>/: what is set for its study (its benchmark.toml among them)
 STUDY_SETTINGS = agentPaths.ROOT / "research"
-# a folder per game: its benchmark's log, and the bots' scores (a checkpoint's are beside it)
+# a folder per game: its benchmark's store (benchmark.sqlite)
 BENCHMARK_RECORDS = TRAINING / "benchmarks"
 
 

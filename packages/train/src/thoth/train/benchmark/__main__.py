@@ -1,50 +1,57 @@
 """A game's benchmark (`uv run benchmark --game <game> ...`, `make benchmark
-ARGS="--game <game> ..."`), against its active pool: each population's
-anchors (research/<game>/benchmark.toml) and the challengers of
-its log's latest record (training/benchmarks/<game>/log.jsonl):
+ARGS="--game <game> ..."`), against its latest version's mix: the Nash mix
+of each population's members, its anchors (research/<game>/benchmark.toml,
+version 0) and the agents each promotion added (a version each), solved
+from the table of their games; all of it in its database
+(training/benchmarks/<game>/benchmark.sqlite):
 
     benchmark --game <game> <agent> [<agent> ...] [--side <side>]
     benchmark --game <game> propose <agent> [<agent> ...] [--side <side>]
     benchmark --game <game> promote <agent> [<agent> ...] [--side <side>] [--source <label>]
+    benchmark --game <game> ratings
 
-An agent (a checkpoint, or a bot by name) is measured against its
-population's pool: its mean over the whole pool and over the anchors alone,
-each with its noise, its worst member, each member's rate, the members it
-trained against, and the log record its pool came from. A score is kept
-beside its agent under the pool's fingerprint, so an agent is measured once
-per pool.
+An agent (a checkpoint, or a bot by name) is measured against its rival
+population's mix: its win rate with its noise, the bar it beats the mix past,
+its worst member, each member's rate and weight, the members it trained
+against, and the version of its mix. An agent is measured once per version,
+its measurement and its games kept in the database.
 
 A checkpoint plays its own side, and a bot the side of the one population
 that has a bot of its name; --side says which when both have one.
 
-`propose` is the showdown for the challenger slots, with the agents given
-and the current challengers as candidates, and writes nothing; `promote` is
-the same showdown, appended to the log when the slots change (--source: what
-the candidates came from, a league's name).
+`propose` says which candidates beat the mix and would join; `promote` joins
+them in a new version: each plays every rival member and its mixes are
+solved (--source: what the candidates came from). `ratings` prints every
+agent of the table's rating, fitted from all its games, best first; it plays
+nothing. Before measuring or promoting, the version's missing matches are
+played and its mix solved (a new benchmark's anchors' among them).
 """
 
 import argparse
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from thoth.agents.agent_side import agentSide
 from thoth.core.config_options import addOptions
 from thoth.core.game_registry import GAMES
-from thoth.train.benchmark.benchmark_log import BenchmarkLog
+from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler
-from thoth.train.benchmark.pool_showdown import PoolShowdown
+from thoth.train.benchmark.benchmark_score import BenchmarkScore
+from thoth.train.benchmark.benchmark_store import BenchmarkStore
+from thoth.train.benchmark.promoter import Promoter
+from thoth.train.benchmark.ratings import Ratings
 from thoth.train.benchmark.ruler_settings import RulerSettings
-from thoth.train.benchmark.showdown import Showdown
 from thoth.train.console import logToConsole
 
-PROPOSE, PROMOTE = "propose", "promote"
+PROPOSE, PROMOTE, RATINGS = "propose", "promote", "ratings"
 
 
 def main(argv: list[str] | None = None) -> None:
     logToConsole()
     args = commandParser().parse_args(argv)
     try:
-        ruler = BenchmarkRuler.forGame(GAMES.load(args.game), args.workers)
-        print(ACTIONS.get(args.agents[0], measured)(ruler, args))
+        game = GAMES.load(args.game)
+        with BenchmarkStore(Benchmark.load(game)) as store:
+            print(answer(BenchmarkRuler(game, store, args.workers), args))
     except ValueError as e:
         raise SystemExit(str(e)) from e
 
@@ -53,12 +60,22 @@ def commandParser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--game", required=True, help="the game, by the name it registers")
     parser.add_argument(
-        "agents", nargs="+", help=f"agents to measure (checkpoints or bots), or {PROPOSE} or {PROMOTE} and candidates"
+        "agents",
+        nargs="+",
+        help=f"agents to measure (checkpoints or bots), {PROPOSE} or {PROMOTE} and candidates, or {RATINGS}",
     )
     parser.add_argument("--side", default=None, help="the side of a bot both populations have one of by its name")
     parser.add_argument("--source", default=None, help=f"{PROMOTE}: what the candidates came from, in its record")
     addOptions(parser, RulerSettings)
     return parser
+
+
+def answer(ruler: BenchmarkRuler, args: argparse.Namespace) -> str:
+    """What the action asks, the version completed first (ratings: as the table is)."""
+    if args.agents == [RATINGS]:
+        return "\n".join(Ratings.of(ruler.game, ruler.store).lines())
+    ruler.completeVersion()
+    return ACTIONS.get(args.agents[0], measured)(ruler, args)
 
 
 def measured(ruler: BenchmarkRuler, args: argparse.Namespace) -> str:
@@ -70,27 +87,30 @@ def measured(ruler: BenchmarkRuler, args: argparse.Namespace) -> str:
 
 
 def proposed(ruler: BenchmarkRuler, args: argparse.Namespace) -> str:
-    return "\n".join(showdownLines(showdownOf(ruler, args)))
+    return "\n".join(candidateLines(candidatesOf(ruler, args)))
 
 
 def promoted(ruler: BenchmarkRuler, args: argparse.Namespace) -> str:
-    showdowns = showdownOf(ruler, args)
-    place = Showdown(ruler).promote(showdowns, args.source)
-    log = BenchmarkLog(ruler.game.name).path
-    outcome = "the slots are unchanged: nothing appended" if place is None else f"appended record {place} to {log}"
-    return "\n".join([*showdownLines(showdowns), outcome])
+    candidates = candidatesOf(ruler, args)
+    version = Promoter(ruler).promote(candidates, args.source)
+    outcome = "none beats the mix: no new version" if version is None else f"version {version}, in {store(ruler)}"
+    return "\n".join([*candidateLines(candidates), outcome])
 
 
-def showdownOf(ruler: BenchmarkRuler, args: argparse.Namespace) -> tuple[PoolShowdown, ...]:
-    """The showdown with the agents after the action as candidates."""
+def store(ruler: BenchmarkRuler) -> str:
+    return str(BenchmarkStore.path(ruler.game.name))
+
+
+def candidatesOf(ruler: BenchmarkRuler, args: argparse.Namespace) -> tuple[BenchmarkScore, ...]:
+    """The candidates after the action, scored against the mix."""
     action, *agents = args.agents
     if not agents:
         raise ValueError(f"{action} needs candidates: {action} <agent> [<agent> ...]")
-    return Showdown(ruler).pools([(agentSide(ruler.game, agent, args.side), agent) for agent in agents])
+    return Promoter(ruler).candidates([(agentSide(ruler.game, agent, args.side), agent) for agent in agents])
 
 
-def showdownLines(showdowns: tuple[PoolShowdown, ...]) -> list[str]:
-    return [line for showdown in showdowns for line in showdown.lines()]
+def candidateLines(candidates: Sequence[BenchmarkScore]) -> list[str]:
+    return [f"{'joins' if s.beatsTheMix() else 'stays out'}: {s.agent} as {s.side}: {s.line()}" for s in candidates]
 
 
 ACTIONS: dict[str, Callable[[BenchmarkRuler, argparse.Namespace], str]] = {PROPOSE: proposed, PROMOTE: promoted}

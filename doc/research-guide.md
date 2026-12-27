@@ -44,10 +44,11 @@ A constraint **always wins**: the runner lays it over a job's config as the job 
 | ask for training | `queue --game <game> add <config> --description "<the hypothesis>"`: a run or league config; `queue list`, `queue show <job>`, `queue cancel <job>`, `queue next <job>` ([the queue](queue.md)) |
 | run the jobs | `runner --game <game> [--parallel <n>] [--wait <minutes>]`: it takes each job as soon as a slot is free; the machine's capacity is its `--parallel` |
 | measure an agent | `benchmark --game <game> <agent> ...`: its win rate against the rival's Nash mix with its noise, the bar it beats the mix past, its worst member, each member's rate and weight |
-| raise the ruler | `benchmark --game <game> propose <agent> ...` (who beats the mix), then `promote <agent> ... --source <label>`: those that beat it join the members, and the mix is solved again |
+| raise the ruler | `benchmark --game <game> propose <agent> ...` (who beats the mix), then `promote <agent> ... --source <label>`: those that beat it join the members in a new version, whose mix is solved |
+| see every agent's strength | `benchmark --game <game> ratings`: every agent the benchmark has played, rated on one scale across all versions |
 | see why | a run's evaluations and TensorBoard curves, its traces, and the probes over them (`probe <name> training/research/<game>/runs/<label>`) |
 | remember | its scratchboard, `research/<game>/notes.md`: its own, below |
-| show its progress | `study-report --game <game>`: every done job's agents with their ratings and their scores against the mix, the best so far, the promotions, and a plot of the ratings over time, in `training/research/<game>/report/`; for the person who follows the study |
+| show its progress | `study-report --game <game>`: every done job's agents with their ratings and their scores against the mix, the best so far, the promotions, and a plot of the ratings by version, in `training/research/<game>/report/`; for the person who follows the study |
 
 ## How it runs
 
@@ -62,7 +63,7 @@ The agent works in its own clone of the repository, on the machine that trains, 
 
 ## The loop
 
-1. **Analyse.** Read the scratchboard, the queue (what ran, what runs, what waits), the benchmark's scores and log, the best agents and their recipes, and the plug-ins.
+1. **Analyse.** Read the scratchboard, the queue (what ran, what runs, what waits), the study's report (the benchmark's version, its mix, every agent's rating and score), the best agents and their recipes, and the plug-ins.
 2. **Hypothesise.** Find weaknesses and opportunities in how the best agents are trained, over every lever above, without keeping to a fixed list of settings.
 3. **Design.** Choose the objective (imitate or PPO), the config and any plug-in the hypothesis needs. A run's budget is the constraints'; how many runs a hypothesis needs is the agent's choice.
 4. **Implement.** Commit any plug-in to the research branch, then add the jobs to the queue, each with its hypothesis as its description.
@@ -71,6 +72,18 @@ The agent works in its own clone of the repository, on the machine that trains, 
 7. **Select.** Keep what made a stronger agent: its recipe becomes one to build on, its agent a start and a training opponent of later runs. Revert what didn't, keeping its job in the queue's history.
 8. **Learn and repeat.** Write down what was learned, and choose the next direction from everything so far.
 9. **Promote.** An agent that beats the mix is promoted, and the mix is harder. When ideas have stalled, run a league; then propose its picks to the benchmark.
+
+## The benchmark: what clears it
+
+The benchmark ([its design](benchmark.md)) is the agent's one judge of strength, and its criterion is a fixed test, not a judgement:
+
+- **What an agent plays.** The benchmark's members are each population's anchors (version 0) and every agent promoted since, a version per promotion. A version's **mix** is the Nash equilibrium of its members' results against each other: each member's weight, the strongest members holding it. It is solved once, when the version's members have played each other, and never changes after.
+- **Its score.** `benchmark --game <game> <agent>` plays the agent against its rival population's mix of the latest version, `games` games (200) shared between the members by weight: its score is its win rate in them, a draw counting half, with its noise (two standard errors: about ±7 points at 50%).
+- **The bar.** The win rate the agent's own population's mix gets against the rival's: one half in a symmetric game (Connect Four), the version's value for that side in a two-sided one (Whitechapel). Every score line prints it.
+- **The test.** An agent **beats the mix** when its score minus its noise is above the bar: at 200 games against a bar of one half, a win rate of about 57.3% or more (114.5 of 200). The line says so: `mix 61.1% ±6.9, bar 50.0%: beats the mix (worst greedy; greedy 52.0% (weight 0.80), random 97.5% (weight 0.20); version 2)`. That is the only criterion for promotion, and `propose` and `promote` apply it themselves.
+- **Why it gets harder.** An agent that beats the mix and is promoted plays every rival member; the new version's mix is solved, and the newcomer, having beaten the old mix, normally takes weight in it. The next candidate has to beat a mix that holds it. Members never leave: a member that everyone beats keeps no weight and costs no games, and an old member that beats a newcomer gets weight again, so forgetting shows.
+- **A score belongs to its version.** An agent is measured once per version: asking again replays nothing. After a promotion, `benchmark <agent>` measures it again against the new mix, and its score is lower: the ruler rose, the agent didn't get worse. Scores compare only within a version; across versions, compare ratings.
+- **Progress across versions** is the ratings (`benchmark --game <game> ratings`, the study report's plot): every agent rated on one scale from all its games, the first anchor at 0. A rating describes; only the mix decides.
 
 ## Leagues: the investment that raises the ruler
 
@@ -82,7 +95,7 @@ Between leagues, strength builds up run by run: a run starts from a kept agent a
 
 The agent keeps its own notes, `research/<game>/notes.md`, beside its jobs, in whatever form serves it: what it is working on, what it means to try next, why something failed, what is worth coming back to. It is a working page, rewritten as the research moves, not a log that grows forever; it commits it on the research branch whenever it changes (with the jobs it adds, or alone), so git keeps what it thought before, a clone of the branch resumes from it, and the person reads it where the commits are. On starting or resuming, the agent reads it first.
 
-What the tools already keep doesn't need copying there: every job's config, commit, description (its hypothesis), state and decisions spent (the queue), every run's results and agents (its folder), every agent's score per pool (the benchmark), and every promotion (the benchmark's log).
+What the tools already keep doesn't need copying there: every job's config, commit, description (its hypothesis), state and decisions spent (the queue), every run's results and agents (its folder), every agent's measurement per version, every version and its members (the benchmark).
 
 ## Guidelines
 

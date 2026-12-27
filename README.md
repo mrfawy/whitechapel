@@ -53,17 +53,17 @@ Steps 4 and 5 are what a research agent does on its own, without stopping: a cod
    make setup
    git checkout -b research
    ```
-2. **What you set, and it never changes:** the study's constraints, every run's and league's budget (`research/connect_four/train_constraints.toml`, `league_constraints.toml`), and the benchmark, the ruler every agent is measured on (`research/connect_four/benchmark.toml`). With Claude Code, the checkout's `.claude/settings.local.json` can deny it edits to them (`"deny": ["Edit(/research/*/*_constraints.toml)", "Edit(/research/*/benchmark.toml)"]`).
+2. **What you set, and it never changes:** the study's constraints, every run's and league's budget (`research/connect_four/train_constraints.toml`, `league_constraints.toml`), and the benchmark, the ruler every agent is measured on (`research/connect_four/benchmark.toml`). With Claude Code, the agent's own settings, `.claude/research-agent.json`, deny it edits to them and pushes to `research`, `dev` and `main`; they apply to its session alone, so you and other sessions in the checkout still can.
 3. **Start the agent in the checkout**, in a tmux session so it keeps going when you log out, in a mode that doesn't stop to ask for permissions, and give it the brief through `/loop`, nothing more:
    ```bash
    tmux new -s research-agent
-   claude --permission-mode auto
+   claude --permission-mode auto --settings .claude/research-agent.json
    ```
    ```
    /loop You are the research agent for connect_four: read doc/research-guide.md and follow it.
    ```
-   A session alone stops at the end of its turn and waits for someone to type; `/loop` with no interval has the agent schedule its own next turn, timed to its jobs, so it carries on for days. It reads the guide, runs a baseline, and goes on from there. Started again later the same way (`claude --continue`, then the same `/loop` line), it picks up from its scratchboard, `research/connect_four/notes.md`, which it commits on `research` as it goes.
-4. **Follow it:** `make study-report ARGS="--game connect_four"` writes its progress to `training/research/connect_four/report/` (every job with its hypothesis and its agents' ratings and scores, the best so far, the promotions, and a plot of the ratings over time); `make queue ARGS="--game connect_four list"` shows what runs and waits; its commits on `research` are its plug-ins, job configs and notes; `tmux attach -t research-agent` shows it at work.
+   A session alone stops at the end of its turn and waits for someone to type; `/loop` with no interval has the agent schedule its own next turn, timed to its jobs, so it carries on for days. It reads the guide, runs a baseline, and goes on from there. Started again later the same way (`claude --continue --permission-mode auto --settings .claude/research-agent.json`, then the same `/loop` line), it picks up from its scratchboard, `research/connect_four/notes.md`, which it commits on `research` as it goes.
+4. **Follow it:** `make study-report ARGS="--game connect_four"` writes its progress to `training/research/connect_four/report/` (every job with its hypothesis and its agents' ratings and scores, the best so far, the promotions, and a plot of the ratings by version); `make queue ARGS="--game connect_four list"` shows what runs and waits; its commits on `research` are its plug-ins, job configs and notes; `tmux attach -t research-agent` shows it at work.
 5. **Stop it:** end its session (`tmux kill-session -t research-agent`), stop each job still running cleanly (`make queue ARGS="--game connect_four cancel <job>"`: it ends done, with what it produced), and once none runs, the runner (`tmux kill-session -t runner`).
 
 ### Documentation

@@ -43,7 +43,7 @@ The members an agent of a side plays are its **rival population's**: the other s
 - **A two-sided game** (Jack and the police) has a member list per population, and its table is one population's members against the other's: an entry is the row member's win rate. Its Nash mixes are the table's equilibrium (`train/nash.py`, a linear program): one mix of rows and one of columns, and **its value**, the rows' win rate when both play their mix.
 - **A symmetric game** (Connect Four) has one member list, and its table is the members against each other, each pair played from both seats; its entry for one member is one minus its rival's, and its diagonal one half. Its mix is the equilibrium of that table, and its value is one half.
 
-A match is `games` games, from both seats in a symmetric game, on seeds of its own, drawn from the benchmark's seed and what the match is, so no game is ever played twice. When a member joins, it plays one match against each member of its rival population, so the members' part of the table is complete (a new benchmark's anchors play theirs before its first measurement). A version's mixes are solved from that part once its members' matches are played, and kept with it: from then on the version's mix is fixed, whatever games come in. Agents are measured against the latest version's. Every other game the benchmark plays, a measurement's, is added to the table too: it is what the ratings are fitted from.
+A match is `games` games, from both seats in a symmetric game, on seeds of its own, drawn from the benchmark's seed and what the match is, so no game is ever played twice. When a member joins, it plays one match against each member of its rival population, so the members' part of the table is complete (a new benchmark's anchors play theirs before its first measurement). A version's mixes are solved from that part once its members' matches are played, and kept with it: from then on the version's mix is fixed, whatever games come in. Agents are measured against the latest version's. Before anything is measured or promoted, the latest version's missing matches are played and its mix solved, so a version made just before a stop is completed by the next use. Every other game the benchmark plays, a measurement's, is added to the table too: it is what the ratings are fitted from.
 
 ## Measuring
 
@@ -51,7 +51,7 @@ A match is `games` games, from both seats in a symmetric game, on seeds of its o
 uv run benchmark --game <game> <agent> [<agent> ...] [--side <side>]
 ```
 
-An agent plays its side against its rival population's active mix: `games` games, shared between the members by their weight in whole games (`WeightedOpponent`), so a member of no weight plays none. Its score is **its win rate against the mix**, with its noise (a draw counting half); beside it, its rate against each member of weight with that member's weight, its worst member, the members it trained against (from its record, so an overlap between training and the ruler is visible), and the version of its mix.
+An agent plays its side against its rival population's mix, the latest version's: `games` games, shared between the members by their weight in whole games (`WeightedOpponent`), so a member of no weight plays none. Its score is **its win rate against the mix**, with its noise (a draw counting half); beside it, its rate against each member of weight with that member's weight, its worst member, the members it trained against (from its record, so an overlap between training and the ruler is visible), and the version of its mix.
 
 A checkpoint plays its own side; a bot plays the side of the one population that has a bot of its name, and `--side` says which when both have one (Whitechapel's `random`). That is the one rule for an agent named on its own, wherever a command takes one (`agents/agent_side.py`).
 
@@ -64,7 +64,7 @@ uv run benchmark --game <game> propose <agent> [<agent> ...]                    
 uv run benchmark --game <game> promote <agent> [<agent> ...] [--source <label>]   # the same, those that join in a new version
 ```
 
-A candidate **joins when it beats the mix**: its score as its side against its rival's active mix is above the value its own population's mix gets there (one half in a symmetric game, the table's value for a side of a two-sided one) by more than its noise. No mix of the members already in does as well, so the population is stronger with it (PSRO's criterion). Every candidate that beats the mix joins, all of them in one new version; each plays its row of the table, and the version's mixes are solved. A candidate that doesn't beat the mix joins nothing, and `promote` makes no version when none joins; `--source` names what the candidates came from (a league's name, a study's job).
+A candidate **joins when it beats the mix**: its score as its side against its rival's mix (the latest version's) is above the value its own population's mix gets there (one half in a symmetric game, the table's value for a side of a two-sided one) by more than its noise. No mix of the members already in does as well, so the population is stronger with it (PSRO's criterion). Every candidate that beats the mix joins, all of them in one new version; each plays its row of the table, and the version's mixes are solved. A candidate that doesn't beat the mix joins nothing, and `promote` makes no version when none joins; `--source` names what the candidates came from (a league's name, a study's job).
 
 There is no rule for when: a study promotes its best agents as it finds them, and a person may promote agents of their choosing.
 
@@ -80,7 +80,7 @@ A rating is no verdict. It weighs every game alike, so an agent can rate high by
 uv run benchmark --game <game> ratings    # every agent's rating, with its noise, best first; plays nothing
 ```
 
-**The study report draws them** by version: each member at the version it joined (the anchors at 0), and each of the study's other agents just after the latest version it was measured against. Each idea tried is a point: the members rise version by version, and the dead ends show below them. A two-sided game has one scale, its sides' ratings fitted together from their games against each other, and one plot per side.
+**The study report** (`study-report --game <game>`) lists every done job's agents with their rating and their score against the latest version's mix (or not measured), each population's best by each, and the versions. **It draws the ratings** by version: each member at the version it joined (the anchors at 0), and each of the study's other agents just after the latest version it was measured against. Each idea tried is a point: the members rise version by version, and the dead ends show below them. A two-sided game has one scale, its sides' ratings fitted together from their games against each other, and one plot per side.
 
 ## The first benchmarks
 

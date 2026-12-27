@@ -39,10 +39,10 @@ Each game's study settings are in `research/<game>/`: its example run and league
 Connect Four is the quickest game to see the whole framework on: a run takes minutes on a laptop's CPU.
 
 1. **One run, by hand:** `make train GAME=connect_four ARGS="--run-label first"` trains a small network by PPO against the random bot, evaluating it against random and greedy as it goes; its checkpoints and traces are in `training/checkpoints/first-.../`.
-2. **Its score:** `make benchmark ARGS="--game connect_four training/checkpoints/first-.../last.pt"` measures it on Connect Four's benchmark (`research/connect_four/benchmark.toml`): its win rate against the benchmark's pool, with its noise. Every agent of every study is compared on that one ruler.
+2. **Its score:** `make benchmark ARGS="--game connect_four training/checkpoints/first-.../last.pt"` measures it on Connect Four's benchmark (`research/connect_four/benchmark.toml`): its win rate against the Nash mix of the benchmark's members, with its noise. Every agent of every study is compared on that one ruler.
 3. **Watch it play:** `make connect-four ARGS="--red training/checkpoints/first-.../last.pt --yellow greedy"`.
 4. **A study:** put run configs in the game's queue and let a runner take them ([how-to: start a study](doc/howto.md#start-a-study)). The study's constraints (`research/connect_four/`) fix every run's budget, so runs compare fairly; `make study-report ARGS="--game connect_four"` shows how its agents fare.
-5. **Leagues and promotions:** once single runs beat the benchmark's pool, a self-play league from the best agent trains stronger ones, and promoting them makes the pool harder ([the benchmark](doc/benchmark.md)), so there is always a stronger player to beat.
+5. **Leagues and promotions:** once single runs beat the benchmark's mix, a self-play league from the best agent trains stronger ones, and promoting them makes the mix harder ([the benchmark](doc/benchmark.md)), so there is always a stronger player to beat.
 
 ### Start a research agent
 Steps 4 and 5 are what a research agent does on its own, without stopping: a coding agent (Claude Code, for one) that forms hypotheses, writes plug-ins (a representation, a network, a shaper), queues runs and leagues, measures their agents and keeps what plays better. Its program, tools and limits are in [the research guide](doc/research-guide.md). To start one on a game (here Connect Four):
@@ -63,7 +63,7 @@ Steps 4 and 5 are what a research agent does on its own, without stopping: a cod
    /loop You are the research agent for connect_four: read doc/research-guide.md and follow it.
    ```
    A session alone stops at the end of its turn and waits for someone to type; `/loop` with no interval has the agent schedule its own next turn, timed to its jobs, so it carries on for days. It reads the guide, runs a baseline, and goes on from there. Started again later the same way (`claude --continue`, then the same `/loop` line), it picks up from its scratchboard, `research/connect_four/notes.md`, which it commits on `research` as it goes.
-4. **Follow it:** `make study-report ARGS="--game connect_four"` writes its progress to `training/research/connect_four/report/` (every job with its hypothesis and its agents' scores, the best so far, the promotions, and a plot); `make queue ARGS="--game connect_four list"` shows what runs and waits; its commits on `research` are its plug-ins, job configs and notes; `tmux attach -t research-agent` shows it at work.
+4. **Follow it:** `make study-report ARGS="--game connect_four"` writes its progress to `training/research/connect_four/report/` (every job with its hypothesis and its agents' ratings and scores, the best so far, the promotions, and a plot of the ratings over time); `make queue ARGS="--game connect_four list"` shows what runs and waits; its commits on `research` are its plug-ins, job configs and notes; `tmux attach -t research-agent` shows it at work.
 5. **Stop it:** end its session (`tmux kill-session -t research-agent`), stop each job still running cleanly (`make queue ARGS="--game connect_four cancel <job>"`: it ends done, with what it produced), and once none runs, the runner (`tmux kill-session -t runner`).
 
 ### Documentation
@@ -77,7 +77,7 @@ Steps 4 and 5 are what a research agent does on its own, without stopping: a cod
 | [Runs](doc/runs.md) | the run config's keys, and how a run trains and ends |
 | [Research guide](doc/research-guide.md) | for the research loop: the goal, what is fixed and what can be tried, how to read results |
 | [The queue](doc/queue.md) | a study's board of jobs and the runners |
-| [The benchmark](doc/benchmark.md) | a game's fixed ruler: measuring agents on its anchors and challengers, the showdown for its slots |
+| [The benchmark](doc/benchmark.md) | a game's growing ruler: agents measured against its members' Nash mix, promoted when they beat it, and every agent rated |
 | [Training manual](doc/training-manual.md) | operating a league: setting it up, running it on the training machine, checking it, taking its result |
 | [Imitation learning](doc/imitation-learning.md) | how a network copies a teacher, DAgger's rounds |
 | [Auxiliary heads](doc/auxiliary-heads.md) | networks that also learn what their side can't see |

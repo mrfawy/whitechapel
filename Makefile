@@ -136,10 +136,10 @@ queue: ## A study's board: ARGS="--game <game> add <config>... | next <job> | ca
 runner: tensorboard ## Take a study's jobs as they come (ARGS="--game <game> [--parallel n] [--wait minutes]"): each recorded done or failed
 	$(RUN) thoth.research.runner_command $(ARGS)
 
-benchmark: ## A game's benchmark: ARGS="--game <game> <agent>... [--side s]", or propose|promote <agent>...
+benchmark: ## A game's benchmark: ARGS="--game <game> <agent>... [--side s]", propose|promote <agent>..., or ratings
 	$(RUN) thoth.train.benchmark $(ARGS)
 
-study-report: ## A study's progress (training/research/<game>/report/): its jobs' agents on the benchmark, its promotions (ARGS="--game <game>")
+study-report: ## A study's progress (training/research/<game>/report/): its jobs' agents' ratings and scores, its promotions (ARGS="--game <game>")
 	@$(UV) study-report $(ARGS)
 
 # Docker (Dockerfile): the game server, and training with CUDA (TORCH=gpu) or CPU torch

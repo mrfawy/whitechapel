@@ -1,27 +1,21 @@
-"""Benchmark scores fixed in their cache, for tests of what is decided from
-scores (the benchmark's showdown, a study's keep rule) without playing them."""
+"""Benchmark scores fixed in its store, for tests of what is decided from
+scores (who joins the benchmark's members, a study's report) without playing them."""
 
+from thoth.core.seats import populationOf
 from thoth.core.side import Side
 from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler
-from thoth.train.benchmark.benchmark_score import BenchmarkScore
+from thoth.train.benchmark.contestant import Contestant, specName
 from thoth.train.win_record import WinRecord
 
 GAMES = 400  # each member's, in a fixed score: enough to tell 10 points apart
 
 
 def fixedScore(ruler: BenchmarkRuler, agent: str, side: Side, rate: float) -> str:
-    """`agent`'s score as `side` on the ruler's active pool fixed in its
-    cache: `rate` against every member; the agent."""
-    game, pool = ruler.game, ruler.pool
-    members = {member.label: WinRecord(rate * GAMES, GAMES) for member in pool.members(game, side)}
-    anchors = tuple(member.label for member in ruler.benchmark.anchorsOf(game, side))
-    score = BenchmarkScore(
-        agent=agent,
-        side=side.value,
-        pool=pool.fingerprint(game, side),
-        logRecord=pool.logRecord,
-        members=members,
-        anchors=anchors,
-    )
-    score.save(ruler.scoreFile(agent, side))
+    """`agent`'s measurement as `side` against the latest version's mix fixed
+    in the store: `rate` against every member of weight; the agent."""
+    mix = ruler.mix
+    rival = mix.rivalPopulation(side).value
+    player = Contestant(populationOf(ruler.game, side).value, specName(agent))
+    matches = [(Contestant(rival, opponent.spec), WinRecord(rate * GAMES, GAMES)) for opponent in mix.opponents(side)]
+    ruler.store.addMeasurement(side.value, player, mix.version, matches)
     return agent

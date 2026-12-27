@@ -1,58 +1,32 @@
-"""The benchmark (train/benchmark/): its config per game, its log of
-promotions and the active pool they make, an agent measured against its
-side's active pool as a run's evaluation plays, both means, each score cached
-beside its agent under the pool's fingerprint."""
+"""The benchmark (train/benchmark/): its config per game, its store (its
+versions, every game it plays, its measurements), each version's Nash mix
+of its members, and an agent measured against its rival's mix as a run's
+evaluation plays, once per version."""
 
-from datetime import datetime
 from pathlib import Path
 
 import pytest
 
+from packages.train.tests.benchmark.toy_benchmark import TOY, RecordedMatches, anchorsPlayed, toyRuler
 from packages.train.tests.league.helpers import saveCheckpoint
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.networks import NetworkSpec
 from thoth.agents.paths import portable
 from thoth.train import paths
-from thoth.train.benchmark.active_pool import ActivePool
+from thoth.train.benchmark.active_mix import ActiveMix
 from thoth.train.benchmark.benchmark import Benchmark
-from thoth.train.benchmark.benchmark_log import BenchmarkLog
-from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler, keptScores
-from thoth.train.benchmark.challenger import Challenger
-from thoth.train.benchmark.promotion import Promotion
-from thoth.train.matches import matches
-from thoth.train.weighted_opponent import WeightedOpponent
+from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler
+from thoth.train.benchmark.benchmark_store import BenchmarkStore
+from thoth.train.benchmark.contestant import Contestant
+from thoth.train.benchmark.entrant import Entrant
+from thoth.train.estimate import Estimate
+from thoth.train.win_record import WinRecord
 from toychase.tictactoe_side import TicTacToeSide
 from toychase.toy import GAME, TICTACTOE
 from toychase.toy_side import ToySide
 
-RUNNER_ANCHORS = (WeightedOpponent("greedy"), WeightedOpponent("random"))  # chasers a runner is measured against
-CHASER_ANCHORS = (WeightedOpponent("random", 3.0), WeightedOpponent("greedy"))  # runners a chaser is measured against
-
-
-@pytest.fixture(autouse=True)
-def benchmarksInTmp(tmp_path, monkeypatch):
-    monkeypatch.setattr(paths, "STUDY_SETTINGS", tmp_path / "settings")
-    monkeypatch.setattr(paths, "BENCHMARK_RECORDS", tmp_path / "records")
-
-
-def toyBenchmark(episode: str | None = None) -> Benchmark:
-    anchors = {"runner": RUNNER_ANCHORS, "chaser": CHASER_ANCHORS}
-    return Benchmark("toy", anchors, challengers=2, games=4, seed=3, episode=episode)
-
-
-def ruler(played=matches.playJobs) -> BenchmarkRuler:
-    return BenchmarkRuler(GAME, ActivePool.of(toyBenchmark()), 1, played)
-
-
-class RecordedMatches:
-    """The real matches, each job recorded."""
-
-    def __init__(self):
-        self.jobs = []
-
-    def __call__(self, game, jobs, workers):
-        self.jobs += jobs
-        yield from matches.playJobs(game, jobs, 1)
+RUNNER, CHASER = ToySide.runner, ToySide.chaser
+TRACKER = Contestant("chaser", "tracker")
 
 
 def writeConfig(game: str, text: str) -> Path:
@@ -62,24 +36,11 @@ def writeConfig(game: str, text: str) -> Path:
     return path
 
 
-def promotion(challengers: dict[str, list[str]], source: str | None = None) -> Promotion:
-    """A log record whose challengers are `challengers`, each a runner's or a chaser's agent by pool."""
-    sides = {"runner": "chaser", "chaser": "runner"}  # a pool's challengers are the other side's
-    chosen = {
-        pool: tuple(Challenger(agent, sides[pool], 0.5, 0.01) for agent in agents)
-        for pool, agents in challengers.items()
-    }
-    return Promotion(datetime(2026, 1, 1), source, chosen, dict.fromkeys(challengers, ()))
-
-
-def test_a_benchmark_config_holds_each_populations_anchors_its_slots_games_seeds_and_episode():
-    writeConfig(
-        "toy",
-        'challengers = 2\ngames = 4\nseed = 3\nepisode = "short"\n'
-        '[anchors]\nrunner = ["greedy", "random"]\nchaser = ["random:3", "greedy"]\n',
-    )
-    assert Benchmark.load(GAME) == toyBenchmark(episode="short")
-    assert Benchmark.load(GAME).episodeOf(GAME) == "short" and toyBenchmark().episodeOf(GAME) == "full"
+def test_a_benchmark_config_holds_each_populations_anchors_its_games_seed_and_episode():
+    anchors = '[anchors]\nrunner = ["greedy", "random"]\nchaser = ["random", "greedy"]\n'
+    writeConfig("toy", 'games = 4\nseed = 3\nepisode = "short"\n' + anchors)
+    assert Benchmark.load(GAME) == Benchmark("toy", TOY.anchors, games=4, seed=3, episode="short")
+    assert Benchmark.load(GAME).episodeOf(GAME) == "short" and TOY.episodeOf(GAME) == "full"
 
 
 def test_a_benchmark_config_with_a_mistake_is_refused():
@@ -87,106 +48,140 @@ def test_a_benchmark_config_with_a_mistake_is_refused():
     with pytest.raises(ValueError, match="no such key: anchors-budget"):
         Benchmark.load(GAME)
     writeConfig("toy", '[anchors]\nrunner = ["greedy"]\n')
-    with pytest.raises(ValueError, match="chaser's pool has anchors"):
+    with pytest.raises(ValueError, match="chaser's population has anchors"):
         Benchmark.load(GAME)
     writeConfig("toy", 'episode = "night"\n[anchors]\nrunner = ["greedy"]\nchaser = ["random"]\n')
     with pytest.raises(ValueError, match="toy has no episode 'night'"):
         Benchmark.load(GAME)
 
 
-def test_with_an_empty_log_the_active_pool_is_the_anchors_alone():
-    pool = ActivePool.of(toyBenchmark())
-    assert pool.logRecord == 0 and pool.members(GAME, ToySide.runner) == RUNNER_ANCHORS
+def test_a_new_store_holds_version_0_its_anchors_and_no_mix_yet(store):
+    (version,) = store.versions()
+    assert version.number == 0 and version.agentsOf("runner") == ("greedy", "random") and not version.solved
+    assert store.members() == {"runner": ("greedy", "random"), "chaser": ("random", "greedy")}
+    assert BenchmarkStore.path("toy") == paths.BENCHMARK_RECORDS / "toy" / "benchmark.sqlite"
 
 
-def test_the_active_pool_is_the_anchors_and_the_latest_records_challengers():
-    log = BenchmarkLog("toy")
-    assert log.append(promotion({"runner": ["a.pt"], "chaser": []}, source="league-1")) == 1
-    assert log.append(promotion({"runner": ["b.pt", "c.pt"], "chaser": ["d.pt"]})) == 2
-    pool = ActivePool.of(toyBenchmark())
-    assert pool.logRecord == 2
-    assert [member.spec for member in pool.members(GAME, ToySide.runner)] == ["greedy", "random", "b.pt", "c.pt"]
-    assert pool.members(GAME, ToySide.chaser) == (*CHASER_ANCHORS, WeightedOpponent("d.pt"))
-    assert log.promotions()[0].source == "league-1" and log.path == paths.BENCHMARK_RECORDS / "toy" / "log.jsonl"
+def test_the_store_keeps_every_match_and_the_table_reads_a_pair_from_either_side(store):
+    a, b = Contestant("runner", "greedy"), Contestant("chaser", "random")
+    store.addMatches(a, [(b, WinRecord(3, 4))])
+    store.addMatches(b, [(a, WinRecord(1, 4))])
+    store.close()
+    with BenchmarkStore(TOY) as reopened:
+        table = reopened.table()
+        assert table.record(a, b) == WinRecord(6, 8) and table.record(b, a) == WinRecord(2, 8)
+        assert table.contestants() == [a, b] and len(reopened.versions()) == 1
 
 
-def test_an_agent_plays_its_sides_pool_each_member_its_share_of_the_games_by_weight():
+def test_a_new_benchmark_plays_each_pair_of_its_anchors_one_match_then_solves_its_mix_once(store):
     played = RecordedMatches()
-    score = ruler(played).score("greedy", ToySide.chaser)
-    assert list(score.members) == ["random", "greedy"]  # by label, in the pool's order
-    assert [record.games for record in score.members.values()] == [6, 2]  # 8 games, 3 to 1
-    assert 0 <= score.estimate().value <= 1 and score.estimate().margin > 0
-    assert {job.secondSpec for job in played.jobs} == {"greedy"} and score.agent == "greedy"
+    ruler = BenchmarkRuler(GAME, store, 1, played)
+    ruler.completeVersion()
+    table = store.table()
+    for runner in ("greedy", "random"):
+        for chaser in ("random", "greedy"):
+            assert table.record(Contestant("runner", runner), Contestant("chaser", chaser)).games == 4
+    before = len(played.jobs)
+    assert before > 0 and ruler.mix.solved and store.latest().solved
+    ruler.completeVersion()
+    assert len(played.jobs) == before  # solved already: nothing played again
 
 
-def test_a_symmetric_games_agent_plays_its_one_pool_from_both_seats():
-    benchmark = Benchmark("tictactoe", {"cross": (WeightedOpponent("random"),)}, games=6)
+def test_each_populations_mix_is_the_nash_equilibrium_of_the_members_table(store):
+    mix = toyRuler(store).mix
+    assert mix.weights(RUNNER) == {"greedy": 1.0, "random": 0.0}
+    assert mix.weights(CHASER) == {"random": 0.0, "greedy": 1.0}
+    assert mix.bar(RUNNER) == pytest.approx(0.5) and mix.bar(CHASER) == pytest.approx(0.5)
+
+
+def test_a_versions_mix_stays_fixed_as_games_are_added(store):
+    ruler = toyRuler(store)
+    store.addMatches(Contestant("runner", "random"), [(Contestant("chaser", "greedy"), WinRecord(400, 400))])
+    assert ruler.mix.weights(CHASER) == {"random": 0.0, "greedy": 1.0}
+
+
+def test_an_unsolved_mix_measures_nothing(store):
+    with pytest.raises(ValueError, match="version 0's mix is not solved yet"):
+        ActiveMix.of(GAME, store).weights(RUNNER)
+
+
+def test_an_agent_plays_its_rivals_members_of_weight_and_its_games_join_the_table(store):
     played = RecordedMatches()
-    score = BenchmarkRuler(TICTACTOE, ActivePool.of(benchmark), 1, played).score("random", TicTacToeSide.nought)
+    score = toyRuler(store, played).score("random", RUNNER)
+    assert score.members.keys() == {"greedy"} and score.weights == {"greedy": 1.0}  # the chasers' mix: greedy
+    assert score.members["greedy"].games == 4 and score.bar == pytest.approx(0.5) and score.version == 0
+    assert {(job.firstSpec, job.secondSpec) for job in played.jobs} == {("random", "greedy")}
+    assert store.table().record(Contestant("runner", "random"), Contestant("chaser", "greedy")).games == 4 + 4
+
+
+def test_a_symmetric_games_agent_plays_its_own_populations_mix_from_both_seats(tmp_path):
+    network = str(tmp_path / "player.pt")
+    Checkpoint.new(TICTACTOE, TicTacToeSide.cross, NetworkSpec.of("mlp", hidden=8), {}).save(Path(network))
+    benchmark = Benchmark("tictactoe", {"cross": ("random", portable(network))}, games=6)
+    with BenchmarkStore(benchmark) as store:
+        member = Contestant("cross", portable(network))
+        store.addMatches(Contestant("cross", "random"), [(member, WinRecord(5, 6))])
+        ruler = BenchmarkRuler(TICTACTOE, store, 1)
+        ruler.completeVersion()
+        assert ruler.mix.weights(TicTacToeSide.cross) == {"random": 1.0, portable(network): 0.0}
+        assert ruler.mix.bar(TicTacToeSide.nought) == pytest.approx(0.5)
+        played = RecordedMatches()
+        score = BenchmarkRuler(TICTACTOE, store, 1, played).score(network, TicTacToeSide.nought)
     assert score.members["random"].games == 6
-    assert {(job.firstSpec, job.secondSpec) for job in played.jobs} == {("random", "random")}
-    assert sorted(job.games for job in played.jobs) == [3, 3]  # half its games from each seat
+    assert {(job.firstSpec, job.secondSpec) for job in played.jobs} == {(network, "random"), ("random", network)}
 
 
-def test_a_score_reports_its_mean_over_the_whole_pool_and_over_the_anchors_alone():
-    BenchmarkLog("toy").append(promotion({"runner": ["random"], "chaser": []}))  # a bot as a challenger
-    with pytest.raises(ValueError, match="runner's pool has a label twice"):
-        ruler().score("greedy", ToySide.runner)
-    BenchmarkLog("toy").append(promotion({"runner": ["tracker"], "chaser": []}))
-    score = ruler().score("greedy", ToySide.runner)
-    assert list(score.members) == ["greedy", "random", "tracker"] and score.anchors == ("greedy", "random")
-    anchors = score.members["greedy"] + score.members["random"]
-    assert score.anchorsEstimate() == anchors.estimate()
-    assert score.estimate() == (anchors + score.members["tracker"]).estimate()
-    assert score.logRecord == 2 and "; pool of log record 2)" in score.line()
-    assert score.line().startswith(f"pool {score.estimate().value:.1%} ±") and ", anchors " in score.line()
-
-
-def test_a_score_is_measured_once_per_pool_and_kept_beside_its_agent(tmp_path):
-    agent = saveCheckpoint(tmp_path / "run" / "last.pt", ToySide.runner)
+def test_an_agent_is_measured_once_per_version_and_kept_in_the_store(store, tmp_path):
+    agent = str(saveCheckpoint(tmp_path / "run" / "last.pt", RUNNER))
     played = RecordedMatches()
-    first = ruler(played).score(str(agent), ToySide.runner)
+    ruler = toyRuler(store, played)
+    first = ruler.score(agent, RUNNER)
     measuredJobs = len(played.jobs)
-    assert ruler(played).score(str(agent), ToySide.runner) == first and len(played.jobs) == measuredJobs
-    fingerprint = ruler().pool.fingerprint(GAME, ToySide.runner)
-    assert (tmp_path / "run" / f"last.benchmark-toy-{fingerprint}.json").exists() and first.agent == portable(agent)
-    ruler().score("random", ToySide.runner)
-    assert (paths.BENCHMARK_RECORDS / "toy" / f"runner-random.benchmark-toy-{fingerprint}.json").exists()
+    assert ruler.score(agent, RUNNER) == first and len(played.jobs) == measuredJobs
+    assert first.agent == portable(agent) and store.lastMeasured(portable(agent)) == 0
 
 
-def test_a_promotion_that_changes_the_pool_misses_the_cache_and_the_score_is_measured_again(tmp_path):
-    agent = str(saveCheckpoint(tmp_path / "run" / "last.pt", ToySide.runner))
-    played = RecordedMatches()
-    before = ruler(played).score(agent, ToySide.runner)
-    measuredJobs = len(played.jobs)
-    BenchmarkLog("toy").append(promotion({"runner": [], "chaser": ["league/deploy/runner.pt"]}))  # the chasers' pool
-    assert ruler().cached(agent, ToySide.runner) == before  # the runners' pool is the same: kept
-    BenchmarkLog("toy").append(promotion({"runner": ["tracker"], "chaser": ["league/deploy/runner.pt"]}))
-    assert ruler().cached(agent, ToySide.runner) is None
-    after = ruler(played).score(agent, ToySide.runner)
-    assert len(played.jobs) > measuredJobs and list(after.members) == ["greedy", "random", "tracker"]
-    assert after.anchorsEstimate().value == pytest.approx(before.estimate().value)  # the same games against them
+def test_a_promotion_makes_a_version_whose_members_play_every_rival_member(store):
+    ruler = toyRuler(store)
+    assert store.promote("a-league", {"runner": (), "chaser": (Entrant("tracker", Estimate(0.9, 0.001)),)}) == 1
+    ruler.completeVersion()
+    version = store.latest()
+    assert version.number == 1 and version.source == "a-league" and version.solved
+    assert version.added["chaser"] == (Entrant("tracker", Estimate(0.9, 0.001)),)
+    assert store.members()["chaser"] == ("random", "greedy", "tracker") and ruler.mix.version == 1
+    assert [store.table().record(TRACKER, Contestant("runner", r)).games for r in ("greedy", "random")] == [4, 4]
 
 
-def test_an_agents_kept_scores_are_one_per_pool_it_was_measured_on_by_log_record(tmp_path):
-    agent = str(saveCheckpoint(tmp_path / "run" / "last.pt", ToySide.runner))
-    assert keptScores("toy", agent, ToySide.runner) == []
-    before = ruler().score(agent, ToySide.runner)
-    BenchmarkLog("toy").append(promotion({"runner": ["tracker"], "chaser": []}))
-    after = ruler().score(agent, ToySide.runner)
-    assert keptScores("toy", agent, ToySide.runner) == [before, after]
-    assert [score.logRecord for score in (before, after)] == [0, 1]
+def test_a_new_version_measures_an_agent_again(store, tmp_path):
+    agent = str(saveCheckpoint(tmp_path / "run" / "last.pt", RUNNER))
+    ruler = toyRuler(store)
+    ruler.score(agent, RUNNER)
+    store.promote(None, {"chaser": (Entrant("tracker"),)})
+    for runner in ("greedy", "random"):  # no runner escapes the tracker: the chasers' mix is the tracker alone
+        store.addMatches(Contestant("runner", runner), [(TRACKER, WinRecord(0, 4))])
+    ruler.completeVersion()
+    assert ruler.mix.weights(CHASER) == {"random": 0.0, "greedy": 0.0, "tracker": 1.0}
+    assert ruler.cached(agent, RUNNER) is None
+    score = ruler.score(agent, RUNNER)
+    assert score.members.keys() == {"tracker"} and score.version == 1 and store.lastMeasured(portable(agent)) == 1
 
 
-def test_an_agent_is_measured_as_the_side_it_plays(tmp_path):
-    agent = saveCheckpoint(tmp_path / "chaser.pt", ToySide.chaser)
+def test_an_agent_is_measured_as_the_side_it_plays(store, tmp_path):
+    agent = saveCheckpoint(tmp_path / "chaser.pt", CHASER)
     with pytest.raises(ValueError, match="plays chaser, not runner"):
-        ruler().score(str(agent), ToySide.runner)
+        toyRuler(store).score(str(agent), RUNNER)
 
 
-def test_a_score_lists_the_members_its_agent_trained_against(tmp_path):
+def test_a_score_lists_the_members_its_agent_trained_against(store, tmp_path):
     agent = tmp_path / "run" / "last.pt"
-    meta = {"config": {"trainingOpponents": [{"spec": "random", "weight": 1.0}, {"spec": "tracker", "weight": 1.0}]}}
-    Checkpoint.new(GAME, ToySide.runner, NetworkSpec.of("mlp", hidden=8), meta).save(agent)
-    score = ruler().score(str(agent), ToySide.runner)
-    assert score.trainedAgainst == ("random",) and "trained against random" in score.line()
+    meta = {"config": {"trainingOpponents": [{"spec": "greedy", "weight": 1.0}, {"spec": "tracker", "weight": 1.0}]}}
+    Checkpoint.new(GAME, RUNNER, NetworkSpec.of("mlp", hidden=8), meta).save(agent)
+    score = toyRuler(store).score(str(agent), RUNNER)
+    assert score.trainedAgainst == ("greedy",) and "trained against greedy" in score.line()
+
+
+def test_the_mix_needs_every_pair_of_rival_members_in_the_table(store):
+    mix = ActiveMix.of(GAME, store)
+    assert (Contestant("runner", "greedy"), Contestant("chaser", "random")) in mix.missingPairs()
+    anchorsPlayed(store)
+    assert ActiveMix.of(GAME, store).missingPairs() == []

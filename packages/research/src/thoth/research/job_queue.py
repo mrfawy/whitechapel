@@ -108,7 +108,7 @@ class JobQueue:
 
     def clear(self) -> int:
         """Every job off the board, at once; how many. Their folders stay (an
-        agent of one may be in a benchmark's pool). Refused while a job runs:
+        agent of one may be a benchmark's member). Refused while a job runs:
         its runner would record a job that is gone."""
         with Session(self.engine) as session, session.begin():
             running = session.scalars(select(Job.label).where(Job.state == JobState.running)).all()

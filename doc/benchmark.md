@@ -1,6 +1,6 @@
 # Benchmark
 
-The ruler that decides whether a change made progress. It is not a new procedure: it is the framework's one evaluation, played against the Nash mix of every agent that has been the best so far. How to use it to decide what to train next is in [the research guide](research-guide.md).
+The ruler that decides whether a change made progress. It is not a new procedure: it is the framework's one evaluation, played against the Nash mix of every agent that has been the best so far. Every game it plays is kept in one table, read two ways: **the verdict**, an agent's score against the mix, which says whether an idea beats everything seen so far; and **the progression**, every agent's rating, which shows how strong each one is and how the study has gone. How to use it to decide what to train next is in [the research guide](research-guide.md).
 
 ## One evaluation, three uses
 
@@ -32,7 +32,7 @@ Three files per game:
 | File | Written by | Holds | Changes |
 |---|---|---|---|
 | **its config**, `research/<game>/benchmark.toml` | a person, once | each population's **anchors**, its first members, under `[anchors]` by side (`police = [...]`: bots by name or checkpoints; one population for a symmetric game), `games` (the games of one match), `seed` (the first seed of its games; left out: 0), `episode` (left out: the game's whole game) | never |
-| **its table**, `training/benchmarks/<game>/table.json` | the benchmark itself | every pair of members' result, one match each: its wins (a draw counting half) and games | a row added for each member that joins |
+| **its table**, `training/benchmarks/<game>/table.json` | the benchmark itself | every game it has played, by pair of agents (an agent measured or a member, against a member): the pair's wins (a draw counting half) and games | every game added to its pair |
 | **its log**, `training/benchmarks/<game>/log.jsonl` | the benchmark itself | one record per promotion, appended: when, what its candidates came from, the agents it added with their scores, and each population's new mix (every member's weight) | appended only |
 
 A member is known by its name, a bot's or a checkpoint's path from the root; a bot and a checkpoint never change under their name. Its code is `thoth.train.benchmark`; it knows no study: whoever uses it passes the agents it measures.
@@ -44,7 +44,7 @@ The members an agent of a side plays are its **rival population's**: the other s
 - **A two-sided game** (Jack and the police) has a member list per population, and its table is one population's members against the other's: an entry is the row member's win rate. Its Nash mixes are the table's equilibrium (`train/nash.py`, a linear program): one mix of rows and one of columns, and **its value**, the rows' win rate when both play their mix.
 - **A symmetric game** (Connect Four) has one member list, and its table is the members against each other, each pair played from both seats; its entry for one member is one minus its rival's, and its diagonal one half. Its mix is the equilibrium of that table, and its value is one half.
 
-A match is `games` games, on the benchmark's seed, from both seats in a symmetric game. When a member joins, it plays one match against each member of its rival population, and the table keeps the result: no pair is ever played again. The mixes are solved from the table after every promotion and kept in the log's record; the active mix of a population is its latest record's (no record yet: its anchors' table, solved).
+A match is `games` games, on the benchmark's seed, from both seats in a symmetric game. When a member joins, it plays one match against each member of its rival population, so the members' part of the table is complete. The mixes are solved from that part after every promotion and kept in the log's record; the active mix of a population is its latest record's (no record yet: its anchors' table, solved). Every other game the benchmark plays, a measurement's, is added to the table too: it is what the ratings are fitted from.
 
 ## Measuring
 
@@ -71,9 +71,17 @@ There is no rule for when: a study promotes its best agents as it finds them, an
 
 **The cost.** A promotion plays each new member one match against each member of its rival population; a measurement is one match against the mix, however many members there are.
 
-## Following it
+## Ratings: the progression
 
-The log has each population's mix after each promotion: drawn as every member's weight, record after record, it shows the population's progress at a glance (the study report's plot). A new best takes the weight from those it beats, and an old member that regains weight shows what was forgotten.
+The verdict says whether an agent beats everything kept so far; it doesn't say how strong each agent is, or how the study got where it is. That is the ratings' job: every agent the table has a game of, measured or a member, gets a rating, fitted from all of the table's games at once (Bradley-Terry, by maximum likelihood: the model Elo approximates, on Elo's scale, 400 points for odds of ten to one), with its noise. The game's first anchor (of its first population, in a two-sided game) is pinned at 0, so the scale stays where it is as the table grows; a rating may move a little when new games come in, as the fit sees more.
+
+A rating is no verdict. It weighs every game alike, so an agent can rate high by beating many weak members by a lot while losing to the one that matters, and most of a rating's games are against members everyone beats; the mix spends its games on the members that decide. The ratings describe; the mix decides.
+
+```
+uv run benchmark --game <game> ratings    # every agent's rating, with its noise, best first; plays nothing
+```
+
+**The study report draws them**: each agent's rating against when it was first measured, the promoted agents marked. Each idea tried is a point: the best rise with each promotion, and the dead ends show below them. A two-sided game has one scale, its sides' ratings fitted together from their games against each other, and one plot per side.
 
 ## The first benchmarks
 

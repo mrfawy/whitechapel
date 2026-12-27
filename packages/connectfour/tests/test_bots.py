@@ -31,6 +31,18 @@ def test_greedy_blocks_the_other_seats_win():
     assert {POLICIES.make(YELLOW, "greedy").act(env, random.Random(seed)) for seed in range(10)} == {3}
 
 
+def test_greedy_as_yellow_takes_its_win():
+    env = played([0, 4, 0, 5, 1, 6, 1])  # yellow's 4, 5, 6 at the bottom: 3 wins; red has no threat
+    assert env.winningColumns(YELLOW) == [3]
+    assert {POLICIES.make(YELLOW, "greedy").act(env, random.Random(seed)) for seed in range(10)} == {3}
+
+
+def test_greedy_as_red_blocks_yellows_win():
+    env = played([0, 4, 0, 5, 1, 6])  # yellow threatens 3; red, to move, has no win of its own
+    assert env.winningColumns(RED) == [] and env.winningColumns(YELLOW) == [3]
+    assert {POLICIES.make(RED, "greedy").act(env, random.Random(seed)) for seed in range(10)} == {3}
+
+
 def test_greedy_beats_random_from_either_seat():
     env = GAME.env("game", frozenset())
     for greedy in (RED, YELLOW):

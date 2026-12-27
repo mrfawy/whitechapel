@@ -29,6 +29,8 @@ BOARD = "board"  # the observation's part: PettingZoo's two planes
 SEATS = (ConnectFourSide.red, ConnectFourSide.yellow)  # in PettingZoo's order of agents
 PETTINGZOO_BOARD = "observation"  # the part of PettingZoo's observation that holds the board
 PETTINGZOO_MASK = "action_mask"  # and the part that holds the legal columns
+ROWS, COLUMNS = 6, 7  # PettingZoo's board, its rows from the top
+EMPTY = 0  # an empty cell of PettingZoo's board
 
 
 class ConnectFourEnv(TurnBasedEnv[ConnectFourSide]):
@@ -37,7 +39,8 @@ class ConnectFourEnv(TurnBasedEnv[ConnectFourSide]):
     def __init__(self, rewards: OutcomeRewards | None = None):
         super().__init__(SEATS, rewards or OutcomeRewards())
         self.pettingZoo = raw_env()
-        self.scratch = raw_env()  # where a move is tried (winningColumns)
+        self.scratch = raw_env()  # where PettingZoo checks a tried move (winningColumns)
+        self.scratch.reset()
         self.agentOf = dict(zip(SEATS, self.pettingZoo.possible_agents, strict=True))
 
     # ---------- the rules: PettingZoo's ----------
@@ -78,13 +81,17 @@ class ConnectFourEnv(TurnBasedEnv[ConnectFourSide]):
 
     def winningColumns(self, seat: ConnectFourSide) -> list[int]:
         """The legal columns where `seat`'s piece would make four in a row now,
-        by PettingZoo's own rules: the move tried on a scratch game of this board."""
+        by PettingZoo's own rules: the piece dropped on a copy of this board, and
+        PettingZoo's check of four in a row asked for `seat`."""
         return [column for column in self.legalActions() if self._wins(seat, column)]
 
     def _wins(self, seat: ConnectFourSide, column: int) -> bool:
-        scratch = self.scratch
-        scratch.reset()
-        scratch.board = self.cells()
-        scratch.agent_selection = self.agentOf[seat]
-        scratch.step(column)
-        return scratch.rewards[self.agentOf[seat]] > 0
+        # Not by stepping a scratch game and reading its rewards: after its reset,
+        # PettingZoo's next agent is always yellow, so a yellow win would be paid
+        # +1 and -1 at once and never show.
+        board = self.cells()
+        lowest = max(row for row in range(ROWS) if board[row * COLUMNS + column] == EMPTY)
+        board[lowest * COLUMNS + column] = SEATS.index(seat) + 1  # PettingZoo's piece of the seat
+        self.scratch.board = board
+        self.scratch.agent_selection = self.agentOf[seat]
+        return bool(self.scratch.check_for_winner())

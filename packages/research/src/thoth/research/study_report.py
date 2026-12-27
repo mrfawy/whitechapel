@@ -3,20 +3,23 @@ from datetime import datetime
 from pathlib import Path, PurePath
 
 from thoth.agents.paths import portable
-from thoth.core.seats import populations
+from thoth.core.seats import populationOf, populations
 from thoth.core.side import Side
 from thoth.research.job_types import JOB_TYPES
 from thoth.research.measured_agent import MeasuredAgent
 from thoth.research.models import Job, JobState
 from thoth.research.study import Study
-from thoth.research.study_plots import progressFigure
+from thoth.research.study_plots import Point, progressFigure
 from thoth.telemetry.text_table import aligned
-from thoth.train.benchmark.active_pool import ActivePool
+from thoth.train.benchmark.active_mix import ActiveMix
 from thoth.train.benchmark.benchmark import Benchmark
-from thoth.train.benchmark.benchmark_log import BenchmarkLog
-from thoth.train.benchmark.benchmark_ruler import keptScores
-from thoth.train.benchmark.benchmark_score import BenchmarkScore, percent
-from thoth.train.benchmark.promotion import Promotion
+from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler
+from thoth.train.benchmark.benchmark_score import percent
+from thoth.train.benchmark.benchmark_store import BenchmarkStore
+from thoth.train.benchmark.benchmark_version import BenchmarkVersion
+from thoth.train.benchmark.contestant import Contestant, specName
+from thoth.train.benchmark.ratings import Ratings
+from thoth.train.estimate import Estimate
 
 REPORT = "report"  # in a study's folder: its report
 SUMMARY = "summary.txt"
@@ -27,39 +30,33 @@ NOT_MEASURED = "not measured"
 class StudyReport:
     """A study's progress as the queue and the benchmark keep it, for the
     person who watches it: every done job's agents in the order their jobs
-    ended, each with its score on the anchors (which never change, so it
-    compares across the whole study) and on the active pool if it was
-    measured there, the best agent of each population on each, the jobs that
-    failed, run or wait, and the benchmark's promotions; and a plot of each
-    population's scores over time. It reads; it measures nothing: an agent
-    never benchmarked shows as not measured."""
+    ended, each with its rating (from all its games in the benchmark's table:
+    how strong it is, comparable across the whole study) and its score
+    against the latest version's mix if it was measured against it (whether
+    it beats everything kept so far), each population's best by each, the
+    jobs that failed, run or wait, and the benchmark's versions; and a plot
+    per population of the ratings by version. It reads; it measures nothing:
+    an agent never benchmarked shows as not measured."""
 
     study: Study
-    pool: ActivePool
+    mix: ActiveMix
+    ratings: Ratings
     agents: tuple[MeasuredAgent, ...]
-    promotions: tuple[Promotion, ...]
+    versions: tuple[BenchmarkVersion, ...]
 
     @classmethod
     def of(cls, study: Study) -> "StudyReport":
         """The study's report as its queue and its game's benchmark are now."""
         game = study.setup.game
-        pool = ActivePool.of(Benchmark.load(game))
         done = sorted((job for job in study.queue.jobs() if job.state == JobState.done), key=_endedAt)
-        agents = tuple(
-            cls.measured(study, pool, job, side, agent)
-            for job in done
-            for side, agent in JOB_TYPES[job.kind].agents(study.setup, job)
-        )
-        return cls(study, pool, agents, tuple(BenchmarkLog(game.name).promotions()))
-
-    @staticmethod
-    def measured(study: Study, pool: ActivePool, job: Job, side: Side, agent: str) -> MeasuredAgent:
-        """A job's agent with the scores the benchmark kept of it."""
-        game = study.setup.game
-        scores = keptScores(game.name, agent, side)
-        current = pool.fingerprint(game, side)
-        onPool = next((score for score in scores if score.pool == current), None)
-        return MeasuredAgent(job, side, agent, scores[-1] if scores else None, onPool)
+        with BenchmarkStore(Benchmark.load(game)) as store:
+            ruler, ratings = BenchmarkRuler(game, store), Ratings.of(game, store)
+            agents = tuple(
+                measured(ruler, ratings, job, side, agent)
+                for job in done
+                for side, agent in JOB_TYPES[job.kind].agents(study.setup, job)
+            )
+            return cls(study, ruler.mix, ratings, agents, tuple(store.versions()))
 
     def text(self) -> str:
         """The report in words."""
@@ -67,39 +64,49 @@ class StudyReport:
         return "\n\n".join(section for section in sections if section) + "\n"
 
     def heading(self) -> str:
-        """The study, what it spent, its jobs by state, and the pool now."""
+        """The study, what it spent, its jobs by state, and the mix now."""
         jobs = self.study.queue.jobs()
         states = ", ".join(f"{sum(job.state == state for job in jobs)} {state.value}" for state in JobState)
         game = self.study.setup.game
         lines = [
             f"{game.name}'s study, {datetime.now():%Y-%m-%d %H:%M}: {self.study.queue.spent():,} decisions spent; "
             f"{len(jobs)} jobs: {states}",
-            f"the benchmark's pool now (log record {self.pool.logRecord}):",
         ]
+        if not self.mix.solved:
+            return "\n".join([*lines, f"the benchmark's version {self.mix.version}: its mix not solved yet"])
+        lines.append(f"the benchmark's mix now (version {self.mix.version}):")
         for side in populations(game):
-            members = ", ".join(member.label for member in self.pool.members(game, side))
-            lines.append(f"  {side.value}: {members}")
+            weights = ", ".join(f"{agent} {weight:.2f}" for agent, weight in self.mix.weights(side).items() if weight)
+            lines.append(f"  {side.value}: {weights}")
         return "\n".join(lines)
 
     def table(self) -> str:
-        """Every done job's agents, in the order the jobs ended, with both scores and the job's hypothesis."""
+        """Every done job's agents, in the order the jobs ended, with their rating, score and hypothesis."""
         if not self.agents:
             return "no job done yet"
-        pool = f"pool {self.pool.logRecord}"
-        header = ["ended", "job", "kind", "decisions", "agent (in the study)", "anchors", pool, "it tried"]
-        rows = [header] + [self.row(agent) for agent in self.agents]
+        header = [
+            "ended",
+            "job",
+            "kind",
+            "decisions",
+            "agent (in the study)",
+            "rating",
+            f"on version {self.mix.version}",
+        ]
+        rows = [[*header, "it tried"]] + [self.row(agent) for agent in self.agents]
         return "\n".join(aligned(rows))
 
     def row(self, measured: MeasuredAgent) -> list[str]:
         job = measured.job
+        member = f" (member from version {measured.version})" if measured.member else ""
         return [
             f"{measured.ended:%m-%d %H:%M}",
             job.label,
             job.kind.value,
             f"{job.decisions or 0:,}",
-            f"{measured.side.value} {self.inStudy(measured.agent)}",
-            _scoreText(measured.latest, anchorsOnly=True),
-            _scoreText(measured.current, anchorsOnly=False),
+            f"{measured.side.value} {self.inStudy(measured.agent)}{member}",
+            _ratingText(measured.rating),
+            percent(measured.current.estimate()) if measured.current else NOT_MEASURED,
             job.description or "",
         ]
 
@@ -109,18 +116,18 @@ class StudyReport:
         return str(path.relative_to(folder)) if path.is_relative_to(folder) else agent
 
     def best(self) -> str:
-        """Each population's best agent on the pool now and on the anchors, among those measured."""
+        """Each population's best agent against the mix now and by rating, among those measured."""
         lines = []
         for side in populations(self.study.setup.game):
             agents = [agent for agent in self.agents if agent.side == side]
-            onPool = [agent for agent in agents if agent.current is not None]
-            onAnchors = [agent for agent in agents if agent.latest is not None]
-            if onPool:
-                top = max(onPool, key=_poolValue)
-                lines.append(f"{side.value}'s best on the pool now: {top.agent} ({top.job.label}), {_poolText(top)}")
-            if onAnchors:
-                top = max(onAnchors, key=_anchorsValue)
-                lines.append(f"{side.value}'s best on the anchors: {top.agent} ({top.job.label}), {_anchorsText(top)}")
+            onMix = [agent for agent in agents if agent.current is not None]
+            rated = [agent for agent in agents if agent.rating is not None]
+            if onMix:
+                top = max(onMix, key=_mixValue)
+                lines.append(f"{side.value}'s best against the mix now: {top.agent} ({top.job.label}), {_mixText(top)}")
+            if rated:
+                top = max(rated, key=_ratingValue)
+                lines.append(f"{side.value}'s highest rating: {top.agent} ({top.job.label}), {_ratingText(top.rating)}")
         return "\n".join(lines)
 
     def others(self) -> str:
@@ -132,9 +139,24 @@ class StudyReport:
         return "\n".join(lines)
 
     def promoted(self) -> str:
-        """The benchmark's promotions, oldest first."""
-        lines = [_promotionLine(place, promotion) for place, promotion in enumerate(self.promotions, start=1)]
-        return "\n".join(["promotions:", *lines]) if lines else "no promotion yet: the pool is the anchors alone"
+        """The benchmark's promotions, its versions after the anchors', oldest first."""
+        lines = [_versionLine(version) for version in self.versions[1:]]
+        return "\n".join(["promotions:", *lines]) if lines else "no promotion yet: the members are the anchors"
+
+    def memberPoints(self, population: Side) -> list[Point]:
+        """The population's members, each rated at the version it joined."""
+        joined = [(version.number, agent) for version in self.versions for agent in version.agentsOf(population.value)]
+        rated = [(number, self.ratings.rating(Contestant(population.value, agent))) for number, agent in joined]
+        return [(float(number), rating) for number, rating in rated if rating is not None]
+
+    def otherPoints(self, population: Side) -> list[Point]:
+        """The study's other agents of the population, rated, each spread
+        after the latest version it was measured against, in the order their jobs ended."""
+        byVersion: dict[int, list[Estimate]] = {}
+        points = [agent.point() for agent in self.agents if agent.side == population]
+        for version, rating in filter(None, points):
+            byVersion.setdefault(version, []).append(rating)
+        return [point for number, ratings in byVersion.items() for point in _spread(number, ratings)]
 
     def write(self) -> list[Path]:
         """The report in the study's report/ folder: summary.txt, and each
@@ -146,10 +168,25 @@ class StudyReport:
         written = [summary]
         for side in populations(self.study.setup.game):
             path = folder / f"{side.value}_progress.png"
-            agents = [agent for agent in self.agents if agent.side == side]
-            progressFigure(side, agents, self.promotions, self.pool.logRecord).savefig(path, dpi=120)
+            progressFigure(side, self.memberPoints(side), self.otherPoints(side)).savefig(path, dpi=120)
             written.append(path)
         return written
+
+
+def measured(ruler: BenchmarkRuler, ratings: Ratings, job: Job, side: Side, agent: str) -> MeasuredAgent:
+    """A job's agent with its rating, its score against the latest version's
+    mix and its version, as the benchmark keeps them."""
+    store, population = ruler.store, populationOf(ruler.game, side).value
+    contestant = Contestant(population, specName(agent))
+    current = ruler.cached(agent, side) if store.latest().solved else None
+    joined = [version.number for version in store.versions() if contestant.agent in version.agentsOf(population)]
+    version = joined[0] if joined else store.lastMeasured(contestant.agent)
+    return MeasuredAgent(job, side, agent, ratings.rating(contestant), current, bool(joined), version)
+
+
+def _spread(version: int, ratings: list[Estimate]) -> list[Point]:
+    """The ratings measured against a version, spread evenly between it and the next."""
+    return [(version + (place + 1) / (len(ratings) + 1), rating) for place, rating in enumerate(ratings)]
 
 
 def _jobLine(state: JobState, job: Job) -> str:
@@ -160,32 +197,25 @@ def _endedAt(job: Job) -> datetime:
     return job.finished or job.added
 
 
-def _scoreText(score: BenchmarkScore | None, *, anchorsOnly: bool) -> str:
-    if score is None:
-        return NOT_MEASURED
-    return percent(score.anchorsEstimate() if anchorsOnly else score.estimate())
+def _ratingText(rating: Estimate | None) -> str:
+    return f"{rating.value:.0f} ±{rating.margin:.0f}" if rating is not None else NOT_MEASURED
 
 
-def _poolValue(agent: MeasuredAgent) -> float:
+def _mixValue(agent: MeasuredAgent) -> float:
     return agent.current.estimate().value if agent.current is not None else 0.0
 
 
-def _anchorsValue(agent: MeasuredAgent) -> float:
-    return agent.latest.anchorsEstimate().value if agent.latest is not None else 0.0
+def _mixText(agent: MeasuredAgent) -> str:
+    return percent(agent.current.estimate()) if agent.current is not None else NOT_MEASURED
 
 
-def _poolText(agent: MeasuredAgent) -> str:
-    return _scoreText(agent.current, anchorsOnly=False)
+def _ratingValue(agent: MeasuredAgent) -> float:
+    return agent.rating.value if agent.rating is not None else 0.0
 
 
-def _anchorsText(agent: MeasuredAgent) -> str:
-    return _scoreText(agent.latest, anchorsOnly=True)
-
-
-def _promotionLine(place: int, promotion: Promotion) -> str:
-    source = f", from {promotion.source}" if promotion.source else ""
-    pools = "; ".join(
-        f"{side}: {', '.join(challenger.agent for challenger in chosen) or 'none'}"
-        for side, chosen in promotion.challengers.items()
+def _versionLine(version: BenchmarkVersion) -> str:
+    source = f", from {version.source}" if version.source else ""
+    added = "; ".join(
+        f"{side}: {', '.join(version.agentsOf(side))}" for side in version.added if version.agentsOf(side)
     )
-    return f"  record {place}, {promotion.when:%Y-%m-%d %H:%M}{source}: challengers {pools}"
+    return f"  version {version.number}, {version.created:%Y-%m-%d %H:%M}{source}: added {added or 'none'}"

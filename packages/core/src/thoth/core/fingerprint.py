@@ -1,5 +1,5 @@
 """A text's fingerprint: a few characters that change with it, to tell two
-versions of a file or a setting apart (a benchmark's pool, a study's
+versions of a file or a setting apart (a benchmark's mix, a study's
 constraints) without keeping them whole."""
 
 import hashlib

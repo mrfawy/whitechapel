@@ -8,42 +8,39 @@ from thoth.core.config_arguments import parsedTable
 from thoth.core.config_options import addOptions, optionsOf
 from thoth.core.game import Game
 from thoth.core.option import option
-from thoth.core.seats import populationOf, populations
+from thoth.core.seats import populations
 from thoth.core.side import Side
 from thoth.train import paths
-from thoth.train.weighted_opponent import WeightedOpponent
+from thoth.train.benchmark.contestant import specName
 
 BENCHMARK_FILE = "benchmark.toml"  # in a game's study settings (research/<game>/)
 ANCHORS = "anchors"  # the config's table of each population's anchors, by its side's value
-Pools = dict[str, tuple[WeightedOpponent, ...]]  # each population's members, by its side's value
+Anchors = dict[str, tuple[str, ...]]  # each population's first members, by its side's value
 
 
 @dataclass(frozen=True)
 class Benchmark:
-    """A game's fixed ruler, its config (research/<game>/benchmark.toml),
-    written once and never changed: each population's anchors (`[anchors]
-    <side> = [...]`; a symmetric game's one population), the challenger slots
-    each pool has beside them (filled by promotions, which its log records:
-    BenchmarkLog), the games each member plays, the seed of its games, and
-    what one game is (left out: the game's whole game). A pool's games are `games` times its
-    members, shared by weight in whole games, so a member of weight 1 in a
-    pool of weights 1 plays `games`."""
+    """A game's benchmark, its config (research/<game>/benchmark.toml),
+    written once and never changed: each population's anchors, its first
+    members, agents of its own side (`[anchors] <side> = [...]`: bots by name
+    or checkpoints; a symmetric game's one population), the games of one
+    match (a pair of members', or an agent's against a mix), the seed its
+    games are drawn from, and what one game is (left out: the game's whole
+    game). They are its version 0; the members promoted after them, and
+    everything it plays, are in its store (BenchmarkStore)."""
 
     game: str
-    anchors: Pools
-    challengers: int = option(default=2, helpText="the challenger slots each pool has beside its anchors")
-    games: int = option(default=200, helpText="games each member of a pool plays (at an even weight)")
-    seed: int = option(default=0, helpText="the first seed of the benchmark's games")
+    anchors: Anchors
+    games: int = option(default=200, helpText="the games of one match: a pair of members', an agent's against a mix")
+    seed: int = option(default=0, helpText="what the benchmark's games' seeds are drawn from")
     episode: str | None = option(default=None, helpText="what one game is (left out: the game's whole game)")
 
     def __post_init__(self):
         if self.games < 1:
-            raise ValueError(f"a benchmark plays at least one game a member, not {self.games}")
-        if self.challengers < 0:
-            raise ValueError(f"a pool has 0 challenger slots or more, not {self.challengers}")
+            raise ValueError(f"a benchmark's match is at least one game, not {self.games}")
         for side, anchors in self.anchors.items():
             if not anchors:
-                raise ValueError(f"{side}'s pool has anchors: none are given")
+                raise ValueError(f"{side}'s population has anchors: none are given")
 
     @staticmethod
     def path(game: str) -> Path:
@@ -66,23 +63,23 @@ class Benchmark:
                 f"--{ANCHORS}-{side.value}",
                 nargs="+",
                 default=(),
-                help=f"the members of a {side.value} agent's pool that never change: each spec or spec:weight",
+                help=f"the first members of the {side.value} population, agents of its side: bots or checkpoints",
             )
         args = parsedTable(parser, table)
-        anchors = {side.value: _members(getattr(args, f"{ANCHORS}_{side.value}")) for side in populations(game)}
+        anchors = {side.value: _named(getattr(args, f"{ANCHORS}_{side.value}")) for side in populations(game)}
         benchmark = cls(game.name, anchors, **optionsOf(cls, args))
         if benchmark.episode is not None and benchmark.episode not in game.episodes:
             raise ValueError(f"{path}: {game.name} has no episode {benchmark.episode!r}: {', '.join(game.episodes)}")
         return benchmark
 
-    def anchorsOf(self, game: Game, side: Side) -> tuple[WeightedOpponent, ...]:
-        """The anchors an agent of `side` is measured against: its population's."""
-        return self.anchors[populationOf(game, side).value]
+    def anchorsOf(self, population: Side) -> tuple[str, ...]:
+        """The population's anchors, its first members."""
+        return self.anchors[population.value]
 
     def episodeOf(self, game: Game) -> str:
         """What one of its games is."""
         return self.episode if self.episode is not None else game.episodes[-1]
 
 
-def _members(specs: Sequence[str]) -> tuple[WeightedOpponent, ...]:
-    return tuple(WeightedOpponent.parse(text) for text in specs)
+def _named(specs: Sequence[str]) -> tuple[str, ...]:
+    return tuple(specName(spec) for spec in specs)

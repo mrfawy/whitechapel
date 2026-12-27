@@ -27,15 +27,14 @@ So members never leave, and an agent is measured against their **Nash mix**: the
 
 ## What a benchmark is
 
-Three files per game:
+Two files per game:
 
 | File | Written by | Holds | Changes |
 |---|---|---|---|
-| **its config**, `research/<game>/benchmark.toml` | a person, once | each population's **anchors**, its first members, under `[anchors]` by side (`police = [...]`: bots by name or checkpoints; one population for a symmetric game), `games` (the games of one match), `seed` (the first seed of its games; left out: 0), `episode` (left out: the game's whole game) | never |
-| **its table**, `training/benchmarks/<game>/table.json` | the benchmark itself | every game it has played, by pair of agents (an agent measured or a member, against a member): the pair's wins (a draw counting half) and games | every game added to its pair |
-| **its log**, `training/benchmarks/<game>/log.jsonl` | the benchmark itself | one record per promotion, appended: when, what its candidates came from, the agents it added with their scores, and each population's new mix (every member's weight) | appended only |
+| **its config**, `research/<game>/benchmark.toml` | a person, once | each population's **anchors**, its first members, agents of its own side, under `[anchors]` by side (`police = [...]`: police bots by name or police checkpoints; one population for a symmetric game), `games` (the games of one match), `seed` (what its games' seeds are drawn from; left out: 0), `episode` (left out: the game's whole game) | never |
+| **its store**, `training/benchmarks/<game>/benchmark.sqlite` | the benchmark itself, made on first use | its **versions**: version 0 its anchors, one more with each promotion (when, what its candidates came from, the agents it added with their scores), each with its mixes once solved (every member's weight, and the value); every **match** it has played (the player's wins, a draw counting half, and games; a pair's record is all its matches, from either side); every **measurement** of an agent against a version's mix | added to only |
 
-A member is known by its name, a bot's or a checkpoint's path from the root; a bot and a checkpoint never change under their name. Its code is `thoth.train.benchmark`; it knows no study: whoever uses it passes the agents it measures.
+The store is one sqlite file (`BenchmarkStore`, through the ORM, one model per table in `train/benchmark/models/`), each write one transaction: a benchmark stopped anywhere resumes from it, and a new study's benchmark starts from a new file. A member is known by its name, a bot's or a checkpoint's path from the root; a bot and a checkpoint never change under their name. Its code is `thoth.train.benchmark`; it knows no study: whoever uses it passes the agents it measures.
 
 ## The table and its mixes
 
@@ -44,7 +43,7 @@ The members an agent of a side plays are its **rival population's**: the other s
 - **A two-sided game** (Jack and the police) has a member list per population, and its table is one population's members against the other's: an entry is the row member's win rate. Its Nash mixes are the table's equilibrium (`train/nash.py`, a linear program): one mix of rows and one of columns, and **its value**, the rows' win rate when both play their mix.
 - **A symmetric game** (Connect Four) has one member list, and its table is the members against each other, each pair played from both seats; its entry for one member is one minus its rival's, and its diagonal one half. Its mix is the equilibrium of that table, and its value is one half.
 
-A match is `games` games, on the benchmark's seed, from both seats in a symmetric game. When a member joins, it plays one match against each member of its rival population, so the members' part of the table is complete. The mixes are solved from that part after every promotion and kept in the log's record; the active mix of a population is its latest record's (no record yet: its anchors' table, solved). Every other game the benchmark plays, a measurement's, is added to the table too: it is what the ratings are fitted from.
+A match is `games` games, from both seats in a symmetric game, on seeds of its own, drawn from the benchmark's seed and what the match is, so no game is ever played twice. When a member joins, it plays one match against each member of its rival population, so the members' part of the table is complete (a new benchmark's anchors play theirs before its first measurement). A version's mixes are solved from that part once its members' matches are played, and kept with it: from then on the version's mix is fixed, whatever games come in. Agents are measured against the latest version's. Before anything is measured or promoted, the latest version's missing matches are played and its mix solved, so a version made just before a stop is completed by the next use. Every other game the benchmark plays, a measurement's, is added to the table too: it is what the ratings are fitted from.
 
 ## Measuring
 
@@ -52,20 +51,20 @@ A match is `games` games, on the benchmark's seed, from both seats in a symmetri
 uv run benchmark --game <game> <agent> [<agent> ...] [--side <side>]
 ```
 
-An agent plays its side against its rival population's active mix: `games` games, shared between the members by their weight in whole games (`WeightedOpponent`), so a member of no weight plays none. Its score is **its win rate against the mix**, with its noise (a draw counting half); beside it, its rate against each member of weight with that member's weight, its worst member, the members it trained against (from its record, so an overlap between training and the ruler is visible), and the log record of its mix.
+An agent plays its side against its rival population's mix, the latest version's: `games` games, shared between the members by their weight in whole games (`WeightedOpponent`), so a member of no weight plays none. Its score is **its win rate against the mix**, with its noise (a draw counting half); beside it, its rate against each member of weight with that member's weight, its worst member, the members it trained against (from its record, so an overlap between training and the ruler is visible), and the version of its mix.
 
 A checkpoint plays its own side; a bot plays the side of the one population that has a bot of its name, and `--side` says which when both have one (Whitechapel's `random`). That is the one rule for an agent named on its own, wherever a command takes one (`agents/agent_side.py`).
 
-A score is kept beside its agent (a bot's in `training/benchmarks/<game>/`) under a fingerprint of the mix it was measured against (its members, their weights, the games and the seed): an agent is measured once per mix. A promotion changes the mix, so a score from before it compares only with scores of the same mix: comparing two agents is measuring both on the active mix.
+A measurement is kept in the store with its games: an agent is measured once per version. A promotion makes a new version, so a score from before it compares only with scores of the same version: comparing two agents is measuring both against the latest version's mix.
 
 ## Promoting
 
 ```
-uv run benchmark --game <game> propose <agent> [<agent> ...]                    # who would join, and the mixes they would make; writes nothing
-uv run benchmark --game <game> promote <agent> [<agent> ...] [--source <label>]   # the same, added to the table and the log
+uv run benchmark --game <game> propose <agent> [<agent> ...]                    # who beats the mix and would join; adds no member
+uv run benchmark --game <game> promote <agent> [<agent> ...] [--source <label>]   # the same, those that join in a new version
 ```
 
-A candidate **joins when it beats the mix**: its score as its side against its rival's active mix is above the value its own population's mix gets there (one half in a symmetric game, the table's value for a side of a two-sided one) by more than its noise. No mix of the members already in does as well, so the population is stronger with it (PSRO's criterion). Every candidate that beats the mix joins; each plays its row of the table, the mixes are solved again, and one record is appended with them. A candidate that doesn't beat the mix leaves nothing, and `promote` appends no record when none joins; `--source` names what the candidates came from (a league's name, a study's job).
+A candidate **joins when it beats the mix**: its score as its side against its rival's mix (the latest version's) is above the value its own population's mix gets there (one half in a symmetric game, the table's value for a side of a two-sided one) by more than its noise. No mix of the members already in does as well, so the population is stronger with it (PSRO's criterion). Every candidate that beats the mix joins, all of them in one new version; each plays its row of the table, and the version's mixes are solved. A candidate that doesn't beat the mix joins nothing, and `promote` makes no version when none joins; `--source` names what the candidates came from (a league's name, a study's job).
 
 There is no rule for when: a study promotes its best agents as it finds them, and a person may promote agents of their choosing.
 
@@ -81,9 +80,9 @@ A rating is no verdict. It weighs every game alike, so an agent can rate high by
 uv run benchmark --game <game> ratings    # every agent's rating, with its noise, best first; plays nothing
 ```
 
-**The study report draws them**: each agent's rating against when it was first measured, the promoted agents marked. Each idea tried is a point: the best rise with each promotion, and the dead ends show below them. A two-sided game has one scale, its sides' ratings fitted together from their games against each other, and one plot per side.
+**The study report** (`study-report --game <game>`) lists every done job's agents with their rating and their score against the latest version's mix (or not measured), each population's best by each, and the versions. **It draws the ratings** by version: each member at the version it joined (the anchors at 0), and each of the study's other agents just after the latest version it was measured against. Each idea tried is a point: the members rise version by version, and the dead ends show below them. A two-sided game has one scale, its sides' ratings fitted together from their games against each other, and one plot per side.
 
 ## The first benchmarks
 
-- Letters from Whitechapel (`research/whitechapel/benchmark.toml`): the police's anchors fast4's, fast3's and fast1's Jack picks (`training/leagues/<league>/deploy/jack.pt`) and `evasive`; Jack's their police picks and `heuristic`; whole games.
+- Letters from Whitechapel (`research/whitechapel/benchmark.toml`): Jack's anchors fast4's, fast3's and fast1's Jack picks (`training/leagues/<league>/deploy/jack.pt`) and `evasive`; the police's their police picks and `heuristic`; whole games.
 - Connect Four (`research/connect_four/benchmark.toml`): anchors `random` and `greedy`.

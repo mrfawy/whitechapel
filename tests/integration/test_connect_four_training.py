@@ -51,9 +51,8 @@ def test_the_repos_connect_four_study_constrains_every_runs_length_whatever_a_jo
 
 def test_the_repos_connect_four_benchmark_anchors_one_population_with_the_bots():
     benchmark = Benchmark.load(GAME)
-    assert list(benchmark.anchors) == ["red"] and benchmark.games == 200
-    yellow = [member.label for member in benchmark.anchorsOf(GAME, ConnectFourSide.yellow)]
-    assert yellow == ["random", "greedy"]  # either seat's agent: the one population's pool
+    assert benchmark.anchors == {"red": ("random", "greedy")} and benchmark.games == 200
+    assert benchmark.anchorsOf(ConnectFourSide.red) == ("random", "greedy")  # the one population's first members
 
 
 @pytest.mark.slow

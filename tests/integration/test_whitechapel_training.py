@@ -72,13 +72,12 @@ def test_the_repos_whitechapel_study_constrains_every_runs_length_whatever_a_job
         assert length == (300_000, 3, 50_000, 300)
 
 
-def test_the_repos_whitechapel_benchmark_anchors_each_side_against_the_best_of_the_other():
+def test_the_repos_whitechapel_benchmark_anchors_each_side_with_its_best_picks_and_bot():
     benchmark = Benchmark.load(GAME)
-    police = [member.label for member in benchmark.anchorsOf(GAME, Side.police)]
-    assert police == ["fast4-deploy-jack", "fast3-deploy-jack", "fast1-deploy-jack", "evasive"]
-    jack = [member.label for member in benchmark.anchorsOf(GAME, Side.jack)]
-    assert jack == ["fast4-deploy-police", "fast3-deploy-police", "fast1-deploy-police", "heuristic"]
-    assert (benchmark.games, benchmark.challengers, benchmark.episodeOf(GAME)) == (200, 2, "game")
+    picks = [f"training/leagues/{league}/deploy" for league in ("fast4", "fast3", "fast1")]
+    assert benchmark.anchorsOf(Side.jack) == (*(f"{pick}/jack.pt" for pick in picks), "evasive")
+    assert benchmark.anchorsOf(Side.police) == (*(f"{pick}/police.pt" for pick in picks), "heuristic")
+    assert (benchmark.games, benchmark.episodeOf(GAME)) == (200, "game")
 
 
 def test_every_config_file_of_the_trainer_loads():

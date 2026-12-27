@@ -29,7 +29,7 @@ An arrow points to what a package imports; the table lists every dependency. Eac
 | `core` | the protocols the game, the networks and the trainer share; the registries; config options | nothing of ours |
 | `env` | Whitechapel: rules engine (a state machine), board, police belief, PettingZoo environment, bots, reward shapers, its own probes (`jack-spot`, `shaper-moves`) | `core`, `telemetry` |
 | `agents` | the networks (GNN, GAT, MLP), checkpoints, a checkpoint as a policy | `core` |
-| `train` | the trainer, matches, the league, the benchmark (`train/benchmark/`: a game's fixed ruler, an agent measured on its active pool, the showdown for its challenger slots; the `benchmark` command), diagnostics (on probes) | `agents`, `probes`, `telemetry`, `core` |
+| `train` | the trainer, matches, the league, the benchmark (`train/benchmark/`: a game's ruler, an agent measured against its members' Nash mix, promotions and ratings; the `benchmark` command), diagnostics (on probes) | `agents`, `probes`, `telemetry`, `core` |
 | `research` | the research loop's tools: a study per game (its constraints), its board of jobs and the runners that take them; the `queue` and `runner` commands | `train`, `agents`, `telemetry`, `core` |
 | `telemetry` | games' traces (a row per game and per decision): the recorder around a game's env, the Parquet files, the replay, a side's recorded moves as a policy, the `traces` command ([telemetry](telemetry.md)); the probe framework, without torch: `Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol, the `[probes]` config section | `core` |
 | `probes` | the `probe` command and its context (checkpoints made into players), and the probes that know no game: `kinds`, `moved`, `agreement`, `rewards`, `critic` | `agents`, `telemetry`, `core` |
@@ -47,7 +47,7 @@ Bottom up. Each layer uses the one below it and adds its own rules.
 ```
  research loop   a study per game: a board of run and league jobs, runners
  league          its own process: generations of trainer runs, matches, Nash mixes, picks
- benchmark       a game's fixed ruler: an agent's matches against anchors and challengers, its score cached beside it
+ benchmark       a game's ruler: its store (versions, matches, measurements), each version's Nash mix, ratings
  trainer         one run: one side, one run config, an objective (ppo or imitate)
  matches         any players against each other, on fixed seeds, in worker processes
  the game        rules, observations, rewards, through core's protocols
@@ -105,7 +105,7 @@ The league takes the trainer as a parameter typed by the `Trainer` protocol (`tr
 
 ### 4. The benchmark (`train/benchmark/`)
 
-A game's fixed ruler: its config (`research/<game>/benchmark.toml`, `Benchmark`, never changed: each population's anchors, its challenger slots, the games a member plays, the seeds and the episode) and its log (`training/benchmarks/<game>/log.jsonl`, `BenchmarkLog`: one `Promotion` per change of the slots, appended). The active pool (`ActivePool`) is the anchors and the latest record's challengers. `BenchmarkRuler` measures an agent on it as a run's evaluation is played (`EvaluationMatches`, with the pool, its games and seed: no second evaluation), and keeps its score beside it (`BenchmarkScore`, per member, its means over the pool and over the anchors with their noise) under the pool's fingerprint, so a changed pool measures it again. `Showdown` ranks the candidates for each pool's challenger slots (the agents given and the current challengers, each by its score against its own population's pool) and appends a record when the slots change. The `benchmark` command (`train/benchmark/__main__.py`) measures, proposes and promotes; it knows no study. [The benchmark](benchmark.md).
+A game's ruler: its config (`research/<game>/benchmark.toml`, `Benchmark`, never changed: each population's anchors, the games of a match, the seed and the episode) and its store (`training/benchmarks/<game>/benchmark.sqlite`, `BenchmarkStore`: its versions, 0 the anchors and one more with each promotion, every match it played and every measurement). `ActiveMix` is the latest version's members and its Nash mix (`train/nash.py`), solved once every pair of rival members has a match and fixed from then on. `BenchmarkRuler` plays a version's missing matches and solves its mix, and measures an agent against the rival's mix as a run's evaluation is played (`EvaluationMatches`, the mix's members by weight: no second evaluation), once per version (`BenchmarkScore`: per member, its win rate against the mix with its noise and the bar it beats the mix past). `Promoter` adds the candidates that beat the mix in a new version. `Ratings` fits every agent of the table a Bradley-Terry rating on Elo's scale, for the report. The `benchmark` command (`train/benchmark/__main__.py`) measures, proposes, promotes and rates; it knows no study. [The benchmark](benchmark.md).
 
 ### 5. The league (`train/league/`)
 
@@ -151,8 +151,7 @@ Everything a command writes goes under `training/` in the working directory (`tr
 | run by hand | `training/checkpoints/<run>/` | `best.pt`, `last.pt`, `evaluations/<decisions>.pt` (its evaluations' networks), `traces/eval-<decisions>.games.parquet` and `.decisions.parquet` (their games, with telemetry on; an imitate run's teacher's, `traces/teacher.*`), `traces/probes/<probe>/eval-<decisions>.json` (a probe's result on a trace, when one is run: `make probe`, the league's diagnostics); log `training/logs/train.log` |
 | every run | `training/logs/tb/<run>/` | its TensorBoard curves (below) |
 | study | `training/research/<game>/` | `queue.sqlite` (its jobs and its log), `runs/<label>/` (each run job's folder, as a run's above, and `job.log`), `leagues/<label>/` (each league job's, as a league's below), `runner.log` |
-| benchmark | `training/benchmarks/<game>/` | `log.jsonl` (its promotions, appended), the bots' scores |
-| benchmark scores | beside each agent; a bot's in `training/benchmarks/<game>/` | `<agent>.benchmark-<game>-<fingerprint>.json` (the fingerprint of the exact pool): its record against each member |
+| benchmark | `training/benchmarks/<game>/` | `benchmark.sqlite`: its versions, every match it played, every measurement |
 | league | `training/leagues/<name>/` | `league.sqlite` (registry), `league.toml` (its config), `league.log`, `base/` (each side's base, `<side>.pt`), `imports/`, `runs/` (each run's folder, as above), `traces/matches-<generation>.*` (its matches, with telemetry on; the bootstrap's `matches-0`), `report/` (`summary.txt`, plots, `runs.txt`), `deploy/` (`<side>.pt`, `pick.txt`) |
 | the board | `training/play/traces/` | `<YYYYMMDD-HHMMSS>.games.parquet` and `.decisions.parquet`: each game played or watched in the pygame client, one trace per game (unless `--no-record`) |
 | league curves | `training/logs/tb/league-<name>/` | the league's TensorBoard curves |
@@ -170,7 +169,7 @@ Everything a command writes goes under `training/` in the working directory (`tr
 **Records a tool can read** (no TensorBoard needed):
 - **A run:** the `TrainResult` that `train.run` returns, and the meta of `last.pt` (run, decisions, rate, metric, opponent, start, the whole config, every evaluation so far, and for PPO why it stopped; each `evaluations/<decisions>.pt` has the same, but why it stopped), read through `agents/checkpoint.py`; its evaluation traces, read with `telemetry/trace_files.py` (`readTrace`) and replayed with `telemetry/replay.py`; the probes' results beside them, read with `telemetry/result_files.py` (`readResult`), whose `numbers()` any reader can list or plot.
 - **A study:** `queue.sqlite` (its jobs; `research/models/`).
-- **A benchmark:** `log.jsonl` (each promotion's challengers with their showdown scores, whom they replaced, where they came from; `train/benchmark/promotion.py`).
+- **A benchmark:** `benchmark.sqlite` (`train/benchmark/models/`: its versions, the members each added and its mixes; its matches; its measurements).
 - **A league:** `league.sqlite` (players, matches, benchmarks, generations, runs and verdicts; `train/league/models/`), `report/summary.txt`, `deploy/pick.txt`, its matches' traces (`traces/`).
 
 ### Where telemetry and probes attach

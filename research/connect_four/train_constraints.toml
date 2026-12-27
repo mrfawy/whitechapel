@@ -3,10 +3,14 @@
 # runner lays these over every run job's config as the job starts, whatever the job's config says,
 # and the job records the config it ran with. Left out, a key is the job's own.
 
-# Every run's length, the same for all (one player for both seats: red's table).
+# Every run's length, the same for all (one player for both seats: red's table): an evaluation
+# every 10,000 decisions, and a run that gains nothing beyond noise for 5 in a row (50,000
+# decisions) stops. Each run plays its games in 4 environments: two runs at a time fill the
+# training machine's 8 cores.
 eval-games = 200
+envs = 4
 
 [red.ppo]
-budget = 100_000
-patience = 3
-eval-every = 20_000
+budget = 500_000
+patience = 5
+eval-every = 10_000

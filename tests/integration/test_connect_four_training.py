@@ -41,12 +41,8 @@ def test_the_repos_connect_four_study_constrains_every_runs_length_whatever_a_jo
     constraints = constraintsOf(GAME, JobKind.run)
     assert constraintsOf(GAME, JobKind.league).table == {}  # a league job runs as written
     run = runConfig(GAME, constraints.overlaid({"game": "connect_four", "red": {"ppo": {"patience": 9}}}))
-    assert (run.schedule.budget, run.schedule.patience, run.schedule.evalEvery, run.evalGames) == (
-        100_000,
-        3,
-        20_000,
-        200,
-    )
+    length = (run.schedule.budget, run.schedule.patience, run.schedule.evalEvery, run.evalGames, run.envs)
+    assert length == (500_000, 5, 10_000, 200, 4)
 
 
 def test_the_repos_connect_four_benchmark_anchors_one_population_with_the_bots():

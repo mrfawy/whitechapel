@@ -1,4 +1,4 @@
-# One Connect Four run, a few minutes on a laptop:
+# One Connect Four run, the length of the study's runs (research/connect_four/train_constraints.toml):
 #   make train GAME=connect_four
 # The keys are a run config's (make train GAME=connect_four ARGS=--help lists them).
 #
@@ -12,8 +12,8 @@ side = "red"
 objective = "ppo"
 training-opponents = ["random"]
 eval-opponents = ["random", "greedy"]
-eval-games = 100
-envs = 2
+eval-games = 200
+envs = 4
 run-label = "c4"
 
 [red.actor]
@@ -21,7 +21,8 @@ net = "mlp"
 hidden = 128
 
 [red.ppo]
-budget = 16_384
-eval-every = 4_096
+budget = 500_000
+patience = 5
+eval-every = 10_000
 collect-steps = 1_024
 buffer = 2_048

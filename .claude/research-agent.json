@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/research/*/*_constraints.toml)",
+      "Edit(/research/*/benchmark.toml)",
+      "Bash(git push*research*)",
+      "Bash(git push*dev*)",
+      "Bash(git push*main*)"
+    ]
+  }
+}

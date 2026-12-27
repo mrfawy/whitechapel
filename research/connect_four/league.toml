@@ -21,8 +21,8 @@ pool-games = 40
 [red]
 base = "new"
 pool = ["random", "greedy"]
-main-budget = 8_192
-exploiter-budget = 4_096
+main-budget = 100_000
+exploiter-budget = 100_000
 
 [red.actor]
 net = "mlp"

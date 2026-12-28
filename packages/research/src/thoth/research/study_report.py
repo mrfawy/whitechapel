@@ -1,11 +1,15 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path, PurePath
+from pathlib import Path
+
+import tomli_w
 
 from thoth.agents.paths import portable
 from thoth.core.seats import populationOf, populations
 from thoth.core.side import Side
 from thoth.research.chart_point import ChartPoint
+from thoth.research.experiment_space import ExperimentSpace
 from thoth.research.growth import Growth
 from thoth.research.job_types import JOB_TYPES, constraintsOf
 from thoth.research.measured_agent import MeasuredAgent
@@ -28,6 +32,7 @@ Shares = tuple[tuple[int, float], ...]  # job numbers and their share of a mix
 
 REPORT = "report"  # in a study's folder: its report
 SUMMARY = "summary.txt"
+CONFIGS = "configs"  # in a study's report/: each done job's config as it ran
 NOT_MEASURED = "not measured"
 
 
@@ -39,7 +44,9 @@ class StudyReport:
     how strong it is, comparable across the whole study) and its score
     against the latest version's mix if it was measured against it (whether
     it beats everything kept so far), each population's best by each, the
-    jobs that failed, run or wait, and the benchmark's versions; and a plot
+    jobs that failed, run or wait, and the benchmark's versions; what each
+    job does and changed from the job it started from, and the path to each
+    population's highest rating from the baseline (experiment_space.py); and a plot
     per population of the ratings and the latest mix by job number. It reads; it measures nothing:
     an agent never benchmarked shows as not measured."""
 
@@ -48,6 +55,7 @@ class StudyReport:
     ratings: Ratings
     agents: tuple[MeasuredAgent, ...]
     versions: tuple[BenchmarkVersion, ...]
+    space: ExperimentSpace
 
     @classmethod
     def of(cls, study: Study) -> "StudyReport":
@@ -61,11 +69,13 @@ class StudyReport:
                 for job in done
                 for side, agent in JOB_TYPES[job.kind].agents(study.setup, job)
             )
-            return cls(study, ruler.mix, ratings, agents, tuple(store.versions()))
+            space = ExperimentSpace.of(study.setup, agents, jobNumbers(agents))
+            return cls(study, ruler.mix, ratings, agents, tuple(store.versions()), space)
 
     def text(self) -> str:
         """The report in words."""
-        sections = [self.heading(), self.budgets(), self.table(), self.best(), self.others(), self.promoted()]
+        sections = [self.heading(), self.budgets(), self.table(), self.bestAgents(), self.best(), self.others()]
+        sections.append(self.promoted())
         return "\n\n".join(section for section in sections if section) + "\n"
 
     def heading(self) -> str:
@@ -106,14 +116,14 @@ class StudyReport:
             "#",
             "ended",
             "job",
-            "kind",
+            "type",
             "decisions",
             "agent (in the study)",
             "rating",
             f"on version {self.mix.version}",
         ]
         numbers = self.numbers()
-        rows = [[*header, "it tried"]] + [self.row(agent, numbers[agent.job.label]) for agent in self.agents]
+        rows = [header] + [self.row(agent, numbers[agent.job.label]) for agent in self.agents]
         return "\n".join(aligned(rows))
 
     def row(self, measured: MeasuredAgent, number: int) -> list[str]:
@@ -123,36 +133,34 @@ class StudyReport:
             str(number),
             f"{measured.ended:%m-%d %H:%M}",
             job.label,
-            job.kind.value,
+            self.space.steps[job.label].method,
             f"{job.decisions or 0:,}",
-            f"{measured.side.value} {self.inStudy(measured.agent)}{member}",
+            f"{measured.side.value} {self.study.setup.inStudy(measured.agent)}{member}",
             _ratingText(measured.rating),
             percent(measured.current.estimate()) if measured.current else NOT_MEASURED,
-            job.description or "",
         ]
 
-    def inStudy(self, agent: str) -> str:
-        """An agent's path within the study's folder, if it is in it."""
-        path, folder = PurePath(agent), PurePath(portable(self.study.setup.folder))
-        return str(path.relative_to(folder)) if path.is_relative_to(folder) else agent
-
-    def best(self) -> str:
-        """Each population's best agent against the mix now and by rating, among those measured."""
+    def bestAgents(self) -> str:
+        """Each population's best agent: what its network is and how it was trained."""
         lines = []
         for side in populations(self.study.setup.game):
-            agents = [agent for agent in self.agents if agent.side == side]
-            onMix = [agent for agent in agents if agent.current is not None]
-            rated = [agent for agent in agents if agent.rating is not None]
+            lines += self.space.bestLines(side)
+        if not lines:
+            return ""
+        return "\n".join([*lines, f"each job's config as it ran: {portable(self.folder / CONFIGS)}/<job>.toml"])
+
+    def best(self) -> str:
+        """Each population's best agent against the mix now, among those measured against it."""
+        lines = []
+        for side in populations(self.study.setup.game):
+            onMix = [agent for agent in self.agents if agent.side == side and agent.current is not None]
             if onMix:
                 top = max(onMix, key=_mixValue)
                 lines.append(f"{side.value}'s best against the mix now: {top.agent} ({top.job.label}), {_mixText(top)}")
-            if rated:
-                top = max(rated, key=_ratingValue)
-                lines.append(f"{side.value}'s highest rating: {top.agent} ({top.job.label}), {_ratingText(top.rating)}")
         return "\n".join(lines)
 
     def others(self) -> str:
-        """The jobs that failed, run and wait, with what they try."""
+        """The jobs that failed, run and wait."""
         lines = []
         for state in (JobState.failed, JobState.running, JobState.waiting):
             jobs = [job for job in self.study.queue.board() if job.state == state]
@@ -166,8 +174,7 @@ class StudyReport:
 
     def numbers(self) -> dict[str, int]:
         """Each done job's number, by its label, in the order the jobs ended, from 1."""
-        labels = dict.fromkeys(agent.job.label for agent in self.agents)
-        return {label: number for number, label in enumerate(labels, start=1)}
+        return jobNumbers(self.agents)
 
     def chart(self, population: Side) -> StudyChart:
         """What the population's progress plot shows, by job number."""
@@ -210,19 +217,38 @@ class StudyReport:
             byJob[at] = byJob.get(at, 0.0) + weight
         return tuple((at, share) for at, share in sorted(byJob.items()) if share)
 
+    @property
+    def folder(self) -> Path:
+        return self.study.setup.folder / REPORT
+
     def write(self) -> list[Path]:
-        """The report in the study's report/ folder: summary.txt, and each
-        population's plot (<side>_progress.png); their paths."""
-        folder = self.study.setup.folder / REPORT
-        folder.mkdir(parents=True, exist_ok=True)
-        summary = folder / SUMMARY
+        """The report in the study's report/ folder: summary.txt, each
+        population's plot (<side>_progress.png), and each done job's config
+        as it ran (configs/<job>.toml); their paths."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        summary = self.folder / SUMMARY
         summary.write_text(self.text())
         written = [summary]
         for side in populations(self.study.setup.game):
-            path = folder / f"{side.value}_progress.png"
+            path = self.folder / f"{side.value}_progress.png"
             progressFigure(side, self.chart(side)).savefig(path, dpi=120)
             written.append(path)
-        return written
+        return written + self.writeConfigs()
+
+    def writeConfigs(self) -> list[Path]:
+        """Each done job's config as it ran, as a config file of its kind; their paths."""
+        folder = self.folder / CONFIGS
+        folder.mkdir(exist_ok=True)
+        jobs = {agent.job.label: agent.job for agent in self.agents}
+        for label, job in jobs.items():
+            (folder / f"{label}.toml").write_text(tomli_w.dumps(job.table))
+        return [folder / f"{label}.toml" for label in jobs]
+
+
+def jobNumbers(agents: Sequence[MeasuredAgent]) -> dict[str, int]:
+    """Each done job's number, by its label, in the order the jobs ended (as their agents are), from 1."""
+    labels = dict.fromkeys(agent.job.label for agent in agents)
+    return {label: number for number, label in enumerate(labels, start=1)}
 
 
 def measured(ruler: BenchmarkRuler, ratings: Ratings, job: Job, side: Side, agent: str) -> MeasuredAgent:
@@ -253,7 +279,7 @@ def _pointValue(point: ChartPoint) -> float:
 
 
 def _jobLine(state: JobState, job: Job) -> str:
-    return f"{state.value}: {job.label}" + (f": {job.description}" if job.description else "")
+    return f"{state.value}: {job.label}"
 
 
 def _endedAt(job: Job) -> datetime:
@@ -277,8 +303,7 @@ def _ratingValue(agent: MeasuredAgent) -> float:
 
 
 def _versionLine(version: BenchmarkVersion) -> str:
-    source = f", from {version.source}" if version.source else ""
     added = "; ".join(
         f"{side}: {', '.join(version.agentsOf(side))}" for side in version.added if version.agentsOf(side)
     )
-    return f"  version {version.number}, {version.created:%Y-%m-%d %H:%M}{source}: added {added or 'none'}"
+    return f"  version {version.number}, {version.created:%Y-%m-%d %H:%M}: added {added or 'none'}"

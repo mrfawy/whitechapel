@@ -5,11 +5,13 @@ from pathlib import Path
 from typing import Any
 
 from thoth.agents.paths import portable
+from thoth.agents.spec import isCheckpoint
 from thoth.core.config_arguments import parsedTable
 from thoth.core.game import Game
 from thoth.core.seats import populations
 from thoth.core.side import Side
 from thoth.research.checked_job import CheckedJob
+from thoth.research.job_recipe import JobRecipe
 from thoth.research.models import Job
 from thoth.research.study_setup import StudySetup
 from thoth.train import paths
@@ -22,6 +24,8 @@ log = logging.getLogger(__name__)
 
 PICK = "pick.txt"  # in a league's deploy folder: its picks in words
 
+METHOD = "league"  # what a league job does, as a study shows it
+
 
 class LeagueJobType:
     """A league job: a league config (`make league`'s), run whole as `make
@@ -33,6 +37,9 @@ class LeagueJobType:
     study's league constraints are laid over it (league_constraints.toml)."""
 
     constraintsFile = "league_constraints.toml"
+    exampleFile = "league.toml"
+    labelKey = "name"
+    matchKeys: tuple[str, ...] = ()  # a league plays its own populations
 
     def parsed(self, game: Game, table: dict[str, Any]) -> argparse.Namespace:
         """The league command's options its table stands for."""
@@ -56,6 +63,12 @@ class LeagueJobType:
         exploiters = int(config.mainExploiters) + int(config.leagueExploiters)
         sides = [config.side(side) for side in populations(setup.game)]
         return sum(side.mainBudget + exploiters * side.exploiterBudget for side in sides)
+
+    def recipe(self, setup: StudySetup, job: Job) -> JobRecipe:
+        """A league, from each population's base that is a checkpoint."""
+        config, _ = self.config(setup, job.table)
+        bases = [config.side(side).base for side in populations(setup.game)]
+        return JobRecipe(METHOD, tuple(base for base in bases if base is not None and isCheckpoint(base)))
 
     def folder(self, setup: StudySetup, label: str) -> Path:
         return setup.leaguesFolder / label

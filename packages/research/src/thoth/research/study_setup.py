@@ -1,6 +1,7 @@
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath
 
+from thoth.agents.paths import portable
 from thoth.core.game import Game
 
 RUNS, LEAGUES = "runs", "leagues"  # a study's job folders, a folder per job named by its label
@@ -14,6 +15,11 @@ class StudySetup:
 
     game: Game
     folder: Path
+
+    def inStudy(self, path: str) -> str:
+        """A path within the study's folder, if it is in it; any other as it is."""
+        inside, folder = PurePath(path), PurePath(portable(self.folder))
+        return str(inside.relative_to(folder)) if inside.is_relative_to(folder) else path
 
     @property
     def runsFolder(self) -> Path:

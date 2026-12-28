@@ -7,6 +7,7 @@ from thoth.core.game import Game
 from thoth.core.seats import populationOf
 from thoth.core.side import Side
 from thoth.research.checked_job import CheckedJob
+from thoth.research.job_recipe import JobRecipe
 from thoth.research.models import Job
 from thoth.research.run_config import runConfig
 from thoth.research.study_setup import StudySetup
@@ -25,6 +26,12 @@ class RunJobType:
     its budget."""
 
     constraintsFile = "train_constraints.toml"
+    exampleFile = "train.toml"
+    labelKey = "run-label"
+    matchKeys: tuple[str, ...] = (
+        "training-opponents",
+        "eval-opponents",
+    )  # what it plays against: not what its agent is
 
     def parsed(self, game: Game, table: dict[str, Any]) -> TrainConfig:
         """The run its table describes."""
@@ -35,6 +42,11 @@ class RunJobType:
         if not config.runLabel:
             raise ValueError("a run job is named by its run-label: give it one")
         return CheckedJob(config.runLabel, config.schedule.budget)
+
+    def recipe(self, setup: StudySetup, job: Job) -> JobRecipe:
+        """Its objective, and the checkpoint its learner starts from."""
+        config = runConfig(setup.game, job.table)
+        return JobRecipe(config.objective.value, (config.start,) if config.start else ())
 
     def folder(self, setup: StudySetup, label: str) -> Path:
         return setup.runsFolder / label

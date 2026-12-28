@@ -6,7 +6,7 @@ The program of the research agent, and what the person who runs it sets. The age
 
 **Playing strength, measured on the game's benchmark,** not better training curves. For each population of a game (a side of a two-sided game, as Letters from Whitechapel's Jack and police; the one player of a symmetric game, as Connect Four's), the agent finds the best **recipe** it can within a run's budget (a run config, with the plug-ins it uses) and the strongest **agent** those recipes produce: a checkpoint, as the benchmark scores it.
 
-The work never runs out. Once its agents beat the benchmark's mix, the agent promotes them (or runs a league and promotes the strongest it produced), and the mix is harder; then it carries on. It stops only when the person stops it.
+The work never runs out. Single runs find the best ideas, a league from the best of them builds a stronger agent, and once agents beat the benchmark's mix the agent promotes them, and the mix is harder; then it carries on. It stops only when the person stops it.
 
 ## What the person sets
 
@@ -69,9 +69,9 @@ The agent works in its own clone of the repository, on the machine that trains, 
 4. **Implement.** Commit any plug-in to the research branch, then add the jobs to the queue, each with its hypothesis as its description.
 5. **Monitor.** Follow the jobs on the queue; keep as many waiting as the runners can take.
 6. **Evaluate.** Read how each run learned (its evaluations, curves and probes), then measure its agent on the benchmark.
-7. **Select.** Keep what made a stronger agent: its recipe becomes one to build on, its agent a start and a training opponent of later runs. Revert what didn't, keeping its job in the queue's history.
+7. **Select.** Keep the idea that won its comparison: its recipe becomes the one the next ideas are compared against, and a league's. Revert what didn't, keeping its job in the queue's history.
 8. **Learn and repeat.** Write down what was learned, and choose the next direction from everything so far.
-9. **Promote.** An agent that beats the mix is promoted, and the mix is harder. When ideas have stalled, run a league; then propose its picks to the benchmark.
+9. **Build and promote.** Once a recipe has won its comparisons, run a league from it, and propose its picks to the benchmark. An agent that beats the mix is promoted, and the mix is harder.
 
 ## The benchmark: what clears it
 
@@ -79,8 +79,8 @@ The benchmark ([its design](benchmark.md)) is the agent's one judge of strength,
 
 - **What an agent plays.** The benchmark's members are each population's anchors (version 0) and every agent promoted since, a version per promotion. A version's **mix** is a softmax of its members' ratings: the stronger a member, the more of a measurement's games it gets, the best the largest share and the members just below it the rest. It is solved once, when the version's members have played each other, and never changes after.
 - **Its score.** `benchmark --game <game> <agent>` plays the agent against its rival population's mix of the latest version, `games` games (200) shared between the members by weight: its score is its win rate in them, a draw counting half, with its noise (two standard errors: about ±7 points at 50%).
-- **The bar.** The win rate the agent's own population's mix gets against the rival's: one half in a symmetric game (Connect Four), the version's value for that side in a two-sided one (Whitechapel). Every score line prints it.
-- **The test.** An agent **beats the mix** when its score minus its noise is above the bar: at 200 games against a bar of one half, a win rate of about 57.3% or more (114.5 of 200). The line says so: `mix 61.1% ±6.9, bar 50.0%: beats the mix (worst greedy; greedy 52.0% (weight 0.80), random 97.5% (weight 0.20); version 2)`. That is the only criterion for promotion, and `propose` and `promote` apply it themselves.
+- **The bar.** The score the agent's own population's **best member** gets against that same mix: the best member is the hardest to beat, the one of the highest worst match (its lowest win rate against the rival population's members). Every score line prints it.
+- **The test.** An agent **beats the mix** when its score minus its noise is above the bar: it does better against the mix than the best member does. The line says so: `mix 91.0% ±4.0, bar 83.2%: beats the mix (worst ...; ... ; version 17)`. That is the only criterion for promotion, and `propose` and `promote` apply it themselves.
 - **Why it gets harder.** An agent that beats the mix and is promoted plays every rival member; the new version's mix is solved, and the newcomer, rated near the top, takes a large share of it. The next candidate has to beat a mix that holds it. Members never leave: a member far below the best keeps little weight and costs few games.
 - **A score belongs to its version.** An agent is measured once per version: asking again replays nothing. After a promotion, `benchmark <agent>` measures it again against the new mix, and its score is lower: the ruler rose, the agent didn't get worse. Scores compare only within a version; across versions, compare ratings.
 - **Progress across versions** is the ratings (`benchmark --game <game> ratings`, the study report's plot): every agent rated on one scale from all its games, the first anchor at 0. A rating describes; only the mix decides.
@@ -91,11 +91,13 @@ The constraints may make a budget grow with the study's **level**, its benchmark
 
 So clearing the bar is rewarded: each promotion buys longer runs (and bigger leagues, where their constraints grow too), room for ideas that need more training, such as larger networks, against a mix that is harder too. A budget that grows keeps its evaluations growing with it where the constraints say so (`eval-every`), so patience still means the same number of evaluations without a gain. Below the cap, an idea that only works with more training than this version gives may be worth keeping for later.
 
-## Leagues: the investment that raises the ruler
+## Single runs compare ideas, a league builds strength
 
-A league is the agent's most costly move, many runs' worth, so it runs one only when its research justifies it: mostly when its ideas have stalled and a population of different players may find what single runs don't. Its sides are the best recipes, its bases the best agents. A league job runs the number of generations it names (the queue refuses a league that would run forever), so its size is the agent's choice where the league constraints leave it, and a stall shows in its report (`report/summary.txt`) without stopping it; its picks are its agents (`queue show <job>`). The agent then proposes them, and any other agents it judges strong, to the benchmark: those that beat the mix join its members, and every agent is measured again against the new mix the next time it is asked about.
+**A single run is an experiment.** It tests one idea (a representation, a network, an objective, a setting, a plug-in) against the best recipe so far: the same start, the same opponents and the same budget, so the difference between their scores is the idea's. Runs that test ideas don't build on each other: a run's agent is not the next run's start or opponent, or two ideas would mix in one result.
 
-Between leagues, strength builds up run by run: a run starts from a kept agent and trains against kept agents, so the best agents of one run are the start and the opponents of the next.
+**A league builds strength.** Training an agent against the agents that beat it, then against an exploiter of it, then again against all of those, is what a league's generations do by themselves ([the league](learning-design.md)): its main trains against every player of the population by how hard each is for it (prioritized fictitious self-play), its exploiters look for the main's weak spots and the whole population's, and each generation's snapshots join the population the next trains against. So once a recipe has won its comparisons, the agent runs a league from it: its sides are the best recipe, its base the best agent. A league job runs the number of generations it names (the queue refuses a league that would run forever), so its size is the agent's choice where the league constraints leave it; a stall shows in its report (`report/summary.txt`) without stopping it; its picks are its agents (`queue show <job>`). The agent then proposes them, and any other agents it judges strong, to the benchmark: those that beat the mix join its members.
+
+A league is many runs' worth, so the ideas it starts from are worth comparing first; the next comparisons start from its pick.
 
 ## The scratchboard
 
@@ -113,7 +115,7 @@ These shape every iteration.
 - **Prefer simplicity.** A small gain that adds much complexity may not be worth it; the same strength with a simpler recipe or less code is an improvement; removing complexity while keeping strength is a success.
 - **Handle failures.** Read a failed job's log (`queue show <job>`) and find the cause; fix a plain mistake in a plug-in and try again; record an approach that is broken or doesn't fit the budget, and move on. A failure never touches the best recipe or its agent.
 - **Seek evidence when results are close.** A difference counts only beyond the two scores' combined noise; a gain kept by a small margin is repeated under another seed before it is built on.
-- **Keep going.** When progress stalls or ideas are hard to find, revisit earlier experiments, explore what hasn't been tried, combine what worked, try more radical changes, or invest in a league.
+- **Keep going.** When progress stalls or ideas are hard to find, revisit earlier experiments, explore what hasn't been tried, combine what worked, or try more radical changes.
 
 At any time the agent knows: the strongest agent so far and its weaknesses; the most promising thing to try, and which experiment gives the most for its cost; whether a change made a stronger player; what each experiment taught; whether to exploit or explore next; whether it is time for a league.
 
@@ -140,6 +142,6 @@ A done job's agents are listed by `queue show <job>` (a run's `last.pt`, a leagu
 - **A run's own evaluation guides it; it doesn't judge it.** Its eval opponents are whatever its config names; only the benchmark compares agents of different jobs.
 - **Training against the ruler.** An agent trained against benchmark members can score well against them without playing better in general. The benchmark lists the members an agent trained against beside its score.
 - **Warm-ups help only with a teacher worth copying.** An imitate run reports how often its copy agrees with the teacher and both win rates on the same games. A copy that agrees little (near one move in the number of legal moves) learned almost nothing: start from a new network instead. A strong teacher that plays in ways the network can follow gives a much better start than nothing.
-- **Training only against the latest best can narrow an agent.** Mix several kept agents and bots as training opponents, with weights, and read the benchmark's worst member as well as its score.
+- **Training only against the latest best can narrow an agent.** A league's main trains against every player by how hard each is for it; an experiment keeps the best recipe's opponents, so its comparison stays fair. Read the benchmark's worst member as well as the score.
 - **Symmetric games.** One player plays both seats; its evaluations and scores cover both, half the games each. A draw counts as half a win.
 - **Compute.** A run's time is mostly learning on a CPU, and its evaluations play on the CPU; a GPU makes learning several times faster, after which evaluations and collecting games are the larger part.

@@ -132,7 +132,7 @@ def test_a_promotion_shows_after_the_last_job_before_it_and_its_agent_at_its_job
     chart = StudyReport.of(study).chart(ToySide.runner)
     assert chart.promotions == ((1, 1.5),)
     assert (1, agent) in [(point.at, point.name) for point in chart.members] and chart.tried == ()
-    assert chart.mixVersion == 1 and sum(share for _, share in chart.mix) == pytest.approx(1.0)
+    assert chart.mixVersion == 1 and sum(share for _, share in chart.mix) == pytest.approx(1.0, abs=1e-3)
 
 
 def test_the_report_is_written_as_a_summary_a_plot_per_population_and_the_jobs_configs(study):

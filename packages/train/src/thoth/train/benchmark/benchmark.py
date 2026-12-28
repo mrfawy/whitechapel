@@ -25,19 +25,26 @@ class Benchmark:
     members, agents of its own side (`[anchors] <side> = [...]`: bots by name
     or checkpoints; a symmetric game's one population), the games of one
     match (a pair of members', or an agent's against a mix), the seed its
-    games are drawn from, and what one game is (left out: the game's whole
-    game). They are its version 0; the members promoted after them, and
-    everything it plays, are in its store (BenchmarkStore)."""
+    games are drawn from, what one game is (left out: the game's whole
+    game), and the temperature of its mixes' softmax over ratings. They are
+    its version 0; the members promoted after them, and everything it plays,
+    are in its store (BenchmarkStore)."""
 
     game: str
     anchors: Anchors
     games: int = option(default=200, helpText="the games of one match: a pair of members', an agent's against a mix")
     seed: int = option(default=0, helpText="what the benchmark's games' seeds are drawn from")
     episode: str | None = option(default=None, helpText="what one game is (left out: the game's whole game)")
+    temperature: float = option(
+        default=400.0,
+        helpText="the mixes' softmax temperature, in rating points: a member this much higher gets e times the games",
+    )
 
     def __post_init__(self):
         if self.games < 1:
             raise ValueError(f"a benchmark's match is at least one game, not {self.games}")
+        if self.temperature <= 0:
+            raise ValueError(f"a benchmark's temperature is above 0 rating points, not {self.temperature}")
         for side, anchors in self.anchors.items():
             if not anchors:
                 raise ValueError(f"{side}'s population has anchors: none are given")

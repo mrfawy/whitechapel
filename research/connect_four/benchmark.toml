@@ -1,7 +1,7 @@
 # Connect Four's benchmark: written once, never changed. Its members are its anchors, the game's
 # two simplest bots (version 0), and every agent promoted after them (a version each); an agent is
-# measured against their mix, each weighted by how hard it is for the best member, from the table
-# of their games, and joins them when it beats it. All of it is in training/benchmarks/connect_four/benchmark.sqlite.
+# measured against their mix, a softmax of their ratings from the table of their games, and joins
+# them when it beats it. All of it is in training/benchmarks/connect_four/benchmark.sqlite.
 #
 # Connect Four is symmetric: one population, red's, whose agents play either seat, half of each
 # match's games from each. A match is `games` games: each pair of members', an agent's against

@@ -103,7 +103,7 @@ def _mixPanel(ax: Axes, chart: StudyChart) -> None:
     ax.set_ylim(0, FULL_SHARE)
     ax.set_ylabel("share (%)")
     ax.set_title(
-        f"the bar: v{chart.mixVersion}'s mix, each member weighted by how hard it is for the best (gold)",
+        f"the bar: v{chart.mixVersion}'s mix, each member weighted by its rating; gold: the best member",
         fontsize="medium",
     )
     ax.grid(alpha=0.3, axis="y")

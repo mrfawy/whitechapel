@@ -1,7 +1,7 @@
 # Letters from Whitechapel's benchmark: written once, never changed. Each population's members are
 # its anchors (version 0) and every agent of its side promoted after them (a version each); an agent
-# of a side is measured against the other population's mix, each member weighted by how hard it is
-# for its own population's best, from the table of their games, and joins its own when it beats it. All of it is in training/benchmarks/whitechapel/benchmark.sqlite.
+# of a side is measured against the other population's mix, a softmax of its members' ratings from
+# the table of their games, and joins its own when it beats it. All of it is in training/benchmarks/whitechapel/benchmark.sqlite.
 #
 # Jack's anchors: fast4's, fast3's and fast1's Jack picks and the best Jack bot; the police's: their
 # police picks and the heuristic bot. A match is `games` games: each pair of a Jack and a police

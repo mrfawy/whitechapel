@@ -40,7 +40,7 @@ Each game's study settings are in `research/<game>/`: its example run and league
 Connect Four is the quickest game to see the whole framework on: a run takes minutes on a laptop's CPU.
 
 1. **One run, by hand:** `make train GAME=connect_four ARGS="--run-label first"` trains a small network by PPO against the random bot, evaluating it against random and greedy as it goes; its checkpoints and traces are in `training/checkpoints/first-.../`.
-2. **Its score:** `make benchmark ARGS="--game connect_four training/checkpoints/first-.../last.pt"` measures it on Connect Four's benchmark (`research/connect_four/benchmark.toml`): its win rate against the benchmark's members, each weighted by how hard it is for the best, with its noise. Every agent of every study is compared on that one ruler.
+2. **Its score:** `make benchmark ARGS="--game connect_four training/checkpoints/first-.../last.pt"` measures it on Connect Four's benchmark (`research/connect_four/benchmark.toml`): its win rate against the benchmark's members, each weighted by its rating, with its noise. Every agent of every study is compared on that one ruler.
 3. **Watch it play:** `make connect-four ARGS="--red training/checkpoints/first-.../last.pt --yellow greedy"`.
 4. **A study:** put run configs in the game's queue and let a runner take them ([how-to: start a study](doc/howto.md#start-a-study)). The study's constraints (`research/connect_four/`) fix every run's budget, so runs compare fairly; `make study-report ARGS="--game connect_four"` shows how its agents fare.
 5. **Leagues and promotions:** once single runs beat the benchmark's mix, a self-play league from the best agent trains stronger ones, and promoting them makes the mix harder ([the benchmark](doc/benchmark.md)), so there is always a stronger player to beat.
@@ -78,7 +78,7 @@ Steps 4 and 5 are what a research agent does on its own, without stopping: a cod
 | [Runs](doc/runs.md) | the run config's keys, and how a run trains and ends |
 | [Research guide](doc/research-guide.md) | for the research loop: the goal, what is fixed and what can be tried, how to read results |
 | [The queue](doc/queue.md) | a study's board of jobs and the runners |
-| [The benchmark](doc/benchmark.md) | a game's growing ruler: agents measured against its members, each weighted by how hard it is for the best, promoted when they beat it, and every agent rated |
+| [The benchmark](doc/benchmark.md) | a game's growing ruler: agents measured against its members, each weighted by its rating, promoted when they beat it, and every agent rated |
 | [Training manual](doc/training-manual.md) | operating a league: setting it up, running it on the training machine, checking it, taking its result |
 | [Imitation learning](doc/imitation-learning.md) | how a network copies a teacher, DAgger's rounds |
 | [Auxiliary heads](doc/auxiliary-heads.md) | networks that also learn what their side can't see |

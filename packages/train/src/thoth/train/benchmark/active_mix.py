@@ -1,3 +1,4 @@
+import math
 from dataclasses import dataclass
 
 from thoth.core.game import Game
@@ -7,6 +8,7 @@ from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.benchmark.benchmark_store import BenchmarkStore
 from thoth.train.benchmark.benchmark_version import Mixes
 from thoth.train.benchmark.contestant import Contestant
+from thoth.train.benchmark.ratings import Ratings
 from thoth.train.benchmark.result_table import Pair, ResultTable
 from thoth.train.weighted_opponent import WeightedOpponent
 
@@ -22,15 +24,16 @@ class ActiveMix:
     once its members' table is complete (`missingPairs`: the ruler plays them)
     and fixed from then on.
 
-    A population's mix weights each member by how hard it is for the rival
-    population's best member: the member's win rate against it (the
-    weighting of prioritized fictitious self-play, AlphaStar's league). A
-    member the best always beats has no weight, and one that still finds its
-    weak spots keeps its share, so an agent measured against the mix faces
-    the old members that matter as well as the best. A population's best
-    member is the one of the highest worst match, its lowest rate against the
-    rival population: a high score against one opponent it trained against
-    can't make it the best."""
+    A population's mix is a softmax of its members' ratings (ratings.py), at
+    the benchmark's temperature: the stronger a member, the more of a
+    measurement's games it gets (a member rated the temperature higher, e
+    times as many), so the best holds a share of the bar and the members
+    below it hold the rest, as OpenAI Five sampled its past selves by a
+    softmax of their quality. A population's best member is the one of the
+    highest worst match, its lowest rate against the rival population: a
+    high score against one opponent it trained against can't make it the
+    best. An agent beats the mix past the bar, the best member's own score
+    against the same mix."""
 
     game: Game
     benchmark: Benchmark
@@ -64,12 +67,12 @@ class ActiveMix:
         """Whether the version's mix is solved: what agents are measured against."""
         return bool(self.mixes)
 
-    def hardnessMixes(self) -> Mixes:
-        """Each population's mix, every member's weight, from the members' table
-        (every pair played): its win rate against the rival population's best
-        member, as a share of all of theirs; a population none of whose members
-        ever beats that best is its own best alone."""
-        return {population.value: self._hardnessMix(population) for population in populations(self.game)}
+    def ratedMixes(self) -> Mixes:
+        """Each population's mix, every member's weight, from the table (every
+        pair of members played): a softmax of the members' ratings at the
+        benchmark's temperature."""
+        ratings = Ratings.ofTable(self.game, self.benchmark, self.table)
+        return {population.value: self._softmax(population, ratings) for population in populations(self.game)}
 
     def best(self, population: Side) -> Contestant:
         """The population's best member: the one of the highest worst match; of
@@ -120,8 +123,7 @@ class ActiveMix:
 
     def bar(self, side: Side) -> float:
         """What an agent of `side` beats the mix past: its own population's best
-        member's rate against the mix it is measured against, the mix weighted
-        by how hard each member is for that best."""
+        member's rate against the mix it is measured against."""
         best, rival = self.best(populationOf(self.game, side)), self.rivalPopulation(side)
         weights = self.weights(rival)
         rates = {agent: self.rate(best, Contestant(rival.value, agent)) for agent in weights}
@@ -136,12 +138,18 @@ class ActiveMix:
         rivals = self.contestants(self.rivalPopulation(self.game.side(member.side)))
         return [rival for rival in rivals if rival != member]
 
-    def _hardnessMix(self, population: Side) -> dict[str, float]:
-        """The population's members weighted by their rates against the rival population's best."""
-        members, best = self.contestants(population), self.best(self.rivalPopulation(population))
-        hardness = {member: self.rate(member, best) for member in members}
-        total = sum(hardness.values())
-        if not total:
-            own = self.best(population)
-            return {member.agent: float(member == own) for member in members}
-        return {member.agent: round(rate / total, WEIGHT_DIGITS) for member, rate in hardness.items()}
+    def _softmax(self, population: Side, ratings: Ratings) -> dict[str, float]:
+        """The population's members weighted by a softmax of their ratings."""
+        rated = {member: _ratingOf(ratings, member) for member in self.contestants(population)}
+        top = max(rated.values())
+        strengths = {member: math.exp((rating - top) / self.benchmark.temperature) for member, rating in rated.items()}
+        total = sum(strengths.values())
+        return {member.agent: round(strength / total, WEIGHT_DIGITS) for member, strength in strengths.items()}
+
+
+def _ratingOf(ratings: Ratings, member: Contestant) -> float:
+    """A member's rating: it has one, its matches played (ValueError if not)."""
+    rating = ratings.rating(member)
+    if rating is None:
+        raise ValueError(f"{member.agent} has no game in the table yet: its matches come first")
+    return rating.value

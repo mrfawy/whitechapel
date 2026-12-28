@@ -1,4 +1,4 @@
-# One Connect Four run, the length of the study's runs (research/connect_four/train_constraints.toml):
+# One Connect Four run, the length of the study's runs at its first level (research/connect_four/train_constraints.toml):
 #   make train GAME=connect_four
 # The keys are a run config's (make train GAME=connect_four ARGS=--help lists them).
 #
@@ -22,7 +22,7 @@ hidden = 128
 
 [red.ppo]
 budget = 500_000
-patience = 5
+patience = 3
 eval-every = 10_000
 collect-steps = 1_024
 buffer = 2_048

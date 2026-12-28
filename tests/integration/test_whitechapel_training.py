@@ -67,7 +67,7 @@ def test_the_repos_whitechapel_study_constrains_every_runs_length_whatever_a_job
     assert constraintsOf(GAME, JobKind.league).table == {}  # a league job runs as written
     for side in (Side.police, Side.jack):
         job = {"game": "whitechapel", "side": side.value, "eval-games": 4, side.value: {"ppo": {"budget": 1}}}
-        run = runConfig(GAME, constraints.overlaid(job))
+        run = runConfig(GAME, constraints.overlaid(job, 0))
         length = (run.schedule.budget, run.schedule.patience, run.schedule.evalEvery, run.evalGames)
         assert length == (300_000, 3, 50_000, 300)
 

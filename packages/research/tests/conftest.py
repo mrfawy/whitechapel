@@ -1,6 +1,6 @@
 """The research loop's tests: every output under tmp_path (TensorBoard, the
-games' study settings (benchmarks and constraints), the benchmarks' logs and
-bots' scores, the studies)."""
+games' study settings (benchmarks and constraints), the benchmarks' stores,
+the studies)."""
 
 import pytest
 

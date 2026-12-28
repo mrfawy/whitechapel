@@ -14,7 +14,7 @@ The person sets the ruler and the budgets; the agent never changes them.
 
 | What | Where | What it fixes |
 |---|---|---|
-| the run constraints | `research/<game>/train_constraints.toml`: a partial run config | every run job's length (`budget`, `patience`, `eval-every`, `eval-games`), so every run trains and is judged alike, and anything else it sets |
+| the run constraints | `research/<game>/train_constraints.toml`: a partial run config | every run job's length (`budget`, `patience`, `eval-every`, `eval-games`), so every run at a level of the study trains and is judged alike, and anything else it sets; a value may grow with the level ([climbing earns budget](#climbing-earns-budget)) |
 | the league constraints | `research/<game>/league_constraints.toml`: a partial league config | what a league job costs (`generations`, each population's budgets), and anything else it sets |
 | the benchmark | `research/<game>/benchmark.toml` | each population's anchors, the games of a match, their seed |
 
@@ -65,7 +65,7 @@ The agent works in its own clone of the repository, on the machine that trains, 
 
 1. **Analyse.** Read the scratchboard, the queue (what ran, what runs, what waits), the study's report (the benchmark's version, its mix, every agent's rating and score), the best agents and their recipes, and the plug-ins.
 2. **Hypothesise.** Find weaknesses and opportunities in how the best agents are trained, over every lever above, without keeping to a fixed list of settings.
-3. **Design.** Choose the objective (imitate or PPO), the config and any plug-in the hypothesis needs. A run's budget is the constraints'; how many runs a hypothesis needs is the agent's choice.
+3. **Design.** Choose the objective (imitate or PPO), the config and any plug-in the hypothesis needs. A run's budget is the constraints' at the benchmark's version; how many runs a hypothesis needs is the agent's choice.
 4. **Implement.** Commit any plug-in to the research branch, then add the jobs to the queue, each with its hypothesis as its description.
 5. **Monitor.** Follow the jobs on the queue; keep as many waiting as the runners can take.
 6. **Evaluate.** Read how each run learned (its evaluations, curves and probes), then measure its agent on the benchmark.
@@ -84,6 +84,12 @@ The benchmark ([its design](benchmark.md)) is the agent's one judge of strength,
 - **Why it gets harder.** An agent that beats the mix and is promoted plays every rival member; the new version's mix is solved, and the newcomer, having beaten the old mix, normally takes weight in it. The next candidate has to beat a mix that holds it. Members never leave: a member that everyone beats keeps no weight and costs no games, and an old member that beats a newcomer gets weight again, so forgetting shows.
 - **A score belongs to its version.** An agent is measured once per version: asking again replays nothing. After a promotion, `benchmark <agent>` measures it again against the new mix, and its score is lower: the ruler rose, the agent didn't get worse. Scores compare only within a version; across versions, compare ratings.
 - **Progress across versions** is the ratings (`benchmark --game <game> ratings`, the study report's plot): every agent rated on one scale from all its games, the first anchor at 0. A rating describes; only the mix decides.
+
+## Climbing earns budget
+
+The constraints may make a budget grow with the study's **level**, its benchmark's version: `budget = { start = 500_000, growth = 1.5, cap = 2_000_000 }` is 500,000 at version 0 and 1.5 times more with each promotion (750,000, 1,125,000, ...), never past 2,000,000. A job gets the budget of the version the benchmark is on **when it starts**, not when it was added, and records it (`queue show <job>`); the study report's heading lists every growing budget now and at the next version.
+
+So clearing the bar is rewarded: each promotion buys longer runs (and bigger leagues, where their constraints grow too), room for ideas that need more training, such as larger networks, against a mix that is harder too. A budget that grows keeps its evaluations growing with it where the constraints say so (`eval-every`), so patience still means the same number of evaluations without a gain. Below the cap, an idea that only works with more training than this version gives may be worth keeping for later.
 
 ## Leagues: the investment that raises the ruler
 

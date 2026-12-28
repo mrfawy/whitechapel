@@ -24,9 +24,10 @@ make setup        # every package (CPU torch included) and the React client's de
 make test-fast    # the tests without the slow ones (make test: all of them; make lint: the checks)
 make play         # Letters from Whitechapel on its pygame board: watch, or get suggestions at a physical board
 make train GAME=connect_four   # one training run (research/<game>/train.toml: a game's study settings)
-make queue ARGS="--game <game> add <run config>"  # a study's jobs (its constraints: research/<game>/)
-make runner ARGS="--game <game>"   # takes them as they come; make queue ARGS="--game <game> list" shows the board
-make benchmark ARGS="--game <game> <agent>"   # an agent's score on the game's fixed benchmark
+make queue ARGS="--game <game> add <run config>"  # asks for work: puts a job (a run or league config) on the study's board; runs nothing
+make runner ARGS="--game <game>"   # does the work: takes each waiting job as a slot frees, runs it under the constraints (research/<game>/)
+make queue ARGS="--game <game> list"              # the board: what is done, running and waiting
+make benchmark ARGS="--game <game> <agent>"   # an agent's score against the benchmark's mix
 make study-report ARGS="--game <game>"        # the study's progress: every job's agents on the benchmark, a plot
 make league GAME=whitechapel   # the self-play league, each side from its base (research/<game>/league.toml)
 make tensorboard  # training curves at http://localhost:6006
@@ -53,7 +54,7 @@ Steps 4 and 5 are what a research agent does on its own, without stopping: a cod
    make setup
    git checkout -b research
    ```
-2. **What you set, and it never changes:** the study's constraints, every run's and league's budget (`research/connect_four/train_constraints.toml`, `league_constraints.toml`), and the benchmark, the ruler every agent is measured on (`research/connect_four/benchmark.toml`). With Claude Code, the agent's own settings, `.claude/research-agent.json`, deny it edits to them and pushes to `research`, `dev` and `main`; they apply to its session alone, so you and other sessions in the checkout still can.
+2. **What you set, and it never changes:** the study's constraints, every run's and league's budget, which may grow with each promotion of the benchmark (`research/connect_four/train_constraints.toml`, `league_constraints.toml`), and the benchmark, the ruler every agent is measured on (`research/connect_four/benchmark.toml`). With Claude Code, the agent's own settings, `.claude/research-agent.json`, deny it edits to them and pushes to `research`, `dev` and `main`; they apply to its session alone, so you and other sessions in the checkout still can.
 3. **Start the agent in the checkout**, in a tmux session so it keeps going when you log out, in a mode that doesn't stop to ask for permissions, and give it the brief through `/loop`, nothing more:
    ```bash
    tmux new -s research-agent

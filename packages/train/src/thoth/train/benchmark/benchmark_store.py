@@ -48,6 +48,20 @@ class BenchmarkStore:
     def path(game: str) -> Path:
         return paths.BENCHMARK_RECORDS / game / DATABASE
 
+    @staticmethod
+    def latestVersion(game: str) -> int:
+        """The latest version of the game's benchmark, read without making its
+        store (none yet: 0, its anchors')."""
+        path = BenchmarkStore.path(game)
+        if not path.exists():
+            return FIRST
+        engine = create_engine(f"sqlite:///{path}")
+        try:
+            with Session(engine) as session:
+                return session.scalar(select(func.max(Version.number))) or FIRST
+        finally:
+            engine.dispose()
+
     def close(self) -> None:
         self.session.close()
         self.engine.dispose()

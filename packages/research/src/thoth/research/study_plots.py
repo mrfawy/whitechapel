@@ -51,8 +51,8 @@ def progressFigure(side: Side, chart: StudyChart) -> Figure:
 
 
 def _ratingsPanel(ax: Axes, side: Side, chart: StudyChart) -> None:
-    """The agents by rating, the anchors named, the best member starred and named, each promotion's version
-    on its line."""
+    """The agents by rating, the anchors named, the best member starred and named, the latest version on
+    its promotion's line (every version's would crowd as promotions come closer)."""
     _plotRatings(ax, chart.tried, TRIED)
     _plotRatings(ax, chart.members, MEMBER)
     for point in (member for member in chart.members if member.at == 0):
@@ -69,7 +69,8 @@ def _ratingsPanel(ax: Axes, side: Side, chart: StudyChart) -> None:
             fontsize="small",
             arrowprops={"arrowstyle": "-", "color": "0.4"},
         )
-    for version, at in chart.promotions:
+    if chart.promotions:
+        version, at = chart.promotions[-1]
         ax.text(at, 1.01, f"v{version}", transform=ax.get_xaxis_transform(), ha="center", fontsize="small")
     ax.set_title(f"{side.value}: the study's agents by rating; dashed: a promotion raised the bar", pad=18)
     ax.set_ylabel("rating (Elo)")

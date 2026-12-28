@@ -88,7 +88,7 @@ uv run benchmark --game <game> ratings    # every agent's rating, with its noise
 
 **Its plot** has two panels on one axis, the job numbers of its table:
 
-- **above, every agent by rating:** the members as orange dots (the anchors at #0, a promoted agent at its job's number), the agents tried besides as grey dots, each with its noise; a dashed line at each promotion, after the last job that ended before it (v1, v2, ...); and one star, named: the benchmark's best member, the agent to deploy. Left to right is the study's history: the orange dots climb as the bar rises, and the dead ends show below them;
+- **above, every agent by rating:** the members as orange dots (the anchors at #0, a promoted agent at its job's number), the agents tried besides as grey dots, each with its noise; a dashed line at each promotion, after the last job that ended before it, the latest named by its version (the mix's below); and one star, named: the benchmark's best member, the agent to deploy. Left to right is the study's history: the orange dots climb as the bar rises, and the dead ends show below them;
 - **below, the bar:** the latest version's mix, each job's share of it (the anchors' together at #0), the members every new agent is measured against; the best member's share in the star's gold.
 
 The highest rating and the star can differ: a rating is an average over all of an agent's games, so one that beats the agent it trained against nearly always rates high, while the best member is the one whose hardest match is the best. A high rating without the star is a rating some of its games inflate. A two-sided game has one scale, its sides' ratings fitted together from their games against each other, and one plot per side.

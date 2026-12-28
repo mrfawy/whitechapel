@@ -97,7 +97,10 @@ So clearing the bar is rewarded: each promotion buys longer runs (and bigger lea
 
 **A league builds strength.** Training an agent against the agents that beat it, then against an exploiter of it, then again against all of those, is what a league's generations do by themselves ([the league](learning-design.md)): its main trains against every player of the population by how hard each is for it (prioritized fictitious self-play), its exploiters look for the main's weak spots and the whole population's, and each generation's snapshots join the population the next trains against. So once a recipe has won its comparisons, the agent runs a league from it: its sides are the best recipe, its base the best agent. A league job runs the number of generations it names (the queue refuses a league that would run forever), so its size is the agent's choice where the league constraints leave it; a stall shows in its report (`report/summary.txt`) without stopping it; its picks are its agents (`queue show <job>`). The agent then proposes them, and any other agents it judges strong, to the benchmark: those that beat the mix join its members.
 
-A league is many runs' worth, so the ideas it starts from are worth comparing first; the next comparisons start from its pick.
+**Which one, when:**
+- **A run, when the question is which recipe trains better:** one idea against the best recipe, with the same start, opponents and budget. Runs are cheap, so ideas are compared in runs, several at once.
+- **A league, when the question is how strong an agent the best recipe makes:** once a recipe has won its comparisons, or the comparisons stop finding gains. A league is many runs' worth, so it runs once per recipe, for many generations, and its report is read when it ends. The next comparisons start from its pick.
+- **Never a league by hand:** training a run against the best agent, then a run against an exploiter of it, then a main against that exploiter, is a league's generations done one job at a time. It is slower, waits on the agent at every step, and loses PFSP's weighting over the whole population. A league of one or two generations is the same thing: its main trains against the pools once and its exploiters once, which tells nothing a run doesn't, and chaining such leagues builds the ladder by hand again.
 
 ## The scratchboard
 

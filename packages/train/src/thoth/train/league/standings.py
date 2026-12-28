@@ -1,7 +1,8 @@
 from thoth.core.side import Side
 from thoth.train.league.deployment import deploymentScores
+from thoth.train.league.hardest_to_beat import worstCase
 from thoth.train.league.league_ratings import LeagueRatings, ratingText
-from thoth.train.league.meta_game import MetaGame
+from thoth.train.league.match_totals import MatchTotals
 from thoth.train.league.models import Player, PlayerKind
 from thoth.train.league.registry import Registry
 
@@ -9,38 +10,44 @@ PICKS_SHOWN = 5  # the mains listed per side for deployment
 UNRATED = float("-inf")  # where a player without a game yet sorts: last
 
 
-def standings(registry: Registry, sides: tuple[Side, ...]) -> str:
+def standings(registry: Registry, sides: tuple[Side, ...], minGames: int) -> str:
     """The population, best first per side of `sides` (the game's populations:
     both sides, or a symmetric game's one): each player's rating (the
     framework's one rating, on Elo's scale, with its noise), its worst case
-    (lowest win rate against any opponent), its role, and the checkpoint path
-    (to play it, e.g. in packages/ui/config/play.toml); then each side's best
-    mains for deployment (train/league/deployment.py)."""
-    first, last = sides[0], sides[-1]
-    firsts, lasts = registry.population.players(first), registry.population.players(last)
-    matches = registry.matches.all()
-    # while some pairs haven't played yet (a generation in progress) there's no table
-    table = MetaGame.of(firsts, lasts, matches) if MetaGame.isComplete(firsts, lasts, matches) else None
-    ratings = LeagueRatings.of(registry, first)
+    (lowest win rate against any opponent of `minGames` games or more), its
+    role, and the checkpoint path (to play it, e.g. in
+    packages/ui/config/play.toml); then each side's best mains for deployment
+    (train/league/deployment.py)."""
+    ratings = LeagueRatings.of(registry, sides[0])
+    totals = MatchTotals(registry.matches.all())
     lines = []
     for side in sides:
-        lines += _population(side, registry.population.players(side), table, ratings)
+        lines += _population(side, registry.population.players(side), ratings, totals, minGames)
     for side in sides:
-        lines += _deploymentPick(registry, side)
+        lines += _deploymentPick(registry, side, minGames)
     finished = registry.generations.all(finishedOnly=True)
     lines.append(f"{len(finished)} generations, {registry.matches.count()} matches")
     return "\n".join(lines)
 
 
-def _population(side: Side, members: list[Player], table: MetaGame | None, ratings: LeagueRatings) -> list[str]:
+def _population(
+    side: Side, members: list[Player], ratings: LeagueRatings, totals: MatchTotals, minGames: int
+) -> list[str]:
     """The side's players, best rated first, with their rating, worst case and role."""
     lines = [f"{side.value}:   rating   worst  role"]
     for p in sorted(members, key=lambda p: (-_value(ratings, p), p.id)):
-        worst = f"{table.worstCase(p):6.0%}" if table else "     -"
         role = p.role.tag if p.role else p.kind.value
         where = f"  {p.path}" if p.kind == PlayerKind.network else ""
-        lines.append(f"  {ratingText(ratings.rating(p)):>10s}  {worst}  {role:16s}  {p.name}{where}")
+        lines.append(
+            f"  {ratingText(ratings.rating(p)):>10s}  {_worstText(totals, p, minGames)}  {role:16s}  {p.name}{where}"
+        )
     return lines
+
+
+def _worstText(totals: MatchTotals, player: Player, minGames: int) -> str:
+    """The player's worst case, or "-" before it has an opponent of `minGames` games."""
+    score = worstCase(totals, player, minGames)
+    return f"{score.worstCase:6.0%}" if score is not None else "     -"
 
 
 def _value(ratings: LeagueRatings, player: Player) -> float:
@@ -48,9 +55,9 @@ def _value(ratings: LeagueRatings, player: Player) -> float:
     return rating.value if rating is not None else UNRATED
 
 
-def _deploymentPick(registry: Registry, side: Side) -> list[str]:
+def _deploymentPick(registry: Registry, side: Side, minGames: int) -> list[str]:
     """The side's best PICKS_SHOWN mains for deployment, best worst case first; nothing before its first main."""
-    scores = deploymentScores(registry, side)
+    scores = deploymentScores(registry, side, minGames)
     if not scores:
         return []
     header = f"{side.value} deployment pick (worst case against every opponent played):   worst  average  opponents"

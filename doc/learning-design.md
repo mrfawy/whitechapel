@@ -143,7 +143,7 @@ So a main improves once per generation, through its one run: generation 7's main
 **Why this kind of league:** it is AlphaStar's league (Vinyals et al. 2019, Methods, "Populating the League"), our reference implementation: its roles, its formulas for the opponents, and a population no player leaves.
 - **AlphaStar's roles:** each side has three learners. The **main** is the network we deploy; the **main exploiter** looks for the main's weaknesses, as a person studying it would; the **league exploiter** looks for blind spots of the whole population. The main learns from what both exploiters find.
 - **AlphaStar's formula for the opponents:** a learner draws its opponents by prioritised fictitious self-play (PFSP): each weighted by how hard it is for the learner, from the learner's win rate x against it, so it trains most against what it loses to, and not at all against what it always beats. One mix for every learner (a Nash mix of the population, as PSRO solves) would collapse to a single player whenever one beats all the others: half a main's games would go to the newest player alone, and the weak spots older players still find would go untrained.
-- **AlphaStar's population:** every snapshot stays a player for good. An old strategy the main has stopped beating is still there to train against, and a main's worst case counts everything the league ever produced. The cost is matches that grow with the population (below).
+- **AlphaStar's population:** every snapshot stays a player for good. An old strategy the main has stopped beating is still there to train against, and a main's worst case counts everything the league ever produced. Its table is the games training plays (below), as AlphaStar's payoff table is, so a larger population costs no more matches.
 - **Generations instead of AlphaStar's asynchronous learners:** all learners train in turn, one run each per generation, so a run is reproducible and the league resumes exactly after a crash. One generation is one AlphaStar snapshot interval.
 
 **Every decision from win rates, one rating to read them:** what the league decides, it decides from win rates, as AlphaStar does: each learner's opponents (PFSP), whether a main exploiter has exploited the main, the main's verification opponents, and the deployment pick (the worst case, section 7). Every player also gets a rating, the framework's one rating (below), shared with the benchmark: it ranks the standings, draws the ratings plot and tells the summary whether the newest players are the strongest (section 6). It decides nothing.
@@ -154,8 +154,9 @@ So a main improves once per generation, through its one run: generation 7's main
 - **Player ids** count up as members join, so a member's id says when it joined; the payoff table (section 6) orders its rows and columns by them.
 
 **The table and the ratings:**
-- **The table:** every player of one side plays every player of the other once, a match of 20 whole games on fixed setups, giving the first side's win rate for each pair (the payoff table, section 6).
-- **The ratings:** one Bradley-Terry model fitted by maximum likelihood to every game the league has played, its table's matches, the mains' extra games against their pool and the benchmarks' games: the model Elo approximates, on Elo's scale (400 points for odds of ten to one), fitted from all the games at once instead of updated game by game. It is the benchmark's fit (`train/rating_fit.py`, [the benchmark](benchmark.md)), so a league's ratings read like a study's.
+- **The table:** the games training plays, giving the first side's win rate for each pair that has met (the payoff table, section 6). A run's last evaluation, its snapshot against each of the run's opponents (`train-eval`, 100 games shared by the run's mix, on fixed seeds), is kept with the run and becomes the snapshot's matches when it joins. So a learner's games go mostly to the opponents its mix weighs most, a pair whose players never trained against each other keeps an empty cell, and wherever a decision needs a win rate a pair that hasn't met counts as an even game (AlphaStar's rule). Beyond the runs, the league plays only the pools' matches at its start, the mains' extra games against their fixed pool (section 6), the main exploiters' probes and the benchmarks' games.
+  - **Why the last evaluation:** it is the snapshot's own play, the network that joins, against the opponents the run trained against; the games before it were played by earlier versions of the network.
+- **The ratings:** one Bradley-Terry model fitted by maximum likelihood to every game of its table and the benchmarks' games: the model Elo approximates, on Elo's scale (400 points for odds of ten to one), fitted from all the games at once instead of updated game by game. It is the benchmark's fit (`train/rating_fit.py`, [the benchmark](benchmark.md)), so a league's ratings read like a study's.
   - **One scale for both sides:** in a two-sided game the two sides are fitted together from their games against each other, the first side's first pool player pinned at 0. A rating says how a player does against the other side's whole population, and the side's ratings rise as it gets stronger against it.
   - **Its noise** comes with it, from the fit: two standard errors, about ±50 points for a player with 200 even games, ±25 with 800.
   - **It moves as the league plays on:** every redraw fits all the games, so an old snapshot's rating can shift a little as later players' games come in (AlphaStar's MMR plots, by training time, are drawn the same way).
@@ -183,7 +184,7 @@ Per side:
 | **Purpose** | the network to deploy: strong against everything | find the main's weaknesses, so the main learns to cover them | find what no member of the population beats |
 | **Starts from** | the base (generation 1) | the base | the base |
 | **Trains against** | the other side's current main, its players by PFSP, and the players it does worst against (below) | the other side's new main, with a curriculum while it can't win (below) | the other side's players by PFSP (below) |
-| **Joins the population** | after every run | when it beats the main far more often than its side's best player does (below), or after 2 runs | after every run |
+| **Joins the population** | after every run | when it beats the main far more often than its side's players do (below), or after 2 runs | after every run |
 | **After joining** | continues from its snapshot: **never resets** | **always resets** to the base | resets to the base with **25% probability**, otherwise continues |
 | **AlphaStar** | 35% self-play, 50% PFSP over all past players, 15% forgotten players and exploiters; a snapshot every 2·10⁹ steps | the current mains; half of its games over past mains while it wins under 20%; joins on 70% or after 4·10⁹ steps | PFSP over all past players; joins on 70% against everyone or after 2·10⁹ steps |
 
@@ -197,18 +198,18 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 | 50% | **PFSP:** the other side's players the generation started with, each weighted (1 − x)² by the main's win rate x against it (AlphaStar's f_hard), from its snapshot's matches; an even game for a pair that hasn't met | train most against what it loses to, however old; nothing against what it always beats |
 | 15% | **verification:** the other side's past mains and main exploiters that the main does worse against than on average. With x its win rate against one and r its mean win rate against all the other side's players it has met, the candidates have x < r, weighted by r − x. | don't forget how to beat old strategies; learn from the weaknesses the exploiters found. This is AlphaStar's "forgotten players it can no longer beat", measured by the main's own standard: the paper's (1 − x)² would be nearly flat for a side that wins 10–30% against almost everyone, as in a lopsided game. With nobody below its mean (or generation 1), this share goes to self-play, as in AlphaStar. |
 
-**The main exploiter's thresholds, relative to its side's best player:** in a lopsided game AlphaStar's 70% and 20% can't be used as they are: the weaker side's exploiter would hardly ever join before its timeout, and the stronger side's would join at once.
-- So an exploiter is measured against what its own side's **best player** already achieves against that main: the side's player hardest to beat, the one of the highest worst case (the rule of the deployment pick, section 7). Call that player's win rate against the main m, from the table, and the exploiter's e.
-- **It has exploited the main** when e ≥ m + 0.4·(1 − m): it closed 40% of the gap between its side's best and always winning.
+**The main exploiter's thresholds, relative to its side's players:** in a lopsided game AlphaStar's 70% and 20% can't be used as they are: the weaker side's exploiter would hardly ever join before its timeout, and the stronger side's would join at once.
+- So an exploiter is measured against what its own side's players already achieve against that main. Call m their share of the main's games against them, and e the exploiter's win rate against the main. When the exploiters start, the main's games are its run's last evaluation, so m counts most the players its training weighed most, those it found hardest.
+- **It has exploited the main** when e ≥ m + 0.4·(1 − m): it closed 40% of the gap between its side's players and always winning.
 - **It is struggling** when e < 0.4·m.
-- In a fair game (m = 50%) these are AlphaStar's 70% and 20%. If a side's best player beats the other's main 15% of the time, its exploiter has exploited the main at 49% and is struggling below 6%; at 85%, it has exploited the main at 91% and is struggling below 34%.
-- **Why the best player:** an exploit is a weakness the side hadn't found. If one of its players already beats the new main most of the time, matching it is no finding; and its best player is one player, measured in the table, with no model in between. The best is chosen when the exploiters start, before any of them joins, so a resumed league measures against the same one.
+- In a fair game (m = 50%) these are AlphaStar's 70% and 20%. If a side's players beat the other's main 15% of the time, its exploiter has exploited the main at 49% and is struggling below 6%; at 85%, it has exploited the main at 91% and is struggling below 34%.
+- **Why its side's players:** an exploit is a weakness the side hadn't found. If its players already beat the new main most of the time, matching them is no finding. m is taken when the exploiters start, before any of them joins, and recorded, so a resumed league measures against the same value.
 
 **The main exploiter's opponents:** the other side's **new** main, the one trained this generation.
 - **A probe** starts each run: a match of the exploiter's starting network against that main.
 - **If it isn't struggling:** all its games are against that main.
 - **If it is struggling:** half its games are against that main, the other half against the other side's past mains, weighted by x(1 − x): those it beats about half the time teach the most. Here x is its win rate against each, from probe matches against them too.
-- **A check match** ends each run, against the same main. The exploiter joins if it has exploited the main, or if this was its second run since its reset.
+- **The check** is its run's last evaluation against that main, the opponent of most of its games: no match of its own. The exploiter joins if it has exploited the main, or if this was its second run since its reset.
 - It continues from its own weights between runs until it joins. A main that holds out for a whole timeout still gets the exploiter's snapshot as an opponent, as AlphaStar's timeout adds one.
 
 **The league exploiter's opponents:** the other side's players the generation started with, alone, by PFSP weighted min(0.5, 1 − x) by its win rate x against each (AlphaStar's "linear capped"): every player it doesn't mostly beat alike, so it looks for blind spots across the whole population, not in one player. After a reset (and in generation 1) it has no snapshot yet, and every pair is an even game: it trains against every player alike. Its 25% reset is decided by a seeded draw recorded in the registry, so a resumed league makes the same decision.
@@ -217,13 +218,13 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 
 ### One generation
 
-1. **Mains:** both sides' mains train their budget (150k decisions of whole games by default), side by side. Both snapshots join, and play every opponent.
+1. **Mains:** both sides' mains train their budget (150k decisions of whole games by default), side by side. Both snapshots join, their runs' last evaluations their matches.
    - **Why the main gets the most:** it is what gets deployed. With every run at one budget, a main got a third of its side's training and its strength didn't move. The exploiters' job, finding a weakness, takes less (50k by default).
 2. **Exploiters,** all four side by side:
    - each main exploiter first probes the new main, then trains its budget against it;
    - each league exploiter trains its budget against the other side's players by PFSP;
-   - once all four have trained, each main exploiter plays its check match and joins and resets, or keeps its weights for the next generation; each league exploiter joins, then resets or continues.
-3. **Matches:** every new pair plays its match (20 games). Then every main plays up to 100 games in all against each player of its fixed pool (the other side's pool), continuing the pair's first match's seeds: its strength (section 6) is measured on them.
+   - once all four have trained, each main exploiter is checked on its run's last evaluation and joins and resets, or keeps its weights for the next generation; each league exploiter joins, then resets or continues.
+3. **The mains' pool games:** every main plays up to 100 games in all against each player of its fixed pool (the other side's pool), its run's games against them included, continuing the pair's seeds: its strength (section 6) is measured on them.
 4. **The benchmarks:** each side's benchmark plays every player of the other side it hasn't met (100 games each). The progress curves and plots get their point for the generation.
 
 **Generation 1:** all six learners start from their side's base; the population starts with the sides' pools.
@@ -232,10 +233,10 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 
 **Each side's budgets:** each side has its own budgets, a main's run and an exploiter's run, the same for both sides by default. A side whose task is harder can get more. A budget of 0 freezes a side: its runs happen and are evaluated, their snapshots join and play their matches, the players are rated and the picks are made, but its weights never change, so the other side trains against networks that hold still. That tests whether a side that stalls in self-play learns when its opponents stop moving.
 
-**Unattended by design:** every step is recorded as it happens: each run, probe, check match and reset decision, each snapshot joining, each match. After a crash or reboot the league resumes where it stopped and never redoes finished work. It runs for days without anyone watching, until stopped.
+**Unattended by design:** every step is recorded as it happens: each run with its last evaluation's games, each probe, check and reset decision, each snapshot joining, each match. After a crash or reboot the league resumes where it stopped and never redoes finished work. It runs for days without anyone watching, until stopped.
 
-**Cost:** each generation has six training runs, the main exploiters' probes and check matches, then the new snapshots' matches against the other side's population and the mains' extra games against their pool. Matches and probes play in parallel, one per core; their seeds are fixed, so playing them apart changes nothing.
-- **Matches grow with the population:** no player leaves, so each new snapshot plays a population three players larger per side than the last generation's did. A generation's matches grow in proportion to the generations played, and its runs don't, so in a long league the matches can come to cost more than the training (AlphaStar's league grew the same way).
+**Cost:** each generation has six training runs, the main exploiters' probes, the mains' games against their fixed pool and the benchmarks' games against the new players. The table costs nothing more: a run plays its last evaluation anyway. Matches and probes play in parallel, one per core; their seeds are fixed, so playing them apart changes nothing.
+- **The same cost in every generation:** a new snapshot plays its run's opponents, not the whole population, so a generation's matches don't grow with the generations played, as in AlphaStar's league.
 - **Runs side by side** (`parallel-runs`, 2 by default): a run keeps only part of the machine busy, since its game workers wait on the learner's network, so the runs of a step share it. Each run trains in its own worker process; its log lines carry its generation, side and role.
 
 **Design first, then a big network:** the league's rules are settled with a small, fast network, so several generations take hours. Only once the progress plots show a healthy league does a slower, larger network get its days-long run.
@@ -265,7 +266,7 @@ The measurements, how each is made, and which levers a pattern of them points to
 
 The league runs for days, so the question that matters is whether it is still learning, or has stalled and can be stopped. Three plots answer it, after AlphaStar's league plots (Vinyals et al. 2019, Fig. 4).
 - **Where:** they are redrawn after every generation, in TensorBoard's Images tab (`progress/…`, with a slider through the generations), and as PNG files from `make league-report` (`make remote-report` on the training machine).
-- **What they are made from:** the league's own matches, including the mains' extra games against their fixed pool, and the benchmarks' games (section 5). Nothing from the game engine.
+- **What they are made from:** the league's table (its runs' last evaluations, the pools' first matches, the mains' extra games against their fixed pool) and the benchmarks' games (section 5). Nothing from the game engine.
 
 **1. Ratings** (`progress/<side>_ratings`): is the side getting stronger, and how close is it to the best it could play?
 - **What it shows:** each snapshot's rating (section 5) by the generation it joined:
@@ -283,7 +284,7 @@ The league runs for days, so the question that matters is whether it is still le
 - **What it shows:** each snapshot's win rate against a **fixed pool**, by the generation it joined.
   - **The pool:** the other side's `pool` (its config's when the league started). It never changes, so the yardstick is the same in every generation.
   - **The main** is a line with its band of two standard errors: 100 games against each pool player, so a few hundred in all, about ±6%.
-  - **The exploiters** are markers; they play the pool's 20-game matches only, so they are about twice as uncertain.
+  - **The exploiters** are markers, from the games their runs played against the pool, so they are more uncertain; a main exploiter, which trains against the main, usually has none.
 - **How to read it:**
   - **Rising:** the main is learning.
   - **Flat inside its band for several generations:** it has stopped getting stronger against this pool.
@@ -291,7 +292,7 @@ The league runs for days, so the question that matters is whether it is still le
 - **Why a fixed pool next to the ratings:** a rating is fitted on a population that grows, and a model stands between the games and it; a fixed pool's win rates compare across generations with neither.
 
 **3. The payoff table** (`progress/payoff`): where are the counters and cycles?
-- **What it shows:** the first side's win rate for every pair of the population, rows the first side and columns the second, each labelled by id and kind (M main, E main exploiter, L league exploiter, I import), or by name for a scripted policy.
+- **What it shows:** the first side's win rate for every pair of the population that has met, rows the first side and columns the second, each labelled by id and kind (M main, E main exploiter, L league exploiter, I import), or by name for a scripted policy. Grey cells never met: a player meets the opponents its run trained against, and the later players whose runs trained against it.
   - **Colours** are centred on the table's mean, not on 50%, because a game can be lopsided: red cells favour the first side more than on average, blue ones the second.
 - **How to read it:**
   - **Healthy:** "newer beats older": newer players of each side do better against the other side's older ones.
@@ -326,10 +327,10 @@ It ends with a verdict:
 | Measure (tag) | Meaning | Healthy |
 |---|---|---|
 | **strength** (`strength/<side>_main`) | the latest main against the fixed pool, as in plot 2 | rises, until the pool is beaten |
-| **main's worst case** (`main/<side>_worst_case`) | its lowest win rate against any member of the other side | rises, or holds while the population grows stronger. **The deployment criterion** (section 7). |
+| **main's worst case** (`main/<side>_worst_case`) | its lowest win rate against any opponent it has played `worst-case-games` games against | rises, or holds while the population grows stronger. **The deployment criterion** (section 7). |
 | main's rating (`main/<side>_rating`) | the latest main's rating, as in plot 1 | rises |
 | yardstick (`yardstick/<side>_vs_<bot>`) | the main against each scripted policy of the other side | rises, then holds |
-| main exploiter's probe and check (`exploit/<side>_main_exploiter_probe`, `…_check`, `exploit/<side>_best_vs_main`) | how the main exploiter did against the main before and after its run, next to its own side's best player's rate against it | the check falls over time: the main gets harder to exploit |
+| main exploiter's probe and check (`exploit/<side>_main_exploiter_probe`, `…_check`, `exploit/<side>_side_vs_main`) | how the main exploiter did against the main before and after its run, next to its own side's players' rate against it | the check falls over time: the main gets harder to exploit |
 | runs to exploit (`exploit/<side>_main_exploiter_runs`, `…_exploited`) | how many runs a main exploiter needed, and whether it exploited the main or timed out | rises, then timeouts: the main gets harder to exploit (AlphaStar saw its main exploiters weaken over time) |
 | population (`league/<side>_population`) | members | grows by two or three a generation (a main exploiter joins only once it has exploited the main or timed out) |
 | bots' ratings (`bots/<side>_<bot>_rating`) | each scripted policy's rating | holds: fixed players, they anchor the scale while the networks climb past them |
@@ -337,10 +338,11 @@ It ends with a verdict:
 
 ## 7. The result: what gets deployed, and comparing versions
 
-- **The deployment pick:** per side, the main snapshot with the **highest worst case**: its lowest win rate against any opponent it ever played, every exploiter snapshot, scripted policy and import included. Ties go to the best average.
+- **The deployment pick:** per side, the main snapshot with the **highest worst case**: its lowest win rate against any opponent it has played at least `worst-case-games` games against (20 by default), every exploiter snapshot, scripted policy and import included. Ties go to the best average.
   - **Why the worst case:** a person who adapts will find a network's weakest spot, so the network hardest to beat by *anything* the league produced is the safest to deploy. The best average would reward beating weak players.
-  - Only mains are candidates: each has played the other side's whole population as it joined and every player since, so their worst cases compare fairly.
-  - **The same rule picks a side's best player** for the main exploiter's thresholds (section 5): the framework has one answer to "which player is the best", the hardest to beat, as the benchmark's best member is the one of the highest worst match.
+  - **Why a minimum of games:** the table is the games training plays, so a main may have met a player for a few games only, and a few games are too noisy to be a weak spot (a rate is uncertain by about ±45 points over 5 games, ±20 over 20).
+  - Only mains are candidates: each has played its fixed pool on 100 games, the opponents its training weighed most, and every later exploiter whose run trained against it, so their worst cases compare fairly.
+  - It is the framework's one answer to "which player is the best": the hardest to beat, as the benchmark's best member is the one of the highest worst match.
   - `make remote-best` writes them to the league's `deploy/` and copies that folder off the training machine, which isn't needed after that.
 - **Comparing two versions** (two kinds of network, two reward designs, …): both start from the same base and train for the same number of generations. Then every version's deployment pick of one side plays every version's pick of the other on the same 400 games: against the same opponent, the better player wins more. A run config with a budget of 0 plays them and trains nothing ([training manual](training-manual.md#7-taking-the-result)).
 

@@ -184,7 +184,7 @@ def test_cli_status_prints_the_standings(tmp_path, monkeypatch, capsys):
     r.population.add(ToySide.chaser, PlayerKind.network, "run-1", path="run-1/best.pt")
     main(["--name", "shown", "--status"])
     printed = capsys.readouterr().out
-    assert printed == standings(r, GAME.sides) + "\n"
+    assert printed == standings(r, GAME.sides, LeagueConfig.worstCaseGames) + "\n"
     assert "greedy" in printed and "run-1/best.pt" in printed
 
 

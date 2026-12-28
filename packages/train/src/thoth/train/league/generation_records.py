@@ -1,10 +1,12 @@
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from thoth.core.side import Side
 from thoth.train.league.finished_run import FinishedRun
 from thoth.train.league.learner_slot import LearnerSlot
+from thoth.train.league.match_records import stagedMatch
+from thoth.train.league.match_result import MatchResult
 from thoth.train.league.models import (
     BestResponse,
     ExploiterVerdict,
@@ -14,13 +16,16 @@ from thoth.train.league.models import (
     Player,
     PlayerKind,
     Role,
+    RunMatch,
 )
 from thoth.train.league.record_set import RecordSet
+from thoth.train.win_record import WinRecord
 
 
 class GenerationRecords(RecordSet):
     """The league's history: its milestones, its generations, and each
-    generation's runs (best responses) with the exploiters' verdicts."""
+    generation's runs (best responses) with their last evaluation's games
+    and the exploiters' verdicts."""
 
     # ---------- milestones ----------
 
@@ -109,6 +114,7 @@ class GenerationRecords(RecordSet):
         return response
 
     def finishRun(self, responseId: int, finished: FinishedRun) -> None:
+        """The run's record and its last evaluation's games, in one transaction."""
         response = self.session.get_one(BestResponse, responseId)
         response.run, response.path = finished.run, finished.path
         response.lastRate, response.randomRate, response.trained = (
@@ -116,11 +122,37 @@ class GenerationRecords(RecordSet):
             finished.randomRate,
             datetime.now(),
         )
+        self.session.execute(delete(RunMatch).where(RunMatch.responseId == responseId))
+        for m in finished.matches:
+            self.session.add(
+                RunMatch(
+                    responseId=responseId,
+                    opponentId=m.opponentId,
+                    learnerFirst=m.learnerFirst,
+                    games=m.games,
+                    firstWins=m.firstWins,
+                    metricHits=m.metricHits,
+                    seed=m.seed,
+                )
+            )
         self._commit()
 
+    def runMatches(self, responseId: int) -> list[RunMatch]:
+        """The run's last evaluation games, each opponent's from each seat."""
+        return list(self.session.scalars(select(RunMatch).where(RunMatch.responseId == responseId)))
+
+    def runRecord(self, responseId: int, opponentId: int) -> WinRecord:
+        """The learner's record against the opponent in its run's last evaluation."""
+        record = WinRecord(0, 0)
+        for m in self.runMatches(responseId):
+            if m.opponentId == opponentId:
+                record = record + WinRecord(m.firstWins if m.learnerFirst else m.games - m.firstWins, m.games)
+        return record
+
     def addChampion(self, response: BestResponse) -> Player:
-        """The run's last checkpoint joins the population, in one transaction with
-        the record that it did (so a resumed generation adds it only once)."""
+        """The run's last checkpoint joins the population, and its last
+        evaluation's games become its matches, in one transaction with the
+        record that it did (so a resumed generation adds it only once)."""
         champion = Player(
             side=response.side,
             kind=PlayerKind.network,
@@ -133,6 +165,9 @@ class GenerationRecords(RecordSet):
         self.session.add(champion)
         self.session.flush()
         response.championId = champion.id
+        for m in self.runMatches(response.id):
+            first, second = (champion.id, m.opponentId) if m.learnerFirst else (m.opponentId, champion.id)
+            stagedMatch(self.session, MatchResult(first, second, m.games, m.firstWins, m.metricHits, m.seed))
         self._commit()
         return champion
 
@@ -142,10 +177,10 @@ class GenerationRecords(RecordSet):
         """What an exploiter's run found and decided; None before its probe (or for a main)."""
         return self.session.get(ExploiterVerdict, responseId)
 
-    def recordProbe(self, responseId: int, *, bestRate: float, probeRate: float, curriculum: bool) -> None:
+    def recordProbe(self, responseId: int, *, sideRate: float, probeRate: float, curriculum: bool) -> None:
         """A main exploiter's probe, before it trains; a run that starts over probes again."""
         self.session.merge(
-            ExploiterVerdict(responseId=responseId, bestRate=bestRate, probeRate=probeRate, curriculum=curriculum)
+            ExploiterVerdict(responseId=responseId, sideRate=sideRate, probeRate=probeRate, curriculum=curriculum)
         )
         self._commit()
 

@@ -4,6 +4,8 @@ import pytest
 
 from packages.train.tests.league.fakes import FakeMatches, FakeTrainer
 from packages.train.tests.league.helpers import (
+    BOOTSTRAP_MATCHES,
+    GAME,
     baseOf,
     champions,
     generationOf,
@@ -13,7 +15,9 @@ from packages.train.tests.league.helpers import (
     penniesScore,
 )
 from thoth.core.testing.present import present
+from thoth.train.league.match_totals import MatchTotals
 from thoth.train.league.models import Role
+from thoth.train.league.progress import pool
 from toychase.toy_side import ToySide
 
 
@@ -94,28 +98,36 @@ def test_resume_after_a_crash_in_a_main_exploiters_training_trains_only_what_is_
     assert [g.id for g in r.generations.all()] == [1] and r.generations.all()[0].finished is not None
 
 
-def test_resume_after_a_crash_in_the_matches_plays_only_the_missing_pairs(tmp_path):
+def test_resume_after_a_crash_in_the_pool_top_ups_plays_only_the_missing_games(tmp_path):
     crashing = FakeMatches(
         penniesScore, failAt=lambda runner, chaser, played: generationOf(runner) == 1 and chaser == "random"
     )
-    lg = newLeague(tmp_path, play=crashing)
+    trainer = FakeTrainer(tmp_path / "runs")
+    lg = newLeague(tmp_path, play=crashing, trainer=trainer)
+    trainer.matches = FakeMatches(penniesScore)  # the runs' evaluations don't crash: the league's own matches do
     with pytest.raises(RuntimeError, match="match crashed"):
         lg.run(generations=1)
     r = lg.registry
-    assert len(champions(r, 1)) == 2 and r.generations.all()[0].finished is None  # the mains: their matches crashed
-    played = {(m.firstId, m.secondId) for m in r.matches.all()}
+    assert len(champions(r, 1)) == 4 and r.generations.all()[0].finished is None  # every run joined; a top-up crashed
     r.close()
 
-    lg = newLeague(tmp_path, trainer=lg.fakeTrainer)
+    lg = newLeague(tmp_path, trainer=trainer)
     lg.run(generations=1)
     r = lg.registry
-    allPairs = {
-        (j.id, p.id) for j in r.population.players(ToySide.runner) for p in r.population.players(ToySide.chaser)
-    }
-    assert r.matches.count() == len(allPairs) == len(allPairs - played) + len(played)  # every pair once
-    assert {(m.firstId, m.secondId) for m in r.matches.all()} == allPairs
-    assert len(champions(r, 1)) == 4 and len(lg.fakeTrainer.calls) == 6  # no retraining, no duplicates
+    totals = MatchTotals(r.matches.all())
+    for side in ToySide:
+        main = present(r.population.latestChampion(side, Role.main))
+        assert all(totals.seated(*_seating(side, main.id, o.id)) >= lg.config.poolGames for o in pool(GAME, r, side))
+    runSeeds = {m.seed for response in r.generations.responses() for m in r.generations.runMatches(response.id)}
+    topUps = [(m.firstId, m.secondId) for m in r.matches.all() if m.seed not in runSeeds and m.id > BOOTSTRAP_MATCHES]
+    assert len(topUps) == len(set(topUps))  # each pair topped up once: nothing played twice
+    assert len(champions(r, 1)) == 4 and len(trainer.calls) == 6  # no retraining, no duplicates
     assert [g.id for g in r.generations.all()] == [1] and r.generations.all()[0].finished is not None
+
+
+def _seating(side: ToySide, playerId: int, opponentId: int) -> tuple[int, int]:
+    """The pair as the table keeps it, the runner first."""
+    return (playerId, opponentId) if side == ToySide.runner else (opponentId, playerId)
 
 
 def test_a_league_keeps_its_own_bases_and_resumes_without_the_checkpoints_they_came_from(tmp_path):

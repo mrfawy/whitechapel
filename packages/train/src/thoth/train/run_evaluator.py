@@ -10,6 +10,7 @@ from thoth.train.evaluation_games import EvaluationGames
 from thoth.train.evaluation_log import EvaluationLog
 from thoth.train.evaluation_matches import EvaluationMatches
 from thoth.train.run_outputs import BEST, LAST, RunOutputs
+from thoth.train.seat_games import SeatGames
 from thoth.train.train_result import TrainResult
 from thoth.train.win_record import WinRecord
 
@@ -33,6 +34,7 @@ class RunEvaluator:
     def __init__(self, outputs: RunOutputs, matches: EvaluationMatches, evaluations: EvaluationLog):
         self.outputs, self.matches, self.evaluations = outputs, matches, evaluations
         self.bestRate: float | None = None  # the best evaluation's rate so far
+        self.lastGames: tuple[SeatGames, ...] = ()  # the latest evaluation's games, per opponent and seat
 
     @classmethod
     def open(cls, outputs: RunOutputs, episode: str) -> "RunEvaluator":
@@ -56,6 +58,7 @@ class RunEvaluator:
         checkpoint = self.outputs.saveEvaluation(decisions, networks, self.evaluations, **meta)  # the matches play it
         played = self.played(portable(checkpoint), RunOutputs.traceName(decisions))
         record = self.evaluations.record(decisions, played.tallies, played.seats)
+        self.lastGames = tuple(played.seated)
         self.outputs.saveEvaluation(
             decisions, networks, self.evaluations, **meta
         )  # its record holds this evaluation now
@@ -86,4 +89,5 @@ class RunEvaluator:
             tuple(self.evaluations.evaluations),
             seconds,
             stopped,
+            lastGames=self.lastGames,
         )

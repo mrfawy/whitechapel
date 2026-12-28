@@ -84,3 +84,24 @@ def test_each_seats_rate_is_written_when_the_learner_took_several():
     alone = Scalars()
     EvaluationLog(alone, CROSS, WIN, baseline=0.1, labels=["random"]).record(512, [asCross], {"cross": asCross})
     assert not any(tag.startswith("eval/seat/") for tag in alone.written)  # one seat: the total says it all
+
+
+def test_an_evaluation_keeps_each_opponents_games_from_each_seat_as_the_game_counts_them(tmp_path):
+    opponents = (WeightedOpponent("random", 0.75), WeightedOpponent("random", 0.25))
+    config = TrainConfig(side=CROSS, seed=4, trainingOpponents=opponents, evalGames=20, evalWorkers=2)
+    games = EvaluationMatches(TICTACTOE, config, "game", Jobs()).played(network(tmp_path), traced=False)
+    seated = {(s.opponent, s.seat): s for s in games.seated}
+    # 15 and 5 games, the first seat taking the odd one, each seat's matches (one per worker) joined
+    assert {key: s.tally.games for key, s in seated.items()} == {
+        (0, CROSS): 8,
+        (0, NOUGHT): 7,
+        (1, CROSS): 3,
+        (1, NOUGHT): 2,
+    }
+    for opponent in (0, 1):
+        asCross, asNought = seated[(opponent, CROSS)], seated[(opponent, NOUGHT)]
+        # the game's count: as nought, the learner's wins are the nought seat's
+        assert games.tallies[opponent] == asCross.tally + asNought.tally.seenFrom(NOUGHT, CROSS)
+        # each from its first game's seed: the cross seat's games come first
+        first = evaluationSeed(4, opponent)
+        assert (asCross.seed, asNought.seed) == (first, first + asCross.tally.games)

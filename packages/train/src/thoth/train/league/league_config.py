@@ -12,8 +12,9 @@ from thoth.train.train_config import TrainConfig
 class LeagueConfig:
     """How a league runs. Its data lives in `folder`.
     The fields made with `option` are the command line's options; the shares
-    and thresholds are AlphaStar's, the main exploiter's measured against its
-    side's best player, so that they hold in a lopsided game too."""
+    and thresholds are AlphaStar's, the main exploiter's measured against what
+    its side's players win against the main, so that they hold in a lopsided
+    game too."""
 
     name: str = option(
         default="default", helpText="league name: its data is in training/leagues/<name>/ (unless `location`)"
@@ -21,12 +22,21 @@ class LeagueConfig:
     location: Path | None = None
     envs: int = option(default=TrainConfig.envs, helpText="worker processes per training run")
     parallelRuns: int = option(default=2, helpText="training runs at a time (the two mains, then the exploiters)")
-    trainEval: int = option(default=100, helpText="games per evaluation inside a training run")
+    trainEval: int = option(
+        default=100,
+        helpText="games per evaluation inside a training run; the last one's become the snapshot's matches",
+    )
     trainEvalWorkers: int | None = option(
         default=TrainConfig.evalWorkers,
         helpText="worker processes per evaluation inside a training run (left out: envs)",
     )
-    evalGames: int = option(default=20, helpText="games per evaluation match (the table every player is rated from)")
+    evalGames: int = option(
+        default=20, helpText="games per match the league plays itself: the pools' at the start, an exploiter's probe"
+    )
+    worstCaseGames: int = option(
+        default=20,
+        helpText="games a player needs against an opponent for it to count in its worst case (the deployment pick)",
+    )
     poolGames: int = option(
         default=100,
         helpText="games a main plays in all against each player of its fixed pool (the other side's pool), "
@@ -52,10 +62,10 @@ class LeagueConfig:
     leagueExploiters: bool = option(default=True, helpText="train a league exploiter per side every generation")
     exploitGap: float = option(
         default=0.4,
-        helpText="a main exploiter has exploited the main once it closes this share of the gap above its side's best",
+        helpText="a main exploiter has exploited the main once it closes this share of the gap above its side's rate",
     )
     struggleShare: float = option(
-        default=0.4, helpText="a main exploiter struggles below this share of its side's best player's win rate"
+        default=0.4, helpText="a main exploiter struggles below this share of its side's players' win rate"
     )
     curriculumShare: float = option(
         default=0.5, helpText="share of a struggling main exploiter's games against past mains"

@@ -15,6 +15,7 @@ from thoth.train.league.match_result import MatchResult
 from thoth.train.league.match_totals import MatchTotals
 from thoth.train.league.match_traces import BOOTSTRAP, MatchTraces
 from thoth.train.league.models import Player, Role
+from thoth.train.league.own_metric import metricHits, ownMetric
 from thoth.train.league.progress import pool
 from thoth.train.league.registry import Registry
 from thoth.train.matches.match_job import MatchJob, inOrder
@@ -26,13 +27,14 @@ log = logging.getLogger(__name__)
 
 
 class Matchmaker:
-    """A league's evaluation matches, each recorded as
-    soon as it's played, so an interrupted round plays only what's left: a match
-    for every pair that hasn't met, more games for each main against its fixed
-    pool (the progress plots' yardstick), the benchmarks', and a learner's
-    probes. With
-    the league's telemetry on, every match is traced, into its generation's
-    trace (MatchTraces).
+    """The matches a league plays itself, each recorded as soon as it's
+    played, so an interrupted round plays only what's left: at its start a
+    match for every pair of its pools, then more games for each main against
+    its fixed pool (the progress plots' yardstick), the benchmarks', and a
+    learner's probes. The rest of its table is the games training plays (a
+    run's last evaluation, recorded with the run). With the league's
+    telemetry on, every match is traced, into its generation's trace
+    (MatchTraces).
 
     A pair plays in its seats (`seatings`): in a two-sided game the first
     side's player first, every game; in a symmetric game each player first in
@@ -46,7 +48,8 @@ class Matchmaker:
         self.traces = MatchTraces(config.tracesFolder, game)
 
     def playMissing(self) -> None:
-        """A match for every pair that hasn't met (in each of its seatings), played in parallel."""
+        """A match for every pair that hasn't met (in each of its seatings),
+        played in parallel: the league's start, its pools against each other."""
         players = {side: self.registry.population.players(side) for side in self.populations}
         jobs = {}
         for first, second, games in self.seatings(self._pairs(players), self.config.evalGames):
@@ -171,10 +174,10 @@ class Matchmaker:
         """Play the matches in parallel, recording each as soon as it's played,
         with the games that met the game's own metric (its first after "win";
         none if it has none: the registry keeps one count)."""
-        metric = next((m for m in self.game.metrics if m != WIN), None)
+        metric = ownMetric(self.game)
         for job, res in self._played(list(jobs)):
             first, second = jobs[job]
-            wins, hits = res.scoreOf(self.first), res.hits.get(metric, 0) if metric is not None else 0
+            wins, hits = res.scoreOf(self.first), metricHits(self.game, res)
             self.registry.matches.add(MatchResult(first.id, second.id, res.games, wins, hits, job.seed))
             met = f", {hits} {metric}" if metric is not None else ""
             log.info(f"  {first.name} vs {second.name}: {self.first.value} won {wins:g}/{res.games}{met}")

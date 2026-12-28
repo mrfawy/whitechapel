@@ -3,10 +3,13 @@ from collections.abc import Callable, Iterable
 from pathlib import Path
 from types import SimpleNamespace
 
-from thoth.agents.paths import checkpointPath
+from thoth.agents.paths import checkpointPath, portable
 from thoth.core.side import Side
+from thoth.train.evaluation_matches import EvaluationMatches
 from thoth.train.league.league_train_request import LeagueTrainRequest
 from thoth.train.league.models import Role
+from thoth.train.matches.match_player import MatchPlayer
+from thoth.train.seat_games import SeatGames
 from thoth.train.train_result import TrainResult
 
 
@@ -19,7 +22,11 @@ class FakeTrainer:
     `rate`: the run's last evaluation rate, a number or `rate(generation, side,
     role)`. `failOnce`: (generation, side, role) triples whose first run crashes.
     `calls` records every call (also the crashed ones): config, opponents (the
-    run's training opponents), runLabel, generation, side, role."""
+    run's training opponents), runLabel, generation, side, role.
+
+    `matches` (set by ScriptedLeague: the league's scripted matches) plays the
+    run's last evaluation, the snapshot against the run's opponents, as a real
+    run does; its games are the result's `lastGames` (none without it)."""
 
     def __init__(
         self,
@@ -33,6 +40,7 @@ class FakeTrainer:
         self.randomRate = randomRate
         self.failOnce = set(failOnce)
         self.calls: list[SimpleNamespace] = []
+        self.matches: MatchPlayer | None = None
 
     def __call__(self, request: LeagueTrainRequest) -> TrainResult:
         config, generation, role = request.config, request.generation, request.role
@@ -56,4 +64,13 @@ class FakeTrainer:
             bestRate=rate,
             randomRate=self.randomRate,
             lastRate=rate,
+            lastGames=self._lastGames(request, path),
         )
+
+    def _lastGames(self, request: LeagueTrainRequest, snapshot: Path) -> tuple[SeatGames, ...]:
+        """The snapshot's games against the run's opponents, by the league's matches."""
+        if self.matches is None:
+            return ()
+        episode = request.config.episode or request.game.episodes[0]  # the matches are scripted: any will do
+        evaluation = EvaluationMatches(request.game, request.config, episode, self.matches)
+        return tuple(evaluation.played(portable(snapshot), traced=False).seated)

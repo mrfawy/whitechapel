@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from thoth.train.evaluation import Evaluation
+from thoth.train.seat_games import SeatGames
 
 
 @dataclass(frozen=True)
@@ -19,6 +20,7 @@ class TrainResult:
     stopped: str = ""  # why it ended: its budget spent, no progress, its rounds done
     teacherRate: float | None = None  # an imitation's teacher, on the same evaluation games
     agreement: float | None = None  # an imitation's: how often its likeliest move is the teacher's, held out
+    lastGames: tuple[SeatGames, ...] = ()  # the last evaluation's games, each eval opponent's from each seat apart
 
     @property
     def curve(self) -> tuple[tuple[int, float], ...]:

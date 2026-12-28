@@ -24,6 +24,7 @@ from thoth.train.matches import matches
 from thoth.train.matches.match_job import MatchJob, inOrder
 from thoth.train.matches.match_player import MatchPlayer
 from thoth.train.matches.played_match import PlayedMatch
+from thoth.train.seat_games import SeatGames
 from thoth.train.tally import Tally
 from thoth.train.train_config import TrainConfig
 
@@ -58,7 +59,7 @@ class EvaluationMatches:
         each one's games, in their order, and their traces when `traced`."""
         jobs = dict(self._jobs(player, traced=traced))
         workers = self.config.evaluationWorkers
-        played = {jobs[job]: match for job, match in self.playMatches(self.game, list(jobs), workers)}
+        played = {jobs[job]: (job.seed, match) for job, match in self.playMatches(self.game, list(jobs), workers)}
         return self._evaluation(played)
 
     def _jobs(self, player: str, *, traced: bool) -> list[tuple[MatchJob, Chunk]]:
@@ -75,22 +76,30 @@ class EvaluationMatches:
                     jobs.append((job, (index, place, chunk)))
         return jobs
 
-    def _evaluation(self, played: dict[Chunk, PlayedMatch]) -> EvaluationGames:
+    def _evaluation(self, played: dict[Chunk, tuple[int, PlayedMatch]]) -> EvaluationGames:
         """The matches joined in game order: each eval opponent's games counted
         (an opponent given no games, an empty tally) and each seat's, as the
-        run's side counts them, and the traces of the opponents in their order,
-        each one's matches in theirs."""
+        run's side counts them, the traces of the opponents in their order,
+        each one's matches in theirs, and each opponent's games from each seat
+        as the game counts them, from its first match's seed."""
         side = self.config.side
         tallies, traces = [Tally() for _ in self.config.evaluated], []
         seats = {seat.value: Tally() for seat in self.seats}
-        for (opponent, place, _), match in sorted(played.items(), key=lambda item: item[0]):
+        seated: dict[tuple[int, int], SeatGames] = {}
+        for (opponent, place, _), (seed, match) in sorted(played.items(), key=lambda item: item[0]):
             seat = self.seats[place]
             seen = match.tally.seenFrom(seat, side)
             tallies[opponent] += seen
             seats[seat.value] += seen
+            earlier = seated.get((opponent, place))
+            seated[(opponent, place)] = (
+                SeatGames(opponent, seat, match.tally, seed)
+                if earlier is None
+                else SeatGames(opponent, seat, earlier.tally + match.tally, earlier.seed)
+            )
             if match.trace is not None:
                 traces.append(match.trace)
-        return EvaluationGames(tallies, traces, seats)
+        return EvaluationGames(tallies, traces, seats, list(seated.values()))
 
 
 def chunks(games: int, workers: int) -> list[tuple[int, int]]:

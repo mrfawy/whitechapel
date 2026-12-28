@@ -43,7 +43,7 @@ A constraint **always wins**: the runner lays it over a job's config as the job 
 |---|---|
 | ask for training | `queue --game <game> add <config> --description "<the hypothesis>"`: a run or league config; `queue list`, `queue show <job>`, `queue cancel <job>`, `queue next <job>` ([the queue](queue.md)) |
 | run the jobs | `runner --game <game> [--parallel <n>] [--wait <minutes>]`: it takes each job as soon as a slot is free; the machine's capacity is its `--parallel` |
-| measure an agent | `benchmark --game <game> <agent> ...`: its win rate against the rival's Nash mix with its noise, the bar it beats the mix past, its worst member, each member's rate and weight |
+| measure an agent | `benchmark --game <game> <agent> ...`: its win rate against the rival's mix with its noise, the bar it beats the mix past, its worst member, each member's rate and weight |
 | raise the ruler | `benchmark --game <game> propose <agent> ...` (who beats the mix), then `promote <agent> ... --source <label>`: those that beat it join the members in a new version, whose mix is solved |
 | see every agent's strength | `benchmark --game <game> ratings`: every agent the benchmark has played, rated on one scale across all versions |
 | see why | a run's evaluations and TensorBoard curves, its traces, and the probes over them (`probe <name> training/research/<game>/runs/<label>`) |
@@ -77,7 +77,7 @@ The agent works in its own clone of the repository, on the machine that trains, 
 
 The benchmark ([its design](benchmark.md)) is the agent's one judge of strength, and its criterion is a fixed test, not a judgement:
 
-- **What an agent plays.** The benchmark's members are each population's anchors (version 0) and every agent promoted since, a version per promotion. A version's **mix** is the Nash equilibrium of its members' results against each other: each member's weight, the strongest members holding it. It is solved once, when the version's members have played each other, and never changes after.
+- **What an agent plays.** The benchmark's members are each population's anchors (version 0) and every agent promoted since, a version per promotion. A version's **mix** weights each member by how hard it is for the rival population's best member (the one of the highest worst match): its win rate against it, so the members that still find the best's weak spots hold it. It is solved once, when the version's members have played each other, and never changes after.
 - **Its score.** `benchmark --game <game> <agent>` plays the agent against its rival population's mix of the latest version, `games` games (200) shared between the members by weight: its score is its win rate in them, a draw counting half, with its noise (two standard errors: about ±7 points at 50%).
 - **The bar.** The win rate the agent's own population's mix gets against the rival's: one half in a symmetric game (Connect Four), the version's value for that side in a two-sided one (Whitechapel). Every score line prints it.
 - **The test.** An agent **beats the mix** when its score minus its noise is above the bar: at 200 games against a bar of one half, a win rate of about 57.3% or more (114.5 of 200). The line says so: `mix 61.1% ±6.9, bar 50.0%: beats the mix (worst greedy; greedy 52.0% (weight 0.80), random 97.5% (weight 0.20); version 2)`. That is the only criterion for promotion, and `propose` and `promote` apply it themselves.
@@ -119,7 +119,7 @@ At any time the agent knows: the strongest agent so far and its weaknesses; the 
 
 ## Comparing
 
-A done job's agents are listed by `queue show <job>` (a run's `last.pt`, a league's picks). Each is measured with the benchmark: its win rate against the rival's Nash mix, with its noise, and its rating (`benchmark --game <game> ratings`), from every game it played in the benchmark. Two agents are compared by measuring both against the same mix, and **a difference counts only beyond its noise** (the two margins combined: the square root of the sum of their squares); a gap inside it means nothing. Jobs that compare something share a `seed`, so they play the same evaluation games.
+A done job's agents are listed by `queue show <job>` (a run's `last.pt`, a league's picks). Each is measured with the benchmark: its win rate against the rival's mix, with its noise, and its rating (`benchmark --game <game> ratings`), from every game it played in the benchmark. Two agents are compared by measuring both against the same mix, and **a difference counts only beyond its noise** (the two margins combined: the square root of the sum of their squares); a gap inside it means nothing. Jobs that compare something share a `seed`, so they play the same evaluation games.
 
 ## Reading results
 

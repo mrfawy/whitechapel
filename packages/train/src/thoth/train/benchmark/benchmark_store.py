@@ -125,11 +125,10 @@ class BenchmarkStore:
         self.session.add_all(_played(player, matches, measurement.id))
         self._commit()
 
-    def solve(self, version: int, mixes: Mixes, value: float) -> None:
+    def solve(self, version: int, mixes: Mixes) -> None:
         """The version's mixes, fixed."""
         for side, weights in mixes.items():
             self.session.add_all(MixWeight(version=version, side=side, agent=a, weight=w) for a, w in weights.items())
-        self.session.get_one(Version, version).value = value
         self._commit()
 
     def promote(self, source: str | None, added: dict[str, tuple[Entrant, ...]]) -> int:
@@ -155,7 +154,7 @@ class BenchmarkStore:
         mixes: Mixes = {}
         for weight in weights:
             mixes.setdefault(weight.side, {})[weight.agent] = weight.weight
-        return BenchmarkVersion(version.number, version.created, version.source, added, mixes, version.value)
+        return BenchmarkVersion(version.number, version.created, version.source, added, mixes)
 
     def _commit(self) -> None:
         """Commit, or undo everything since the last commit and re-raise (e.g. a

@@ -12,20 +12,18 @@ class BenchmarkVersion:
     more with each promotion), when it was made, what its candidates came
     from (when given), the agents it added to each population (by its side's
     value), and once its members' matches are played, each population's mix
-    (every member's weight, in the order they joined) with the first
-    population's value (empty and None until then)."""
+    (every member's weight, in the order they joined; empty until then)."""
 
     number: int
     created: datetime
     source: str | None
     added: dict[str, tuple[Entrant, ...]]
     mixes: Mixes
-    value: float | None
 
     @property
     def solved(self) -> bool:
         """Whether its mix is solved: what it measures against is fixed."""
-        return self.value is not None
+        return bool(self.mixes)
 
     def agentsOf(self, population: str) -> tuple[str, ...]:
         """The agents it added to the population, by its side's value."""

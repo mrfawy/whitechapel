@@ -8,7 +8,8 @@ benchmark_store.py      BenchmarkStore: its records in one sqlite file (models/)
                         promotion, the members each added as Entrant, its mixes once
                         solved), every match it played, every measurement
 result_table.py         ResultTable: every match, by pair (contestant.py: an agent of a population)
-active_mix.py           ActiveMix: the latest version's members and their Nash mix,
+active_mix.py           ActiveMix: the latest version's members and their mix, each
+                        weighted by how hard it is for the rival's best member,
                         solved once from the table and fixed
 benchmark_ruler.py      BenchmarkRuler: the version's missing matches played and its mix
                         solved, and an agent measured against the rival's mix once per

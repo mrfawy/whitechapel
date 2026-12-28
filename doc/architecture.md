@@ -29,7 +29,7 @@ An arrow points to what a package imports; the table lists every dependency. Eac
 | `core` | the protocols the game, the networks and the trainer share; the registries; config options | nothing of ours |
 | `env` | Whitechapel: rules engine (a state machine), board, police belief, PettingZoo environment, bots, reward shapers, its own probes (`jack-spot`, `shaper-moves`) | `core`, `telemetry` |
 | `agents` | the networks (GNN, GAT, MLP), checkpoints, a checkpoint as a policy | `core` |
-| `train` | the trainer, matches, the league, the benchmark (`train/benchmark/`: a game's ruler, an agent measured against its members' Nash mix, promotions and ratings; the `benchmark` command), diagnostics (on probes) | `agents`, `probes`, `telemetry`, `core` |
+| `train` | the trainer, matches, the league, the benchmark (`train/benchmark/`: a game's ruler, an agent measured against its members' mix, promotions and ratings; the `benchmark` command), diagnostics (on probes) | `agents`, `probes`, `telemetry`, `core` |
 | `research` | the research loop's tools: a study per game (its constraints), its board of jobs and the runners that take them; the `queue` and `runner` commands | `train`, `agents`, `telemetry`, `core` |
 | `telemetry` | games' traces (a row per game and per decision): the recorder around a game's env, the Parquet files, the replay, a side's recorded moves as a policy, the `traces` command ([telemetry](telemetry.md)); the probe framework, without torch: `Probe`, `PROBES`, `ProbeResult`, the `ProbeContext` protocol, the `[probes]` config section | `core` |
 | `probes` | the `probe` command and its context (checkpoints made into players), and the probes that know no game: `kinds`, `moved`, `agreement`, `rewards`, `critic` | `agents`, `telemetry`, `core` |
@@ -47,7 +47,7 @@ Bottom up. Each layer uses the one below it and adds its own rules.
 ```
  research loop   a study per game: a board of run and league jobs, runners
  league          its own process: generations of trainer runs, matches, Nash mixes, picks
- benchmark       a game's ruler: its store (versions, matches, measurements), each version's Nash mix, ratings
+ benchmark       a game's ruler: its store (versions, matches, measurements), each version's mix, ratings
  trainer         one run: one side, one run config, an objective (ppo or imitate)
  matches         any players against each other, on fixed seeds, in worker processes
  the game        rules, observations, rewards, through core's protocols
@@ -105,7 +105,7 @@ The league takes the trainer as a parameter typed by the `Trainer` protocol (`tr
 
 ### 4. The benchmark (`train/benchmark/`)
 
-A game's ruler: its config (`research/<game>/benchmark.toml`, `Benchmark`, never changed: each population's anchors, the games of a match, the seed and the episode) and its store (`training/benchmarks/<game>/benchmark.sqlite`, `BenchmarkStore`: its versions, 0 the anchors and one more with each promotion, every match it played and every measurement). `ActiveMix` is the latest version's members and its Nash mix (`train/nash.py`), solved once every pair of rival members has a match and fixed from then on. `BenchmarkRuler` plays a version's missing matches and solves its mix, and measures an agent against the rival's mix as a run's evaluation is played (`EvaluationMatches`, the mix's members by weight: no second evaluation), once per version (`BenchmarkScore`: per member, its win rate against the mix with its noise and the bar it beats the mix past). `Promoter` adds the candidates that beat the mix in a new version. `Ratings` fits every agent of the table a Bradley-Terry rating on Elo's scale, for the report. The `benchmark` command (`train/benchmark/__main__.py`) measures, proposes, promotes and rates; it knows no study. [The benchmark](benchmark.md).
+A game's ruler: its config (`research/<game>/benchmark.toml`, `Benchmark`, never changed: each population's anchors, the games of a match, the seed and the episode) and its store (`training/benchmarks/<game>/benchmark.sqlite`, `BenchmarkStore`: its versions, 0 the anchors and one more with each promotion, every match it played and every measurement). `ActiveMix` is the latest version's members and its mix, each member weighted by its win rate against the rival population's best member (the one of the highest worst match), solved once every pair of rival members has a match and fixed from then on. `BenchmarkRuler` plays a version's missing matches and solves its mix, and measures an agent against the rival's mix as a run's evaluation is played (`EvaluationMatches`, the mix's members by weight: no second evaluation), once per version (`BenchmarkScore`: per member, its win rate against the mix with its noise and the bar it beats the mix past). `Promoter` adds the candidates that beat the mix in a new version. `Ratings` fits every agent of the table a Bradley-Terry rating on Elo's scale, for the report. The `benchmark` command (`train/benchmark/__main__.py`) measures, proposes, promotes and rates; it knows no study. [The benchmark](benchmark.md).
 
 ### 5. The league (`train/league/`)
 

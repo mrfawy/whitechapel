@@ -29,18 +29,18 @@ THOTH separates research, training, and evaluation. The research agent decides w
 
 ```mermaid
 flowchart TB
-    G["GAME"] --> T["TRAIN"]
+    G["GAME"] -->|rules| T["TRAIN"]
     R["RESEARCH AGENT"] --> H["HYPOTHESIS"]
-    H --> T
-    T --> E["EVALUATE"]
-    E --> D{"PROMOTE?"}
+    H -->|job config| T
+    T -->|player checkpoint| E["EVALUATE"]
+    E -->|score vs the bar| D{"PROMOTE?"}
     D -->|Yes| P[("BENCHMARK POPULATION")]
     D -->|No| N["RESEARCH FINDINGS"]
     P -.->|raises the bar| E
-    E --> N
-    T -->|game traces| X["DIAGNOSE<br/>probes"]
-    X --> N
-    N --> R
+    E -->|scores and ratings ± noise| N
+    T -->|game traces| X["DIAGNOSE<br/>probes over game traces"]
+    X -->|probe results| N
+    N -->|notes| R
 
     style G fill:#e8e0ce,stroke:#8b754c,color:#30291e
     style R fill:#e8e0ce,stroke:#8b754c,color:#30291e
@@ -58,9 +58,10 @@ flowchart TB
 | **1. Define the game** | Plug in the rules, observations, legal actions, rewards, and board representation. |
 | **2. Form a hypothesis** | The research agent identifies an opportunity and proposes an experiment: features, networks, rewards, training methods, or other ideas. |
 | **3. Train a candidate** | THOTH trains a player using PPO, imitation learning, and self-play. |
-| **4. Evaluate** | The candidate faces the study's benchmark. Its rating, uncertainty, and behavioral diagnostics are recorded. |
-| **5. Promote or discard** | Players that beat the benchmark join it, making subsequent evaluations progressively harder. |
-| **6. Learn and repeat** | The research agent analyzes the results, records its findings, and chooses the next experiment. |
+| **4. Evaluate** | The candidate faces the study's benchmark. Its rating and uncertainty are recorded. |
+| **5. Diagnose** | Probes over the run's game traces show how the candidate plays and where it fails. |
+| **6. Promote or discard** | Players that beat the benchmark join it, making subsequent evaluations progressively harder. |
+| **7. Learn and repeat** | The research agent analyzes the results, records its findings, and chooses the next experiment. |
 
 ### The study
 

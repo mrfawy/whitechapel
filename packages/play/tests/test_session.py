@@ -33,6 +33,7 @@ from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.env.testing.replay import digest
 from whitechapel.play import Seat, SeatAssignment, Seating, Session, TurnPhase
 from whitechapel.play.labels import describe, outcomeLabel
+from whitechapel.play.testing.sessions import advance
 
 GAME = WhitechapelGame()
 
@@ -118,7 +119,7 @@ def test_the_seats_choose_how_the_engine_runs():
 def test_watch_plays_a_whole_game_by_itself():
     s = Session(Seating.watch(bot(Side.jack, "evasive"), bot(Side.police, "heuristic")), seed=1)
     assert s.phase != TurnPhase.setup and s.seatToMove == Seat.policy
-    played = s.advance()
+    played = advance(s)
     assert s.over and played and s.step() is None
 
 
@@ -126,9 +127,9 @@ def test_watch_is_reproducible_for_a_seed():
     def moves(seed):
         return [
             describe(c)
-            for c in Session(
-                Seating.watch(bot(Side.jack, "evasive"), bot(Side.police, "heuristic")), seed=seed
-            ).advance()
+            for c in advance(
+                Session(Seating.watch(bot(Side.jack, "evasive"), bot(Side.police, "heuristic")), seed=seed)
+            )
         ]
 
     assert moves(5) == moves(5)
@@ -139,7 +140,7 @@ def test_step_plays_one_move_of_a_policy_seat_only():
     before = s.game.trackingFacade.movesLeft()
     assert isinstance(s.step(), Command) and s.game.trackingFacade.movesLeft() < before
     human = Session(Seating.assistPolice(bot(Side.police, "heuristic")))
-    assert human.step() is None and human.advance() == []
+    assert human.step() is None and advance(human) == []
 
 
 def test_a_single_night_watch_ends_with_the_first_night():
@@ -147,7 +148,7 @@ def test_a_single_night_watch_ends_with_the_first_night():
         s = Session(
             Seating.watch(bot(Side.jack, "shortest_path"), bot(Side.police, "random")), seed=seed, singleNight=True
         )
-        s.advance()
+        advance(s)
         assert s.over and s.step() is None and s.phase == TurnPhase.over
         assert s.facts.night <= 1  # night 2 never starts to be played
         # Jack got home (and won), or the police ended the night
@@ -158,7 +159,7 @@ def test_a_single_night_watch_ends_with_the_first_night():
 def test_a_watched_game_traces_jacks_decisions_and_the_result(caplog):
     caplog.set_level(logging.INFO, logger="whitechapel.play")
     s = Session(Seating.watch(bot(Side.jack, "shortest_path"), bot(Side.police, "random")), seed=3, singleNight=True)
-    s.advance()
+    advance(s)
     lines = [r.getMessage() for r in caplog.records if r.name == "whitechapel.play.session"]
     assert lines[:2] == ["jack: shortest_path", "police: random"]  # the names they are registered under
     assert lines[2].startswith("seed 3: hideout spot ") and ", crime scene spot " in lines[2]
@@ -474,7 +475,7 @@ def test_undo_takes_moves_back_across_a_night_and_redo_plays_them_again(drawsBet
 
 def test_a_finished_game_is_stepped_back_into_and_ends_the_same_again():
     s = Session(Seating.watch(bot(Side.jack, "evasive"), bot(Side.police, "heuristic")), seed=3)
-    s.advance()
+    advance(s)
     end, outcome = position(s), s.outcome
     assert s.undo() is not None and not s.over and s.canRedo
     assert s.redo() is not None and s.over and s.outcome == outcome and position(s) == end
@@ -529,7 +530,7 @@ def test_a_session_without_a_seed_replays_from_the_seed_it_reports():
     def watched(seed: int | None) -> tuple[Session, list[Command]]:
         jack, police = bot(Side.jack, "evasive"), bot(Side.police, "heuristic")
         session = Session(Seating.watch(jack, police), seed)
-        return session, session.advance(limit=60)
+        return session, advance(session, limit=60)
 
     first, moves = watched(None)
     assert watched(first.seed)[1] == moves

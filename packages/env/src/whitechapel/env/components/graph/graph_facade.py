@@ -66,10 +66,6 @@ class GraphFacade:
         """The spots next to a crossing (Board.crossingSpots)."""
         return self._spots(self._board.crossingSpots[cross.idx])
 
-    def neighbouringSpots(self, loc: JackLocation) -> list[JackLocation]:
-        """Spots one dotted-line step away, ignoring police (coach legs; Board.spotNeighbours)."""
-        return self._spots(self._board.spotNeighbours[loc.idx])
-
     def alleyDestinations(self, loc: JackLocation) -> list[JackLocation]:
         """Other circles on the perimeter of any block of houses `loc` is on (Board.alleyDestinations)."""
         return self._spots(self._board.alleyDestinations[loc.idx])
@@ -101,7 +97,3 @@ class GraphFacade:
     def _spots(self, idxs: list[int]) -> list[JackLocation]:
         spots = self.spots()
         return [spots[i] for i in idxs]
-
-    def spotDistance(self, src: JackLocation, dst: JackLocation) -> int:
-        """The fewest normal moves between two spots, police ignored (Board.spotDistances)."""
-        return int(self._board.spotDistances[src.idx, dst.idx])

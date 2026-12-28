@@ -6,6 +6,7 @@ from collections.abc import Callable
 from packages.api.tests.socket_player import SocketPlayer
 from thoth.core.testing.bounded import steps
 from whitechapel.env.components.graph.graph_facade import GraphFacade
+from whitechapel.env.testing.spots import spotDistance
 
 board = GraphFacade()
 
@@ -32,7 +33,7 @@ def headHome(state: dict, commands: Commands) -> dict[str, str]:
     if named(commands, "DeclareEscape"):
         return first(commands, "DeclareEscape")
     hideout = board.spot(state["hideouts"][0])
-    return min(commands, key=lambda c: board.spotDistance(board.spot(c["to"]), hideout))
+    return min(commands, key=lambda c: spotDistance(board.spot(c["to"]), hideout))
 
 
 def stayAndSearch(state: dict, commands: Commands) -> dict[str, str]:

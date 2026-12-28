@@ -19,6 +19,7 @@ from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.testing.actors import actingActor, activeActor
+from whitechapel.env.testing.spots import neighbouringSpots
 
 ENTERED = GameMode.enteredSetup
 REPORTED = GameMode.reportedJack
@@ -92,7 +93,7 @@ def test_a_move_during_the_setup_raises():
 def test_an_illegal_jack_move_raises_with_his_legal_moves():
     game = gameAt(EscapeTheNight)
     jack = present(game.trackingFacade.jackLocation())
-    away = next(s for s in game.graphFacade.spots() if s not in game.graphFacade.neighbouringSpots(jack))
+    away = next(s for s in game.graphFacade.spots() if s not in neighbouringSpots(jack))
     e = refused(game, MoveJackNormal(away))
     assert e.legal == legal(game) and e.legal
 

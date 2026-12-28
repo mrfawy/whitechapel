@@ -33,7 +33,7 @@ class Session:
     """A game with a seat per side: the engine every
     client drives, whatever draws it.
 
-    - A **policy** seat moves by itself (`step`, `advance`).
+    - A **policy** seat moves by itself (`step`).
     - A **human** seat plays its own moves (`play`) and may ask its policy for
       suggestions (`suggest`).
     - A **mirrored** seat is played outside the tool; the person at the tool
@@ -202,16 +202,6 @@ class Session:
         if outcome is not None:
             log.info("result: %s", outcomeLabel(outcome))
         return command
-
-    def advance(self, limit: int = 10_000) -> list[Command]:
-        """Let the policy seats move until someone else must act (or the game ends)."""
-        played = []
-        while len(played) < limit:
-            command = self.step()
-            if command is None:
-                break
-            played.append(command)
-        return played
 
     # ---------- undo and redo ----------
 

@@ -19,7 +19,7 @@ from whitechapel.env.rl.police_action_kind import PoliceActionKind
 from whitechapel.env.rl.policies.police.heuristic import HeuristicPolice
 from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.side import Side
-from whitechapel.env.rl.whole_game import playWholeGame
+from whitechapel.env.testing.whole_game import playWholeGame
 
 
 def makePolicy(side: Side, name: str) -> AnyPolicy:

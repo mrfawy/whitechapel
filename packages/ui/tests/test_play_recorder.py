@@ -23,6 +23,7 @@ from whitechapel.env.rl.episode import Episode
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.play import Seating, Session
+from whitechapel.play.testing.sessions import advance
 from whitechapel.ui.client.__main__ import chosen, parseArgs
 from whitechapel.ui.client.controller import Controller
 from whitechapel.ui.client.key_bindings import KeyBindings
@@ -45,7 +46,7 @@ def seatedBots() -> Seating:
 def watched(seed: int, *, singleNight: bool) -> Session:
     """The bots' game, watched to its end."""
     session = Session(seatedBots(), seed, singleNight=singleNight)
-    session.advance(limit=MAX_STEPS + 1)
+    advance(session, limit=MAX_STEPS + 1)
     return session
 
 
@@ -78,7 +79,7 @@ def sessionReplay(trace: Trace) -> Session:
     [row] = trace.games
     seats = (RecordedPolicy(Side.jack, trace, row), RecordedPolicy(Side.police, trace, row))
     session = Session(Seating.watch(*seats), row.seed, singleNight=Episode(row.episode).singleNight)
-    session.advance(limit=MAX_STEPS + 1)
+    advance(session, limit=MAX_STEPS + 1)
     return session
 
 
@@ -113,7 +114,7 @@ def test_a_persons_seat_is_recorded_as_human(tmp_path):
 def test_a_game_is_written_once_when_it_ends_and_an_unfinished_one_leaves_nothing(tmp_path):
     record = recorder(tmp_path)
     going = Session(seatedBots(), 3)
-    going.advance(limit=5)
+    advance(going, limit=5)
     assert record.ended(going) is None and traceBases(tmp_path) == []
     session = watched(3, singleNight=True)
     assert record.ended(session) is not None

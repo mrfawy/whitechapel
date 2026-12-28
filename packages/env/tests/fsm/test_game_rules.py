@@ -25,6 +25,7 @@ from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.illegal_command_error import IllegalCommandError
 from whitechapel.env.fsm.night import Night
 from whitechapel.env.testing.actors import actingActor, activeActor
+from whitechapel.env.testing.spots import neighbouringSpots
 
 ENTERED = GameMode.enteredSetup
 REPORTED = GameMode.reportedJack
@@ -108,13 +109,11 @@ def test_an_officer_moved_out_of_turn_is_refused():  # [16]: officers move in tu
 
 def test_a_clue_is_only_on_tonights_trail(events, graphFacade, trackingFacade):  # [17]: clues are tonight's
     start = graphFacade.spot("n83")
-    step = graphFacade.neighbouringSpots(start)[0]
+    step = neighbouringSpots(start)[0]
     emit(events, JackPlaced(start))  # tonight's murder
     emit(events, JackMoved(step))
     assert trackingFacade.isClue(start) and trackingFacade.isClue(step)
-    nextMurder = next(
-        s for s in graphFacade.spots() if s not in (start, step) and s not in graphFacade.neighbouringSpots(start)
-    )
+    nextMurder = next(s for s in graphFacade.spots() if s not in (start, step) and s not in neighbouringSpots(start))
     emit(events, NightAdvanced(1))
     emit(events, JackPlaced(nextMurder))  # the next night starts at its own murder
     assert not trackingFacade.isClue(start) and not trackingFacade.isClue(step) and trackingFacade.isClue(nextMurder)

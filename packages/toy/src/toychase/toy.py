@@ -8,4 +8,3 @@ from toychase.toy_game import ToyGame
 GAME = ToyGame()
 GAME_OPTION = ["--game", "toy"]  # the name the toy package registers the game under
 TICTACTOE = TicTacToeGame()
-TICTACTOE_OPTION = ["--game", "tictactoe"]

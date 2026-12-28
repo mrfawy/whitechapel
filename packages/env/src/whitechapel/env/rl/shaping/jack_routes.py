@@ -1,7 +1,5 @@
 import heapq
 
-import numpy as np
-
 from whitechapel.env.components.graph.board import Board
 
 NO_WAY = 99  # track spaces: more than any night has
@@ -33,20 +31,6 @@ class JackRoutes:
                 if to not in avoid:
                     _push(queue, best, (to, c, a), cost + spaces)
         return NO_WAY
-
-    def earliestArrival(self, start: int, held: frozenset[str], tokens) -> np.ndarray:
-        """Per spot, the fewest track spaces for Jack to get there (NO_WAY where he can't)."""
-        arrival = np.full(len(self.board.spotDistances), NO_WAY, dtype=float)
-        best = {(start, tokens.coach, tokens.alley): 0}
-        queue = [(0, start, tokens.coach, tokens.alley)]
-        while queue:
-            cost, spot, coach, alley = heapq.heappop(queue)
-            if cost > best[(spot, coach, alley)]:
-                continue
-            arrival[spot] = min(arrival[spot], cost)
-            for to, c, a, spaces in self._moves(spot, held, coach, alley):
-                _push(queue, best, (to, c, a), cost + spaces)
-        return arrival
 
     def nextSpots(self, start: int, held: frozenset[str], tokens) -> set[int]:
         """Where Jack can be after his next turn: a normal move, or an alley or a whole coach ride his tokens allow."""

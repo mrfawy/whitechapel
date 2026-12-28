@@ -28,7 +28,7 @@ class FlatFamily:
         return {"hidden": shape.hidden}
 
     def shapeFrom(self, record: dict[str, Any]) -> FlatShape:
-        return FlatShape(record["hidden"])  # older checkpoints also kept graph keys, which a flat network has none of
+        return FlatShape(record["hidden"])
 
     def actor(
         self, shape: FlatShape, observationSpace: spaces.Dict, actions: int, graph: GraphSpec | None

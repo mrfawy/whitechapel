@@ -4,6 +4,7 @@ from whitechapel.env.commands.command import Command
 from whitechapel.env.commands.jack_commands import DeclareEscape, JackMove
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.graph.jack_location import JackLocation
+from whitechapel.env.testing.spots import spotDistance
 
 
 def jackMoves(commands: list[Command]) -> list[JackMove]:
@@ -17,4 +18,4 @@ def headHome(graphFacade: GraphFacade, commands: list[Command], hideout: JackLoc
     if declare:
         return declare[0]
     assert hideout is not None
-    return min(jackMoves(commands), key=lambda c: graphFacade.spotDistance(c.to, hideout))
+    return min(jackMoves(commands), key=lambda c: spotDistance(c.to, hideout))

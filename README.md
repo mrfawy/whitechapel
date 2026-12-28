@@ -17,6 +17,24 @@ You don't touch the training code as you normally would. You set up the study, t
 
 ## How it works
 
+```mermaid
+flowchart LR
+    game["Your game<br/>a plug-in: its rules"]
+    agent["Research agent<br/>forms a hypothesis,<br/>writes what it needs"]
+    train["Training<br/>PPO, imitation,<br/>population league"]
+    bench["Benchmark<br/>rates every player;<br/>the best join it, the bar rises"]
+    best(["The strongest player"])
+    you(["You"])
+
+    agent -- "an experiment" --> train
+    game --> train
+    train -- "a player" --> bench
+    bench -- "its rating: keep or discard" --> agent
+    bench --> best
+    you -. "the budget" .-> train
+    you -. "the ruler" .-> bench
+```
+
 Each game's study lives in `research/<game>/`, and three parts matter:
 
 | | What | Who edits it |

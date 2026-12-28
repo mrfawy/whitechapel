@@ -2,12 +2,20 @@
 of the research agent's words: every done job's agents in
 the order their jobs ended, numbered so, each with its rating and its score against the
 latest version's mix as the benchmark keeps them (or not measured), each
-population's best, the jobs that fail, run or wait, the promotions, and a
-plot per population by job number, its ratings and the latest mix; it measures nothing."""
+population's best, the benchmark's best member, the jobs that fail, run or wait, the promotions, and a
+plot per population by job number, its ratings, the best member starred, and the latest mix; it measures nothing."""
 
 import pytest
 
-from packages.research.tests.report_parts import lastOf, measuredAt, opened, solvedStudy, writeBenchmark
+from packages.research.tests.report_parts import (
+    lastOf,
+    measuredAt,
+    opened,
+    promoted,
+    savedAgent,
+    solvedStudy,
+    writeBenchmark,
+)
 from packages.research.tests.study_parts import doneJob, runTable, toyStudy, writeConstraints
 from thoth.core.testing.present import present
 from thoth.research.study_report import StudyReport
@@ -39,7 +47,8 @@ def test_each_done_jobs_agent_shows_its_rating_and_its_score_or_that_it_was_not_
     assert unmeasured.count("not measured") == 2
     best = f"runner's best against the mix now: {lastOf(study, 'measured')} (measured), 75.0% ±"
     assert any(line.startswith(best) for line in lines)
-    assert any(line.startswith("runner's best agent: #1 measured, rating ") for line in lines)
+    # no job's agent is a member: the best is an anchor, the greedy runner, even with the greedy chaser
+    assert "runner's best agent: greedy, not made by the study's jobs; worst match 50% vs greedy" in lines
 
 
 def test_the_report_holds_no_words_of_the_research_agents_only_what_the_data_says(study):
@@ -97,19 +106,28 @@ def test_the_plot_has_the_anchors_at_0_each_job_at_its_number_and_the_mix_by_job
     assert chart.jobs == 2 and chart.promotions == ()
     assert sorted((point.at, point.name) for point in chart.members) == [(0, "greedy"), (0, "random")]
     assert [(point.at, point.name) for point in chart.tried] == [(1, "first"), (2, "second")]
-    assert present(chart.highest).name == "first"
+    assert (present(chart.best).at, present(chart.best).name) == (0, "greedy")  # the best member: an anchor
     assert chart.mixVersion == 0 and chart.mix == ((0, 1.0),)  # the anchors' greedy, all of it
+
+
+def test_the_star_is_the_member_hardest_to_beat_not_the_highest_rating(study):
+    doneJob(study, runTable("solid"))
+    savedAgent(study, "solid")
+    promoted(study, "solid", 0.75)  # a member: 75% against each chaser
+    doneJob(study, runTable("flashy"))
+    measuredAt(study, "flashy", 0.95)  # 95% against the mix alone: no member, its worst match unknown
+    report = StudyReport.of(study)
+    chart = report.chart(ToySide.runner)
+    flashy = next(point for point in chart.tried if point.name == "flashy")
+    assert flashy.rating.value > present(chart.best).rating.value
+    assert (present(chart.best).at, present(chart.best).name) == (1, "solid")
+    assert "runner's best agent: #1 solid, rating " in report.text() and ", worst match 75% vs random" in report.text()
 
 
 def test_a_promotion_shows_after_the_last_job_before_it_and_its_agent_at_its_jobs_number(study):
     doneJob(study, runTable("before"))
     measuredAt(study, "before", 0.9)
-    agent = lastOf(study, "before")
-    with opened() as store:
-        store.promote("a-job", {"runner": (Entrant(agent, Estimate(0.9, 0.001)),)})
-        for chaser in ("random", "greedy"):
-            store.addMatches(Contestant("runner", agent), [(Contestant("chaser", chaser), WinRecord(4, 4))])
-        BenchmarkRuler(GAME, store, 1).completeVersion()
+    agent = promoted(study, "before", 1.0)
     doneJob(study, runTable("after"))
     chart = StudyReport.of(study).chart(ToySide.runner)
     assert chart.promotions == ((1, 1.5),)

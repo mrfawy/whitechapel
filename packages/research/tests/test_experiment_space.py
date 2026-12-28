@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 import tomli_w
 
-from packages.research.tests.report_parts import measuredAt, savedAgent, solvedStudy
+from packages.research.tests.report_parts import measuredAt, promoted, savedAgent, solvedStudy
 from packages.research.tests.study_parts import doneJob, runTable
 from thoth.research.config_changes import changes
 from thoth.research.job_recipe import JobRecipe
@@ -92,8 +92,11 @@ def test_the_best_agent_says_what_its_network_is_and_how_it_was_trained_a_step_a
     measuredAt(study, "wider", 0.5)
     measuredAt(study, "other", 0.6)
     startedFrom(study, "wider", "child", 0.95)
+    promoted(study, "child", 0.95)  # the benchmark's best member
     lines = StudyReport.of(study).bestAgents().splitlines()
-    assert lines[0].startswith("runner's best agent: #4 child, rating ")
+    assert lines[0].startswith("runner's best agent: #4 child, rating ") and lines[0].endswith(
+        "worst match 95% vs random"
+    )
     assert lines[1] == "  what it is: its network, mlp8"
     steps = [line.split() for line in lines[3:6]]
     assert [step[:3] for step in steps] == [
@@ -110,6 +113,7 @@ def test_a_gain_the_two_ratings_noise_covers_says_so(study):
     doneJob(study, runTable("base"))
     measuredAt(study, "base", 0.5)
     startedFrom(study, "base", "child", 0.52)
+    promoted(study, "child", 0.52)
     step = next(line for line in StudyReport.of(study).bestAgents().splitlines() if line.strip().startswith("1."))
     assert "(within noise)" in step
 

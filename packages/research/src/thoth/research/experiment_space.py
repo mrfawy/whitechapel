@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from thoth.agents.checkpoint import Checkpoint
 from thoth.core.side import Side
+from thoth.research.best_member import BestMember
 from thoth.research.config_words import ConfigWords
 from thoth.research.job_example import JobExample
 from thoth.research.job_lineage import JobLineage
@@ -21,13 +22,13 @@ WITHIN_NOISE = " (within noise)"  # a gain smaller than the noise of the two rat
 
 @dataclass(frozen=True)
 class ExperimentSpace:
-    """What worked in a study, from its jobs' configs and the benchmark's
-    ratings alone, whatever the jobs are named: each done job as a step (what
-    it does, the job whose agent it started from, the ideas it added there),
-    and for each population its best agent, what its network is and how it
-    was trained: the steps from the baseline (the first job that added no
-    idea to its game's example config) to it, each with its rating's gain
-    over the one before."""
+    """What worked in a study, from its jobs' configs and the benchmark alone,
+    whatever the jobs are named: each done job as a step (what it does, the
+    job whose agent it started from, the ideas it added there), and for each
+    population its best agent, the benchmark's best member (the hardest to
+    beat), what its network is and how it was trained: the steps from the
+    baseline (the first job that added no idea to its game's example config)
+    to it, each with its rating's gain over the one before."""
 
     steps: dict[str, JobStep]  # each done job's, by its label, in the order the jobs ended
     agents: tuple[MeasuredAgent, ...]
@@ -46,16 +47,16 @@ class ExperimentSpace:
         steps = {label: lineage.step(job, numbers[label]) for label, job in lineage.jobs.items()}
         return cls(steps, tuple(agents))
 
-    def best(self, side: Side) -> MeasuredAgent | None:
-        """The population's agent of the highest rating."""
-        rated = [agent for agent in self.agents if agent.side == side and agent.rating is not None]
-        return max(rated, key=_ratingValue, default=None)
-
-    def bestLines(self, side: Side) -> list[str]:
-        """The population's best agent: what its network is, and how it was trained, a step a job."""
-        best = self.best(side)
-        if best is None or best.rating is None:
-            return []
+    def bestLines(self, side: Side, member: BestMember) -> list[str]:
+        """The population's best agent, the benchmark's best member: its worst
+        match and, when a job of the study made it, its rating, what its
+        network is, and how it was trained, a step a job."""
+        worst = f"worst match {member.worstMatch:.0%}" + (
+            f" vs {self.nameOf(member.hardest)}" if member.hardest else ""
+        )
+        best = self.agentOf(member.agent, side)
+        if best is None:
+            return [f"{side.value}'s best agent: {member.agent}, not made by the study's jobs; {worst}"]
         step = self.steps[best.job.label]
         rows, previous = [], None
         for place, label in enumerate(self.pathTo(best.job.label)):
@@ -63,11 +64,20 @@ class ExperimentSpace:
             rows.append(self.stepRow(place, label, rating, previous))
             previous = rating
         return [
-            f"{side.value}'s best agent: #{step.number} {step.label}, rating {_ratingText(best.rating)}",
+            f"{side.value}'s best agent: #{step.number} {step.label}, rating {_ratingText(best.rating)}, {worst}",
             f"  what it is: its network, {Checkpoint.load(best.agent).network.name}",
             "  how it was trained, a job a step, each from the agent of the one before:",
             *(f"    {line}" for line in aligned(rows)),
         ]
+
+    def agentOf(self, agent: str, side: Side) -> MeasuredAgent | None:
+        """The study's agent of the population by its name in the benchmark (None: no job of the study made it)."""
+        return next((made for made in self.agents if made.side == side and specName(made.agent) == agent), None)
+
+    def nameOf(self, agent: str) -> str:
+        """An agent as the report names it: its job's number and label, or its name in the benchmark."""
+        made = next((made for made in self.agents if specName(made.agent) == agent), None)
+        return agent if made is None else f"#{self.steps[made.job.label].number} {made.job.label}"
 
     def pathTo(self, label: str) -> list[str]:
         """The jobs from the baseline (if the study has one) to this one, each started from the one before."""
@@ -106,7 +116,3 @@ def _gain(rating: Estimate | None, previous: Estimate | None) -> str:
         return ""
     gain = rating.value - previous.value
     return f"{gain:+.0f}" + ("" if abs(gain) > math.hypot(rating.margin, previous.margin) else WITHIN_NOISE)
-
-
-def _ratingValue(agent: MeasuredAgent) -> float:
-    return agent.rating.value if agent.rating is not None else -math.inf

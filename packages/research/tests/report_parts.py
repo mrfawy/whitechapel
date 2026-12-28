@@ -14,6 +14,8 @@ from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler
 from thoth.train.benchmark.benchmark_store import BenchmarkStore
 from thoth.train.benchmark.contestant import Contestant
+from thoth.train.benchmark.entrant import Entrant
+from thoth.train.estimate import Estimate
 from thoth.train.testing.fixed_scores import fixedScore
 from thoth.train.win_record import WinRecord
 from toychase.toy import GAME
@@ -56,6 +58,18 @@ def savedAgent(study: Study, label: str) -> str:
         study.setup.runsFolder / label / "last.pt"
     )
     return lastOf(study, label)
+
+
+def promoted(study: Study, label: str, rate: float) -> str:
+    """The job's agent (saved already) made a member in a new version, its
+    match against each chaser member won at `rate`; the agent."""
+    agent = lastOf(study, label)
+    with opened() as store:
+        store.promote(label, {"runner": (Entrant(agent, Estimate(rate, 0.001)),)})
+        for chaser in store.members()["chaser"]:
+            store.addMatches(Contestant("runner", agent), [(Contestant("chaser", chaser), WinRecord(rate * 4, 4))])
+        BenchmarkRuler(GAME, store, 1).completeVersion()
+    return agent
 
 
 def measuredAt(study: Study, label: str, rate: float) -> None:

@@ -1,4 +1,3 @@
-import math
 from dataclasses import dataclass
 
 from thoth.core.game import Game
@@ -6,20 +5,17 @@ from thoth.core.seats import populations
 from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.benchmark.benchmark_store import BenchmarkStore
 from thoth.train.benchmark.contestant import Contestant
-from thoth.train.benchmark.rating_fit import RatingFit
 from thoth.train.benchmark.result_table import ResultTable
 from thoth.train.estimate import Estimate
-
-ELO = 400 / math.log(10)  # Elo's scale: 400 points for odds of ten to one
+from thoth.train.rating_fit import RatingFit
 
 
 @dataclass(frozen=True)
 class Ratings:
-    """Every agent of a benchmark's table rated from all its games at once:
-    Bradley-Terry by maximum likelihood (the model Elo approximates, on Elo's
-    scale), with its noise from the fit, `pinned` at 0 so the scale stays
-    where it is as the table grows. They describe how strong each agent is;
-    they decide nothing (the mix's score does)."""
+    """Every agent of a benchmark's table rated from all its games at once,
+    by the framework's one rating (train/rating_fit.py), `pinned` at 0 so the
+    scale stays where it is as the table grows. They describe how strong each
+    agent is, and weigh each version's mix (active_mix.py)."""
 
     pinned: Contestant
     ratings: dict[Contestant, Estimate]
@@ -39,10 +35,8 @@ class Ratings:
     @classmethod
     def fitted(cls, table: ResultTable, pinned: Contestant) -> "Ratings":
         """The table's agents rated, `pinned` at 0 (an empty table: the pinned one alone)."""
-        agents = [pinned, *(agent for agent in table.contestants() if agent != pinned)]
-        values, variances = RatingFit(agents, table).solved()
-        fitted = zip(agents, values, variances, strict=True)
-        return cls(pinned, {agent: Estimate(ELO * value, ELO * ELO * variance) for agent, value, variance in fitted})
+        records = [(player, opponent, record) for (player, opponent), record in table.pairs()]
+        return cls(pinned, RatingFit(pinned, records).ratings())
 
     def rating(self, agent: Contestant) -> Estimate | None:
         """The agent's rating; None if it has no game in the table."""

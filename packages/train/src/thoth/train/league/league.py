@@ -12,6 +12,7 @@ from thoth.train import parallel_runs, paths
 from thoth.train.league.deployment import export
 from thoth.train.league.exploitation import exploited, struggling
 from thoth.train.league.finished_run import FinishedRun
+from thoth.train.league.hardest_to_beat import hardestToBeat
 from thoth.train.league.league_config import LeagueConfig
 from thoth.train.league.league_curves import LeagueCurves
 from thoth.train.league.league_run_job import LeagueRunJob
@@ -19,13 +20,11 @@ from thoth.train.league.league_workers import LeagueWorkers
 from thoth.train.league.learner_slot import LearnerSlot
 from thoth.train.league.match_totals import EVEN, MatchTotals
 from thoth.train.league.matchmaker import Matchmaker
-from thoth.train.league.meta_game import MetaGame
 from thoth.train.league.mixes import (
     cappedWeights,
     curriculumWeights,
     exploiterMix,
     hardWeights,
-    inMix,
     mainMix,
     verificationWeights,
 )
@@ -44,44 +43,48 @@ log = logging.getLogger(__name__)
 
 
 class League:
-    """The self-play league: a population, the meta-game
-    over it (PSRO, Lanctot et al. 2017), and per side AlphaStar's three
-    learners (Vinyals et al. 2019): a main, a main exploiter and a league
-    exploiter, trained against opponents by AlphaStar's rules (prioritized
-    fictitious self-play, PFSP: each opponent weighted by how hard it is for
-    the learner, from its win rate against it).
+    """The self-play league: AlphaStar's (Vinyals et al. 2019), per side its
+    three learners, a main, a main exploiter and a league exploiter, trained
+    against opponents by its rules (prioritized fictitious self-play, PFSP:
+    each opponent weighted by how hard it is for the learner, from its win
+    rate against it).
 
-    The population: the scripted bots of both sides, any imported networks, and
-    every snapshot that joined. The table of match results between the two
-    populations is the meta-game; its Nash equilibrium gives each side's mix and
-    every player's rating (Nash averaging). Every learner starts from its
-    side's base (a checkpoint, or a new network of its shape: LeagueSide), and
-    every reset returns to it.
+    The population: the scripted bots of both sides, any imported networks,
+    and every snapshot that joined; a player never leaves it. Every pair of
+    players plays a match, and the table of their results rates every player
+    by the framework's one rating (league_ratings.py: the benchmark's,
+    Bradley-Terry on Elo's scale). Every learner starts from its side's base
+    (a checkpoint, or a new network of its shape: LeagueSide), and every reset
+    returns to it. A learner's PFSP draws from the players of the earlier
+    generations (and the pools): those that join during a generation wait for
+    the next, so its opponents don't depend on which runs ended first.
 
     Each generation:
-      1. the start mix: the Nash mix the generation starts from, recorded
-      2. mains: per side, the main continues from its latest snapshot (it never
-         resets) against the other side's current main, the other side's
-         players by PFSP, (1 - x)² by its win rate x against each, and the
-         past mains and main exploiters it does worse against than against
-         the mix; both snapshots join, then play every opponent
-      3. main exploiters: per side, a probe against the other side's new main,
+      1. mains: per side, the main continues from its latest snapshot (it never
+         resets) against the other side's current main (35%), the other
+         side's players by PFSP (50%), (1 - x)² by its win rate x against
+         each, and the past mains and main exploiters it does worse against
+         than its mean win rate (15%); both snapshots join, then play every
+         opponent
+      2. main exploiters: per side, a probe against the other side's new main,
          a run against it (with a curriculum of past mains while it
          struggles), and a check match: the snapshot joins once it has
-         exploited the main or after `exploiterTimeout` runs, and then the
-         learner resets; otherwise it continues next generation
-      4. league exploiters: per side, a run against the other side's players
+         exploited the main (measured against what its own side's best
+         player already does against that main) or after
+         `exploiterTimeout` runs, and then the learner resets; otherwise it
+         continues next generation
+      3. league exploiters: per side, a run against the other side's players
          by PFSP, min(0.5, 1 - x) by its win rate x against each; the snapshot
          joins, and the learner resets with `leagueResetChance`
-      5. every pair that hasn't met plays a match; prune each side towards
-         `maxNetworks` networks (only those outside the Nash mix for
-         `pruneAfter` generations, lowest rated first; never the pools,
-         the latest main or either exploiter's latest snapshot); solve again
-      6. each side's benchmark (its config's, measured against and never a
+      4. every pair that hasn't met plays a match, and each main plays its
+         fixed pool up to `poolGames`
+      5. each side's benchmark (its config's, measured against and never a
          player) plays every player of the other side it hasn't met, `poolGames`
-         games each: the bounds plot's upper line, for every generation
-      7. the results so far: the deployment pick to deploy/ and, with
-         `progressPlots`, the report (plots, summary and standings) to report/
+         games each: rated with the players, the ceiling the side is measured
+         against
+      6. the results so far: the deployment pick (the main hardest to beat)
+         to deploy/ and, with `progressPlots`, the report (plots, summary and
+         standings) to report/
     Each side has its own budgets, a main's and an exploiter's run: a side
     whose task is harder can get more, and a budget of 0 freezes a side (its
     runs happen and are evaluated as every run is, but its weights never change).
@@ -101,7 +104,7 @@ class League:
 
     The league plays `game`: its first side is the table's rows and its whole
     game is every run's and match's episode. The registry is the caller's to
-    open and close. Its players and their meta-game are its Population, its
+    open and close. Its players and their table are its Population, its
     evaluation matches its Matchmaker; the trainer, the match player and the
     policy maker (LeagueWorkers) are the real ones unless a test hands in others.
     """
@@ -142,7 +145,6 @@ class League:
         rival = self._rival(self.first)
         log.info(f"bootstrap: a match between every {self.first.value} and every {rival.value} player")
         self.matchmaker.playMissing()
-        self.population.solveAndStore()
         self.registry.generations.mark(Milestone.bootstrapped)
         log.info(standings(self.registry, self.populations))
 
@@ -161,9 +163,6 @@ class League:
                 self._judge(LearnerSlot(generation.id, side, role))
         self.matchmaker.playMissing()
         self.matchmaker.playPool()
-        self.matchmaker.playSupport(self.population.solveAndStore())
-        for side in self.populations:
-            self.population.prune(side, self.population.solveAndStore(), generation.id)
         self._finish(generation, curves)
 
     def _trainMains(self, generation: Generation):
@@ -185,13 +184,12 @@ class League:
         return [slot for slot in slots if not self._trained(slot)]
 
     def _finish(self, generation: Generation, curves: LeagueCurves):
-        """The generation's last steps: its equilibrium, the benchmarks, its record and its results."""
-        equilibrium = self.population.solveAndStore()
+        """The generation's last steps: the benchmarks, its record and its results."""
         self.matchmaker.playBenchmarks()
-        self.registry.generations.finish(generation.id, equilibrium.value)
-        log.info(f"generation {generation.id} done: {self.first.value}'s equilibrium win rate {equilibrium.value:.0%}")
+        self.registry.generations.finish(generation.id)
+        log.info(f"generation {generation.id} done")
         log.info(standings(self.registry, self.populations))
-        curves.record(self.registry, generation.id, equilibrium, self.population.table())
+        curves.record(self.registry, generation.id, self.population.table())
         self._results()
 
     def _results(self):
@@ -212,7 +210,7 @@ class League:
         """The side's main: from its latest snapshot (the base network at first),
         against the other side's current main, the other side's players by how
         hard each is for it, and the past mains and main exploiters it does
-        worse against than against the mix."""
+        worse against than its mean win rate."""
         side = slot.side
         parent = self.registry.population.latestChampion(side, Role.main)
         init = self._pathOf(parent) if parent is not None else self.population.base(side)
@@ -230,14 +228,19 @@ class League:
 
     def _verification(self, parent: Player, opponents: list[Player], otherMain: Player | None) -> dict[int, float]:
         """The main's verification opponents: the past mains and main exploiters
-        (not the other side's current main) it does worse against than the mix."""
-        table = self.population.table()
+        (not the other side's current main) it does worse against than its
+        mean win rate against the other side's players."""
+        totals = MatchTotals(self.registry.matches.all())
+        rates = {o.id: rate for o in opponents if (rate := totals.rate(parent.id, o.id)) is not None}
         pastMains = [
             o
             for o in opponents
             if o.role in (Role.main, Role.exploiter) and (otherMain is None or o.id != otherMain.id)
         ]
-        return verificationWeights(parent.rating, {o.id: table.winRate(parent, o) for o in pastMains})
+        if not rates:
+            return {}
+        mean = sum(rates.values()) / len(rates)
+        return verificationWeights(mean, {o.id: rates[o.id] for o in pastMains if o.id in rates})
 
     # ---------- the exploiters ----------
 
@@ -267,11 +270,11 @@ class League:
         side = slot.side
         parent, init = self._exploiterStart(side, Role.exploiter)
         target = self._newMain(slot.generation, self._rival(side))
-        mixRate = self._mixRate(slot.generation, side, target)
+        bestRate = self._bestRate(side, target)
         opponents = self.registry.population.players(self._rival(side))
         probe = self.matchmaker.probes(slot.generation, side, init, [target])[target.id]
         curriculum: dict[int, float] = {}
-        if struggling(probe, mixRate, self.config.struggleShare):
+        if struggling(probe, bestRate, self.config.struggleShare):
             pastMains = [
                 o
                 for o in opponents
@@ -280,12 +283,12 @@ class League:
             curriculum = curriculumWeights(self.matchmaker.probes(slot.generation, side, init, pastMains))
         log.info(
             f"generation {slot.generation}: {side.value} {Role.exploiter.value} probe: {probe:.0%} against "
-            f"{target.name}, its side's mix {mixRate:.0%}" + (", with a curriculum" if curriculum else "")
+            f"{target.name}, its side's best player {bestRate:.0%}" + (", with a curriculum" if curriculum else "")
         )
         mix = OpponentMix(opponents, exploiterMix(target.id, curriculum, self.config.curriculumShare))
         response = self._start(slot, parent, init, mix)
         self.registry.generations.recordProbe(
-            response.id, mixRate=mixRate, probeRate=probe, curriculum=bool(curriculum)
+            response.id, bestRate=bestRate, probeRate=probe, curriculum=bool(curriculum)
         )
         return self._job(response, mix, "main")
 
@@ -295,28 +298,29 @@ class League:
         side, generation = slot.side, slot.generation
         target = self._newMain(generation, self._rival(side))
         verdict = self.registry.generations.verdict(response.id)
-        mixRate = verdict.mixRate if verdict is not None and verdict.mixRate is not None else None
-        if mixRate is None:
-            mixRate = self._mixRate(generation, side, target)
+        bestRate = verdict.bestRate if verdict is not None and verdict.bestRate is not None else None
+        if bestRate is None:
+            bestRate = self._bestRate(side, target)
         rate = self.matchmaker.probes(generation, side, self._pathOfRun(response), [target])[target.id]
-        hit = exploited(rate, mixRate, self.config.exploitGap)
+        hit = exploited(rate, bestRate, self.config.exploitGap)
         runs = self.registry.generations.runsSinceReset(side, Role.exploiter, generation)
         joins = hit or runs >= self.config.exploiterTimeout
         self.registry.generations.recordJudgement(response.id, joins=joins, resets=joins, checkRate=rate, exploited=hit)
-        threshold = mixRate + self.config.exploitGap * (1.0 - mixRate)
+        threshold = bestRate + self.config.exploitGap * (1.0 - bestRate)
         outcome = "exploited it" if hit else ("timed out" if joins else "continues")
         log.info(
             f"generation {generation}: {side.value} {Role.exploiter.value} check: {rate:.0%} against "
             f"{target.name} (exploited at {threshold:.0%}), run {runs} since its reset: {outcome}"
         )
 
-    def _mixRate(self, generation: int, side: Side, target: Player) -> float:
-        """How often `side`'s Nash mix at the start of the generation beats
-        `target`: only those pairs need to have played."""
-        mix = self.population.startMix(generation)
-        own = [p for p in self.registry.population.players(side) if inMix(mix.get(p.id, 0.0))]
-        rows, columns = (own, [target]) if side == self.first else ([target], own)
-        return 1.0 - MetaGame.of(rows, columns, self.registry.matches.all()).payoff(target, mix)
+    def _bestRate(self, side: Side, target: Player) -> float:
+        """How often `side`'s best player, the hardest to beat (hardest_to_beat.py),
+        beats `target`, the other side's new main: what a main exploiter is
+        measured against, so that its thresholds hold in a lopsided game too
+        (an even game in a symmetric one, when the best is the target itself)."""
+        totals = MatchTotals(self.registry.matches.all())
+        best = hardestToBeat(totals, self.registry.population.players(side))[0].player
+        return _rateOrEven(totals, best, target)
 
     def _leagueExploiterJob(self, slot: LearnerSlot) -> LeagueRunJob:
         """The side's league exploiter: trains against the other side's players,
@@ -333,10 +337,9 @@ class League:
         that hasn't met, or no learner yet, as AlphaStar's): the players that
         join during the generation wait for the next, so a learner's opponents
         don't depend on which runs ended first (even after a crash)."""
-        start = self.population.startMix(slot.generation)
         totals = MatchTotals(self.registry.matches.all())
         rival = self.registry.population.players(self._rival(slot.side))
-        return {o.id: _rateOrEven(totals, learner, o) for o in rival if o.id in start}
+        return {o.id: _rateOrEven(totals, learner, o) for o in rival if _before(o, slot.generation)}
 
     def _judgeLeagueExploiter(self, slot: LearnerSlot):
         """Once trained, the league exploiter's snapshot joins, and the learner
@@ -471,3 +474,8 @@ def _rateOrEven(totals: MatchTotals, learner: Player | None, opponent: Player) -
     """The learner's win rate against the opponent: an even game when they haven't met or there's no learner yet."""
     rate = totals.rate(learner.id, opponent.id) if learner is not None else None
     return EVEN if rate is None else rate
+
+
+def _before(player: Player, generation: int) -> bool:
+    """Whether the player was in the population as `generation` started: a pool's, or an earlier generation's."""
+    return player.generation is None or player.generation < generation

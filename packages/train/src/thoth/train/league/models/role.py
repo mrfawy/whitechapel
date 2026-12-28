@@ -7,13 +7,14 @@ class Role(str, Enum):
     the names stay; the values are the labels the logs and standings show.
 
     main: the side's lineage, continued every generation and never reset,
-    trained against the other side's current main, its Nash mix and the
-    players it does worst against; its snapshots are what gets deployed.
+    trained against the other side's current main, its players by how hard
+    each is for it (PFSP) and the players it does worse against than on
+    average; its snapshots are what gets deployed.
     exploiter: the main exploiter, trained against the other side's new main
     to find its weaknesses; it joins once it has exploited that main (or
     after a timeout) and then resets to the base network.
-    leagueExploiter: trained against the other side's Nash mix, to find what
-    no member beats; it joins after every run and then resets with some
+    leagueExploiter: trained against the other side's players (PFSP), to find
+    what no member beats; it joins after every run and then resets with some
     probability."""
 
     main = "main"

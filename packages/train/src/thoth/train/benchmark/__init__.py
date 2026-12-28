@@ -16,6 +16,6 @@ benchmark_ruler.py      BenchmarkRuler: the version's missing matches played and
                         version, the framework's one evaluation (train/evaluation_matches.py)
 benchmark_score.py      BenchmarkScore: an agent's score against the mix, per member, and its bar
 promoter.py             Promoter: the candidates that beat the mix made members
-ratings.py, rating_fit.py   Ratings: every agent of the table rated, Bradley-Terry on Elo's scale
+ratings.py              Ratings: every agent of the table rated (train/rating_fit.py: Bradley-Terry on Elo's scale)
 __main__.py             the benchmark command: measure, propose, promote, ratings (ruler_settings.py)
 """

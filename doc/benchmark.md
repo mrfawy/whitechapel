@@ -9,7 +9,7 @@ The evaluation plays an agent (a checkpoint or a bot) against a weighted pool of
 | Use | Its pool | What the result is for |
 |---|---|---|
 | a run | the run's eval opponents | patience: is the run still gaining? |
-| a league | the population, which changes every generation | the league's own rules: ratings, Nash mixes, when to stop |
+| a league | the population, which changes every generation | the league's own rules: its PFSP weights, its ratings, when to stop |
 | the benchmark | its members, its anchors and every agent it promoted, weighted by their ratings | deciding whether an agent is better than everything kept so far |
 
 The first two steer training and may change with any hypothesis. Only the benchmark judges progress.
@@ -74,7 +74,7 @@ There is no rule for when: a study promotes its best agents as it finds them, an
 
 ## Ratings: the progression
 
-The verdict says whether an agent beats everything kept so far; it doesn't say how strong each agent is, or how the study got where it is. That is the ratings' job: every agent the table has a game of, measured or a member, gets a rating, fitted from all of the table's games at once (Bradley-Terry, by maximum likelihood: the model Elo approximates, on Elo's scale, 400 points for odds of ten to one), with its noise. The game's first anchor (of its first population, in a two-sided game) is pinned at 0, so the scale stays where it is as the table grows; a rating may move a little when new games come in, as the fit sees more.
+The verdict says whether an agent beats everything kept so far; it doesn't say how strong each agent is, or how the study got where it is. That is the ratings' job: every agent the table has a game of, measured or a member, gets a rating, fitted from all of the table's games at once (Bradley-Terry, by maximum likelihood: the model Elo approximates, on Elo's scale, 400 points for odds of ten to one), with its noise. The game's first anchor (of its first population, in a two-sided game) is pinned at 0, so the scale stays where it is as the table grows; a rating may move a little when new games come in, as the fit sees more. A league fits the same model over its own games (`train/league/league_ratings.py`), so a league's ratings and a study's read alike.
 
 A rating is no verdict. It weighs every game alike, so an agent can rate high by beating many weak members by a lot while losing to the one that matters, and most of a rating's games are against members everyone beats; the mix spends its games on the members that decide. The ratings describe; the mix decides.
 

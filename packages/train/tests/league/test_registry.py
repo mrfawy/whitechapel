@@ -9,7 +9,6 @@ from packages.train.tests.league.helpers import addChampion, snapshotPlayer
 from thoth.core.testing.present import present
 from thoth.train import paths
 from thoth.train.league.benchmark_result import BenchmarkResult
-from thoth.train.league.equilibrium import Equilibrium
 from thoth.train.league.finished_run import FinishedRun
 from thoth.train.league.learner_slot import LearnerSlot
 from thoth.train.league.match_result import MatchResult
@@ -24,7 +23,7 @@ def test_registry_players_are_unique_per_side_and_a_failed_insert_rolls_back(tmp
     r.population.add(ToySide.chaser, PlayerKind.bot, "random")  # the same name on the other side
     with pytest.raises(IntegrityError):
         r.population.add(ToySide.runner, PlayerKind.network, "random", path="x.pt")
-    assert [p.name for p in r.population.players(activeOnly=False)] == ["random", "random"]
+    assert [p.name for p in r.population.players()] == ["random", "random"]
     r.population.add(ToySide.runner, PlayerKind.bot, "greedy")  # still usable after the failed insert
     assert [p.name for p in r.population.players(ToySide.runner)] == ["random", "greedy"]
 
@@ -45,8 +44,7 @@ def test_registry_adds_and_gets_players(tmp_path):
     net = r.population.add(ToySide.chaser, cast(Any, "network"), "run-1", path="run-1/best.pt")
     child = snapshotPlayer(r, ToySide.chaser, "run-2", parent=net.id, generation=3)
     assert r.population.player(bot.id) is bot and bot.side == "runner" and bot.kind == PlayerKind.bot
-    assert (bot.games, bot.active, bot.path, bot.parentId, bot.generation) == (0, True, None, None, None)
-    assert (bot.rating, bot.weight) == (0.0, 0.0)
+    assert (bot.games, bot.path, bot.parentId, bot.generation) == (0, None, None, None)
     assert net.side == "chaser" and child.parentId == net.id and child.generation == 3
     assert bot.spec == "greedy" and child.spec == "run-2/best.pt"
     assert [p.id for p in r.population.players()] == [bot.id, net.id, child.id]
@@ -79,11 +77,11 @@ def test_registry_open_generation_returns_the_unfinished_one_or_a_new_one(tmp_pa
     assert r.generations.all() == []
     first = r.generations.open()
     assert r.generations.open().id == first.id  # still unfinished: the same one
-    assert first.finished is None and first.value is None
-    r.generations.finish(first.id, 0.42)
+    assert first.finished is None
+    r.generations.finish(first.id)
     second = r.generations.open()
     assert second.id == first.id + 1
-    assert [(g.id, g.value) for g in r.generations.all(finishedOnly=True)] == [(first.id, 0.42)]
+    assert [g.id for g in r.generations.all(finishedOnly=True)] == [first.id]
     assert r.generations.all(finishedOnly=True)[0].finished is not None
     assert [g.id for g in r.generations.all()] == [first.id, second.id]
 
@@ -159,7 +157,7 @@ def test_registry_add_champion_joins_the_population_and_records_it(tmp_path):
         "run-1",
         "run-1/best.pt",
     )
-    assert (champion.parentId, champion.generation, champion.active) == (parent.id, generation.id, True)
+    assert (champion.parentId, champion.generation) == (parent.id, generation.id)
     assert champion.role == Role.exploiter and parent.role is None  # added players (bots, imports): no role
     r.close()
     reopened = Registry(paths.registryPath(tmp_path))
@@ -195,7 +193,7 @@ def exploiterRun(r: Registry, run: str, *, resets: bool | None, side: ToySide = 
     r.generations.finishRun(response.id, FinishedRun(run, f"{run}/last.pt", 0.5, 0.1))
     if resets is not None:
         r.generations.recordJudgement(response.id, joins=resets, resets=resets)
-    r.generations.finish(generation.id, 0.5)
+    r.generations.finish(generation.id)
     return generation.id
 
 
@@ -234,14 +232,14 @@ def test_registry_keeps_a_main_exploiters_probe_and_judgement(tmp_path):
     generation = r.generations.open()
     response = r.generations.startRun(LearnerSlot(generation.id, ToySide.chaser, Role.exploiter), None, "base.pt")
     assert r.generations.verdict(response.id) is None
-    r.generations.recordProbe(response.id, mixRate=0.85, probeRate=0.2, curriculum=True)
+    r.generations.recordProbe(response.id, bestRate=0.85, probeRate=0.2, curriculum=True)
     r.generations.recordProbe(
-        response.id, mixRate=0.85, probeRate=0.3, curriculum=True
+        response.id, bestRate=0.85, probeRate=0.3, curriculum=True
     )  # a run that starts over probes again
     r.generations.recordJudgement(response.id, joins=True, resets=True, checkRate=0.95, exploited=True)
     r.close()
     v = present(Registry(path).generations.verdict(response.id))
-    assert (v.mixRate, v.probeRate, v.curriculum, v.checkRate, v.exploited, v.joins, v.resets) == (
+    assert (v.bestRate, v.probeRate, v.curriculum, v.checkRate, v.exploited, v.joins, v.resets) == (
         0.85,
         0.3,
         True,
@@ -250,35 +248,6 @@ def test_registry_keeps_a_main_exploiters_probe_and_judgement(tmp_path):
         True,
         True,
     )
-
-
-def test_registry_set_equilibrium_stores_every_rating_and_weight(tmp_path):
-    r = Registry(paths.registryPath(tmp_path))
-    runner = r.population.add(ToySide.runner, PlayerKind.bot, "greedy")
-    chaser = r.population.add(ToySide.chaser, PlayerKind.bot, "tracker")
-    other = r.population.add(ToySide.chaser, PlayerKind.bot, "random")
-    r.population.setEquilibrium(
-        Equilibrium(
-            weights={ToySide.runner: {runner.id: 1.0}, ToySide.chaser: {chaser.id: 0.25, other.id: 0.75}},
-            ratings={ToySide.runner: {runner.id: 0.3}, ToySide.chaser: {chaser.id: 0.6, other.id: 0.7}},
-            value=0.3,
-        )
-    )
-    r.close()
-    r = Registry(paths.registryPath(tmp_path))
-    assert [(p.name, p.weight, p.rating) for p in r.population.players()] == [
-        ("greedy", 1.0, 0.3),
-        ("tracker", 0.25, 0.6),
-        ("random", 0.75, 0.7),
-    ]
-
-
-def test_registry_retire_takes_a_player_out_of_the_population(tmp_path):
-    r = Registry(paths.registryPath(tmp_path))
-    p = r.population.add(ToySide.chaser, PlayerKind.network, "old", path="old.pt")
-    r.population.retire(p.id)
-    assert not r.population.player(p.id).active and r.population.players(ToySide.chaser) == []
-    assert [q.id for q in r.population.players(ToySide.chaser, activeOnly=False)] == [p.id]
 
 
 def test_registry_flags(tmp_path):
@@ -295,17 +264,13 @@ def test_registry_persists_across_reopening(tmp_path):
     runner = r.population.add(ToySide.runner, PlayerKind.network, "j", path="j.pt")
     chaser = r.population.add(ToySide.chaser, PlayerKind.bot, "random")
     r.matches.add(MatchResult(runner.id, chaser.id, 10, 6, 1, 7))
-    r.population.retire(chaser.id)
     champion = addChampion(r, ToySide.runner, "run-1")
     unfinished = r.generations.open()
     r.generations.mark(Milestone.bootstrapped)
     r.close()
     r = Registry(path)
-    assert (
-        r.population.player(runner.id).games == 10
-        and not r.population.player(chaser.id).active
-        and r.matches.count() == 1
-    )
+    assert r.population.player(runner.id).games == 10 and r.population.player(chaser.id).games == 10
+    assert r.matches.count() == 1
     assert present(r.population.latestChampion(ToySide.runner)).id == champion.id and r.generations.passed(
         Milestone.bootstrapped
     )

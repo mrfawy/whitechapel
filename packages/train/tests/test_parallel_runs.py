@@ -28,8 +28,8 @@ def records(tmp_path: Path, parallelRuns: int) -> dict:
     seen = {
         "runs": [(x.generationId, x.side, x.role, x.run, x.lastRate, Path(x.init).name) for x in responses],
         "verdicts": [(v.joins, v.resets) if (v := r.generations.verdict(x.id)) else None for x in responses],
-        "players": [(p.side, p.name, p.role, p.active) for p in r.population.players(activeOnly=False)],
-        "value": [g.value for g in r.generations.all()],
+        "players": [(p.side, p.name, p.role) for p in r.population.players()],
+        "matches": [(m.firstId, m.secondId, m.games, m.firstWins) for m in r.matches.all()],
     }
     r.close()
     return seen

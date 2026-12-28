@@ -46,7 +46,7 @@ Bottom up. Each layer uses the one below it and adds its own rules.
 
 ```
  research loop   a study per game: a board of run and league jobs, runners
- league          its own process: generations of trainer runs, matches, Nash mixes, picks
+ league          its own process: generations of trainer runs, matches, ratings, picks
  benchmark       a game's ruler: its store (versions, matches, measurements), each version's mix, ratings
  trainer         one run: one side, one run config, an objective (ppo or imitate)
  matches         any players against each other, on fixed seeds, in worker processes
@@ -109,7 +109,7 @@ A game's ruler: its config (`research/<game>/benchmark.toml`, `Benchmark`, never
 
 ### 5. The league (`train/league/`)
 
-The long run: its own process with its own rules, built from trainer runs. Each side starts from the base its config names (`LeagueSide.base`: a checkpoint, or `new`, a new network of the side's shape), copied or made once into the league's `base/` when it starts (`Population.addBases`); whether a side starts from a warm-up is decided by whoever names its base, a warm-up being an imitate run like any other. Then, each generation: every side's main, main exploiter and league exploiter train one PPO run each against mixes the league fills. Every new player plays every other (matches). The meta-game's Nash mixes are solved (`train/nash.py`), weak players are pruned, and each side's deployment pick is updated. A symmetric game's league has one population (`core/seats.py`: `populations`, `rivalOf`): its three learners train against it, every pair meets in both seatings (`Matchmaker.seatings`), and its table is the population against itself. Its state is an sqlite registry (SQLAlchemy ORM, `train/league/models/`). It takes its trainer, match player and policy maker through `LeagueWorkers`. The design is the [learning design](learning-design.md#5-the-league), section 5; operating one is the [training manual](training-manual.md).
+The long run: its own process with its own rules, built from trainer runs. Each side starts from the base its config names (`LeagueSide.base`: a checkpoint, or `new`, a new network of the side's shape), copied or made once into the league's `base/` when it starts (`Population.addBases`); whether a side starts from a warm-up is decided by whoever names its base, a warm-up being an imitate run like any other. Then, each generation: every side's main, main exploiter and league exploiter train one PPO run each against mixes the league fills. Every new player plays every other (matches), no player ever leaves, every player is rated from all the games (`train/league/league_ratings.py`, on the benchmark's rating: `train/rating_fit.py`), and each side's deployment pick, its main hardest to beat, is updated. A symmetric game's league has one population (`core/seats.py`: `populations`, `rivalOf`): its three learners train against it, every pair meets in both seatings (`Matchmaker.seatings`), and its table is the population against itself. Its state is an sqlite registry (SQLAlchemy ORM, `train/league/models/`). It takes its trainer, match player and policy maker through `LeagueWorkers`. The design is the [learning design](learning-design.md#5-the-league), section 5; operating one is the [training manual](training-manual.md).
 
 ### 6. The research loop (`research`)
 
@@ -164,7 +164,7 @@ Everything a command writes goes under `training/` in the working directory (`tr
 | text | every run | `config` (the run's whole config), `stopped` (why it ended) |
 | PPO | Tianshou | `train/...`, `training/...`, `update/...` (losses, entropy) |
 | auxiliary | `train/auxiliary_training_stats.py` | `update/auxiliary/<target>/loss`, `update/auxiliary/<target>/one_of_n`, `update/auxiliary/kl` |
-| league | `train/league/league_curves.py` | `league/...`, `psro/...` (`nash_conv`, exploitability), `strength/<side>_main`, `main/<side>_rating`, `main/<side>_worst_case`, `train/<side>_<role>_rate`, `bots/...`, `yardstick/...`, `exploit/...`, images `progress/<plot>` |
+| league | `train/league/league_curves.py` | `league/...`, `strength/<side>_main`, `main/<side>_rating`, `main/<side>_worst_case`, `train/<side>_<role>_rate`, `bots/...`, `yardstick/...`, `exploit/...`, images `progress/<plot>` |
 
 **Records a tool can read** (no TensorBoard needed):
 - **A run:** the `TrainResult` that `train.run` returns, and the meta of `last.pt` (run, decisions, rate, metric, opponent, start, the whole config, every evaluation so far, and for PPO why it stopped; each `evaluations/<decisions>.pt` has the same, but why it stopped), read through `agents/checkpoint.py`; its evaluation traces, read with `telemetry/trace_files.py` (`readTrace`) and replayed with `telemetry/replay.py`; the probes' results beside them, read with `telemetry/result_files.py` (`readResult`), whose `numbers()` any reader can list or plot.

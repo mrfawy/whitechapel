@@ -27,13 +27,13 @@ from packages.train.tests.league.helpers import (
     onlyShares,
     penniesScore,
     saveCheckpoint,
-    solveNow,
 )
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.paths import checkpointPath, portable
 from thoth.core.testing.present import present
 from thoth.train.auxiliary_config import AuxiliaryConfig
 from thoth.train.league import match_seeds
+from thoth.train.league.hardest_to_beat import hardestToBeat
 from thoth.train.league.match_totals import MatchTotals
 from thoth.train.league.meta_game import MetaGame
 from thoth.train.league.mixes import MIN_WEIGHT, cappedWeights, hardWeights, mainMix, verificationWeights
@@ -159,7 +159,7 @@ def pfspOf(registry: Registry, side: ToySide, role: Role, weighting) -> dict[str
 def test_later_a_mains_mix_adds_self_play_against_the_other_main_and_verification(tmp_path):
     """Generation 2: 35% the other side's generation-1 main, 50% PFSP over the
     players the generation started with, 15% the past mains and main exploiters
-    this main does worse against than its rating."""
+    this main does worse against than its mean win rate."""
     lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), exploitGap=0.0)  # exploiters join
     lg.run(generations=1)
     r = lg.registry
@@ -173,9 +173,10 @@ def test_later_a_mains_mix_adds_self_play_against_the_other_main_and_verificatio
         past = [
             o for o in r.population.players(side.opponent) if o.role == Role.exploiter
         ]  # the other main is self-play
-        rates = {o.id: table.winRate(main, o) for o in past}
-        pfsp = hardWeights({o.id: table.winRate(main, o) for o in r.population.players(side.opponent)})
-        weights = mainMix(otherMain.id, pfsp, verificationWeights(main.rating, rates), lg.config)
+        everyone = {o.id: table.winRate(main, o) for o in r.population.players(side.opponent)}
+        mean = sum(everyone.values()) / len(everyone)
+        rates = {o.id: everyone[o.id] for o in past}
+        weights = mainMix(otherMain.id, hardWeights(everyone), verificationWeights(mean, rates), lg.config)
         expected[side] = {r.population.player(i).spec: w for i, w in weights.items() if w > MIN_WEIGHT}
         assert weights[otherMain.id] >= 0.35
     lg.run(generations=1)
@@ -193,9 +194,7 @@ def test_the_first_generations_learners_all_start_from_the_base_networks(tmp_pat
         assert call.config.start == baseOf(tmp_path, call.side)
         response = present(r.generations.response(1, call.side, call.role))
         assert (response.parentId, response.init) == (None, baseOf(tmp_path, call.side))
-    assert all(
-        p.path != baseOf(tmp_path, GAME.side(p.side)) for p in r.population.players(activeOnly=False)
-    )  # the base isn't a player
+    assert all(p.path != baseOf(tmp_path, GAME.side(p.side)) for p in r.population.players())  # the base isn't a player
     assert not (tmp_path / "league" / "plain-runner.pt").exists()
 
 
@@ -257,32 +256,6 @@ def test_a_league_run_takes_its_sides_schedule_and_its_roles_budget_by_default(t
     assert {call.config.evalGames for call in lg.fakeTrainer.calls} == {100}
 
 
-# ---------- the Nash mix's pairs ----------
-
-
-def test_pairs_in_the_nash_mix_play_more_games_continuing_their_seeds(tmp_path):
-    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), evalGames=10, supportGames=30)
-    lg.run(generations=1)
-    r = lg.registry
-    first = [m for m in r.matches.all() if m.games == 10]
-    extra = [m for m in r.matches.all() if m.games != 10]
-    # the support of the mix solved on the first matches alone
-    support = (
-        MetaGame.of(r.population.players(ToySide.runner), r.population.players(ToySide.chaser), first).solve().weights
-    )
-    inMix = {side: {i for i, w in support[side].items() if w > MIN_WEIGHT} for side in ToySide}
-    assert {(m.firstId, m.secondId) for m in extra} == {
-        (j, p) for j in inMix[ToySide.runner] for p in inMix[ToySide.chaser]
-    }
-    assert all(m.games == 20 and m.seed == match_seeds.matchSeed(m.firstId, m.secondId) + 10 for m in extra)
-
-    lg.run(generations=1)  # pairs topped up once aren't again
-    played: dict[tuple[int, int], int] = {}
-    for m in lg.registry.matches.all():
-        played[(m.firstId, m.secondId)] = played.get((m.firstId, m.secondId), 0) + m.games
-    assert set(played.values()) <= {10, 30} and 30 in played.values()
-
-
 def test_each_sides_runs_take_its_own_schedule_and_ppo_settings(tmp_path):
     chaserEvery = {"chaser": PPOSchedule(evalEvery=1000)}
     lg = newLeague(tmp_path / "per-side-schedule", **budgets(3000, 3000), schedules=chaserEvery)  # fmt: skip
@@ -342,19 +315,19 @@ def test_a_main_exploiter_trains_against_the_other_sides_new_main(tmp_path, capl
         )
 
 
-def test_a_main_exploiter_probes_and_checks_against_the_main_relative_to_its_sides_mix(tmp_path, caplog):
+def test_a_main_exploiter_probes_and_checks_against_the_main_relative_to_its_sides_best(tmp_path, caplog):
     lg = newLeague(tmp_path, score=exploitersBeatTheMains)
     lg.run(generations=1)
     r = lg.registry
     for side in ToySide:
         verdict = present(r.generations.verdict(present(r.generations.response(1, side, Role.exploiter)).id))
         target = present(r.population.latestChampion(side.opponent))
-        start = r.generations.startMix(1)
-        own = {p.id: start[p.id] for p in r.population.players(side) if start.get(p.id, 0.0) > MIN_WEIGHT}
-        table = MetaGame.of(r.population.players(ToySide.runner), r.population.players(ToySide.chaser), r.matches.all())
-        assert verdict.mixRate == pytest.approx(
-            sum(w * table.winRate(r.population.player(i), target) for i, w in own.items())
-        )
+        # as the probe saw it: the pools and the new mains, every pair of them played
+        before = {p.id for p in r.population.players() if p.role in (None, Role.main)}
+        totals = MatchTotals(m for m in r.matches.all() if {m.firstId, m.secondId} <= before)
+        own = [p for p in r.population.players(side) if p.id in before]
+        best = hardestToBeat(totals, own)[0].player
+        assert verdict.bestRate == pytest.approx(present(totals.rate(best.id, target.id)))
         assert verdict.probeRate == pytest.approx(0.5)  # the base network: even against the main
         assert verdict.checkRate == pytest.approx(0.9)  # its run's end: beats the main
         assert verdict.exploited and verdict.joins and verdict.resets
@@ -496,7 +469,7 @@ def test_the_snapshots_join_with_their_role_and_play_every_opponent(tmp_path, ca
     assert all(m.games == 6 for m in (m for m in r.matches.all() if m.id > seen))
 
 
-def test_a_generation_stores_ratings_weights_and_its_value(tmp_path, caplog):
+def test_a_generation_records_its_runs_and_finishes(tmp_path, caplog):
     lg = newLeague(
         tmp_path,
         score=byStrength(laterChampionsAreStronger),
@@ -504,19 +477,12 @@ def test_a_generation_stores_ratings_weights_and_its_value(tmp_path, caplog):
     )
     lg.run(generations=2)
     r = lg.registry
-    equilibrium = solveNow(r)
-    for side in ToySide:
-        for p in r.population.players(side):
-            assert p.rating == pytest.approx(equilibrium.ratings[side][p.id])
-            assert p.weight == pytest.approx(equilibrium.weights[side][p.id])
-        assert sum(p.weight for p in r.population.players(side)) == pytest.approx(1.0)
     generations = r.generations.all()
     assert [g.id for g in generations] == [1, 2] and all(g.finished is not None for g in generations)
-    assert generations[-1].value == pytest.approx(equilibrium.value)
     assert len(r.generations.responses()) == 12 and all(
         (b.lastRate, b.randomRate) == (0.75, 0.25) for b in r.generations.responses()
     )
-    assert any("generation 2 done: runner's equilibrium win rate" in line for line in caplog.messages)
+    assert "generation 2 done" in caplog.messages
 
 
 def test_the_mains_play_their_fixed_pool_on_more_games_and_the_exploiters_dont(tmp_path):

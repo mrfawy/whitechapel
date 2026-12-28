@@ -11,13 +11,13 @@ class SideRoles:
     An option, added once per side.
 
     pool: the side's fixed pool. In a league's population from its start and
-      never pruned: the other side's first opponents, the yardstick the other
-      side's mains are measured against, and the lower line of the side's bounds
+      always in it: the other side's first opponents, the yardstick the other
+      side's mains are measured against, and the lower line of the side's ratings
       plot.
     A league's side also has a benchmark (LeagueSide), which only a league
     measures against."""
 
     pool: tuple[str, ...] = option(
         default=(),
-        helpText="{side}'s fixed pool: policy names or checkpoints, in a league from its start and never pruned",
+        helpText="{side}'s fixed pool: policy names or checkpoints, in a league from its start",
     )

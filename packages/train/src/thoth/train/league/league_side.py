@@ -24,7 +24,7 @@ class LeagueSide:
     and the auxiliary step's (`[<side>.auxiliary]`), for an actor with auxiliary
     heads. The benchmark
     is what the side is measured against and never plays: the upper line of
-    its bounds plot (Whitechapel's police: the cheater, which knows where Jack
+    its ratings plot (Whitechapel's police: the cheater, which knows where Jack
     is); None for none. A budget of 0
     trains nothing: the side's runs, evaluations and snapshots go on, and its
     weights never change.
@@ -45,7 +45,7 @@ class LeagueSide:
     network: NetworkSpec = NetworkSpec()  # a new base's shape
     heads: bool | None = None
     benchmark: str | None = option(
-        default=None, helpText="what {side} is measured against and never plays (the bounds plot's upper line)"
+        default=None, helpText="what {side} is measured against and never plays (the ratings plot's upper line)"
     )
     mainBudget: int = option(
         default=MAIN_BUDGET, helpText="decisions per {side} main's training run, each generation (0: frozen)"

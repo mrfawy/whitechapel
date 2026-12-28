@@ -11,7 +11,6 @@ from thoth.train.league.models.milestone import Milestone
 from thoth.train.league.models.player import Player
 from thoth.train.league.models.player_kind import PlayerKind
 from thoth.train.league.models.role import Role
-from thoth.train.league.models.start_mix import StartMix
 
 __all__ = [
     "Base",
@@ -25,5 +24,4 @@ __all__ = [
     "Player",
     "PlayerKind",
     "Role",
-    "StartMix",
 ]

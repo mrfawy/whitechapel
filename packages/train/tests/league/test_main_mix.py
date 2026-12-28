@@ -81,8 +81,8 @@ def test_a_mix_needs_a_positive_share_with_somebody_in_it():
         blend([])
 
 
-def test_verification_is_the_players_the_main_does_worse_against_than_its_rating():
-    # the main's rating (its win rate against the Nash mix) is 30%: the runner wins little against anyone
+def test_verification_is_the_players_the_main_does_worse_against_than_its_mean():
+    # the main wins 30% on average against the other side's players: the runner wins little against anyone
     assert verificationWeights(0.3, {1: 0.1, 2: 0.25, 3: 0.3, 4: 0.6}) == pytest.approx({1: 0.2, 2: 0.05})
     assert verificationWeights(0.3, {3: 0.3, 4: 0.6}) == {}  # nobody below: the share goes to self-play
 
@@ -102,14 +102,14 @@ def test_the_exploiter_thresholds_are_alphastars_in_a_fair_game():
     assert struggling(0.19, 0.5, 0.4) and not struggling(0.2, 0.5, 0.4)
 
 
-def test_the_exploiter_thresholds_follow_the_sides_nash_mix_in_a_lopsided_game():
-    # the runner's mix beats the chaser main 15%: an exploit at 49%, struggling below 6%
+def test_the_exploiter_thresholds_follow_the_sides_best_player_in_a_lopsided_game():
+    # the runner's best beats the chaser main 15%: an exploit at 49%, struggling below 6%
     assert exploited(0.49, 0.15, 0.4) and not exploited(0.48, 0.15, 0.4)
     assert struggling(0.05, 0.15, 0.4) and not struggling(0.06, 0.15, 0.4)
-    # the chaser mix beats the runner main 85%: an exploit at 91%, struggling below 34%
+    # the chaser's best beats the runner main 85%: an exploit at 91%, struggling below 34%
     assert exploited(0.91, 0.85, 0.4) and not exploited(0.9, 0.85, 0.4)
     assert struggling(0.33, 0.85, 0.4) and not struggling(0.34, 0.85, 0.4)
 
 
-def test_an_exploiter_that_wins_nothing_struggles_even_when_its_mix_wins_nothing():
+def test_an_exploiter_that_wins_nothing_struggles_even_when_its_sides_best_wins_nothing():
     assert struggling(0.0, 0.0, 0.4) and not struggling(0.05, 0.0, 0.4)

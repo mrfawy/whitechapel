@@ -11,11 +11,11 @@ from packages.train.tests.league.helpers import (
     newLeague,
     penniesScore,
     saveCheckpoint,
-    weightsNow,
 )
 from thoth.agents import makePolicy
 from thoth.agents.paths import portable
 from thoth.core.testing.present import present
+from thoth.train.league.league_ratings import LeagueRatings
 from thoth.train.league.models import Milestone, PlayerKind
 from thoth.train.matches import matches
 from thoth.train.side_roles import SideRoles
@@ -50,7 +50,7 @@ def test_a_pool_refuses_a_name_nothing_registered_and_a_checkpoint_of_the_other_
         newLeague(tmp_path / "b", roles={"runner": SideRoles(pool=(chaser,))}).bootstrap()
 
 
-def test_bootstrap_plays_every_pair_once_and_solves(tmp_path):
+def test_bootstrap_plays_every_pair_once(tmp_path):
     lg = newLeague(tmp_path, evalGames=10)
     lg.bootstrap()
     r = lg.registry
@@ -59,11 +59,18 @@ def test_bootstrap_plays_every_pair_once_and_solves(tmp_path):
     assert sorted(lg.fakeMatches.calls) == sorted((a.spec, b.spec) for a in runners for b in chasers)
     assert len({m.seed for m in r.matches.all()}) == r.matches.count()  # every pairing its own games
     assert all(a.games == 10 * len(chasers) for a in runners) and all(b.games == 10 * len(runners) for b in chasers)
-    # the pennies equilibrium, stored as weights and ratings
-    assert weightsNow(r, ToySide.runner) == pytest.approx({"greedy": 0.4, "random": 0.6})
-    assert weightsNow(r, ToySide.chaser) == pytest.approx({"greedy": 0.7, "random": 0.3, "tracker": 0.0})
-    assert {p.name: p.rating for p in runners} == pytest.approx({"greedy": 0.48, "random": 0.48})
-    assert {p.name: p.rating for p in chasers} == pytest.approx({"greedy": 0.52, "random": 0.52, "tracker": 0.0})
+
+
+def test_the_bootstrap_rates_every_pool_player_the_first_pinned_at_zero(tmp_path):
+    lg = newLeague(tmp_path, evalGames=10)
+    lg.bootstrap()
+    r = lg.registry
+    ratings = LeagueRatings.of(r, ToySide.runner)
+    runners, chasers = r.population.players(ToySide.runner), r.population.players(ToySide.chaser)
+    rated = {(p.side, p.name): present(ratings.rating(p)).value for p in runners + chasers}
+    assert rated[(ToySide.runner, runners[0].name)] == 0.0
+    # the tracker catches no one: the chaser rated lowest
+    assert min(rated, key=rated.__getitem__) == (ToySide.chaser, "tracker")
 
 
 def test_bootstrap_copies_the_imports_into_the_league_with_their_side_and_name(tmp_path):
@@ -89,12 +96,12 @@ def test_bootstrap_copies_the_imports_into_the_league_with_their_side_and_name(t
 def test_bootstrap_twice_does_nothing(tmp_path):
     lg = newLeague(tmp_path)
     lg.bootstrap()
-    before = [(p.id, p.name, p.rating, p.weight, p.games) for p in lg.registry.population.players(activeOnly=False)]
+    before = [(p.id, p.name, p.games) for p in lg.registry.population.players()]
     lg.bootstrap()
     lg.registry.close()
     again = newLeague(tmp_path, play=lg.fakeMatches)
     again.bootstrap()
-    after = [(p.id, p.name, p.rating, p.weight, p.games) for p in again.registry.population.players(activeOnly=False)]
+    after = [(p.id, p.name, p.games) for p in again.registry.population.players()]
     assert after == before and again.registry.matches.count() == len(lg.fakeMatches.calls) == 6
 
 
@@ -110,7 +117,7 @@ def test_bootstrap_resumes_after_a_crashed_match(tmp_path):
     lg.bootstrap()
     r = lg.registry
     assert len(lg.fakeMatches.calls) == 2  # only the pairs that hadn't met
-    assert r.matches.count() == 6 and len(r.population.players(activeOnly=False)) == 5  # no bot added twice
+    assert r.matches.count() == 6 and len(r.population.players()) == 5  # no bot added twice
     assert r.generations.passed(Milestone.bootstrapped)
 
 

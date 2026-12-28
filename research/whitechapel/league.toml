@@ -39,12 +39,12 @@ train-eval = 400
 #              its own copy (base/<side>.pt), made when it starts.
 # The roles name policies: a registered scripted policy by name (evasive, heuristic, random, ...;
 # make train ARGS=--help lists them), or a checkpoint .pt.
-#   pool       the side's fixed pool: in the population from the league's start and never pruned.
+#   pool       the side's fixed pool: in the population from the league's start.
 #              The other side's first opponents, the yardstick its mains are measured against (the
-#              strength plots), and the lower line of this side's bounds plot. Set when the league
+#              strength plots), and the lower line of this side's ratings plot. Set when the league
 #              starts: a running league keeps its population.
 #   benchmark  what the side is measured against and never plays: it meets every player of the
-#              other side once, and is the upper line of this side's bounds plot. Any time.
+#              other side once, and is the upper line of this side's ratings plot. Any time.
 # The budgets are decisions per training run: a main's (main-budget), and each exploiter's
 # (exploiter-budget). 0 trains nothing: the side's runs, evaluations and snapshots go on, its
 # weights never change. A league run trains its budget unless its side's [<side>.ppo] patience stops it

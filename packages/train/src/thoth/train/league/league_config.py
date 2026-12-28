@@ -12,8 +12,8 @@ from thoth.train.train_config import TrainConfig
 class LeagueConfig:
     """How a league runs. Its data lives in `folder`.
     The fields made with `option` are the command line's options; the shares
-    and thresholds are AlphaStar's, measured against the Nash mix where the
-    game is lopsided."""
+    and thresholds are AlphaStar's, the main exploiter's measured against its
+    side's best player, so that they hold in a lopsided game too."""
 
     name: str = option(
         default="default", helpText="league name: its data is in training/leagues/<name>/ (unless `location`)"
@@ -26,24 +26,11 @@ class LeagueConfig:
         default=TrainConfig.evalWorkers,
         helpText="worker processes per evaluation inside a training run (left out: envs)",
     )
-    evalGames: int = option(default=20, helpText="games per evaluation match (the meta-game table)")
-    supportGames: int = option(
-        default=60,
-        helpText="games a pair plays in all once both players are in the Nash mix (the mix is solved on those pairs)",
-    )
+    evalGames: int = option(default=20, helpText="games per evaluation match (the table every player is rated from)")
     poolGames: int = option(
         default=100,
         helpText="games a main plays in all against each player of its fixed pool (the other side's pool), "
         "and the side's benchmark against each player of the other side",
-    )
-    maxNetworks: int = option(
-        default=20,
-        helpText="networks kept per side (the pool, the latest main and each exploiter's latest snapshot "
-        "are never pruned)",
-    )
-    pruneAfter: int = option(
-        default=3,
-        helpText="only a network outside the Nash mix now and at the start of this many generations is pruned",
     )
     seed: int = option(default=0, helpText="base seed")
     # each side's table, by side value (train/league/league_side.py): its pool, budgets, base,
@@ -59,16 +46,16 @@ class LeagueConfig:
     )
     verificationShare: float = option(
         default=0.15,
-        helpText="... against the other side's past mains and main exploiters it does worse against than the mix",
+        helpText="... against the other side's past mains and main exploiters it does worse against than its mean",
     )
     mainExploiters: bool = option(default=True, helpText="train a main exploiter per side every generation")
     leagueExploiters: bool = option(default=True, helpText="train a league exploiter per side every generation")
     exploitGap: float = option(
         default=0.4,
-        helpText="a main exploiter has exploited the main once it closes this share of the gap above its side's mix",
+        helpText="a main exploiter has exploited the main once it closes this share of the gap above its side's best",
     )
     struggleShare: float = option(
-        default=0.4, helpText="a main exploiter struggles below this share of its side's mix's win rate"
+        default=0.4, helpText="a main exploiter struggles below this share of its side's best player's win rate"
     )
     curriculumShare: float = option(
         default=0.5, helpText="share of a struggling main exploiter's games against past mains"

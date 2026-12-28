@@ -16,13 +16,12 @@ from thoth.core.side import Side as AnySide
 from thoth.core.testing.present import present
 from thoth.train import paths
 from thoth.train.auxiliary_config import AuxiliaryConfig
-from thoth.train.league.equilibrium import Equilibrium
 from thoth.train.league.finished_run import FinishedRun
 from thoth.train.league.league_config import LeagueConfig
 from thoth.train.league.league_side import LeagueSide
 from thoth.train.league.learner_slot import LearnerSlot
 from thoth.train.league.meta_game import MetaGame
-from thoth.train.league.models import Generation, Match, Player, PlayerKind, Role
+from thoth.train.league.models import Match, Player, PlayerKind, Role
 from thoth.train.league.registry import Registry
 from thoth.train.ppo_config import PPOConfig
 from thoth.train.ppo_schedule import PPOSchedule
@@ -58,9 +57,8 @@ def evenScore(runner: str, chaser: str) -> float:
     return 0.5
 
 
-# Matching pennies between the two runner bots and two of the chaser bots; the
-# tracker never catches anyone. Its equilibrium (unique): runner greedy 40%,
-# random 60%; chaser random 30%, greedy 70%, tracker 0%; the runner wins 48%.
+# Matching pennies between the two runner bots and two of the chaser bots: each
+# bot beats one and loses to the other; the tracker never catches anyone.
 PENNIES = {
     ("greedy", "random"): 0.9,
     ("greedy", "greedy"): 0.3,
@@ -124,8 +122,7 @@ def newLeague(
     config.setdefault("progressPlots", False)  # drawing them is slow; test_progress.py turns them on
     # the fake trainer records its calls in this process; test_runs.py runs them side by side
     config.setdefault("parallelRuns", 1)
-    config.setdefault("supportGames", 0)  # one match per pair, as most tests count; test_generation.py tops up
-    config.setdefault("poolGames", 0)  # likewise; test_generation.py tops the mains up against their pool
+    config.setdefault("poolGames", 0)  # one match per pair, as most tests count; test_generation.py tops up
     config["sides"] = _sideTables(tmp_path, config)
     leagueConfig = LeagueConfig(**config)
     registry = Registry(paths.registryPath(leagueConfig.folder))
@@ -174,13 +171,13 @@ def saveCheckpoint(path: Path, side: ToySide, hidden: int = 8, layers: int = 2) 
     return path
 
 
-def networks(registry: Registry, side: ToySide, *, activeOnly: bool = True) -> list[Player]:
-    return [p for p in registry.population.players(side, activeOnly=activeOnly) if p.kind == PlayerKind.network]
+def networks(registry: Registry, side: ToySide) -> list[Player]:
+    return [p for p in registry.population.players(side) if p.kind == PlayerKind.network]
 
 
 def champions(registry: Registry, generation: int) -> list[Player]:
     """Every snapshot a generation added (mains and exploiters)."""
-    return [p for p in registry.population.players(activeOnly=False) if p.generation == generation]
+    return [p for p in registry.population.players() if p.generation == generation]
 
 
 def callsOf(trainer: FakeTrainer, role: Role) -> list:
@@ -190,17 +187,6 @@ def callsOf(trainer: FakeTrainer, role: Role) -> list:
 def mixOf(call) -> dict:
     """A training call's opponent mix, by spec."""
     return {opponent.spec: opponent.weight for opponent in call.opponents}
-
-
-def weightsNow(registry: Registry, side: ToySide) -> dict:
-    """The stored weights of a side's active players, by spec (values, not live objects)."""
-    return {p.spec: p.weight for p in registry.population.players(side)}
-
-
-def solveNow(registry: Registry) -> Equilibrium:
-    return MetaGame.of(
-        registry.population.players(ToySide.runner), registry.population.players(ToySide.chaser), registry.matches.all()
-    ).solve()
 
 
 def addSnapshot(registry: Registry, slot: LearnerSlot, run: str, parent: Player | None = None) -> Player:
@@ -220,7 +206,7 @@ def addChampion(
     """A snapshot of a new generation (one finished generation per call)."""
     generation = registry.generations.open()
     champion = addSnapshot(registry, LearnerSlot(generation.id, side, role), run, parent)
-    registry.generations.finish(generation.id, 0.5)
+    registry.generations.finish(generation.id)
     return champion
 
 
@@ -298,23 +284,15 @@ def ratesByRole(main: float, exploiter: Callable[[int], float]) -> Callable[[int
     return rate
 
 
-def startMixes(r: Registry, mixes: list[dict[int, float]]) -> Generation:
-    """A generation per mix, each starting from it (weights by player id); the
-    last one is left open: it's the generation that prunes."""
-    for k, mix in enumerate(mixes):
-        generation = r.generations.open()
-        r.generations.recordStartMix(generation.id, mix)
-        if k < len(mixes) - 1:
-            r.generations.finish(generation.id, 0.5)
-    return generation
+FIELD_GAP = r"\s{2,}"  # what separates the standings' fields (a rating's noise is one space from it)
 
 
 def standingsRows(text: str, side: ToySide) -> list[list[str]]:
-    """A side's rows of the standings, split into their fields."""
+    """A side's rows of the standings, split into their fields (rating, worst case, role, name, path)."""
     lines = text.splitlines()
-    start = lines.index(f"{side.value}:   rating  weight   worst  role") + 1
+    start = lines.index(f"{side.value}:   rating   worst  role") + 1
     end = next(i for i in range(start, len(lines)) if not lines[i].startswith("  "))
-    return [line.split() for line in lines[start:end]]
+    return [re.split(FIELD_GAP, line.strip()) for line in lines[start:end]]
 
 
 def isMain(spec: str) -> bool:
@@ -335,12 +313,19 @@ def networkVsBots(runner: str, chaser: str) -> float:
 
 
 def exploitersBeatTheMains(runner: str, chaser: str) -> float:
-    """networkVsBots, except that an exploiter wins 90% of its games against the other side's mains."""
+    """networkVsBots, except that an exploiter wins 90% of its games against
+    the other side's mains up to its own generation; a later main has learned
+    to beat it, 90% too."""
     if isExploiter(runner) and isMain(chaser):
-        return 0.9
+        return _exploiterAgainstMain(runner, chaser)
     if isMain(runner) and isExploiter(chaser):
-        return 0.1
+        return 1.0 - _exploiterAgainstMain(chaser, runner)
     return networkVsBots(runner, chaser)
+
+
+def _exploiterAgainstMain(exploiter: str, main: str) -> float:
+    """The exploiter's share against the main: 90% up to its own generation, 10% after."""
+    return 0.9 if present(generationOf(main)) <= present(generationOf(exploiter)) else 0.1
 
 
 def tensorBoardEvents(tmp_path: Path, name: str):

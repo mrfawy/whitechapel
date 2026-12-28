@@ -8,10 +8,10 @@ from thoth.train.league.models.base import Base
 
 class BenchmarkMatch(Base):
     """A match between a side's benchmark (its config's: measured against, never a
-    player) and a player of the other side. Weighed by any generation's Nash mix
-    of the other side, they give the benchmark's win rate against it: the upper
-    line the side is measured against. `wins` are the benchmark's (a draw counting half); `name` is its
-    spec (a policy name or a checkpoint)."""
+    player) and a player of the other side. They rate the benchmark with the
+    players (league_ratings.py): the ceiling the side is measured against.
+    `wins` are the benchmark's (a draw counting half); `name` is its spec (a
+    policy name or a checkpoint)."""
 
     __tablename__ = "benchmark_matches"
 

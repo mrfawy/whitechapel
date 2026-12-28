@@ -10,12 +10,10 @@ from thoth.core.side import Side
 from thoth.train.evaluation_matches import chunks, gameShares
 from thoth.train.league import match_seeds
 from thoth.train.league.benchmark_result import BenchmarkResult
-from thoth.train.league.equilibrium import Equilibrium
 from thoth.train.league.league_config import LeagueConfig
 from thoth.train.league.match_result import MatchResult
 from thoth.train.league.match_totals import MatchTotals
 from thoth.train.league.match_traces import BOOTSTRAP, MatchTraces
-from thoth.train.league.mixes import inMix
 from thoth.train.league.models import Player, Role
 from thoth.train.league.progress import pool
 from thoth.train.league.registry import Registry
@@ -30,8 +28,9 @@ log = logging.getLogger(__name__)
 class Matchmaker:
     """A league's evaluation matches, each recorded as
     soon as it's played, so an interrupted round plays only what's left: a match
-    for every pair that hasn't met, more games where the equilibrium and the
-    progress plots need them, the benchmarks', and a learner's probes. With
+    for every pair that hasn't met, more games for each main against its fixed
+    pool (the progress plots' yardstick), the benchmarks', and a learner's
+    probes. With
     the league's telemetry on, every match is traced, into its generation's
     trace (MatchTraces).
 
@@ -47,7 +46,7 @@ class Matchmaker:
         self.traces = MatchTraces(config.tracesFolder, game)
 
     def playMissing(self) -> None:
-        """A match for every active pair that hasn't met (in each of its seatings), played in parallel."""
+        """A match for every pair that hasn't met (in each of its seatings), played in parallel."""
         players = {side: self.registry.population.players(side) for side in self.populations}
         jobs = {}
         for first, second, games in self.seatings(self._pairs(players), self.config.evalGames):
@@ -56,24 +55,8 @@ class Matchmaker:
                 jobs[self._job(first.spec, second.spec, games, seed)] = (first, second)
         self._record(jobs)
 
-    def playSupport(self, equilibrium: Equilibrium) -> None:
-        """More games for every pair of players in the Nash mix, up to
-        `supportGames` each: the mix and the ratings are solved on those cells,
-        and a 20-game match leaves each of them ±20 points uncertain. The extra
-        games continue the pair's first match's seeds. (A generation resumed in
-        the middle of this tops up from the table as it then stands.)"""
-        support = {
-            side: [
-                p
-                for p in self.registry.population.players(side)
-                if inMix(equilibrium.weights[side.value].get(p.id, 0.0))
-            ]
-            for side in self.populations
-        }
-        self._topUp(self.seatings(self._pairs(support), self.config.supportGames), "pairs in the Nash mix")
-
     def playPool(self) -> None:
-        """More games for every active main against each player of its fixed
+        """More games for every main against each player of its fixed
         pool (its rivals' pool), up to `poolGames` each: its
         strength, the progress plots' main line, is measured on them."""
         pairs = []
@@ -84,10 +67,9 @@ class Matchmaker:
         self._topUp(self.seatings(pairs, self.config.poolGames), "mains against their fixed pool")
 
     def playBenchmarks(self) -> None:
-        """Each side's benchmark against every active player of its rivals it
+        """Each side's benchmark against every player of its rivals it
         hasn't met, `poolGames` games each (in either seat, in a symmetric
-        game), recorded as each is played: its rate against any generation's
-        Nash mix comes from these."""
+        game), recorded as each is played: they rate it with the players."""
         if self.config.poolGames <= 0:
             return
         for side in self.populations:
@@ -142,7 +124,7 @@ class Matchmaker:
         return list(itertools.product(players[first], players[self._rival(first)]))
 
     def _unmet(self, side: Side, name: str) -> list[Player]:
-        """The rivals' active players the side's benchmark `name` hasn't met."""
+        """The rivals' players the side's benchmark `name` hasn't met."""
         met = {m.opponentId for m in self.registry.benchmarks.of(side, name)}
         return [o for o in self.registry.population.players(self._rival(side)) if o.id not in met]
 

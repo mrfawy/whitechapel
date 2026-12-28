@@ -14,14 +14,13 @@ from thoth.train.league.models import (
     Player,
     PlayerKind,
     Role,
-    StartMix,
 )
 from thoth.train.league.record_set import RecordSet
 
 
 class GenerationRecords(RecordSet):
-    """The league's history: its milestones, its generations with their start
-    mixes, and each generation's runs (best responses) with the exploiters' verdicts."""
+    """The league's history: its milestones, its generations, and each
+    generation's runs (best responses) with the exploiters' verdicts."""
 
     # ---------- milestones ----------
 
@@ -48,9 +47,9 @@ class GenerationRecords(RecordSet):
         query = select(Generation).where(Generation.finished.is_(None)).order_by(Generation.id).limit(1)
         return self.session.scalars(query).first()
 
-    def finish(self, generationId: int, value: float) -> None:
+    def finish(self, generationId: int) -> None:
         generation = self.session.get_one(Generation, generationId)
-        generation.value, generation.finished = value, datetime.now()
+        generation.finished = datetime.now()
         self._commit()
 
     def all(self, *, finishedOnly: bool = False) -> list[Generation]:
@@ -58,17 +57,6 @@ class GenerationRecords(RecordSet):
         if finishedOnly:
             query = query.where(Generation.finished.is_not(None))
         return list(self.session.scalars(query))
-
-    def recordStartMix(self, generation: int, weights: dict[int, float]) -> None:
-        """The Nash mix the generation starts from: every active player's weight, by id."""
-        for playerId, weight in weights.items():
-            self.session.merge(StartMix(generationId=generation, playerId=playerId, weight=weight))
-        self._commit()
-
-    def startMix(self, generation: int) -> dict[int, float]:
-        """The generation's start mix by player id (empty if none was recorded)."""
-        query = select(StartMix).where(StartMix.generationId == generation)
-        return {row.playerId: row.weight for row in self.session.scalars(query)}
 
     # ---------- runs ----------
 
@@ -154,10 +142,10 @@ class GenerationRecords(RecordSet):
         """What an exploiter's run found and decided; None before its probe (or for a main)."""
         return self.session.get(ExploiterVerdict, responseId)
 
-    def recordProbe(self, responseId: int, *, mixRate: float, probeRate: float, curriculum: bool) -> None:
+    def recordProbe(self, responseId: int, *, bestRate: float, probeRate: float, curriculum: bool) -> None:
         """A main exploiter's probe, before it trains; a run that starts over probes again."""
         self.session.merge(
-            ExploiterVerdict(responseId=responseId, mixRate=mixRate, probeRate=probeRate, curriculum=curriculum)
+            ExploiterVerdict(responseId=responseId, bestRate=bestRate, probeRate=probeRate, curriculum=curriculum)
         )
         self._commit()
 

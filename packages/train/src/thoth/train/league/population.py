@@ -11,13 +11,11 @@ from thoth.core.game import Game
 from thoth.core.seats import playsAs, populations, rivalOf
 from thoth.core.side import Side
 from thoth.train.imports import importName
-from thoth.train.league.equilibrium import Equilibrium
 from thoth.train.league.league_config import LeagueConfig
 from thoth.train.league.league_side import NEW_BASE
 from thoth.train.league.learner_slot import LearnerSlot
 from thoth.train.league.meta_game import MetaGame
-from thoth.train.league.models import BestResponse, Player, PlayerKind, Role
-from thoth.train.league.pruning import pruned
+from thoth.train.league.models import BestResponse, PlayerKind
 from thoth.train.league.registry import Registry
 from thoth.train.policy_maker import PolicyMaker
 
@@ -25,11 +23,11 @@ log = logging.getLogger(__name__)
 
 
 class Population:
-    """A league's players and the meta-game over them:
-    each side's pool, added once; each side's base; who joins and who
-    is retired; and the table of results with its equilibrium. Its sides are
-    the game's populations (core/seats.py): both sides, or a symmetric game's
-    one, whose table is the population against itself."""
+    """A league's players and the table of their results: each side's pool,
+    added once; each side's base; and who joins. A player never leaves, as in
+    AlphaStar's league. Its sides are the game's populations (core/seats.py):
+    both sides, or a symmetric game's one, whose table is the population
+    against itself."""
 
     def __init__(self, config: LeagueConfig, registry: Registry, game: Game, makePolicy: PolicyMaker):
         self.config, self.registry, self.game, self.makePolicy = config, registry, game, makePolicy
@@ -41,7 +39,7 @@ class Population:
         """Each side's pool: scripted policies by name, and checkpoints, which the
         league copies. A player already there isn't added again, so an
         interrupted bootstrap adds only what's missing."""
-        known = {(p.side, p.name) for p in self.registry.population.players(activeOnly=False)}
+        known = {(p.side, p.name) for p in self.registry.population.players()}
         for side in self.sides:
             for spec in self.config.side(side).roles.pool:
                 if isCheckpoint(spec):
@@ -109,7 +107,7 @@ class Population:
     # ---------- the meta-game ----------
 
     def table(self) -> MetaGame:
-        """The meta-game of the active population (every pair must have played):
+        """The table of the population's results (every pair must have played):
         the first population's players against their rivals."""
         first = self.sides[0]
         return MetaGame.of(
@@ -118,27 +116,7 @@ class Population:
             self.registry.matches.all(),
         )
 
-    def solveAndStore(self) -> Equilibrium:
-        """The equilibrium of the active population, stored as ratings and weights."""
-        equilibrium = self.table().solve()
-        self.registry.population.setEquilibrium(equilibrium)
-        return equilibrium
-
-    def startMix(self, generation: int) -> dict[int, float]:
-        """The Nash mix the generation starts from (every population's, by player id):
-        what its mains and league exploiters train against. Solved and recorded
-        once, before anyone of this generation joins, so a resumed generation
-        trains against the same mix."""
-        mix = self.registry.generations.startMix(generation)
-        if not mix:
-            weights = self.table().solve().weights
-            mix = {}
-            for side in self.sides:
-                mix |= weights[side.value]
-            self.registry.generations.recordStartMix(generation, mix)
-        return mix
-
-    # ---------- joining and retiring ----------
+    # ---------- joining ----------
 
     def response(self, slot: LearnerSlot) -> BestResponse:
         """The slot's run on record."""
@@ -153,25 +131,3 @@ class Population:
         if response.championId is None:
             snapshot = self.registry.generations.addChampion(response)
             log.info(f"generation {slot.generation}: {slot.side.value} {slot.role.value} {snapshot.name} joins")
-
-    def prune(self, side: Side, equilibrium: Equilibrium, generation: int) -> None:
-        """Retire the networks `pruning.pruned` picks for the side: settled
-        outside the equilibrium mix now and at the start of each of the last
-        `pruneAfter` generations; never a bot, an import, the latest main or
-        either exploiter's latest snapshot."""
-        networks = [p for p in self.registry.population.players(side) if p.kind == PlayerKind.network]
-        protected = self._protected(side, networks)
-        sideEquilibrium = equilibrium.of(side)
-        recent = [
-            self.registry.generations.startMix(g) for g in range(generation, generation - self.config.pruneAfter, -1)
-        ]
-        for p in pruned(networks, protected, sideEquilibrium, recent, self.config.maxNetworks):
-            self.registry.population.retire(p.id)
-            rating, weight = sideEquilibrium.ratings[p.id], sideEquilibrium.weights[p.id]
-            log.info(f"  pruned {p.name} (rating {rating:.0%}, weight {weight:.0%})")
-
-    def _protected(self, side: Side, networks: list[Player]) -> set[int]:
-        """The side's networks never pruned: the pool's checkpoints and each role's latest snapshot."""
-        latest = (self.registry.population.latestChampion(side, role) for role in Role)
-        poolNetworks = (p for p in networks if p.role is None)
-        return {p.id for p in latest if p is not None} | {p.id for p in poolNetworks}

@@ -82,7 +82,7 @@ uv run benchmark --game <game> ratings    # every agent's rating, with its noise
 
 **The study report** (`study-report --game <game>`) lists every done job's agents, numbered in the order their jobs ended, with their rating and their score against the latest version's mix (or not measured), each population's best by each, and the versions. **Its plot** has two panels on one axis, the job numbers of its table:
 
-- **above, every agent by rating:** the members as stars (the anchors at #0, a promoted agent at its job's number), the agents tried besides as grey dots, each with its noise; a dashed line at each promotion, after the last job that ended before it (v1, v2, ...); and the highest rating named. Left to right is the study's history: the stars climb as the bar rises, and the dead ends show below them;
+- **above, every agent by rating:** the members as orange dots (the anchors at #0, a promoted agent at its job's number), the agents tried besides as grey dots, each with its noise; a dashed line at each promotion, after the last job that ended before it (v1, v2, ...); and one star, named: the highest rating, the agent to deploy. Left to right is the study's history: the orange dots climb as the bar rises, and the dead ends show below them;
 - **below, the bar:** the latest version's Nash mix, each job's share of it (the anchors' together at #0), the members every new agent is measured against.
 
 The highest rating and the mix's agent can differ: a rating is an average over all of an agent's games, the mix is who no member beats head-to-head. A two-sided game has one scale, its sides' ratings fitted together from their games against each other, and one plot per side.

@@ -1,8 +1,8 @@
 """A study's progress plot, a matplotlib figure for its report, for one
 population: above, its agents by rating (the benchmark's, on Elo's scale) by
 the number of the job that made them, in the order the jobs ended, the
-benchmark's members marked apart from the agents tried besides, a line at
-each promotion and the highest rating named; below, the latest version's Nash
+benchmark's members coloured apart from the agents tried besides, a line at
+each promotion, and a star on the highest rating, the agent to deploy; below, the latest version's Nash
 mix, the bar every new agent is measured against, as each job's share. The
 study's progress at a glance: the members climb, the bar follows. Built with
 matplotlib's object API (no pyplot), so it needs no display."""
@@ -16,11 +16,20 @@ from thoth.research.chart_point import ChartPoint
 from thoth.research.study_chart import StudyChart
 
 TRIED = {"fmt": "o", "markersize": 5, "color": "0.55", "label": "tried"}
-MEMBER = {"fmt": "*", "markersize": 12, "color": "tab:orange", "label": "in the benchmark (at #0: the anchors)"}
+MEMBER = {"fmt": "o", "markersize": 6, "color": "tab:orange", "label": "in the benchmark (at #0: the anchors)"}
+HIGHEST = {  # the one star: the agent to deploy, over its dot
+    "marker": "*",
+    "s": 260,
+    "color": "gold",
+    "edgecolors": "black",
+    "zorder": 3,
+    "label": "highest rating: the one to deploy",
+}
 PROMOTION = {"linestyle": "--", "color": "0.6", "linewidth": 1}
 HEIGHTS = (3, 1)  # the ratings' panel's height to the mix's
 MAX_TICKS = 20  # job numbers on the axis at most: a long study's are thinned
 FULL_SHARE = 115  # the mix panel's top, in percent: room for a full bar's label
+MARGIN = 1  # room on the axis past the last job, for a promotion after it
 
 
 def progressFigure(side: Side, chart: StudyChart) -> Figure:
@@ -32,7 +41,7 @@ def progressFigure(side: Side, chart: StudyChart) -> Figure:
     for panel in (ratings, mix):
         for _, at in chart.promotions:
             panel.axvline(at, **PROMOTION)
-    mix.set_xlim(-0.5, chart.jobs + 0.5)
+    mix.set_xlim(-0.5, chart.jobs + MARGIN)
     mix.xaxis.set_major_locator(MaxNLocator(nbins=MAX_TICKS, integer=True))
     mix.set_xlabel("job # (in the order the jobs ended, as the report's table numbers them)")
     figure.tight_layout()
@@ -40,15 +49,16 @@ def progressFigure(side: Side, chart: StudyChart) -> Figure:
 
 
 def _ratingsPanel(ax: Axes, side: Side, chart: StudyChart) -> None:
-    """The agents by rating, the anchors and the highest named, each promotion's version over its line."""
+    """The agents by rating, the anchors named, the highest starred and named, each promotion's version on its line."""
     _plotRatings(ax, chart.tried, TRIED)
     _plotRatings(ax, chart.members, MEMBER)
     for point in (member for member in chart.members if member.at == 0):
         ax.annotate(point.name, (0, point.rating.value), xytext=(8, -3), textcoords="offset points", fontsize="small")
     if chart.highest is not None:
         top = chart.highest
+        ax.scatter([top.at], [top.rating.value], **HIGHEST)
         ax.annotate(
-            f"highest rating: {top.name}",
+            top.name,
             (top.at, top.rating.value),
             xytext=(-10, 18),
             textcoords="offset points",

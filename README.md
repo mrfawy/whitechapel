@@ -1,136 +1,179 @@
 <p align="center"><img src="doc/images/thoth_logo.png" alt="THOTH" width="520"></p>
 
 # THOTH
+### Autonomous Game Intelligence
 
-**The strongest reinforcement-learning player for any two-player, turn-based game, found by an AI agent while you sleep.**
+**Where strategies are tested, challenged, and perfected.**
 
-<p align="center"><img src="doc/images/connect_four_study.png" alt="A Connect Four study: each job's player by rating, climbing from the greedy bot's 440 Elo to about 1,800" width="820"></p>
+THOTH is a research framework for discovering how to build stronger AI players for turn-based board games, symmetric or asymmetric.
 
-*A day of Connect Four on a laptop's CPU. Over 54 jobs a research agent went from a plain baseline to about 1,800 Elo. Along the way it wrote a search bot to imitate, designed threat features, and trained by self-play and in leagues. Each dot is one job's player:*
-- *orange dots beat the benchmark and joined it, so every player after them had to beat them too;*
-- *grey dots were tried and didn't make it;*
-- *the star is the player to deploy.*
+Give it a game, and its research agent takes on the task of finding better ways to play: proposing hypotheses, designing experiments, developing features and architectures, and training players through reinforcement learning, imitation, and competitive self-play.
 
-The idea: give an AI agent a game and let it find, on its own, how to train the strongest player for it. It forms a hypothesis and writes what the hypothesis needs (features, networks, bots, rewards, training settings). Then it trains a player, measures it on the game's benchmark, keeps it if it plays better, and repeats. You come back to a log of experiments and a stronger player.
+Every idea faces the same benchmark. Promising players earn their place in an evolving population, where opponents and exploiters expose their weaknesses. Results, diagnostics, and previous experiments guide what to investigate next.
 
-You don't touch the training code as you normally would. You set up the study, the agent does the research, and THOTH does the training: PPO, copying a teacher, and self-play in a population league where every player's weaknesses are hunted down.
+THOTH turns game-playing AI into an ongoing process of scientific discovery: **form hypotheses, put them to the test, and let performance decide.**
+
+<p align="center">
+  <img src="doc/images/connect_four_study.png" alt="Connect Four research study showing player ratings across experiments" width="820">
+</p>
+
+*A day of Connect Four research on a laptop CPU. Across 54 jobs, the research agent progressed from a basic baseline to approximately 1,800 Elo. It developed a search bot to imitate, designed threat features, and trained through self-play and competitive leagues. Each dot represents an experimental player's rating:*
+
+- **Orange:** Promoted players that beat the benchmark, raising the bar for subsequent experiments.
+- **Grey:** Candidates that did not qualify.
+- **Star:** The strongest player selected for deployment.
 
 ## How it works
 
-```mermaid
-flowchart LR
-    game["Your game<br/>a plug-in: its rules"]
-    agent["Research agent<br/>forms a hypothesis,<br/>writes what it needs"]
-    train["Training<br/>PPO, imitation,<br/>population league"]
-    bench["Benchmark<br/>rates every player;<br/>the best join it, the bar rises"]
-    best(["The strongest player"])
-    you(["You"])
+THOTH separates research, training, and evaluation. The research agent decides what to investigate; the training laboratory executes experiments; and a fixed benchmark determines whether a candidate is worth keeping.
 
-    agent -- "an experiment" --> train
-    game --> train
-    train -- "a player" --> bench
-    bench -- "its rating: keep or discard" --> agent
-    bench --> best
-    you -. "the budget" .-> train
-    you -. "the ruler" .-> bench
+```mermaid
+flowchart TB
+    G["GAME"] --> T["TRAIN"]
+    R["RESEARCH AGENT"] --> H["HYPOTHESIS"]
+    H --> T
+    T --> E["EVALUATE"]
+    E --> D{"PROMOTE?"}
+    D -->|Yes| P[("BENCHMARK POPULATION")]
+    D -->|No| N["RESEARCH FINDINGS"]
+    P --> T
+    E --> N
+    N --> R
+
+    style G fill:#e8e0ce,stroke:#8b754c,color:#30291e
+    style R fill:#e8e0ce,stroke:#8b754c,color:#30291e
+    style H fill:#e8e0ce,stroke:#8b754c,color:#30291e
+    style T fill:#dce5ed,stroke:#526d83,color:#1d2c3a
+    style E fill:#dce5ed,stroke:#526d83,color:#1d2c3a
+    style D fill:#e3e9df,stroke:#63795c,color:#283524
+    style P fill:#e3e9df,stroke:#63795c,color:#283524
+    style N fill:#e8e0ce,stroke:#8b754c,color:#30291e
 ```
 
-Each game's study lives in `research/<game>/`, and three parts matter:
+| Stage | What happens |
+|---|---|
+| **1. Define the game** | Plug in the rules, observations, legal actions, rewards, and board representation. |
+| **2. Form a hypothesis** | The research agent identifies an opportunity and proposes an experiment: features, networks, rewards, training methods, or other ideas. |
+| **3. Train a candidate** | THOTH trains a player using PPO, imitation learning, and self-play. |
+| **4. Evaluate** | The candidate faces the study's benchmark. Its rating, uncertainty, and behavioral diagnostics are recorded. |
+| **5. Promote or discard** | Players that beat the benchmark join it, making subsequent evaluations progressively harder. |
+| **6. Learn and repeat** | The research agent analyzes the results, records its findings, and chooses the next experiment. |
+
+### The study
+
+Each game's research lives in `research/<game>/`. Three parts govern it:
 
 | | What | Who edits it |
 |---|---|---|
-| **the ruler** | `benchmark.toml`: the bots every player is measured against. A player that beats the benchmark joins it, so the bar only rises. | you, once |
-| **the budget** | `train_constraints.toml`, `league_constraints.toml`: how long every run and every league trains | you, never the agent |
-| **the research** | `jobs/` (one config per experiment), the game's plug-ins (features, networks, bots), and `notes.md` (the agent's notebook: what it tried, what it learned, what is next) | the agent |
+| **The benchmark** | `benchmark.toml`: the opponents every candidate is measured against. Successful candidates join the benchmark. | You, once |
+| **The budgets** | `train_constraints.toml`, `league_constraints.toml`: training and league resource limits. | You, never the agent |
+| **The research** | `jobs/`: experiment configurations; game plug-ins: features, networks, bots; `notes.md`: the agent's research notebook. | The agent |
 
-The agent's program is [the research guide](doc/research-guide.md): point the agent at it and let it go.
+The agent follows [the research guide](doc/research-guide.md). Give it the game and study configuration, and let it investigate.
 
-**One ruler, every experiment.** Every player of a study is rated on the same benchmark, in Elo, with its noise, so "better" always means stronger and progress never resets. Every run at a level of the study trains the same budget, so two ideas compare fairly, and the budgets may grow with each promotion, room for ideas that need more training.
+**One benchmark, every experiment.** Every candidate is evaluated against the same evolving benchmark, with Elo ratings and uncertainty. Every experiment at a given study level receives the same training budget, keeping comparisons fair. Budgets can grow as players are promoted, allowing more demanding ideas to be tested.
 
 ## Quick start
 
-**Requirements:** Python 3.11+ and [uv](https://docs.astral.sh/uv/). A CPU is enough for Connect Four.
+**Requirements:** Python 3.11+ and [uv](https://docs.astral.sh/uv/). A CPU is sufficient for Connect Four.
 
 ```bash
-make setup                                              # every package
-make train GAME=connect_four ARGS="--run-label first"   # one run by hand: PPO against the random bot, a few minutes
-make benchmark ARGS="--game connect_four training/checkpoints/first-.../last.pt"   # its rating on the benchmark
-make connect-four ARGS="--red training/checkpoints/first-.../last.pt --yellow greedy"   # watch it play
+make setup
+
+# Train a player against the random bot
+make train GAME=connect_four ARGS="--run-label first"
+
+# Evaluate its benchmark rating
+make benchmark ARGS="--game connect_four training/checkpoints/first-.../last.pt"
+
+# Watch it play
+make connect-four ARGS="--red training/checkpoints/first-.../last.pt --yellow greedy"
 ```
 
-If that works, your setup works, and you can hand the study over.
+If these commands work, your environment is ready.
 
-## Running the agent
+## Running the research agent
 
-Start Claude Code (or your coding agent) in the repository, in a mode that doesn't stop to ask for permissions:
+Start Claude Code (or another coding agent) in the repository, using a mode that permits autonomous research:
 
 ```bash
 claude --permission-mode auto --settings .claude/research-agent.json
 ```
 
-Then give it the brief, and nothing more:
+Give it the research brief:
 
-```
+```text
 /loop You are the research agent for connect_four: read doc/research-guide.md and follow it.
 ```
 
-It starts its own runner, trains a baseline and carries on, day and night. `/loop` lets it schedule its own next turn, timed to its jobs. Its settings, `.claude/research-agent.json`, keep its hands off the ruler and the budget.
+The agent starts its own runner, establishes a baseline, and proceeds through experiments. `/loop` schedules subsequent research cycles around its jobs.
 
-**Watch it work:**
-- `make study-report ARGS="--game connect_four"`: the plot above, and every job with its player's rating and how it was trained.
-- `make queue ARGS="--game connect_four list"`: what is running and what is next.
-- `research/connect_four/notes.md` and its commits: its reasoning and its code.
-- `make tensorboard`: every run's training curves.
+Its settings, `.claude/research-agent.json`, restrict access to the benchmark and training budgets.
 
-[The how-to](doc/howto.md#start-a-study-with-a-research-agent) covers running it for days on a training machine, picking it back up, and stopping it.
+**Watch the research:**
+
+- `make study-report ARGS="--game connect_four"`: experiment ratings and training configurations.
+- `make queue ARGS="--game connect_four list"`: running and queued jobs.
+- `research/connect_four/notes.md`: research findings and proposed experiments.
+- Git commits: changes made by the research agent.
+- `make tensorboard`: training curves and diagnostics.
+
+[The how-to](doc/howto.md#start-a-study-with-a-research-agent) explains how to run a study for extended periods, resume it, and stop it.
 
 ## Bring your own game
 
-A game is a plug-in, a package of its own; the framework imports no game:
-1. Write the rules as an environment: the moves each side may make, what each side sees, and who won.
-2. Describe the game: its sides, and how a network reads a position.
-3. Register it under a name.
+A game is an independent plug-in. The framework does not import or depend on any particular game's implementation.
 
-Every command then takes the game by that name, and a study needs only its benchmark and its budgets. Connect Four's plug-in is about 600 lines, two bots and a viewer included ([how-to: add a game](doc/howto.md#add-a-game)).
+1. Implement the game environment: rules, legal moves, observations, and terminal outcomes.
+2. Describe its players and how each side's observations are represented.
+3. Register the game under a name.
 
-| Game | |
+The trainer, league, benchmark, and research system then work through the same interface.
+
+Connect Four's plug-in is approximately 600 lines, including two bots and a viewer. See [How to add a game](doc/howto.md#add-a-game).
+
+### Included games
+
+| Game | Description |
 |---|---|
-| **Letters from Whitechapel** | the main game: Jack the Ripper slips through London's streets unseen while five officers hunt him from his clues. A rules engine, a pygame board, a game server and a React client ([its README](packages/env/README.md)) |
-| **Connect Four** | PettingZoo's `connect_four_v3` plugged in: a symmetric game, one player for both seats, with draws ([its README](packages/connectfour/README.md)) |
-| **The toy games** | a toy chase and a toy tic-tac-toe, which the framework's own tests play (`packages/toy`) |
+| **Letters from Whitechapel** | The main game. Jack the Ripper moves unseen through London's streets while five police officers hunt him using clues. Includes a rules engine, Pygame board, game server, and React client. [README](packages/env/README.md) |
+| **Connect Four** | PettingZoo's `connect_four_v3`, plugged in as a symmetric game with a shared player policy for both seats. [README](packages/connectfour/README.md) |
+| **Toy games** | A toy chase and toy Tic-Tac-Toe used by the framework's tests. (`packages/toy`) |
 
-## Design choices
+## Design principles
 
-- **The agent changes the recipe, never the ruler.** The benchmark and the budgets are yours, so its results stay comparable from the first job to the last.
-- **Runs compare ideas; leagues build strength.** A run tests one idea against the best recipe so far, and a population league trains the winning recipe's players against each other and their exploiters, for many generations.
-- **Everything is measured, nothing is taken on trust.** Every evaluated game is kept as a trace that replays move by move, and every player's rating comes with its noise.
-- **Any game, the same tools.** The trainer, the league, the benchmark and the study know no game; a game brings only its rules.
+- **The agent changes the recipe, never the benchmark.** Evaluation rules and training budgets remain under your control.
+- **Experiments discover; leagues strengthen.** Individual runs compare ideas. Competitive populations develop and test the strongest approaches against opponents and exploiters.
+- **Measure before promoting.** Every candidate is evaluated against a common benchmark. Ratings include uncertainty, and played games are retained as replayable traces.
+- **Game-independent by design.** The trainer, league, benchmark, and research system operate through a common game interface.
 
-**Under the hood:** PettingZoo's turn-based environments, PyTorch and PyTorch Geometric (graph networks), Tianshou's PPO with action masks, TensorBoard, and traces in Parquet. The code is a [uv](https://docs.astral.sh/uv/) workspace of small packages; [the architecture](doc/architecture.md) shows how they fit, and `make help` lists every task.
+**Under the hood:** PettingZoo turn-based environments, PyTorch, PyTorch Geometric for graph networks, Tianshou PPO with action masks, TensorBoard, and Parquet game traces.
+
+The project is organized as a [uv](https://docs.astral.sh/uv/) workspace of small packages. See [Architecture](doc/architecture.md) for how they fit together, or run `make help` for available tasks.
 
 ## Documentation
 
-| Doc | What it answers |
+| Document | What it covers |
 |---|---|
-| [How-to](doc/howto.md) | short recipes: set up, play, train, start a study, run a league, read results, add a bot, shaper, game or auxiliary head |
-| [Research guide](doc/research-guide.md) | the research agent's program: the goal, what is fixed and what can be tried, how to read results |
-| [Learning design](doc/learning-design.md) | why the training works as it does: the networks, how they learn, the warm-up, the league, how progress is judged, what gets deployed |
-| [Architecture](doc/architecture.md) | how the framework is assembled: packages, layers, a run end to end, plug-in points, outputs and telemetry |
-| [The benchmark](doc/benchmark.md) | a game's growing ruler: agents measured against its members, promoted when they beat it, and every agent rated |
-| [The queue](doc/queue.md) | a study's board of jobs and the runners |
-| [Runs](doc/runs.md) | the run config's keys, and how a run trains and ends |
-| [Training manual](doc/training-manual.md) | operating a league: setting it up, running it, checking it, taking its result |
-| [Imitation learning](doc/imitation-learning.md) | how a network copies a teacher, DAgger's rounds |
-| [Auxiliary heads](doc/auxiliary-heads.md) | networks that also learn what their side can't see |
-| [Reading a league](doc/diagnostics.md) | the measurements, the run diagnostics, and what they point to |
-| [Reading a run in TensorBoard](doc/tensorboard.md) | what each chart of a training run means, which to read first and which to leave alone |
-| [Telemetry](doc/telemetry.md) | game traces (what every played game records) and the probes built over them |
-| [Roadmap](doc/roadmap.md) | what comes next for the framework |
-| [Papers](doc/papers.md) | the papers read while designing the framework and Whitechapel's training, by topic |
-| [Guidelines](doc/guidelines.md) | how code here is written: layout, naming, limits, tests, lint |
+| [How-to](doc/howto.md) | Setup, playing, training, studies, leagues, bots, reward shaping, games, and auxiliary heads. |
+| [Research guide](doc/research-guide.md) | The research agent's objectives, constraints, hypothesis space, and experiment methodology. |
+| [Learning design](doc/learning-design.md) | Networks, learning methods, imitation, leagues, evaluation, and deployment. |
+| [Architecture](doc/architecture.md) | Packages, system layers, plug-in points, execution flow, outputs, and telemetry. |
+| [The benchmark](doc/benchmark.md) | Benchmark composition, promotion rules, ratings, and evaluation. |
+| [The queue](doc/queue.md) | Study jobs, runners, and execution. |
+| [Runs](doc/runs.md) | Run configuration, training, and termination. |
+| [Training manual](doc/training-manual.md) | Operating leagues and selecting final players. |
+| [Imitation learning](doc/imitation-learning.md) | Teacher policies, behavioral cloning, and DAgger. |
+| [Auxiliary heads](doc/auxiliary-heads.md) | Auxiliary prediction tasks and privileged training targets. |
+| [Reading a league](doc/diagnostics.md) | League measurements, diagnostics, and interpretation. |
+| [TensorBoard](doc/tensorboard.md) | Training curves and their interpretation. |
+| [Telemetry](doc/telemetry.md) | Game traces, recorded events, and behavioral probes. |
+| [Roadmap](doc/roadmap.md) | Planned development. |
+| [Papers](doc/papers.md) | Research papers informing the framework and Whitechapel training. |
+| [Guidelines](doc/guidelines.md) | Code structure, conventions, testing, and linting. |
 
-Letters from Whitechapel's own: [its README](packages/env/README.md) (the game, its packages, the story behind the project), [training its players](packages/env/doc/learning.md), and [the rulebook](packages/env/doc/Letters_From_whitechapel_rulebook.pdf).
+For Letters from Whitechapel, see its [README](packages/env/README.md), [training design](packages/env/doc/learning.md), and [rulebook](packages/env/doc/Letters_From_whitechapel_rulebook.pdf).
 
 ## Contributing
 
-Code follows [the guidelines](doc/guidelines.md); `make lint` and `make test` pass before every push.
+Follow [the development guidelines](doc/guidelines.md). Run `make lint` and `make test` before every push.

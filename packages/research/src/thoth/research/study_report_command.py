@@ -3,9 +3,10 @@ as the queue and the benchmark keep it, written to
 training/research/<game>/report/ (summary.txt, and <side>_progress.png per
 population) and printed. Every done job's agents, numbered in the order
 their jobs ended, with their ratings and their scores against the latest
-version's mix; the best of each population; the budgets; what failed, runs
-and waits; the promotions; and per population a plot of the ratings by job
-number, with the latest mix below. It
+version's mix; each population's best agent, its network and how it was
+trained, a step a job from the baseline; the budgets; what failed, runs and
+waits; the promotions; each done job's config as it ran; and per population
+a plot of the ratings by job number, with the latest mix below. It
 reads and measures nothing: an agent shows its score once the benchmark has
 measured it (`make benchmark ARGS="--game <game> <agent>"`)."""
 

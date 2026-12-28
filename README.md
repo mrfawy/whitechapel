@@ -36,7 +36,7 @@ flowchart TB
     E --> D{"PROMOTE?"}
     D -->|Yes| P[("BENCHMARK POPULATION")]
     D -->|No| N["RESEARCH FINDINGS"]
-    P --> T
+    P -.->|raises the bar| E
     E --> N
     T -->|game traces| X["DIAGNOSE<br/>probes"]
     X --> N

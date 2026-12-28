@@ -38,6 +38,8 @@ flowchart TB
     D -->|No| N["RESEARCH FINDINGS"]
     P --> T
     E --> N
+    T -->|game traces| X["DIAGNOSE<br/>probes"]
+    X --> N
     N --> R
 
     style G fill:#e8e0ce,stroke:#8b754c,color:#30291e
@@ -45,6 +47,7 @@ flowchart TB
     style H fill:#e8e0ce,stroke:#8b754c,color:#30291e
     style T fill:#dce5ed,stroke:#526d83,color:#1d2c3a
     style E fill:#dce5ed,stroke:#526d83,color:#1d2c3a
+    style X fill:#dce5ed,stroke:#526d83,color:#1d2c3a
     style D fill:#e3e9df,stroke:#63795c,color:#283524
     style P fill:#e3e9df,stroke:#63795c,color:#283524
     style N fill:#e8e0ce,stroke:#8b754c,color:#30291e

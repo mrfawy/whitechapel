@@ -28,8 +28,8 @@ class ActiveMix:
     the benchmark's temperature: the stronger a member, the more of a
     measurement's games it gets (a member rated the temperature higher, e
     times as many), so the best holds a share of the bar and the members
-    below it hold the rest, as OpenAI Five sampled its past selves by a
-    softmax of their quality. A population's best member is the one of the
+    below it hold the rest (OpenAI Five's softmax over its past selves, over
+    ratings: a ruler is the same for every candidate). A population's best member is the one of the
     highest worst match, its lowest rate against the rival population: a
     high score against one opponent it trained against can't make it the
     best. An agent beats the mix past the bar, the best member's own score

@@ -4,17 +4,24 @@ when a main exploiter has exploited the main or struggles (exploitation.py)."""
 import numpy as np
 import pytest
 
-from packages.train.tests.league.helpers import PENNIES_TABLE, metaGameOf, onlyShares
+from packages.train.tests.league.helpers import onlyShares
 from thoth.train.league.exploitation import exploited, struggling
 from thoth.train.league.league_config import LeagueConfig
-from thoth.train.league.mixes import blend, curriculumWeights, exploiterMix, mainMix, verificationWeights
-from toychase.toy_side import ToySide
+from thoth.train.league.mixes import (
+    blend,
+    cappedWeights,
+    curriculumWeights,
+    exploiterMix,
+    hardWeights,
+    mainMix,
+    verificationWeights,
+)
 
 
-def test_a_mains_mix_has_alphastars_shares_self_play_nash_and_verification():
-    nash = {1: 0.75, 2: 0.25}
+def test_a_mains_mix_has_alphastars_shares_self_play_pfsp_and_verification():
+    pfsp = {1: 0.75, 2: 0.25}
     verification = {3: 0.3, 4: 0.1}
-    weights = mainMix(9, nash, verification, LeagueConfig())  # 35% self-play, 50% Nash, 15% verification
+    weights = mainMix(9, pfsp, verification, LeagueConfig())  # 35% self-play, 50% PFSP, 15% verification
     assert weights == pytest.approx({9: 0.35, 1: 0.5 * 0.75, 2: 0.5 * 0.25, 3: 0.15 * 0.75, 4: 0.15 * 0.25})
     assert sum(weights.values()) == pytest.approx(1.0)
 
@@ -24,13 +31,13 @@ def test_with_nobody_to_verify_against_that_share_goes_to_self_play():  # as in 
     assert weights == pytest.approx({9: 0.5, 1: 0.5})
 
 
-def test_in_the_first_generation_a_main_has_only_the_nash_mix():  # no main on the other side yet
+def test_in_the_first_generation_a_main_has_only_its_pfsp_opponents():  # no main on the other side yet
     assert mainMix(None, {1: 0.4, 2: 0.6}, {}, LeagueConfig()) == pytest.approx({1: 0.4, 2: 0.6})
 
 
 def test_a_group_without_a_share_is_left_out():
     assert mainMix(9, {1: 1.0}, {3: 1.0}, LeagueConfig(**onlyShares(selfPlay=0.3))) == pytest.approx({9: 1.0})
-    assert mainMix(9, {1: 1.0}, {3: 1.0}, LeagueConfig(**onlyShares(nash=2.0))) == pytest.approx({1: 1.0})
+    assert mainMix(9, {1: 1.0}, {3: 1.0}, LeagueConfig(**onlyShares(pfsp=2.0))) == pytest.approx({1: 1.0})
 
 
 def test_a_player_in_two_groups_gets_both_shares():
@@ -41,21 +48,28 @@ def test_a_player_in_two_groups_gets_both_shares():
 def test_a_mains_mix_is_a_distribution(seed):
     rng = np.random.default_rng(seed)
     ids = list(range(1, int(rng.integers(2, 8))))
-    nash = dict(zip(ids, rng.dirichlet(np.ones(len(ids))), strict=False))
+    pfsp = hardWeights({i: float(rng.random()) for i in ids})
     verification = {i: float(rng.random()) for i in ids if rng.random() < 0.5}
     shares = rng.random(3) * (rng.random(3) < 0.7)
-    shares[1] += 0.01  # the Nash group always has somebody in it
-    config = LeagueConfig(selfPlayShare=shares[0], nashShare=shares[1], verificationShare=shares[2])
-    weights = mainMix(ids[0] if rng.random() < 0.5 else None, nash, verification, config)
+    shares[1] += 0.01  # the PFSP group always has somebody in it
+    config = LeagueConfig(selfPlayShare=shares[0], pfspShare=shares[1], verificationShare=shares[2])
+    weights = mainMix(ids[0] if rng.random() < 0.5 else None, pfsp, verification, config)
     assert all(w >= 0 for w in weights.values()) and sum(weights.values()) == pytest.approx(1.0)
 
 
-def test_copies_of_a_weak_player_get_no_nash_share():
-    table = metaGameOf(PENNIES_TABLE + [[0.1, 0.1], [0.1, 0.1]])  # a weak runner and its copy
-    greedy, random, weak, copy = table.rows
-    weights = mainMix(None, table.solve().weights[ToySide.runner], {}, LeagueConfig())
-    assert weights.get(weak.id, 0.0) == pytest.approx(0.0) and weights.get(copy.id, 0.0) == pytest.approx(0.0)
-    assert weights[greedy.id] == pytest.approx(0.4) and weights[random.id] == pytest.approx(0.6)
+def test_a_mains_pfsp_weighs_each_opponent_by_its_loss_squared_and_one_it_always_beats_nothing():  # f_hard
+    losses = {1: 1.0, 2: 0.25, 3: 0.01, 4: 0.0}  # (1 - x)², as shares of their total
+    expected = {player: loss / sum(losses.values()) for player, loss in losses.items()}
+    assert hardWeights({1: 0.0, 2: 0.5, 3: 0.9, 4: 1.0}) == pytest.approx(expected)
+
+
+def test_a_league_exploiters_pfsp_weighs_every_opponent_it_doesnt_mostly_beat_alike():  # linear capped
+    assert cappedWeights({1: 0.0, 2: 0.5, 3: 0.8, 4: 1.0}) == pytest.approx({1: 5 / 12, 2: 5 / 12, 3: 2 / 12, 4: 0.0})
+
+
+def test_a_learner_that_beats_every_opponent_trains_against_them_all_alike():  # as AlphaStar's PFSP
+    assert hardWeights({1: 1.0, 2: 1.0}) == {1: 0.5, 2: 0.5}
+    assert cappedWeights({1: 1.0, 2: 1.0}) == {1: 0.5, 2: 0.5}
 
 
 def test_a_mix_needs_a_positive_share_with_somebody_in_it():

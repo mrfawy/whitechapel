@@ -76,7 +76,7 @@ def test_cli_sets_the_bases_roles_shares_and_thresholds(tmp_path, monkeypatch):
             "3",
             "--league-reset-chance",
             "0.5",
-            "--nash-share",
+            "--pfsp-share",
             "0.6",
             "--verification-share",
             "0",
@@ -88,10 +88,10 @@ def test_cli_sets_the_bases_roles_shares_and_thresholds(tmp_path, monkeypatch):
     assert not config.mainExploiters and config.leagueExploiters
     assert [config.base(side) for side in ToySide] == ["seeds/runner.pt", "seeds/chaser.pt"]
     assert (config.exploitGap, config.exploiterTimeout, config.leagueResetChance) == (0.5, 3, 0.5)
-    assert (config.selfPlayShare, config.nashShare, config.verificationShare) == (0.35, 0.6, 0.0)
+    assert (config.selfPlayShare, config.pfspShare, config.verificationShare) == (0.35, 0.6, 0.0)
     assert defaults.mainExploiters and defaults.leagueExploiters
     assert [defaults.base(side) for side in ToySide] == ["new", "new"]
-    assert (defaults.selfPlayShare, defaults.nashShare, defaults.verificationShare) == (0.35, 0.5, 0.15)
+    assert (defaults.selfPlayShare, defaults.pfspShare, defaults.verificationShare) == (0.35, 0.5, 0.15)
     assert (defaults.exploitGap, defaults.struggleShare, defaults.curriculumShare) == (0.4, 0.4, 0.5)
     assert (defaults.exploiterTimeout, defaults.leagueResetChance) == (2, 0.25)
     assert on.leagueExploiters

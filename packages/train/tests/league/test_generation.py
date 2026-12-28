@@ -28,15 +28,15 @@ from packages.train.tests.league.helpers import (
     penniesScore,
     saveCheckpoint,
     solveNow,
-    weightsNow,
 )
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.paths import checkpointPath, portable
 from thoth.core.testing.present import present
 from thoth.train.auxiliary_config import AuxiliaryConfig
 from thoth.train.league import match_seeds
+from thoth.train.league.match_totals import MatchTotals
 from thoth.train.league.meta_game import MetaGame
-from thoth.train.league.mixes import MIN_WEIGHT, mainMix, verificationWeights
+from thoth.train.league.mixes import MIN_WEIGHT, cappedWeights, hardWeights, mainMix, verificationWeights
 from thoth.train.league.models import PlayerKind, Role
 from thoth.train.league.progress import pool, strengthPoints
 from thoth.train.league.registry import Registry
@@ -108,47 +108,61 @@ def test_each_side_has_its_own_budgets_and_a_budget_of_zero_freezes_a_side(tmp_p
 # ---------- the main ----------
 
 
-def test_with_only_the_nash_share_a_main_trains_against_the_other_sides_equilibrium_mix(tmp_path, caplog):
-    lg = newLeague(tmp_path, **onlyShares(nash=1.0))
-    lg.run(generations=1)
-    runnerCall, chaserCall = callsOf(lg.fakeTrainer, Role.main)
-    # the pennies equilibrium of the bots; the tracker, without weight, is left out
-    assert mixOf(runnerCall) == pytest.approx({"greedy": 0.7, "random": 0.3})
-    assert mixOf(chaserCall) == pytest.approx({"greedy": 0.4, "random": 0.6})
-    assert [o.spec for o in runnerCall.opponents] == ["greedy", "random"]  # in the population's order
-    assert any("against greedy 70%, random 30%" in line for line in caplog.messages)
-
-
-def test_in_the_first_generation_a_main_has_only_the_nash_mix(tmp_path):
-    """No main on the other side yet (self-play) and none of its own (verification): the Nash share is all."""
+def test_in_the_first_generation_a_main_trains_against_every_opponent_alike(tmp_path, caplog):
+    """No snapshot of its own yet: every pair is an even game, so PFSP weighs the
+    other side's players alike, and with no main on the other side (self-play)
+    and none of its own (verification) the PFSP share is all."""
     lg = newLeague(tmp_path)
-    lg.run(generations=1)
-    runnerCall, chaserCall = callsOf(lg.fakeTrainer, Role.main)
-    assert mixOf(runnerCall) == pytest.approx({"greedy": 0.7, "random": 0.3})
-    assert mixOf(chaserCall) == pytest.approx({"greedy": 0.4, "random": 0.6})
-
-
-def test_a_mains_nash_share_is_the_equilibrium_from_the_start_of_the_generation(tmp_path):
-    """The chaser main trains against the same runner mix as before the runner's main
-    trained; in every generation the mix holds exactly the opponents with weight."""
-    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), **onlyShares(nash=1.0))
     lg.bootstrap()
-    for generation in (1, 2, 3):
-        startWeights = {side: weightsNow(lg.registry, side) for side in ToySide}
+    start = {side: [p.spec for p in lg.registry.population.players(side)] for side in ToySide}
+    lg.run(generations=1)
+    for call in callsOf(lg.fakeTrainer, Role.main):
+        specs = start[call.side.opponent]
+        assert mixOf(call) == pytest.approx(dict.fromkeys(specs, 1 / len(specs)))
+    assert any("against greedy 50%, random 50%" in line for line in caplog.messages)
+
+
+def test_a_mains_pfsp_weighs_the_players_the_generation_started_with_by_how_hard_each_is(tmp_path):
+    """From generation 2 the main's snapshot has played everyone: each opponent
+    weighs (1 - x)² by its win rate x against it."""
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), **onlyShares(pfsp=1.0))
+    lg.run(generations=1)
+    for generation in (2, 3):
+        expected = {side: pfspOf(lg.registry, side, Role.main, hardWeights) for side in ToySide}
         lg.run(generations=1)
         for call in callsOf(lg.fakeTrainer, Role.main)[-2:]:
-            expected = {spec: w for spec, w in startWeights[call.side.opponent].items() if w > MIN_WEIGHT}
             assert call.generation == generation
-            assert mixOf(call) == pytest.approx(expected)
+            assert mixOf(call) == pytest.approx(expected[call.side])
+
+
+def test_a_league_exploiter_weighs_every_opponent_it_doesnt_mostly_beat_alike(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), leagueResetChance=0.0)
+    lg.run(generations=1)
+    expected = {side: pfspOf(lg.registry, side, Role.leagueExploiter, cappedWeights) for side in ToySide}
+    lg.run(generations=1)
+    for call in callsOf(lg.fakeTrainer, Role.leagueExploiter)[-2:]:
+        assert call.generation == 2
+        assert mixOf(call) == pytest.approx(expected[call.side])
+
+
+def pfspOf(registry: Registry, side: ToySide, role: Role, weighting) -> dict[str, float]:
+    """The PFSP mix, by spec, of the side's latest snapshot in `role` over the
+    other side's players now, by `weighting` of its win rates against them."""
+    learner = present(registry.population.latestChampion(side, role))
+    totals = MatchTotals(registry.matches.all())
+    rivals = registry.population.players(side.opponent)
+    weights = weighting({o.id: present(totals.rate(learner.id, o.id)) for o in rivals})
+    total = sum(weights.values())
+    return {registry.population.player(i).spec: w / total for i, w in weights.items() if w / total > MIN_WEIGHT}
 
 
 def test_later_a_mains_mix_adds_self_play_against_the_other_main_and_verification(tmp_path):
-    """Generation 2: 35% the other side's generation-1 main, 50% the start mix,
-    15% the past mains and main exploiters this main does worse against than its rating."""
+    """Generation 2: 35% the other side's generation-1 main, 50% PFSP over the
+    players the generation started with, 15% the past mains and main exploiters
+    this main does worse against than its rating."""
     lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger), exploitGap=0.0)  # exploiters join
     lg.run(generations=1)
     r = lg.registry
-    start = {side: {p.id: p.weight for p in r.population.players(side)} for side in ToySide}
     table = MetaGame.of(r.population.players(ToySide.runner), r.population.players(ToySide.chaser), r.matches.all())
     expected = {}
     for side in ToySide:
@@ -160,7 +174,8 @@ def test_later_a_mains_mix_adds_self_play_against_the_other_main_and_verificatio
             o for o in r.population.players(side.opponent) if o.role == Role.exploiter
         ]  # the other main is self-play
         rates = {o.id: table.winRate(main, o) for o in past}
-        weights = mainMix(otherMain.id, start[side.opponent], verificationWeights(main.rating, rates), lg.config)
+        pfsp = hardWeights({o.id: table.winRate(main, o) for o in r.population.players(side.opponent)})
+        weights = mainMix(otherMain.id, pfsp, verificationWeights(main.rating, rates), lg.config)
         expected[side] = {r.population.player(i).spec: w for i, w in weights.items() if w > MIN_WEIGHT}
         assert weights[otherMain.id] >= 0.35
     lg.run(generations=1)
@@ -215,7 +230,7 @@ def test_the_trainer_gets_the_league_training_args(tmp_path):
     # seed + 6 * generation, + 2 per role (main, main exploiter, league exploiter), + 1 for the chaser
     calls = lg.fakeTrainer.calls
     assert len(calls) == 12
-    against = {Role.main: "league-mix", Role.exploiter: "main", Role.leagueExploiter: "nash-mix"}
+    against = {Role.main: "league-mix", Role.exploiter: "main", Role.leagueExploiter: "league-mix"}
     for call in calls:
         c = call.config
         assert c.side == call.side and c.episode == GAME.episodes[-1]
@@ -415,19 +430,13 @@ def test_a_struggling_main_exploiter_with_no_past_mains_plays_only_the_main(tmp_
 # ---------- the league exploiter ----------
 
 
-def test_a_league_exploiter_trains_against_the_other_sides_start_mix_and_joins_every_run(tmp_path):
+def test_a_league_exploiters_snapshot_joins_every_run(tmp_path):
     lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
-    lg.bootstrap()
+    lg.run(generations=2)
     for generation in (1, 2):
-        start = {side: weightsNow(lg.registry, side) for side in ToySide}
-        lg.run(generations=1)
-        for call in callsOf(lg.fakeTrainer, Role.leagueExploiter)[-2:]:
-            expected = {spec: w for spec, w in start[call.side.opponent].items() if w > MIN_WEIGHT}
-            assert call.generation == generation and mixOf(call) == pytest.approx(expected)
-            assert (
-                present(lg.registry.generations.response(generation, call.side, Role.leagueExploiter)).championId
-                is not None
-            )
+        for side in ToySide:
+            response = present(lg.registry.generations.response(generation, side, Role.leagueExploiter))
+            assert response.championId is not None
 
 
 @pytest.mark.parametrize("chance", [0.0, 1.0])

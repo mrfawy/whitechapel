@@ -278,9 +278,9 @@ ROCK_PAPER_SCISSORS = [[0.5, 1.0, 0.0], [0.0, 0.5, 1.0], [1.0, 0.0, 0.5]]
 PENNIES_TABLE = [[0.9, 0.3], [0.2, 0.6]]
 
 
-def onlyShares(selfPlay: float = 0.0, nash: float = 0.0, verification: float = 0.0) -> dict[str, Any]:
+def onlyShares(selfPlay: float = 0.0, pfsp: float = 0.0, verification: float = 0.0) -> dict[str, Any]:
     """A main's opponent-mix shares (LeagueConfig's), every one not given 0."""
-    return {"selfPlayShare": selfPlay, "nashShare": nash, "verificationShare": verification}
+    return {"selfPlayShare": selfPlay, "pfspShare": pfsp, "verificationShare": verification}
 
 
 def baseOf(tmp_path: Path, side: ToySide) -> str:

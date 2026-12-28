@@ -140,9 +140,10 @@ The league keeps its own copy (`base/<side>.pt`), made when it starts, so a resu
 
 So a main improves once per generation, through its one run: generation 7's main continues from generation 6's snapshot.
 
-**Why this kind of league:** it follows AlphaStar's league (Vinyals et al. 2019, Methods, "Populating the League"), with one change from PSRO (Lanctot et al. 2017).
+**Why this kind of league:** it follows AlphaStar's league (Vinyals et al. 2019, Methods, "Populating the League"), and measures it as PSRO does (Lanctot et al. 2017).
 - **AlphaStar's roles:** each side has three learners. The **main** is the network we deploy; the **main exploiter** looks for the main's weaknesses, as a person studying it would; the **league exploiter** looks for blind spots of the whole population. The main learns from what both exploiters find.
-- **PSRO's equilibrium instead of AlphaStar's formula:** AlphaStar picks opponents by a formula of win rates (prioritised fictitious self-play, PFSP). We solve the **Nash equilibrium** of the population's results instead: the mix each side would use if it played perfectly against this population. Weak players and copies get weight 0, however many there are, and training against that mix gives each side's best answer to the strongest opponents so far.
+- **AlphaStar's formula for the opponents:** a learner draws its opponents by prioritised fictitious self-play (PFSP): each weighted by how hard it is for the learner, from the learner's win rate x against it, so it trains most against what it loses to, and not at all against what it always beats. A Nash mix of the population, one for every learner, collapses to a single player whenever one beats all the others: half a main's games would go to the newest player alone, and the weak spots older players still find would go untrained.
+- **PSRO's equilibrium to measure it:** the **Nash equilibrium** of the population's results, the mix each side would use if it played perfectly against this population, gives every player's rating, the exploitability, the deployment pick and what is pruned (sections 5 to 8). It decides no learner's opponents.
 - **Generations instead of AlphaStar's asynchronous learners:** all learners train in turn, one run each per generation, so a run is reproducible and the league resumes exactly after a crash. One generation is one AlphaStar snapshot interval.
 
 **The population:**
@@ -177,7 +178,7 @@ Per side:
 |---|---|---|---|
 | **Purpose** | the network to deploy: strong against everything | find the main's weaknesses, so the main learns to cover them | find what no member of the population beats |
 | **Starts from** | the base (generation 1) | the base | the base |
-| **Trains against** | the other side's current main, its Nash mix, and the players it does worst against (below) | the other side's new main, with a curriculum while it can't win (below) | the other side's Nash mix |
+| **Trains against** | the other side's current main, its players by PFSP, and the players it does worst against (below) | the other side's new main, with a curriculum while it can't win (below) | the other side's players by PFSP (below) |
 | **Joins the population** | after every run | when it beats the main far more often than its side's Nash mix does (below), or after 2 runs | after every run |
 | **After joining** | continues from its snapshot: **never resets** | **always resets** to the base | resets to the base with **25% probability**, otherwise continues |
 | **AlphaStar** | 35% self-play, 50% PFSP over all past players, 15% forgotten players and exploiters; a snapshot every 2·10⁹ steps | the current mains; half of its games over past mains while it wins under 20%; joins on 70% or after 4·10⁹ steps | PFSP over all past players; joins on 70% against everyone or after 2·10⁹ steps |
@@ -189,7 +190,7 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 | Share | Opponents | Why |
 |---|---|---|
 | 35% | **the other side's current main** (self-play) | keep up with the opponent that will be deployed; the quickest learning signal |
-| 50% | **the other side's Nash mix** at the start of the generation | the strongest opponents, by the equilibrium; in place of AlphaStar's PFSP |
+| 50% | **PFSP:** the other side's players the generation started with, each weighted (1 − x)² by the main's win rate x against it (AlphaStar's f_hard), from its snapshot's matches; an even game for a pair that hasn't met | train most against what it loses to, however old; nothing against what it always beats |
 | 15% | **verification:** the other side's past mains and main exploiters that the main does worse against than against the Nash mix. With x its win rate against one in the table and r its rating, the candidates have x < r, weighted by r − x. | don't forget how to beat old strategies; learn from the weaknesses the exploiters found. This is AlphaStar's "forgotten players it can no longer beat", measured by the main's own standard: the paper's (1 − x)² would be nearly flat for a side that wins 10–30% against almost everyone, as in a lopsided game. With nobody below its rating (or generation 1), this share goes to self-play, as in AlphaStar. |
 
 **The main exploiter's thresholds, relative to the Nash mix:** in a lopsided game AlphaStar's 70% and 20% can't be used as they are: the weaker side's exploiter would hardly ever join before its timeout, and the stronger side's would join at once.
@@ -205,7 +206,9 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 - **A check match** ends each run, against the same main. The exploiter joins if it has exploited the main, or if this was its second run since its reset.
 - It continues from its own weights between runs until it joins. A main that holds out for a whole timeout still gets the exploiter's snapshot as an opponent, as AlphaStar's timeout adds one.
 
-**The league exploiter's opponents:** the other side's Nash mix at the start of the generation, alone. That is PSRO's best response to the population, without the main's self-play and verification shares. Its 25% reset is decided by a seeded draw recorded in the registry, so a resumed league makes the same decision.
+**The league exploiter's opponents:** the other side's players the generation started with, alone, by PFSP weighted min(0.5, 1 − x) by its win rate x against each (AlphaStar's "linear capped"): every player it doesn't mostly beat alike, so it looks for blind spots across the whole population, not in one player. After a reset (and in generation 1) it has no snapshot yet, and every pair is an even game: it trains against every player alike. Its 25% reset is decided by a seeded draw recorded in the registry, so a resumed league makes the same decision.
+
+**Why the generation's players:** the players that join during a generation (its new mains and main exploiters) wait for the next generation to be anyone's PFSP opponents, so a learner's opponents don't depend on which runs ended first, and a resumed league trains against the same ones.
 
 ### One generation
 
@@ -285,7 +288,7 @@ The league runs for days, so the question that matters is whether it is still le
 - **Why not Elo:** Elo against a changing population rates networks highly for beating weak copies (section 8). A fixed pool never changes, so its win rates compare across generations.
 
 **2. Exploitability** (`progress/exploitability`): how much is left to learn?
-- **What it shows:** per side, how much the league exploiter beats the Nash mix it trained against, beyond what its own side's mix does. The league exploiter trains only against that mix, so it is the side's best response (PSRO's oracle). **NashConv**, the black line, is the two sides' gains together.
+- **What it shows:** per side, how much the league exploiter beats the generation's start Nash mix, beyond what its own side's mix does: PSRO's estimate of how exploitable the mix is. The league exploiter trains against the whole population by PFSP, not against that mix alone, so it is an approximate best response to it, and the gain a lower bound. **NashConv**, the black line, is the two sides' gains together.
 - **How to read it:**
   - **Falling towards 0:** a best response finds less and less to exploit, so the league converges.
   - **High and flat:** the mix still has holes, but the league isn't closing them.
@@ -347,10 +350,10 @@ It ends with a verdict:
 | **main's worst case** (`main/<side>_worst_case`) | its lowest win rate against any member of the other side | rises, or holds while the population grows stronger. **The deployment criterion** (section 7). |
 | main's rating (`main/<side>_rating`) | its win rate against the other side's Nash mix | rises |
 | yardstick (`yardstick/<side>_vs_<bot>`) | the main against each scripted policy of the other side | rises, then holds |
-| main's gain (`psro/<side>_main_gain`) | how much better the new main does against the start mix than its own side's mix did; a blurrier exploitability, since the main trains only half its games against that mix | positive early, shrinking towards 0 |
+| main's gain (`psro/<side>_main_gain`) | how much better the new main does against the start mix than its own side's mix did; a blurrier exploitability, since the main trains against PFSP's opponents, not that mix | positive early, shrinking towards 0 |
 | main exploiter's probe and check (`exploit/<side>_main_exploiter_probe`, `…_check`, `exploit/<side>_mix_vs_main`) | how the main exploiter did against the main before and after its run, next to its own side's mix | the check falls over time: the main gets harder to exploit |
 | runs to exploit (`exploit/<side>_main_exploiter_runs`, `…_exploited`) | how many runs a main exploiter needed, and whether it exploited the main or timed out | rises, then timeouts: the main gets harder to exploit (AlphaStar saw its main exploiters weaken over time) |
-| league exploiter vs the mix (`exploit/<side>_league_exploiter_vs_mix`) | the league exploiter's win rate against the Nash mix it trained against | falls: fewer blind spots left |
+| league exploiter vs the mix (`exploit/<side>_league_exploiter_vs_mix`) | the league exploiter's win rate against the generation's start Nash mix | falls: fewer blind spots left |
 | game value (`league/value`) | the first side's win rate when both sides play their mix | settles; its level says which side the game favours at this skill |
 | population and support (`league/<side>_population`, `…_support`) | members, and members in the Nash mix | if the support holds only bots, the networks aren't competitive yet |
 | bots' ratings (`bots/<side>_<bot>_rating`) | each scripted policy's rating | fall as the networks overtake them |

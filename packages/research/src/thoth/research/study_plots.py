@@ -1,48 +1,93 @@
-"""A study's progress plot, a matplotlib figure for its report: each agent
-of a population rated (the benchmark's ratings, on Elo's scale) by the
-benchmark's version: each member at the version it joined (its anchors at
-0), and each of the study's other agents just after the latest version it
-was measured against. The study's whole progress at a glance: the members
-rise version by version, the dead ends below them. Built with matplotlib's
-object API (no pyplot), so it needs no display."""
-
-from collections.abc import Sequence
+"""A study's progress plot, a matplotlib figure for its report, for one
+population: above, its agents by rating (the benchmark's, on Elo's scale) by
+the number of the job that made them, in the order the jobs ended, the
+benchmark's members marked apart from the agents tried besides, a line at
+each promotion and the highest rating named; below, the latest version's Nash
+mix, the bar every new agent is measured against, as each job's share. The
+study's progress at a glance: the members climb, the bar follows. Built with
+matplotlib's object API (no pyplot), so it needs no display."""
 
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 from matplotlib.ticker import MaxNLocator
 
 from thoth.core.side import Side
-from thoth.train.estimate import Estimate
+from thoth.research.chart_point import ChartPoint
+from thoth.research.study_chart import StudyChart
 
-Point = tuple[float, Estimate]  # where on the versions' axis, and the rating with its noise
+TRIED = {"fmt": "o", "markersize": 5, "color": "0.55", "label": "tried"}
+MEMBER = {"fmt": "*", "markersize": 12, "color": "tab:orange", "label": "in the benchmark (at #0: the anchors)"}
+PROMOTION = {"linestyle": "--", "color": "0.6", "linewidth": 1}
+HEIGHTS = (3, 1)  # the ratings' panel's height to the mix's
+MAX_TICKS = 20  # job numbers on the axis at most: a long study's are thinned
+FULL_SHARE = 115  # the mix panel's top, in percent: room for a full bar's label
 
-AGENT = ("o", 5)  # an agent's marker and its size
-MEMBER = ("*", 11)  # a member's
 
-
-def progressFigure(side: Side, members: Sequence[Point], others: Sequence[Point]) -> Figure:
-    """The population's members and the study's other agents by their rating, by version."""
-    figure = Figure(figsize=(9.0, 5.5))
-    ax = figure.subplots()
-    _plotRatings(ax, others, AGENT, "an agent, after the version it was measured against")
-    _plotRatings(ax, members, MEMBER, "a member, at the version it joined")
-    ax.set_title(f"{side.value}: each agent's rating (the benchmark's, from all its games)")
-    ax.set_ylabel("rating (Elo)")
-    ax.set_xlabel("the benchmark's version")
-    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
-    ax.grid(alpha=0.3)
-    if ax.get_legend_handles_labels()[0]:
-        ax.legend(loc="lower right", fontsize="small")
+def progressFigure(side: Side, chart: StudyChart) -> Figure:
+    """The population's agents by rating above, the latest mix below, both by job number."""
+    figure = Figure(figsize=(10.0, 7.0))
+    ratings, mix = figure.subplots(2, 1, sharex=True, gridspec_kw={"height_ratios": HEIGHTS})
+    _ratingsPanel(ratings, side, chart)
+    _mixPanel(mix, chart)
+    for panel in (ratings, mix):
+        for _, at in chart.promotions:
+            panel.axvline(at, **PROMOTION)
+    mix.set_xlim(-0.5, chart.jobs + 0.5)
+    mix.xaxis.set_major_locator(MaxNLocator(nbins=MAX_TICKS, integer=True))
+    mix.set_xlabel("job # (in the order the jobs ended, as the report's table numbers them)")
     figure.tight_layout()
     return figure
 
 
-def _plotRatings(ax: Axes, points: Sequence[Point], marker: tuple[str, int], label: str) -> None:
+def _ratingsPanel(ax: Axes, side: Side, chart: StudyChart) -> None:
+    """The agents by rating, the anchors and the highest named, each promotion's version over its line."""
+    _plotRatings(ax, chart.tried, TRIED)
+    _plotRatings(ax, chart.members, MEMBER)
+    for point in (member for member in chart.members if member.at == 0):
+        ax.annotate(point.name, (0, point.rating.value), xytext=(8, -3), textcoords="offset points", fontsize="small")
+    if chart.highest is not None:
+        top = chart.highest
+        ax.annotate(
+            f"highest rating: {top.name}",
+            (top.at, top.rating.value),
+            xytext=(-10, 18),
+            textcoords="offset points",
+            ha="right",
+            fontsize="small",
+            arrowprops={"arrowstyle": "-", "color": "0.4"},
+        )
+    for version, at in chart.promotions:
+        ax.text(at, 1.01, f"v{version}", transform=ax.get_xaxis_transform(), ha="center", fontsize="small")
+    ax.set_title(f"{side.value}: the study's agents by rating; dashed: a promotion raised the bar", pad=18)
+    ax.set_ylabel("rating (Elo)")
+    ax.grid(alpha=0.3)
+    if ax.get_legend_handles_labels()[0]:
+        ax.legend(loc="lower right", fontsize="small")
+
+
+def _plotRatings(ax: Axes, points: tuple[ChartPoint, ...], style: dict) -> None:
     """Each rated agent with its noise."""
     if not points:
         return
-    shape, size = marker
-    values = [rating.value for _, rating in points]
-    margins = [rating.margin for _, rating in points]
-    ax.errorbar([at for at, _ in points], values, yerr=margins, fmt=shape, markersize=size, capsize=3, label=label)
+    values = [point.rating.value for point in points]
+    margins = [point.rating.margin for point in points]
+    ax.errorbar([point.at for point in points], values, yerr=margins, capsize=3, **style)
+
+
+def _mixPanel(ax: Axes, chart: StudyChart) -> None:
+    """The latest version's mix, each job's share as a bar with its percent."""
+    if not chart.mix:
+        ax.set_title(f"v{chart.mixVersion}'s Nash mix: not solved yet", fontsize="medium")
+        return
+    shares = [100 * share for _, share in chart.mix]
+    ax.bar([at for at, _ in chart.mix], shares, width=0.6, color=MEMBER["color"])
+    for (at, _), share in zip(chart.mix, shares, strict=True):
+        ax.annotate(
+            f"{share:.0f}%", (at, share), xytext=(0, 2), textcoords="offset points", ha="center", fontsize="small"
+        )
+    ax.set_ylim(0, FULL_SHARE)
+    ax.set_ylabel("share (%)")
+    ax.set_title(
+        f"the bar: v{chart.mixVersion}'s Nash mix, the members every agent is measured against", fontsize="medium"
+    )
+    ax.grid(alpha=0.3, axis="y")

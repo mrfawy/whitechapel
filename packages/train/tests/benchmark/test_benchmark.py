@@ -138,7 +138,7 @@ def test_an_agent_is_measured_once_per_version_and_kept_in_the_store(store, tmp_
     first = ruler.score(agent, RUNNER)
     measuredJobs = len(played.jobs)
     assert ruler.score(agent, RUNNER) == first and len(played.jobs) == measuredJobs
-    assert first.agent == portable(agent) and store.lastMeasured(portable(agent)) == 0
+    assert first.agent == portable(agent) and toyRuler(store).cached(agent, RUNNER) == first  # another ruler finds it
 
 
 def test_a_promotion_makes_a_version_whose_members_play_every_rival_member(store):
@@ -163,7 +163,7 @@ def test_a_new_version_measures_an_agent_again(store, tmp_path):
     assert ruler.mix.weights(CHASER) == {"random": 0.0, "greedy": 0.0, "tracker": 1.0}
     assert ruler.cached(agent, RUNNER) is None
     score = ruler.score(agent, RUNNER)
-    assert score.members.keys() == {"tracker"} and score.version == 1 and store.lastMeasured(portable(agent)) == 1
+    assert score.members.keys() == {"tracker"} and score.version == 1 and ruler.cached(agent, RUNNER) == score
 
 
 def test_an_agent_is_measured_as_the_side_it_plays(store, tmp_path):

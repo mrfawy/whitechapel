@@ -1,4 +1,14 @@
 # Connect Four's study: the constraints of its league jobs, written by a person; the research agent
 # is told what they hold and never changes them. Every key is a league config's, and it always wins:
-# the runner lays these over every league job's config as the job starts. Empty: a league job runs
-# as written.
+# the runner lays these over every league job's config as the job starts, whatever the job's config
+# says. Left out, a key is the job's own.
+
+# Every league's size: 10 generations, each of three runs (one population, red's: its main, its
+# main exploiter and its league exploiter) of up to 2M decisions. The budgets are fixed: a run stops
+# on its patience once it gains nothing beyond noise, so a league spends what its runs need, up to
+# 60M decisions.
+generations = 10
+
+[red]
+main-budget = 2_000_000
+exploiter-budget = 2_000_000

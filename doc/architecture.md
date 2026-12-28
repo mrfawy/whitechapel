@@ -195,3 +195,14 @@ Each switch is a `telemetry` key: a run's (`TrainConfig`, on by default; a study
 - **The traces** above, replayed position by position (`telemetry/replay.py`); and the `MatchPlayer` protocol (`train/matches/match_player.py`), through which the league's matches pass with their traces.
 - **The records above:** a study's database and the league's registry, each written as a step finishes, so a reader can follow a job in progress.
 - **`Game.actionKind`** and `GraphSpec.auxiliary`: the game-side facts a probe can ask for without knowing the game.
+
+## Using the packages in another project
+
+The packages install on their own from this repository (uv's `git` sources with a `subdirectory`, e.g. `packages/env`); a package needs the workspace packages it depends on (`thoth-*`, `whitechapel-*`), from the same commit:
+- **the game alone:** `whitechapel-env` with `thoth-core` and `thoth-telemetry` (the probe framework its own probes plug into), no torch. `whitechapel.env.rl.env.WhitechapelEnv` is a PettingZoo AEC environment ([`packages/env/README.md`](../packages/env/README.md)).
+- **the trainer on another game:** `thoth-train` trains any game that implements `thoth.core.game.Game` and registers it under the `thoth.games` entry points; a run config names it by that name (`game = "<name>"`). [How-to](howto.md#add-a-game).
+- **the trained players:** `thoth-agents` loads a checkpoint as a policy of its game ([`packages/agents/README.md`](../packages/agents/README.md)).
+- **games' traces:** `thoth-telemetry` with `thoth-core`, no torch: reads a run's evaluation traces and replays their games, and holds the probe framework ([`packages/telemetry/README.md`](../packages/telemetry/README.md)).
+- **probes over traces:** `thoth-probes` with `thoth-agents`, `thoth-telemetry` and `thoth-core`: the `probe` command and the probes that ask networks ([`packages/probes/README.md`](../packages/probes/README.md)).
+
+`make test-env` tests core, the games and telemetry the way another project gets them: alone, without torch, with the newest dependencies they allow (CI runs it on Python 3.11 to 3.13).

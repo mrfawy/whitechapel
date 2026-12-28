@@ -43,7 +43,7 @@ Connect Four is the quickest game to see the whole framework on: a run takes min
 2. **Its score:** `make benchmark ARGS="--game connect_four training/checkpoints/first-.../last.pt"` measures it on Connect Four's benchmark (`research/connect_four/benchmark.toml`): its win rate against the benchmark's members, each weighted by its rating, with its noise. Every agent of every study is compared on that one ruler.
 3. **Watch it play:** `make connect-four ARGS="--red training/checkpoints/first-.../last.pt --yellow greedy"`.
 4. **A study:** put run configs in the game's queue and let a runner take them ([how-to: start a study](doc/howto.md#start-a-study)). The study's constraints (`research/connect_four/`) fix every run's budget, so runs compare fairly; `make study-report ARGS="--game connect_four"` shows how its agents fare.
-5. **Leagues and promotions:** once single runs beat the benchmark's mix, a self-play league from the best agent trains stronger ones, and promoting them makes the mix harder ([the benchmark](doc/benchmark.md)), so there is always a stronger player to beat.
+5. **Leagues and promotions:** single runs compare ideas; a self-play league from the best recipe and agent trains stronger ones, and promoting them makes the mix harder ([the benchmark](doc/benchmark.md)), so there is always a stronger player to beat.
 
 ### Start a research agent
 Steps 4 and 5 are what a research agent does on its own, without stopping: a coding agent (Claude Code, for one) that forms hypotheses, writes plug-ins (a representation, a network, a shaper), queues runs and leagues, measures their agents and keeps what plays better. Its program, tools and limits are in [the research guide](doc/research-guide.md). To start one on a game (here Connect Four):

@@ -66,7 +66,7 @@ uv run benchmark --game <game> propose <agent> [<agent> ...]                    
 uv run benchmark --game <game> promote <agent> [<agent> ...] [--source <label>]   # the same, those that join in a new version
 ```
 
-A candidate **joins when it beats the mix**: its score as its side against its rival's mix (the latest version's) is above **the bar**, the score its own population's best member gets against that same mix, by more than its noise. It does better than the best does against the members hardest for the best, so the population is stronger with it. Every candidate that beats the mix joins, all of them in one new version; each plays its row of the table, and the version's mixes are solved. A candidate that doesn't beat the mix joins nothing, and `promote` makes no version when none joins; `--source` names what the candidates came from (a league's name, a study's job).
+A candidate **joins when it beats the mix**: its score as its side against its rival's mix (the latest version's) is above **the bar**, the score its own population's best member gets against that same mix, by more than its noise. It does better against the mix than the best member does, so the population is stronger with it. Every candidate that beats the mix joins, all of them in one new version; each plays its row of the table, and the version's mixes are solved. A candidate that doesn't beat the mix joins nothing, and `promote` makes no version when none joins; `--source` names what the candidates came from (a league's name, a study's job).
 
 There is no rule for when: a study promotes its best agents as it finds them, and a person may promote agents of their choosing.
 

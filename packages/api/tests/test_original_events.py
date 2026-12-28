@@ -1,6 +1,7 @@
 """The React client's own events (packages/web/src): they still answer, in their old shapes."""
 
 from packages.api.tests.web_moves import board, first, jackLoc, named, playUntil
+from whitechapel.env.testing.spots import neighbouringSpots
 
 STATE_KEYS = {
     "id",
@@ -58,7 +59,7 @@ def test_the_original_moves_play_a_round(player):
 def test_an_illegal_move_is_answered_and_changes_nothing(player):
     state = player.state()
     jack = board.spot(jackLoc(state))
-    away = next(s for s in board.spots() if s != jack and s not in board.neighbouringSpots(jack))
+    away = next(s for s in board.spots() if s != jack and s not in neighbouringSpots(jack))
     toasts = player.toasts("move/jack", away.id)
     assert toasts and toasts[-1].startswith("Not a legal move now")
     assert toasts == ["Not a legal move now: Jack moves to spot " + str(away.label)]

@@ -27,6 +27,7 @@ from whitechapel.env.rl.representations.police_critic import hiddenTruth
 from whitechapel.env.rl.representations.police_representation import PoliceRepresentation
 from whitechapel.env.rl.views.police_view import PoliceView
 from whitechapel.env.testing.actors import actingActor, activeActor
+from whitechapel.env.testing.spots import neighbouringSpots
 
 ENTERED = GameMode.enteredSetup
 REPORTED = GameMode.reportedJack
@@ -136,9 +137,7 @@ def test_later_nights_keep_the_officers_near_last_nights_crossings():  # ruleboo
     act(game, setupFor(game))
     trackingFacade = game.trackingFacade
     goal = present(trackingFacade.hideout())
-    emit(
-        game.events, JackMoved(next(s for s in game.graphFacade.neighbouringSpots(goal)))
-    )  # Jack walks to one step from home
+    emit(game.events, JackMoved(next(s for s in neighbouringSpots(goal))))  # Jack walks to one step from home
     act(game, MoveJackNormal(goal))
     act(
         game,
@@ -225,9 +224,7 @@ def test_the_belief_follows_a_reported_jack():
     assert trackingFacade.jackLocationBelief()[murder] == pytest.approx(1.0, abs=0.05)
     act(game, ReportJackMove(MoveKind.normal))
     belief = trackingFacade.jackLocationBelief()
-    assert belief.get(murder, 0) < 0.5 and any(
-        p > 0 for s, p in belief.items() if s in game.graphFacade.neighbouringSpots(murder)
-    )
+    assert belief.get(murder, 0) < 0.5 and any(p > 0 for s, p in belief.items() if s in neighbouringSpots(murder))
 
 
 def test_searches_and_arrests_take_the_reported_result():

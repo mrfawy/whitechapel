@@ -23,6 +23,7 @@ from whitechapel.env.fsm.hell import Hell
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
 from whitechapel.env.fsm.night import Night
 from whitechapel.env.fsm.night_start import NightStart
+from whitechapel.env.testing.spots import neighbouringSpots
 
 JACK = Actor(actorType=ActorType.jack)
 C = TypeVar("C", bound=Command)
@@ -104,7 +105,7 @@ def test_alley_goes_to_another_circle_on_the_block():
 def test_a_special_move_onto_the_hideout_does_not_end_the_night():
     graphFacade = GraphFacade()
     start = graphFacade.spot("n71")
-    hideout = graphFacade.neighbouringSpots(start)[0]
+    hideout = neighbouringSpots(start)[0]
     events, graphFacade, trackingFacade, s = jackTurn(start="n71", hideout=hideout.id)
     leg1 = next(c for c in of(s.getAvailableCommands(JACK), MoveJackCoach) if c.to == hideout)
     s.processCmd(leg1, JACK)

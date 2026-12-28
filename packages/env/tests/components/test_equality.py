@@ -6,12 +6,13 @@ import operator
 from whitechapel.env.components.graph.graph_facade import GraphFacade
 from whitechapel.env.components.track.actor import Actor
 from whitechapel.env.components.track.actor_type import ActorType
+from whitechapel.env.testing.spots import neighbouringSpots
 
 
 def test_a_location_is_equal_to_the_same_location_only():
     graphFacade = GraphFacade()
     spot = graphFacade.spot("n83")
-    assert spot == graphFacade.spot("n83") and spot != graphFacade.neighbouringSpots(spot)[0]
+    assert spot == graphFacade.spot("n83") and spot != neighbouringSpots(spot)[0]
     assert operator.ne(spot, None) and spot != "n83"  # __ne__ against None: the comparison is the point
 
 

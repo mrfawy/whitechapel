@@ -23,7 +23,7 @@ from whitechapel.env.rl.reads import BELIEF
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import ARREST, WhitechapelGame
-from whitechapel.env.rl.whole_game import playWholeGame
+from whitechapel.env.testing.whole_game import playWholeGame
 
 
 def test_the_sides_episodes_and_metrics_jack_first_and_the_whole_game_last():

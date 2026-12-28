@@ -23,6 +23,7 @@ from whitechapel.env.events.jack_events import (
 )
 from whitechapel.env.events.police_events import ArrestFailed
 from whitechapel.env.testing.actors import activeActor
+from whitechapel.env.testing.spots import neighbouringSpots
 
 
 @pytest.fixture(scope="module")
@@ -65,7 +66,7 @@ def test_move_spreads_over_legal_neighbours(graphFacade):
     spot = kill(events, graphFacade)
     move(events)
     b = bt.locationBelief()
-    neighbours = {a.idx for a in graphFacade.neighbouringSpots(spot)}
+    neighbours = {a.idx for a in neighbouringSpots(spot)}
     assert b.sum() == pytest.approx(1.0)
     assert set(np.flatnonzero(b)) == neighbours  # no police: every neighbour is legal
 
@@ -83,7 +84,7 @@ def test_failed_arrest_excludes_spot(graphFacade):
     events, _, bt = make(graphFacade)
     spot = kill(events, graphFacade)
     move(events)
-    x = graphFacade.neighbouringSpots(spot)[0]
+    x = neighbouringSpots(spot)[0]
     emit(events, ArrestFailed(Actor(actorType=ActorType.police_1), x))
     b = bt.locationBelief()
     assert b[x.idx] == 0
@@ -94,7 +95,7 @@ def test_empty_search_excludes_spot_now(graphFacade):
     events, _, bt = make(graphFacade)
     spot = kill(events, graphFacade)
     move(events)
-    x = graphFacade.neighbouringSpots(spot)[0]
+    x = neighbouringSpots(spot)[0]
     emit(events, EmptyFound(x))
     assert bt.locationBelief()[x.idx] == 0
 
@@ -103,7 +104,7 @@ def test_empty_search_does_not_forbid_visiting_later(graphFacade):
     # "empty" means not visited *so far*; Jack may still go there afterwards
     events, _, bt = make(graphFacade)
     spot = kill(events, graphFacade)
-    x = graphFacade.neighbouringSpots(spot)[0]
+    x = neighbouringSpots(spot)[0]
     emit(events, EmptyFound(x))
     move(events)
     assert bt.locationBelief()[x.idx] > 0
@@ -113,7 +114,7 @@ def test_clue_keeps_only_paths_through_it(graphFacade):
     events, _, bt = make(graphFacade)
     spot = kill(events, graphFacade)
     move(events)
-    x = graphFacade.neighbouringSpots(spot)[0]
+    x = neighbouringSpots(spot)[0]
     emit(events, ClueFound(x))
     # after a single move, a clue at x means Jack is at x
     assert bt.locationBelief()[x.idx] >= 1 - BeliefSettings().supportMix
@@ -137,7 +138,7 @@ def test_hideout_belief_narrows_at_night_end(graphFacade):
     emit(events, JackArrivedHideout(at=None))
     hb = bt.hideoutBelief()
     # after one move, Jack's hideout must be a neighbour of the kill spot
-    neighbours = {a.idx for a in graphFacade.neighbouringSpots(spot)}
+    neighbours = {a.idx for a in neighbouringSpots(spot)}
     assert hb.sum() == pytest.approx(1.0)
     assert set(np.flatnonzero(hb)) <= neighbours
 
@@ -160,12 +161,12 @@ def test_the_paths_follow_the_particles(graphFacade):
     assert bt.paths() == ([spot.idx], [])
     move(events)
     spots, moves = bt.paths()
-    neighbours = {a.idx for a in graphFacade.neighbouringSpots(spot)}
+    neighbours = {a.idx for a in neighbouringSpots(spot)}
     assert set(spots) == {spot.idx} | neighbours
     assert {u for u, _, _ in moves} == {spot.idx}
     assert sum(share for _, _, share in moves) == pytest.approx(1.0)
     # an excluded spot keeps no paths through it
-    x = graphFacade.neighbouringSpots(spot)[0]
+    x = neighbouringSpots(spot)[0]
     emit(events, ArrestFailed(Actor(actorType=ActorType.police_1), x))
     assert x.idx not in bt.paths()[0]
 

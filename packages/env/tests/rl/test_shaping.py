@@ -19,7 +19,8 @@ from whitechapel.env.rl.potentials import Potentials
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.shaping import SHAPERS, JackHome, PoliceFormation, PolicePursuit, terms
 from whitechapel.env.rl.side import Side
-from whitechapel.env.rl.whole_game import playWholeGame
+from whitechapel.env.testing.spots import spotDistance
+from whitechapel.env.testing.whole_game import playWholeGame
 
 
 @pytest.fixture(scope="module")
@@ -37,7 +38,7 @@ def playRandomly(env, seed: int) -> dict:
 
 def nearestSpotDistance(graphFacade, spot, crossing) -> int:
     """How far a spot is from the nearest spot next to a crossing."""
-    return min(graphFacade.spotDistance(spot, s) for s in graphFacade.spotsAround(crossing))
+    return min(spotDistance(spot, s) for s in graphFacade.spotsAround(crossing))
 
 
 def test_crossing_distances_agree_with_the_graph(graphFacade):

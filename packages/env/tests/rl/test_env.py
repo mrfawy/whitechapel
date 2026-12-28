@@ -19,8 +19,8 @@ from whitechapel.env.rl.outcome import Outcome
 from whitechapel.env.rl.police_action_kind import PoliceActionKind
 from whitechapel.env.rl.reward_config import RewardConfig
 from whitechapel.env.rl.side import Side
-from whitechapel.env.rl.whole_game import playWholeGame
 from whitechapel.env.testing.actors import activeActor
+from whitechapel.env.testing.whole_game import playWholeGame
 
 
 @pytest.fixture(scope="module")

@@ -16,7 +16,6 @@ The action order is baked into every trained network's weights: never reorder it
 from collections.abc import Collection
 
 import numpy as np
-from gymnasium import spaces
 
 from whitechapel.env.commands.command import Command
 from whitechapel.env.components.graph.graph_facade import GraphFacade
@@ -48,6 +47,3 @@ class Encoding:
         mask = np.zeros(self.actions(side).size, np.int8)
         mask[list(legal)] = 1
         return mask
-
-    def actionSpace(self, side: Side) -> spaces.Discrete:
-        return spaces.Discrete(self.actions(side).size)

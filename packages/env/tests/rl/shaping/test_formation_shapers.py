@@ -18,7 +18,7 @@ from whitechapel.env.rl.shaping import PoliceFormation, terms
 from whitechapel.env.rl.shaping.jack_routes import NO_WAY, JackRoutes
 from whitechapel.env.rl.shaping.police_formation import ARREST_WEIGHT, BLOCK_WEIGHT
 from whitechapel.env.rl.side import Side
-from whitechapel.env.rl.whole_game import playWholeGame
+from whitechapel.env.testing.whole_game import playWholeGame
 
 BOARD = loadBoard()
 ROUTES = JackRoutes(BOARD)
@@ -63,12 +63,6 @@ def test_he_has_no_way_home_when_every_spot_he_can_reach_is_avoided():
     start, home = 0, int(np.argmax(BOARD.spotDistances[0]))
     everywhere = frozenset(range(len(BOARD.spotDistances))) - {start}
     assert ROUTES.fewestMovesHome(start, home, frozenset(), NONE_LEFT, avoid=everywhere) == NO_WAY
-
-
-def test_jacks_earliest_arrival_is_zero_where_he_stands_and_the_spots_distance_elsewhere():
-    arrival = ROUTES.earliestArrival(5, frozenset(), NONE_LEFT)
-    assert arrival[5] == 0
-    assert np.array_equal(arrival, BOARD.spotDistances[5].astype(float))
 
 
 def test_the_formation_terms_stay_between_zero_and_one_through_a_game():

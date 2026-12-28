@@ -315,10 +315,6 @@ def _mixText(agent: MeasuredAgent) -> str:
     return percent(agent.current.estimate()) if agent.current is not None else NOT_MEASURED
 
 
-def _ratingValue(agent: MeasuredAgent) -> float:
-    return agent.rating.value if agent.rating is not None else 0.0
-
-
 def _versionLine(version: BenchmarkVersion) -> str:
     added = "; ".join(
         f"{side}: {', '.join(version.agentsOf(side))}" for side in version.added if version.agentsOf(side)

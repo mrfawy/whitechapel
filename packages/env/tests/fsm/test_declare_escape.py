@@ -9,13 +9,14 @@ from whitechapel.env.fsm.escape_the_night import EscapeTheNight
 from whitechapel.env.fsm.game_end import GameEnd
 from whitechapel.env.fsm.game_end_state import GameEndState
 from whitechapel.env.fsm.hunting_the_monster import HuntingTheMonster
+from whitechapel.env.testing.spots import neighbouringSpots
 
 START = "n71"
 
 
 def hideoutNextTo(start=START):
     graphFacade = GraphFacade()
-    return graphFacade.neighbouringSpots(graphFacade.spot(start))[0]
+    return neighbouringSpots(graphFacade.spot(start))[0]
 
 
 def stepOnto(s, hideout, kind: type[JackMove] = MoveJackNormal):
@@ -40,7 +41,7 @@ def test_declaring_ends_the_night_and_narrows_the_hideout():
     assert trackingFacade.night() == 1
     hb = trackingFacade.belief.hideoutBelief()
     assert hb[h.idx] > 0
-    assert set(np.flatnonzero(hb > 0.01)) <= {a.idx for a in GraphFacade().neighbouringSpots(GraphFacade().spot(START))}
+    assert set(np.flatnonzero(hb > 0.01)) <= {a.idx for a in neighbouringSpots(GraphFacade().spot(START))}
 
 
 def test_staying_silent_ends_the_turn_and_reveals_nothing():

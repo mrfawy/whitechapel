@@ -19,6 +19,7 @@ from thoth.telemetry.trace_files import gamesFile, writeTrace
 from whitechapel.env.rl.env import MAX_STEPS
 from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
+from whitechapel.play.testing.sessions import advance
 from whitechapel.ui.client.__main__ import chosen, parseArgs
 from whitechapel.ui.client.client import Client
 from whitechapel.ui.client.key_bindings import KeyBindings
@@ -64,7 +65,7 @@ def test_a_replay_plays_the_recorded_moves_from_the_recorded_seed(tmp_path):
     session = ReplayChoice.load(tmp_path / "eval-512", 0).newSession()
     assert session.seed == SEEDS[0] and session.seating.watching
     assert all(isinstance(policy, RecordedPolicy) for policy in session.policies.values())
-    session.advance()
+    advance(session)
     assert session.over and session.played == len(trace.decisionsOf(trace.games[0]))
     assert ("jack" if present(session.outcome).jackWon else "police") == trace.games[0].winner
 

@@ -23,6 +23,7 @@ from whitechapel.env.rl.side import Side
 from whitechapel.env.rl.whitechapel_game import WhitechapelGame
 from whitechapel.env.testing.replay import GAMES
 from whitechapel.play import Seating, Session
+from whitechapel.play.testing.sessions import advance
 
 GAME = WhitechapelGame()
 MORE = [(11, "evasive", "heuristic"), (12, "shortest_path", "random")]  # (seed, Jack, police)
@@ -54,7 +55,7 @@ def replayed(trace: Trace) -> Session:
     [row] = trace.games
     seating = Seating.watch(RecordedPolicy(Side.jack, trace, row), RecordedPolicy(Side.police, trace, row))
     session = Session(seating, row.seed, singleNight=Episode(row.episode).singleNight)
-    session.advance(limit=MAX_STEPS + 1)
+    advance(session, limit=MAX_STEPS + 1)
     return session
 
 

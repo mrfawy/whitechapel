@@ -44,8 +44,8 @@ A run config has two layers in one file. Each key is a flag of `make train` with
 
 ```toml
 training-opponents = [
-    "training/leagues/fast4/runs/league-fast4-g2-league-exploiter-jack-vs-nash-mix-gnn2h128-game-init-20261217-124127/last.pt:0.63",
-    "training/leagues/fast4/runs/league-fast4-g5-league-exploiter-jack-vs-nash-mix-gnn2h128-game-init-20261221-081527/last.pt:0.18",
+    "training/leagues/example/runs/league-example-g2-league-exploiter-jack-vs-league-mix-gnn2h128-game-init-20261217-124127/last.pt:0.63",
+    "training/leagues/example/runs/league-example-g5-league-exploiter-jack-vs-league-mix-gnn2h128-game-init-20261221-081527/last.pt:0.18",
     "evasive:0.19",
 ]
 ```

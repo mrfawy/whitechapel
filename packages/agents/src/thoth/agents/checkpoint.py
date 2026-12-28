@@ -105,8 +105,7 @@ class Checkpoint:
         _load(critic, self.critic)
 
     def player(self, game: Game) -> nn.Module:
-        """The actor with these weights, ready to play (eval mode). Only the actor
-        is loaded: the critics of older checkpoints read fewer privileged fields."""
+        """The actor with these weights, ready to play (eval mode): playing needs no critic."""
         actor, _ = self.network.build(game.side(self.side))
         _load(actor, self.actor)
         actor.eval()

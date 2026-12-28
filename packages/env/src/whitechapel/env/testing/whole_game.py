@@ -1,5 +1,4 @@
-"""One episode played to its end by two policies, as the watch command and the
-tests play them."""
+"""One episode played to its end by two policies, as the tests play them."""
 
 from collections.abc import Callable
 
@@ -7,8 +6,8 @@ from thoth.core.observation_keys import EPISODE_END
 from thoth.core.play_episode import playEpisode
 from thoth.core.policy import Policy
 from whitechapel.env.rl.env import WhitechapelEnv
-from whitechapel.env.rl.played_game import PlayedGame
 from whitechapel.env.rl.side import Side
+from whitechapel.env.testing.played_game import PlayedGame
 
 
 def playWholeGame(

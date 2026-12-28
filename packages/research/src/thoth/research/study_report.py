@@ -5,12 +5,14 @@ from pathlib import Path, PurePath
 from thoth.agents.paths import portable
 from thoth.core.seats import populationOf, populations
 from thoth.core.side import Side
+from thoth.research.chart_point import ChartPoint
 from thoth.research.growth import Growth
 from thoth.research.job_types import JOB_TYPES, constraintsOf
 from thoth.research.measured_agent import MeasuredAgent
 from thoth.research.models import Job, JobKind, JobState
 from thoth.research.study import Study
-from thoth.research.study_plots import Point, progressFigure
+from thoth.research.study_chart import StudyChart
+from thoth.research.study_plots import progressFigure
 from thoth.telemetry.text_table import aligned
 from thoth.train.benchmark.active_mix import ActiveMix
 from thoth.train.benchmark.benchmark import Benchmark
@@ -22,6 +24,8 @@ from thoth.train.benchmark.contestant import Contestant, specName
 from thoth.train.benchmark.ratings import Ratings
 from thoth.train.estimate import Estimate
 
+Shares = tuple[tuple[int, float], ...]  # job numbers and their share of a mix
+
 REPORT = "report"  # in a study's folder: its report
 SUMMARY = "summary.txt"
 NOT_MEASURED = "not measured"
@@ -31,12 +35,12 @@ NOT_MEASURED = "not measured"
 class StudyReport:
     """A study's progress as the queue and the benchmark keep it, for the
     person who watches it: every done job's agents in the order their jobs
-    ended, each with its rating (from all its games in the benchmark's table:
+    ended, numbered so (from 1), each with its rating (from all its games in the benchmark's table:
     how strong it is, comparable across the whole study) and its score
     against the latest version's mix if it was measured against it (whether
     it beats everything kept so far), each population's best by each, the
     jobs that failed, run or wait, and the benchmark's versions; and a plot
-    per population of the ratings by version. It reads; it measures nothing:
+    per population of the ratings and the latest mix by job number. It reads; it measures nothing:
     an agent never benchmarked shows as not measured."""
 
     study: Study
@@ -99,6 +103,7 @@ class StudyReport:
         if not self.agents:
             return "no job done yet"
         header = [
+            "#",
             "ended",
             "job",
             "kind",
@@ -107,13 +112,15 @@ class StudyReport:
             "rating",
             f"on version {self.mix.version}",
         ]
-        rows = [[*header, "it tried"]] + [self.row(agent) for agent in self.agents]
+        numbers = self.numbers()
+        rows = [[*header, "it tried"]] + [self.row(agent, numbers[agent.job.label]) for agent in self.agents]
         return "\n".join(aligned(rows))
 
-    def row(self, measured: MeasuredAgent) -> list[str]:
+    def row(self, measured: MeasuredAgent, number: int) -> list[str]:
         job = measured.job
-        member = f" (member from version {measured.version})" if measured.member else ""
+        member = f" (member from version {measured.joined})" if measured.member else ""
         return [
+            str(number),
             f"{measured.ended:%m-%d %H:%M}",
             job.label,
             job.kind.value,
@@ -157,20 +164,51 @@ class StudyReport:
         lines = [_versionLine(version) for version in self.versions[1:]]
         return "\n".join(["promotions:", *lines]) if lines else "no promotion yet: the members are the anchors"
 
-    def memberPoints(self, population: Side) -> list[Point]:
-        """The population's members, each rated at the version it joined."""
-        joined = [(version.number, agent) for version in self.versions for agent in version.agentsOf(population.value)]
-        rated = [(number, self.ratings.rating(Contestant(population.value, agent))) for number, agent in joined]
-        return [(float(number), rating) for number, rating in rated if rating is not None]
+    def numbers(self) -> dict[str, int]:
+        """Each done job's number, by its label, in the order the jobs ended, from 1."""
+        labels = dict.fromkeys(agent.job.label for agent in self.agents)
+        return {label: number for number, label in enumerate(labels, start=1)}
 
-    def otherPoints(self, population: Side) -> list[Point]:
-        """The study's other agents of the population, rated, each spread
-        after the latest version it was measured against, in the order their jobs ended."""
-        byVersion: dict[int, list[Estimate]] = {}
-        points = [agent.point() for agent in self.agents if agent.side == population]
-        for version, rating in filter(None, points):
-            byVersion.setdefault(version, []).append(rating)
-        return [point for number, ratings in byVersion.items() for point in _spread(number, ratings)]
+    def chart(self, population: Side) -> StudyChart:
+        """What the population's progress plot shows, by job number."""
+        numbers = self.numbers()
+        agents = [agent for agent in self.agents if agent.side == population]
+        jobOf = {specName(agent.agent): numbers[agent.job.label] for agent in agents}
+        rated = [(agent, point) for agent in agents if (point := _pointOf(agent, numbers)) is not None]
+        return StudyChart(
+            jobs=len(numbers),
+            members=tuple(self.memberPoints(population, jobOf)),
+            tried=tuple(point for agent, point in rated if not agent.member),
+            promotions=tuple((version.number, self.promotionAt(version, numbers)) for version in self.versions[1:]),
+            highest=max((point for _, point in rated), key=_pointValue, default=None),
+            mixVersion=self.mix.version,
+            mix=self.shares(population, jobOf),
+        )
+
+    def memberPoints(self, population: Side, jobOf: dict[str, int]) -> list[ChartPoint]:
+        """The population's members, rated, each at its job's number (0: not one of the study's jobs')."""
+        points = []
+        for version in self.versions:
+            for agent in version.agentsOf(population.value):
+                rating = self.ratings.rating(Contestant(population.value, agent))
+                if rating is not None:
+                    points.append(ChartPoint(jobOf.get(agent, 0), rating, agent))
+        return points
+
+    def promotionAt(self, version: BenchmarkVersion, numbers: dict[str, int]) -> float:
+        """Where a promotion's line goes: after the last job that ended before it."""
+        before = [numbers[agent.job.label] for agent in self.agents if agent.ended <= version.created]
+        return max(before, default=0) + 0.5
+
+    def shares(self, population: Side, jobOf: dict[str, int]) -> Shares:
+        """The latest mix's weights summed by job number (none: not solved yet)."""
+        if not self.mix.solved:
+            return ()
+        byJob: dict[int, float] = {}
+        for agent, weight in self.mix.weights(population).items():
+            at = jobOf.get(agent, 0)
+            byJob[at] = byJob.get(at, 0.0) + weight
+        return tuple((at, share) for at, share in sorted(byJob.items()) if share)
 
     def write(self) -> list[Path]:
         """The report in the study's report/ folder: summary.txt, and each
@@ -182,31 +220,36 @@ class StudyReport:
         written = [summary]
         for side in populations(self.study.setup.game):
             path = folder / f"{side.value}_progress.png"
-            progressFigure(side, self.memberPoints(side), self.otherPoints(side)).savefig(path, dpi=120)
+            progressFigure(side, self.chart(side)).savefig(path, dpi=120)
             written.append(path)
         return written
 
 
 def measured(ruler: BenchmarkRuler, ratings: Ratings, job: Job, side: Side, agent: str) -> MeasuredAgent:
     """A job's agent with its rating, its score against the latest version's
-    mix and its version, as the benchmark keeps them."""
+    mix and the version it joined the members, as the benchmark keeps them."""
     store, population = ruler.store, populationOf(ruler.game, side).value
     contestant = Contestant(population, specName(agent))
     current = ruler.cached(agent, side) if store.latest().solved else None
     joined = [version.number for version in store.versions() if contestant.agent in version.agentsOf(population)]
-    version = joined[0] if joined else store.lastMeasured(contestant.agent)
-    return MeasuredAgent(job, side, agent, ratings.rating(contestant), current, bool(joined), version)
-
-
-def _spread(version: int, ratings: list[Estimate]) -> list[Point]:
-    """The ratings measured against a version, spread evenly between it and the next."""
-    return [(version + (place + 1) / (len(ratings) + 1), rating) for place, rating in enumerate(ratings)]
+    return MeasuredAgent(job, side, agent, ratings.rating(contestant), current, joined[0] if joined else None)
 
 
 def _budgetLine(kind: JobKind, key: str, growth: Growth, level: int) -> str:
     now, after = growth.at(level), growth.at(level + 1)
     later = f"{after:,} at version {level + 1}" if after > now else "at its cap"
     return f"  {kind.value} {key}: {now:,} ({later}; cap {growth.cap:,})"
+
+
+def _pointOf(agent: MeasuredAgent, numbers: dict[str, int]) -> ChartPoint | None:
+    """A study's agent on its plot, named by its job (unrated: None)."""
+    if agent.rating is None:
+        return None
+    return ChartPoint(numbers[agent.job.label], agent.rating, agent.job.label)
+
+
+def _pointValue(point: ChartPoint) -> float:
+    return point.rating.value
 
 
 def _jobLine(state: JobState, job: Job) -> str:

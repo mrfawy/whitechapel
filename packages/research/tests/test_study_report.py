@@ -1,8 +1,8 @@
 """A study's report (research/study_report.py): every done job's agents in
-the order their jobs ended, each with its rating and its score against the
+the order their jobs ended, numbered so, each with its rating and its score against the
 latest version's mix as the benchmark keeps them (or not measured), each
 population's best, the jobs that fail, run or wait, the promotions, and a
-plot per population by version; it measures nothing."""
+plot per population by job number, its ratings and the latest mix; it measures nothing."""
 
 import pytest
 
@@ -10,6 +10,7 @@ from packages.research.tests.study_parts import doneJob, runTable, toyStudy, wri
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.networks import NetworkSpec
 from thoth.agents.paths import portable
+from thoth.core.testing.present import present
 from thoth.research.study_report import StudyReport
 from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.benchmark.benchmark_ruler import BenchmarkRuler
@@ -103,14 +104,41 @@ def test_the_jobs_that_wait_are_listed_with_what_they_try(study):
     assert "waiting: next-idea: a wider network" in StudyReport.of(study).text()
 
 
-def test_the_plot_has_each_member_at_its_version_and_the_others_after_theirs(study):
+def test_the_table_numbers_the_jobs_in_the_order_they_ended(study):
+    doneJob(study, runTable("first"))
+    doneJob(study, runTable("second"))
+    lines = StudyReport.of(study).text().splitlines()
+    numbered = [line.split()[:2] for line in lines if " first " in line or " second " in line]
+    assert [number for number, _ in numbered] == ["1", "2"]
+
+
+def test_the_plot_has_the_anchors_at_0_each_job_at_its_number_and_the_mix_by_job(study):
     doneJob(study, runTable("first"))
     doneJob(study, runTable("second"))
     measuredAt(study, "first", 0.75)
     measuredAt(study, "second", 0.25)
-    report = StudyReport.of(study)
-    assert [at for at, _ in report.memberPoints(ToySide.runner)] == [0.0, 0.0]  # the anchors
-    assert [at for at, _ in report.otherPoints(ToySide.runner)] == pytest.approx([1 / 3, 2 / 3])
+    chart = StudyReport.of(study).chart(ToySide.runner)
+    assert chart.jobs == 2 and chart.promotions == ()
+    assert sorted((point.at, point.name) for point in chart.members) == [(0, "greedy"), (0, "random")]
+    assert [(point.at, point.name) for point in chart.tried] == [(1, "first"), (2, "second")]
+    assert present(chart.highest).name == "first"
+    assert chart.mixVersion == 0 and chart.mix == ((0, 1.0),)  # the anchors' greedy, all of it
+
+
+def test_a_promotion_shows_after_the_last_job_before_it_and_its_agent_at_its_jobs_number(study):
+    doneJob(study, runTable("before"))
+    measuredAt(study, "before", 0.9)
+    agent = lastOf(study, "before")
+    with opened() as store:
+        store.promote("a-job", {"runner": (Entrant(agent, Estimate(0.9, 0.001)),)})
+        for chaser in ("random", "greedy"):
+            store.addMatches(Contestant("runner", agent), [(Contestant("chaser", chaser), WinRecord(4, 4))])
+        BenchmarkRuler(GAME, store, 1).completeVersion()
+    doneJob(study, runTable("after"))
+    chart = StudyReport.of(study).chart(ToySide.runner)
+    assert chart.promotions == ((1, 1.5),)
+    assert (1, agent) in [(point.at, point.name) for point in chart.members] and chart.tried == ()
+    assert chart.mixVersion == 1 and sum(share for _, share in chart.mix) == pytest.approx(1.0)
 
 
 def test_the_report_is_written_as_a_summary_and_a_plot_per_population(study):

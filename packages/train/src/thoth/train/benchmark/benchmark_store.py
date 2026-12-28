@@ -125,10 +125,6 @@ class BenchmarkStore:
         self.session.add_all(_played(player, matches, measurement.id))
         self._commit()
 
-    def lastMeasured(self, agent: str) -> int | None:
-        """The latest version the agent was measured against (None: never)."""
-        return self.session.scalar(select(func.max(Measurement.version)).where(Measurement.agent == agent))
-
     def solve(self, version: int, mixes: Mixes, value: float) -> None:
         """The version's mixes, fixed."""
         for side, weights in mixes.items():

@@ -1,16 +1,16 @@
 # Letters from Whitechapel: training its players
 
-The game's half of the learning design: the problem, what each side sees and does, its rewards, its bots, its clients, and where the training stands. How the framework trains any game (the networks, PPO, where a side starts, the league, how progress is judged) is the [learning design](../../../doc/learning-design.md); why a side stops learning, and what was measured, is [When a side stops learning](stalled-learning.md). The rulebook, the reference for every rule, is [`Letters_From_whitechapel_rulebook.pdf`](Letters_From_whitechapel_rulebook.pdf).
+The game's half of the learning design: the problem, what each side sees and does, its rewards, its bots, its clients, and where the training stands. How the framework trains any game (the networks, PPO, where a side starts, the league, how progress is judged) is the [learning design](../../../doc/learning-design.md). The rulebook, the reference for every rule, is [`Letters_From_whitechapel_rulebook.pdf`](Letters_From_whitechapel_rulebook.pdf).
 
 ## Where it stands
 
 **What the leagues and selections established:**
 - **The network: `gnn2x64h64` for both sides** (2 message-passing layers, 64 wide, heads 64). The network selection `arch-3` found no candidate clearly better (each side 64 or 256 wide, heads 64 or 128): a single round's ±10 margin was larger than the differences, and a 256-wide network took 3 to 4 times as long to train for at most 2 points. Heads help from two message-passing layers up: with heads 64 every police run did better than every run without (69–72% against 63–67%). The current leagues' networks are twice as wide (`gnn2x128h128`, the bases fast4 and fast5 go on from).
 - **Jack learns in the league; the police learned once, then held.** Copying the cheater in 4 DAgger rounds, with police PPO settings of their own (more decisions an update, λ near 1), fast4's generation-1 police main went from 33% to 64% against fast3's Jack, the first police run that learned, and won 55% against Jack's Nash mix (fast4's league measured its players against that mix) where the heuristic bot and fast3's police pick won 40%. The mains after it held that level without adding to it. Before that, no police player had beaten the heuristic bot's 58%.
-- **Why the police stall** (fast4's diagnostics; the measurements in [When a side stops learning](stalled-learning.md#what-was-measured)): their policy moves (a run changes its likeliest move on ~46% of positions) without winning more; their entropy is flat, so it isn't exploration; a police game is ~290 decisions and its outcome is barely predictable from one position (even a critic that knows where Jack is explains ~10%), so an update's outcomes are mostly luck. Steadier updates (learning rate 1e-4, 32,768 decisions an update) moved the policy a third as much and won no more. The cheater, which knows where Jack is, wins 100% against Jack's Nash mix: the gap is information.
+- **Why the police stall** (fast4's diagnostics): their policy moves (a run changes its likeliest move on ~46% of positions) without winning more; their entropy is flat, so it isn't exploration; a police game is ~290 decisions and its outcome is barely predictable from one position (even a critic that knows where Jack is explains ~10%), so an update's outcomes are mostly luck. Steadier updates (learning rate 1e-4, 32,768 decisions an update) moved the policy a third as much and won no more. The cheater, which knows where Jack is, wins 100% against Jack's Nash mix: the gap is information.
 - **What the auxiliary head found:** the police actor knows nothing about Jack's spot beyond its belief (a head on its frozen node vectors: one of 72 spots, the belief one of 76), but a network trained to predict it does far better (one of 48). Hence the police's auxiliary head ([auxiliary heads](../../../doc/auxiliary-heads.md)); in fast5's first updates it narrowed Jack to about 31 spots.
 - **The reward fix:** a night's shaping now adds up to exactly zero, so a lost game totals negative for both sides; before it, a game Jack lost paid him +0.37.
-- **Hand-made shaping is near its limit:** the best potentials, together, explain 5–9% of a night's outcome at this level of play; the nearest officer's distance to Jack's way home (a term of `pursuit`) is the strongest alone. The formation potentials predicted less ([measured](stalled-learning.md#formation-potentials-for-the-police)).
+- **Hand-made shaping is near its limit:** the best potentials, together, explain 5–9% of a night's outcome at this level of play; the nearest officer's distance to Jack's way home (a term of `pursuit`) is the strongest alone. The formation potentials predicted less.
 
 **What runs now:**
 - **`police-shapers-1` on srv** (a selection, on the code srv has; on this code the same comparison is three run jobs of Whitechapel's study): does `formation` teach the police more than no shaping and `pursuit`, from fast4's base against fast4's Jack? Its baseline, no shaping, learned from 40% to 67% over 295k decisions; `pursuit` reached 71% at 197k; `formation` runs last.
@@ -18,12 +18,11 @@ The game's half of the learning design: the problem, what each side sees and doe
 
 **Open items, in order:**
 1. **`police-shapers-1`'s verdict,** then `police-networks-1` (which network the police learn best with, at the same budget).
-2. **If the police still plateau:** the next candidates in [When a side stops learning](stalled-learning.md#next-candidates).
-3. **A pass mark against another player:** a copy's verdict compares it with its teacher, which says little when no network can play like the teacher (the cheater); comparing it with the heuristic bot as well would.
-4. **Agreement by kind of decision** (moves, searches, arrests), which needs the game to say which kind each decision is; and for moves, how far the network's crossing is from the heuristic's or the cheater's, not only whether it is the same one.
-5. **Jack's own setup choices:** where and when to kill (the murder spot and the Time of the Crime are random today). That is part of his strategy, since it starts his trail home.
-6. **Clients:** tune the desktop assistant with the user, then bring the web client up to the current rules, then online play (section 5).
-7. **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker.
+2. **A pass mark against another player:** a copy's verdict compares it with its teacher, which says little when no network can play like the teacher (the cheater); comparing it with the heuristic bot as well would.
+3. **Agreement by kind of decision** (moves, searches, arrests), which needs the game to say which kind each decision is; and for moves, how far the network's crossing is from the heuristic's or the cheater's, not only whether it is the same one.
+4. **Jack's own setup choices:** where and when to kill (the murder spot and the Time of the Crime are random today). That is part of his strategy, since it starts his trail home.
+5. **Clients:** tune the desktop assistant with the user, then bring the web client up to the current rules, then online play (section 5).
+6. **Open question:** whether the human-player tools (belief, min-cuts, shortest paths) should share the belief tracker.
 
 ---
 

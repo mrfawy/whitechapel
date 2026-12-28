@@ -9,7 +9,7 @@ The board game as a THOTH plug-in: Jack against the police, its rules, its playe
 | `packages/ui` (`whitechapel.ui`) | the pygame board: watch two players, play a side with suggestions at a physical board, replay a trace (`make play`, `make replay TRACE=<trace> GAME_NUMBER=<n>`) |
 | `packages/api` (`whitechapel.api`), `packages/web` | the game server (Flask-SocketIO) and the React client |
 
-Its docs: [training its players](doc/learning.md) (what each side sees and does, its rewards, bots and clients, and where its training stands), [when a side stops learning](doc/stalled-learning.md), the board's images and data (`doc/board/`), the framework's [learning design](../../doc/learning-design.md), [the training manual](../../doc/training-manual.md) (its leagues), [auxiliary heads](../../doc/auxiliary-heads.md).
+Its docs: [training its players](doc/learning.md) (what each side sees and does, its rewards, bots and clients, and where its training stands), the framework's [learning design](../../doc/learning-design.md), [the training manual](../../doc/training-manual.md) (its leagues), [auxiliary heads](../../doc/auxiliary-heads.md).
 
 ## The engine and the environment
 

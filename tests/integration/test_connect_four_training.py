@@ -40,9 +40,17 @@ def test_the_repos_connect_four_configs_train_one_player_for_both_seats():
 def test_the_repos_connect_four_study_constrains_every_runs_length_whatever_a_job_says():
     constraints = constraintsOf(GAME, JobKind.run)
     assert constraintsOf(GAME, JobKind.league).table == {}  # a league job runs as written
-    run = runConfig(GAME, constraints.overlaid({"game": "connect_four", "red": {"ppo": {"patience": 9}}}))
-    length = (run.schedule.budget, run.schedule.patience, run.schedule.evalEvery, run.evalGames, run.envs)
-    assert length == (500_000, 5, 10_000, 200, 4)
+    job = {"game": "connect_four", "red": {"ppo": {"patience": 9}}}
+    lengths = []
+    for level in (0, 2, 4, 9):
+        run = runConfig(GAME, constraints.overlaid(job, level))
+        lengths.append((run.schedule.budget, run.schedule.evalEvery, run.schedule.patience, run.evalGames, run.envs))
+    assert lengths == [
+        (500_000, 10_000, 3, 200, 4),
+        (1_125_000, 22_500, 3, 200, 4),  # times 1.5 a version: 50 evaluations at every level
+        (2_000_000, 40_000, 3, 200, 4),  # the caps
+        (2_000_000, 40_000, 3, 200, 4),
+    ]
 
 
 def test_the_repos_connect_four_benchmark_anchors_one_population_with_the_bots():

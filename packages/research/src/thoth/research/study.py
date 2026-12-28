@@ -1,4 +1,6 @@
 import json
+from collections.abc import Callable
+from functools import partial
 from typing import Any
 
 from sqlalchemy import create_engine
@@ -12,6 +14,7 @@ from thoth.research.job_types import JOB_TYPES, constraintsOf
 from thoth.research.models import Base, Job, JobKind
 from thoth.research.named_jobs import namedLabels
 from thoth.research.study_setup import StudySetup
+from thoth.train.benchmark.benchmark_store import BenchmarkStore
 
 DATABASE = "queue.sqlite"  # in a study's folder: its board
 BUSY_SECONDS = 60  # how long a write waits for another process's to end
@@ -27,10 +30,12 @@ class Study:
     label (new to the queue), the jobs it names (in the queue: it waits for
     them), and the commit it is added on; its folder, which its label names,
     must not be there yet (an earlier job's, left by `clear`). It starts under the constraints as they are when
-    it starts."""
+    it starts, at the study's level then (`level`: a growing constraint's
+    value grows with it)."""
 
-    def __init__(self, setup: StudySetup):
+    def __init__(self, setup: StudySetup, level: Callable[[], int]):
         self.setup = setup
+        self.level = level
         setup.folder.mkdir(parents=True, exist_ok=True)
         self.engine = create_engine(f"sqlite:///{setup.folder / DATABASE}", connect_args={"timeout": BUSY_SECONDS})
         Base.metadata.create_all(self.engine)
@@ -38,12 +43,13 @@ class Study:
 
     @classmethod
     def open(cls, game: str) -> "Study":
-        """The study of the game registered as `game`, its constraints checked."""
+        """The study of the game registered as `game`, its constraints checked;
+        its level, its benchmark's version: each promotion raises it."""
         loaded = GAMES.load(game)
         setup = StudySetup(loaded, paths.STUDIES / game)
         for kind in JobKind:
             constraintsOf(loaded, kind)  # a mistake in them: ValueError, before anything runs
-        return cls(setup)
+        return cls(setup, partial(BenchmarkStore.latestVersion, game))
 
     def add(self, table: dict[str, Any], *, description: str | None = None) -> Job:
         """The job the config's table describes, checked and added at the end of the board; the job."""
@@ -82,8 +88,9 @@ class Study:
         return self.queue.job(job.label)
 
     def constrained(self, kind: JobKind, table: dict[str, Any]) -> tuple[dict[str, Any], CheckedJob]:
-        """A job's config under the constraints of its kind as they are now, and that config checked."""
-        constrained = constraintsOf(self.setup.game, kind).overlaid(table)
+        """A job's config under the constraints of its kind as they are now, at
+        the study's level now, and that config checked."""
+        constrained = constraintsOf(self.setup.game, kind).overlaid(table, self.level())
         return constrained, JOB_TYPES[kind].checked(self.setup, constrained)
 
     def close(self) -> None:

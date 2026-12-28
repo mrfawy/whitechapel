@@ -6,7 +6,7 @@ plot per population by version; it measures nothing."""
 
 import pytest
 
-from packages.research.tests.study_parts import doneJob, runTable, toyStudy
+from packages.research.tests.study_parts import doneJob, runTable, toyStudy, writeConstraints
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.networks import NetworkSpec
 from thoth.agents.paths import portable
@@ -119,3 +119,12 @@ def test_the_report_is_written_as_a_summary_and_a_plot_per_population(study):
     written = StudyReport.of(study).write()
     assert [path.name for path in written] == ["summary.txt", "runner_progress.png", "chaser_progress.png"]
     assert all(path.stat().st_size > 0 for path in written)
+
+
+def test_the_report_shows_each_growing_budget_now_and_what_the_next_promotion_earns(tmp_path):
+    writeBenchmark()
+    with toyStudy(tmp_path, lambda: 1) as studied:
+        writeConstraints(GAME, "[runner.ppo]\nbudget = { start = 256, growth = 2.0, cap = 1_024 }\n")
+        text = StudyReport.of(studied).text()
+    assert "budgets at version 1 (the next promotion earns the next):" in text
+    assert "  run runner.ppo.budget: 512 (1,024 at version 2; cap 1,024)" in text

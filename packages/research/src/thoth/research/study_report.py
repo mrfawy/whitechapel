@@ -5,9 +5,10 @@ from pathlib import Path, PurePath
 from thoth.agents.paths import portable
 from thoth.core.seats import populationOf, populations
 from thoth.core.side import Side
-from thoth.research.job_types import JOB_TYPES
+from thoth.research.growth import Growth
+from thoth.research.job_types import JOB_TYPES, constraintsOf
 from thoth.research.measured_agent import MeasuredAgent
-from thoth.research.models import Job, JobState
+from thoth.research.models import Job, JobKind, JobState
 from thoth.research.study import Study
 from thoth.research.study_plots import Point, progressFigure
 from thoth.telemetry.text_table import aligned
@@ -60,7 +61,7 @@ class StudyReport:
 
     def text(self) -> str:
         """The report in words."""
-        sections = [self.heading(), self.table(), self.best(), self.others(), self.promoted()]
+        sections = [self.heading(), self.budgets(), self.table(), self.best(), self.others(), self.promoted()]
         return "\n\n".join(section for section in sections if section) + "\n"
 
     def heading(self) -> str:
@@ -79,6 +80,19 @@ class StudyReport:
             weights = ", ".join(f"{agent} {weight:.2f}" for agent, weight in self.mix.weights(side).items() if weight)
             lines.append(f"  {side.value}: {weights}")
         return "\n".join(lines)
+
+    def budgets(self) -> str:
+        """Each growing constraint at the study's level, and at the next: what the next promotion earns."""
+        level = self.study.level()
+        lines = []
+        for kind in JobKind:
+            lines += [
+                _budgetLine(kind, key, growth, level)
+                for key, growth in constraintsOf(self.study.setup.game, kind).growths()
+            ]
+        if not lines:
+            return ""
+        return "\n".join([f"budgets at version {level} (the next promotion earns the next):", *lines])
 
     def table(self) -> str:
         """Every done job's agents, in the order the jobs ended, with their rating, score and hypothesis."""
@@ -187,6 +201,12 @@ def measured(ruler: BenchmarkRuler, ratings: Ratings, job: Job, side: Side, agen
 def _spread(version: int, ratings: list[Estimate]) -> list[Point]:
     """The ratings measured against a version, spread evenly between it and the next."""
     return [(version + (place + 1) / (len(ratings) + 1), rating) for place, rating in enumerate(ratings)]
+
+
+def _budgetLine(kind: JobKind, key: str, growth: Growth, level: int) -> str:
+    now, after = growth.at(level), growth.at(level + 1)
+    later = f"{after:,} at version {level + 1}" if after > now else "at its cap"
+    return f"  {kind.value} {key}: {now:,} ({later}; cap {growth.cap:,})"
 
 
 def _jobLine(state: JobState, job: Job) -> str:

@@ -1,6 +1,7 @@
 """The research tests' parts: toy studies (the toy chase's, two-sided, and
 tic-tac-toe's, symmetric), their constraints and their run configs."""
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -24,16 +25,16 @@ def writeConstraints(game: Game, train: str = "", league: str = "") -> None:
     (folder / LeagueJobType.constraintsFile).write_text(league)
 
 
-def toyStudy(folder: Path) -> Study:
-    """The toy chase's study, in `folder`, constraining nothing."""
+def toyStudy(folder: Path, level: Callable[[], int] = lambda: 0) -> Study:
+    """The toy chase's study, in `folder`, constraining nothing, at `level` (left out: 0)."""
     writeConstraints(GAME)
-    return Study(StudySetup(GAME, folder / "toy"))
+    return Study(StudySetup(GAME, folder / "toy"), level)
 
 
 def tictactoeStudy(folder: Path) -> Study:
     """Tic-tac-toe's study, one population, in `folder`, constraining nothing."""
     writeConstraints(TICTACTOE)
-    return Study(StudySetup(TICTACTOE, folder / "tictactoe"))
+    return Study(StudySetup(TICTACTOE, folder / "tictactoe"), lambda: 0)
 
 
 def runTable(

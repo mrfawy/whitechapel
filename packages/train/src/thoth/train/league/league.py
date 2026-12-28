@@ -17,9 +17,18 @@ from thoth.train.league.league_curves import LeagueCurves
 from thoth.train.league.league_run_job import LeagueRunJob
 from thoth.train.league.league_workers import LeagueWorkers
 from thoth.train.league.learner_slot import LearnerSlot
+from thoth.train.league.match_totals import EVEN, MatchTotals
 from thoth.train.league.matchmaker import Matchmaker
 from thoth.train.league.meta_game import MetaGame
-from thoth.train.league.mixes import curriculumWeights, exploiterMix, inMix, mainMix, verificationWeights
+from thoth.train.league.mixes import (
+    cappedWeights,
+    curriculumWeights,
+    exploiterMix,
+    hardWeights,
+    inMix,
+    mainMix,
+    verificationWeights,
+)
 from thoth.train.league.models import BestResponse, Generation, Milestone, Player, PlayerKind, Role
 from thoth.train.league.opponent_mix import OpponentMix
 from thoth.train.league.population import Population
@@ -38,7 +47,9 @@ class League:
     """The self-play league: a population, the meta-game
     over it (PSRO, Lanctot et al. 2017), and per side AlphaStar's three
     learners (Vinyals et al. 2019): a main, a main exploiter and a league
-    exploiter, with the Nash mix in place of AlphaStar's PFSP.
+    exploiter, trained against opponents by AlphaStar's rules (prioritized
+    fictitious self-play, PFSP: each opponent weighted by how hard it is for
+    the learner, from its win rate against it).
 
     The population: the scripted bots of both sides, any imported networks, and
     every snapshot that joined. The table of match results between the two
@@ -50,7 +61,8 @@ class League:
     Each generation:
       1. the start mix: the Nash mix the generation starts from, recorded
       2. mains: per side, the main continues from its latest snapshot (it never
-         resets) against the other side's current main, its start mix and the
+         resets) against the other side's current main, the other side's
+         players by PFSP, (1 - x)² by its win rate x against each, and the
          past mains and main exploiters it does worse against than against
          the mix; both snapshots join, then play every opponent
       3. main exploiters: per side, a probe against the other side's new main,
@@ -58,8 +70,9 @@ class League:
          struggles), and a check match: the snapshot joins once it has
          exploited the main or after `exploiterTimeout` runs, and then the
          learner resets; otherwise it continues next generation
-      4. league exploiters: per side, a run against the other side's start mix;
-         the snapshot joins, and the learner resets with `leagueResetChance`
+      4. league exploiters: per side, a run against the other side's players
+         by PFSP, min(0.5, 1 - x) by its win rate x against each; the snapshot
+         joins, and the learner resets with `leagueResetChance`
       5. every pair that hasn't met plays a match; prune each side towards
          `maxNetworks` networks (only those outside the Nash mix for
          `pruneAfter` generations, lowest rated first; never the pools,
@@ -157,8 +170,7 @@ class League:
         """Both mains, then both join. The snapshots join only once both mains are
         trained, so while a main is left to train the table is the one the
         generation started with (even after a crash)."""
-        startMix = self.population.startMix(generation.id)
-        self._trainAll([self._mainJob(slot, startMix) for slot in self._untrained(generation, [Role.main])])
+        self._trainAll([self._mainJob(slot) for slot in self._untrained(generation, [Role.main])])
         for side in self.populations:
             self.population.join(LearnerSlot(generation.id, side, Role.main))
 
@@ -196,10 +208,11 @@ class League:
 
     # ---------- the main ----------
 
-    def _mainJob(self, slot: LearnerSlot, nash: dict[int, float]) -> LeagueRunJob:
+    def _mainJob(self, slot: LearnerSlot) -> LeagueRunJob:
         """The side's main: from its latest snapshot (the base network at first),
-        against the other side's current main, its Nash mix, and the past mains
-        and main exploiters it does worse against than against the mix."""
+        against the other side's current main, the other side's players by how
+        hard each is for it, and the past mains and main exploiters it does
+        worse against than against the mix."""
         side = slot.side
         parent = self.registry.population.latestChampion(side, Role.main)
         init = self._pathOf(parent) if parent is not None else self.population.base(side)
@@ -208,7 +221,7 @@ class League:
         verification = self._verification(parent, opponents, otherMain) if parent is not None else {}
         weights = mainMix(
             otherMain.id if otherMain is not None else None,
-            {o.id: nash.get(o.id, 0.0) for o in opponents},
+            hardWeights(self._rates(parent, slot)),
             verification,
             self.config,
         )
@@ -306,13 +319,24 @@ class League:
         return 1.0 - MetaGame.of(rows, columns, self.registry.matches.all()).payoff(target, mix)
 
     def _leagueExploiterJob(self, slot: LearnerSlot) -> LeagueRunJob:
-        """The side's league exploiter: trains against the other side's Nash mix."""
+        """The side's league exploiter: trains against the other side's players,
+        every one it doesn't mostly beat alike."""
         side = slot.side
         parent, init = self._exploiterStart(side, Role.leagueExploiter)
-        nash = self.population.startMix(slot.generation)
         opponents = self.registry.population.players(self._rival(side))
-        mix = OpponentMix(opponents, {o.id: nash.get(o.id, 0.0) for o in opponents})
-        return self._job(self._start(slot, parent, init, mix), mix, "nash-mix")
+        mix = OpponentMix(opponents, cappedWeights(self._rates(parent, slot)))
+        return self._job(self._start(slot, parent, init, mix), mix, "league-mix")
+
+    def _rates(self, learner: Player | None, slot: LearnerSlot) -> dict[int, float]:
+        """The learner's win rate against each of the other side's players the
+        generation started with, its PFSP's candidates (an even game for a pair
+        that hasn't met, or no learner yet, as AlphaStar's): the players that
+        join during the generation wait for the next, so a learner's opponents
+        don't depend on which runs ended first (even after a crash)."""
+        start = self.population.startMix(slot.generation)
+        totals = MatchTotals(self.registry.matches.all())
+        rival = self.registry.population.players(self._rival(slot.side))
+        return {o.id: _rateOrEven(totals, learner, o) for o in rival if o.id in start}
 
     def _judgeLeagueExploiter(self, slot: LearnerSlot):
         """Once trained, the league exploiter's snapshot joins, and the learner
@@ -441,3 +465,9 @@ class League:
         if run.championId is None:
             raise ValueError(f"run {run.run} hasn't joined the population")
         return run.championId
+
+
+def _rateOrEven(totals: MatchTotals, learner: Player | None, opponent: Player) -> float:
+    """The learner's win rate against the opponent: an even game when they haven't met or there's no learner yet."""
+    rate = totals.rate(learner.id, opponent.id) if learner is not None else None
+    return EVEN if rate is None else rate

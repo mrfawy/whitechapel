@@ -50,7 +50,7 @@ training-opponents = [
 ]
 ```
 
-The league fills exactly this for each of its runs, from its rules: each member of the role's mix (the opponents' Nash mix, a main's self-play and verification shares, an exploiter's target and curriculum) with its weight; the run's record keeps them.
+The league fills exactly this for each of its runs, from its rules: each member of the role's mix (the opponents by PFSP, a main's self-play and verification shares, a main exploiter's target and curriculum) with its weight; the run's record keeps them.
 
 ### How a run trains and ends
 

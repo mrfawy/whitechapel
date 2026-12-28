@@ -59,9 +59,9 @@ class LeagueCurves:
         w.flush()
 
     def _gains(self, registry: Registry, g: int, table: MetaGame) -> tuple[dict[Side, float], dict[Side, float | None]]:
-        """Each new main's gain on the mix it trained against (half its games; none
-        without a start mix), and PSRO's exploitability: each league exploiter's,
-        a pure best response's, gain on that mix."""
+        """Each new main's gain on the generation's start mix (none without one),
+        and PSRO's exploitability: each league exploiter's, an approximate best
+        response's, gain on that mix."""
         startMix = registry.generations.startMix(g)
         sides = self.sides
         gains = (

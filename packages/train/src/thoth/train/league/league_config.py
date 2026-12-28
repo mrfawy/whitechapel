@@ -53,8 +53,9 @@ class LeagueConfig:
     selfPlayShare: float = option(
         default=0.35, helpText="share of a main's games against the other side's current main"
     )
-    nashShare: float = option(
-        default=0.5, helpText="... against the other side's Nash mix at the start of the generation"
+    pfspShare: float = option(
+        default=0.5,
+        helpText="... against the other side's players by how hard each is for it, (1 - x)² by its win rate x (PFSP)",
     )
     verificationShare: float = option(
         default=0.15,

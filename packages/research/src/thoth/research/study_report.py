@@ -8,6 +8,7 @@ import tomli_w
 from thoth.agents.paths import portable
 from thoth.core.seats import populationOf, populations
 from thoth.core.side import Side
+from thoth.research.best_member import BestMember
 from thoth.research.chart_point import ChartPoint
 from thoth.research.experiment_space import ExperimentSpace
 from thoth.research.growth import Growth
@@ -43,12 +44,13 @@ class StudyReport:
     ended, numbered so (from 1), each with its rating (from all its games in the benchmark's table:
     how strong it is, comparable across the whole study) and its score
     against the latest version's mix if it was measured against it (whether
-    it beats everything kept so far), each population's best by each, the
-    jobs that failed, run or wait, and the benchmark's versions; what each
-    job does and changed from the job it started from, and the path to each
-    population's highest rating from the baseline (experiment_space.py); and a plot
-    per population of the ratings and the latest mix by job number. It reads; it measures nothing:
-    an agent never benchmarked shows as not measured."""
+    it beats everything kept so far), the best against the mix, the jobs that
+    failed, run or wait, and the benchmark's versions; what each job does and
+    changed from the job it started from, and each population's best agent,
+    the benchmark's best member (the hardest to beat), with the path to it from
+    the baseline (experiment_space.py); and a plot per population of the
+    ratings, the best member starred, and the latest mix by job number. It
+    reads; it measures nothing: an agent never benchmarked shows as not measured."""
 
     study: Study
     mix: ActiveMix
@@ -144,10 +146,19 @@ class StudyReport:
         """Each population's best agent: what its network is and how it was trained."""
         lines = []
         for side in populations(self.study.setup.game):
-            lines += self.space.bestLines(side)
+            member = self.bestMember(side)
+            lines += self.space.bestLines(side, member) if member is not None else []
         if not lines:
             return ""
         return "\n".join([*lines, f"each job's config as it ran: {portable(self.folder / CONFIGS)}/<job>.toml"])
+
+    def bestMember(self, population: Side) -> BestMember | None:
+        """The population's best member in the benchmark's latest version (None: its mix not solved yet)."""
+        if not self.mix.solved:
+            return None
+        best = self.mix.best(population)
+        hardest = self.mix.hardest(best)
+        return BestMember(best.agent, self.mix.worstMatch(best), hardest.agent if hardest is not None else None)
 
     def best(self) -> str:
         """Each population's best agent against the mix now, among those measured against it."""
@@ -182,15 +193,25 @@ class StudyReport:
         agents = [agent for agent in self.agents if agent.side == population]
         jobOf = {specName(agent.agent): numbers[agent.job.label] for agent in agents}
         rated = [(agent, point) for agent in agents if (point := _pointOf(agent, numbers)) is not None]
+        members = tuple(self.memberPoints(population, jobOf))
         return StudyChart(
             jobs=len(numbers),
-            members=tuple(self.memberPoints(population, jobOf)),
+            members=members,
             tried=tuple(point for agent, point in rated if not agent.member),
             promotions=tuple((version.number, self.promotionAt(version, numbers)) for version in self.versions[1:]),
-            highest=max((point for _, point in rated), key=_pointValue, default=None),
+            best=self.bestPoint(population, members, {specName(agent.agent): point for agent, point in rated}),
             mixVersion=self.mix.version,
             mix=self.shares(population, jobOf),
         )
+
+    def bestPoint(
+        self, population: Side, members: tuple[ChartPoint, ...], made: dict[str, ChartPoint]
+    ) -> ChartPoint | None:
+        """The best member on the plot, named by its job if the study made it (None: no mix solved yet)."""
+        member = self.bestMember(population)
+        if member is None:
+            return None
+        return made.get(member.agent) or next((point for point in members if point.name == member.agent), None)
 
     def memberPoints(self, population: Side, jobOf: dict[str, int]) -> list[ChartPoint]:
         """The population's members, rated, each at its job's number (0: not one of the study's jobs')."""
@@ -272,10 +293,6 @@ def _pointOf(agent: MeasuredAgent, numbers: dict[str, int]) -> ChartPoint | None
     if agent.rating is None:
         return None
     return ChartPoint(numbers[agent.job.label], agent.rating, agent.job.label)
-
-
-def _pointValue(point: ChartPoint) -> float:
-    return point.rating.value
 
 
 def _jobLine(state: JobState, job: Job) -> str:

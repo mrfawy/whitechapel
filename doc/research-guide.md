@@ -48,7 +48,7 @@ A constraint **always wins**: the runner lays it over a job's config as the job 
 | see every agent's strength | `benchmark --game <game> ratings`: every agent the benchmark has played, rated on one scale across all versions |
 | see why | a run's evaluations and TensorBoard curves, its traces, and the probes over them (`probe <name> training/research/<game>/runs/<label>`) |
 | remember | its scratchboard, `research/<game>/notes.md`: its own, below |
-| show its progress | `study-report --game <game>`: every done job's agents with their ratings and their scores against the mix, the best so far, the promotions, the best agent, its network and how it was trained a step a job from the baseline, each job's config as it ran ([the benchmark](benchmark.md)), and a plot of the ratings by job, with the latest version's mix below, in `training/research/<game>/report/`; for the person who follows the study |
+| show its progress | `study-report --game <game>`: every done job's agents with their ratings and their scores against the mix, the best so far, the promotions, the best agent (the benchmark's best member, the hardest to beat), its network and how it was trained a step a job from the baseline, each job's config as it ran ([the benchmark](benchmark.md)), and a plot of the ratings by job, with the latest version's mix below, in `training/research/<game>/report/`; for the person who follows the study |
 
 ## How it runs
 

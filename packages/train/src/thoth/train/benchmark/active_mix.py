@@ -79,7 +79,13 @@ class ActiveMix:
     def worstMatch(self, member: Contestant) -> float:
         """The member's lowest rate against the rival population's other members
         (even, when it has none)."""
-        return min(self._rates(member), default=EVEN)
+        hardest = self.hardest(member)
+        return self.rate(member, hardest) if hardest is not None else EVEN
+
+    def hardest(self, member: Contestant) -> Contestant | None:
+        """The rival member it does worst against (of equals, the earlier to
+        join; None: it has no rival member)."""
+        return min(self._rivals(member), key=lambda rival: self.rate(member, rival), default=None)
 
     def meanRate(self, member: Contestant) -> float:
         """The member's mean rate against the rival population's other members
@@ -123,8 +129,12 @@ class ActiveMix:
 
     def _rates(self, member: Contestant) -> list[float]:
         """The member's rate against each of the rival population's other members."""
+        return [self.rate(member, rival) for rival in self._rivals(member)]
+
+    def _rivals(self, member: Contestant) -> list[Contestant]:
+        """The rival population's members but itself."""
         rivals = self.contestants(self.rivalPopulation(self.game.side(member.side)))
-        return [self.rate(member, rival) for rival in rivals if rival != member]
+        return [rival for rival in rivals if rival != member]
 
     def _hardnessMix(self, population: Side) -> dict[str, float]:
         """The population's members weighted by their rates against the rival population's best."""

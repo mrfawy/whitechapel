@@ -1,9 +1,8 @@
 """A game's benchmark (`uv run benchmark --game <game> ...`, `make benchmark
 ARGS="--game <game> ..."`), against its latest version's mix: each
 population's members, its anchors (research/<game>/benchmark.toml, version
-0) and the agents each promotion added (a version each), weighted by how hard
-each is for the rival population's best member, from the table of their
-games; all of it in its database
+0) and the agents each promotion added (a version each), a softmax of their
+ratings from the table of their games; all of it in its database
 (training/benchmarks/<game>/benchmark.sqlite):
 
     benchmark --game <game> <agent> [<agent> ...] [--side <side>]

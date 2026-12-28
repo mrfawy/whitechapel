@@ -1,14 +1,19 @@
 """A benchmark version's mix (train/benchmark/active_mix.py): each population's
-best member, the one of the highest worst match; each member weighted by its
-win rate against the rival population's best; and the bar, the best's own
-score against the mix it measures an agent against."""
+best member, the one of the highest worst match; each member weighted by a
+softmax of its rating, at the benchmark's temperature; and the bar, the best's
+own score against the mix it measures an agent against."""
+
+import dataclasses
+import math
 
 import pytest
 
+from thoth.core.testing.present import present
 from thoth.train.benchmark.active_mix import ActiveMix
 from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.benchmark.benchmark_store import BenchmarkStore
 from thoth.train.benchmark.contestant import Contestant
+from thoth.train.benchmark.ratings import Ratings
 from thoth.train.win_record import WinRecord
 from toychase.tictactoe_side import TicTacToeSide
 from toychase.toy import GAME, TICTACTOE
@@ -48,7 +53,7 @@ def twoSided(benchmarksInTmp):
 
 def solved(game, store: BenchmarkStore) -> ActiveMix:
     """The store's latest version with its mix solved from its table."""
-    store.solve(store.latest().number, ActiveMix.of(game, store).hardnessMixes())
+    store.solve(store.latest().number, ActiveMix.of(game, store).ratedMixes())
     return ActiveMix.of(game, store)
 
 
@@ -62,21 +67,34 @@ def test_of_two_members_alike_in_their_worst_match_the_best_is_the_one_of_more_w
     assert ActiveMix.of(GAME, twoSided).best(ToySide.runner) == Contestant("runner", "r2")
 
 
-def test_each_member_weighs_its_win_rate_against_the_best_and_one_it_never_beats_nothing(symmetric):
-    assert ActiveMix.of(TICTACTOE, symmetric).hardnessMixes() == {"cross": {"a": 0.4, "b": 0.1, "c": 0.0, "d": 0.5}}
+def test_the_mix_is_a_softmax_of_the_members_ratings(symmetric):
+    weights = ActiveMix.of(TICTACTOE, symmetric).ratedMixes()["cross"]
+    ratings = {agent: present(Ratings.of(TICTACTOE, symmetric).rating(cross(agent))).value for agent in weights}
+    assert sum(weights.values()) == pytest.approx(1.0, abs=1e-3)
+    for agent in ("a", "b", "c"):  # each member's share to d's: e to the power of their ratings' gap over 400
+        assert weights[agent] / weights["d"] == pytest.approx(math.exp((ratings[agent] - ratings["d"]) / 400), rel=1e-2)
+
+
+def test_a_higher_temperature_spreads_the_mix_towards_every_member_alike(symmetric):
+    sharp = ActiveMix.of(TICTACTOE, symmetric)
+    spread = dataclasses.replace(sharp, benchmark=dataclasses.replace(SYMMETRIC, temperature=4000.0))
+    top = max(sharp.ratedMixes()["cross"].items(), key=lambda item: item[1])[0]
+    assert spread.ratedMixes()["cross"][top] < sharp.ratedMixes()["cross"][top]
+    assert max(spread.ratedMixes()["cross"].values()) - min(spread.ratedMixes()["cross"].values()) < 0.1
 
 
 def test_the_bar_is_the_best_members_own_score_against_the_mix(symmetric):
-    bar = 0.4 * 0.6 + 0.1 * 0.9 + 0.0 * 1.0 + 0.5 * 0.5  # d's rates against a, b, c and itself, by their weights
     mix = solved(TICTACTOE, symmetric)
-    assert mix.bar(TicTacToeSide.cross) == pytest.approx(bar) and mix.bar(TicTacToeSide.nought) == pytest.approx(bar)
+    rates = {"a": 0.6, "b": 0.9, "c": 1.0, "d": 0.5}  # d's, the best's, against each member and itself
+    bar = sum(weight * rates[agent] for agent, weight in mix.weights(TicTacToeSide.cross).items())
+    assert mix.bar(TicTacToeSide.cross) == pytest.approx(bar, abs=1e-3)
+    assert mix.bar(TicTacToeSide.nought) == pytest.approx(bar, abs=1e-3)
 
 
-def test_a_population_that_never_beats_the_rivals_best_is_measured_as_its_own_best_alone(twoSided):
+def test_a_two_sided_games_mixes_weigh_each_side_by_its_ratings_on_one_scale(twoSided):
     mix = solved(GAME, twoSided)
-    assert mix.weights(ToySide.runner) == {"r1": 0.0, "r2": 1.0}
-    assert mix.weights(ToySide.chaser) == {"c1": 1.0, "c2": 0.0}  # their rates against r2: always, never
-    assert mix.bar(ToySide.chaser) == pytest.approx(1.0) and mix.bar(ToySide.runner) == pytest.approx(0.0)
+    assert mix.weights(ToySide.chaser)["c1"] > mix.weights(ToySide.chaser)["c2"]  # c1 catches every runner
+    assert mix.weights(ToySide.runner)["r2"] > mix.weights(ToySide.runner)["r1"]  # r2 escapes c2 more
 
 
 def test_a_mix_kept_from_before_reads_its_bar_from_its_own_weights(symmetric):

@@ -30,7 +30,7 @@ BEST = {  # the one star: the benchmark's best member, the agent to deploy, over
 PROMOTION = {"linestyle": "--", "color": "0.6", "linewidth": 1}
 HEIGHTS = (3, 1)  # the ratings' panel's height to the mix's
 MAX_TICKS = 20  # job numbers on the axis at most: a long study's are thinned
-FULL_SHARE = 115  # the mix panel's top, in percent: room for a full bar's label
+HEADROOM = 1.1  # the mix panel's top, over its tallest bar
 MARGIN = 1  # room on the axis past the last job, for a promotion after it
 
 
@@ -51,8 +51,8 @@ def progressFigure(side: Side, chart: StudyChart) -> Figure:
 
 
 def _ratingsPanel(ax: Axes, side: Side, chart: StudyChart) -> None:
-    """The agents by rating, the anchors named, the best member starred and named, each promotion's version
-    on its line."""
+    """The agents by rating, the anchors named, the best member starred and named, the latest version on
+    its promotion's line (every version's would crowd as promotions come closer)."""
     _plotRatings(ax, chart.tried, TRIED)
     _plotRatings(ax, chart.members, MEMBER)
     for point in (member for member in chart.members if member.at == 0):
@@ -69,7 +69,8 @@ def _ratingsPanel(ax: Axes, side: Side, chart: StudyChart) -> None:
             fontsize="small",
             arrowprops={"arrowstyle": "-", "color": "0.4"},
         )
-    for version, at in chart.promotions:
+    if chart.promotions:
+        version, at = chart.promotions[-1]
         ax.text(at, 1.01, f"v{version}", transform=ax.get_xaxis_transform(), ha="center", fontsize="small")
     ax.set_title(f"{side.value}: the study's agents by rating; dashed: a promotion raised the bar", pad=18)
     ax.set_ylabel("rating (Elo)")
@@ -88,7 +89,8 @@ def _plotRatings(ax: Axes, points: tuple[ChartPoint, ...], style: dict) -> None:
 
 
 def _mixPanel(ax: Axes, chart: StudyChart) -> None:
-    """The latest version's mix, each job's share as a bar with its percent, the best member's in the star's colour."""
+    """The latest version's mix, each job's share as a bar on an axis up to the tallest, the best member's in the
+    star's colour."""
     if not chart.mix:
         ax.set_title(f"v{chart.mixVersion}'s mix: not solved yet", fontsize="medium")
         return
@@ -96,14 +98,10 @@ def _mixPanel(ax: Axes, chart: StudyChart) -> None:
     bestAt = chart.best.at if chart.best is not None else None
     colours = [BEST_COLOUR if at == bestAt else MEMBER["color"] for at, _ in chart.mix]
     ax.bar([at for at, _ in chart.mix], shares, width=0.6, color=colours, edgecolor="0.3", linewidth=0.5)
-    for (at, _), share in zip(chart.mix, shares, strict=True):
-        ax.annotate(
-            f"{share:.0f}%", (at, share), xytext=(0, 2), textcoords="offset points", ha="center", fontsize="small"
-        )
-    ax.set_ylim(0, FULL_SHARE)
+    ax.set_ylim(0, HEADROOM * max(shares))
     ax.set_ylabel("share (%)")
     ax.set_title(
-        f"the bar: v{chart.mixVersion}'s mix, each member weighted by how hard it is for the best (gold)",
+        f"the bar: v{chart.mixVersion}'s mix, each member weighted by its rating; gold: the best member",
         fontsize="medium",
     )
     ax.grid(alpha=0.3, axis="y")

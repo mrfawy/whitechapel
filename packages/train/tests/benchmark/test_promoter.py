@@ -72,7 +72,7 @@ def test_the_command_measures_an_agent_against_the_mix(capsys):
     writeToyConfig()
     command.main(["--game", "toy", "random", "--side", "runner", "--workers", "1"])
     out = capsys.readouterr().out
-    assert out.startswith("random as runner: mix ") and ", bar 50.0%: " in out and "; version 0)" in out
+    assert out.startswith("random as runner: mix ") and ", bar " in out and "; version 0)" in out
     with pytest.raises(SystemExit, match="random is a bot of runner and chaser: say which with --side"):
         command.main(["--game", "toy", "random"])
 

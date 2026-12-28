@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from thoth.core.game import Game
 from thoth.core.seats import populations
+from thoth.train.benchmark.benchmark import Benchmark
 from thoth.train.benchmark.benchmark_store import BenchmarkStore
 from thoth.train.benchmark.contestant import Contestant
 from thoth.train.benchmark.rating_fit import RatingFit
@@ -27,8 +28,13 @@ class Ratings:
     def of(cls, game: Game, store: BenchmarkStore) -> "Ratings":
         """The ratings of the benchmark's table as its store holds it now, its
         first anchor (of its first population, in a two-sided game) pinned."""
+        return cls.ofTable(game, store.benchmark, store.table())
+
+    @classmethod
+    def ofTable(cls, game: Game, benchmark: Benchmark, table: ResultTable) -> "Ratings":
+        """The ratings of a benchmark's table, its first anchor (of its first population) pinned."""
         first = populations(game)[0]
-        return cls.fitted(store.table(), Contestant(first.value, store.benchmark.anchorsOf(first)[0]))
+        return cls.fitted(table, Contestant(first.value, benchmark.anchorsOf(first)[0]))
 
     @classmethod
     def fitted(cls, table: ResultTable, pinned: Contestant) -> "Ratings":

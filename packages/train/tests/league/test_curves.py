@@ -5,6 +5,7 @@ import pytest
 from packages.train.tests.league.fakes import FakeTrainer
 from packages.train.tests.league.helpers import (
     POOLS,
+    WHOLE_GAMES,
     exploitersBeatTheMains,
     networkVsBots,
     newLeague,
@@ -55,7 +56,7 @@ def _expectedTags() -> set[str]:
         expected |= {f"strength/{side.value}_main"}
         expected |= {
             f"exploit/{side.value}_{name}"
-            for name in ("main_exploiter_check", "best_vs_main", "main_exploiter_probe")
+            for name in ("main_exploiter_check", "side_vs_main", "main_exploiter_probe")
             + ("main_exploiter_exploited", "main_exploiter_runs")
         }
     return expected
@@ -88,7 +89,7 @@ def _assertExploiterCurves(curves: Curves, r: Registry, side: ToySide) -> None:
     verdict = present(r.generations.verdict(present(r.generations.response(2, side, Role.exploiter)).id))
     assert curves.last(f"exploit/{side.value}_main_exploiter_probe") == pytest.approx(0.5)
     assert curves.last(f"exploit/{side.value}_main_exploiter_check") == pytest.approx(0.9)
-    assert curves.last(f"exploit/{side.value}_best_vs_main") == pytest.approx(present(verdict.bestRate))
+    assert curves.last(f"exploit/{side.value}_side_vs_main") == pytest.approx(present(verdict.sideRate))
     assert curves.last(f"exploit/{side.value}_main_exploiter_exploited") == 1.0
     assert curves.last(f"exploit/{side.value}_main_exploiter_runs") == 1.0  # it exploited the main and reset
 
@@ -96,11 +97,15 @@ def _assertExploiterCurves(curves: Curves, r: Registry, side: ToySide) -> None:
 def _assertYardsticks(curves: Curves) -> None:
     """Against the fixed pool (the other side's bots): the runner 80%, 30% and
     30%; the chaser holds every runner bot to 20%."""
-    assert curves.last("yardstick/runner_vs_random") == pytest.approx(0.8)
-    assert curves.last("yardstick/runner_vs_greedy") == curves.last("yardstick/runner_vs_tracker") == pytest.approx(0.3)
-    assert all(curves.last(f"yardstick/chaser_vs_{name}") == pytest.approx(0.8) for name in POOLS[ToySide.runner])
-    assert curves.last("strength/runner_main") == pytest.approx(1.4 / 3)
-    assert curves.last("strength/chaser_main") == pytest.approx(0.8)
+    assert curves.last("yardstick/runner_vs_random") == pytest.approx(0.8, abs=WHOLE_GAMES)
+    assert curves.last("yardstick/runner_vs_greedy") == pytest.approx(0.3, abs=WHOLE_GAMES)
+    assert curves.last("yardstick/runner_vs_tracker") == pytest.approx(0.3, abs=WHOLE_GAMES)
+    assert all(
+        curves.last(f"yardstick/chaser_vs_{name}") == pytest.approx(0.8, abs=WHOLE_GAMES)
+        for name in POOLS[ToySide.runner]
+    )
+    assert curves.last("strength/runner_main") == pytest.approx(1.4 / 3, abs=WHOLE_GAMES)
+    assert curves.last("strength/chaser_main") == pytest.approx(0.8, abs=WHOLE_GAMES)
 
 
 def test_tensorboard_without_exploiters_records_no_exploiter_curves(tmp_path):

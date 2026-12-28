@@ -6,9 +6,9 @@ For whoever decides what to try next: rewards and shaping, network shapes, PPO's
 
 | Measurement | Command | What it answers | Made from |
 |---|---|---|---|
-| **Standings** | `make remote-status GAME=whitechapel` | Who is strongest against the other side's best mix (rating), who that mix uses (weight), whose worst case is best (the deployment pick) | the league's matches |
-| **Summary and verdict** | `make remote-report GAME=whitechapel`, then `training/leagues/<name>/report/summary.txt` | Are the mains improving against a fixed pool? Are the newest players better than the older ones? "Still learning" or "stalling" | the league's matches |
-| **Progress plots** | the same, `report/*.png` | The same over generations: strength against the fixed pool, the main between its pool and its benchmark, who holds the mixes, who beats whom | the league's matches |
+| **Standings** | `make remote-status GAME=whitechapel` | Who rates highest against the other side's population (rating), whose worst case is best (the deployment pick) | the league's table: its runs' last evaluations and its own matches |
+| **Summary and verdict** | `make remote-report GAME=whitechapel`, then `training/leagues/<name>/report/summary.txt` | Are the mains improving against a fixed pool? Are the newest players better than the older ones? "Still learning" or "stalling" | the league's table |
+| **Progress plots** | the same, `report/*.png` | The same over generations: strength against the fixed pool, the mains' ratings between their pool and their benchmark, who beats whom | the league's table |
 | **Training curves** | TensorBoard (`make tunnel`; [Reading a run in TensorBoard](tensorboard.md)) | Inside one run, update by update: returns, entropy, the critic's loss, the run's own evaluations | the run's log |
 | **Run diagnostics** | `make remote-pull`, then `make league-diagnostics GAME=whitechapel ARGS="--name <league>"` | For every finished run: did it win more, did it move its policy, how does its last network play, does its critic know anything | each run's record of its evaluations, its TensorBoard log, and probes on its last evaluation's traced games |
 | **Probes** | `make probe PROBE=<name> TRACE=<trace or folder>` ([telemetry](telemetry.md#probes)) | Any question over traced games, by hand: a run's evaluations as a curve, a fresh critic next to the run's (`critic --fresh`), how often a network plays a bot's move (`agreement`) | the traces, replayed |
@@ -99,7 +99,7 @@ Read the patterns over several runs and both sides; one run proves little. The c
 | **entropy falling towards 0** | the policy settles into one habit | a larger entropy weight; diverse opponents (the league's pools) |
 | **critic explains ~0** | the critic can't take the luck out of the judgement | first, is a position predictable at all? Train a fresh critic on the run's traced games (`make probe PROBE=critic TRACE=<trace> ARGS=--fresh`: half the games to learn from, the other half to judge both on): if it explains much more, the critic's training is the problem (λ, critic passes); if not, the game's outcome is hard to read from a position: more games per update, outcome-related rewards on the way, an auxiliary prediction of the hidden state |
 | **event rewards large next to the outcome** | the events, not the game's result, drive learning | lower their weights (the reward settings already refuse any that could outweigh a lost game) |
-| **per-game habits drift, evaluations flat** | the policy explores strategies none of which wins more against these opponents | often fine; check the habit against the other side's mixes in the standings |
+| **per-game habits drift, evaluations flat** | the policy explores strategies none of which wins more against these opponents | often fine; check the habit against the other side's strongest players in the standings |
 | **exploiters gain, mains don't** | learning works from a weaker start; the mains are at a ceiling for their inputs and signal | the information the network gets (observations, auxiliary predictions), the network's shape |
 | **a side's mains rate level for generations, the other side improves** | possibly the other side's gains (ratings are relative) | read both sides' standings and `payoff.png` before concluding |
 

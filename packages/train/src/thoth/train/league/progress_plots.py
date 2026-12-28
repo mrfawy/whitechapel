@@ -9,6 +9,8 @@ display and leave no global state behind.
 
 from pathlib import Path
 
+import numpy as np
+from matplotlib import colormaps
 from matplotlib.axes import Axes
 from matplotlib.colors import TwoSlopeNorm
 from matplotlib.figure import Figure
@@ -17,14 +19,15 @@ from thoth.core.game import Game
 from thoth.core.seats import populations, rivalOf
 from thoth.core.side import Side
 from thoth.train.league.deployment import deploymentScores
-from thoth.train.league.meta_game import MetaGame
 from thoth.train.league.models import PlayerKind, Role
+from thoth.train.league.payoff_table import PayoffTable
 from thoth.train.league.progress import benchmarkRating, poolBest, ratingPoints, strengthPoints, summary
 from thoth.train.league.rating_point import RatingPoint
 from thoth.train.league.registry import Registry
 from thoth.train.league.standings import standings
 from thoth.train.league.strength_point import StrengthPoint
 
+UNPLAYED = "lightgrey"  # a pair that never met, in the payoff table
 MEAN_LIMIT = 0.01  # the payoff table's centre stays this far inside (0, 1), where its colour scale needs it
 ROLE_STYLE = {Role.main: ("tab:blue", "o"), Role.exploiter: ("tab:red", "s"), Role.leagueExploiter: ("tab:orange", "^")}
 
@@ -72,7 +75,7 @@ def _plotSnapshots(ax: Axes, role: Role, snapshots: list[StrengthPoint]) -> None
         )
 
 
-def ratingsFigure(game: Game, registry: Registry, side: Side) -> Figure:
+def ratingsFigure(game: Game, registry: Registry, side: Side, minGames: int) -> Figure:
     """How strong is the side, and how close to the best it could play? Each
     snapshot's rating by the generation it joined (the framework's one
     rating, fitted from every game the league has played): the mains as a
@@ -98,7 +101,7 @@ def ratingsFigure(game: Game, registry: Registry, side: Side) -> Figure:
                 label=role.value,
             )
     _plotBounds(ax, game, registry, side)
-    _plotPick(ax, registry, side, points)
+    _plotPick(ax, registry, side, points, minGames)
     ax.set_title(f"{side.value}: ratings, between its pool and its benchmark (rise while it learns)")
     ax.set_xlabel("generation it joined")
     ax.set_ylabel("rating (Elo)")
@@ -130,9 +133,9 @@ def _plotBounds(ax: Axes, game: Game, registry: Registry, side: Side) -> None:
         ax.axhline(benchmark[1].value, color="black", linestyle="--", label=f"benchmark, {benchmark[0]} (upper line)")
 
 
-def _plotPick(ax: Axes, registry: Registry, side: Side, points: list[RatingPoint]) -> None:
+def _plotPick(ax: Axes, registry: Registry, side: Side, points: list[RatingPoint], minGames: int) -> None:
     """A star on the deployment pick, the main hardest to beat."""
-    scores = deploymentScores(registry, side)
+    scores = deploymentScores(registry, side, minGames)
     pick = next((p for p in points if scores and p.playerId == scores[0].player.id), None)
     if pick is not None:
         ax.scatter(
@@ -149,18 +152,19 @@ def _plotPick(ax: Axes, registry: Registry, side: Side, points: list[RatingPoint
 
 def payoffFigure(game: Game, registry: Registry) -> Figure:
     """Where are the counters and cycles? The first side's win rate for every
-    pair of the population (a symmetric game's: the row player's, from either
-    seat), coloured around the table's mean: red cells favour the rows more
-    than on average, blue ones the columns."""
+    pair of the population that has met (a symmetric game's: the row player's,
+    from either seat), coloured around the table's mean: red cells favour the
+    rows more than on average, blue ones the columns, grey ones never met."""
     first = game.sides[0]
     second = rivalOf(game, first)
     firsts, seconds = registry.population.players(first), registry.population.players(second)
     figure = Figure(figsize=(max(6.0, 0.3 * len(seconds) + 3.0), max(4.0, 0.3 * len(firsts) + 2.0)))
     ax = figure.add_subplot()
-    if firsts and seconds and MetaGame.isComplete(firsts, seconds, registry.matches.all()):
-        table = MetaGame.of(firsts, seconds, registry.matches.all())
-        mean = min(max(float(table.wins.mean()), MEAN_LIMIT), 1.0 - MEAN_LIMIT)
-        image = ax.imshow(table.wins, cmap="coolwarm", norm=TwoSlopeNorm(mean, 0.0, 1.0), aspect="auto")
+    table = PayoffTable.of(firsts, seconds, registry.matches.all())
+    if not np.isnan(table.wins).all():
+        mean = min(max(float(np.nanmean(table.wins)), MEAN_LIMIT), 1.0 - MEAN_LIMIT)
+        colours = colormaps["coolwarm"].with_extremes(bad=UNPLAYED)
+        image = ax.imshow(table.wins, cmap=colours, norm=TwoSlopeNorm(mean, 0.0, 1.0), aspect="auto")
         figure.colorbar(image, ax=ax, label=f"{first.value}'s win rate (centre: the table's mean, {mean:.0%})")
         ax.set_yticks(range(len(firsts)), [_label(p) for p in firsts], fontsize="small")
         ax.set_xticks(range(len(seconds)), [_label(p) for p in seconds], fontsize="small", rotation=90)
@@ -179,29 +183,31 @@ def _label(player) -> str:
     return f"{player.id} {short[player.role] if player.role is not None else 'I'}"
 
 
-def progressFigures(game: Game, registry: Registry) -> dict[str, Figure]:
-    """Every progress plot by name, the most telling first."""
+def progressFigures(game: Game, registry: Registry, minGames: int) -> dict[str, Figure]:
+    """Every progress plot by name, the most telling first; a worst case
+    (the deployment pick's) counts the opponents of `minGames` games or more."""
     sides = populations(game)
-    figures = {f"{side.value}_ratings": ratingsFigure(game, registry, side) for side in sides}
+    figures = {f"{side.value}_ratings": ratingsFigure(game, registry, side, minGames) for side in sides}
     figures |= {f"{side.value}_strength": strengthFigure(game, registry, side) for side in sides}
     figures["payoff"] = payoffFigure(game, registry)
     return figures
 
 
-def writeReport(game: Game, registry: Registry, folder: Path) -> list[Path]:
+def writeReport(game: Game, registry: Registry, folder: Path, minGames: int) -> list[Path]:
     """The progress plots as PNG files in `folder`, and in summary.txt the
     summary with its verdict and the standings; returns their paths. The
     league rewrites it every generation."""
     folder.mkdir(parents=True, exist_ok=True)
     written = []
-    for name, figure in progressFigures(game, registry).items():
+    for name, figure in progressFigures(game, registry, minGames).items():
         path = folder / f"{name}.png"
         figure.savefig(path, dpi=120)
         written.append(path)
     text = folder / "summary.txt"
     finished = len(registry.generations.all(finishedOnly=True))
     text.write_text(
-        f"after {finished} generations\n{summary(game, registry)}\n\n{standings(registry, populations(game))}\n"
+        f"after {finished} generations\n{summary(game, registry)}\n\n"
+        f"{standings(registry, populations(game), minGames)}\n"
     )
     written.append(text)
     return written

@@ -40,7 +40,7 @@ The game's half of the learning design: the problem, what each side sees and doe
 - **An episode is the whole game:** what Jack does on night 1 decides how much the police learn about his hideout for the later nights. Single nights remain only for training runs by hand (`episode = "night"` in `research/whitechapel/train.toml`).
 - **The setup is random** (the murder spot, the Time of the Crime, the police placement), so the networks learn to play well whatever the setup. At a physical board the setup is entered instead (section 5).
 - **The police are one team:** one network decides for all five officers, one after another, each decision seeing what the earlier officers just did. In the real game the detectives consult openly, so they are one player with a five-part move. Deciding officer by officer keeps each choice small (about 13 options instead of 13⁵ for all five at once), the way AlphaStar splits its actions.
-- **Lopsided:** a good Jack beats the heuristic police only about 25% of the time, while police networks beat Jacks 75–90%; the main exploiter's thresholds are relative to its side's best player for this reason.
+- **Lopsided:** a good Jack beats the heuristic police only about 25% of the time, while police networks beat Jacks 75–90%; the main exploiter's thresholds are relative to what its side's players win against the main for this reason.
 
 ## 2. What each side sees and does
 

@@ -25,8 +25,8 @@ from thoth.train.league.league_ratings import LeagueRatings
 from thoth.train.league.league_side import LeagueSide
 from thoth.train.league.league_workers import LeagueWorkers
 from thoth.train.league.match_totals import MatchTotals
-from thoth.train.league.meta_game import MetaGame
 from thoth.train.league.models import Match, Role
+from thoth.train.league.payoff_table import PayoffTable
 from thoth.train.league.registry import Registry
 from thoth.train.league.standings import standings
 from thoth.train.side_roles import SideRoles
@@ -70,8 +70,9 @@ def symmetricLeague(tmp_path: Path, base: str | None = None, **config) -> tuple[
     )
     registry = Registry(paths.registryPath(leagueConfig.folder))
     policies = CachedPolicies(functools.partial(agents.makePolicy, TICTACTOE))
-    trainer = FakeTrainer(tmp_path / "runs")
-    workers = LeagueWorkers(trainer, FakeMatches(firstSeatsShare), policies)
+    trainer, matches = FakeTrainer(tmp_path / "runs"), FakeMatches(firstSeatsShare)
+    trainer.matches = matches  # a run's last evaluation is the league's games too
+    workers = LeagueWorkers(trainer, matches, policies)
     return League(leagueConfig, registry, TICTACTOE, workers), trainer
 
 
@@ -98,24 +99,29 @@ def test_a_symmetric_league_from_a_new_base_starts_its_one_population_from_a_new
     assert main.config.start == str(tmp_path / "league" / "base" / "cross.pt")
 
 
-def test_every_pair_meets_in_both_seatings_the_games_shared(tmp_path):
+def test_a_runs_games_against_an_opponent_are_shared_between_the_seats(tmp_path):
     league, _ = symmetricLeague(tmp_path)
     league.run(generations=1)
-    players = league.registry.population.players()
-    totals = MatchTotals(league.registry.matches.all())
-    for one in players:
-        for other in (player for player in players if player.id != one.id):
-            assert sorted((totals.seated(one.id, other.id), totals.seated(other.id, one.id))) == [4, 5]
-            assert totals.record(one.id, other.id).games == EVAL_GAMES
-    assert all(m.firstId != m.secondId for m in league.registry.matches.all())  # nobody plays itself
+    r = league.registry
+    totals = MatchTotals(r.matches.all())
+    for response in r.generations.responses():
+        snapshot = present(response.championId) if response.championId is not None else None
+        byOpponent: dict[int, list[int]] = {}
+        for m in r.generations.runMatches(response.id):
+            byOpponent.setdefault(m.opponentId, []).append(m.games)
+        assert byOpponent and all(len(games) == 2 and abs(games[0] - games[1]) <= 1 for games in byOpponent.values())
+        if snapshot is not None:  # joined: its games are its matches, from each seat
+            for opponent, games in byOpponent.items():
+                assert sorted((totals.seated(snapshot, opponent), totals.seated(opponent, snapshot))) == sorted(games)
+    assert all(m.firstId != m.secondId for m in r.matches.all())  # nobody plays itself
 
 
 def test_its_standings_and_its_pick_are_one_populations(tmp_path):
     league, _ = symmetricLeague(tmp_path)
     league.run(generations=1)
-    text = standings(league.registry, populations(TICTACTOE))
+    text = standings(league.registry, populations(TICTACTOE), league.config.worstCaseGames)
     assert "cross:   rating" in text and "nought:" not in text
-    summary = export(league.registry, populations(TICTACTOE), tmp_path / "deploy")
+    summary = export(league.registry, populations(TICTACTOE), tmp_path / "deploy", league.config.worstCaseGames)
     assert sorted(path.name for path in (tmp_path / "deploy").glob("*.pt")) == ["cross.pt"]
     assert summary.splitlines()[1].startswith("cross: ")
 
@@ -129,10 +135,10 @@ def test_a_populations_table_against_itself_is_even_on_its_diagonal_and_its_cell
         Match(firstId=b.id, secondId=c.id, games=2, firstWins=1.0, metricHits=0, seed=2),
         Match(firstId=c.id, secondId=a.id, games=2, firstWins=1.5, metricHits=0, seed=3),  # a draw counts half
     ]
-    table = MetaGame.of([a, b, c], [a, b, c], played)
+    table = PayoffTable.of([a, b, c], [a, b, c], played)
     assert np.diag(table.wins).tolist() == [0.5, 0.5, 0.5]
     assert table.wins + table.wins.T == pytest.approx(np.ones((3, 3)))
-    assert table.wins[0, 1] == 0.75 and table.wins[2, 0] == 0.75 and table.worstCase(a) == 0.25
+    assert table.wins[0, 1] == 0.75 and table.wins[2, 0] == 0.75
 
 
 def test_its_ratings_are_one_populations_from_both_seats(tmp_path):

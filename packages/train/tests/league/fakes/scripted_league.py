@@ -13,5 +13,6 @@ class ScriptedLeague(League):
     (`fakeMatches`, `fakeTrainer`) and that makes each player's policy once."""
 
     def __init__(self, config: LeagueConfig, registry: Registry, matches: FakeMatches, trainer: FakeTrainer):
+        trainer.matches = matches  # a run's last evaluation is the league's games too
         super().__init__(config, registry, GAME, LeagueWorkers(trainer, matches, CachedPolicies()))
         self.fakeMatches, self.fakeTrainer = matches, trainer

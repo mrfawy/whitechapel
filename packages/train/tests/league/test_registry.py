@@ -14,6 +14,8 @@ from thoth.train.league.learner_slot import LearnerSlot
 from thoth.train.league.match_result import MatchResult
 from thoth.train.league.models import BestResponse, Milestone, PlayerKind, Role
 from thoth.train.league.registry import Registry
+from thoth.train.league.run_match_result import RunMatchResult
+from thoth.train.win_record import WinRecord
 from toychase.toy_side import ToySide
 
 
@@ -166,6 +168,43 @@ def test_registry_add_champion_joins_the_population_and_records_it(tmp_path):
     assert reopened.population.player(champion.id).role == Role.exploiter
 
 
+def test_a_runs_last_evaluation_games_are_kept_with_it_and_become_its_matches_when_it_joins(tmp_path):
+    r = Registry(paths.registryPath(tmp_path))
+    chaser = r.population.add(ToySide.chaser, PlayerKind.bot, "greedy")
+    generation = r.generations.open()
+    response = r.generations.startRun(LearnerSlot(generation.id, ToySide.runner, Role.main), None, "base.pt")
+    lost = (RunMatchResult(chaser.id, learnerFirst=True, games=4, firstWins=0.0, metricHits=4, seed=1),)
+    r.generations.finishRun(response.id, FinishedRun("run-1", "run-1/last.pt", 0.0, 0.1, lost))
+    games = (
+        RunMatchResult(chaser.id, learnerFirst=True, games=6, firstWins=4.5, metricHits=1, seed=7),
+        RunMatchResult(chaser.id, learnerFirst=True, games=4, firstWins=1.0, metricHits=3, seed=13),
+    )
+    r.generations.finishRun(response.id, FinishedRun("run-1", "run-1/last.pt", 0.55, 0.1, games))  # run again
+    assert r.generations.runRecord(response.id, chaser.id) == WinRecord(5.5, 10)  # the latest run's alone
+    assert r.matches.count() == 0  # not the table's before the snapshot joins
+    r.close()
+    reopened = Registry(paths.registryPath(tmp_path))  # a crash before it joined loses nothing
+    champion = reopened.generations.addChampion(
+        present(reopened.generations.response(generation.id, ToySide.runner, Role.main))
+    )
+    matches = [(m.firstId, m.secondId, m.games, m.firstWins, m.metricHits, m.seed) for m in reopened.matches.all()]
+    assert matches == [(champion.id, chaser.id, 6, 4.5, 1, 7), (champion.id, chaser.id, 4, 1.0, 3, 13)]
+    assert reopened.population.player(champion.id).games == reopened.population.player(chaser.id).games == 10
+
+
+def test_a_run_of_the_second_side_records_its_games_with_the_first_side_first(tmp_path):
+    r = Registry(paths.registryPath(tmp_path))
+    runner = r.population.add(ToySide.runner, PlayerKind.bot, "greedy")
+    generation = r.generations.open()
+    response = r.generations.startRun(LearnerSlot(generation.id, ToySide.chaser, Role.main), None, "base.pt")
+    games = (RunMatchResult(runner.id, learnerFirst=False, games=10, firstWins=3.0, metricHits=7, seed=5),)
+    r.generations.finishRun(response.id, FinishedRun("run-2", "run-2/last.pt", 0.7, 0.1, games))
+    assert r.generations.runRecord(response.id, runner.id) == WinRecord(7.0, 10)  # the learner's wins
+    champion = r.generations.addChampion(present(r.generations.response(generation.id, ToySide.chaser, Role.main)))
+    [match] = r.matches.all()
+    assert (match.firstId, match.secondId, match.firstWins) == (runner.id, champion.id, 3.0)
+
+
 def test_registry_latest_champion_is_the_roles_snapshot_from_the_most_recent_generation(tmp_path):
     r = Registry(paths.registryPath(tmp_path))
     assert r.population.latestChampion(ToySide.runner) is None
@@ -232,14 +271,14 @@ def test_registry_keeps_a_main_exploiters_probe_and_judgement(tmp_path):
     generation = r.generations.open()
     response = r.generations.startRun(LearnerSlot(generation.id, ToySide.chaser, Role.exploiter), None, "base.pt")
     assert r.generations.verdict(response.id) is None
-    r.generations.recordProbe(response.id, bestRate=0.85, probeRate=0.2, curriculum=True)
+    r.generations.recordProbe(response.id, sideRate=0.85, probeRate=0.2, curriculum=True)
     r.generations.recordProbe(
-        response.id, bestRate=0.85, probeRate=0.3, curriculum=True
+        response.id, sideRate=0.85, probeRate=0.3, curriculum=True
     )  # a run that starts over probes again
     r.generations.recordJudgement(response.id, joins=True, resets=True, checkRate=0.95, exploited=True)
     r.close()
     v = present(Registry(path).generations.verdict(response.id))
-    assert (v.bestRate, v.probeRate, v.curriculum, v.checkRate, v.exploited, v.joins, v.resets) == (
+    assert (v.sideRate, v.probeRate, v.curriculum, v.checkRate, v.exploited, v.joins, v.resets) == (
         0.85,
         0.3,
         True,

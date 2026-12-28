@@ -8,13 +8,12 @@ from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.paths import checkpointPath, portable
 from thoth.agents.spec import isCheckpoint
 from thoth.core.game import Game
-from thoth.core.seats import playsAs, populations, rivalOf
+from thoth.core.seats import playsAs, populations
 from thoth.core.side import Side
 from thoth.train.imports import importName
 from thoth.train.league.league_config import LeagueConfig
 from thoth.train.league.league_side import NEW_BASE
 from thoth.train.league.learner_slot import LearnerSlot
-from thoth.train.league.meta_game import MetaGame
 from thoth.train.league.models import BestResponse, PlayerKind
 from thoth.train.league.registry import Registry
 from thoth.train.policy_maker import PolicyMaker
@@ -104,18 +103,6 @@ class Population:
             return
         checkpoint.withAuxiliary(auxiliary=table.heads).save(copy)
 
-    # ---------- the meta-game ----------
-
-    def table(self) -> MetaGame:
-        """The table of the population's results (every pair must have played):
-        the first population's players against their rivals."""
-        first = self.sides[0]
-        return MetaGame.of(
-            self.registry.population.players(first),
-            self.registry.population.players(rivalOf(self.game, first)),
-            self.registry.matches.all(),
-        )
-
     # ---------- joining ----------
 
     def response(self, slot: LearnerSlot) -> BestResponse:
@@ -126,7 +113,7 @@ class Population:
         return response
 
     def join(self, slot: LearnerSlot) -> None:
-        """The slot's snapshot joins the population (once)."""
+        """The slot's snapshot joins the population (once), its run's last evaluation games its matches."""
         response = self.response(slot)
         if response.championId is None:
             snapshot = self.registry.generations.addChampion(response)

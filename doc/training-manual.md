@@ -116,6 +116,8 @@ head-width = 128            # the heads' width (left out: the small heads)
 | `[jack]`, `[police]`: `benchmark` | none | what the side is measured against and never plays |
 | `envs` | 7 | worker processes per training run |
 | `train-eval-workers` | `envs` | worker processes per evaluation of a training run: each eval opponent's games are split among them, with the same results however many there are |
+| `train-eval` | 100 | games per evaluation of a training run, shared by the run's mix; the last evaluation's are the snapshot's matches in the league's table |
+| `worst-case-games` | 20 | games a player needs against an opponent for it to count in its worst case, the deployment pick's |
 | `generations` | 0 (forever) | the league's length: it stops once this many are done, and a resumed league runs only the ones it lacks |
 | `[jack]`, `[police]`: `main-budget` | 150,000 | decisions per main's training run, each side its own |
 | `[jack]`, `[police]`: `exploiter-budget` | 50,000 | decisions per exploiter's training run, each side its own |
@@ -241,7 +243,7 @@ jack:   rating   worst  role
     -310 ±90      0%  bot               evasive
 ```
 - **rating:** the player's rating with its noise (two standard errors), on Elo's scale: fitted from every game the league has played at once, by the same model as the benchmark's, both sides on one scale with the first side's first pool player at 0. 400 points apart, the higher rated wins about 10 games in 11. A player without a game yet shows `-`. Best rated first.
-- **worst:** its lowest win rate against any opponent it has played. The deployment pick is the main with the highest one.
+- **worst:** its lowest win rate against any opponent it has played `worst-case-games` games against (20); `-` before it has one. The deployment pick is the main with the highest one.
 - **role:** `main`, `main_exploiter` or `league_exploiter` (trained in this league), `network` (a checkpoint imported from a pool, e.g. `import-fast3-jack`) or `bot` (a scripted policy). Jack's numbers are Jack's win rates; the police's are the police's.
 - **The last line,** e.g. `0 generations, 9 matches`: generations finished and matches played so far. Before the first generation ends, only the pools are there, rated on a few games each, so their noise is large.
 
@@ -262,7 +264,7 @@ The verdict is **too early to tell** (fewer than 4 generations), **still learnin
 |---|---|
 | `jack_ratings.png`, `police_ratings.png` | is the side getting stronger, and how close to the best it could play? Each snapshot's rating by its generation, between the best of its pool (the lower line) and its benchmark (the upper line), a star on the deployment pick |
 | `jack_strength.png`, `police_strength.png` | is the main getting stronger against a fixed pool (the other side's pool)? |
-| `payoff.png` | Jack's win rate for every pair: where the counters and cycles are |
+| `payoff.png` | Jack's win rate for every pair that has met (grey: never met): where the counters and cycles are |
 
 How to read each plot, and the table of what they mean together, is in the learning design, section 6, ["The league: is there still something to learn?"](learning-design.md#the-league-is-there-still-something-to-learn).
 

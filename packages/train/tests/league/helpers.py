@@ -20,7 +20,6 @@ from thoth.train.league.finished_run import FinishedRun
 from thoth.train.league.league_config import LeagueConfig
 from thoth.train.league.league_side import LeagueSide
 from thoth.train.league.learner_slot import LearnerSlot
-from thoth.train.league.meta_game import MetaGame
 from thoth.train.league.models import Match, Player, PlayerKind, Role
 from thoth.train.league.registry import Registry
 from thoth.train.ppo_config import PPOConfig
@@ -122,7 +121,6 @@ def newLeague(
     config.setdefault("progressPlots", False)  # drawing them is slow; test_progress.py turns them on
     # the fake trainer records its calls in this process; test_runs.py runs them side by side
     config.setdefault("parallelRuns", 1)
-    config.setdefault("poolGames", 0)  # one match per pair, as most tests count; test_generation.py tops up
     config["sides"] = _sideTables(tmp_path, config)
     leagueConfig = LeagueConfig(**config)
     registry = Registry(paths.registryPath(leagueConfig.folder))
@@ -230,7 +228,7 @@ def snapshotPlayer(
 
 
 def transientPlayers(side: AnySide, count: int, firstId: int) -> list[Player]:
-    """Players outside any database: MetaGame only needs their ids."""
+    """Players outside any database: a table only needs their ids."""
     return [
         Player(id=firstId + i, side=side.value, kind=PlayerKind.bot, name=f"{side.value}-{i}") for i in range(count)
     ]
@@ -252,16 +250,11 @@ def matchesOf(runners: list[Player], chasers: list[Player], wins, games: int = 1
     ]
 
 
-def metaGameOf(wins) -> MetaGame:
-    runners = transientPlayers(ToySide.runner, len(wins), firstId=1)
-    chasers = transientPlayers(ToySide.chaser, len(wins[0]), firstId=100)
-    return MetaGame.of(runners, chasers, matchesOf(runners, chasers, wins))
-
+# a pair's rate counts whole games, a run's and a top-up's: its scripted share give or take a game in each
+WHOLE_GAMES = 0.03
+BOOTSTRAP_MATCHES = 9  # the pools' matches at the start: three bots a side, every pair
 
 ROCK_PAPER_SCISSORS = [[0.5, 1.0, 0.0], [0.0, 0.5, 1.0], [1.0, 0.0, 0.5]]
-
-
-PENNIES_TABLE = [[0.9, 0.3], [0.2, 0.6]]
 
 
 def onlyShares(selfPlay: float = 0.0, pfsp: float = 0.0, verification: float = 0.0) -> dict[str, Any]:

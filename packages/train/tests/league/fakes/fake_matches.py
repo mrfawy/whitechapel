@@ -1,3 +1,4 @@
+import math
 from collections.abc import Callable, Iterator
 
 from thoth.core.episode_end import EpisodeEnd
@@ -15,6 +16,11 @@ class FakeMatches:
     order; the games the runner loses are catches. No game is played, so
     none is traced.
 
+    As a real game's, a game's result depends only on its players and its
+    seed: of consecutive seeds, the runner wins a `score` share spread evenly
+    (game s is a win when floor((s + 1)·score) passes floor(s·score)), so a
+    run of games has the same record however it is split into matches.
+
     `failAt(runnerSpec, chaserSpec, played)` (optional) says when to crash, with
     `played` the number of matches played so far. `calls` lists the pairs played."""
 
@@ -29,8 +35,9 @@ class FakeMatches:
             if self.failAt is not None and self.failAt(job.firstSpec, job.secondSpec, len(self.calls)):
                 raise RuntimeError("match crashed")
             self.calls.append((job.firstSpec, job.secondSpec))
-            wins = round(job.games * self.score(job.firstSpec, job.secondSpec))
+            score = self.score(job.firstSpec, job.secondSpec)
             tally = Tally()
-            for g in range(job.games):
-                tally.add(EpisodeEnd(first) if g < wins else EpisodeEnd(second, frozenset({CATCH})))
+            for seed in range(job.seed, job.seed + job.games):
+                won = math.floor((seed + 1) * score) > math.floor(seed * score)
+                tally.add(EpisodeEnd(first) if won else EpisodeEnd(second, frozenset({CATCH})))
             yield job, PlayedMatch(tally)

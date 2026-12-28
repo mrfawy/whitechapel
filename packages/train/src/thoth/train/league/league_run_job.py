@@ -9,11 +9,14 @@ from thoth.train.run_job import RunJob
 @dataclass(frozen=True)
 class LeagueRunJob(RunJob):
     """A league learner's run: a RunJob, and what it is for (its run's record in
-    the registry, the generation and the learner's role)."""
+    the registry, the generation and the learner's role), and its opponents'
+    player ids, in the order of the config's training opponents (its eval
+    opponents too), so its last evaluation's games can be recorded."""
 
     responseId: int
     generation: int
     role: Role
+    opponentIds: tuple[int, ...] = ()
 
     def request(self, game: Game) -> LeagueTrainRequest:
         return LeagueTrainRequest(

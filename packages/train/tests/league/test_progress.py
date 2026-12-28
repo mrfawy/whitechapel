@@ -45,11 +45,12 @@ def test_strength_is_each_snapshots_record_against_the_fixed_pool(tmp_path):
         points = strengthPoints(GAME, r, side)
         assert [p.playerId for p in points] == [p.id for p in networks(r, side)]
         assert {Role.main, Role.leagueExploiter} <= {p.role for p in points}
-        expected = (
-            1.4 / 3 if side == ToySide.runner else 0.8
-        )  # the runner networks: 30%, 80%, 30% against the chaser bots
-        assert all(p.rate == pytest.approx(expected) and p.games == 10 * len(pool(GAME, r, side)) for p in points)
-        assert all(p.interval[0] < p.rate < p.interval[1] for p in points)
+        # the runner networks: 30%, 80%, 30% against the chaser bots, the mains on 100 games each
+        expected = 1.4 / 3 if side == ToySide.runner else 0.8
+        mains = [p for p in points if p.role == Role.main]
+        assert all(p.games == 100 * len(pool(GAME, r, side)) for p in mains)
+        assert all(p.rate == pytest.approx(expected, abs=0.01) for p in mains)
+        assert all(p.interval[0] < p.rate < p.interval[1] for p in points if p.games)
 
 
 def test_a_strength_interval_is_wilsons():
@@ -91,7 +92,7 @@ def test_the_summary_calls_a_league_that_stopped_learning_stalling(tmp_path):
 def laterChampionsAreBarelyStronger(spec: str) -> float:
     """A hidden strength: networks above the bots, each generation a little (within noise) above the last."""
     generation = generationOf(spec)
-    return 1.0 + 0.2 * (generation or 0) if isNetwork(spec) else 0.0
+    return 1.0 + 0.02 * (generation or 0) if isNetwork(spec) else 0.0
 
 
 def test_newest_snapshots_that_only_tie_the_older_ones_are_not_learning(tmp_path):
@@ -138,7 +139,7 @@ def test_the_ratings_plot_rates_every_snapshot_between_the_best_of_its_pool_and_
 
 
 def test_without_pool_games_no_benchmark_plays(tmp_path):
-    lg = newLeague(tmp_path, score=theOracleWinsMostGames, benchmarks={"chaser": "oracle"})  # poolGames 0
+    lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=0, benchmarks={"chaser": "oracle"})
     lg.run(generations=1)
     assert lg.registry.benchmarks.of(ToySide.chaser, "oracle") == []
     assert "oracle" not in summary(GAME, lg.registry)
@@ -147,15 +148,15 @@ def test_without_pool_games_no_benchmark_plays(tmp_path):
 def test_the_progress_figures_and_the_report(tmp_path):
     lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
     lg.run(generations=2)
-    figures = progressFigures(GAME, lg.registry)
+    figures = progressFigures(GAME, lg.registry, lg.config.worstCaseGames)
     assert list(figures) == NAMES
     assert all(figure.axes for figure in figures.values())
-    written = writeReport(GAME, lg.registry, tmp_path / "report")
+    written = writeReport(GAME, lg.registry, tmp_path / "report", lg.config.worstCaseGames)
     assert [p.name for p in written] == [f"{name}.png" for name in NAMES] + ["summary.txt"]
     assert all(p.stat().st_size > 1000 for p in written[:-1])
     text = written[-1].read_text()
     assert text.startswith(f"after 2 generations\n{summary(GAME, lg.registry)}\n")
-    assert standings(lg.registry, GAME.sides) in text  # who is in the league, best first
+    assert standings(lg.registry, GAME.sides, lg.config.worstCaseGames) in text  # who is in the league, best first
 
 
 def test_tensorboard_shows_the_progress_plots_every_generation(tmp_path):

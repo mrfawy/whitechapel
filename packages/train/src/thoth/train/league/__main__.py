@@ -174,16 +174,16 @@ def look(game: Game, config: LeagueConfig, args: argparse.Namespace) -> None:
         return
     with Registry(paths.registryPath(config.folder)) as registry:
         if args.status:
-            print(standings(registry, populations(game)))
+            print(standings(registry, populations(game), config.worstCaseGames))
         elif args.best:
-            print(export(registry, populations(game), config.deployFolder))
+            print(export(registry, populations(game), config.deployFolder, config.worstCaseGames))
         elif args.diagnose:
             report = runsReport(diagnose(registry, config.envs))
             (config.reportFolder / "runs.txt").parent.mkdir(parents=True, exist_ok=True)
             (config.reportFolder / "runs.txt").write_text(report + "\n")
             print(report)
         else:
-            for path in writeReport(game, registry, config.folder / "report"):
+            for path in writeReport(game, registry, config.folder / "report", config.worstCaseGames):
                 print(path)
             print(summary(game, registry))
 

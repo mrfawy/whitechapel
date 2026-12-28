@@ -2,7 +2,7 @@
 population: above, its agents by rating (the benchmark's, on Elo's scale) by
 the number of the job that made them, in the order the jobs ended, the
 benchmark's members coloured apart from the agents tried besides, a line at
-each promotion, and a star on the highest rating, the agent to deploy; below, the latest version's Nash
+each promotion, and a star on the highest rating, the agent to deploy; below, the latest version's
 mix, the bar every new agent is measured against, as each job's share. The
 study's progress at a glance: the members climb, the bar follows. Built with
 matplotlib's object API (no pyplot), so it needs no display."""
@@ -87,7 +87,7 @@ def _plotRatings(ax: Axes, points: tuple[ChartPoint, ...], style: dict) -> None:
 def _mixPanel(ax: Axes, chart: StudyChart) -> None:
     """The latest version's mix, each job's share as a bar with its percent."""
     if not chart.mix:
-        ax.set_title(f"v{chart.mixVersion}'s Nash mix: not solved yet", fontsize="medium")
+        ax.set_title(f"v{chart.mixVersion}'s mix: not solved yet", fontsize="medium")
         return
     shares = [100 * share for _, share in chart.mix]
     ax.bar([at for at, _ in chart.mix], shares, width=0.6, color=MEMBER["color"])
@@ -97,7 +97,5 @@ def _mixPanel(ax: Axes, chart: StudyChart) -> None:
         )
     ax.set_ylim(0, FULL_SHARE)
     ax.set_ylabel("share (%)")
-    ax.set_title(
-        f"the bar: v{chart.mixVersion}'s Nash mix, the members every agent is measured against", fontsize="medium"
-    )
+    ax.set_title(f"the bar: v{chart.mixVersion}'s mix, the members every agent is measured against", fontsize="medium")
     ax.grid(alpha=0.3, axis="y")

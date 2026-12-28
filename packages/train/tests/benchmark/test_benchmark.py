@@ -1,6 +1,6 @@
 """The benchmark (train/benchmark/): its config per game, its store (its
-versions, every game it plays, its measurements), each version's Nash mix
-of its members, and an agent measured against its rival's mix as a run's
+versions, every game it plays, its measurements), each version's mix of
+its members, and an agent measured against its rival's mix as a run's
 evaluation plays, once per version."""
 
 from pathlib import Path
@@ -87,7 +87,7 @@ def test_a_new_benchmark_plays_each_pair_of_its_anchors_one_match_then_solves_it
     assert len(played.jobs) == before  # solved already: nothing played again
 
 
-def test_each_populations_mix_is_the_nash_equilibrium_of_the_members_table(store):
+def test_each_populations_mix_weighs_its_members_by_their_rates_against_the_rivals_best(store):
     mix = toyRuler(store).mix
     assert mix.weights(RUNNER) == {"greedy": 1.0, "random": 0.0}
     assert mix.weights(CHASER) == {"random": 0.0, "greedy": 1.0}
@@ -123,12 +123,13 @@ def test_a_symmetric_games_agent_plays_its_own_populations_mix_from_both_seats(t
         store.addMatches(Contestant("cross", "random"), [(member, WinRecord(5, 6))])
         ruler = BenchmarkRuler(TICTACTOE, store, 1)
         ruler.completeVersion()
-        assert ruler.mix.weights(TicTacToeSide.cross) == {"random": 1.0, portable(network): 0.0}
-        assert ruler.mix.bar(TicTacToeSide.nought) == pytest.approx(0.5)
+        # random, the best (its worst match 5/6), half against itself; the network 1/6 against it
+        assert ruler.mix.weights(TicTacToeSide.cross) == {"random": 0.75, portable(network): 0.25}
+        assert ruler.mix.bar(TicTacToeSide.nought) == pytest.approx(0.75 * 0.5 + 0.25 * 5 / 6)
         played = RecordedMatches()
         score = BenchmarkRuler(TICTACTOE, store, 1, played).score(network, TicTacToeSide.nought)
-    assert score.members["random"].games == 6
-    assert {(job.firstSpec, job.secondSpec) for job in played.jobs} == {(network, "random"), ("random", network)}
+    assert sum(record.games for record in score.members.values()) == 6 and score.members["random"].games == 5
+    assert {(network, "random"), ("random", network)} <= {(job.firstSpec, job.secondSpec) for job in played.jobs}
 
 
 def test_an_agent_is_measured_once_per_version_and_kept_in_the_store(store, tmp_path):
@@ -157,13 +158,13 @@ def test_a_new_version_measures_an_agent_again(store, tmp_path):
     ruler = toyRuler(store)
     ruler.score(agent, RUNNER)
     store.promote(None, {"chaser": (Entrant("tracker"),)})
-    for runner in ("greedy", "random"):  # no runner escapes the tracker: the chasers' mix is the tracker alone
+    for runner in ("greedy", "random"):  # no runner escapes the tracker
         store.addMatches(Contestant("runner", runner), [(TRACKER, WinRecord(0, 4))])
-    ruler.completeVersion()
-    assert ruler.mix.weights(CHASER) == {"random": 0.0, "greedy": 0.0, "tracker": 1.0}
+    ruler.completeVersion()  # the best runner, greedy: each chaser weighs its rate against it
+    assert ruler.mix.weights(CHASER) == {"random": 0.0, "greedy": 0.3333, "tracker": 0.6667}
     assert ruler.cached(agent, RUNNER) is None
     score = ruler.score(agent, RUNNER)
-    assert score.members.keys() == {"tracker"} and score.version == 1 and ruler.cached(agent, RUNNER) == score
+    assert score.members.keys() == {"greedy", "tracker"} and score.version == 1 and ruler.cached(agent, RUNNER) == score
 
 
 def test_an_agent_is_measured_as_the_side_it_plays(store, tmp_path):

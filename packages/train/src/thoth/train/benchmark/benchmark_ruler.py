@@ -72,8 +72,7 @@ class BenchmarkRuler:
             self.store.addMatches(
                 player, self._against(player, self._played(player.agent, side, pool, sum(short), seed))
             )
-        mixes, value = self.mix.equilibrium()
-        self.store.solve(mix.version, mixes, value)
+        self.store.solve(mix.version, self.mix.hardnessMixes())
 
     def score(self, agent: str, side: Side) -> BenchmarkScore:
         """The agent's score as `side` against the latest version's mix: kept from before, or measured now and kept."""

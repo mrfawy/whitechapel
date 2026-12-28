@@ -8,7 +8,7 @@ from thoth.train.win_record import WinRecord
 class BenchmarkScore:
     """An agent measured against a benchmark's mix: the version of the mix, its record against each member of weight, by
     the member's label in the order they joined, each member's weight, the
-    bar (the rate its own population's mix gets against that mix), and the
+    bar (the rate its own population's best member gets against that mix), and the
     members it trained against (from its checkpoint's record: an overlap of
     training and ruler shows). Its mean is the games of every member
     together, each member's share of them by its weight, with the binomial

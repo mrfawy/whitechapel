@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from thoth.train.league.models import Role
 from thoth.train.win_record import WinRecord
@@ -14,7 +14,6 @@ class StrengthPoint:
     role: Role
     wins: float
     games: int
-    active: bool = field(kw_only=True)
 
     @property
     def record(self) -> WinRecord:

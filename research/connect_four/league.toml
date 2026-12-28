@@ -15,7 +15,6 @@ parallel-runs = 1
 envs = 2
 train-eval = 100
 eval-games = 20  # a pair's match, shared between the seats
-support-games = 40
 pool-games = 40
 
 [red]

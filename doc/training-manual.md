@@ -34,8 +34,8 @@ bases  ──►  league  ──►  deployment picks
 | **generation** | one round of the league: per side a main and two exploiters each train one run, then everyone plays the new players | rows in `leagues/<name>/league.sqlite` |
 | **main** | the network each side would deploy; the exploiters look for its weaknesses | `leagues/<name>/runs/<run>/last.pt` |
 | **teacher** | what a warm-up's new network copies: a scripted policy by name, or a checkpoint (usually an earlier league's pick) | named in the warm-up's `[<side>.imitate]` table |
-| **pool** | a side's fixed pool: scripted policies and checkpoints in the population from the league's start, never pruned; the yardstick the other side is measured against | the config's tables; checkpoints copied to `leagues/<name>/imports/` |
-| **benchmark** | what a side is measured against and never plays: the upper line of its bounds plot (the police: the cheater, which knows where Jack is) | the config's tables |
+| **pool** | a side's fixed pool: scripted policies and checkpoints in the population from the league's start; the yardstick the other side is measured against | the config's tables; checkpoints copied to `leagues/<name>/imports/` |
+| **benchmark** | what a side is measured against and never plays: the upper line of its ratings plot (the police: the cheater, which knows where Jack is) | the config's tables |
 | **deployment pick** | per side, the main hardest to beat by anything the league produced (learning design, section 7) | `leagues/<name>/deploy/` |
 
 A league is one folder: everything it uses and makes is in `leagues/<name>/`, so it can be copied, archived or deleted as a whole.
@@ -125,14 +125,14 @@ head-width = 128            # the heads' width (left out: the small heads)
 | `[jack.auxiliary]`, `[police.auxiliary]` | the step's defaults | each side's auxiliary step, for an actor with auxiliary heads: `passes` (2) over each update's decisions in PPO's minibatches, its own Adam's `learning-rate` (3e-4), the targets' `weight` (1.0) and the guard's `clone-weight` (1.0), which keeps the policy where PPO left it. Its measures are in TensorBoard as `update/auxiliary/<target>/loss`, `.../one_of_n` and `update/auxiliary/kl` |
 
 **Each side's roles:** every role names policies the same way: a scripted policy by the name it is registered under (`make train GAME=whitechapel ARGS=--help` lists them; registered doesn't mean used, as with the random bots), or a checkpoint `.pt`.
-- **`pool`:** in the population when the league starts, and never pruned. It is the other side's first opponents, the yardstick the other side's mains are measured against (the strength plots), and the lower line of the side's bounds plot. A running league keeps the population it started with.
-- **`benchmark`:** never a player, so it can know what the side can't (the same bot may teach a warm-up: an imitate run is not a game the league counts). It plays every player of the other side once (`pool-games` games each), and is the upper line of the side's bounds plot. It can be set or changed at any time.
+- **`pool`:** in the population when the league starts, as every player stays. It is the other side's first opponents, the yardstick the other side's mains are measured against (the strength plots), and the lower line of the side's ratings plot. A running league keeps the population it started with.
+- **`benchmark`:** never a player, so it can know what the side can't (the same bot may teach a warm-up: an imitate run is not a game the league counts). It plays every player of the other side once (`pool-games` games each), is rated with the players from those games, and is the upper line of the side's ratings plot. It can be set or changed at any time.
 
 **Each side's PPO settings:** the two sides' games can need different ones. A police game is about 290 decisions with one outcome at its end, a Jack game about 33, so 2048 decisions an update are about 62 Jack games but only 7 police games: a side with long games wants more decisions an update (`collect-steps`, and `buffer` with it) and a `gae-lambda` nearer 1, so the outcome reaches its early decisions.
 
-**Each side's budgets:** both sides get the same by default, and a league run trains its role's budget unless its side's `[<side>.ppo] patience` stops it first: after that many evaluations in a row (every `eval-every` decisions) without a gain beyond noise ([runs](runs.md#how-a-run-trains-and-ends)); the league keeps the run's last network either way (the learning design, section 5, says why stopping on no progress differs from stopping on success). A side whose task is harder can get more. A budget of 0 freezes a side: `[jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the Nash mix, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
+**Each side's budgets:** both sides get the same by default, and a league run trains its role's budget unless its side's `[<side>.ppo] patience` stops it first: after that many evaluations in a row (every `eval-every` decisions) without a gain beyond noise ([runs](runs.md#how-a-run-trains-and-ends)); the league keeps the run's last network either way (the learning design, section 5, says why stopping on no progress differs from stopping on success). A side whose task is harder can get more. A budget of 0 freezes a side: `[jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the ratings, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
 
-The other keys (shares of opponents, pruning, evaluation games) are the league's design; leave them at their defaults unless a study's runs call for a change (learning design, sections 5 and 6).
+The other keys (shares of opponents, evaluation games) are the league's design; leave them at their defaults unless a study's runs call for a change (learning design, sections 5 and 6).
 
 **On `srv`, fit the runs to its 15 GB** with `parallel-runs` (runs at a time) and `envs` (each run's workers, about 0.5 GB each, plus `train-eval-workers`, left out as many again, while it plays its evaluation games). Two 64-wide learners (`gnn2x64h64`) with 3 workers each peak at 12 GB; one 128-wide police learner (`gnn2x128h128`) with 6 workers peaks at 10.9 GB, so a 128-wide league trains one run at a time with 5. A 256-wide police learner alone takes up to 6.4 GB. srv runs one league or runner at a time.
 
@@ -146,7 +146,7 @@ Every learner of a side starts from the side's **base**, and every reset returns
 
 The league checks each base when it starts (a checkpoint that doesn't exist, or plays another side or game, is refused) and keeps its own copy in `base/<side>.pt`, so a resumed league needs neither the checkpoint nor the seed again.
 
-Separately, any player can join a side's **`pool`**: in the population from the league's start, never pruned, the other side's first opponents and the yardstick its mains are measured against. A side's own pick usually goes in both its pool and its base (or a warm-up's teacher). And a side's **`benchmark`** is measured against, never played.
+Separately, any player can join a side's **`pool`**: in the population from the league's start, the other side's first opponents and the yardstick its mains are measured against. A side's own pick usually goes in both its pool and its base (or a warm-up's teacher). And a side's **`benchmark`** is measured against, never played.
 
 | Scenario, for one side | What to do | What happens |
 |---|---|---|
@@ -155,8 +155,8 @@ Separately, any player can join a side's **`pool`**: in the population from the 
 | Go on from an earlier league, on a new network shape | a warm-up with `teacher = "<pick>.pt"` and the new shape under its `[<side>.actor]`, then `base = "<its last.pt>"` | the new network starts where the old one ended (fast2, fast3) |
 | Go on from an earlier league's pick as it is | `base = "<pick>.pt"` | the learners start from the pick itself, its shape too (fast4's and fast5's Jack) |
 | Copy a teacher on the new network's own positions too | a warm-up with `teacher = "cheater"`, `max-rounds = 4` | it copies in rounds, after the first on the new network's own games (DAgger, [imitation learning](imitation-learning.md); fast4's police) |
-| Keep earlier players as fixed opponents and yardsticks | their checkpoints in the side's `pool` | imported into the population, never pruned |
-| Measure against a ceiling that can't be reached fairly | `benchmark = "cheater"` | it plays every player of the other side once; the upper line of the bounds plot |
+| Keep earlier players as fixed opponents and yardsticks | their checkpoints in the side's `pool` | imported into the population |
+| Measure against a ceiling that can't be reached fairly | `benchmark = "cheater"` | it plays every player of the other side once; the upper line of the ratings plot |
 
 ### Making a base with a warm-up
 
@@ -235,44 +235,40 @@ From quick to thorough:
 
 **1. The standings:** `make remote-status GAME=whitechapel` (or `make league-status GAME=whitechapel` for a league on your machine; `ARGS="--name fast1"` for another league than the file's).
 ```
-jack:   rating  weight   worst  role
-           31%     43%     25%  main             league-fast1-g9-jack-vs-...   training/leagues/fast1/runs/.../last.pt
-           ...
-           10%      0%      0%  bot              evasive
+jack:   rating   worst  role
+     412 ±48     25%  main              league-fast1-g9-jack-vs-...  training/leagues/fast1/runs/.../last.pt
+         ...
+    -310 ±90      0%  bot               evasive
 ```
-- **rating:** the player's win rate against the other side's Nash mix (the mix a perfect opponent would use against this population).
-- **weight:** the player's share of its own side's Nash mix: the newest mains should hold most of it.
+- **rating:** the player's rating with its noise (two standard errors), on Elo's scale: fitted from every game the league has played at once, by the same model as the benchmark's, both sides on one scale with the first side's first pool player at 0. 400 points apart, the higher rated wins about 10 games in 11. A player without a game yet shows `-`. Best rated first.
 - **worst:** its lowest win rate against any opponent it has played. The deployment pick is the main with the highest one.
 - **role:** `main`, `main_exploiter` or `league_exploiter` (trained in this league), `network` (a checkpoint imported from a pool, e.g. `import-fast3-jack`) or `bot` (a scripted policy). Jack's numbers are Jack's win rates; the police's are the police's.
-- **The last line,** e.g. `0 generations, 9 matches`: generations finished and matches played so far. Before the first generation ends, only the pools are there, rated on a few games each, so their numbers are rough.
+- **The last line,** e.g. `0 generations, 9 matches`: generations finished and matches played so far. Before the first generation ends, only the pools are there, rated on a few games each, so their noise is large.
 
-Reading one: if a side's Nash mix is a single player (its `weight` 100%), every rating of the other side is a win rate against that one player.
+Reading one: a rating ranks a player against the other side's whole population, and decides nothing in the league; its worst case says what the deployment pick reads, and the payoff table shows the counters a single rating hides.
 
 **2. The report:** the league rewrites `training/leagues/<name>/report/` after every generation: the progress plots, and `summary.txt` with the summary, the verdict and the standings. `make remote-report GAME=whitechapel` copies it (and `deploy/`) from the training machine into the same folder here; `make league-report GAME=whitechapel` redraws it for a league here. The summary:
 ```
 after 5 generations
-jack: main against its fixed pool 53% [47%, 58%] in generation 5, 57% in generation 2 (no rise beyond noise); exploitability +2%; best of the last 3 generations 42% against police's Nash mix, best older player 42% (level with it)
-police: main against its fixed pool 86% [83%, 89%] in generation 5, 89% in generation 2 (no rise beyond noise); exploitability +3%; best of the last 3 generations 58% against jack's Nash mix, best older player 58% (level with it)
+jack: main against its fixed pool 53% [47%, 58%] in generation 5, 57% in generation 2 (no rise beyond noise); best of the last 3 generations rated 405 ±45, best older player 398 ±40 (level with it)
+police: main against its fixed pool 86% [83%, 89%] in generation 5, 89% in generation 2 (no rise beyond noise); best of the last 3 generations rated 690 ±50, best older player 702 ±44 (level with it)
 verdict: stalling: no main rose beyond noise, and no side's last 3 generations rate above its older players
 ```
-When a side has a benchmark (the police: the cheater, which knows where Jack is and never plays in the league), its line ends with the benchmark's rate against the other side's Nash mix, e.g. `; the cheater bot, which knows what police can't, 97% against jack's Nash mix`: the ceiling the side's players are measured against.
+When a side has a benchmark (the police: the cheater, which knows where Jack is and never plays in the league), its line ends with the benchmark's rating, e.g. `; the cheater bot, which knows what police can't, rated 1150 ±60`: the ceiling the side's players are measured against.
 
 The verdict is **too early to tell** (fewer than 4 generations), **still learning** (a main rose beyond noise, or a side's players of the last 3 generations rate above its older ones beyond noise; a tie is not progress) or **stalling**. **Stop the league when the report says "stalling" several times in a row.** The plots beside it:
 
 | File | Question it answers |
 |---|---|
-| `jack_bounds.png`, `police_bounds.png` | how close is the main to the best it could play? Its win rate against the other side's Nash mix, between the best of its pool (the lower line) and its benchmark (the upper line) |
+| `jack_ratings.png`, `police_ratings.png` | is the side getting stronger, and how close to the best it could play? Each snapshot's rating by its generation, between the best of its pool (the lower line) and its benchmark (the upper line), a star on the deployment pick |
 | `jack_strength.png`, `police_strength.png` | is the main getting stronger against a fixed pool (the other side's pool)? |
-| `exploitability.png` | how much is left to learn (falling towards 0 is good) |
-| `jack_nash_by_role.png`, `police_nash_by_role.png` | do the league's networks, not the pool, hold the Nash mix? |
-| `jack_nash_mix.png`, `police_nash_mix.png` | do newer players beat older ones (a diagonal is healthy)? |
 | `payoff.png` | Jack's win rate for every pair: where the counters and cycles are |
 
 How to read each plot, and the table of what they mean together, is in the learning design, section 6, ["The league: is there still something to learn?"](learning-design.md#the-league-is-there-still-something-to-learn).
 
 **The runs' diagnoses:** `make league-diagnostics GAME=whitechapel` (`ARGS="--name fast4"` for another league than the file's; for srv's league, after `make remote-pull`) writes `report/runs.txt`: for every finished training run, its first and last evaluation (from its own record), its entropy, critic loss and training returns early against late (from TensorBoard), and the probes `moved`, `critic`, `rewards` and `kinds` on its last evaluation's traced games: how far it moved its policy from its start (the share of its positions where its likeliest move changed, and the KL), how much of its returns its critic explains, the outcome and shaping parts of its rewards, its decisions of each kind per game. Each probe's result is kept beside the run's trace, so a run is probed once and the command can be run on a league that's running. How each number is made and what it points to is [Reading a league](diagnostics.md).
 
-**3. TensorBoard:** the same plots after every generation (Images tab, `progress/…`, with a slider through the generations) and the scalars behind them (Scalars tab: `strength/<side>_main`, `psro/nash_conv`, `main/<side>_worst_case`, `train/<side>_<role>_rate`, …).
+**3. TensorBoard:** the same plots after every generation (Images tab, `progress/…`, with a slider through the generations) and the scalars behind them (Scalars tab: `strength/<side>_main`, `main/<side>_rating`, `main/<side>_worst_case`, `train/<side>_<role>_rate`, …).
 - **The training machine's:** `make remote-league GAME=whitechapel` starts it on srv's LAN address: http://192.168.10.72:6006. From outside the LAN, `make tunnel`, then http://localhost:6007.
 - **Your machine's:** `make tensorboard` (http://localhost:6006), `make tensorboard-stop`. Its records are in `training/logs/tb/`: one folder per training run, one per league (`league-<name>`).
 

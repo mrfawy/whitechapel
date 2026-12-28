@@ -7,12 +7,13 @@ import pytest
 from packages.train.tests.league.helpers import GAME, generationOf, networkVsBots, newLeague
 from thoth.core.testing.present import present
 from thoth.train.league.deployment import deploymentScores, export
+from thoth.train.league.league_ratings import LeagueRatings, ratingText
 from thoth.train.league.models import Role
 from thoth.train.league.standings import standings
 from toychase.toy_side import ToySide
 
 
-def test_deployment_scores_rate_every_active_main_against_every_opponent_it_played(tmp_path):
+def test_deployment_scores_rate_every_main_against_every_opponent_it_played(tmp_path):
     lg = newLeague(tmp_path, score=networkVsBots, mainExploiters=False, leagueExploiters=False)
     lg.run(generations=2)
     r = lg.registry
@@ -23,28 +24,6 @@ def test_deployment_scores_rate_every_active_main_against_every_opponent_it_play
         assert score.opponents == len(played)
         assert score.worstCase == pytest.approx(0.3)
         assert 0.3 < score.average < 0.8
-
-
-def test_deployment_scores_count_opponents_since_pruned(tmp_path):
-    lg = newLeague(tmp_path, score=networkVsBots, maxNetworks=2, pruneAfter=1)
-    lg.run(generations=3)
-    r = lg.registry
-    for score in deploymentScores(r, ToySide.chaser):
-        played = {m.firstId for m in r.matches.all() if m.secondId == score.player.id}
-        assert (
-            score.opponents == len(played) > len(r.population.players(ToySide.runner))
-        )  # some opponents were pruned since
-
-
-def test_deployment_scores_leave_out_pruned_mains(tmp_path):
-    lg = newLeague(tmp_path, score=networkVsBots, maxNetworks=0, pruneAfter=1)
-    lg.run(generations=3)
-    r = lg.registry
-    for side in ToySide:
-        mains = [p for p in r.population.players(side, activeOnly=False) if p.role == Role.main]
-        retired = {p.id for p in mains if not p.active}
-        assert retired  # some mains were pruned ...
-        assert {s.player.id for s in deploymentScores(r, side)} == {p.id for p in mains if p.active}  # ... and left out
 
 
 def test_deployment_scores_put_the_best_worst_case_first(tmp_path):
@@ -71,6 +50,7 @@ def test_export_copies_each_sides_pick_with_a_summary(tmp_path):
         copied = tmp_path / "deploy" / f"{side.value}.pt"
         assert copied.read_bytes() == Path(str(pick.player.path)).read_bytes()
         assert f"{side.value}: {pick.player.name}" in summary and f"worst case {pick.worstCase:.0%}" in summary
+        assert f"rating {ratingText(LeagueRatings.of(r, ToySide.runner).rating(pick.player))}" in summary
     assert (tmp_path / "deploy" / "pick.txt").read_text() == summary + "\n"
 
 

@@ -27,6 +27,10 @@ class BenchmarkRecords(RecordSet):
         query = select(BenchmarkMatch.name).where(BenchmarkMatch.side == side.value)
         return self.session.scalar(query.order_by(BenchmarkMatch.id.desc()).limit(1))
 
+    def all(self) -> list[BenchmarkMatch]:
+        """Every benchmark's matches, oldest first."""
+        return list(self.session.scalars(select(BenchmarkMatch).order_by(BenchmarkMatch.id)))
+
     def of(self, side: Side, name: str) -> list[BenchmarkMatch]:
         """The matches of the side's benchmark `name`, oldest first."""
         query = select(BenchmarkMatch).where(BenchmarkMatch.side == side.value, BenchmarkMatch.name == name)

@@ -12,7 +12,6 @@ dependencies = [
     "gymnasium>=0.28",
     "matplotlib>=3.8",  # the league's progress plots
     "numpy>=1.26",
-    "scipy>=1.11",  # the league's Nash solver
     "sqlalchemy>=2.0",
     "tensorboard>=2.16",
     "tianshou>=2.0",

@@ -16,16 +16,17 @@ from thoth import agents
 from thoth.agents.checkpoint import Checkpoint
 from thoth.agents.networks import NetworkSpec
 from thoth.core.seats import populations
+from thoth.core.testing.present import present
 from thoth.train import paths
 from thoth.train.league.deployment import export
 from thoth.train.league.league import League
 from thoth.train.league.league_config import LeagueConfig
+from thoth.train.league.league_ratings import LeagueRatings
 from thoth.train.league.league_side import LeagueSide
 from thoth.train.league.league_workers import LeagueWorkers
 from thoth.train.league.match_totals import MatchTotals
 from thoth.train.league.meta_game import MetaGame
 from thoth.train.league.models import Match, Role
-from thoth.train.league.progress import exploitability
 from thoth.train.league.registry import Registry
 from thoth.train.league.standings import standings
 from thoth.train.side_roles import SideRoles
@@ -61,7 +62,6 @@ def symmetricLeague(tmp_path: Path, base: str | None = None, **config) -> tuple[
         name="ttt",
         location=tmp_path / "league",
         evalGames=EVAL_GAMES,
-        supportGames=0,
         poolGames=0,
         parallelRuns=1,
         progressPlots=False,
@@ -80,9 +80,9 @@ def test_a_generation_trains_one_populations_three_roles_against_that_same_popul
     league.run(generations=1)
     calls = trainer.calls
     assert [(call.side, call.role) for call in calls] == [(CROSS, role) for role in Role]
-    assert {player.side for player in league.registry.population.players(activeOnly=False)} == {CROSS.value}
+    assert {player.side for player in league.registry.population.players()} == {CROSS.value}
     main, exploiter, _ = calls
-    population = {player.spec for player in league.registry.population.players(activeOnly=False)}
+    population = {player.spec for player in league.registry.population.players()}
     assert all(opponent.spec in population for call in calls for opponent in call.opponents)  # self-play
     newMain = league.registry.population.latestChampion(CROSS, Role.main)
     assert newMain is not None and [opponent.spec for opponent in exploiter.opponents] == [newMain.spec]
@@ -133,14 +133,16 @@ def test_a_populations_table_against_itself_is_even_on_its_diagonal_and_its_cell
     assert np.diag(table.wins).tolist() == [0.5, 0.5, 0.5]
     assert table.wins + table.wins.T == pytest.approx(np.ones((3, 3)))
     assert table.wins[0, 1] == 0.75 and table.wins[2, 0] == 0.75 and table.worstCase(a) == 0.25
-    equilibrium = table.solve()
-    assert list(equilibrium.weights) == [CROSS.value] and sum(equilibrium.weights[CROSS.value].values()) == 1.0
-    assert equilibrium.value == pytest.approx(0.5)  # a symmetric game is even under its equilibrium
 
 
-def test_its_exploitability_is_the_league_exploiters_gain_over_its_own_mix_even_against_itself(tmp_path):
+def test_its_ratings_are_one_populations_from_both_seats(tmp_path):
     league, _ = symmetricLeague(tmp_path)
     league.run(generations=1)
-    # the start mix is the random bot alone, even against itself; the league exploiter (generation 1's strength)
-    # wins 4 of its 5 games as cross and 3 of its 4 as nought against it
-    assert exploitability(TICTACTOE, league.registry) == [(1, pytest.approx(7 / 9 - 0.5))]
+    r = league.registry
+    ratings = LeagueRatings.of(r, CROSS)
+    players = r.population.players(CROSS)
+    assert all(ratings.rating(p) is not None for p in players)
+    # the league exploiter (generation 1's strength) wins 4 of its 5 games as cross and 3 of its 4 as nought
+    # against the random bot, the pinned one
+    exploiter = next(p for p in players if p.role == Role.leagueExploiter)
+    assert present(ratings.rating(exploiter)).value > present(ratings.rating(players[0])).value == 0.0

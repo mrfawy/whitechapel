@@ -7,7 +7,6 @@ from packages.train.tests.league.helpers import (
     POOLS,
     byStrength,
     generationOf,
-    isLeagueExploiter,
     isNetwork,
     laterChampionsAreStronger,
     networks,
@@ -17,73 +16,16 @@ from packages.train.tests.league.helpers import (
     saveCheckpoint,
     tensorBoardEvents,
 )
+from thoth.core.testing.present import present
+from thoth.train.league.league_ratings import LeagueRatings, ratingText
 from thoth.train.league.models import Role
-from thoth.train.league.progress import (
-    CATEGORIES,
-    boundsRows,
-    exploitability,
-    nashByCategory,
-    nashRows,
-    pool,
-    strengthPoints,
-    summary,
-)
+from thoth.train.league.progress import benchmarkRating, pool, poolBest, ratingPoints, strengthPoints, summary
 from thoth.train.league.progress_plots import progressFigures, writeReport
 from thoth.train.league.standings import standings
 from thoth.train.league.strength_point import StrengthPoint
 from toychase.toy_side import ToySide
 
-NAMES = [
-    "runner_bounds",
-    "chaser_bounds",
-    "runner_strength",
-    "chaser_strength",
-    "exploitability",
-    "runner_nash_by_role",
-    "chaser_nash_by_role",
-    "runner_nash_mix",
-    "chaser_nash_mix",
-    "payoff",
-]
-
-
-def test_the_nash_rows_are_the_mix_each_generation_ended_with_over_every_player_id(tmp_path):
-    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
-    lg.run(generations=2)
-    r = lg.registry
-    for side in ToySide:
-        ids, rows = nashRows(r, side)
-        assert ids == [p.id for p in r.population.players(side, activeOnly=False)]  # in the order they joined
-        assert [g for g, _ in rows] == [0, 1, 2]
-        for g, weights in rows:
-            assert sum(weights) == pytest.approx(1.0)
-            if g < 2:  # the mix a generation ended with is the next one's start
-                assert weights == pytest.approx([r.generations.startMix(g + 1).get(i, 0.0) for i in ids])
-        assert rows[-1][1] == pytest.approx(
-            [r.population.player(i).weight if r.population.player(i).active else 0.0 for i in ids]
-        )
-        # later players are stronger: the last mix is all on the newest snapshots
-        newest = max(i for i, w in zip(ids, rows[-1][1], strict=True) if w > 0.5)
-        assert r.population.player(newest).generation == 2
-
-
-def test_a_new_league_has_one_nash_row_from_its_bootstrap(tmp_path):
-    lg = newLeague(tmp_path)
-    lg.bootstrap()
-    ids, rows = nashRows(lg.registry, ToySide.runner)
-    assert len(ids) == 2 and [g for g, _ in rows] == [0] and sum(rows[0][1]) == pytest.approx(1.0)
-    ((generation, sums),) = nashByCategory(lg.registry, ToySide.runner)
-    assert generation == 0 and sums == pytest.approx({**dict.fromkeys(CATEGORIES, 0.0), "bots": 1.0})
-
-
-def test_the_nash_mix_by_role_sums_each_generations_weights_by_kind_of_player(tmp_path):
-    lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
-    lg.run(generations=3)
-    for side in ToySide:
-        rows = nashByCategory(lg.registry, side)
-        assert [g for g, _ in rows] == [0, 1, 2, 3]
-        assert all(list(sums) == CATEGORIES and sum(sums.values()) == pytest.approx(1.0) for _, sums in rows)
-        assert rows[0][1]["bots"] == pytest.approx(1.0) and rows[-1][1]["bots"] == pytest.approx(0.0)
+NAMES = ["runner_ratings", "chaser_ratings", "runner_strength", "chaser_strength", "payoff"]
 
 
 def test_the_fixed_pool_is_the_other_sides_pool_its_bots_and_checkpoints(tmp_path):
@@ -101,7 +43,7 @@ def test_strength_is_each_snapshots_record_against_the_fixed_pool(tmp_path):
     r = lg.registry
     for side in ToySide:
         points = strengthPoints(GAME, r, side)
-        assert [p.playerId for p in points] == [p.id for p in networks(r, side, activeOnly=False)]
+        assert [p.playerId for p in points] == [p.id for p in networks(r, side)]
         assert {Role.main, Role.leagueExploiter} <= {p.role for p in points}
         expected = (
             1.4 / 3 if side == ToySide.runner else 0.8
@@ -111,49 +53,11 @@ def test_strength_is_each_snapshots_record_against_the_fixed_pool(tmp_path):
 
 
 def test_a_strength_interval_is_wilsons():
-    assert StrengthPoint(1, 1, Role.main, 0, 0, active=True).interval == (0.0, 1.0)
-    low, high = StrengthPoint(1, 1, Role.main, 0, 20, active=True).interval
+    assert StrengthPoint(1, 1, Role.main, 0, 0).interval == (0.0, 1.0)
+    low, high = StrengthPoint(1, 1, Role.main, 0, 20).interval
     assert low == 0.0 and high == pytest.approx(0.167, abs=0.001)  # two standard errors (NOISE_Z)
-    low, high = StrengthPoint(1, 1, Role.main, 10, 20, active=True).interval
+    low, high = StrengthPoint(1, 1, Role.main, 10, 20).interval
     assert (low, high) == (pytest.approx(0.296, abs=0.001), pytest.approx(0.704, abs=0.001))
-
-
-def leagueExploitersWin(runner: str, chaser: str) -> float:
-    """The bots play pennies; a league exploiter wins 90% of its games; other networks are even."""
-    if isLeagueExploiter(runner):
-        return 0.9
-    if isLeagueExploiter(chaser):
-        return 0.1
-    if isNetwork(runner) or isNetwork(chaser):
-        return 0.5
-    return penniesScore(runner, chaser)
-
-
-def test_exploitability_is_what_each_league_exploiter_gains_on_its_start_mix(tmp_path):
-    lg = newLeague(tmp_path, score=leagueExploitersWin)
-    lg.run(generations=1)
-    # generation 1 starts from the bots' pennies equilibrium, where the runner wins 48%: the runner
-    # league exploiter wins 90% against the chaser mix, the chaser one 90% against the runner's
-    ((generation, runner, chaser),) = exploitability(GAME, lg.registry)
-    assert generation == 1
-    assert runner == pytest.approx(0.9 - 0.48) and chaser == pytest.approx(0.9 - 0.52)
-
-
-def test_without_league_exploiters_there_is_no_exploitability(tmp_path):
-    lg = newLeague(tmp_path, leagueExploiters=False)
-    lg.run(generations=1)
-    assert exploitability(GAME, lg.registry) == [(1, None, None)]
-
-
-def test_imports_are_never_pruned(tmp_path):  # they are part of the fixed pool
-    imported = saveCheckpoint(tmp_path / "seeds" / "old-runner.pt", ToySide.runner)
-    lg = newLeague(
-        tmp_path, score=byStrength(laterChampionsAreStronger), imports=[str(imported)], maxNetworks=0, pruneAfter=1
-    )
-    lg.run(generations=4)
-    r = lg.registry
-    assert next(p for p in networks(r, ToySide.runner, activeOnly=False) if p.role is None).active
-    assert len(networks(r, ToySide.runner)) < len(networks(r, ToySide.runner, activeOnly=False))  # others were pruned
 
 
 def test_the_summary_waits_for_enough_generations_then_says_whether_the_league_learns(tmp_path):
@@ -193,14 +97,6 @@ def laterChampionsAreBarelyStronger(spec: str) -> float:
 def test_newest_snapshots_that_only_tie_the_older_ones_are_not_learning(tmp_path):
     lg = newLeague(tmp_path, score=byStrength(laterChampionsAreBarelyStronger))
     lg.run(generations=4)
-    since = lg.registry.generations.all(finishedOnly=True)[-1].id - 3
-    recent = {
-        side: sum(
-            p.weight for p in lg.registry.population.players(side) if p.generation is not None and p.generation > since
-        )
-        for side in GAME.sides
-    }
-    assert max(recent.values()) >= 0.5  # the newest hold the Nash mix, as equals do
     text = summary(GAME, lg.registry)
     assert "(level with it)" in text
     assert text.splitlines()[-1].startswith("verdict: stalling")
@@ -211,7 +107,7 @@ def theOracleWinsMostGames(runner: str, chaser: str) -> float:
     return 0.2 if chaser == "oracle" else penniesScore(runner, chaser)
 
 
-def test_a_sides_benchmark_plays_every_player_of_the_other_side_once_and_the_summary_gives_its_rate(tmp_path):
+def test_a_sides_benchmark_plays_every_player_of_the_other_side_once_and_the_summary_gives_its_rating(tmp_path):
     lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=10, benchmarks={"chaser": "oracle"})
     lg.run(generations=2)
     r = lg.registry
@@ -223,19 +119,22 @@ def test_a_sides_benchmark_plays_every_player_of_the_other_side_once_and_the_sum
     assert r.benchmarks.latest(ToySide.runner) is None  # the runner has no benchmark
     assert "oracle" not in [p.name for p in r.population.players(ToySide.chaser)]  # never a player
     lines = summary(GAME, r).splitlines()
-    assert lines[1].endswith("; the oracle bot, which knows what chaser can't, 80% against runner's Nash mix")
+    rating = ratingText(LeagueRatings.of(r, ToySide.runner).benchmark(ToySide.chaser, "oracle"))
+    assert lines[1].endswith(f"; the oracle bot, which knows what chaser can't, rated {rating}")
     assert "oracle" not in lines[0]
 
 
-def test_the_bounds_are_the_main_between_the_best_of_its_pool_and_its_benchmark(tmp_path):
+def test_the_ratings_plot_rates_every_snapshot_between_the_best_of_its_pool_and_its_benchmark(tmp_path):
     lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=10, benchmarks={"chaser": "oracle"})
     lg.run(generations=2)
-    rows = boundsRows(GAME, lg.registry, ToySide.chaser)
-    assert [g for g, *_ in rows] == [0, 1, 2]
-    assert rows[0][1] is None and all(main is not None for _, main, _, _ in rows[1:])  # no main before generation 1
-    assert all(benchmark == pytest.approx(0.8) for *_, benchmark in rows)  # the upper line
-    assert all(best is not None and best <= 0.8 for _, _, best, _ in rows)  # the lower line: the best bot
-    assert all(benchmark is None for *_, benchmark in boundsRows(GAME, lg.registry, ToySide.runner))  # none to draw
+    r = lg.registry
+    points = ratingPoints(GAME, r, ToySide.chaser)
+    assert [p.playerId for p in points] == [p.id for p in networks(r, ToySide.chaser)]  # every snapshot, oldest first
+    assert {p.generation for p in points} == {1, 2}
+    best, benchmark = present(poolBest(GAME, r, ToySide.chaser)), present(benchmarkRating(GAME, r, ToySide.chaser))
+    assert best[0].name in POOLS[ToySide.chaser] and benchmark[0] == "oracle"
+    assert benchmark[1].value > max(p.rating.value for p in points) > best[1].value - best[1].margin
+    assert benchmarkRating(GAME, r, ToySide.runner) is None  # the runner has no benchmark: no upper line
 
 
 def test_without_pool_games_no_benchmark_plays(tmp_path):

@@ -52,7 +52,7 @@ How code in this repository is written. Every change follows them, so the code s
 - Names a library dictates stay as they are: the PettingZoo/gymnasium API, the SQLAlchemy columns of existing registries, checkpoint keys.
 - Names are words, not abbreviations: no one-letter variables or module aliases outside short loops and comprehensions (`belief`, `encoding`, not `bt`, `enc`): a reader shouldn't have to look up what a name stands for.
   The one exception is the tensor code of the graph networks (`agents/networks/gnn/`), which keeps the notation of the papers it implements (`h` for the node states, `A` for the adjacency, `B`, `N` and `H` for the batch, node and hidden sizes), so that it reads against them.
-- **A function that answers is named for its answer** (`standings()`, `pruned()`, `kinds()`), **one that acts for its act** (`writeReport()`, `export()`), and a predicate reads as a statement (`exploited()`, `isLastNight()`): the call then reads as what it gives or does.
+- **A function that answers is named for its answer** (`standings()`, `hardestToBeat()`, `kinds()`), **one that acts for its act** (`writeReport()`, `export()`), and a predicate reads as a statement (`exploited()`, `isLastNight()`): the call then reads as what it gives or does.
 - **A boolean says what is true** (`activeOnly`, `singleNight`), never its negation (`notDone`), so a condition never reads as a double negative.
 
 ## Readability and maintainability

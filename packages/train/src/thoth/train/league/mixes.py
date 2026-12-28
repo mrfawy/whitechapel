@@ -2,7 +2,7 @@
 
 from thoth.train.league.league_config import LeagueConfig
 
-MIN_WEIGHT = 1e-6  # a solver's weight at or below this leaves a player out of a mix
+MIN_WEIGHT = 1e-6  # a weight at or below this leaves a player out of a mix
 HARD_POWER = 2  # a main's PFSP weighting, AlphaStar's f_hard(x) = (1 − x)²: the opponents it loses to most
 LINEAR_CAP = 0.5  # a league exploiter's, AlphaStar's min(0.5, 1 − x): every opponent it doesn't beat, alike
 
@@ -33,12 +33,13 @@ def mainMix(
     )
 
 
-def verificationWeights(rating: float, rates: dict[int, float]) -> dict[int, float]:
+def verificationWeights(mean: float, rates: dict[int, float]) -> dict[int, float]:
     """The main's verification opponents: those it wins against less often than
-    against the Nash mix (`rates[id]` below its `rating`), weighted by how much
-    less. AlphaStar's "forgotten players it can no longer beat", measured by the
-    main's own standard, since the game is lopsided."""
-    return {playerId: rating - rate for playerId, rate in rates.items() if rate < rating}
+    on average against the other side's players (`rates[id]` below its
+    `mean`), weighted by how much less. AlphaStar's "forgotten players it can
+    no longer beat", measured by the main's own standard, so that it holds in a
+    lopsided game too."""
+    return {playerId: mean - rate for playerId, rate in rates.items() if rate < mean}
 
 
 def hardWeights(rates: dict[int, float]) -> dict[int, float]:

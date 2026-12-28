@@ -32,13 +32,13 @@ def test_cli_sets_each_sides_pool_and_benchmark(tmp_path, monkeypatch):
     runs = []
     monkeypatch.setattr(cli, "League", recordLeagueRuns(runs))
     roles = ["--runner-pool", "greedy", "a.pt", "--chaser-benchmark", "oracle"]
-    main(["--name", "cli", "--generations", "2", *roles, "--max-networks", "5", *NEW_BASES])
+    main(["--name", "cli", "--generations", "2", *roles, "--eval-games", "5", *NEW_BASES])
     main(["--name", "plain", *NEW_BASES])
     (config, generations), (plain, forever) = runs
     runner, chaser = config.side(ToySide.runner), config.side(ToySide.chaser)
     assert runner.roles == SideRoles(pool=("greedy", "a.pt")) and generations == 2
     assert (chaser.roles, chaser.benchmark, runner.benchmark) == (SideRoles(), "oracle", None)
-    assert config.maxNetworks == 5 and config.folder == tmp_path / "leagues" / "cli"
+    assert config.evalGames == 5 and config.folder == tmp_path / "leagues" / "cli"
     assert all(plain.side(side).roles == SideRoles() for side in ToySide)  # nothing unless the config says
     assert forever == 0 and plain.trainEval == 100
 

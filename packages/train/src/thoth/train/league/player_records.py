@@ -1,13 +1,12 @@
 from sqlalchemy import select
 
 from thoth.core.side import Side
-from thoth.train.league.equilibrium import Equilibrium
 from thoth.train.league.models import BestResponse, Player, PlayerKind, Role
 from thoth.train.league.record_set import RecordSet
 
 
 class PlayerRecords(RecordSet):
-    """The league's population: its players, their ratings and weights, who is retired."""
+    """The league's population: its players, who never leave it."""
 
     def add(self, side: Side, kind: PlayerKind, name: str, path: str | None = None) -> Player:
         """A pool player: a bot by name, or an imported checkpoint (its path).
@@ -20,12 +19,11 @@ class PlayerRecords(RecordSet):
     def player(self, playerId: int) -> Player:
         return self.session.get_one(Player, playerId)
 
-    def players(self, side: Side | None = None, *, activeOnly: bool = True) -> list[Player]:
+    def players(self, side: Side | None = None) -> list[Player]:
+        """The side's players (every side's: None), in the order they joined."""
         query = select(Player).order_by(Player.id)
         if side is not None:
             query = query.where(Player.side == side.value)
-        if activeOnly:
-            query = query.where(Player.active)
         return list(self.session.scalars(query))
 
     def latestChampion(self, side: Side, role: Role = Role.main) -> Player | None:
@@ -38,15 +36,3 @@ class PlayerRecords(RecordSet):
             .limit(1)
         )
         return self.session.scalars(query).first()
-
-    def setEquilibrium(self, equilibrium: Equilibrium) -> None:
-        """Every active player's rating and weight, in one transaction."""
-        for side, weights in equilibrium.weights.items():
-            for playerId, weight in weights.items():
-                player = self.player(playerId)
-                player.weight, player.rating = weight, equilibrium.ratings[side][playerId]
-        self._commit()
-
-    def retire(self, playerId: int) -> None:
-        self.player(playerId).active = False
-        self._commit()

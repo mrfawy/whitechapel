@@ -1,10 +1,10 @@
 """Which networks to deploy.
 
-The pick, per side, is the active main snapshot with the highest worst case: its
-lowest win rate against any opponent it has ever played, so every exploiter the
-league produced and the pools count. It's the network that's hardest
-to beat by anything in the league. Only active mains are candidates: they have
-played the whole current population, so their worst cases compare fairly.
+The pick, per side, is the main snapshot hardest to beat (hardest_to_beat.py):
+the one of the highest worst case, its lowest win rate against any opponent
+it has ever played, so every exploiter the league produced and the pools
+count. Only mains are candidates: each has played the whole population as it
+joined and every player after, so their worst cases compare fairly.
 """
 
 import shutil
@@ -13,23 +13,18 @@ from pathlib import Path
 
 from thoth.agents.paths import checkpointPath
 from thoth.core.side import Side
-from thoth.train.league.deployment_score import DeploymentScore
+from thoth.train.league.hardest_to_beat import hardestToBeat
+from thoth.train.league.league_ratings import LeagueRatings, ratingText
 from thoth.train.league.match_totals import MatchTotals
 from thoth.train.league.models import Role
 from thoth.train.league.registry import Registry
+from thoth.train.league.worst_case_score import WorstCaseScore
 
 
-def deploymentScores(registry: Registry, side: Side) -> list[DeploymentScore]:
-    """The side's active mains, best worst case first (then best average, then oldest)."""
-    mains = {p.id: p for p in registry.population.players(side) if p.role == Role.main}
-    totals = MatchTotals(registry.matches.all())
-    scores = []
-    for mainId, main in mains.items():
-        records = (totals.record(mainId, opponent) for opponent in totals.opponentsOf(mainId))
-        rates = [record.rate for record in records if record.games]
-        if rates:
-            scores.append(DeploymentScore(main, min(rates), sum(rates) / len(rates), len(rates)))
-    return sorted(scores, key=lambda s: (-s.worstCase, -s.average, s.player.id))
+def deploymentScores(registry: Registry, side: Side) -> list[WorstCaseScore]:
+    """The side's mains, hardest to beat first (best worst case, then best average, then oldest)."""
+    mains = [p for p in registry.population.players(side) if p.role == Role.main]
+    return hardestToBeat(MatchTotals(registry.matches.all()), mains)
 
 
 def export(registry: Registry, sides: tuple[Side, ...], dest: Path) -> str:
@@ -37,9 +32,10 @@ def export(registry: Registry, sides: tuple[Side, ...], dest: Path) -> str:
     symmetric game's one, for its one population), with a summary in
     pick.txt; returns the summary."""
     dest.mkdir(parents=True, exist_ok=True)
+    ratings = LeagueRatings.of(registry, sides[0])
     lines = [
-        f"deployment pick, {datetime.now():%Y-%m-%d %H:%M}: per side, the active main with the highest "
-        f"worst case against every opponent it has played"
+        f"deployment pick, {datetime.now():%Y-%m-%d %H:%M}: per side, the main hardest to beat, its "
+        f"worst case against every opponent it has played the highest"
     ]
     for side in sides:
         scores = deploymentScores(registry, side)
@@ -53,7 +49,8 @@ def export(registry: Registry, sides: tuple[Side, ...], dest: Path) -> str:
         shutil.copyfile(checkpointPath(main.path), dest / f"{side.value}.pt")
         lines.append(
             f"{side.value}: {main.name} (generation {main.generation}), worst case {pick.worstCase:.0%}, "
-            f"average {pick.average:.0%} over {pick.opponents} opponents, rating {main.rating:.0%}; from {main.path}"
+            f"average {pick.average:.0%} over {pick.opponents} opponents, rating {ratingText(ratings.rating(main))}; "
+            f"from {main.path}"
         )
     summary = "\n".join(lines)
     (dest / "pick.txt").write_text(summary + "\n")

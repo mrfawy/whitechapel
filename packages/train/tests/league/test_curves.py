@@ -4,7 +4,6 @@ import pytest
 
 from packages.train.tests.league.fakes import FakeTrainer
 from packages.train.tests.league.helpers import (
-    GAME,
     POOLS,
     exploitersBeatTheMains,
     networkVsBots,
@@ -13,10 +12,8 @@ from packages.train.tests.league.helpers import (
     tensorBoardEvents,
 )
 from thoth.core.testing.present import present
-from thoth.train.league.meta_game import MetaGame
-from thoth.train.league.mixes import MIN_WEIGHT
+from thoth.train.league.league_ratings import LeagueRatings
 from thoth.train.league.models import PlayerKind, Role
-from thoth.train.league.progress import exploitability
 from thoth.train.league.registry import Registry
 from toychase.toy_side import ToySide
 
@@ -32,7 +29,6 @@ def test_tensorboard_records_the_league_curves(tmp_path):
         _assertSideCurves(curves, lg.registry, side)
         _assertExploiterCurves(curves, lg.registry, side)
     _assertYardsticks(curves)
-    _assertPsroCurves(curves, lg.registry)
 
 
 class Curves:
@@ -49,18 +45,17 @@ class Curves:
 
 
 def _expectedTags() -> set[str]:
-    expected = {"league/value", "psro/nash_conv"}
+    expected = set()
     for side in ToySide:
-        expected |= {f"league/{side.value}_population", f"league/{side.value}_support"}
+        expected |= {f"league/{side.value}_population"}
         expected |= {f"bots/{side.value}_{name}_rating" for name in POOLS[side]}
         expected |= {f"train/{side.value}_{role.tag}_{rate}" for role in Role for rate in ("rate", "random_rate")}
         expected |= {f"main/{side.value}_rating", f"main/{side.value}_worst_case"}
         expected |= {f"yardstick/{side.value}_vs_{name}" for name in POOLS[side.opponent]}
-        expected |= {f"psro/{side.value}_main_gain", f"exploit/{side.value}_league_exploiter_vs_mix"}
-        expected |= {f"psro/{side.value}_exploitability", f"strength/{side.value}_main"}
+        expected |= {f"strength/{side.value}_main"}
         expected |= {
             f"exploit/{side.value}_{name}"
-            for name in ("main_exploiter_check", "mix_vs_main", "main_exploiter_probe")
+            for name in ("main_exploiter_check", "best_vs_main", "main_exploiter_probe")
             + ("main_exploiter_exploited", "main_exploiter_runs")
         }
     return expected
@@ -71,7 +66,6 @@ def _assertSideCurves(curves: Curves, r: Registry, side: ToySide) -> None:
     members = r.population.players(side)
     assert curves.steps(f"league/{side.value}_population") == [1, 2]
     assert curves.last(f"league/{side.value}_population") == len(members)
-    assert curves.last(f"league/{side.value}_support") == sum(1 for p in members if p.weight > MIN_WEIGHT)
     assert curves.steps(f"train/{side.value}_main_exploiter_rate") == [1, 2]
     assert curves.last(f"train/{side.value}_main_rate") == pytest.approx(0.7)
     assert curves.last(f"train/{side.value}_main_exploiter_rate") == pytest.approx(0.6)
@@ -79,10 +73,13 @@ def _assertSideCurves(curves: Curves, r: Registry, side: ToySide) -> None:
     assert curves.last(f"train/{side.value}_main_random_rate") == pytest.approx(0.2)
     assert curves.last(f"train/{side.value}_main_exploiter_random_rate") == pytest.approx(0.2)
     main = present(r.population.latestChampion(side))
-    assert curves.last(f"main/{side.value}_rating") == pytest.approx(main.rating, abs=1e-6)
+    ratings = LeagueRatings.of(r, ToySide.runner)
+    assert curves.last(f"main/{side.value}_rating") == pytest.approx(present(ratings.rating(main)).value, abs=1e-3)
     assert curves.last(f"main/{side.value}_worst_case") == pytest.approx(0.1)  # against the other side's exploiters
     for bot in (p for p in members if p.kind == PlayerKind.bot):
-        assert curves.last(f"bots/{side.value}_{bot.name}_rating") == pytest.approx(bot.rating, abs=1e-6)
+        assert curves.last(f"bots/{side.value}_{bot.name}_rating") == pytest.approx(
+            present(ratings.rating(bot)).value, abs=1e-3
+        )
 
 
 def _assertExploiterCurves(curves: Curves, r: Registry, side: ToySide) -> None:
@@ -91,10 +88,9 @@ def _assertExploiterCurves(curves: Curves, r: Registry, side: ToySide) -> None:
     verdict = present(r.generations.verdict(present(r.generations.response(2, side, Role.exploiter)).id))
     assert curves.last(f"exploit/{side.value}_main_exploiter_probe") == pytest.approx(0.5)
     assert curves.last(f"exploit/{side.value}_main_exploiter_check") == pytest.approx(0.9)
-    assert curves.last(f"exploit/{side.value}_mix_vs_main") == pytest.approx(present(verdict.mixRate))
+    assert curves.last(f"exploit/{side.value}_best_vs_main") == pytest.approx(present(verdict.bestRate))
     assert curves.last(f"exploit/{side.value}_main_exploiter_exploited") == 1.0
     assert curves.last(f"exploit/{side.value}_main_exploiter_runs") == 1.0  # it exploited the main and reset
-    assert curves.last(f"exploit/{side.value}_league_exploiter_vs_mix") == pytest.approx(0.6)
 
 
 def _assertYardsticks(curves: Curves) -> None:
@@ -105,20 +101,6 @@ def _assertYardsticks(curves: Curves) -> None:
     assert all(curves.last(f"yardstick/chaser_vs_{name}") == pytest.approx(0.8) for name in POOLS[ToySide.runner])
     assert curves.last("strength/runner_main") == pytest.approx(1.4 / 3)
     assert curves.last("strength/chaser_main") == pytest.approx(0.8)
-
-
-def _assertPsroCurves(curves: Curves, r: Registry) -> None:
-    """The league's value, each main's gain over the start mix, the exploitability and NashConv."""
-    assert [(e.step, e.value) for e in curves.events.Scalars("league/value")] == [
-        (g.id, pytest.approx(g.value, abs=1e-6)) for g in r.generations.all()
-    ]
-    table = MetaGame.of(r.population.players(ToySide.runner), r.population.players(ToySide.chaser), r.matches.all())
-    gains = [table.gain(present(r.population.latestChampion(side)), r.generations.startMix(2)) for side in ToySide]
-    assert [curves.last(f"psro/{side.value}_main_gain") for side in ToySide] == pytest.approx(gains, abs=1e-6)
-    assert curves.steps("psro/nash_conv") == [1, 2]
-    exploits = {g: (present(runner), present(chaser)) for g, runner, chaser in exploitability(GAME, r)}
-    assert [curves.last(f"psro/{side.value}_exploitability") for side in ToySide] == pytest.approx(list(exploits[2]))
-    assert curves.last("psro/nash_conv") == pytest.approx(sum(exploits[2]), abs=1e-6)
 
 
 def test_tensorboard_without_exploiters_records_no_exploiter_curves(tmp_path):

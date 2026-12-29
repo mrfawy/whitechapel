@@ -127,15 +127,27 @@ def summary(game: Game, registry: Registry, window: int = SUMMARY_WINDOW) -> str
     pool now and `window` generations earlier, whether its snapshots of the
     last `window` generations rate above its older players, and its
     benchmark's rating; then a verdict (`verdict`)."""
-    finished = registry.generations.all(finishedOnly=True)
+    lines, improving, ahead = _sideSummaries(game, registry, window)
+    finished = len(registry.generations.all(finishedOnly=True))
+    return "\n".join([*lines, f"verdict: {verdict(finished, window, improving, ahead)}"])
+
+
+def stalling(game: Game, registry: Registry, window: int = SUMMARY_WINDOW) -> bool:
+    """Whether the league's verdict is that it stalls (`verdict`): when a league stops."""
+    _, improving, ahead = _sideSummaries(game, registry, window)
+    return isStalling(len(registry.generations.all(finishedOnly=True)), window, improving, ahead)
+
+
+def _sideSummaries(game: Game, registry: Registry, window: int) -> tuple[list[str], list[bool], list[bool]]:
+    """Each side's summary line, whether each side's main rose beyond noise, and
+    whether each side's newest players lead its older ones (the sides that can tell)."""
     lines, improving, ahead = [], [], []
     for side in populations(game):
         line, rose, leads = _sideSummary(game, registry, side, window)
         lines.append(line)
         improving += [rose] if rose is not None else []
         ahead += [leads] if leads is not None else []
-    lines.append(f"verdict: {verdict(len(finished), window, improving, ahead)}")
-    return "\n".join(lines)
+    return lines, improving, ahead
 
 
 def _sideSummary(game: Game, registry: Registry, side: Side, window: int) -> tuple[str, bool | None, bool | None]:
@@ -157,13 +169,26 @@ def _sideSummary(game: Game, registry: Registry, side: Side, window: int) -> tup
 
 
 def verdict(finished: int, window: int, improving: list[bool], ahead: list[bool]) -> str:
-    """The stop rule: still learning while a main rises beyond
+    """The stop rule in words: still learning while a main rises beyond
     noise or a side's newest players rate above its older ones."""
-    if finished <= window or not improving:
+    if tooEarly(finished, window, improving):
         return f"too early to tell (fewer than {window + 1} generations)"
-    if any(improving) or any(ahead):
+    if not isStalling(finished, window, improving, ahead):
         return "still learning"
     return f"stalling: no main rose beyond noise, and no side's last {window} generations rate above its older players"
+
+
+def isStalling(finished: int, window: int, improving: list[bool], ahead: list[bool]) -> bool:
+    """The stop rule: past the first `window` generations, no main rose beyond
+    noise and no side's newest players rate above its older ones."""
+    if tooEarly(finished, window, improving):
+        return False
+    return not any(improving) and not any(ahead)
+
+
+def tooEarly(finished: int, window: int, improving: list[bool]) -> bool:
+    """Whether the league is too young for a verdict: no more generations than its window, or no main yet."""
+    return finished <= window or not improving
 
 
 def mainCell(side: Side, now: StrengthPoint, then: StrengthPoint, *, rose: bool) -> str:

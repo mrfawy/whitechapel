@@ -1,5 +1,5 @@
 # make league GAME=whitechapel (and make remote-league GAME=whitechapel) runs the league this file describes from
-# start to end: `generations` generations, each side starting from its base. A
+# start to end: generations until it stalls (its verdict), each side starting from its base. A
 # new name starts a new league; the same name resumes it. After every
 # generation, training/leagues/<name>/ holds the results so far: report/
 # (summary.txt, the verdict and standings, and the progress plots) and deploy/
@@ -18,7 +18,6 @@
 # network what matters; a guard keeps it from moving what the police play. Jack is unchanged.
 game = "whitechapel"  # the game to train, by the name it registers (core/game_registry.py)
 name = "fast5"
-generations = 10  # then it stops
 parallel-runs = 1  # one run at a time: a 128-wide learner needs most of srv's 15 GB
 envs = 5  # its workers: a police learner with 6 peaked at 10.9 GB, 5 leave room for the league itself
 # games per evaluation of a training run (at its start, then every eval-every decisions of its side's
@@ -48,9 +47,8 @@ train-eval = 400
 #              other side once, and is the upper line of this side's ratings plot. Any time.
 # The budgets are decisions per training run: a main's (main-budget), and each exploiter's
 # (exploiter-budget). 0 trains nothing: the side's runs, evaluations and snapshots go on, its
-# weights never change. A league run trains its budget unless its side's [<side>.ppo] patience stops it
-# first, once it stops making progress (stopping on success instead, a hurdle passed, would end runs
-# still learning).
+# weights never change. A league run trains its whole budget (a league side has no patience): what
+# stops is the league, once it stalls.
 # Each side's rewards are its [<side>.rewards] table (shaper, gamma; the game's defaults unless set),
 # and the whole game's the top-level [rewards] table (outcome, night-outcome).
 # Each side's PPO settings are its [<side>.ppo] table (learning-rate, gae-lambda, collect-steps,
@@ -76,8 +74,7 @@ pool = [
 main-budget = 150_000
 exploiter-budget = 100_000
 
-# Jack's runs are evaluated every 50k decisions (a main at 0, 50k, 100k, 150k) and stop once 3 evaluations in a
-# row gain nothing beyond noise over their last gain (patience, its default): a flat run gives its decisions back.
+# Jack's runs are evaluated every 50k decisions (a main at 0, 50k, 100k, 150k).
 [jack.ppo]
 eval-every = 50_000
 
@@ -120,9 +117,7 @@ buffer = 32768
 gae-lambda = 1.0
 learning-rate = 1e-4
 # a police main is evaluated every 150k decisions (7 evaluations of a 900k run, ~20 minutes each at 400
-# games on srv) and stops once 3 in a row gain nothing beyond noise over its last gain (patience, its default):
-# fast4's police mains trained ~19 hours each and won no more, so a flat one now stops after ~450k decisions
-# without gain, while one gaining ~2.3 points every 150k (14 over the run) trains on
+# games on srv)
 eval-every = 150_000
 
 # A side whose base is a checkpoint keeps its shape: of its actor table, only `auxiliary` applies to it.

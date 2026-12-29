@@ -89,6 +89,15 @@ def test_the_summary_calls_a_league_that_stopped_learning_stalling(tmp_path):
     assert summary(GAME, lg.registry).splitlines()[-1].startswith("verdict: stalling")
 
 
+def test_a_league_without_a_set_length_stops_at_its_first_stalling_verdict_and_stays_stopped(tmp_path):
+    lg = newLeague(tmp_path, score=networksNeverBeatTheBots)
+    lg.run()
+    assert len(lg.registry.generations.all(finishedOnly=True)) == 4  # too early to tell before its 4th
+    assert summary(GAME, lg.registry).splitlines()[-1].startswith("verdict: stalling")
+    lg.run()  # resumed: it has stalled already
+    assert len(lg.registry.generations.all(finishedOnly=True)) == 4
+
+
 def laterChampionsAreBarelyStronger(spec: str) -> float:
     """A hidden strength: networks above the bots, each generation a little (within noise) above the last."""
     generation = generationOf(spec)

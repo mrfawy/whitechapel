@@ -1,4 +1,4 @@
-# A Connect Four league, small enough for a laptop (one generation in minutes):
+# A Connect Four league, small enough for a laptop (one generation in minutes), until it stalls:
 #   make league GAME=connect_four
 # The keys are a league config's (make league GAME=connect_four ARGS=--help lists them).
 #
@@ -10,7 +10,6 @@
 
 game = "connect_four"
 name = "c4"
-generations = 1
 parallel-runs = 1
 envs = 2
 train-eval = 100  # its runs' evaluations; the last one's are the snapshot's matches in the table

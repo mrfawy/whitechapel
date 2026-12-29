@@ -6,6 +6,7 @@ from thoth.core.reward_settings import RewardSettings
 from thoth.train.auxiliary_config import AuxiliaryConfig
 from thoth.train.imitate_config import ImitateConfig
 from thoth.train.ppo_config import PPOConfig
+from thoth.train.ppo_patience import PATIENCE
 from thoth.train.ppo_schedule import PPOSchedule
 
 
@@ -26,6 +27,6 @@ class RunSide:
     rewards: RewardSettings | None = None
     network: NetworkSpec | None = None  # a new network's shape, when there is no start
     ppo: PPOConfig = PPOConfig()
-    schedule: PPOSchedule = PPOSchedule()
+    schedule: PPOSchedule = PPOSchedule(patience=PATIENCE)  # a run's: a league's runs have none
     imitate: ImitateConfig = ImitateConfig()
     auxiliary: AuxiliaryConfig = AuxiliaryConfig()

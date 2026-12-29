@@ -21,8 +21,13 @@ def jobsListing(study: Study) -> str:
 
 
 def _row(study: Study, job: Job) -> list[str]:
-    decisions = f"({job.cost:,})" if job.decisions is None else f"{job.decisions:,}"
+    decisions = f"({declaredCost(job)})" if job.decisions is None else f"{job.decisions:,}"
     return [job.label, job.kind.value, stateOf(study, job), decisions]
+
+
+def declaredCost(job: Job) -> str:
+    """The cost the job declares, in what its kind counts (a run's whole, a league's a generation's)."""
+    return f"{job.cost:,}{JOB_TYPES[job.kind].costUnit}"
 
 
 def stateOf(study: Study, job: Job) -> str:
@@ -43,7 +48,7 @@ def jobShown(study: Study, job: Job) -> str:
         f"{job.label}: a {job.kind.value} job, {stateOf(study, job)}",
         f"added {job.added:%Y-%m-%d %H:%M} on commit {job.commitText}"
         + (f": {job.description}" if job.description else ""),
-        f"decisions: {'none yet' if job.decisions is None else f'{job.decisions:,}'} (declared {job.cost:,})",
+        f"decisions: {'none yet' if job.decisions is None else f'{job.decisions:,}'} (declared {declaredCost(job)})",
         f"its folder: {jobType.folder(study.setup, job.label)}",
         *jobType.brief(study.setup, job),
         f"its agents: {_agents(study, job)}",

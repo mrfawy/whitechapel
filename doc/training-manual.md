@@ -59,11 +59,10 @@ Long runs go on the training machine. Your own machine is for short checks, shor
 
 ## 3. Setting up a league
 
-A league is described by `research/whitechapel/league.toml`, and **one command runs all of it**: `make league GAME=whitechapel` (here) or `make remote-league GAME=whitechapel` (on the training machine) starts each side from its `base`, runs the league's `generations` and stops. Each key is a flag of the league command without its dashes, and a table prefixes its keys (`net` under `[jack.actor]` is `--jack-actor-net`). A key left out takes its default. `make league GAME=whitechapel ARGS=--help` lists every key with its default. A side's sub-tables are named as a training run's ([runs](runs.md#the-run-config-two-layers)): `[<side>.rewards]`, `[<side>.ppo]`, `[<side>.auxiliary]`, `[<side>.actor]`, `[<side>.critic]`; the league fills every run's definition from its own keys.
+A league is described by `research/whitechapel/league.toml`, and **one command runs all of it**: `make league GAME=whitechapel` (here) or `make remote-league GAME=whitechapel` (on the training machine) starts each side from its `base`, runs generations until the league stalls (its verdict, section 6) and stops. Each key is a flag of the league command without its dashes, and a table prefixes its keys (`net` under `[jack.actor]` is `--jack-actor-net`). A key left out takes its default. `make league GAME=whitechapel ARGS=--help` lists every key with its default. A side's sub-tables are named as a training run's ([runs](runs.md#the-run-config-two-layers)): `[<side>.rewards]`, `[<side>.ppo]`, `[<side>.auxiliary]`, `[<side>.actor]`, `[<side>.critic]`; the league fills every run's definition from its own keys.
 
 ```toml
 name = "fast4"              # the league's folder: training/leagues/fast4/
-generations = 10            # then it stops
 parallel-runs = 1           # training runs at a time (srv: see below)
 envs = 5                    # worker processes per training run (srv: see below)
 
@@ -118,7 +117,7 @@ head-width = 128            # the heads' width (left out: the small heads)
 | `train-eval-workers` | `envs` | worker processes per evaluation of a training run: each eval opponent's games are split among them, with the same results however many there are |
 | `train-eval` | 100 | games per evaluation of a training run, shared by the run's mix; the last evaluation's are the snapshot's matches in the league's table |
 | `worst-case-games` | 20 | games a player needs against an opponent for it to count in its worst case, the deployment pick's |
-| `generations` | 0 (forever) | the league's length: it stops once this many are done, and a resumed league runs only the ones it lacks |
+| `generations` | 0 (until it stalls) | a set length instead: it stops once this many are done, and a resumed league runs only the ones it lacks; for a test, or two leagues compared at equal experience |
 | `[jack]`, `[police]`: `main-budget` | 150,000 | decisions per main's training run, each side its own |
 | `[jack]`, `[police]`: `exploiter-budget` | 50,000 | decisions per exploiter's training run, each side its own |
 | `[rewards]`: `outcome`, `night-outcome` | 1, 0.25 | the whole game's rewards, in every run |
@@ -132,7 +131,7 @@ head-width = 128            # the heads' width (left out: the small heads)
 
 **Each side's PPO settings:** the two sides' games can need different ones. A police game is about 290 decisions with one outcome at its end, a Jack game about 33, so 2048 decisions an update are about 62 Jack games but only 7 police games: a side with long games wants more decisions an update (`collect-steps`, and `buffer` with it) and a `gae-lambda` nearer 1, so the outcome reaches its early decisions.
 
-**Each side's budgets:** both sides get the same by default, and a league run trains its role's budget unless its side's `[<side>.ppo] patience` stops it first: after that many evaluations in a row (every `eval-every` decisions) without a gain beyond noise ([runs](runs.md#how-a-run-trains-and-ends)); the league keeps the run's last network either way (the learning design, section 5, says why stopping on no progress differs from stopping on success). A side whose task is harder can get more. A budget of 0 freezes a side: `[jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the ratings, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
+**Each side's budgets:** both sides get the same by default, and a league run trains its role's whole budget, evaluated every `eval-every` decisions: a league side has no `patience` (a learner trains a fixed stretch between two snapshots, as in AlphaStar's league; what stops is the league, once it stalls), and the league keeps the run's last network. A side whose task is harder can get more. A budget of 0 freezes a side: `[jack]` with `main-budget = 0` and `exploiter-budget = 0` trains only the police. Jack's runs still happen: each is evaluated and its unchanged network joins as usual, and the matches, the ratings, the report and the picks go on as before. Set on a league that has run, it resumes from where it stopped.
 
 The other keys (shares of opponents, evaluation games) are the league's design; leave them at their defaults unless a study's runs call for a change (learning design, sections 5 and 6).
 
@@ -196,7 +195,6 @@ Its network is `training/checkpoints/<run>/last.pt` (the run's name is in its lo
 2. **Write `research/whitechapel/league.toml`:**
    - a new `name`;
    - under `[jack]` and `[police]`, each side's `base`: its pick as it is, or a warm-up's network that copied it on a new shape (section 4), and the pick in its `pool`, e.g. `base = "training/leagues/fast1/deploy/police.pt"` (paths are relative to the repository's root);
-   - `generations`, the league's length.
 3. **For a side on a new shape, make its warm-up** (section 4): a run config with `[<side>.imitate] teacher` the pick and the new shape under `[<side>.actor]`; it runs faster here than on srv. Copy its `last.pt` to the training machine at the path the config names.
 4. **Copy the picks the config names** to the training machine, if they aren't there already (they are when the old league ran there):
    ```bash
@@ -206,7 +204,7 @@ Its network is `training/checkpoints/<run>/last.pt` (the run's name is in its lo
 
 ## 5. Running it
 
-**One command, start to end:** set `research/whitechapel/league.toml`, then run `make remote-league GAME=whitechapel` (or `make league GAME=whitechapel` here). It makes each side's base, runs the generations and stops. While it runs, after every generation, it rewrites two folders in `training/leagues/<name>/`:
+**One command, start to end:** set `research/whitechapel/league.toml`, then run `make remote-league GAME=whitechapel` (or `make league GAME=whitechapel` here). It makes each side's base, runs generations until the league stalls and stops. While it runs, after every generation, it rewrites two folders in `training/leagues/<name>/`:
 - `report/`: `summary.txt` (the verdict and the standings) and the progress plots (section 6);
 - `deploy/`: each side's pick so far (`jack.pt`, `police.pt` and `pick.txt`), ready to play (section 7).
 
@@ -305,7 +303,7 @@ Separate from leagues by hand: a game's study tries settings in run jobs of one 
 - **One league or runner at a time on srv,** a league with `envs = 3`, a runner with `--parallel 1` over runs with `envs = 3` (a 128-wide police learner with 6 workers peaks at 10.9 GB).
 - **Imports must exist on the machine that runs the league,** at the paths `league.toml` names (relative to the repository's root, where the commands run).
 - **`new` needs a game a new network can learn in:** a network with random weights doesn't learn against strong opponents, so a side whose pool is strong starts from a warm-up's network or an earlier league's pick instead (learning design, section 9).
-- **Compare at equal experience:** two leagues are compared from the same bases and after the same number of generations, not after the same time.
+- **Compare at equal experience:** two leagues are compared from the same bases, each run until it stalls (each pushed to its limit) or both for the same `generations`, not after the same time.
 
 ## 10. Training in Docker (a GPU machine)
 

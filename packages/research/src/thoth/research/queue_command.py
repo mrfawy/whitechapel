@@ -68,7 +68,8 @@ def added(study: Study, args: argparse.Namespace) -> str:
             raise ValueError(f"{config}: {e}") from e
         job = study.add(table, description=args.description)
         waits = f", waits for {', '.join(job.waitingFor)}" if job.waitingFor else ""
-        lines.append(f"added {job.label}: a {job.kind.value} of {job.cost:,} decisions{waits}")
+        cost = f"{job.cost:,} decisions{JOB_TYPES[job.kind].costUnit}"
+        lines.append(f"added {job.label}: a {job.kind.value} of {cost}{waits}")
     return "\n".join(lines)
 
 

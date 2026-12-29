@@ -15,14 +15,17 @@ class JobType(Protocol):
     laid over its config, the file of the game's example config of its kind
     (what a job's ideas are counted from), the key of its config that names
     it, the keys that say what it plays against rather than what its agent
-    is, its config read and checked, what it does (its recipe), its folder,
-    running it, and once it is done, the decisions it trained, the agents it
-    produced (each with its population), and its results in brief."""
+    is, what the cost it declares counts (`costUnit`, after its decisions:
+    nothing for a run's whole, " a generation" for a league's), its config
+    read and checked, what it does (its recipe), its folder, running it, and
+    once it is done, the decisions it trained, the agents it produced (each
+    with its population), and its results in brief."""
 
     constraintsFile: str
     exampleFile: str
     labelKey: str
     matchKeys: tuple[str, ...]
+    costUnit: str
 
     def parsed(self, game: Game, table: dict[str, Any]) -> object: ...
 

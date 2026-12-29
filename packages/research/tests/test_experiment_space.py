@@ -23,7 +23,6 @@ from thoth.train import paths as trainPaths
 LEAGUE = {
     "game": "toy",
     "name": "l1",
-    "generations": 1,
     "main-exploiters": False,
     "runner": {"base": "new", "main-budget": 100, "exploiter-budget": 10},
     "chaser": {"base": "new", "main-budget": 50, "exploiter-budget": 10},

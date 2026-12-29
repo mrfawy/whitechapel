@@ -32,6 +32,7 @@ class RunJobType:
         "training-opponents",
         "eval-opponents",
     )  # what it plays against: not what its agent is
+    costUnit = ""  # its budget: the most it trains
 
     def parsed(self, game: Game, table: dict[str, Any]) -> TrainConfig:
         """The run its table describes."""

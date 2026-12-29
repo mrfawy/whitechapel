@@ -138,19 +138,23 @@ def test_show_says_one_job_in_full(study):
     assert 'its config:\n{\n "game": "toy"' in shown and '"run-label": "c"' in shown
 
 
-def test_a_league_config_is_a_job_named_by_its_league_that_declares_its_generations_budgets(study):
+def test_a_league_config_is_a_job_named_by_its_league_that_declares_a_generations_budgets(study):
     table = {
         "game": "toy",
         "name": "l1",
-        "generations": 2,
         "main-exploiters": False,
         "runner": {"base": "new", "main-budget": 100, "exploiter-budget": 10},
         "chaser": {"base": "new", "main-budget": 50, "exploiter-budget": 10},
     }
     job = study.add(table)
-    assert (job.kind, job.label, job.cost) == (JobKind.league, "l1", 2 * (100 + 10 + 50 + 10))
-    with pytest.raises(ValueError, match="runs a set number of generations"):
-        study.add(table | {"name": "forever", "generations": 0})
+    assert (job.kind, job.label, job.cost) == (JobKind.league, "l1", 100 + 10 + 50 + 10)
+    assert jobsListing(study).splitlines()[-1].split() == ["l1", "league", "waiting", "(170", "a", "generation)"]
+
+
+def test_a_league_job_runs_until_it_stalls_so_a_set_length_is_refused(study):
+    table = {"game": "toy", "name": "set", "generations": 2, "runner": {"base": "new"}, "chaser": {"base": "new"}}
+    with pytest.raises(ValueError, match="league set: a league job runs until it stalls, not 2 generations"):
+        study.add(table)
 
 
 def test_a_study_opens_with_its_constraints_checked_and_refuses_a_mistake_in_either_file():

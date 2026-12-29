@@ -94,7 +94,7 @@ What comes next for the framework is in the [roadmap](roadmap.md); how the piece
 A training run is the building block of everything else: a warm-up, a study's jobs, every league learner's step:
 - One side's network is changed by an **objective**: `ppo` learns from playing **frozen opponents** (scripted policies, saved networks, or a mix of several with one drawn per game by weight), `imitate` copies a teacher's moves from its games against them (section 4). A run's definition names them by spec, and the trainer makes them in the run's process; the league fills it from its rules, and a run by hand or a study's job from a file ([runs](runs.md)).
 - **Evaluation:** at its start and every `eval-every` decisions (an imitation: after each round), the learner plays a batch of games against its eval opponents (the training opponents unless the run names others), each its exact share by weight, on seeds drawn from the run's seed, as matches whatever the objective. Its win rate is logged, all together and per opponent, next to the side's random bot's on the same games as the baseline.
-- **Patience:** a PPO run stops once `patience` evaluations in a row show no gain beyond noise over its last gain (section 6's rule; [runs](runs.md#how-a-run-trains-and-ends)); 0 trains the whole budget. A run stops only once it stops making progress, never on success (section 8).
+- **Patience:** a PPO run stops once `patience` evaluations in a row show no gain beyond noise over its last gain (section 6's rule; [runs](runs.md#how-a-run-trains-and-ends)); 0 trains the whole budget. A run stops only once it stops making progress, never on success (section 8). A league's runs have none: each trains its whole budget (section 5).
 - **Two networks are kept:** the best evaluation's and the last. The best is not trustworthy as "the result": the first evaluation, before any learning, counts too, and the best of several noisy evaluations favours a lucky one. So the league always keeps the **last**.
 
 ## 4. Starting a side
@@ -144,7 +144,8 @@ So a main improves once per generation, through its one run: generation 7's main
 - **AlphaStar's roles:** each side has three learners. The **main** is the network we deploy; the **main exploiter** looks for the main's weaknesses, as a person studying it would; the **league exploiter** looks for blind spots of the whole population. The main learns from what both exploiters find.
 - **AlphaStar's formula for the opponents:** a learner draws its opponents by prioritised fictitious self-play (PFSP): each weighted by how hard it is for the learner, from the learner's win rate x against it, so it trains most against what it loses to, and not at all against what it always beats. One mix for every learner (a Nash mix of the population, as PSRO solves) would collapse to a single player whenever one beats all the others: half a main's games would go to the newest player alone, and the weak spots older players still find would go untrained.
 - **AlphaStar's population:** every snapshot stays a player for good. An old strategy the main has stopped beating is still there to train against, and a main's worst case counts everything the league ever produced. Its table is the games training plays (below), as AlphaStar's payoff table is, so a larger population costs no more matches.
-- **Generations instead of AlphaStar's asynchronous learners:** all learners train in turn, one run each per generation, so a run is reproducible and the league resumes exactly after a crash. One generation is one AlphaStar snapshot interval.
+- **Generations instead of AlphaStar's asynchronous learners:** all learners train in turn, one run each per generation, so a run is reproducible and the league resumes exactly after a crash. One generation is one AlphaStar snapshot interval: a learner trains its whole budget in it, as AlphaStar's train a fixed number of steps between snapshots.
+- **A league stops once it stalls:** AlphaStar's league ran for a set time; this one runs generation after generation until its verdict says it has stalled (section 6), so a hypothesis is pushed as far as it goes and a league that has stopped learning spends nothing more. `generations` sets a length instead, for a test or a comparison at equal experience.
 
 **Every decision from win rates, one rating to read them:** what the league decides, it decides from win rates, as AlphaStar does: each learner's opponents (PFSP), whether a main exploiter has exploited the main, the main's verification opponents, and the deployment pick (the worst case, section 7). Every player also gets a rating, the framework's one rating (below), shared with the benchmark: it ranks the standings, draws the ratings plot and tells the summary whether the newest players are the strongest (section 6). It decides nothing.
 
@@ -229,7 +230,7 @@ The timeouts keep AlphaStar's proportions in generations: the main exploiter get
 
 **Generation 1:** all six learners start from their side's base; the population starts with the sides' pools.
 
-**Whole budgets, unless a run stops learning, and last snapshots:** a run that stops on **success** (passing a hurdle) stops while it is still learning, and a run's "best" network can be its untrained start (section 9). A run's patience (section 3) stops on **no progress** instead: only once several evaluations in a row gain nothing beyond noise over its last gain, so what it cuts is budget that would have bought nothing. Each side's runs are evaluated every `eval-every` decisions of its `[<side>.ppo]`, and the league keeps the run's last network either way.
+**Whole budgets and last snapshots:** a league run trains its role's whole budget. A run's patience (section 3) suits a run that tests an idea, not a learner of a league: against a population that changes every generation and is weighted to what beats it, a main gains slowly and noisily, and patience would read that as no progress and stop it within an evaluation or two, so the exploiters would find its weak spots and it would never train long enough to close them. What stops is the league as a whole, once it stalls (section 6). Each side's runs are evaluated every `eval-every` decisions of its `[<side>.ppo]`, and the league keeps the run's last network: a run's "best" network can be its untrained start (section 9).
 
 **Each side's budgets:** each side has its own budgets, a main's run and an exploiter's run, the same for both sides by default. A side whose task is harder can get more. A budget of 0 freezes a side: its runs happen and are evaluated, their snapshots join and play their matches, the players are rated and the picks are made, but its weights never change, so the other side trains against networks that hold still. That tests whether a side that stalls in self-play learns when its opponents stop moving.
 
@@ -248,7 +249,7 @@ The measurements, how each is made, and which levers a pattern of them points to
 **Reading any number:**
 - **Noise:** a win rate over n games is uncertain by about ±1/√n: ±15% over 40 games, ±20% over 20, ±5% over 400. Differences inside that band mean nothing; trends over several evaluations or generations do. "Beyond noise" is two standard errors of the difference (`train/estimate.py`).
 - **Baselines:** a random learner's win rate against the same opponent; the scripted policies against each other.
-- **Compare at equal experience:** two versions are compared after the same games and decisions (the same base, the same number of league generations), not after the same time. The goal is the strongest player; time is only how long we wait. A slower network that learns more from the same games is the better learner.
+- **Compare at equal experience:** two versions are compared after the same games and decisions (the same base, the same number of league generations), or each pushed to its limit (each league run until it stalls), not after the same time. The goal is the strongest player; time is only how long we wait. A slower network that learns more from the same games is the better learner.
 
 **A warm-up:** its run's verdict: the copy's win rate next to its teacher's, and how often it picks the teacher's move.
 
@@ -320,7 +321,7 @@ It ends with a verdict:
 - **Still learning:** a main's strength rose beyond noise, or a side's best snapshot of the last 3 generations rates above its best older player beyond noise.
 - **Stalling:** neither of these.
 
-**When to stop:** when the summary says "stalling" in several reports in a row, which means the mains' strength is flat within its band and the newest players rate no higher than older ones. The main exploiters needing their whole timeout points the same way. The league can also be stopped at any chosen time, since the deployment pick is valid at every point.
+**When it stops:** at its first "stalling" verdict (`progress.stalling`), which means the mains' strength is flat within its band and the newest players rate no higher than older ones; a league with a set `generations` runs that many instead. The main exploiters needing their whole timeout points the same way. The league can also be stopped at any chosen time (its stop flag), since the deployment pick is valid at every point.
 
 **The scalars behind the plots,** one point per generation in TensorBoard's Scalars tab, for detail:
 
@@ -344,7 +345,7 @@ It ends with a verdict:
   - Only mains are candidates: each has played its fixed pool on 100 games, the opponents its training weighed most, and every later exploiter whose run trained against it, so their worst cases compare fairly.
   - It is the framework's one answer to "which player is the best": the hardest to beat, as the benchmark's best member is the one of the highest worst match.
   - `make remote-best` writes them to the league's `deploy/` and copies that folder off the training machine, which isn't needed after that.
-- **Comparing two versions** (two kinds of network, two reward designs, …): both start from the same base and train for the same number of generations. Then every version's deployment pick of one side plays every version's pick of the other on the same 400 games: against the same opponent, the better player wins more. A run config with a budget of 0 plays them and trains nothing ([training manual](training-manual.md#7-taking-the-result)).
+- **Comparing two versions** (two kinds of network, two reward designs, …): both start from the same base and train until each stalls, or for the same `generations`. Then every version's deployment pick of one side plays every version's pick of the other on the same 400 games: against the same opponent, the better player wins more. A run config with a budget of 0 plays them and trains nothing ([training manual](training-manual.md#7-taking-the-result)).
 
 ## 8. Scripted policies
 

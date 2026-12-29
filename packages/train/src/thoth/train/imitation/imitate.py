@@ -102,8 +102,8 @@ def learn(
     The rounds stop as a PPO run's evaluations stop it (train/patience.py):
     once the stage's `patience` rounds in a row gain nothing beyond noise in
     their evaluations over the last that did (at first, the start network's),
-    there are no more rounds. A round's epochs are capped and stop sooner
-    (early stopping): after EPOCH_PATIENCE epochs in a row that improve on its
+    there are no more rounds. A round's epochs go on until they stop
+    gaining (early stopping): EPOCH_PATIENCE epochs in a row that improve on its
     best neither the agreement nor the critic's error on the held-out
     decisions beyond noise."""
     stage = task.stage
@@ -149,26 +149,25 @@ def _withOwnGames(
 
 
 def _trainRound(student: Student, training: Demonstrations, holdout: Demonstrations, number: int) -> int:
-    """Up to the stage's epochs over `training`, stopping after EPOCH_PATIENCE
-    in a row that improve on the best neither beyond noise (HoldoutScore);
-    returns the epochs trained."""
+    """Epochs over `training` until EPOCH_PATIENCE in a row improve on the
+    best neither beyond noise (HoldoutScore): a gain must clear the noise over
+    a best that only rises, so the epochs end; returns the epochs trained."""
     stage = student.task.stage
     best: HoldoutScore | None = None
-    stale = 0  # epochs in a row without a gain
-    for epoch in range(1, stage.maxEpochs + 1):
+    stale, epoch = 0, 0  # epochs in a row without a gain, epochs trained
+    while stale < EPOCH_PATIENCE:
+        epoch += 1
         losses = student.trainEpoch(training)
         score = student.score(holdout)
         log.info(
-            f"{stage.name} round {number} epoch {epoch}/{stage.maxEpochs}: {losses.line()}, "
+            f"{stage.name} round {number} epoch {epoch}: {losses.line()}, "
             f"agrees with {playerName(stage.teacher)} on {score.agreement.value:.1%} "
             f"of the held-out moves (critic's error there {score.valueLoss:.3f})"
         )
         stale = stale + 1 if best is not None and not score.improvesOn(best) else 0
-        if stale == EPOCH_PATIENCE:
-            log.info(f"{stage.name} round {number}: {stale} epochs without a gain beyond noise, its epochs stop")
-            return epoch
         best = score if best is None else best.bestOf(score)
-    return stage.maxEpochs
+    log.info(f"{stage.name} round {number}: {stale} epochs without a gain beyond noise, its epochs stop")
+    return epoch
 
 
 def _plan(task: ImitationTask, player: str, seed: int) -> RecordingPlan:

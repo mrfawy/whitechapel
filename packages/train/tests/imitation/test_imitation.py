@@ -149,7 +149,7 @@ def test_a_recordings_returns_follow_the_runs_rewards():
 
 def test_imitation_trains_a_new_network_towards_the_teachers_moves(tmp_path):
     # enough decisions that its held-out tenth tells a real gain from noise (early stopping)
-    stage = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=1500, maxEpochs=12, patience=1)
+    stage = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=1500, patience=1)
     network = NetworkSpec.of(hidden=32, layers=2)
     result, rounds = learned(ImitationTask(stage, ToySide.runner, network, 5), tmp_path)
     trained = Checkpoint.load(tmp_path / "round-1.pt")
@@ -185,7 +185,7 @@ def test_an_imitate_runs_task_is_its_sides_teacher_against_its_training_opponent
 
 @pytest.mark.slow  # three rounds of recording and training
 def test_dagger_rounds_train_on_the_networks_own_positions_too(tmp_path):
-    stage = ImitationStage("imitate-oracle", "oracle", ("greedy",), decisions=400, maxEpochs=12, patience=1)
+    stage = ImitationStage("imitate-oracle", "oracle", ("greedy",), decisions=400, patience=1)
     network = NetworkSpec.of(hidden=32, layers=2)
     result, rounds = learned(ImitationTask(stage, ToySide.chaser, network, 5), tmp_path, (0.1, 0.3, 0.5, 0.7, 0.7))
     last = tmp_path / "round-4.pt"
@@ -215,7 +215,7 @@ def test_a_held_out_score_improves_only_beyond_noise_decision_by_decision():
 
 
 def test_the_rounds_go_on_while_they_gain_and_stop_once_patience_rounds_in_a_row_gain_nothing(tmp_path):
-    stage = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=60, maxEpochs=1, patience=2)
+    stage = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=60, patience=2)
     # the start, then rounds 1 to 5: a gain, none, a gain over the last gain (10 points), none, none
     rates = (0.1, 0.5, 0.52, 0.6, 0.62, 0.58)
     result, rounds = learned(ImitationTask(stage, ToySide.chaser, SMALL, 5), tmp_path, rates)
@@ -224,17 +224,17 @@ def test_the_rounds_go_on_while_they_gain_and_stop_once_patience_rounds_in_a_row
 
 
 def test_the_start_network_is_evaluated_before_the_first_round_and_is_what_round_1_must_beat(tmp_path):
-    stage = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=60, maxEpochs=1, patience=1)
+    stage = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=60, patience=1)
     _, rounds = learned(ImitationTask(stage, ToySide.chaser, SMALL, 5), tmp_path, (0.5, 0.52))
     assert [(meta["rounds"], meta["decisions"]) for meta in rounds.metas] == [(0, 0), (1, 60)]  # no gain: one round
 
 
 @pytest.mark.slow  # a round of recording and training
-def test_a_rounds_epochs_stop_once_they_gain_nothing_beyond_noise(tmp_path):
-    # the toy's oracle is easy to copy: far fewer epochs than the cap allows
-    stage = ImitationStage("imitate-oracle", "oracle", ("greedy",), decisions=400, maxEpochs=40, patience=1)
+def test_a_rounds_epochs_go_on_until_two_in_a_row_gain_nothing_beyond_noise(tmp_path):
+    # the toy's oracle is easy to copy: its epochs end once the held-out decisions stop improving
+    stage = ImitationStage("imitate-oracle", "oracle", ("greedy",), decisions=400, patience=1)
     _, rounds = learned(ImitationTask(stage, ToySide.chaser, NetworkSpec.of(hidden=32, layers=2), 5), tmp_path)
-    assert 1 <= rounds.metas[-1]["epochs"][0] < 40
+    assert rounds.metas[-1]["epochs"][0] >= 1 + imitate.EPOCH_PATIENCE  # the first sets the best, then 2 without
 
 
 def test_an_imitations_rounds_stop_on_a_patience_of_at_least_1():
@@ -244,7 +244,7 @@ def test_an_imitations_rounds_stop_on_a_patience_of_at_least_1():
         ImitateConfig(teacher="greedy", patience=0)
 
 
-STAGE = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=400, maxEpochs=1)
+STAGE = ImitationStage("imitate-greedy", "greedy", ("greedy",), decisions=400)
 HEADS = NetworkSpec.of("gnn", hidden=16, layers=1, auxiliary=True)
 
 

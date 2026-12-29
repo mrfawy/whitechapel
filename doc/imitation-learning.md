@@ -38,7 +38,7 @@ The student so learns on the positions it actually reaches. The critic learns fr
 
 The reference is the last gain, not the best rate seen, so slow, steady gains add up and a lucky round raises no bar. Which positions a round records doesn't depend on how many rounds there will be: round 1 the teacher's own games, every later one the student's, as DAgger's simplest schedule. The best round's network is kept (`best.pt`), as DAgger keeps the best of its rounds on validation.
 
-**How many epochs a round:** at most 8, and fewer once they stop improving (*early stopping*): a round stops after 2 epochs in a row that improve neither the agreement with the teacher nor the critic's error beyond noise, on decisions held out from the newest games. **Noise** is the trainer's one rule, two standard errors.
+**How many epochs a round:** as many as keep improving (*early stopping*): a round stops after 2 epochs in a row that improve neither the agreement with the teacher nor the critic's error beyond noise, on decisions held out from the newest games. **Noise** is the trainer's one rule, two standard errors.
 
 The cost: each round plays as many games again, and trains on everything recorded so far, so later rounds take longer, and it keeps every round's recording in memory; a run ends `patience` rounds after its last gain.
 
@@ -61,7 +61,7 @@ In a run config, the side's `[<side>.imitate]` table:
 | `teacher` | what the side's network copies |
 | `patience` | the rounds stop once this many in a row (3 by default, at least 1) gain nothing beyond noise in their evaluations over the last that did |
 
-How much a round records is the game's (`Game.warmUp`); the epochs' cap and the early stopping above are the trainer's. A league starts from the copy by naming its `last.pt` as the side's `base`. In a run config, `[<side>] start` starts the copy from a checkpoint instead of a new network.
+How much a round records is the game's (`Game.warmUp`); the early stopping above is the trainer's. A league starts from the copy by naming its `last.pt` as the side's `base`. In a run config, `[<side>] start` starts the copy from a checkpoint instead of a new network.
 
 The [training manual](training-manual.md), section 4, shows the common ways a side starts. `research/whitechapel/warm-up.toml` copies the cheater into new police networks this way. `fast4`'s police used `teacher = "cheater"`, in 4 rounds.
 

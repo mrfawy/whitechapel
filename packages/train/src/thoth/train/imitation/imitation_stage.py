@@ -19,24 +19,20 @@ class ImitationStage:
     teacher's. patience: the rounds stop once this many in a row gain nothing
     beyond noise in their evaluations (imitate.learn). decisions: the decisions recorded each round; keep: the share of
     them recorded (the police make ~290 a game, each much like the last, and
-    their observations are large); both are the game's (`Game.warmUp`).
-    maxEpochs: the most passes over the recording each round, a cap: its
-    epochs stop sooner once they gain nothing beyond noise."""
+    their observations are large); both are the game's (`Game.warmUp`). Each
+    round's epochs go on until they gain nothing beyond noise on its held-out
+    decisions (imitate.learn)."""
 
     name: str
     teacher: str
     opponents: tuple[str, ...]
     decisions: int
     keep: float = 1.0
-    maxEpochs: int = 8  # at most: a round stops sooner once its epochs gain nothing beyond noise
     patience: int = PATIENCE  # rounds in a row without a gain beyond noise, after which they stop
 
     def __post_init__(self):
-        if self.patience < 1 or self.maxEpochs < 1:
-            raise ValueError(
-                f"an imitation's rounds stop on a patience of at least 1 and train at least one epoch, "
-                f"not {self.patience} and {self.maxEpochs}"
-            )
+        if self.patience < 1:
+            raise ValueError(f"an imitation's rounds stop on a patience of at least 1, not {self.patience}")
 
     @staticmethod
     def nameOf(teacher: str) -> str:

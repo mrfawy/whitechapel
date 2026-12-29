@@ -126,8 +126,8 @@ class League:
 
     def run(self, generations: int = 0):
         """Run `generations` generations, or with 0 until it stalls (its
-        verdict over its last generations, progress.stalling: no main rose
-        beyond noise and no side's newest players rate above its older ones),
+        verdict over its last generations, progress.stalling: no side's newest
+        mains rate above its older ones and no side's main exploiters win less against its main),
         from each side's base; a raised stop flag in the league's folder
         (train/stop_flag.py) ends it after the generation under way."""
         self.population.addBases()

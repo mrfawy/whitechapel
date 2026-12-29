@@ -1,5 +1,6 @@
+import itertools
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
@@ -50,7 +51,12 @@ class StudyReport:
     the benchmark's best member (the hardest to beat), with the path to it from
     the baseline (experiment_space.py); and a plot per population of the
     ratings, the best member starred, and the latest mix by job number. It
-    reads; it measures nothing: an agent never benchmarked shows as not measured."""
+    reads; it measures nothing: an agent never benchmarked shows as not measured.
+
+    An agent is the study's when one of its done jobs made it: a job's own
+    agents, and every member a promotion added from a job (the job its
+    version's source names: a league's runs, as much as its picks); `madeBy`
+    holds each, by its name in the benchmark, with its job's label."""
 
     study: Study
     mix: ActiveMix
@@ -58,6 +64,7 @@ class StudyReport:
     agents: tuple[MeasuredAgent, ...]
     versions: tuple[BenchmarkVersion, ...]
     space: ExperimentSpace
+    madeBy: dict[str, str]
 
     @classmethod
     def of(cls, study: Study) -> "StudyReport":
@@ -71,8 +78,10 @@ class StudyReport:
                 for job in done
                 for side, agent in JOB_TYPES[job.kind].agents(study.setup, job)
             )
-            space = ExperimentSpace.of(study.setup, agents, jobNumbers(agents))
-            return cls(study, ruler.mix, ratings, agents, tuple(store.versions()), space)
+            versions = tuple(store.versions())
+            madeBy = madeByJobs(agents, versions)
+            space = ExperimentSpace.of(study.setup, agents, jobNumbers(agents), madeBy)
+            return cls(study, ruler.mix, ratings, agents, versions, space, madeBy)
 
     def text(self) -> str:
         """The report in words."""
@@ -158,7 +167,12 @@ class StudyReport:
             return None
         best = self.mix.best(population)
         hardest = self.mix.hardest(best)
-        return BestMember(best.agent, self.mix.worstMatch(best), hardest.agent if hardest is not None else None)
+        return BestMember(
+            best.agent,
+            self.mix.worstMatch(best),
+            hardest.agent if hardest is not None else None,
+            self.ratings.rating(best),
+        )
 
     def best(self) -> str:
         """Each population's best agent against the mix now, among those measured against it."""
@@ -191,7 +205,7 @@ class StudyReport:
         """What the population's progress plot shows, by job number."""
         numbers = self.numbers()
         agents = [agent for agent in self.agents if agent.side == population]
-        jobOf = {specName(agent.agent): numbers[agent.job.label] for agent in agents}
+        jobOf = {agent: numbers[label] for agent, label in self.madeBy.items()}
         rated = [(agent, point) for agent in agents if (point := _pointOf(agent, numbers)) is not None]
         members = tuple(self.memberPoints(population, jobOf))
         return StudyChart(
@@ -199,19 +213,19 @@ class StudyReport:
             members=members,
             tried=tuple(point for agent, point in rated if not agent.member),
             promotions=tuple((version.number, self.promotionAt(version, numbers)) for version in self.versions[1:]),
-            best=self.bestPoint(population, members, {specName(agent.agent): point for agent, point in rated}),
+            best=self.bestPoint(population, members),
             mixVersion=self.mix.version,
             mix=self.shares(population, jobOf),
         )
 
-    def bestPoint(
-        self, population: Side, members: tuple[ChartPoint, ...], made: dict[str, ChartPoint]
-    ) -> ChartPoint | None:
-        """The best member on the plot, named by its job if the study made it (None: no mix solved yet)."""
+    def bestPoint(self, population: Side, members: tuple[ChartPoint, ...]) -> ChartPoint | None:
+        """The best member on the plot, named by its job if the study made it (None: no mix solved yet, or unrated)."""
         member = self.bestMember(population)
         if member is None:
             return None
-        return made.get(member.agent) or next((point for point in members if point.name == member.agent), None)
+        point = next((point for point in members if point.name == member.agent), None)
+        label = self.madeBy.get(member.agent)
+        return replace(point, name=label) if point is not None and label is not None else point
 
     def memberPoints(self, population: Side, jobOf: dict[str, int]) -> list[ChartPoint]:
         """The population's members, rated, each at its job's number (0: not one of the study's jobs')."""
@@ -270,6 +284,23 @@ def jobNumbers(agents: Sequence[MeasuredAgent]) -> dict[str, int]:
     """Each done job's number, by its label, in the order the jobs ended (as their agents are), from 1."""
     labels = dict.fromkeys(agent.job.label for agent in agents)
     return {label: number for number, label in enumerate(labels, start=1)}
+
+
+def madeByJobs(agents: Sequence[MeasuredAgent], versions: Sequence[BenchmarkVersion]) -> dict[str, str]:
+    """Each agent the study's done jobs made, by its name in the benchmark, with
+    its job's label: the jobs' own agents, and the members each promotion
+    added from one of them (its version's source names the job)."""
+    own = {specName(agent.agent): agent.job.label for agent in agents}
+    promoted: dict[str, str] = {}
+    for version in versions:
+        if version.source is not None and version.source in own.values():
+            promoted |= dict.fromkeys(_added(version), version.source)
+    return promoted | own  # a job's own agent is its, whatever a promotion's source says
+
+
+def _added(version: BenchmarkVersion) -> list[str]:
+    """The agents a version added, of every population."""
+    return list(itertools.chain.from_iterable(version.agentsOf(population) for population in version.added))
 
 
 def measured(ruler: BenchmarkRuler, ratings: Ratings, job: Job, side: Side, agent: str) -> MeasuredAgent:

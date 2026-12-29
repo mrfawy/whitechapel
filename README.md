@@ -160,7 +160,7 @@ The project is organized as a [uv](https://docs.astral.sh/uv/) workspace of smal
 | Document | What it covers |
 |---|---|
 | [How-to](doc/howto.md) | Setup, playing, training, studies, leagues, bots, reward shaping, games, and auxiliary heads. |
-| [Research guide](doc/research-guide.md) | The research agent's objectives, constraints, hypothesis space, and experiment methodology. |
+| [Research guide](doc/research-guide.md) | The research agent's objective, what the person sets, what it may change, and its tools. |
 | [Learning design](doc/learning-design.md) | Networks, learning methods, imitation, leagues, evaluation, and deployment. |
 | [Architecture](doc/architecture.md) | Packages, system layers, plug-in points, execution flow, outputs, and telemetry. |
 | [The benchmark](doc/benchmark.md) | Benchmark composition, promotion rules, ratings, and evaluation. |

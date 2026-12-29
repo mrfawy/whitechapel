@@ -6,7 +6,7 @@ The program of the research agent, and what the person who runs it sets. The age
 
 **Playing strength, measured on the game's benchmark,** not better training curves. For each population of a game (a side of a two-sided game, as Letters from Whitechapel's Jack and police; the one player of a symmetric game, as Connect Four's), the agent finds the best **recipe** it can within a run's budget (a run config, with the plug-ins it uses) and the strongest **agent** those recipes produce: a checkpoint, as the benchmark scores it.
 
-The work never runs out. Single runs find the best ideas, a league from the best of them builds a stronger agent, and once agents beat the benchmark's mix the agent promotes them, and the mix is harder; then it carries on. It stops only when the person stops it.
+The same strength from a simpler recipe or less code is progress too. The work never runs out: once agents beat the benchmark's mix the agent promotes them, and the mix is harder; then it carries on. It stops only when the person stops it. How it gets there is its own: what to try, in what order, with which jobs, is for it to find out.
 
 ## What the person sets
 
@@ -57,21 +57,16 @@ The agent works in its own clone of the repository, on the machine that trains, 
 - **One runner, left running.** The agent starts it once in the background, in a tmux session named `runner` (`tmux new -d -s runner '<the runner command>'`), with `--parallel` the jobs the machine runs at a time and a long `--wait` (`--wait 1440`: it ends after a day with nothing to run). It takes every job as soon as a slot is free, so the agent only adds jobs. If `queue list` shows jobs waiting and none running, the runner has ended: the agent starts it again.
 - **Job configs are files**, one per job, in `research/<game>/jobs/<label>.toml`. The agent commits them, with any plug-in they use, before adding them, so each job records a commit (`queue show`) from which its config and its code can be found.
 - **Code a job uses doesn't change under it.** A job loads the code as it is when it starts, so a plug-in that a waiting or running job uses isn't edited: a change is a new plug-in (another registered name), or waits until those jobs end.
-- **The first experiment** is the game's example run config, under the study's constraints: Connect Four's is `research/connect_four/train.toml`, Whitechapel's `research/whitechapel/train.toml`.
+- **The game's example run config** is a known starting point, under the study's constraints: Connect Four's is `research/connect_four/train.toml`, Whitechapel's `research/whitechapel/train.toml`.
 - **Waiting on jobs.** A run takes minutes to hours: the agent looks at its jobs at that pace (`queue list`, `queue show <job>`), and works on the next hypothesis meanwhile.
 - **Its progress, for the person.** After measuring agents, the agent writes the study's report (`study-report --game <game>`): it reads what the queue and the benchmark keep, so an agent shows in it once the benchmark has measured it.
 
-## The loop
+## What the tools ask of it
 
-1. **Analyse.** Read the scratchboard, the queue (what ran, what runs, what waits), the study's report (the benchmark's version, its mix, every agent's rating and score), the best agents and their recipes, and the plug-ins.
-2. **Hypothesise.** Find weaknesses and opportunities in how the best agents are trained, over every lever above, without keeping to a fixed list of settings.
-3. **Design.** Choose the objective (imitate or PPO), the config and any plug-in the hypothesis needs. A run's budget is the constraints' at the benchmark's version; how many runs a hypothesis needs is the agent's choice.
-4. **Implement.** Commit any plug-in to the research branch, then add the jobs to the queue, each with its hypothesis as its description.
-5. **Monitor.** Follow the jobs on the queue; keep as many waiting as the runners can take.
-6. **Evaluate.** Read how each run learned (its evaluations, curves and probes), then measure its agent on the benchmark.
-7. **Select.** Keep the idea that won its comparison: its recipe becomes the one the next ideas are compared against, and a league's. Revert what didn't, keeping its job in the queue's history.
-8. **Learn and repeat.** Write down what was learned, and choose the next direction from everything so far.
-9. **Build and promote.** Once a recipe has won its comparisons, run a league from it (from a new network, a warm-up or a run's agent, never another league's player), and propose its picks to the benchmark. An agent that beats the mix is promoted, and the mix is harder.
+How the agent researches is its own. The tools ask a few things of it, so that its work can be followed and resumed:
+- **Each job says what it tests:** its config is committed, with any plug-in it uses, before it is added, and its description is its hypothesis.
+- **Agents are judged by the benchmark only:** it measures the agents it judges strong, and proposes those that beat the mix.
+- **Its work shows:** its notes (below) and the study's report are kept up to date.
 
 ## The benchmark: what clears it
 
@@ -91,45 +86,30 @@ The constraints may make a budget grow with the study's **level**, its benchmark
 
 So clearing the bar is rewarded: each promotion buys longer runs (and bigger leagues, where their constraints grow too), room for ideas that need more training, such as larger networks, against a mix that is harder too. A budget that grows keeps its evaluations growing with it where the constraints say so (`eval-every`), so patience still means the same number of evaluations without a gain. Below the cap, an idea that only works with more training than this version gives may be worth keeping for later.
 
-## Single runs compare ideas, a league builds strength
+## The jobs, and how each ends
 
-**A single run is an experiment.** It tests one idea (a representation, a network, an objective, a setting, a plug-in) against the best recipe so far: the same start, the same opponents and the same budget, so the difference between their scores is the idea's. Runs that test ideas don't build on each other: a run's agent is not the next run's start or opponent, or two ideas would mix in one result.
+Every job runs its course: it ends once it stops improving, within the budgets the person set.
 
-**A league builds strength.** Training an agent against the agents that beat it, then against an exploiter of it, then again against all of those, is what a league's generations do by themselves ([the league](learning-design.md)): its main trains against every player of the population by how hard each is for it (prioritized fictitious self-play), its exploiters look for the main's weak spots and the whole population's, and each generation's snapshots join the population the next trains against. So once a recipe has won its comparisons, the agent runs a league from it: its sides are the best recipe, and its base (where every learner starts and every reset returns) is the agent's choice: a new network, a warm-up (an imitation of a teacher, as AlphaStar's learners start from their supervised agent), or a run's agent from the recipe's comparisons. **Never another league's player:** a league pushes one recipe as far as it goes, so one started from another league's product trains on top of it, its strength the two leagues' training added up rather than its recipe's, and two leagues so chained no longer compare. A league job runs until it stalls, its report's verdict (`report/summary.txt`), every run training its whole budget: it has no set length (the queue refuses `generations`), so a league is never cut short while it still learns; its picks are its agents (`queue show <job>`). The agent then proposes them, and any other agents it judges strong, to the benchmark: those that beat the mix join its members.
+- **A ppo run** trains one config by playing, up to its budget (the constraints', the same for every run at a level, so every run is held to the same bar), and stops sooner once `patience` evaluations in a row gain nothing beyond noise over its last gain ([runs](runs.md#how-a-run-trains-and-ends)).
+- **An imitate run** copies a teacher in rounds (DAgger: round 1 on the teacher's own games, each after it on the network's own, labelled by the teacher), until `patience` rounds in a row gain nothing beyond noise in their win rate; each round's epochs go on until they stop improving on held-out decisions ([imitation learning](imitation-learning.md)). It reports how often its copy agrees with the teacher and both their win rates on the same games.
+- **A league** trains a population: each generation, its main, a main exploiter (which trains against the main) and a league exploiter (against the whole population) each train their role's whole budget, and their snapshots join the population the next generation trains against; the main trains against every player by how hard each is for it (prioritized fictitious self-play) ([the league](learning-design.md)). Its base, where every learner starts and every reset returns, is any network: a new one, a warm-up, or any job's agent. It runs until its verdict is that it stalls (`report/summary.txt`; the queue refuses a set `generations`), and its picks are its agents.
 
-**How a league judges itself,** and when it stops ([the league's verdict](learning-design.md)): by its mains alone, against what the league made, as AlphaStar measured its league. A side is still learning while its newest mains rate above its older mains (their ratings come from every game they played, their exploiters' among them), or while its main exploiters win less against its main than three generations before. Once neither holds on any side, from the 6th generation on, the league stops. Two things don't count:
+A job's agent (a run's `last.pt`, a league's picks: `queue show <job>`) can be another job's start or opponent.
+
+**How a league judges itself** ([the league's verdict](learning-design.md)): by its mains alone, against what the league made, as AlphaStar measured its league. A side is still learning while its newest mains rate above its older mains (their ratings come from every game they played, their exploiters' among them), or while its main exploiters win less against its main than three generations before. Once neither holds on any side, from the 6th generation on, the league stops. Two things don't count:
 - **its fixed pool** (the `pool` it started with): a weak pool is soon beaten every time and says nothing more; it is plotted, not judged;
 - **its exploiters' ratings:** an exploiter rated above the main shows what the main hasn't learned, not progress.
 
-The league's measures are relative, so they never saturate, but they don't say how strong its pick is: the benchmark does, after the league ends. What the verdict tells the agent, for its next jobs:
-- **"stalling", and its main exploiter still exploits the main:** the main has more to learn than its recipe teaches it. The league's main exploiters that beat its pick are its hardest opponents: runs that compare recipes (from the recipe's start, not the pick) can train or be evaluated against them, among their opponents, to find a recipe that learns to cover what they find.
-- **"stalling", and the main exploiters time out:** an exploiter's run finds no weakness in the main at this budget: the recipe has converged, and its pick is the recipe's best agent.
-- **A league's first opponents are its `pool`:** a pool of scripted bots only (Connect Four's `random` and `greedy`) gives the main nothing hard until its own exploiters do. A league may start with strong agents in its pool, such as the benchmark's members, which its main then trains against from its first generation.
-
-**Which one, when:**
-- **A run, when the question is which recipe trains better:** one idea against the best recipe, with the same start, opponents and budget. Runs are cheap, so ideas are compared in runs, several at once.
-- **A league, when the question is how strong an agent the best recipe makes:** once a recipe has won its comparisons, or the comparisons stop finding gains. A league is many runs' worth, so it runs once per recipe, until it stalls, and its report is read when it ends. A league that stalled is its recipe at its limit: to go further, the agent finds a better recipe (a representation, a network, rewards, a warm-up) in runs from the recipe's start, not from the league's pick, and runs a new league from it.
-- **Never a league by hand:** training a run against the best agent, then a run against an exploiter of it, then a main against that exploiter, is a league's generations done one job at a time. It is slower, waits on the agent at every step, and loses PFSP's weighting over the whole population. Chaining leagues, each from the last one's player, builds the ladder by hand again, a league at a time.
+The league's measures are relative, so they never saturate, but they don't say how strong its pick is: the benchmark does, after the league ends. What its last verdict says:
+- **"stalling", and its main exploiter still exploits the main:** the main has more to learn than its recipe teaches it; the main exploiters that beat its pick are the strongest opponents it has met.
+- **"stalling", and the main exploiters time out:** an exploiter's run finds no weakness in the main at this budget.
+- **A league's first opponents are its `pool`:** a pool of scripted bots only (Connect Four's `random` and `greedy`) gives the main nothing hard to play until its own exploiters do.
 
 ## The scratchboard
 
 The agent keeps its own notes, `research/<game>/notes.md`, beside its jobs, in whatever form serves it: what it is working on, what it means to try next, why something failed, what is worth coming back to. It is a working page, rewritten as the research moves, not a log that grows forever; it commits it on the research branch whenever it changes (with the jobs it adds, or alone), so git keeps what it thought before, a clone of the branch resumes from it, and the person reads it where the commits are. On starting or resuming, the agent reads it first.
 
 What the tools already keep doesn't need copying there: every job's config, commit, description (its hypothesis), state and decisions spent (the queue), every run's results and agents (its folder), every agent's measurement per version, every version and its members (the benchmark).
-
-## Guidelines
-
-These shape every iteration.
-
-- **Establish a baseline.** Before experimenting, understand the current implementation and measure it: the first experiment is the game's example run config, unless a reliable baseline exists.
-- **Inspect the history before every experiment.** What has been tried, what worked and what failed, which directions are unexplored, what is worth revisiting or combining, whether progress has stalled. Don't repeat an essentially identical experiment without a clear reason.
-- **Balance exploitation and exploration.** Alternate incremental improvements to promising recipes with different representations, network kinds, objectives, starts and opponents. Don't get trapped in small adjustments of settings: when progress stalls, change direction.
-- **Prefer simplicity.** A small gain that adds much complexity may not be worth it; the same strength with a simpler recipe or less code is an improvement; removing complexity while keeping strength is a success.
-- **Handle failures.** Read a failed job's log (`queue show <job>`) and find the cause; fix a plain mistake in a plug-in and try again; record an approach that is broken or doesn't fit the budget, and move on. A failure never touches the best recipe or its agent.
-- **Seek evidence when results are close.** A difference counts only beyond the two scores' combined noise; a gain kept by a small margin is repeated under another seed before it is built on.
-- **Keep going.** When progress stalls or ideas are hard to find, revisit earlier experiments, explore what hasn't been tried, combine what worked, or try more radical changes.
-
-At any time the agent knows: the strongest agent so far and its weaknesses; the most promising thing to try, and which experiment gives the most for its cost; whether a change made a stronger player; what each experiment taught; whether to exploit or explore next; whether it is time for a league.
 
 ## Comparing
 
@@ -151,9 +131,10 @@ A done job's agents are listed by `queue show <job>` (a run's `last.pt`, a leagu
 - **Training luck.** Two runs with the same settings and different seeds train different agents.
 - **Late bloomers.** Patience stops a run that gains nothing beyond noise for `patience` evaluations in a row; a run that is flat for a while and then improves can be stopped before it does. The constraints' run length is chosen with that in mind; it is the same for every run.
 - **Selecting on the ruler.** Every comparison uses the benchmark's games, so the best of many agents measured on them is partly the luckiest on those games. Asking for a gain beyond noise is the guard.
+- **What two agents' scores compare.** A difference between two agents is their recipes' only when the rest is the same: the same start, opponents and budget. An agent trained from another job's agent carries that job's training too, so its strength isn't its recipe's alone; a league started from another league's pick, likewise.
 - **A run's own evaluation guides it; it doesn't judge it.** Its eval opponents are whatever its config names; only the benchmark compares agents of different jobs.
 - **Training against the ruler.** An agent trained against benchmark members can score well against them without playing better in general. The benchmark lists the members an agent trained against beside its score.
-- **Warm-ups help only with a teacher worth copying.** An imitate run reports how often its copy agrees with the teacher and both win rates on the same games. A copy that agrees little (near one move in the number of legal moves) learned almost nothing: start from a new network instead. A strong teacher that plays in ways the network can follow gives a much better start than nothing.
-- **Training only against the latest best can narrow an agent.** A league's main trains against every player by how hard each is for it; an experiment keeps the best recipe's opponents, so its comparison stays fair. Read the benchmark's worst member as well as the score.
+- **A warm-up is only as good as what it copied.** A copy that agrees little with its teacher (near one move in the number of legal moves) learned almost nothing; one that agrees often may still not be a better start than a new network: that is what a comparison tells.
+- **Training only against the latest best can narrow an agent.** A league's main trains against every player by how hard each is for it. The benchmark's worst member shows a narrow agent where its score doesn't.
 - **Symmetric games.** One player plays both seats; its evaluations and scores cover both, half the games each. A draw counts as half a win.
 - **Compute.** A run's time is mostly learning on a CPU, and its evaluations play on the CPU; a GPU makes learning several times faster, after which evaluations and collecting games are the larger part.

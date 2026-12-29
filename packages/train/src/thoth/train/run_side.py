@@ -5,8 +5,8 @@ from thoth.core.option import option
 from thoth.core.reward_settings import RewardSettings
 from thoth.train.auxiliary_config import AuxiliaryConfig
 from thoth.train.imitate_config import ImitateConfig
+from thoth.train.patience import PATIENCE
 from thoth.train.ppo_config import PPOConfig
-from thoth.train.ppo_patience import PATIENCE
 from thoth.train.ppo_schedule import PPOSchedule
 
 

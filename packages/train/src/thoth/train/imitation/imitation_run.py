@@ -1,8 +1,8 @@
 import logging
-from pathlib import Path
 from typing import Any
 
 from thoth.core.metrics import rateKey
+from thoth.train.imitation.round_evaluation import RoundEvaluation
 from thoth.train.imitation.student import Student
 from thoth.train.imports import playerName
 from thoth.train.run_evaluator import RunEvaluator
@@ -32,10 +32,11 @@ class ImitationRun:
         log.info(f"the teacher, {playerName(teacher)}, has a {self.config.metric} rate of {rate:.1%}")
         return rate
 
-    def roundDone(self, student: Student, meta: dict[str, Any]) -> Path:
-        """The round's network evaluated and saved as the run's last; returns
-        the last, for the next round to play."""
+    def roundDone(self, student: Student, meta: dict[str, Any]) -> RoundEvaluation:
+        """The round's network (or, before round 1, the start network)
+        evaluated and saved as the run's last; returns the last, for the next
+        round to play, with its evaluation's record."""
         networks = (student.actor, student.critic)
-        self.evaluator.evaluate(meta["decisions"], networks, **meta)
+        record = self.evaluator.evaluate(meta["decisions"], networks, **meta)
         self.outputs.save(LAST, networks, self.evaluator.evaluations, **meta)
-        return self.outputs.folder / LAST
+        return RoundEvaluation(self.outputs.folder / LAST, record)

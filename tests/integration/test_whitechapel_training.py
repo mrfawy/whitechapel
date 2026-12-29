@@ -53,7 +53,7 @@ def test_the_repos_warm_up_is_an_imitate_run_of_the_police_copying_the_cheater_i
         "warm-up",
         "game",
     )
-    assert (warmUp.imitate.teacher, warmUp.imitate.maxRounds) == ("cheater", 4)
+    assert (warmUp.imitate.teacher, warmUp.imitate.patience) == ("cheater", 3)
     assert warmUp.trainingOpponents == (
         WeightedOpponent("training/leagues/fast4/deploy/jack.pt"),
         WeightedOpponent("training/leagues/fast3/deploy/jack.pt"),

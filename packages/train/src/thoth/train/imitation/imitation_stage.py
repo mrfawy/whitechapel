@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from thoth.train.imports import playerName
+from thoth.train.patience import PATIENCE
 
 
 @dataclass(frozen=True)
@@ -11,16 +12,16 @@ class ImitationStage:
     against `opponents` (the run's training opponents, in turn), and its critic
     learns the returns of the games played.
 
-    maxRounds: 1 records the teacher's own games (behavioural cloning); each
-    round after it (DAgger) records the network's own games, labelled with what
-    the teacher would do, and trains on everything so far, so the network
-    learns on the positions it reaches itself, not only on the teacher's.
-    maxRounds and maxEpochs are caps (early stopping, imitate.learn): the
-    rounds and each round's epochs stop sooner once they gain nothing beyond
-    noise. decisions: the decisions recorded each round; keep: the share of
+    The first round records the teacher's own games (behavioural cloning);
+    each round after it (DAgger) records the network's own games, labelled
+    with what the teacher would do, and trains on everything so far, so the
+    network learns on the positions it reaches itself, not only on the
+    teacher's. patience: the rounds stop once this many in a row gain nothing
+    beyond noise in their evaluations (imitate.learn). decisions: the decisions recorded each round; keep: the share of
     them recorded (the police make ~290 a game, each much like the last, and
     their observations are large); both are the game's (`Game.warmUp`).
-    maxEpochs: the most passes over the recording each round."""
+    maxEpochs: the most passes over the recording each round, a cap: its
+    epochs stop sooner once they gain nothing beyond noise."""
 
     name: str
     teacher: str
@@ -28,12 +29,13 @@ class ImitationStage:
     decisions: int
     keep: float = 1.0
     maxEpochs: int = 8  # at most: a round stops sooner once its epochs gain nothing beyond noise
-    maxRounds: int = 1  # at most: from round 3 on, the rounds stop once one gains nothing beyond noise
+    patience: int = PATIENCE  # rounds in a row without a gain beyond noise, after which they stop
 
     def __post_init__(self):
-        if self.maxRounds < 1 or self.maxEpochs < 1:
+        if self.patience < 1 or self.maxEpochs < 1:
             raise ValueError(
-                f"an imitation has at least one round and one epoch, not {self.maxRounds} and {self.maxEpochs}"
+                f"an imitation's rounds stop on a patience of at least 1 and train at least one epoch, "
+                f"not {self.patience} and {self.maxEpochs}"
             )
 
     @staticmethod

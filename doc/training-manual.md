@@ -155,7 +155,7 @@ Separately, any player can join a side's **`pool`**: in the population from the 
 | Start from a copy of a scripted bot | a warm-up with `[<side>.imitate] teacher = "evasive"`, then `base = "<its last.pt>"` | the league starts from the copy |
 | Go on from an earlier league, on a new network shape | a warm-up with `teacher = "<pick>.pt"` and the new shape under its `[<side>.actor]`, then `base = "<its last.pt>"` | the new network starts where the old one ended (fast2, fast3) |
 | Go on from an earlier league's pick as it is | `base = "<pick>.pt"` | the learners start from the pick itself, its shape too (fast4's and fast5's Jack) |
-| Copy a teacher on the new network's own positions too | a warm-up with `teacher = "cheater"`, `max-rounds = 4` | it copies in rounds, after the first on the new network's own games (DAgger, [imitation learning](imitation-learning.md); fast4's police) |
+| Copy a teacher on the new network's own positions too | a warm-up with `teacher = "cheater"` | it copies in rounds, after the first on the new network's own games (DAgger, [imitation learning](imitation-learning.md); fast4's police) |
 | Keep earlier players as fixed opponents and yardsticks | their checkpoints in the side's `pool` | imported into the population |
 | Measure against a ceiling that can't be reached fairly | `benchmark = "cheater"` | it plays every player of the other side once; the upper line of the ratings plot |
 
@@ -173,7 +173,7 @@ Its network is `training/checkpoints/<run>/last.pt` (the run's name is in its lo
 |---|---|---|
 | `objective` | ppo | `imitate` |
 | `[<side>.imitate]`: `teacher` | none | what the new network copies: a scripted policy by name or a checkpoint; one per side, since copying two would blend their moves |
-| `[<side>.imitate]`: `max-rounds` | 1 | the most rounds it copies in: 1 from the teacher's own games; with more, each round after it from the new network's own games, which the teacher labels, so it also learns on the positions it reaches itself (DAgger); fewer if a round gains nothing beyond noise. It matters most for long games and for a teacher the network can't play exactly like (the cheater, which knows where Jack is) |
+| `[<side>.imitate]`: `patience` | 3 | it copies in rounds: the first from the teacher's own games, each after it from the new network's own games, which the teacher labels, so it also learns on the positions it reaches itself (DAgger). The rounds stop once this many in a row gain nothing beyond noise in their win rate, as a PPO run's evaluations stop it. The rounds on its own positions matter most for long games and for a teacher the network can't play exactly like (the cheater, which knows where Jack is) |
 | `training-opponents` | none | whom the teacher plays, in turn, one game each: strong players teach how strong players move; also the eval opponents unless `eval-opponents` names others |
 | `eval-games` | 100 | the games each round's evaluation plays, the teacher on the same games |
 | `[<side>.actor]`, `[<side>.critic]` | gnn, 3 layers, 64 wide | the new network's shape |
@@ -181,7 +181,7 @@ Its network is `training/checkpoints/<run>/last.pt` (the run's name is in its lo
 
 **Read its verdict before a league starts from it:** the log gives each round's win rate next to the teacher's on the same games, and how often the copy's likeliest move is the teacher's on held-out moves. A copy that wins about 80% of what its teacher wins is a fair base; one far below it would start the league below where its teacher is. A copy of the cheater can't come close (the cheater wins about every game): read its win rate next to the heuristic bot's instead.
 
-**A heavy warm-up goes on the training machine, on its own:** with `max-rounds` above 1 it keeps every round's recording in memory (about 0.6 GB per police round) and runs for hours. Run it there as any run by hand (`ssh -t srv`, then `make train GAME=whitechapel ARGS=...` in a tmux session), then start the league in a fresh process. An interrupted warm-up starts again from its first round.
+**A heavy warm-up goes on the training machine, on its own:** it keeps every round's recording in memory (about 0.6 GB per police round) and runs for hours. Run it there as any run by hand (`ssh -t srv`, then `make train GAME=whitechapel ARGS=...` in a tmux session), then start the league in a fresh process. An interrupted warm-up starts again from its first round.
 
 ### Starting from an earlier league
 

@@ -131,12 +131,12 @@ def test_a_ppo_run_and_an_imitate_run_are_one_config_shape(tmp_path):
     file = runConfig(
         tmp_path,
         'side = "chaser"\ntraining-opponents = ["greedy", "random"]\neval-games = 40\n'
-        '[chaser.imitate]\nteacher = "oracle"\nmax-rounds = 3\n[chaser.ppo]\nbudget = 4000\n',
+        '[chaser.imitate]\nteacher = "oracle"\npatience = 4\n[chaser.ppo]\nbudget = 4000\n',
     )
     ppo, imitate = configOf("--config", str(file)), configOf("--config", str(file), "--objective", "imitate")
     assert (ppo.objective, imitate.objective) == (Objective.ppo, Objective.imitate)
     assert replace(ppo, objective=Objective.imitate) == imitate  # the same run definition, by another objective
-    assert imitate.imitate == ImitateConfig(teacher="oracle", maxRounds=3) and imitate.evalGames == 40
+    assert imitate.imitate == ImitateConfig(teacher="oracle", patience=4) and imitate.evalGames == 40
 
 
 def test_an_imitate_run_needs_a_teacher_and_unweighted_opponents():
@@ -262,7 +262,7 @@ def test_a_config_records_plain_values():
         "batchSize": 256,
     }
     assert record["schedule"] == {"budget": 300_000, "evalEvery": 50_000, "patience": 3}
-    assert record["imitate"] == {"teacher": None, "maxRounds": 1}
+    assert record["imitate"] == {"teacher": None, "patience": 3}
     assert record["rewards"]["runnerShaper"] == "none" and PPOConfig().learningRate == 3e-4
     assert record["auxiliary"] == {"passes": 2, "learningRate": 3e-4, "weight": 1.0, "cloneWeight": 1.0}
     assert record["trainingOpponents"] == [{"spec": "random", "weight": 1.0}] and record["evalOpponents"] == []
@@ -628,22 +628,24 @@ def test_a_ppo_run_checkpoints_and_traces_every_evaluation_and_plays_them_the_sa
     assert not (untraced.last.parent / "traces").exists()
 
 
-def test_an_imitate_run_copies_its_teacher_and_is_evaluated_after_each_round(tmp_path, monkeypatch):
+def test_an_imitate_run_copies_its_teacher_and_is_evaluated_before_its_rounds_and_after_each(tmp_path, monkeypatch):
     # the same run definition as a PPO run's, by the other objective: the runner copies its greedy bot
     monkeypatch.setattr(paths, "CHECKPOINTS", tmp_path / "checkpoints")
     monkeypatch.setattr(paths, "TB_LOGS", tmp_path / "tb")
     file = runConfig(
         tmp_path,
         'objective = "imitate"\nopponent = "random"\neval-games = 6\nenvs = 1\nseed = 3\nrun-label = "copy"\n'
-        '[runner.imitate]\nteacher = "greedy"\nmax-rounds = 2\n[runner.actor]\nhidden = 16\nlayers = 1\n',
+        '[runner.imitate]\nteacher = "greedy"\npatience = 1\n[runner.actor]\nhidden = 16\nlayers = 1\n',
     )
     config = train.configOf(GAME, parseArgs(GAME, ["--config", str(file)]))
     result = train.run(TrainRequest(game=GAME, config=config))
     assert result.run.startswith("copy-runner-vs-random-gnn1-full-imitate-")
-    assert [decisions for decisions, _ in result.curve] == [300, 600]  # each round's decisions (Game.warmUp's)
+    rounds = len(result.curve) - 1  # the start network's evaluation, then each round's
+    assert [decisions for decisions, _ in result.curve] == [300 * n for n in range(rounds + 1)]  # Game.warmUp's
     assert result.teacherRate is not None and 0.0 <= result.teacherRate <= 1.0
-    assert (
-        result.agreement is not None and result.agreement > 0.3 and result.stopped == "2 rounds, the most it copies in"
+    assert result.agreement is not None and result.agreement > 0.3
+    assert result.stopped.startswith("no progress since ") and result.stopped.endswith(
+        ": 1 evaluations in a row without a gain beyond noise"
     )
     assert result.bestRate == max(rate for _, rate in result.curve)
     events = EventAccumulator(str(tmp_path / "tb" / result.run))
@@ -652,7 +654,7 @@ def test_an_imitate_run_copies_its_teacher_and_is_evaluated_after_each_round(tmp
         events.Tags()["scalars"]
     )
     meta = Checkpoint.load(result.last).meta
-    assert meta["rounds"] == 2 and meta["win_rate"] == result.lastRate and meta["config"] == config.record()
+    assert meta["rounds"] == rounds and meta["win_rate"] == result.lastRate and meta["config"] == config.record()
     assert makePolicy(ToySide.runner, str(result.best)).side == ToySide.runner
     # as a PPO run: a checkpoint and (telemetry on) a trace per evaluation, its learner named by that checkpoint
     folder = result.last.parent
@@ -702,12 +704,16 @@ def test_a_ppo_run_and_an_imitate_run_are_evaluated_on_the_same_matches(tmp_path
     frozen = replace(shared, start=str(network), schedule=PPOSchedule(budget=0, evalEvery=0, patience=0))
     ppo = train.run(TrainRequest(game=GAME, config=frozen, playMatches=ppoMatches))
     copy = replace(
-        shared, objective=Objective.imitate, imitate=ImitateConfig(teacher=str(network)), network=NetworkSpec.of("mlp")
+        shared,
+        objective=Objective.imitate,
+        imitate=ImitateConfig(teacher=str(network), patience=1),
+        network=NetworkSpec.of("mlp"),
     )
     imitate = train.run(TrainRequest(game=GAME, config=copy, playMatches=imitateMatches))
-    # the random baseline and the evaluation of the start (PPO); the baseline, the teacher and round 1 (imitate)
+    # the random baseline and the evaluation of the start (PPO); the baseline, the teacher, the start and each
+    # round (imitate, its curve)
     calls = opponentsGames(ppoMatches) + opponentsGames(imitateMatches)
-    assert len(calls) == 5 and all(call == calls[0] for call in calls)
+    assert len(calls) == 2 + 2 + len(imitate.curve) and all(call == calls[0] for call in calls)
     assert [(spec, games) for spec, games, _, _ in calls[0]] == [("greedy", 4), ("random", 2)]
     assert imitate.teacherRate == ppo.lastRate and imitate.randomRate == ppo.randomRate
     games = readTrace(ppo.last.parent / "traces" / "eval-0").games

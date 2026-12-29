@@ -19,7 +19,7 @@ keys without the side's name: `[<side>] start` (the checkpoint it starts from;
 left out, a new network of its `[<side>.actor]` and `[<side>.critic]` shape),
 `[<side>.rewards]` (the side's own: Whitechapel's shaper and gamma),
 `[<side>.ppo]` (PPO's settings, the budget, eval-every and patience),
-`[<side>.imitate]` (teacher, max-rounds) and `[<side>.auxiliary]` (the
+`[<side>.imitate]` (teacher, patience) and `[<side>.auxiliary]` (the
 auxiliary step, for an actor with auxiliary heads). The
 run uses the table of its side; the other side's is read and checked, unused.
 

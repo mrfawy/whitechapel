@@ -68,11 +68,24 @@ def test_of_two_members_alike_in_their_worst_match_the_best_is_the_one_of_more_w
 
 
 def test_the_mix_is_a_softmax_of_the_members_ratings(symmetric):
-    weights = ActiveMix.of(TICTACTOE, symmetric).ratedMixes()["cross"]
+    # measurements of many games: each member's share of them in whole games is its softmax weight to 1e-5
+    mix = ActiveMix.of(TICTACTOE, symmetric)
+    weights = dataclasses.replace(mix, benchmark=dataclasses.replace(SYMMETRIC, games=100_000)).ratedMixes()["cross"]
     ratings = {agent: present(Ratings.of(TICTACTOE, symmetric).rating(cross(agent))).value for agent in weights}
     assert sum(weights.values()) == pytest.approx(1.0, abs=1e-3)
     for agent in ("a", "b", "c"):  # each member's share to d's: e to the power of their ratings' gap over 400
         assert weights[agent] / weights["d"] == pytest.approx(math.exp((ratings[agent] - ratings["d"]) / 400), rel=1e-2)
+
+
+def test_a_members_weight_is_its_share_of_a_measurements_games_so_one_too_weak_for_a_game_is_no_opponent(symmetric):
+    # a cold softmax: c, which never beats d, has a softmax share of 0.2% (b 0.3%), too little for one of 10 games
+    mix = ActiveMix.of(TICTACTOE, symmetric)
+    cold = dataclasses.replace(mix, benchmark=dataclasses.replace(SYMMETRIC, temperature=100.0))
+    weights = cold.ratedMixes()["cross"]
+    assert weights["c"] == 0.0
+    assert all((weight * GAMES).is_integer() for weight in weights.values()) and sum(weights.values()) == 1.0
+    opponents = dataclasses.replace(cold, mixes=cold.ratedMixes()).opponents(TicTacToeSide.cross)
+    assert "c" not in {opponent.spec for opponent in opponents}
 
 
 def test_a_higher_temperature_spreads_the_mix_towards_every_member_alike(symmetric):

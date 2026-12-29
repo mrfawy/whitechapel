@@ -39,7 +39,8 @@ def test_the_repos_connect_four_configs_train_one_player_for_both_seats():
 
 def test_the_repos_connect_four_study_constrains_every_runs_length_whatever_a_job_says():
     constraints = constraintsOf(GAME, JobKind.run)
-    assert constraintsOf(GAME, JobKind.league).table == {}  # a league job runs as written
+    league = constraintsOf(GAME, JobKind.league).table  # fixed budgets: a run stops on its patience
+    assert league == {"generations": 10, "red": {"main-budget": 2_000_000, "exploiter-budget": 2_000_000}}
     job = {"game": "connect_four", "red": {"ppo": {"patience": 9}}}
     lengths = []
     for level in (0, 2, 4, 9):

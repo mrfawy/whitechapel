@@ -10,10 +10,10 @@ from thoth.train.benchmark.benchmark_version import Mixes
 from thoth.train.benchmark.contestant import Contestant
 from thoth.train.benchmark.ratings import Ratings
 from thoth.train.benchmark.result_table import Pair, ResultTable
+from thoth.train.evaluation_matches import gameShares
 from thoth.train.weighted_opponent import WeightedOpponent
 
 EVEN = 0.5  # a member's rate against itself
-WEIGHT_DIGITS = 4  # a mix's weights to a ten-thousandth: finer is the solver's rounding
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,9 @@ class ActiveMix:
     the benchmark's temperature: the stronger a member, the more of a
     measurement's games it gets (a member rated the temperature higher, e
     times as many), so the best holds a share of the bar and the members
-    below it hold the rest (OpenAI Five's softmax over its past selves, over
+    below it hold the rest. A weight is the member's share of a
+    measurement's games in whole games, so one too far below to get a game
+    has none and is no opponent (OpenAI Five's softmax over its past selves, over
     ratings: a ruler is the same for every candidate). A population's best member is the one of the
     highest worst match, its lowest rate against the rival population: a
     high score against one opponent it trained against can't make it the
@@ -139,12 +141,14 @@ class ActiveMix:
         return [rival for rival in rivals if rival != member]
 
     def _softmax(self, population: Side, ratings: Ratings) -> dict[str, float]:
-        """The population's members weighted by a softmax of their ratings."""
+        """The population's members weighted by a softmax of their ratings, each
+        weight its share of a measurement's games in whole games (gameShares)."""
         rated = {member: _ratingOf(ratings, member) for member in self.contestants(population)}
         top = max(rated.values())
-        strengths = {member: math.exp((rating - top) / self.benchmark.temperature) for member, rating in rated.items()}
-        total = sum(strengths.values())
-        return {member.agent: round(strength / total, WEIGHT_DIGITS) for member, strength in strengths.items()}
+        strengths = [math.exp((rating - top) / self.benchmark.temperature) for rating in rated.values()]
+        games = self.benchmark.games
+        shares = gameShares(games, strengths)
+        return {member.agent: share / games for member, share in zip(rated, shares, strict=True)}
 
 
 def _ratingOf(ratings: Ratings, member: Contestant) -> float:

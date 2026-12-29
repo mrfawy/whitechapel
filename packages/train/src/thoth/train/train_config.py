@@ -12,6 +12,7 @@ from thoth.train.auxiliary_config import AuxiliaryConfig
 from thoth.train.imitate_config import ImitateConfig
 from thoth.train.objective import Objective
 from thoth.train.ppo_config import PPOConfig
+from thoth.train.ppo_patience import PATIENCE
 from thoth.train.ppo_schedule import PPOSchedule
 from thoth.train.weighted_opponent import WeightedOpponent
 
@@ -76,7 +77,7 @@ class TrainConfig:
     network: NetworkSpec | None = None  # a new network of this spec (None: NetworkSpec's defaults) ...
     start: str | None = None  # ... or this checkpoint's network and weights (its shape wins)
     ppo: PPOConfig = PPOConfig()
-    schedule: PPOSchedule = PPOSchedule()  # a PPO run's budget, evaluations and patience
+    schedule: PPOSchedule = PPOSchedule(patience=PATIENCE)  # a PPO run's budget, evaluations and patience
     imitate: ImitateConfig = ImitateConfig()  # what an imitation copies
     auxiliary: AuxiliaryConfig = AuxiliaryConfig()  # the step of an actor with auxiliary heads
 

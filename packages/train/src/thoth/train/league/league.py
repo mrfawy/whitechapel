@@ -31,6 +31,7 @@ from thoth.train.league.models import BestResponse, Generation, Milestone, Playe
 from thoth.train.league.opponent_mix import OpponentMix
 from thoth.train.league.own_metric import metricHits
 from thoth.train.league.population import Population
+from thoth.train.league.progress import stalling
 from thoth.train.league.progress_plots import writeReport
 from thoth.train.league.registry import Registry
 from thoth.train.league.run_match_result import RunMatchResult
@@ -124,18 +125,30 @@ class League:
         self.matchmaker = Matchmaker(config, registry, game, workers.playMatches)
 
     def run(self, generations: int = 0):
-        """Run `generations` generations (0: forever), from each side's base;
-        a raised stop flag in the league's folder (train/stop_flag.py) ends
-        it after the generation under way."""
+        """Run `generations` generations, or with 0 until it stalls (its
+        verdict over its last generations, progress.stalling: no side's newest
+        mains rate above its older ones and no side's main exploiters win less against its main),
+        from each side's base; a raised stop flag in the league's folder
+        (train/stop_flag.py) ends it after the generation under way."""
         self.population.addBases()
         self.bootstrap()
         stop = StopFlag(self.config.folder)
         folder = paths.TB_LOGS / f"league-{self.config.name}"
         with LeagueCurves(self.game, folder, self.config.worstCaseGames, plots=self.config.progressPlots) as curves:
             done = 0
-            while (generations == 0 or done < generations) and not stop.raised:
+            while not stop.raised and not self.ended(done, generations):
                 self.generation(curves)
                 done += 1
+
+    def ended(self, done: int, generations: int) -> bool:
+        """Whether the league has run its length: `generations` of them this
+        run, or with 0 until its verdict is that it stalls."""
+        if generations:
+            return done >= generations
+        if not stalling(self.game, self.registry):
+            return False
+        log.info(f"league {self.config.name}: stalling, it stops")
+        return True
 
     def bootstrap(self):
         """Fill a new registry: each side's pool and a match between every pair.
@@ -440,11 +453,10 @@ class League:
         )
 
     def _trainConfig(self, slot: LearnerSlot, start: str, against: str) -> TrainConfig:
-        """A league run: PPO on whole games, the role's budget, evaluated and
-        stopped by the side's schedule (eval-every, patience: a run that gains
-        nothing beyond noise stops early: stopping on success, a hurdle passed,
-        would end runs still learning), from
-        `start`, with the side's rewards and settings."""
+        """A league run: PPO on whole games, the role's whole budget (a learner
+        trains a fixed stretch between two snapshots), evaluated every
+        `eval-every` of the side's schedule, from `start`, with the side's
+        rewards and settings."""
         c = self.config
         seed = c.seed + 6 * slot.generation + 2 * list(Role).index(slot.role) + self._sideIndex(slot.side)
         table = c.side(slot.side)

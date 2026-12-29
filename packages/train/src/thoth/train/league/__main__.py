@@ -1,8 +1,8 @@
 """Run the self-play league, or look at it.
 
 `make league GAME=<game>` runs the league that research/<game>/league.toml describes from
-start to end: its generations until `generations` are done (0: forever), every
-side starting from its base (`[<side>] base`: a checkpoint, or "new"). It
+start to end: its generations until it stalls (its verdict, in report/summary.txt;
+or with `generations`, that many), every side starting from its base (`[<side>] base`: a checkpoint, or "new"). It
 resumes where it stopped. After every generation it rewrites
 training/leagues/<name>/deploy/ (each side's pick, pick.txt) and report/ (the
 progress plots, and summary.txt: the verdict and the standings). The other
@@ -77,7 +77,10 @@ def commandParser(game: Game) -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     addGameOption(p)
     p.add_argument(
-        "--generations", type=int, default=0, help="the league's length: it stops once this many are done (0: never)"
+        "--generations",
+        type=int,
+        default=0,
+        help="a set length: the league stops once this many are done (0: once it stalls)",
     )
     p.add_argument("--status", action="store_true", help="print the standings and exit")
     p.add_argument(
@@ -141,17 +144,15 @@ def runLeague(game: Game, config: LeagueConfig, args: argparse.Namespace) -> Non
             if args.config is not None:
                 keepConfig(args.config, config.folder)
             runGenerations(game, config, args.generations)
-            log.info(
-                f"league {config.name}: {args.generations} generations done; its pick is in "
-                f"{config.deployFolder}, its report in {config.reportFolder}"
-            )
+            where = f"its pick is in {config.deployFolder}, its report in {config.reportFolder}"
+            log.info(f"league {config.name} ended; {where}")
         except Exception:
             log.exception(f"league {config.name} stopped")
             raise
 
 
 def runGenerations(game: Game, config: LeagueConfig, generations: int) -> None:
-    """The generations the league still lacks of `generations` (0: forever)."""
+    """The generations the league still lacks of `generations` (0: until it stalls)."""
     with Registry(paths.registryPath(config.folder)) as registry:
         left = remaining(registry, generations)
         if left is not None:
@@ -160,7 +161,7 @@ def runGenerations(game: Game, config: LeagueConfig, generations: int) -> None:
 
 def remaining(registry: Registry, generations: int) -> int | None:
     """How many generations League.run still has to run for the league to have
-    `generations` (0: forever); None once it has them all."""
+    `generations` (0: as many as it takes to stall); None once it has them all."""
     if generations == 0:
         return 0
     left = generations - len(registry.generations.all(finishedOnly=True))

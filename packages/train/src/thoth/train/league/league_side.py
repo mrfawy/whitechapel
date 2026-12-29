@@ -40,7 +40,7 @@ class LeagueSide:
     roles: SideRoles = SideRoles()
     rewards: RewardSettings | None = None  # None: the game's
     ppo: PPOConfig = PPOConfig()
-    schedule: PPOSchedule = PPOSchedule()  # its runs' eval-every and patience; their budgets are the roles'
+    schedule: PPOSchedule = PPOSchedule()  # its runs' eval-every; their budgets are the roles', in full
     auxiliary: AuxiliaryConfig = AuxiliaryConfig()
     network: NetworkSpec = NetworkSpec()  # a new base's shape
     heads: bool | None = None
@@ -61,6 +61,10 @@ class LeagueSide:
     )
 
     def __post_init__(self):
+        if self.schedule.patience:
+            # a learner trains a fixed stretch between two snapshots, as AlphaStar's: a plateau in one
+            # run is not the league's, which stops as a whole once it stalls
+            raise ValueError(f"a league run trains its role's whole budget: no patience ({self.schedule})")
         if self.mainBudget < 0 or self.exploiterBudget < 0:
             budgets = f"main {self.mainBudget}, exploiter {self.exploiterBudget}"
             raise ValueError(f"a budget is a number of decisions, 0 or more: {budgets}")

@@ -16,7 +16,6 @@ BUDGET_CONSTRAINT = "[runner.ppo]\nbudget = 256\n"
 LEAGUE = {
     "game": "toy",
     "name": "l1",
-    "generations": 3,
     "main-exploiters": False,
     "runner": {"base": "new", "main-budget": 100, "exploiter-budget": 10},
     "chaser": {"base": "new", "main-budget": 50, "exploiter-budget": 10},
@@ -57,7 +56,7 @@ def test_each_kind_of_job_has_its_own_constraints_and_a_key_its_config_hasnt_got
 def test_a_job_declares_the_cost_the_constraints_of_its_kind_give_it(study):
     writeConstraints(GAME, train=BUDGET_CONSTRAINT, league="[runner]\nmain-budget = 200\n")
     assert study.add(runTable("a")).cost == 256  # its own config says 512
-    assert study.add(LEAGUE).cost == 3 * (200 + 10 + 50 + 10)  # its own config says 100
+    assert study.add(LEAGUE).cost == 200 + 10 + 50 + 10  # a generation's; its own config says 100
 
 
 def test_a_started_job_records_the_overlaid_config_it_runs_with(study):

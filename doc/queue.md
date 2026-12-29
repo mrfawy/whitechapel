@@ -26,7 +26,7 @@ waiting ──► running ──► done
 - **A job that names another job's agent** anywhere in its config (`start = "training/research/<game>/runs/<label>/last.pt"`, a league side's `base`, an opponent) waits until that job is done; so a warm-up and the PPO run after it are two jobs added together. A job that names a label the queue hasn't got is refused.
 - **Running**: claimed by one runner, atomically (one conditional update of its row), so two runners never take the same job. Its config is overlaid by the constraints of its kind as they are when it starts, a growing value at the study's level then (its benchmark's version: [climbing earns budget](research-guide.md#climbing-earns-budget)), and it records that config. A job whose runner's process is gone is returned to waiting by the next runner that starts, and it starts again. `queue cancel` on a running job stops it cleanly: a run at its next evaluation, an imitation before its next round, a league after its current generation, done with what it produced (`train/stop_flag.py`: a file `stop` in its folder).
 - **Cleared**: `queue clear` takes every job off the board at once, refused while a job runs; their folders stay (a promotion may have made an agent of one a member of the benchmark). For when the constraints change: an old job is an old job.
-- **Done** or **failed**: the decisions it trained are recorded (a run's: its last evaluation's; a league's: the generations it finished times one generation's budget), so the queue knows what has been spent. A failed job keeps the end of its log as its error; the jobs that wait for it never start.
+- **Done** or **failed**: the decisions it trained are recorded (a run's: its last evaluation's; a league's: what its runs trained, as their last checkpoints record it), so the queue knows what has been spent. A failed job keeps the end of its log as its error; the jobs that wait for it never start.
 
 ## What a result holds
 
@@ -43,7 +43,7 @@ Everything a run or a league leaves, in its folder, read with the tools that rea
 
 ## A league job
 
-One job: a runner runs the whole league, as `make league` does (its generations, its runs in its own workers, its matches and picks), up to its number of generations. Its cost is declared before it starts: its generations times one generation's budget (each population's main's run budget and its exploiters'). A league job returned to waiting resumes at the generation it reached, as a league does. Its picks (`deploy/<side>.pt`) are its agents.
+One job: a runner runs the whole league, as `make league` does (its generations, its runs in its own workers, its matches and picks), until it stalls: a league job has no set length (`generations` is refused). Its cost is declared before it starts as one generation's budget (each population's main's run budget and its exploiters', every run training its whole budget), listed as `(<decisions> a generation)`; once it ends it is counted for what its runs trained. A league job returned to waiting resumes at the generation it reached, as a league does. Its picks (`deploy/<side>.pt`) are its agents.
 
 ## Commands
 

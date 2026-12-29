@@ -7,7 +7,7 @@ For whoever decides what to try next: rewards and shaping, network shapes, PPO's
 | Measurement | Command | What it answers | Made from |
 |---|---|---|---|
 | **Standings** | `make remote-status GAME=whitechapel` | Who rates highest against the other side's population (rating), whose worst case is best (the deployment pick) | the league's table: its runs' last evaluations and its own matches |
-| **Summary and verdict** | `make remote-report GAME=whitechapel`, then `training/leagues/<name>/report/summary.txt` | Are the mains improving against a fixed pool? Are the newest players better than the older ones? "Still learning" or "stalling" | the league's table |
+| **Summary and verdict** | `make remote-report GAME=whitechapel`, then `training/leagues/<name>/report/summary.txt` | Do the newest mains rate above the older ones? Do the main exploiters win less against the main than before? "Still learning" or "stalling", when the league stops | the league's table |
 | **Progress plots** | the same, `report/*.png` | The same over generations: strength against the fixed pool, the mains' ratings between their pool and their benchmark, who beats whom | the league's table |
 | **Training curves** | TensorBoard (`make tunnel`; [Reading a run in TensorBoard](tensorboard.md)) | Inside one run, update by update: returns, entropy, the critic's loss, the run's own evaluations | the run's log |
 | **Run diagnostics** | `make remote-pull`, then `make league-diagnostics GAME=whitechapel ARGS="--name <league>"` | For every finished run: did it win more, did it move its policy, how does its last network play, does its critic know anything | each run's record of its evaluations, its TensorBoard log, and probes on its last evaluation's traced games |

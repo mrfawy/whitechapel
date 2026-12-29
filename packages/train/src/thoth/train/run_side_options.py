@@ -14,12 +14,14 @@ from thoth.train.imitate_config import ImitateConfig
 from thoth.train.network_options import addNetworkOptions, networkSpecOf
 from thoth.train.ppo_budget import PPOBudget
 from thoth.train.ppo_config import PPOConfig
+from thoth.train.ppo_patience import PPOPatience
 from thoth.train.ppo_schedule import PPOSchedule
 from thoth.train.reward_tables import rewardsOf
 from thoth.train.run_side import RunSide
 from thoth.train.side_options import addSideOptions, sideOptionsOf
 
-TABLES = (PPOConfig, PPOBudget, PPOSchedule, ImitateConfig, AuxiliaryConfig)  # each side's tables of settings
+# each side's tables of settings
+TABLES = (PPOConfig, PPOBudget, PPOPatience, PPOSchedule, ImitateConfig, AuxiliaryConfig)
 
 
 def addRunSideOptions(parser: argparse.ArgumentParser, side: Side) -> None:
@@ -39,7 +41,11 @@ def runSideOf(game: Game, args: argparse.Namespace, side: Side) -> RunSide:
         rewards=rewardsOf(game, args, side),
         network=None if own.start else networkSpecOf(args, side.value),  # a checkpoint brings its own network
         ppo=sideOptionsOf(PPOConfig, args, side),
-        schedule=replace(sideOptionsOf(PPOSchedule, args, side), budget=sideOptionsOf(PPOBudget, args, side).budget),
+        schedule=replace(
+            sideOptionsOf(PPOSchedule, args, side),
+            budget=sideOptionsOf(PPOBudget, args, side).budget,
+            patience=sideOptionsOf(PPOPatience, args, side).patience,
+        ),
         imitate=sideOptionsOf(ImitateConfig, args, side),
         auxiliary=sideOptionsOf(AuxiliaryConfig, args, side),
     )

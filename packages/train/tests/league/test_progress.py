@@ -1,5 +1,7 @@
 """The league's progress plots and the data behind them (progress.py, progress_plots.py)."""
 
+import re
+
 import pytest
 
 from packages.train.tests.league.helpers import (
@@ -19,7 +21,15 @@ from packages.train.tests.league.helpers import (
 from thoth.core.testing.present import present
 from thoth.train.league.league_ratings import LeagueRatings, ratingText
 from thoth.train.league.models import Role
-from thoth.train.league.progress import benchmarkRating, pool, poolBest, ratingPoints, strengthPoints, summary
+from thoth.train.league.progress import (
+    benchmarkRating,
+    exploitersFall,
+    pool,
+    poolBest,
+    ratingPoints,
+    strengthPoints,
+    summary,
+)
 from thoth.train.league.progress_plots import progressFigures, writeReport
 from thoth.train.league.standings import standings
 from thoth.train.league.strength_point import StrengthPoint
@@ -63,13 +73,71 @@ def test_a_strength_interval_is_wilsons():
 
 def test_the_summary_waits_for_enough_generations_then_says_whether_the_league_learns(tmp_path):
     lg = newLeague(tmp_path, score=byStrength(laterChampionsAreStronger))
-    lg.run(generations=2)
-    assert summary(GAME, lg.registry).splitlines()[-1] == "verdict: too early to tell (fewer than 4 generations)"
-    lg.run(generations=2)
+    lg.run(generations=5)
+    assert summary(GAME, lg.registry).splitlines()[-1] == "verdict: too early to tell (fewer than 6 generations)"
+    lg.run(generations=6)
     text = summary(GAME, lg.registry)
-    assert text.splitlines()[0].startswith("runner: main against its fixed pool")
-    assert "best of the last 3 generations" in text and "(ahead beyond noise)" in text
-    assert text.splitlines()[-1] == "verdict: still learning"  # the newest rate above the older players
+    assert text.splitlines()[0].startswith("runner: best main of the last 3 generations rated ")
+    assert "(ahead beyond noise)" in text
+    assert text.splitlines()[-1] == "verdict: still learning"  # the newest mains rate above the older ones
+
+
+def isMainExploiterOrLeagueExploiter(spec: str) -> bool:
+    return re.search(r"-g\d+-(league-)?exploiter-(runner|chaser)/last\.pt$", spec) is not None
+
+
+def mainsClimbFarAboveTheBots(spec: str) -> float:
+    """A hidden strength: bots 0, every network far above them (it wins every game against
+    them), each generation's main one above the last, and the exploiters level with the first main."""
+    generation = generationOf(spec)
+    if generation is None:
+        return 10.0 if isNetwork(spec) else 0.0
+    return 10.0 if isMainExploiterOrLeagueExploiter(spec) else 10.0 + generation
+
+
+def test_a_main_that_beats_what_it_meets_better_is_learning_though_its_fixed_pool_saw_no_change(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(mainsClimbFarAboveTheBots))
+    lg.run(generations=6)
+    mains = [p for p in strengthPoints(GAME, lg.registry, ToySide.runner) if p.role == Role.main]
+    assert all(p.rate > 0.99 for p in mains)  # the fixed pool: beaten every time, from the first main on
+    assert summary(GAME, lg.registry).splitlines()[-1] == "verdict: still learning"
+
+
+def exploitersClimbWhileTheMainsStayPut(spec: str) -> float:
+    """A hidden strength: bots 0, imports and mains 1, each generation's exploiters one above the last's."""
+    generation = generationOf(spec)
+    if generation is None:
+        return 1.0 if isNetwork(spec) else 0.0
+    return 1.0 + generation if isMainExploiterOrLeagueExploiter(spec) else 1.0
+
+
+def test_exploiters_that_climb_while_the_mains_stay_put_are_no_sign_of_learning(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(exploitersClimbWhileTheMainsStayPut))
+    lg.run(generations=6)
+    text = summary(GAME, lg.registry)
+    assert "best older main" in text and "(level with it)" in text
+    assert text.splitlines()[-1] == (
+        "verdict: stalling: no main of the last 3 generations rates above its older ones, and its main exploiters "
+        "win no less against it; its main exploiter still exploits it: the main has more to learn than its recipe "
+        "teaches it"
+    )
+
+
+def mainsOutgrowTheirExploiters(spec: str) -> float:
+    """A hidden strength: bots 0, imports 1, each generation's main its generation, the exploiters 3."""
+    generation = generationOf(spec)
+    if generation is None:
+        return 1.0 if isNetwork(spec) else 0.0
+    return 3.0 if isMainExploiterOrLeagueExploiter(spec) else float(generation)
+
+
+def test_main_exploiters_that_win_less_against_the_main_than_before_are_a_sign_of_learning(tmp_path):
+    lg = newLeague(tmp_path, score=byStrength(mainsOutgrowTheirExploiters))
+    lg.run(generations=6)
+    fall = present(exploitersFall(GAME, lg.registry, ToySide.runner, 3))
+    recent, before, fell = fall
+    assert fell and recent.rate < before.rate
+    assert "(fallen beyond noise)" in summary(GAME, lg.registry)
 
 
 def networksNeverBeatTheBots(runner: str, chaser: str) -> float:
@@ -85,8 +153,17 @@ def networksNeverBeatTheBots(runner: str, chaser: str) -> float:
 
 def test_the_summary_calls_a_league_that_stopped_learning_stalling(tmp_path):
     lg = newLeague(tmp_path, score=networksNeverBeatTheBots)
-    lg.run(generations=4)
+    lg.run(generations=6)
     assert summary(GAME, lg.registry).splitlines()[-1].startswith("verdict: stalling")
+
+
+def test_a_league_without_a_set_length_stops_at_its_first_stalling_verdict_and_stays_stopped(tmp_path):
+    lg = newLeague(tmp_path, score=networksNeverBeatTheBots)
+    lg.run()
+    assert len(lg.registry.generations.all(finishedOnly=True)) == 6  # too early to tell before its 6th
+    assert summary(GAME, lg.registry).splitlines()[-1].startswith("verdict: stalling")
+    lg.run()  # resumed: it has stalled already
+    assert len(lg.registry.generations.all(finishedOnly=True)) == 6
 
 
 def laterChampionsAreBarelyStronger(spec: str) -> float:
@@ -97,7 +174,7 @@ def laterChampionsAreBarelyStronger(spec: str) -> float:
 
 def test_newest_snapshots_that_only_tie_the_older_ones_are_not_learning(tmp_path):
     lg = newLeague(tmp_path, score=byStrength(laterChampionsAreBarelyStronger))
-    lg.run(generations=4)
+    lg.run(generations=6)
     text = summary(GAME, lg.registry)
     assert "(level with it)" in text
     assert text.splitlines()[-1].startswith("verdict: stalling")

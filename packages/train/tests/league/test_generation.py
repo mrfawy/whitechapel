@@ -229,7 +229,7 @@ def test_the_base_networks_shape_is_the_leagues(tmp_path):
 
 
 def test_the_trainer_gets_the_league_training_args(tmp_path):
-    schedules = {side.value: PPOSchedule(evalEvery=5000, patience=3) for side in ToySide}
+    schedules = {side.value: PPOSchedule(evalEvery=5000) for side in ToySide}
     lg = newLeague(tmp_path, name="args", **budgets(4000, 3000), schedules=schedules, envs=3, trainEval=4, seed=40)
     lg.run(generations=2)
     # seed + 6 * generation, + 2 per role (main, main exploiter, league exploiter), + 1 for the chaser
@@ -241,8 +241,8 @@ def test_the_trainer_gets_the_league_training_args(tmp_path):
         assert c.side == call.side and c.episode == GAME.episodes[-1]
         assert c.opponentLabel == against[call.role]
         budget = 4000 if call.role == Role.main else 3000  # the main's own budget
-        # a run trains the role's budget by PPO, evaluated and stopped by its side's schedule
-        assert c.schedule == PPOSchedule(budget=budget, evalEvery=5000, patience=3)
+        # a run trains the role's whole budget by PPO, evaluated by its side's schedule
+        assert c.schedule == PPOSchedule(budget=budget, evalEvery=5000, patience=0)
         assert c.objective == Objective.ppo and c.envs == 3 and c.evalGames == 4
         side = 0 if call.side == ToySide.runner else 1
         assert c.seed == 40 + 6 * call.generation + 2 * ROLES_IN_ORDER.index(call.role) + side
@@ -268,7 +268,7 @@ def test_each_sides_runs_take_its_own_schedule_and_ppo_settings(tmp_path):
     lg.run(generations=1)
     every = {(call.config.side, call.config.schedule.evalEvery) for call in lg.fakeTrainer.calls}
     assert every == {(ToySide.chaser, 1000), (ToySide.runner, PPOSchedule().evalEvery)}  # each side its own
-    assert all(call.config.schedule.patience == PPOSchedule().patience for call in lg.fakeTrainer.calls)
+    assert all(call.config.schedule.patience == 0 for call in lg.fakeTrainer.calls)  # each its whole budget
     assert all(call.config.ppo == PPOConfig() for call in lg.fakeTrainer.calls)
     # each side's runs take its own PPO settings: a long game wants larger batches than a short one
     chasers = PPOConfig(learningRate=1e-4, gaeLambda=0.99, collectSteps=4096, buffer=4096)

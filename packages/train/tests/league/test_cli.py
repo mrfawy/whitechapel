@@ -13,6 +13,7 @@ from thoth.train.league.models import PlayerKind
 from thoth.train.league.registry import Registry
 from thoth.train.league.standings import standings
 from thoth.train.ppo_config import PPOConfig
+from thoth.train.ppo_schedule import PPOSchedule
 from thoth.train.side_roles import SideRoles
 from thoth.train.testing.league_cli import recordLeagueRuns
 from toychase.toy import GAME_OPTION
@@ -41,6 +42,18 @@ def test_cli_sets_each_sides_pool_and_benchmark(tmp_path, monkeypatch):
     assert config.evalGames == 5 and config.folder == tmp_path / "leagues" / "cli"
     assert all(plain.side(side).roles == SideRoles() for side in ToySide)  # nothing unless the config says
     assert forever == 0 and plain.trainEval == 100
+
+
+def test_a_league_side_has_no_patience_its_runs_train_their_whole_budget(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(paths, "LEAGUES", tmp_path / "leagues")
+    monkeypatch.setattr(cli, "League", recordLeagueRuns([]))
+    file = tmp_path / "league.toml"
+    file.write_text('name = "patient"\n[runner.ppo]\npatience = 3\n')
+    with pytest.raises(SystemExit):
+        main(["--config", str(file), *NEW_BASES])
+    assert "no such option: runner-ppo-patience" in capsys.readouterr().err
+    with pytest.raises(ValueError, match="a league run trains its role's whole budget: no patience"):
+        LeagueSide(schedule=PPOSchedule(patience=3))
 
 
 def test_cli_sets_each_sides_rewards_from_the_games_keys_and_its_own(tmp_path, monkeypatch):

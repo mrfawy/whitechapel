@@ -3,7 +3,7 @@
 # THOTH
 ### Autonomous Game Intelligence
 
-**Where strategies are tested, challenged, and perfected.**
+**In pursuit of the ultimate player.**
 
 THOTH is a research framework for discovering how to build stronger AI players for turn-based board games, symmetric or asymmetric.
 

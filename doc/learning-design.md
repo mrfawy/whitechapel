@@ -302,26 +302,31 @@ The league runs for days, so the question that matters is whether it is still le
 
 **Reading them together,** with the main exploiters' record (the scalars below):
 
-| Strength | Mains' ratings | Main exploiters | What it means | What to do |
+| Strength (fixed pool) | Mains' ratings | Main exploiters | What it means | What to do |
 |---|---|---|---|---|
-| rising | rising | exploit the main | learning well | keep going |
-| flat at the top | rising | exploit the main | still learning, past the pool's reach | keep going; the ratings carry the signal |
+| rising | rising | win less against the main | learning well | keep going |
+| flat at the top | rising, or level | win less against the main | still learning, past the pool's reach: the main covers what its exploiters find | keep going; the verdict carries the signal |
 | flat in its band | flat, the newest level with the older | still exploit the main | the networks keep changing but don't get better: the runs find no real improvement | more budget per run, or a larger network, rather than more generations |
 | flat in its band | flat | time out | converged at this skill: an exploiter's run finds no weakness in the main | stop, and deploy (section 7) |
 | falling or jumping | jumping | any | going in circles, or forgetting | read the payoff table for cycles; check that the main's verification share keeps the old strategies |
 | below the sensible bot | on or below the lower line | any | the networks aren't competitive yet | check the bases (section 4): a warm-up's verdict, or a new network against strong opponents |
 
-**The summary,** for the stop decision without reading every plot: `make league-report` prints it and writes it as `summary.txt` beside the plots. Per side, it gives:
-- the latest main against its fixed pool now and 3 generations earlier;
-- the best rating among its snapshots of the last 3 generations, next to the best among its older players (earlier snapshots, its pool);
+**The summary,** for the stop decision without reading every plot: `make league-report` prints it and writes it as `summary.txt` beside the plots. It measures a league's learning the way AlphaStar did, by its mains alone, relative to what the league produced, and per side gives:
+- **the mains' rise:** the best rating among the side's mains of the last 3 generations, next to the best among its older mains. A rating is fitted from every game a main played, its exploiters' among them, so a main that beats what it meets better than before rates above its older selves;
+- **the main exploiters' fall:** the main exploiters' win rate against the side's main in their checks of the last 3 generations, next to the 3 before, and whether the latest still exploited it. A main that learns what its exploiters find leaves them less to win;
 - its benchmark's rating, when the side has one: the ceiling, with the side's players between their sensible bot and it.
 
 It ends with a verdict:
-- **Too early to tell:** fewer than 4 generations.
-- **Still learning:** a main's strength rose beyond noise, or a side's best snapshot of the last 3 generations rates above its best older player beyond noise.
-- **Stalling:** neither of these.
+- **Too early to tell:** fewer than 6 generations (the exploiters' measure compares two windows of 3), or no older main to compare.
+- **Still learning:** a side's best main of the last 3 generations rates above its best older main beyond noise, or its main exploiters won less against its main than in the 3 generations before, beyond noise (a tie is not progress).
+- **Stalling:** neither. When a main exploiter still exploits the main then, the verdict says so: the main has more to learn, and its recipe doesn't teach it.
 
-**When it stops:** at its first "stalling" verdict (`progress.stalling`), which means the mains' strength is flat within its band and the newest players rate no higher than older ones; a league with a set `generations` runs that many instead. The main exploiters needing their whole timeout points the same way. The league can also be stopped at any chosen time (its stop flag), since the deployment pick is valid at every point.
+What the verdict leaves out, and why:
+- **The fixed pool** (plot 2): a weak pool (Connect Four's scripted bots) is beaten every time within a few generations, and then stays flat whatever the main learns. It is plotted, and never decides.
+- **The exploiters' own ratings:** an exploiter rated above the mains shows a weakness the main hasn't learned to cover, not that the league is learning; counting it would keep a league going whose mains no longer move.
+- **Absolute strength:** the league's measures are relative, so they never saturate, but they say only that the main beats what the league made. How strong it is is for a ruler held out of training, as AlphaStar's validation agents and human opponents were: a study's benchmark, which measures the league's pick after it ends.
+
+**When it stops:** at its first "stalling" verdict (`progress.stalling`): neither side's mains rise and neither side's main exploiters fall; a league with a set `generations` runs that many instead. AlphaStar trained for a set time and had no stop rule; this one is the framework's, to spend no compute on a league that no longer learns. The league can also be stopped at any chosen time (its stop flag), since the deployment pick is valid at every point.
 
 **The scalars behind the plots,** one point per generation in TensorBoard's Scalars tab, for detail:
 

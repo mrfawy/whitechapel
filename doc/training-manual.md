@@ -249,14 +249,14 @@ Reading one: a rating ranks a player against the other side's whole population, 
 
 **2. The report:** the league rewrites `training/leagues/<name>/report/` after every generation: the progress plots, and `summary.txt` with the summary, the verdict and the standings. `make remote-report GAME=whitechapel` copies it (and `deploy/`) from the training machine into the same folder here; `make league-report GAME=whitechapel` redraws it for a league here. The summary:
 ```
-after 5 generations
-jack: main against its fixed pool 53% [47%, 58%] in generation 5, 57% in generation 2 (no rise beyond noise); best of the last 3 generations rated 405 ±45, best older player 398 ±40 (level with it)
-police: main against its fixed pool 86% [83%, 89%] in generation 5, 89% in generation 2 (no rise beyond noise); best of the last 3 generations rated 690 ±50, best older player 702 ±44 (level with it)
-verdict: stalling: no main rose beyond noise, and no side's last 3 generations rate above its older players
+after 8 generations
+jack: best main of the last 3 generations rated 405 ±45, best older main 398 ±40 (level with it); its main exploiters won 61% of their checks against it in the last 3 generations, 58% in the 3 before (no fall beyond noise); the latest exploited it
+police: best main of the last 3 generations rated 690 ±50, best older main 702 ±44 (level with it); its main exploiters won 22% of their checks against it in the last 3 generations, 24% in the 3 before (no fall beyond noise)
+verdict: stalling: no main of the last 3 generations rates above its older ones, and its main exploiters win no less against it; its main exploiter still exploits it: the main has more to learn than its recipe teaches it
 ```
 When a side has a benchmark (the police: the cheater, which knows where Jack is and never plays in the league), its line ends with the benchmark's rating, e.g. `; the cheater bot, which knows what police can't, rated 1150 ±60`: the ceiling the side's players are measured against.
 
-The verdict is **too early to tell** (fewer than 4 generations), **still learning** (a main rose beyond noise, or a side's players of the last 3 generations rate above its older ones beyond noise; a tie is not progress) or **stalling**. **Stop the league when the report says "stalling" several times in a row.** The plots beside it:
+The verdict judges the mains alone, by what they meet: **too early to tell** (fewer than 6 generations), **still learning** (a side's mains of the last 3 generations rate above its older mains beyond noise, or its main exploiters won less against its main than in the 3 generations before, beyond noise; a tie is not progress) or **stalling**. The fixed pool and the exploiters' own ratings don't decide it ([learning design](learning-design.md), section 6). **A league stops by itself at its first "stalling"**; one with a set `generations` runs that many. The plots beside it:
 
 | File | Question it answers |
 |---|---|

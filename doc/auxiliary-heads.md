@@ -80,7 +80,7 @@ in one pass of the actor, the truth coming from the recording's privileged part,
 ### Measuring it
 
 - **During a run:** each target's "one of N". For Jack's spot it should fall from the belief's ~76 towards the check's 48 and below.
-- **The league:** as for any change, the generation's verdict on the fixed pool, against the trend before it.
+- **The league:** as for any change, the league's verdict (its mains' rise and its main exploiters' fall), and its pick on the benchmark.
 
 ## Tests
 

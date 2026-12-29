@@ -3,11 +3,17 @@ the registry's records alone: does the league still learn, or has it stalled?
 
 - Strength: each snapshot's win rate against a fixed pool, its rivals' pool
   (its config's: the other side's, or in a symmetric game its own
-  population's), which never changes, so the yardstick never moves.
+  population's), which never changes, so the yardstick never moves. A weak
+  pool is soon beaten every time, so it is plotted and never decides.
 - Ratings: each snapshot's rating (the framework's one rating, fitted from
   every game the league has played), between the best of its own pool and
   its benchmark.
 - The payoff table of the population.
+- The verdict, by AlphaStar's measures of its main agents (Vinyals et al.
+  2019): a main still learns while it rates above its older selves against
+  everything it meets, or while its main exploiters win less against it. The
+  league stops once neither holds: absolute strength is for a ruler held out
+  of training (a study's benchmark), not for the league.
 """
 
 from thoth.core.game import Game
@@ -19,6 +25,7 @@ from thoth.train.league.match_totals import MatchTotals
 from thoth.train.league.models import Player, PlayerKind, Role
 from thoth.train.league.rating_point import RatingPoint
 from thoth.train.league.registry import Registry
+from thoth.train.league.side_progress import SideProgress
 from thoth.train.league.strength_point import StrengthPoint
 from thoth.train.win_record import WinRecord
 
@@ -87,13 +94,13 @@ def benchmarkRating(game: Game, registry: Registry, side: Side) -> tuple[str, Es
     return (name, rating) if rating is not None else None
 
 
-def newestLead(game: Game, registry: Registry, side: Side, generations: int) -> tuple[Estimate, Estimate, bool] | None:
-    """The side's best rating among its snapshots of the last `generations`
-    generations, the best among its older players (earlier snapshots, its
-    pool), and whether the first is ahead beyond noise; None without both.
-    The side has got stronger only when its newest players rate above its
-    older ones."""
-    split = _newestAndOlder(registry, side, generations)
+def mainLead(game: Game, registry: Registry, side: Side, generations: int) -> tuple[Estimate, Estimate, bool] | None:
+    """The side's best main rating among the last `generations` generations',
+    the best among its older mains, and whether the first is ahead beyond
+    noise; None without both. A rating is fitted from every game the main
+    played, its exploiters' among them, so a main that beats what it meets
+    better than before rates above its older selves."""
+    split = _newestAndOlderMains(registry, side, generations)
     if split is None:
         return None
     ratings = LeagueRatings.of(registry, populations(game)[0])
@@ -109,95 +116,145 @@ def _bestRating(ratings: LeagueRatings, players: list[Player]) -> Estimate | Non
     return max(rated, key=lambda rating: rating.value, default=None)
 
 
-def _newestAndOlder(registry: Registry, side: Side, generations: int) -> tuple[list[Player], list[Player]] | None:
-    """The side's players of the last `generations` finished generations, and
-    the others (earlier snapshots, its pool); None without a finished generation or without both."""
+def _newestAndOlderMains(registry: Registry, side: Side, generations: int) -> tuple[list[Player], list[Player]] | None:
+    """The side's mains of the last `generations` finished generations, and
+    its older mains; None without a finished generation or without both."""
     finished = registry.generations.all(finishedOnly=True)
     if not finished:
         return None
     since = finished[-1].id - generations
-    players = registry.population.players(side)
-    newest = [p for p in players if p.generation is not None and p.generation > since]
-    older = [p for p in players if p.generation is None or p.generation <= since]
+    mains = _mainsByGeneration(registry, side)
+    newest = [main for generation, main in mains if generation > since]
+    older = [main for generation, main in mains if generation <= since]
     return (newest, older) if newest and older else None
 
 
+def _mainsByGeneration(registry: Registry, side: Side) -> list[tuple[int, Player]]:
+    """The side's mains, each with the generation that made it."""
+    mains = [p for p in registry.population.players(side) if p.role == Role.main]
+    return [(main.generation, main) for main in mains if main.generation is not None]
+
+
+def exploitersFall(
+    game: Game, registry: Registry, side: Side, generations: int
+) -> tuple[WinRecord, WinRecord, bool] | None:
+    """The main exploiters' wins against the side's main in their checks of the
+    last `generations` generations, in the `generations` before, and whether
+    they fell beyond noise; None before both have checks. A main exploiter
+    resets and trains again, so its wins are taken over a window: a main
+    that learns what its exploiters find leaves them less to win."""
+    finished = registry.generations.all(finishedOnly=True)
+    if len(finished) < 2 * generations:
+        return None
+    since = finished[-1].id - generations
+    checks = exploiterChecks(game, registry, side)
+    recent = sum((record for generation, record in checks if generation > since), WinRecord(0, 0))
+    start = since - generations
+    before = sum((record for generation, record in checks if start < generation <= since), WinRecord(0, 0))
+    if not recent.games or not before.games:
+        return None
+    return recent, before, before.estimate().clearlyAbove(recent.estimate())
+
+
+def exploiterChecks(game: Game, registry: Registry, side: Side) -> list[tuple[int, WinRecord]]:
+    """Each generation's main exploiter check against the side's main (its
+    run's last evaluation's games against it), by generation, oldest first."""
+    mains = dict(_mainsByGeneration(registry, side))
+    checks = []
+    for run in registry.generations.responses(rivalOf(game, side), Role.exploiter):
+        main = mains.get(run.generationId)
+        if main is not None and run.path is not None:
+            checks.append((run.generationId, registry.generations.runRecord(run.id, main.id)))
+    return checks
+
+
+def latestExploited(game: Game, registry: Registry, side: Side) -> bool:
+    """Whether the latest main exploiter to check the side's main exploited it."""
+    runs = registry.generations.responses(rivalOf(game, side), Role.exploiter)
+    verdicts = [verdict for run in runs if (verdict := registry.generations.verdict(run.id)) is not None]
+    judged = [verdict for verdict in verdicts if verdict.exploited is not None]
+    return bool(judged and judged[-1].exploited)
+
+
 def summary(game: Game, registry: Registry, window: int = SUMMARY_WINDOW) -> str:
-    """Is the league still learning? Per side, the latest main against its fixed
-    pool now and `window` generations earlier, whether its snapshots of the
-    last `window` generations rate above its older players, and its
-    benchmark's rating; then a verdict (`verdict`)."""
-    lines, improving, ahead = _sideSummaries(game, registry, window)
+    """Is the league still learning? Per side, its newest mains' rating against
+    its older mains', its main exploiters' wins against its main now and
+    before, and its benchmark's rating; then a verdict (`verdict`)."""
+    progress = [sideProgress(game, registry, side, window) for side in populations(game)]
     finished = len(registry.generations.all(finishedOnly=True))
-    return "\n".join([*lines, f"verdict: {verdict(finished, window, improving, ahead)}"])
+    return "\n".join([*(p.line for p in progress), f"verdict: {verdict(finished, window, progress)}"])
 
 
 def stalling(game: Game, registry: Registry, window: int = SUMMARY_WINDOW) -> bool:
     """Whether the league's verdict is that it stalls (`verdict`): when a league stops."""
-    _, improving, ahead = _sideSummaries(game, registry, window)
-    return isStalling(len(registry.generations.all(finishedOnly=True)), window, improving, ahead)
+    progress = [sideProgress(game, registry, side, window) for side in populations(game)]
+    return isStalling(len(registry.generations.all(finishedOnly=True)), window, progress)
 
 
-def _sideSummaries(game: Game, registry: Registry, window: int) -> tuple[list[str], list[bool], list[bool]]:
-    """Each side's summary line, whether each side's main rose beyond noise, and
-    whether each side's newest players lead its older ones (the sides that can tell)."""
-    lines, improving, ahead = [], [], []
-    for side in populations(game):
-        line, rose, leads = _sideSummary(game, registry, side, window)
-        lines.append(line)
-        improving += [rose] if rose is not None else []
-        ahead += [leads] if leads is not None else []
-    return lines, improving, ahead
-
-
-def _sideSummary(game: Game, registry: Registry, side: Side, window: int) -> tuple[str, bool | None, bool | None]:
-    """The side's summary line, whether its main rose beyond noise and whether its
-    newest players lead its older ones (None: no main yet, or no lead to tell)."""
-    mains = [p for p in strengthPoints(game, registry, side) if p.role == Role.main]
-    if not mains:
-        return f"{side.value}: no main yet", None, None
-    now = mains[-1]
-    then = next((p for p in reversed(mains) if p.generation <= now.generation - window), mains[0])
-    rose = now.record.estimate().clearlyAbove(then.record.estimate())
-    lead = newestLead(game, registry, side, window)
+def sideProgress(game: Game, registry: Registry, side: Side, window: int) -> SideProgress:
+    """The side's part of the verdict: its mains' rise, its main exploiters' fall, and its line."""
+    lead = mainLead(game, registry, side, window)
+    fall = exploitersFall(game, registry, side, window)
+    exploited = latestExploited(game, registry, side)
     line = (
-        mainCell(side, now, then, rose=rose)
-        + newestCell(window, lead)
+        f"{side.value}: "
+        + leadCell(window, lead)
+        + fallCell(window, fall, exploited=exploited)
         + benchmarkCell(side, benchmarkRating(game, registry, side))
     )
-    return line, rose, lead[2] if lead is not None else None
+    return SideProgress(line, lead[2] if lead else None, fall[2] if fall else None, exploited)
 
 
-def verdict(finished: int, window: int, improving: list[bool], ahead: list[bool]) -> str:
-    """The stop rule in words: still learning while a main rises beyond
-    noise or a side's newest players rate above its older ones."""
-    if tooEarly(finished, window, improving):
-        return f"too early to tell (fewer than {window + 1} generations)"
-    if not isStalling(finished, window, improving, ahead):
+def verdict(finished: int, window: int, progress: list[SideProgress]) -> str:
+    """The stop rule in words: still learning while a main rates above its
+    older selves beyond noise or its main exploiters win less against it."""
+    if tooEarly(finished, window, progress):
+        return f"too early to tell (fewer than {2 * window} generations)"
+    if not isStalling(finished, window, progress):
         return "still learning"
-    return f"stalling: no main rose beyond noise, and no side's last {window} generations rate above its older players"
+    words = f"stalling: no main of the last {window} generations rates above its older ones"
+    if any(p.falls is not None for p in progress):
+        words += ", and its main exploiters win no less against it"
+    if any(p.exploited for p in progress):
+        words += "; its main exploiter still exploits it: the main has more to learn than its recipe teaches it"
+    return words
 
 
-def isStalling(finished: int, window: int, improving: list[bool], ahead: list[bool]) -> bool:
-    """The stop rule: past the first `window` generations, no main rose beyond
-    noise and no side's newest players rate above its older ones."""
-    if tooEarly(finished, window, improving):
+def isStalling(finished: int, window: int, progress: list[SideProgress]) -> bool:
+    """The stop rule: past the first `window` generations, no side's main rose
+    (its newest mains rate above its older ones) and no side's main exploiters fell."""
+    if tooEarly(finished, window, progress):
         return False
-    return not any(improving) and not any(ahead)
+    return not any(p.rises for p in progress) and not any(p.falls for p in progress)
 
 
-def tooEarly(finished: int, window: int, improving: list[bool]) -> bool:
-    """Whether the league is too young for a verdict: no more generations than its window, or no main yet."""
-    return finished <= window or not improving
+def tooEarly(finished: int, window: int, progress: list[SideProgress]) -> bool:
+    """Whether the league is too young for a verdict: fewer generations than
+    both measures need (the exploiters' compares two windows), or no main to compare."""
+    return finished < 2 * window or all(p.rises is None for p in progress)
 
 
-def mainCell(side: Side, now: StrengthPoint, then: StrengthPoint, *, rose: bool) -> str:
-    """The summary's words on the side's latest main against its fixed pool, now and `window` generations earlier."""
-    low, high = now.interval
+def leadCell(window: int, lead: tuple[Estimate, Estimate, bool] | None) -> str:
+    """The summary's words on the side's newest mains against its older ones (mainLead), by rating."""
+    if lead is None:
+        return "no older main to compare yet"
+    new, old, leads = lead
+    return f"best main of the last {window} generations rated {ratingText(new)}, best older main {ratingText(old)}" + (
+        " (ahead beyond noise)" if leads else " (level with it)"
+    )
+
+
+def fallCell(window: int, fall: tuple[WinRecord, WinRecord, bool] | None, *, exploited: bool) -> str:
+    """The summary's words on the main exploiters' wins against the side's main (exploitersFall)."""
+    latest = "; the latest exploited it" if exploited else ""
+    if fall is None:
+        return latest
+    recent, before, fell = fall
     return (
-        f"{side.value}: main against its fixed pool {now.rate:.0%} [{low:.0%}, {high:.0%}] in generation "
-        f"{now.generation}, {then.rate:.0%} in generation {then.generation}"
-        + (" (risen beyond noise)" if rose else " (no rise beyond noise)")
+        f"; its main exploiters won {recent.rate:.0%} of their checks against it in the last {window} generations, "
+        f"{before.rate:.0%} in the {window} before"
+        + (" (fallen beyond noise)" if fell else " (no fall beyond noise)")
+        + latest
     )
 
 
@@ -207,13 +264,3 @@ def benchmarkCell(side: Side, benchmark: tuple[str, Estimate] | None) -> str:
         return ""
     name, rating = benchmark
     return f"; the {name} bot, which knows what {side.value} can't, rated {ratingText(rating)}"
-
-
-def newestCell(window: int, lead: tuple[Estimate, Estimate, bool] | None) -> str:
-    """The summary's words on the side's newest players against its older ones (newestLead), by rating."""
-    if lead is None:
-        return ""
-    new, old, leads = lead
-    return f"; best of the last {window} generations rated {ratingText(new)}, best older player {ratingText(old)}" + (
-        " (ahead beyond noise)" if leads else " (level with it)"
-    )

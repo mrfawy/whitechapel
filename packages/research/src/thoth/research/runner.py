@@ -20,10 +20,12 @@ SECONDS_A_MINUTE = 60
 class Runner:
     """Takes a study's jobs as they come: claims the next one on the board
     (atomically: two runners never take one job) whenever it runs fewer than
-    `parallel`, even while others run, starts it under the study's
-    constraints as they are then (each in a process of its own), and when one
-    ends records it, done with the decisions it trained or failed with its
-    error, and nothing more: what to make of a result is its caller's. As it
+    `parallel`, even while others run, starts it in a process of its own, and
+    when one ends records it, done with the decisions it trained or failed
+    with its error, and nothing more: what to make of a result is its
+    caller's. It reads no job's config: the job's process lays the study's
+    constraints over it and checks it, with the code as it is then, so a
+    plug-in added while the runner runs is known to the jobs it starts. As it
     starts, it returns to waiting the running jobs whose runner's process is
     gone. It ends once nothing has run or could start for `wait` minutes (0:
     as soon as nothing runs and no job can start: every job done or failed, or
@@ -64,13 +66,7 @@ class Runner:
             job = self.study.queue.claim(self.name)
             if job is None:
                 return
-            try:
-                job = self.study.start(job)
-            except ValueError as e:
-                self.study.queue.fail(job.label, f"under the study's constraints: {e}")
-                log.info(f"{job.label}: failed to start under the study's constraints: {e}")
-                continue
-            log.info(f"{job.label}: started, a {job.kind.value} of {job.cost:,} decisions")
+            log.info(f"{job.label}: started, a {job.kind.value}")
             running[job.label] = self.launch(self.study, job)
 
     def recordEnded(self, running: dict[str, LaunchedJob]) -> int:

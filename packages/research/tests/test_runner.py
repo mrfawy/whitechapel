@@ -1,6 +1,7 @@
 """The runner (research/runner.py): a job that fails is recorded with its
 error, the jobs waiting for it never start, and the
-runner ends once none can, or after its wait; a job added while others run
+runner ends once none can, or after its wait; it starts a job without
+reading its config (its process checks it); a job added while others run
 starts in a free slot; a stopped job's flag is lowered once it ends; a
 job whose runner is gone is returned to waiting by the next runner to start."""
 
@@ -146,11 +147,9 @@ def test_a_job_whose_runner_is_gone_is_returned_to_waiting_and_started_again_by_
     assert [study.queue.job(label).state for label in ("alive", "elsewhere")] == [JobState.running] * 2
 
 
-def test_a_job_the_constraints_make_wrong_fails_as_it_starts(study):
+def test_a_runner_starts_a_job_without_checking_it_so_a_plug_in_added_after_it_started_is_no_reason_to_refuse(study):
     study.add(runTable("a", extra={"training-opponents": ["greedy"]}))
-    writeConstraints(GAME, train='opponent = "random"\n')  # written after it was added: the job can't have both
+    writeConstraints(GAME, train='opponent = "random"\n')  # a config wrong in the runner's eyes: its process checks it
     launcher = Failing()
     Runner(study, RunnerSettings(), launcher).run()
-    job = study.queue.job("a")
-    assert launcher.started == [] and job.state == JobState.failed
-    assert job.error is not None and job.error.startswith("under the study's constraints: ")
+    assert launcher.started == ["a"]

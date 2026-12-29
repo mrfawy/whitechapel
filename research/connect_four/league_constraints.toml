@@ -3,12 +3,9 @@
 # the runner lays these over every league job's config as the job starts, whatever the job's config
 # says. Left out, a key is the job's own.
 
-# Every league's size: 10 generations, each of three runs (one population, red's: its main, its
-# main exploiter and its league exploiter) of up to 2M decisions. The budgets are fixed: a run stops
-# on its patience once it gains nothing beyond noise, so a league spends what its runs need, up to
-# 60M decisions.
-generations = 10
-
+# Every league's generation: three runs (one population, red's: its main, its main exploiter and its
+# league exploiter) of 200,000 decisions each, every run its whole budget: 600,000 decisions, about
+# 45 minutes on the local machine. A league runs until it stalls, so it spends what it needs.
 [red]
-main-budget = 2_000_000
-exploiter-budget = 2_000_000
+main-budget = 200_000
+exploiter-budget = 200_000

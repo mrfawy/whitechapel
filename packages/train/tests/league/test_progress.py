@@ -180,46 +180,46 @@ def test_newest_snapshots_that_only_tie_the_older_ones_are_not_learning(tmp_path
     assert text.splitlines()[-1].startswith("verdict: stalling")
 
 
-def theOracleWinsMostGames(runner: str, chaser: str) -> float:
+def theCheaterWinsMostGames(runner: str, chaser: str) -> float:
     """The bots play pennies, networks are even, and the chaser's benchmark wins 80% of its games."""
-    return 0.2 if chaser == "oracle" else penniesScore(runner, chaser)
+    return 0.2 if chaser == "cheater" else penniesScore(runner, chaser)
 
 
 def test_a_sides_benchmark_plays_every_player_of_the_other_side_once_and_the_summary_gives_its_rating(tmp_path):
-    lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=10, benchmarks={"chaser": "oracle"})
+    lg = newLeague(tmp_path, score=theCheaterWinsMostGames, poolGames=10, benchmarks={"chaser": "cheater"})
     lg.run(generations=2)
     r = lg.registry
-    played = [m.opponentId for m in r.benchmarks.of(ToySide.chaser, "oracle")]
+    played = [m.opponentId for m in r.benchmarks.of(ToySide.chaser, "cheater")]
     assert sorted(played) == sorted(
         p.id for p in r.population.players(ToySide.runner)
     )  # each once, whatever generation
-    assert all(m.games == 10 and m.wins == 8 for m in r.benchmarks.of(ToySide.chaser, "oracle"))
+    assert all(m.games == 10 and m.wins == 8 for m in r.benchmarks.of(ToySide.chaser, "cheater"))
     assert r.benchmarks.latest(ToySide.runner) is None  # the runner has no benchmark
-    assert "oracle" not in [p.name for p in r.population.players(ToySide.chaser)]  # never a player
+    assert "cheater" not in [p.name for p in r.population.players(ToySide.chaser)]  # never a player
     lines = summary(GAME, r).splitlines()
-    rating = ratingText(LeagueRatings.of(r, ToySide.runner).benchmark(ToySide.chaser, "oracle"))
-    assert lines[1].endswith(f"; the oracle bot, which knows what chaser can't, rated {rating}")
-    assert "oracle" not in lines[0]
+    rating = ratingText(LeagueRatings.of(r, ToySide.runner).benchmark(ToySide.chaser, "cheater"))
+    assert lines[1].endswith(f"; the cheater bot, which knows what chaser can't, rated {rating}")
+    assert "cheater" not in lines[0]
 
 
 def test_the_ratings_plot_rates_every_snapshot_between_the_best_of_its_pool_and_its_benchmark(tmp_path):
-    lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=10, benchmarks={"chaser": "oracle"})
+    lg = newLeague(tmp_path, score=theCheaterWinsMostGames, poolGames=10, benchmarks={"chaser": "cheater"})
     lg.run(generations=2)
     r = lg.registry
     points = ratingPoints(GAME, r, ToySide.chaser)
     assert [p.playerId for p in points] == [p.id for p in networks(r, ToySide.chaser)]  # every snapshot, oldest first
     assert {p.generation for p in points} == {1, 2}
     best, benchmark = present(poolBest(GAME, r, ToySide.chaser)), present(benchmarkRating(GAME, r, ToySide.chaser))
-    assert best[0].name in POOLS[ToySide.chaser] and benchmark[0] == "oracle"
+    assert best[0].name in POOLS[ToySide.chaser] and benchmark[0] == "cheater"
     assert benchmark[1].value > max(p.rating.value for p in points) > best[1].value - best[1].margin
     assert benchmarkRating(GAME, r, ToySide.runner) is None  # the runner has no benchmark: no upper line
 
 
 def test_without_pool_games_no_benchmark_plays(tmp_path):
-    lg = newLeague(tmp_path, score=theOracleWinsMostGames, poolGames=0, benchmarks={"chaser": "oracle"})
+    lg = newLeague(tmp_path, score=theCheaterWinsMostGames, poolGames=0, benchmarks={"chaser": "cheater"})
     lg.run(generations=1)
-    assert lg.registry.benchmarks.of(ToySide.chaser, "oracle") == []
-    assert "oracle" not in summary(GAME, lg.registry)
+    assert lg.registry.benchmarks.of(ToySide.chaser, "cheater") == []
+    assert "cheater" not in summary(GAME, lg.registry)
 
 
 def test_the_progress_figures_and_the_report(tmp_path):

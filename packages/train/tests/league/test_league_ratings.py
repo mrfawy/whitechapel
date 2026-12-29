@@ -37,11 +37,11 @@ def test_a_player_that_wins_more_rates_higher_on_the_one_scale_of_both_sides(tmp
 def test_a_benchmark_is_rated_with_the_players_it_met(tmp_path):
     r = aLeague(tmp_path)
     [runner] = r.population.players(ToySide.runner)
-    r.benchmarks.add(BenchmarkResult(ToySide.chaser, "oracle", runner.id, games=100, wins=95.0, seed=2))
+    r.benchmarks.add(BenchmarkResult(ToySide.chaser, "cheater", runner.id, games=100, wins=95.0, seed=2))
     ratings = LeagueRatings.of(r, ToySide.runner)
     strong = r.population.players(ToySide.chaser)[1]
-    assert present(ratings.benchmark(ToySide.chaser, "oracle")).value > present(ratings.rating(strong)).value
-    assert ratings.benchmark(ToySide.runner, "oracle") is None  # another side's benchmark of that name
+    assert present(ratings.benchmark(ToySide.chaser, "cheater")).value > present(ratings.rating(strong)).value
+    assert ratings.benchmark(ToySide.runner, "cheater") is None  # another side's benchmark of that name
 
 
 def test_a_player_without_a_game_has_no_rating_and_reads_as_a_dash(tmp_path):

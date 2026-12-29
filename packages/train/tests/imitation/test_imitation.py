@@ -96,8 +96,8 @@ def test_the_recording_is_the_same_however_many_workers_play_it():
 
 
 def test_in_the_networks_own_games_the_labels_are_the_teachers_answers_on_its_positions():
-    # a random chaser plays; the oracle (it goes straight for the runner) says what it would do
-    demos = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",), player="random"), 60)
+    # a random chaser plays; the cheater (it goes straight for the runner) says what it would do
+    demos = Demonstrations.record(GAME, plan(ToySide.chaser, "cheater", ("greedy",), player="random"), 60)
     assert demos.ownGames.all()
     cells, masks = demos.leaves[("observation", "cells")], demos.leaves[("action_mask",)]
     for row, label in enumerate(demos.actions):
@@ -121,8 +121,8 @@ def test_a_winning_teachers_moves_carry_the_win_in_their_returns():
 
 
 def test_the_critic_learns_from_the_networks_own_games_once_there_are_any():
-    teachers = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",)), 20)
-    own = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",), player="random", seed=9), 30)
+    teachers = Demonstrations.record(GAME, plan(ToySide.chaser, "cheater", ("greedy",)), 20)
+    own = Demonstrations.record(GAME, plan(ToySide.chaser, "cheater", ("greedy",), player="random", seed=9), 30)
     assert teachers.judged.all()  # nothing else to learn from
     both = teachers + own
     assert len(both) == 50 and np.array_equal(both.judged, np.r_[np.zeros(20, bool), np.ones(30, bool)])
@@ -170,12 +170,12 @@ def test_an_imitate_runs_task_is_its_sides_teacher_against_its_training_opponent
         seed=9,
         envs=3,
         start=str(start),
-        imitate=ImitateConfig(teacher="oracle", patience=4),
+        imitate=ImitateConfig(teacher="cheater", patience=4),
     )
     task = ImitationTask.of(GAME, config)
     recording = GAME.warmUp(ToySide.chaser)  # how much the game says to record
     assert task.stage == ImitationStage(
-        "imitate-oracle", "oracle", ("greedy", "random"), recording.decisions, keep=recording.keep, patience=4
+        "imitate-cheater", "cheater", ("greedy", "random"), recording.decisions, keep=recording.keep, patience=4
     )
     assert (task.side, task.seed, task.workers, task.start) == (ToySide.chaser, 9, 3, str(start))
     assert task.network == NetworkSpec.of("gnn", hidden=8, layers=1)  # the start's shape
@@ -185,15 +185,15 @@ def test_an_imitate_runs_task_is_its_sides_teacher_against_its_training_opponent
 
 @pytest.mark.slow  # three rounds of recording and training
 def test_dagger_rounds_train_on_the_networks_own_positions_too(tmp_path):
-    stage = ImitationStage("imitate-oracle", "oracle", ("greedy",), decisions=400, patience=1)
+    stage = ImitationStage("imitate-cheater", "cheater", ("greedy",), decisions=400, patience=1)
     network = NetworkSpec.of(hidden=32, layers=2)
     result, rounds = learned(ImitationTask(stage, ToySide.chaser, network, 5), tmp_path, (0.1, 0.3, 0.5, 0.7, 0.7))
     last = tmp_path / "round-4.pt"
     meta = Checkpoint.load(last).meta
     assert meta["rounds"] == 4 and meta["decisions"] == 4 * 400  # each round's decisions, all kept
     assert [meta["decisions"] for meta in rounds.metas] == [0, 400, 800, 1200, 1600]  # every round saved, then played
-    # judged on the network's own positions: the oracle's answers there
-    own = Demonstrations.record(GAME, plan(ToySide.chaser, "oracle", ("greedy",), player=str(last), seed=555), 200)
+    # judged on the network's own positions: the cheater's answers there
+    own = Demonstrations.record(GAME, plan(ToySide.chaser, "cheater", ("greedy",), player=str(last), seed=555), 200)
     untrained = Checkpoint.new(GAME, ToySide.chaser, network, {}).player(GAME)
     assert agreement(Checkpoint.load(last).player(GAME), own) > agreement(untrained, own) + 0.2
     assert result.agreement > 0.8
@@ -231,8 +231,8 @@ def test_the_start_network_is_evaluated_before_the_first_round_and_is_what_round
 
 @pytest.mark.slow  # a round of recording and training
 def test_a_rounds_epochs_go_on_until_two_in_a_row_gain_nothing_beyond_noise(tmp_path):
-    # the toy's oracle is easy to copy: its epochs end once the held-out decisions stop improving
-    stage = ImitationStage("imitate-oracle", "oracle", ("greedy",), decisions=400, patience=1)
+    # the toy's cheater is easy to copy: its epochs end once the held-out decisions stop improving
+    stage = ImitationStage("imitate-cheater", "cheater", ("greedy",), decisions=400, patience=1)
     _, rounds = learned(ImitationTask(stage, ToySide.chaser, NetworkSpec.of(hidden=32, layers=2), 5), tmp_path)
     assert rounds.metas[-1]["epochs"][0] >= 1 + imitate.EPOCH_PATIENCE  # the first sets the best, then 2 without
 

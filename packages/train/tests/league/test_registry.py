@@ -35,8 +35,8 @@ def test_a_failed_benchmark_match_rolls_back_and_the_registry_stays_usable(tmp_p
     opponent = r.population.add(ToySide.runner, PlayerKind.bot, "greedy")
     with pytest.raises(IntegrityError):  # a benchmark needs a name
         r.benchmarks.add(BenchmarkResult(ToySide.chaser, cast(Any, None), opponent.id, games=10, wins=8, seed=1))
-    r.benchmarks.add(BenchmarkResult(ToySide.chaser, "oracle", opponent.id, games=10, wins=8, seed=1))  # still usable
-    assert [(m.name, m.wins) for m in r.benchmarks.of(ToySide.chaser, "oracle")] == [("oracle", 8)]
+    r.benchmarks.add(BenchmarkResult(ToySide.chaser, "cheater", opponent.id, games=10, wins=8, seed=1))  # still usable
+    assert [(m.name, m.wins) for m in r.benchmarks.of(ToySide.chaser, "cheater")] == [("cheater", 8)]
 
 
 def test_registry_adds_and_gets_players(tmp_path):

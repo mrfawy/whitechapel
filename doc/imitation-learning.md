@@ -8,7 +8,7 @@ Everything here is generic: the trainer knows no game. The teacher is any policy
 
 ## The words
 
-- **Teacher:** whatever the student imitates, any policy: a scripted bot, an earlier network, or a bot that plays with information the student doesn't have. A league config names it by its registered name (`evasive`, `cheater`, `oracle`, ...) or by a checkpoint.
+- **Teacher:** whatever the student imitates, any policy: a scripted bot, an earlier network, or a bot that plays with information the student doesn't have. A league config names it by its registered name (`evasive`, `cheater`, ...) or by a checkpoint.
 - **Student:** the new network.
 - **Opponents:** the run's training opponents, played in turn: strong players, so the teacher shows how to play against them.
 - **Label:** the teacher's choice at a position, what the student learns to predict.

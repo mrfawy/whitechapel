@@ -31,14 +31,18 @@ DAgger (Ross, Gordon & Bagnell, 2011) fixes which positions the student learns f
 
 The student so learns on the positions it actually reaches. The critic learns from the student's own games, so it judges positions by how the student plays, not the teacher. Behavioural cloning is just DAgger with one round, so DAgger is the general method, not a special case for one game or one kind of teacher. Extra rounds pay off most when the games are long, or when the student can't play exactly like the teacher.
 
-**How many rounds, and how many epochs a round:** both are caps, and training stops sooner once it stops improving. This is *early stopping*: it watches how the student does on decisions it didn't train on, held out from the newest games.
-- **Epochs:** a round stops after 2 epochs in a row that improve neither the agreement with the teacher nor the critic's error beyond noise.
-- **Rounds:** from round 3 on, the rounds stop at the first one whose agreement on the student's own positions isn't above the round before's beyond noise. Round 2 is the first measured on the student's own positions, so round 3 is the first that can be compared.
-- **Noise** is the trainer's one rule, two standard errors.
+**How many rounds:** as many as keep the student getting better at what matters, playing. The rounds stop by the rule that stops a PPO run (`train/patience.py`, [runs](runs.md#how-a-run-trains-and-ends)), with a round in place of an evaluation's stretch of decisions:
+1. The start network (a new network, or the run's `start`) is evaluated first: it is the first **reference**.
+2. After each round, its network is evaluated (below). It **gains** if its win rate is above the reference's by more than two standard errors of their difference, and then becomes the reference.
+3. Once `patience` rounds in a row (3 by default) gain nothing, there are no more rounds.
 
-The cost: each extra round plays as many games again, and trains on everything recorded so far, so later rounds take longer.
+The reference is the last gain, not the best rate seen, so slow, steady gains add up and a lucky round raises no bar. Which positions a round records doesn't depend on how many rounds there will be: round 1 the teacher's own games, every later one the student's, as DAgger's simplest schedule. The best round's network is kept (`best.pt`), as DAgger keeps the best of its rounds on validation.
 
-**Evaluated after each round:** the network of each round is the run's last checkpoint (`last.pt`, which the next round plays from), and plays the run's eval opponents (the training opponents unless the run names others), `eval-games` games shared among them by weight; the best round's network is kept too (`best.pt`). The teacher plays the same games once: the copy's yardstick (`eval/teacher_win_rate` in TensorBoard, next to each round's `eval/win_rate`). A warm-up's verdict compares the last round's rate with the teacher's: it passes at 80% of it.
+**How many epochs a round:** as many as keep improving (*early stopping*): a round stops after 2 epochs in a row that improve neither the agreement with the teacher nor the critic's error beyond noise, on decisions held out from the newest games. **Noise** is the trainer's one rule, two standard errors.
+
+The cost: each round plays as many games again, and trains on everything recorded so far, so later rounds take longer, and it keeps every round's recording in memory; a run ends `patience` rounds after its last gain.
+
+**Evaluated before the first round and after each:** the start network, then the network of each round is the run's last checkpoint (`last.pt`, which the next round plays from), and plays the run's eval opponents (the training opponents unless the run names others), `eval-games` games shared among them by weight; the best round's network is kept too (`best.pt`). The teacher plays the same games once: the copy's yardstick (`eval/teacher_win_rate` in TensorBoard, next to each round's `eval/win_rate`). A warm-up's verdict compares the last round's rate with the teacher's: it passes at 80% of it.
 
 ## An example: Whitechapel's cheater as the police's teacher
 
@@ -55,11 +59,11 @@ In a run config, the side's `[<side>.imitate]` table:
 | Key | Meaning |
 |---|---|
 | `teacher` | what the side's network copies |
-| `max-rounds` | the most rounds: 1 (default) copies the teacher's games; more allows DAgger rounds on the student's own games, which stop sooner once a round gains nothing |
+| `patience` | the rounds stop once this many in a row (3 by default, at least 1) gain nothing beyond noise in their evaluations over the last that did |
 
-How much a round records is the game's (`Game.warmUp`); the epochs' cap and the early stopping above are the trainer's. A league starts from the copy by naming its `last.pt` as the side's `base`. In a run config, `[<side>] start` starts the copy from a checkpoint instead of a new network.
+How much a round records is the game's (`Game.warmUp`); the early stopping above is the trainer's. A league starts from the copy by naming its `last.pt` as the side's `base`. In a run config, `[<side>] start` starts the copy from a checkpoint instead of a new network.
 
-The [training manual](training-manual.md), section 4, shows the common ways a side starts. `research/whitechapel/warm-up.toml` copies the cheater into new police networks this way. `fast4`'s police used `teacher = "cheater"` with `max-rounds = 4`.
+The [training manual](training-manual.md), section 4, shows the common ways a side starts. `research/whitechapel/warm-up.toml` copies the cheater into new police networks this way. `fast4`'s police used `teacher = "cheater"`, in 4 rounds.
 
 **Agreement is a diagnostic, not the goal.** It pools easy decisions with hard ones: a Whitechapel police search has about 4 choices, a move about 13. So an agreement figure says the copy is still learning, not how well it plays. The test is its win rate.
 

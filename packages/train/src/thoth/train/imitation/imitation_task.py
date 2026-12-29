@@ -43,7 +43,7 @@ class ImitationTask:
             tuple(opponent.spec for opponent in config.trainingOpponents),
             recording.decisions,
             keep=recording.keep,
-            maxRounds=config.imitate.maxRounds,
+            patience=config.imitate.patience,
         )
         start = startCheckpoint(config)
         network = start.network if start is not None else config.network or NetworkSpec()

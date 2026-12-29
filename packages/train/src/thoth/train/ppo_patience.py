@@ -2,10 +2,7 @@ from dataclasses import dataclass
 from typing import ClassVar
 
 from thoth.core.option import option
-
-# a run gains ~7 points beyond noise (400 games) or stops, within `patience` evaluations: 3 keeps a gain of
-# ~2.3 points an evaluation (a police main's 14 over 900k at 150k apart) and stops a flat one halfway
-PATIENCE = 3
+from thoth.train.patience import PATIENCE
 
 
 @dataclass(frozen=True)

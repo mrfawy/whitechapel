@@ -1,8 +1,14 @@
 from thoth.train.win_record import WinRecord
 
+# a run gains ~7 points beyond noise (400 games) or stops, within `patience` evaluations: 3 keeps a gain of
+# ~2.3 points an evaluation (a police main's 14 over 900k at 150k apart) and stops a flat one halfway
+PATIENCE = 3
+
 
 class Patience:
-    """When a PPO run stops before its budget (PPOSchedule.patience): once
+    """When a run stops making progress: a PPO run before its budget
+    (PPOSchedule.patience), an imitate run's rounds (ImitationStage.patience,
+    each round's network evaluated as a PPO run's is every so many decisions). Once
     `evaluations` evaluations in a row show no gain beyond noise over the
     reference, the run has stopped making progress; 0 never stops it (the whole
     budget). The reference is the last evaluation that counted as a gain (at
@@ -34,9 +40,12 @@ class Patience:
 
     def stopReason(self, budget: int) -> str:
         """Why the run ended: no progress, or its budget spent."""
-        if self.exhausted:
-            return (
-                f"no progress since {self.gainedAt:,} decisions: {self.stale} evaluations in a row "
-                "without a gain beyond noise"
-            )
-        return f"budget spent ({budget:,} decisions)"
+        return self.noProgress if self.exhausted else f"budget spent ({budget:,} decisions)"
+
+    @property
+    def noProgress(self) -> str:
+        """Why its patience ran out: the evaluations since its last gain."""
+        return (
+            f"no progress since {self.gainedAt:,} decisions: {self.stale} evaluations in a row "
+            "without a gain beyond noise"
+        )

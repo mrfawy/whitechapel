@@ -26,7 +26,7 @@ A constraint **always wins**: the runner lays it over a job's config as the job 
 
 | Lever | Keys |
 |---|---|
-| how the network learns | `objective`: `ppo` (play and learn from the outcome) or `imitate` (copy a teacher's moves, in DAgger rounds), and their settings: `[<side>.ppo]` (learning rate, rollout size, λ, γ, entropy, clipping, ...), `[<side>.imitate]` (`teacher`, `max-rounds`), `[<side>.auxiliary]` |
+| how the network learns | `objective`: `ppo` (play and learn from the outcome) or `imitate` (copy a teacher's moves, in DAgger rounds), and their settings: `[<side>.ppo]` (learning rate, rollout size, λ, γ, entropy, clipping, ...), `[<side>.imitate]` (`teacher`, `patience`), `[<side>.auxiliary]` |
 | where it starts | `[<side>] start`: a new network (left out), any checkpoint, or another job's agent (`training/research/<game>/runs/<label>/last.pt`) |
 | whom it trains against | `training-opponents`: bots by name and checkpoints, each with a weight (`spec:weight`), one drawn per game |
 | what it sees and how it chooses | `[<side>.actor] representation`, `[<side>.critic] representation`: a representation the game registers |

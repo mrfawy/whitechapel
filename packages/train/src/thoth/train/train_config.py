@@ -11,8 +11,8 @@ from thoth.core.side import Side
 from thoth.train.auxiliary_config import AuxiliaryConfig
 from thoth.train.imitate_config import ImitateConfig
 from thoth.train.objective import Objective
+from thoth.train.patience import PATIENCE
 from thoth.train.ppo_config import PPOConfig
-from thoth.train.ppo_patience import PATIENCE
 from thoth.train.ppo_schedule import PPOSchedule
 from thoth.train.weighted_opponent import WeightedOpponent
 

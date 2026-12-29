@@ -1,5 +1,7 @@
 """One job of a study, in the process a runner started for it
-(process_launcher.py): its run or its league, as its kind runs it."""
+(process_launcher.py): its config under the study's constraints as they are
+now, checked with the code as it is now, then its run or its league, as its
+kind runs it."""
 
 import argparse
 import logging
@@ -25,8 +27,16 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def execute(study: Study, job: Job) -> None:
-    """The job run, as its kind runs it."""
-    JOB_TYPES[job.kind].execute(study.setup, job)
+    """The claimed job started (its config under the constraints, recorded), then run as its kind runs it."""
+    JOB_TYPES[job.kind].execute(study.setup, started(study, job))
+
+
+def started(study: Study, job: Job) -> Job:
+    """The claimed job under the study's constraints as they are now (ones that make it wrong: ValueError)."""
+    try:
+        return study.start(job)
+    except ValueError as e:
+        raise ValueError(f"under the study's constraints: {e}") from e
 
 
 if __name__ == "__main__":

@@ -13,7 +13,6 @@ from thoth.research.measured_agent import MeasuredAgent
 from thoth.research.models import JobKind
 from thoth.research.study_setup import StudySetup
 from thoth.telemetry.text_table import aligned
-from thoth.train.benchmark.contestant import specName
 from thoth.train.estimate import Estimate
 
 MORE_TRAINING = "nothing new: more training"
@@ -32,11 +31,14 @@ class ExperimentSpace:
 
     steps: dict[str, JobStep]  # each done job's, by its label, in the order the jobs ended
     agents: tuple[MeasuredAgent, ...]
+    made: dict[str, str]  # each agent the jobs made, by its name in the benchmark, and its job's label
 
     @classmethod
-    def of(cls, setup: StudySetup, agents: Sequence[MeasuredAgent], numbers: dict[str, int]) -> "ExperimentSpace":
-        """The study's done jobs as steps, from the agents they made, numbered as their jobs."""
-        made = {specName(agent.agent): agent.job.label for agent in agents}
+    def of(
+        cls, setup: StudySetup, agents: Sequence[MeasuredAgent], numbers: dict[str, int], made: dict[str, str]
+    ) -> "ExperimentSpace":
+        """The study's done jobs as steps, from the agents they made (`made`: each
+        by its name in the benchmark, with its job's label), numbered as their jobs."""
         lineage = JobLineage(
             setup=setup,
             jobs={agent.job.label: agent.job for agent in agents},
@@ -45,7 +47,7 @@ class ExperimentSpace:
             examples={kind: JobExample.of(setup, kind) for kind in JobKind},
         )
         steps = {label: lineage.step(job, numbers[label]) for label, job in lineage.jobs.items()}
-        return cls(steps, tuple(agents))
+        return cls(steps, tuple(agents), made)
 
     def bestLines(self, side: Side, member: BestMember) -> list[str]:
         """The population's best agent, the benchmark's best member: its worst
@@ -54,30 +56,26 @@ class ExperimentSpace:
         worst = f"worst match {member.worstMatch:.0%}" + (
             f" vs {self.nameOf(member.hardest)}" if member.hardest else ""
         )
-        best = self.agentOf(member.agent, side)
-        if best is None:
+        made = self.made.get(member.agent)
+        if made is None:
             return [f"{side.value}'s best agent: {member.agent}, not made by the study's jobs; {worst}"]
-        step = self.steps[best.job.label]
+        step = self.steps[made]
         rows, previous = [], None
-        for place, label in enumerate(self.pathTo(best.job.label)):
+        for place, label in enumerate(self.pathTo(made)):
             rating = self.ratingOf(label, side)
             rows.append(self.stepRow(place, label, rating, previous))
             previous = rating
         return [
-            f"{side.value}'s best agent: #{step.number} {step.label}, rating {_ratingText(best.rating)}, {worst}",
-            f"  what it is: its network, {Checkpoint.load(best.agent).network.name}",
+            f"{side.value}'s best agent: #{step.number} {step.label}, rating {_ratingText(member.rating)}, {worst}",
+            f"  what it is: its network, {Checkpoint.load(member.agent).network.name}",
             "  how it was trained, a job a step, each from the agent of the one before:",
             *(f"    {line}" for line in aligned(rows)),
         ]
 
-    def agentOf(self, agent: str, side: Side) -> MeasuredAgent | None:
-        """The study's agent of the population by its name in the benchmark (None: no job of the study made it)."""
-        return next((made for made in self.agents if made.side == side and specName(made.agent) == agent), None)
-
     def nameOf(self, agent: str) -> str:
         """An agent as the report names it: its job's number and label, or its name in the benchmark."""
-        made = next((made for made in self.agents if specName(made.agent) == agent), None)
-        return agent if made is None else f"#{self.steps[made.job.label].number} {made.job.label}"
+        made = self.made.get(agent)
+        return agent if made is None else f"#{self.steps[made].number} {made}"
 
     def pathTo(self, label: str) -> list[str]:
         """The jobs from the baseline (if the study has one) to this one, each started from the one before."""

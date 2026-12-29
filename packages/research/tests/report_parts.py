@@ -54,18 +54,26 @@ def lastOf(study: Study, label: str) -> str:
 
 def savedAgent(study: Study, label: str) -> str:
     """The job's agent, saved as its run would; its path."""
-    Checkpoint.new(GAME, ToySide.runner, NetworkSpec.of("mlp", hidden=8), {}).save(
-        study.setup.runsFolder / label / "last.pt"
-    )
-    return lastOf(study, label)
+    return savedAt(study.setup.runsFolder / label / "last.pt")
+
+
+def savedAt(path: Path) -> str:
+    """A runner's network saved at `path`; its path from the root."""
+    Checkpoint.new(GAME, ToySide.runner, NetworkSpec.of("mlp", hidden=8), {}).save(path)
+    return portable(path)
 
 
 def promoted(study: Study, label: str, rate: float) -> str:
     """The job's agent (saved already) made a member in a new version, its
     match against each chaser member won at `rate`; the agent."""
-    agent = lastOf(study, label)
+    return promotedFrom(label, lastOf(study, label), rate)
+
+
+def promotedFrom(source: str, agent: str, rate: float) -> str:
+    """The agent (saved already) made a member in a new version whose source
+    is `source`, its match against each chaser member won at `rate`; the agent."""
     with opened() as store:
-        store.promote(label, {"runner": (Entrant(agent, Estimate(rate, 0.001)),)})
+        store.promote(source, {"runner": (Entrant(agent, Estimate(rate, 0.001)),)})
         for chaser in store.members()["chaser"]:
             store.addMatches(Contestant("runner", agent), [(Contestant("chaser", chaser), WinRecord(rate * 4, 4))])
         BenchmarkRuler(GAME, store, 1).completeVersion()

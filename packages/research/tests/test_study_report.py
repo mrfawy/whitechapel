@@ -12,7 +12,9 @@ from packages.research.tests.report_parts import (
     measuredAt,
     opened,
     promoted,
+    promotedFrom,
     savedAgent,
+    savedAt,
     solvedStudy,
     writeBenchmark,
 )
@@ -133,6 +135,26 @@ def test_a_promotion_shows_after_the_last_job_before_it_and_its_agent_at_its_job
     assert chart.promotions == ((1, 1.5),)
     assert (1, agent) in [(point.at, point.name) for point in chart.members] and chart.tried == ()
     assert chart.mixVersion == 1 and sum(share for _, share in chart.mix) == pytest.approx(1.0, abs=1e-3)
+
+
+def test_a_member_promoted_from_a_job_is_that_jobs_though_not_its_own_agent(study):
+    doneJob(study, runTable("before"))
+    doneJob(study, runTable("maker"))
+    measuredAt(study, "maker", 0.5)  # its own agent: its pick, as a league's
+    inner = promotedFrom("maker", savedAt(study.setup.leaguesFolder / "maker" / "runs" / "g1" / "last.pt"), 0.75)
+    report = StudyReport.of(study)
+    chart = report.chart(ToySide.runner)
+    assert (2, inner) in [(point.at, point.name) for point in chart.members]
+    assert (present(chart.best).at, present(chart.best).name) == (2, "maker")
+    assert 2 in [at for at, _ in chart.mix]
+    assert "runner's best agent: #2 maker, rating " in report.text()
+
+
+def test_a_member_promoted_from_what_is_not_one_of_the_study_jobs_is_not_the_studys(study):
+    outsider = promotedFrom("elsewhere", savedAt(study.setup.folder / "outside" / "last.pt"), 0.75)
+    report = StudyReport.of(study)
+    assert (0, outsider) in [(point.at, point.name) for point in report.chart(ToySide.runner).members]
+    assert f"runner's best agent: {outsider}, not made by the study's jobs; " in report.text()
 
 
 def test_the_report_is_written_as_a_summary_a_plot_per_population_and_the_jobs_configs(study):

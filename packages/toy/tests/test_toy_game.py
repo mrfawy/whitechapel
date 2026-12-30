@@ -37,7 +37,7 @@ def test_the_env_keeps_the_pettingzoo_api():
 
 def test_the_bots_register_by_side_and_name_and_the_warm_ups_record_as_the_game_says():
     assert POLICIES.names(ToySide.runner) == ["greedy", "random"]
-    assert POLICIES.names(ToySide.chaser) == ["greedy", "oracle", "random", "tracker"]  # oracle: a benchmark
+    assert POLICIES.names(ToySide.chaser) == ["cheater", "greedy", "random", "tracker"]  # cheater: a benchmark
     for side in GAME.sides:
         assert all(POLICIES.make(side, name).side == side for name in POLICIES.names(side))
     assert (GAME.warmUp(ToySide.runner), GAME.warmUp(ToySide.chaser)) == (WarmUp(300), WarmUp(200, keep=0.5))

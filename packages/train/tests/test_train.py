@@ -131,12 +131,12 @@ def test_a_ppo_run_and_an_imitate_run_are_one_config_shape(tmp_path):
     file = runConfig(
         tmp_path,
         'side = "chaser"\ntraining-opponents = ["greedy", "random"]\neval-games = 40\n'
-        '[chaser.imitate]\nteacher = "oracle"\npatience = 4\n[chaser.ppo]\nbudget = 4000\n',
+        '[chaser.imitate]\nteacher = "cheater"\npatience = 4\n[chaser.ppo]\nbudget = 4000\n',
     )
     ppo, imitate = configOf("--config", str(file)), configOf("--config", str(file), "--objective", "imitate")
     assert (ppo.objective, imitate.objective) == (Objective.ppo, Objective.imitate)
     assert replace(ppo, objective=Objective.imitate) == imitate  # the same run definition, by another objective
-    assert imitate.imitate == ImitateConfig(teacher="oracle", patience=4) and imitate.evalGames == 40
+    assert imitate.imitate == ImitateConfig(teacher="cheater", patience=4) and imitate.evalGames == 40
 
 
 def test_an_imitate_run_needs_a_teacher_and_unweighted_opponents():

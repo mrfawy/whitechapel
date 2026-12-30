@@ -18,6 +18,9 @@ tictactoe = "toychase.tictactoe_game"
 [project.entry-points."thoth.policies"]
 toy = "toychase.bots"
 
+[project.entry-points."thoth.oracles"]
+toy = "toychase.oracles"
+
 [project.entry-points."thoth.actor_representations"]
 toy = "toychase.representations"
 

@@ -9,7 +9,8 @@ T = TypeVar("T")
 
 class Registry(Generic[K, T]):
     """What every registry of plugins shares (games: core/game_registry.py,
-    scripted policies: core/policy_registry.py, kinds of network:
+    scripted policies: core/policy_registry.py, oracles:
+    core/oracle_registry.py, kinds of network:
     agents/networks/network_registry.py, Whitechapel's reward shapers:
     env/rl/shaping/shaper_registry.py, probes: telemetry/probe_registry.py;
     the ones by side and name share core/side_registry.py): items by key, a

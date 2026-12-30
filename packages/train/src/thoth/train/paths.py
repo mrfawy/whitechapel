@@ -2,7 +2,7 @@
 directory, agents/paths.py), the league registry's file name, each
 game's study settings (research/<game>/, from the root: its example run and
 league configs, its benchmark, its study's constraints and jobs), and the
-benchmarks' logs and the scores of the bots measured on them.
+benchmarks' logs and the scores of the bots measured on them, and the oracles' measurements.
 
 Read these as module attributes (`paths.TB_LOGS`), so a test can move them."""
 
@@ -21,6 +21,8 @@ LEAGUES = TRAINING / "leagues"
 STUDY_SETTINGS = agentPaths.ROOT / "research"
 # a folder per game: its benchmark's store (benchmark.sqlite)
 BENCHMARK_RECORDS = TRAINING / "benchmarks"
+# a folder per game: an agent's measurements against its oracles (measurements.txt), the person's alone
+ORACLE_RECORDS = TRAINING / "oracles"
 
 
 def registryPath(leagueFolder: Path) -> Path:

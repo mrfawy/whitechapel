@@ -20,6 +20,7 @@ dependencies = [
 
 [project.scripts]
 benchmark = "thoth.train.benchmark.__main__:main"  # agents measured against a game's benchmark mix; propose, promote, ratings
+oracle = "thoth.train.oracle.__main__:main"  # an agent against its game's oracles: how far from perfect play (the person's alone)
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14"]

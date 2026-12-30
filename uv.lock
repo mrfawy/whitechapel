@@ -252,6 +252,52 @@ wheels = [
 ]
 
 [[package]]
+name = "bitbully"
+version = "0.1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "bitbully-databases" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/01/c4/a6f799ef8e58b4f5f027e0a83ef389fc79972625307a7b64ca3efe6f8ea5/bitbully-0.1.1.tar.gz", hash = "sha256:6aeb83a167e708d4599c691bc6e32914c2d1c313457885ade4662187c9d59e61", size = 8228595, upload-time = "2026-12-10T12:34:31.78Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b4/56/8b6843a833e0cea3cbdd55c198fbe06994c8319f011250f4f3fe589b3a00/bitbully-0.1.1-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:6f7a01cb73e411f94db959d917c6b3ae0fe54c1de2e69b8692aaabf97306c789", size = 263552, upload-time = "2026-12-10T12:33:52.069Z" },
+    { url = "https://files.pythonhosted.org/packages/81/e4/fa2a617c7c0fe37294340d44a4d6ffca684df56493ac7795f767497442e8/bitbully-0.1.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:d1f43f50c8e2259dcb956aab40be5f8683b1575e0a63f6f954de37b2418bc07b", size = 368796, upload-time = "2026-12-10T12:33:53.481Z" },
+    { url = "https://files.pythonhosted.org/packages/00/00/bcb9656b2bf132117ef21b4147bc4c6f9833c01eaba4150e305e17ed8ed1/bitbully-0.1.1-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:62205b7d60fae0482a4c21f2c00a0dffe984cb32369dd704d45a8db4aed83f3b", size = 1331185, upload-time = "2026-12-10T12:33:55.022Z" },
+    { url = "https://files.pythonhosted.org/packages/46/d4/066f71b0cb129681b1bbb6819f605048540ab16e9f64c9f70ac15256adec/bitbully-0.1.1-cp311-cp311-win_amd64.whl", hash = "sha256:69a85f54d5e83c743f794bb801e9294fca235383cf6ab5165f7e558491c04760", size = 531738, upload-time = "2026-12-10T12:33:56.547Z" },
+    { url = "https://files.pythonhosted.org/packages/4e/de/452e1a19313f64c5352a26f50f146faabe960c01c1dbd97150c44e6ba33b/bitbully-0.1.1-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:07ff26344f0527801707d1d9d63fcaed2f8d065a5002ab4167488bc7ae70edc3", size = 263556, upload-time = "2026-12-10T12:33:58.044Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/ce/63960d1d4a11ee2d40eb5c0713784e63e13891356106f23478a5f4302206/bitbully-0.1.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:51bcabc541dcd11bbf2944d65348114ceec3ab002273e603d2451db1fe19163e", size = 371654, upload-time = "2026-12-10T12:33:59.8Z" },
+    { url = "https://files.pythonhosted.org/packages/e0/ff/006c18a74c7ab6791b6f390f1c24f801c0e01e5a3891a19bcee4227ce799/bitbully-0.1.1-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:5b54e642c8e51fe29a49b037f2ed261e45b667690b077a30974df44fdebd0fba", size = 1334242, upload-time = "2026-12-10T12:34:01.274Z" },
+    { url = "https://files.pythonhosted.org/packages/4c/f5/721f5d8628d70813ff4383753f71a7771be78bebe6b6a7b39cbdf5dc4061/bitbully-0.1.1-cp312-cp312-win_amd64.whl", hash = "sha256:7ec9c8591308088984abc3d9c9d180207d2f36a5b504ccc0a86d935ee524e7eb", size = 533539, upload-time = "2026-12-10T12:34:02.865Z" },
+    { url = "https://files.pythonhosted.org/packages/54/26/d274c285711a713b2635c6dfd12ccb7bdba71b0441746e9a2f38f4ac0933/bitbully-0.1.1-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:96d70cf0634e7c583a9b588a18d3a1ec844ec47b3f47fbe6b370f7faca440c7b", size = 263604, upload-time = "2026-12-10T12:34:04.191Z" },
+    { url = "https://files.pythonhosted.org/packages/1f/69/e3de059322542b00e06d03644c1b37e1970c631c7803cb400e8ae56bb046/bitbully-0.1.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:270328d6f2989537ba39d8fe9d9976ae4a255424be6889d2d01c0c0cb79f5cb2", size = 371689, upload-time = "2026-12-10T12:34:05.472Z" },
+    { url = "https://files.pythonhosted.org/packages/ef/ce/9ab18a02430a9246474b222cfd0e40936465f44a5ae953832c5fb9122d21/bitbully-0.1.1-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:c507600046c7e1ba289749fba843d8fb8a583265bdde636c3b4bf7b89d01565f", size = 1334081, upload-time = "2026-12-10T12:34:07.064Z" },
+    { url = "https://files.pythonhosted.org/packages/e2/51/209a18fd0305ab4bcd6ffd389704804dd963324aa9305bc1720e510225fe/bitbully-0.1.1-cp313-cp313-win_amd64.whl", hash = "sha256:41cf4d1bca511a1289b5f9859e24f728a7ee885a4835eb49c0552f59e6ad665f", size = 533572, upload-time = "2026-12-10T12:34:08.492Z" },
+    { url = "https://files.pythonhosted.org/packages/1d/da/936e8066264822b964e3cef0dd67853c04c561475a3b3a1b86373e9da5cf/bitbully-0.1.1-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:168ed8f5a495c523f5f4de14a3fef88046a33659572510182f8c1b4767ed6c0a", size = 264189, upload-time = "2026-12-10T12:34:09.952Z" },
+    { url = "https://files.pythonhosted.org/packages/dd/91/73764533c5091e652bce659b8dd244545cb2874afd2315a532494db7eb9d/bitbully-0.1.1-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:562cfef885740c95fd1537c6f4ca6833106539bdaf37144aa1c182d28ca9db26", size = 371848, upload-time = "2026-12-10T12:34:11.81Z" },
+    { url = "https://files.pythonhosted.org/packages/58/15/64ba0df0216756f885689799be58d55e8f804c13afb96c5ad8600df2b3f1/bitbully-0.1.1-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:3215e52bd5f24bb86b66009003ecc28b7839eed1572d50ee76a896778196a836", size = 1334276, upload-time = "2026-12-10T12:34:13.407Z" },
+    { url = "https://files.pythonhosted.org/packages/96/a9/01d978e6c54ca0d91d34f694946a0e9353e6f1f71690abfe2b319b18bb89/bitbully-0.1.1-cp314-cp314-win_amd64.whl", hash = "sha256:904cc3871978a0d3ffad7712bd9a0cb1301cb7bcb9f1c8541b90e2a5a1e12a82", size = 545433, upload-time = "2026-12-10T12:34:14.882Z" },
+    { url = "https://files.pythonhosted.org/packages/4a/2a/32eaf9766b88ea018de5fd6417ce26cbf1262555edbae8a69c82fe74a78b/bitbully-0.1.1-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:16267439d89132d5e32dd83875e2223d35560855b6b2e74bcae0df06b5c4d497", size = 264193, upload-time = "2026-12-10T12:34:16.312Z" },
+    { url = "https://files.pythonhosted.org/packages/60/f7/2ec51b22c3f44b0757d05fbec7ffdba82227411b99bc46b8a5d50f9f415a/bitbully-0.1.1-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:0fbf4cf36d222b3d49b38ff59f45033a13dac676d8fbe299c9dd21adf57a83a6", size = 371852, upload-time = "2026-12-10T12:34:17.621Z" },
+    { url = "https://files.pythonhosted.org/packages/a3/e7/cb965c818264ced628a133ba08a382b45d684ef96c687319f950a9265175/bitbully-0.1.1-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:c8866a791b15250269cb47ca83e70a0f0474a63696e74fad4a766202b7010e3f", size = 1334278, upload-time = "2026-12-10T12:34:19.857Z" },
+    { url = "https://files.pythonhosted.org/packages/71/99/5ff9a3b638a56ef1e301fe1e8f76a8c0a681cf479f588c67e09c03222f6c/bitbully-0.1.1-cp315-cp315-win_amd64.whl", hash = "sha256:615e6569ca965426e4534bc83bff0768788f4d0f1b94f1da60da7f870268ca54", size = 545441, upload-time = "2026-12-10T12:34:21.892Z" },
+    { url = "https://files.pythonhosted.org/packages/4d/4a/c7d7c29fae2498fb1533c6957a3400cb1686258baef414de84670c7ac0d0/bitbully-0.1.1-pp311-pypy311_pp80-macosx_11_0_arm64.whl", hash = "sha256:b31ef49f84dba729c76a6833dfed3c1eda095442cb3de350787e5a427091ddaa", size = 262592, upload-time = "2026-12-10T12:34:23.148Z" },
+    { url = "https://files.pythonhosted.org/packages/59/75/398ce5877a2e57a075c480968b094db91baec60ac1b29afa8d3e48ba459f/bitbully-0.1.1-pp311-pypy311_pp80-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:7047ee2fbcc55c183018f72b2407f420bf8ef53c19fe7693797a180b1686e959", size = 368053, upload-time = "2026-12-10T12:34:24.358Z" },
+    { url = "https://files.pythonhosted.org/packages/d0/72/b12d8496800e2f5606da538e38235998219030493f064de51b9e0e9a744e/bitbully-0.1.1-pp311-pypy311_pp80-win_amd64.whl", hash = "sha256:378626264c60997acae4faf6fab30d638abbc85b9ef4985d24a1dbf966405e09", size = 531525, upload-time = "2026-12-10T12:34:25.693Z" },
+    { url = "https://files.pythonhosted.org/packages/8e/28/ed6398e264070edf4fcd5cf1d517ec58fe640f1f92e9b21e475f49d7e6f4/bitbully-0.1.1-pp312-pypy312_pp80-macosx_11_0_arm64.whl", hash = "sha256:36cb562500640c516f3116d5a40cb00ec94a93c9c745e6fcd6327f709c63f4a2", size = 265394, upload-time = "2026-12-10T12:34:26.934Z" },
+    { url = "https://files.pythonhosted.org/packages/22/53/d6e272f1548916b6ff8975d1b067530ea27a7464df282a39f36fc8696c39/bitbully-0.1.1-pp312-pypy312_pp80-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:afef28999a5a4eaffd4ce0ea4eeaabaaa29d9d48b3ea0228e3d9f1affcdf3965", size = 384487, upload-time = "2026-12-10T12:34:28.565Z" },
+    { url = "https://files.pythonhosted.org/packages/1b/50/96713484768d294763ad86ca422041767e1018aaf3e3cbab9f19aab30c3a/bitbully-0.1.1-pp312-pypy312_pp80-win_amd64.whl", hash = "sha256:91fa68118e5a028829396c1f99c5dd906218461471579ac6caf15c706d989cbf", size = 532617, upload-time = "2026-12-10T12:34:29.849Z" },
+]
+
+[[package]]
+name = "bitbully-databases"
+version = "0.1.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/b9/02/96338ae6bcf6de51e340866f6b80337e811487b4ab5ec744f72ee3f53a21/bitbully_databases-0.1.1.tar.gz", hash = "sha256:6ac58b56d6335daa2b6036bc70fbda479b83c38d2b58e1b5f805674d8cddfd04", size = 17910625, upload-time = "2026-12-09T11:10:53.903Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d4/8d/e65d2fea3e99d0ca6bc9281833f50116e2474577372bc784ea50f21d78ad/bitbully_databases-0.1.1-py3-none-any.whl", hash = "sha256:cfa2fd9c607adbd65346345e4dcd85560866e98a4253bba11e5e592fbff52093", size = 17899405, upload-time = "2026-12-09T11:10:50.565Z" },
+]
+
+[[package]]
 name = "blinker"
 version = "1.9.0"
 source = { registry = "https://pypi.org/simple" }
@@ -448,6 +494,7 @@ name = "connect-four"
 version = "0.1.0"
 source = { editable = "packages/connectfour" }
 dependencies = [
+    { name = "bitbully" },
     { name = "gymnasium" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -464,6 +511,7 @@ networks = [
 
 [package.metadata]
 requires-dist = [
+    { name = "bitbully", specifier = ">=0.1.1" },
     { name = "gymnasium", specifier = ">=0.28" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pettingzoo", specifier = ">=1.24" },

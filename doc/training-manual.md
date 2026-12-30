@@ -334,3 +334,4 @@ A cloud GPU machine takes only Docker images. One file, `Dockerfile`, makes them
 | One run by hand, another file's | `make train CONFIG=<run config>` |
 | A study's jobs there | `make remote-queue ARGS="--game <game> add <config>"`, then `make remote-runner ARGS="--game <game>"` |
 | A study's board / its progress | `make remote-queue ARGS="--game <game> list"`, `make study-report ARGS="--game <game>"` (where it runs) |
+| How far an agent is from perfect play (yours alone, never the research agent's) | `make oracle ARGS="--game <game> <agent>"`, for a game with an oracle (Connect Four's `solver`); appended to `training/oracles/<game>/measurements.txt` |

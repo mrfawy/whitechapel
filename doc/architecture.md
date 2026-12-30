@@ -75,12 +75,13 @@ The trainer sees a game only through these protocols:
 |---|---|---|---|
 | `GAMES` (`core/game_registry.py`) | `thoth.games` | `@GAMES.register` on a `Game` class | `GAMES.load(name)` |
 | `POLICIES` (`core/policy_registry.py`) | `thoth.policies` | `@POLICIES.register(side, name)` on a bot | `POLICIES.make(side, name)` |
+| `ORACLES` (`core/oracle_registry.py`) | `thoth.oracles` | `@ORACLES.register(side, name)` on a seat's perfect player, one a seat | `ORACLES.oracle(side)`, by the oracle command alone |
 | `NETWORKS` (`agents/networks/network_registry.py`) | `thoth.networks` | `@NETWORKS.register(name)` on a `NetworkFamily` | `NETWORKS.family(name)` |
 | `SHAPERS` (`env/rl/shaping/shaper_registry.py`), Whitechapel's own, not the framework's | `whitechapel.shapers` | `@SHAPERS.register(side, name)` on a `Shaper` | through `Game.rewardsFor` |
 | `PROBES` (`telemetry/probe_registry.py`) | `thoth.probes` | `@PROBES.register(name)` on a `Probe` | `PROBES.probe(name)` |
 | `ACTOR_REPRESENTATIONS`, `CRITIC_REPRESENTATIONS` (`core/representation_registry.py`) | `thoth.actor_representations`, `thoth.critic_representations` | `@ACTOR_REPRESENTATIONS.register(side, name)` on a representation (each game's own is `default`) | `RepresentedSide(side, RepresentationNames(actor, critic))` |
 
-Today: `env` registers the game `whitechapel`, its bots (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`, `cheater`), its shapers (Jack: `home`, `none`; police: `pursuit`, `formation`, `none`) and its probes (`jack-spot`, `shaper-moves`). `toy` registers `toy` and `tictactoe` and their bots. `connectfour` registers `connect_four` and its bots (`random`, `greedy`). `agents` registers `mlp`, `gnn`, `gat`. `probes` registers `kinds`, `moved`, `agreement`, `rewards`, `critic`. Each game registers its own representations, `default` for each side, and the toy chase's runner a second, `moves`.
+Today: `env` registers the game `whitechapel`, its bots (Jack: `random`, `shortest_path`, `wander`, `evasive`; police: `random`, `heuristic`, `cheater`), its shapers (Jack: `home`, `none`; police: `pursuit`, `formation`, `none`) and its probes (`jack-spot`, `shaper-moves`). `toy` registers `toy` and `tictactoe`, their bots and their oracles (the chase's chaser `stand-in`, its runner none; tic-tac-toe's `minimax`). `connectfour` registers `connect_four`, its bots (`random`, `greedy`) and its oracle (`solver`). `agents` registers `mlp`, `gnn`, `gat`. `probes` registers `kinds`, `moved`, `agreement`, `rewards`, `critic`. Each game registers its own representations, `default` for each side, and the toy chase's runner a second, `moves`.
 
 ### 2. Matches (`train/matches/`)
 
@@ -134,6 +135,7 @@ A run's name (`train/run_name.py`, e.g. `police-vs-heuristic-gnn2h128-game-init-
 |---|---|---|
 | a game | a package with a `Game` class, a `TurnBasedEnv` subclass (its own rules, or an existing PettingZoo game adapted: `connectfour/connect_four_env.py`), a `Side` enum | `@GAMES.register`, module in `thoth.games` |
 | a bot | a `ScriptedPolicy` subclass in the game's package (Whitechapel: `env/rl/policies/<side>/`) | `@POLICIES.register(side, name)`, module in `thoth.policies` |
+| an oracle | a seat's perfect player, a `ScriptedPolicy` subclass in the game's package (`connectfour/solver_oracle.py`); it only measures (`make oracle`), never trains | `@ORACLES.register(side, name)`, module in `thoth.oracles` |
 | a shaper (Whitechapel) | a `Shaper` subclass in `env/rl/shaping/`, made of `terms.py` | `@SHAPERS.register(side, name)`, imported by `env/rl/shaping/__init__.py` |
 | a network kind | a `NetworkFamily`, its shape dataclass and modules (`agents/networks/`) | `@NETWORKS.register(name)`, module in `thoth.networks` |
 | a probe | a `Probe` subclass with its options and its `ProbeResult` subclass: a game-agnostic one in `probes/`, a game's own in its package (Whitechapel: `env/rl/probes/`) | `@PROBES.register(name)`, module in `thoth.probes` |

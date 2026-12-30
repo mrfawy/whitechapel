@@ -121,6 +121,7 @@ Its settings, `.claude/research-agent.json`, restrict access to the benchmark an
 - `research/connect_four/notes.md`: research findings and proposed experiments.
 - Git commits: changes made by the research agent.
 - `make tensorboard`: training curves and diagnostics.
+- `make oracle ARGS="--game connect_four <agent>"`: how far an agent is from perfect play, against the game's solver. Yours alone: the agent never runs it.
 
 [The how-to](doc/howto.md#start-a-study-with-a-research-agent) explains how to run a study for extended periods, resume it, and stop it.
 

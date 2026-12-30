@@ -1,6 +1,6 @@
 # Connect Four
 
-Connect Four as a game of THOTH: PettingZoo's `connect_four_v3` wrapped as a plug-in, registered as `connect_four`. Red moves first and yellow second. Four in a row wins, and a full board without one is a draw. PettingZoo's environment supplies the rules, the observation (the board from the mover's point of view), the action mask and the outcome. This package adapts them to the framework (`connect_four_env.py`) and adds two bots and a viewer. It is the worked example of wrapping an existing PettingZoo game ([how-to](../../doc/howto.md#add-a-game)).
+Connect Four as a game of THOTH: PettingZoo's `connect_four_v3` wrapped as a plug-in, registered as `connect_four`. Red moves first and yellow second. Four in a row wins, and a full board without one is a draw. PettingZoo's environment supplies the rules, the observation (the board from the mover's point of view), the action mask and the outcome. This package adapts them to the framework (`connect_four_env.py`) and adds two bots, an oracle and a viewer. It is the worked example of wrapping an existing PettingZoo game ([how-to](../../doc/howto.md#add-a-game)).
 
 The game is **symmetric** (`ConnectFourGame.symmetric`): both seats see and play the board alike. One player therefore plays both seats:
 
@@ -15,9 +15,10 @@ A draw counts as half a win in every win rate.
 | `connect_four_env.py` | `ConnectFourEnv`: PettingZoo's env as a `TurnBasedEnv`, with no rules of its own |
 | `connect_four_game.py` | `ConnectFourGame`: one episode (`game`), the metric `win`, rewards by the outcome alone (`OutcomeRewards`), flat networks (`mlp`) |
 | `random_bot.py`, `greedy_bot.py` | the bots: `random` plays any column; `greedy` wins at once if it can, else blocks the other seat's win, else plays any column |
+| `solver_oracle.py` | the oracle, `solver`: perfect play from BitBully's solver, either seat, registered in `ORACLES` (core/oracle_registry.py), so it only measures and never trains |
 | `viewer.py` | the viewer: watch, replay, play |
 
-It depends on `thoth-core`, `thoth-telemetry` (the viewer replays traces), PettingZoo and pygame. Players loaded from checkpoints need the `networks` extra (`thoth-agents`, so torch); in the workspace every package is installed anyway. The game and its bots run without torch (`make test-env` tests them that way).
+It depends on `thoth-core`, `thoth-telemetry` (the viewer replays traces), PettingZoo, pygame and BitBully (the oracle's solver). Players loaded from checkpoints need the `networks` extra (`thoth-agents`, so torch); in the workspace every package is installed anyway. The game and its bots run without torch (`make test-env` tests them that way).
 
 ## Train it
 

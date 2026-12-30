@@ -25,7 +25,7 @@ config-of = $(or $(CONFIG),$(if $(GAME),research/$(GAME)/$(1).toml,$(error name 
 
 .PHONY: help setup sync test test-fast test-env lint format run-server run-client play connect-four traces replay probe \
 	tensorboard tensorboard-stop train league league-tmux league-attach league-stop league-diagnostics \
-	league-status league-report league-best queue runner benchmark study-report \
+	league-status league-report league-best queue runner benchmark oracle study-report \
 	docker-up docker-server docker-train docker-run \
 	remote-push remote-setup remote-league remote-status remote-stop remote-report remote-best remote-pull tunnel \
 	remote-queue remote-runner
@@ -138,6 +138,9 @@ runner: tensorboard ## Take a study's jobs as they come (ARGS="--game <game> [--
 
 benchmark: ## A game's benchmark: ARGS="--game <game> <agent>... [--side s]", propose|promote <agent>..., or ratings
 	$(RUN) thoth.train.benchmark $(ARGS)
+
+oracle: ## An agent against its game's oracles, how far from perfect play (the person's alone, never the research agent's): ARGS="--game <game> <agent> [--side s] [--games n]"
+	$(RUN) thoth.train.oracle $(ARGS)
 
 study-report: ## A study's progress (training/research/<game>/report/): its jobs' agents' ratings and scores, its promotions (ARGS="--game <game>")
 	@$(UV) study-report $(ARGS)

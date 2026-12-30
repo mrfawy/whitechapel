@@ -7,6 +7,7 @@ of three wins; a full board without one is a draw. The PettingZoo bookkeeping
 and the rewards are TurnBasedEnv's (core/turn_based_env.py).
 """
 
+from collections.abc import Sequence
 from typing import Any
 
 from thoth.core.episode_end import EpisodeEnd
@@ -52,12 +53,17 @@ class TicTacToeEnv(TurnBasedEnv[TicTacToeSide]):
 
     def lineOwner(self) -> TicTacToeSide | None:
         """The seat with three in a line; None while nobody has."""
-        for line in LINES:
-            marks = {self.board[cell] for cell in line}
-            if len(marks) == 1 and None not in marks:
-                return marks.pop()
-        return None
+        return lineOwnerOf(self.board)
 
     def sideView(self, side: TicTacToeSide) -> TicTacToeView:
         """Either seat sees the whole board."""
         return TicTacToeView(tuple(self.board), side)
+
+
+def lineOwnerOf(board: Sequence[TicTacToeSide | None]) -> TicTacToeSide | None:
+    """The seat with three in a line on `board`; None while nobody has."""
+    for line in LINES:
+        marks = {board[cell] for cell in line}
+        if len(marks) == 1 and None not in marks:
+            return marks.pop()
+    return None

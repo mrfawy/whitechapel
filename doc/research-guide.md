@@ -18,6 +18,8 @@ The person sets the ruler and the budgets; the agent never changes them.
 | the league constraints | `research/<game>/league_constraints.toml`: a partial league config | what a league job's generation costs (each population's run budgets: a league runs until it stalls), and anything else it sets |
 | the benchmark | `research/<game>/benchmark.toml` | each population's anchors, the games of a match, their seed |
 
+**The oracle is the person's, never the agent's.** Some games have a perfect player, an oracle (Connect Four's is a solver, `make oracle`). It measures how far the study is from optimal play, for the person alone. Never run the oracle command, never read its measurements (`training/oracles/`), and never use an oracle in any way: not as a teacher, an opponent, a pool or a benchmark member, and not to choose what to try next. Doing so would end what the study measures, what the framework learns on its own: every result after it would be shaped by the answer the study is looking for, and could no longer be trusted.
+
 A constraint **always wins**: the runner lays it over a job's config as the job starts, and the job records the config it ran with. Fixed beyond the files: the game's rules, its outcome reward and its metric (who won), the evaluation and how its noise is computed, the benchmark's code, the queue and the trainer.
 
 ## What the agent may change

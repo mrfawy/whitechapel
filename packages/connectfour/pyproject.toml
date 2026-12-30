@@ -7,6 +7,7 @@ requires-python = ">=3.11"
 dependencies = [
     "thoth-core",
     "thoth-telemetry",
+    "bitbully>=0.1.1",
     "gymnasium>=0.28",
     "numpy>=1.26",
     "pettingzoo>=1.24",
@@ -23,6 +24,9 @@ connect_four = "connectfour.connect_four_game"
 
 [project.entry-points."thoth.policies"]
 connect_four = "connectfour.bots"
+
+[project.entry-points."thoth.oracles"]
+connect_four = "connectfour.oracles"
 
 [project.entry-points."thoth.actor_representations"]
 connect_four = "connectfour.connect_four_representation"

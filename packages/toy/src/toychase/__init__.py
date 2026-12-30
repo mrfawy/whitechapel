@@ -24,6 +24,8 @@ optional part of the env that one of its bots also reads.
     toy_game.py        ToyGame: the game as the trainer sees it
     random_bot.py, greedy_bot.py, tracker_bot.py   the bots; cheater_bot.py, a stand-in benchmark
     bots.py            registers them (the toy's "thoth.policies" entry point)
+    chaser_oracle.py   the chaser's oracle, for the tests (the runner has none)
+    oracles.py         registers the toy games' oracles (the "thoth.oracles" entry point)
     fixed_policy.py    FixedPolicy: one action always (for tests)
     toy.py             GAME and GAME_OPTION, as the tests use them, and TICTACTOE
 
@@ -36,5 +38,6 @@ framework's tests of those:
     tictactoe_view.py, tictactoe_representation.py   what a seat knows, and its own representation
     tictactoe_game.py  TicTacToeGame: the game as the trainer sees it
     any_cell_bot.py    its random bot
+    minimax_oracle.py  its oracle: perfect play, both seats
     turns.py           observeTurn: an observation at a side's turn
 """
